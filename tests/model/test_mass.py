@@ -790,11 +790,14 @@ NODEWISE_NODES = [0, 0.5, 1.5, 3, 6]
 NODEWISE_PARAMS = dict(log_sigma=[9.5, 9.0, 8.4, 7.6])
 
 
-def test_nodewise_spheroids_are_the_deprojections_of_their_profile():
+@pytest.mark.parametrize('interp', ['linear', 'pchip'])
+def test_nodewise_spheroids_are_the_deprojections_of_their_profile(interp):
     # Projected again, its density is its surface density; its mass is the
     # integral of its density, and in all that of its surface density; its
-    # potential pulls with G M(<r) / r^2, and is -G M / r beyond its nodes
-    profile = ProfileNodewise(NODEWISE_NODES)
+    # potential pulls with G M(<r) / r^2, and is -G M / r beyond its nodes;
+    # linear between the nodes, or a cubic (pchip: an Akima spline rises
+    # between these steeply falling values, of a negative density)
+    profile = ProfileNodewise(NODEWISE_NODES, interp)
     params = NODEWISE_PARAMS
 
     def density(r):
@@ -847,7 +850,8 @@ def test_nodewise_spheroids_load_and_check_their_nodes():
     info = dict(type='spheroid', name='bulge',
                 profile=dict(type='nodewise', nodes=NODEWISE_NODES))
     spheroid = mass_component_parser.load(copy.deepcopy(info))
-    assert mass_component_parser.dump(spheroid)['profile'] == info['profile']
+    assert mass_component_parser.dump(spheroid)['profile'] \
+        == info['profile'] | dict(interp='linear')
     assert spheroid.pdescs()['log_sigma'].size() == 4
     for nodes, message in (
             ([0.5, 1], "the nodes of a nodewise profile must be from 0"),

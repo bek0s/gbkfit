@@ -7,11 +7,14 @@ exact and independent solutions, and in spectral cubes of stars; and the
 kinematics of their traits (TraitsMotion).
 """
 
+import copy
 import functools
+import re
 
 import numpy as np
 import pytest
 import scipy.integrate
+import scipy.interpolate
 import scipy.optimize
 import scipy.special
 
@@ -19,9 +22,10 @@ from gbkfit.config import ConfigError
 from gbkfit.grid import Coords, SpectralAxis
 from gbkfit.io import write_data
 from gbkfit.model import (
-    MassSpheroid, ProfileSersic, ShapeFlattened, TraitSpheroid,
-    component_parser, galaxy_parser)
+    MassSpheroid, ProfileNodewise, ProfileSersic, ShapeFlattened,
+    TraitSpheroid, component_parser, galaxy_parser)
 from gbkfit.model.mass import G, _numerics
+from gbkfit.model.mass._nodewise import NodewiseSigma
 from gbkfit.params import ModelEvaluationError
 
 
@@ -184,6 +188,159 @@ def test_with_and_without_a_depth_axis_a_spheroid_agrees(
     grid, flat = grid['brightness'].data, flat['brightness'].data
     bright = flat > 1e-2 * flat.max()
     np.testing.assert_allclose(grid[bright], flat[bright], rtol=5e-3)
+
+
+# A profile given at nodes (LightNodewise): its face-on surface brightness
+# at each node but the last (0 there), interpolated between them
+NODES = [0, 1, 2.5, 4, 6, 9]
+BRIGHTNESS = [6, 4, 2.5, 1.2, 0.5]
+SCIPY_INTERPOLATORS = dict(
+    linear=lambda x, y: scipy.interpolate.interp1d(x, y),
+    akima=scipy.interpolate.Akima1DInterpolator,
+    pchip=scipy.interpolate.PchipInterpolator)
+
+
+def nodewise_brightness(interp, R):
+    """
+    The face-on surface brightness of a nodewise profile (NODES,
+    BRIGHTNESS) of the given interpolation at the radii R, by scipy alone.
+    """
+    curve = SCIPY_INTERPOLATORS[interp](NODES, BRIGHTNESS + [0])
+    R = np.asarray(R, dtype=float)
+    return np.where(R < NODES[-1], curve(np.minimum(R, NODES[-1])), 0.0)
+
+
+def nodewise_light(interp):
+    """The total light of a nodewise profile (see nodewise_brightness)."""
+    return scipy.integrate.quad(
+        lambda R: 2 * np.pi * R * nodewise_brightness(interp, R),
+        0, NODES[-1], points=NODES, epsrel=1e-12)[0]
+
+
+def nodewise_spheroid(interp):
+    """A flattened spheroid of a nodewise profile on NODES."""
+    return dict(
+        type='spheroid', profile=dict(type='nodewise'),
+        shape=dict(type='flattened'), rnodes=NODES, interp=interp,
+        rmax=NODES[-1], light=BAND)
+
+
+@pytest.mark.parametrize('interp', ['linear', 'akima', 'pchip'])
+def test_without_a_depth_axis_a_nodewise_spheroid_is_its_brightness(
+        driver, evaluate_cases, interp):
+    # Seen at the inclination i, S(m') / q' of its face-on brightness S
+    # (see the Sersic test above), exactly: m' along the major axis on
+    # the sky. The pixels within 3 pixel diagonals of the centre hold
+    # their mean.
+    data, _ = evaluate_cases(
+        [image(driver, nodewise_spheroid(interp), 'float64')],
+        GEOMETRY | dict(i=BRIGHTNESS, q=0.6))
+    major, minor, projected = sky_frame(**GEOMETRY)
+    qp = projected(0.6)
+    m = np.sqrt(major ** 2 + (minor / qp) ** 2)
+    expected = nodewise_brightness(interp, m) / qp
+    away = np.hypot(major, minor) > 3 * np.hypot(STEP, STEP)
+    np.testing.assert_allclose(
+        data[0]['brightness'].data[away], expected[away], rtol=1e-9,
+        atol=1e-12)
+
+
+@pytest.mark.parametrize('dtype', ['float32', 'float64'])
+@pytest.mark.parametrize('interp', ['linear', 'pchip'])
+def test_the_voxels_of_a_nodewise_spheroid_project_to_its_brightness(
+        driver, evaluate_cases, force_evaluation, interp, dtype):
+    # Its density, the exact deprojection of its brightness, summed along
+    # the lines of sight of a depth axis of voxels of 0.25 arcsec: its
+    # brightness seen at the inclination (see the test above), up to the
+    # sampling of the density at the centres of the voxels, which the
+    # kinks of the linear pieces (where the density has infinite slopes,
+    # within each node) and the cusp at the centre (in the pixels about
+    # it) make coarse; and its light in all
+    force_evaluation('depth')
+    data, _ = evaluate_cases(
+        [image(driver, nodewise_spheroid(interp), dtype, size=96)],
+        GEOMETRY | dict(i=BRIGHTNESS, q=0.6))
+    major, minor, projected = sky_frame(**GEOMETRY, size=96)
+    qp = projected(0.6)
+    m = np.sqrt(major ** 2 + (minor / qp) ** 2)
+    expected = nodewise_brightness(interp, m) / qp
+    model = data[0]['brightness'].data
+    within = (m > 1.5) & (m < 7)
+    np.testing.assert_allclose(model[within], expected[within], rtol=1e-2)
+    error = np.abs(model[within] - expected[within]) / expected[within]
+    assert np.median(error) < 1e-3
+    flux = model.sum() * STEP ** 2
+    assert flux == pytest.approx(nodewise_light(interp), rel=2e-3)
+
+
+def test_a_nodewise_spheroid_has_one_set_of_nodes(evaluate_cases):
+    # The traits of a spheroid of a nodewise profile take its nodes too:
+    # a brightness at each node but the last, and the node-wise parameters
+    # of its traits at each node
+    spheroid = nodewise_spheroid('linear') | dict(
+        vptraits=dict(type='nw_uniform', direction='tan'),
+        dptraits=dict(type='uniform'), name='s')
+    component = component_parser.load(copy.deepcopy(spheroid))
+    pdescs = component.pdescs()
+    assert pdescs['i'].size() == len(NODES) - 1
+    assert pdescs['vpt_vt'].size() == len(NODES)
+    dumped = component_parser.dump(component)
+    assert dumped['rnodes'] == NODES and dumped['interp'] == 'linear'
+    assert component_parser.dump(component_parser.load(dumped)) == dumped
+
+
+@pytest.mark.parametrize('options, message', [
+    (dict(type='jeans_spheroid', profile=dict(type='sersic'),
+          rnodes=[0, 5, 10]), "nodes of the parts of a spheroid given at"),
+    (dict(type='spheroid', profile=dict(type='sersic'), interp='akima'),
+     "nodes of the parts of a spheroid given at"),
+    (dict(type='spheroid', profile=dict(type='nodewise'),
+          rnodes=[0, 2, 5]), "go to its rmax (10) at least"),
+    (dict(type='spheroid', profile=dict(type='nodewise'),
+          rnodes=[1, 5, 10]), "rnodes must start at 0"),
+    (dict(type='spheroid', profile=dict(type='sersic'), rstep=0.5),
+     "rstep is the step of the traits"),
+])
+def test_the_nodes_of_a_spheroid_are_checked(options, message):
+    spheroid = dict(rmax=10, light=BAND) | options
+    with pytest.raises((ConfigError, ValueError), match=re.escape(message)):
+        component_parser.load(spheroid)
+
+
+def test_a_nodewise_brightness_that_rises_too_steeply_has_no_model(
+        driver, evaluate_cases):
+    # A ring: the density within it is negative
+    with pytest.raises(ModelEvaluationError, match="negative density"):
+        evaluate_cases(
+            [image(driver, nodewise_spheroid('linear'), 'float64')],
+            GEOMETRY | dict(i=[0, 0, 5, 0.1, 0], q=0.6))
+
+
+@pytest.mark.parametrize('interp', ['linear', 'pchip'])
+def test_the_light_of_a_nodewise_profile_for_its_motion(interp):
+    # The density of its light, the deprojection of its brightness divided
+    # by q along the spheroidal radius, and its derivatives along R and z
+    # (which the Jeans equations take), against finite differences; its
+    # light is linear in its brightness only between linear pieces
+    spheroid = component_parser.load(
+        nodewise_spheroid(interp) | dict(name='s'))
+    light = spheroid.light_density(dict(i=BRIGHTNESS, q=0.6))
+    R = np.array([0.3, 1.7, 3.1, 0.4, 5.0])
+    z = np.array([0.2, 0.5, 0.1, 1.9, 0.9])
+    density, d_R, d_z = light(R, z)
+    step = 1e-6
+    np.testing.assert_allclose(
+        d_R, (light(R + step, z)[0] - light(R - step, z)[0]) / (2 * step),
+        rtol=1e-5)
+    np.testing.assert_allclose(
+        d_z, (light(R, z + step)[0] - light(R, z - step)[0]) / (2 * step),
+        rtol=1e-5)
+    m = np.sqrt(R ** 2 + (z / 0.6) ** 2)
+    np.testing.assert_allclose(
+        density, NodewiseSigma(NODES, BRIGHTNESS + [0], interp).density(m)
+        / 0.6, rtol=1e-12)
+    reason = spheroid.light_amplitudes()['i']
+    assert (reason is None) == (interp == 'linear')
 
 
 @pytest.mark.parametrize('dtype', ['float32', 'float64'])
@@ -394,6 +551,40 @@ def test_the_mass_of_an_mge_is_that_of_its_gaussians():
         rtol=1e-12)
     total = stars.enclosed_mass(np.array([1e3]), own, mass.context)[0]
     assert total == pytest.approx(sum(masses), rel=1e-6)
+
+
+def test_the_mass_of_a_nodewise_spheroid_is_that_of_its_light():
+    # The nodewise mass profile of its brightness, on its nodes in kpc
+    # (upsilon times its light per kpc^2, of the radii in kpc), of its
+    # interpolation: upsilon times its light in all
+    bulge = BULGE | dict(
+        profile=dict(type='nodewise'), rnodes=NODES, interp='pchip',
+        rmax=NODES[-1])
+    properties = {
+        name: value for name, value in BULGE_PROPERTIES.items()
+        if name not in ('bulge_ie', 'bulge_re', 'bulge_n')} | dict(
+        bulge_i=BRIGHTNESS)
+    mass, stars = bulge_mass(bulge, properties)
+    kpc = mass.context.kpc_per_arcsec
+    upsilon = properties['mass_stars_upsilon']
+    same = MassSpheroid(
+        'same', ProfileNodewise([r * kpc for r in NODES], 'pchip'),
+        ShapeFlattened())
+    values = dict(log_sigma=np.log10(np.multiply(upsilon, BRIGHTNESS)),
+                  q=0.6)
+    R = np.array([0.01, 0.05, 0.2, 1.0])
+    z = np.array([0.0, 0.03, 0.1, 0.5])
+    own = dict(upsilon=upsilon)
+    np.testing.assert_allclose(
+        stars.vcirc2(R, own, mass.context),
+        same.vcirc2(R, values, mass.context), rtol=1e-12)
+    for mine, theirs in zip(
+            stars.forces(R, z, own, mass.context),
+            same.forces(R, z, values, mass.context)):
+        np.testing.assert_allclose(mine, theirs, rtol=1e-12)
+    total = stars.enclosed_mass(np.array([1e4]), own, mass.context)[0]
+    assert total == pytest.approx(
+        upsilon * nodewise_light('pchip') * kpc ** 2, rel=1e-9)
 
 
 def test_a_disk_rotates_in_the_mass_of_the_light_of_a_spheroid(driver):

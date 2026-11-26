@@ -22,8 +22,8 @@ from .._needs import Need
 from ...gravity import Capability
 from ..base import GalaxyMass
 from ..base import ComponentState
-from ._jeans import light
-from ._motion import SpheroidLight, SpheroidMotion
+from ._light import SpheroidLight
+from ._motion import SpheroidMotion
 from ._orbits import (
     OrbitIntegrator, PotentialTable, SkyGrid, potential_table)
 
@@ -140,7 +140,7 @@ class OrbitLibraryState(ComponentState):
 
 
 def orbit_library(
-        light_terms: SpheroidLight,
+        light: SpheroidLight,
         rmax: float,
         mass: GalaxyMass,
         norbits: int,
@@ -150,7 +150,7 @@ def orbit_library(
     """
     Return the orbits of the stars of a spheroid of Schwarzschild
     kinematics in one evaluation (see OrbitLibraryState), of the light of
-    the spheroid (see Spheroid.light_terms) and its rmax (arcsec), in the
+    the spheroid (see Spheroid.light_density) and its rmax (arcsec), in the
     gravity of its galaxy: norbits orbits, integrated for turns periods,
     of the starts of the seed (see SchwarzschildMotion).
 
@@ -173,7 +173,7 @@ def orbit_library(
         (rmax * _TABLE_SPAN[0], rmax * _TABLE_SPAN[1]),
         _TABLE_RADII, _TABLE_ANGLES)
     nodes = table.lnr_zero + table.lnr_step * np.arange(len(table.values))
-    nu = _averaged_light(table, light_terms)
+    nu = _averaged_light(table, light)
     lnr_light = _light_radii(nodes, nu)
     first, last = lnr_light(_START_LIGHT)
     lnr = first + (last - first) * (
@@ -184,7 +184,7 @@ def orbit_library(
     r = np.exp(lnr)
     positions = r[:, None] * directions
     density = light(
-        *light_terms, np.hypot(positions[:, 0], positions[:, 1]),
+        np.hypot(positions[:, 0], positions[:, 1]),
         positions[:, 2])[0]
     shares = density * r ** 3
     sigma, escape = _start_speeds(table, nu, lnr)
@@ -197,7 +197,7 @@ def orbit_library(
         np.arcsin(np.linspace(0, 1, _CELL_ANGLES + 1)))
     return OrbitLibraryState(
         table, np.hstack((positions, velocities)), shares / shares.sum(),
-        cell_edges, _cell_light(light_terms, *cell_edges),
+        cell_edges, _cell_light(light, *cell_edges),
         turns, mass.context.kpc_per_arcsec)
 
 
@@ -211,7 +211,7 @@ def _angle_weights(table: PotentialTable) -> np.ndarray:
 
 
 def _averaged_light(
-        table: PotentialTable, light_terms: SpheroidLight
+        table: PotentialTable, light: SpheroidLight
 ) -> np.ndarray:
     """
     Return the density of the light of a spheroid averaged over angles at
@@ -220,7 +220,7 @@ def _averaged_light(
     nodes = table.lnr_zero + table.lnr_step * np.arange(len(table.values))
     b = np.linspace(0, np.pi / 2, table.values.shape[1])
     r = np.exp(nodes)[:, None]
-    return light(*light_terms, r * np.cos(b), r * np.sin(b))[0] \
+    return light(r * np.cos(b), r * np.sin(b))[0] \
         @ _angle_weights(table)
 
 
@@ -267,7 +267,7 @@ def _start_speeds(
 
 
 def _cell_light(
-        light_terms: SpheroidLight, r_edges: np.ndarray, b_edges: np.ndarray
+        light: SpheroidLight, r_edges: np.ndarray, b_edges: np.ndarray
 ) -> np.ndarray:
     """
     Return the light of a spheroid in the cells between the radii r_edges
@@ -287,8 +287,7 @@ def _cell_light(
     lnr, lnr_weights = points(lnr_edges)
     sin_b, sin_weights = points(sin_edges)
     r = np.exp(lnr)[:, :, None, None]
-    density = light(
-        *light_terms, r * np.sqrt(1 - sin_b ** 2), r * sin_b)[0]
+    density = light(r * np.sqrt(1 - sin_b ** 2), r * sin_b)[0]
     return 4 * np.pi * np.einsum(
         'ijkl,ij,kl->ik', density * r ** 3, lnr_weights, sin_weights)
 

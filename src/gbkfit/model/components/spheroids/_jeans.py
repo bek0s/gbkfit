@@ -23,7 +23,8 @@ from .._native import ParamBuffer
 from .._needs import Need
 from ..base import GalaxyMass
 from ..base import ComponentState
-from ._motion import SpheroidLight, SpheroidMotion
+from ._light import SpheroidLight
+from ._motion import SpheroidMotion
 
 
 __all__ = [
@@ -93,63 +94,6 @@ def table_shape() -> tuple[int, int]:
     return _TABLE_SIZE, _TABLE_SIZE
 
 
-def light(
-        terms: np.ndarray,
-        function: tuple[float, float],
-        table: tuple[np.ndarray, np.ndarray] | None,
-        R: np.ndarray,
-        z: np.ndarray
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Return the density of the light of a spheroid and its derivatives
-    along R and z at the points (R, z) (arcsec), of the given terms, their
-    function and its table (see LightProfile): its whole profile, the sum
-    over its terms of a f(m / s), m^2 = R^2 + z^2 / q^2, f(u) = exp(T(ln
-    u) - c u^p), f'(u) = f(u) (T'(ln u) / u - c p u^(p - 1)), T linear
-    between the points of its table, along its slope below them, and f 0
-    beyond them (as the kernels take it).
-    """
-    c, p = function
-    density = np.zeros(np.broadcast(R, z).shape)
-    d_R = np.zeros_like(density)
-    d_z = np.zeros_like(density)
-    for amplitude, scale, q in terms:
-        m = np.sqrt(R ** 2 + z ** 2 / q ** 2)
-        u = m / scale
-        with np.errstate(divide='ignore', invalid='ignore'):
-            lnu = np.log(u)
-            t, slope = _table(lnu, table) if table is not None \
-                else (np.zeros_like(u), np.zeros_like(u))
-            f = np.exp(t - c * u ** p)
-            df = f * (slope / u - c * p * u ** (p - 1))
-            dm_R = np.where(m > 0, R / m, 0.0)
-            dm_z = np.where(m > 0, z / (q ** 2 * m), 0.0)
-        density += amplitude * f
-        d_R += amplitude * df / scale * dm_R
-        d_z += amplitude * df / scale * dm_z
-    return density, d_R, d_z
-
-
-def _table(
-        lnu: np.ndarray, table: tuple[np.ndarray, np.ndarray]
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the table T of a function (see light) at ln u, and its slope
-    dT / d ln u: -infinity beyond its last point.
-    """
-    values, (zero, step, slope) = table
-    p = (lnu - zero) / step
-    last = len(values) - 1
-    i = np.clip(np.floor(p).astype(int), 0, last - 1)
-    slopes = np.diff(values) / step
-    inner = p < 0
-    t = np.where(
-        inner, values[0] + slope * p * step,
-        values[i] + (p - i) * step * slopes[i])
-    t = np.where(p > last, -np.inf, t)
-    return t, np.where(inner, slope, slopes[i])
-
-
 def _interpolated(
         lnz_nodes: np.ndarray, values: np.ndarray, lnz: np.ndarray
 ) -> np.ndarray:
@@ -188,7 +132,7 @@ class JeansForces:
 
 
 def jeans_forces(
-        light_terms: SpheroidLight,
+        light: SpheroidLight,
         rmax: float,
         field: GravityField,
         kpc_per_arcsec: float
@@ -218,7 +162,7 @@ def jeans_forces(
     lnz = lnr[0] + step * np.arange(nz)
     heights = slice(0, _TABLE_SIZE * _SUBSTEPS, _SUBSTEPS)
     R, z = np.meshgrid(np.exp(lnr), np.exp(lnz), indexing='ij')
-    nu, nu_R, nu_z = light(*light_terms, R, z)
+    nu, nu_R, nu_z = light(R, z)
     # (in kpc: the forces, at every _SUBSTEPS height and between them by
     # interpolation, smooth where nu can fall steeply; and the derivatives
     # of nu per kpc)

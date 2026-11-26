@@ -100,7 +100,7 @@ class SpheroidStage(ComponentStage):
         motion = spheroid.motion()
         if motion is None:
             return None
-        return motion.groundwork(spheroid.light_terms(values), mass)
+        return motion.groundwork(spheroid.light_density(values), mass)
 
     def state(
             self,

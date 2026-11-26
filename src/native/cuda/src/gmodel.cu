@@ -23,27 +23,38 @@ GModelWrapper<T>::gmodel_smcone_evaluate(
             a, g, f);
 }
 
-template<typename T> void
-GModelWrapper<T>::gmodel_smspheroid_evaluate(
+// (the kernel of the projection, and on voxels, the kernels of the fields,
+// of spheroids dimmed by opacity, and of the others; each of a density of
+// pieces or not)
+template<typename T, bool HasPieces> static void
+launch_spheroid(
         const SpheroidArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
 {
     namespace k = kernels;
     if (a.projected) {
         launch("gmodel_smspheroid_evaluate_projected",
                 g.spat_size[0] * g.spat_size[1],
-                k::gmodel_smspheroid_evaluate_projected<T>, a, g);
+                k::gmodel_smspheroid_evaluate_projected<T, HasPieces>, a, g);
         return;
     }
     // (see gmodel_smdisk_evaluate)
     const long long n = 1LL * g.spat_size[0] * g.spat_size[1]
             * g.spat_size[2];
-    // (the kernels of the fields, of spheroids dimmed by opacity, and of
-    // the others)
     launch("gmodel_smspheroid_evaluate", n,
-            f.fields ? k::gmodel_smspheroid_evaluate<T, 0, 1>
-            : g.opacity ? k::gmodel_smspheroid_evaluate<T, 1, 0>
-            : k::gmodel_smspheroid_evaluate<T, 0, 0>,
+            f.fields ? k::gmodel_smspheroid_evaluate<T, 0, 1, HasPieces>
+            : g.opacity ? k::gmodel_smspheroid_evaluate<T, 1, 0, HasPieces>
+            : k::gmodel_smspheroid_evaluate<T, 0, 0, HasPieces>,
             a, g, f);
+}
+
+template<typename T> void
+GModelWrapper<T>::gmodel_smspheroid_evaluate(
+        const SpheroidArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
+{
+    if (a.npieces)
+        launch_spheroid<T, true>(a, g, f);
+    else
+        launch_spheroid<T, false>(a, g, f);
 }
 
 template<typename T> void

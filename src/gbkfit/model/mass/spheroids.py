@@ -316,10 +316,11 @@ class MassSpheroid(_ShapedMass):
                 return profile.surface_density(R, unit, context)
             return _numerics.abel_projection(
                 lambda r: profile.density(r, unit, context), R)
-        if isinstance(profile, LinearBetweenKnots):
+        knots = profile.linear_knots() \
+            if isinstance(profile, LinearBetweenKnots) else None
+        if knots is not None:
             return band_layer(
-                scale, profile.linear_knots(),
-                fixed_geometry(centre, posa, stretch), sigma)
+                scale, knots, fixed_geometry(centre, posa, stretch), sigma)
         return elliptical_layer(centre, scale, posa, stretch, sigma)
 
 

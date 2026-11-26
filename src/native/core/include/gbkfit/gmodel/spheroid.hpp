@@ -43,6 +43,17 @@ struct SpheroidArgs
     const T* table = nullptr;
     const T* table_range = nullptr;
 
+    // Or its pieces (optional; with them, its one term is of the scale 1,
+    // and its function is not used): the face-on surface density S(R) of
+    // a sphere in npieces pieces, piece k from the radius pieces[6k] to
+    // pieces[6k + 1] (from 0, one after the other), on which S is the
+    // cubic pieces[6k + 2] t^3 + pieces[6k + 3] t^2 + pieces[6k + 4] t +
+    // pieces[6k + 5] of t = R - pieces[6k], and 0 beyond the last piece.
+    // f is then the density of the sphere, the exact Abel deprojection of
+    // S (see gmodel_spheroid_pieces_density), and seen on the sky, S
+    int npieces = 0;
+    const T* pieces = nullptr;
+
     // Its kinematics (optional): the tables of its Jeans equations, at the
     // radii R = exp(jeans_range[0] + i jeans_range[1]) and the heights |z|
     // = exp(jeans_range[2] + j jeans_range[3]) (arcsec) for i in [0,
@@ -81,8 +92,8 @@ struct SpheroidArgs
     // without a depth axis, of the surface density of the sum of its
     // terms, each a f(m / s), m^2 = x^2 + y^2 / q^2 (x along the major axis
     // of the projection, y along its minor axis; q is that of the
-    // projection), without a table and to any radius; or else on the
-    // voxels of a grid with a depth axis
+    // projection), without a table (or S of its pieces) and to any radius;
+    // or else on the voxels of a grid with a depth axis
     bool projected = false;
 };
 

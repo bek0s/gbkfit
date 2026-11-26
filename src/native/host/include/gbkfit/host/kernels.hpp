@@ -342,7 +342,7 @@ gmodel_smcone_evaluate(
     }
 }
 
-template<typename T, bool HasOpacity, bool HasFields>
+template<typename T, bool HasOpacity, bool HasFields, bool HasPieces>
 void
 gmodel_smspheroid_evaluate(
         const SpheroidArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
@@ -353,15 +353,15 @@ gmodel_smspheroid_evaluate(
     for(int x = 0; x < g.spat_size[0]; ++x) {
     for(int z = 0; z < g.spat_size[2]; ++z) {
 
-    gbkfit::gmodel_smspheroid_evaluate_voxel<add<T>, HasOpacity, HasFields>(
-            x, y, z, a, g, f);
+    gbkfit::gmodel_smspheroid_evaluate_voxel<
+            add<T>, HasOpacity, HasFields, HasPieces>(x, y, z, a, g, f);
 
     }
     }
     }
 }
 
-template<typename T>
+template<typename T, bool HasPieces>
 void
 gmodel_smspheroid_evaluate_projected(
         const SpheroidArgs<T>& a, const GridArgs<T>& g)
@@ -371,7 +371,7 @@ gmodel_smspheroid_evaluate_projected(
     for(int y = 0; y < g.spat_size[1]; ++y) {
     for(int x = 0; x < g.spat_size[0]; ++x) {
 
-    gbkfit::gmodel_smspheroid_evaluate_pixel<add<T>>(x, y, a, g);
+    gbkfit::gmodel_smspheroid_evaluate_pixel<add<T>, HasPieces>(x, y, a, g);
 
     }
     }
@@ -745,20 +745,31 @@ struct Wrapper
     }
 
     // (the kernel of the projection, and on voxels, the kernels of the
-    // fields, of spheroids dimmed by opacity, and of the others)
+    // fields, of spheroids dimmed by opacity, and of the others; each of a
+    // density of pieces or not)
     static void
     gmodel_smspheroid_evaluate(
             const SpheroidArgs<T>& a, const GridArgs<T>& g,
             const FieldsArgs<T>& f) {
+        if (a.npieces)
+            evaluate_spheroid<true>(a, g, f);
+        else
+            evaluate_spheroid<false>(a, g, f);
+    }
+
+    template<bool HasPieces> static void
+    evaluate_spheroid(
+            const SpheroidArgs<T>& a, const GridArgs<T>& g,
+            const FieldsArgs<T>& f) {
         namespace k = kernels;
         if (a.projected)
-            k::gmodel_smspheroid_evaluate_projected<T>(a, g);
+            k::gmodel_smspheroid_evaluate_projected<T, HasPieces>(a, g);
         else if (f.fields)
-            k::gmodel_smspheroid_evaluate<T, false, true>(a, g, f);
+            k::gmodel_smspheroid_evaluate<T, false, true, HasPieces>(a, g, f);
         else if (g.opacity)
-            k::gmodel_smspheroid_evaluate<T, true, false>(a, g, f);
+            k::gmodel_smspheroid_evaluate<T, true, false, HasPieces>(a, g, f);
         else
-            k::gmodel_smspheroid_evaluate<T, false, false>(a, g, f);
+            k::gmodel_smspheroid_evaluate<T, false, false, HasPieces>(a, g, f);
     }
 
     static void

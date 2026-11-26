@@ -15,9 +15,11 @@ import numpy.typing as npt
 import scipy.special
 
 from gbkfit.config import TypedSerializable, Unit, check_options
+from gbkfit.math.interpolation import Interp
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import _numerics
+from ._nodewise import NodewiseSigma
 from .base import MassContext
 from .units import G
 
@@ -309,24 +311,20 @@ class ProfileGauss(SpheroidProfile):
 class ProfileNodewise(SpheroidProfile):
     """
     The spherical deprojection of a projected density given at radial
-    nodes, linear between them. It is as the surface density of a
-    nodewise disk (see surfaces.SurfaceNodewise): 10^log_sigma
-    (Msun/kpc^2) at each node (kpc) but the last, where it is 0, linear in
-    between, and 0 beyond; e.g. the surface density of a bulge, measured
-    (times a mass-to-light ratio) or free. Of any shape, it keeps that
-    projection face-on (see shapes.ShapeFlattened).
+    nodes. It is as the surface density of a nodewise disk (see
+    surfaces.SurfaceNodewise): 10^log_sigma (Msun/kpc^2) at each node (kpc)
+    but the last, where it is 0, interpolated in between (linear by
+    default; see interp), and 0 beyond; e.g. the surface density of a
+    bulge, measured (times a mass-to-light ratio) or free. Of any shape,
+    it keeps that projection face-on (see shapes.ShapeFlattened).
 
     Its density, enclosed mass and potential are exact for that profile:
-    with the slope k of the projected density S on each segment [a, b] of
-    the nodes, the Abel deprojection rho(r) = -1/pi int_r^inf S'(R) / sqrt(
-    R^2 - r^2) dR is -1/pi sum k [acosh(b / r) - acosh(max(a, r) / r)] over
-    the segments beyond r (a logarithmic cusp at the centre, where S
-    falls), M(<r) = -4 int
-    S'(R) I(R, r) dR with I = int_0^min(r, R) s^2 / sqrt(R^2 - s^2) ds,
-    and 4 pi int_r^inf rho s ds = -4 int_r^inf S'(R) sqrt(R^2 - r^2) dR,
-    each in closed form on each segment. A projected density that rises
-    outward (too steeply for its falls beyond) has a negative density
-    and mass, of no model: an error (ModelEvaluationError).
+    the Abel deprojection of the projected density, a polynomial on each
+    segment of the nodes, in closed form on each (see
+    _nodewise.NodewiseSigma); a logarithmic cusp at the centre, where the
+    projected density falls. A projected density that rises outward (too
+    steeply for its falls beyond) has a negative density and mass, of no
+    model: an error (ModelEvaluationError).
 
     Parameters
     ----------
@@ -334,6 +332,10 @@ class ProfileNodewise(SpheroidProfile):
         The radii (kpc) of its nodes: at least two, from 0, increasing (a
         projected density with a hole at the centre would need a negative
         density).
+    interp : str, optional
+        How the projected density is interpolated between the nodes:
+        'linear' (the default), 'akima' or 'pchip' (a cubic on each
+        segment).
 
     Raises
     ------
@@ -341,7 +343,7 @@ class ProfileNodewise(SpheroidProfile):
         If the nodes are not valid.
     """
 
-    config_titles = dict(nodes='Nodes')
+    config_titles = dict(nodes='Nodes', interp='Interpolation')
     config_start = dict(nodes=[0, 1, 2, 5])
 
     @staticmethod
@@ -353,12 +355,14 @@ class ProfileNodewise(SpheroidProfile):
         return 'Nodewise'
 
     def dump(self) -> dict[str, Any]:
-        return super().dump() | dict(nodes=self._nodes.tolist())
+        return super().dump() | dict(
+            nodes=self._nodes.tolist(), interp=self._interp)
 
     def __init__(
             self,
             nodes: Annotated[
-                Sequence[Annotated[FiniteFloat, Ge(0)]], Len(2), Unit('kpc')]
+                Sequence[Annotated[FiniteFloat, Ge(0)]], Len(2), Unit('kpc')],
+            interp: Interp = 'linear'
     ):
         check_options(ProfileNodewise.__init__, locals())
         nodes = np.asarray(nodes, dtype=float)
@@ -367,15 +371,20 @@ class ProfileNodewise(SpheroidProfile):
                 f"the nodes of a nodewise profile must be from 0, "
                 f"increasing; they are {nodes.tolist()}")
         self._nodes = nodes
+        self._interp = interp
 
     def nodes(self) -> np.ndarray:
         """Return the radii (kpc) of its nodes."""
         return self._nodes
 
-    def linear_knots(self) -> np.ndarray:
-        # (its projected density is linear between its nodes: see
-        # sky.LinearBetweenKnots)
-        return self._nodes
+    def interp(self) -> str:
+        """Return the interpolation between its nodes."""
+        return self._interp
+
+    def linear_knots(self) -> np.ndarray | None:
+        # (its projected density is linear between its nodes when it is
+        # interpolated linearly: see sky.LinearBetweenKnots)
+        return self._nodes if self._interp == 'linear' else None
 
     def pdescs(self) -> dict[str, ParamDesc]:
         return dict(log_sigma=ParamVectorDesc(
@@ -389,12 +398,8 @@ class ProfileNodewise(SpheroidProfile):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        r = np.asarray(r, dtype=float)[..., None]
-        a, b, k = self._segments(params)
-        span, beyond = _segment_spans(a, b, r)
-        with np.errstate(invalid='ignore'):
-            terms = np.where(beyond & (k != 0), k * span, 0)
-        return _non_negative(-terms.sum(axis=-1) / np.pi, 'density', params)
+        return _non_negative(
+            self._sigma(params).density(r), 'density', params)
 
     def enclosed_mass(
             self,
@@ -402,12 +407,8 @@ class ProfileNodewise(SpheroidProfile):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        r = np.asarray(r, dtype=float)[..., None]
-        a, b, k = self._segments(params)
-        moments = _deprojected_mass_moment(b, r) \
-            - _deprojected_mass_moment(a, r)
         return _non_negative(
-            -4 * np.sum(k * moments, axis=-1), 'enclosed mass', params)
+            self._sigma(params).enclosed(r), 'enclosed mass', params)
 
     def gives_surface_density(self) -> bool:
         return True
@@ -418,8 +419,7 @@ class ProfileNodewise(SpheroidProfile):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        sigma = np.append(10 ** np.asarray(params['log_sigma']), 0)
-        return np.interp(R, self._nodes, sigma, right=0)
+        return self._sigma(params).surface_density(R)
 
     def potential(
             self,
@@ -427,34 +427,17 @@ class ProfileNodewise(SpheroidProfile):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # -G (M(<r) / r + 4 pi int_r^inf rho s ds), the second term -4 sum
-        # k [R sqrt(R^2 - r^2) / 2 - r^2 / 2 ln(R + sqrt(R^2 - r^2))] from
-        # max(a, r) to b
+        # -G (M(<r) / r + 4 pi int_r^inf rho s ds)
         r = np.asarray(r, dtype=float)
         mass = self.enclosed_mass(r, params, context)
-        a, b, k = self._segments(params)
-        rr = r[..., None]
-        span, beyond = _segment_spans(a, b, rr)
-        lower = np.maximum(a, rr)
-        with np.errstate(invalid='ignore'):
-            outer = (b * np.sqrt(np.maximum(b ** 2 - rr ** 2, 0))
-                     - lower * np.sqrt(np.maximum(lower ** 2 - rr ** 2, 0))
-                     - np.where(rr > 0, rr ** 2 * span, 0)) / 2
-            outer = -4 * np.sum(np.where(beyond, k * outer, 0), axis=-1)
+        outer = self._sigma(params).outer_potential(r)
         inner = np.divide(mass, r, out=np.zeros_like(r), where=r > 0)
         return -G * (inner + outer)
 
-    def _segments(
-            self,
-            params: ParamValues
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """
-        Return the inner and outer radii of the segments of the nodes, and
-        the slope of the projected density on each.
-        """
+    def _sigma(self, params: ParamValues) -> NodewiseSigma:
+        """Return its projected density at the values of its parameters."""
         sigma = np.append(10 ** np.asarray(params['log_sigma']), 0)
-        return (self._nodes[:-1], self._nodes[1:],
-                np.diff(sigma) / np.diff(self._nodes))
+        return NodewiseSigma(self._nodes, sigma, self._interp)
 
 
 def _non_negative(
@@ -479,40 +462,3 @@ def _non_negative(
             f"the nodewise profile has a negative {what}: its projected "
             f"density (log_sigma {log_sigma}) rises outward too steeply")
     return values
-
-
-def _segment_spans(
-        a: np.ndarray,
-        b: np.ndarray,
-        r: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return acosh(b / r) - acosh(max(a, r) / r) of the segments [a, b] at
-    the radii r (broadcast), as ln((b + sqrt(b^2 - r^2)) / (L + sqrt(L^2 -
-    r^2))), L = max(a, r), finite at r = 0 but on a segment from 0 (where
-    it is infinite); and which segments reach beyond r (b > r).
-    """
-    lower = np.maximum(a, r)
-    beyond = b > r
-    with np.errstate(divide='ignore', invalid='ignore'):
-        span = np.log(
-            (b + np.sqrt(np.maximum(b ** 2 - r ** 2, 0)))
-            / (lower + np.sqrt(np.maximum(lower ** 2 - r ** 2, 0))))
-    return span, beyond
-
-
-def _deprojected_mass_moment(R: np.ndarray, r: np.ndarray) -> np.ndarray:
-    """
-    Return P(R, r), an antiderivative in R of I(R, r) = int_0^min(r, R)
-    s^2 / sqrt(R^2 - s^2) ds (see ProfileNodewise), continuous at R = r:
-    pi R^3 / 12 within r, and beyond it R^3 / 6 asin(r / R) - r R sqrt(R^2
-    - r^2) / 6 + r^3 / 3 acosh(R / r) (0 at r = 0).
-    """
-    R, r = np.broadcast_arrays(R, r)
-    inside = R <= r
-    with np.errstate(divide='ignore', invalid='ignore'):
-        outside = (
-            R ** 3 / 6 * np.arcsin(np.where(inside, 1, r / R))
-            - r * R * np.sqrt(np.maximum(R ** 2 - r ** 2, 0)) / 6
-            + r ** 3 / 3 * np.arccosh(np.where(inside | (r == 0), 1, R / r)))
-    return np.where(inside, np.pi * R ** 3 / 12, outside)

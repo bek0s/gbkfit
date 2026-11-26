@@ -26,20 +26,14 @@ from ..base import GalaxyMass
 from ..base import ComponentState
 from ..nodes import Nodes
 from ..parts import KinematicTraits
+from ._light import SpheroidLight
 
 
 __all__ = [
     'SPHEROID_TRAITS',
-    'SpheroidLight',
     'SpheroidMotion',
     'TraitsMotion'
 ]
-
-
-# The light of a spheroid, as its motion takes it (see Spheroid.light_terms):
-# the terms of its profile, their function and its table, if any
-SpheroidLight = tuple[
-    np.ndarray, tuple[float, float], tuple[np.ndarray, np.ndarray] | None]
 
 
 class SpheroidMotion(abc.ABC):
@@ -81,6 +75,13 @@ class SpheroidMotion(abc.ABC):
         """
         pass
 
+    def takes_nodes(self) -> bool:
+        """
+        Check whether it takes the nodes of its spheroid (see Spheroid);
+        not by default.
+        """
+        return False
+
     def orbit_weights(self) -> str | None:
         """
         Return its parameter of the weights of the orbits of the stars, if
@@ -101,7 +102,7 @@ class SpheroidMotion(abc.ABC):
     ) -> object:
         """
         Return the groundwork of its state in an evaluation (see state):
-        what the light of its spheroid (see Spheroid.light_terms) and the
+        what the light of its spheroid (see Spheroid.light_density) and the
         mass of its galaxy, if any, alone set of it; none by default.
         """
         return None
@@ -205,8 +206,9 @@ class TraitsMotion(SpheroidMotion):
     rmax : float
         The rmax of the spheroid (arcsec, see Spheroid).
     rnodes : Nodes, optional
-        The radii of the nodes (arcsec), from 0 to rmax at least, where
-        the light of the spheroid is; by default 0 and rmax.
+        The radii of the nodes of the spheroid (arcsec, from 0 to rmax at
+        least, which it checks; see Spheroid), of R; by default 0 and
+        rmax.
     rstep : float, optional
         The width of the rings the traits are evaluated on (see
         _nodal.parse_component_rnode_args).
@@ -218,8 +220,7 @@ class TraitsMotion(SpheroidMotion):
     ------
     ValueError
         If a spheroid does not take one of the traits (see
-        SPHEROID_TRAITS), or the nodes are not valid or stop short of
-        rmax.
+        SPHEROID_TRAITS), or rstep is not valid.
     """
 
     @staticmethod
@@ -244,11 +245,6 @@ class TraitsMotion(SpheroidMotion):
         nodes = parse_component_rnode_args(
             Nodes((0.0, rmax)) if rnodes is None else rnodes, rstep, interp)
         radii = nodes['rnodes']
-        if radii[-1] < rmax:
-            raise ValueError(
-                f"the nodes of the traits of a spheroid go to its rmax "
-                f"({rmax}) at least, where its light is; they go to "
-                f"{radii[-1]}")
         self._subrnodes = subring_radii(radii, nodes['rstep'])
         # (no density traits: no units of densities)
         self._traits = NodalTraits(
@@ -285,6 +281,9 @@ class TraitsMotion(SpheroidMotion):
 
     def takes_light(self) -> bool:
         return False
+
+    def takes_nodes(self) -> bool:
+        return True
 
     def state(self, values: ParamValues, groundwork: object) -> None:
         return None

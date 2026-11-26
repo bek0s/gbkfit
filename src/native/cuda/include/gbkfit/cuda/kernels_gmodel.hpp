@@ -93,7 +93,7 @@ gmodel_smcone_evaluate(
             x, y, z, a, g, f);
 }
 
-template<typename T, bool HasOpacity, bool HasFields>
+template<typename T, bool HasOpacity, bool HasFields, bool HasPieces>
 __global__ void
 gmodel_smspheroid_evaluate(
         GBKFIT_GRID_CONSTANT const SpheroidArgs<T> a,
@@ -113,10 +113,11 @@ gmodel_smspheroid_evaluate(
     const int z = tid / (1LL * g.spat_size[0] * g.spat_size[1]);
 
     gbkfit::gmodel_smspheroid_evaluate_voxel<
-            atomic_add<T>, HasOpacity, HasFields>(x, y, z, a, g, f);
+            atomic_add<T>, HasOpacity, HasFields, HasPieces>(
+            x, y, z, a, g, f);
 }
 
-template<typename T>
+template<typename T, bool HasPieces>
 __global__ void
 gmodel_smspheroid_evaluate_projected(
         GBKFIT_GRID_CONSTANT const SpheroidArgs<T> a,
@@ -131,7 +132,8 @@ gmodel_smspheroid_evaluate_projected(
     int x, y;
     index_1d_to_2d(x, y, tid, g.spat_size[0]);
 
-    gbkfit::gmodel_smspheroid_evaluate_pixel<atomic_add<T>>(x, y, a, g);
+    gbkfit::gmodel_smspheroid_evaluate_pixel<atomic_add<T>, HasPieces>(
+            x, y, a, g);
 }
 
 template<typename T> __global__ void

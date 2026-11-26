@@ -107,12 +107,12 @@ struct ConeArrays
 };
 
 // The arrays that describe a spheroid: its geometry, its extent, the
-// terms of its density, their function and its table, if any, and its
-// kinematics, if any: the tables of its Jeans equations, of the given
-// shape, or its radial nodes and its traits (with the direction of each
-// velocity polar trait, and of each dispersion polar trait if any is not
-// isotropic; see gbkfit::SpheroidArgs). They are created once, and their
-// values are updated in place before each evaluation.
+// terms of its density, their function and its table or its pieces, if
+// any, and its kinematics, if any: the tables of its Jeans equations, of
+// the given shape, or its radial nodes and its traits (with the direction
+// of each velocity polar trait, and of each dispersion polar trait if any
+// is not isotropic; see gbkfit::SpheroidArgs). They are created once, and
+// their values are updated in place before each evaluation.
 template<typename T, typename Device>
 struct SpheroidArrays
 {
@@ -129,6 +129,7 @@ struct SpheroidArrays
     Values function;
     Values table;
     Values table_range;
+    Values pieces;
     Values jeans;
     Values jeans_range;
     std::array<int, 2> jeans_shape;
@@ -733,7 +734,7 @@ struct GModel
                         Spheroid* self, Values xpos, Values ypos,
                         Values posa, Values incl, Values vsys, T rmax,
                         Values terms, Values function, Values table,
-                        Values table_range, Values jeans,
+                        Values table_range, Values pieces, Values jeans,
                         Values jeans_range, std::array<int, 2> jeans_shape,
                         Values rnodes,
                         const Traits* vpt, const Traits* vht,
@@ -747,10 +748,10 @@ struct GModel
                     };
                     new (self) Spheroid{
                             xpos, ypos, posa, incl, vsys, rmax, terms,
-                            function, table, table_range, jeans, jeans_range,
-                            jeans_shape, rnodes, optional(vpt), optional(vht),
-                            optional(dpt), optional(dht), vpt_directions,
-                            dpt_directions};
+                            function, table, table_range, pieces, jeans,
+                            jeans_range, jeans_shape, rnodes, optional(vpt),
+                            optional(vht), optional(dpt), optional(dht),
+                            vpt_directions, dpt_directions};
                 },
                 nb::arg("xpos").noconvert(),
                 nb::arg("ypos").noconvert(),
@@ -762,6 +763,7 @@ struct GModel
                 nb::arg("function").noconvert(),
                 nb::arg("table").noconvert().none() = nb::none(),
                 nb::arg("table_range").noconvert().none() = nb::none(),
+                nb::arg("pieces").noconvert().none() = nb::none(),
                 nb::arg("jeans").noconvert().none() = nb::none(),
                 nb::arg("jeans_range").noconvert().none() = nb::none(),
                 nb::arg("jeans_shape") = std::array<int, 2>{0, 0},
@@ -1162,6 +1164,15 @@ private:
                 ? int(spheroid.table.shape(0)) : 0;
         a.table = data(spheroid.table);
         a.table_range = data(spheroid.table_range);
+        require(!spheroid.pieces.is_valid()
+                || (spheroid.pieces.shape(0) >= 6
+                    && spheroid.pieces.shape(0) % 6 == 0
+                    && a.nterms == 1 && a.ntable == 0),
+                "pieces need six values for each piece, and one term "
+                "without a table");
+        a.npieces = spheroid.pieces.is_valid()
+                ? int(spheroid.pieces.shape(0) / 6) : 0;
+        a.pieces = data(spheroid.pieces);
         const auto [nr, nz] = spheroid.jeans_shape;
         require(spheroid.jeans.is_valid() == spheroid.jeans_range.is_valid()
                 && (!spheroid.jeans.is_valid()

@@ -668,11 +668,12 @@ class LinearBetweenKnots(Protocol):
     bands, exactly (see band_layer).
     """
 
-    def linear_knots(self) -> np.ndarray:
+    def linear_knots(self) -> np.ndarray | None:
         """
         Return the radii (kpc) between which it is linear: from its first,
         within which it is 0 (a hole) unless it is 0 (kpc), to its last,
-        beyond which it is 0.
+        beyond which it is 0; none if it is not linear between them (e.g.
+        a cubic between nodes).
         """
         ...
 

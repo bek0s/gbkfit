@@ -3,12 +3,13 @@ Helpers shared by the components.
 """
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
+from typing import TYPE_CHECKING, Annotated, Any, TypeAlias
 
 import numpy as np
 from annotated_types import Ge, Gt, Len
 
-from gbkfit.config import Choices, Unit
+from gbkfit.config import Unit
+from gbkfit.math.interpolation import Interp  # noqa: F401 (the components take it from here)
 from gbkfit.params import ParamValues
 from ._units import BandFactors, LineFactors
 
@@ -16,20 +17,15 @@ if TYPE_CHECKING:
     from .base import Component
 
 
-# The interpolations of the values of node-wise parameters between nodes
-INTERPOLATIONS = ('linear', 'akima', 'pchip')
-
 # The options of the radii of the nodes of a component (its rings or
-# shells; see nodes.Nodes), of its subnodes (rstep), and of the
-# interpolation between them, as the components take them: one definition
-# of each
+# shells; see nodes.Nodes) and of its subnodes (rstep), as the components
+# take them, with the interpolation between them (Interp, of
+# math.interpolation): one definition of each
 RnMax: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
 RnSep: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
 RNodes: TypeAlias = Annotated[
     Sequence[Annotated[float, Ge(0)]], Len(2), Unit('arcsec')]
 RStep: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
-Interp: TypeAlias = Annotated[Literal[INTERPOLATIONS], Choices(
-    linear='Linear', akima='Akima spline', pchip='Monotone cubic (PCHIP)')]
 
 
 def disk_to_sky(
