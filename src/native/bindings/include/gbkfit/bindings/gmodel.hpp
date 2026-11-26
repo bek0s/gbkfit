@@ -133,6 +133,7 @@ struct SpheroidArrays
     Values jeans;
     Values jeans_range;
     std::array<int, 2> jeans_shape;
+    bool jeans_spherical;
     Values rnodes;
     Traits vpt, vht, dpt, dht;
     Array<Device, const int, nb::ndim<1>> vpt_directions;
@@ -736,7 +737,7 @@ struct GModel
                         Values terms, Values function, Values table,
                         Values table_range, Values pieces, Values jeans,
                         Values jeans_range, std::array<int, 2> jeans_shape,
-                        Values rnodes,
+                        bool jeans_spherical, Values rnodes,
                         const Traits* vpt, const Traits* vht,
                         const Traits* dpt, const Traits* dht,
                         Array<Device, const int, nb::ndim<1>>
@@ -749,7 +750,8 @@ struct GModel
                     new (self) Spheroid{
                             xpos, ypos, posa, incl, vsys, rmax, terms,
                             function, table, table_range, pieces, jeans,
-                            jeans_range, jeans_shape, rnodes, optional(vpt),
+                            jeans_range, jeans_shape, jeans_spherical, rnodes,
+                            optional(vpt),
                             optional(vht), optional(dpt), optional(dht),
                             vpt_directions, dpt_directions};
                 },
@@ -767,6 +769,7 @@ struct GModel
                 nb::arg("jeans").noconvert().none() = nb::none(),
                 nb::arg("jeans_range").noconvert().none() = nb::none(),
                 nb::arg("jeans_shape") = std::array<int, 2>{0, 0},
+                nb::arg("jeans_spherical") = false,
                 nb::arg("rnodes").noconvert().none() = nb::none(),
                 nb::arg("vpt").none() = nb::none(),
                 nb::arg("vht").none() = nb::none(),
@@ -1179,11 +1182,12 @@ private:
                     || (nr >= 2 && nz >= 2
                         && spheroid.jeans.shape(0) == size_t(4 * nr * nz)
                         && spheroid.jeans_range.shape(0) == 4)),
-                "the tables of the kinematics need at least two radii and "
-                "two heights, four planes of their shape, and their range "
+                "the tables of the kinematics need at least two points on "
+                "each axis, four planes of their shape, and their range "
                 "four values");
         a.jeans_nr = spheroid.jeans.is_valid() ? nr : 0;
         a.jeans_nz = spheroid.jeans.is_valid() ? nz : 0;
+        a.jeans_spherical = spheroid.jeans_spherical;
         a.jeans = data(spheroid.jeans);
         a.jeans_range = data(spheroid.jeans_range);
         // (traits: the velocity and dispersion traits, with their height

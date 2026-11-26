@@ -5,6 +5,7 @@
 
 #include "gbkfit/bindings/dmodel.hpp"
 #include "gbkfit/bindings/gmodel.hpp"
+#include "gbkfit/bindings/jeans.hpp"
 #include "gbkfit/bindings/lensing.hpp"
 #include "gbkfit/bindings/objective.hpp"
 #include "gbkfit/bindings/orbits.hpp"
@@ -38,4 +39,7 @@ NB_MODULE(EXTENSION_NAME, m)
 
     // The convolutions of float32 cubes by float64 transforms
     host::FFTConvolution<float, double>::bind(m, "FFTConvolutionf32f64");
+
+    // The Jeans equations (float64, whatever the driver)
+    bindings::Jeans::bind(m);
 }

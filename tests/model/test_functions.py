@@ -313,7 +313,8 @@ def test_functions_of_a_spheroid_of_jeans_kinematics():
     # says, and has no other speed; its dispersion is along a direction
     # (sigma_R = sigma_z where beta_z = 0)
     bulge = copy.deepcopy(SPHEROID) | dict(
-        type='jeans_spheroid', name='bulge', shape=dict(type='flattened'))
+        type='jeans_spheroid', name='bulge', shape=dict(type='flattened'),
+        alignment='cylindrical')
     galaxy = galaxy_parser.load(dict(
         components=[bulge],
         mass=[dict(type='traced_spheroid', name='bulge', component='bulge')],

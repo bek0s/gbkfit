@@ -696,7 +696,7 @@ def test_schwarzschild_models_of_jeans_data_find_their_mass(driver):
         spectral=SpectralAxis(
             size=241, step=10, rval=0, convention='log', rest='5000 Angstrom'))
     model = ObservationGroup(
-        [stars(dict(type='jeans_spheroid'))],
+        [stars(dict(type='jeans_spheroid', alignment='cylindrical'))],
         [ObservationRegionMoments(
             **moments, instrument=instrument, tracer=LosvdTracer(),
             depth=depth, dtype='float64')]).plan(driver).model_h(

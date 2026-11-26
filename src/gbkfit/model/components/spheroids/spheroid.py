@@ -9,7 +9,7 @@ shape, whose type says how its stars move: as traits give, or not at all
 import abc
 import functools
 from collections.abc import Callable, Sequence
-from typing import Annotated, Any, TypeAlias
+from typing import Annotated, Any, Literal, TypeAlias
 
 from annotated_types import Ge, Gt
 from pydantic import FiniteFloat
@@ -19,7 +19,7 @@ import numpy.typing as npt
 import scipy.special
 
 from gbkfit.config import (
-    Seed, TypedParser, TypedSerializable, Unit, check_options)
+    Choices, Seed, TypedParser, TypedSerializable, Unit, check_options)
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues,
@@ -49,7 +49,10 @@ from ..parts import kinematic_traits
 from ..roles import (
     DustOpacity, Light, Opacity, light_parser, opacity_parser)
 from ..tracers import View
-from ._jeans import JeansMotion
+from ._anisotropy import (
+    AnisotropyFormula, JeansAnisotropy, jeans_anisotropy_parser)
+from ._jeans_cyl import CylindricalJeans
+from ._jeans_sph import SphericalJeans
 from ._light import NodewiseLight, SpheroidLight, TermsLight
 from ._motion import TRAIT_KINDS, SpheroidMotion, TraitsMotion
 from ._profiles import (
@@ -60,6 +63,9 @@ from ._stage import SpheroidStage
 
 
 __all__ = [
+    'AnisotropyFormula',
+    'JEANS_ALIGNMENTS',
+    'JeansAnisotropy',
     'JeansSpheroid',
     'LightMGE',
     'LightNodewise',
@@ -68,6 +74,7 @@ __all__ = [
     'OrbitSpheroid',
     'Spheroid',
     'TraitSpheroid',
+    'jeans_anisotropy_parser',
     'light_profile_parser'
 ]
 
@@ -935,9 +942,14 @@ class Spheroid(Component, abc.ABC):
         amplitudes = pdescs_with_units(
             profile.pdescs(),
             dict.fromkeys(profile.amplitudes(), density_unit(light)))
-        own = self._geometry_pdescs | amplitudes \
-            | (shape.pdescs() if shape is not None else {}) \
-            | (self._motion.pdescs() if self._motion is not None else {})
+        others = self._geometry_pdescs | amplitudes \
+            | (shape.pdescs() if shape is not None else {})
+        motion_pdescs = motion.pdescs() if motion is not None else {}
+        if clashes := sorted(set(motion_pdescs) & set(others)):
+            raise ValueError(
+                f"the parameters of the motion of a spheroid have the names "
+                f"of others of it: {', '.join(clashes)}")
+        own = others | motion_pdescs
         self._pdescs = own | light_pdescs(own, light)
 
     def profile(self) -> LightProfile:
@@ -1228,23 +1240,45 @@ class TraitSpheroid(Spheroid):
         return motion if moves else None
 
 
+# The alignments of the velocity ellipsoid of a JeansSpheroid
+JEANS_ALIGNMENTS = ('spherical', 'cylindrical')
+JeansAlignment: TypeAlias = Annotated[
+    Literal[JEANS_ALIGNMENTS],
+    Choices(spherical='Spheres', cylindrical='Cylinders')]
+
+
 class JeansSpheroid(Spheroid):
     """
     A spheroid whose stars are in a steady state in the gravity of its
-    galaxy, by the Jeans equations (see JeansMotion), of the
-    parameters beta_z (the anisotropy) and kappa (the rotation). See
-    Spheroid for the options.
+    galaxy, by the Jeans equations, of their velocity ellipsoid aligned
+    with spheres (see SphericalJeans: JAM 9, Cappellari 2026; of its
+    anisotropy, any beta(r, theta), and the parameters gamma and kappa of
+    its rotation) or with cylinders (see CylindricalJeans: JAM_cyl,
+    Cappellari 2008; of the parameters beta_z, its anisotropy, and kappa).
+    See Spheroid for the other options.
 
     Parameters
     ----------
     profile, rmax, light, shape, rnodes, interp, name :
         As those of Spheroid.
+    alignment : str, optional
+        What its velocity ellipsoid is aligned with: 'spherical' (the
+        default) or 'cylindrical'.
+    anisotropy : JeansAnisotropy, optional
+        Its anisotropy beta(r, theta) = 1 - sigma_theta^2 / sigma_r^2, of
+        a velocity ellipsoid aligned with spheres (see AnisotropyFormula):
+        isotropic (0) by default.
 
     Raises
     ------
     ValueError
-        As Spheroid.
+        As Spheroid, or if an anisotropy is given with cylinders, or its
+        parameters have the names of others of the spheroid.
     """
+
+    config_titles = dict(alignment='Alignment', anisotropy='Anisotropy')
+
+    parts = Spheroid.parts + (ComponentPart('anisotropy'),)
 
     @staticmethod
     def type() -> str:
@@ -1260,15 +1294,41 @@ class JeansSpheroid(Spheroid):
             rmax: RMax,
             light: Light,
             shape: SpheroidShape | None = None,
+            alignment: JeansAlignment = 'spherical',
+            anisotropy: JeansAnisotropy | None = None,
             rnodes: Nodes | RNodes | None = None,
             interp: Interp = 'linear',
             name: str | None = None
     ):
         check_options(JeansSpheroid.__init__, locals())
+        if alignment == 'spherical':
+            motion = SphericalJeans(float(rmax), anisotropy)
+        elif anisotropy is not None:
+            raise ValueError(
+                "anisotropy is that of a velocity ellipsoid aligned with "
+                "spheres; on cylinders, it is the parameter beta_z")
+        else:
+            motion = CylindricalJeans(float(rmax))
         super().__init__(
-            profile, rmax, light, shape, JeansMotion(float(rmax)), name,
+            profile, rmax, light, shape, motion, name,
             rnodes=None if rnodes is None else as_nodes(rnodes),
             interp=interp)
+        self._alignment = alignment
+        self._anisotropy = anisotropy
+
+    def _motion_options(self) -> dict[str, Any]:
+        info: dict[str, Any] = dict(alignment=self._alignment)
+        if self._anisotropy is not None:
+            info.update(
+                anisotropy=jeans_anisotropy_parser.dump(self._anisotropy))
+        return info
+
+    def param_owners(self) -> dict[str, tuple[str | int, ...]]:
+        owners = super().param_owners()
+        if self._anisotropy is not None:
+            owners.update(dict.fromkeys(
+                self._anisotropy.pdescs(), ('anisotropy',)))
+        return owners
 
     def profile_families(self) -> dict[str, tuple[float, float]]:
         return spheroid_families(self, True)

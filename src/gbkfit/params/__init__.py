@@ -16,5 +16,7 @@ from .solves import *
 from .elements import *
 from .properties import *
 from .space import *
+from ._expressions import (
+    Expression, InvalidExpressionError, expression_names)
 from .joint_priors import *
 from .layers import *

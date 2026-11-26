@@ -54,18 +54,25 @@ struct SpheroidArgs
     int npieces = 0;
     const T* pieces = nullptr;
 
-    // Its kinematics (optional): the tables of its Jeans equations, at the
-    // radii R = exp(jeans_range[0] + i jeans_range[1]) and the heights |z|
-    // = exp(jeans_range[2] + j jeans_range[3]) (arcsec) for i in [0,
+    // Its kinematics (optional): the tables of its Jeans equations, of a
+    // velocity ellipsoid aligned with cylinders, at the radii R =
+    // exp(jeans_range[0] + i jeans_range[1]) and the heights |z| =
+    // exp(jeans_range[2] + j jeans_range[3]) (arcsec) for i in [0,
     // jeans_nr) and j in [0, jeans_nz): <v_phi>, sigma_R, sigma_phi and
-    // sigma_z (km/s), one plane after the other (jeans[(p jeans_nr + i)
-    // jeans_nz + j] of plane p), bilinear in ln R and ln |z|, and at the
-    // nearest point of the tables beyond them. Each point moves with a
-    // Gaussian distribution of velocities, of the mean vsys + <v_phi>
-    // cos(theta) sin(incl) and the dispersion of the velocity ellipsoid
-    // on the line of sight (see gmodel_ellipsoid_dispersion).
+    // sigma_z (km/s); or aligned with spheres (jeans_spherical), at the
+    // spherical radii r = exp(jeans_range[0] + i jeans_range[1]) (arcsec)
+    // and the polar angles from the axis jeans_range[2] + j
+    // jeans_range[3] (radians, to pi / 2, mirrored below the midplane):
+    // <v_phi>, sigma_r, sigma_phi and sigma_theta. One plane after the other (jeans[(p jeans_nr + i)
+    // jeans_nz + j] of plane p), bilinear, and at the nearest point of the
+    // tables beyond them. Each point moves with a Gaussian distribution of
+    // velocities, of the mean vsys + <v_phi> cos(theta) sin(incl) and the
+    // dispersion of the velocity ellipsoid on the line of sight (see
+    // gmodel_ellipsoid_dispersion and
+    // gmodel_spherical_ellipsoid_dispersion).
     int jeans_nr = 0;
     int jeans_nz = 0;
+    bool jeans_spherical = false;
     const T* jeans = nullptr;
     const T* jeans_range = nullptr;
 

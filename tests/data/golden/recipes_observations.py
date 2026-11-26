@@ -76,7 +76,8 @@ _MOMENTS = _sky(
 # (with that of an NFW halo) holds it up
 _STARS = dict(
     type='jeans_spheroid', name='stars', rmax=8, light=dict(type='continuum'),
-    profile=dict(type='sersic'), shape=dict(type='flattened'))
+    profile=dict(type='sersic'), shape=dict(type='flattened'),
+    alignment='cylindrical')
 
 _STARS_TRUTH = dict(
     stars_xpos=0.3, stars_ypos=-0.4, stars_posa=40, stars_incl=60,
@@ -471,7 +472,7 @@ CASES: list[dict[str, Any]] = [
             "whose width the AICp chooses. The data are of its rotating "
             "Jeans kinematics in the gravity of its light and a black hole.",
         galaxies=_mge_stars('orbit_spheroid', norbits=200, turns=20),
-        mock_galaxies=_mge_stars('jeans_spheroid'),
+        mock_galaxies=_mge_stars('jeans_spheroid', alignment='cylindrical'),
         per_driver=(
             "orbits are chaotic: each driver integrates them in its own "
             "rounding, so that their libraries differ as much as the noise "

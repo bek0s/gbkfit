@@ -6,6 +6,7 @@ of the terms of its profile (TermsLight) or of its profile given at nodes
 """
 
 import abc
+import math
 
 import numpy as np
 
@@ -33,6 +34,14 @@ class SpheroidLight(abc.ABC):
         Return its density and the derivatives of that along R and z at
         the points (R, z) (arcsec, broadcast: R the distance from the axis
         of the spheroid, z the height along it), as the kernels take it.
+        """
+
+    @abc.abstractmethod
+    def extent(self) -> float:
+        """
+        Return the largest spherical radius (arcsec) where it has light:
+        where it ends by design (that of a profile given at nodes, at its
+        last node); infinite where it has light at any radius.
         """
 
 
@@ -66,6 +75,12 @@ class TermsLight(SpheroidLight):
         self._terms = terms
         self._function = function
         self._table = table
+
+    def extent(self) -> float:
+        # (its terms have light at any radius: the end of a table, where f
+        # is 0, is far below what any model sees, e.g. a surface density of
+        # e^-40 that of the effective radius of a Sersic profile)
+        return math.inf
 
     def __call__(
             self, R: np.ndarray, z: np.ndarray
@@ -130,6 +145,10 @@ class NodewiseLight(SpheroidLight):
     def __init__(self, sigma: NodewiseSigma, q: float):
         self._sigma = sigma
         self._q = float(q)
+
+    def extent(self) -> float:
+        # (at its last node on its midplane, or q times it on its axis)
+        return float(self._sigma.nodes()[-1]) * max(1.0, self._q)
 
     def __call__(
             self, R: np.ndarray, z: np.ndarray

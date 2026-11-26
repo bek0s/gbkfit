@@ -1878,8 +1878,10 @@ gmodel_spheroid_moves(const SpheroidArgs<T>& a)
 // The mean velocity and the dispersion on the line of sight of the stars
 // of a spheroid at the point of its frame at the distance R from its
 // axis, the azimuth theta and the height z, seen at the inclination incl
-// (radians), of its Jeans tables (see SpheroidArgs::jeans), and the mean
-// velocity as a vector of its frame, if wanted (vector): its rotation
+// (radians), of its Jeans tables (see SpheroidArgs::jeans: of cylinders,
+// on ln R and ln |z|, or of spheres, on ln r and the polar angle), and
+// the mean velocity as a vector of its frame, if wanted (vector): its
+// rotation
 template<typename T> constexpr void
 gmodel_spheroid_jeans_kinematics(
         T R, T theta, T z, T incl, const SpheroidArgs<T>& a,
@@ -1887,12 +1889,22 @@ gmodel_spheroid_jeans_kinematics(
 {
     // (the position in the tables, in points, at their nearest point
     // beyond them: e.g. at the centre, R = 0)
+    const T* range = a.jeans_range;
+    T u, v;
+    if (a.jeans_spherical)
+    {
+        u = std::log(std::sqrt(R * R + z * z));
+        v = std::atan2(R, std::abs(z));
+    }
+    else
+    {
+        u = std::log(R);
+        v = std::log(std::abs(z));
+    }
     const T pr = std::min(std::max(
-            (std::log(R) - a.jeans_range[0]) / a.jeans_range[1], T{0}),
-            T(a.jeans_nr - 1));
+            (u - range[0]) / range[1], T{0}), T(a.jeans_nr - 1));
     const T pz = std::min(std::max(
-            (std::log(std::abs(z)) - a.jeans_range[2]) / a.jeans_range[3],
-            T{0}), T(a.jeans_nz - 1));
+            (v - range[2]) / range[3], T{0}), T(a.jeans_nz - 1));
     if (std::isnan(pr) || std::isnan(pz))
     {
         velocity = dispersion = T(NAN);
@@ -1909,7 +1921,21 @@ gmodel_spheroid_jeans_kinematics(
     const T stan = gmodel_spheroid_jeans_value(a, 2, i, j, tr, tz);
     const T sver = gmodel_spheroid_jeans_value(a, 3, i, j, tr, tz);
     velocity = a.vsys[0] + vphi * std::cos(theta) * std::sin(incl);
-    dispersion = gmodel_ellipsoid_dispersion(srad, stan, sver, theta, incl);
+    if (a.jeans_spherical)
+    {
+        // (the polar angle from the axis; at the centre, as at the
+        // midplane)
+        const T r = std::sqrt(R * R + z * z);
+        const T sin_p = r > 0 ? R / r : T{1};
+        const T cos_p = r > 0 ? z / r : T{0};
+        dispersion = gmodel_spherical_ellipsoid_dispersion(
+                srad, stan, sver, theta, sin_p, cos_p, incl);
+    }
+    else
+    {
+        dispersion = gmodel_ellipsoid_dispersion(
+                srad, stan, sver, theta, incl);
+    }
     if (vector)
     {
         vector[0] = -vphi * std::sin(theta);

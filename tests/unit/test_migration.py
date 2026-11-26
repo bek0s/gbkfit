@@ -214,7 +214,7 @@ def test_kinematics_are_migrated_to_typed_ones():
         dict(type='thin_disk', vptraits=dict(type='mass'), equilibrium=dict(
             type='self_gravitating', mass='gas', direction='ver')),
         dict(type='cone', vptraits=dict(type='uniform')),
-        dict(type='jeans_spheroid')]
+        dict(type='jeans_spheroid', alignment='cylindrical')]
 
 
 def test_spectral_axes_are_migrated_to_one_option():
@@ -820,7 +820,7 @@ def test_components_are_flat():
     assert thick['dptraits'] == [dict(type='uniform')]
     assert thick['equilibrium'] == dict(gravity='galaxy')
     assert spheroids == [
-        dict(type='jeans_spheroid', name='a'),
+        dict(type='jeans_spheroid', name='a', alignment='cylindrical'),
         dict(type='orbit_spheroid', name='b', norbits=200),
         dict(type='spheroid', name='c',
              vptraits=dict(type='uniform', direction='tan'),
@@ -2618,3 +2618,18 @@ def test_the_dispersion_of_a_spheroid_of_traits_is_on_spheres():
     assert by_hand.path == ['galaxies', 0, 'components', 2, 'dhtraits']
     assert sum(x.path[-1] == 'dptraits' and 'on spheres' in x.message
                for x in changes) == 3
+
+
+def test_a_jeans_spheroid_keeps_its_cylinders():
+    # Version 26: a Jeans spheroid chooses the alignment of its velocity
+    # ellipsoid, spherical by default: those without one were cylindrical
+    config = dict(galaxies=[dict(components=[
+        dict(type='jeans_spheroid', name='a'),
+        dict(type='jeans_spheroid', name='b', alignment='spherical'),
+        dict(type='spheroid', name='c')])])
+    changes = rewritten(config, 25, 26)
+    a, b, c = config['galaxies'][0]['components']
+    assert a['alignment'] == 'cylindrical'
+    assert b['alignment'] == 'spherical' and 'alignment' not in c
+    [change] = changes
+    assert change.path == ['galaxies', 0, 'components', 0, 'alignment']

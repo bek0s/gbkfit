@@ -127,6 +127,30 @@ def _is_numpy(node: ast.expr) -> bool:
         or member in _NUMPY_FUNCTIONS[module])
 
 
+def expression_names(source: str) -> list[str]:
+    """
+    Return the names that an expression reads, as they first appear: its
+    plain names, but those it calls and those of expressions (np,
+    relations and the builtins they can call).
+
+    Raises
+    ------
+    InvalidExpressionError
+        If its syntax is not valid.
+    """
+    try:
+        tree = ast.parse(source.strip(), mode='eval')
+    except SyntaxError as e:
+        raise InvalidExpressionError(f"invalid syntax: {e.msg}") from None
+    called = {
+        node.func.id for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+    return list(dict.fromkeys(
+        node.id for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id not in called
+        and node.id not in RESERVED))
+
+
 class Expression:
     """
     An expression, checked and compiled once.

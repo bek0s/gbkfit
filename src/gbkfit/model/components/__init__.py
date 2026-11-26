@@ -14,8 +14,8 @@ from ._nodal import TraitTable
 from .cones import Cone
 from .disks import Clouds, Disk, LineOpacity, ThickDisk, ThinDisk
 from .spheroids import (
-    JeansSpheroid, LightMGE, LightNodewise, LightSersic, OrbitSpheroid,
-    Spheroid, TraitSpheroid)
+    AnisotropyFormula, JeansSpheroid, LightMGE, LightNodewise, LightSersic,
+    OrbitSpheroid, Spheroid, TraitSpheroid)
 
 from .cones._build import CONE_TRAITS as _CONE_TRAITS
 from .disks._build import (

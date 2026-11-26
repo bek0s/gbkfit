@@ -35,7 +35,9 @@ __all__ = [
 # and 24, of 2026-11-26 on (an observation says what its data trace, its
 # tracer: lines, a continuum or the velocities of stars; the emission of
 # a component is its light, of lines or a continuum; GBKFIT knows no
-# bands; points move with kinematics, particles always), and 25, of
+# bands; points move with kinematics, particles always), 25, of
 # 2026-11-26 on (the dispersion of a spheroid of traits is on spheres,
-# without height traits); gbkfit.migration rewrites the older ones
-FORMAT_VERSION = 25
+# without height traits), and 26, of 2026-11-26 on (a Jeans spheroid
+# chooses the alignment of its velocity ellipsoid, with spheres by
+# default); gbkfit.migration rewrites the older ones
+FORMAT_VERSION = 26

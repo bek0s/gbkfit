@@ -17,7 +17,7 @@ from .._profiles import (
     ANGLES, MOTION_FAMILIES, ComponentProfiles, TraitsPlan, trait_dispersion,
     trait_speed)
 from ..base import ComponentState
-from ._jeans import JeansTables, midplane
+from ._jeans import JeansTables
 from ._motion import TraitsMotion
 
 if TYPE_CHECKING:
@@ -33,7 +33,7 @@ __all__ = [
 
 
 # The directions of the dispersion of a spheroid of Jeans kinematics, the
-# rows of its tables at its midplane (see _jeans.midplane)
+# rows of its tables at its midplane (see JeansTables.midplane)
 _JEANS_DISPERSIONS = dict(rad=1, tan=2, ver=3)
 
 
@@ -111,14 +111,14 @@ class JeansSpheroidProfiles(SpheroidProfiles):
     """
     The profiles of a spheroid of Jeans kinematics (see JeansSpheroid):
     those of its Jeans tables at its midplane, its state (see
-    _jeans.midplane: its stars move around its axis only).
+    JeansTables.midplane: its stars move around its axis only).
     """
 
     def speed(
             self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str
     ) -> np.ndarray:
-        speeds = midplane(_jeans_tables(state), R)[0] if direction == 'tan' \
+        speeds = _jeans_tables(state).midplane(R)[0] if direction == 'tan' \
             else np.zeros(len(R))
         return self._where_lit(R, speeds)
 
@@ -134,7 +134,7 @@ class JeansSpheroidProfiles(SpheroidProfiles):
             raise ValueError(
                 f"direction must be 'rad', 'tan' or 'ver'; it is "
                 f"{direction!r}")
-        return self._where_lit(R, midplane(_jeans_tables(state), R)[
+        return self._where_lit(R, _jeans_tables(state).midplane(R)[
             _JEANS_DISPERSIONS[direction]])
 
 
