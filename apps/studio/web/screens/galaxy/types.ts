@@ -132,12 +132,18 @@ export function nameBase(type: string): string {
   return type.split('_').pop() ?? type;
 }
 
-// The extent of a component, for its line: its rings or shells, or how
-// far a spheroid is drawn
+// What the radii of the nodes of a component are called: the shells of a
+// cone, the nodes of a spheroid (radii on its midplane), the rings of a disk
+export function ringUnit(component: Options): string {
+  if (component.type === 'cone') return 'shells';
+  return String(component.type).endsWith('spheroid') ? 'nodes' : 'rings';
+}
+
+// The extent of a component, for its line: its rings, shells or nodes, or
+// how far a spheroid is drawn
 export function extentOf(component: Options, radii: number[]): string {
   if (radii.length > 1) {
-    const unit = component.type === 'cone' ? 'shells' : 'rings';
-    return `${radii.length} ${unit} · 0–${Number(radii[radii.length - 1].toPrecision(4))}″`;
+    return `${radii.length} ${ringUnit(component)} · 0–${Number(radii[radii.length - 1].toPrecision(4))}″`;
   }
   if (typeof component.rmax === 'number') return `to ${component.rmax}″`;
   return '';

@@ -29,7 +29,7 @@ import { asList, asOneOrList, componentName, componentsOf, freshName, getAt, isO
 import { unitText } from '../../components/units';
 import { ownedBy, settingOf, type Param } from './params';
 import { memberOf, propertiesOf, restOf, retyped, startOf, titled, typesOf, type TypeChoice } from './schema';
-import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, optionTitle, partsOfType, referencesOf, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
+import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, optionTitle, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 
 interface Ctx extends NumbersContext {
   defs: Defs | undefined;
@@ -878,10 +878,10 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
       </Group>,
     );
   }
-  // (the nodes of the traits of a spheroid: a setting, not a part, with
-  // its traits)
-  if (!nodesPart && settings.includes('rnodes') && parts.some((p) => sectionOf(p) === 'traits' && has(p))) {
-    groups.traits.push(<RingsGroup key="nodes" ctx={ctx} component={component} base={base} option="rnodes" title={optionTitle(defs, 'component', component.type, 'rnodes')} keys={ringLines} fold={foldOf('rnodes')} />);
+  // (the nodes of a spheroid: a setting, not a part, which its profile
+  // and its traits take; the library says when nothing takes them)
+  if (!nodesPart && settings.includes('rnodes')) {
+    groups.geometry.push(<RingsGroup key="nodes" ctx={ctx} component={component} base={base} option="rnodes" title={optionTitle(defs, 'component', component.type, 'rnodes')} keys={ringLines} fold={foldOf('rnodes')} />);
   }
   if (motion.length > 0 || motionOptions.length > 0) {
     groups.physics.push(
@@ -973,8 +973,9 @@ function optionText(component: Options, key: string): string {
   return `${key} ${isObject(value) || Array.isArray(value) ? JSON.stringify(value) : String(value)}`;
 }
 
-// The rings of a component (or its shells, or the nodes of the traits of
-// a spheroid): an item of how many, to what radius, which unfolds into
+// The rings of a component (or its shells, or the nodes of a spheroid,
+// radii on its midplane): an item of how many, to what radius, which
+// unfolds into
 // how they are given, and a row for each of their options. Nodes a
 // component can be without (a spheroid's: by default, 0 and its largest
 // radius) can be added and removed.
@@ -1007,7 +1008,7 @@ function RingsGroup({ ctx, component, base, option, title, keys, fold }: { ctx: 
       }
     >
       {given ? (
-        <RingsRows ctx={ctx} unit={component.type === 'cone' ? 'shells' : 'rings'} value={value} onChange={(next) => set(path, next)} onRemove={required ? undefined : () => set(path, undefined)} />
+        <RingsRows ctx={ctx} unit={ringUnit(component)} value={value} onChange={(next) => set(path, next)} onRemove={required ? undefined : () => set(path, undefined)} />
       ) : (
         <Row title="Radii" sub={unset} />
       )}
@@ -1950,5 +1951,5 @@ function omitKeys(options: Options, keys: Set<string>): Options {
 function ringsText(component: Options, value: unknown): string {
   const radii = ringRadii(value);
   const max = radii.length ? radii[radii.length - 1] : 0;
-  return `${radii.length} ${component.type === 'cone' ? 'shells' : 'rings'} · 0–${Number(max.toPrecision(4))}″`;
+  return `${radii.length} ${ringUnit(component)} · 0–${Number(max.toPrecision(4))}″`;
 }
