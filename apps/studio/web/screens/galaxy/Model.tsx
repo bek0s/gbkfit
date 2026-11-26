@@ -15,7 +15,7 @@
 // turn.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
-import { choicesOf, SchemaForm, type Defs, type Schema } from '../../components/SchemaForm';
+import { choicesOf, resolve, SchemaField, SchemaForm, type Defs, type Schema } from '../../components/SchemaForm';
 import { significant } from '../../components/format';
 import { Close } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
@@ -1170,10 +1170,15 @@ function propertiesOfType(defs: Defs | undefined, type: unknown, family = 'compo
 // of the configuration.
 function OptionLine({ ctx, owner, family = 'component', base, option, note }: { ctx: Ctx; owner: Options; family?: string; base: Path; option: string; note?: ReactNode }) {
   const node = propertiesOfType(ctx.defs, owner.type, family)[option] ?? {};
+  return <OptionRow node={node} option={option} value={owner[option]} note={note} onChange={(next) => ctx.set([...base, option], next, { moved: inPlace })} />;
+}
+
+// An option as a row (see OptionLine), of its node of the schema and its
+// value, and what sets it (undefined: left out, at its default)
+function OptionRow({ node, option, value, note, onChange }: { node: Schema; option: string; value: unknown; note?: ReactNode; onChange: (value: unknown) => void }) {
   const title = typeof node.title === 'string' ? node.title : option;
-  const value = owner[option];
   const fallback = node.default;
-  const setOption = (next: unknown) => ctx.set([...base, option], next === fallback ? undefined : next, { moved: inPlace });
+  const setOption = (next: unknown) => onChange(next === fallback ? undefined : next);
   const choices = choicesOf(node);
   let box: ReactNode;
   let unit = '';
@@ -1216,6 +1221,55 @@ function OptionLine({ ctx, owner, family = 'component', base, option, note }: { 
   return <Row title={title} titleProps={{ title: about(node.description, option) }} sub={note} box={box} unit={unit} />;
 }
 
+// Whether an option fits in the box of a row (see OptionLine): a yes or
+// no, a choice of a few, or a number (or none)
+function inBox(defs: Defs | undefined, node: Schema): boolean {
+  const resolved = defs ? resolve(node, defs) : node;
+  if (resolved.type === 'boolean' || choicesOf(resolved)) return true;
+  const branches = ((resolved.anyOf as Schema[] | undefined) ?? [resolved]).filter((b) => b.type !== 'null');
+  return branches.length > 0 && branches.every((b) => b.type === 'number' || b.type === 'integer');
+}
+
+// An option that does not fit in the box of a row (e.g. a formula, a list
+// of numbers, options of their own), a row of its own: its title, and its
+// field across the row under it, in its unit
+function WideOptionRow({ defs, project, node, option, value, onChange }: { defs: Defs; project: string; node: Schema; option: string; value: unknown; onChange: (value: unknown) => void }) {
+  const resolved = resolve(node, defs);
+  const title = typeof node.title === 'string' ? node.title : typeof resolved.title === 'string' ? resolved.title : option;
+  const given = node.unit ?? resolved.unit;
+  return (
+    <Row title={title} titleProps={{ title: about(node.description ?? resolved.description, option) }} wide>
+      <div className="sh-under">
+        <SchemaField defs={defs} node={node} project={project} value={value} onChange={onChange} />
+        {typeof given === 'string' && <span className="sh-unit">{unitText(given)}</span>}
+      </div>
+    </Row>
+  );
+}
+
+// The options of an item it must be given (e.g. the formula of an
+// anisotropy, the largest height of a height profile), a row each: in its
+// box if it fits (see inBox), else across the row; of the options of its
+// type (properties), its values (item), and what sets one
+function RequiredRows({ ctx, properties, keys, item, onChange }: { ctx: Ctx; properties: Record<string, Schema>; keys: Set<string>; item: Options; onChange: (option: string, value: unknown) => void }) {
+  const { defs, project } = ctx;
+  if (!defs) return null;
+  return [...keys]
+    .filter((key) => key in properties)
+    .map((key) =>
+      inBox(defs, properties[key]) ? (
+        <OptionRow key={key} node={properties[key]} option={key} value={item[key]} onChange={(next) => onChange(key, next)} />
+      ) : (
+        <WideOptionRow key={key} defs={defs} project={project} node={properties[key]} option={key} value={item[key]} onChange={(next) => onChange(key, next)} />
+      ),
+    );
+}
+
+// The options of a member of a family it must be given (see RequiredRows)
+function requiredOf(defs: Defs | undefined, member: Schema | undefined, without: Set<string>): Set<string> {
+  return new Set((restOf(defs, member, without)?.required ?? []) as string[]);
+}
+
 // A single setting of a component (e.g. its pressure support, its
 // opacity), a row of its own: its title, and in its box its type (or
 // none), its other options and its parameters under it; of options of
@@ -1228,6 +1282,9 @@ function SingleLine({ ctx, part, path, rings, problems }: { ctx: Ctx; part: Part
   let pick: ReactNode;
   let form: ReactNode = null;
   let count = 0;
+  // (of a type, its required options a row each, e.g. the gravity of an
+  // equilibrium dispersion; the others behind its options button)
+  let needed: ReactNode = null;
   if (part.family === null) {
     const start = part.def && defs?.[part.def] ? startOfDef(defs[part.def]) : {};
     pick = (
@@ -1256,15 +1313,30 @@ function SingleLine({ ctx, part, path, rings, problems }: { ctx: Ctx; part: Part
         onChange={(type) => set(path, type === '' ? undefined : retyped(defs, family, item, type))}
       />
     );
-    const rest = item ? restOf(defs, memberOf(defs, family, item.type), new Set(['type'])) : null;
+    const member = memberOf(defs, family, item?.type);
+    const required = requiredOf(defs, member, new Set(['type']));
+    const kept = new Set(['type', ...required]);
+    const rest = item ? restOf(defs, member, kept) : null;
+    if (item) {
+      needed = <RequiredRows ctx={ctx} properties={(member?.properties ?? {}) as Record<string, Schema>} keys={required} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />;
+    }
     if (rest && defs && item) {
-      count = Object.keys(item).filter((key) => key !== 'type').length;
-      form = <SchemaForm defs={defs} node={rest} project={project} value={omit(item, 'type')} onChange={(next) => set(path, { type: item.type, ...next })} />;
+      count = Object.keys(item).filter((key) => !kept.has(key)).length;
+      form = (
+        <SchemaForm
+          defs={defs}
+          node={rest}
+          project={project}
+          value={omitKeys(item, kept)}
+          onChange={(next) => set(path, { ...Object.fromEntries(Object.entries(item).filter(([key]) => kept.has(key))), ...next })}
+        />
+      );
     }
   }
   return (
     <>
       <Row title={part.title} titleProps={{ title: about(part.description, String(path[path.length - 1])) }} bad={problems.length > 0} box={pick} tools={form ? <MoreButton on={more} count={count} onClick={() => setMore(!more)} /> : undefined} />
+      {needed}
       {form && more && <div className="gm-more-form">{form}</div>}
       {item && part.family !== null && <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />}
       <Problems list={problems} />
@@ -1483,11 +1555,9 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
   const properties = (member?.properties ?? {}) as Record<string, Schema>;
   const lines = family === 'light' && item.type === 'lines';
   const without = new Set(['type', ...(part.directions ? ['direction'] : []), ...(lines ? ['lines'] : [])]);
-  // (its required options, e.g. the formula of an anisotropy, on its
-  // rows; the others behind its options button)
-  const options = restOf(defs, member, without);
-  const required = new Set(((options?.required ?? []) as string[]));
-  const needed = restOf(defs, member, new Set([...without, ...Object.keys(options?.properties ?? {}).filter((key) => !required.has(key))]));
+  // (its required options, e.g. the formula of an anisotropy, a row
+  // each; the others behind its options button)
+  const required = requiredOf(defs, member, without);
   const rest = restOf(defs, member, new Set([...without, ...required]));
   const given = Object.keys(item).filter((key) => !without.has(key) && !required.has(key)).length;
   const directions = part.directions ? choicesOf(properties.direction)?.filter((d) => part.directions!.includes(String(d.value))) : null;
@@ -1523,17 +1593,7 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
         />
       )}
       {lines && <Row title="Lines" wide box={<LinesLine light={item} onChange={(next) => set(path, next)} />} />}
-      {needed && defs && (
-        <div className="gm-more-form">
-          <SchemaForm
-            defs={defs}
-            node={needed}
-            project={project}
-            value={Object.fromEntries(Object.entries(item).filter(([key]) => required.has(key)))}
-            onChange={(next) => set(path, { ...item, ...next }, { moved: inPlace })}
-          />
-        </div>
-      )}
+      <RequiredRows ctx={ctx} properties={properties} keys={required} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />
       {rest && defs && more && (
         <div className="gm-more-form">
           <SchemaForm
@@ -1572,7 +1632,10 @@ function HeightLine({ ctx, part, path, count, rings, all }: { ctx: Ctx; part: Pa
       return { ...s, options: setAt(s.options, list, trimmed) };
     });
   const member = memberOf(defs, family, item?.type);
-  const rest = item ? restOf(defs, member, new Set(['type'])) : null;
+  // (its required options, e.g. its largest height, a row each; the
+  // others behind its options button)
+  const required = requiredOf(defs, member, new Set(['type']));
+  const rest = item ? restOf(defs, member, new Set(['type', ...required])) : null;
   return (
     <>
       <Row
@@ -1589,11 +1652,18 @@ function HeightLine({ ctx, part, path, count, rings, all }: { ctx: Ctx; part: Pa
             onChange={(type) => set(type === '' ? null : retyped(defs, family, item, type))}
           />
         }
-        tools={rest ? <MoreButton on={more} count={Object.keys(item ?? {}).filter((key) => key !== 'type').length} onClick={() => setMore(!more)} /> : undefined}
+        tools={rest ? <MoreButton on={more} count={Object.keys(item ?? {}).filter((key) => key !== 'type' && !required.has(key)).length} onClick={() => setMore(!more)} /> : undefined}
       />
+      {item && <RequiredRows ctx={ctx} properties={(member?.properties ?? {}) as Record<string, Schema>} keys={required} item={item} onChange={(key, next) => set(next === undefined ? omit(item, key) : { ...item, [key]: next })} />}
       {rest && defs && item && more && (
         <div className="gm-more-form">
-          <SchemaForm defs={defs} node={rest} project={project} value={omit(item, 'type')} onChange={(next) => set({ type: item.type, ...next })} />
+          <SchemaForm
+            defs={defs}
+            node={rest}
+            project={project}
+            value={omitKeys(item, new Set(['type', ...required]))}
+            onChange={(next) => set({ ...Object.fromEntries(Object.entries(item).filter(([key]) => key === 'type' || required.has(key))), ...next })}
+          />
         </div>
       )}
       {item && <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} limit={typeof item.zmax === 'number' ? item.zmax : undefined} />}
