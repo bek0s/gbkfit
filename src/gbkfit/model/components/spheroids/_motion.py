@@ -178,26 +178,27 @@ SPHEROID_TRAITS = TraitTable('spheroid', dict(
         traits.DPTraitGauss, traits.DPTraitGGauss, traits.DPTraitLorentz,
         traits.DPTraitMoffat, traits.DPTraitSech2, traits.DPTraitNWUniform,
         traits.DPTraitNWHarmonic),
-    dht=tuple(traits.dht_parser.registered_classes().values())),
+    dht=(traits.DHTraitOne,)),
     ('tan',), tuple(traits.DPT_DIRECTIONS))
 
 
 class TraitsMotion(SpheroidMotion):
     """
-    The stars of a spheroid moving as traits give, as those of a thick
-    disk whose spin axis is the axis of the spheroid (see TraitSpheroid).
-    At the distance R from the axis, the azimuth theta and the height z
-    along it, the mean velocity is vsys plus the sum of the velocity polar
-    traits of (R, theta), speeds around the axis, each times its height
-    trait of |z|; the dispersion is that of the velocity ellipsoid of the
-    dispersion traits (each polar trait times its height trait) on the
-    line of sight: the sum of those along each direction of the cylinder
-    and of the isotropic ones (see traits). The height traits are of the
-    factor one (the same at every height) unless given. The traits are on
-    radial nodes of R (see NodalTraits), by default 0 and the rmax of the
-    spheroid, evaluated at their subnodes, whose parameters are written to
-    a group of the buffer for each kind. Its stars take neither the mass
-    of their galaxy nor its gravity.
+    The stars of a spheroid moving as traits give (see TraitSpheroid). At
+    the distance R from the axis, the azimuth theta and the height z along
+    it, the mean velocity is vsys plus the sum of the velocity polar traits
+    of (R, theta), speeds around the axis, each times its height trait of
+    |z| (cylinders; of the factor one unless given); the dispersion is
+    that of the velocity ellipsoid aligned with spheres, of the dispersion
+    polar traits of (r, theta), r the spherical radius, on the line of
+    sight: the sum of those along each direction of the sphere (along r,
+    theta and the polar angle, the radial, tangential and vertical ones of
+    the cylinder at the midplane) and of the isotropic ones (see traits).
+    The traits are on radial nodes (see NodalTraits), radii on the
+    midplane, by default 0 and the rmax of the spheroid, evaluated at their
+    subnodes, whose parameters are written to a group of the buffer for
+    each kind. Its stars take neither the mass of their galaxy nor its
+    gravity.
 
     Parameters
     ----------
@@ -207,8 +208,7 @@ class TraitsMotion(SpheroidMotion):
         The rmax of the spheroid (arcsec, see Spheroid).
     rnodes : Nodes, optional
         The radii of the nodes of the spheroid (arcsec, from 0 to rmax at
-        least, which it checks; see Spheroid), of R; by default 0 and
-        rmax.
+        least, which it checks; see Spheroid); by default 0 and rmax.
     rstep : float, optional
         The width of the rings the traits are evaluated on (see
         _nodal.parse_component_rnode_args).
@@ -235,12 +235,13 @@ class TraitsMotion(SpheroidMotion):
             rstep: RStep | None = None,
             interp: Interp = 'linear'
     ):
+        # (the dispersion traits are on spheres: their height traits are
+        # those of the factor one, which the kernels take at the midplane)
         traits_: dict[str, Sequence[Trait]] = dict(
             vpt=kinematics.vptraits(), dpt=kinematics.dptraits(),
             vht=with_default_height_traits(
                 kinematics.vhtraits(), traits.VHTraitOne),
-            dht=with_default_height_traits(
-                kinematics.dhtraits(), traits.DHTraitOne))
+            dht=with_default_height_traits(None, traits.DHTraitOne))
         SPHEROID_TRAITS.check(traits_)
         nodes = parse_component_rnode_args(
             Nodes((0.0, rmax)) if rnodes is None else rnodes, rstep, interp)

@@ -2593,3 +2593,28 @@ def test_the_bands_that_gbkfit_knew_are_declared():
     assert config['bands'] == {
         'mine': '5000 Angstrom', 'sdss_r': '6166 Angstrom',
         'twomass_ks': '2.159 um'}
+
+
+def test_the_dispersion_of_a_spheroid_of_traits_is_on_spheres():
+    # Version 25: a spheroid of traits takes no dispersion height traits
+    # (its dispersion is on spheres): removed, by hand unless of the factor
+    # one; the others say that its dispersion is on spheres
+    traits = dict(
+        vptraits=dict(type='uniform', direction='tan'),
+        dptraits=dict(type='uniform'))
+    config = dict(galaxies=[dict(components=[
+        dict(type='spheroid', name='a', **traits),
+        dict(type='spheroid', name='b', **traits,
+             dhtraits=dict(type='one')),
+        dict(type='spheroid', name='c', **traits,
+             dhtraits=[dict(type='exponential')]),
+        dict(type='thick_disk', name='d', **traits,
+             dhtraits=dict(type='exponential'))])])
+    changes = rewritten(config, 24, 25)
+    a, b, c, d = config['galaxies'][0]['components']
+    assert 'dhtraits' not in b and 'dhtraits' not in c
+    assert d['dhtraits'] == dict(type='exponential')
+    [by_hand] = [x for x in changes if x.message.startswith('by hand')]
+    assert by_hand.path == ['galaxies', 0, 'components', 2, 'dhtraits']
+    assert sum(x.path[-1] == 'dptraits' and 'on spheres' in x.message
+               for x in changes) == 3

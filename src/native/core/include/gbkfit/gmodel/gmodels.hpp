@@ -632,6 +632,29 @@ gmodel_ellipsoid_dispersion(T srad, T stan, T sver, T theta, T incl)
     return std::sqrt(rad * rad + tan * tan + ver * ver);
 }
 
+// The velocity dispersion on the line of sight of a velocity ellipsoid
+// aligned with spheres, of the dispersions srad, stan and spol along the
+// spherical radius, the azimuth and the polar angle of a spheroid, at the
+// azimuth theta and the polar angle of sine sin_p and cosine cos_p (from
+// its axis), seen at the inclination incl (radians): the line of sight is
+// (0, sin(incl), cos(incl)) in its frame, so that it is sin_p sin(theta)
+// sin(incl) + cos_p cos(incl) along the radius, cos(theta) sin(incl)
+// along the azimuth and cos_p sin(theta) sin(incl) - sin_p cos(incl)
+// along the polar angle (on the midplane, sin_p = 1, those of the
+// cylinder, see gmodel_ellipsoid_dispersion)
+template<typename T> constexpr T
+gmodel_spherical_ellipsoid_dispersion(
+        T srad, T stan, T spol, T theta, T sin_p, T cos_p, T incl)
+{
+    const T sin_incl = std::sin(incl);
+    const T cos_incl = std::cos(incl);
+    const T sin_theta = std::sin(theta);
+    const T rad = srad * (sin_p * sin_theta * sin_incl + cos_p * cos_incl);
+    const T tan = stan * std::cos(theta) * sin_incl;
+    const T pol = spol * (cos_p * sin_theta * sin_incl - sin_p * cos_incl);
+    return std::sqrt(rad * rad + tan * tan + pol * pol);
+}
+
 // Whether a disk takes the kernels of the full kinematics (their template
 // parameter FullKinematics), which alone have the code of its rarer terms,
 // so that the other kernels have none of its registers and local memory
@@ -1899,8 +1922,11 @@ gmodel_spheroid_jeans_kinematics(
 // of a spheroid at the point (x, y, z) of its frame, at the distance R
 // from its axis and the azimuth theta, seen at the inclination incl
 // (radians), of its traits (see SpheroidArgs::vpt; beyond its nodes,
-// those of its last node, see nodewise); and the mean velocity as a
-// vector of its frame, if wanted (vector)
+// those of its last node, see nodewise): its velocity traits of R and
+// theta, times their height traits of |z| (cylinders), and its dispersion
+// traits of the spherical radius r and theta, on spheres, with their
+// velocity ellipsoid aligned with them; and the mean velocity as a vector
+// of its frame, if wanted (vector)
 template<typename T> constexpr void
 gmodel_spheroid_traits_kinematics(
         T x, T y, T z, T R, T theta, T incl, const SpheroidArgs<T>& a,
@@ -1922,23 +1948,33 @@ gmodel_spheroid_traits_kinematics(
                         value, a.vpt_directions[i], R, theta, z, incl);
             });
 
-    // Dispersion traits: the sum of those along each direction
-    // (DPT_DIRECTION_*), positive, and the velocity ellipsoid of the sums
-    // on the line of sight
+    // Dispersion traits, on spheres (of the radius r at the azimuth theta,
+    // their height traits those of the factor one, at the midplane): the
+    // sum of those along each direction (DPT_DIRECTION_*: along r, theta
+    // and the polar angle, which are those of the cylinder at the
+    // midplane), positive, and the velocity ellipsoid of the sums on the
+    // line of sight
+    const T r = std::sqrt(R * R + z * z);
+    const int rsidx = ring_index(r, a.nrnodes, a.rnodes);
     T sums[4] = {0, 0, 0, 0};
     gmodel_traits_each<dp_trait<T>, dh_trait<T>>(
             [&](int i, T value) {
                 sums[a.dpt_directions ? a.dpt_directions[i]
                                       : DPT_DIRECTION_ISO] += value;
             },
-            a.dpt, a.dht, rnidx, a.rnodes, a.nrnodes,
-            x, y, R, theta, z, Unprojected{});
+            a.dpt, a.dht, rsidx, a.rnodes, a.nrnodes,
+            r * std::cos(theta), r * std::sin(theta), r, theta, T{0},
+            Unprojected{});
     const T iso = sums[DPT_DIRECTION_ISO];
+    // (the polar angle from the axis; at the centre, as at the midplane)
+    const T sin_p = r > 0 ? R / r : T{1};
+    const T cos_p = r > 0 ? z / r : T{0};
     dispersion = a.dpt_directions
-            ? gmodel_ellipsoid_dispersion(
+            ? gmodel_spherical_ellipsoid_dispersion(
                     std::abs(iso + sums[DPT_DIRECTION_RAD]),
                     std::abs(iso + sums[DPT_DIRECTION_TAN]),
-                    std::abs(iso + sums[DPT_DIRECTION_VER]), theta, incl)
+                    std::abs(iso + sums[DPT_DIRECTION_VER]), theta, sin_p,
+                    cos_p, incl)
             : std::abs(iso);
 }
 

@@ -990,9 +990,11 @@ def spheroid_frame(grid_data, xpos, ypos, posa, incl):
 
 def test_the_stars_move_as_their_traits(driver, evaluate_cases):
     # At each voxel, vsys plus the rotation on the line of sight, 100
-    # exp(-|z| / 4) cos(theta) sin(incl), and the dispersion of the
-    # velocity ellipsoid on it; but in the voxels near the centre, which
-    # hold the moments of their parts (within 3 voxel diagonals)
+    # exp(-|z| / 4) cos(theta) sin(incl) (on cylinders), and the dispersion
+    # of the velocity ellipsoid aligned with spheres on it: the line of
+    # sight (0, sin(incl), cos(incl)) along the spherical radius, the
+    # azimuth and the polar angle p; but in the voxels near the centre,
+    # which hold the moments of their parts (within 3 voxel diagonals)
     case = stars_cube(driver, TRAITS_SPHEROID)
     case['galaxy'] = dict(components=[case['galaxy']['components'][0]])
     _, extra = evaluate_cases([case], TRAITS_PROPERTIES)
@@ -1003,14 +1005,42 @@ def test_the_stars_move_as_their_traits(driver, evaluate_cases):
     incl = np.radians(GEOMETRY['incl'])
     velocity = 20 + 100 * np.exp(-np.abs(z) / 4) * np.cos(theta) \
         * np.sin(incl)
+    r = np.sqrt(x ** 2 + y ** 2 + z ** 2)
+    sin_p, cos_p = np.hypot(x, y) / r, z / r
+    along_r = sin_p * np.sin(theta) * np.sin(incl) + cos_p * np.cos(incl)
+    along_p = cos_p * np.sin(theta) * np.sin(incl) - sin_p * np.cos(incl)
     dispersion = np.sqrt(
-        (30 * np.sin(theta) * np.sin(incl)) ** 2
-        + (50 * np.cos(theta) * np.sin(incl)) ** 2
-        + (70 * np.cos(incl)) ** 2)
-    on = np.isfinite(vdata.data) & (np.sqrt(x ** 2 + y ** 2 + z ** 2) > 9)
+        (30 * along_r) ** 2 + (50 * np.cos(theta) * np.sin(incl)) ** 2
+        + (70 * along_p) ** 2)
+    on = np.isfinite(vdata.data) & (r > 9)
     assert on.sum() > 1000
     np.testing.assert_allclose(vdata.data[on], velocity[on], atol=1e-3)
     np.testing.assert_allclose(ddata.data[on], dispersion[on], atol=1e-3)
+
+
+def test_the_dispersion_of_a_spheroid_of_traits_is_on_spheres(
+        driver, evaluate_cases):
+    # An isotropic dispersion trait of the radius, 80 exp(-r / 6), is of
+    # the spherical radius r at each voxel (not of the distance from the
+    # axis), and a spheroid takes no height traits for it
+    spheroid = TRAITS_SPHEROID | dict(dptraits=dict(type='exponential'))
+    case = stars_cube(driver, spheroid)
+    case['galaxy'] = dict(components=[case['galaxy']['components'][0]])
+    properties = {
+        name: value for name, value in TRAITS_PROPERTIES.items()
+        if not name.startswith('stars_dpt')} | dict(
+        stars_dpt_a=80, stars_dpt_s=6)
+    _, extra = evaluate_cases([case], properties)
+    ddata = extra.get('ddata', component='stars')
+    x, y, z = spheroid_frame(ddata, **GEOMETRY)
+    r = np.sqrt(x ** 2 + y ** 2 + z ** 2)
+    on = np.isfinite(ddata.data) & (r > 9)
+    assert on.sum() > 1000
+    np.testing.assert_allclose(
+        ddata.data[on], 80 * np.exp(-r[on] / 6), rtol=1e-4)
+    with pytest.raises((ConfigError, ValueError), match='dhtraits'):
+        component_parser.load(
+            spheroid | dict(dhtraits=dict(type='exponential')))
 
 
 def test_a_spheroid_of_traits_round_trips():

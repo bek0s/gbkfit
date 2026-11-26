@@ -763,11 +763,12 @@ class Spheroid(Component, abc.ABC):
 
     The stars of a spheroid of traits or of the Jeans equations move, at
     each point, with a Gaussian distribution of velocities, of a mean and
-    a dispersion on the line of sight, in the frame of a thick disk whose
-    spin axis is the axis of the spheroid: the systemic velocity vsys and
-    a rotation around the axis, and the velocity ellipsoid of the
-    dispersions along the radial, tangential and vertical directions of
-    the cylinder. The mean and the dispersion of the velocities of a line
+    a dispersion on the line of sight: the systemic velocity vsys and a
+    rotation around its axis, and a velocity ellipsoid, aligned with
+    spheres (of traits; see TraitSpheroid) or with cylinders (of the
+    Jeans equations), its radial, tangential and vertical dispersions
+    those of the cylinder at the midplane. The mean and the dispersion of
+    the velocities of a line
     of sight (or of a bin) are then those of its stars, but not the shape
     of their distribution, which a Gaussian at each point does not give:
     its h3, h4 and the sigma of a Gauss-Hermite series fitted to it (e.g.
@@ -1094,13 +1095,15 @@ class Spheroid(Component, abc.ABC):
 class TraitSpheroid(Spheroid):
     """
     A spheroid whose stars move as traits give, or do not move (without
-    traits; e.g. a bulge seen only by images). Its traits are those of a
-    thick disk whose spin axis is the axis of the spheroid (see
-    TraitsMotion), on radial nodes of the distance from the axis. Its
-    stars take neither the mass of their galaxy nor its gravity. See
-    Spheroid for the options it shares. It can be dust instead of light
-    (opacity): its density is then the optical depth of the dust at V
-    (see DustOpacity; e.g. a dusty halo).
+    traits; e.g. a bulge seen only by images; see TraitsMotion): they
+    rotate around its axis, as velocity traits of the distance from the
+    axis give, times height traits (cylinders, as the rotation of a boxy
+    bulge), with a velocity ellipsoid aligned with spheres, as dispersion
+    traits of the spherical radius give. Its traits take its nodes, radii
+    on its midplane. Its stars take neither the mass of their galaxy nor
+    its gravity. See Spheroid for the options it shares. It can be dust
+    instead of light (opacity): its density is then the optical depth of
+    the dust at V (see DustOpacity; e.g. a dusty halo).
 
     Parameters
     ----------
@@ -1112,14 +1115,18 @@ class TraitSpheroid(Spheroid):
         The velocity polar traits (parameters 'vpt_*'), around the axis
         ('tan'). A spheroid with vptraits and dptraits moves.
     dptraits : DPTrait or Sequence of DPTrait, optional
-        The velocity dispersion polar traits (parameters 'dpt_*'),
-        isotropic or each along a direction of the cylinder.
-    vhtraits, dhtraits : optional
-        The velocity and dispersion height traits, one for each polar
-        trait (of the factor one where none are given).
+        The velocity dispersion polar traits (parameters 'dpt_*'), of the
+        spherical radius and the azimuth: isotropic, or each along a
+        direction of the sphere ('rad' along the radius, 'tan' along the
+        azimuth, 'ver' along the polar angle: the directions of the
+        cylinder at the midplane).
+    vhtraits : optional
+        The velocity height traits, one for each velocity polar trait (of
+        the factor one where none are given).
     rnodes, interp :
-        As those of Spheroid: its traits take its nodes along the distance
-        from the axis.
+        As those of Spheroid: its velocity traits take its nodes along the
+        distance from the axis, its dispersion traits along the spherical
+        radius.
     rstep : float, optional
         The width of the rings its traits are evaluated on, at most half
         the smallest separation of its radii; by default that, or 1 if
@@ -1138,9 +1145,8 @@ class TraitSpheroid(Spheroid):
 
     parts = (
         ComponentPart('profile'), ComponentPart('shape'),
-        ComponentPart('vptraits', 'vhtraits'),
-        ComponentPart('dptraits', 'dhtraits'), ComponentPart('light'),
-        ComponentPart('opacity'))
+        ComponentPart('vptraits', 'vhtraits'), ComponentPart('dptraits'),
+        ComponentPart('light'), ComponentPart('opacity'))
 
     @staticmethod
     def type() -> str:
@@ -1160,8 +1166,6 @@ class TraitSpheroid(Spheroid):
             dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
             vhtraits:
             traits.VHTrait | Sequence[traits.VHTrait | None] | None = None,
-            dhtraits:
-            traits.DHTrait | Sequence[traits.DHTrait | None] | None = None,
             rnodes: Nodes | RNodes | None = None,
             rstep: RStep | None = None,
             interp: Interp = 'linear',
@@ -1171,7 +1175,7 @@ class TraitSpheroid(Spheroid):
         check_options(TraitSpheroid.__init__, locals())
         if opacity is not None and not isinstance(opacity, DustOpacity):
             raise ValueError("the opacity of a spheroid is dust (type: dust)")
-        kinematics = kinematic_traits(vptraits, dptraits, vhtraits, dhtraits)
+        kinematics = kinematic_traits(vptraits, dptraits, vhtraits, None)
         # (the nodes in the form they were given in, for its configuration)
         nodes = None if rnodes is None else as_nodes(rnodes)
         motion = None
