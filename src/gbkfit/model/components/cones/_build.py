@@ -12,6 +12,7 @@ from gbkfit.grid import Grid
 from gbkfit.utils import iterutils
 from .. import traits
 from .._common import dump_name
+from .._line_opacity import line_opacity_traits
 from .._native import NativeComponentPlan, light_setup
 from .._nodal import (
     MAX_TRAITS, TraitTable, parse_component_rnode_args,
@@ -21,8 +22,7 @@ from .._units import DataUnit
 from ..base import Component
 from ..nodes import Nodes
 from ..parts import KinematicTraits
-from ..roles import (
-    DustOpacity, Light, Opacity, light_parser, opacity_parser)
+from ..roles import Light, Opacity, light_parser, opacity_parser
 from ..tracers import View
 from . import _nodal
 
@@ -129,8 +129,6 @@ def make_cone(
         raise ValueError(
             "a cone that emits lines needs kinematics: give it vptraits and "
             "dptraits")
-    if opacity is not None and not isinstance(opacity, DustOpacity):
-        raise ValueError("the opacity of a cone is dust (type: dust)")
     sptraits = iterutils.tuplify(sptraits)
     if len(sptraits) > MAX_TRAITS:
         raise ValueError(
@@ -145,10 +143,19 @@ def make_cone(
             dht=with_default_height_traits(
                 kinematics.dhtraits(), traits.DHTraitOne))
     CONE_TRAITS.check(traits_)
+    # (its line opacity, if any: its coefficient traits, of its shells)
+    opacity_traits, opacity_prefixes, opacity_lines = line_opacity_traits(
+        opacity, light)
+    if opacity_traits:
+        traits_.update(opt=opacity_traits)
     node_args = parse_component_rnode_args(rnodes, rstep, interp)
     return cone_class(
-        sides=sides, **node_args, traits_=traits_, prefixes={},
-        density_units=dict(rpt=_units.density_unit(light)))
+        sides=sides, **node_args, traits_=traits_,
+        prefixes=dict(opt=opacity_prefixes),
+        density_units=dict(
+            rpt=_units.density_unit(light),
+            opt=_units.line_opacity_unit(light)),
+        opacity_lines=opacity_lines)
 
 
 def cone_plan(
@@ -165,11 +172,12 @@ def cone_plan(
 ) -> NativeComponentPlan:
     """
     Return the plan of a cone component made of the given cone (see
-    disks._build.disk_plan for the arguments); a cone has no line
-    opacity.
+    disks._build.disk_plan for the arguments).
     """
     setup = light_setup(
-        light, view, spectral, emits, data_unit, redshift)
+        light, view, spectral, emits, data_unit, redshift,
+        cone.opacity_lines())
     return NativeComponentPlan(
-        driver, cone.plan(driver, setup.nlines, dtype), setup,
-        opacity_ratios)
+        driver,
+        cone.plan(driver, setup.nlines, dtype, setup.opacity_rows),
+        setup, opacity_ratios)

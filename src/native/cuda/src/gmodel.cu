@@ -13,19 +13,20 @@ GModelWrapper<T>::gmodel_smcone_evaluate(
     // (see gmodel_smdisk_evaluate)
     const long long n = 1LL * g.spat_size[0] * g.spat_size[1]
             * g.spat_size[2];
-    // (the kernels of the fields, of cones dimmed by opacity, and of the
-    // others)
+    // (the kernels of the fields with line opacity and without, of cones
+    // dimmed by opacity, and of the others)
     namespace k = kernels;
     launch("gmodel_smcone_evaluate", n,
-            f.fields ? k::gmodel_smcone_evaluate<T, 0, 1>
-            : g.opacity ? k::gmodel_smcone_evaluate<T, 1, 0>
-            : k::gmodel_smcone_evaluate<T, 0, 0>,
+            f.fields && a.opt.uids ? k::gmodel_smcone_evaluate<T, 0, 1, 1>
+            : f.fields ? k::gmodel_smcone_evaluate<T, 0, 1, 0>
+            : g.opacity ? k::gmodel_smcone_evaluate<T, 1, 0, 0>
+            : k::gmodel_smcone_evaluate<T, 0, 0, 0>,
             a, g, f);
 }
 
-// (the kernel of the projection, and on voxels, the kernels of the fields,
-// of spheroids dimmed by opacity, and of the others; each of a density of
-// pieces or not)
+// (the kernel of the projection, and on voxels, the kernels of the fields
+// with line opacity and without, of spheroids dimmed by opacity, and of
+// the others; each of a density of pieces or not)
 template<typename T, bool HasPieces> static void
 launch_spheroid(
         const SpheroidArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
@@ -41,9 +42,11 @@ launch_spheroid(
     const long long n = 1LL * g.spat_size[0] * g.spat_size[1]
             * g.spat_size[2];
     launch("gmodel_smspheroid_evaluate", n,
-            f.fields ? k::gmodel_smspheroid_evaluate<T, 0, 1, HasPieces>
-            : g.opacity ? k::gmodel_smspheroid_evaluate<T, 1, 0, HasPieces>
-            : k::gmodel_smspheroid_evaluate<T, 0, 0, HasPieces>,
+            f.fields && a.opt.uids
+            ? k::gmodel_smspheroid_evaluate<T, 0, 1, 1, HasPieces>
+            : f.fields ? k::gmodel_smspheroid_evaluate<T, 0, 1, 0, HasPieces>
+            : g.opacity ? k::gmodel_smspheroid_evaluate<T, 1, 0, 0, HasPieces>
+            : k::gmodel_smspheroid_evaluate<T, 0, 0, 0, HasPieces>,
             a, g, f);
 }
 

@@ -224,7 +224,7 @@ def mass_ratio_unit(light: 'Light | None') -> u.UnitBase | None:
 def line_opacity_unit(light: 'Light | None') -> u.UnitBase | None:
     """
     Return the unit of the coefficients of the line opacity of a component
-    of the given light (1/S, see disks.LineOpacity and OpacityScales),
+    of the given light (1/S, see LineOpacity and OpacityScales),
     if known: 1/K with a unit of its light (S in K); none without one
     (S in the units of the data).
     """

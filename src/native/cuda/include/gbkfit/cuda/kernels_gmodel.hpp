@@ -70,7 +70,7 @@ gmodel_smdisk_evaluate(
             FullKinematics>(x, y, z, a, g, f);
 }
 
-template<typename T, bool HasOpacity, bool HasFields>
+template<typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity>
 __global__ void
 gmodel_smcone_evaluate(
         GBKFIT_GRID_CONSTANT const ConeArgs<T> a,
@@ -89,11 +89,14 @@ gmodel_smcone_evaluate(
     const int y = tid / g.spat_size[0] % g.spat_size[1];
     const int z = tid / (1LL * g.spat_size[0] * g.spat_size[1]);
 
-    gbkfit::gmodel_smcone_evaluate_voxel<atomic_add<T>, HasOpacity, HasFields>(
+    gbkfit::gmodel_smcone_evaluate_voxel<
+            atomic_add<T>, HasOpacity, HasFields, HasLineOpacity>(
             x, y, z, a, g, f);
 }
 
-template<typename T, bool HasOpacity, bool HasFields, bool HasPieces>
+template<
+        typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity,
+        bool HasPieces>
 __global__ void
 gmodel_smspheroid_evaluate(
         GBKFIT_GRID_CONSTANT const SpheroidArgs<T> a,
@@ -113,7 +116,7 @@ gmodel_smspheroid_evaluate(
     const int z = tid / (1LL * g.spat_size[0] * g.spat_size[1]);
 
     gbkfit::gmodel_smspheroid_evaluate_voxel<
-            atomic_add<T>, HasOpacity, HasFields, HasPieces>(
+            atomic_add<T>, HasOpacity, HasFields, HasLineOpacity, HasPieces>(
             x, y, z, a, g, f);
 }
 

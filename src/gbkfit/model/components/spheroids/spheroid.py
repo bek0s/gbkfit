@@ -35,19 +35,19 @@ from ...mass.shapes import (
 from .. import traits
 from .._common import Interp, RNodes, RStep, dump_name
 from .._needs import Need
+from .._line_opacity import line_opacity_traits
 from .._native import (
     NativeComponentPlan, NativePlan, ParamBuffer, light_setup,
     evaluate_native, light_pdescs)
-from .._nodal import evaluate_native_traits
-from .._units import density_unit, mass_per_unit
+from .._nodal import NodalTraits, evaluate_native_traits, native_traits
+from .._units import density_unit, line_opacity_unit, mass_per_unit
 from ..base import (
     Component, ComponentLinks, ComponentPart, ComponentState, FieldsLayout,
     FrameParams, NativeGrid, SceneTarget)
 from ...geometries import geometry_pdesc
 from ..nodes import Nodes, as_nodes
 from ..parts import kinematic_traits
-from ..roles import (
-    DustOpacity, Light, Opacity, light_parser, opacity_parser)
+from ..roles import Light, Opacity, light_parser, opacity_parser
 from ..tracers import View
 from ._anisotropy import (
     AnisotropyFormula, JeansAnisotropy, jeans_anisotropy_parser)
@@ -880,7 +880,7 @@ class Spheroid(Component, abc.ABC):
             shape: SpheroidShape | None,
             motion: SpheroidMotion | None,
             name: str | None,
-            opacity: DustOpacity | None = None,
+            opacity: Opacity | None = None,
             rnodes: Nodes | None = None,
             interp: Interp = 'linear'
     ):
@@ -888,7 +888,8 @@ class Spheroid(Component, abc.ABC):
         motion is how its stars move, if they do, of its rmax: that of its
         type, which the constructor of the subclass makes, once it has
         checked the options (rmax among them; with its nodes, for its
-        traits); opacity its dust, if it is dust (see TraitSpheroid).
+        traits); opacity its dust or its line opacity, if any (see
+        TraitSpheroid).
         """
         if light is not None and light.needs_velocities():
             if motion is None:
@@ -963,6 +964,21 @@ class Spheroid(Component, abc.ABC):
     def motion(self) -> SpheroidMotion | None:
         """Return how its stars move (its kinematics), if they do."""
         return self._motion
+
+    def opacity_traits(self) -> NodalTraits | None:
+        """
+        Return the coefficient traits of its line opacity, on its nodes
+        (kind 'opt', see LineOpacity), if it has line opacity; none by
+        default.
+        """
+        return None
+
+    def opacity_lines(self) -> tuple[int, ...]:
+        """
+        Return the line of each trait of its line opacity (see
+        opacity_traits): its index among the lines of its light.
+        """
+        return ()
 
     def rmax(self) -> float:
         """Return the radius (arcsec) beyond which it has no light."""
@@ -1098,9 +1114,11 @@ class Spheroid(Component, abc.ABC):
         driver, spectral, dtype = target.driver, target.spectral, target.dtype
         setup = light_setup(
             self.light(), target.view, spectral, emits,
-            target.data_unit, redshift)
+            target.data_unit, redshift, self.opacity_lines())
         return NativeComponentPlan(
-            driver, SpheroidPlan(self, driver, setup.nlines, dtype),
+            driver,
+            SpheroidPlan(
+                self, driver, setup.nlines, dtype, setup.opacity_rows),
             setup, opacity_ratios)
 
 
@@ -1115,14 +1133,18 @@ class TraitSpheroid(Spheroid):
     on its midplane. Its stars take neither the mass of their galaxy nor
     its gravity. See Spheroid for the options it shares. It can be dust
     instead of light (opacity): its density is then the optical depth of
-    the dust at V (see DustOpacity; e.g. a dusty halo).
+    the dust at V (see DustOpacity; e.g. a dusty halo); or a spheroid of
+    gas that absorbs its own lines (LineOpacity; e.g. a halo of HI).
 
     Parameters
     ----------
     profile, rmax, light, shape, name :
         As those of Spheroid; light is optional, for dust.
-    opacity : DustOpacity, optional
-        Its dust, if it is dust (without light).
+    opacity : Opacity, optional
+        Its dust, if it is dust (without light), or the opacity of its own
+        lines (LineOpacity, with a light of lines: self-absorption), of
+        coefficient traits of the spherical radius and the azimuth on its
+        nodes (spheres, as its dispersion traits).
     vptraits : VPTrait or Sequence of VPTrait, optional
         The velocity polar traits (parameters 'vpt_*'), around the axis
         ('tan'). A spheroid with vptraits and dptraits moves.
@@ -1185,8 +1207,6 @@ class TraitSpheroid(Spheroid):
             name: str | None = None
     ):
         check_options(TraitSpheroid.__init__, locals())
-        if opacity is not None and not isinstance(opacity, DustOpacity):
-            raise ValueError("the opacity of a spheroid is dust (type: dust)")
         kinematics = kinematic_traits(vptraits, dptraits, vhtraits, None)
         # (the nodes in the form they were given in, for its configuration)
         nodes = None if rnodes is None else as_nodes(rnodes)
@@ -1204,6 +1224,21 @@ class TraitSpheroid(Spheroid):
         self._kinematics = kinematics
         self._traits_motion = motion
         self._rstep = rstep
+        # Its line opacity, if any: the coefficient traits of each line, on
+        # the nodes of its traits (it emits lines, so it moves)
+        opacity_traits, prefixes, lines = line_opacity_traits(opacity, light)
+        self._opacity_traits = None
+        self._opacity_lines = lines
+        if opacity_traits:
+            self._opacity_traits = motion.other_traits(
+                'opt', opacity_traits, prefixes, line_opacity_unit(light))
+            self._pdescs = self._pdescs | self._opacity_traits.pdescs()
+
+    def opacity_traits(self) -> NodalTraits | None:
+        return self._opacity_traits
+
+    def opacity_lines(self) -> tuple[int, ...]:
+        return self._opacity_lines
 
     def _motion_options(self) -> dict[str, Any]:
         if self._kinematics is None:
@@ -1218,6 +1253,8 @@ class TraitSpheroid(Spheroid):
         owners = super().param_owners()
         if self._traits_motion is not None:
             owners.update(self._traits_motion.trait_owners())
+        if self._opacity_traits is not None:
+            owners.update(self._opacity_traits.owners())
         return owners
 
     def profile_families(self) -> dict[str, tuple[float, float]]:
@@ -1414,16 +1451,19 @@ class SpheroidPlan(NativePlan):
 
     def __init__(
             self, spheroid: Spheroid, driver: Driver, nlines: int,
-            dtype: np.dtype
+            dtype: np.dtype, opacity_rows: Sequence[int] | None = None
     ):
         """
         nlines is the number of the lines it adds to spectral cubes (0
-        without them; see the native GridArgs::lines).
+        without them; see the native GridArgs::lines), and opacity_rows
+        the row of the line of each trait of its line opacity, if any,
+        among them (-1 for a line it does not evaluate; see LightSetup).
         """
         # The groups of the buffer: those of the density, those of the
-        # motion, if any, and the lines
+        # motion, if any, those of its line opacity, if any, and the lines
         profile = spheroid.profile()
         motion = spheroid.motion()
+        opacity = spheroid.opacity_traits()
         density = dict.fromkeys(GEOMETRY_PDESCS, 1) \
             | dict(terms=3 * profile.nterms(), function=2)
         if ntable := profile.ntable():
@@ -1431,13 +1471,23 @@ class SpheroidPlan(NativePlan):
         if npieces := profile.npieces():
             density |= dict(pieces=6 * npieces)
         sizes = density | (motion.sizes() if motion is not None else {}) \
+            | (opacity.sizes() if opacity is not None else {}) \
             | dict(lines=3 * nlines)
         buffer = ParamBuffer(driver, dtype, sizes)
+        line_opacity = {}
+        if opacity is not None:
+            if opacity_rows is None:
+                opacity_rows = [-1] * len(opacity.traits('opt'))
+            line_opacity = native_traits(driver, dtype, opacity, buffer) \
+                | dict(opt_rows=driver.mem_copy_h2d(
+                    np.array(opacity_rows, np.int32)))
         self._native_spheroid = driver.native_class('Spheroid', dtype)(
             **{name: buffer.device(name) for name in density},
             rmax=spheroid.rmax(),
             **(motion.native(driver, dtype, buffer)
-               if motion is not None else {}))
+               if motion is not None else {}),
+            **line_opacity)
+        self._nlines = nlines
         self._lines_h = buffer.host('lines').reshape(nlines, 3)
         self._lines_d = buffer.device('lines').reshape(nlines, 3) \
             if nlines else None
@@ -1472,8 +1522,11 @@ class SpheroidPlan(NativePlan):
             velocity=moves, dispersion=moves)
 
     def fields_layout(self) -> FieldsLayout:
-        # (a spheroid fills the voxels with j, v and s)
-        return FieldsLayout(layer=False, nslots=3)
+        # (a spheroid fills the voxels with j, v, s and its line opacity: a
+        # field of each line it evaluates)
+        nk = self._nlines if self._spheroid.opacity_traits() is not None \
+            else 0
+        return FieldsLayout(layer=False, nslots=3 + nk, line_opacity=nk > 0)
 
     def _write_params(
             self,
@@ -1510,6 +1563,8 @@ class SpheroidPlan(NativePlan):
             self._lines_h[:] = lines
         if (motion := spheroid.motion()) is not None:
             motion.write(buffer, params, state)
+        if (opacity := spheroid.opacity_traits()) is not None:
+            opacity.fill(buffer, dict(params))
         buffer.copy_to_device()
 
 

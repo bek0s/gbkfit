@@ -39,6 +39,13 @@ struct ConeArgs
     // (VPT_DIRECTION_TAN or VPT_DIRECTION_OUT, see vp_cone_project).
     TraitSet<T> rpt, rht, vpt, vht, dpt, dht, spt;
     const int* vpt_directions = nullptr;
+
+    // The polar traits of the coefficients of its line opacity (of its
+    // shells, as the density traits), and the line of each: its row in
+    // GridArgs::lines, or -1 if the line is not evaluated (see
+    // DiskArgs::opt)
+    TraitSet<T> opt;
+    const int* opt_rows = nullptr;
 };
 
 } // namespace gbkfit

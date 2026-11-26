@@ -165,6 +165,21 @@ OUTFLOW = dict(
     dptraits=dict(type='uniform'),
     light=LINES)
 
+# A cone and a spheroid of gas, which can absorb their own lines too, and
+# their parameters
+GAS_CONE = OUTFLOW | dict(name='gas')
+GAS_SPHEROID = dict(
+    type='spheroid', name='gas', rmax=8, light=LINES,
+    profile=dict(type='sersic'), shape=dict(type='flattened'),
+    vptraits=dict(type='uniform', direction='tan'),
+    dptraits=dict(type='uniform'))
+CONE_PARAMS = dict(
+    vsys=0, xpos=0.5, ypos=-1, posa=30, incl=60, wall=30, rpt_a=1,
+    rht_s=0.4, vpt_vo=200, dpt_a=40)
+SPHEROID_PARAMS = dict(
+    vsys=0, xpos=0.5, ypos=-1, posa=30, incl=60, ie=1, re=3, n=1.5, q=0.6,
+    vpt_vt=150, dpt_a=40)
+
 PROPERTIES = dict(
     gas_vsys=0, gas_xpos=0.5, gas_ypos=-1, gas_posa=30, gas_incl=60,
     gas_rpt_a=1, gas_rpt_s=3, gas_rht_s=1, gas_vpt_rt=2, gas_vpt_vt=150,
@@ -316,27 +331,67 @@ def transfer_cube(evaluate_cases, driver, components, properties):
     return data[0]['spectra'].data
 
 
-@pytest.mark.parametrize('disk_type', ['smooth', 'clouds'])
+@pytest.mark.parametrize('kind', ['smooth', 'clouds', 'cone', 'spheroid'])
 def test_line_opacity_saturates_at_the_source_function(
-        driver, evaluate_cases, force_evaluation, disk_type):
+        driver, evaluate_cases, force_evaluation, kind):
     # Each voxel's optical depth at each channel is its light there over S
     # (a uniform coefficient 1/S), so the light of each channel is S (1 -
-    # exp(-I / S)), I that without line opacity, whatever the geometry.
-    # (I by radiative transfer too, where the clouds of a voxel are one
-    # line, as they are with line opacity; a depth axis keeps their lines)
+    # exp(-I / S)), I that without line opacity, whatever the geometry:
+    # of a thick disk, smooth or of clouds, a cone or a spheroid. (I by
+    # radiative transfer too, where the clouds of a voxel are one line, as
+    # they are with line opacity; a depth axis keeps their lines)
     force_evaluation('transfer')
-    gas = GAS | (
-        dict(clouds=dict(cflux=1e-3)) if disk_type == 'clouds' else {})
-    thin = transfer_cube(evaluate_cases, driver, [gas], PROPERTIES)
+    gas, properties = dict(
+        smooth=(GAS, PROPERTIES),
+        clouds=(GAS | dict(clouds=dict(cflux=1e-3)), PROPERTIES),
+        cone=(GAS_CONE, _prefixed(CONE_PARAMS)),
+        spheroid=(GAS_SPHEROID, _prefixed(SPHEROID_PARAMS)))[kind]
+    thin = transfer_cube(evaluate_cases, driver, [gas], properties)
     source = thin.max() / 3
     for coefficient, expected in (
             (0, thin), (1 / source, source * -np.expm1(-thin / source))):
         cube = transfer_cube(
             evaluate_cases, driver,
             [line_opacity(gas, dict(type='uniform'))],
-            PROPERTIES | dict(gas_op_a=coefficient))
+            properties | dict(gas_op_a=coefficient))
         assert_same_model(cube, expected)
     assert cube.sum() < 0.8 * thin.sum()
+
+
+def _prefixed(params):
+    """The parameters of the component 'gas', by their names in a galaxy."""
+    return {f'gas_{name}': value for name, value in params.items()}
+
+
+@pytest.mark.parametrize('component, params', [
+    (GAS_CONE, CONE_PARAMS), (GAS_SPHEROID, SPHEROID_PARAMS)],
+    ids=['cone', 'spheroid'])
+def test_the_fields_of_line_opacity_are_the_light_times_the_coefficient(
+        driver, component, params):
+    # (one field of line opacity after j, v and s, of the one line)
+    coefficient = 0.25
+    (j, _, _, k), extra = evaluate_fields(
+        driver, line_opacity(component, dict(type='uniform')),
+        params | dict(op_a=coefficient), native_grid((24, 24, 24)))
+    assert j.max() > 0
+    np.testing.assert_allclose(k, coefficient * j, rtol=1e-6)
+
+
+@pytest.mark.parametrize('component', [GAS, GAS_CONE, GAS_SPHEROID],
+                         ids=['thick', 'cone', 'spheroid'])
+def test_an_image_of_lines_cannot_see_line_opacity(driver, component):
+    from modelutils import group_plan
+    case = dict(
+        driver=dict(type=driver.type()),
+        observation=dict(
+            type='pixel_brightness', size=[24, 24],
+            tracer=dict(type='lines')),
+        galaxy=dict(components=[
+            line_opacity(component, dict(type='uniform'))]))
+    with pytest.raises(
+            ValueError, match="an image of lines cannot see a component "
+                              "with line opacity"):
+        group_plan([case])
 
 
 @pytest.mark.parametrize('separation, dims', [(300, False), (0, True)])
@@ -400,7 +455,18 @@ def test_a_uniform_coefficient_is_not_discouraged(caplog):
      r"does not take: 'opacity'"),
     (line_opacity(
         GAS | dict(light=dict(type='continuum')), dict(type='uniform')),
-     "needs emission lines")])
+     "needs emission lines"),
+    (line_opacity(
+        GAS_CONE | dict(light=dict(type='continuum')), dict(type='uniform')),
+     "needs emission lines"),
+    (line_opacity(
+        GAS_SPHEROID | dict(light=dict(type='continuum')),
+        dict(type='uniform')),
+     "needs emission lines"),
+    (line_opacity(
+        dict(type='jeans_spheroid', name='gas', rmax=8, light=LINES,
+             profile=dict(type='sersic')), dict(type='uniform')),
+     "'opacity'")])
 def test_line_opacity_errors(driver, component, message):
     from modelutils import group_plan
     case = dict(

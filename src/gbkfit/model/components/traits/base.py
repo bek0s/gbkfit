@@ -132,6 +132,21 @@ class Amplitude:
             nnodes, title=self.title, desc=f"{self.desc} at each ring",
             **self._valid())
 
+    def as_other(self, pdesc: ParamDesc, other: 'Amplitude') -> ParamDesc:
+        """
+        Return the description of an amplitude that it made (see level,
+        central and rings) as other would make it, of its title and
+        description (e.g. of a density trait whose amplitude is the
+        coefficient of line opacity); one it did not make, as it is.
+        """
+        if pdesc.title() == self.central_title:
+            return pdesc.with_title(other.central_title, other.central_desc)
+        if pdesc.title() != self.title:
+            return pdesc
+        return pdesc.with_title(
+            other.title,
+            other.desc if pdesc.is_scalar() else f"{other.desc} at each ring")
+
     def _scalar(self, title: str, desc: str) -> ParamScalarDesc:
         return ParamScalarDesc(title=title, desc=desc, **self._valid())
 

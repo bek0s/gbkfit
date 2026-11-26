@@ -15,9 +15,10 @@ from gbkfit.params import ParamValues
 from gbkfit.utils import iterutils
 from .. import traits
 from .._common import dump_name
+from .._line_opacity import line_opacity_traits
 from .._native import LightSetup, NativeComponentPlan, light_setup
 from .._nodal import (
-    MAX_TRAITS, TraitTable, parse_component_rnode_args, trait_prefixes,
+    MAX_TRAITS, TraitTable, parse_component_rnode_args,
     with_default_height_traits)
 from .. import _units
 from .._units import DataUnit
@@ -28,7 +29,6 @@ from ..tracers import View
 from . import _nodal
 from .clouds import CloudDisk, Clouds
 from .smooth import SmoothDisk
-from .opacity import LineOpacity
 from ..parts import KinematicTraits
 
 
@@ -200,74 +200,6 @@ def _check_waves(traits_: dict[str, tuple[traits.Trait, ...]]) -> None:
         raise ValueError(
             "the traits 'spiral' are a density wave in the rotation of "
             "their disk: give the disk tangential velocity traits")
-
-
-def line_opacity_traits(
-        opacity: Opacity | None,
-        light: Light | None
-) -> tuple[tuple[traits.RPTrait, ...], tuple[str, ...], tuple[int, ...]]:
-    """
-    Return the coefficient traits of the line opacity of a disk component,
-    if any (see LineOpacity), the prefix of the parameters of each (e.g.
-    'op_' for one line without a name, 'op2_halpha_' for the second trait
-    of the line halpha), and its line (its index among the lines of the
-    light).
-
-    Raises
-    ------
-    ValueError
-        If the component does not emit lines, or the coefficients do not
-        go with its lines (the traits of one line without a name, or a
-        mapping of each of its named lines to its traits), or there are
-        more traits than the kernels take.
-    """
-    if not isinstance(opacity, LineOpacity):
-        return (), (), ()
-    if light is None or not light.needs_velocities():
-        raise ValueError(
-            "line opacity is the opacity of the lines of a component: it "
-            "needs emission lines (light: {type: lines})")
-    names = light.line_names()
-    coefficients = opacity.coefficients()
-    if not names:
-        if isinstance(coefficients, dict):
-            raise ValueError(
-                "the light has one line without a name: the coefficients "
-                "of its line opacity are the traits of that line, not a "
-                "mapping of lines")
-        lines = [('', coefficients)]
-    else:
-        if not isinstance(coefficients, dict):
-            raise ValueError(
-                f"the light has the lines {list(names)}: the coefficients "
-                f"of its line opacity are a mapping of each line to its "
-                f"traits")
-        if missing := [name for name in names if name not in coefficients]:
-            raise ValueError(
-                f"the line opacity needs the coefficients of every line "
-                f"(0 for a line that does not absorb); missing: {missing}")
-        if unknown := [name for name in coefficients if name not in names]:
-            raise ValueError(
-                f"the line opacity has coefficients of lines that the "
-                f"light does not have: {unknown}; its lines: "
-                f"{list(names)}")
-        lines = [(f'{name}_', coefficients[name]) for name in names]
-    result = ([], [], [])
-    for index, (suffix, line_traits) in enumerate(lines):
-        prefixes = trait_prefixes(
-            [trait.name() for trait in line_traits], 'op')
-        for trait, prefix in zip(line_traits, prefixes):
-            if not isinstance(trait, traits.RPTrait):
-                raise ValueError(
-                    f"the coefficients of line opacity are density polar "
-                    f"traits; {traits.trait_desc(trait.__class__)} is not")
-            for values, value in zip(result, (trait, prefix + suffix, index)):
-                values.append(value)
-    if len(result[0]) > MAX_TRAITS:
-        raise ValueError(
-            f"line opacity takes at most {MAX_TRAITS} coefficient "
-            f"traits; {len(result[0])} were given")
-    return tuple(result[0]), tuple(result[1]), tuple(result[2])
 
 
 def _disk_traits(

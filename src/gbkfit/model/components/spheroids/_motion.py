@@ -246,11 +246,13 @@ class TraitsMotion(SpheroidMotion):
         nodes = parse_component_rnode_args(
             Nodes((0.0, rmax)) if rnodes is None else rnodes, rstep, interp)
         radii = nodes['rnodes']
+        self._radii = radii
+        self._interp = nodes['interp']
         self._subrnodes = subring_radii(radii, nodes['rstep'])
         # (no density traits: no units of densities)
         self._traits = NodalTraits(
             TRAIT_KINDS, traits_, {}, {}, radii, self._subrnodes,
-            nodes['interp'])
+            self._interp)
 
     def pdescs(self) -> dict[str, ParamDesc]:
         return self._traits.pdescs()
@@ -279,6 +281,23 @@ class TraitsMotion(SpheroidMotion):
     def subrnodes(self) -> tuple[float, ...]:
         """Return the radii of its subnodes (arcsec, of R)."""
         return tuple(self._subrnodes)
+
+    def other_traits(
+            self,
+            kind: str,
+            traits_: Sequence[Trait],
+            prefixes: Sequence[str],
+            density_unit: Any
+    ) -> NodalTraits:
+        """
+        Return traits of another kind of its spheroid (e.g. the
+        coefficients of its line opacity, 'opt'), with the prefix of the
+        parameters of each and the unit of their density, if known, on its
+        nodes and subnodes, which the kernels share (see NodalTraits).
+        """
+        return NodalTraits(
+            (kind,), {kind: traits_}, {kind: prefixes}, {kind: density_unit},
+            self._radii, self._subrnodes, self._interp)
 
     def takes_light(self) -> bool:
         return False

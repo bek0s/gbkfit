@@ -85,8 +85,9 @@ struct DiskArrays
 
 // The arrays that describe a cone: its sides, its radial nodes (shells),
 // its geometry and its traits (with the direction of each velocity polar
-// trait; see gbkfit::ConeArgs). They are created once, and their values
-// are updated in place before each evaluation.
+// trait, and the row of the line of each trait of line opacity; see
+// gbkfit::ConeArgs). They are created once, and their values are updated
+// in place before each evaluation.
 template<typename T, typename Device>
 struct ConeArrays
 {
@@ -102,8 +103,9 @@ struct ConeArrays
     Values posa;
     Values incl;
     Values wall;
-    Traits rpt, rht, vpt, vht, dpt, dht, spt;
+    Traits rpt, rht, vpt, vht, dpt, dht, spt, opt;
     Array<Device, const int, nb::ndim<1>> vpt_directions;
+    Array<Device, const int, nb::ndim<1>> opt_rows;
 };
 
 // The arrays that describe a spheroid: its geometry, its extent, the
@@ -111,8 +113,10 @@ struct ConeArrays
 // any, and its kinematics, if any: the tables of its Jeans equations, of
 // the given shape, or its radial nodes and its traits (with the direction
 // of each velocity polar trait, and of each dispersion polar trait if any
-// is not isotropic; see gbkfit::SpheroidArgs). They are created once, and
-// their values are updated in place before each evaluation.
+// is not isotropic); and the traits of its line opacity, if any, on its
+// radial nodes, with the row of the line of each (see
+// gbkfit::SpheroidArgs). They are created once, and their values are
+// updated in place before each evaluation.
 template<typename T, typename Device>
 struct SpheroidArrays
 {
@@ -135,9 +139,10 @@ struct SpheroidArrays
     std::array<int, 2> jeans_shape;
     bool jeans_spherical;
     Values rnodes;
-    Traits vpt, vht, dpt, dht;
+    Traits vpt, vht, dpt, dht, opt;
     Array<Device, const int, nb::ndim<1>> vpt_directions;
     Array<Device, const int, nb::ndim<1>> dpt_directions;
+    Array<Device, const int, nb::ndim<1>> opt_rows;
 };
 
 // The arrays of an emitter of the march of radiative transfer (see
@@ -245,9 +250,9 @@ struct GModel
                 ordata, ordata_cmp, vdata_cmp, ddata_cmp, vdweight_cmp,
                 vvec_cmp,
                 rdata_scale, image_scale);
-        // (a cone writes three fields: j, v and s)
+        // (a cone writes three fields: j, v and s, and its line opacity)
         Kernels::gmodel_smcone_evaluate(
-                a, g, make_fields_args(true, 0, g, fields, 3));
+                a, g, make_fields_args(true, fields_lines(a, g), g, fields, 3));
     }
 
     static void
@@ -280,7 +285,8 @@ struct GModel
                 ordata, ordata_cmp, vdata_cmp, ddata_cmp, vdweight_cmp,
                 vvec_cmp,
                 rdata_scale, image_scale);
-        // (a spheroid on voxels writes three fields: j, v and s)
+        // (a spheroid on voxels writes three fields: j, v and s, and its
+        // line opacity)
         require(!projected || (spat_size[2] == 1 && spat_step[2] == 0
                                && !opacity.is_valid() && !scube.is_valid()
                                && !fields.is_valid()),
@@ -289,7 +295,8 @@ struct GModel
         require(!scube.is_valid() || gmodel_spheroid_moves(a),
                 "a spheroid in a spectral cube needs its kinematics");
         Kernels::gmodel_smspheroid_evaluate(
-                a, g, make_fields_args(!projected, 0, g, fields, 3));
+                a, g, make_fields_args(
+                        !projected, fields_lines(a, g), g, fields, 3));
     }
 
     static void
@@ -701,9 +708,10 @@ struct GModel
                         const Traits* rpt, const Traits* rht,
                         const Traits* vpt, const Traits* vht,
                         const Traits* dpt, const Traits* dht,
-                        const Traits* spt,
+                        const Traits* spt, const Traits* opt,
                         Array<Device, const int, nb::ndim<1>>
-                                vpt_directions) {
+                                vpt_directions,
+                        Array<Device, const int, nb::ndim<1>> opt_rows) {
                     auto optional = [](const Traits* traits) {
                         return traits ? std::optional(*traits) : std::nullopt;
                     };
@@ -711,7 +719,8 @@ struct GModel
                             positive, negative, rnodes, vsys, xpos, ypos,
                             posa, incl, wall, optional(rpt), optional(rht),
                             optional(vpt), optional(vht), optional(dpt),
-                            optional(dht), optional(spt), vpt_directions};
+                            optional(dht), optional(spt), optional(opt),
+                            vpt_directions, opt_rows};
                 },
                 nb::arg("positive"), nb::arg("negative"),
                 nb::arg("rnodes").noconvert(),
@@ -728,7 +737,9 @@ struct GModel
                 nb::arg("dpt").none() = nb::none(),
                 nb::arg("dht").none() = nb::none(),
                 nb::arg("spt").none() = nb::none(),
-                nb::arg("vpt_directions").noconvert().none() = nb::none());
+                nb::arg("opt").none() = nb::none(),
+                nb::arg("vpt_directions").noconvert().none() = nb::none(),
+                nb::arg("opt_rows").noconvert().none() = nb::none());
 
         nb::class_<Spheroid>(m, ("Spheroid" + suffix).c_str())
                 .def("__init__", [](
@@ -740,10 +751,12 @@ struct GModel
                         bool jeans_spherical, Values rnodes,
                         const Traits* vpt, const Traits* vht,
                         const Traits* dpt, const Traits* dht,
+                        const Traits* opt,
                         Array<Device, const int, nb::ndim<1>>
                                 vpt_directions,
                         Array<Device, const int, nb::ndim<1>>
-                                dpt_directions) {
+                                dpt_directions,
+                        Array<Device, const int, nb::ndim<1>> opt_rows) {
                     auto optional = [](const Traits* traits) {
                         return traits ? std::optional(*traits) : std::nullopt;
                     };
@@ -753,7 +766,8 @@ struct GModel
                             jeans_range, jeans_shape, jeans_spherical, rnodes,
                             optional(vpt),
                             optional(vht), optional(dpt), optional(dht),
-                            vpt_directions, dpt_directions};
+                            optional(opt), vpt_directions, dpt_directions,
+                            opt_rows};
                 },
                 nb::arg("xpos").noconvert(),
                 nb::arg("ypos").noconvert(),
@@ -775,8 +789,10 @@ struct GModel
                 nb::arg("vht").none() = nb::none(),
                 nb::arg("dpt").none() = nb::none(),
                 nb::arg("dht").none() = nb::none(),
+                nb::arg("opt").none() = nb::none(),
                 nb::arg("vpt_directions").noconvert().none() = nb::none(),
-                nb::arg("dpt_directions").noconvert().none() = nb::none());
+                nb::arg("dpt_directions").noconvert().none() = nb::none(),
+                nb::arg("opt_rows").noconvert().none() = nb::none());
 
         nb::class_<Emitter>(m, ("TransferEmitter" + suffix).c_str())
                 .def("__init__", [](
@@ -1061,12 +1077,7 @@ private:
                               && (!disk.dpt || disk.dht)),
                 "a thick disk (with density height traits) needs the height "
                 "traits of its velocity and dispersion traits");
-        a.opt = trait_set(disk.opt);
-        require(!disk.opt || (disk.opt_rows.is_valid()
-                              && disk.opt_rows.shape(0) == size_t(a.opt.n)),
-                "the traits of line opacity (opt) need the row of the line "
-                "of each (opt_rows)");
-        a.opt_rows = data(disk.opt_rows);
+        line_opacity_args(a, disk);
         require(!disk.deq.is_valid()
                 || disk.deq.shape(0) == size_t(a.nrnodes),
                 "deq needs a value for each node");
@@ -1081,13 +1092,27 @@ private:
         return a;
     }
 
-    // The number of planes of line opacity in the fields of a thick disk:
-    // one for each line with line opacity, none without (see
-    // gbkfit::gmodel_fields_lines)
-    static int
-    fields_lines(const DiskArgs<T>& a, const GridArgs<T>& g)
+    // The number of planes of line opacity in the fields of a thick disk,
+    // a cone or a spheroid: one for each line with line opacity, none
+    // without (see gbkfit::gmodel_fields_lines)
+    template<typename A> static int
+    fields_lines(const A& a, const GridArgs<T>& g)
     {
-        return a.opt.uids ? g.nlines : 0;
+        return gmodel_fields_lines(a, g);
+    }
+
+    // The traits of line opacity of a component and the row of the line
+    // of each, into its arguments (see gbkfit::DiskArgs::opt)
+    template<typename A, typename Arrays> static void
+    line_opacity_args(A& a, const Arrays& arrays)
+    {
+        a.opt = trait_set(arrays.opt);
+        require(!arrays.opt
+                || (arrays.opt_rows.is_valid()
+                    && arrays.opt_rows.shape(0) == size_t(a.opt.n)),
+                "the traits of line opacity (opt) need the row of the line "
+                "of each (opt_rows)");
+        a.opt_rows = data(arrays.opt_rows);
     }
 
     // The arguments of a cone (see gbkfit::ConeArgs)
@@ -1129,6 +1154,7 @@ private:
                 && cone.dpt.has_value() == cone.dht.has_value()
                 && a.dht.n == a.dpt.n,
                 "a cone needs a height trait for each polar trait");
+        line_opacity_args(a, cone);
         return a;
     }
 
@@ -1191,19 +1217,24 @@ private:
         a.jeans = data(spheroid.jeans);
         a.jeans_range = data(spheroid.jeans_range);
         // (traits: the velocity and dispersion traits, with their height
-        // traits, on nodes from 0 to rmax at least)
+        // traits, and those of its line opacity, on nodes from 0 to rmax at
+        // least)
         const bool traits = spheroid.vpt || spheroid.vht || spheroid.dpt
-                || spheroid.dht || spheroid.rnodes.is_valid();
+                || spheroid.dht;
         require(!traits || (spheroid.vpt && spheroid.vht && spheroid.dpt
-                            && spheroid.dht && spheroid.rnodes.is_valid()),
-                "the traits of a spheroid are its velocity and dispersion "
-                "polar and height traits, on its radial nodes");
+                            && spheroid.dht),
+                "the kinematic traits of a spheroid are its velocity and "
+                "dispersion polar and height traits");
         require(!(traits && spheroid.jeans.is_valid()),
                 "a spheroid moves by its Jeans tables or by its traits, "
                 "not both");
-        a.nrnodes = traits ? int(spheroid.rnodes.shape(0)) : 0;
+        require(spheroid.rnodes.is_valid() == (traits || spheroid.opt),
+                "the radial nodes of a spheroid go with its kinematic "
+                "traits or the traits of its line opacity");
+        a.nrnodes = spheroid.rnodes.is_valid()
+                ? int(spheroid.rnodes.shape(0)) : 0;
         a.rnodes = data(spheroid.rnodes);
-        require(!traits || a.nrnodes >= 2,
+        require(!spheroid.rnodes.is_valid() || a.nrnodes >= 2,
                 "the traits of a spheroid need at least two radial nodes");
         a.vpt = trait_set(spheroid.vpt);
         a.vpt_directions = vpt_directions(spheroid);
@@ -1218,6 +1249,7 @@ private:
         a.dht = trait_set(spheroid.dht);
         require(a.vht.n == a.vpt.n && a.dht.n == a.dpt.n,
                 "height traits must have as many traits as polar traits");
+        line_opacity_args(a, spheroid);
         a.projected = projected;
         return a;
     }

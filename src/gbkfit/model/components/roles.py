@@ -328,6 +328,6 @@ light_parser = TypedParser(Light, [
     LineLight,
     ContinuumLight], family='light')
 
-# (the disks register their line opacity, LineOpacity)
+# (the line opacity of components registers itself, see _line_opacity)
 opacity_parser = TypedParser(Opacity, [
     DustOpacity], family='opacity')

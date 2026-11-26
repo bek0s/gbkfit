@@ -281,6 +281,18 @@ class ParamDesc(TypedSerializable, abc.ABC):
         pdesc._unit = make_param_unit(unit)
         return pdesc
 
+    def with_title(self, title: str | None, desc: str | None) -> Self:
+        """
+        Return a copy of it of another title and description: for the
+        models whose parts describe parameters whose role the model knows
+        (e.g. the amplitudes of density traits that are the coefficients
+        of line opacity, not densities).
+        """
+        pdesc = copy.copy(self)
+        pdesc._title = title
+        pdesc._desc = desc
+        return pdesc
+
     def valid_range(self) -> ValidRange:
         """Return its valid range (see ParamDesc)."""
         return self._valid

@@ -287,7 +287,7 @@ function MemberField({
   return (
     <div className="schema-member">
       <div className="schema-row">
-        <span className="schema-label">type</span>
+        <span className="schema-label">Type</span>
         <Choice
           items={[
             ...(nullable ? [{ value: '', label: 'None' }] : type === undefined ? [{ value: '', label: 'Choose…' }] : []),

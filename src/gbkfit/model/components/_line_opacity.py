@@ -1,0 +1,200 @@
+"""
+The line opacity of components (LineOpacity): the opacity of a component
+at its own lines (self-absorption), of coefficients that are traits of the
+component (of a thick disk, a cone or a spheroid), and their traits as the
+component holds them (line_opacity_traits).
+"""
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from gbkfit.config import check_options
+from gbkfit.utils import iterutils
+from . import traits
+from ._nodal import MAX_TRAITS, trait_prefixes
+from .roles import Light, Opacity, opacity_parser
+from .traits import RPTrait, rpt_parser
+
+
+__all__ = [
+    'LineOpacity',
+    'line_opacity_traits'
+]
+
+
+class LineOpacity(Opacity):
+    """
+    The opacity of a component at its own lines (self-absorption, e.g. of
+    HI), of a coefficient 1/S of each line (S the source function). At
+    each of its lines, it is its light there times the coefficient, so
+    that the light j of a voxel has the optical depth j/S, with the shape
+    of its line. Seen by radiative transfer, which it makes the
+    observations that see the component use (see Scene.evaluation); the
+    component must have depth (a thick disk, a cone or a spheroid) and
+    emit lines.
+
+    With a unit of its light (see LineLight), S is the brightness
+    (radiation) temperature of the source function, J(T_ex) =
+    (h nu / k) / (exp(h nu / k T_ex) - 1), in K, whatever the unit of the
+    data, in the rest frame of the gas (nu its rest frequency): the
+    coefficients are 1/S in 1/K (and j is the light of the voxel as
+    brightness temperature as the galaxy emits it, at the frequency of
+    the line at the systemic velocity of the component; see
+    _units.OpacityScales), and the data see the light saturate at S / (1
+    + z). Without a unit, S is in the units of the model, those of the
+    data.
+
+    S is J(T_ex), not the excitation temperature T_ex: they differ where
+    h nu / k is not small next to T_ex. For HI (h nu / k = 0.068 K) J is
+    T_ex (the spin temperature) to 0.03% at 100 K; for CO 3-2 (h nu / k =
+    16.6 K), J(10 K) = 3.9 K. To fit T_ex, give it a parameter of the
+    user (pdescs) and the coefficient the expression of 1/J, e.g. for CO
+    3-2: '(np.exp(16.6 / tex) - 1) / 16.6'. (The background, e.g. the
+    CMB, is left out: the light here saturates at S, whereas the light
+    above a background of temperature T_bg would saturate at S -
+    J(T_bg).) The original GBKFIT had no line opacity: its lines are all
+    optically thin, as they are here without it.
+
+    Parameters
+    ----------
+    coefficients : RPTrait, Sequence of RPTrait, or Mapping of str to them
+        The coefficient of each line: density polar traits, which add up
+        (so it can vary in the component: in a disk, of its radius and
+        azimuth in its plane; in a cone, of the distance from its apex and
+        the azimuth; in a spheroid, of the spherical radius and the
+        azimuth). For a light of one line without a name, its traits
+        (parameters 'op_*', 'op2_*', ...); for named lines, a mapping of
+        each line to its traits (parameters 'op_{line}_*', 'op2_{line}_*',
+        ...). Every line needs one (0 for a line that does not absorb).
+
+    Raises
+    ------
+    ValueError
+        If there are no traits, or a line has none.
+    """
+
+    config_titles = dict(coefficients='Coefficients')
+    config_start = dict(coefficients=dict(type='uniform'))
+
+    @staticmethod
+    def type() -> str:
+        return 'line'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Self-absorption of its lines'
+
+    def dump(self) -> dict[str, Any]:
+        coefficients = self._coefficients
+        if isinstance(coefficients, Mapping):
+            dumped = {
+                name: rpt_parser.dump(list(traits))
+                for name, traits in coefficients.items()}
+        else:
+            dumped = rpt_parser.dump(list(coefficients))
+        return dict(type=self.type(), coefficients=dumped)
+
+    def __init__(
+            self,
+            coefficients: (
+                RPTrait | Sequence[RPTrait]
+                | Mapping[str, RPTrait | Sequence[RPTrait]])
+    ):
+        check_options(LineOpacity.__init__, locals())
+        if isinstance(coefficients, Mapping):
+            coefficients = {
+                name: iterutils.tuplify(traits)
+                for name, traits in coefficients.items()}
+            if empty := [name for name, traits in coefficients.items()
+                         if not traits]:
+                raise ValueError(
+                    f"the lines {empty} have no coefficient traits")
+        else:
+            coefficients = iterutils.tuplify(coefficients)
+        if not coefficients:
+            raise ValueError("line opacity needs coefficient traits")
+        self._coefficients = coefficients
+
+    def dims_others(self) -> bool:
+        return False
+
+    def coefficients(
+            self
+    ) -> tuple[RPTrait, ...] | dict[str, tuple[RPTrait, ...]]:
+        """
+        Return the coefficient traits: those of one line without a name,
+        or those of each named line.
+        """
+        return self._coefficients
+
+
+opacity_parser.register(LineOpacity)
+
+
+def line_opacity_traits(
+        opacity: Opacity | None,
+        light: Light | None
+) -> tuple[tuple[traits.RPTrait, ...], tuple[str, ...], tuple[int, ...]]:
+    """
+    Return the coefficient traits of the line opacity of a component (a
+    thick disk, a cone or a spheroid) of the given light, if any (see
+    LineOpacity), the prefix of the parameters of each (e.g.
+    'op_' for one line without a name, 'op2_halpha_' for the second trait
+    of the line halpha), and its line (its index among the lines of the
+    light).
+
+    Raises
+    ------
+    ValueError
+        If the component does not emit lines, or the coefficients do not
+        go with its lines (the traits of one line without a name, or a
+        mapping of each of its named lines to its traits), or there are
+        more traits than the kernels take.
+    """
+    if not isinstance(opacity, LineOpacity):
+        return (), (), ()
+    if light is None or not light.needs_velocities():
+        raise ValueError(
+            "line opacity is the opacity of the lines of a component: it "
+            "needs emission lines (light: {type: lines})")
+    names = light.line_names()
+    coefficients = opacity.coefficients()
+    if not names:
+        if isinstance(coefficients, dict):
+            raise ValueError(
+                "the light has one line without a name: the coefficients "
+                "of its line opacity are the traits of that line, not a "
+                "mapping of lines")
+        lines = [('', coefficients)]
+    else:
+        if not isinstance(coefficients, dict):
+            raise ValueError(
+                f"the light has the lines {list(names)}: the coefficients "
+                f"of its line opacity are a mapping of each line to its "
+                f"traits")
+        if missing := [name for name in names if name not in coefficients]:
+            raise ValueError(
+                f"the line opacity needs the coefficients of every line "
+                f"(0 for a line that does not absorb); missing: {missing}")
+        if unknown := [name for name in coefficients if name not in names]:
+            raise ValueError(
+                f"the line opacity has coefficients of lines that the "
+                f"light does not have: {unknown}; its lines: "
+                f"{list(names)}")
+        lines = [(f'{name}_', coefficients[name]) for name in names]
+    result = ([], [], [])
+    for index, (suffix, line_traits) in enumerate(lines):
+        prefixes = trait_prefixes(
+            [trait.name() for trait in line_traits], 'op')
+        for trait, prefix in zip(line_traits, prefixes):
+            if not isinstance(trait, traits.RPTrait):
+                raise ValueError(
+                    f"the coefficients of line opacity are density polar "
+                    f"traits; {traits.trait_desc(trait.__class__)} is not")
+            for values, value in zip(result, (trait, prefix + suffix, index)):
+                values.append(value)
+    if len(result[0]) > MAX_TRAITS:
+        raise ValueError(
+            f"line opacity takes at most {MAX_TRAITS} coefficient "
+            f"traits; {len(result[0])} were given")
+    return tuple(result[0]), tuple(result[1]), tuple(result[2])

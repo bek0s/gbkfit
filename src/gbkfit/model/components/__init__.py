@@ -12,7 +12,8 @@ from .tracers import *
 from . import cones, disks, spheroids, traits
 from ._nodal import TraitTable
 from .cones import Cone
-from .disks import Clouds, Disk, LineOpacity, ThickDisk, ThinDisk
+from .disks import Clouds, Disk, ThickDisk, ThinDisk
+from ._line_opacity import LineOpacity
 from .spheroids import (
     AnisotropyFormula, JeansSpheroid, LightMGE, LightNodewise, LightSersic,
     OrbitSpheroid, Spheroid, TraitSpheroid)

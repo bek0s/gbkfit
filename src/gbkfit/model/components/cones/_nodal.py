@@ -32,8 +32,9 @@ __all__ = [
 
 
 # The kinds of traits of a cone: density (r), velocity (v) and dispersion
-# (d) polar (p) and height (h) traits, and selection (s) polar traits
-TRAIT_KINDS = ('rpt', 'rht', 'vpt', 'vht', 'dpt', 'dht', 'spt')
+# (d) polar (p) and height (h) traits, selection (s) polar traits, and the
+# polar traits of the coefficients of its line opacity (o)
+TRAIT_KINDS = ('rpt', 'rht', 'vpt', 'vht', 'dpt', 'dht', 'spt', 'opt')
 
 # The sides that a cone can have: both, or the positive one (along the
 # positive side of its axis) or the negative one only
@@ -67,15 +68,16 @@ class NodalCone(NodalComponent):
             rstep: float,
             interp: type[Interpolator],
             traits_: dict[str, Sequence[Trait]],
-            prefixes: dict[str, str],
-            density_units: dict[str, astropy.units.UnitBase | None]
+            prefixes: dict[str, str | Sequence[str]],
+            density_units: dict[str, astropy.units.UnitBase | None],
+            opacity_lines: Sequence[int] = ()
     ):
         """
         sides is one of SIDES; the others are as those of NodalComponent.
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
-            density_units)
+            density_units, opacity_lines)
         self._sides = sides
         self._geometry_pdescs = {
             name: pdesc for name, pdesc in GEOMETRY_PDESCS.items()
@@ -93,11 +95,19 @@ class NodalCone(NodalComponent):
         return self._pdescs
 
     @abc.abstractmethod
-    def plan(self, driver: Driver, nlines: int, dtype: np.dtype) -> NativePlan:
+    def plan(
+            self,
+            driver: Driver,
+            nlines: int,
+            dtype: np.dtype,
+            opacity_rows: Sequence[int] | None = None
+    ) -> NativePlan:
         """
         Plan the evaluation of the cone on the given driver and dtype,
         which owns the memory it needs. nlines is the number of light
-        lines it adds to spectral cubes (0 without them).
+        lines it adds to spectral cubes (0 without them), and opacity_rows
+        the row of the line of each trait of line opacity among them (-1
+        for a line it does not evaluate; see LightSetup).
         """
         pass
 
@@ -106,9 +116,13 @@ class SmoothCone(NodalCone):
     """A cone evaluated smoothly: on the voxels of its grid."""
 
     def plan(
-            self, driver: Driver, nlines: int, dtype: np.dtype
+            self,
+            driver: Driver,
+            nlines: int,
+            dtype: np.dtype,
+            opacity_rows: Sequence[int] | None = None
     ) -> 'SmoothConePlan':
-        return SmoothConePlan(self, driver, nlines, dtype)
+        return SmoothConePlan(self, driver, nlines, dtype, opacity_rows)
 
 
 class SmoothConePlan(NativePlan):
@@ -120,7 +134,7 @@ class SmoothConePlan(NativePlan):
 
     def __init__(
             self, cone: SmoothCone, driver: Driver, nlines: int,
-            dtype: np.dtype
+            dtype: np.dtype, opacity_rows: Sequence[int] | None = None
     ):
         # The number of values of each group of parameters: one for each
         # geometric parameter, and the values of all the traits of each
@@ -131,13 +145,18 @@ class SmoothConePlan(NativePlan):
 
         # Describe the cone to the native module: its sides, its
         # (sub)nodes, the device memory of its geometric parameters and its
-        # traits
+        # traits, and the row of the line of each trait of line opacity
+        if opacity_rows is None:
+            opacity_rows = [-1] * len(cone.traits('opt'))
         self._native_cone = driver.native_class('Cone', dtype)(
             positive=cone.sides() != 'negative',
             negative=cone.sides() != 'positive',
             rnodes=driver.mem_copy_h2d(np.array(cone.subrnodes(), dtype)),
             **{name: buffer.device(name) for name in cone.geometry_pdescs()},
-            **native_traits(driver, dtype, cone.nodal_traits(), buffer))
+            **native_traits(driver, dtype, cone.nodal_traits(), buffer),
+            opt_rows=driver.mem_copy_h2d(np.array(opacity_rows, np.int32))
+            if cone.traits('opt') else None)
+        self._nlines = nlines
 
         self._cone = cone
         self._driver = driver
@@ -170,8 +189,10 @@ class SmoothConePlan(NativePlan):
             dispersion=bool(self._cone.traits('dpt')))
 
     def fields_layout(self) -> FieldsLayout:
-        # (a cone fills the voxels with j, v and s)
-        return FieldsLayout(layer=False, nslots=3)
+        # (a cone fills the voxels with j, v, s and its line opacity: a
+        # field of each line it evaluates)
+        nk = self._nlines if self._cone.traits('opt') else 0
+        return FieldsLayout(layer=False, nslots=3 + nk, line_opacity=nk > 0)
 
     def evaluate_polar_traits(
             self,

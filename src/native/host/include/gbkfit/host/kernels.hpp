@@ -323,7 +323,7 @@ gmodel_smdisk_evaluate(
     }
 }
 
-template<typename T, bool HasOpacity, bool HasFields>
+template<typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity>
 void
 gmodel_smcone_evaluate(
         const ConeArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
@@ -334,15 +334,17 @@ gmodel_smcone_evaluate(
     for(int x = 0; x < g.spat_size[0]; ++x) {
     for(int z = 0; z < g.spat_size[2]; ++z) {
 
-    gbkfit::gmodel_smcone_evaluate_voxel<add<T>, HasOpacity, HasFields>(
-            x, y, z, a, g, f);
+    gbkfit::gmodel_smcone_evaluate_voxel<
+            add<T>, HasOpacity, HasFields, HasLineOpacity>(x, y, z, a, g, f);
 
     }
     }
     }
 }
 
-template<typename T, bool HasOpacity, bool HasFields, bool HasPieces>
+template<
+        typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity,
+        bool HasPieces>
 void
 gmodel_smspheroid_evaluate(
         const SpheroidArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
@@ -354,7 +356,8 @@ gmodel_smspheroid_evaluate(
     for(int z = 0; z < g.spat_size[2]; ++z) {
 
     gbkfit::gmodel_smspheroid_evaluate_voxel<
-            add<T>, HasOpacity, HasFields, HasPieces>(x, y, z, a, g, f);
+            add<T>, HasOpacity, HasFields, HasLineOpacity, HasPieces>(
+            x, y, z, a, g, f);
 
     }
     }
@@ -729,24 +732,26 @@ struct Wrapper
             k::gmodel_smdisk_evaluate<T, false, false, false, A>(a, g, f);
     }
 
-    // (the kernels of the fields, of cones dimmed by opacity, and of the
-    // others)
+    // (the kernels of the fields with line opacity and without, of cones
+    // dimmed by opacity, and of the others)
     static void
     gmodel_smcone_evaluate(
             const ConeArgs<T>& a, const GridArgs<T>& g,
             const FieldsArgs<T>& f) {
         namespace k = kernels;
-        if (f.fields)
-            k::gmodel_smcone_evaluate<T, false, true>(a, g, f);
+        if (f.fields && a.opt.uids)
+            k::gmodel_smcone_evaluate<T, false, true, true>(a, g, f);
+        else if (f.fields)
+            k::gmodel_smcone_evaluate<T, false, true, false>(a, g, f);
         else if (g.opacity)
-            k::gmodel_smcone_evaluate<T, true, false>(a, g, f);
+            k::gmodel_smcone_evaluate<T, true, false, false>(a, g, f);
         else
-            k::gmodel_smcone_evaluate<T, false, false>(a, g, f);
+            k::gmodel_smcone_evaluate<T, false, false, false>(a, g, f);
     }
 
     // (the kernel of the projection, and on voxels, the kernels of the
-    // fields, of spheroids dimmed by opacity, and of the others; each of a
-    // density of pieces or not)
+    // fields with line opacity and without, of spheroids dimmed by
+    // opacity, and of the others; each of a density of pieces or not)
     static void
     gmodel_smspheroid_evaluate(
             const SpheroidArgs<T>& a, const GridArgs<T>& g,
@@ -764,12 +769,18 @@ struct Wrapper
         namespace k = kernels;
         if (a.projected)
             k::gmodel_smspheroid_evaluate_projected<T, HasPieces>(a, g);
+        else if (f.fields && a.opt.uids)
+            k::gmodel_smspheroid_evaluate<T, false, true, true, HasPieces>(
+                    a, g, f);
         else if (f.fields)
-            k::gmodel_smspheroid_evaluate<T, false, true, HasPieces>(a, g, f);
+            k::gmodel_smspheroid_evaluate<T, false, true, false, HasPieces>(
+                    a, g, f);
         else if (g.opacity)
-            k::gmodel_smspheroid_evaluate<T, true, false, HasPieces>(a, g, f);
+            k::gmodel_smspheroid_evaluate<T, true, false, false, HasPieces>(
+                    a, g, f);
         else
-            k::gmodel_smspheroid_evaluate<T, false, false, HasPieces>(a, g, f);
+            k::gmodel_smspheroid_evaluate<T, false, false, false, HasPieces>(
+                    a, g, f);
     }
 
     static void

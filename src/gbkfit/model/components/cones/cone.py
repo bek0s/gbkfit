@@ -59,8 +59,11 @@ class Cone(Component):
         trait (see parts.KinematicTraits).
     light : Light, optional
         The light it emits.
-    opacity : DustOpacity, optional
-        The dust that removes the light behind it.
+    opacity : Opacity, optional
+        What it removes from the light: as dust (DustOpacity), the light
+        behind it; or the light of its own lines (LineOpacity:
+        self-absorption, of coefficients of its shells, as its density
+        traits).
     sptraits : SPTrait or Sequence of SPTrait, optional
         Its selection polar traits: the parts of the cone that are kept
         (e.g. a range of radii), for all its roles.

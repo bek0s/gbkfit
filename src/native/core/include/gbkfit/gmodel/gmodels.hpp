@@ -947,22 +947,25 @@ ring_info(
     radius = (nodes[index] * d1 - nodes[index - 1] * d2) / (d1 - d2);
 }
 
-// The number of planes of line opacity in the fields of a thick disk (see
-// FieldsArgs::fields): one for each line with line opacity, none without
-template<typename T> constexpr int
-gmodel_fields_lines(const DiskArgs<T>& a, const GridArgs<T>& g)
+// The number of planes of line opacity in the fields of a thick
+// component a, a thick disk, a cone or a spheroid (see FieldsArgs::fields):
+// one for each line with line opacity (traits a.opt), none without
+template<typename A, typename T> constexpr int
+gmodel_fields_lines(const A& a, const GridArgs<T>& g)
 {
     return a.opt.uids ? g.nlines : 0;
 }
 
-// The coefficient of the line opacity of each line (see DiskArgs::opt)
-// at a point of the plane of the disk, in the ring rnidx, into
-// coefficients (one for each line; there are at most TRAIT_NUM_MAX, one
-// for each trait)
-template<typename T> constexpr void
+// The coefficient of the line opacity of each line of a component a, a
+// disk, a cone or a spheroid (see DiskArgs::opt: its traits a.opt, the
+// row of the line of each in a.opt_rows, on its radial nodes a.rnodes),
+// at the point (x, y) of its traits, of the radius r and the azimuth
+// theta, in the ring rnidx, into coefficients (one for each line; there
+// are at most TRAIT_NUM_MAX, one for each trait)
+template<typename A, typename T> constexpr void
 gmodel_line_opacity(
-        T* coefficients, int rnidx, T x, T y, T r, T theta,
-        const DiskArgs<T>& a, int nlines)
+        T* coefficients, int rnidx, T x, T y, T r, T theta, const A& a,
+        int nlines)
 {
     for (int l = 0; l < nlines; ++l)
         coefficients[l] = 0;
@@ -979,6 +982,23 @@ gmodel_line_opacity(
         cvalues += a.opt.ccounts[i];
         pvalues += a.opt.pcounts[i];
     }
+}
+
+// Write the fields of line opacity of the voxel idx of a thick component
+// a (see FieldsArgs::fields): its light rvalue times the coefficient of
+// each line at the point (x, y, r, theta) of its traits, in the ring
+// rnidx (see gmodel_line_opacity)
+template<typename A, typename T> constexpr void
+gmodel_line_opacity_fields_write(
+        int idx, T rvalue, int rnidx, T x, T y, T r, T theta, const A& a,
+        const GridArgs<T>& g, const FieldsArgs<T>& f)
+{
+    const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
+            * g.spat_size[2];
+    T coefficients[TRAIT_NUM_MAX];
+    gmodel_line_opacity(coefficients, rnidx, x, y, r, theta, a, g.nlines);
+    for (int l = 0; l < g.nlines; ++l)
+        f.fields[(3 + l) * nspat + idx] = rvalue * coefficients[l];
 }
 
 // The velocity that the moments of the clouds of a Monte Carlo disk are
@@ -1556,13 +1576,8 @@ gmodel_smdisk_evaluate_spaxel(
     if (HasFields && !is_thin) {
         gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
         if (HasLineOpacity) {
-            const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
-                    * g.spat_size[2];
-            T coefficients[TRAIT_NUM_MAX];
-            gmodel_line_opacity(
-                    coefficients, rnidx, xn, yn, rn, theta, a, g.nlines);
-            for (int l = 0; l < g.nlines; ++l)
-                f.fields[(3 + l) * nspat + idx] = rvalue * coefficients[l];
+            gmodel_line_opacity_fields_write(
+                    idx, rvalue, rnidx, xn, yn, rn, theta, a, g, f);
         }
     }
 }
@@ -1576,9 +1591,13 @@ gmodel_smdisk_evaluate_spaxel(
 // the pixel and the spectrum of its spaxel, which the other voxels of the
 // spaxel add to too: it must be atomic if they are evaluated in parallel.
 // Only this voxel writes to its other outputs. HasOpacity is whether
-// opacity dims the cone, and HasFields whether it writes the fields of the
-// march.
-template<auto AddFunT, bool HasOpacity, bool HasFields, typename T>
+// opacity dims the cone, HasFields whether it writes the fields of the
+// march, and HasLineOpacity whether they have its line opacity (a.opt has
+// traits, of its shells, as its density traits): template parameters, so
+// that the other kernels have none of their code.
+template<
+        auto AddFunT, bool HasOpacity, bool HasFields, bool HasLineOpacity,
+        typename T>
 constexpr void
 gmodel_smcone_evaluate_voxel(
         int x, int y, int z, const ConeArgs<T>& a, const GridArgs<T>& g,
@@ -1657,8 +1676,13 @@ gmodel_smcone_evaluate_voxel(
 
     const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
     gmodel_maps_write(idx, rvalue, orvalue, vvalue, vvec, dvalue, g);
-    if (HasFields)
+    if (HasFields) {
         gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
+        if (HasLineOpacity) {
+            gmodel_line_opacity_fields_write(
+                    idx, rvalue, rnidx, xn, yn, rn, theta, a, g, f);
+        }
+    }
 }
 
 // The voxels of a spheroid whose centres are within
@@ -2053,12 +2077,14 @@ gmodel_spheroid_light_write(
 // voxels of the spaxel add to too: it must be atomic if they are evaluated
 // in parallel. Only this voxel writes to its other outputs. HasOpacity is
 // whether opacity dims the spheroid, HasFields whether it writes the
-// fields of the march, and HasPieces whether its density is of its pieces
-// (a.npieces > 0): template parameters, so that the other kernels have
-// none of their code.
+// fields of the march, HasLineOpacity whether they have its line opacity
+// (a.opt has traits, of the spherical radius and the azimuth, on spheres,
+// as its dispersion traits; at the centre of the voxel), and HasPieces
+// whether its density is of its pieces (a.npieces > 0): template
+// parameters, so that the other kernels have none of their code.
 template<
-        auto AddFunT, bool HasOpacity, bool HasFields, bool HasPieces,
-        typename T>
+        auto AddFunT, bool HasOpacity, bool HasFields, bool HasLineOpacity,
+        bool HasPieces, typename T>
 constexpr void
 gmodel_smspheroid_evaluate_voxel(
         int x, int y, int z, const SpheroidArgs<T>& a, const GridArgs<T>& g,
@@ -2156,6 +2182,14 @@ gmodel_smspheroid_evaluate_voxel(
     gmodel_spheroid_light_write<AddFunT, HasFields>(
             x, y, z, rvalue, orvalue, vvalue, vvec, dvalue,
             HasOpacity ? &opacity : nullptr, g, f);
+    if (HasFields && HasLineOpacity) {
+        const T theta = std::atan2(yn, xn);
+        gmodel_line_opacity_fields_write(
+                index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]),
+                rvalue, ring_index(rn, a.nrnodes, a.rnodes),
+                rn * std::cos(theta), rn * std::sin(theta), rn, theta, a, g,
+                f);
+    }
 }
 
 // Evaluate the pixel (x, y) of the projection of a smooth spheroid, on a

@@ -98,6 +98,13 @@ struct SpheroidArgs
     TraitSet<T> vpt, vht, dpt, dht;
     const int* vpt_directions = nullptr;
     const int* dpt_directions = nullptr;
+    // The polar traits of the coefficients of its line opacity (optional),
+    // on its radial nodes, of the spherical radius r and the azimuth theta
+    // (spheres, as the dispersion traits), and the line of each: its row in
+    // GridArgs::lines, or -1 if the line is not evaluated (see
+    // DiskArgs::opt)
+    TraitSet<T> opt;
+    const int* opt_rows = nullptr;
 
     // Whether it is evaluated as its projection on the sky, on a grid
     // without a depth axis, of the surface density of the sum of its

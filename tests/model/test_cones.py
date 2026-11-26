@@ -204,8 +204,6 @@ KINEMATICS = dict(
      "a cone does not take density polar trait mixture_gauss"),
     (dict(rhtraits=None),
      "option 'rhtraits' cannot be null"),
-    (dict(opacity=dict(type='line', coefficients=UNIFORM)),
-     "the opacity of a cone is dust"),
     (dict(sides='up'), "'sides' must be one of")])
 def test_what_a_cone_does_not_take(options, message):
     # What disks take, but cones do not

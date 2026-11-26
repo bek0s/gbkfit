@@ -59,10 +59,8 @@ class NodalDisk(NodalComponent):
             fluid: tuple[str, ...] = ()
     ):
         """
-        traits_, prefixes (e.g. 'op_halpha_' of 'opt') and density_units
-        are as those of NodalComponent. opacity_lines has
-        the line of each trait of line opacity ('opt'): its index among
-        the lines of the light. equilibrium is its vertical
+        traits_, prefixes, density_units and opacity_lines are as those of
+        NodalComponent. equilibrium is its vertical
         equilibrium, if any (see traits.DispersionEquilibrium; not in
         traits_, as the kernels do not evaluate it), height the vertical
         equilibrium of its thickness, if any (see
@@ -74,10 +72,9 @@ class NodalDisk(NodalComponent):
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
-            density_units)
+            density_units, opacity_lines)
         self._loose = loose
         self._tilted = tilted
-        self._opacity_lines = tuple(opacity_lines)
         self._equilibrium = equilibrium
         self._height = height
         self._pressure_support = pressure_support
@@ -121,13 +118,6 @@ class NodalDisk(NodalComponent):
         disk that is loose or tilts), by name.
         """
         return dict(self._geometry_isnw)
-
-    def opacity_lines(self) -> tuple[int, ...]:
-        """
-        Return the line of each trait of line opacity ('opt'): its index
-        among the lines of the light.
-        """
-        return self._opacity_lines
 
     def equilibrium(self) -> DispersionEquilibrium | None:
         """
