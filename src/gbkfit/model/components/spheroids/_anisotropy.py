@@ -112,7 +112,7 @@ class AnisotropyFormula(JeansAnisotropy):
         pdescs = {
             name: ParamScalarDesc(
                 title=name, desc=f"the parameter {name} of the anisotropy "
-                                 f"{expr}", unit='')
+                                 f"{expr}", unit='', default=0)
             for name in sorted(names)}
         try:
             self._expression = Expression(expr, pdescs, names=_POINT_NAMES)

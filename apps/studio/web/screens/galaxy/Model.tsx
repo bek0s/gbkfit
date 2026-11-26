@@ -1483,8 +1483,13 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
   const properties = (member?.properties ?? {}) as Record<string, Schema>;
   const lines = family === 'light' && item.type === 'lines';
   const without = new Set(['type', ...(part.directions ? ['direction'] : []), ...(lines ? ['lines'] : [])]);
-  const rest = restOf(defs, member, without);
-  const given = Object.keys(item).filter((key) => !without.has(key)).length;
+  // (its required options, e.g. the formula of an anisotropy, on its
+  // rows; the others behind its options button)
+  const options = restOf(defs, member, without);
+  const required = new Set(((options?.required ?? []) as string[]));
+  const needed = restOf(defs, member, new Set([...without, ...Object.keys(options?.properties ?? {}).filter((key) => !required.has(key))]));
+  const rest = restOf(defs, member, new Set([...without, ...required]));
+  const given = Object.keys(item).filter((key) => !without.has(key) && !required.has(key)).length;
   const directions = part.directions ? choicesOf(properties.direction)?.filter((d) => part.directions!.includes(String(d.value))) : null;
   const direction = String(item.direction ?? properties.direction?.default ?? '');
   return (
@@ -1518,14 +1523,25 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
         />
       )}
       {lines && <Row title="Lines" wide box={<LinesLine light={item} onChange={(next) => set(path, next)} />} />}
+      {needed && defs && (
+        <div className="gm-more-form">
+          <SchemaForm
+            defs={defs}
+            node={needed}
+            project={project}
+            value={Object.fromEntries(Object.entries(item).filter(([key]) => required.has(key)))}
+            onChange={(next) => set(path, { ...item, ...next }, { moved: inPlace })}
+          />
+        </div>
+      )}
       {rest && defs && more && (
         <div className="gm-more-form">
           <SchemaForm
             defs={defs}
             node={rest}
             project={project}
-            value={omitKeys(item, without)}
-            onChange={(next) => set(path, { ...Object.fromEntries(Object.entries(item).filter(([key]) => without.has(key))), ...next }, { moved: inPlace })}
+            value={omitKeys(item, new Set([...without, ...required]))}
+            onChange={(next) => set(path, { ...Object.fromEntries(Object.entries(item).filter(([key]) => without.has(key) || required.has(key))), ...next }, { moved: inPlace })}
           />
         </div>
       )}
