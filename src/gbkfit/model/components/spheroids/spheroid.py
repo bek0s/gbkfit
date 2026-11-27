@@ -1210,12 +1210,14 @@ class TraitSpheroid(Spheroid, abc.ABC):
         self._rstep = rstep
         # Its line opacity, if any: the coefficient traits of each line, on
         # the nodes of its traits (it emits lines, so it moves)
-        opacity_traits, prefixes, lines = line_opacity_traits(opacity, light)
+        opacity_traits, prefixes, lines, places = line_opacity_traits(
+            opacity, light)
         self._opacity_traits = None
         self._opacity_lines = lines
         if opacity_traits:
             self._opacity_traits = motion.other_traits(
-                'opt', opacity_traits, prefixes, line_opacity_unit(light))
+                'opt', opacity_traits, prefixes, line_opacity_unit(light),
+                places)
             self._pdescs = self._pdescs | self._opacity_traits.pdescs()
 
     def opacity_traits(self) -> NodalTraits | None:

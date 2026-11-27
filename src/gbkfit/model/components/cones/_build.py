@@ -135,8 +135,8 @@ def make_cone(
                 kinematics.dhtraits(), traits.DHTraitOne))
     CONE_TRAITS.check(traits_)
     # (its line opacity, if any: its coefficient traits, of its shells)
-    opacity_traits, opacity_prefixes, opacity_lines = line_opacity_traits(
-        opacity, light)
+    opacity_traits, opacity_prefixes, opacity_lines, opacity_places = \
+        line_opacity_traits(opacity, light)
     if opacity_traits:
         traits_.update(opt=opacity_traits)
     node_args = parse_component_rnode_args(rnodes, rstep, interp)
@@ -146,7 +146,7 @@ def make_cone(
         density_units=dict(
             rpt=_units.density_unit(light),
             opt=_units.line_opacity_unit(light)),
-        opacity_lines=opacity_lines)
+        opacity_lines=opacity_lines, places=dict(opt=opacity_places))
 
 
 def cone_plan(

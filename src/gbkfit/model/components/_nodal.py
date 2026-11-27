@@ -51,12 +51,12 @@ MAX_TRAITS = 16
 
 # The options of the traits of each kind in the configurations of the
 # components that have them (see NodalTraits.owners): disks, cones and
-# spheroids, which take them as options of their own; the coefficients of
-# line opacity, in the order of their lines
+# spheroids, which take them as options of their own (the coefficients of
+# line opacity have places of their own, see line_opacity_traits)
 TRAIT_OPTIONS = dict(
     rpt=('rptraits',), rht=('rhtraits',), vpt=('vptraits',),
     vht=('vhtraits',), dpt=('dptraits',), dht=('dhtraits',),
-    zpt=('zptraits',), spt=('sptraits',), opt=('self_absorption',))
+    zpt=('zptraits',), spt=('sptraits',))
 
 
 @dataclass(frozen=True)
@@ -353,7 +353,10 @@ class NodalTraits:
     'rpt2_*' for the density polar traits; see trait_prefixes), or with
     the prefix of each trait in prefixes (e.g. 'op_halpha_'), and those
     node-wise with a value for each node, or for each subnode where their
-    trait samples them. A kind without traits has no parameters. The
+    trait samples them, each in its place in the configuration of its
+    component: that of its kind in places, if given (e.g. of 'opt', see
+    line_opacity_traits), else its option (see TRAIT_OPTIONS) and its
+    index. A kind without traits has no parameters. The
     amplitudes of the density polar traits of a kind (see
     RPTrait.amplitudes) are in the unit of their density in density_units
     (e.g. of 'rpt', that of the light of a component that emits), or have
@@ -368,8 +371,10 @@ class NodalTraits:
             density_units: Mapping[str, astropy.units.UnitBase | None],
             rnodes: Sequence[float],
             subrnodes: Sequence[float],
-            interp: type[Interpolator]
+            interp: type[Interpolator],
+            places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
+        self._places = dict(places)
         self._rnodes = rnodes
         self._subrnodes = subrnodes
         self._tail = tail_radii(subrnodes)
@@ -438,12 +443,13 @@ class NodalTraits:
     def owners(self) -> dict[str, tuple[str | int, ...]]:
         """
         Return the option of each parameter of its traits (see
-        Component.param_owners), by name: the option of the traits of its
-        kind (see TRAIT_OPTIONS) and the index of its trait (0 of a shared
-        height trait).
+        Component.param_owners), by name: the place of its trait, given, or
+        the option of the traits of its kind (see TRAIT_OPTIONS) and the
+        index of its trait (0 of a shared height trait).
         """
         return {
-            name: (*TRAIT_OPTIONS[kind], index)
+            name: self._places[kind][index] if kind in self._places
+            else (*TRAIT_OPTIONS[kind], index)
             for kind, params in self._params.items()
             for index, names in enumerate(
                 params.pnames[:1] if kind in self._shared else params.pnames)
@@ -680,7 +686,9 @@ class NodalComponent(abc.ABC):
     'op_halpha_' of 'opt'); density_units has the unit of the density of
     the density polar traits of each kind, if known (see NodalTraits); and
     opacity_lines the line of each trait of line opacity ('opt', see
-    LineOpacity): its index among the lines of the light.
+    LineOpacity): its index among the lines of the light; places the place
+    of each trait of the kinds that are not in that of their option (see
+    NodalTraits).
     """
 
     def __init__(
@@ -692,7 +700,8 @@ class NodalComponent(abc.ABC):
             traits_: Mapping[str, Sequence[Trait]],
             prefixes: Mapping[str, str | Sequence[str]],
             density_units: Mapping[str, astropy.units.UnitBase | None],
-            opacity_lines: Sequence[int] = ()
+            opacity_lines: Sequence[int] = (),
+            places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
         self._opacity_lines = tuple(opacity_lines)
         self._rnodes = rnodes
@@ -701,7 +710,7 @@ class NodalComponent(abc.ABC):
         self._interp = interp
         self._traits = NodalTraits(
             kinds, dict(traits_), dict(prefixes), dict(density_units),
-            rnodes, self._subrnodes, interp)
+            rnodes, self._subrnodes, interp, places)
 
     def rnodes(self) -> tuple[float, ...]:
         """Return its radial nodes (arcsec)."""

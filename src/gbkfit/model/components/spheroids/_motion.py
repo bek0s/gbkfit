@@ -287,17 +287,19 @@ class TraitsMotion(SpheroidMotion):
             kind: str,
             traits_: Sequence[Trait],
             prefixes: Sequence[str],
-            density_unit: Any
+            density_unit: Any,
+            places: Sequence[tuple[str | int, ...]]
     ) -> NodalTraits:
         """
         Return traits of another kind of its spheroid (e.g. the
         coefficients of its line opacity, 'opt'), with the prefix of the
-        parameters of each and the unit of their density, if known, on its
-        nodes and subnodes, which the kernels share (see NodalTraits).
+        parameters of each, the unit of their density, if known, and the
+        place of each, on its nodes and subnodes, which the kernels share
+        (see NodalTraits).
         """
         return NodalTraits(
             (kind,), {kind: traits_}, {kind: prefixes}, {kind: density_unit},
-            self._radii, self._subrnodes, self._interp)
+            self._radii, self._subrnodes, self._interp, {kind: places})
 
     def takes_light(self) -> bool:
         return False

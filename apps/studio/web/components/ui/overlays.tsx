@@ -47,7 +47,9 @@ export function Dialog({ title, onClose, wide, children }: { title: string; onCl
 // be disabled (its description then says why)
 export type MenuEntry =
   | { label: string; onClick: () => void; current?: boolean; picture?: ReactNode; description?: string; disabled?: boolean }
-  | { section: string }
+  // (a heading; with a tone, a CSS colour, its filter chip takes it, see
+  // DropMenu's filters)
+  | { section: string; tone?: string }
   // (a submenu: its entries open at the side of its label)
   | { label: string; entries: MenuEntry[] };
 
@@ -58,6 +60,7 @@ export function DropMenu({
   at = 'start',
   width,
   returnFocus = true,
+  filters = false,
 }: {
   target: ReactElement;
   entries: MenuEntry[];
@@ -70,13 +73,16 @@ export function DropMenu({
   // Whether the target has the focus again as it closes (not when an entry
   // gives it to something else, e.g. an input)
   returnFocus?: boolean;
+  // Whether a menu that finds has a chip of each of its sections, which
+  // shows that section alone (and one of all)
+  filters?: boolean;
 }) {
   const position = at === 'side' ? 'left-start' : at === 'end' ? 'bottom-end' : 'bottom-start';
   if (entries.filter((entry) => !('section' in entry)).length > SEARCHED) {
     // (a menu that finds has no submenus: their entries are under their
     // label, as a section)
     const flat = entries.flatMap((entry) => ('entries' in entry ? [{ section: entry.label }, ...entry.entries] : [entry]));
-    return <SearchMenu target={target} entries={flat} label={label} position={position} width={width ?? (at === 'start' ? 'target' : 280)} />;
+    return <SearchMenu target={target} entries={flat} label={label} position={position} width={width ?? (at === 'start' ? 'target' : 280)} filters={filters} />;
   }
   return (
     <Menu
@@ -136,25 +142,31 @@ type Action = Extract<MenuEntry, { onClick: () => void }>;
 
 // A menu of many items, with a field at its top that finds them (by their
 // labels and what they are): typed in as it opens, the arrow keys move
-// over those found, and Enter chooses one
+// over those found, and Enter chooses one; with filters, under the field a
+// chip of each of its sections, which shows that section alone
 function SearchMenu({
   target,
   entries,
   label,
   position,
   width,
+  filters,
 }: {
   target: ReactElement;
   entries: MenuEntry[];
   label: string;
   position: 'left-start' | 'bottom-end' | 'bottom-start';
   width: number | 'target';
+  filters: boolean;
 }) {
   const [query, setQuery] = useState('');
+  // (the section shown alone, by its filter chip; null: all)
+  const [only, setOnly] = useState<string | null>(null);
   const combobox = useCombobox({
     onDropdownClose: () => {
       combobox.resetSelectedOption();
       setQuery('');
+      setOnly(null);
     },
     onDropdownOpen: () => combobox.focusSearchInput(),
   });
@@ -168,9 +180,9 @@ function SearchMenu({
   }, [opened, query, combobox]);
   // (the items by their sections, those found)
   const actions: Action[] = [];
-  const groups: { section: string | null; items: number[] }[] = [];
+  const groups: { section: string | null; tone?: string; items: number[] }[] = [];
   for (const entry of entries) {
-    if ('section' in entry) groups.push({ section: entry.section, items: [] });
+    if ('section' in entry) groups.push({ section: entry.section, tone: entry.tone, items: [] });
     // (submenus come flat, see DropMenu)
     else if ('onClick' in entry) {
       if (groups.length === 0) groups.push({ section: null, items: [] });
@@ -179,7 +191,11 @@ function SearchMenu({
   }
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = (action: Action) => words.every((word) => `${action.label} ${action.description ?? ''}`.toLowerCase().includes(word));
-  const shown = groups.map((group) => ({ ...group, items: group.items.filter((i) => found(actions[i])) })).filter((group) => group.items.length > 0);
+  const shown = groups
+    .filter((group) => only === null || group.section === only)
+    .map((group) => ({ ...group, items: group.items.filter((i) => found(actions[i])) }))
+    .filter((group) => group.items.length > 0);
+  const chips = filters ? [{ section: null as string | null, tone: undefined as string | undefined }, ...groups.filter((g) => g.section !== null)] : [];
   const options = (items: number[]) =>
     items.map((i) => {
       const action = actions[i];
@@ -214,6 +230,26 @@ function SearchMenu({
           placeholder="Find"
           aria-label={`Find in: ${label}`}
         />
+        {chips.length > 0 && (
+          <div className="ui-filters" role="group" aria-label="Show">
+            {chips.map((chip) => (
+              <button
+                key={chip.section ?? ''}
+                type="button"
+                className="ui-filter"
+                aria-pressed={only === chip.section}
+                style={chip.tone ? { ['--filter-tone' as string]: chip.tone } : undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  setOnly(chip.section);
+                  combobox.focusSearchInput();
+                }}
+              >
+                {chip.section ?? 'All'}
+              </button>
+            ))}
+          </div>
+        )}
         <Combobox.Options className="ui-search-options">
           {shown.length === 0 ? (
             <Combobox.Empty>Nothing found</Combobox.Empty>

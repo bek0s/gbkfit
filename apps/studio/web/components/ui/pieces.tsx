@@ -23,6 +23,7 @@ export function PieceHead({
   summary,
   badge,
   badgeTitle,
+  tag,
   open,
   selected,
   onFold,
@@ -39,6 +40,9 @@ export function PieceHead({
   summary: ReactNode;
   badge?: ReactNode;
   badgeTitle?: string;
+  // (what kind of thing it is, after its type, e.g. the role of a
+  // component; see Tag)
+  tag?: ReactNode;
   open: boolean;
   selected: boolean;
   onFold: (line: HTMLElement) => void;
@@ -91,6 +95,7 @@ export function PieceHead({
             <b>{name}</b>
           )}
           <span className="sh-piece-type">{type}</span>
+          {tag}
         </span>
         {!open && <span className="sh-sum">{summary}</span>}
       </span>
@@ -172,13 +177,14 @@ export function FoldAll({ what, canUnfold, canFold, onUnfold, onFold }: { what: 
 }
 
 // What adds a piece to a block: a +, a menu of what can be added
-export function AddMenu({ label, entries, width = 300 }: { label: string; entries: MenuEntry[]; width?: number }) {
+export function AddMenu({ label, entries, width = 300, filters = false }: { label: string; entries: MenuEntry[]; width?: number; filters?: boolean }) {
   return (
     <DropMenu
       label={label}
       width={width}
       at="end"
       entries={entries}
+      filters={filters}
       target={
         <button type="button" className="sh-icon sh-add" title={label} aria-label={label}>
           <svg viewBox="0 0 16 16">

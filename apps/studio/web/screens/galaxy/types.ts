@@ -146,14 +146,6 @@ export function ringUnit(component: Options): string {
   return type.endsWith('spheroid') ? 'nodes' : 'rings';
 }
 
-// The types of the same shape as a type, of each role it can have (e.g.
-// line_thick_disk, continuum_thick_disk, dust_thick_disk), in the order of
-// the library
-export function rolesOfShape(types: ComponentTypes | undefined, type: unknown): string[] {
-  const shape = typeof type === 'string' ? types?.[type]?.shape : undefined;
-  return shape === undefined ? [] : Object.keys(types!).filter((t) => types![t].shape === shape);
-}
-
 // The light of a component in a few words (e.g. 'lines halpha nii6583',
 // 'continuum sdss_r', 'dust'): the title of its role, and its lines or
 // bands

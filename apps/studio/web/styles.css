@@ -478,6 +478,17 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .ui-search-menu .mantine-Combobox-option[data-combobox-disabled] { opacity: .5; }
 .ui-search-menu .mantine-Combobox-groupLabel { font: var(--text-overline); letter-spacing: var(--caps); text-transform: uppercase; color: var(--faint); }
 .ui-search-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* (the filter chips of a menu that finds: of each section, in its tone) */
+.ui-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 4px; }
+.ui-filter { height: 22px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 999px; background: none; color: var(--muted); font: var(--text-caption); cursor: pointer; }
+.ui-filter:hover { color: var(--fg); }
+.ui-filter[aria-pressed="true"] { border-color: transparent; background: var(--filter-tone, var(--fg2)); color: var(--bg); }
+.ui-filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* A tag of what a thing is, in the colour of its kind (see Tag) */
+.ui-tag { flex: none; padding: 0 5px; border: 1px solid currentColor; border-radius: 999px; font: var(--text-data-small); font-size: 10.5px; line-height: 14px; white-space: nowrap; }
+/* The colours of the roles of the components (of their light), of the
+   categorical colours of the theme */
+:root { --role-line: var(--cat3); --role-continuum: var(--cat1); --role-dust: color-mix(in srgb, var(--cat5) 45%, var(--muted)); }
 .ui-choice-dropdown .mantine-Select-option { padding: 6px 10px; font: var(--text-body); }
 .ui-choice-dropdown .mantine-Select-option[data-combobox-selected] { color: var(--accent-text); background: transparent; }
 .ui-choice-dropdown .mantine-Select-option:hover { background: var(--panel2); }
@@ -980,15 +991,29 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gm-opt { height: 20px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--faint); font: var(--text-caption); white-space: nowrap; }
 .gm-opt:hover, .gm-opt[data-on] { background: color-mix(in srgb, var(--fg) 13%, transparent); color: var(--fg); }
 /* (options as a form: other options of an item, or those no row takes) */
-.gm-more-form, .gm-form { margin: 2px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); }
-.gm-more-form .schema-row, .gm-form .schema-row { grid-template-columns: 110px minmax(0, 1fr); }
 .gm-object { display: flex; align-items: flex-start; gap: 6px; }
 .gm-object > .schema-form { flex: 1; min-width: 0; }
 .gm-radii { margin: 2px 0 4px 4px; padding: 4px 7px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); color: var(--fg); font: var(--text-data); resize: vertical; outline: none; }
 .gm-radii:focus { border-color: var(--accent); }
 .gm-ring-line { position: relative; height: 9px; margin: 2px 10px 6px; border-bottom: 1px solid var(--line2); }
 .gm-ring-line i { position: absolute; bottom: -1px; width: 1.5px; height: 8px; transform: translateX(-50%); background: var(--accent); }
+.gm-form { margin: 2px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); }
+.gm-form .schema-row { grid-template-columns: 110px minmax(0, 1fr); }
 .gm-lines { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 26px; }
+/* (the lines of a component, in a box as the values of the other rows: its
+   named lines, or any line; and what names one) */
+.gm-lines-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; min-height: 26px; padding: 2px 3px 2px 8px; border: 1px solid var(--line2); border-radius: 6px; background: var(--field); }
+.gm-lines-any { font: var(--text-data); font-style: italic; color: var(--faint); }
+.gm-lines-input { flex: 1 1 60px; min-width: 60px; height: 20px; padding: 0; border: 0; outline: none; background: none; color: var(--fg); font: var(--text-data); }
+.gm-lines-input::placeholder { font-style: italic; color: var(--faint); }
+/* (a field of text in a row, as wide as a box of lines; its placeholder
+   as those of the boxes, e.g. auto) */
+.gm-text-line { display: block; min-width: 0; }
+.gm-text-box { display: block; min-width: 0; }
+.gm-text-box input::placeholder { font-style: italic; color: var(--faint); }
+.gm-text-line input::placeholder { font-style: italic; color: var(--faint); }
+.gm-lines-add { margin-left: auto; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--faint); font: 15px/1 var(--sans); cursor: pointer; }
+.gm-lines-add:hover, .gm-lines-add[aria-expanded="true"] { color: var(--accent-text); background: var(--panel2); }
 .gm-line { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 3px 0 8px; border-radius: 10px; background: var(--panel2); font: var(--text-data-small); color: var(--fg); }
 .gm-x { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--faint); font: 13px/1 var(--sans); }
 .gm-x:hover { color: var(--err); }

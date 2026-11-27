@@ -221,3 +221,24 @@ def test_a_thin_disk_does_not_absorb_its_lines():
         component_parser.load(
             {k: v for k, v in SELF_ABSORBING_DISK.items()
              if k != 'rhtraits'} | dict(type='line_thin_disk'))
+
+
+def test_the_coefficients_of_self_absorption_are_owned_where_they_are():
+    # (in their place in the configuration: of one line without a name, or
+    # of each named line, each trait by its index among those of its line)
+    unnamed = component_parser.load(
+        {k: v for k, v in SELF_ABSORBING_DISK.items() if k != 'lines'}
+        | dict(self_absorption=dict(coefficients=[
+            dict(type='uniform'), dict(type='exponential')])))
+    owners = unnamed.param_owners()
+    assert owners['op_a'] == ('self_absorption', 'coefficients', 0)
+    assert owners['op2_s'] == ('self_absorption', 'coefficients', 1)
+    named = component_parser.load(SELF_ABSORBING_DISK | dict(
+        lines=['halpha', 'nii6583'], self_absorption=dict(coefficients=dict(
+            halpha=dict(type='uniform'),
+            nii6583=[dict(type='uniform'), dict(type='exponential')]))))
+    owners = named.param_owners()
+    assert owners['op_halpha_a'] == (
+        'self_absorption', 'coefficients', 'halpha', 0)
+    assert owners['op2_nii6583_s'] == (
+        'self_absorption', 'coefficients', 'nii6583', 1)

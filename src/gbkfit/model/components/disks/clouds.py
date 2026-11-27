@@ -2,7 +2,7 @@
 The disks made of clouds (see Clouds).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Annotated, Any
 
 import astropy.units
@@ -103,12 +103,13 @@ class CloudDisk(_nodal.NodalDisk):
             height: traits.RHTraitEquilibrium | None = None,
             pressure_support: traits.PressureSupport | None = None,
             fluid: tuple[str, ...] = (),
-            systemic: bool = True
+            systemic: bool = True,
+            places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
         super().__init__(
             loose, tilted, rnodes, rstep, interp, traits_, prefixes,
             density_units, opacity_lines, equilibrium, height,
-            pressure_support, fluid, systemic)
+            pressure_support, fluid, systemic, places)
         self._clouds = clouds
 
     def clouds(self) -> Clouds:

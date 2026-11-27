@@ -1,7 +1,7 @@
 
 import abc
 import typing
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 import astropy.units
@@ -57,7 +57,8 @@ class NodalDisk(NodalComponent):
             height: RHTraitEquilibrium | None = None,
             pressure_support: PressureSupport | None = None,
             fluid: tuple[str, ...] = (),
-            systemic: bool = True
+            systemic: bool = True,
+            places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
         """
         traits_, prefixes, density_units and opacity_lines are as those of
@@ -71,11 +72,12 @@ class NodalDisk(NodalComponent):
         pressure, if at all, and fluid the names of the mass disks whose
         densities they take, if given (see Disk). With velocity traits, it
         has a systemic velocity if systemic (not dust, which moves only
-        for the vertical equilibrium of its thickness).
+        for the vertical equilibrium of its thickness). places are as those
+        of NodalComponent.
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
-            density_units, opacity_lines)
+            density_units, opacity_lines, places)
         self._loose = loose
         self._tilted = tilted
         self._equilibrium = equilibrium

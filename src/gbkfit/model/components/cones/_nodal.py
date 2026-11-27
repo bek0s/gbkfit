@@ -4,7 +4,7 @@ smoothly (SmoothCone).
 """
 
 import abc
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 import astropy.units
@@ -70,14 +70,15 @@ class NodalCone(NodalComponent):
             traits_: dict[str, Sequence[Trait]],
             prefixes: dict[str, str | Sequence[str]],
             density_units: dict[str, astropy.units.UnitBase | None],
-            opacity_lines: Sequence[int] = ()
+            opacity_lines: Sequence[int] = (),
+            places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
         """
         sides is one of SIDES; the others are as those of NodalComponent.
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
-            density_units, opacity_lines)
+            density_units, opacity_lines, places)
         self._sides = sides
         self._geometry_pdescs = {
             name: pdesc for name, pdesc in GEOMETRY_PDESCS.items()

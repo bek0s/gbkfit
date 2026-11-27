@@ -163,8 +163,8 @@ def make_disk(
     # (not the coefficients of line opacity: a uniform one is common, e.g.
     # one spin temperature)
     check_traits_common(sum(traits_.values(), ()))
-    opacity_traits, opacity_prefixes, opacity_lines = line_opacity_traits(
-        opacity, light)
+    opacity_traits, opacity_prefixes, opacity_lines, opacity_places = \
+        line_opacity_traits(opacity, light)
     if opacity_traits:
         traits_.update(opt=opacity_traits)
     options = dict(
@@ -173,7 +173,7 @@ def make_disk(
         density_units=dict(
             rpt=_units.density_unit(light),
             opt=_units.line_opacity_unit(light)),
-        opacity_lines=opacity_lines,
+        opacity_lines=opacity_lines, places=dict(opt=opacity_places),
         equilibrium=kinematics.equilibrium() if kinematics is not None
         else None,
         height=height, pressure_support=pressure_support, fluid=fluid,

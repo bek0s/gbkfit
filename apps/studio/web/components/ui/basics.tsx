@@ -195,6 +195,16 @@ export function Chip({
   );
 }
 
+// A tag that says what a thing is, in a colour of its kind (a CSS colour,
+// e.g. 'var(--role-line)'): its words in that colour, in an outline
+export function Tag({ tone, children, title }: { tone: string; children: ReactNode; title?: string }) {
+  return (
+    <span className="ui-tag" style={{ color: tone }} title={title}>
+      {children}
+    </span>
+  );
+}
+
 // A note that asks for attention (e.g. a fix the data take)
 export function Callout({ children }: { children: ReactNode }) {
   return (

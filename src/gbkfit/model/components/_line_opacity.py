@@ -130,14 +130,19 @@ class LineOpacity(Opacity, Serializable):
 def line_opacity_traits(
         opacity: Opacity | None,
         light: Light | None
-) -> tuple[tuple[traits.RPTrait, ...], tuple[str, ...], tuple[int, ...]]:
+) -> tuple[
+        tuple[traits.RPTrait, ...], tuple[str, ...], tuple[int, ...],
+        tuple[tuple[str | int, ...], ...]]:
     """
     Return the coefficient traits of the line opacity of a component (a
     thick disk, a cone or a spheroid) of the given light, if any (see
     LineOpacity), the prefix of the parameters of each (e.g.
     'op_' for one line without a name, 'op2_halpha_' for the second trait
-    of the line halpha), and its line (its index among the lines of the
-    light).
+    of the line halpha), its line (its index among the lines of the
+    light), and its place in the configuration of the component (see
+    Component.param_owners): ('self_absorption', 'coefficients', i) of one
+    line without a name, ('self_absorption', 'coefficients', line, i) of
+    named lines, i its index among the traits of its line.
 
     Raises
     ------
@@ -148,7 +153,7 @@ def line_opacity_traits(
         more traits than the kernels take.
     """
     if not isinstance(opacity, LineOpacity):
-        return (), (), ()
+        return (), (), (), ()
     if light is None or not light.needs_velocities():
         raise ValueError(
             "line opacity is the opacity of the lines of a component: it "
@@ -161,7 +166,7 @@ def line_opacity_traits(
                 "the light has one line without a name: the coefficients "
                 "of its line opacity are the traits of that line, not a "
                 "mapping of lines")
-        lines = [('', coefficients)]
+        lines = [('', None, coefficients)]
     else:
         if not isinstance(coefficients, dict):
             raise ValueError(
@@ -177,20 +182,23 @@ def line_opacity_traits(
                 f"the line opacity has coefficients of lines that the "
                 f"light does not have: {unknown}; its lines: "
                 f"{list(names)}")
-        lines = [(f'{name}_', coefficients[name]) for name in names]
-    result = ([], [], [])
-    for index, (suffix, line_traits) in enumerate(lines):
+        lines = [(f'{name}_', name, coefficients[name]) for name in names]
+    result = ([], [], [], [])
+    for index, (suffix, name, line_traits) in enumerate(lines):
         prefixes = trait_prefixes(
             [trait.name() for trait in line_traits], 'op')
-        for trait, prefix in zip(line_traits, prefixes):
+        place = ('self_absorption', 'coefficients') \
+            + (() if name is None else (name,))
+        for i, (trait, prefix) in enumerate(zip(line_traits, prefixes)):
             if not isinstance(trait, traits.RPTrait):
                 raise ValueError(
                     f"the coefficients of line opacity are density polar "
                     f"traits; {traits.trait_desc(trait.__class__)} is not")
-            for values, value in zip(result, (trait, prefix + suffix, index)):
+            for values, value in zip(
+                    result, (trait, prefix + suffix, index, (*place, i))):
                 values.append(value)
     if len(result[0]) > MAX_TRAITS:
         raise ValueError(
             f"line opacity takes at most {MAX_TRAITS} coefficient "
             f"traits; {len(result[0])} were given")
-    return tuple(result[0]), tuple(result[1]), tuple(result[2])
+    return tuple(tuple(values) for values in result)
