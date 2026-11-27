@@ -1,14 +1,13 @@
 """
 What the components evaluated by native kernels share (the disks, the
 cones and the spheroids): the plans of their evaluation (NativePlan),
-with their parameter values in one buffer (ParamBuffer) and the maps of
-their extra outputs (ExtraMaps, evaluate_native); what they evaluate of
-their light (light_pdescs, light_setup); and the plan of a
+with their parameter values in one buffer (ParamBuffer) and the maps
+of their extra outputs (evaluate_native, see ExtraMaps); what they
+evaluate of their light (light_pdescs, light_setup); and the plan of a
 component made of one (NativeComponentPlan).
 """
 
 import abc
-import logging
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -18,23 +17,11 @@ from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Grid
 from gbkfit.params import ParamDesc, ParamValues
 from ._common import systemic_velocity
+from ._maps import ExtraMaps
 from ._units import DataUnit
 from .base import ComponentPlan, ComponentState, FieldsLayout, NativeGrid
 from .roles import Light
 from .tracers import LightSetup, View
-
-
-_log = logging.getLogger(__name__)
-
-
-def _weighted_mean(weighted_sum: np.ndarray, weight: np.ndarray) -> np.ndarray:
-    """
-    Return the mean of each voxel from its weighted sum; NaN without
-    weight.
-    """
-    return np.divide(
-        weighted_sum, weight, out=np.full_like(weighted_sum, np.nan),
-        where=weight != 0)
 
 
 class ParamBuffer:
@@ -64,83 +51,6 @@ class ParamBuffer:
     def copy_to_device(self) -> None:
         """Copy all the values to the device."""
         self._driver.mem_copy_h2d(*self._values)
-
-
-class ExtraMaps:
-    """
-    The maps of the extra outputs that the plan of a component writes, on
-    its 3d grid (each if asked for): the density of the component, the
-    means of its velocity (on the line of sight, and as a vector) and of
-    its dispersion, weighted by the absolute density (the kernels add to
-    their weighted sums and to the sum of the weights), and its density
-    after the opacity that dims it.
-    """
-
-    def __init__(
-            self,
-            driver: Driver,
-            dtype: np.dtype,
-            grid: NativeGrid,
-            density: bool,
-            velocity: bool,
-            dispersion: bool,
-            opacity: bool
-    ):
-        shape = tuple(grid['spat_size'][::-1])
-
-        def zeros(planes: tuple[int, ...] = ()) -> DeviceArray:
-            array = driver.mem_alloc_d(planes + shape, dtype)
-            driver.mem_fill(array, 0)
-            return array
-
-        self._driver = driver
-        self._density = zeros() if density else None
-        self._velocity = zeros() if velocity else None
-        # (its parts along the x and y axes and the line of sight)
-        self._vector = zeros((3,)) if velocity else None
-        self._dispersion = zeros() if dispersion else None
-        self._weight = zeros() if velocity or dispersion else None
-        self._opacity = zeros() if opacity else None
-
-    def native(self) -> dict[str, DeviceArray | None]:
-        """Return the maps as the native evaluation functions take them."""
-        return dict(
-            rdata_cmp=self._density, ordata_cmp=self._opacity,
-            vdata_cmp=self._velocity, ddata_cmp=self._dispersion,
-            vdweight_cmp=self._weight, vvec_cmp=self._vector)
-
-    def collect(self, out_extra: dict[str, Any], density_key: str) -> None:
-        """
-        Add the maps to the extra outputs: the density by density_key
-        (e.g. 'bdata' for light, 'odata' for dust), the velocity
-        ('vdata'), its parts along the axes of the grid ('vxdata',
-        'vydata', 'vzdata'), the dispersion ('ddata') and the density
-        after the opacity ('obdata').
-        """
-        driver = self._driver
-        if self._density is not None:
-            out_extra[density_key] = driver.mem_copy_d2h(self._density)
-        if self._weight is not None:
-            weight = driver.mem_copy_d2h(self._weight)
-        if self._velocity is not None:
-            out_extra['vdata'] = _weighted_mean(
-                driver.mem_copy_d2h(self._velocity), weight)
-        if self._vector is not None:
-            vector = driver.mem_copy_d2h(self._vector)
-            for axis, part in zip('xyz', vector):
-                out_extra[f'v{axis}data'] = _weighted_mean(part, weight)
-        if self._dispersion is not None:
-            out_extra['ddata'] = _weighted_mean(
-                driver.mem_copy_d2h(self._dispersion), weight)
-        if self._opacity is not None:
-            out_extra['obdata'] = driver.mem_copy_d2h(self._opacity)
-        for key, present in (
-                (density_key, self._density is not None),
-                ('vdata', self._velocity is not None),
-                ('ddata', self._dispersion is not None)):
-            if present:
-                sumabs = np.nansum(np.abs(out_extra[key]))
-                _log.debug(f"sum(abs({key})): {sumabs}")
 
 
 def evaluate_native(

@@ -18,6 +18,7 @@ from gbkfit.driver import DeviceArray, Driver
 from gbkfit.params import ParamScalarDesc, ParamValues
 from ._common import (
     Fluxes, disk_to_sky, dump_name)
+from ._maps import depth_planes, host_maps
 from .base import (
     Component, ComponentPlan, ComponentState, FieldsLayout, FrameParams,
     NativeGrid, SceneTarget)
@@ -109,6 +110,24 @@ def _sky(
     return x, y, depth, velocity
 
 
+def _grid_vectors(
+        particles: dict[str, np.ndarray], params: ParamValues, grid: NativeGrid
+) -> np.ndarray:
+    """
+    Return the velocities of particles as vectors of the grid (of shape
+    (3, n)): along its x and y axes and the line of sight (away from the
+    viewer), without the systemic velocity, as the kernels have those of
+    the disks (gmodel_vector_to_grid).
+    """
+    vx, vy, vz = disk_to_sky(
+        particles['vx'], particles['vy'], particles['vz'], 0, 0,
+        params['posa'], params['incl'])
+    rota = np.radians(grid['spat_rota'])
+    return np.stack([
+        vx * np.cos(rota) + vy * np.sin(rota),
+        -vx * np.sin(rota) + vy * np.cos(rota), vz])
+
+
 def _pixels(
         x: np.ndarray, y: np.ndarray, grid: NativeGrid
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -156,7 +175,8 @@ class ParticlesPlan(ComponentPlan):
     """
     The evaluation of a Particles component: of each particle in the pixel
     that holds it, at its depth and velocity (see Particles), in numpy on
-    the host, then added to the outputs on the device.
+    the host, then added to the outputs on the device. Its extra outputs
+    are those of the disks (see HostMaps).
     """
 
     def __init__(
@@ -237,6 +257,7 @@ class ParticlesPlan(ComponentPlan):
         h_image = np.zeros(npixels) if image is not None else None
         h_scube = np.zeros(grid['spec_size'] * npixels) \
             if scube is not None else None
+        maps = host_maps(grid, outputs, out_extra, self._lines is not None)
         n = len(self._particles['flux'])
         for start in range(0, n, _CHUNK):
             chunk = {
@@ -244,6 +265,7 @@ class ParticlesPlan(ComponentPlan):
                 for key, column in self._particles.items()}
             x, y, depth, velocity = _sky(chunk, params)
             points, xs, ys = _pixels(x, y, grid)
+            sigmas = chunk.get(_SIGMA, np.zeros(len(chunk['flux'])))
             # The surface brightness of each particle on the grid, and the
             # fraction of the light of each row that the opacity in front
             # of it lets through (npoints, nrows)
@@ -252,6 +274,13 @@ class ParticlesPlan(ComponentPlan):
                 if odata is None else np.exp(-(
                     self._opacity_ratios @ _optical_depths(
                         odata, xs, ys, depth[points], grid)).T)
+            if maps is not None:
+                # (its light after the opacity: that of its first row, as
+                # the kernels have it)
+                maps.add(
+                    xs, ys, depth[points], light,
+                    light * transmission[:, 0],
+                    **self._motion(chunk, params, grid, points, velocity))
             pixels = ys * size_x + xs
             if h_image is not None:
                 h_image += np.bincount(
@@ -259,7 +288,6 @@ class ParticlesPlan(ComponentPlan):
                     minlength=npixels)
             if h_scube is None:
                 continue
-            sigmas = chunk.get(_SIGMA, np.zeros(len(chunk['flux'])))
             for row, (offset, scale, flux) in enumerate(rows):
                 spectra, channels = self._spectra(
                     offset + scale * (params['vsys'] + velocity),
@@ -279,6 +307,30 @@ class ParticlesPlan(ComponentPlan):
         if scube is not None:
             driver.math_add(scube, driver.mem_copy_h2d(
                 h_scube.reshape(scube.shape).astype(self._dtype)), out=scube)
+        if maps is not None:
+            maps.collect(driver, self._dtype, outputs, out_extra)
+
+    def _motion(
+            self,
+            chunk: dict[str, np.ndarray],
+            params: ParamValues,
+            grid: NativeGrid,
+            points: np.ndarray,
+            velocity: np.ndarray
+    ) -> dict[str, Any]:
+        """
+        Return the motion of the given points of a chunk of the particles
+        for their maps (see HostMaps.add), if they move (a spectral axis
+        sees their lines), of their velocities on the line of sight
+        (without the systemic velocity, see _sky).
+        """
+        if self._lines is None:
+            return {}
+        return dict(
+            velocity=params['vsys'] + velocity[points],
+            vector=_grid_vectors(chunk, params, grid)[:, points],
+            dispersion=chunk.get(
+                _SIGMA, np.zeros(len(chunk['flux'])))[points])
 
     def fields_layout(self) -> FieldsLayout:
         return FieldsLayout(layer=False, nslots=3)
@@ -299,17 +351,19 @@ class ParticlesPlan(ComponentPlan):
         sums = np.zeros((4, nvoxels))
         area = grid['spat_step'][0] * grid['spat_step'][1]
         spectral = self._lines is not None
+        maps = host_maps(grid, {}, out_extra, spectral)
         for start in range(0, len(self._particles['flux']), _CHUNK):
             chunk = {
                 key: column[start:start + _CHUNK]
                 for key, column in self._particles.items()}
             x, y, depth, velocity = _sky(chunk, params)
             points, xs, ys = _pixels(x, y, grid)
-            # (the plane of each in the slab of the grid, from its plane
-            # slab_zero of the depth axis; see NativeGrid)
-            zs = np.floor((depth[points] - grid['spat_zero'][2])
-                          / grid['spat_step'][2] + 0.5).astype(int) \
-                - grid['slab_zero']
+            if maps is not None:
+                maps.add(
+                    xs, ys, depth[points], chunk['flux'][points] / area,
+                    **self._motion(chunk, params, grid, points, velocity))
+            # (the plane of each in the slab of the grid)
+            zs = depth_planes(depth[points], grid)
             kept = (zs >= 0) & (zs < size_z)
             index = (zs[kept] * size_y + ys[kept]) * size_x + xs[kept]
             light = chunk['flux'][points][kept] / area
@@ -329,6 +383,8 @@ class ParticlesPlan(ComponentPlan):
         self._driver.mem_copy_h2d(
             np.stack([j, v, s]).reshape(layout.shape(grid)).astype(
                 self._dtype), fields)
+        if maps is not None:
+            maps.collect(self._driver, self._dtype, {}, out_extra)
 
 
 class Particles(Component, abc.ABC):

@@ -339,6 +339,15 @@ def test_dust_dims_a_point_in_front_of_its_depth(
     tau = extra.get('odata', component='dust').data.sum(axis=0)[12, 12]
     assert data[0]['brightness'].data[12, 12] == pytest.approx(
         np.exp(-fraction * tau), rel=1e-5)
+    # Its maps: its light, and its light after the opacity (on the depth
+    # axis; off it, it is in none of its voxels)
+    light, dimmed = (
+        extra.get(name, component='nucleus').data.sum(axis=0)[12, 12]
+        for name in ('bdata', 'obdata'))
+    on_axis = depth in (None, 0)
+    assert light == pytest.approx(1 if on_axis else 0)
+    assert dimmed == pytest.approx(
+        np.exp(-fraction * tau) if on_axis else 0, rel=1e-5)
 
 
 # Extinction laws whose ratios differ much between halpha (6564.61 A) and

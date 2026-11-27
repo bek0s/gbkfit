@@ -267,3 +267,76 @@ def test_an_image_has_no_maps_of_velocities(
     names = {x.name for x in extra.find(component='component0')}
     assert 'bdata' in names
     assert not names & {'vdata', 'vxdata', 'vydata', 'vzdata', 'ddata'}
+
+
+# The maps of the motion of a component (on a spectral axis that sees it)
+MOTION_MAPS = {'vdata', 'vxdata', 'vydata', 'vzdata', 'ddata'}
+
+
+def few_particles(path):
+    """Write to a numpy file a few particles of a rotating disk."""
+    rng = np.random.default_rng(3)
+    r = rng.uniform(0.5, 6, 500)
+    theta = rng.uniform(0, 2 * np.pi, len(r))
+    zeros = np.zeros(len(r))
+    np.savez(
+        path, x=r * np.cos(theta), y=r * np.sin(theta), z=zeros,
+        vx=-100 * np.sin(theta), vy=100 * np.cos(theta), vz=zeros,
+        flux=np.full(len(r), 0.01), sigma=np.full(len(r), 15.0))
+    return str(path)
+
+
+@pytest.mark.parametrize('evaluation', ['plane', 'depth', 'transfer'])
+@pytest.mark.parametrize('spectral', [True, False])
+def test_points_and_particles_have_the_maps_of_the_disks(
+        evaluate_cases, force_evaluation, tmp_path, evaluation, spectral):
+    # (they are evaluated on the host): their light, and on a spectral
+    # axis their velocity, as a vector, and their dispersion; the light of
+    # the galaxy has theirs
+    force_evaluation(evaluation)
+    components = [
+        LINE_DISK | dict(name='disk'),
+        dict(type='line_point', name='nucleus',
+             kinematics=dict(type='gauss')),
+        dict(type='line_particles', name='gas',
+             file=few_particles(tmp_path / 'gas.npz'))]
+    properties = {f'disk_{k}': v for k, v in PROPERTIES.items()} | dict(
+        nucleus_xpos=0.3, nucleus_ypos=0.2, nucleus_flux=2,
+        nucleus_vsys=10, nucleus_disp=30, gas_xpos=0, gas_ypos=0,
+        gas_posa=30, gas_incl=45, gas_vsys=0)
+    observation = CASES['pixel_spectra'][0] if spectral else dict(
+        type='pixel_brightness', size=[16, 12], rval=[150, 2],
+        tracer=dict(type='lines'))
+    case = dict(
+        driver=dict(type='host'), observation=observation,
+        depth=dict(step=0.5), galaxy=dict(components=components))
+    _, extra = evaluate_cases([case], properties)
+    expected = {'bdata'} | (MOTION_MAPS if spectral else set())
+    lights = []
+    for name in ('disk', 'nucleus', 'gas'):
+        assert {x.name for x in extra.find(component=name)} == expected
+        lights.append(extra.get('bdata', component=name).data)
+    np.testing.assert_allclose(
+        extra.get('total_bdata').data, sum(lights), rtol=1e-6,
+        atol=1e-9 * extra.get('total_bdata').data.max())
+
+
+def test_the_maps_of_a_point(evaluate_cases):
+    # Its light at the four pixels around it (flux over the area of a
+    # pixel), at its systemic velocity (a vector of 0) and its dispersion
+    point = dict(type='line_point', kinematics=dict(type='gauss'))
+    observation = CASES['pixel_spectra'][0] | dict(oversampling=[1, 1, 1])
+    case = dict(
+        driver=dict(type='host'), observation=observation,
+        galaxy=dict(components=[point]))
+    _, extra = evaluate_cases(
+        [case], dict(xpos=0.3, ypos=0.2, flux=2, vsys=10, disp=30))
+    light = extra.get('bdata', component='component0').data
+    assert light.sum() == pytest.approx(2)
+    lit = light > 0
+    assert lit.sum() == 4
+    for name, value in dict(
+            vdata=10, vxdata=0, vydata=0, vzdata=0, ddata=30).items():
+        data = extra.get(name, component='component0').data
+        np.testing.assert_allclose(data[lit], value)
+        assert np.isnan(data[~lit]).all()

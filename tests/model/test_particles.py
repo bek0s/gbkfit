@@ -90,6 +90,51 @@ def test_particles_of_a_disk_are_seen_as_the_disk(
     assert np.max(difference) < 10 and np.mean(difference) < 2
 
 
+def maps(driver, galaxy, properties, rota):
+    """
+    The maps of the extra outputs of the only component of a galaxy seen
+    by the cube, on a grid of the given rotation: its light (summed along
+    the line of sight) and the means along it of the others, weighted by
+    the light.
+    """
+    from gbkfit.model import Extras
+    plan = group_plan([dict(
+        driver=dict(type=driver.type()), galaxy=copy.deepcopy(galaxy),
+        observation=CUBE | dict(rota=rota))])
+    params = gbkfit.params.ParamSpace.from_properties(
+        plan.group().pdescs(), properties)
+    extra = Extras()
+    plan.model_h(params.evaluate(), extra)
+    data = {
+        x.name: np.asarray(x.value.data, float)
+        for x in extra.find(component='component0')}
+    data = {name: d.reshape(-1, *d.shape[-2:]) for name, d in data.items()}
+    weight = np.abs(data['bdata'])
+    with np.errstate(invalid='ignore'):
+        return {name: d.sum(axis=0) if name == 'bdata' else
+                np.sum(weight * np.nan_to_num(d), axis=0) / weight.sum(axis=0)
+                for name, d in data.items()}
+
+
+@pytest.mark.parametrize('evaluation', ['plane', 'transfer'])
+@pytest.mark.parametrize('rota', [0, 25])
+def test_the_maps_of_particles_of_a_disk_are_those_of_the_disk(
+        driver, tmp_path, force_evaluation, evaluation, rota):
+    # Their light, velocity, its parts along the axes of the grid (of any
+    # rotation) and their dispersion, to the noise of their number
+    particles = dict(components=[dict(
+        type='line_particles', file=disk_particles(tmp_path / 'disk.npz'))])
+    force_evaluation(evaluation)
+    disk = maps(driver, DISK, DISK_PROPERTIES, rota)
+    their = maps(driver, particles, GEOMETRY, rota)
+    bright = disk['bdata'] > 0.2 * disk['bdata'].max()
+    assert np.max(np.abs(their['bdata'] - disk['bdata'])[bright]
+                  / disk['bdata'][bright]) < 0.2
+    for name in ('vdata', 'vxdata', 'vydata', 'vzdata', 'ddata'):
+        difference = np.abs(their[name] - disk[name])[bright]
+        assert np.max(difference) < 12 and np.mean(difference) < 4, name
+
+
 def test_particles_go_to_their_planes_in_slabs(
         driver, tmp_path, force_evaluation):
     # A march in slabs of two planes of the depth axis (the option slab)

@@ -16,6 +16,7 @@ from gbkfit.driver import DeviceArray, Driver
 from gbkfit.params import ParamScalarDesc, ParamValues
 from ._common import (
     Fluxes, dump_name, systemic_velocity)
+from ._maps import host_maps
 from .base import (
     Component, ComponentPlan, ComponentState, FieldsLayout, FrameParams,
     NativeGrid, SceneTarget)
@@ -191,7 +192,8 @@ class PointPlan(ComponentPlan):
     with its opacity_ratios (see Component.plan). Its light is that of the
     given lines (where each is on the spectral axis at its systemic
     velocity, see LinePlacement; spectral points), or in an image, that of
-    its band, of the given fluxes (see Fluxes).
+    its band, of the given fluxes (see Fluxes). Its extra outputs are
+    those of the disks (see HostMaps).
     """
 
     def __init__(
@@ -250,6 +252,18 @@ class PointPlan(ComponentPlan):
                     spectrum[channel] += flux / step
         return spectrum
 
+    def _motion(self, params: ParamValues) -> dict[str, Any]:
+        """
+        Return the motion of the point for its maps (see HostMaps.add), if
+        it moves (a spectral axis sees its lines): as a whole, at its
+        systemic velocity (a vector of 0), of its dispersion.
+        """
+        if self._lines is None:
+            return {}
+        return dict(
+            velocity=params['vsys'], vector=np.zeros(3),
+            dispersion=abs(params['disp']))
+
     def fields_layout(self) -> FieldsLayout:
         return FieldsLayout(layer=True, nslots=4)
 
@@ -272,10 +286,16 @@ class PointPlan(ComponentPlan):
         velocity, dispersion = (params['vsys'], abs(params['disp'])) \
             if self._lines is not None else (0.0, 0.0)
         position = (depth - grid['spat_zero'][2]) / grid['spat_step'][2]
+        maps = host_maps(grid, {}, out_extra, self._lines is not None)
         for x, y, weight in _pixels(params, grid):
             layer[:, y, x] = (
                 brightness * weight, velocity, dispersion, position)
+            if maps is not None:
+                maps.add(x, y, depth, brightness * weight,
+                         **self._motion(params))
         self._driver.mem_copy_h2d(layer, fields)
+        if maps is not None:
+            maps.collect(self._driver, self._dtype, {}, out_extra)
 
     def evaluate_emission(
             self,
@@ -296,6 +316,7 @@ class PointPlan(ComponentPlan):
         values = None
         if scube is not None:
             values = brightness * self._spectrum(params, grid)
+        maps = host_maps(grid, outputs, out_extra, self._lines is not None)
         for x, y, weight in _pixels(params, grid):
             # The fraction of the light of each line (or of the image) that
             # the opacity in front of the point lets through at the pixel
@@ -304,6 +325,15 @@ class PointPlan(ComponentPlan):
                 columns = driver.mem_copy_d2h(odata[:, :, y, x])
                 transmission = np.exp(-self._opacity_ratios @ _optical_depths(
                     columns, depth, grid))
+            if maps is not None:
+                # (its light after the opacity: that of its first line, as
+                # the kernels have it)
+                light = brightness * weight
+                maps.add(
+                    x, y, depth, light,
+                    None if transmission is None
+                    else light * transmission[0],
+                    **self._motion(params))
             if image is not None:
                 weight *= float(np.sum(self._fluxes(params)))
                 if transmission is not None:
@@ -318,6 +348,8 @@ class PointPlan(ComponentPlan):
                 spectrum = scube[:, y, x]
                 driver.math_add(spectrum, driver.mem_copy_h2d(
                     (weight * values).astype(self._dtype)), out=spectrum)
+        if maps is not None:
+            maps.collect(driver, self._dtype, outputs, out_extra)
 
 
 class Point(Component, abc.ABC):
