@@ -238,6 +238,7 @@ function SearchMenu({
                 type="button"
                 className="ui-filter"
                 aria-pressed={only === chip.section}
+                data-tone={chip.tone ? '' : undefined}
                 style={chip.tone ? { ['--filter-tone' as string]: chip.tone } : undefined}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {

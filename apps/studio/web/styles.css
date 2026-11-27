@@ -482,13 +482,13 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .ui-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 4px; }
 .ui-filter { height: 22px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 999px; background: none; color: var(--muted); font: var(--text-caption); cursor: pointer; }
 .ui-filter:hover { color: var(--fg); }
-.ui-filter[aria-pressed="true"] { border-color: transparent; background: var(--filter-tone, var(--fg2)); color: var(--bg); }
+/* (pressed: filled in the colour of what it shows, e.g. a role of the
+   components; 'All', of no colour, raised) */
+.ui-filter[aria-pressed="true"] { border-color: transparent; background: var(--filter-tone); color: var(--bg); }
+.ui-filter[aria-pressed="true"]:not([data-tone]) { border-color: var(--line2); background: var(--raise); color: var(--fg); }
 .ui-filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* A tag of what a thing is, in the colour of its kind (see Tag) */
 .ui-tag { flex: none; padding: 0 5px; border: 1px solid currentColor; border-radius: 999px; font: var(--text-data-small); font-size: 10.5px; line-height: 14px; white-space: nowrap; }
-/* The colours of the roles of the components (of their light), of the
-   categorical colours of the theme */
-:root { --role-line: var(--cat3); --role-continuum: var(--cat1); --role-dust: color-mix(in srgb, var(--cat5) 45%, var(--muted)); }
 .ui-choice-dropdown .mantine-Select-option { padding: 6px 10px; font: var(--text-body); }
 .ui-choice-dropdown .mantine-Select-option[data-combobox-selected] { color: var(--accent-text); background: transparent; }
 .ui-choice-dropdown .mantine-Select-option:hover { background: var(--panel2); }
@@ -1233,7 +1233,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gm-choice [data-default] { color: var(--faint); }
 /* (the parts of its instrument: no mark, no colour of their own) */
 .ob-piece { --piece: var(--line2); }
-.ob-piece > .problem-field > .sh-piece-head { grid-template-columns: 12px minmax(0, 1fr) auto auto auto; }
+.ob-piece > .problem-field > .sh-piece-head { grid-template-columns: 12px minmax(0, 1fr) auto auto; }
 .ob-piece .sh-dot { display: none; }
 .ob-piece[data-none] .sh-piece-type { color: var(--faint); }
 .ob-piece[data-open] > .problem-field > .sh-piece-head .sh-chev { transform: rotate(90deg); }
@@ -1354,7 +1354,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-piece + .sh-piece { border-top: 1px solid var(--line); }
 /* (the chevron, the dot and the buttons on the line of the name, whether
    the summary is under it or not: they stay put as it folds) */
-.sh-piece-head { display: grid; grid-template-columns: 12px 10px minmax(0, 1fr) auto auto auto; align-items: start; gap: 8px; margin: 2px 0; padding: 6px 6px 6px 2px; border-radius: 6px; cursor: pointer; outline: none; }
+.sh-piece-head { display: grid; grid-template-columns: 12px 10px minmax(0, 1fr) auto auto; align-items: start; gap: 8px; margin: 2px 0; padding: 6px 6px 6px 2px; border-radius: 6px; cursor: pointer; outline: none; }
 .sh-piece-head:hover { background: var(--panel2); }
 .sh-piece-head:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .sh-piece[data-selected] > .sh-piece-head { background: var(--sel); }
@@ -1375,7 +1375,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-piece-type { font: var(--text-label); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-sum { font: var(--text-data-small); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-sum em { font-style: normal; color: var(--accent-text); }
-.sh-badge { padding-top: 4px; font: var(--text-data-small); color: var(--faint); white-space: nowrap; }
+/* (the badge gives way first: it shrinks a thousand times faster than the type) */
+.sh-badge { flex: 0 1000 auto; min-width: 0; margin-left: auto; font: var(--text-data-small); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-piece-head .sh-icon { margin-top: -2px; }
 /* (the room of an eye, on a line of a piece that has none yet) */
 .sh-eye-room { width: 24px; }

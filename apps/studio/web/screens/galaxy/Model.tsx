@@ -1979,8 +1979,8 @@ function RadiiText({ radii, onCommit }: { radii: number[]; onCommit: (radii: num
   );
 }
 
-// The colour of a role of components (e.g. 'line'; see the tokens
-// --role-* of styles.css)
+// The colour of a role of components (e.g. 'line'; the tokens role-* of
+// the palette, see palette.ts)
 function roleTone(role: string): string {
   return `var(--role-${role})`;
 }

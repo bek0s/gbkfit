@@ -13,6 +13,9 @@ colours). The floors:
 - a selection seen on a panel, and apart from a hovered row;
 - the surfaces apart in steps that show (the frame below the window),
   tinted little, neither black nor white;
+- the colours of the roles of the components (their tags): legible as
+  text, apart from the accent and the states (that of lines, a hue among
+  hues, the more), and from each other, with colour blindness too;
 - the colours of things told apart: in the band of lightness in which a
   mark reads, of chroma enough to read as a colour, neighbours apart (with
   colour blindness too), and at least 3:1 on the panel (WCAG's floor for
@@ -31,6 +34,7 @@ two, and how much more colourful the accent is.
 """
 
 import dataclasses
+import itertools
 import math
 import re
 from typing import Any
@@ -68,6 +72,14 @@ PAIRS = (
     ('ok', 'warn', 10, 3),
     ('accent', 'err', 10, 3),
     ('accent', 'ok', 8, 2))
+
+# The roles of the components, whose colours are role-<name>: a hue for
+# lines, and greys apart from colours (by their chroma) for a continuum and
+# dust, hence their floor from the accent and the states, that of the
+# accent and success; apart from each other at a glance, and with colour
+# blindness as the colours of things told apart are, a tag showing its
+# role in words too
+ROLE_NAMES = ('line', 'continuum', 'dust')
 
 
 @dataclasses.dataclass
@@ -198,6 +210,21 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
         at('frame not black (lightness)', L('chrome'), floor=0.12)
     else:
         at('panel not white (lightness)', L('panel'), ceiling=0.98)
+
+    # The colours of the roles of the components
+    roles = {name: s[f'role-{name}'] for name in ROLE_NAMES}
+    for name, colour in roles.items():
+        at(f'role-{name}: WCAG as text on the surfaces',
+           least(lambda x: contrast(colour, x)), floor=4.5)
+        at(f'role-{name}: difference from the accent and the states',
+           min(difference(colour, s[other]) for other in (
+               'accent', 'accent-text', 'ok', 'warn', 'err')),
+           floor=12 if name == 'line' else 8)
+    for a, b in itertools.combinations(roles, 2):
+        at(f'role-{a} / role-{b}: difference',
+           difference(roles[a], roles[b]), floor=10)
+        at(f'role-{a} / role-{b}: difference, colour blind',
+           blind_difference(roles[a], roles[b]), floor=6)
 
     # The colours of things told apart (in their order, and round it)
     cats = [s[f'cat{i}'] for i in range(1, 7)]

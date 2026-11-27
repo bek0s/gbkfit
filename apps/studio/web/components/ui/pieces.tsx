@@ -10,7 +10,8 @@ const stop = (event: { stopPropagation: () => void }) => event.stopPropagation()
 
 // The line of a piece: its chevron, which folds or unfolds it, and only
 // that; its colour (that of the piece, --piece), name and type, and,
-// folded, what it is in a few words; a badge (its cell kept when empty);
+// folded, what it is in a few words; a badge at the end of the line of its
+// name, which gives way first when the line is short (then its type);
 // its eye (or the room for one, so that nothing moves as it comes); and
 // its menu, which renames it (onRename, if it can be renamed; the field
 // of its name in its place) and does what else is given. A click on the line selects it
@@ -96,11 +97,11 @@ export function PieceHead({
           )}
           <span className="sh-piece-type">{type}</span>
           {tag}
+          <span className="sh-badge" title={badgeTitle}>
+            {badge}
+          </span>
         </span>
         {!open && <span className="sh-sum">{summary}</span>}
-      </span>
-      <span className="sh-badge" title={badgeTitle}>
-        {badge}
       </span>
       {eye ?? <span className="sh-eye-room" />}
       <span onClick={stop} onKeyDown={stop}>

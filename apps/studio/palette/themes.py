@@ -26,6 +26,7 @@ from .colours import (
 
 __all__ = [
     'CHOICES',
+    'LINE_HUE',
     'MAPS',
     'TARGETS',
     'build',
@@ -65,8 +66,10 @@ DIVERGING = dict(dark='cmc.berlin', light='cmc.vik')
 # targets, if not those of every theme (e.g. to keep its accent apart from
 # its states); the colour map of its maps, or one for each scheme (of
 # MAPS: by night from dark to light, by day from light to dark, the low
-# values fading into the page, by day from a near white); and the hue its
-# colours of things told apart start from. (The accent opposite the tint of the greys
+# values fading into the page, by day from a near white); the hue its
+# colours of things told apart start from; and the hue of its lines (of
+# the roles of the components, see LINE_HUE), if not that of every theme
+# (e.g. away from a blue accent). (The accent opposite the tint of the greys
 # stands out most, e.g. amber on blue greys; near it, it is calmer, e.g.
 # cyan on sea greys.)
 CHOICES: list[dict[str, Any]] = [
@@ -104,14 +107,14 @@ CHOICES: list[dict[str, Any]] = [
         id='nebula', label='Nebula',
         tint=dict(dark=(290, 0.03), light=(290, 0.012)),
         accent=dict(hue=(288, 0.16)),
-        map=dict(dark='magma', light='cmc.acton'), hue=290),
+        map=dict(dark='magma', light='cmc.acton'), hue=290, line=225),
     # (sea greys, cyan; by day success darker, away from the cyan; ice)
     dict(
         id='glacier', label='Glacier',
         tint=dict(dark=(225, 0.026), light=(225, 0.0105)),
         accent=dict(hue=(220, 0.12)),
         targets={'ok': dict(light=7), 'err': dict(light=11.5)},
-        map='cmo.ice', hue=215),
+        map='cmo.ice', hue=215, line=315),
     # (plain greys, white or black: colour only for states and data; white
     # by night, the warning less light; black by day, the error less dark;
     # Oslo, blue greys)
@@ -177,6 +180,16 @@ TARGETS: dict[str, Any] = {
 # own; success towards teal, the further from the error and the warning
 # with colour blindness)
 STATES = dict(ok=(160, 0.14), warn=(80, 0.15), err=(22, 0.18))
+
+# The colours of the roles of the components (what their light is: lines,
+# a continuum, or dust; their tags), as text on every surface: lines a hue
+# (a line is of one colour), of the given chroma and the hue of the theme
+# (line, away from its accent and its states), by default LINE_HUE; a
+# continuum, light of every colour, the quieter text (fg2); dust, which
+# dims the light, a warm grey
+LINE_HUE = 240
+LINE_CHROMA = 0.13
+DUST = (60, 0.02)
 
 # The text on a fill: dark on a light one, white on a dark one, past about
 # the luminance at which white and the dark text are alike in contrast on
@@ -337,10 +350,12 @@ def _scheme(choices: dict[str, Any], kind: str) -> dict[str, str]:
     cats = _categories(kind, choices['hue'], panel, min(lift, 0.1))
     dark_bg = oklch(SURFACES['dark']['bg'], choices['tint']['dark'][1],
                     choices['tint']['dark'][0])
+    fg2 = text(_by_lightness(TARGETS['fg2']))
+    as_tag = _by_wcag(4.5)
     return {
         **surface,
         'fg': text(_by_lightness(TARGETS['fg'])),
-        'fg2': text(_by_lightness(TARGETS['fg2'])),
+        'fg2': fg2,
         'muted': text(lambda t, s: _by_lightness(TARGETS['muted'])(t, s)
                       and _by_wcag(4.5)(t, s)),
         'faint': text(_by_wcag(TARGETS['faint'])),
@@ -367,6 +382,11 @@ def _scheme(choices: dict[str, Any], kind: str) -> dict[str, str]:
         'dim': see_through(dark_bg, 0.55),
         'hint-bg': see_through(dark_bg, 0.72),
         'hint-fg': '#ffffff',
+        'role-line': _fit(
+            kind, (choices.get('line', LINE_HUE), LINE_CHROMA), surfaces,
+            as_tag),
+        'role-continuum': fg2,
+        'role-dust': _fit(kind, DUST, surfaces, as_tag),
         **{f'cat{i + 1}': colour for i, colour in enumerate(cats)},
         **{f'seq{i}': colour for i, colour in enumerate(seq)},
         **{f'div{i}': colour for i, colour in enumerate(div)},

@@ -25,7 +25,9 @@ type Steps<P extends string> = Record<`${P}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 // selection (and as hovered), a shadow; the dimming of the
 // pixels out of a crop, and a hint over a map; the ramps of the maps,
 // sequential (seq0 to seq16: the colour map of the theme, from low to
-// high) and diverging (div0 to div16, about a grey middle); and the colours
+// high) and diverging (div0 to div16, about a grey middle); the colours of
+// the roles of the components (what their light is: lines, a hue; a
+// continuum and dust, greys; as text, e.g. their tags); and the colours
 // of things told apart by colour
 // alone (e.g. the components of a galaxy, their curves: cat1 to cat6)
 export type Scheme = {
@@ -61,6 +63,9 @@ export type Scheme = {
   dim: string;
   'hint-bg': string;
   'hint-fg': string;
+  'role-line': string;
+  'role-continuum': string;
+  'role-dust': string;
   cat1: string;
   cat2: string;
   cat3: string;
