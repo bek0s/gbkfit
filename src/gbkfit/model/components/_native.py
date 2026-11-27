@@ -164,13 +164,17 @@ def evaluate_native(
     grid, the outputs, the device memory of its lines and the scales),
     with the maps of its extra outputs if they are wanted (see ExtraMaps),
     which then go to out_extra: its density, and its velocity and
-    dispersion if it has them (velocity and dispersion).
+    dispersion if it has them (velocity and dispersion) and the
+    evaluation sees them: on a spectral axis, of its lines (an image,
+    without lines, sees none, see LightSetup).
     """
     maps = None
     if out_extra is not None:
+        kinematics = lines is not None
         maps = ExtraMaps(
-            driver, dtype, grid, density=True, velocity=velocity,
-            dispersion=dispersion,
+            driver, dtype, grid, density=True,
+            velocity=velocity and kinematics,
+            dispersion=dispersion and kinematics,
             opacity=outputs.get('opacity') is not None)
     evaluate(
         grid | outputs | (maps.native() if maps is not None else {})

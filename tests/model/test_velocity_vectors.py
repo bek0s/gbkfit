@@ -77,14 +77,14 @@ COMPONENTS = dict(
 
 def case(driver, component):
     """
-    A cube of a galaxy of the component (an image of a spheroid, which
-    emits in bands), with a depth axis.
+    A cube of a galaxy of the component (of the velocities of its stars,
+    LOSVD, for a spheroid, which emits in bands), with a depth axis.
     """
-    grid = dict(size=[24, 24], step=[0.5, 0.5])
-    observable = dict(type='pixel_brightness') | grid \
-        if component['type'] == 'spheroid' else dict(
-            type='pixel_spectra', spectral=dict(
-                size=41, step=10, convention='relativistic')) | grid
+    tracer = dict(tracer=dict(type='losvd')) \
+        if component['type'] == 'spheroid' else {}
+    observable = dict(
+        type='pixel_spectra', size=[24, 24], step=[0.5, 0.5],
+        spectral=dict(size=41, step=10, convention='relativistic')) | tracer
     return dict(
         driver=dict(type=driver.type()), observation=observable,
         depth=dict(step=0.5),
@@ -101,8 +101,7 @@ def vectors(extra):
 @pytest.mark.parametrize('name', COMPONENTS)
 def test_the_vector_along_the_line_of_sight_is_the_velocity(
         driver, evaluate_cases, force_evaluation, name):
-    # (on a depth axis, which an image of a spheroid, its projection, has
-    # only beside components that need one)
+    # (on a depth axis: the velocity of each voxel)
     force_evaluation('depth')
     component, values = COMPONENTS[name]
     _, extra = evaluate_cases([case(driver, component)], GEOMETRY | values)

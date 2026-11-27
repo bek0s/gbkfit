@@ -1395,6 +1395,39 @@ def test_a_galaxy_is_rendered_as_it_is_built(client):
     assert header['problems'] == []
 
 
+# A rotating spheroid of stars in a band
+BULGE = dict(
+    type='spheroid', name='bulge', profile=dict(type='sersic'), rmax=6,
+    rnodes=[0, 6], light=dict(type='continuum'),
+    vptraits=dict(type='uniform', direction='tan'),
+    dptraits=dict(type='uniform'))
+
+
+@pytest.mark.parametrize('galaxy, name', [
+    (dict(components=RENDERED['components'] + [BULGE]), 'bulge'),
+    (dict(components=[{k: v for k, v in BULGE.items() if k != 'name'}]),
+     'component0')])
+def test_moving_stars_are_rendered_with_their_velocities(
+        client, galaxy, name):
+    # (of a cube of the velocities of the stars, LOSVD; beside gas and
+    # still stars, or alone, without a name)
+    prefix = '' if name == 'component0' else f'{name}_'
+    _, maps = render(
+        client, galaxy, properties={
+            f'{prefix}vpt_vt': 150, f'{prefix}dpt_a': 40,
+            f'{prefix}posa': 0, f'{prefix}incl': 60}, size=48)
+    velocity = maps[f'{name}/velocity']
+    assert np.nanmax(velocity) > 50
+    np.testing.assert_allclose(
+        np.nanmax(velocity), -np.nanmin(velocity), rtol=0.05)
+    assert np.nanmin(maps[f'{name}/dispersion']) > 0
+    if name == 'bulge':
+        assert 'stars/velocity' not in maps
+        np.testing.assert_allclose(
+            maps['light'], maps['gas/light'] + maps['stars/light']
+            + maps['bulge/light'], rtol=1e-5)
+
+
 def test_a_galaxy_of_a_named_line_is_rendered(client):
     # (its cube at the rest of the line, given as text)
     gas = dict(RENDERED['components'][0], light=dict(

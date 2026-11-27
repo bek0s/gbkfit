@@ -421,7 +421,7 @@ class Renders:
     ) -> tuple[Galaxy, dict[str, Any], Extras, float, float]:
         """
         Evaluate a galaxy of the options of a piece of a project through
-        its ideal observations (see _observations), seen as given, over a
+        its ideal observations (see _stand_ins), seen as given, over a
         field of a width and centre, if given (see galaxy): return the
         galaxy, the values of its parameters, the extra outputs of the
         evaluation, its largest radius and the size of its pixels (arcsec).
@@ -441,10 +441,9 @@ class Renders:
         rpix = None if centre is None else [
             (size - 1) / 2 - c / step for c in centre]
         try:
-            observations = _observations(galaxy, size, step, rpix=rpix)
-            if not observations:
+            group = _stand_ins(galaxy, size, step, rpix=rpix)
+            if group is None:
                 raise _NoLight("the galaxy has no component that emits light")
-            group = ObservationGroup([galaxy], observations)
             values = _values(group, properties)
             plan = group.plan(_driver())
             extras = Extras()
@@ -490,8 +489,9 @@ class Renders:
                 raise Invalid(
                     "the galaxy has no component that emits lines: a cube "
                     "sees lines")
-            observations = _observations(galaxy, size, step)
-            group = ObservationGroup([galaxy], observations)
+            group = ObservationGroup(
+                [galaxy], observation_parser.load(
+                    [_lines_cube(seen, size, step)]))
             values = _oriented(galaxy, _values(group, properties), view)
             extras = Extras()
             tell('evaluating the maps')
@@ -505,8 +505,9 @@ class Renders:
             low = math.floor(low / width) * width
             nchannels = min(_NCHANNELS, math.ceil((high - low) / width) + 1)
             spectral = dict(size=nchannels, step=width, rpix=0, rval=low)
-            cube = _observations(galaxy, size, step, spectral)[0]
-            group = ObservationGroup([galaxy], [cube])
+            group = ObservationGroup(
+                [galaxy], observation_parser.load(
+                    [_lines_cube(seen, size, step, spectral)]))
             tell('evaluating the cube')
             data = group.plan(_driver()).model_h(values)[0]
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
@@ -737,41 +738,101 @@ def _seen(galaxy: Galaxy, view: gbkfit.model.View) -> list[Component]:
         and view.sees(c.light(), c.moves())]
 
 
-def _observations(
+def _stand_ins(
         galaxy: Galaxy, size: int, step: float,
+        rpix: list[float] | None = None
+) -> ObservationGroup | None:
+    """
+    Return the group of the ideal observations of a galaxy, which its maps
+    come from (see _maps), of size pixels of the given step (their
+    reference pixel, where the model measures positions from, that given,
+    else the centre); None if it has no component that emits light. Each
+    component is seen by the one that shows all of it: those that emit
+    lines by a cube (see _lines_cube), the stars that move by a cube of
+    their velocities (LOSVD), and the rest that emit in bands by an image
+    (still, or stars on orbits whose weights are solved, whose velocities
+    a cube does not see; see ObservationSky.orbit_stars). Each is
+    evaluated along the line of sight as what it sees needs (see
+    Scene.evaluation of gbkfit.model).
+    """
+    lines = _seen(galaxy, gbkfit.model.View(True, gbkfit.model.LinesTracer()))
+    bands = _seen(
+        galaxy, gbkfit.model.View(False, gbkfit.model.ContinuumTracer()))
+    stars = [c for c in bands if _moving_stars(c)]
+    still = [c for c in bands if not _moving_stars(c)]
+    infos, seen = [], []
+    if lines:
+        # (it sees the lines alone)
+        infos.append(_lines_cube(lines, size, step, rpix=rpix))
+        seen.append(None)
+    if stars:
+        infos.append(_grid_of(dict(
+            type='pixel_spectra', tracer=dict(type='losvd'),
+            spectral=dict(size=2, step=100, convention='relativistic')),
+            size, step, rpix))
+        seen.append(_names(galaxy, stars))
+    if still:
+        infos.append(_grid_of(dict(type='pixel_brightness'), size, step, rpix))
+        seen.append(_names(galaxy, still))
+    if not infos:
+        return None
+    return ObservationGroup(
+        [galaxy], observation_parser.load(infos), seen=seen)
+
+
+def _lines_cube(
+        lines: list[Component], size: int, step: float,
         spectral: dict[str, Any] | None = None,
         rpix: list[float] | None = None
-) -> list[Any]:
+) -> dict[str, Any]:
     """
-    Return the ideal observations of a galaxy, of size pixels of the given
-    step (their reference pixel, where the model measures positions from,
-    that given, else the centre): a cube of the components that emit
-    lines (of the channels of the options of a spectral axis given, or
-    else of two, whose velocities its maps hold whatever its channels; at
-    the rest of the first line named, if any), and an image of those that
-    emit in bands; each evaluated along the line of sight as what it sees
-    needs (see Scene.evaluation of gbkfit.model).
+    Return the options of an ideal cube of the components that emit lines
+    (see _stand_ins): of the channels of the options of a spectral axis
+    given, or else of two, whose velocities its maps hold whatever its
+    channels; at the rest of the first line named, if any (in the
+    convention then of the rest; else relativistic).
     """
-    infos = []
-    for view, info in (
-            (gbkfit.model.View(True, gbkfit.model.LinesTracer()), dict(
-                type='pixel_spectra',
-                spectral=(spectral or dict(size=2, step=100))
-                | dict(convention='relativistic'))),
-            (gbkfit.model.View(False, gbkfit.model.ContinuumTracer()),
-             dict(type='pixel_brightness'))):
-        seen = _seen(galaxy, view)
-        if not seen:
-            continue
-        # (the convention then that of the rest)
-        if view.spectral and (rest := _rest(seen)) is not None:
-            info = info | dict(spectral={
-                key: value for key, value in info['spectral'].items()
-                if key != 'convention'} | dict(rest=rest))
-        infos.append(info | dict(size=[size, size], step=[step, step]))
-        if rpix is not None:
-            infos[-1]['rpix'] = list(rpix)
-    return observation_parser.load(infos)
+    spectral = dict(spectral or dict(size=2, step=100))
+    if (rest := _rest(lines)) is not None:
+        spectral['rest'] = rest
+    else:
+        spectral['convention'] = 'relativistic'
+    return _grid_of(
+        dict(type='pixel_spectra', spectral=spectral), size, step, rpix)
+
+
+def _grid_of(
+        info: dict[str, Any], size: int, step: float,
+        rpix: list[float] | None
+) -> dict[str, Any]:
+    """
+    Return the options of an ideal observation with its grid: size pixels
+    of the given step, of the reference pixel given (else the centre).
+    """
+    grid = dict(size=[size, size], step=[step, step])
+    if rpix is not None:
+        grid['rpix'] = list(rpix)
+    return info | grid
+
+
+def _moving_stars(component: Component) -> bool:
+    """
+    Check whether the stars of a component that emits in bands move, as a
+    cube of their velocities (LOSVD) sees them: not on orbits whose weights
+    are solved (see ObservationSky.orbit_stars).
+    """
+    return component.moves() and component.orbit_weights() is None
+
+
+def _names(galaxy: Galaxy, components: list[Component]) -> list[str] | None:
+    """
+    Return the names of components of a galaxy, as the option seen of its
+    group names them (see ObservationGroup); None for a galaxy of one
+    component, which needs no name.
+    """
+    if len(galaxy.components()) == 1:
+        return None
+    return [component.name() for component in components]
 
 
 def _rest(components: list[Any]) -> str | None:
@@ -813,7 +874,7 @@ def _velocity_range(maps: Mapping[str, np.ndarray]) -> tuple[float, float]:
 def _cube_axis(redshift: float, components: list[Any]) -> CubeAxis:
     """
     Return how the velocities of a galaxy land on the spectral axis of its
-    cube (see _observations), as its lines are placed (see LinePlacement
+    cube (see _lines_cube), as its lines are placed (see LinePlacement
     and Lines.factors): at the 1 + z of its redshift, in the convention of
     the rest of the first line named by the components that emit lines
     (optical for a wavelength, radio for a frequency); without names, one

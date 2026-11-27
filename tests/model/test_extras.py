@@ -237,3 +237,35 @@ def test_a_galaxy_has_totals_only_of_several_emitters(
     assert totals == expected
     assert bool(extra.find('obdata', component='gas0')) == dust
 
+
+
+MOVING_SPHEROID = dict(
+    type='spheroid', profile=dict(type='sersic'), rmax=6, rnodes=[0, 6],
+    light=dict(type='continuum'),
+    vptraits=dict(type='uniform', direction='tan'),
+    dptraits=dict(type='uniform'))
+SPHEROID_PROPERTIES = dict(
+    xpos=0, ypos=0, posa=30, incl=45, vsys=0, ie=1, re=2, n=1, vpt_vt=100,
+    dpt_a=10)
+
+
+@pytest.mark.parametrize('component, properties, tracer', [
+    (THICK_DISK, THICK_PROPERTIES, 'lines'),
+    (MOVING_SPHEROID, SPHEROID_PROPERTIES, 'continuum')])
+@pytest.mark.parametrize('depth', [False, True])
+def test_an_image_has_no_maps_of_velocities(
+        evaluate_cases, force_evaluation, component, properties, tracer,
+        depth):
+    # (of components that move, with or without a depth axis: an image
+    # sees no velocities)
+    if depth:
+        force_evaluation('depth')
+    case = dict(
+        driver=dict(type='host'), observation=dict(
+            type='pixel_brightness', size=[16, 16],
+            tracer=dict(type=tracer)),
+        depth=dict(step=0.5), galaxy=dict(components=[component]))
+    _, extra = evaluate_cases([case], properties)
+    names = {x.name for x in extra.find(component='component0')}
+    assert 'bdata' in names
+    assert not names & {'vdata', 'vxdata', 'vydata', 'vzdata', 'ddata'}
