@@ -17,12 +17,11 @@ from modelutils import group_plan, split_case
 C = astropy.constants.c.to_value('km/s')
 
 COMPONENT = dict(
-    type='thin_disk', loose=False, tilted=False,
+    type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 14)),
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))
+    dptraits=dict(type='uniform'))
 
 PROPERTIES = dict(
     vsys=100, xpos=0.3, ypos=-0.6, posa=50, incl=60,
@@ -60,7 +59,7 @@ def galaxy_of(component):
 
 def with_lines(component, lines):
     """The component, emitting the given lines."""
-    return component | dict(light=dict(type='lines', lines=lines))
+    return component | dict(lines=lines)
 
 
 def placed(properties, convention, offset):
@@ -118,7 +117,7 @@ def test_lines_of_a_monte_carlo_disk_share_the_clouds(driver):
     # With the same clouds, the flux of the cube is (1 + ratio) times that
     # of one line
     component = dict(
-        COMPONENT, type='thick_disk', clouds=dict(cflux=1e-2),
+        COMPONENT, type='line_thick_disk', clouds=dict(cflux=1e-2),
         rptraits=dict(type='exponential'), rhtraits=dict(type='sech2', zmax=8))
     properties = PROPERTIES | dict(rht_s=1)
     lines = [dict(name='ha', rest='6562.8 Angstrom'),
@@ -173,13 +172,13 @@ def test_line_parameters_and_options():
     assert 'ha_ratio' not in galaxy.pdescs()
     # The lines survive a round trip through the configuration
     info = galaxy_parser.dump(galaxy)
-    emission = info['components'][0]['light']
+    emission = info['components'][0]
     assert [line['name'] for line in emission['lines']] == [
         'ha', 'nii6583', 'nii6548']
     assert galaxy_parser.dump(galaxy_parser.load(info)) == info
     # Without lines, there are no lines in the configuration
     info = galaxy_parser.dump(galaxy_parser.load(galaxy_of(COMPONENT)))
-    assert 'lines' not in info['components'][0]['light']
+    assert 'lines' not in info['components'][0]
 
 
 @pytest.mark.parametrize('lines, message', [

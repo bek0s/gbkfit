@@ -35,9 +35,8 @@ from test_spheroids import hernquist_mge
 # radius of 1 kpc, and a black hole, at 10 Mpc (A: 1 kpc in arcsec)
 A = 1 / (10 * 1e3 * np.pi / 648000)
 SPHEROID = dict(
-    type='orbit_spheroid', name='stars', rmax=30 * A,
-    light=dict(type='continuum'), profile=dict(type='mge', ngauss=2),
-    norbits=200, turns=20)
+    type='continuum_orbit_spheroid', name='stars', rmax=30 * A,
+    profile=dict(type='mge', ngauss=2), norbits=200, turns=20)
 GALAXY = dict(
     components=[SPHEROID],
     mass=[dict(type='halo', name='light',
@@ -140,7 +139,7 @@ def galaxy(**changes):
 def test_a_schwarzschild_spheroid_round_trips():
     loaded = galaxy()
     dumped = galaxy_parser.dump(loaded)['components'][0]
-    assert dumped['type'] == 'orbit_spheroid'
+    assert dumped['type'] == 'continuum_orbit_spheroid'
     assert (dumped['norbits'], dumped['turns'], dumped['seed']) \
         == (200, 20.0, 0)
     # (an element for each orbit and its twin)
@@ -696,7 +695,8 @@ def test_schwarzschild_models_of_jeans_data_find_their_mass(driver):
         spectral=SpectralAxis(
             size=241, step=10, rval=0, convention='log', rest='5000 Angstrom'))
     model = ObservationGroup(
-        [stars(dict(type='jeans_spheroid', alignment='cylindrical'))],
+        [stars(dict(
+            type='continuum_jeans_spheroid', alignment='cylindrical'))],
         [ObservationRegionMoments(
             **moments, instrument=instrument, tracer=LosvdTracer(),
             depth=depth, dtype='float64')]).plan(driver).model_h(

@@ -505,8 +505,24 @@ class View:
         return self.tracer.band()
 
     def sees(self, light: Light, moves: bool) -> bool:
-        """See Tracer.sees."""
-        return self.tracer.sees(light, moves)
+        """
+        See Tracer.sees; a spectral axis sees lines at the velocities of
+        their component, which must move.
+
+        Raises
+        ------
+        ValueError
+            If it would see the light only in part (see Tracer.sees), e.g.
+            lines on a spectral axis without the velocities of their
+            component.
+        """
+        sees = self.tracer.sees(light, moves)
+        if sees and self.spectral and light.needs_velocities() and not moves:
+            raise ValueError(
+                "it has no kinematics, and a spectral axis sees its lines at "
+                "its velocities: give it kinematics, or leave it out of what "
+                "the observation sees (the section seen of its setup)")
+        return sees
 
     def setup(
             self,

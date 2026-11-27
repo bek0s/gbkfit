@@ -1368,13 +1368,24 @@ export interface components {
         };
         /**
          * ComponentType
-         * @description A type of component: its parts, in the order people read them (see
-         *     gbkfit's Component.parts; its other options are its settings), and the
-         *     traits it takes (see TraitTable), if it takes traits: the types of
-         *     its traits of each kind (e.g. 'vpt': ['uniform', 'arctan', ...]), and
-         *     the directions of its velocity and dispersion traits.
+         * @description A type of component: its role and its shape, the two halves of its
+         *     type, with their titles (e.g. 'line', 'Lines'; 'thick_disk', 'Thick
+         *     disk'; see gbkfit's Component.role_name), its parts, in the order
+         *     people read them (see Component.parts; its other options are its
+         *     settings), and the traits it takes (see TraitTable), if it takes
+         *     traits: the types of its traits of each kind (e.g. 'vpt': ['uniform',
+         *     'arctan', ...]), and the directions of its velocity and dispersion
+         *     traits.
          */
         ComponentType: {
+            /** Role */
+            role: string;
+            /** Role Title */
+            role_title: string;
+            /** Shape */
+            shape: string;
+            /** Shape Title */
+            shape_title: string;
             /** Parts */
             parts: components["schemas"]["ComponentPartInfo"][];
             /** Traits */

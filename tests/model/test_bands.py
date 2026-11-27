@@ -25,13 +25,10 @@ def declared_bands():
 DISK = dict(loose=False, tilted=False, rnodes=list(range(0, 12)))
 
 STARS = dict(
-    DISK, type='thin_disk', name='stars',
-    rptraits=dict(type='exponential'),
-    light=dict(type='continuum', bands=['g', 'r']))
+    DISK, type='continuum_thin_disk', name='stars',
+    rptraits=dict(type='exponential'), bands=['g', 'r'])
 
-NUCLEUS = dict(
-    type='point', name='nucleus',
-    light=dict(type='continuum', bands=['g', 'r']))
+NUCLEUS = dict(type='continuum_point', name='nucleus', bands=['g', 'r'])
 
 PROPERTIES = dict(
     stars=dict(
@@ -94,7 +91,8 @@ def test_a_spectral_observation_has_no_tracer_of_a_continuum(driver):
             type='pixel_spectra', size=[8, 8],
             spectral=dict(size=10, convention='relativistic')),
         galaxy=dict(components=[dict(
-            STARS, light=dict(type='lines'),
+            DISK, type='line_thin_disk', name='gas',
+            rptraits=dict(type='exponential'),
             vptraits=dict(type='arctan', direction='tan'),
             dptraits=dict(type='uniform'))]),
         tracer=dict(type='continuum', band='r'))
@@ -109,11 +107,10 @@ def test_dust_dims_an_image_at_the_rest_wavelength_of_its_band(
     # ratio is 3 - 2.5 (wavelength - 0.2): its light crosses half of the
     # optical depth at the rest wavelength of the band (0.6166 / (1 + z))
     dust = dict(
-        DISK, type='thick_disk', name='dust',
+        DISK, type='dust_thick_disk', name='dust',
         rptraits=dict(type='exponential'),
         rhtraits=dict(type='sech2', zmax=8),
-        opacity=dict(type='dust', law=dict(
-            type='table', wavelengths=[0.2, 1.0], ratios=[3.0, 1.0])))
+        law=dict(type='table', wavelengths=[0.2, 1.0], ratios=[3.0, 1.0]))
     depth = dict(extent=40 * 0.25, step=0.25)
     properties = PROPERTIES['stars'] | dict(
         dust_xpos=0, dust_ypos=0, dust_posa=0, dust_incl=0, dust_rpt_s=4,
@@ -139,7 +136,7 @@ def test_configurations_name_bands():
     config = dict(
         bands=dict(g='4686 Angstrom', mine='5000 Angstrom'),
         galaxies=[dict(components=[dict(
-            STARS, light=dict(type='continuum', bands=['g', 'mine']))])],
+            STARS, bands=['g', 'mine'])])],
         observations=[dict(
             type='pixel_brightness',
             size=[8, 8],

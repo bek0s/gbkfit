@@ -11,12 +11,16 @@ from .tracers import *
 
 from . import cones, disks, spheroids, traits
 from ._nodal import TraitTable
-from .cones import Cone
-from .disks import Clouds, Disk, ThickDisk, ThinDisk
+from .cones import Cone, ContinuumCone, DustCone, LineCone
+from .disks import (
+    Clouds, ContinuumThickDisk, ContinuumThinDisk, Disk, DustThickDisk,
+    LineThickDisk, LineThinDisk, ThickDisk, ThinDisk)
 from ._line_opacity import LineOpacity
 from .spheroids import (
-    AnisotropyFormula, JeansSpheroid, LightMGE, LightNodewise, LightSersic,
-    OrbitSpheroid, Spheroid, TraitSpheroid)
+    AnisotropyFormula, ContinuumJeansSpheroid, ContinuumOrbitSpheroid,
+    ContinuumSpheroid, DustSpheroid, JeansSpheroid, LightMGE, LightNodewise,
+    LightSersic, LineJeansSpheroid, LineSpheroid, OrbitSpheroid, Spheroid,
+    TraitSpheroid)
 
 from .cones._build import CONE_TRAITS as _CONE_TRAITS
 from .disks._build import (
@@ -26,6 +30,11 @@ from .spheroids._motion import SPHEROID_TRAITS as _SPHEROID_TRAITS
 
 # The traits that each type of component takes, by its type (see
 # TraitTable; of a spheroid, those of its motion of traits)
-TRAIT_TABLES: dict[str, TraitTable] = dict(
-    thin_disk=_THIN_DISK_TRAITS, thick_disk=_THICK_DISK_TRAITS,
-    cone=_CONE_TRAITS, spheroid=_SPHEROID_TRAITS)
+TRAIT_TABLES: dict[str, TraitTable] = {
+    cls.type(): table for classes, table in (
+        ((LineThinDisk, ContinuumThinDisk), _THIN_DISK_TRAITS),
+        ((LineThickDisk, ContinuumThickDisk, DustThickDisk),
+         _THICK_DISK_TRAITS),
+        ((LineCone, ContinuumCone, DustCone), _CONE_TRAITS),
+        ((LineSpheroid, ContinuumSpheroid, DustSpheroid), _SPHEROID_TRAITS))
+    for cls in classes}

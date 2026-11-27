@@ -1,20 +1,18 @@
 # log_lambda_cube: A cube of an axis uniform in ln w (FITS WAVE-LOG, log velocities) of a galaxy at z = 0.03 that emits Halpha and [NII] 6583.
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - redshift: 0.03
   components:
-  - type: thin_disk
+  - type: line_thin_disk
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light:
-      type: lines
-      lines: [halpha, nii6583]
+    lines: [halpha, nii6583]
 observations:
 - type: pixel_spectra
   smooth_weights: false

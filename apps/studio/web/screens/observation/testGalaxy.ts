@@ -47,7 +47,7 @@ export function testGalaxy(knobs: TestKnobs, centre: [number, number], vsys: num
   const options: Options = {
     components: [
       {
-        type: 'thin_disk',
+        type: lines ? 'line_thin_disk' : 'continuum_thin_disk',
         name: DISK,
         loose: false,
         tilted: false,
@@ -55,7 +55,6 @@ export function testGalaxy(knobs: TestKnobs, centre: [number, number], vsys: num
         rptraits: { type: 'exponential' },
         vptraits: { type: 'arctan', direction: 'tan' },
         dptraits: { type: 'uniform' },
-        light: { type: lines ? 'lines' : 'continuum' },
       },
     ],
   };

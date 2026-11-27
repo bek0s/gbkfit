@@ -17,16 +17,15 @@ from modelutils import group_plan
 
 
 DISK = dict(
-    type='thick_disk', loose=False, tilted=False,
+    type='line_thick_disk', loose=False, tilted=False,
     rnodes=list(range(0, 14)),
     rptraits=dict(type='exponential'),
     rhtraits=dict(type='sech2', zmax=8),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))
+    dptraits=dict(type='uniform'))
 # The disk, thin
 THIN_DISK = {key: value for key, value in DISK.items() if key != 'rhtraits'} \
-    | dict(type='thin_disk')
+    | dict(type='line_thin_disk')
 
 PROPERTIES = dict(
     vsys=0, xpos=0.3, ypos=-0.6, posa=50, incl=75,
@@ -289,7 +288,7 @@ def test_a_lifted_midplane_carries_its_light(driver, caplog, disk_type):
     # holds it: each column keeps its light (exactly for the clouds; the
     # smooth disk samples its profile at the centres of the voxels)
     component = DISK | dict(
-        type='thick_disk', zptraits=dict(type='nw_uniform', zmax=20))
+        type='line_thick_disk', zptraits=dict(type='nw_uniform', zmax=20))
     if disk_type == 'clouds':
         component |= dict(clouds=dict(cflux=1e-3))
     plan = observe(driver, component)

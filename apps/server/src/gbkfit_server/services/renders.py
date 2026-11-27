@@ -483,15 +483,15 @@ class Renders:
         tell('setting up')
         galaxy, _, step = self._load(project, options, view, size)
         try:
-            seen = _seen(galaxy, gbkfit.model.View(
-                True, gbkfit.model.LinesTracer()))
+            seen = _moving_lines(galaxy)
             if not seen:
                 raise Invalid(
-                    "the galaxy has no component that emits lines: a cube "
-                    "sees lines")
+                    "the galaxy has no component that emits lines and "
+                    "moves: a cube sees lines at their velocities")
             group = ObservationGroup(
                 [galaxy], observation_parser.load(
-                    [_lines_cube(seen, size, step)]))
+                    [_lines_cube(seen, size, step)]),
+                seen=[_names(galaxy, seen)])
             values = _oriented(galaxy, _values(group, properties), view)
             extras = Extras()
             tell('evaluating the maps')
@@ -507,7 +507,8 @@ class Renders:
             spectral = dict(size=nchannels, step=width, rpix=0, rval=low)
             group = ObservationGroup(
                 [galaxy], observation_parser.load(
-                    [_lines_cube(seen, size, step, spectral)]))
+                    [_lines_cube(seen, size, step, spectral)]),
+                seen=[_names(galaxy, seen)])
             tell('evaluating the cube')
             data = group.plan(_driver()).model_h(values)[0]
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
@@ -748,23 +749,30 @@ def _stand_ins(
     reference pixel, where the model measures positions from, that given,
     else the centre); None if it has no component that emits light. Each
     component is seen by the one that shows all of it: those that emit
-    lines by a cube (see _lines_cube), the stars that move by a cube of
-    their velocities (LOSVD), and the rest that emit in bands by an image
-    (still, or stars on orbits whose weights are solved, whose velocities
-    a cube does not see; see ObservationSky.orbit_stars). Each is
-    evaluated along the line of sight as what it sees needs (see
-    Scene.evaluation of gbkfit.model).
+    lines and move by a cube (see _lines_cube), those of still lines by an
+    image of lines, the stars that move by a cube of their velocities
+    (LOSVD), and the rest that emit in bands by an image (still, or stars
+    on orbits whose weights are solved, whose velocities a cube does not
+    see; see ObservationSky.orbit_stars). Each is evaluated along the line
+    of sight as what it sees needs (see Scene.evaluation of
+    gbkfit.model).
     """
-    lines = _seen(galaxy, gbkfit.model.View(True, gbkfit.model.LinesTracer()))
+    moving = _moving_lines(galaxy)
+    lines = [c for c in galaxy.components() if _emits_lines(c)]
+    still_lines = [c for c in lines if not c.moves()]
     bands = _seen(
         galaxy, gbkfit.model.View(False, gbkfit.model.ContinuumTracer()))
     stars = [c for c in bands if _moving_stars(c)]
     still = [c for c in bands if not _moving_stars(c)]
     infos, seen = [], []
-    if lines:
-        # (it sees the lines alone)
-        infos.append(_lines_cube(lines, size, step, rpix=rpix))
-        seen.append(None)
+    if moving:
+        infos.append(_lines_cube(moving, size, step, rpix=rpix))
+        seen.append(_names(galaxy, moving))
+    if still_lines:
+        infos.append(_grid_of(
+            dict(type='pixel_brightness', tracer=dict(type='lines')),
+            size, step, rpix))
+        seen.append(_names(galaxy, still_lines))
     if stars:
         infos.append(_grid_of(dict(
             type='pixel_spectra', tracer=dict(type='losvd'),
@@ -813,6 +821,20 @@ def _grid_of(
     if rpix is not None:
         grid['rpix'] = list(rpix)
     return info | grid
+
+
+def _emits_lines(component: Component) -> bool:
+    """Check whether a component emits lines."""
+    light = component.light()
+    return light is not None and light.lines() is not None
+
+
+def _moving_lines(galaxy: Galaxy) -> list[Component]:
+    """
+    Return the components of a galaxy that emit lines and move, which a
+    cube sees at their velocities.
+    """
+    return [c for c in galaxy.components() if _emits_lines(c) and c.moves()]
 
 
 def _moving_stars(component: Component) -> bool:
@@ -1011,7 +1033,7 @@ def _placement(
     x, y = (None, None) if frame is None else (first(frame.x), first(frame.y))
     centre = None if x is None or y is None else (x, y)
     vsys = None if frame is None else first(frame.vsys)
-    lines = _seen(galaxy, gbkfit.model.View(True, gbkfit.model.LinesTracer()))
+    lines = _moving_lines(galaxy)
     velocity = None if vsys is None or not lines else _observed_velocities(
         (vsys, vsys), _cube_axis(galaxy.redshift(), lines))[0]
     in_field = None

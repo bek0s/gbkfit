@@ -18,14 +18,12 @@ from gbkfit.params import ParamSpace
 
 # A disk and a point off its centre, which an offset moves together
 GALAXY = dict(components=[
-    dict(type='thin_disk', name='disk', loose=False, tilted=False,
+    dict(type='line_thin_disk', name='disk', loose=False, tilted=False,
          rnodes=list(range(0, 12)),
          rptraits=dict(type='exponential'),
          vptraits=dict(type='arctan', direction='tan'),
-         dptraits=dict(type='uniform'),
-         light=dict(type='lines')),
-    dict(type='point', name='core',
-         light=dict(type='lines'), kinematics=dict(type='gauss'))])
+         dptraits=dict(type='uniform')),
+    dict(type='line_point', name='core', kinematics=dict(type='gauss'))])
 
 PARAMS = dict(
     disk_vsys=0, disk_xpos=0, disk_ypos=0, disk_posa=30, disk_incl=60,

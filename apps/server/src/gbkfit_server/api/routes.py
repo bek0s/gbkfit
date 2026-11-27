@@ -742,9 +742,11 @@ def component_types() -> dict[str, ComponentType]:
     for type_, cls in registered.items():
         table = tables.get(type_)
         types[type_] = ComponentType(
+            role=cls.role_name, role_title=cls.role_title,
+            shape=cls.shape_name, shape_title=cls.shape_title,
             parts=[
                 ComponentPartInfo(option=part.option, heights=part.heights)
-                for part in cls.parts],
+                for part in cls.parts()],
             traits={} if table is None else {
                 kind: [trait.type() for trait in classes]
                 for kind, classes in table.classes.items()},

@@ -35,9 +35,8 @@ LENS_REDSHIFT, SOURCE_REDSHIFT = 0.5, 2.0
 def gauss_disk(name, **options):
     """A face-on thin disk of a Gaussian brightness, in a band."""
     return dict(
-        type='thin_disk', name=name, loose=False, tilted=False,
-        rnodes=[0, 1, 2], rptraits=dict(type='gauss'),
-        light=dict(type='continuum')) | options
+        type='continuum_thin_disk', name=name, loose=False, tilted=False,
+        rnodes=[0, 1, 2], rptraits=dict(type='gauss')) | options
 
 
 def sis(source_redshift=SOURCE_REDSHIFT):
@@ -148,10 +147,9 @@ def test_the_dust_of_a_lens_galaxy_dims_the_light_behind_it(driver):
     # galaxy behind it in its plane is (without the lens): the same share
     # of it at each pixel, whatever the light
     dust = dict(
-        type='thick_disk', name='dust', loose=False, tilted=False,
+        type='dust_thick_disk', name='dust', loose=False, tilted=False,
         rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
-        rhtraits=dict(type='sech2', zmax=4),
-        opacity=dict(type='dust', law=dict(type='ccm')))
+        rhtraits=dict(type='sech2', zmax=4), law=dict(type='ccm'))
     deflector = galaxy_parser.load(dict(
         name='deflector', redshift=LENS_REDSHIFT, components=[dust]))
     params = {
@@ -216,7 +214,7 @@ def test_a_point_behind_a_lens_is_refused(driver):
     source = galaxy_parser.load(dict(
         name='arc', redshift=SOURCE_REDSHIFT, components=[
             gauss_disk('disk'),
-            dict(type='point', name='nucleus', light=dict(type='continuum'))]))
+            dict(type='continuum_point', name='nucleus')]))
     group = ObservationGroup(
         source, ObservationPixelBrightness(
             size=(SIZE, SIZE), step=STEP, dtype='float64'), [sis()])
@@ -233,10 +231,10 @@ C_KMS = 299792.458
 # it is seen by kinds of observations of cubes of the sky, of their
 # spectral axes at its redshift (see lensed_kind)
 LINE_DISK = dict(
-    type='thin_disk', loose=False, tilted=False, rnodes=list(range(13)),
+    type='line_thin_disk', loose=False, tilted=False, rnodes=list(range(13)),
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'), light=dict(type='lines'))
+    dptraits=dict(type='uniform'))
 LINE_DISK_PARAMS = dict(
     xpos=0.3, ypos=-0.4, posa=40, incl=55, vsys=10, rpt_a=1, rpt_s=3,
     vpt_rt=2, vpt_vt=150, dpt_a=25)
@@ -336,10 +334,9 @@ def test_dust_in_front_of_lensed_light_beyond_its_law_is_refused(driver):
     # of ALMA in a joint fit with MUSE) is told to leave it out: its law is
     # not extrapolated, and its dust and light are negligible there
     dust = dict(
-        type='thick_disk', name='dust', loose=False, tilted=False,
+        type='dust_thick_disk', name='dust', loose=False, tilted=False,
         rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
-        rhtraits=dict(type='sech2', zmax=4),
-        opacity=dict(type='dust', law=dict(type='ccm')))
+        rhtraits=dict(type='sech2', zmax=4), law=dict(type='ccm'))
     deflector = galaxy_parser.load(dict(
         name='deflector', redshift=LENS_REDSHIFT, components=[dust]))
     arc = galaxy_parser.load(dict(

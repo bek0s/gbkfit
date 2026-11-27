@@ -1,31 +1,27 @@
 # dust_extinction_band: An image in the band sdss_r of a thick disk of stars whose light is in MJy/sr (as the galaxy at z = 0.25 emits it), seen in data in uJy/arcsec2, dimmed by a thick disk of dust of the extinction law of Cardelli et al.
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - redshift: 0.25
   components:
-  - type: thick_disk
+  - type: continuum_thick_disk
     name: stars
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8]
     rptraits: {type: exponential}
     rhtraits: {type: sech2, zmax: 4}
-    light:
-      type: continuum
-      bands: [sdss_r]
-      unit: MJy/sr
-  - type: thick_disk
+    bands: [sdss_r]
+    unit: MJy/sr
+  - type: dust_thick_disk
     name: dust
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8]
     rptraits: {type: exponential}
     rhtraits: {type: sech2, zmax: 4}
-    opacity:
-      type: dust
-      law: {type: ccm}
+    law: {type: ccm}
 bands: {sdss_r: 6166 Angstrom}
 observations:
 - type: pixel_brightness

@@ -43,8 +43,8 @@ class _Frame(NamedTuple):
     D(vsys) (see Lines.factors): the redshift of its galaxy, and its
     systemic velocity, a parameter (by the index of its galaxy in the
     scene and its name in the parameters of the galaxy; None for none, at
-    rest in its galaxy: dust of no vsys, or the band of an image, whose
-    wavelength is that observed).
+    rest in its galaxy: dust, or the band of an image, whose wavelength is
+    that observed).
     """
     redshift: float
     vsys: tuple[int, str] | None
@@ -303,8 +303,9 @@ def _scene_dust(
     for g, (galaxy, galaxy_absorbers) in enumerate(zip(galaxies, absorbers)):
         for i in galaxy_absorbers:
             law = galaxy.components()[i].opacity().law()
+            # (dust is at rest in its galaxy: it has no systemic velocity)
             dust.append(_GREY if law is None else _Dust(
-                law, _component_frame(galaxy, g, i, True)))
+                law, _Frame(galaxy.redshift(), None)))
     return dust
 
 
@@ -330,8 +331,7 @@ def _check_kinds(kinds: tuple[_Dust, ...]) -> None:
             f"the dust that an observation of several wavelengths sees can "
             f"have at most {_MAX_OPACITY_CUBES} kinds; it has "
             f"{len(kinds)}: an extinction law counts once for each "
-            f"redshift and each systemic velocity (vsys, a parameter) of "
-            f"the components that have it, which can tie their vsys")
+            f"redshift of the galaxies of the dust that has it")
 
 
 def _layout(
@@ -347,8 +347,8 @@ def _layout(
     _one_wavelength), one cube of the optical depth at that wavelength (of
     grey dust); with several kinds and wavelengths, one cube of the
     optical depth at V of each kind. A kind is a law in a frame: a law
-    counts once for each redshift and systemic velocity (a parameter) of
-    the components that have it.
+    counts once for each redshift of the galaxies of the dust that has it
+    (dust is at rest in its galaxy).
 
     Raises
     ------

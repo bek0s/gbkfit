@@ -59,12 +59,11 @@ def evaluate_mmaps(driver, observation, **properties):
     from gbkfit.observation import ObservationGroup
     from gbkfit.params import ParamSpace
     galaxy = galaxy_parser.load(dict(components=[dict(
-        type='thin_disk', loose=False, tilted=False,
+        type='line_thin_disk', loose=False, tilted=False,
         rnodes=list(range(0, 12)),
         rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines'))]))
+        dptraits=dict(type='uniform'))]))
     group = ObservationGroup([galaxy], [observation])
     params = ParamSpace.from_properties(group.pdescs(), dict(
         vsys=0, xpos=0, ypos=0, posa=30, incl=60,

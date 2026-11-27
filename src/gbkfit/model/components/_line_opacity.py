@@ -8,11 +8,11 @@ component holds them (line_opacity_traits).
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from gbkfit.config import check_options
+from gbkfit.config import Serializable, check_options
 from gbkfit.utils import iterutils
 from . import traits
 from ._nodal import MAX_TRAITS, trait_prefixes
-from .roles import Light, Opacity, opacity_parser
+from .roles import Light, Opacity
 from .traits import RPTrait, rpt_parser
 
 
@@ -22,10 +22,12 @@ __all__ = [
 ]
 
 
-class LineOpacity(Opacity):
+class LineOpacity(Opacity, Serializable):
     """
     The opacity of a component at its own lines (self-absorption, e.g. of
-    HI), of a coefficient 1/S of each line (S the source function). At
+    HI; the option self_absorption of the types that take it, see
+    SelfAbsorbingRole), of a coefficient 1/S of each line (S the source
+    function). At
     each of its lines, it is its light there times the coefficient, so
     that the light j of a voxel has the optical depth j/S, with the shape
     of its line. Seen by radiative transfer, which it makes the
@@ -76,14 +78,6 @@ class LineOpacity(Opacity):
     config_titles = dict(coefficients='Coefficients')
     config_start = dict(coefficients=dict(type='uniform'))
 
-    @staticmethod
-    def type() -> str:
-        return 'line'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Self-absorption of its lines'
-
     def dump(self) -> dict[str, Any]:
         coefficients = self._coefficients
         if isinstance(coefficients, Mapping):
@@ -92,7 +86,11 @@ class LineOpacity(Opacity):
                 for name, traits in coefficients.items()}
         else:
             dumped = rpt_parser.dump(list(coefficients))
-        return dict(type=self.type(), coefficients=dumped)
+        return dict(coefficients=dumped)
+
+    def role_options(self) -> dict[str, Any]:
+        # (the option self_absorption of its component)
+        return dict(self_absorption=self.dump())
 
     def __init__(
             self,
@@ -128,8 +126,6 @@ class LineOpacity(Opacity):
         return self._coefficients
 
 
-opacity_parser.register(LineOpacity)
-
 
 def line_opacity_traits(
         opacity: Opacity | None,
@@ -156,7 +152,7 @@ def line_opacity_traits(
     if light is None or not light.needs_velocities():
         raise ValueError(
             "line opacity is the opacity of the lines of a component: it "
-            "needs emission lines (light: {type: lines})")
+            "needs emission lines")
     names = light.line_names()
     coefficients = opacity.coefficients()
     if not names:

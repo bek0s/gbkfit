@@ -12,13 +12,11 @@ from gbkfit.model import Extras
 
 
 DISK = dict(
-    type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 8)),
-    rptraits=dict(type='exponential'),
-    light=dict(type='continuum'))
+    type='continuum_thin_disk', loose=False, tilted=False,
+    rnodes=list(range(0, 8)), rptraits=dict(type='exponential'))
 LINE_DISK = DISK | dict(
-    vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))
+    type='line_thin_disk', vptraits=dict(type='arctan', direction='tan'),
+    dptraits=dict(type='uniform'))
 PROPERTIES = dict(
     xpos=0, ypos=0, posa=30, incl=45, rpt_a=1, rpt_s=3, vsys=0,
     vpt_rt=2, vpt_vt=100, dpt_a=20)
@@ -156,7 +154,7 @@ def test_the_cube_of_moments_is_per_km_s_of_their_unit():
 def test_grid_extras_have_a_line_of_sight_axis(evaluate_cases):
     # The depth axis of a grid is along the line of sight, centred on 0
     observable, _, _, _ = CASES['pixel_spectra']
-    thick_disk = LINE_DISK | dict(type='thick_disk',
+    thick_disk = LINE_DISK | dict(type='line_thick_disk',
                                   rptraits=dict(type='exponential'),
                                   rhtraits=dict(type='sech2', zmax=8))
     case = dict(
@@ -194,11 +192,11 @@ def test_extras_of_a_model_have_titles_and_descriptions(evaluate_cases):
 
 
 THICK_DISK = LINE_DISK | dict(
-    type='thick_disk', rhtraits=dict(type='sech2', zmax=8))
+    type='line_thick_disk', rhtraits=dict(type='sech2', zmax=8))
 DUST = dict(
-    type='thick_disk', name='dust', loose=False, tilted=False,
+    type='dust_thick_disk', name='dust', loose=False, tilted=False,
     rnodes=list(range(0, 8)), rptraits=dict(type='exponential'),
-    rhtraits=dict(type='sech2', zmax=8), opacity=dict(type='dust'))
+    rhtraits=dict(type='sech2', zmax=8))
 
 
 # The properties of a thick disk, and of one of dust
@@ -240,8 +238,8 @@ def test_a_galaxy_has_totals_only_of_several_emitters(
 
 
 MOVING_SPHEROID = dict(
-    type='spheroid', profile=dict(type='sersic'), rmax=6, rnodes=[0, 6],
-    light=dict(type='continuum'),
+    type='continuum_spheroid', profile=dict(type='sersic'), rmax=6,
+    rnodes=[0, 6],
     vptraits=dict(type='uniform', direction='tan'),
     dptraits=dict(type='uniform'))
 SPHEROID_PROPERTIES = dict(

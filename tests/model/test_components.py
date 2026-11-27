@@ -1,6 +1,6 @@
 """
 Tests for the options of the components of galaxies (their parts, roles
-and traits), and their errors.
+and traits), and their errors (see test_component_types for the types).
 """
 
 
@@ -30,35 +30,24 @@ THIN = dict(rptraits=EXPONENTIAL)
 THICK = dict(rptraits=EXPONENTIAL, rhtraits=SECH2)
 KINEMATICS = dict(vptraits=ARCTAN, dptraits=UNIFORM)
 
-BAND = dict(type='continuum')
-LINES = dict(type='lines')
-DUST = dict(type='dust')
+CLOUDS = dict(cflux=1e-3)
 
 # Each kind of disk component, with its required options
 COMPONENTS = dict(
-    band_smdisk_thin=dict(type='thin_disk', **THIN, light=BAND),
-    band_smdisk_thick=dict(type='thick_disk', **THICK, light=BAND),
-    band_mcdisk=dict(
-        type='thick_disk', clouds=dict(cflux=1e-3), **THICK,
-        light=BAND),
-    lines_smdisk_thin=dict(
-        type='thin_disk', **THIN, **KINEMATICS,
-        light=LINES),
-    lines_smdisk_thick=dict(
-        type='thick_disk', **THICK, **KINEMATICS,
-        light=LINES),
+    band_smdisk_thin=dict(type='continuum_thin_disk', **THIN),
+    band_smdisk_thick=dict(type='continuum_thick_disk', **THICK),
+    band_mcdisk=dict(type='continuum_thick_disk', clouds=CLOUDS, **THICK),
+    lines_smdisk_thin=dict(type='line_thin_disk', **THIN, **KINEMATICS),
+    lines_smdisk_thick=dict(type='line_thick_disk', **THICK, **KINEMATICS),
     lines_mcdisk=dict(
-        type='thick_disk', clouds=dict(cflux=1e-3), **THICK,
-        **KINEMATICS, light=LINES),
-    dust_smdisk=dict(type='thick_disk', **THICK, opacity=DUST),
-    dust_mcdisk=dict(
-        type='thick_disk', clouds=dict(cflux=1e-3), **THICK,
-        opacity=DUST))
+        type='line_thick_disk', clouds=CLOUDS, **THICK, **KINEMATICS),
+    dust_smdisk=dict(type='dust_thick_disk', **THICK),
+    dust_mcdisk=dict(type='dust_thick_disk', clouds=CLOUDS, **THICK))
 
 # The options of a thick disk that a thin one does not take, with a value
 THICK_OPTIONS = [
-    ('opacity', DUST),
-    ('clouds', dict(cflux=1e-3)),
+    ('self_absorption', dict(coefficients=UNIFORM)),
+    ('clouds', CLOUDS),
     ('zptraits', dict(type='nw_uniform', zmax=1)),
     ('vhtraits', dict(type='one')),
     ('dhtraits', dict(type='one'))]
@@ -69,12 +58,17 @@ REQUIRED_TRAITS = [(name, 'rptraits') for name in COMPONENTS]
 # Each kind of thick component (a thick disk)
 THICK_COMPONENTS = [
     name for name, component in COMPONENTS.items()
-    if component['type'] == 'thick_disk']
+    if component['type'].endswith('_thick_disk')]
 
 # Each kind of component that emits lines
 LINE_COMPONENTS = [
     name for name, component in COMPONENTS.items()
-    if component.get('light') == LINES]
+    if component['type'].startswith('line_')]
+
+# Each kind of component of dust
+DUST_COMPONENTS = [
+    name for name, component in COMPONENTS.items()
+    if component['type'].startswith('dust_')]
 
 
 def updated(info, options):
@@ -117,19 +111,19 @@ def component_error(name, **options):
     'cls', component_parser.registered_classes().values())
 def test_the_parts_of_a_type_of_component_are_options_of_it(cls):
     options = set(inspect.signature(cls.__init__).parameters)
-    named = [part.option for part in cls.parts] \
-        + [part.heights for part in cls.parts if part.heights]
+    named = [part.option for part in cls.parts()] \
+        + [part.heights for part in cls.parts() if part.heights]
     assert set(named) <= options
     assert len(set(named)) == len(named)
     # (heights are paired with the polar traits of their kind; every type
-    # can emit)
+    # has the part of its role: its lines, its bands or its dust law)
     pairs = {
         (TRAIT_OPTIONS[polar][0], TRAIT_OPTIONS[height][0])
         for height, polar in HEIGHT_KINDS.items()}
     assert {
-        (part.option, part.heights) for part in cls.parts
+        (part.option, part.heights) for part in cls.parts()
         if part.heights} <= pairs
-    assert 'light' in [part.option for part in cls.parts]
+    assert len({'lines', 'bands', 'law'} & set(named)) == 1
 
 
 @pytest.mark.parametrize('name', COMPONENTS)
@@ -218,7 +212,7 @@ def test_a_shared_height_trait_is_one_for_each_polar_trait(
 @pytest.mark.parametrize('name', COMPONENTS)
 def test_a_disk_is_thin_or_thick_by_its_type(name):
     galaxy = galaxy_parser.load(dict(components=[component_info(name)]))
-    thick = COMPONENTS[name]['type'] == 'thick_disk'
+    thick = name in THICK_COMPONENTS
     for spectral in (False, True):
         tracer = LinesTracer() if spectral else ContinuumTracer()
         assert galaxy.components()[0].needs_depth(
@@ -238,8 +232,8 @@ def test_a_thin_disk_takes_no_options_of_a_thick_disk(option, value):
     name = 'lines_smdisk_thin'
     message = component_error(name, **{option: value})
     assert (
-        f"options of a thick disk (type: thick_disk), which a thin disk "
-        f"does not take: '{option}'") in message
+        f"options of a thick disk (e.g. type: line_thick_disk), which a "
+        f"thin disk does not take: '{option}'") in message
 
 
 def test_a_thin_disk_takes_no_heights_but_its_equilibrium():
@@ -263,30 +257,32 @@ def test_a_lenient_thin_disk_leaves_out_the_options_of_a_thick_disk(caplog):
 
 
 @pytest.mark.parametrize('name', LINE_COMPONENTS)
-def test_a_disk_that_emits_lines_needs_kinematics(name):
-    message = component_error(name, vptraits=..., dptraits=...)
-    assert "a disk that emits lines needs kinematics" in message
+def test_a_disk_of_lines_without_kinematics_is_still(name):
+    # (an image sees it; a spectral axis refuses it, see
+    # test_component_types)
+    galaxy = galaxy_parser.load(dict(components=[
+        component_info(name, vptraits=..., dptraits=...)]))
+    assert not galaxy.components()[0].moves()
 
 
 @pytest.mark.parametrize('name', COMPONENTS)
-def test_a_component_needs_light_or_opacity(name):
-    message = component_error(name, light=..., opacity=...)
-    assert "a component needs light or opacity" in message
+def test_a_component_has_the_light_or_the_dust_of_its_type(name):
+    [component] = galaxy_parser.load(
+        dict(components=[component_info(name)])).components()
+    dust = name in DUST_COMPONENTS
+    assert (component.light() is None) == dust
+    assert (component.opacity() is not None) == dust
 
 
-@pytest.mark.parametrize('name', ['dust_smdisk', 'dust_mcdisk'])
-def test_a_component_with_light_is_not_dust(name):
+@pytest.mark.parametrize('option, value', [
+    ('bands', ['sdss_r']), ('lines', ['halpha']),
+    ('light', dict(type='continuum'))])
+@pytest.mark.parametrize('name', DUST_COMPONENTS)
+def test_dust_takes_no_light(name, option, value):
     # (one density cannot be its light in a unit and the optical depth of
     # its dust: the dust is a component of its own)
-    message = component_error(name, light=dict(type='continuum'))
-    assert "a component with light cannot be dust" in message
-
-
-def test_a_point_needs_light():
-    # A point has no depth, so it has no opacity
-    message = load_error(dict(type='point'))
-    assert message == (
-        "components[0] [point]: missing required options: 'light'")
+    message = component_error(name, **{option: value})
+    assert f"unknown options: '{option}'" in message
 
 
 @pytest.mark.parametrize('name', COMPONENTS)

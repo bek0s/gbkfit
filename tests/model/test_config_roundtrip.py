@@ -20,7 +20,6 @@ import ruamel.yaml
 import gbkfit
 import gbkfit.dataset
 import gbkfit.driver
-import gbkfit.model
 import gbkfit.observation
 import gbkfit.params
 import gbkfit.instrument
@@ -47,8 +46,8 @@ SAMPLE_OPTIONS = dict(
           dict(type='gauss', sigma='2 km/s')],
     weights=[1, 2], bmaj=3, bmin=2,
     fwhm=10, x=1, y=2, radius=3, a=2, b=1, length=4, width=1,
-    vertices=[[0, 0], [1, 0], [0, 1]], coefficients=dict(type='uniform'),
-    zmax=5, size=[3, 2], step=2.0, direction='tan', gravity='sheet')
+    vertices=[[0, 0], [1, 0], [0, 1]], zmax=5, size=[3, 2], step=2.0,
+    direction='tan', gravity='sheet')
 
 
 def roundtrip(parser, info):
@@ -86,9 +85,9 @@ TRAIT_PARSERS = {
     name: getattr(traits, name)
     for name in dir(traits) if name.endswith('_parser')}
 
+# (the light and the dust of components are options of their types; see
+# test_component_types)
 OTHER_PARSERS = dict(
-    light=gbkfit.model.light_parser,
-    opacity=gbkfit.model.opacity_parser,
     psf=gbkfit.instrument.psf_parser,
     lsf=gbkfit.instrument.lsf_parser,
     aperture=gbkfit.dataset.aperture_parser,

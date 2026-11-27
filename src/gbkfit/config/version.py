@@ -39,5 +39,8 @@ __all__ = [
 # 2026-11-26 on (the dispersion of a spheroid of traits is on spheres,
 # without height traits), and 26, of 2026-11-26 on (a Jeans spheroid
 # chooses the alignment of its velocity ellipsoid, with spheres by
-# default); gbkfit.migration rewrites the older ones
-FORMAT_VERSION = 26
+# default), and 27, of 2026-11-27 on (the type of a component says what
+# its light is: line_*, continuum_* or dust_*, with the options of its
+# light or dust its own; no options light and opacity);
+# gbkfit.migration rewrites the older ones
+FORMAT_VERSION = 27

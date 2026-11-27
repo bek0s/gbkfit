@@ -104,14 +104,14 @@ def cases():
                 kind, True, config, id=f"dust_{kind}-{config}")
 
 
-def thick_disk(name, traits_, **roles):
+def thick_disk(name, role, traits_):
     """
-    The configuration of a smooth thick disk of the given name, traits
-    (by kind) and roles.
+    The configuration of a smooth thick disk of the given name, role
+    (line or dust) and traits (by kind).
     """
     disk = dict(
-        type='thick_disk', name=name, loose=False, tilted=False, rnodes=RNODES,
-        **roles)
+        type=f'{role}_thick_disk', name=name, loose=False, tilted=False,
+        rnodes=RNODES)
     for kind, trait in traits_.items():
         disk[KINDS[kind][0]] = trait
     return disk
@@ -148,14 +148,12 @@ def case_and_properties(driver, kind, dust, config):
     """
     disk_traits, disk_values = traits_and_values(
         LINE_DISK_TRAITS, None if dust else kind, config)
-    components = [
-        thick_disk('disk', disk_traits, light=dict(type='lines'))]
+    components = [thick_disk('disk', 'line', disk_traits)]
     properties = prefixed('disk', GEOMETRY | dict(vsys=0) | disk_values)
     if dust:
         dust_traits, dust_values = traits_and_values(
             DUST_DISK_TRAITS, kind, config)
-        components.append(
-            thick_disk('dust', dust_traits, opacity=dict(type='dust')))
+        components.append(thick_disk('dust', 'dust', dust_traits))
         properties |= prefixed('dust', GEOMETRY | dust_values)
     case = dict(
         driver=dict(type=driver.type()),
@@ -224,7 +222,7 @@ def test_traits_are_axisymmetric_as_they_declare(kind, config):
     from gbkfit.model import component_parser
     disk_traits, params = traits_and_values(LINE_DISK_TRAITS, kind, config)
     component = component_parser.load(
-        thick_disk('disk', disk_traits, light=dict(type='lines')))
+        thick_disk('disk', 'line', disk_traits))
     params |= GEOMETRY | dict(vsys=0)
     for name, pdesc in component.pdescs().items():
         if name.startswith(f'{kind}_'):

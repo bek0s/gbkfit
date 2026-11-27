@@ -14,9 +14,8 @@ yaml = ruamel.yaml.YAML(typ='safe')
 
 PIECES = {
     'galaxies/disk.yaml': dict(components=[dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=list(range(8)),
-        rptraits=dict(type='exponential'),
-        light=dict(type='continuum'))]),
+        type='continuum_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(8)), rptraits=dict(type='exponential'))]),
     'observations/image.yaml': dict(type='pixel_brightness', size=[16, 12]),
     'params/disk.yaml': dict(properties=dict(
         xpos=0, ypos=0, posa=30, incl=dict(value=45, min=0, max=90),

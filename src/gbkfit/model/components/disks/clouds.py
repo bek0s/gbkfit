@@ -102,12 +102,13 @@ class CloudDisk(_nodal.NodalDisk):
             equilibrium: traits.DispersionEquilibrium | None = None,
             height: traits.RHTraitEquilibrium | None = None,
             pressure_support: traits.PressureSupport | None = None,
-            fluid: tuple[str, ...] = ()
+            fluid: tuple[str, ...] = (),
+            systemic: bool = True
     ):
         super().__init__(
             loose, tilted, rnodes, rstep, interp, traits_, prefixes,
             density_units, opacity_lines, equilibrium, height,
-            pressure_support, fluid)
+            pressure_support, fluid, systemic)
         self._clouds = clouds
 
     def clouds(self) -> Clouds:

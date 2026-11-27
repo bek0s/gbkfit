@@ -20,12 +20,11 @@ from gbkfit.observation import ObservationGroup, observation_parser
 def component(name, **emission):
     """A thin disk that emits lines, with the given emission options."""
     return dict(
-        type='thin_disk', name=name, loose=False, tilted=False,
+        type='line_thin_disk', name=name, loose=False, tilted=False,
         rnodes=list(range(0, 14)),
         rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines', **emission))
+        dptraits=dict(type='uniform'), **emission)
 
 
 LINES = [dict(name='ha', rest='6562.8 Angstrom'),

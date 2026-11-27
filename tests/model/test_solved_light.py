@@ -25,10 +25,10 @@ from gbkfit.params import ParamSpace
 
 # A core of two Gaussians (an MGE) and a Sersic envelope, in a band
 CORE = dict(
-    type='spheroid', name='core', rmax=20, light=dict(type='continuum'),
+    type='continuum_spheroid', name='core', rmax=20,
     profile=dict(type='mge', ngauss=2))
 ENVELOPE = dict(
-    type='spheroid', name='envelope', rmax=20, light=dict(type='continuum'),
+    type='continuum_spheroid', name='envelope', rmax=20,
     profile=dict(type='sersic'))
 # The centre of both; the envelope, a sphere, has no axis
 TRUTH = dict(
@@ -107,7 +107,8 @@ def test_solved_amplitudes_are_the_least_squares_of_their_parts(driver):
 
 @pytest.mark.parametrize('change, message', [
     # (the Jeans kinematics take the light: the stars move with it)
-    (dict(type='jeans_spheroid'), "jeans kinematics take its light"),
+    (dict(type='continuum_jeans_spheroid'),
+     "jeans kinematics take its light"),
     # (a mass follows the light: it moves the gravity)
     (dict(mass=True), "a mass follows the light"),
     # (moments are ratios of sums of the light)
@@ -115,9 +116,7 @@ def test_solved_amplitudes_are_the_least_squares_of_their_parts(driver):
 ])
 def test_amplitudes_of_models_not_linear_in_them_are_refused(
         driver, change, message):
-    core = CORE | dict(light=dict(type='continuum'))
-    if 'type' in change:
-        core |= dict(type=change['type'])
+    core = CORE | dict(type=change.get('type', CORE['type']))
     galaxy = dict(components=[core])
     if 'type' in change or 'mass' in change:
         galaxy |= dict(

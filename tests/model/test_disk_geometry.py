@@ -7,8 +7,6 @@ import pytest
 
 
 EXPONENTIAL = dict(type='exponential')
-BAND = dict(type='continuum')
-LINES = dict(type='lines')
 
 
 def image_case(driver, observable, **component):
@@ -16,8 +14,7 @@ def image_case(driver, observable, **component):
     An image of a galaxy with a thin smooth disk that emits in a band,
     with the given options (an exponential density by default).
     """
-    disk = dict(
-        type='thin_disk', rptraits=EXPONENTIAL, light=BAND)
+    disk = dict(type='continuum_thin_disk', rptraits=EXPONENTIAL)
     return dict(
         driver=dict(type=driver.type()),
         observation=observable,
@@ -32,12 +29,11 @@ def spectral_cube_case(driver, **component):
             type='pixel_spectra', size=[32, 32], step=[1, 1],
             spectral=dict(size=41, step=10, convention='relativistic')),
         galaxy=dict(components=[dict(
-            type='thin_disk',
+            type='line_thin_disk',
             rnodes=list(range(0, 12)),
             rptraits=EXPONENTIAL,
             vptraits=dict(type='uniform', direction='tan'),
             dptraits=dict(type='uniform'),
-            light=LINES,
             **component)]))
 
 
@@ -62,12 +58,11 @@ def thick_spectral_cube_case(driver, disk, rota, psf=None):
     depth axis rotated by rota, and with the given PSF.
     """
     component = dict(
-        type='thick_disk', loose=False, tilted=False,
+        type='line_thick_disk', loose=False, tilted=False,
         rnodes=list(range(0, 16, 2)),
         rptraits=EXPONENTIAL, rhtraits=dict(type='sech2', zmax=8),
         vptraits=dict(type='arctan',
-                      direction='tan'), dptraits=dict(type='uniform'),
-        light=LINES)
+                      direction='tan'), dptraits=dict(type='uniform'))
     if disk == 'clouds':
         component['clouds'] = dict(cflux=2e-5)
     return dict(
@@ -246,7 +241,7 @@ def test_a_layer_thinner_than_a_voxel_keeps_its_light(
             dict(type='pixel_brightness', size=[41, 41], step=[1, 1]),
             rnodes=list(range(0, 31)))
         disk = case['galaxy']['components'][0]
-        disk['type'] = 'thick_disk'
+        disk['type'] = 'continuum_thick_disk'
         disk |= dict(
             rptraits=EXPONENTIAL, rhtraits=dict(type=profile, zmax=5))
         case['depth'] = dict(step=depth)
@@ -275,7 +270,7 @@ def test_a_loose_thick_disk_centres_its_rings(driver, evaluate_cases):
         dict(type='pixel_brightness', size=[41, 41], step=[0.5, 0.5]),
         loose=True, tilted=False, rnodes=rnodes)
     disk = case['galaxy']['components'][0]
-    disk['type'] = 'thick_disk'
+    disk['type'] = 'continuum_thick_disk'
     disk |= dict(
         rptraits=EXPONENTIAL, rhtraits=dict(type='exponential', zmax=12))
     case['depth'] = dict(step=0.05)

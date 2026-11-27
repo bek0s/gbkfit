@@ -23,12 +23,15 @@ from ._relations import MassLinks, link
 from .components._needs import check_given, galaxy_gives
 from .components.base import (
     Component, DepthAxis, FrameParams, OpacityCubes, Ringed, SceneTarget)
-from .components.cones import Cone
-from .components.disks import ThickDisk, ThinDisk
-from .components.particles import Particles
-from .components.points import Point
+from .components.cones import ContinuumCone, DustCone, LineCone
+from .components.disks import (
+    ContinuumThickDisk, ContinuumThinDisk, DustThickDisk, LineThickDisk,
+    LineThinDisk)
+from .components.particles import ContinuumParticles, LineParticles
+from .components.points import ContinuumPoint, LinePoint
 from .components.spheroids import (
-    JeansSpheroid, OrbitSpheroid, TraitSpheroid)
+    ContinuumJeansSpheroid, ContinuumOrbitSpheroid, ContinuumSpheroid,
+    DustSpheroid, LineJeansSpheroid, LineSpheroid)
 from .distance import Distance, distance_parser
 from .gravity import Gravity, GravityNewton, gravity_parser
 from .mass import MassComponent, MassModel, mass_component_parser
@@ -42,14 +45,24 @@ __all__ = [
 
 
 component_parser = TypedParser(Component, [
-    ThinDisk,
-    ThickDisk,
-    Cone,
-    TraitSpheroid,
-    JeansSpheroid,
-    OrbitSpheroid,
-    Point,
-    Particles], family='component')
+    LineThinDisk,
+    LineThickDisk,
+    LineCone,
+    LineSpheroid,
+    LineJeansSpheroid,
+    LinePoint,
+    LineParticles,
+    ContinuumThinDisk,
+    ContinuumThickDisk,
+    ContinuumCone,
+    ContinuumSpheroid,
+    ContinuumJeansSpheroid,
+    ContinuumOrbitSpheroid,
+    ContinuumPoint,
+    ContinuumParticles,
+    DustThickDisk,
+    DustCone,
+    DustSpheroid], family='component')
 
 
 class Galaxy(Serializable):

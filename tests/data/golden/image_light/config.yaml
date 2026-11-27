@@ -1,10 +1,10 @@
 # image_light: A cube at an RA and Dec of a disk whose light is that of an observed image there (an image trait, with offsets), made by its galaxy at the geometry of the disk.
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - components:
-  - type: thin_disk
+  - type: line_thin_disk
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8]
@@ -16,7 +16,6 @@ galaxies:
       offsets: true
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light: {type: lines}
 observations:
 - type: pixel_spectra
   smooth_weights: false

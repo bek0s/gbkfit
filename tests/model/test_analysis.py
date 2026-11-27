@@ -200,11 +200,10 @@ def test_the_geometry_of_a_model_is_found(driver):
     # The position angle of the analysis is that of the models (posa), and
     # the axis ratio of a thin disk cos(incl)
     galaxy = dict(components=[dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 21)),
-        rptraits=dict(type='exponential'),
+        type='line_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(0, 21)), rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines'))])
+        dptraits=dict(type='uniform'))])
     plan = group_plan([dict(
         driver=dict(type=driver.type()), galaxy=galaxy,
         observation=dict(

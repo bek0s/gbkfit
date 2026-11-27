@@ -14,6 +14,7 @@ from typing import Annotated, Any, Literal, TypeAlias
 from annotated_types import Ge, Gt
 from pydantic import FiniteFloat
 
+import astropy.units
 import numpy as np
 import numpy.typing as npt
 import scipy.special
@@ -35,7 +36,7 @@ from ...mass.shapes import (
 from .. import traits
 from .._common import Interp, RNodes, RStep, dump_name
 from .._needs import Need
-from .._line_opacity import line_opacity_traits
+from .._line_opacity import LineOpacity, line_opacity_traits
 from .._native import (
     NativeComponentPlan, NativePlan, ParamBuffer, light_setup,
     evaluate_native, light_pdescs)
@@ -45,9 +46,13 @@ from ..base import (
     Component, ComponentLinks, ComponentPart, ComponentState, FieldsLayout,
     FrameParams, NativeGrid, SceneTarget)
 from ...geometries import geometry_pdesc
+from ..extinction import ExtinctionLaw
+from ..lines import Band, Line
 from ..nodes import Nodes, as_nodes
 from ..parts import kinematic_traits
-from ..roles import Light, Opacity, light_parser, opacity_parser
+from ..roles import (
+    ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole,
+    role_options)
 from ..tracers import View
 from ._anisotropy import (
     AnisotropyFormula, JeansAnisotropy, jeans_anisotropy_parser)
@@ -64,6 +69,10 @@ from ._stage import SpheroidStage
 
 __all__ = [
     'AnisotropyFormula',
+    'ContinuumJeansSpheroid',
+    'ContinuumOrbitSpheroid',
+    'ContinuumSpheroid',
+    'DustSpheroid',
     'JEANS_ALIGNMENTS',
     'JeansAnisotropy',
     'JeansSpheroid',
@@ -71,6 +80,8 @@ __all__ = [
     'LightNodewise',
     'LightProfile',
     'LightSersic',
+    'LineJeansSpheroid',
+    'LineSpheroid',
     'OrbitSpheroid',
     'Spheroid',
     'TraitSpheroid',
@@ -803,14 +814,11 @@ class Spheroid(Component, abc.ABC):
     Parameters
     ----------
     profile : LightProfile
-        Its light profile.
+        Its light profile (of the optical depth of a spheroid of dust).
     rmax : float
         How far it is drawn on a grid with a depth axis: the radius
         (arcsec) of the sphere around its centre that holds its light
         there, which sets the depth axis (see Component.bounding_radius).
-    light : Light
-        The light it emits: a continuum (ContinuumLight), or with
-        kinematics, emission lines (LineLight).
     shape : SpheroidShape, optional
         Its shape (see mass.shapes): a sphere (the default), or flattened
         of the axis ratio q (a parameter), with the face-on projection of
@@ -841,10 +849,9 @@ class Spheroid(Component, abc.ABC):
     config_titles = dict(
         profile='Profile', shape='Shape', rmax='Largest radius',
         rnodes='Nodes', interp='Interpolation')
-    config_start = dict(
-        profile=dict(type='sersic'), rmax=10, light=dict(type='continuum'))
+    config_start = dict(profile=dict(type='sersic'), rmax=10)
 
-    parts = (
+    shape_parts = (
         ComponentPart('profile'), ComponentPart('shape'),
         ComponentPart('light'))
 
@@ -859,10 +866,7 @@ class Spheroid(Component, abc.ABC):
             info.update(rnodes=self._rnodes.dump())
         if self._takes_nodes:
             info.update(interp=self._interp)
-        if self.light() is not None:
-            info.update(light=light_parser.dump(self.light()))
-        if self.opacity() is not None:
-            info.update(opacity=opacity_parser.dump(self.opacity()))
+        info.update(role_options(self.light(), self.opacity()))
         return info
 
     def _motion_options(self) -> dict[str, Any]:
@@ -891,17 +895,6 @@ class Spheroid(Component, abc.ABC):
         traits); opacity its dust or its line opacity, if any (see
         TraitSpheroid).
         """
-        if light is not None and light.needs_velocities():
-            if motion is None:
-                raise ValueError(
-                    "a spheroid of emission lines needs kinematics: give "
-                    "it velocity and dispersion traits (vptraits and "
-                    "dptraits), or make it a jeans_spheroid")
-            if motion.orbit_weights() is not None:
-                raise ValueError(
-                    "the stars on orbits of a spheroid are recorded with "
-                    "the velocities of their continuum (the tracer losvd): "
-                    "its light is a continuum (light: {type: continuum})")
         if not profile.takes_shape() and shape is not None:
             raise ValueError(
                 f"the light profile '{profile.type()}' has the axis ratios "
@@ -1122,29 +1115,23 @@ class Spheroid(Component, abc.ABC):
             setup, opacity_ratios)
 
 
-class TraitSpheroid(Spheroid):
+class TraitSpheroid(Spheroid, abc.ABC):
     """
     A spheroid whose stars move as traits give, or do not move (without
-    traits; e.g. a bulge seen only by images; see TraitsMotion): they
+    traits; e.g. a bulge seen only by images; see TraitsMotion): the base
+    of the spheroids of lines (LineSpheroid), of a continuum
+    (ContinuumSpheroid) and of dust (DustSpheroid). Its stars
     rotate around its axis, as velocity traits of the distance from the
     axis give, times height traits (cylinders, as the rotation of a boxy
     bulge), with a velocity ellipsoid aligned with spheres, as dispersion
     traits of the spherical radius give. Its traits take its nodes, radii
     on its midplane. Its stars take neither the mass of their galaxy nor
-    its gravity. See Spheroid for the options it shares. It can be dust
-    instead of light (opacity): its density is then the optical depth of
-    the dust at V (see DustOpacity; e.g. a dusty halo); or a spheroid of
-    gas that absorbs its own lines (LineOpacity; e.g. a halo of HI).
+    its gravity. See Spheroid for the options it shares.
 
     Parameters
     ----------
-    profile, rmax, light, shape, name :
-        As those of Spheroid; light is optional, for dust.
-    opacity : Opacity, optional
-        Its dust, if it is dust (without light), or the opacity of its own
-        lines (LineOpacity, with a light of lines: self-absorption), of
-        coefficient traits of the spherical radius and the azimuth on its
-        nodes (spheres, as its dispersion traits).
+    profile, rmax, shape, name :
+        As those of Spheroid.
     vptraits : VPTrait or Sequence of VPTrait, optional
         The velocity polar traits (parameters 'vpt_*'), around the axis
         ('tan'). A spheroid with vptraits and dptraits moves.
@@ -1174,39 +1161,36 @@ class TraitSpheroid(Spheroid):
         (see SPHEROID_TRAITS), or rstep is given without traits.
     """
 
-    config_titles = dict(rnodes='Nodes', opacity='Opacity')
-    config_start = dict(light=dict(type='continuum'))
+    shape_name = 'spheroid'
+    shape_title = 'Spheroid'
 
-    parts = (
+    config_titles = dict(rnodes='Nodes')
+    config_start = dict(
+        vptraits=dict(type='uniform', direction='tan'),
+        dptraits=dict(type='uniform'))
+
+    shape_parts = (
         ComponentPart('profile'), ComponentPart('shape'),
         ComponentPart('vptraits', 'vhtraits'), ComponentPart('dptraits'),
         ComponentPart('light'), ComponentPart('opacity'))
-
-    @staticmethod
-    def type() -> str:
-        return 'spheroid'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Spheroid'
 
     def __init__(
             self,
             profile: LightProfile,
             rmax: RMax,
-            light: Light | None = None,
-            shape: SpheroidShape | None = None,
-            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
-            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
+            light: Light | None,
+            shape: SpheroidShape | None,
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None,
             vhtraits:
-            traits.VHTrait | Sequence[traits.VHTrait | None] | None = None,
-            rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
-            interp: Interp = 'linear',
-            opacity: Opacity | None = None,
-            name: str | None = None
+            traits.VHTrait | Sequence[traits.VHTrait | None] | None,
+            rnodes: Nodes | RNodes | None,
+            rstep: RStep | None,
+            interp: Interp,
+            opacity: Opacity | None,
+            name: str | None
     ):
-        check_options(TraitSpheroid.__init__, locals())
+        # (the options are checked by the constructor of the subclass)
         kinematics = kinematic_traits(vptraits, dptraits, vhtraits, None)
         # (the nodes in the form they were given in, for its configuration)
         nodes = None if rnodes is None else as_nodes(rnodes)
@@ -1284,10 +1268,12 @@ JeansAlignment: TypeAlias = Annotated[
     Choices(spherical='Spheres', cylindrical='Cylinders')]
 
 
-class JeansSpheroid(Spheroid):
+class JeansSpheroid(Spheroid, abc.ABC):
     """
     A spheroid whose stars are in a steady state in the gravity of its
-    galaxy, by the Jeans equations, of their velocity ellipsoid aligned
+    galaxy (the base of the Jeans spheroids of lines, LineJeansSpheroid,
+    e.g. planetary nebulae, and of a continuum, ContinuumJeansSpheroid),
+    by the Jeans equations, of their velocity ellipsoid aligned
     with spheres (see SphericalJeans: JAM 9, Cappellari 2026; of its
     anisotropy, any beta(r, theta), and the parameters gamma and kappa of
     its rotation) or with cylinders (see CylindricalJeans: JAM_cyl,
@@ -1296,7 +1282,7 @@ class JeansSpheroid(Spheroid):
 
     Parameters
     ----------
-    profile, rmax, light, shape, rnodes, interp, name :
+    profile, rmax, shape, rnodes, interp, name :
         As those of Spheroid.
     alignment : str, optional
         What its velocity ellipsoid is aligned with: 'spherical' (the
@@ -1313,31 +1299,26 @@ class JeansSpheroid(Spheroid):
         parameters have the names of others of the spheroid.
     """
 
+    shape_name = 'jeans_spheroid'
+    shape_title = 'Jeans spheroid'
+
     config_titles = dict(alignment='Alignment', anisotropy='Anisotropy')
 
-    parts = Spheroid.parts + (ComponentPart('anisotropy'),)
-
-    @staticmethod
-    def type() -> str:
-        return 'jeans_spheroid'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Jeans spheroid'
+    shape_parts = Spheroid.shape_parts + (ComponentPart('anisotropy'),)
 
     def __init__(
             self,
             profile: LightProfile,
             rmax: RMax,
             light: Light,
-            shape: SpheroidShape | None = None,
-            alignment: JeansAlignment = 'spherical',
-            anisotropy: JeansAnisotropy | None = None,
-            rnodes: Nodes | RNodes | None = None,
-            interp: Interp = 'linear',
-            name: str | None = None
+            shape: SpheroidShape | None,
+            alignment: JeansAlignment,
+            anisotropy: JeansAnisotropy | None,
+            rnodes: Nodes | RNodes | None,
+            interp: Interp,
+            name: str | None
     ):
-        check_options(JeansSpheroid.__init__, locals())
+        # (the options are checked by the constructor of the subclass)
         if alignment == 'spherical':
             motion = SphericalJeans(float(rmax), anisotropy)
         elif anisotropy is not None:
@@ -1374,16 +1355,23 @@ class JeansSpheroid(Spheroid):
         return JeansSpheroidProfiles(self)
 
 
-class OrbitSpheroid(Spheroid):
+# The number of the orbits of an OrbitSpheroid, and how long each is
+# integrated (in periods of the circular orbit of its energy)
+Norbits: TypeAlias = Annotated[int, Gt(0)]
+Turns: TypeAlias = Annotated[FiniteFloat, Gt(0)]
+
+
+class OrbitSpheroid(Spheroid, abc.ABC):
     """
     A spheroid whose stars are in a steady state in the gravity of its
-    galaxy, as a superposition of orbits (Schwarzschild 1979; see
+    galaxy (the base of ContinuumOrbitSpheroid), as a superposition of
+    orbits (Schwarzschild 1979; see
     SchwarzschildMotion), whose weights (the parameter 'weights') an
     objective solves. See Spheroid for the options it shares.
 
     Parameters
     ----------
-    profile, rmax, light, shape, rnodes, interp, name :
+    profile, rmax, shape, rnodes, interp, name :
         As those of Spheroid.
     norbits : int, optional
         The number of the orbits (each with its twin).
@@ -1400,30 +1388,25 @@ class OrbitSpheroid(Spheroid):
         positive number, or seed not a non-negative integer.
     """
 
+    shape_name = 'orbit_spheroid'
+    shape_title = 'Orbit spheroid'
+
     config_titles = dict(norbits='Orbits', turns='Turns', seed='Seed')
-
-    @staticmethod
-    def type() -> str:
-        return 'orbit_spheroid'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Orbit spheroid'
 
     def __init__(
             self,
             profile: LightProfile,
             rmax: RMax,
             light: Light,
-            shape: SpheroidShape | None = None,
-            norbits: Annotated[int, Gt(0)] = 3000,
-            turns: Annotated[FiniteFloat, Gt(0)] = 100,
-            seed: Seed = 0,
-            rnodes: Nodes | RNodes | None = None,
-            interp: Interp = 'linear',
-            name: str | None = None
+            shape: SpheroidShape | None,
+            norbits: Norbits,
+            turns: Turns,
+            seed: Seed,
+            rnodes: Nodes | RNodes | None,
+            interp: Interp,
+            name: str | None
     ):
-        check_options(OrbitSpheroid.__init__, locals())
+        # (the options are checked by the constructor of the subclass)
         motion = SchwarzschildMotion(norbits, float(turns), seed, float(rmax))
         super().__init__(
             profile, rmax, light, shape, motion, name,
@@ -1436,6 +1419,228 @@ class OrbitSpheroid(Spheroid):
         return dict(
             norbits=orbits.norbits(), turns=orbits.turns(),
             seed=orbits.seed())
+
+
+class LineSpheroid(SelfAbsorbingRole, TraitSpheroid):
+    """
+    A spheroid that emits lines, and can absorb them (e.g. a halo of gas,
+    of HI; the coefficients of its self-absorption are traits of the
+    spherical radius and the azimuth on its nodes, as its dispersion
+    traits). It moves as its velocity and dispersion traits give, as a
+    spectral axis and its self-absorption need; still, images see it.
+
+    See TraitSpheroid and SelfAbsorbingRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'line_spheroid'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Spheroid of lines'
+
+    def __init__(
+            self,
+            profile: LightProfile,
+            rmax: RMax,
+            shape: SpheroidShape | None = None,
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
+            vhtraits:
+            traits.VHTrait | Sequence[traits.VHTrait | None] | None = None,
+            lines: str | Line | Sequence[str | Line] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            self_absorption: LineOpacity | None = None,
+            rnodes: Nodes | RNodes | None = None,
+            rstep: RStep | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(LineSpheroid.__init__, locals())
+        self.check_absorption(
+            self_absorption is not None, vptraits is not None)
+        super().__init__(
+            profile, rmax, self.make_light(lines, unit), shape, vptraits,
+            dptraits, vhtraits, rnodes, rstep, interp, self_absorption,
+            name)
+
+
+class ContinuumSpheroid(ContinuumRole, TraitSpheroid):
+    """
+    A spheroid that emits a continuum (e.g. a bulge of stars, seen in a
+    band). Still, or moving as its velocity and dispersion traits give.
+
+    See TraitSpheroid and ContinuumRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'continuum_spheroid'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Spheroid of continuum'
+
+    def __init__(
+            self,
+            profile: LightProfile,
+            rmax: RMax,
+            shape: SpheroidShape | None = None,
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
+            vhtraits:
+            traits.VHTrait | Sequence[traits.VHTrait | None] | None = None,
+            bands: str | Band | Sequence[str | Band] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            rnodes: Nodes | RNodes | None = None,
+            rstep: RStep | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(ContinuumSpheroid.__init__, locals())
+        super().__init__(
+            profile, rmax, self.make_light(bands, unit), shape, vptraits,
+            dptraits, vhtraits, rnodes, rstep, interp, None, name)
+
+
+class DustSpheroid(DustRole, TraitSpheroid):
+    """
+    A spheroid of dust (e.g. a dusty halo): its profile is that of the
+    optical depth at V, which dims the light behind it and within it.
+
+    See TraitSpheroid and DustRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'dust_spheroid'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Spheroid of dust'
+
+    def __init__(
+            self,
+            profile: LightProfile,
+            rmax: RMax,
+            shape: SpheroidShape | None = None,
+            law: ExtinctionLaw | None = None,
+            rnodes: Nodes | RNodes | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(DustSpheroid.__init__, locals())
+        super().__init__(
+            profile, rmax, None, shape, None, None, None, rnodes, None,
+            interp, self.make_opacity(law), name)
+
+
+class LineJeansSpheroid(LineRole, JeansSpheroid):
+    """
+    A spheroid that emits lines and moves in the gravity of its galaxy by
+    the Jeans equations (e.g. the planetary nebulae of its stars).
+
+    See JeansSpheroid and LineRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'line_jeans_spheroid'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Jeans spheroid of lines'
+
+    def __init__(
+            self,
+            profile: LightProfile,
+            rmax: RMax,
+            shape: SpheroidShape | None = None,
+            alignment: JeansAlignment = 'spherical',
+            anisotropy: JeansAnisotropy | None = None,
+            lines: str | Line | Sequence[str | Line] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            rnodes: Nodes | RNodes | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(LineJeansSpheroid.__init__, locals())
+        super().__init__(
+            profile, rmax, self.make_light(lines, unit), shape, alignment,
+            anisotropy, rnodes, interp, name)
+
+
+class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
+    """
+    A spheroid of stars, seen in a continuum, that move in the gravity of
+    its galaxy by the Jeans equations.
+
+    See JeansSpheroid and ContinuumRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'continuum_jeans_spheroid'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Jeans spheroid of continuum'
+
+    def __init__(
+            self,
+            profile: LightProfile,
+            rmax: RMax,
+            shape: SpheroidShape | None = None,
+            alignment: JeansAlignment = 'spherical',
+            anisotropy: JeansAnisotropy | None = None,
+            bands: str | Band | Sequence[str | Band] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            rnodes: Nodes | RNodes | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(ContinuumJeansSpheroid.__init__, locals())
+        super().__init__(
+            profile, rmax, self.make_light(bands, unit), shape, alignment,
+            anisotropy, rnodes, interp, name)
+
+
+class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):
+    """
+    A spheroid of stars, seen in a continuum, on orbits in the gravity of
+    its galaxy (Schwarzschild), whose weights a fit solves; its orbits are
+    recorded with the velocities of its continuum (the tracer losvd).
+
+    See OrbitSpheroid and ContinuumRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'continuum_orbit_spheroid'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Orbit spheroid of continuum'
+
+    def __init__(
+            self,
+            profile: LightProfile,
+            rmax: RMax,
+            shape: SpheroidShape | None = None,
+            norbits: Norbits = 3000,
+            turns: Turns = 100,
+            seed: Seed = 0,
+            bands: str | Band | Sequence[str | Band] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            rnodes: Nodes | RNodes | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(ContinuumOrbitSpheroid.__init__, locals())
+        super().__init__(
+            profile, rmax, self.make_light(bands, unit), shape, norbits,
+            turns, seed, rnodes, interp, name)
 
 
 class SpheroidPlan(NativePlan):

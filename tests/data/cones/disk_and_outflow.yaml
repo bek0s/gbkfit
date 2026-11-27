@@ -1,8 +1,8 @@
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - components:
-  - type: thick_disk
+  - type: line_thick_disk
     name: disk
     loose: false
     tilted: false
@@ -11,15 +11,13 @@ galaxies:
     rhtraits: {type: sech2, zmax: 3}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light: {type: lines}
-  - type: cone
+  - type: line_cone
     name: outflow
     rnodes: [0, 2, 4, 6]
     rptraits: {type: exponential}
     rhtraits: {type: uniform, zmax: 1.5, nodewise: true}
     vptraits: {type: uniform, direction: out}
     dptraits: {type: uniform}
-    light: {type: lines}
 observations:
 - type: pixel_spectra
   size: [32, 32]

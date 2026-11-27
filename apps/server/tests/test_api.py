@@ -186,7 +186,7 @@ def test_projects_and_pieces_are_created_from_templates(client):
     path = client.post('/api/v1/pieces', json=dict(
         project='new', folder='galaxies', name='disk')).json()
     assert path == 'new/galaxies/disk.yaml'
-    assert 'type: thin_disk' in client.get(f'/api/v1/files/{path}').text
+    assert 'type: line_thin_disk' in client.get(f'/api/v1/files/{path}').text
     assert client.post('/api/v1/pieces', json=dict(
         project='new', folder='galaxies', name='disk')).status_code == 400
     assert sorted(client.get('/api/v1/projects').json()) == ['new', 'study']
@@ -498,51 +498,58 @@ def test_psfs_and_lsfs_are_drawn_with_their_widths(client, root):
 
 def test_each_type_of_component_is_given_with_its_parts(client):
     types = client.get('/api/v1/components').json()
-    assert list(types) == [
-        'thin_disk', 'thick_disk', 'cone', 'spheroid', 'jeans_spheroid',
-        'orbit_spheroid', 'point', 'particles']
-    # (in the order people read them, with the heights of its traits)
+    assert list(types)[:3] == [
+        'line_thin_disk', 'line_thick_disk', 'line_cone']
+    assert len(types) == 18 and 'dust_spheroid' in types
+    # (each of a role and a shape, with their titles)
+    dust = types['dust_cone']
+    assert (dust['role'], dust['role_title'], dust['shape'],
+            dust['shape_title']) == ('dust', 'Dust', 'cone', 'Cone')
+    # (in the order people read them, with the heights of its traits, and
+    # the options of its role in their places)
     parts = [
         (part['option'], part['heights'])
-        for part in types['thick_disk']['parts']]
+        for part in types['line_thick_disk']['parts']]
     assert parts[:3] == [
         ('rnodes', None), ('rptraits', 'rhtraits'), ('vptraits', 'vhtraits')]
+    assert ('lines', None) in parts and ('self_absorption', None) in parts
+    assert [part['option'] for part in types['dust_cone']['parts']] == [
+        'rnodes', 'rptraits', 'sptraits', 'law']
     # (a type without traits takes none)
-    assert [part['option'] for part in types['point']['parts']] \
-        == ['light']
-    assert types['point']['traits'] == {}
-    assert types['point']['directions'] == []
+    assert [part['option'] for part in types['continuum_point']['parts']] \
+        == ['bands']
+    assert types['continuum_point']['traits'] == {}
+    assert types['continuum_point']['directions'] == []
 
 
 def test_the_traits_each_type_of_component_takes_are_given(client):
     takes = client.get('/api/v1/components').json()
     # (a cone takes only some density traits, and flows out or around)
-    assert 'spiral' in takes['thin_disk']['traits']['rpt']
-    assert 'spiral' not in takes['cone']['traits']['rpt']
+    assert 'spiral' in takes['line_thin_disk']['traits']['rpt']
+    assert 'spiral' not in takes['line_cone']['traits']['rpt']
     # (a thin disk has no heights but the vertical equilibrium that it does
     # not draw, warps out of its plane, or speeds away from it; a thick one
     # has them; the equilibrium of the dispersion is no trait, but the
     # option equilibrium of a thick disk)
-    assert takes['thin_disk']['traits']['rht'] == ['equilibrium']
-    assert 'equilibrium' in takes['thick_disk']['traits']['rht']
-    assert 'equilibrium' not in takes['thick_disk']['traits']['dpt']
+    assert takes['line_thin_disk']['traits']['rht'] == ['equilibrium']
+    assert 'equilibrium' in takes['line_thick_disk']['traits']['rht']
+    assert 'equilibrium' not in takes['line_thick_disk']['traits']['dpt']
     for kind in ('vht', 'dht', 'zpt'):
-        assert takes['thin_disk']['traits'][kind] == []
-        assert takes['thick_disk']['traits'][kind]
-    assert 'away' not in takes['thin_disk']['directions']
-    assert 'away' in takes['thick_disk']['directions']
-    assert set(takes['cone']['directions']) == {'tan', 'out'}
-    assert takes['cone']['dispersion_directions'] == ['iso']
-    assert 'mass' not in takes['spheroid']['traits']['vpt']
+        assert takes['line_thin_disk']['traits'][kind] == []
+        assert takes['line_thick_disk']['traits'][kind]
+    assert 'away' not in takes['line_thin_disk']['directions']
+    assert 'away' in takes['line_thick_disk']['directions']
+    assert set(takes['line_cone']['directions']) == {'tan', 'out'}
+    assert takes['line_cone']['dispersion_directions'] == ['iso']
+    assert 'mass' not in takes['continuum_spheroid']['traits']['vpt']
 
 
 def test_the_parameters_of_a_galaxy_are_described(client):
     disk = dict(
-        type='thin_disk', rnodes=[0, 2, 4],
+        type='line_thin_disk', rnodes=[0, 2, 4],
         rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        dptraits=dict(type='uniform'))
     info = client.post('/api/v1/parameters', json=dict(
         project='study', galaxy=dict(components=[disk]))).json()
     names = [p['name'] for p in info['parameters']]
@@ -556,12 +563,12 @@ def test_the_parameters_of_a_galaxy_are_described(client):
     assert info['problems'] == []
     # (a galaxy of a band, seen in an image; one with problems)
     band = dict(
-        disk, light=dict(type='continuum'), vptraits=None, dptraits=None)
+        disk, type='continuum_thin_disk', vptraits=None, dptraits=None)
     assert client.post('/api/v1/parameters', json=dict(
         project='study', galaxy=dict(components=[band]))).json()['parameters']
     # A thick disk, which needs a line of sight with a depth axis
     thick = dict(
-        disk, type='thick_disk', rptraits=dict(type='exponential'),
+        disk, type='line_thick_disk', rptraits=dict(type='exponential'),
         rhtraits=dict(type='sech2', zmax=6))
     info = client.post('/api/v1/parameters', json=dict(
         project='study', galaxy=dict(components=[thick]))).json()
@@ -578,11 +585,10 @@ def test_the_parameters_of_a_galaxy_are_described(client):
 def test_a_problem_in_a_part_of_a_galaxy_keeps_the_parameters_of_the_others(
         client):
     disk = dict(
-        type='thin_disk', rnodes=[0, 2, 4],
+        type='line_thin_disk', rnodes=[0, 2, 4],
         rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        dptraits=dict(type='uniform'))
     galaxy = dict(
         components=[dict(disk, name='gas'), dict(disk, name='stars')],
         distance=dict(type='parameter'),
@@ -1345,14 +1351,12 @@ def render(client, galaxy, **request):
 
 # A rotating gas disk and a stellar disk in a band
 RENDERED = dict(components=[
-    dict(type='thin_disk', name='gas', rnodes=dict(max=10, sep=2),
+    dict(type='line_thin_disk', name='gas', rnodes=dict(max=10, sep=2),
          rptraits=dict(type='exponential'),
          vptraits=dict(type='arctan', direction='tan'),
-         dptraits=dict(type='uniform'),
-         light=dict(type='lines')),
-    dict(type='thin_disk', name='stars', rnodes=[0, 2, 4, 6, 8],
-         rptraits=dict(type='exponential'),
-         light=dict(type='continuum'))])
+         dptraits=dict(type='uniform')),
+    dict(type='continuum_thin_disk', name='stars', rnodes=[0, 2, 4, 6, 8],
+         rptraits=dict(type='exponential'))])
 
 
 def test_a_render_takes_keys_that_select_elements(client):
@@ -1397,9 +1401,8 @@ def test_a_galaxy_is_rendered_as_it_is_built(client):
 
 # A rotating spheroid of stars in a band
 BULGE = dict(
-    type='spheroid', name='bulge', profile=dict(type='sersic'), rmax=6,
-    rnodes=[0, 6], light=dict(type='continuum'),
-    vptraits=dict(type='uniform', direction='tan'),
+    type='continuum_spheroid', name='bulge', profile=dict(type='sersic'),
+    rmax=6, rnodes=[0, 6], vptraits=dict(type='uniform', direction='tan'),
     dptraits=dict(type='uniform'))
 
 
@@ -1430,8 +1433,7 @@ def test_moving_stars_are_rendered_with_their_velocities(
 
 def test_a_galaxy_of_a_named_line_is_rendered(client):
     # (its cube at the rest of the line, given as text)
-    gas = dict(RENDERED['components'][0], light=dict(
-        type='lines', lines='hi21'))
+    gas = dict(RENDERED['components'][0], lines='hi21')
     _, maps = render(
         client, dict(components=[gas]), properties=dict(gas_vpt_vt=200),
         size=32)
@@ -1463,7 +1465,7 @@ def test_the_curves_of_a_disk_are_along_each_direction(client):
 def test_a_galaxy_is_rendered_in_3d(client):
     # (face-on: its light is thickest at its plane, along z)
     thick = dict(
-        RENDERED['components'][0], type='thick_disk',
+        RENDERED['components'][0], type='line_thick_disk',
         rhtraits=dict(type='sech2', zmax=4))
     response = client.post('/api/v1/views/galaxy-volume', json=dict(
         project='study', galaxy=dict(components=[thick]),
@@ -1711,7 +1713,7 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
     for line in (None, 'hi21'):
         gas = dict(RENDERED['components'][0])
         if line:
-            gas['light'] = dict(type='lines', lines=line)
+            gas['lines'] = line
         info = client.post('/api/v1/views/galaxy-cube', json=dict(
             project='study', galaxy=dict(components=[gas], redshift=0.002),
             properties=dict(gas_vpt_vt=200, gas_posa=0), size=32)).json()

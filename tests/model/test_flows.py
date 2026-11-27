@@ -28,10 +28,9 @@ def disk_config(vptraits, ptraits=None):
     traits (by default, an exponential).
     """
     return dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=RNODES,
+        type='line_thin_disk', loose=False, tilted=False, rnodes=RNODES,
         rptraits=ptraits or dict(type='exponential'),
-        vptraits=vptraits, dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        vptraits=vptraits, dptraits=dict(type='uniform'))
 
 
 def disk(vptraits, ptraits=None):
@@ -108,11 +107,10 @@ def test_cones_take_no_flows_of_the_plane_of_a_disk():
     for trait in (dict(type='bar'), dict(type='wedge', direction='tan')):
         with pytest.raises(ValueError, match="a cone does not take"):
             component_parser.load(dict(
-                type='cone', rnodes=RNODES,
+                type='line_cone', rnodes=RNODES,
                 rptraits=dict(type='uniform'),
                 rhtraits=dict(type='gauss', zmax=1.5),
-                vptraits=trait, dptraits=dict(type='uniform'),
-                light=dict(type='lines')))
+                vptraits=trait, dptraits=dict(type='uniform')))
 
 
 def davies(r, v, m, c, e, o, sense):
@@ -248,11 +246,11 @@ def test_the_arms_of_an_image_by_a_given_wavenumber(driver):
     # spiral), in the light of a disk without kinematics: k = -2 / (R
     # tan(20 degrees)), and f its integral by the trapezoid rule
     component = dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=RNODES,
+        type='continuum_thin_disk', loose=False, tilted=False,
+        rnodes=RNODES,
         rptraits=[
             dict(type='exponential'),
-            dict(type='spiral', order=2, wavenumber='given')],
-        light=dict(type='continuum'))
+            dict(type='spiral', order=2, wavenumber='given')])
     image_disk = component_parser.load(component).density_disk()
     subrnodes = np.asarray(image_disk.subrnodes())
     k = -2 / (np.where(subrnodes > 0, subrnodes, np.inf)

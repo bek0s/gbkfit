@@ -7,6 +7,7 @@ import abc
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Self
 
+import astropy.units
 import numpy as np
 
 from gbkfit.config import check_name, check_options, report_unknown
@@ -17,13 +18,17 @@ from ...mass import DiskDensity
 from .. import traits
 from .._needs import Need
 from .._common import Interp, RNodes, RStep
+from .._line_opacity import LineOpacity
 from .._native import light_pdescs
 from .._profiles import ComponentProfiles, traited_families
 from ..base import (
     Component, ComponentLinks, ComponentPart, ComponentPlan, FrameParams,
     SceneTarget)
+from ..extinction import ExtinctionLaw
+from ..lines import Band, Line
 from ..nodes import Nodes, as_nodes
-from ..roles import Light, Opacity
+from ..roles import (
+    ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole)
 from ..tracers import View
 from . import _build, _nodal, _profiles, _stage
 from .clouds import Clouds
@@ -34,14 +39,20 @@ if TYPE_CHECKING:
 
 
 __all__ = [
+    'ContinuumThickDisk',
+    'ContinuumThinDisk',
     'Disk',
+    'DustThickDisk',
+    'LineThickDisk',
+    'LineThinDisk',
     'ThickDisk',
     'ThinDisk'
 ]
 
 
 # The options of a thick disk that a thin one does not take
-_THICK_OPTIONS = ('vhtraits', 'dhtraits', 'opacity', 'zptraits', 'clouds')
+_THICK_OPTIONS = (
+    'vhtraits', 'dhtraits', 'zptraits', 'clouds', 'self_absorption')
 
 
 def _fluid(value: str | Sequence[str] | None) -> tuple[str, ...]:
@@ -355,29 +366,30 @@ class Disk(Component, abc.ABC):
             target.data_unit, redshift)
 
 
-class ThinDisk(Disk):
+class ThinDisk(Disk, abc.ABC):
     """
-    A disk of rings whose light is in its plane. It is evaluated at every
-    pixel of the grid (where its plane crosses the line of sight of the
-    pixel, on a grid with a depth axis), and its properties are the traits
-    of its parts (see traits). A disk whose density has a height, with
-    opacity, vertical distortions or clouds, is a thick disk (see
-    ThickDisk).
+    A disk of rings whose light is in its plane: the base of the thin
+    disks of lines (LineThinDisk) and of a continuum (ContinuumThinDisk).
+    It is evaluated at every pixel of the grid (where its plane crosses
+    the line of sight of the pixel, on a grid with a depth axis), and its
+    properties are the traits of its parts (see traits). A disk whose
+    density has a height, of dust, that absorbs its lines, with vertical
+    distortions or clouds, is a thick disk (see ThickDisk).
 
     Parameters
     ----------
     rptraits : RPTrait or Sequence of RPTrait
         Its density polar traits: the density per unit area of its plane,
-        seen face-on (parameters 'rpt_*'). What the density is depends on
-        its roles: light for a disk that emits.
+        seen face-on (parameters 'rpt_*'): its light, of the role of its
+        type.
     rhtraits : RHTraitEquilibrium, optional
         Its vertical equilibrium, which it does not draw: the thickness
         that gives its pressure support the density at its midplane (see
         traits.RHTraitEquilibrium); none by default.
     vptraits : VPTrait or Sequence of VPTrait, optional
         Its velocity polar traits (parameters 'vpt_*'; see
-        parts.KinematicTraits). A disk with vptraits and dptraits moves;
-        one that emits lines must.
+        parts.KinematicTraits). A disk with vptraits and dptraits moves,
+        as a spectral axis needs to see its lines.
     dptraits : DPTrait or Sequence of DPTrait, optional
         Its velocity dispersion polar traits (parameters 'dpt_*'),
         isotropic or each along a direction: once one is along a
@@ -392,8 +404,6 @@ class ThinDisk(Disk):
         molecular gas), and whose surface density holds the disk up in
         the equilibrium 'sheet' (by default, the mass disks that follow
         the disk).
-    light : Light, optional
-        The light it emits.
     sptraits : SPTrait or Sequence of SPTrait, optional
         Its selection polar traits: the parts of the disk that are kept
         (e.g. a range of azimuths), for all its roles.
@@ -426,25 +436,20 @@ class ThinDisk(Disk):
         roles do not go together (e.g. lines without kinematics).
     """
 
+    shape_name = 'thin_disk'
+    shape_title = 'Thin disk'
+
     config_titles = dict(rhtraits='Vertical equilibrium')
     config_start = dict(
         rnodes=dict(max=16, sep=2), rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'), light=dict(type='lines'))
+        dptraits=dict(type='uniform'))
 
-    parts = (
+    shape_parts = (
         ComponentPart('rnodes'), ComponentPart('rptraits'),
         ComponentPart('vptraits'), ComponentPart('dptraits'),
         ComponentPart('light'), ComponentPart('sptraits'),
         ComponentPart('pressure_support'), ComponentPart('rhtraits'))
-
-    @staticmethod
-    def type() -> str:
-        return 'thin_disk'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Thin disk'
 
     @classmethod
     def load(cls, info: dict[str, Any]) -> Self:
@@ -452,54 +457,32 @@ class ThinDisk(Disk):
         # ones (left out in lenient mode, as unknown ones are)
         if given := [name for name in _THICK_OPTIONS if name in info]:
             report_unknown(
-                "options of a thick disk (type: thick_disk), which a thin "
-                "disk does not take", given, ())
+                "options of a thick disk (e.g. type: line_thick_disk), "
+                "which a thin disk does not take", given, ())
             info = {k: v for k, v in info.items() if k not in given}
         return super().load(info)
-
-    def __init__(
-            self,
-            rptraits: traits.RPTrait | Sequence[traits.RPTrait],
-            rhtraits: traits.RHTrait | Sequence[traits.RHTrait] | None = None,
-            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
-            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
-            pressure_support: traits.PressureSupport | None = None,
-            fluid: str | Sequence[str] | None = None,
-            light: Light | None = None,
-            sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None = None,
-            loose: bool = False,
-            tilted: bool = False,
-            rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
-            interp: Interp = 'linear',
-            name: str | None = None
-    ):
-        check_options(ThinDisk.__init__, locals())
-        super().__init__(
-            rptraits, rhtraits, vptraits, dptraits, None, None, None,
-            pressure_support, fluid, light, None, None, sptraits, loose,
-            tilted, rnodes, rstep, interp, None, name)
 
     @staticmethod
     def has_height() -> bool:
         return False
 
 
-class ThickDisk(Disk):
+class ThickDisk(Disk, abc.ABC):
     """
-    A disk of rings whose density has a height: smooth, or made of
-    clouds. It is evaluated at every voxel of a grid with a depth axis
-    (its clouds drawn at random from its density; see Clouds), and its
-    properties are the traits of its parts (see traits), with the height
-    of each density trait (its density height traits).
+    A disk of rings whose density has a height, smooth or made of clouds:
+    the base of the thick disks of lines (LineThickDisk), of a continuum
+    (ContinuumThickDisk) and of dust (DustThickDisk). It is evaluated at
+    every voxel of a grid with a depth axis (its clouds drawn at random
+    from its density; see Clouds), and its properties are the traits of
+    its parts (see traits), with the height of each density trait (its
+    density height traits).
 
     Parameters
     ----------
     rptraits : RPTrait or Sequence of RPTrait
         Its density polar traits: the density per unit area of its plane,
-        seen face-on (parameters 'rpt_*'). What the density is depends on
-        its roles: light for a disk that emits, the optical depth for
-        dust.
+        seen face-on (parameters 'rpt_*'): its light, or the optical
+        depth of dust, of the role of its type.
     rhtraits : RHTrait or Sequence of RHTrait
         Its density height traits, the probability density of the
         distance from its plane: one that every polar trait shares
@@ -509,7 +492,8 @@ class ThickDisk(Disk):
         traits.RHTraitEquilibrium).
     vptraits, dptraits : optional
         Its velocity and dispersion polar traits (as those of ThinDisk).
-        A disk with both moves; one that emits lines must.
+        A disk with both moves, as a spectral axis needs to see its
+        lines.
     vhtraits : VHTrait or Sequence of VHTrait, optional
         Its velocity height traits, one shared or one for each velocity
         polar trait (as rhtraits; None items or none at all: the velocity
@@ -524,10 +508,6 @@ class ThickDisk(Disk):
         with this dispersion alone, or with dispersion traits too.
     pressure_support, fluid : optional
         As those of ThinDisk.
-    light : Light, optional
-        The light it emits.
-    opacity : Opacity, optional
-        What it removes from the light behind it.
     zptraits : ZPTrait or Sequence of ZPTrait, optional
         Its vertical distortion polar traits (e.g. a warp out of its
         plane).
@@ -565,11 +545,14 @@ class ThickDisk(Disk):
         roles do not go together (e.g. lines without kinematics).
     """
 
+    shape_name = 'thick_disk'
+    shape_title = 'Thick disk'
+
     config_titles = dict(equilibrium='Equilibrium dispersion')
     config_start = ThinDisk.config_start | dict(
         rhtraits=dict(type='sech2', zmax=6))
 
-    parts = (
+    shape_parts = (
         ComponentPart('rnodes'), ComponentPart('rptraits', 'rhtraits'),
         ComponentPart('vptraits', 'vhtraits'),
         ComponentPart('dptraits', 'dhtraits'), ComponentPart('equilibrium'),
@@ -578,12 +561,113 @@ class ThickDisk(Disk):
         ComponentPart('clouds'), ComponentPart('pressure_support'))
 
     @staticmethod
+    def has_height() -> bool:
+        return True
+
+
+class LineThinDisk(LineRole, ThinDisk):
+    """
+    A flat disk of rings that emits lines (e.g. the ionised or atomic gas
+    of a disk galaxy). It moves with its velocity and dispersion traits, as
+    a spectral axis needs; still, images see it.
+
+    See ThinDisk and LineRole.
+    """
+
+    @staticmethod
     def type() -> str:
-        return 'thick_disk'
+        return 'line_thin_disk'
 
     @staticmethod
     def type_title() -> str:
-        return 'Thick disk'
+        return 'Thin disk of lines'
+
+    def __init__(
+            self,
+            rptraits: traits.RPTrait | Sequence[traits.RPTrait],
+            rhtraits: traits.RHTrait | Sequence[traits.RHTrait] | None = None,
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
+            pressure_support: traits.PressureSupport | None = None,
+            fluid: str | Sequence[str] | None = None,
+            lines: str | Line | Sequence[str | Line] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None = None,
+            loose: bool = False,
+            tilted: bool = False,
+            rnodes: Nodes | RNodes | None = None,
+            rstep: RStep | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(LineThinDisk.__init__, locals())
+        super().__init__(
+            rptraits, rhtraits, vptraits, dptraits, None, None, None,
+            pressure_support, fluid, self.make_light(lines, unit), None,
+            None, sptraits, loose, tilted, rnodes, rstep, interp, None,
+            name)
+
+
+class ContinuumThinDisk(ContinuumRole, ThinDisk):
+    """
+    A flat disk of rings that emits a continuum (e.g. the stars of a disk,
+    seen in a band). Still, as images see it, or moving with its velocity
+    and dispersion traits, as the velocities of stars (losvd) see it.
+
+    See ThinDisk and ContinuumRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'continuum_thin_disk'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Thin disk of continuum'
+
+    def __init__(
+            self,
+            rptraits: traits.RPTrait | Sequence[traits.RPTrait],
+            rhtraits: traits.RHTrait | Sequence[traits.RHTrait] | None = None,
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
+            pressure_support: traits.PressureSupport | None = None,
+            fluid: str | Sequence[str] | None = None,
+            bands: str | Band | Sequence[str | Band] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None = None,
+            loose: bool = False,
+            tilted: bool = False,
+            rnodes: Nodes | RNodes | None = None,
+            rstep: RStep | None = None,
+            interp: Interp = 'linear',
+            name: str | None = None
+    ):
+        check_options(ContinuumThinDisk.__init__, locals())
+        super().__init__(
+            rptraits, rhtraits, vptraits, dptraits, None, None, None,
+            pressure_support, fluid, self.make_light(bands, unit), None,
+            None, sptraits, loose, tilted, rnodes, rstep, interp, None,
+            name)
+
+
+class LineThickDisk(SelfAbsorbingRole, ThickDisk):
+    """
+    A thick disk of rings that emits lines, and can absorb them (e.g. HI,
+    with its self-absorption). It moves with its velocity traits and a
+    dispersion (its dispersion traits, its equilibrium, or both), as a
+    spectral axis and its self-absorption need; still, images see it.
+
+    See ThickDisk and SelfAbsorbingRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'line_thick_disk'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Thick disk of lines'
 
     def __init__(
             self,
@@ -598,8 +682,9 @@ class ThickDisk(Disk):
             equilibrium: traits.DispersionEquilibrium | None = None,
             pressure_support: traits.PressureSupport | None = None,
             fluid: str | Sequence[str] | None = None,
-            light: Light | None = None,
-            opacity: Opacity | None = None,
+            lines: str | Line | Sequence[str | Line] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            self_absorption: LineOpacity | None = None,
             zptraits: traits.ZPTrait | Sequence[traits.ZPTrait] | None = None,
             sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None = None,
             loose: bool = False,
@@ -610,13 +695,118 @@ class ThickDisk(Disk):
             clouds: Clouds | None = None,
             name: str | None = None
     ):
-        check_options(ThickDisk.__init__, locals())
+        check_options(LineThickDisk.__init__, locals())
+        self.check_absorption(
+            self_absorption is not None, vptraits is not None)
         super().__init__(
             rptraits, rhtraits, vptraits, dptraits, vhtraits, dhtraits,
-            equilibrium, pressure_support, fluid, light, opacity,
-            zptraits, sptraits, loose, tilted, rnodes, rstep, interp,
-            clouds, name)
+            equilibrium, pressure_support, fluid,
+            self.make_light(lines, unit), self_absorption, zptraits,
+            sptraits, loose, tilted, rnodes, rstep, interp, clouds, name)
+
+
+class ContinuumThickDisk(ContinuumRole, ThickDisk):
+    """
+    A thick disk of rings that emits a continuum (e.g. the stars of a thick
+    disk, seen in a band). Still, or moving with its velocity traits and a
+    dispersion, as the velocities of stars (losvd) see it.
+
+    See ThickDisk and ContinuumRole.
+    """
 
     @staticmethod
-    def has_height() -> bool:
-        return True
+    def type() -> str:
+        return 'continuum_thick_disk'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Thick disk of continuum'
+
+    def __init__(
+            self,
+            rptraits: traits.RPTrait | Sequence[traits.RPTrait],
+            rhtraits: traits.RHTrait | Sequence[traits.RHTrait],
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
+            vhtraits:
+            traits.VHTrait | Sequence[traits.VHTrait | None] | None = None,
+            dhtraits:
+            traits.DHTrait | Sequence[traits.DHTrait | None] | None = None,
+            equilibrium: traits.DispersionEquilibrium | None = None,
+            pressure_support: traits.PressureSupport | None = None,
+            fluid: str | Sequence[str] | None = None,
+            bands: str | Band | Sequence[str | Band] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            zptraits: traits.ZPTrait | Sequence[traits.ZPTrait] | None = None,
+            sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None = None,
+            loose: bool = False,
+            tilted: bool = False,
+            rnodes: Nodes | RNodes | None = None,
+            rstep: RStep | None = None,
+            interp: Interp = 'linear',
+            clouds: Clouds | None = None,
+            name: str | None = None
+    ):
+        check_options(ContinuumThickDisk.__init__, locals())
+        super().__init__(
+            rptraits, rhtraits, vptraits, dptraits, vhtraits, dhtraits,
+            equilibrium, pressure_support, fluid,
+            self.make_light(bands, unit), None, zptraits, sptraits, loose,
+            tilted, rnodes, rstep, interp, clouds, name)
+
+
+class DustThickDisk(DustRole, ThickDisk):
+    """
+    A thick disk of rings of dust, which dims the light of every component
+    behind it and within it (e.g. a dust lane). It does not move, but for
+    the vertical equilibrium of its thickness (rhtraits of the type
+    equilibrium), which takes its dispersion (and for the gravity
+    'rotation' its velocity traits; 'sheet' takes its fluid): it then has
+    velocity and dispersion traits, but no systemic velocity.
+
+    See ThickDisk and DustRole.
+
+    Raises
+    ------
+    ValueError
+        If it has velocity or dispersion traits without the vertical
+        equilibrium of its thickness.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'dust_thick_disk'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Thick disk of dust'
+
+    def __init__(
+            self,
+            rptraits: traits.RPTrait | Sequence[traits.RPTrait],
+            rhtraits: traits.RHTrait | Sequence[traits.RHTrait],
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
+            fluid: str | Sequence[str] | None = None,
+            law: ExtinctionLaw | None = None,
+            zptraits: traits.ZPTrait | Sequence[traits.ZPTrait] | None = None,
+            sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None = None,
+            loose: bool = False,
+            tilted: bool = False,
+            rnodes: Nodes | RNodes | None = None,
+            rstep: RStep | None = None,
+            interp: Interp = 'linear',
+            clouds: Clouds | None = None,
+            name: str | None = None
+    ):
+        check_options(DustThickDisk.__init__, locals())
+        super().__init__(
+            rptraits, rhtraits, vptraits, dptraits, None, None, None, None,
+            fluid, None, self.make_opacity(law), zptraits, sptraits, loose,
+            tilted, rnodes, rstep, interp, clouds, name)
+        if self.kinematics() is not None \
+                and self.height_equilibrium() is None:
+            raise ValueError(
+                "dust moves only for the vertical equilibrium of its "
+                "thickness: give it rhtraits of the type equilibrium, or "
+                "no vptraits and dptraits")

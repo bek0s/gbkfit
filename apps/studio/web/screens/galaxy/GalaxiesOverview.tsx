@@ -9,7 +9,7 @@
 // problems) is of the galaxy as saved. A click on the head of a column
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
-import { useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
+import { useComponentTypes, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
 import { when } from '../../components/format';
 import type { Severity } from '../../components/Problems';
@@ -22,10 +22,11 @@ import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
 import { COLOURS } from './GalaxyScreen';
 import { valueText } from './Numbers';
-import { asList, componentName, componentsOf, isObject, itemText, type Options } from './options';
+import { asList, componentName, componentsOf, isObject, type Options } from './options';
 import { unitText } from '../../components/units';
 import { settingOf, type Param, type Properties } from './params';
 import { titled } from './schema';
+import { roleText, type ComponentTypes } from './types';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Galaxy', by: 'name' },
@@ -102,6 +103,7 @@ function GalaxyRow({
   onValues: (name: string, row: RowValues | null) => void;
 }) {
   const piece = usePiece(joinPath(project, `galaxies/${name}.yaml`)).data;
+  const types = useComponentTypes().data as ComponentTypes | undefined;
   const options = isObject(piece) ? piece : undefined;
   const paramsBlock = useOptionalPiece(joinPath(project, `params/${name}.yaml`), hasParams).data;
   const properties = isObject(paramsBlock) && isObject(paramsBlock.properties) ? (paramsBlock.properties as Properties) : {};
@@ -116,7 +118,7 @@ function GalaxyRow({
 
   const components = options ? componentsOf(options) : [];
   const kinds = components.map((component) => titled(defs, 'component', String(component.type)).label);
-  const light = options ? lightOf(components) : null;
+  const light = options ? lightOf(types, components) : null;
   const mass = options ? asList(options.mass) : [];
   const gravity = titled(defs, 'gravity', String((isObject(options?.gravity) && options.gravity.type) || 'newton')).label;
   const distance = options && params ? distanceOf(options, params, properties, defs) : null;
@@ -167,9 +169,10 @@ function GalaxyRow({
 }
 
 // The light of the components, as the screen of a galaxy says it (e.g.
-// 'lines hi21', 'continuum'): each light once (none: they give none)
-function lightOf(components: Options[]): string | null {
-  const texts = components.flatMap((component) => asList(component.light).map(itemText));
+// 'lines hi21', 'continuum', 'dust'; see roleText): each once (none: they
+// have none)
+function lightOf(types: ComponentTypes | undefined, components: Options[]): string | null {
+  const texts = components.map((component) => roleText(types, component));
   return [...new Set(texts)].join(' · ') || null;
 }
 

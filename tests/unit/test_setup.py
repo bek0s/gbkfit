@@ -13,9 +13,8 @@ from gbkfit.objective import Objective
 
 
 GALAXY = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False, rnodes=dict(max=4, sep=1),
-    rptraits=dict(type='exponential'),
-    light=dict(type='continuum'))])
+    type='continuum_thin_disk', loose=False, tilted=False,
+    rnodes=dict(max=4, sep=1), rptraits=dict(type='exponential'))])
 
 PARAMS = dict(properties=dict(
     xpos=0, ypos=0, posa=30, incl=50, rpt_a=1,
@@ -381,10 +380,9 @@ def test_observations_use_the_drivers_of_the_configuration():
 # A galaxy with mass, seen as a spectral cube
 MASSIVE = dict(
     components=[dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=dict(max=4, sep=1),
-        rptraits=dict(type='exponential'),
-        vptraits=dict(type='mass'), dptraits=dict(type='uniform'),
-        light=dict(type='lines'))],
+        type='line_thin_disk', loose=False, tilted=False,
+        rnodes=dict(max=4, sep=1), rptraits=dict(type='exponential'),
+        vptraits=dict(type='mass'), dptraits=dict(type='uniform'))],
     mass=[dict(type='halo', name='halo', profile=dict(
         type='pseudo_isothermal', parameterisation='density_radius'))],
     distance=dict(type='parameter'))

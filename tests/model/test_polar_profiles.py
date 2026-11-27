@@ -41,9 +41,8 @@ def face_on_disk(driver, evaluate_cases, key, trait):
             type='pixel_spectra', size=[33, 33], step=[0.5, 0.5],
             spectral=dict(size=61, step=5, convention='relativistic')),
         galaxy=dict(components=[dict(
-            type='thin_disk', loose=False, tilted=False,
-            rnodes=list(range(0, 10)), **density,
-            **kinematics, light=dict(type='lines'))]))
+            type='line_thin_disk', loose=False, tilted=False,
+            rnodes=list(range(0, 10)), **density, **kinematics)]))
     properties = dict(
         vsys=0, xpos=0, ypos=0, posa=0, incl=0, vpt_vt=0,
         rpt_a=1, dpt_a=10) | {f'{prefix}_{n}': VALUES[n] for n in names}
@@ -68,11 +67,10 @@ def map_component(ptraits):
     """A thin disk of the given density polar traits."""
     from gbkfit.model import component_parser
     return component_parser.load(dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 10)),
-        rptraits=ptraits,
+        type='line_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(0, 10)), rptraits=ptraits,
         vptraits=dict(type='uniform', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines')))
+        dptraits=dict(type='uniform')))
 
 
 def test_map_is_its_cells():

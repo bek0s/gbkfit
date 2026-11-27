@@ -88,8 +88,8 @@ export function startsWith(path: Path, start: Path): boolean {
   return start.length <= path.length && start.every((key, i) => path[i] === key);
 }
 
-// The lines of a light as a list: names (of the catalogue), or lines
-// of options ({name, rest})
+// The lines (or bands) of a component as a list: names (of the
+// catalogue), or lines of options ({name, rest})
 export function lineList(value: unknown): unknown[] {
   if (value === undefined || value === null) return [];
   return Array.isArray(value) ? value : [value];
@@ -100,25 +100,24 @@ export function lineName(line: unknown): string {
   return typeof line === 'string' ? line : String((line as Options | null)?.name ?? '?');
 }
 
-// An item of a part in a few words (e.g. the light of a component): its
-// type, and of a light of lines, its lines; none if it has none
+// An item of a part in a few words (e.g. the extinction law of dust): its
+// type; none if it has none
 export function itemText(value: unknown): string {
   if (!isObject(value)) return 'none';
-  const lines = value.type === 'lines' ? lineList(value.lines).map(lineName) : [];
-  return [typeof value.type === 'string' ? value.type : 'on', ...lines].join(' ');
+  return typeof value.type === 'string' ? value.type : 'on';
 }
 
-// The galaxy with the coefficients of the opacity of the lines of each
-// component (self-absorption) in step with its lines: of one unnamed line,
-// one set of traits; of named lines, the traits of each by its name (kept
-// where it had them; else those of the first, or uniform).
+// The galaxy with the coefficients of the self-absorption of each
+// component in step with its lines: of one unnamed line, one set of
+// traits; of named lines, the traits of each by its name (kept where it
+// had them; else those of the first, or uniform).
 export function withOpacitiesInStep(options: Options): Options {
   if (options.components === undefined) return options;
   let changed = false;
   const next = componentsOf(options).map((c) => {
-    const opacity = c.opacity;
-    if (!isObject(opacity) || opacity.type !== 'line') return c;
-    const names = lineList(isObject(c.light) ? c.light.lines : undefined).map(lineName);
+    const opacity = c.self_absorption;
+    if (!isObject(opacity)) return c;
+    const names = lineList(c.lines).map(lineName);
     const given = opacity.coefficients;
     const byLine = isObject(given) && !('type' in given);
     const single = byLine ? Object.values(given)[0] : given;
@@ -127,7 +126,7 @@ export function withOpacitiesInStep(options: Options): Options {
       names.length === 0 ? fallback : Object.fromEntries(names.map((name) => [name, (byLine ? given[name] : undefined) ?? fallback]));
     if (JSON.stringify(coefficients) === JSON.stringify(given)) return c;
     changed = true;
-    return { ...c, opacity: { ...opacity, coefficients } };
+    return { ...c, self_absorption: { ...opacity, coefficients } };
   });
   return changed ? { ...options, components: Array.isArray(options.components) ? next : next[0] } : options;
 }

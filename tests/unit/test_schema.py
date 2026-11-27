@@ -255,8 +255,8 @@ def test_a_new_member_of_a_family_of_a_galaxy_starts_valid(name, member):
     (('cosmology', 'flat_lambda_cdm', 'omega_matter'), 'maximum', 1),
     (('slit_mask', 'shutters', 'size'), 'minItems', 2),
     (('bootstrap_scheme', 'blocks', 'size'), 'minItems', 1),
-    (('component', 'thin_disk', 'rstep'), 'exclusiveMinimum', 0),
-    (('component', 'thin_disk', 'rnodes'), 'minItems', 2)])
+    (('component', 'line_thin_disk', 'rstep'), 'exclusiveMinimum', 0),
+    (('component', 'line_thin_disk', 'rnodes'), 'minItems', 2)])
 def test_ranges_and_lengths_reach_the_schema(path, keyword, value):
     # (somewhere in the schema of the option: of its numbers, or of its
     # items)

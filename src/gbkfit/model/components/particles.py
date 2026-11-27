@@ -4,10 +4,12 @@ of them (see Particles).
 """
 
 import os.path
-from collections.abc import Mapping
-from typing import Any
+import abc
+from collections.abc import Mapping, Sequence
+from typing import Any, Self
 
 import astropy.table
+import astropy.units
 import numpy as np
 import scipy.special
 
@@ -20,12 +22,14 @@ from .base import (
     Component, ComponentPlan, ComponentState, FieldsLayout, FrameParams,
     NativeGrid, SceneTarget)
 from ..geometries import geometry_pdesc
-from .lines import LinePlacement
-from .roles import Light, light_parser
+from .lines import Band, Line, LinePlacement
+from .roles import ContinuumRole, Light, LineRole, role_options
 from .tracers import View
 
 
 __all__ = [
+    'ContinuumParticles',
+    'LineParticles',
     'Particles'
 ]
 
@@ -327,10 +331,12 @@ class ParticlesPlan(ComponentPlan):
                 self._dtype), fields)
 
 
-class Particles(Component):
+class Particles(Component, abc.ABC):
     """
-    Particles given in a table (e.g. the gas of a simulation), each the
-    light of a point at its position, moving at its velocity. They are for
+    Particles given in a table (e.g. the gas or the stars of a
+    simulation), each the light of a point at its position, moving at its
+    velocity: the base of the particles of lines (LineParticles) and of a
+    continuum (ContinuumParticles). They are for
     mock data of them (see draw_mocks), which other models then fit.
     Each is in the pixel that holds it (so that a pixel has the light of
     the particles in it), as surface brightness (as a point component, see
@@ -367,8 +373,9 @@ class Particles(Component):
     ----------
     particles : Mapping of str to ndarray
         The table of the particles: its columns, by name.
-    light : Light
-        The light it emits.
+    file : str
+        The table of the particles, in configurations (see from_file): a
+        FITS table, an ECSV file or a numpy file (npz) of its columns.
     name : str, optional
         Its name (see Component).
 
@@ -378,48 +385,23 @@ class Particles(Component):
         If the table is invalid, or the lines are not valid.
     """
 
+    shape_name = 'particles'
+    shape_title = 'Particles'
+
     config_titles = dict(file='File')
 
-    config_constructors = ('from_file',)
-
-    @staticmethod
-    def type() -> str:
-        return 'particles'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Particles'
-
     @classmethod
-    def from_file(
-            cls,
-            file: FilePath,
-            light: Light,
-            name: str | None = None
-    ) -> 'Particles':
+    def _of_file(cls, file: FilePath, *options: Any) -> Self:
         """
-        Make particles of a table file.
-
-        Parameters
-        ----------
-        file : str
-            The table of the particles: a FITS table, an ECSV file or a
-            numpy file (npz) of its columns.
-        light, name
-            As those of Particles.
-
-        Returns
-        -------
-        Particles
-            The component.
+        Return particles of a table file (see from_file), with the other
+        options of the constructor of the type.
 
         Raises
         ------
         ValueError
             If the file cannot be read, or the particles are not valid.
         """
-        check_options(Particles.from_file, locals())
-        particles = cls(read_particles(file), light, name)
+        particles = cls(read_particles(file), *options)
         particles._file = file
         return particles
 
@@ -427,21 +409,20 @@ class Particles(Component):
         if self._file is None:
             raise TypeError(
                 "the particles were made from a table in Python, which has "
-                "no configuration; make them from a file (see "
-                "Particles.from_file)")
+                "no configuration; make them from a file (see from_file)")
         return (
             dict(type=self.type())
             | dump_name(self)
-            | dict(file=self._file,
-                   light=light_parser.dump(self.light())))
+            | dict(file=self._file)
+            | role_options(self.light(), None))
 
     def __init__(
             self,
             particles: Mapping[str, np.ndarray],
             light: Light,
-            name: str | None = None
+            name: str | None
     ):
-        check_options(Particles.__init__, locals())
+        # (the options are checked by the constructor of the subclass)
         super().__init__(name, light, None)
         # (the file of those made from a file: their configuration; see
         # from_file and dump)
@@ -493,3 +474,102 @@ class Particles(Component):
         return ParticlesPlan(
             target.driver, target.dtype, self._particles, opacity_ratios,
             setup.fluxes, setup.lines)
+
+
+class LineParticles(LineRole, Particles):
+    """
+    Particles of a table that emit lines (e.g. the gas of a simulation).
+    Configurations give their table by its file (see from_file).
+
+    See Particles and LineRole.
+    """
+
+    config_constructors = ('from_file',)
+
+    @staticmethod
+    def type() -> str:
+        return 'line_particles'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Particles of lines'
+
+    @classmethod
+    def from_file(
+            cls,
+            file: FilePath,
+            lines: str | Line | Sequence[str | Line] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            name: str | None = None
+    ) -> 'LineParticles':
+        """
+        Make particles of lines of a table file (see Particles for the
+        options).
+
+        Raises
+        ------
+        ValueError
+            If the file cannot be read, or the particles are not valid.
+        """
+        check_options(LineParticles.from_file, locals())
+        return cls._of_file(file, lines, unit, name)
+
+    def __init__(
+            self,
+            particles: Mapping[str, np.ndarray],
+            lines: str | Line | Sequence[str | Line] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            name: str | None = None
+    ):
+        check_options(LineParticles.__init__, locals())
+        super().__init__(particles, self.make_light(lines, unit), name)
+
+
+class ContinuumParticles(ContinuumRole, Particles):
+    """
+    Particles of a table that emit a continuum (e.g. the stars of a
+    simulation). Configurations give their table by its file (see
+    from_file).
+
+    See Particles and ContinuumRole.
+    """
+
+    config_constructors = ('from_file',)
+
+    @staticmethod
+    def type() -> str:
+        return 'continuum_particles'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Particles of continuum'
+
+    @classmethod
+    def from_file(
+            cls,
+            file: FilePath,
+            bands: str | Band | Sequence[str | Band] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            name: str | None = None
+    ) -> 'ContinuumParticles':
+        """
+        Make particles of a continuum of a table file (see Particles for
+        the options).
+
+        Raises
+        ------
+        ValueError
+            If the file cannot be read, or the particles are not valid.
+        """
+        check_options(ContinuumParticles.from_file, locals())
+        return cls._of_file(file, bands, unit, name)
+
+    def __init__(
+            self,
+            particles: Mapping[str, np.ndarray],
+            bands: str | Band | Sequence[str | Band] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            name: str | None = None
+    ):
+        check_options(ContinuumParticles.__init__, locals())
+        super().__init__(particles, self.make_light(bands, unit), name)

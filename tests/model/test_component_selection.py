@@ -22,12 +22,12 @@ THICK = THIN | dict(rhtraits=dict(type='sech2', zmax=8))
 def disk(name, density=THIN):
     """A rotating disk of the given density that emits a line."""
     return dict(
-        type='thick_disk' if 'rhtraits' in density else 'thin_disk',
+        type='line_thick_disk' if 'rhtraits' in density
+        else 'line_thin_disk',
         name=name, loose=False, tilted=False, rnodes=list(range(0, 14)),
         **density,
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        dptraits=dict(type='uniform'))
 
 
 GALAXY = dict(components=[disk('ha'), disk('co')])
@@ -86,8 +86,8 @@ def test_components_with_opacity_always_absorb(driver):
     # that of its dust, which no observation selects (it emits nothing)
     emitters = [disk('ha', THICK), disk('co', THICK)]
     dust = dict(
-        type='thick_disk', name='dust', loose=False, tilted=False,
-        rnodes=list(range(0, 14)), **THICK, opacity=dict(type='dust'))
+        type='dust_thick_disk', name='dust', loose=False, tilted=False,
+        rnodes=list(range(0, 14)), **THICK)
     galaxy = dict(components=emitters + [dust])
     properties = PROPERTIES | dict(
         ha_rht_s=1, co_rht_s=0.5, dust_rpt_a=0.3, dust_rpt_s=4, dust_rht_s=0.5) | {

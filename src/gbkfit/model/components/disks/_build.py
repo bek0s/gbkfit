@@ -24,7 +24,7 @@ from .. import _units
 from .._units import DataUnit
 from ..base import Component
 from ..nodes import Nodes
-from ..roles import Light, Opacity, light_parser, opacity_parser
+from ..roles import Light, Opacity, role_options
 from ..tracers import View
 from . import _nodal
 from .clouds import CloudDisk, Clouds
@@ -113,10 +113,7 @@ def dump_disk_component(
             pressure_support=traits.pressure_support_parser.dump(support))
     if fluid := disk.fluid():
         info.update(fluid=fluid[0] if len(fluid) == 1 else list(fluid))
-    if component.light() is not None:
-        info.update(light=light_parser.dump(component.light()))
-    if component.opacity() is not None:
-        info.update(opacity=opacity_parser.dump(component.opacity()))
+    info.update(role_options(component.light(), component.opacity()))
     for key, kind, parser in (
             ('zptraits', 'zpt', traits.zpt_parser),
             ('sptraits', 'spt', traits.spt_parser)):
@@ -179,7 +176,8 @@ def make_disk(
         opacity_lines=opacity_lines,
         equilibrium=kinematics.equilibrium() if kinematics is not None
         else None,
-        height=height, pressure_support=pressure_support, fluid=fluid)
+        height=height, pressure_support=pressure_support, fluid=fluid,
+        systemic=light is not None)
     if clouds is None:
         return SmoothDisk(**options)
     return CloudDisk(clouds, **options)
@@ -217,11 +215,6 @@ def _disk_traits(
     velocity and dispersion traits where it has none. Raise ValueError if
     the traits and roles do not go together.
     """
-    if light is not None and light.needs_velocities() \
-            and kinematics is None:
-        raise ValueError(
-            "a disk that emits lines needs kinematics: give it vptraits and "
-            "dptraits")
     zptraits = iterutils.tuplify(zptraits)
     sptraits = iterutils.tuplify(sptraits)
     for name, value in (('zptraits', zptraits), ('sptraits', sptraits)):

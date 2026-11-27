@@ -1648,8 +1648,7 @@ MASS_PROPERTIES = dict(
 DISK = dict(
     loose=False, tilted=False, rnodes=list(range(0, 21, 2)), rstep=0.5,
     rptraits=dict(type='exponential'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))
+    dptraits=dict(type='uniform'))
 
 DISK_PROPERTIES = dict(
     xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4, dpt_a=15)
@@ -1661,7 +1660,8 @@ DISK_PROPERTIES = dict(
 # (pi G Sigma), Sigma that of its fluid (or of the mass disks that follow
 # it): rho ~ S^2 / sigma^2, where Sigma ~ S
 SHEET = dict(
-    type='thin_disk', rhtraits=dict(type='equilibrium', gravity='sheet'),
+    type='line_thin_disk',
+    rhtraits=dict(type='equilibrium', gravity='sheet'),
     pressure_support=dict(type='jeans'))
 
 
@@ -1671,7 +1671,7 @@ def test_the_mass_of_a_galaxy_is_of_its_epoch():
     # by default)
     galaxy = galaxy_parser.load(dict(
         components=[DISK | dict(
-            type='thin_disk', vptraits=dict(type='mass'),
+            type='line_thin_disk', vptraits=dict(type='mass'),
             dptraits=dict(type='uniform'))],
         mass=copy.deepcopy(MASS), distance=copy.deepcopy(DISTANCE),
         redshift=1.5))
@@ -1703,7 +1703,8 @@ def with_traits(component, **traits):
     """
     component = component | traits
     return component | dict(
-        type='thick_disk' if 'rhtraits' in component else 'thin_disk')
+        type='line_thick_disk' if 'rhtraits' in component
+        else 'line_thin_disk')
 
 
 def disk_galaxy(
@@ -1802,7 +1803,7 @@ def test_a_distance_is_needed_where_arcsec_meet_kpc():
     with pytest.raises(ValueError, match="'traced' follows the densities"):
         galaxy_parser.load(dict(
             components=[DISK | dict(
-                type='thin_disk', name='hi',
+                type='line_thin_disk', name='hi',
                 vptraits=dict(type='arctan', direction='tan'))],
             mass=[dict(type='traced_disk', name='traced', component='hi')]))
     for radii, distance in (dict(value=[1, 2], unit='arcsec'), None), (
@@ -1869,17 +1870,16 @@ def test_disk_densities_are_azimuthal_means(driver):
     # exp(-(R - r)^2 / (2 s^2)) i0e(R r / s^2), narrow enough to need
     # more azimuths; none outside the ring that the disk selects. The
     # circular velocity that the disk takes from its galaxy is not needed
-    from gbkfit.model import ThinDisk
+    from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
-    component = ThinDisk.load(dict(
+    component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
         rptraits=[
             dict(type='exponential'), dict(type='nw_harmonic', order=2),
             dict(type='mixture_gauss', nblobs=1)],
         vptraits=dict(type='mass'), dptraits=dict(type='uniform'),
-        sptraits=dict(type='rrange'),
-        light=dict(type='lines')))
+        sptraits=dict(type='rrange')))
     params = dict(
         xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4,
         rpt2_a=np.full(11, 0.5), rpt2_p=np.zeros(11), rpt3_r=15, rpt3_t=40,
@@ -1906,18 +1906,17 @@ def test_disk_densities_are_exact_at_jumps(driver):
     # A map, and a selection of 93 degrees of azimuth (which the trapezoid
     # rule took as 66 / 256 of a turn): the means of the exponential and
     # of the map where it is selected, against 2^21 azimuths per circle
-    from gbkfit.model import ThinDisk
+    from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
-    component = ThinDisk.load(dict(
+    component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
         rptraits=[
             dict(type='exponential'),
             dict(type='map', size=[6, 4], step=2.0)],
         vptraits=dict(type='uniform', direction='tan'),
         dptraits=dict(type='uniform'),
-        sptraits=dict(type='azrange'),
-        light=dict(type='lines')))
+        sptraits=dict(type='azrange')))
     cells = np.random.default_rng(3).normal(size=24)
     params = dict(
         xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4,
@@ -1954,18 +1953,17 @@ def test_disk_densities_see_small_blobs(driver):
     # round cuspy blob (a generalised Gaussian of shape 0.5) at r = 10,
     # by quadrature split at its cusp; and a distortion of width 0.01 along
     # the rings, whose mean is a s erf(pi R / (s sqrt(2))) / (R sqrt(2 pi))
-    from gbkfit.model import ThinDisk
+    from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
-    component = ThinDisk.load(dict(
+    component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
         rptraits=[
             dict(type='mixture_gauss', nblobs=1),
             dict(type='mixture_ggauss', nblobs=1),
             dict(type='nw_distortion')],
         vptraits=dict(type='uniform', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines')))
+        dptraits=dict(type='uniform')))
     params = dict(
         xpos=0, ypos=0, posa=30, incl=60, vsys=0, vpt_vt=100, dpt_a=10,
         rpt_r=15, rpt_t=40, rpt_a=1, rpt_s=0.01, rpt_q=1, rpt_p=0,
@@ -2094,11 +2092,10 @@ def test_disk_follows_a_component_without_light():
     stars = with_traits(DISK, vptraits=dict(type='mass')) \
         | dict(name='stars')
     dust = dict(
-        type='thick_disk', name='dust', loose=False, tilted=False,
+        type='dust_thick_disk', name='dust', loose=False, tilted=False,
         rnodes=rnodes, rstep=DISK['rstep'],
         rptraits=dict(type='nw_uniform'),
-        rhtraits=dict(type='sech2', zmax=8),
-        opacity=dict(type='dust'))
+        rhtraits=dict(type='sech2', zmax=8))
     galaxy = galaxy_parser.load(dict(
         components=[stars, dust],
         mass=[dict(type='traced_disk', name='gas', component='dust',
@@ -2132,14 +2129,13 @@ def test_pressure_support_is_the_jeans_equation(driver):
     # An exponential density (scale 4) and dispersion (scale 10) of a
     # thin disk: (R / rho) d(rho sigma^2)/dR = -sigma^2 R (1 / 4 + 2 / 10),
     # to the precision of the three-point derivative on the subnodes
-    from gbkfit.model import ThinDisk
+    from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import pressure_support
-    component = ThinDisk.load(dict(
+    component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
         rptraits=dict(type='exponential'),
-        vptraits=dict(type='mass'), dptraits=dict(type='exponential'),
-        light=dict(type='lines')))
+        vptraits=dict(type='mass'), dptraits=dict(type='exponential')))
     params = dict(
         xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4,
         dpt_a=30, dpt_s=10)
@@ -2168,15 +2164,14 @@ def test_pressure_support_of_self_gravitating_disks(driver, ptrait, surface):
     # type 1, -3.36 sigma^2 R / R_e with R_e = 1.678 x 4), and of a Sersic
     # one (a ggauss of shape 1.5 = 1 / n), -2 sigma^2 1.5 (R / 4)^1.5 (type
     # 2), here of a dispersion of scale 10
-    from gbkfit.model import ThinDisk
+    from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import pressure_support
-    component = ThinDisk.load(dict(
+    component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
         rptraits=ptrait, rhtraits=SHEET['rhtraits'],
         vptraits=dict(type='mass'), dptraits=dict(type='exponential'),
-        pressure_support=SHEET['pressure_support'],
-        light=dict(type='lines')))
+        pressure_support=SHEET['pressure_support']))
     params = dict(
         xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4,
         dpt_a=30, dpt_s=10) | (dict(rpt_b=1.5) if 'rpt_b' in component.pdescs()
@@ -2316,28 +2311,29 @@ def test_a_fluid_needs_the_mass():
 def test_pressure_support_option():
     # An option of the disk, with the fluid whose densities it takes; the
     # velocity trait 'mass' takes none
-    from gbkfit.model import ThinDisk
+    from gbkfit.model import LineThinDisk
     from gbkfit.model.components import traits
     disk = DISK | dict(vptraits=dict(type='mass'))
     supported = disk | dict(pressure_support=dict(type='jeans'))
-    assert ThinDisk.load(supported).dump()['pressure_support'] \
+    assert LineThinDisk.load(supported).dump()['pressure_support'] \
         == dict(type='jeans')
-    assert 'pressure_support' not in ThinDisk.load(disk).dump()
+    assert 'pressure_support' not in LineThinDisk.load(disk).dump()
     assert traits.vpt_parser.dump(traits.VPTraitMass()) \
         == dict(type='mass')
     with pytest.raises(ConfigError, match="unknown option"):
         traits.vpt_parser.load(
             dict(type='mass', pressure_support=dict(type='jeans')))
     with pytest.raises(ConfigError, match="unknown type 'asymmetric'"):
-        ThinDisk.load(disk | dict(pressure_support=dict(type='asymmetric')))
+        LineThinDisk.load(
+            disk | dict(pressure_support=dict(type='asymmetric')))
     with pytest.raises(ConfigError, match="unknown option"):
-        ThinDisk.load(disk | dict(
+        LineThinDisk.load(disk | dict(
             pressure_support=dict(type='jeans', mass='gas')))
     for fluid in ('gas', ['hi', 'h2']):
         given = supported | dict(fluid=fluid)
-        assert ThinDisk.load(given).dump()['fluid'] == fluid
+        assert LineThinDisk.load(given).dump()['fluid'] == fluid
     with pytest.raises(ValueError, match="each once"):
-        ThinDisk.load(supported | dict(fluid=['hi', 'hi']))
+        LineThinDisk.load(supported | dict(fluid=['hi', 'hi']))
 
 
 @pytest.mark.parametrize('sheet', [False, True])
@@ -2410,7 +2406,7 @@ def test_pressure_support_takes_the_density_of_a_mass_disk_of_its_disk(
     # thick, or thin in the equilibrium 'sheet' (of the mass disk)
     disk = with_traits(DISK, vptraits=dict(type='mass')) | (
         SHEET if sheet else dict(
-            type='thick_disk', rhtraits=dict(type='sech2', zmax=8),
+            type='line_thick_disk', rhtraits=dict(type='sech2', zmax=8),
             pressure_support=dict(type='jeans'))) | dict(name='gas')
     mass = [
         dict(type='traced_disk', name='hi', component='gas'),

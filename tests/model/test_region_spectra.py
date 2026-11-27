@@ -19,12 +19,11 @@ from gbkfit.dataset import (
 
 
 GALAXY = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False,
+    type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 14)),
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))])
+    dptraits=dict(type='uniform'))])
 
 PROPERTIES = dict(
     vsys=0, xpos=0.3, ypos=-0.6, posa=50, incl=60,
@@ -150,8 +149,7 @@ def test_region_spectra_of_a_point_is_its_flux(driver, step):
     # The spectra of regions are fluxes: around a point, its flux,
     # whatever the size of the pixels of the model
     galaxy = dict(components=[
-        dict(type='point', light=dict(type='lines'),
-             kinematics=dict(type='gauss'))])
+        dict(type='line_point', kinematics=dict(type='gauss'))])
     observable = dict(
         type='region_spectra', size=[int(16 / step)] * 2, step=[step, step],
         spectral=dict(size=51, step=10, convention='relativistic'),

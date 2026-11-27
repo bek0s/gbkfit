@@ -12,13 +12,10 @@ from gbkfit.model import galaxy_parser
 
 RNODES = [0, 2, 4, 6, 8, 10]
 
-LINES = dict(type='lines')
-
 PARTS = dict(
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=LINES)
+    dptraits=dict(type='uniform'))
 
 OBSERVABLE = dict(
     type='pixel_spectra', size=[24, 24], step=[1, 1],
@@ -34,7 +31,7 @@ TRAIT_PROPERTIES = dict(
 
 
 def disk(name, **options):
-    return dict(type='thin_disk', name=name, **PARTS, **options)
+    return dict(type='line_thin_disk', name=name, **PARTS, **options)
 
 
 def test_a_tied_geometry_is_the_geometry_it_is_tied_to(
@@ -59,16 +56,15 @@ def test_a_tied_geometry_is_the_geometry_it_is_tied_to(
 
 
 # A gas disk, a biconical outflow along its axis and a nuclear point
-GAS = dict(type='thin_disk', name='gas', rnodes=RNODES, **PARTS)
+GAS = dict(type='line_thin_disk', name='gas', rnodes=RNODES, **PARTS)
 OUTFLOW = dict(
-    type='cone', name='outflow', rnodes=[0, 1, 3, 6],
+    type='line_cone', name='outflow', rnodes=[0, 1, 3, 6],
     rptraits=dict(type='exponential'),
     rhtraits=dict(type='gauss', zmax=1),
     vptraits=dict(type='uniform', direction='out'),
-    dptraits=dict(type='uniform'),
-    light=LINES)
+    dptraits=dict(type='uniform'))
 NUCLEUS = dict(
-    type='point', name='nucleus', light=LINES, kinematics=dict(type='gauss'))
+    type='line_point', name='nucleus', kinematics=dict(type='gauss'))
 
 
 def test_each_component_has_its_own_geometric_parameters():

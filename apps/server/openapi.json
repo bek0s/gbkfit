@@ -3426,6 +3426,22 @@
       },
       "ComponentType": {
         "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "role_title": {
+            "type": "string",
+            "title": "Role Title"
+          },
+          "shape": {
+            "type": "string",
+            "title": "Shape"
+          },
+          "shape_title": {
+            "type": "string",
+            "title": "Shape Title"
+          },
           "parts": {
             "items": {
               "$ref": "#/components/schemas/ComponentPartInfo"
@@ -3460,13 +3476,17 @@
         },
         "type": "object",
         "required": [
+          "role",
+          "role_title",
+          "shape",
+          "shape_title",
           "parts",
           "traits",
           "directions",
           "dispersion_directions"
         ],
         "title": "ComponentType",
-        "description": "A type of component: its parts, in the order people read them (see\ngbkfit's Component.parts; its other options are its settings), and the\ntraits it takes (see TraitTable), if it takes traits: the types of\nits traits of each kind (e.g. 'vpt': ['uniform', 'arctan', ...]), and\nthe directions of its velocity and dispersion traits."
+        "description": "A type of component: its role and its shape, the two halves of its\ntype, with their titles (e.g. 'line', 'Lines'; 'thick_disk', 'Thick\ndisk'; see gbkfit's Component.role_name), its parts, in the order\npeople read them (see Component.parts; its other options are its\nsettings), and the traits it takes (see TraitTable), if it takes\ntraits: the types of its traits of each kind (e.g. 'vpt': ['uniform',\n'arctan', ...]), and the directions of its velocity and dispersion\ntraits."
       },
       "CubeRenderInfo": {
         "properties": {

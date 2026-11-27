@@ -26,21 +26,21 @@ from gbkfit.params import ParamModeOffsets
 
 RNODES = list(range(0, 10, 2))
 
-BAND = dict(type='continuum')
-LINES = dict(type='lines')
-DUST = dict(type='dust')
+
+def smdisk(role, **options):
+    """
+    A smooth disk of a role (line, continuum or dust), thick if it has
+    height traits.
+    """
+    shape = 'thick_disk' if 'rhtraits' in options else 'thin_disk'
+    return dict(type=f'{role}_{shape}', rnodes=RNODES, **options)
 
 
-def smdisk(**options):
-    thick = 'rhtraits' in options
+def mcdisk(role, seed=0, **options):
+    """A thick disk of clouds of a role (line, continuum or dust)."""
     return dict(
-        type='thick_disk' if thick else 'thin_disk', rnodes=RNODES, **options)
-
-
-def mcdisk(seed=0, **options):
-    return dict(
-        type='thick_disk', rnodes=RNODES, clouds=dict(cflux=1e-3, seed=seed),
-        **options)
+        type=f'{role}_thick_disk', rnodes=RNODES,
+        clouds=dict(cflux=1e-3, seed=seed), **options)
 
 
 # A galaxy seen by each kind of observation, and its parameter properties
@@ -50,11 +50,10 @@ CASES = dict(
             observation=dict(type='pixel_brightness', size=[20, 16], rota=10),
             galaxy=dict(components=[
                 smdisk(
-                    loose=True, tilted=True,
+                    'continuum', loose=True, tilted=True,
                     rptraits=[
                         dict(type='exponential'), dict(type='nw_uniform')],
-                    sptraits=dict(type='azrange'),
-                    light=BAND)])),
+                    sptraits=dict(type='azrange'))])),
         dict(
             xpos=[0.5, 0.1, 0.2, 0.3, 0.4], ypos=[-1, -1, -1.2, -1.4, -1.6],
             posa=[30, 32, 34, 36, 38], incl=[50, 52, 54, 56, 58],
@@ -67,20 +66,18 @@ CASES = dict(
                 spectral=dict(size=11, step=30, convention='relativistic')),
             galaxy=dict(components=[
                 smdisk(
-                    name='disk1', loose=True, tilted=False,
+                    'line', name='disk1', loose=True, tilted=False,
                     rptraits=dict(type='gauss'),
                     vptraits=[
                         dict(type='arctan', direction='tan'),
                         dict(type='nw_uniform', direction='rad')],
-                    dptraits=dict(type='uniform'),
-                    light=LINES),
+                    dptraits=dict(type='uniform')),
                 smdisk(
-                    name='disk2', loose=False, tilted=True,
+                    'line', name='disk2', loose=False, tilted=True,
                     rptraits=dict(type='exponential'),
                     vptraits=dict(type='tanh', direction='tan'),
                     dptraits=dict(type='nw_uniform'),
-                    sptraits=dict(type='nw_azrange'),
-                    light=LINES)])),
+                    sptraits=dict(type='nw_azrange'))])),
         dict(
             disk1_vsys=[10, 5, 5, 5, 5], disk1_xpos=[0, 0.2, 0.4, 0.6, 0.8],
             disk1_ypos=[0] * 5, disk1_posa=30, disk1_incl=60,
@@ -97,26 +94,22 @@ CASES = dict(
             observation=dict(type='pixel_brightness', size=[20, 16]),
             galaxy=dict(components=[
                 smdisk(
-                    name='smooth', loose=False, tilted=True,
+                    'continuum', name='smooth', loose=False, tilted=True,
                     rptraits=dict(type='exponential'),
                     rhtraits=dict(type='sech2', zmax=8),
-                    zptraits=dict(type='nw_uniform', zmax=1),
-                    light=BAND),
+                    zptraits=dict(type='nw_uniform', zmax=1)),
                 mcdisk(
-                    name='clouds', loose=False, tilted=False, seed=3,
-                    rptraits=dict(type='gauss'),
-                    rhtraits=dict(type='exponential', zmax=8),
-                    light=BAND),
+                    'continuum', name='clouds', loose=False, tilted=False,
+                    seed=3, rptraits=dict(type='gauss'),
+                    rhtraits=dict(type='exponential', zmax=8)),
                 smdisk(
-                    name='dust', loose=False, tilted=False,
+                    'dust', name='dust', loose=False, tilted=False,
                     rptraits=dict(type='exponential'),
-                    rhtraits=dict(type='sech2', zmax=8),
-                    opacity=DUST),
+                    rhtraits=dict(type='sech2', zmax=8)),
                 mcdisk(
-                    name='dust_clouds', loose=False, tilted=False,
+                    'dust', name='dust_clouds', loose=False, tilted=False,
                     rptraits=dict(type='gauss'),
-                    rhtraits=dict(type='gauss', zmax=8),
-                    opacity=DUST)])),
+                    rhtraits=dict(type='gauss', zmax=8))])),
         dict(
             smooth_xpos=0, smooth_ypos=0, smooth_posa=[30, 32, 34, 36, 38],
             smooth_incl=[60] * 5, smooth_rpt_a=1, smooth_rpt_s=3,
@@ -136,27 +129,24 @@ CASES = dict(
             depth=dict(extent=14 * 1.5, step=1.5),
             galaxy=dict(components=[
                 smdisk(
-                    name='smooth', loose=True, tilted=True,
+                    'line', name='smooth', loose=True, tilted=True,
                     rptraits=dict(type='exponential'),
                     rhtraits=dict(type='sech2', zmax=8),
                     vptraits=dict(type='arctan', direction='tan'),
                     vhtraits=dict(type='one'),
                     dptraits=dict(type='uniform'),
-                    zptraits=dict(type='nw_harmonic', order=1, zmax=1),
-                    light=LINES),
+                    zptraits=dict(type='nw_harmonic', order=1, zmax=1)),
                 mcdisk(
-                    name='clouds', loose=False, tilted=False,
+                    'line', name='clouds', loose=False, tilted=False,
                     rptraits=dict(type='exponential'),
                     rhtraits=dict(type='gauss', zmax=8),
                     vptraits=dict(type='tanh', direction='tan'),
                     dptraits=dict(type='gauss'),
-                    sptraits=dict(type='azrange'),
-                    light=LINES),
+                    sptraits=dict(type='azrange')),
                 smdisk(
-                    name='dust', loose=False, tilted=False,
+                    'dust', name='dust', loose=False, tilted=False,
                     rptraits=dict(type='exponential'),
-                    rhtraits=dict(type='sech2', zmax=8),
-                    opacity=DUST)])),
+                    rhtraits=dict(type='sech2', zmax=8))])),
         dict(
             smooth_vsys=[0, 5, 10, 15, 20],
             smooth_xpos=[0, 0.2, 0.4, 0.6, 0.8], smooth_ypos=[0] * 5,
@@ -225,10 +215,9 @@ def test_galaxy_dump_and_load(driver, name, evaluate_cases):
 
 
 THICK_DISK = dict(components=smdisk(
-    loose=False, tilted=False,
+    'continuum', loose=False, tilted=False,
     rptraits=dict(type='exponential'),
-    rhtraits=dict(type='sech2', zmax=8),
-    light=BAND))
+    rhtraits=dict(type='sech2', zmax=8)))
 
 
 def image_plan(driver, galaxy, size):

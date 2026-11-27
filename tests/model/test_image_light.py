@@ -26,9 +26,8 @@ EXPONENTIAL_PARAMS = dict(rpt_a=1, rpt_s=1.5)
 def disk(ptraits, **options):
     """A galaxy of a thin disk of the given density polar traits."""
     return dict(components=[dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=[0, 6],
-        rptraits=ptraits, light=dict(type='continuum'))
-        | options])
+        type='continuum_thin_disk', loose=False, tilted=False,
+        rnodes=[0, 6], rptraits=ptraits) | options])
 
 
 def image_of(galaxy, params, observation=IMAGE):

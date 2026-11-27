@@ -209,9 +209,9 @@ def test_the_planes_of_a_lensed_scene():
 def disk(name, redshift, light='exponential'):
     return galaxy_parser.load(dict(
         name=name, redshift=redshift, components=[dict(
-            type='thin_disk', loose=False, tilted=False,
+            type='continuum_thin_disk', loose=False, tilted=False,
             rnodes=[0, 0.5, 1, 1.5, 2, 2.5, 3],
-            rptraits=dict(type=light), light=dict(type='continuum'))]))
+            rptraits=dict(type=light))]))
 
 
 GALAXIES = [disk('front', 0.3), disk('arc', 1.5, 'gauss')]
@@ -386,10 +386,9 @@ def test_observations_plan_planes_on_their_depth_axis():
     from gbkfit.observation.depth import Depth, depth_axes
     galaxy = galaxy_parser.load(dict(
         name='arc', redshift=1.5, components=[dict(
-            type='thick_disk', loose=False, tilted=False,
+            type='continuum_thick_disk', loose=False, tilted=False,
             rnodes=[0, 1, 2, 3], rptraits=dict(type='exponential'),
-            rhtraits=dict(type='sech2', zmax=1),
-            light=dict(type='continuum'))]))
+            rhtraits=dict(type='sech2', zmax=1))]))
     thick = Scene(
         [galaxy], [{name: f'arc_{name}' for name in galaxy.pdescs()}],
         ['arc'], [(0,)], View(False, ContinuumTracer()))

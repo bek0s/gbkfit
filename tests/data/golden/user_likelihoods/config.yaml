@@ -1,17 +1,16 @@
 # user_likelihoods: Three observations of user likelihoods of parameters: a cube and moment maps of residuals (Cauchy and Student's t noise), and moment maps of a log-likelihood (Gaussian noise of a free jitter).
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - components:
-  - type: thin_disk
+  - type: line_thin_disk
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light: {type: lines}
 observations:
 - type: pixel_spectra
   name: cube

@@ -22,12 +22,11 @@ KPC = 3.0856775814913673e19
 
 # A thick disk that rotates in the mass of its galaxy
 DISK = dict(
-    type='thick_disk', name='gas', loose=False, tilted=False,
+    type='line_thick_disk', name='gas', loose=False, tilted=False,
     rnodes=list(range(0, 21, 2)), rstep=0.5,
     rptraits=dict(type='exponential'),
     rhtraits=dict(type='gauss', zmax=10),
-    vptraits=dict(type='mass'), dptraits=dict(type='uniform'),
-    light=dict(type='lines'))
+    vptraits=dict(type='mass'), dptraits=dict(type='uniform'))
 MASS = [dict(
     type='disk', name='stars', surface=dict(type='exponential'),
     vertical=dict(type='thin'))]
@@ -229,7 +228,8 @@ def test_mond_without_a0_is_newtonian_gravity(form):
     (balanced_by('sheet', fluid='stars'), MASS,
      "the vertical equilibrium 'sheet' of the component 'gas'"),
     (with_kinematics(
-        type='thin_disk', rhtraits=dict(type='equilibrium', gravity='sheet'),
+        type='line_thin_disk',
+        rhtraits=dict(type='equilibrium', gravity='sheet'),
         pressure_support=dict(type='jeans'), fluid='stars'), MASS,
      "the vertical equilibrium 'sheet' of the component 'gas' takes the "
      "vertical structure"),
@@ -435,7 +435,7 @@ def test_palatini_corrections_of_the_density_gradient():
 THIN_DISK = {
     key: value for key, value in DISK.items()
     if key != 'rhtraits'} \
-    | dict(type='thin_disk', rptraits=dict(type='exponential'),
+    | dict(type='line_thin_disk', rptraits=dict(type='exponential'),
            vptraits=dict(type='mass'), dptraits=dict(type='uniform'))
 GAS_MASS = dict(type='traced_disk', name='gas', component='gas')
 

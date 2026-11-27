@@ -486,12 +486,11 @@ def test_the_clouds_of_a_pool_stay_when_another_changes(driver):
         driver=dict(type=driver.type()),
         observation=dict(type='pixel_brightness', size=[40, 40], step=0.5),
         galaxy=dict(components=[dict(
-            type='thick_disk', clouds=dict(cflux=1e-3, seed=3), loose=False,
-            tilted=False,
+            type='continuum_thick_disk', clouds=dict(cflux=1e-3, seed=3),
+            loose=False, tilted=False,
             rnodes=list(range(0, 10)),
             rptraits=dict(type='nw_uniform'),
-            rhtraits=dict(type='gauss', zmax=1),
-            light=dict(type='continuum'))]))
+            rhtraits=dict(type='gauss', zmax=1))]))
     plan = group_plan([case])
     params = dict(
         xpos=0, ypos=0, posa=0, incl=0, rpt_a=np.ones(10), rht_s=0.2)

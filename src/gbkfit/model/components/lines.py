@@ -278,11 +278,14 @@ def lines_from(catalogue: LineCatalogue) -> Generator[None]:
 
     Examples
     --------
-    >>> from gbkfit.model import LineCatalogue, light_parser, lines_from
+    >>> from gbkfit.model import LineCatalogue, component_parser, lines_from
     >>> catalogue = LineCatalogue({'mgii2796': '2796.35 Angstrom'})
     >>> with lines_from(catalogue):
-    ...     light = light_parser.load(
-    ...         dict(type='lines', lines=['mgii2796']))
+    ...     gas = component_parser.load(dict(
+    ...         type='line_thin_disk', rnodes=[0, 2, 4],
+    ...         rptraits=dict(type='exponential'),
+    ...         vptraits=dict(type='arctan', direction='tan'),
+    ...         dptraits=dict(type='uniform'), lines=['mgii2796']))
     """
     token = _in_use.set(catalogue)
     try:

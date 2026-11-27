@@ -1,11 +1,11 @@
 # two_galaxies: Two named galaxies (their parameters prefixed by their names): a cube of both through radiative transfer, the dust of the one in front (section depth_order) dimming the one behind; and moment maps of the one behind alone (section seen).
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - name: front
   components:
-  - type: thick_disk
+  - type: line_thick_disk
     name: gas
     loose: false
     tilted: false
@@ -13,19 +13,17 @@ galaxies:
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light: {type: lines}
     rhtraits: {type: sech2, zmax: 6}
-  - type: thick_disk
+  - type: dust_thick_disk
     name: dust
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     rptraits: {type: exponential}
     rhtraits: {type: sech2, zmax: 6}
-    opacity: {type: dust}
 - name: back
   components:
-  - type: thick_disk
+  - type: line_thick_disk
     name: gas
     loose: false
     tilted: false
@@ -33,7 +31,6 @@ galaxies:
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light: {type: lines}
     rhtraits: {type: sech2, zmax: 6}
 depth_order: [front, back]
 observations:

@@ -14,10 +14,9 @@ from modelutils import group_plan
 
 # A galaxy of a point that emits in a band (seen by images), and one of a
 # point that emits a line (seen by spectral cubes)
-BAND_POINT = dict(components=[dict(
-    type='point', light=dict(type='continuum'))])
+BAND_POINT = dict(components=[dict(type='continuum_point')])
 LINE_POINT = dict(components=[dict(
-    type='point', light=dict(type='lines'), kinematics=dict(type='gauss'))])
+    type='line_point', kinematics=dict(type='gauss'))])
 
 
 def evaluate(driver, galaxy, observable, properties):
@@ -141,8 +140,7 @@ def test_point_with_lines(driver):
     lines = [dict(name='ha', rest='6562.8 Angstrom'),
              dict(name='nii6583', rest='6583.45 Angstrom')]
     galaxy = dict(components=[dict(
-        type='point', light=dict(type='lines', lines=lines),
-        kinematics=dict(type='gauss'))])
+        type='line_point', lines=lines, kinematics=dict(type='gauss'))])
     scube = dict(
         type='pixel_spectra', size=[10, 8], step=[0.5, 0.5], rval=[0, 0],
         spectral=dict(size=301, step=10, rval=500, rest='6562.8 Angstrom'))
@@ -162,8 +160,8 @@ def test_point_with_lines(driver):
 def test_point_round_trip():
     from gbkfit.model import galaxy_parser
     info = dict(components=[dict(
-        type='point', name='agn', light=dict(
-            type='lines', lines=[dict(name='ha', rest='6562.8 Angstrom')]),
+        type='line_point', name='agn',
+        lines=[dict(name='ha', rest='6562.8 Angstrom')],
         kinematics=dict(type='gauss'))])
     galaxy = galaxy_parser.load(copy.deepcopy(info))
     # A named component prefixes its parameters with its name

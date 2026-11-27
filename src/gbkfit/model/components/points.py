@@ -3,6 +3,8 @@ Point components (e.g. an unresolved nucleus), and the parameters and
 the light of a point, which particles share.
 """
 
+import abc
+from collections.abc import Sequence
 from typing import Any
 
 import astropy.units
@@ -18,13 +20,15 @@ from .base import (
     Component, ComponentPlan, ComponentState, FieldsLayout, FrameParams,
     NativeGrid, SceneTarget)
 from ..geometries import geometry_pdesc
-from .lines import Bands, LinePlacement, Lines
-from .roles import Light, light_parser
+from .lines import Band, Bands, Line, LinePlacement, Lines
+from .roles import ContinuumRole, Light, LineRole, role_options
 from .tracers import View
 
 
 __all__ = [
+    'ContinuumPoint',
     'GaussKinematics',
+    'LinePoint',
     'Point',
     'PointKinematics',
     'point_kinematics_parser'
@@ -316,20 +320,21 @@ class PointPlan(ComponentPlan):
                     (weight * values).astype(self._dtype)), out=spectrum)
 
 
-class Point(Component):
+class Point(Component, abc.ABC):
     """
-    An unresolved component (e.g. a nucleus): its flux at a point. It is
+    An unresolved component (e.g. a nucleus): its flux at a point; the
+    base of the points of lines (LinePoint) and of a continuum
+    (ContinuumPoint). It is
     drawn on the pixels around the point (see PointPlan). Its parameters:
     xpos, ypos, depth (if it has one) and flux, the flux ratios of its
     lines or bands (see Lines and Bands), and with kinematics vsys and
-    disp (see GaussKinematics), which emission lines need. Seen along a
+    disp (see GaussKinematics), which a spectral axis needs to see its
+    lines. Seen along a
     line of sight with a depth axis, the opacity of its galaxy in front of
     it dims it.
 
     Parameters
     ----------
-    light : Light
-        The light it emits.
     kinematics : PointKinematics, optional
         How its light moves: its distribution of velocities along the line
         of sight; none by default (it does not move).
@@ -344,24 +349,20 @@ class Point(Component):
     Raises
     ------
     ValueError
-        If the lines are not valid, or it has lines and no kinematics.
+        If the lines are not valid.
     """
 
+    shape_name = 'point'
+    shape_title = 'Point'
+
     config_titles = dict(kinematics='Kinematics', depth='Depth a parameter')
-
-    @staticmethod
-    def type() -> str:
-        return 'point'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Point'
+    config_start = dict(kinematics=dict(type='gauss'))
 
     def dump(self) -> dict[str, Any]:
         return (
             dict(type=self.type())
             | dump_name(self)
-            | dict(light=light_parser.dump(self.light()))
+            | role_options(self.light(), None)
             | ({} if self._kinematics is None else dict(
                 kinematics=point_kinematics_parser.dump(self._kinematics)))
             | dict(depth=self._depth))
@@ -369,16 +370,12 @@ class Point(Component):
     def __init__(
             self,
             light: Light,
-            kinematics: PointKinematics | None = None,
-            depth: bool = False,
-            name: str | None = None
+            kinematics: PointKinematics | None,
+            depth: bool,
+            name: str | None
     ):
-        check_options(Point.__init__, locals())
+        # (the options are checked by the constructor of the subclass)
         super().__init__(name, light, None)
-        if light.needs_velocities() and kinematics is None:
-            raise ValueError(
-                "a point of emission lines needs kinematics: give it "
-                "kinematics (e.g. kinematics: {type: gauss})")
         self._kinematics = kinematics
         self._depth = depth
         self._pdescs = _light_pdescs(
@@ -428,3 +425,62 @@ class Point(Component):
         return PointPlan(
             target.driver, target.dtype, self._depth, opacity_ratios,
             setup.fluxes, setup.lines)
+
+
+class LinePoint(LineRole, Point):
+    """
+    An unresolved component that emits lines (e.g. a nucleus of broad
+    lines). It moves with its kinematics, as a spectral axis needs; still,
+    images see it.
+
+    See Point and LineRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'line_point'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Point of lines'
+
+    def __init__(
+            self,
+            kinematics: PointKinematics | None = None,
+            lines: str | Line | Sequence[str | Line] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            depth: bool = False,
+            name: str | None = None
+    ):
+        check_options(LinePoint.__init__, locals())
+        super().__init__(
+            self.make_light(lines, unit), kinematics, depth, name)
+
+
+class ContinuumPoint(ContinuumRole, Point):
+    """
+    An unresolved component that emits a continuum (e.g. a nucleus, or a
+    star). Still, or moving with its kinematics.
+
+    See Point and ContinuumRole.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'continuum_point'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Point of continuum'
+
+    def __init__(
+            self,
+            kinematics: PointKinematics | None = None,
+            bands: str | Band | Sequence[str | Band] | None = None,
+            unit: str | astropy.units.UnitBase | None = None,
+            depth: bool = False,
+            name: str | None = None
+    ):
+        check_options(ContinuumPoint.__init__, locals())
+        super().__init__(
+            self.make_light(bands, unit), kinematics, depth, name)

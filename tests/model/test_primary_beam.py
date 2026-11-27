@@ -20,22 +20,20 @@ from gbkfit.instrument import (
 
 
 GALAXY = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False,
+    type='continuum_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 14)),
-    rptraits=dict(type='exponential'),
-    light=dict(type='continuum'))])
+    rptraits=dict(type='exponential'))])
 
 PROPERTIES = dict(xpos=0.3, ypos=-0.6, posa=50, incl=60, rpt_a=1, rpt_s=4)
 
 
 # A galaxy of lines (seen by spectral cubes), and the speed of light
 LINE_GALAXY = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False,
+    type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 40, 4)),
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))])
+    dptraits=dict(type='uniform'))])
 
 LINE_PROPERTIES = dict(
     vsys=0, xpos=0.3, ypos=-0.6, posa=50, incl=60, rpt_a=1, rpt_s=12,

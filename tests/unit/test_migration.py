@@ -430,11 +430,13 @@ DISK = dict(
         type='traits', vptraits=dict(type='arctan', direction='tan'),
         dptraits=dict(type='uniform')),
     emission=dict(type='lines'))
-# DISK migrated to the current version: its traits on the disk
+# DISK migrated to the current version: its traits on the disk, and its
+# emission of lines its type (line_thin_disk, of version 27)
 FLAT_DISK = dict(
-    rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
+    type='line_thin_disk', rnodes=[0, 1, 2],
+    rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'), emission=dict(type='lines'))
+    dptraits=dict(type='uniform'))
 SHARED = [
     DISK | dict(name='gas'), DISK | dict(name='ion'),
     dict(type='point', name='agn', emission=dict(type='lines'))]
@@ -527,6 +529,8 @@ def test_shared_geometries_without_params_are_migrated_by_hand():
             path, "kinematics: {type: traits, ...} -> its options on the "
                   "component"),
         migration.Change(path + ['light'], "emission -> light"),
+        migration.Change(path, "type thin_disk -> line_thin_disk"),
+        migration.Change(path, "light removed (its type says it)"),
         migration.Change(['version'], f"3 -> {VERSION}")]
 
 
@@ -534,11 +538,7 @@ def test_own_geometries_are_migrated_to_their_components():
     disk = copy.deepcopy(DISK) | dict(name='gas', geometry='own', tilted=True)
     config = dict(galaxies=[dict(components=[disk])])
     migration.migrate(config, 3)
-    # (and its emission its light, of version 24)
-    flat = {
-        ('light' if key == 'emission' else key): value
-        for key, value in FLAT_DISK.items()}
-    assert disk == flat | dict(type='thin_disk', name='gas', tilted=True)
+    assert disk == FLAT_DISK | dict(name='gas', tilted=True)
 
 
 @pytest.mark.parametrize('old, new', [
@@ -610,12 +610,15 @@ THICK_DENSITY = THIN_DENSITY | dict(htraits=dict(type='sech2', zmax=8))
     (THIN_DENSITY | dict(htraits=None), 'thin_disk'),
     (THICK_DENSITY, 'thick_disk')])
 def test_disks_are_thin_or_thick_by_their_type(density, new):
-    disk = dict(type='disk', name='gas', density=copy.deepcopy(density))
+    # (of lines: of the type line_{new}, of version 27)
+    disk = dict(
+        type='disk', name='gas', density=copy.deepcopy(density),
+        emission=dict(type='lines'))
     mass = dict(type='disk', name='gas', surface=dict(type='exponential'))
     config = dict(galaxies=[dict(components=[disk], mass=[mass])])
     changes = migration.migrate(config, 4)
     expected = THICK_DENSITY if new == 'thick_disk' else THIN_DENSITY
-    assert disk == dict(type=new, name='gas') | {
+    assert disk == dict(type=f'line_{new}', name='gas') | {
         f'r{key}': value for key, value in expected.items()}
     # (the mass disk is of another family)
     assert mass['type'] == 'disk'
@@ -627,17 +630,18 @@ def test_a_thin_disk_loses_the_options_of_a_thick_disk_that_are_none():
         type='disk', density=copy.deepcopy(THIN_DENSITY), zptraits=[],
         opacity=None, kinematics=dict(
             type='traits', vptraits=dict(type='uniform', direction='tan'),
-            dptraits=dict(type='uniform'), vhtraits=None, equilibrium=None))
+            dptraits=dict(type='uniform'), vhtraits=None, equilibrium=None),
+        emission=dict(type='lines'))
     config = dict(galaxies=[dict(components=[disk])])
     changes = migration.migrate(config, 4)
     assert disk == dict(
-        type='thin_disk', rptraits=THIN_DENSITY['ptraits'],
+        type='line_thin_disk', rptraits=THIN_DENSITY['ptraits'],
         vptraits=dict(type='uniform', direction='tan'),
         dptraits=dict(type='uniform'))
     assert not any(c.message.startswith('by hand') for c in changes)
     from gbkfit.model import galaxy_parser
     galaxy_parser.load(config['galaxies'][0] | dict(components=[
-        disk | dict(rnodes=[0, 1, 2], light=dict(type='lines'))]))
+        disk | dict(rnodes=[0, 1, 2])]))
 
 
 def test_the_options_of_a_thick_disk_on_a_thin_one_are_changed_by_hand():
@@ -656,10 +660,13 @@ def test_the_options_of_a_thick_disk_on_a_thin_one_are_changed_by_hand():
         (c.path, c.message.split(':')[1]) for c in changes
         if c.message.startswith('by hand')]
     path = ['galaxies', 0, 'components', 0]
-    assert by_hand == [
+    assert by_hand[:3] == [
         (path, ' a thin disk takes no opacity'),
         (path, ' a thin disk takes no clouds'),
         (path + ['kinematics'], ' a thin disk takes no equilibrium')]
+    # (and of version 27: there is no type of a thin disk of dust)
+    [(where, message)] = by_hand[3:]
+    assert where == path and 'dust_{shape}' in message
     # (left as they were, and then on the disk)
     assert disk['opacity'] == dict(type='dust')
     assert disk['equilibrium'] == dict(type='central')
@@ -799,34 +806,41 @@ def test_components_are_flat():
             type='traits', vptraits=dict(type='arctan', direction='tan'),
             dptraits=dict(type='uniform'), equilibrium=dict(type='jeans')),
         emission=dict(type='lines'))
+
+    def spheroid(name, **options):
+        # (of starlight, in a band: of the types continuum_*, of version
+        # 27)
+        return dict(
+            type='spheroid', name=name, emission=dict(type='band')) | options
     spheroids = [
-        dict(type='spheroid', name='a', kinematics=dict(type='jeans')),
-        dict(type='spheroid', name='b', kinematics=dict(
-            type='schwarzschild', norbits=200)),
-        dict(type='spheroid', name='c', kinematics=dict(
+        spheroid('a', kinematics=dict(type='jeans')),
+        spheroid('b', kinematics=dict(type='schwarzschild', norbits=200)),
+        spheroid('c', kinematics=dict(
             type='traits', vptraits=dict(type='uniform', direction='tan'),
             dptraits=dict(type='uniform'), rnodes=[0, 10])),
-        dict(type='spheroid', name='d'),
-        dict(type='spheroid', name='e', kinematics=None)]
+        spheroid('d'),
+        spheroid('e', kinematics=None)]
     config = dict(galaxies=[dict(components=[thick, *spheroids])])
     changes = migration.migrate(config, 7)
-    # (in the order of the options they replace)
+    # (in the order of the options they replace; its light its type, of
+    # version 27)
     assert list(thick) == [
         'type', 'name', 'rptraits', 'rhtraits', 'vptraits', 'dptraits',
-        'equilibrium', 'light']
+        'equilibrium']
     assert thick['rhtraits'] == dict(type='sech2', zmax=8)
     # (and its equilibrium its option equilibrium: see
     # test_the_vertical_balance_is_stated_once)
     assert thick['dptraits'] == [dict(type='uniform')]
     assert thick['equilibrium'] == dict(gravity='galaxy')
     assert spheroids == [
-        dict(type='jeans_spheroid', name='a', alignment='cylindrical'),
-        dict(type='orbit_spheroid', name='b', norbits=200),
-        dict(type='spheroid', name='c',
+        dict(type='continuum_jeans_spheroid', name='a',
+             alignment='cylindrical'),
+        dict(type='continuum_orbit_spheroid', name='b', norbits=200),
+        dict(type='continuum_spheroid', name='c',
              vptraits=dict(type='uniform', direction='tan'),
              dptraits=dict(type='uniform'), rnodes=[0, 10]),
-        dict(type='spheroid', name='d'),
-        dict(type='spheroid', name='e')]
+        dict(type='continuum_spheroid', name='d'),
+        dict(type='continuum_spheroid', name='e')]
     assert not any(c.message.startswith('by hand') for c in changes)
 
 
@@ -834,12 +848,14 @@ def test_the_vertical_balance_is_stated_once():
     # Version 8: the equilibrium of a thick disk is its last dispersion
     # trait, its mass the fluid of the disk; the pressure support of its
     # velocity trait 'mass' is an option of the disk
+    # (of lines: of the types line_*, of version 27)
     def thick(equilibrium, **options):
         return dict(
             type='thick_disk', rptraits=dict(type='exponential'),
             rhtraits=dict(type='gauss', zmax=4),
             vptraits=dict(type='arctan', direction='tan'),
-            dptraits=dict(type='uniform'), equilibrium=equilibrium) | options
+            dptraits=dict(type='uniform'), equilibrium=equilibrium,
+            emission=dict(type='lines')) | options
     disks = [
         thick(dict(type='jeans', direction='ver')),
         thick(dict(type='self_gravitating', mass='hi'),
@@ -850,7 +866,7 @@ def test_the_vertical_balance_is_stated_once():
         dict(type='thin_disk', rptraits=dict(type='exponential'),
              vptraits=dict(type='mass', pressure_support=dict(
                  type='self_gravitating', mass=['hi', 'h2'])),
-             dptraits=dict(type='uniform'))]
+             dptraits=dict(type='uniform'), emission=dict(type='lines'))]
     massive = dict(components=disks, mass=[dict(type='point', name='bh')])
     central = dict(components=[thick(dict(type='central'))])
     changes = migration.migrate(dict(galaxies=[massive, central]), 7)
@@ -878,8 +894,7 @@ def test_the_vertical_balance_is_stated_once():
     from gbkfit.model import galaxy_parser
     for disk in disks[:1]:
         galaxy_parser.load(dict(
-            components=[disk | dict(
-                rnodes=[0, 1, 2], light=dict(type='lines'))],
+            components=[disk | dict(rnodes=[0, 1, 2])],
             mass=[dict(type='point', name='bh')],
             distance=dict(type='parameter')))
 
@@ -934,13 +949,16 @@ def test_flat_components_keep_their_comments(tmp_path):
         '      ptraits:\n'
         '        type: exponential\n'
         '    emission:  # its light\n'
-        '      type: band\n')
+        '      type: band\n'
+        '      bands: [r]\n')
     migration.migrate_file(str(path))
     text = path.read_text()
-    assert 'type: thin_disk  # the gas' in text
+    # (of the type continuum_thin_disk, of version 27)
+    assert 'type: continuum_thin_disk # the gas' in text
     assert 'rptraits:\n' in text and 'density' not in text
-    # (and the comment of a renamed option, emission -> light)
-    assert 'light:' in text and '# its light' in text
+    # (and the comment of a renamed option, emission -> light, on its
+    # options, the component's own of version 27)
+    assert 'light:' not in text and 'bands: [r] # its light' in text
 
 
 def test_trait_parameters_are_named_after_their_kind():
@@ -957,6 +975,7 @@ def test_trait_parameters_are_named_after_their_kind():
             vptraits=[dict(type='arctan', name='rot'),
                       dict(type='uniform', name='inflow')],
             dptraits=dict(type='uniform')),
+        emission=dict(type='lines'),
         opacity=dict(type='line', coefficients=[
             dict(type='uniform'), dict(type='exponential')]))
     params = dict(
@@ -983,7 +1002,8 @@ def test_trait_parameters_of_the_galaxies_of_a_project_are_renamed():
     def galaxy(*rptraits):
         return dict(components=[dict(
             type='thin_disk', name='disk',
-            density=dict(ptraits=list(rptraits)))])
+            density=dict(ptraits=list(rptraits)),
+            emission=dict(type='lines'))])
     one, two = dict(type='uniform'), dict(type='uniform', name='ring')
     params = dict(properties=dict(disk_pt_a=1, disk_ring_a=2))
     config = dict(galaxies=[galaxy(one), galaxy(one, one)], params=params)
@@ -1612,8 +1632,8 @@ def _group_of(observations):
     from gbkfit.observation import (
         ObservationGroup, ObservationPixelBrightness)
     galaxy = galaxy_parser.load(dict(components=[dict(
-        type='thin_disk', rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
-        light=dict(type='continuum'))]))
+        type='continuum_thin_disk', rnodes=[0, 1, 2],
+        rptraits=dict(type='exponential'))]))
     return ObservationGroup(galaxy, [
         ObservationPixelBrightness(
             size=(8, 8), name=observation.get('name'))
@@ -1816,8 +1836,8 @@ def test_the_line_of_sight_leaves_for_the_depth_of_the_observation(
     # (the migrated configuration loads)
     group_of_config = setup._config._load_observation_group
     group_of_config(config | dict(galaxies=[dict(components=[dict(
-        type='thin_disk', rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
-        light=dict(type='continuum'))])]))
+        type='continuum_thin_disk', rnodes=[0, 1, 2],
+        rptraits=dict(type='exponential'))])]))
 
 
 def test_a_migrated_line_of_sight_keeps_the_comments(tmp_path):
@@ -1950,7 +1970,8 @@ def test_the_dispersion_equilibrium_is_an_option_of_the_disk():
         dptraits=dict(type='equilibrium', gravity='sheet', name='eq'))
     changes = migration.migrate(
         dict(version=13, galaxies=dict(components=[beside, alone])))
-    assert list(beside) == ['type', 'dptraits', 'equilibrium', 'light']
+    # (its light its type, of version 27)
+    assert list(beside) == ['type', 'dptraits', 'equilibrium']
     assert beside['dptraits'] == [dict(type='uniform')]
     assert beside['equilibrium'] == dict(gravity='galaxy', direction='ver')
     assert alone == dict(type='thick_disk', equilibrium=dict(gravity='sheet'))
@@ -2633,3 +2654,50 @@ def test_a_jeans_spheroid_keeps_its_cylinders():
     assert b['alignment'] == 'spherical' and 'alignment' not in c
     [change] = changes
     assert change.path == ['galaxies', 0, 'components', 0, 'alignment']
+
+
+def test_the_type_of_a_component_says_what_its_light_is():
+    # Version 27: types line_*, continuum_* and dust_*, the options of the
+    # light and the opacity of a component its own; dust keeps only the
+    # kinematics of the vertical equilibrium of its thickness, and no
+    # systemic velocity
+    moving = dict(
+        vptraits=dict(type='arctan', direction='tan'),
+        dptraits=dict(type='uniform'))
+    config = dict(
+        galaxies=[dict(components=[
+            dict(type='thick_disk', name='hi', rhtraits=dict(type='sech2'),
+                 light=dict(type='lines', lines=['hi21'], unit='K km/s'),
+                 opacity=dict(type='line', coefficients=dict(
+                     hi21=dict(type='uniform')))) | moving,
+            dict(type='spheroid', name='bulge',
+                 light=dict(type='continuum', bands=['sdss_r'])),
+            dict(type='thick_disk', name='lane', rhtraits=dict(type='sech2'),
+                 opacity=dict(type='dust', law=dict(type='ccm89'))) | moving,
+            dict(type='thick_disk', name='sheet', opacity=dict(type='dust'),
+                 rhtraits=dict(type='equilibrium', gravity='rotation'))
+            | moving,
+            dict(type='point', name='bad', light=dict(type='continuum'),
+                 opacity=dict(type='line'))])],
+        params=dict(properties=dict(
+            hi_vpt_vt=200, lane_vpt_vt=200, lane_dpt_a=5, lane_vsys=10,
+            sheet_vpt_vt=200, sheet_vsys=10, lane_rpt_a=1)))
+    changes = rewritten(config, 26, 27)
+    hi, bulge, lane, sheet, bad = config['galaxies'][0]['components']
+    assert hi['type'] == 'line_thick_disk'
+    assert hi['lines'] == ['hi21'] and hi['unit'] == 'K km/s'
+    assert hi['self_absorption'] == dict(
+        coefficients=dict(hi21=dict(type='uniform')))
+    assert list(hi).index('lines') == list(hi).index('unit') - 1
+    assert bulge == dict(
+        type='continuum_spheroid', name='bulge', bands=['sdss_r'])
+    assert lane['type'] == 'dust_thick_disk' and lane['law'] == dict(
+        type='ccm89')
+    assert 'vptraits' not in lane and 'dptraits' not in lane
+    assert sheet['type'] == 'dust_thick_disk' and 'vptraits' in sheet
+    assert config['params']['properties'] == dict(
+        hi_vpt_vt=200, sheet_vpt_vt=200, lane_rpt_a=1)
+    assert bad['type'] == 'point' and 'light' in bad
+    assert any(c.message.startswith('by hand') for c in changes)
+    for component in (hi, bulge, lane, sheet):
+        assert 'light' not in component and 'opacity' not in component

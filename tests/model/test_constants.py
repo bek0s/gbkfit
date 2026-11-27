@@ -26,11 +26,11 @@ def disk(vptraits, density=None, **options):
     if density is None:
         density = dict(rptraits=EXPONENTIAL)
     return dict(
-        type='thick_disk' if 'rhtraits' in density else 'thin_disk',
+        type='line_thick_disk' if 'rhtraits' in density
+        else 'line_thin_disk',
         loose=False, tilted=False, rnodes=RNODES,
         **density,
-        vptraits=vptraits, dptraits=dict(type='uniform'),
-        light=dict(type='lines')) | options
+        vptraits=vptraits, dptraits=dict(type='uniform')) | options
 
 
 def spectral_cube(components):
@@ -65,8 +65,8 @@ def test_names_of_constants():
     galaxy0 = spectral_cube(
         [disk(vptraits, thick, name='gas'),
          disk(vptraits, thick, name='ring', rnodes=[0, 5, 10]),
-         dict(type='thick_disk', name='dust', loose=False, tilted=False,
-              rnodes=[0, 1], **thick, opacity=dict(type='dust'))]) \
+         dict(type='dust_thick_disk', name='dust', loose=False,
+              tilted=False, rnodes=[0, 1], **thick)]) \
         | dict(name='g0')
     galaxy1 = spectral_cube([disk(vptraits, rnodes=[0, 3, 6])]) \
         | dict(name='g1')

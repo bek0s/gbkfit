@@ -1,8 +1,9 @@
 """
 A guard of the design: code outside the package of the components, or of
 the mass, asks them what it needs (e.g. Component.needs,
-Light.seen_in) and never tests their concrete types, which would make
-it edited for each new type (see interface-audit, 2026-11-16).
+Light.needs_velocities) and never tests their concrete types, which
+would make it edited for each new type (see interface-audit,
+2026-11-16).
 """
 
 import ast
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import gbkfit
 from gbkfit.model.galaxy import component_parser
-from gbkfit.model.components.roles import light_parser
+from gbkfit.model.components.roles import Light, Opacity
 from gbkfit.model.mass import mass_component_parser
 
 
@@ -25,19 +26,34 @@ _OWNERS = {
     'mass': Path(gbkfit.__file__).parent / 'model' / 'mass'}
 
 
+def _subclasses(cls: type) -> list[type]:
+    """Return the subclasses of a class, at every depth."""
+    found = []
+    for sub in cls.__subclasses__():
+        found += [sub, *_subclasses(sub)]
+    return found
+
+
 def _concrete_types() -> dict[str, Path]:
     """Return the owner of each concrete type, by its class name."""
+    classes = [
+        (cls, owner) for parser, owner in (
+            (component_parser, 'components'),
+            (mass_component_parser, 'mass'))
+        for cls in parser.registered_classes().values()]
+    # (the light and the opacity of the roles of the components, which
+    # their types make)
+    classes += [
+        (cls, 'components') for base in (Light, Opacity)
+        for cls in _subclasses(base)]
     owners = {}
-    for parser, owner in (
-            (component_parser, 'components'), (light_parser, 'components'),
-            (mass_component_parser, 'mass')):
-        for cls in parser.registered_classes().values():
-            for klass in cls.__mro__:
-                if klass.__module__.startswith('gbkfit.model.'):
-                    owners.setdefault(klass.__name__, _OWNERS[owner])
+    for cls, owner in classes:
+        for klass in cls.__mro__:
+            if klass.__module__.startswith('gbkfit.model.'):
+                owners.setdefault(klass.__name__, _OWNERS[owner])
     # (the abstract bases that every member of a family is, e.g.
     # Component, are no concrete types)
-    for name in ('Component', 'Light', 'MassComponent',
+    for name in ('Component', 'Light', 'Opacity', 'MassComponent',
                  'TypedSerializable', 'Serializable'):
         owners.pop(name, None)
     return owners

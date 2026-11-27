@@ -39,14 +39,14 @@ ARCSEC = math.degrees(1) * 3600
 def disk(name, **options):
     """A thin exponential disk that emits in a band."""
     return dict(
-        type='thin_disk', name=name, loose=False, tilted=False,
-        rnodes=[0, 0.5, 1, 1.5, 2, 3], rptraits=dict(type='exponential'),
-        light=dict(type='continuum')) | options
+        type='continuum_thin_disk', name=name, loose=False, tilted=False,
+        rnodes=[0, 0.5, 1, 1.5, 2, 3],
+        rptraits=dict(type='exponential')) | options
 
 
 # A gas disk that the mass moves: it places the mass on the sky
 GAS = disk(
-    'gas', light=dict(type='lines'), vptraits=dict(type='mass'),
+    'gas', type='line_thin_disk', vptraits=dict(type='mass'),
     dptraits=dict(type='uniform'))
 
 GAS_PARAMS = dict(
@@ -157,8 +157,8 @@ def test_the_mass_of_a_halo_lenses_as_the_nfw_lens(driver, components):
 # A galaxy of stars in a disk and a flattened spheroid, each followed by
 # its mass, and an NFW halo
 BULGE = dict(
-    type='spheroid', name='bulge', profile=dict(type='sersic'),
-    shape=dict(type='flattened'), rmax=4, light=dict(type='continuum'))
+    type='continuum_spheroid', name='bulge', profile=dict(type='sersic'),
+    shape=dict(type='flattened'), rmax=4)
 
 STARS = disk('stars')
 
@@ -399,12 +399,11 @@ def test_a_step_evaluates_again_only_the_parts_it_moves():
 
 # A thick disk that tilts, lifts (order 0) and warps (order 1)
 WARPED = dict(
-    type='thick_disk', name='gas', loose=False, tilted=True,
+    type='continuum_thick_disk', name='gas', loose=False, tilted=True,
     rnodes=[0, 1, 2, 3], rptraits=dict(type='exponential'),
     rhtraits=dict(type='sech2', zmax=2),
     zptraits=[dict(type='nw_uniform', zmax=2),
-              dict(type='nw_harmonic', order=1, zmax=2)],
-    light=dict(type='continuum'))
+              dict(type='nw_harmonic', order=1, zmax=2)])
 
 # (linear in the radius, as the interpolations of the disk give them at
 # any radius)
@@ -475,8 +474,8 @@ def test_a_warped_disk_samples_no_profiles_unless_it_places_a_mass():
     # the sky samples no profiles, warped or not (which decides where it
     # is lit, see DiskStage._lit)
     moved = WARPED | dict(
-        vptraits=dict(type='mass'), dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        type='line_thick_disk', vptraits=dict(type='mass'),
+        dptraits=dict(type='uniform'))
     galaxy = galaxy_parser.load(dict(
         name='deflector', redshift=LENS_Z, components=[moved],
         mass=[HALO], distance=dict(type='cosmological')))
@@ -542,8 +541,8 @@ def test_distortions_of_order_two_place_no_mass():
     with pytest.raises(ValueError, match="not ellipses on the sky"):
         ObservationGroup([galaxy, ARC], image('alma'), lens, seen=[['arc']])
     moved = bowl | dict(
-        vptraits=dict(type='mass'), dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        type='line_thick_disk', vptraits=dict(type='mass'),
+        dptraits=dict(type='uniform'))
     galaxy = galaxy_parser.load(dict(
         name='deflector', redshift=LENS_Z, components=[moved],
         mass=[HALO], distance=dict(type='cosmological')))

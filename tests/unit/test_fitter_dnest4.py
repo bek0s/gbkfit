@@ -19,10 +19,9 @@ from gbkfit.params import ParamSpace
 
 
 GALAXY = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False, rnodes=[0, 5, 10],
+    type='continuum_thin_disk', loose=False, tilted=False, rnodes=[0, 5, 10],
     rptraits=[
-        dict(type='exponential'), dict(type='mixture_gauss', nblobs=3)],
-    light=dict(type='continuum'))])
+        dict(type='exponential'), dict(type='mixture_gauss', nblobs=3)])])
 
 PROPERTIES = dict(
     xpos=0, ypos=0, posa=30, incl=60, rpt_a=dict(min=0, max=2), rpt_s=2,

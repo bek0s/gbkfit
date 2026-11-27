@@ -31,11 +31,11 @@ def disk(type_, rnodes, vptraits, thick=False, **options):
         density['rhtraits'] = dict(type='sech2', zmax=8)
     mcdisk_options = dict(clouds=dict(cflux=1e-3)) if type_ == 'clouds' else {}
     return dict(
-        type='thick_disk' if thick else 'thin_disk',
+        type='line_thick_disk' if thick else 'line_thin_disk',
         loose=False, tilted=False, rnodes=rnodes,
         **density,
         vptraits=vptraits, dptraits=dict(type='uniform'),
-        light=dict(type='lines'), **mcdisk_options, **options)
+        **mcdisk_options, **options)
 
 
 def case(component):
@@ -95,13 +95,12 @@ def test_traits_evaluated_apart_are_sampled_as_by_their_disk(driver):
     # Node-wise values given at the nodes are interpolated to the subnodes
     # with the interpolation of the disk, and linearly between them, up to
     # its last node; beyond, the density traits go on as their tails
-    from gbkfit.model import ContinuumLight, ThinDisk
+    from gbkfit.model import ContinuumThinDisk
     from gbkfit.model.components import traits
     rnodes, curve = (0.0, 4.0, 10.0, 20.0), [1.0, 3.0, 2.0, 0.5]
-    component = ThinDisk(
-        traits.RPTraitNWUniform(), light=ContinuumLight(),
-        loose=False, tilted=False, rnodes=rnodes, rstep=1.0,
-        interp='akima')
+    component = ContinuumThinDisk(
+        traits.RPTraitNWUniform(), loose=False, tilted=False,
+        rnodes=rnodes, rstep=1.0, interp='akima')
     density_disk = component.density_disk()
     plan = density_disk.plan(driver, 0, np.dtype(np.float32))
     params = dict(xpos=0, ypos=0, posa=0, incl=45, rpt_a=np.array(curve))
@@ -123,12 +122,11 @@ def test_traits_evaluated_apart_are_sampled_as_by_their_disk(driver):
 
 def test_flaring_at_the_subnodes():
     galaxy = galaxy_parser.load(dict(components=[dict(
-        type='thick_disk', loose=False, tilted=False, rnodes=[0, 20],
+        type='continuum_thick_disk', loose=False, tilted=False, rnodes=[0, 20],
         rstep=0.5,
         rptraits=dict(type='exponential'),
         rhtraits=dict(
-            type='sech2', zmax=8, nodewise=True, sampling='subrings'),
-        light=dict(type='continuum'))]))
+            type='sech2', zmax=8, nodewise=True, sampling='subrings'))]))
     assert galaxy.pdescs()['rht_s'].size() == 42
 
 

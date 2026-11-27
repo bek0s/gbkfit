@@ -1,30 +1,27 @@
 # thick_disk_transfer: A thick disk of gas whose lines absorb themselves and one of dust that dims the light behind it, seen in a cube through radiative transfer (the march along each line of sight), which line opacity needs.
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - components:
-  - type: thick_disk
+  - type: line_thick_disk
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8]
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light: {type: lines}
     name: gas
     rhtraits: {type: sech2, zmax: 4}
-    opacity:
-      type: line
+    self_absorption:
       coefficients: {type: uniform}
-  - type: thick_disk
+  - type: dust_thick_disk
     name: dust
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8]
     rptraits: {type: exponential}
     rhtraits: {type: sech2, zmax: 4}
-    opacity: {type: dust}
 observations:
 - type: pixel_spectra
   smooth_weights: false

@@ -84,10 +84,10 @@ def test_describing_a_setup_reads_no_values(tmp_path, monkeypatch):
     monkeypatch.setattr(gbkfit.io.formats.fits, 'read_image', refused)
     setup = dict(
         version=FORMAT_VERSION, galaxies=[dict(components=[dict(
-            type='thin_disk', rnodes=[0, 1, 2],
+            type='line_thin_disk', rnodes=[0, 1, 2],
             rptraits=dict(type='exponential'),
             vptraits=dict(type='arctan', direction='tan'),
-            dptraits=dict(type='uniform'), light=dict(type='lines'))])],
+            dptraits=dict(type='uniform'))])],
         observations=[dict(type='pixel_spectra')],
         datasets=[config], params=dict(properties=dict(
             xpos=0, ypos=0, vsys=0, posa=0, incl=45, rpt_a=1, rpt_s=1,

@@ -16,12 +16,11 @@ from modelutils import group_plan, observation_group
 H, RMAX, VT, RT, DISP = 3.0, 30.0, 200.0, 2.0, 20.0
 GEOMETRY = dict(xpos=0.4, ypos=-0.3, posa=40, incl=60, vsys=0)
 DISK = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False,
+    type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, int(RMAX) + 1)),
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))])
+    dptraits=dict(type='uniform'))])
 DISK_PROPERTIES = GEOMETRY | dict(
     rpt_a=1, rpt_s=H, vpt_rt=RT, vpt_vt=VT, dpt_a=DISP)
 CUBE = dict(
@@ -78,8 +77,7 @@ def test_particles_of_a_disk_are_seen_as_the_disk(
     # peak); in the march, the particles of a voxel are one line of their
     # moments
     particles = dict(components=[dict(
-        type='particles', file=disk_particles(tmp_path / 'disk.npz'),
-        light=dict(type='lines'))])
+        type='line_particles', file=disk_particles(tmp_path / 'disk.npz'))])
     force_evaluation(evaluation)
     disk_image, disk_velocity = moments(evaluate(
         driver, DISK, DISK_PROPERTIES))
@@ -98,9 +96,8 @@ def test_particles_go_to_their_planes_in_slabs(
     # places each particle in its plane of the slab that has it: the cube
     # of the whole axis at once
     particles = dict(components=[dict(
-        type='particles',
-        file=disk_particles(tmp_path / 'disk.npz', n=20_000),
-        light=dict(type='lines'))])
+        type='line_particles',
+        file=disk_particles(tmp_path / 'disk.npz', n=20_000))])
     # (by radiative transfer, which alone marches in slabs)
     force_evaluation('transfer')
     whole = evaluate(driver, particles, GEOMETRY)
@@ -121,8 +118,7 @@ def test_a_fit_to_mock_data_of_particles_recovers_their_disk(tmp_path):
     from gbkfit.observation import (
         MockOptions, NoiseGauss, ObservationGroup, draw_mocks)
     particles = dict(components=[dict(
-        type='particles', file=disk_particles(tmp_path / 'disk.npz'),
-        light=dict(type='lines'))])
+        type='line_particles', file=disk_particles(tmp_path / 'disk.npz'))])
     plan = group_plan([dict(
         driver=dict(type='host'), galaxy=particles, observation=CUBE)])
     values = gbkfit.params.ParamSpace.from_properties(
@@ -162,8 +158,7 @@ def test_particles_in_an_image(driver, tmp_path):
         y=np.array([0.0, 0.0, 0.0]), z=zeros, vx=zeros, vy=zeros,
         vz=zeros, flux=np.array([2.0, 3.0, 4.0]))
     galaxy = dict(components=[dict(
-        type='particles', file=str(tmp_path / 'three.npz'),
-        light=dict(type='continuum'))])
+        type='continuum_particles', file=str(tmp_path / 'three.npz'))])
     plan = group_plan([dict(
         driver=dict(type=driver.type()), galaxy=galaxy, observation=dict(
             type='pixel_brightness', size=[10, 8], step=[0.5, 0.5]))])
@@ -184,5 +179,4 @@ def test_particles_need_their_columns(tmp_path, columns, message):
     np.savez(tmp_path / 'some.npz', **columns)
     with pytest.raises(ValueError, match=message):
         galaxy_parser.load(dict(components=[dict(
-            type='particles', file=str(tmp_path / 'some.npz'),
-            light=dict(type='continuum'))]))
+            type='continuum_particles', file=str(tmp_path / 'some.npz'))]))

@@ -148,7 +148,7 @@ TEMPLATES = {
 # arctan rotation curve and a uniform velocity dispersion, seen in an
 # emission line. Its parameters are named after its component (disk_*).
 components:
-- type: thin_disk
+- type: line_thin_disk
   name: disk
   loose: false
   tilted: false
@@ -156,7 +156,6 @@ components:
   rptraits: {type: exponential}
   vptraits: {type: arctan, direction: tan}
   dptraits: {type: uniform}
-  light: {type: lines}
 """,
     'lenses': """\
 # A gravitational lens: here a singular isothermal ellipsoid and an

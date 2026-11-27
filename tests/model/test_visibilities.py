@@ -21,12 +21,11 @@ C = 299792458.0
 HI = 1420.405752e6
 
 DISK = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False,
+    type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 14)),
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))])
+    dptraits=dict(type='uniform'))])
 
 DISK_PROPERTIES = dict(
     vsys=0, xpos=0.3, ypos=-0.6, posa=50, incl=60,
@@ -108,8 +107,7 @@ def test_a_point_source_is_its_flux_at_its_phase(driver):
     # p)), per km/s of the channel of 0 km/s (without a unit of the data),
     # of the part of its line (of dispersion 5 km/s) in it
     point = dict(components=[dict(
-        type='point', light=dict(type='lines'),
-        kinematics=dict(type='gauss'))])
+        type='line_point', kinematics=dict(type='gauss'))])
     result = visibilities(driver, point, dict(
         xpos=4.5, ypos=-3.5, flux=2, vsys=0, disp=5))
     channel = list(VELOCITIES).index(0)

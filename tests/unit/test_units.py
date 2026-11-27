@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from gbkfit.grid import Coords, Grid
+from gbkfit.model import component_parser
 from gbkfit.model.components._units import (
     BandFactors, DataUnit, LineFactors, line_factors, mass_per_unit)
 from gbkfit.model.components.lines import Band
@@ -314,29 +315,31 @@ def test_an_invalid_unit_says_why():
 
 
 def emission(info):
-    from gbkfit.model.components.roles import light_parser
-    return light_parser.load(info)
+    """The light of a point of the given type and options of its role."""
+    return component_parser.load(info).light()
 
 
 @pytest.mark.parametrize('info', [
-    dict(type='lines', unit='1e-17 erg/s/cm2/arcsec2'),
-    dict(type='lines', lines=['halpha', 'nii6583'], unit='Jy km/s/arcsec2'),
-    dict(type='lines', unit='K km/s'),
-    dict(type='lines', lines=['hi21'], unit='Msun/pc2'),
-    dict(type='continuum', unit='MJy/sr'),
-    dict(type='continuum', unit='1e-20 erg/s/cm2/Angstrom/arcsec2')])
+    dict(type='line_point', unit='1e-17 erg/s/cm2/arcsec2'),
+    dict(type='line_point', lines=['halpha', 'nii6583'],
+         unit='Jy km/s/arcsec2'),
+    dict(type='line_point', unit='K km/s'),
+    dict(type='line_point', lines=['hi21'], unit='Msun/pc2'),
+    dict(type='continuum_point', unit='MJy/sr'),
+    dict(type='continuum_point', unit='1e-20 erg/s/cm2/Angstrom/arcsec2')])
 def test_emission_takes_the_units_of_its_kind(info):
-    loaded = emission(dict(info))
-    assert loaded.unit() == parse_unit(info['unit'])
-    assert emission(loaded.dump()).unit() == loaded.unit()
+    loaded = component_parser.load(dict(info))
+    assert loaded.light().unit() == parse_unit(info['unit'])
+    assert emission(loaded.dump()).unit() == loaded.light().unit()
 
 
 @pytest.mark.parametrize('info, message', [
-    (dict(type='lines', unit='Jy/beam km/s'), "not \\(a unit per beam"),
-    (dict(type='lines', unit='km/s'), "is not"),
-    (dict(type='lines', unit='Msun/pc2'), "one of HI only"),
-    (dict(type='lines', lines=['halpha'], unit='cm-2'), "one of HI only"),
-    (dict(type='continuum', unit='K km/s'), "is not")])
+    (dict(type='line_point', unit='Jy/beam km/s'), "not \\(a unit per beam"),
+    (dict(type='line_point', unit='km/s'), "is not"),
+    (dict(type='line_point', unit='Msun/pc2'), "one of HI only"),
+    (dict(type='line_point', lines=['halpha'], unit='cm-2'),
+     "one of HI only"),
+    (dict(type='continuum_point', unit='K km/s'), "is not")])
 def test_emission_refuses_units_of_other_kinds(info, message):
     with pytest.raises(ValueError, match=message):
         emission(info)
@@ -345,16 +348,15 @@ def test_emission_refuses_units_of_other_kinds(info, message):
 def test_a_line_has_one_unit_in_a_galaxy():
     # (hi21 beside halpha, in a component of the unit of halpha)
     from gbkfit.model import galaxy_parser
-    disk = dict(type='thin_disk', rnodes=[0, 1, 2],
+    disk = dict(type='line_thin_disk', rnodes=[0, 1, 2],
                 rptraits=dict(type='exponential'),
                 vptraits=dict(type='arctan', direction='tan'),
                 dptraits=dict(type='uniform'))
     with pytest.raises(ValueError, match="the line 'hi21' has the unit"):
         galaxy_parser.load(dict(components=[
-            disk | dict(name='hi', light=dict(
-                type='lines', lines=['hi21'], unit='Msun/pc2')),
-            disk | dict(name='ionised', light=dict(
-                type='lines', lines=['halpha', 'hi21'], unit='K km/s'))]))
+            disk | dict(name='hi', lines=['hi21'], unit='Msun/pc2'),
+            disk | dict(
+                name='ionised', lines=['halpha', 'hi21'], unit='K km/s')]))
 
 
 # The beam of the HI data of NGC 1313 (LVHIS) and pixels of 0.2 arcsec
@@ -535,12 +537,12 @@ def test_regions_are_fluxes():
 @pytest.mark.parametrize('info, expected', [
     # (HI: its own mass, 1.249e20 H atoms per cm^2 in 1 Msun/pc^2, so
     # 1.823e18 / 1.249e20 Msun/pc^2 per K km/s; others: 1 Msun/pc^2)
-    (dict(type='lines', lines=['hi21'], unit='Msun/pc2'), 1e6),
-    (dict(type='lines', lines=['hi21'], unit='K km/s'),
+    (dict(type='line_point', lines=['hi21'], unit='Msun/pc2'), 1e6),
+    (dict(type='line_point', lines=['hi21'], unit='K km/s'),
      1.823e18 / 1.249e20 * 1e6),
-    (dict(type='lines', lines=['co10'], unit='K km/s'), 1e6),
-    (dict(type='continuum', unit='Jy/arcsec2'), 1e6),
-    (dict(type='lines'), None)])
+    (dict(type='line_point', lines=['co10'], unit='K km/s'), 1e6),
+    (dict(type='continuum_point', unit='Jy/arcsec2'), 1e6),
+    (dict(type='line_point'), None)])
 def test_the_mass_of_a_unit_of_light(info, expected):
     # Msun/kpc^2 per unit of the density, for the mass that follows it
     # (to 0.2%: the textbook's 1.249e20 rounds 1.2477e20, of the masses

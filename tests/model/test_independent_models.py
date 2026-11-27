@@ -42,12 +42,11 @@ THICK_PA, HS, ZMAX, THICK_SIG = 30.0, 1.0, 6.0, 40.0
 def _disk(**options):
     """A disk of rings to 40 arcsec of arctan rotation that emits a line."""
     return dict(
-        type='thin_disk', loose=False, tilted=False,
+        type='line_thin_disk', loose=False, tilted=False,
         rnodes=list(np.arange(0, 41, 1.0)),
         rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines')) | options
+        dptraits=dict(type='uniform')) | options
 
 
 def _cube(driver, galaxy, observable, properties, depth=None):
@@ -197,7 +196,7 @@ def test_a_thick_disk_in_a_cube(driver, incl):
     # the line of sight (of 0.1 arcsec), its pixels split 3 x 3
     cube = _cube(
         driver,
-        dict(components=[_disk(type='thick_disk',
+        dict(components=[_disk(type='line_thick_disk',
                                rptraits=dict(type='exponential'),
                                rhtraits=dict(type='sech2', zmax=ZMAX))]),
         dict(type='pixel_spectra', size=[N, N], step=[STEP, STEP],
@@ -225,8 +224,7 @@ def test_a_galaxy_at_redshift_1_5(driver):
     z, rest, dw, nz = 1.5, 0.656461, 1.8e-4, 61
     centre = rest * (1 + z)
     disk = _disk(
-        rnodes=list(np.arange(0, 21, 0.5)),
-        light=dict(type='lines', lines=['halpha']))
+        rnodes=list(np.arange(0, 21, 0.5)), lines=['halpha'])
     observable = dict(
         type='pixel_spectra', size=[31, 31], step=[0.2, 0.2],
         psf=dict(type='gauss', sigma=0.25),

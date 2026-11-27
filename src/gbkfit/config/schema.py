@@ -441,14 +441,15 @@ def _param_docs(cls: type, func: Callable | None) -> dict[str, str]:
     from its numpydoc docstring: of the class for __init__ (func None),
     and of its bases for the parameters that it does not describe (e.g.
     the options of every observation on the sky, which ObservationSky
-    describes for its kinds).
+    describes for its kinds); of a named constructor (func), its own,
+    and those of the class for the parameters that it does not describe.
     """
-    if func is not None:
-        return _docstring_params(func)
     docs: dict[str, str] = {}
     # (from the most basic class, so that each class describes its own)
     for owner in reversed(cls.__mro__):
         docs |= _docstring_params(owner)
+    if func is not None:
+        docs |= _docstring_params(func)
     return docs
 
 

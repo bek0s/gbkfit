@@ -26,14 +26,13 @@ EQUILIBRIUM = dict(gravity='galaxy')
 # in that gravity, with jeans pressure support, and its dispersion with
 # that of its equilibrium in that gravity
 GAS = dict(
-    type='thick_disk', name='gas', loose=False, tilted=False,
+    type='line_thick_disk', name='gas', loose=False, tilted=False,
     rnodes=list(range(0, 21, 2)), rstep=0.5,
     rptraits=dict(type='exponential'),
     rhtraits=dict(type='gauss', zmax=10),
     vptraits=dict(type='mass'),
     dptraits=[dict(type='uniform')], equilibrium=EQUILIBRIUM,
-    pressure_support=dict(type='jeans'),
-    light=dict(type='lines'))
+    pressure_support=dict(type='jeans'))
 MASS = [
     dict(type='point', name='bh'),
     dict(type='halo', name='halo', profile=dict(type='nfw'))]
@@ -44,11 +43,11 @@ PARAMS = dict(
 
 # A disk without mass: its rotation of arctan traits
 DISK = dict(
-    type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 21, 2)),
+    type='line_thin_disk', loose=False, tilted=False,
+    rnodes=list(range(0, 21, 2)),
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))
+    dptraits=dict(type='uniform'))
 DISK_PARAMS = dict(
     xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4, vpt_rt=3,
     vpt_vt=200, dpt_a=20)
@@ -242,10 +241,10 @@ def test_the_orientation_of_a_tilted_disk_is_as_it_is_evaluated():
 
 # A cone of an outflow: its traits along the distance from its apex
 CONE = dict(
-    type='cone', rnodes=list(range(0, 21, 2)),
+    type='line_cone', rnodes=list(range(0, 21, 2)),
     rptraits=dict(type='exponential'), rhtraits=dict(type='gauss', zmax=4),
     vptraits=dict(type='uniform', direction='out'),
-    dptraits=dict(type='uniform'), light=dict(type='lines'))
+    dptraits=dict(type='uniform'))
 CONE_PARAMS = dict(
     xpos=0, ypos=0, posa=30, incl=60, wall=35, vsys=0, rpt_a=1, rpt_s=4,
     rht_s=1, vpt_vo=150, dpt_a=12)
@@ -270,8 +269,7 @@ def test_functions_of_a_cone():
 
 # A spheroid of starlight, of the Sersic profile
 SPHEROID = dict(
-    type='spheroid', rmax=30, profile=dict(type='sersic'),
-    light=dict(type='continuum'))
+    type='continuum_spheroid', rmax=30, profile=dict(type='sersic'))
 SPHEROID_PARAMS = dict(xpos=0, ypos=0, ie=2.5, re=4, n=2)
 
 
@@ -300,8 +298,7 @@ def test_functions_of_a_spheroid_of_traits():
     assert galaxy.function_radius_range('density') == (0.0, np.inf)
     assert np.isnan(bound['rotation'](31.0))
     # Without kinematics, its density alone
-    galaxy = galaxy_parser.load(dict(components=[copy.deepcopy(
-        SPHEROID) | dict(light=dict(type='continuum'))]))
+    galaxy = galaxy_parser.load(dict(components=[copy.deepcopy(SPHEROID)]))
     functions = galaxy.plan_functions()
     assert functions.names() == ('redshift_at', 'density')
     np.testing.assert_allclose(
@@ -313,7 +310,8 @@ def test_functions_of_a_spheroid_of_jeans_kinematics():
     # says, and has no other speed; its dispersion is along a direction
     # (sigma_R = sigma_z where beta_z = 0)
     bulge = copy.deepcopy(SPHEROID) | dict(
-        type='jeans_spheroid', name='bulge', shape=dict(type='flattened'),
+        type='continuum_jeans_spheroid', name='bulge',
+        shape=dict(type='flattened'),
         alignment='cylindrical')
     galaxy = galaxy_parser.load(dict(
         components=[bulge],

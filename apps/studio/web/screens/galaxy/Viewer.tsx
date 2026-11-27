@@ -41,7 +41,8 @@ function hasDepth(galaxy: Options): boolean {
   return components.some((c) => {
     const component = c as Options | undefined;
     if (!component) return false;
-    return component.type === 'thick_disk' || component.type === 'cone' || String(component.type).endsWith('spheroid');
+    const type = String(component.type);
+    return type.endsWith('thick_disk') || type.endsWith('cone') || type.endsWith('spheroid');
   });
 }
 
@@ -52,7 +53,8 @@ export function hasHeight(galaxy: Options): boolean {
   const components = Array.isArray(galaxy.components) ? galaxy.components : [galaxy.components];
   return components.some((c) => {
     const component = c as Options | undefined;
-    return component !== undefined && component.type !== 'thin_disk' && component.type !== 'point';
+    const type = String(component?.type);
+    return component !== undefined && !type.endsWith('thin_disk') && !type.endsWith('point');
   });
 }
 

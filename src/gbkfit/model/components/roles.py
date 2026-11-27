@@ -1,7 +1,9 @@
 """
-The roles of the components of a galaxy: the light they emit (Light),
-and what they remove from the light behind them (Opacity). What an
-observation sees of their light is its tracer (see tracers).
+The roles of the components of a galaxy, which their types choose (e.g.
+line_thick_disk): the light they emit (Light), and what they remove
+from the light behind them (Opacity), with the options of each kind of
+type (LineRole, ContinuumRole, DustRole). What an observation sees of
+their light is its tracer (see tracers).
 """
 
 import abc
@@ -11,8 +13,7 @@ from typing import Any
 import astropy.units
 
 import gbkfit.units
-from gbkfit.config import (
-    TypedParser, TypedSerializable, check_options, config_path)
+from gbkfit.config import check_options, config_path
 from gbkfit.utils import iterutils
 from . import _units
 from .extinction import ExtinctionLaw, extinction_law_parser
@@ -23,12 +24,15 @@ from .lines import (
 
 __all__ = [
     'ContinuumLight',
+    'ContinuumRole',
     'DustOpacity',
+    'DustRole',
     'Light',
     'LineLight',
+    'LineRole',
     'Opacity',
-    'light_parser',
-    'opacity_parser'
+    'SelfAbsorbingRole',
+    'role_options'
 ]
 
 
@@ -49,7 +53,7 @@ def _named(
     return named
 
 
-class Light(TypedSerializable, abc.ABC):
+class Light(abc.ABC):
     """
     The light that a component emits: its density, with a spectrum (see
     Spectrum): emission lines (LineLight) or a continuum (ContinuumLight).
@@ -57,10 +61,12 @@ class Light(TypedSerializable, abc.ABC):
     traces (see tracers.Tracer), which asks it only for these facts.
     """
 
-    config_titles = dict(unit='Unit')
-
-    def dump(self) -> dict[str, Any]:
-        return dict(type=self.type())
+    @abc.abstractmethod
+    def role_options(self) -> dict[str, Any]:
+        """
+        Return its options as those of its component (see role_options):
+        e.g. lines and unit.
+        """
 
     def lines(self) -> Lines | None:
         """Return its emission lines, if it has lines; none here."""
@@ -77,8 +83,9 @@ class Light(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def needs_velocities(self) -> bool:
         """
-        Check whether its component must move (have kinematics) to emit
-        it: lines, which are at the velocities of their component.
+        Check whether a spectral axis sees it at the velocities of its
+        component (lines), which must then move (see View.sees); an image
+        sees it still or moving.
         """
 
     @abc.abstractmethod
@@ -97,29 +104,11 @@ class Light(TypedSerializable, abc.ABC):
 class LineLight(Light):
     """
     Emission lines: each a Gaussian at the velocity and of the dispersion
-    of the kinematics of its component, which must move (see Lines). The
-    tracer lines sees them (see tracers.LinesTracer): on a spectral axis,
-    or in an image, the light of the lines it names.
-
-    Parameters
-    ----------
-    lines : str or Line or Sequence of them, optional
-        The lines, or names of lines of the catalogue in use (that of
-        GBKFIT, or of a configuration, see lines_from; the flux of each
-        after the first, relative to the first, is a parameter
-        '{name}_ratio'); by default one line at the velocity of the
-        spectral axis, whatever the line is.
-    unit : str or astropy.units.UnitBase, optional
-        The physical unit of the density (that of the first line; the
-        ratios have none): the light of the line integrated over it, per
-        solid angle (e.g. '1e-17 erg/s/cm2/arcsec2', 'Jy km/s/arcsec2',
-        'K km/s'), or for HI (lines: [hi21]) its column density ('cm-2') or
-        the surface density of its mass ('Msun/pc2'); that of the flux of
-        a point is this unit times arcsec^2. It is the light as the galaxy
-        emits it, in its rest frame: each observation sees it dimmed by the
-        redshift (see _units.line_factor). Without a unit, the density is
-        in the units of the data of each observation of it (see
-        ObservationSky), as observed.
+    of the kinematics of its component (see Lines). The tracer lines sees
+    them (see tracers.LinesTracer): on a spectral axis, of a component
+    that moves, or in an image, the light of the lines it names. Its
+    options, lines and unit, are those of the components of lines (see
+    LineRole).
 
     Raises
     ------
@@ -129,19 +118,9 @@ class LineLight(Light):
         _units.check_line_unit).
     """
 
-    config_titles = dict(lines='Lines')
-
-    @staticmethod
-    def type() -> str:
-        return 'lines'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Emission lines'
-
-    def dump(self) -> dict[str, Any]:
+    def role_options(self) -> dict[str, Any]:
         lines = self._lines.lines()
-        return dict(type=self.type()) | (
+        return (
             {} if lines is None else dict(lines=line_parser.dump(list(lines)))
         ) | _dump_unit(self._unit)
 
@@ -180,24 +159,9 @@ class ContinuumLight(Light):
     '{band}_ratio' to the first (see Bands). The tracer continuum sees it
     in its band (see tracers.ContinuumTracer), and that of the stars'
     velocities (losvd) sees its velocities, weighted by its light in its
-    band, when its component moves (see tracers.LosvdTracer).
-
-    Parameters
-    ----------
-    bands : str or Band or Sequence of them, optional
-        The bands, or names of bands of the catalogue in use (those of a
-        configuration, see lines_from); every band if None.
-    unit : str or astropy.units.UnitBase, optional
-        The physical unit of the density (that of the first band; the
-        ratios have none): a flux density per solid angle (e.g.
-        'Jy/arcsec2', 'MJy/sr', '1e-20 erg/s/cm2/Angstrom/arcsec2') or a
-        brightness temperature ('K'). It is the light as the galaxy emits
-        it, in its rest frame, at the frequency of each band times 1 + z:
-        each observation sees it dimmed by the redshift (see
-        _units.BandFactors), which its galaxy must give unless the
-        component has a systemic velocity (see tracers). Without a unit,
-        the density is in the units of the data of each observation of it,
-        as observed.
+    band, when its component moves (see tracers.LosvdTracer). Its
+    options, bands and unit, are those of the components of a continuum
+    (see ContinuumRole).
 
     Raises
     ------
@@ -207,19 +171,9 @@ class ContinuumLight(Light):
         _units.check_band_unit).
     """
 
-    config_titles = dict(bands='Bands')
-
-    @staticmethod
-    def type() -> str:
-        return 'continuum'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Continuum'
-
-    def dump(self) -> dict[str, Any]:
+    def role_options(self) -> dict[str, Any]:
         bands = self._bands.bands()
-        return dict(type=self.type()) | (
+        return (
             {} if bands is None else dict(bands=band_parser.dump(list(bands)))
         ) | _dump_unit(self._unit)
 
@@ -262,14 +216,18 @@ def _dump_unit(unit: astropy.units.UnitBase | None) -> dict[str, str]:
     return {} if unit is None else dict(unit=gbkfit.units.format_unit(unit))
 
 
-class Opacity(TypedSerializable, abc.ABC):
+class Opacity(abc.ABC):
     """
     What a component removes from the light behind it: its density, with
     a spectral shape. It needs a line of sight with a depth axis.
     """
 
-    def dump(self) -> dict[str, Any]:
-        return dict(type=self.type())
+    @abc.abstractmethod
+    def role_options(self) -> dict[str, Any]:
+        """
+        Return its options as those of its component (see role_options):
+        e.g. law.
+        """
 
     @abc.abstractmethod
     def dims_others(self) -> bool:
@@ -288,32 +246,15 @@ class DustOpacity(Opacity):
     which dims the light of the voxels behind it and that of its own
     voxels (as a uniform mixture of light and dust). At the wavelength of
     a line or a band, the optical depth is that at V times the ratio of
-    the extinction law there (at the rest wavelength of the line).
-
-    Parameters
-    ----------
-    law : ExtinctionLaw, optional
-        The extinction law; by default, none: the optical depth is the
-        same at every wavelength (grey dust).
+    the extinction law there (at the rest wavelength of the line). Its
+    option, law, is that of the components of dust (see DustRole).
     """
 
-    config_titles = dict(law='Extinction law')
-
-    @staticmethod
-    def type() -> str:
-        return 'dust'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Dust'
-
-    def dump(self) -> dict[str, Any]:
-        return dict(type=self.type()) | (
-            {} if self._law is None
-            else dict(law=extinction_law_parser.dump(self._law)))
+    def role_options(self) -> dict[str, Any]:
+        return {} if self._law is None \
+            else dict(law=extinction_law_parser.dump(self._law))
 
     def __init__(self, law: ExtinctionLaw | None = None):
-        check_options(DustOpacity.__init__, locals())
         self._law = law
 
     def dims_others(self) -> bool:
@@ -324,10 +265,155 @@ class DustOpacity(Opacity):
         return self._law
 
 
-light_parser = TypedParser(Light, [
-    LineLight,
-    ContinuumLight], family='light')
+def role_options(
+        light: Light | None, opacity: Opacity | None
+) -> dict[str, Any]:
+    """
+    Return the options of the roles of a component, its light and its
+    opacity, as its configuration has them (e.g. lines, unit and
+    self_absorption of a component of lines).
+    """
+    return (light.role_options() if light is not None else {}) \
+        | (opacity.role_options() if opacity is not None else {})
 
-# (the line opacity of components registers itself, see _line_opacity)
-opacity_parser = TypedParser(Opacity, [
-    DustOpacity], family='opacity')
+
+class LineRole:
+    """
+    The role of the types of components that emit lines (e.g.
+    line_thick_disk): their density is the light of their emission lines
+    (see LineLight), which images see still or moving, and a spectral axis
+    at the velocities of their kinematics, which they then need.
+
+    Parameters
+    ----------
+    lines : str or Line or Sequence of them, optional
+        The lines, or names of lines of the catalogue in use (that of
+        GBKFIT, or of a configuration, see lines_from; the flux of each
+        after the first, relative to the first, is a parameter
+        '{name}_ratio'); by default one line at the velocity of the
+        spectral axis, whatever the line is.
+    unit : str or astropy.units.UnitBase, optional
+        The physical unit of the density (that of the first line; the
+        ratios have none): the light of the line integrated over it, per
+        solid angle (e.g. '1e-17 erg/s/cm2/arcsec2', 'Jy km/s/arcsec2',
+        'K km/s'), or for HI (lines: [hi21]) its column density ('cm-2') or
+        the surface density of its mass ('Msun/pc2'); that of the flux of
+        a point is this unit times arcsec^2. It is the light as the galaxy
+        emits it, in its rest frame: each observation sees it dimmed by the
+        redshift (see _units.line_factor). Without a unit, the density is
+        in the units of the data of each observation of it (see
+        ObservationSky), as observed.
+    """
+
+    config_titles = dict(lines='Lines', unit='Unit')
+    light_parts = ('lines',)
+    role_name = 'line'
+    role_title = 'Lines'
+
+    @staticmethod
+    def make_light(
+            lines: str | Line | Sequence[str | Line] | None,
+            unit: str | astropy.units.UnitBase | None
+    ) -> LineLight:
+        """Return the light of its options (see LineLight)."""
+        return LineLight(lines, unit)
+
+
+class SelfAbsorbingRole(LineRole):
+    """
+    The role of the types of components that emit lines and can absorb
+    them (line_thick_disk, line_cone, line_spheroid): as LineRole, with
+    the opacity of their own lines, which a spectral axis sees: of a
+    component that moves.
+
+    Parameters
+    ----------
+    self_absorption : LineOpacity, optional
+        The opacity of its own lines (self-absorption, e.g. of HI), of a
+        coefficient 1/S of each line (see LineOpacity); none by default:
+        its lines are optically thin.
+    """
+
+    config_titles = dict(self_absorption='Self-absorption')
+    opacity_parts = ('self_absorption',)
+
+    @staticmethod
+    def check_absorption(absorbs: bool, moves: bool) -> None:
+        """
+        Raise ValueError if a component absorbs its lines (absorbs) but
+        does not move: only a spectral axis sees its self-absorption,
+        which sees its lines at its velocities.
+        """
+        if absorbs and not moves:
+            raise ValueError(
+                "self-absorption is seen on a spectral axis, which sees its "
+                "lines at its velocities: give it kinematics (vptraits and "
+                "dptraits)")
+
+
+class ContinuumRole:
+    """
+    The role of the types of components that emit a continuum (e.g.
+    continuum_thick_disk): their density is their light in bands (e.g.
+    starlight, or the thermal emission of dust), seen by images, and by
+    the velocities of stars (losvd) when they move (see ContinuumLight).
+
+    Parameters
+    ----------
+    bands : str or Band or Sequence of them, optional
+        The bands, or names of bands of the catalogue in use (those of a
+        configuration, see lines_from); every band if None.
+    unit : str or astropy.units.UnitBase, optional
+        The physical unit of the density (that of the first band; the
+        ratios have none): a flux density per solid angle (e.g.
+        'Jy/arcsec2', 'MJy/sr', '1e-20 erg/s/cm2/Angstrom/arcsec2') or a
+        brightness temperature ('K'). It is the light as the galaxy emits
+        it, in its rest frame, at the frequency of each band times 1 + z:
+        each observation sees it dimmed by the redshift (see
+        _units.BandFactors), which its galaxy must give unless the
+        component has a systemic velocity (see tracers). Without a unit,
+        the density is in the units of the data of each observation of it,
+        as observed.
+    """
+
+    config_titles = dict(bands='Bands', unit='Unit')
+    role_name = 'continuum'
+    role_title = 'Continuum'
+    # (still, in images, unless given kinematics)
+    config_start = dict(vptraits=None, dptraits=None, kinematics=None)
+    light_parts = ('bands',)
+
+    @staticmethod
+    def make_light(
+            bands: str | Band | Sequence[str | Band] | None,
+            unit: str | astropy.units.UnitBase | None
+    ) -> ContinuumLight:
+        """Return the light of its options (see ContinuumLight)."""
+        return ContinuumLight(bands, unit)
+
+
+class DustRole:
+    """
+    The role of the types of components of dust (e.g. dust_thick_disk):
+    their density is the optical depth at V of dust, which dims the light
+    of every component behind it and within it (see DustOpacity). They
+    emit no light (the thermal emission of dust is a component of a
+    continuum) and do not move.
+
+    Parameters
+    ----------
+    law : ExtinctionLaw, optional
+        The extinction law; by default, none: the optical depth is the
+        same at every wavelength (grey dust).
+    """
+
+    config_titles = dict(law='Extinction law')
+    role_name = 'dust'
+    role_title = 'Dust'
+    config_start = dict(vptraits=None, dptraits=None)
+    opacity_parts = ('law',)
+
+    @staticmethod
+    def make_opacity(law: ExtinctionLaw | None) -> DustOpacity:
+        """Return the opacity of its options (see DustOpacity)."""
+        return DustOpacity(law)

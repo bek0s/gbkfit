@@ -24,9 +24,8 @@ from gbkfit.observation import (
 def disk(name='disk', **options):
     """A thin disk that emits in a band."""
     return dict(
-        type='thin_disk', name=name, loose=False, tilted=False,
-        rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
-        light=dict(type='continuum')) | options
+        type='continuum_thin_disk', name=name, loose=False, tilted=False,
+        rnodes=[0, 1, 2], rptraits=dict(type='exponential')) | options
 
 
 def galaxy(name, redshift=None, components=None):
@@ -186,7 +185,7 @@ def test_galaxies_behind_a_lens_whose_light_is_not_seen_are_refused():
     with pytest.raises(ValueError, match="sees none of the light of"):
         ObservationGroup(
             [galaxy('deflector', 0.3), galaxy('arc', 2.0, components=[disk(
-                light=dict(type='lines'),
+                type='line_thin_disk',
                 vptraits=dict(type='arctan', direction='tan'),
                 dptraits=dict(type='uniform'))])],
             [image(name='hst')], [lens()])
@@ -236,10 +235,9 @@ def test_a_lens_of_a_configuration_without_redshift_is_refused_at_its_path():
 # The galaxy whose mass is a lens: a gas disk that its mass moves (which
 # places its mass on the sky), an NFW halo, and a cosmological distance
 GAS = dict(
-    type='thin_disk', name='gas', loose=False, tilted=False,
+    type='line_thin_disk', name='gas', loose=False, tilted=False,
     rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
-    vptraits=dict(type='mass'), dptraits=dict(type='uniform'),
-    light=dict(type='lines'))
+    vptraits=dict(type='mass'), dptraits=dict(type='uniform'))
 
 HALO = dict(type='halo', name='halo', profile=dict(type='nfw'))
 
@@ -344,7 +342,7 @@ def test_two_lenses_of_the_mass_of_one_galaxy_are_refused():
         velocities=[100, 120])]), "do not say where their mass is"),
     (dict(mass=[dict(type='disk', name='thin', surface=dict(
         type='exponential'), vertical=dict(type='thin'))],
-        components=[GAS | dict(type='thin_disk')]), None)])
+        components=[GAS]), None)])
 def test_what_the_galaxy_of_a_mass_lens_must_give(options, message):
     galaxy = deflector(**options)
     if message is None:
@@ -376,8 +374,8 @@ def test_a_mass_in_its_plane_has_a_plane_of_its_own():
     # mass_incl), whatever the components that its mass follows (a
     # sphere here)
     spheroid = dict(
-        type='spheroid', name='stars', profile=dict(type='sersic'),
-        rmax=5, light=dict(type='continuum'))
+        type='continuum_spheroid', name='stars', profile=dict(type='sersic'),
+        rmax=5)
     traced = dict(type='traced_spheroid', name='stars', component='stars')
     galaxy = deflector(components=[spheroid], mass=[traced, dict(
         type='disk', name='disk', surface=dict(type='exponential'),
@@ -403,11 +401,10 @@ def test_rings_that_are_not_ellipses_place_no_mass_and_describe_says_so():
     # as gbkfit.describe says at the piece; a disk that the mass only
     # moves is not refused (its rings place no mass)
     bowl = dict(
-        type='thick_disk', name='gas', loose=False, tilted=False,
+        type='continuum_thick_disk', name='gas', loose=False, tilted=False,
         rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
         rhtraits=dict(type='sech2', zmax=1),
-        zptraits=dict(type='nw_harmonic', order=2, zmax=1),
-        light=dict(type='continuum'))
+        zptraits=dict(type='nw_harmonic', order=2, zmax=1))
     config = lensed_config()
     config['galaxies'][0] |= dict(
         components=[bowl], distance=dict(type='cosmological'),
@@ -420,6 +417,6 @@ def test_rings_that_are_not_ellipses_place_no_mass_and_describe_says_so():
     assert error.path[:4] == ['lenses', 0, 'pieces', 0]
     assert "not ellipses on the sky" in error.message
     moved = bowl | dict(
-        vptraits=dict(type='mass'), dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        type='line_thick_disk', vptraits=dict(type='mass'),
+        dptraits=dict(type='uniform'))
     mass_group(deflector(components=[moved]))

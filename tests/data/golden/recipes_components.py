@@ -18,12 +18,10 @@ _ROTATION = dict(
 _THICK = dict(
     rptraits=dict(type='exponential'), rhtraits=dict(type='sech2', zmax=4))
 
-_LINES = dict(type='lines')
-
 # Halpha and [NII] 6583
-_HALPHA_NII = dict(type='lines', lines=[
+_HALPHA_NII = [
     dict(name='ha', rest='6562.8 Angstrom'),
-    dict(name='nii', rest='6583.45 Angstrom')])
+    dict(name='nii', rest='6583.45 Angstrom')]
 
 _PSF = dict(type='gauss', sigma=0.6)
 _LSF = dict(type='gauss', sigma='20 km/s')
@@ -35,9 +33,9 @@ def _disk(**options: Any) -> dict[str, Any]:
     options.
     """
     return dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 9)),
-        rptraits=dict(type='exponential'),
-        **_ROTATION, light=_LINES) | options
+        type='line_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(0, 9)), rptraits=dict(type='exponential'),
+        **_ROTATION) | options
 
 
 def _cube(
@@ -110,25 +108,25 @@ _DISK_TRIAL = dict(
     vpt_vt=_free(140, 50, 300), dpt_a=_free(30, 5, 80))
 
 
-# --- A1: a thick disk of line opacity and dust, through radiative transfer --
+# --- A1: a thick disk of self-absorbed lines and dust, through transfer ------
 
-def _thick_disk(name: str, **roles: Any) -> dict[str, Any]:
+def _thick_disk(type_: str, name: str, **options: Any) -> dict[str, Any]:
     """
-    A thick disk of rings to 8 arcsec of its own geometry, of the given
-    roles, unmoving.
+    An unmoving thick disk of the given type, of rings to 8 arcsec of its
+    own geometry, with the given options (of its role).
     """
     return dict(
-        type='thick_disk', name=name, loose=False, tilted=False,
-        rnodes=list(range(0, 9)), **_THICK) | roles
+        type=type_, name=name, loose=False, tilted=False,
+        rnodes=list(range(0, 9)), **_THICK) | options
 
 
-_GAS = _disk(type='thick_disk', name='gas', **_THICK)
-_DUST = _thick_disk('dust', opacity=dict(type='dust'))
+_GAS = _disk(type='line_thick_disk', name='gas', **_THICK)
+_DUST = _thick_disk('dust_thick_disk', 'dust')
 
-# The gas, of lines that absorb themselves (line opacity, of a uniform
-# coefficient: an optical depth of about 1 at the peak of the cube)
+# The gas, of lines that absorb themselves (of a uniform coefficient: an
+# optical depth of about 1 at the peak of the cube)
 _SELF_ABSORBED_GAS = _GAS | dict(
-    opacity=dict(type='line', coefficients=dict(type='uniform')))
+    self_absorption=dict(coefficients=dict(type='uniform')))
 
 _DUST_TRUTH = dict(
     xpos=0.27, ypos=-0.38, posa=40, incl=55, rpt_a=0.4, rpt_s=3, rht_s=0.4)
@@ -160,7 +158,7 @@ _MCDISK_CUBE = dict(
     per_dtype="its clouds are drawn anew in each floating type",
     galaxies=[dict(components=[
         _disk(
-            type='thick_disk', clouds=dict(cflux=1e-4, seed=7),
+            type='line_thick_disk', clouds=dict(cflux=1e-4, seed=7),
             **_THICK)])],
     observations=[
         _cube([24, 24, 40], [0.8, 0.8, 15])],
@@ -254,11 +252,11 @@ _BLOBS_MAPS_SELECTION = dict(
 # --- A5: a disk and an outflow cone, in two lines ----------------------------
 
 _CONE = dict(
-    type='cone', name='cone', rnodes=[0, 2, 4],
+    type='line_cone', name='cone', rnodes=[0, 2, 4],
     rptraits=dict(type='uniform'), rhtraits=dict(type='gauss', zmax=1),
     vptraits=dict(type='uniform', direction='out'),
     dptraits=dict(type='uniform'),
-    light=_HALPHA_NII)
+    lines=_HALPHA_NII)
 
 _CONE_TRUTH = dict(
     xpos=0.27, ypos=-0.38, posa=40, incl=55, vsys=10, wall=30, rpt_a=0.3,
@@ -270,7 +268,7 @@ _DISK_CONE_LINES = dict(
         "(a ratio each), in a cube of a spectral axis of velocities of "
         "Halpha, with a solved flux scale for each spectrum.",
     galaxies=[dict(components=[
-        _disk(name='disk', light=_HALPHA_NII), _CONE])],
+        _disk(lines=_HALPHA_NII, name='disk'), _CONE])],
     observations=[_cube(
         [24, 24, 40], [0.6, 0.6, 50],
         spectral=dict(rval=450, rest='6562.8 Angstrom')) | dict(
@@ -310,16 +308,14 @@ def _write_particles(folder: pathlib.Path) -> None:
         **{key: value.astype(np.float32) for key, value in columns.items()})
 
 
-_BAND = dict(type='continuum')
-
 _POINTS_PARTICLES_BAND = dict(
     name='points_particles_band',
     doc="An image of a point (a nucleus) and of the particles of a table "
         "(the stars of a disk), which emit in a band.",
     galaxies=[dict(components=[
-        dict(type='point', name='nucleus', light=_BAND),
-        dict(type='particles', name='stars', file='particles.npz',
-             light=_BAND)])],
+        dict(type='continuum_point', name='nucleus'),
+        dict(type='continuum_particles', name='stars',
+             file='particles.npz')])],
     observations=[_image([32, 32], [0.5, 0.5])],
     truth=dict(
         nucleus_xpos=0.27, nucleus_ypos=-0.38, nucleus_flux=2,
@@ -346,10 +342,10 @@ _DUST_EXTINCTION_BAND = dict(
         "in uJy/arcsec2, dimmed by a thick disk of dust of the extinction "
         "law of Cardelli et al.",
     galaxies=[dict(redshift=0.25, components=[
-        _thick_disk('stars', light=dict(
-            type='continuum', bands=['sdss_r'], unit='MJy/sr')),
-        _thick_disk('dust', opacity=dict(
-            type='dust', law=dict(type='ccm')))])],
+        _thick_disk(
+            'continuum_thick_disk', 'stars', bands=['sdss_r'],
+            unit='MJy/sr'),
+        _thick_disk('dust_thick_disk', 'dust', law=dict(type='ccm'))])],
     observations=[_image(
         [32, 32], [0.5, 0.5], tracer=dict(type='continuum', band='sdss_r'))],
     sections=dict(bands=dict(sdss_r='6166 Angstrom')),
@@ -381,9 +377,8 @@ def _write_image(folder: pathlib.Path) -> None:
     from gbkfit.observation import ObservationGroup, observation_parser
     from gbkfit.io import write_data
     galaxy = dict(components=[dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 9)),
-        rptraits=dict(type='exponential'),
-        light=dict(type='continuum'))])
+        type='continuum_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(0, 9)), rptraits=dict(type='exponential'))])
     observation = dict(
         type='pixel_brightness',
         size=[40, 40], step=0.4, rval=_SKY)

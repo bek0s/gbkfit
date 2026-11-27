@@ -1,11 +1,11 @@
 # clumpy_disk_highz: The first science: a thick, turbulent disk with three clumps of a galaxy at z = 1.5 that emits Halpha and [NII] 6583, in the cube of an IFU whose spectral axis is in optical velocities of Halpha at rest, float32 (the default).
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - redshift: 1.5
   components:
-  - type: thick_disk
+  - type: line_thick_disk
     loose: false
     tilted: false
     rnodes: [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6]
@@ -17,9 +17,7 @@ galaxies:
     - {type: sech2, zmax: 4}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light:
-      type: lines
-      lines: [halpha, nii6583]
+    lines: [halpha, nii6583]
 observations:
 - type: pixel_spectra
   smooth_weights: false

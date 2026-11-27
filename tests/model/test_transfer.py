@@ -32,12 +32,11 @@ def disk(kind='smooth', thick=True):
         density.update(rhtraits=dict(type='sech2', zmax=8))
     clouds = dict(clouds=dict(cflux=1e-3)) if kind == 'clouds' else {}
     return dict(
-        type='thick_disk' if thick else 'thin_disk',
+        type='line_thick_disk' if thick else 'line_thin_disk',
         loose=False, tilted=False, rnodes=dict(max=10, sep=1),
         **density,
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines')) | clouds
+        dptraits=dict(type='uniform')) | clouds
 
 
 def native_grid(size):
@@ -126,8 +125,7 @@ def test_a_thin_disk_is_a_layer_where_its_plane_crosses(driver):
 def test_a_point_is_a_layer_at_its_depth(driver):
     params = dict(xpos=0.25, ypos=0.5, depth=2, flux=3, vsys=50, disp=-10)
     point = dict(
-        type='point', light=dict(type='lines'),
-        kinematics=dict(type='gauss'), depth=True)
+        type='line_point', kinematics=dict(type='gauss'), depth=True)
     grid = native_grid((6, 6, 8))
     (j, v, s, position), _ = evaluate_fields(driver, point, params, grid)
     on = j != 0
@@ -140,36 +138,33 @@ def test_a_point_is_a_layer_at_its_depth(driver):
 
 # A galaxy of gas, stars and dust, seen through a grid and through
 # radiative transfer
-LINES = dict(type='lines')
 KINEMATICS = dict(
     vptraits=dict(type='arctan', direction='tan'), dptraits=dict(type='uniform'))
 THICK = dict(
     rptraits=dict(type='exponential'), rhtraits=dict(type='sech2', zmax=8))
 THIN = dict(rptraits=dict(type='exponential'))
 GAS = dict(
-    type='thick_disk', name='gas', loose=False, tilted=False,
-    rnodes=dict(max=10, sep=1), **THICK, **KINEMATICS,
-    light=LINES)
+    type='line_thick_disk', name='gas', loose=False, tilted=False,
+    rnodes=dict(max=10, sep=1), **THICK, **KINEMATICS)
 THIN_GAS = {key: value for key, value in GAS.items() if key != 'rhtraits'} \
-    | dict(type='thin_disk', **THIN)
+    | dict(type='line_thin_disk', **THIN)
 DUST = dict(
-    type='thick_disk', name='dust', loose=False, tilted=False,
-    rnodes=dict(max=10, sep=1), **THICK, opacity=dict(type='dust'))
+    type='dust_thick_disk', name='dust', loose=False, tilted=False,
+    rnodes=dict(max=10, sep=1), **THICK)
 NUCLEUS = dict(
-    type='point', name='nucleus', light=LINES, kinematics=dict(type='gauss'),
+    type='line_point', name='nucleus', kinematics=dict(type='gauss'),
     depth=True)
 OUTFLOW = dict(
-    type='cone', name='outflow', rnodes=[0, 1, 3, 6],
+    type='line_cone', name='outflow', rnodes=[0, 1, 3, 6],
     rptraits=dict(type='uniform'), rhtraits=dict(type='gauss', zmax=1),
     vptraits=dict(type='uniform', direction='out'),
-    dptraits=dict(type='uniform'),
-    light=LINES)
+    dptraits=dict(type='uniform'))
 
 # A cone and a spheroid of gas, which can absorb their own lines too, and
 # their parameters
 GAS_CONE = OUTFLOW | dict(name='gas')
 GAS_SPHEROID = dict(
-    type='spheroid', name='gas', rmax=8, light=LINES,
+    type='line_spheroid', name='gas', rmax=8,
     profile=dict(type='sersic'), shape=dict(type='flattened'),
     vptraits=dict(type='uniform', direction='tan'),
     dptraits=dict(type='uniform'))
@@ -255,10 +250,9 @@ def test_transfer_dims_each_line_by_its_law(
         driver, evaluate_cases, force_evaluation):
     # Two laws and two lines: a cube of opacity for each law, and the
     # light of each line dimmed by its ratios
-    gas = GAS | dict(light=dict(type='lines', lines=['halpha', 'nii6583']))
-    dusts = [
-        DUST | dict(name=f'dust{i}', opacity=dict(type='dust', law=law))
-        for i, law in enumerate(LAWS)]
+    gas = GAS | dict(lines=['halpha', 'nii6583'])
+    dusts = [DUST | dict(name=f'dust{i}', law=law)
+             for i, law in enumerate(LAWS)]
     properties = PROPERTIES | dict(gas_nii6583_ratio=0.5) | {
         f'dust{i}_{key.removeprefix("dust_")}': value
         for i in range(2) for key, value in PROPERTIES.items()
@@ -274,7 +268,7 @@ def test_transfer_dims_each_line_by_its_law(
 
 def test_transfer_gives_what_a_depth_axis_gives_for_an_image(
         driver, evaluate_cases, force_evaluation):
-    stars = GAS | dict(name='stars', light=dict(type='continuum'))
+    stars = GAS | dict(type='continuum_thick_disk', name='stars')
     del stars['vptraits'], stars['dptraits']
     properties = PROPERTIES | dict(
         stars_xpos=0.5, stars_ypos=-1, stars_posa=30, stars_incl=60,
@@ -289,7 +283,7 @@ def test_transfer_keeps_the_moments_of_monte_carlo_clouds(
         driver, evaluate_cases, force_evaluation):
     # The clouds of a voxel become one line of their flux, mean velocity
     # and width: the moments of each spaxel are kept
-    gas = GAS | dict(type='thick_disk', clouds=dict(cflux=1e-3))
+    gas = GAS | dict(clouds=dict(cflux=1e-3))
     grid, transfer = cubes_of(
         evaluate_cases, force_evaluation, driver, [gas, DUST], PROPERTIES,
         observation=dict(
@@ -312,8 +306,11 @@ def test_transfer_keeps_the_moments_of_monte_carlo_clouds(
 
 
 def line_opacity(gas, coefficients):
-    """A component with line opacity of the given coefficient traits."""
-    return gas | dict(opacity=dict(type='line', coefficients=coefficients))
+    """
+    A component that absorbs its lines (self_absorption), of the given
+    coefficient traits.
+    """
+    return gas | dict(self_absorption=dict(coefficients=coefficients))
 
 
 def transfer_cube(evaluate_cases, driver, components, properties):
@@ -422,12 +419,11 @@ def test_lines_absorb_only_at_their_velocities(
 
 def test_named_lines_take_a_coefficient_each(driver, evaluate_cases):
     from gbkfit.model import galaxy_parser
-    emission = dict(type='lines', lines=['halpha', 'nii6583'])
     coefficients = dict(
         halpha=dict(type='uniform'),
         nii6583=[dict(type='uniform'), dict(type='exponential')])
     galaxy = galaxy_parser.load(dict(components=[line_opacity(
-        GAS | dict(light=emission), coefficients)]))
+        GAS | dict(lines=['halpha', 'nii6583']), coefficients)]))
     assert {'gas_op_halpha_a', 'gas_op_nii6583_a', 'gas_op2_nii6583_a',
             'gas_op2_nii6583_s'} <= set(galaxy.pdescs())
     dumped = galaxy_parser.dump(galaxy)
@@ -447,26 +443,27 @@ def test_a_uniform_coefficient_is_not_discouraged(caplog):
     (line_opacity(GAS, dict(halpha=dict(type='uniform'))),
      "one line without a name"),
     (line_opacity(
-        GAS | dict(light=dict(type='lines', lines=['halpha', 'nii6583'])),
+        GAS | dict(lines=['halpha', 'nii6583']),
         dict(halpha=dict(type='uniform'))),
      "needs the coefficients of every line"),
     (line_opacity(THIN_GAS, dict(type='uniform')),
-     r"options of a thick disk \(type: thick_disk\), which a thin disk "
-     r"does not take: 'opacity'"),
+     r"options of a thick disk \(e\.g\. type: line_thick_disk\), which a "
+     r"thin disk does not take: 'self_absorption'"),
+    # (a continuum has no lines to absorb)
     (line_opacity(
-        GAS | dict(light=dict(type='continuum')), dict(type='uniform')),
-     "needs emission lines"),
+        GAS | dict(type='continuum_thick_disk'), dict(type='uniform')),
+     "unknown options: 'self_absorption'"),
     (line_opacity(
-        GAS_CONE | dict(light=dict(type='continuum')), dict(type='uniform')),
-     "needs emission lines"),
+        GAS_CONE | dict(type='continuum_cone'), dict(type='uniform')),
+     "unknown options: 'self_absorption'"),
     (line_opacity(
-        GAS_SPHEROID | dict(light=dict(type='continuum')),
+        GAS_SPHEROID | dict(type='continuum_spheroid'),
         dict(type='uniform')),
-     "needs emission lines"),
+     "unknown options: 'self_absorption'"),
     (line_opacity(
-        dict(type='jeans_spheroid', name='gas', rmax=8, light=LINES,
+        dict(type='line_jeans_spheroid', name='gas', rmax=8,
              profile=dict(type='sersic')), dict(type='uniform')),
-     "'opacity'")])
+     "unknown options: 'self_absorption'")])
 def test_line_opacity_errors(driver, component, message):
     from modelutils import group_plan
     case = dict(
@@ -574,10 +571,10 @@ def test_the_dust_of_a_galaxy_dims_the_galaxies_behind_it(
     # in front of the stars, the dust dims them at the wavelength of the
     # band in its own rest frame; behind them, not at all
     stars = dict(
-        THIN_GAS, name='stars', light=dict(type='continuum'), vptraits=None,
+        THIN_GAS, type='continuum_thin_disk', name='stars', vptraits=None,
         dptraits=None)
-    dust = DUST | dict(opacity=dict(type='dust', law=dict(
-        type='table', wavelengths=[0.2, 1.0], ratios=[3.0, 1.0])))
+    dust = DUST | dict(law=dict(
+        type='table', wavelengths=[0.2, 1.0], ratios=[3.0, 1.0]))
     galaxies = [
         dict(name='back', components=[stars], redshift=1.0),
         dict(name='front', components=[dust], redshift=0.5)]
@@ -920,7 +917,7 @@ def evaluate_galaxies(driver, planned, properties):
 
 
 # Galaxies of stars whose light is in a band, and of dust, face-on
-STARS = dict(THIN_GAS, name='stars', light=dict(type='continuum')) | dict(
+STARS = dict(THIN_GAS, type='continuum_thin_disk', name='stars') | dict(
     vptraits=None, dptraits=None)
 FACE_ON = dict(
     stars_xpos=0, stars_ypos=0, stars_posa=0, stars_incl=0, stars_rpt_a=1,
@@ -930,7 +927,7 @@ FACE_ON = dict(
 
 def dust_of(law):
     """The configuration of dust of an extinction law (grey if None)."""
-    return DUST | dict(opacity=dict(type='dust', law=law))
+    return DUST | dict(law=law)
 
 
 @pytest.mark.parametrize('law', [
@@ -982,7 +979,7 @@ def test_the_transmission_of_a_cube_is_at_each_channel(driver):
         (24, 24, 31), step=(1, 1, 10), spectral_axis=2,
         rest=f'{rest} um', medium='vacuum', convention='optical')
     law = dict(type='table', wavelengths=[0.6560, 0.6570], ratios=[3.0, 0.5])
-    gas = GAS | dict(light=dict(type='lines', lines=['halpha']))
+    gas = GAS | dict(lines=['halpha'])
     properties = galaxy_properties('front', PROPERTIES | FACE_ON)
 
     def transmission(dust_law):

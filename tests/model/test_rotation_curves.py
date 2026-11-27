@@ -57,10 +57,9 @@ def thin_disk(trait, rnodes, **options):
     is the given one.
     """
     return dict(
-        type='thin_disk', rnodes=rnodes, **options,
+        type='line_thin_disk', rnodes=rnodes, **options,
         rptraits=dict(type='exponential'),
-        vptraits=trait, dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        vptraits=trait, dptraits=dict(type='uniform'))
 
 
 @pytest.mark.parametrize('trait', list(CURVES))

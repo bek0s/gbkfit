@@ -1,34 +1,30 @@
 # disk_cone_lines: A disk and an outflow cone, each emitting Halpha and [NII] 6583 (a ratio each), in a cube of a spectral axis of velocities of Halpha, with a solved flux scale for each spectrum.
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - components:
-  - type: thin_disk
+  - type: line_thin_disk
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8]
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light:
-      type: lines
-      lines:
-      - {name: ha, rest: 6562.8 Angstrom}
-      - {name: nii, rest: 6583.45 Angstrom}
+    lines:
+    - {name: ha, rest: 6562.8 Angstrom}
+    - {name: nii, rest: 6583.45 Angstrom}
     name: disk
-  - type: cone
+  - type: line_cone
     name: cone
     rnodes: [0, 2, 4]
     rptraits: {type: uniform}
     rhtraits: {type: gauss, zmax: 1}
     vptraits: {type: uniform, direction: out}
     dptraits: {type: uniform}
-    light:
-      type: lines
-      lines:
-      - {name: ha, rest: 6562.8 Angstrom}
-      - {name: nii, rest: 6583.45 Angstrom}
+    lines:
+    - {name: ha, rest: 6562.8 Angstrom}
+    - {name: nii, rest: 6583.45 Angstrom}
 observations:
 - type: pixel_spectra
   name: cube

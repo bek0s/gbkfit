@@ -1,16 +1,11 @@
 # points_particles_band: An image of a point (a nucleus) and of the particles of a table (the stars of a disk), which emit in a band.
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - components:
-  - type: point
-    name: nucleus
-    light: {type: continuum}
-  - type: particles
-    name: stars
-    file: particles.npz
-    light: {type: continuum}
+  - {type: continuum_point, name: nucleus}
+  - {type: continuum_particles, name: stars, file: particles.npz}
 observations:
 - type: pixel_brightness
   median_size: null

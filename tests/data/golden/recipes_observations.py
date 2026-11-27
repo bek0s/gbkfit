@@ -18,11 +18,10 @@ _C_KMS = 299792.458
 def _thin_disk(**options: Any) -> dict[str, Any]:
     """A thin disk of rings, emitting lines, with the given options."""
     return dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 13)),
-        rptraits=dict(type='exponential'),
+        type='line_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(0, 13)), rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines')) | options
+        dptraits=dict(type='uniform')) | options
 
 
 def _named(prefix: str, properties: dict[str, Any]) -> dict[str, Any]:
@@ -75,7 +74,7 @@ _MOMENTS = _sky(
 # A flattened Sersic spheroid of stars, of Jeans kinematics, whose mass
 # (with that of an NFW halo) holds it up
 _STARS = dict(
-    type='jeans_spheroid', name='stars', rmax=8, light=dict(type='continuum'),
+    type='continuum_jeans_spheroid', name='stars', rmax=8,
     profile=dict(type='sersic'), shape=dict(type='flattened'),
     alignment='cylindrical')
 
@@ -99,14 +98,13 @@ _STARS_TRIAL = _STARS_TRUTH | dict(
 def _mge_stars(kind: str, **options: Any) -> list[dict[str, Any]]:
     """
     A galaxy of a spheroid of stars of two Gaussians of light, of the
-    given kind (jeans_spheroid or orbit_spheroid) and options, in the
-    gravity of its light and a black hole.
+    given kind (continuum_jeans_spheroid or continuum_orbit_spheroid) and
+    options, in the gravity of its light and a black hole.
     """
     return [dict(
         components=[dict(
             type=kind, name='stars', rmax=20,
-            light=dict(type='continuum'), profile=dict(type='mge', ngauss=2),
-            **options)],
+            profile=dict(type='mge', ngauss=2), **options)],
         mass=[dict(type='traced_spheroid', name='lum', component='stars'),
               dict(type='point', name='bh')],
         distance=dict(type='parameter'))]
@@ -141,10 +139,9 @@ _GRISM = dict(
 def _band_disk() -> dict[str, Any]:
     """A small thin disk emitting in a band (no kinematics), for images."""
     return dict(
-        type='thin_disk', loose=False, tilted=False,
+        type='continuum_thin_disk', loose=False, tilted=False,
         rnodes=[round(0.1 * i, 1) for i in range(13)],
-        rptraits=dict(type='exponential'),
-        light=dict(type='continuum'))
+        rptraits=dict(type='exponential'))
 
 
 # --- Files written by prepare --------------------------------------------
@@ -282,7 +279,7 @@ _LENS_TRIAL = _LENS_TRUTH | dict(
 # axis of wavelengths reads; Halpha at 1.5 c, [NII] 2360 km/s beyond it,
 # widths stretched by 1 + z), in float32 (the default)
 _CLUMPY_DISK = dict(
-    type='thick_disk', loose=False, tilted=False,
+    type='line_thick_disk', loose=False, tilted=False,
     rnodes=[0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6],
     rptraits=[
         dict(type='exponential'),
@@ -290,7 +287,7 @@ _CLUMPY_DISK = dict(
     rhtraits=[dict(type='sech2', zmax=4)] * 2,
     vptraits=dict(type='arctan', direction='tan'),
     dptraits=dict(type='uniform'),
-    light=dict(type='lines', lines=['halpha', 'nii6583']))
+    lines=['halpha', 'nii6583'])
 
 _CLUMPY_TRUTH = dict(
     xpos=0.03, ypos=-0.04, posa=40, incl=55, vsys=10, rpt_a=1, rpt_s=0.4,
@@ -342,7 +339,7 @@ CASES: list[dict[str, Any]] = [
             "velocities) of a galaxy at z = 0.03 that emits Halpha and "
             "[NII] 6583.",
         galaxies=[dict(redshift=0.03, components=[_thin_disk(
-            light=dict(type='lines', lines=['halpha', 'nii6583']))])],
+            lines=['halpha', 'nii6583'])])],
         observations=[_sky(
             dict(
                 type='pixel_spectra', size=[20, 20], step=[0.5, 0.5],
@@ -471,8 +468,10 @@ CASES: list[dict[str, Any]] = [
             "fitted to them: the weights of their orbits solved, of a prior "
             "whose width the AICp chooses. The data are of its rotating "
             "Jeans kinematics in the gravity of its light and a black hole.",
-        galaxies=_mge_stars('orbit_spheroid', norbits=200, turns=20),
-        mock_galaxies=_mge_stars('jeans_spheroid', alignment='cylindrical'),
+        galaxies=_mge_stars(
+            'continuum_orbit_spheroid', norbits=200, turns=20),
+        mock_galaxies=_mge_stars(
+            'continuum_jeans_spheroid', alignment='cylindrical'),
         per_driver=(
             "orbits are chaotic: each driver integrates them in its own "
             "rounding, so that their libraries differ as much as the noise "

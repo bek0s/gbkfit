@@ -28,13 +28,12 @@ KPC_PER_ARCSEC = 1e4 * np.pi / 648000
 # arcsec: its cut at zmax is 1e-22 of it), its rotation of arctan traits,
 # in the equilibrium of its rotation
 DISK = dict(
-    type='thick_disk', loose=False, tilted=False,
+    type='line_thick_disk', loose=False, tilted=False,
     rnodes=list(range(0, 21, 2)), rstep=0.5,
     rptraits=dict(type='exponential'),
     rhtraits=dict(type='gauss', zmax=10),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'), equilibrium=dict(gravity='rotation'),
-    light=dict(type='lines'))
+    dptraits=dict(type='uniform'), equilibrium=dict(gravity='rotation'))
 
 PROPERTIES = dict(
     xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4, rht_s=1,
@@ -311,13 +310,13 @@ def test_galaxy_equilibrium_needs_vertical_forces(tmp_path):
     (balanced_by(DISK, 'thin'), "'thin'"),
     (balanced_by(DISK, 'rotation', direction='rad'), "'rad'"),
     ({key: value for key, value in DISK.items() if key != 'rhtraits'}
-     | dict(type='thin_disk'), "unknown options: 'equilibrium'"),
+     | dict(type='line_thin_disk'), "unknown options: 'equilibrium'"),
     (DISK | dict(vptraits=dict(type='arctan', direction='rad')),
      "it has none"),
     ({key: value for key, value in DISK.items() if key != 'dptraits'}
      | dict(dhtraits=dict(type='one')), "takes none"),
     ({key: value for key, value in DISK.items()
-      if key not in ('loose', 'tilted')} | dict(type='cone'),
+      if key not in ('loose', 'tilted')} | dict(type='line_cone'),
      "equilibrium")])
 def test_equilibrium_is_checked(disk, message):
     with pytest.raises((ConfigError, ValueError), match=message):
@@ -327,11 +326,12 @@ def test_equilibrium_is_checked(disk, message):
 # A thin disk that rotates in its mass, of the jeans pressure in the sheet
 # of the mass disk that follows it (its thickness not drawn)
 THIN = dict(
-    type='thin_disk', name='gas', rnodes=list(range(0, 21, 2)), rstep=0.5,
+    type='line_thin_disk', name='gas', rnodes=list(range(0, 21, 2)),
+    rstep=0.5,
     rptraits=dict(type='exponential'),
     rhtraits=dict(type='equilibrium', gravity='sheet'),
     vptraits=dict(type='mass'), dptraits=dict(type='nw_uniform'),
-    pressure_support=dict(type='jeans'), light=dict(type='lines'))
+    pressure_support=dict(type='jeans'))
 THIN_MASS = [
     dict(type='traced_disk', name='gas', component='gas',
          vertical=dict(type='thin')),
@@ -493,7 +493,7 @@ def test_the_mass_in_the_layer_of_a_thick_disk_takes_its_sheet():
      "equilibrium 'rotation' of the component"),
     ({key: value for key, value in DISK.items()
       if key not in ('loose', 'tilted', 'dptraits')}
-     | dict(type='cone', dptraits=dict(type='uniform'), rhtraits=dict(
+     | dict(type='line_cone', dptraits=dict(type='uniform'), rhtraits=dict(
          type='equilibrium', gravity='rotation', zmax=10)), {},
      "equilibrium")])
 def test_the_balance_of_the_thickness_is_checked(disk, info, message):

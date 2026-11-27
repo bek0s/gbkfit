@@ -28,16 +28,17 @@ def _disk(
         rings: dict[str, Any] = _RINGS, **options: Any
 ) -> dict[str, Any]:
     """A thin exponential disk that emits lines, of the given traits."""
-    return dict(type='thin_disk', name=name) | rings | dict(
+    return dict(type='line_thin_disk', name=name) | rings | dict(
         rptraits=dict(type='exponential'),
-        vptraits=vptraits, dptraits=dptraits or dict(type='uniform'),
-        light=dict(type='lines')) | options
+        vptraits=vptraits, dptraits=dptraits or dict(type='uniform')) \
+        | options
 
 
 def _thick(disk: dict[str, Any], **options: Any) -> dict[str, Any]:
     """The disk, thick (sech2 heights), with more options."""
     return disk | dict(
-        type='thick_disk', rhtraits=dict(type='sech2', zmax=6)) | options
+        type='line_thick_disk', rhtraits=dict(type='sech2', zmax=6)) \
+        | options
 
 
 _INSTRUMENT = dict(
@@ -304,11 +305,10 @@ def _c6_gas() -> dict[str, Any]:
 
 
 _C6_DUST = dict(
-    type='thick_disk', name='dust', loose=False, tilted=False,
+    type='dust_thick_disk', name='dust', loose=False, tilted=False,
     rnodes=list(range(0, 11)),
     rptraits=dict(type='exponential'),
-    rhtraits=dict(type='sech2', zmax=6),
-    opacity=dict(type='dust'))
+    rhtraits=dict(type='sech2', zmax=6))
 
 
 def _c6_properties(
@@ -378,8 +378,8 @@ _PARAMS_FEATURES = dict(
     galaxies=[dict(
         components=[
             _warped('cold'), _warped('warm'),
-            dict(type='point', name='nucleus',
-                 light=dict(type='lines'), kinematics=dict(type='gauss'))])],
+            dict(type='line_point', name='nucleus',
+                 kinematics=dict(type='gauss'))])],
     observations=[_cube([24, 24, 30])],
     truth=dict(
         cold_xpos=0.3, cold_ypos=-0.4, cold_vsys=10,

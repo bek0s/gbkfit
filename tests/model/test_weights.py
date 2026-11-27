@@ -30,11 +30,10 @@ def config(driver, observable, weights, component=None):
     rotation curve, with the given weights.
     """
     gas = component or dict(
-        type='thin_disk', name='gas', rnodes=list(range(0, 12)),
+        type='line_thin_disk', name='gas', rnodes=list(range(0, 12)),
         rptraits=dict(type='exponential'),
         vptraits=dict(type='uniform', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        dptraits=dict(type='uniform'))
     return dict(
         driver=dict(type=driver.type()),
         galaxies=[dict(components=[gas])],
@@ -176,8 +175,7 @@ def test_weights_are_normalised_over_the_values_compared(driver, incl):
     (dict(
         type='pixel_spectra', size=[24, 24],
         spectral=dict(size=21, convention='relativistic')),
-     dict(type='point', name='gas', light=dict(type='lines'),
-          kinematics=dict(type='gauss')),
+     dict(type='line_point', name='gas', kinematics=dict(type='gauss')),
      "pixel weights need the plane of a disk")])
 def test_weights_are_checked(driver, observable, component, message):
     weights = dict(

@@ -28,11 +28,10 @@ PARAMS = dict(
     xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=3, vpt_rt=2,
     vpt_vt=150, dpt_a=30)
 GALAXY = dict(components=dict(
-    type='thin_disk', rnodes=list(range(0, 11)),
+    type='line_thin_disk', rnodes=list(range(0, 11)),
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines')))
+    dptraits=dict(type='uniform')))
 
 # The standard deviation of the prior of the scales, and their solve
 SIGMA = 0.5

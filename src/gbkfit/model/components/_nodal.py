@@ -56,7 +56,7 @@ MAX_TRAITS = 16
 TRAIT_OPTIONS = dict(
     rpt=('rptraits',), rht=('rhtraits',), vpt=('vptraits',),
     vht=('vhtraits',), dpt=('dptraits',), dht=('dhtraits',),
-    zpt=('zptraits',), spt=('sptraits',), opt=('opacity',))
+    zpt=('zptraits',), spt=('sptraits',), opt=('self_absorption',))
 
 
 @dataclass(frozen=True)

@@ -16,15 +16,16 @@ THICK = THIN | dict(rhtraits=dict(type='sech2', zmax=8))
 
 def disk(density=THICK, **options):
     return dict(
-        type='thick_disk' if 'rhtraits' in density else 'thin_disk',
+        type='continuum_thick_disk' if 'rhtraits' in density
+        else 'continuum_thin_disk',
         loose=False, tilted=False, rnodes=[0, 1, 2],
-        **density, light=dict(type='continuum'), **options)
+        **density, **options)
 
 
 def dust(**options):
     return dict(
-        type='thick_disk', loose=False, tilted=False, rnodes=[0, 1, 2],
-        **THICK, opacity=dict(type='dust'), **options)
+        type='dust_thick_disk', loose=False, tilted=False, rnodes=[0, 1, 2],
+        **THICK, **options)
 
 
 def load_galaxy(components):
@@ -188,13 +189,12 @@ def test_galaxy_names_prefix_the_extra_outputs():
 def test_each_parameter_has_the_option_that_makes_it():
     # (for those who show the parameters with their options, e.g. Studio)
     gas = dict(
-        type='thick_disk', name='gas', rnodes=[0, 2, 4], **THICK,
+        type='line_thick_disk', name='gas', rnodes=[0, 2, 4], **THICK,
         vptraits=[dict(type='arctan', direction='tan', name='rotation'),
                   dict(type='uniform', direction='rad', name='inflow')],
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines', lines=['halpha', 'nii6583']))
+        dptraits=dict(type='uniform'), lines=['halpha', 'nii6583'])
     bulge = dict(
-        type='spheroid', name='bulge', rmax=10, light=dict(type='continuum'),
+        type='continuum_spheroid', name='bulge', rmax=10,
         profile=dict(type='sersic'), shape=dict(type='flattened'))
     galaxy = galaxy_parser.load(dict(
         components=[gas, bulge], distance=dict(type='parameter'),
@@ -210,8 +210,7 @@ def test_each_parameter_has_the_option_that_makes_it():
         'components', 0, 'vptraits', 0)
     assert owners['gas_vpt_inflow_vr'] == (
         'components', 0, 'vptraits', 1)
-    assert owners['gas_nii6583_ratio'] == (
-        'components', 0, 'light', 'lines', 1)
+    assert owners['gas_nii6583_ratio'] == ('components', 0, 'lines', 1)
     assert owners['bulge_re'] == ('components', 1, 'profile')
     assert owners['bulge_q'] == ('components', 1, 'shape')
     assert owners['mass_halo_c'] == ('mass', 0)

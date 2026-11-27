@@ -13,10 +13,10 @@ from gbkfit.observation import ObservationGroup, observation_parser
 KINEMATICS = dict(
     vptraits=dict(type='arctan', direction='tan'), dptraits=dict(type='uniform'))
 THIN_DISK = dict(
-    type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 12)),
-    rptraits=dict(type='exponential'), **KINEMATICS,
-    light=dict(type='lines'))
-THICK_DISK = THIN_DISK | dict(type='thick_disk',
+    type='line_thin_disk', loose=False, tilted=False,
+    rnodes=list(range(0, 12)), rptraits=dict(type='exponential'),
+    **KINEMATICS)
+THICK_DISK = THIN_DISK | dict(type='line_thick_disk',
                               rptraits=dict(type='exponential'),
                               rhtraits=dict(type='sech2', zmax=8))
 PROPERTIES = dict(

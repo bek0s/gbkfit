@@ -22,7 +22,7 @@ from .._units import DataUnit
 from ..base import Component
 from ..nodes import Nodes
 from ..parts import KinematicTraits
-from ..roles import Light, Opacity, light_parser, opacity_parser
+from ..roles import Light, Opacity, role_options
 from ..tracers import View
 from . import _nodal
 
@@ -90,10 +90,7 @@ def dump_cone_component(
             list(cone.traits('rht')[:1 if cone.shared('rht') else None])))
     if kinematics is not None:
         info.update(kinematics.dump())
-    if component.light() is not None:
-        info.update(light=light_parser.dump(component.light()))
-    if component.opacity() is not None:
-        info.update(opacity=opacity_parser.dump(component.opacity()))
+    info.update(role_options(component.light(), component.opacity()))
     if cone.traits('spt'):
         info.update(sptraits=traits.spt_parser.dump(list(cone.traits('spt'))))
     return info
@@ -121,14 +118,8 @@ def make_cone(
     ------
     ValueError
         If the options are not valid, the cone does not take one of the
-        traits (see CONE_TRAITS), or the parts and roles do not go
-        together (e.g. lines without kinematics).
+        traits (see CONE_TRAITS).
     """
-    if light is not None and light.needs_velocities() \
-            and kinematics is None:
-        raise ValueError(
-            "a cone that emits lines needs kinematics: give it vptraits and "
-            "dptraits")
     sptraits = iterutils.tuplify(sptraits)
     if len(sptraits) > MAX_TRAITS:
         raise ValueError(

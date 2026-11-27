@@ -23,13 +23,11 @@ from gbkfit.grid import Coords, SpectralAxis
 from gbkfit.io import write_data
 from gbkfit.model import (
     MassSpheroid, ProfileNodewise, ProfileSersic, ShapeFlattened,
-    TraitSpheroid, component_parser, galaxy_parser)
+    ContinuumSpheroid, component_parser, galaxy_parser)
 from gbkfit.model.mass import G, _numerics
 from gbkfit.model.mass._nodewise import NodewiseSigma
 from gbkfit.params import ModelEvaluationError
 
-
-BAND = dict(type='continuum')
 
 GEOMETRY = dict(xpos=1.5, ypos=-1, posa=30, incl=60)
 
@@ -90,8 +88,8 @@ def test_a_flattened_sersic_spheroid_projects_exactly(
     # light is that of the profile, up to the sampling of the pixels at
     # their centres (about 0.1% for re of 6 pixels).
     spheroid = dict(
-        type='spheroid', profile=dict(type='sersic'),
-        shape=dict(type='flattened'), rmax=21, light=BAND)
+        type='continuum_spheroid', profile=dict(type='sersic'),
+        shape=dict(type='flattened'), rmax=21)
     properties = GEOMETRY | dict(ie=2, re=3, n=1, q=0.6)
     force_evaluation('depth')
     data, _ = evaluate_cases(
@@ -117,8 +115,8 @@ def test_an_mge_spheroid_projects_exactly(
     # at their centres: the light differs where the two meet, by the
     # curvature of the profile times the square of the voxel (0.2% here).
     spheroid = dict(
-        type='spheroid', profile=dict(type='mge', ngauss=2), rmax=14,
-        light=BAND)
+        type='continuum_spheroid', profile=dict(type='mge', ngauss=2),
+        rmax=14)
     i0, sigma, q = [3, 1], [0.8, 2.5], [0.9, 0.4]
     properties = GEOMETRY | dict(i0=i0, sigma=sigma, q=q)
     force_evaluation('depth')
@@ -149,7 +147,7 @@ def test_without_a_depth_axis_a_spheroid_is_its_exact_projection(
     shape = dict(shape=dict(type='flattened')) \
         if profile['type'] == 'sersic' else {}
     spheroid = dict(
-        type='spheroid', profile=profile, rmax=1, light=BAND) | shape
+        type='continuum_spheroid', profile=profile, rmax=1) | shape
     data, _ = evaluate_cases(
         [image(driver, spheroid, 'float64')],
         GEOMETRY | properties)
@@ -176,8 +174,8 @@ def test_with_and_without_a_depth_axis_a_spheroid_agrees(
     # Its voxels, summed along the line of sight, and its projection (that
     # of an image of it alone)
     spheroid = dict(
-        type='spheroid', profile=dict(type='sersic'),
-        shape=dict(type='flattened'), rmax=21, light=BAND)
+        type='continuum_spheroid', profile=dict(type='sersic'),
+        shape=dict(type='flattened'), rmax=21)
     properties = GEOMETRY | dict(ie=2, re=3, n=1, q=0.6)
     force_evaluation('depth')
     (grid,), _ = evaluate_cases(
@@ -220,9 +218,9 @@ def nodewise_light(interp):
 def nodewise_spheroid(interp):
     """A flattened spheroid of a nodewise profile on NODES."""
     return dict(
-        type='spheroid', profile=dict(type='nodewise'),
+        type='continuum_spheroid', profile=dict(type='nodewise'),
         shape=dict(type='flattened'), rnodes=NODES, interp=interp,
-        rmax=NODES[-1], light=BAND)
+        rmax=NODES[-1])
 
 
 @pytest.mark.parametrize('interp', ['linear', 'akima', 'pchip'])
@@ -290,19 +288,19 @@ def test_a_nodewise_spheroid_has_one_set_of_nodes(evaluate_cases):
 
 
 @pytest.mark.parametrize('options, message', [
-    (dict(type='jeans_spheroid', profile=dict(type='sersic'),
+    (dict(type='continuum_jeans_spheroid', profile=dict(type='sersic'),
           rnodes=[0, 5, 10]), "nodes of the parts of a spheroid given at"),
-    (dict(type='spheroid', profile=dict(type='sersic'), interp='akima'),
-     "nodes of the parts of a spheroid given at"),
-    (dict(type='spheroid', profile=dict(type='nodewise'),
+    (dict(type='continuum_spheroid', profile=dict(type='sersic'),
+          interp='akima'), "nodes of the parts of a spheroid given at"),
+    (dict(type='continuum_spheroid', profile=dict(type='nodewise'),
           rnodes=[0, 2, 5]), "go to its rmax (10) at least"),
-    (dict(type='spheroid', profile=dict(type='nodewise'),
+    (dict(type='continuum_spheroid', profile=dict(type='nodewise'),
           rnodes=[1, 5, 10]), "rnodes must start at 0"),
-    (dict(type='spheroid', profile=dict(type='sersic'), rstep=0.5),
-     "rstep is the step of the traits"),
+    (dict(type='continuum_spheroid', profile=dict(type='sersic'),
+          rstep=0.5), "rstep is the step of the traits"),
 ])
 def test_the_nodes_of_a_spheroid_are_checked(options, message):
-    spheroid = dict(rmax=10, light=BAND) | options
+    spheroid = dict(rmax=10) | options
     with pytest.raises((ConfigError, ValueError), match=re.escape(message)):
         component_parser.load(spheroid)
 
@@ -354,8 +352,8 @@ def test_the_cusp_of_a_sersic_sphere_keeps_its_light(
     # The centre of the sphere is the centre of a voxel (where the density
     # at the centre of the voxel is infinite).
     spheroid = dict(
-        type='spheroid', profile=dict(type='sersic'), rmax=12,
-        light=BAND)
+        type='continuum_spheroid', profile=dict(type='sersic'),
+        rmax=12)
     properties = dict(xpos=0, ypos=0, ie=1, re=2, n=4)
     force_evaluation('depth')
     case = image(driver, spheroid, dtype)
@@ -375,8 +373,8 @@ def test_rmax_cuts_each_term_at_its_spheroidal_radius(
     # the light left is the total times one minus the share that the
     # warning reports (see LightMGE.cut), up to the voxels along the edge
     spheroid = dict(
-        type='spheroid', profile=dict(type='mge', ngauss=1), rmax=6,
-        light=BAND)
+        type='continuum_spheroid', profile=dict(type='mge', ngauss=1),
+        rmax=6)
     properties = GEOMETRY | dict(i0=[1], sigma=[3], q=[q])
     force_evaluation('depth')
     data, _ = evaluate_cases([image(driver, spheroid)], properties)
@@ -392,8 +390,8 @@ def test_a_warning_says_when_rmax_cuts_the_light(
     # A sphere of n = 1 has 25% of its light beyond 2 re (rmax 4 for re of
     # 2 arcsec), and 0.1% beyond 6 re (rmax 12)
     spheroid = dict(
-        type='spheroid', profile=dict(type='sersic'), rmax=rmax,
-        light=BAND)
+        type='continuum_spheroid', profile=dict(type='sersic'),
+        rmax=rmax)
     force_evaluation('depth')
     evaluate_cases(
         [image(driver, spheroid)], dict(xpos=0, ypos=0, ie=1, re=2, n=1))
@@ -414,7 +412,7 @@ def test_a_scale_or_an_axis_ratio_of_zero_gives_no_model(
     shape = dict(shape=dict(type='flattened')) \
         if profile['type'] == 'sersic' else {}
     spheroid = dict(
-        type='spheroid', profile=profile, rmax=8, light=BAND) | shape
+        type='continuum_spheroid', profile=profile, rmax=8) | shape
     force_evaluation('depth')
     with pytest.raises(ConfigError, match="invalid parameter properties"):
         evaluate_cases([image(driver, spheroid)], GEOMETRY | properties)
@@ -423,21 +421,21 @@ def test_a_scale_or_an_axis_ratio_of_zero_gives_no_model(
 
 
 def test_a_sphere_has_no_axis():
-    spheroid = TraitSpheroid.load(dict(
-        profile=dict(type='sersic'), rmax=10, light=BAND))
+    spheroid = ContinuumSpheroid.load(dict(
+        profile=dict(type='sersic'), rmax=10))
     assert set(spheroid.pdescs()) == {'xpos', 'ypos', 'ie', 're', 'n'}
-    flattened = TraitSpheroid.load(dict(
+    flattened = ContinuumSpheroid.load(dict(
         profile=dict(type='sersic'), shape=dict(type='flattened'),
-        rmax=10, light=BAND))
+        rmax=10))
     assert set(flattened.pdescs()) == {
         'xpos', 'ypos', 'posa', 'incl', 'ie', 're', 'n', 'q'}
 
 
 def test_a_spheroid_round_trips():
     info = dict(
-        type='spheroid', name='bulge', profile=dict(type='mge', ngauss=3),
-        rmax=10, light=BAND | dict(bands=[dict(
-            name='r', wavelength='6166 Angstrom')]))
+        type='continuum_spheroid', name='bulge',
+        profile=dict(type='mge', ngauss=3), rmax=10,
+        bands=[dict(name='r', wavelength='6166 Angstrom')])
     galaxy = galaxy_parser.load(dict(components=[info]))
     dumped = galaxy.dump()['components'][0]
     assert dumped['profile'] == dict(type='mge', ngauss=3)
@@ -449,7 +447,6 @@ def test_a_spheroid_round_trips():
 @pytest.mark.parametrize('options, message', [
     (dict(rmax=0), "'rmax' must be finite and greater than 0"),
     (dict(rmax=float('inf')), "'rmax' must be finite and greater than 0"),
-    (dict(light=dict(type='lines')), "needs kinematics"),
     (dict(profile=dict(type='mge', ngauss=2),
           shape=dict(type='flattened')), "takes no shape"),
     (dict(profile=dict(type='mge', ngauss=0)),
@@ -462,16 +459,15 @@ def test_a_spheroid_round_trips():
      "go to its rmax"),
 ])
 def test_invalid_spheroids_are_refused(options, message):
-    info = dict(profile=dict(type='sersic'), rmax=10, light=BAND) \
-        | options
+    info = dict(profile=dict(type='sersic'), rmax=10) | options
     with pytest.raises((ConfigError, ValueError), match=message):
-        TraitSpheroid.load(info)
+        ContinuumSpheroid.load(info)
 
 
 # A galaxy of a bulge (a spheroid) whose mass follows its light, at a
 # distance
 BULGE = dict(
-    type='spheroid', name='bulge', rmax=10, light=BAND,
+    type='continuum_spheroid', name='bulge', rmax=10,
     profile=dict(type='sersic'), shape=dict(type='flattened'))
 STARS = dict(type='traced_spheroid', name='stars', component='bulge')
 DISTANCE = dict(type='parameter')
@@ -593,10 +589,9 @@ def test_a_disk_rotates_in_the_mass_of_the_light_of_a_spheroid(driver):
         ObservationGroup, ObservationPixelSpectra)
     from gbkfit.params import ParamSpace
     disk = dict(
-        type='thin_disk', name='gas', rnodes=list(range(0, 13, 2)),
+        type='line_thin_disk', name='gas', rnodes=list(range(0, 13, 2)),
         rptraits=dict(type='exponential'),
-        vptraits=dict(type='mass'), dptraits=dict(type='uniform'),
-        light=dict(type='lines'))
+        vptraits=dict(type='mass'), dptraits=dict(type='uniform'))
     # In the plane of the bulge
     disk_properties = dict(gas_vsys=0, gas_rpt_a=1, gas_rpt_s=4, gas_dpt_a=15) \
         | {f'gas_{name}': f'bulge_{name}'
@@ -640,8 +635,8 @@ def test_a_disk_rotates_in_the_mass_of_the_light_of_a_spheroid(driver):
 ])
 def test_a_mass_follows_components_of_its_kind(mass, message):
     disk = dict(
-        type='thin_disk', name='gas', rnodes=[0, 2, 4],
-        rptraits=dict(type='exponential'), light=BAND)
+        type='continuum_thin_disk', name='gas', rnodes=[0, 2, 4],
+        rptraits=dict(type='exponential'))
     with pytest.raises(ValueError, match=message):
         galaxy_parser.load(dict(
             components=[BULGE, disk], mass=[mass], distance=DISTANCE))
@@ -653,9 +648,8 @@ def test_a_mass_follows_components_of_its_kind(mass, message):
 # sqrt(pi / 2) / s exp(r^2 / (2 s^2)) erfc(r / (sqrt(2) s))], s in kpc
 S = 10
 LOG_M = 10
-STARS_EMISSION = dict(type='continuum')
 JEANS_SPHEROID = dict(
-    type='jeans_spheroid', name='stars', rmax=40, light=STARS_EMISSION,
+    type='continuum_jeans_spheroid', name='stars', rmax=40,
     profile=dict(type='mge', ngauss=1), alignment='cylindrical')
 JEANS_PROPERTIES = dict(
     stars_xpos=0, stars_ypos=0, stars_posa=30, stars_incl=60,
@@ -1023,7 +1017,7 @@ def test_the_spherical_jeans_tables_of_light_at_nodes_are_those_of_cylinders(
     for alignment, anisotropy in (('cylindrical', dict(stars_beta_z=0.0)),
                                   ('spherical', dict(stars_gamma=0.0))):
         spheroid = dict(
-            type='jeans_spheroid', name='stars', rmax=12, light=BAND,
+            type='continuum_jeans_spheroid', name='stars', rmax=12,
             profile=dict(type='nodewise'), shape=dict(type='flattened'),
             rnodes=nodes.tolist(), interp='pchip', alignment=alignment)
         properties = dict(
@@ -1274,7 +1268,7 @@ def test_what_sees_the_stars_of_a_spheroid(driver, evaluate_cases,
                                            change, message):
     spheroid = dict(JEANS_SPHEROID)
     if 'kinematics' in change:
-        spheroid['type'] = 'spheroid'
+        spheroid['type'] = 'continuum_spheroid'
         del spheroid['alignment']
 
     case = stars_cube(driver, spheroid)
@@ -1291,10 +1285,9 @@ def test_what_sees_the_stars_of_a_spheroid(driver, evaluate_cases,
 @pytest.mark.parametrize('component, message', [
     # (the velocities of the stars are those of all their light: a disk
     # without kinematics, or a point without them, is an error)
-    (dict(type='thin_disk', rnodes=[0, 5, 10],
-          rptraits=dict(type='exponential'),
-          light=STARS_EMISSION), "has no kinematics"),
-    (dict(type='point', light=STARS_EMISSION), "has no kinematics"),
+    (dict(type='continuum_thin_disk', rnodes=[0, 5, 10],
+          rptraits=dict(type='exponential')), "has no kinematics"),
+    (dict(type='continuum_point'), "has no kinematics"),
 ])
 def test_a_cube_of_stars_refuses_stars_that_do_not_move(
         driver, component, message):
@@ -1323,7 +1316,7 @@ def test_an_image_sees_the_stars_of_a_spheroid(driver, evaluate_cases):
 # of the scale height 4 arcsec), and the dispersions 30, 50 and 70 km/s
 # along R, phi and z
 TRAITS_SPHEROID = dict(
-    type='spheroid', name='stars', rmax=30, light=STARS_EMISSION,
+    type='continuum_spheroid', name='stars', rmax=30,
     profile=dict(type='mge', ngauss=1),
     vptraits=dict(type='uniform', direction='tan'),
     vhtraits=dict(type='exponential'),
@@ -1518,8 +1511,8 @@ def hernquist_galaxy():
     a = HERNQUIST_A / HERNQUIST_KPC
     sigma, i0 = hernquist_mge(a)
     spheroid = dict(
-        type='jeans_spheroid', name='stars', rmax=30 * a,
-        light=STARS_EMISSION, profile=dict(type='mge', ngauss=len(i0)),
+        type='continuum_jeans_spheroid', name='stars', rmax=30 * a,
+        profile=dict(type='mge', ngauss=len(i0)),
         alignment='cylindrical')
     galaxy = dict(
         components=[spheroid],
@@ -1588,20 +1581,20 @@ def test_the_stars_of_a_cube_have_the_second_moments_of_the_exact_mock(
 
 def test_a_spheroid_can_be_dust(driver):
     # (its density the optical depth of its dust: e.g. a dusty halo, which
-    # dims the disk in it; not with light, which would share the density)
+    # dims the disk in it)
     import gbkfit.params
     from gbkfit.model import Extras
     from gbkfit.observation import (
         Depth, ObservationGroup, ObservationPixelBrightness)
     disk = dict(
-        type='thin_disk', name='stars', loose=False, tilted=False,
-        rnodes=list(range(0, 9)), rptraits=dict(type='exponential'),
-        light=dict(type='continuum'))
+        type='continuum_thin_disk', name='stars', loose=False,
+        tilted=False, rnodes=list(range(0, 9)),
+        rptraits=dict(type='exponential'))
     halo = dict(
-        type='spheroid', name='halo', rmax=12,
-        profile=dict(type='sersic'), opacity=dict(type='dust'))
+        type='dust_spheroid', name='halo', rmax=12,
+        profile=dict(type='sersic'))
     galaxy = galaxy_parser.load(dict(components=[disk, halo]))
-    assert galaxy.components()[1].dump()['opacity'] == dict(type='dust')
+    assert galaxy.components()[1].dump()['type'] == 'dust_spheroid'
     plan = ObservationGroup([galaxy], [ObservationPixelBrightness(
         size=(24, 24), depth=Depth(step=0.5))]).plan(driver)
 
@@ -1615,6 +1608,3 @@ def test_a_spheroid_can_be_dust(driver):
             'brightness'].data.sum())
     clear, dimmed = light(0), light(0.3)
     assert 0 < dimmed < 0.9 * clear
-    with pytest.raises(ValueError, match="with light cannot be dust"):
-        galaxy_parser.load(dict(components=[
-            halo | dict(light=dict(type='continuum'))]))

@@ -17,13 +17,13 @@ from gbkfit.observation import (
 from modelutils import group_plan
 
 
-def disk(emission):
+def disk(role):
+    """A rotating thin disk of a role (line or continuum)."""
     return dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 10)),
-        rptraits=dict(type='exponential'),
+        type=f'{role}_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(0, 10)), rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type=emission))
+        dptraits=dict(type='uniform'))
 
 
 PROPERTIES = dict(
@@ -45,11 +45,11 @@ RECORDED = dict(
 
 
 def plan_of(driver, observable):
-    emission = 'continuum' if observable['type'] == 'pixel_brightness' \
-        else 'lines'
+    role = 'continuum' if observable['type'] == 'pixel_brightness' \
+        else 'line'
     return group_plan([dict(
         driver=dict(type=driver.type()), galaxy=dict(
-            components=[disk(emission)]), observation=observable)])
+            components=[disk(role)]), observation=observable)])
 
 
 def evaluate(plan):
@@ -208,8 +208,7 @@ def test_mocks_without_data_have_the_unit_and_beam_of_their_model(
     # angle), and the observation of them has the model they were drawn
     # from (they had neither, and could not be fitted: audit 2026-11-11)
     from gbkfit.observation import ObservationGroup
-    hi = disk('lines') | dict(light=dict(
-        type='lines', lines=['hi21'], unit='Msun/pc2'))
+    hi = disk('line') | dict(lines=['hi21'], unit='Msun/pc2')
     plan = group_plan([dict(
         driver=dict(type=driver.type()), galaxy=dict(components=[hi]),
         observation=dict(
@@ -453,8 +452,7 @@ def test_data_without_a_unit_take_no_light_of_a_unit(driver):
     [dataset] = mock_data(plan, params)
     lit = group_plan([dict(
         driver=dict(type=driver.type()), observation=image,
-        galaxy=dict(components=[disk('continuum') | dict(
-            light=dict(type='continuum', unit='MJy/sr'))]),
+        galaxy=dict(components=[disk('continuum') | dict(unit='MJy/sr')]),
         unit='MJy/sr')])
     with pytest.raises(ValueError, match="the data have no unit"):
         lit.with_datasets({0: dataset})
@@ -465,11 +463,11 @@ def mock_setup_config(observable, likelihoods=None):
     A configuration of mock data of an observation 'img' of a disk, of
     noise of rms 0.01, with the given section likelihoods, if any.
     """
-    emission = 'continuum' if observable['type'] == 'pixel_brightness' \
-        else 'lines'
+    role = 'continuum' if observable['type'] == 'pixel_brightness' \
+        else 'line'
     return dict(
         version=FORMAT_VERSION, driver=dict(type='host'),
-        galaxies=[dict(components=[disk(emission)])],
+        galaxies=[dict(components=[disk(role)])],
         observations=[observable | dict(
             name='img', noise=dict(type='gauss', rms=0.01))],
         params=dict(properties=dict(PROPERTIES)),

@@ -28,18 +28,18 @@ PARAMS = dict(
 
 def disk(unit=None, lines=('hi21',), thick=False):
     """A disk of HI (with the given unit of its light, if any)."""
-    emission = dict(type='lines', lines=list(lines))
+    emission = dict(lines=list(lines))
     if unit is not None:
         emission.update(unit=unit)
     density = dict(rptraits=dict(type='exponential'))
     if thick:
         density.update(rhtraits=dict(type='sech2', zmax=30))
     return dict(
-        type='thick_disk' if thick else 'thin_disk',
+        type='line_thick_disk' if thick else 'line_thin_disk',
         rnodes=list(range(0, 121, 20)), **density,
         vptraits=dict(type='arctan', direction='tan'),
         dptraits=dict(type='uniform'),
-        light=emission)
+        **emission)
 
 
 def model(
@@ -94,19 +94,19 @@ def test_one_hi_disk_in_any_unit_of_data(driver):
     assert_same(jansky, kelvin * per_kelvin(470))
 
 
-def test_line_opacity_saturates_at_a_temperature(driver):
+def test_self_absorption_saturates_at_a_temperature(driver):
     # With a unit, S is a brightness temperature as the galaxy emits it,
     # whatever the unit of the data: the light of each channel is S (1 -
-    # exp(-I / S)) in K as the galaxy emits it, I that without line
-    # opacity, and the data see it dimmed by 1 / (1 + z) (and in Jy/beam,
-    # that times Jy/beam per K)
+    # exp(-I / S)) in K as the galaxy emits it, I that without
+    # self-absorption, and the data see it dimmed by 1 / (1 + z) (and in
+    # Jy/beam, that times Jy/beam per K)
     params = PARAMS | dict(rht_s=5)
     gas = disk('K km/s', thick=True)
     thin = model(driver, [gas], 'K', params=params)
     one_plus_z = 1 / (1 - 470 / 299792.458)
     source = one_plus_z * thin.max() / 3
-    gas |= dict(opacity=dict(
-        type='line', coefficients=dict(hi21=dict(type='uniform'))))
+    gas |= dict(self_absorption=dict(
+        coefficients=dict(hi21=dict(type='uniform'))))
     params |= dict(op_hi21_a=1 / source)
     kelvin = model(driver, [gas], 'K', None, params)
     jansky = model(driver, [gas], 'Jy/beam', BEAM, params)
@@ -142,7 +142,9 @@ def test_a_line_without_a_name_has_no_unit_with_a_redshift(driver):
     # redshift, the rest of the axis may be that of the line as emitted or
     # as observed (its dimming then off by 1 + z or more), which named
     # lines do not leave open
-    unnamed = disk() | dict(light=dict(type='lines', unit='K km/s'))
+    unnamed = {
+        key: value for key, value in disk('K km/s').items()
+        if key != 'lines'}
     with pytest.raises(ValueError, match="a line without a name"):
         model(driver, [unnamed], 'K', redshift=0.02)
     # (a named line is fine; at this redshift it is off the axis)
@@ -154,13 +156,13 @@ def test_a_continuum_with_a_unit_needs_the_redshift_where_seen(driver):
     # must give when the component has no systemic velocity; only the
     # observations that see it need it (not e.g. a cube of the gas)
     stars = dict(
-        type='thin_disk', name='stars', rnodes=list(range(0, 121, 20)),
-        rptraits=dict(type='exponential'),
-        light=dict(type='continuum', unit='Jy/arcsec2'))
-    gas = dict(
-        stars, name='gas', light=dict(type='lines'),
-        vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'))
+        type='continuum_thin_disk', name='stars',
+        rnodes=list(range(0, 121, 20)), rptraits=dict(type='exponential'),
+        unit='Jy/arcsec2')
+    gas = {key: value for key, value in stars.items() if key != 'unit'} \
+        | dict(type='line_thin_disk', name='gas',
+               vptraits=dict(type='arctan', direction='tan'),
+               dptraits=dict(type='uniform'))
     galaxy = galaxy_parser.load(dict(components=[stars, gas]))
     image = ObservationPixelBrightness(size=(8, 8))
     with pytest.raises(ValueError, match="give the galaxy its redshift"):

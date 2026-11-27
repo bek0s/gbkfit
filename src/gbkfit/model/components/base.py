@@ -13,7 +13,7 @@ from typing import (
 
 import numpy as np
 
-from gbkfit.config import TypedSerializable, check_name
+from gbkfit.config import TypedSerializable, check_name, option_names
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Grid
 from gbkfit.params import ParamDesc, ParamValues
@@ -190,10 +190,10 @@ class ComponentPart(NamedTuple):
     """
     A part of a type of component (see Component.parts): one of the
     options of its configurations, whose value is an item of a family or
-    a list of them (e.g. its velocity traits), or its radial nodes (see
-    Nodes); with the option of the height traits paired with its traits,
-    if any (e.g. those of its velocity traits): one for each trait, or
-    one that they all share.
+    a list of them (e.g. its velocity traits), its radial nodes (see
+    Nodes), or an option of its role (e.g. its lines); with the option
+    of the height traits paired with its traits, if any (e.g. those of
+    its velocity traits): one for each trait, or one that they all share.
     """
     option: str
     heights: str | None = None
@@ -201,19 +201,16 @@ class ComponentPart(NamedTuple):
 
 class Component(TypedSerializable, abc.ABC):
     """
-    A component of a galaxy: a shape (the subclass) with roles, the light
-    it emits (light) and what it removes from the light behind it
-    (opacity). It needs at least one.
+    A component of a galaxy: a shape (e.g. ThickDisk) with the roles of
+    its type (e.g. LineThickDisk, see roles.LineRole), the light it emits
+    (light) and what it removes from the light behind it (opacity). It
+    needs at least one.
 
     Parameters
     ----------
     name : str, optional
         Its name, which prefixes its parameters in its galaxy (required
         when its galaxy has several components).
-    light : Light, optional
-        The light it emits.
-    opacity : Opacity, optional
-        What it removes from the light behind it.
 
     Raises
     ------
@@ -228,14 +225,45 @@ class Component(TypedSerializable, abc.ABC):
         rhtraits='Density heights', vptraits='Velocity',
         vhtraits='Velocity heights', dptraits='Dispersion',
         dhtraits='Dispersion heights', zptraits='Warps', sptraits='Selections',
-        light='Light', opacity='Opacity', rstep='Ring width',
-        interp='Interpolation')
-    config_start = dict(light=dict(type='continuum'))
+        rstep='Ring width', interp='Interpolation')
 
-    # Its parts, in the order people read them (e.g. its density, then its
-    # velocity): the options that it is made of; its other options are its
-    # settings (e.g. how its parameters are interpolated)
-    parts: ClassVar[tuple[ComponentPart, ...]] = (ComponentPart('light'),)
+    # The parts of its shape, in the order people read them (e.g. its
+    # density, then its velocity), where 'light' and 'opacity' stand for
+    # the parts of its role (see parts)
+    shape_parts: ClassVar[tuple[ComponentPart, ...]] = (
+        ComponentPart('light'), ComponentPart('opacity'))
+    # The options of its role that are parts, in the place of the light
+    # and of the opacity of its shape (see roles.LineRole)
+    light_parts: ClassVar[tuple[str, ...]] = ()
+    opacity_parts: ClassVar[tuple[str, ...]] = ()
+
+    # Its role and its shape, the two halves of its type, with their
+    # titles (e.g. 'line', 'Lines'; 'thick_disk', 'Thick disk'): those of
+    # its role (see roles.LineRole) and of its shape (e.g. ThickDisk)
+    role_name: ClassVar[str] = ''
+    role_title: ClassVar[str] = ''
+    shape_name: ClassVar[str] = ''
+    shape_title: ClassVar[str] = ''
+
+    @classmethod
+    def parts(cls) -> tuple[ComponentPart, ...]:
+        """
+        Return its parts, in the order people read them: the options that
+        it is made of (see ComponentPart), those of its shape (see
+        shape_parts) with those of its role in their places, of the
+        options it takes; its other options are its settings (e.g. how its
+        parameters are interpolated).
+        """
+        roles = dict(light=cls.light_parts, opacity=cls.opacity_parts)
+        options = option_names(cls)
+        parts = []
+        for part in cls.shape_parts:
+            if part.option in roles:
+                parts += [ComponentPart(name) for name in roles[part.option]]
+            elif part.option in options:
+                heights = part.heights if part.heights in options else None
+                parts.append(part._replace(heights=heights))
+        return tuple(parts)
 
     def __init__(
             self,
@@ -311,8 +339,8 @@ class Component(TypedSerializable, abc.ABC):
         Return the option of its configuration that makes each of its
         parameters (see pdescs), by name, as a path of option names and
         list indices: e.g. ('vptraits', 1) for those of its
-        second velocity polar trait, ('light', 'lines', 2) for the flux
-        ratio of its third line, and () for those of the component itself
+        second velocity polar trait, ('lines', 2) for the flux ratio of
+        its third line, and () for those of the component itself
         (e.g. its centre). For those who show the parameters with the
         options that make them (e.g. Studio). Here, the ratios of its lines
         or bands, and () for the others.
@@ -324,8 +352,7 @@ class Component(TypedSerializable, abc.ABC):
             spectrum = light.spectrum()
             for index, name in enumerate(spectrum.names()[1:], 1):
                 if f'{name}_ratio' in owners:
-                    owners[f'{name}_ratio'] = (
-                        'light', spectrum.option, index)
+                    owners[f'{name}_ratio'] = (spectrum.option, index)
         return owners
 
     def constants(self) -> dict[str, Any]:

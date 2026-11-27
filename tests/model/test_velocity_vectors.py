@@ -10,7 +10,6 @@ import numpy as np
 import pytest
 
 
-LINES = dict(type='lines')
 UNIFORM = dict(type='uniform')
 THICK = dict(
     rptraits=dict(type='exponential'), rhtraits=dict(type='sech2', zmax=4))
@@ -31,9 +30,10 @@ SPEED_VALUES = dict(
 def disk(density, **options):
     """A disk of the given density, with the speeds of SPEEDS."""
     return dict(
-        type='thick_disk' if 'rhtraits' in density else 'thin_disk',
+        type='line_thick_disk' if 'rhtraits' in density
+        else 'line_thin_disk',
         loose=False, tilted=False, rnodes=list(range(0, 9)),
-        **density, light=LINES, vptraits=SPEEDS, dptraits=UNIFORM) | options
+        **density, vptraits=SPEEDS, dptraits=UNIFORM) | options
 
 
 # The components that move, and the values of their parameters
@@ -59,7 +59,7 @@ COMPONENTS = dict(
         dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
     cone=(
         dict(
-            type='cone', rnodes=[0, 1, 6], light=LINES,
+            type='line_cone', rnodes=[0, 1, 6],
             rptraits=UNIFORM, rhtraits=dict(type='gauss', zmax=1.5),
             vptraits=[
                 dict(type='uniform', direction='tan'),
@@ -68,8 +68,7 @@ COMPONENTS = dict(
         dict(wall=30, rpt_a=1, rht_s=0.5, vpt_vt=100, vpt2_vo=50, dpt_a=10)),
     spheroid=(
         dict(
-            type='spheroid', profile=dict(type='sersic'), rmax=6,
-            light=dict(type='continuum'),
+            type='continuum_spheroid', profile=dict(type='sersic'), rmax=6,
             vptraits=dict(type='uniform', direction='tan'), dptraits=UNIFORM,
             rnodes=[0, 6]),
         dict(ie=1, re=2, n=1, vpt_vt=100, dpt_a=10)))
@@ -81,7 +80,7 @@ def case(driver, component):
     LOSVD, for a spheroid, which emits in bands), with a depth axis.
     """
     tracer = dict(tracer=dict(type='losvd')) \
-        if component['type'] == 'spheroid' else {}
+        if component['type'] == 'continuum_spheroid' else {}
     observable = dict(
         type='pixel_spectra', size=[24, 24], step=[0.5, 0.5],
         spectral=dict(size=41, step=10, convention='relativistic')) | tracer
@@ -177,8 +176,8 @@ def test_a_radial_flow_points_away_from_the_centre(driver, evaluate_cases):
     # centre, which the sky sees projected as the vector: (vx, vy) along
     # the offset on the sky, outwards (audit 2026-10-31 #86)
     component = dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 9)),
-        rptraits=dict(type='exponential'), light=LINES,
+        type='line_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(0, 9)), rptraits=dict(type='exponential'),
         vptraits=dict(type='uniform', direction='rad'),
         dptraits=UNIFORM)
     _, extra = evaluate_cases([dict(

@@ -29,7 +29,7 @@ import { asList, asOneOrList, componentName, componentsOf, freshName, getAt, isO
 import { unitText } from '../../components/units';
 import { ownedBy, settingOf, type Param } from './params';
 import { memberOf, propertiesOf, restOf, retyped, startOf, titled, typesOf, type TypeChoice } from './schema';
-import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, optionTitle, partsOfType, referencesOf, ringUnit, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
+import { extentOf, familyOfOption, HEAD_OPTIONS, nameBase, optionTitle, partsOfType, referencesOf, ringUnit, roleText, rolesOfShape, settingsOfType, withReferencesRenamed, type ComponentTypes, type PartInfo } from './types';
 
 interface Ctx extends NumbersContext {
   defs: Defs | undefined;
@@ -230,7 +230,11 @@ export function Model({ draft, project, galaxy, field, colours, massColours, ope
     show(massKey(name));
   };
 
-  const componentTypes = Object.keys(types ?? {}).map((type) => ({ value: type, ...titled(draft.defs, 'component', type) }));
+  // (grouped by role: of lines, of a continuum, of dust; each by its shape)
+  const componentEntries: MenuEntry[] = [...new Set(Object.values(types ?? {}).map((t) => t.role))].flatMap((role) => {
+    const of = Object.entries(types!).filter(([, t]) => t.role === role);
+    return [{ section: of[0][1].role_title }, ...of.map(([type, t]) => ({ label: t.shape_title, description: titled(draft.defs, 'component', type).description, onClick: () => addComponent(type) }))];
+  });
   const massTypes = typesOf(draft.defs, 'mass_component');
   const componentKeys = components.map((c, i) => componentName(c, i));
   const massKeys = mass.map((m) => massKey(String(m.name ?? '')));
@@ -306,7 +310,7 @@ export function Model({ draft, project, galaxy, field, colours, massColours, ope
           Components <span className="sh-count">{components.length}</span>
           <span className="sh-acts">
             {foldAll('component', componentKeys)}
-            <AddMenu label="Add a component" width={320} entries={componentTypes.map((t) => ({ label: t.label, description: t.description, onClick: () => addComponent(t.value) }))} />
+            <AddMenu label="Add a component" width={320} entries={componentEntries} />
           </span>
         </h3>
         {components.length === 0 ? (
@@ -639,8 +643,9 @@ function ComponentPiece({
 // types (a height after its trait, a direction after its speed), and the
 // lines it emits
 function glanceOf(ctx: Ctx, component: Options, parts: PartInfo[]): ReactNode {
-  const { defs } = ctx;
-  const words: ReactNode[] = [];
+  const { defs, types } = ctx;
+  // (its light first: e.g. "lines halpha", "dust")
+  const words: ReactNode[] = [<span key="role">{roleText(types, component)}{isObject(component.self_absorption) && ' self-absorbing'}</span>];
   for (const part of parts) {
     const value = component[part.option];
     if (value === undefined || value === null || part.family === null) continue;
@@ -660,15 +665,13 @@ function glanceOf(ctx: Ctx, component: Options, parts: PartInfo[]): ReactNode {
             </span>
           )}
           {isObject(height) && ` × ${titled(defs, part.heights!.family!, String(height.type)).label.toLowerCase()}`}
-          {part.family === 'light' && item.type === 'lines' && lineList(item.lines).length > 0 && ` ${lineList(item.lines).map(lineName).join(', ')}`}
         </span>
       );
     });
     words.push(
       <span key={part.option}>
         {words.length > 0 && ' · '}
-        {/* (the light says what it is: e.g. "emission lines") */}
-        {part.family !== 'light' && <span className="gm-pw">{part.title.toLowerCase()} </span>}
+        <span className="gm-pw">{part.title.toLowerCase()} </span>
         {text}
       </span>,
     );
@@ -700,9 +703,13 @@ const EXTENT_OPTIONS = ['rmax'];
 // The options of the motion of a spheroid (of its orbits), with the
 // parameters of its motion
 const MOTION_OPTIONS = ['norbits', 'turns', 'seed'];
-// The parts of the light of a component, and of its physics (single
-// settings of how it holds itself up and what it is made of)
-const LIGHT_PARTS = ['light', 'opacity'];
+// The parts of the light of a component (of its role: its lines or
+// bands, its self-absorption, the extinction law of its dust), its
+// setting in the light (the unit of its light), and the parts of its
+// physics (single settings of how it holds itself up and what it is made
+// of)
+const LIGHT_PARTS = ['lines', 'bands', 'self_absorption', 'law'];
+const LIGHT_OPTIONS = ['unit'];
 const PHYSICS_PARTS = ['pressure_support', 'clouds', 'rhtraits', 'equilibrium'];
 // The parameters of a component that place it (see its frame): its
 // centre, systemic velocity, orientation and the wall of a cone
@@ -837,7 +844,8 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   // motion; of others, those of its light, e.g. the flux of a point)
   const own = ownedBy(params, base, true);
   const placing = (p: Param) => FRAME_PARAMS.some((key) => isOfKey(p, key));
-  const moves = String(component.type).endsWith('_spheroid');
+  const shape = types?.[String(component.type)]?.shape;
+  const moves = shape === 'jeans_spheroid' || shape === 'orbit_spheroid';
   const frame = own.filter(placing);
   const motion = moves ? own.filter((p) => !placing(p)) : [];
   const shining = moves ? [] : own.filter((p) => !placing(p));
@@ -846,7 +854,8 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   const ringOptions = pick(RING_OPTIONS);
   const extent = pick(EXTENT_OPTIONS);
   const motionOptions = pick(MOTION_OPTIONS);
-  const placed = new Set([...ringOptions, ...extent, ...motionOptions, 'rnodes', 'fluid']);
+  const lightOptions = pick(LIGHT_OPTIONS);
+  const placed = new Set([...ringOptions, ...extent, ...motionOptions, ...lightOptions, 'rnodes', 'fluid']);
   const others = settings.filter((key) => !placed.has(key));
   // (a value per ring of its centre or its orientation: a switch of the
   // line of its frame that has them, not an option of its rings)
@@ -917,8 +926,13 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
           </AddPart>,
         );
       }
-    } else if (part.family === 'light' || section === 'geometry') {
-      // (the light, and the profile and shape of a spheroid)
+    } else if (part.option === 'lines') {
+      groups.light.push(<Row key="lines" title={part.title} wide box={<LinesLine lines={component.lines} onChange={(next) => ctx.set(path, next)} />} />);
+    } else if (part.option === 'bands') {
+      groups.light.push(<OptionLine key="bands" ctx={ctx} owner={component} base={base} option="bands" />);
+    } else if (section === 'light' || section === 'geometry') {
+      // (the self-absorption and dust of the light, and the profile and
+      // shape of a spheroid)
       const removable = part.optional && has(part);
       groups[section].push(
         <Group
@@ -939,7 +953,10 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
       );
     } else groups[section].push(<SingleLine key={part.option} ctx={ctx} part={part} path={path} rings={rings} problems={own} />);
   }
+  for (const key of lightOptions) groups.light.push(<OptionLine key={key} ctx={ctx} owner={component} base={base} option={key} />);
   if (shining.length > 0) groups.light.unshift(<ParamRows key="own" ctx={ctx} owned={shining} rings={rings} />);
+  // (what it is: of lines, of a continuum, or dust, of its shape)
+  groups.light.unshift(<KindLine key="kind" ctx={ctx} component={component} base={base} />);
   if (settings.includes('fluid')) groups.physics.push(<FluidLine key="fluid" ctx={ctx} component={component} base={base} />);
   if (others.length > 0) {
     groups.geometry.push(
@@ -1553,8 +1570,7 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
   const [more, setMore] = useState(false);
   const member = memberOf(defs, family, item.type);
   const properties = (member?.properties ?? {}) as Record<string, Schema>;
-  const lines = family === 'light' && item.type === 'lines';
-  const without = new Set(['type', ...(part.directions ? ['direction'] : []), ...(lines ? ['lines'] : [])]);
+  const without = new Set(['type', ...(part.directions ? ['direction'] : [])]);
   // (its required options, e.g. the formula of an anisotropy, a row
   // each; the others behind its options button)
   const required = requiredOf(defs, member, without);
@@ -1592,7 +1608,6 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
           }
         />
       )}
-      {lines && <Row title="Lines" wide box={<LinesLine light={item} onChange={(next) => set(path, next)} />} />}
       <RequiredRows ctx={ctx} properties={properties} keys={required} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />
       {rest && defs && more && (
         <div className="gm-more-form">
@@ -1967,20 +1982,38 @@ function RadiiText({ radii, onCommit }: { radii: number[]; onCommit: (radii: num
   );
 }
 
-// The lines of a light of lines, in its row: by default one line at
-// the velocity of the spectral axis, whatever it is; else lines of the
+// What a component is, in its light: of lines, of a continuum, or dust
+// (the role of its type); another of its shape retypes it, keeping the
+// options that both take (see retyped)
+function KindLine({ ctx, component, base }: { ctx: Ctx; component: Options; base: Path }) {
+  const { defs, types, set } = ctx;
+  const type = String(component.type);
+  const current = types?.[type];
+  const kinds = rolesOfShape(types, type);
+  return (
+    <Row
+      title="Kind"
+      box={
+        <ChoiceBox
+          label="What it is: of lines, of a continuum, or dust"
+          text={current?.role_title ?? type}
+          title={titled(defs, 'component', type).description}
+          entries={kinds.map((t) => ({ label: types![t].role_title, description: titled(defs, 'component', t).label, current: t === type, onClick: () => t !== type && set(base, retyped(defs, 'component', component, t)) }))}
+        />
+      }
+    />
+  );
+}
+
+// The lines of a component of lines, in its row: by default one line
+// at the velocity of the spectral axis, whatever it is; else lines of the
 // catalogue (or of the configuration, kept as they are), the first the one
 // whose flux the density gives, the others of a ratio of flux to it
-function LinesLine({ light, onChange }: { light: Options; onChange: (light: Options) => void }) {
+function LinesLine({ lines: value, onChange }: { lines: unknown; onChange: (lines: unknown) => void }) {
   const catalogue = (useLines().data ?? []) as { name: string; rest: string }[];
-  const lines = lineList(light.lines);
+  const lines = lineList(value);
   const rests = new Map(catalogue.map((l) => [l.name, l.rest]));
-  const set = (next: unknown[]) => {
-    const copy = { ...light };
-    if (next.length === 0) delete copy.lines;
-    else copy.lines = next.length === 1 ? next[0] : next;
-    onChange(copy);
-  };
+  const set = (next: unknown[]) => onChange(next.length === 0 ? undefined : next.length === 1 ? next[0] : next);
   const named = lines.map(lineName);
   return (
     <div className="gm-lines">

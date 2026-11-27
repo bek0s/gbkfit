@@ -25,12 +25,11 @@ def line_flux(driver, evaluate_cases, dispersion):
             type='pixel_spectra', size=[24, 24], step=[1, 1],
             spectral=dict(size=61, step=10, convention='relativistic')),
         galaxy=dict(components=[dict(
-            type='thin_disk', loose=False, tilted=False,
+            type='line_thin_disk', loose=False, tilted=False,
             rnodes=list(range(0, 12)),
             rptraits=dict(type='exponential'),
             vptraits=dict(type='arctan', direction='tan'),
-            dptraits=dict(type='uniform'),
-            light=dict(type='lines'))]))
+            dptraits=dict(type='uniform'))]))
     # A systemic velocity between two channel centres
     properties = dict(
         vsys=3, xpos=0, ypos=0, posa=30, incl=45,
@@ -73,11 +72,10 @@ def lines_config(lines, catalogue=None):
     """
     config = dict(
         galaxies=[dict(components=[dict(
-            type='thin_disk', rnodes=[0, 2, 4],
+            type='line_thin_disk', rnodes=[0, 2, 4],
             rptraits=dict(type='exponential'),
             vptraits=dict(type='arctan', direction='tan'),
-            dptraits=dict(type='uniform'),
-            light=dict(type='lines', lines=lines))])],
+            dptraits=dict(type='uniform'), lines=lines)])],
         observations=[dict(
             type='pixel_spectra',
             size=[8, 8],
@@ -105,7 +103,7 @@ def test_configurations_name_known_lines():
         config_group_plan(lines_config(['halpha', 'oi6300']))
     message = located_message(error.value)
     assert "there is no line 'oi6300' in the catalogue" in message
-    assert "light.lines[1]" in message
+    assert "components[0].lines[1]" in message
 
 
 @pytest.mark.parametrize('medium, offset', [('air', 0), ('vacuum', 82.7)])
@@ -208,12 +206,11 @@ def test_the_dispersion_is_in_the_frame_of_the_galaxy(driver, evaluate_cases):
                 spectral=dict(
                     size=201, step=2, rval=centre, rest='1420.405751768 MHz')),
             galaxy=dict(components=[dict(
-                type='thin_disk', loose=False, tilted=False,
+                type='line_thin_disk', loose=False, tilted=False,
                 rnodes=list(range(0, 5)),
                 rptraits=dict(type='uniform'),
                 vptraits=dict(type='arctan', direction='tan'),
-                dptraits=dict(type='uniform'),
-                light=dict(type='lines', lines=['hi21']))]))
+                dptraits=dict(type='uniform'), lines=['hi21'])]))
         properties = dict(
             vsys=vsys, xpos=0, ypos=0, posa=0, incl=45,
             rpt_a=1, vpt_rt=2, vpt_vt=0, dpt_a=30)
@@ -247,12 +244,11 @@ def test_the_lsf_is_in_km_s_of_the_light(driver, evaluate_cases):
                     rest=f'{rest} Angstrom', medium='vacuum'),
                 lsf=dict(type='gauss', sigma='32 km/s')),
             galaxy=dict(redshift=1.5, components=[dict(
-                type='thin_disk', loose=False, tilted=False,
+                type='line_thin_disk', loose=False, tilted=False,
                 rnodes=list(range(0, 5)),
                 rptraits=dict(type='uniform'),
                 vptraits=dict(type='arctan', direction='tan'),
-                dptraits=dict(type='uniform'),
-                light=dict(type='lines', lines=['halpha']))]))
+                dptraits=dict(type='uniform'), lines=['halpha'])]))
         properties = dict(
             vsys=0, xpos=0, ypos=0, posa=0, incl=45,
             rpt_a=1, vpt_rt=2, vpt_vt=0, dpt_a=30)

@@ -1,8 +1,8 @@
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - components:
-  - type: thick_disk
+  - type: line_thick_disk
     clouds: {cflux: 0.0001}
     loose: false
     tilted: false
@@ -11,7 +11,6 @@ galaxies:
     rhtraits: {type: sech2, zmax: 8}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light: {type: lines}
 observations:
 - type: pixel_spectra
   size: [48, 48]

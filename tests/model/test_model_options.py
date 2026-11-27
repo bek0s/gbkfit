@@ -29,13 +29,11 @@ THICK = dict(rptraits=EXPONENTIAL, rhtraits=SECH2)
 KINEMATICS = dict(vptraits=ARCTAN, dptraits=UNIFORM)
 
 # A component of each kind, with its required options
-BAND_THIN = dict(
-    DISK, type='thin_disk', **THIN, light=dict(type='continuum'))
-BAND_THICK = BAND_THIN | dict(type='thick_disk', **THICK)
-LINES_THIN = BAND_THIN | dict(
-    **KINEMATICS, light=dict(type='lines'))
-LINES_THICK = LINES_THIN | dict(type='thick_disk', **THICK)
-DUST = dict(DISK, type='thick_disk', **THICK, opacity=dict(type='dust'))
+BAND_THIN = dict(DISK, type='continuum_thin_disk', **THIN)
+BAND_THICK = BAND_THIN | dict(type='continuum_thick_disk', **THICK)
+LINES_THIN = BAND_THIN | dict(type='line_thin_disk', **KINEMATICS)
+LINES_THICK = LINES_THIN | dict(type='line_thick_disk', **THICK)
+DUST = dict(DISK, type='dust_thick_disk', **THICK)
 
 COMPONENTS = dict(
     band_thin=BAND_THIN, band_thick=BAND_THICK, lines_thin=LINES_THIN,
@@ -140,9 +138,8 @@ def test_thick_components_need_a_depth_axis(kind, expected):
 @pytest.mark.parametrize('kind', THIN_KINDS)
 def test_monte_carlo_disks_need_a_depth_axis(kind):
     # A Monte Carlo disk is thick
-    _, component = OBSERVATIONS[kind]
-    mcdisk = component | dict(
-        type='thick_disk', clouds=dict(cflux=1e-3), **THICK)
+    _, component = OBSERVATIONS[kind.replace('thin', 'thick')]
+    mcdisk = component | dict(clouds=dict(cflux=1e-3))
     assert evaluation(config(kind, [mcdisk])) is SceneEvaluation.DEPTH
 
 
@@ -155,8 +152,8 @@ def test_dust_needs_a_depth_axis(kind):
 
 
 def test_line_opacity_needs_radiative_transfer():
-    gas = LINES_THICK | dict(opacity=dict(
-        type='line', coefficients=dict(type='uniform')))
+    gas = LINES_THICK | dict(self_absorption=dict(
+        coefficients=dict(type='uniform')))
     assert evaluation(config('cube_thick', [gas])) \
         is SceneEvaluation.TRANSFER
 
@@ -376,7 +373,8 @@ def test_discouraged_traits_are_warnings_with_the_path(caplog):
     component = BAND_THIN | dict(rptraits=UNIFORM)
     with config_path('galaxies'):
         galaxy_parser.load([dict(components=component)])
-    assert "galaxies[0].components [thin_disk]: the use of" in caplog.text
+    assert "galaxies[0].components [continuum_thin_disk]: the use of" \
+        in caplog.text
 
 
 def test_the_azimuths_of_patterns_of_m_arms_repeat_every_360_over_m():

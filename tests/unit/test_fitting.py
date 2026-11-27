@@ -37,10 +37,9 @@ from gbkfit.params import (
 
 # A disk of rings out to beyond the image
 GALAXY = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False,
+    type='continuum_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 30)),
-    rptraits=dict(type='exponential'),
-    light=dict(type='continuum'))])
+    rptraits=dict(type='exponential'))])
 
 TRUE = dict(xpos=0.7, ypos=-0.4, posa=40.0, incl=55.0, rpt_a=1.0, rpt_s=4.0)
 

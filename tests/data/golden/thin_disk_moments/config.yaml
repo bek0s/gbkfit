@@ -1,17 +1,16 @@
 # thin_disk_moments: The moment maps of a thin disk, float32 (the default dtype), with weights of the items and a residual for missing values.
 # (written by make_golden.py; do not edit)
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - components:
-  - type: thin_disk
+  - type: line_thin_disk
     loose: false
     tilted: false
     rnodes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light: {type: lines}
 observations:
 - type: pixel_moments
   spectral: {size: 60, step: 10.0, rpix: 29.5, rval: 0.0, convention: relativistic}

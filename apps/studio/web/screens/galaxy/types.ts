@@ -6,11 +6,17 @@
 // be left out, the types of its family it takes and the directions of its
 // traits; its other options are its settings.
 import type { Defs, Schema } from '../../components/SchemaForm';
-import { isObject, type Options } from './options';
+import { isObject, lineList, lineName, type Options } from './options';
 import { memberOf, propertiesOf } from './schema';
 
 // A type of component, as the server gives it
 export interface ComponentType {
+  // Its role and its shape, the two halves of its type, with their titles
+  // (e.g. 'line', 'Lines'; 'thick_disk', 'Thick disk')
+  role: string;
+  role_title: string;
+  shape: string;
+  shape_title: string;
   parts: { option: string; heights?: string | null }[];
   traits: Record<string, string[]>;
   directions: string[];
@@ -135,8 +141,26 @@ export function nameBase(type: string): string {
 // What the radii of the nodes of a component are called: the shells of a
 // cone, the nodes of a spheroid (radii on its midplane), the rings of a disk
 export function ringUnit(component: Options): string {
-  if (component.type === 'cone') return 'shells';
-  return String(component.type).endsWith('spheroid') ? 'nodes' : 'rings';
+  const type = String(component.type);
+  if (type.endsWith('cone')) return 'shells';
+  return type.endsWith('spheroid') ? 'nodes' : 'rings';
+}
+
+// The types of the same shape as a type, of each role it can have (e.g.
+// line_thick_disk, continuum_thick_disk, dust_thick_disk), in the order of
+// the library
+export function rolesOfShape(types: ComponentTypes | undefined, type: unknown): string[] {
+  const shape = typeof type === 'string' ? types?.[type]?.shape : undefined;
+  return shape === undefined ? [] : Object.keys(types!).filter((t) => types![t].shape === shape);
+}
+
+// The light of a component in a few words (e.g. 'lines halpha nii6583',
+// 'continuum sdss_r', 'dust'): the title of its role, and its lines or
+// bands
+export function roleText(types: ComponentTypes | undefined, component: Options): string {
+  const role = typeof component.type === 'string' ? types?.[component.type]?.role_title.toLowerCase() : undefined;
+  const names = lineList(component.lines ?? component.bands).map(lineName);
+  return [role ?? String(component.type ?? ''), ...names].join(' ');
 }
 
 // The extent of a component, for its line: its rings, shells or nodes, or

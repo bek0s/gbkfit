@@ -24,10 +24,9 @@ from gbkfit.params import (
 
 
 GALAXY = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False,
+    type='continuum_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 14)),
-    rptraits=dict(type='exponential'),
-    light=dict(type='continuum'))])
+    rptraits=dict(type='exponential'))])
 
 PROPERTIES = dict(xpos=0.0, ypos=0.0, posa=50, incl=60, rpt_a=1, rpt_s=2)
 
@@ -370,12 +369,11 @@ def test_an_objective_compares_the_observations_with_data(driver):
 
 
 KINEMATICS = dict(components=[dict(
-    type='thin_disk', loose=False, tilted=False,
+    type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 30)),
     rptraits=dict(type='exponential'),
     vptraits=dict(type='arctan', direction='tan'),
-    dptraits=dict(type='uniform'),
-    light=dict(type='lines'))])
+    dptraits=dict(type='uniform'))])
 
 DISK = dict(
     vsys=0, xpos=0, ypos=0, posa=40, incl=60, rpt_a=1, rpt_s=4, vpt_rt=2,

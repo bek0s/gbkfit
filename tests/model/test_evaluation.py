@@ -21,11 +21,10 @@ def line_disk(vptraits, **options):
     traits and options.
     """
     return dict(components=[dict(
-        type='thin_disk', loose=False, tilted=False,
+        type='line_thin_disk', loose=False, tilted=False,
         rnodes=list(range(0, 12)),
         rptraits=dict(type='exponential'),
-        vptraits=vptraits, dptraits=dict(type='uniform'),
-        light=dict(type='lines')) | options])
+        vptraits=vptraits, dptraits=dict(type='uniform')) | options])
 
 
 def nodewise_relative_case(driver):
@@ -70,13 +69,12 @@ plan = group_plan([dict(
         type='pixel_spectra', size=[24, 24], spectral=dict(
             size=31, step=10, convention='relativistic')),
     galaxy=dict(components=[dict(
-        type='thick_disk', loose=False, tilted=False,
+        type='line_thick_disk', loose=False, tilted=False,
         rnodes=list(range(0, 12)),
         rptraits=dict(type='exponential'),
         rhtraits=dict(type='sech2', zmax=8),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'),
-        light=dict(type='lines'))]))])
+        dptraits=dict(type='uniform'))]))])
 params = gbkfit.params.ParamSpace.from_properties(plan.group().pdescs(), dict(
     vsys=0, xpos=0, ypos=0, posa=30, incl=60, rpt_a=1, rpt_s=4, rht_s=1,
     vpt_rt=2, vpt_vt=150, dpt_a=20))
@@ -110,10 +108,9 @@ FLAT_OBSERVATIONS = dict(
              rpt_a=1, rpt_s=4, vpt_rt=2, vpt_vt=100, dpt_a=10)),
     image=(
         dict(components=[dict(
-            type='thin_disk', loose=False, tilted=False,
+            type='continuum_thin_disk', loose=False, tilted=False,
             rnodes=list(range(0, 12)),
-            rptraits=dict(type='exponential'),
-            light=dict(type='continuum'))]),
+            rptraits=dict(type='exponential'))]),
         'pixel_brightness', (32, 32), 'brightness',
         dict(xpos=0, ypos=0, posa=30, incl=45, rpt_a=1, rpt_s=4)))
 
@@ -147,21 +144,21 @@ def test_one_galaxy_observed_on_grids_with_different_steps(driver, kind):
     np.testing.assert_array_equal(evaluate(shared, 1), evaluate(alone, 0))
 
 
-@pytest.mark.parametrize('observable, emission', [
-    (dict(type='pixel_brightness', size=[8, 8]), 'lines'),
+@pytest.mark.parametrize('observable, type_', [
+    (dict(type='pixel_brightness', size=[8, 8]), 'line_thin_disk'),
     (dict(
         type='pixel_spectra', size=[8, 8],
-        spectral=dict(size=8, convention='relativistic')), 'continuum')])
+        spectral=dict(size=8, convention='relativistic')),
+     'continuum_thin_disk')])
 def test_incompatible_observations_are_rejected_before_evaluation(
-        observable, emission):
+        observable, type_):
     # An image sees the components that emit in a band, and the others
     # (spectral cubes) those that emit lines; the plan of the group of an
     # observation that sees none is rejected before any evaluation
     component = dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=[0, 1, 2],
-        rptraits=dict(type='exponential'),
-        light=dict(type=emission))
-    if emission == 'lines':
+        type=type_, loose=False, tilted=False, rnodes=[0, 1, 2],
+        rptraits=dict(type='exponential'))
+    if type_ == 'line_thin_disk':
         component |= dict(vptraits=dict(type='arctan', direction='tan'),
                           dptraits=dict(type='uniform'))
     case = dict(
@@ -209,11 +206,10 @@ def test_cuda_smooth_disk_of_more_voxels_than_an_int_holds(driver):
             observation=dict(type='pixel_brightness', size=[64, 64]),
             depth=depth,
             galaxy=dict(components=[dict(
-                type='thick_disk', loose=False, tilted=False,
+                type='continuum_thick_disk', loose=False, tilted=False,
                 rnodes=list(range(0, 30)),
                 rptraits=dict(type='exponential'),
-                rhtraits=dict(type='sech2', zmax=8),
-                light=dict(type='continuum'))]))])
+                rhtraits=dict(type='sech2', zmax=8))]))])
         params = gbkfit.params.ParamSpace.from_properties(
             plan.group().pdescs(), dict(
                 xpos=0, ypos=0, posa=0, incl=30, rpt_a=1, rpt_s=6, rht_s=1))

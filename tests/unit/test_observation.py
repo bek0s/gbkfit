@@ -81,9 +81,10 @@ def moments_group(names=('maps',), data=True):
     """
     from gbkfit.model import galaxy_parser
     galaxy = galaxy_parser.load(dict(components=[dict(
-        type='thin_disk', rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
+        type='line_thin_disk', rnodes=[0, 1, 2],
+        rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
-        dptraits=dict(type='uniform'), light=dict(type='lines'))]))
+        dptraits=dict(type='uniform'))]))
     dataset = DatasetPixelMoments(
         {0: Data(np.ones((8, 20))), 1: Data(np.full((8, 20), 1500.0))})
     maps = ObservationPixelMoments.paired(
@@ -212,8 +213,8 @@ def image_group(*names, data=(True,)):
     """
     from gbkfit.model import galaxy_parser
     galaxy = galaxy_parser.load(dict(components=[dict(
-        type='thin_disk', rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
-        light=dict(type='continuum'))]))
+        type='continuum_thin_disk', rnodes=[0, 1, 2],
+        rptraits=dict(type='exponential'))]))
     dataset = brightness('Jy')
     names = names or (None,) * len(data)
     observations = [
@@ -317,8 +318,8 @@ def test_likelihoods_have_parameters_of_names_of_their_own():
     likelihood = LikelihoodUser(lambda *args: 0.0, 'log_likelihood', ['s'])
     assert set(Likelihoods(image_group('a'), likelihood).pdescs()) == {'a_s'}
     galaxy = galaxy_parser.load(dict(components=[dict(
-        type='thin_disk', name='disk', rnodes=[0, 1, 2],
-        rptraits=dict(type='exponential'), light=dict(type='continuum'))]))
+        type='continuum_thin_disk', name='disk', rnodes=[0, 1, 2],
+        rptraits=dict(type='exponential'))]))
     dataset = brightness()
     group = ObservationGroup(galaxy, ObservationPixelBrightness.paired(
         dataset, name='disk'))
@@ -555,9 +556,8 @@ def test_a_wrong_oversampling_is_a_problem_of_its_option():
 def band_disk(name, **options):
     """A thin disk that emits in a band, of a name."""
     return dict(
-        type='thin_disk', name=name, loose=False, tilted=False,
-        rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
-        light=dict(type='continuum')) | options
+        type='continuum_thin_disk', name=name, loose=False, tilted=False,
+        rnodes=[0, 1, 2], rptraits=dict(type='exponential')) | options
 
 
 def seen_group(seen, names=('a', 'b'), observation=None):

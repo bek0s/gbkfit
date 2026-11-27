@@ -1,15 +1,14 @@
-version: 26
+version: 27
 driver: {type: host}
 galaxies:
 - components:
-  - type: thin_disk
+  - type: line_thin_disk
     loose: false
     tilted: false
     rnodes: {max: 20, sep: 2}
     rptraits: {type: exponential}
     vptraits: {type: arctan, direction: tan}
     dptraits: {type: uniform}
-    light: {type: lines}
 observations:
 - type: pixel_spectra
   size: [48, 48]

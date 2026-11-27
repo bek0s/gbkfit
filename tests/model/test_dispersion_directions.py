@@ -19,11 +19,10 @@ def disk(dptraits, thick=False):
     if thick:
         density['rhtraits'] = dict(type='sech2', zmax=8)
     return dict(
-        type='thick_disk' if thick else 'thin_disk', loose=False,
+        type='line_thick_disk' if thick else 'line_thin_disk', loose=False,
         tilted=False, rnodes=list(range(0, 21, 2)), **density,
         vptraits=dict(type='uniform', direction='tan'),
-        dptraits=dptraits,
-        light=dict(type='lines'))
+        dptraits=dptraits)
 
 
 # (off the centre of a pixel, where the azimuth is undefined)
@@ -112,12 +111,11 @@ def test_dispersion_directions_are_checked(options, message):
 
 def test_a_cone_has_isotropic_dispersion_only():
     cone = dict(
-        type='cone', rnodes=[0, 4, 10],
+        type='line_cone', rnodes=[0, 4, 10],
         rptraits=dict(type='uniform'),
         rhtraits=dict(type='gauss', zmax=1.5),
         vptraits=dict(type='uniform', direction='out'),
-        dptraits=DIRECTIONS,
-        light=dict(type='lines'))
+        dptraits=DIRECTIONS)
     with pytest.raises(
             ValueError, match=r"takes dispersion traits along \['iso'\]"):
         galaxy_parser.load(dict(components=[cone]))

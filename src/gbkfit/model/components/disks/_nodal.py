@@ -56,7 +56,8 @@ class NodalDisk(NodalComponent):
             equilibrium: DispersionEquilibrium | None = None,
             height: RHTraitEquilibrium | None = None,
             pressure_support: PressureSupport | None = None,
-            fluid: tuple[str, ...] = ()
+            fluid: tuple[str, ...] = (),
+            systemic: bool = True
     ):
         """
         traits_, prefixes, density_units and opacity_lines are as those of
@@ -68,7 +69,9 @@ class NodalDisk(NodalComponent):
         thick, and not drawn, if thin), pressure_support how
         the rotation of its velocity trait 'mass' is corrected for its
         pressure, if at all, and fluid the names of the mass disks whose
-        densities they take, if given (see Disk).
+        densities they take, if given (see Disk). With velocity traits, it
+        has a systemic velocity if systemic (not dust, which moves only
+        for the vertical equilibrium of its thickness).
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
@@ -81,7 +84,7 @@ class NodalDisk(NodalComponent):
         self._fluid = tuple(fluid)
 
         # Make descs for the geometric parameters. There is no systemic
-        # velocity without velocity traits.
+        # velocity without velocity traits, or of dust (see systemic).
         switches = dict(loose=loose, tilted=tilted)
         self._geometry_isnw = {
             name: switches[switch] for name, switch in GEOMETRY_PARAMS.items()}
@@ -89,7 +92,7 @@ class NodalDisk(NodalComponent):
             name: _make_param_descs(
                 name, len(rnodes), self._geometry_isnw[name])
             for name in GEOMETRY_PARAMS
-            if name != 'vsys' or self.traits('vpt')}
+            if name != 'vsys' or (self.traits('vpt') and systemic)}
 
         # Merge all parameter descs into the same dictionary, without those
         # that the model gives

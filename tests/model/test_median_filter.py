@@ -15,16 +15,18 @@ from gbkfit.observation import (
 from gbkfit.params import ParamSpace
 
 
-def disk(emission):
-    """A thin exponential disk of the given emission, rotating."""
+def disk(role):
+    """
+    A thin exponential disk of the given role (line or continuum),
+    rotating if it emits lines.
+    """
     kinematics = dict(
         vptraits=dict(type='arctan', direction='tan'),
         dptraits=dict(type='uniform'))
     return galaxy_parser.load(dict(components=[dict(
-        type='thin_disk', loose=False, tilted=False, rnodes=list(range(0, 12)),
-        rptraits=dict(type='exponential'),
-        light=dict(type=emission))
-        | (dict(**kinematics) if emission == 'lines' else {})]))
+        type=f'{role}_thin_disk', loose=False, tilted=False,
+        rnodes=list(range(0, 12)), rptraits=dict(type='exponential'))
+        | (kinematics if role == 'line' else {})]))
 
 
 PARAMS = dict(
@@ -60,13 +62,13 @@ def test_images_and_cubes_are_filtered_on_the_sky(driver):
         driver, ObservationPixelSpectra(
             size=(24, 20), step=(1, 1),
             spectral=SpectralAxis(size=41, step=10, convention='relativistic'),
-            median_size=5), disk('lines'), 'spectra')
+            median_size=5), disk('line'), 'spectra')
     plain = model(
         driver, ObservationPixelSpectra(
             size=(24, 20), step=(1, 1),
             spectral=SpectralAxis(
                 size=41, step=10, convention='relativistic')),
-        disk('lines'), 'spectra')
+        disk('line'), 'spectra')
     np.testing.assert_array_equal(cube, zero_padded_median(plain, 5))
 
 
@@ -76,10 +78,10 @@ def test_moment_maps_are_of_the_filtered_spectra(driver):
     model(driver, ObservationPixelMoments(
         size=(24, 20), orders=(0, 1), median_size=3,
         spectral=SpectralAxis(convention='relativistic')),
-        disk('lines'), 'moment1', filtered)
+        disk('line'), 'moment1', filtered)
     model(driver, ObservationPixelMoments(
         size=(24, 20), orders=(0, 1),
-        spectral=SpectralAxis(convention='relativistic')), disk('lines'),
+        spectral=SpectralAxis(convention='relativistic')), disk('line'),
         'moment1', plain)
     np.testing.assert_array_equal(
         filtered.get('dcube_lo').data,
