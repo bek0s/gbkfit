@@ -133,8 +133,9 @@ class Observation(TypedSerializable, abc.ABC):
     to draw mock data of it, see draw_mocks).
 
     Paired with a dataset of its kind (see paired, with_dataset and load;
-    in configurations, the section 'datasets' of a setup, by observation
-    name), it is fitted to those data: an objective compares its model
+    in configurations, the section 'datasets' of a setup, one dataset for
+    each observation, in their order), it is fitted to those data: an
+    objective compares its model
     with them under the likelihood its setup gives it (see Likelihoods and
     Objective). The data win at the pairing: the options that they give
     (see options_from_data; e.g. the grid of the model) are theirs, and

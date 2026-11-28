@@ -2,7 +2,6 @@
 Helpers for numbers and arrays of numbers.
 """
 
-from collections.abc import Iterable
 from typing import Any
 
 import numpy as np
@@ -11,7 +10,6 @@ import numpy.typing as npt
 
 __all__ = [
     'MAD_TO_STD',
-    'all_positive',
     'cumsum_from',
     'is_even',
     'is_odd',
@@ -84,25 +82,6 @@ def cumsum_from(
     result[origin:] = right
     result[:origin + 1] = left
     return result
-
-
-def all_positive(x: Iterable[Any], include_zero: bool = False) -> bool:
-    """
-    Check whether all the items of an iterable are positive.
-
-    Parameters
-    ----------
-    x : Iterable
-        An iterable of numbers.
-    include_zero : bool
-        Whether 0 counts as positive (i.e. check that none is negative).
-
-    Returns
-    -------
-    bool
-        Whether all the items are positive.
-    """
-    return all(i >= 0 if include_zero else i > 0 for i in x)
 
 
 def nativify(x: Any) -> Any:

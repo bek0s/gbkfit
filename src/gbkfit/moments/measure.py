@@ -147,15 +147,23 @@ class MomentsPlan:
         ModelEvaluationError
             If the moment 0 of a spectrum of the cube is not a number.
         """
-        # TODO: unexplained, not investigated. Where the model has almost
-        # no flux (moment 0 ~1e-4 of its peak), its moments are noise, and
-        # a step of 3e-4 in any parameter switches pixels between masked
-        # and not (probably moment 0 crossing the floor): the chi-square
-        # jumps by 1e3-2e4 and least squares rejects every step (M83 of
-        # LVHIS, tilted rings, a brightness falling to 0 at the edge of
-        # the data). A guess: the round-off of the float32 FFT convolution
-        # (moment 0 had pixels of -3.5e-8, though the brightness is >= 0).
-        # Workaround: a disk bright beyond the data.
+        # KNOWN, DEFERRED (2026-11-28): the chi-square jumps where a
+        # spectrum crosses the floor. Its moments switch at once from
+        # their own residual to the missing_residual of the likelihood
+        # (about 1e3-2e4 in M83 of LVHIS, tilted rings, a brightness
+        # falling to 0 at the edge of the data; least squares then
+        # rejected every step, 2026-10-11).
+        # Tested on a rebuilt M83 case (notes/library/f083-moment-floor/):
+        # the stall comes from float32 FFTs. Their round-off makes the
+        # chi-square noisy and spectra flicker across the floor. With
+        # float64 FFTs (fft_dtype, the default since 76e21762) the jumps
+        # remain, but the fit does not stall and ends best.
+        # A fade at the floor was built (two residuals per value, in the
+        # shared residual and likelihood kernels) and reverted: it was not
+        # needed with the default, its cost was not measured, and it put a
+        # non-standard construction in code that every observation uses.
+        # Revisit only if a real fit stalls with float64 FFTs, then with a
+        # comparison set fixed from the data, not a new residual.
         flux = self._flux(step, zero, cube)
         failed = np.count_nonzero(np.isnan(flux))
         if failed:

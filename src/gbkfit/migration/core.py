@@ -8,8 +8,8 @@ import contextlib
 import copy
 import json
 import os
+import secrets
 import shutil
-import tempfile
 from collections.abc import Generator, Mapping, MutableMapping
 from typing import Any, TextIO
 
@@ -50,11 +50,6 @@ _VIEWED = ('galaxies', 'observations')
 # of observations, version 15), which the copies of those inline would
 # hide among the pieces of the project
 _NAMED = (*_VIEWED, 'lenses')
-
-# The umask of the process, for the files it makes (see _replacing):
-# there is no way to read it but to set it, which is done once here
-_UMASK = os.umask(0)
-os.umask(_UMASK)
 
 
 class _Representer(ruamel.yaml.representer.RoundTripRepresenter):
@@ -459,14 +454,17 @@ def _replacing(path: str) -> Generator[TextIO]:
     leaves the file as it was (a migration rewrites the files of users).
     """
     folder, name = os.path.split(os.path.abspath(path))
-    fd, temp = tempfile.mkstemp(prefix=f'.{name}.', dir=folder)
+    # (a new file of its own name, with the permissions of a new file:
+    # os.open applies the umask of the process to them, which cannot be
+    # read without setting it for every thread; a file replaced keeps its
+    # own, below)
+    temp = os.path.join(folder, f'.{name}.{secrets.token_hex(8)}')
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     try:
         with os.fdopen(fd, 'w') as f:
             yield f
         if os.path.exists(path):
             shutil.copymode(path, temp)
-        else:
-            os.chmod(temp, 0o666 & ~_UMASK)
         os.replace(temp, path)
     except BaseException:
         os.unlink(temp)

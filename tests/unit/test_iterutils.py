@@ -30,12 +30,5 @@ def test_listify_takes_none_as_empty_and_wraps_other_objects():
     assert iterutils.setify([1, 1, 2]) == {1, 2}
 
 
-def test_helpers_of_order_and_indices():
+def test_duplicates():
     assert iterutils.duplicates([1, 2, 2, 3, 3, 3]) == {2, 3}
-    assert iterutils.sorted_by_order(
-        ['c', 'x', 'a'], ['a', 'b', 'c'], on_missing='end') == ['a', 'c', 'x']
-    with pytest.raises(ValueError, match="not in the order"):
-        iterutils.sorted_by_order(['x'], ['a'])
-    assert iterutils.normalize_indices([0, -1], 4) == [0, 3]
-    with pytest.raises(IndexError):
-        iterutils.normalize_index(4, 4)

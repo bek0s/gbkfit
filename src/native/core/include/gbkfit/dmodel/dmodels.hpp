@@ -807,7 +807,7 @@ dmodel_regions_sum(
         const T* cube, T* out)
 {
     // Accumulate in double precision: a region can have many pixels
-    const T* channel = cube + static_cast<long>(z) * npix;
+    const T* channel = cube + static_cast<long long>(z) * npix;
     double sum = 0;
     for (int k = indptr[r]; k < indptr[r + 1]; ++k)
     {
