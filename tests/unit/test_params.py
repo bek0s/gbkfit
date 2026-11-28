@@ -70,10 +70,10 @@ def test_param_desc_exclusive_bounds_and_period():
 
 
 @pytest.mark.parametrize('make, error, message', [
-    (lambda: ParamVectorDesc(0), ValueError, "'size' must be at least 1"),
-    (lambda: ParamVectorDesc(-1), ValueError, "'size' must be at least 1"),
-    (lambda: ParamVectorDesc(1.5), TypeError, "'size' must be of type int"),
-    (lambda: ParamVectorDesc(True), TypeError, "'size' must be of type int"),
+    (lambda: ParamVectorDesc(0), ValueError, "size: must be at least 1"),
+    (lambda: ParamVectorDesc(-1), ValueError, "size: must be at least 1"),
+    (lambda: ParamVectorDesc(1.5), TypeError, "size: must be of type int"),
+    (lambda: ParamVectorDesc(True), TypeError, "size: must be of type int"),
     (lambda: ParamScalarDesc(min=1, max=0), ValueError,
      r"\[1, 0\], is empty"),
     (lambda: ParamScalarDesc(min=0, max=0, max_exclusive=True), ValueError,

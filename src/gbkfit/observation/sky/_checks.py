@@ -1,10 +1,12 @@
 """
 The checks of the options of an observation on the sky (see
 ObservationSky): its offsets, its flux scale, the unit of its model
-without data, and the beams of its data against its PSF.
+without data, the sampling of its PSF by the pixels of its model, and
+the beams of its data against its PSF.
 """
 
-from collections.abc import Mapping
+import math
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 import astropy.units
@@ -20,6 +22,13 @@ from gbkfit.model import LightUnit
 
 if TYPE_CHECKING:
     from .base import ObservationSky
+
+
+# The spread (rms along x or y, in pixels of the model) below which a PSF
+# sampled at the centres of the pixels of the model is too narrow for
+# them: it then smooths the model too little (e.g. a Gaussian of 0.4
+# pixel acts as one of 0.28, with 92% of a point in its pixel for 79%)
+_MIN_PSF_SPREAD = 0.55
 
 
 def light_unit(
@@ -52,6 +61,100 @@ def light_unit(
     if not psf.varies():
         beam = psf.beam()
         return LightUnit(unit, beam.area()), beam
+    velocities, convention = _channels(observation)
+    beams = [channel.beam() for channel in psf.at(velocities, convention)]
+    beam = Beam(
+        np.array([b.bmaj for b in beams]), np.array([b.bmin for b in beams]),
+        np.array([b.bpa for b in beams]), velocities)
+    return LightUnit(unit, beam.area(), velocities), beam
+
+
+def check_psf_sampling(observation: 'ObservationSky', psf: PSF | None) -> None:
+    """
+    Warn, at the option oversampling (see warn), if the PSF of an
+    observation (of each channel, for a PSF that varies), sampled at the
+    centres of the pixels of its model (see
+    ObservationSky.model_sky_sampling), is narrower than _MIN_PSF_SPREAD
+    pixel along x or y: it then smooths the model too little. The warning
+    gives the oversampling that resolves it: its entries on the sky (see
+    ObservationSky.sky_oversampling) raised by the least factor that does.
+
+    Raises
+    ------
+    ValueError
+        If the PSF varies along the spectral axis of an observation without
+        one.
+    """
+    if psf is None:
+        return
+    pixels, oversampling = observation.model_sky_sampling()
+    psfs = psf.at(*_channels(observation)) if psf.varies() else [psf]
+
+    def spread(factor: int) -> float:
+        step = tuple(s / (n * factor) for s, n in zip(pixels, oversampling))
+        return _psf_spread(psfs, step, observation.rota())
+
+    if (now := spread(1)) >= _MIN_PSF_SPREAD:
+        return
+    factor = _least_factor(lambda f: spread(f) >= _MIN_PSF_SPREAD)
+    needed = [
+        n * factor if i in observation.sky_oversampling else n
+        for i, n in enumerate(observation.oversampling())]
+    with config_path('oversampling'):
+        warn(
+            f"the PSF is narrower than the pixels of the model: sampled at "
+            f"their centres, it spreads {now:.2g} pixel and smooths the "
+            f"model too little; raise it to {needed}")
+
+
+def _psf_spread(
+        psfs: Sequence[PSF], step: tuple[float, ...], rota: float
+) -> float:
+    """
+    Return the least spread (rms, in pixels) of PSFs sampled at the
+    centres of pixels of a step (x, y; arcsec) and a rotation, along x
+    or y.
+    """
+    spread = math.inf
+    for psf in psfs:
+        image = np.asarray(psf.asarray(step, rota=rota), dtype=float)
+        for profile in (image.sum(axis=0), image.sum(axis=1)):
+            total = profile.sum()
+            if not total > 0:
+                continue
+            x = np.arange(len(profile))
+            mean = profile @ x / total
+            spread = min(spread, math.sqrt(profile @ (x - mean) ** 2 / total))
+    return spread
+
+
+def _least_factor(passes: Callable[[int], bool]) -> int:
+    """
+    Return the least factor above 1 that passes a test that fails at 1
+    and passes from some factor on: doubled until it passes, then
+    bisected.
+    """
+    low, high = 1, 2
+    while not passes(high):
+        low, high = high, high * 2
+    while high - low > 1:
+        middle = (low + high) // 2
+        low, high = (low, middle) if passes(middle) else (middle, high)
+    return high
+
+
+def _channels(
+        observation: 'ObservationSky'
+) -> tuple[astropy.units.Quantity, VelocityConvention]:
+    """
+    Return the velocities of the channels of the spectral axis of an
+    observation, and their convention.
+
+    Raises
+    ------
+    ValueError
+        If it has no spectral axis (for a PSF that varies along one).
+    """
     spectral = observation.spectral()
     if spectral is None:
         raise ValueError(
@@ -61,13 +164,8 @@ def light_unit(
         spectral.rval() + spectral.step()
         * (np.arange(spectral.size()) - spectral.rpix())) \
         * astropy.units.km / astropy.units.s
-    convention = VelocityConvention(
+    return velocities, VelocityConvention(
         spectral.rest(), spectral.medium(), spectral.convention())
-    beams = [channel.beam() for channel in psf.at(velocities, convention)]
-    beam = Beam(
-        np.array([b.bmaj for b in beams]), np.array([b.bmin for b in beams]),
-        np.array([b.bpa for b in beams]), velocities)
-    return LightUnit(unit, beam.area(), velocities), beam
 
 
 def check_offsets(

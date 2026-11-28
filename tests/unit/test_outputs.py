@@ -5,6 +5,7 @@ Tests for the runs of GBKFIT: their manifest, writer and reader
 
 import json
 
+import astropy.io.fits as fits
 import astropy.units as u
 import numpy as np
 import pytest
@@ -53,6 +54,30 @@ def test_products_are_found_by_kind_and_ids_and_read_back():
     assert rotation['v'].unit == u.km / u.s
     # (strict JSON: NaN is null)
     assert run.read(run.product('params')) == dict(vsys=1.0, bad=None)
+
+
+def test_values_are_written_as_fits_as_a_run_writes_them(tmp_path):
+    # (data on a grid with their coordinates and unit, an array in the unit
+    # given, with the provenance of a product; nothing else)
+    filename = str(tmp_path / 'vlos.fits')
+    outputs.write_fits(
+        filename, GridData(np.ones((20, 24)), COORDS, None, u.km / u.s),
+        cards=outputs.provenance_cards('view', 'model'))
+    data, coords = read_data(filename)
+    assert data.shape == (20, 24)
+    np.testing.assert_allclose(coords.rval, COORDS.rval)
+    header = fits.getheader(filename)
+    assert (header['BUNIT'], header['GBKFTASK'], header['GBKFKIND']) == \
+        ('km s-1', 'view', 'model')
+    outputs.write_fits(
+        filename, np.zeros((2, 3)), unit=u.Jy, overwrite=True)
+    assert fits.getheader(filename)['BUNIT'] == 'Jy'
+    with pytest.raises(TypeError):
+        outputs.write_fits(filename, dict(a=1), overwrite=True)
+    with pytest.raises(TypeError, match="unit is given only"):
+        outputs.write_fits(
+            filename, GridData(np.ones((2, 2)), COORDS, None, None),
+            unit=u.Jy, overwrite=True)
 
 
 def test_a_product_of_the_same_path_is_replaced():

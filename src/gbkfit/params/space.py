@@ -748,7 +748,20 @@ class ParamSpace(Serializable):
         ParamEvaluationError
             If the evaluation fails (see evaluate).
         """
-        free = []
+        return self.evaluate(self.free_reference())
+
+    def free_reference(self) -> dict[str, float]:
+        """
+        Return the values of the free elements at the reference point (see
+        reference), by element name, in the order in which evaluate takes
+        them.
+
+        Raises
+        ------
+        ValueError
+            If a free element has neither a 'value' nor a proper prior.
+        """
+        free = {}
         for name, element in zip(self._free_names, self._free_elements):
             given = self._free[element]
             if (value := given.value()) is None:
@@ -758,8 +771,8 @@ class ParamSpace(Serializable):
                     raise ValueError(
                         f"free parameter '{name}' has no reference value: "
                         f"give it a 'value', or a prior ({e})") from e
-            free.append(value)
-        return self.evaluate(free)
+            free[name] = value
+        return free
 
     def derived_values(
             self,

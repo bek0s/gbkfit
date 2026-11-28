@@ -268,7 +268,7 @@ def test_a_missing_reference_pixel_of_the_sky_is_refused():
                  fits.Header(header))
     with pytest.raises(ExceptionGroup) as e:
         prep_pixel_brightness('image.fits')
-    assert [(error.config_path, str(error)) for error in e.value.exceptions] \
+    assert [(x.config_path, x.message) for x in e.value.exceptions] \
         == [(['rpix'], 'image.fits: CRPIX1 missing'),
             (['rpix'], 'image.fits: CRPIX2 missing')]
 

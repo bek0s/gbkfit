@@ -41,6 +41,8 @@ __all__ = [
 # chooses the alignment of its velocity ellipsoid, with spheres by
 # default), and 27, of 2026-11-27 on (the type of a component says what
 # its light is: line_*, continuum_* or dust_*, with the options of its
-# light or dust its own; no options light and opacity);
+# light or dust its own; no options light and opacity), and 28, of
+# 2026-11-27 on (the instrument of an observation has the parts its kind
+# takes: an image no LSF, visibilities no PSF);
 # gbkfit.migration rewrites the older ones
-FORMAT_VERSION = 27
+FORMAT_VERSION = 28

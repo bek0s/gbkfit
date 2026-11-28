@@ -24,8 +24,7 @@ class FitProgress:
     Attributes
     ----------
     stage : str
-        What the fit is doing: 'fit', a stage of the fitter (e.g. '3 of 16
-        starts done' for multistart), or 'uncertainty' (the uncertainty of
+        What the fit is doing: 'fit', or 'uncertainty' (the uncertainty of
         the solutions, after the fitter).
     nevals : int
         The model evaluations so far.
@@ -45,6 +44,14 @@ class FitProgress:
         What chi2 and best_chi2 are: 'chi2', or 'cost', the cost of
         optimizers that is not the chi-square (the AICp, or a merit with
         the chi-square of the priors; see FitProblem.cost).
+    done, total : int, optional
+        How far the fitter is, of a fitter of a fixed length: done of
+        total, in its unit (e.g. 6240 of 20000 steps); None for one that
+        stops at a tolerance (e.g. least squares, nested sampling), and
+        after the fitter (the stage 'uncertainty').
+    unit : str, optional
+        What done and total count (e.g. 'steps', 'points', 'starts',
+        'saves').
     """
     stage: str
     nevals: int
@@ -54,6 +61,9 @@ class FitProgress:
     best: dict[str, float] | None
     final: bool = False
     merit: str = 'chi2'
+    done: int | None = None
+    total: int | None = None
+    unit: str | None = None
 
 
 # A function that receives the progress of a fit

@@ -12,7 +12,7 @@ from typing import Annotated, Any
 import numpy as np
 from annotated_types import Ge, Gt
 
-from gbkfit.config import Seed, check_options
+from gbkfit.config import Seed, check_options, config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.control import Stopped
 from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamPrior
@@ -65,8 +65,8 @@ class FitterDNest4(Fitter):
     'rows': the probability of each number of rows used, from none to
     all), and the evidence (without priors on several parameters; with
     them, it is not given). Its best solution is the point with the
-    highest likelihood it evaluated. It reports its progress as the
-    stage of the fit ('level 12, save 300 of 4000').
+    highest likelihood it evaluated. It reports how far it is in saves
+    (e.g. 300 of 4000; see FitProgress.done).
 
     Parameters
     ----------
@@ -114,6 +114,14 @@ class FitterDNest4(Fitter):
     info = FitterInfo(
         'nested', ('posterior', 'evidence'), batches=False)
 
+    config_titles = dict(
+        particles='Particles', new_level_interval='Points per new level',
+        save_interval='Steps between saves',
+        thread_steps='Steps between updates', max_levels='Levels',
+        backtracking='Backtracking', beta='Evenness of the levels',
+        max_saves='Saves to end at', min_rows='Fewest rows of tables',
+        verbose='Print the progress')
+
     @staticmethod
     def type() -> str:
         return 'dnest4'
@@ -159,9 +167,9 @@ class FitterDNest4(Fitter):
         super().__init__(seed, uncertainty)
         min_rows = dict(min_rows or {})
         if negative := [k for k, v in min_rows.items() if not v >= 0]:
-            raise ValueError(
-                f"option 'min_rows' must be at least 0; it is not for "
-                f"{negative}")
+            with config_path('min_rows'):
+                raise ValueError(
+                    f"must be at least 0; it is not for {negative}")
         self._particles = particles
         self._new_level_interval = new_level_interval
         self._save_interval = save_interval
@@ -250,8 +258,9 @@ class FitterDNest4(Fitter):
 class _Progress:
     """
     The progress of a run of DNest4, from its files, at most every
-    _PROGRESS_INTERVAL seconds: as the stage of the problem, and printed
-    in full if verbose (see FitterDNest4).
+    _PROGRESS_INTERVAL seconds: its saves, as how far the problem is (see
+    FitProblem.set_done), and printed in full if verbose (see
+    FitterDNest4).
     """
 
     def __init__(
@@ -277,9 +286,7 @@ class _Progress:
         output = self._files.read()
         if not len(output.info):
             return
-        self._problem.set_stage(
-            f'level {len(output.levels) - 1}, save {len(output.info)} of '
-            f'{self._max_saves}')
+        self._problem.set_done(len(output.info), self._max_saves, 'saves')
         if not self._verbose:
             return
         # (the weights at even steps of log X: no random numbers of the

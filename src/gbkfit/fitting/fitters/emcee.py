@@ -9,7 +9,7 @@ import numpy as np
 from annotated_types import Ge, Gt
 from pydantic import FiniteFloat
 
-from gbkfit.config import Choices, Seed, check_options
+from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.control import Stopped
 from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamWalkers
@@ -85,6 +85,10 @@ class FitterEmcee(Fitter):
 
     info = FitterInfo('mcmc', ('posterior',))
 
+    config_titles = dict(
+        nwalkers='Walkers', nsteps='Steps', burnin='Burn-in', thin='Thinning',
+        moves='Moves', width='Width of the starts')
+
     requires = {'emcee': "pip install 'gbkfit[emcee]'"}
 
     @staticmethod
@@ -122,13 +126,14 @@ class FitterEmcee(Fitter):
         check_options(FitterEmcee.__init__, locals())
         super().__init__(seed, uncertainty)
         if burnin is not None and burnin >= nsteps:
-            raise ValueError(
-                f"option 'burnin' must be below nsteps; it is {burnin}")
+            with config_path('burnin'):
+                raise ValueError(
+                    f"must be below nsteps ({nsteps}); it is {burnin}")
         kept = nsteps - (nsteps // 2 if burnin is None else burnin)
         if thin > kept:
-            raise ValueError(
-                f"option 'thin' ({thin}) keeps no step of the {kept} after "
-                f"the burn-in")
+            with config_path('thin'):
+                raise ValueError(
+                    f"{thin} keeps no step of the {kept} after the burn-in")
         self._nwalkers = nwalkers
         self._nsteps = nsteps
         self._burnin = burnin
@@ -161,15 +166,17 @@ class FitterEmcee(Fitter):
             vectorize=True)
         sampler.random_state = np.random.RandomState(
             int(rng.integers(2 ** 31))).get_state()
-        # Each step of the chain goes to the log of the fit as it runs; a
-        # fit asked to stop keeps the chain so far (half of it burn-in, if
-        # shorter than the burn-in)
+        # Each step of the chain goes to the log of the fit as it runs, and
+        # counts in its progress; a fit asked to stop keeps the chain so far
+        # (half of it burn-in, if shorter than the burn-in)
         stopped = False
+        problem.set_done(0, self._nsteps, 'steps')
         try:
             for state in sampler.sample(
                     self._start(problem, params, nwalkers, rng),
                     iterations=self._nsteps):
                 problem.record_chain(state.coords, state.log_prob)
+                problem.set_done(sampler.iteration, self._nsteps, 'steps')
         except Stopped:
             stopped = True
         nsteps = sampler.iteration

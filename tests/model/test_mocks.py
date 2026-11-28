@@ -322,9 +322,9 @@ def test_mocks_of_moments_miss_the_spectra_the_noise_blanks(driver, method):
 
 
 @pytest.mark.parametrize('options, message', [
-    (dict(nmocks='2'), "option 'nmocks' must be of type int; it is '2'"),
-    (dict(nmocks=0), "option 'nmocks' must be at least 1; it is 0"),
-    (dict(nsamples=1), "option 'nsamples' must be at least 2; it is 1"),
+    (dict(nmocks='2'), "nmocks: must be of type int; it is '2'"),
+    (dict(nmocks=0), "nmocks: must be at least 1; it is 0"),
+    (dict(nsamples=1), "nsamples: must be at least 2; it is 1"),
     (dict(likelihood=dict(type='gauss')),
      "unknown options: 'likelihood'"),
     (dict(noise=dict(type='gauss', rms=1)), "unknown options: 'noise'")])

@@ -174,7 +174,7 @@ class Weights(Serializable):
         If there are no weight functions.
     """
 
-    config_titles = dict(component='Disk', traits='Weight functions')
+    config_titles = dict(component='Disk component', traits='Weight functions')
 
     def dump(self) -> dict[str, Any]:
         return dict(

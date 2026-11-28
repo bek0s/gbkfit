@@ -155,7 +155,7 @@ def blob_objective():
     """An objective of a mock image of the galaxy, with one blob."""
     from gbkfit.dataset import Data, DatasetPixelBrightness
     from gbkfit.driver.drivers.host import DriverHost
-    from gbkfit.instrument import Instrument, PSFGauss
+    from gbkfit.instrument import ImageInstrument, PSFGauss
     from gbkfit.objective import Objective
     from gbkfit.observation import (
         ObservationGroup, ObservationPixelBrightness)
@@ -163,7 +163,7 @@ def blob_objective():
     def group(dataset):
         return ObservationGroup(
             galaxy_parser.load(GALAXY), ObservationPixelBrightness.paired(
-                dataset, instrument=Instrument(psf=PSFGauss(1.5)))
+                dataset, instrument=ImageInstrument(psf=PSFGauss(1.5)))
         ).plan(DriverHost())
     shape = (16, 16)
     image = group(DatasetPixelBrightness(Data(np.zeros(shape))))

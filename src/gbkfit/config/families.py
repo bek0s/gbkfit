@@ -25,7 +25,8 @@ __all__ = [
     'Family',
     'Member',
     'families',
-    'family_of'
+    'family_of',
+    'member_of'
 ]
 
 
@@ -133,6 +134,29 @@ def family_of(base: type) -> Family | None:
     for name, parser in _PARSERS.items():
         if parser.cls() is base:
             return _family(name, parser)
+    return None
+
+
+def member_of(cls: type) -> tuple[Family, Member] | None:
+    """
+    Return the family of a member class, and the class as its member (e.g.
+    for an option of the type of some members of a family, as the tracers
+    of a kind of observation), or None if it is the member of none.
+
+    Parameters
+    ----------
+    cls : type
+        The class.
+
+    Returns
+    -------
+    tuple of Family and Member, or None
+        The family and the member.
+    """
+    for name, parser in _PARSERS.items():
+        if cls in parser.registered_classes().values():
+            family = _family(name, parser)
+            return family, next(m for m in family.members if m.cls is cls)
     return None
 
 

@@ -25,7 +25,7 @@ from gbkfit.grid import (
 from gbkfit.instrument import (
     Instrument, SlitMask, Trace, slit_mask_parser, trace_parser)
 from gbkfit.lensing import SourceGrid
-from gbkfit.model import DataUnit, LightUnit, LinesTracer, Tracer
+from gbkfit.model import DataUnit, LightUnit, LinesTracer
 from gbkfit.utils import iterutils
 from ..depth import Depth
 from ..noise import Noise
@@ -419,7 +419,6 @@ class ObservationSlitlessSpectra(ObservationSky):
     dataset_class = DatasetSlitlessSpectra
 
     spectral_view = True
-    tracer_types = (LinesTracer,)
     orbit_stars = None
 
     # The image has no spectral axis: wavelength and position share the
@@ -479,7 +478,7 @@ class ObservationSlitlessSpectra(ObservationSky):
             resampled: bool = False,
             source_grid: SourceGrid | None = None,
             instrument: Instrument | None = None,
-            tracer: Tracer | None = None,
+            tracer: LinesTracer | None = None,
             pixel_weights: Weights | None = None,
             flux_scale: str | None = None,
             offsets: Mapping[str, bool] | None = None,
@@ -601,18 +600,28 @@ class ObservationSlitlessSpectra(ObservationSky):
                 "along the trace sets their resolution; remove the LSF of "
                 "the instrument, or give the slit mask")
 
+    def model_sky_sampling(
+            self
+    ) -> tuple[tuple[float, float], tuple[int, int]]:
+        # (the sky in sub-pixels, sky_sampling of them across a pixel of
+        # the image)
+        step, k = self.step(), self._sky_sampling
+        oversampling = self._sky_options.oversampling
+        return (step[0] / k, step[1] / k), (oversampling[0], oversampling[1])
+
     def _plan(
             self, driver: Driver, drawing: SkyDrawing
     ) -> 'SlitlessSpectraPlan':
         options = self._sky_options
         edges = self._channel_edges()
         offset, size = self._sky(edges)
-        rpix, step, k = self.rpix(), self.step(), self._sky_sampling
+        rpix, k = self.rpix(), self._sky_sampling
+        pixels, _ = self.model_sky_sampling()
         # (the centre of sub-pixel i of the sky is at offset - 1/2 + (i +
         # 1/2) / k pixels of the image)
         model_cube = _model_cube.ModelCube(
             make_cube_grid(
-                (size[0] * k, size[1] * k), (step[0] / k, step[1] / k),
+                (size[0] * k, size[1] * k), pixels,
                 ((rpix[0] - offset[0] + 0.5) * k - 0.5,
                  (rpix[1] - offset[1] + 0.5) * k - 0.5),
                 self.rval(), self.rota(), self._spectral),

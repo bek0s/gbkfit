@@ -435,6 +435,21 @@ def function_names(galaxy: 'Galaxy') -> tuple[str, ...]:
     return tuple(names)
 
 
+def component_function(
+        galaxy: 'Galaxy', index: int, family: str
+) -> str | None:
+    """
+    Return the name of the function of a family of profiles (e.g.
+    'rotation') of the component of the given index of a galaxy (see
+    GalaxyFunctions: e.g. 'rotation_gas'), or None if it has none.
+    """
+    suffix = _profile_suffixes(galaxy).get(index)
+    if suffix is None \
+            or family not in galaxy.components()[index].profile_families():
+        return None
+    return f'{family}{suffix}'
+
+
 def function_radius_range(
         galaxy: 'Galaxy', name: str
 ) -> tuple[float, float] | None:

@@ -492,7 +492,7 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
         value = value.item()
     if value is None:
         return None if type(None) in union_members(type_) \
-            else TypeError("cannot be null")
+            else TypeError("required; give it")
     kinds = unit_kinds_of(type_)
     if kinds is not None and _lacks_unit(value):
         number = float(getattr(value, 'value', value))
@@ -527,6 +527,8 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
             return TypeError(
                 f"must be {_describe_member(Annotated[type_, *bounds])}; "
                 f"it is {value!r}")
+        if (typed := _typed_error(value, members)) is not None:
+            return typed
         return TypeError(
             f"must be of type {describe_type(type_)}; it is {value!r}")
     bounds = [_bound(x) for x in bounds]
@@ -538,6 +540,25 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
         return ValueError(
             f"must be in a unit of {kinds.names()}; it is {_shown(value)}")
     return None
+
+
+def _typed_error(value: Any, members: tuple[Any, ...]) -> TypeError | None:
+    """
+    Return the error of a value not of an annotation of members of
+    families (e.g. some tracers), in the words of configurations: their
+    types, and that of the value, if it is of one; None for another
+    annotation.
+    """
+    # (serializable and families import this module)
+    from .families import member_of
+    from .serializable import TypedSerializable
+    if not all(isinstance(x, type) and member_of(x) for x in members):
+        return None
+    types = ', '.join(repr(x.type()) for x in members)
+    shown = repr(value.type()) if isinstance(value, TypedSerializable) \
+        else repr(value)
+    plural = 's' if len(members) > 1 else ''
+    return TypeError(f"must be of the type{plural} {types}; it is {shown}")
 
 
 def _unmarked(type_: Any) -> Any:

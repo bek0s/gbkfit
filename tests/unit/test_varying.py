@@ -131,15 +131,15 @@ def kms(values):
 
 @pytest.mark.parametrize('info, error, message', [
     (dict(type='hanning', channels=dict(points=kms([0]), values=[1])),
-     ConfigError, "option 'channels' must be of type float"),
+     ConfigError, "channels: must be of type float"),
     # Of the values and the points of tables, which the constructors check
     (dict(type='gauss', sigma=dict(
         points=kms([0, 1]), values=[1, -1], unit='km/s')),
-     ValueError, "at 1.0 km s-1: option 'sigma' must be greater than 0"),
+     ValueError, "at 1.0 km s-1: sigma: must be greater than 0"),
     (dict(type='gauss', sigma=dict(points=kms([0, 1]), values=[1, 2])),
      ValueError, "option 'sigma' of LSFGauss has a unit"),
     (dict(type='gauss', sigma=dict(points=[1, 2], values=[1, 1])),
-     ConfigError, "sigma: option 'points' must be of type Quantity"),
+     ConfigError, "sigma.points: must be of type Quantity"),
     (dict(type='gauss', sigma=dict(points=kms([0, 0]), values=[1, 1])),
      ValueError, "must be distinct"),
     # (a unit that the option cannot be in: refused as the LSF is made,

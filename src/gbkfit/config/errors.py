@@ -14,8 +14,10 @@ from typing import Literal, NamedTuple
 
 __all__ = [
     'ConfigError',
+    'ConfigErrors',
     'ConfigProblem',
     'InputError',
+    'InputErrors',
     'UnknownNamesError',
     'collect_problems',
     'config_path',
@@ -24,6 +26,7 @@ __all__ = [
     'error_message',
     'format_location',
     'is_strict',
+    'missing_options',
     'quoted_names',
     'raise_all',
     'report_unknown',
@@ -106,24 +109,91 @@ class InputError(ValueError):
 
     def __init__(self, message: str, path: Sequence[str | int] = ()):
         super().__init__(message)
+        self.message = message
         self.config_path = list(path)
         self.config_context = None
+
+    def __str__(self):
+        where = format_location(self.config_path, self.config_context)
+        return f'{where}: {self.message}' if where else self.message
 
 
 # The errors that a user fixes (see user_problems)
 _USER_ERRORS = (ConfigError, InputError, OSError)
 
 
+class _Several:
+    """
+    Several errors of one type together (see raise_all), an error of that
+    type itself, so that the code that catches the one catches them: at
+    the path of the part they are in (see config_path), each at its own
+    path in it.
+    """
+
+    def __new__(cls, message: str, errors: Sequence[Exception]):
+        return super().__new__(cls, message, list(errors))
+
+    def __init__(self, message: str, errors: Sequence[Exception]):
+        # (the message is that of the group)
+        self.config_path = []
+        self.config_context = None
+
+    def derive(self, errors: Sequence[Exception]) -> '_Several':
+        return type(self)(self.message, errors)
+
+    def __str__(self) -> str:
+        return '; '.join(
+            f"{format_location(self.config_path + path, context)}: "
+            f"{getattr(error, 'message', error)}"
+            for error in self.exceptions
+            for path, context in [error_location(error)])
+
+
+class ConfigErrors(_Several, ExceptionGroup, ConfigError):
+    """Several ConfigErrors together (see raise_all), a ConfigError."""
+
+
+class InputErrors(_Several, ExceptionGroup, InputError):
+    """Several InputErrors together (see raise_all), an InputError."""
+
+
 def raise_all(errors: Sequence[Exception], message: str) -> None:
     """
-    Raise the errors, if any: the one alone, or several together, as an
-    ExceptionGroup with a message (e.g. the file of them), each with its
-    own path (see user_problems).
+    Raise the errors, if any: the one alone, or several together, each
+    with its own path (see user_problems), with a message (e.g. the file
+    of them): as an error of their type, if they are all ConfigErrors
+    (ConfigErrors) or all InputErrors (InputErrors), so that the code
+    that catches one catches them; else as an ExceptionGroup.
     """
     if len(errors) == 1:
         raise errors[0]
-    if errors:
-        raise ExceptionGroup(message, list(errors))
+    if not errors:
+        return
+    if all(isinstance(e, ConfigError) for e in errors):
+        raise ConfigErrors(message, errors)
+    if all(isinstance(e, InputError) for e in errors):
+        raise InputErrors(message, errors)
+    raise ExceptionGroup(message, list(errors))
+
+
+def missing_options(names: Iterable[str]) -> None:
+    """
+    Raise the errors of required options that are missing (or null), if
+    any: each at its own path (see raise_all).
+
+    Parameters
+    ----------
+    names : Iterable of str
+        The names of the missing options.
+
+    Raises
+    ------
+    ConfigError or ExceptionGroup
+        The error of the one, or those of several together.
+    """
+    raise_all(
+        [ConfigError("required; give it", [name]) for name in sorted(names)],
+        "missing required options")
 
 
 def user_problems(error: BaseException) -> list['ConfigProblem'] | None:
@@ -135,10 +205,10 @@ def user_problems(error: BaseException) -> list['ConfigProblem'] | None:
     raise_all), after the path of the group. None if it is another (e.g. a
     bug, which keeps its traceback).
     """
-    if isinstance(error, _USER_ERRORS):
-        return [_problem('error', error)]
+    # (a group first: those of one type are of that type too)
     if not isinstance(error, ExceptionGroup):
-        return None
+        return [_problem('error', error)] \
+            if isinstance(error, _USER_ERRORS) else None
     path = error_location(error)[0]
     problems = []
     for inner in error.exceptions:
@@ -217,11 +287,10 @@ def error_message(error: BaseException) -> str:
         (e.g. "galaxies[0]: ValueError: rnodes must start at 0; they
         start at 1").
     """
-    if isinstance(error, ConfigError):
+    if isinstance(error, ConfigError | InputError):
         return str(error)
     where = format_location(*error_location(error))
-    message = str(error) if isinstance(error, InputError) \
-        else f"{type(error).__name__}: {error}"
+    message = f"{type(error).__name__}: {error}"
     return f"{where}: {message}" if where else message
 
 
@@ -511,7 +580,7 @@ def _problem(
     type (e.g. 'ValueError: ...').
     """
     path, context = error_location(error)
-    message = error.message if isinstance(error, ConfigError) \
+    message = error.message if isinstance(error, ConfigError | InputError) \
         else str(error) if isinstance(error, _USER_ERRORS) \
         else f"{type(error).__name__}: {error}"
     if context is not None:

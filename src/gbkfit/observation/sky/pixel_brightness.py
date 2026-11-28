@@ -12,10 +12,10 @@ from gbkfit.dataset import Data, Dataset, DatasetPixelBrightness
 from gbkfit.driver import Driver
 from gbkfit.grid import (
     Grid, GridData, Rota, Rpix, Rval, Size, Step, grid_options)
-from gbkfit.instrument import Instrument
+from gbkfit.instrument import ImageInstrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import (
-    ContinuumTracer, DataUnit, LightUnit, LinesTracer, Tracer)
+    ContinuumTracer, DataUnit, LightUnit, LinesTracer)
 from ..depth import Depth
 from ..noise import Noise
 from ..plan import ModelData, ModelItem
@@ -24,7 +24,7 @@ from . import _model_cube
 from ._cube_plan import CubePlan, SkyDrawing
 from ._data_units import data_unit
 from ._options import MedianSize, Oversampling2, check_median_size
-from .base import DType, ObservationSky, SkyOptions, unmasked_pixels
+from .base import DType, ObservationSky, unmasked_pixels
 
 __all__ = [
     'ObservationPixelBrightness'
@@ -74,7 +74,9 @@ class ObservationPixelBrightness(ObservationSky):
     dataset_class = DatasetPixelBrightness
 
     spectral_view = False
-    tracer_types = (ContinuumTracer, LinesTracer)
+
+    # (its instrument, of a PSF alone: see ObservationSky.config_start)
+    config_start = dict(instrument=dict(psf=dict(type='gauss', sigma=1.5)))
     orbit_stars = 'light'
 
     # An image has no spectral axis
@@ -112,8 +114,8 @@ class ObservationPixelBrightness(ObservationSky):
             rota: Rota | None = None,
             median_size: MedianSize | None = None,
             source_grid: SourceGrid | None = None,
-            instrument: Instrument | None = None,
-            tracer: Tracer | None = None,
+            instrument: ImageInstrument | None = None,
+            tracer: ContinuumTracer | LinesTracer | None = None,
             pixel_weights: Weights | None = None,
             flux_scale: str | None = None,
             offsets: Mapping[str, bool] | None = None,
@@ -167,12 +169,6 @@ class ObservationPixelBrightness(ObservationSky):
 
     def model_can_have_missing_values(self) -> bool:
         return False
-
-    def _check_options(self, options: SkyOptions) -> None:
-        if options.instrument.lsf() is not None:
-            raise ValueError(
-                "an image has no spectral axis for an LSF; remove the LSF "
-                "of the instrument")
 
     def _plan(
             self, driver: Driver, drawing: SkyDrawing

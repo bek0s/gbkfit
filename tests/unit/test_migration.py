@@ -2701,3 +2701,27 @@ def test_the_type_of_a_component_says_what_its_light_is():
     assert any(c.message.startswith('by hand') for c in changes)
     for component in (hi, bulge, lane, sheet):
         assert 'light' not in component and 'opacity' not in component
+
+
+def test_an_instrument_has_the_parts_of_its_kind():
+    # Version 28: an image takes no LSF and visibilities no PSF; those
+    # dumps wrote as null are removed, one given (refused before too) is
+    # left to be removed by hand
+    config = dict(observations=[
+        dict(type='pixel_brightness', instrument=dict(
+            psf=dict(type='gauss', sigma=1), lsf=None)),
+        dict(type='visibilities', instrument=dict(psf=None, lsf=None)),
+        dict(type='pixel_spectra', instrument=dict(psf=None, lsf=None)),
+        dict(type='pixel_brightness', instrument=dict(
+            lsf=dict(type='gauss', sigma='5 km/s')))])
+    changes = rewritten(config, 27, 28)
+    image, visibilities, cube, bad = config['observations']
+    assert image['instrument'] == dict(psf=dict(type='gauss', sigma=1))
+    assert visibilities['instrument'] == dict(lsf=None)
+    assert cube['instrument'] == dict(psf=None, lsf=None)
+    assert 'lsf' in bad['instrument']
+    assert [change.path for change in changes] == [
+        ['observations', 0, 'instrument', 'lsf'],
+        ['observations', 1, 'instrument', 'psf'],
+        ['observations', 3, 'instrument', 'lsf']]
+    assert changes[-1].message.startswith("by hand")

@@ -16,7 +16,8 @@ import scipy.signal
 from modelutils import group_plan
 
 from gbkfit.instrument import (
-    Instrument, PrimaryBeamAiry, PrimaryBeamGauss, instrument_parser)
+    ImageInstrument, Instrument, PrimaryBeamAiry, PrimaryBeamGauss,
+    instrument_parser)
 
 
 GALAXY = dict(components=[dict(
@@ -241,7 +242,7 @@ def test_observation_dumps_the_image_of_its_primary_beam(tmp_path):
     beam = PrimaryBeamImage(np.ones((8, 8)))
     observation = ObservationPixelBrightness(
         size=(8, 8),
-        instrument=Instrument(primary_beam=beam))
+        instrument=ImageInstrument(primary_beam=beam))
     prefix = str(tmp_path / 'out_')
     for _ in range(2):
         dumped = observation_parser.dump(
@@ -256,6 +257,6 @@ def test_primary_beam_image_options_are_checked(tmp_path):
     write_data(
         str(tmp_path / 'pb.fits'), np.ones((4, 4)),
         make_grid((4, 4)).coords)
-    with pytest.raises(ConfigError, match="image: option 'step' must be"):
+    with pytest.raises(ConfigError, match="step: must be"):
         primary_beam_parser.load(dict(
             type='image', file=str(tmp_path / 'pb.fits'), step='abc'))

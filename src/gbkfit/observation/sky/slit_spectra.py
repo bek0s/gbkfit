@@ -16,7 +16,7 @@ from gbkfit.grid import (
     SlitStep, SpectralAxis, grid_options, x_axis_rota)
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
-from gbkfit.model import DataUnit, LightUnit, LinesTracer, LosvdTracer, Tracer
+from gbkfit.model import DataUnit, LightUnit, LinesTracer, LosvdTracer
 from ..depth import Depth
 from ..noise import Noise
 from ..plan import FluxScale, ModelData, ModelItem
@@ -100,7 +100,6 @@ class ObservationSlitSpectra(ObservationSky):
     dataset_class = DatasetSlitSpectra
 
     spectral_view = True
-    tracer_types = (LinesTracer, LosvdTracer)
     orbit_stars = None
 
     # The axes of a long-slit spectrum: the position along the slit
@@ -120,6 +119,9 @@ class ObservationSlitSpectra(ObservationSky):
         sky_rval='Sky reference position')
 
     required_without_data = ('size', 'spectral')
+
+    # (pixels along its slit alone: see ObservationSky.config_start)
+    config_start = dict(size=48, step=1)
     defaults_without_data = dict(step=(1,), rval=(0,), slit_pa=-90)
 
     @classmethod
@@ -171,7 +173,7 @@ class ObservationSlitSpectra(ObservationSky):
             smooth_weights: bool = False,
             source_grid: SourceGrid | None = None,
             instrument: Instrument | None = None,
-            tracer: Tracer | None = None,
+            tracer: LinesTracer | LosvdTracer | None = None,
             pixel_weights: Weights | None = None,
             flux_scale: str | None = None,
             offsets: Mapping[str, bool] | None = None,
@@ -258,20 +260,31 @@ class ObservationSlitSpectra(ObservationSky):
     def _check_options(self, options: SkyOptions) -> None:
         warn_unsmoothed_weights(self._smooth_weights, options.instrument)
 
-    def _plan(self, driver: Driver, drawing: SkyDrawing) -> 'SlitSpectraPlan':
-        options = self._sky_options
+    # (the oversampling along the slit; that across it follows, see
+    # model_sky_sampling)
+    sky_oversampling = (0,)
+
+    def model_sky_sampling(
+            self
+    ) -> tuple[tuple[float, float], tuple[int, int]]:
         # The cube of a slit is one pixel (the slit width) across the slit,
         # sampled as finely as the pixels along it (the model is the mean
         # over the slit)
+        step = self._grid.coords.step[0]
+        along = self._sky_options.oversampling[0]
+        across = along * max(1, round(self._slit_width / step))
+        return (step, self._slit_width), (along, across)
+
+    def _plan(self, driver: Driver, drawing: SkyDrawing) -> 'SlitSpectraPlan':
+        options = self._sky_options
         size, coords = self._grid.size, self._grid.coords
         step, rpix, rval = coords.step, coords.rpix, coords.rval
-        oversampling = options.oversampling
-        across = oversampling[0] * max(1, round(self._slit_width / step[0]))
+        (_, width), (along, across) = self.model_sky_sampling()
         model_cube = _model_cube.ModelCube(
             Grid((size[0], 1, size[1]), coords._replace(
-                step=(step[0], self._slit_width, step[1]),
+                step=(step[0], width, step[1]),
                 rpix=(rpix[0], 0, rpix[1]), rval=(rval[0], 0, rval[1])), 2),
-            oversampling=(oversampling[0], across, oversampling[1]),
+            oversampling=(along, across, options.oversampling[1]),
             primary_beam=options.instrument.primary_beam(),
             psf=options.instrument.psf(),
             lsf=options.instrument.lsf(),

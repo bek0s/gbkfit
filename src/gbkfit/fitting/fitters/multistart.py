@@ -12,7 +12,7 @@ import numpy as np
 import scipy.stats
 from annotated_types import Gt
 
-from gbkfit.config import Seed, check_options
+from gbkfit.config import Seed, check_options, config_path
 from gbkfit.fitting._subfits import Outcome, run_subfits
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, fitter_parser
 from gbkfit.control import StopControl
@@ -83,6 +83,10 @@ class FitterMultiStart(Fitter):
 
     info = FitterInfo('multistart')
 
+    config_titles = dict(
+        local='Optimizer', nstarts='Starts', nsolutions='Most solutions',
+        tolerance='Distance of distinct minima')
+
     @staticmethod
     def type() -> str:
         return 'multistart'
@@ -116,10 +120,10 @@ class FitterMultiStart(Fitter):
         check_options(FitterMultiStart.__init__, locals())
         super().__init__(seed, uncertainty, local.merit())
         if local.info.family not in ('least_squares', 'optimizer'):
-            raise ValueError(
-                f"the local fitter of multistart must be an optimizer, which "
-                f"starts from an initial value of each free element; "
-                f"'{local.type()}' is not")
+            with config_path('local'):
+                raise ValueError(
+                    f"must be an optimizer, which starts from an initial "
+                    f"value of each free element; '{local.type()}' is not")
         self._local = local
         # (it needs what its local fitter needs: e.g. the residuals of the
         # objective, of least squares)
@@ -166,7 +170,7 @@ class FitterMultiStart(Fitter):
                 tuple(p.with_value(v) for v, p in zip(starts[k], params)),
                 self._local, problem.merit(), seeds[k])
         ndone = 0
-        problem.set_stage(f'0 of {len(starts)} starts done')
+        problem.set_done(0, len(starts), 'starts')
 
         def report(k: int, outcome: Outcome, logged: bool) -> None:
             nonlocal ndone
@@ -176,7 +180,7 @@ class FitterMultiStart(Fitter):
                 counts['nevals'], counts['nan_nevals'],
                 counts['failed_nevals'],
                 None if counts['best'] is None else tuple(counts['best'])))
-            problem.set_stage(f'{ndone} of {len(starts)} starts done')
+            problem.set_done(ndone, len(starts), 'starts')
         # Each start: its run, or why it failed (e.g. a start where the
         # parameters cannot be evaluated), and its model evaluations
         outcomes = run_subfits(

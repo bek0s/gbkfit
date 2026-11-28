@@ -183,7 +183,7 @@ def test_rpix_or_rval_can_be_given():
 
 def test_rpix_or_rval_must_have_a_value_for_each_axis():
     write(CELESTIAL | dict(CDELT1=-1 / 3600, CDELT2=1 / 3600))
-    with pytest.raises(ValueError, match="'rpix' must have one value"):
+    with pytest.raises(ValueError, match="rpix: must have one value"):
         read_data('data.fits', rpix=(5.0, 6.0, 0.0))
 
 

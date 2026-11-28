@@ -90,8 +90,9 @@ class FitProblem:
     order, as without one.
 
     The problem reports the progress of the fit to the given observers
-    (see FitProgress): at most every interval seconds as it evaluates,
-    when the stage changes (see set_stage), and at the end (see finish).
+    (see FitProgress): at most every interval seconds as it evaluates or
+    as the fitter says how far it is (see set_done), when the stage
+    changes (see set_stage), and at the end (see finish).
     An observer that raises is logged and dropped: the fit goes on.
 
     A model evaluation whose chi-square or log-likelihood is not a number
@@ -205,6 +206,9 @@ class FitProblem:
         self._observers = tuple(observers)
         self._interval = interval
         self._stage = 'fit'
+        # (how far the fitter is, of one of a fixed length: done, total and
+        # unit; see set_done)
+        self._done: tuple[int, int, str] | None = None
         self._start = time.perf_counter()
         self._last_chi2 = math.inf
         self._last_report = self._start
@@ -291,7 +295,7 @@ class FitProblem:
         """
         Add the model evaluations of a sub-fit of the fit (e.g. a start of
         multistart, run on its own problem; see run_subfits) to its own
-        (reported with the next report; see set_stage).
+        (reported with the next report; see set_done).
         """
         self._nevals += counts.nevals
         self._nan_nevals += counts.nan_nevals
@@ -847,10 +851,26 @@ class FitProblem:
 
     def set_stage(self, stage: str) -> None:
         """
-        Set what the fit is doing (see FitProgress.stage), and report it.
+        Set what the fit is doing (see FitProgress.stage), and report it;
+        how far the fitter was is not of the new stage (see set_done).
         """
         self._stage = stage
+        self._done = None
         self._report()
+
+    def set_done(self, done: int, total: int, unit: str) -> None:
+        """
+        Set how far a fitter of a fixed length is (see FitProgress.done):
+        done of total, in its unit (e.g. 'steps'); reported now if the
+        interval has passed (e.g. of a fitter whose evaluations its
+        workers count, as multistart's starts) or the fitter is done,
+        else with the next report.
+        """
+        self._done = (done, total, unit)
+        if self._observers and (
+                done >= total
+                or time.perf_counter() - self._last_report >= self._interval):
+            self._report()
 
     def finish(self) -> None:
         """Report the end of the fit."""
@@ -880,9 +900,10 @@ class FitProblem:
             return
         best = None if self._best_x is None \
             else dict(zip(self._names, self._best_x.tolist()))
+        done, total, unit = self._done or (None, None, None)
         progress = FitProgress(
             self._stage, self._nevals, now - self._start, self._last_chi2,
-            self._best_chi2, best, final, self._recorded)
+            self._best_chi2, best, final, self._recorded, done, total, unit)
         failed = []
         for observer in self._observers:
             try:

@@ -8,7 +8,7 @@ component sees its own (ComponentLinks).
 import dataclasses
 from collections.abc import Sequence
 
-from gbkfit.config import config_path, item_prefixes
+from gbkfit.config import ConfigError, config_path, item_prefixes
 from gbkfit.params import ParamDesc, pdescs_with_units
 from gbkfit.utils import iterutils
 from .components import _units
@@ -86,14 +86,17 @@ def link(
 
     Raises
     ------
+    ConfigError
+        If there are no components and no mass (at components).
     ValueError
-        If there are no components and no mass, several components without
+        If there are several components without
         names, the names of the parameters conflict, components give one
         line different units (see _units.check_line_units_agree), or the
         mass and the components do not go together (see _with_mass).
     """
     if not components and mass_model is None:
-        raise ValueError("a galaxy needs at least one component, or mass")
+        raise ConfigError(
+            "a galaxy needs at least one component, or mass", ['components'])
     _units.check_line_units_agree(components)
     prefixes = _component_prefixes(components)
     # Every component has its own geometric parameters (e.g. disk_posa): the

@@ -16,10 +16,10 @@ from gbkfit.dataset import Data, Dataset, DatasetVisibilities, UVCoverage
 from gbkfit.driver import Driver
 from gbkfit.grid import (
     Grid, GridData, Lengths, Rota, Rpix, Rval, SpectralAxis, make_grid)
-from gbkfit.instrument import Instrument
+from gbkfit.instrument import InterferometerInstrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import (
-    DataUnit, Extras, LightUnit, LinesTracer, SceneState, Tracer)
+    DataUnit, Extras, LightUnit, LinesTracer, SceneState)
 from gbkfit.params import ParamValues
 from ..depth import Depth
 from ..noise import Noise
@@ -145,7 +145,10 @@ class ObservationVisibilities(ObservationSky):
     dataset_class = DatasetVisibilities
 
     spectral_view = True
-    tracer_types = (LinesTracer,)
+
+    # (a field of view, and no instrument: its LSF is that of its
+    # correlator; see ObservationSky.config_start)
+    config_start = dict(fov=[48, 48], instrument=None)
     orbit_stars = None
 
     # The axes of the cube of the model: x, y and the spectral axis
@@ -214,8 +217,8 @@ class ObservationVisibilities(ObservationSky):
             transform: _Transform = 'exact',
             eps: Annotated[float, Gt(0)] | None = None,
             source_grid: SourceGrid | None = None,
-            instrument: Instrument | None = None,
-            tracer: Tracer | None = None,
+            instrument: InterferometerInstrument | None = None,
+            tracer: LinesTracer | None = None,
             pixel_weights: Weights | None = None,
             flux_scale: str | None = None,
             offsets: Mapping[str, bool] | None = None,
@@ -308,11 +311,6 @@ class ObservationVisibilities(ObservationSky):
         return False
 
     def _check_options(self, options: SkyOptions) -> None:
-        if options.instrument.psf() is not None:
-            raise ValueError(
-                "visibilities have no PSF: their baselines sample the "
-                "transform of the sky itself (the dirty beam is their "
-                "sampling); remove the psf of the instrument")
         if options.oversampling[:2] != (1, 1):
             raise ValueError(
                 f"the pixels of visibilities are the points of their "

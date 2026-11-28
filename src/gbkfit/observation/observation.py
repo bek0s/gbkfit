@@ -16,7 +16,7 @@ from astropy.table import Table
 
 from gbkfit.config import (
     InputError, TypedParser, TypedSerializable, check_name, constructor_of,
-    make_typed_desc, parse_options_for_callable)
+    make_typed_desc, parse_options_for_callable, raise_all)
 from gbkfit.cosmology import Cosmology
 from gbkfit.dataset import Data, Dataset
 from gbkfit.driver import Driver
@@ -37,6 +37,7 @@ __all__ = [
     'SeenGalaxies',
     'SeenPlane',
     'SkyFrame',
+    'needed_without_data',
     'observation_parser'
 ]
 
@@ -744,6 +745,29 @@ class Observation(TypedSerializable, abc.ABC):
             The images, by name.
         """
         return {}
+
+
+def needed_without_data(names: Sequence[str]) -> None:
+    """
+    Raise the errors of the options that an observation needs without
+    data and is not given, if any: each at its option (see raise_all).
+    Paired with data (see Observation.with_dataset), the data give them.
+
+    Parameters
+    ----------
+    names : Sequence of str
+        The names of the options not given.
+
+    Raises
+    ------
+    InputError
+        Of the one option, or of several together (InputErrors).
+    """
+    raise_all(
+        [InputError(
+            "needed without data; give it, or pair the observation with "
+            "data", [name]) for name in names],
+        "options needed without data")
 
 
 def _same_unit(a: DataUnit | None, b: DataUnit | None) -> bool:

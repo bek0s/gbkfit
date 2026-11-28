@@ -17,6 +17,7 @@ import numpy as np
 import numpy.typing as npt
 
 import gbkfit.units
+from gbkfit.config import InputError
 from .spectral import SpectralAxis, make_convention, make_medium, make_rest
 
 
@@ -198,15 +199,16 @@ def per_axis(
 
     Raises
     ------
-    ValueError
-        If the option has neither one value nor one for each axis.
+    InputError
+        If the option has neither one value nor one for each axis (at the
+        option).
     """
     if np.ndim(value) == 0:
         return (value,) * naxes
     if len(value) != naxes:
-        raise ValueError(
-            f"option '{option}' must have one value for all {naxes} axes, "
-            f"or one for each; it is {list(value)}")
+        raise InputError(
+            f"must have one value for all {naxes} axes, or one for each; it "
+            f"is {list(value)}", [option])
     return tuple(value)
 
 
@@ -326,14 +328,16 @@ def make_cube_grid(
 
     Raises
     ------
+    InputError
+        If the spectral axis is not given or has no size (at the option
+        that gives it: spectral, or its size; data give them).
     ValueError
-        If the spectral axis is not given or has no size, or the grid is not
-        valid (see make_grid).
+        If the grid is not valid (see make_grid).
     """
     if spectral is None or spectral.size() is None:
-        raise ValueError(
-            "the spectral axis needs its number of channels: spectral: "
-            "{size: ...}")
+        raise InputError(
+            "needed without data; give it, or pair the observation with "
+            "data", ['spectral'] + ([] if spectral is None else ['size']))
     coords = make_grid(tuple(size), step, rpix, rval, rota).coords
     nchannels = spectral.size()
     return make_grid(

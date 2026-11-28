@@ -6,6 +6,7 @@ wavelength of its band. GBKFIT knows no bands: the user declares them.
 
 import numpy as np
 import pytest
+from gbkfit.config import ConfigError
 from modelutils import config_group_plan, group_plan
 
 from gbkfit.model import LineCatalogue, lines_from
@@ -96,7 +97,9 @@ def test_a_spectral_observation_has_no_tracer_of_a_continuum(driver):
             vptraits=dict(type='arctan', direction='tan'),
             dptraits=dict(type='uniform'))]),
         tracer=dict(type='continuum', band='r'))
-    with pytest.raises(ValueError, match="takes the tracers"):
+    with pytest.raises(
+            ConfigError, match="tracer: must be of the types 'lines', 'losvd'; "
+                               "it is 'continuum'"):
         group_plan([case])
 
 

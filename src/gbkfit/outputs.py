@@ -50,7 +50,9 @@ __all__ = [
     'make_directory',
     'open',
     'product_extension',
+    'provenance_cards',
     'reopen',
+    'write_fits',
     'write_outputs'
 ]
 
@@ -451,19 +453,13 @@ class RunWriter:
             raise TypeError(
                 f"{path}: a unit is given only for an array; a "
                 f"{type(value).__name__} carries its own, or has none")
-        cards = self._cards(kind)
-        if format_ == 'fits' and isinstance(value, GridData):
-            return (lambda f: write_data(
-                f, value.data, value.coords, value.spectral_axis,
-                unit=value.unit, cards=cards, checksum=True, overwrite=True),
-                _unit_text(value.unit), value.data.shape)
-        if format_ == 'fits' and isinstance(value, SpectraData):
-            return (lambda f: write_spectra(
-                f, value.data, value.coords, unit=value.unit, cards=cards,
-                checksum=True, overwrite=True),
+        cards = provenance_cards(self._task, kind)
+        if format_ == 'fits' and carries_unit:
+            return (lambda f: write_fits(
+                f, value, cards=cards, checksum=True, overwrite=True),
                 _unit_text(value.unit), value.data.shape)
         if format_ == 'fits' and isinstance(value, np.ndarray):
-            return (lambda f: write_image(
+            return (lambda f: write_fits(
                 f, value, unit=unit, cards=cards, checksum=True,
                 overwrite=True),
                 _unit_text(unit), value.shape)
@@ -486,15 +482,6 @@ class RunWriter:
         raise TypeError(
             f"{path}: a {type(value).__name__} cannot be written as "
             f"{format_}")
-
-    def _cards(self, kind: str) -> dict[str, str]:
-        """Return the provenance cards of a product of a kind."""
-        # (the FITS DATE is in UTC, without a time zone)
-        date = datetime.datetime.now(datetime.timezone.utc).strftime(
-            '%Y-%m-%dT%H:%M:%S')
-        return dict(
-            ORIGIN='GBKFIT', DATE=date, GBKFVER=gbkfit.__version__,
-            GBKFTASK=self._task, GBKFKIND=kind)
 
     def _add(self, product: Product) -> Product:
         """Add a product to the manifest (replacing one of its path)."""
@@ -674,6 +661,63 @@ def product_extension(value: Any) -> str:
                           np.generic)):
         return '.json'
     raise TypeError(f"outputs of type {type(value).__name__} are unsupported")
+
+
+def provenance_cards(task: str, kind: str) -> dict[str, str]:
+    """
+    Return the provenance cards of a product of a kind (e.g. 'model') of a
+    task (e.g. 'fit'), as FITS files of products carry them: who wrote it,
+    when (UTC), its version of gbkfit, the task and the kind.
+    """
+    # (the FITS DATE is in UTC, without a time zone)
+    date = datetime.datetime.now(datetime.timezone.utc).strftime(
+        '%Y-%m-%dT%H:%M:%S')
+    return dict(
+        ORIGIN='GBKFIT', DATE=date, GBKFVER=gbkfit.__version__,
+        GBKFTASK=task, GBKFKIND=kind)
+
+
+def write_fits(
+        filename: str,
+        value: GridData | SpectraData | np.ndarray,
+        *,
+        unit: gbkfit.units.AnyUnit | None = None,
+        cards: Mapping[str, Any] | None = None,
+        checksum: bool = False,
+        overwrite: bool = False
+) -> None:
+    """
+    Write a value of a product to a FITS file, as a run writes it: data on
+    a grid or spectra of regions with their world coordinates and their
+    unit (see write_data and write_spectra), or an array, in the unit
+    given (see write_image).
+
+    Raises
+    ------
+    TypeError
+        If the value is of another type, or a unit is given for a value
+        that carries its own.
+    """
+    if unit is not None and not isinstance(value, np.ndarray):
+        raise TypeError(
+            f"a unit is given only for an array; a {type(value).__name__} "
+            f"carries its own, or has none")
+    if isinstance(value, GridData):
+        write_data(
+            filename, value.data, value.coords, value.spectral_axis,
+            unit=value.unit, cards=cards, checksum=checksum,
+            overwrite=overwrite)
+    elif isinstance(value, SpectraData):
+        write_spectra(
+            filename, value.data, value.coords, unit=value.unit,
+            cards=cards, checksum=checksum, overwrite=overwrite)
+    elif isinstance(value, np.ndarray):
+        write_image(
+            filename, value, unit=unit, cards=cards, checksum=checksum,
+            overwrite=overwrite)
+    else:
+        raise TypeError(
+            f"a {type(value).__name__} cannot be written as FITS")
 
 
 def write_outputs(

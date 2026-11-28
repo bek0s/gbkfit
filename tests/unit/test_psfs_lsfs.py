@@ -366,14 +366,14 @@ def test_wide_wings_are_drawn_until_they_hold_the_wing_flux(
 
 
 @pytest.mark.parametrize('make, message', [
-    (lambda: PSFGauss(0), "option 'sigma' must be greater than 0"),
-    (lambda: PSFGauss(1, ratio=0), "option 'ratio' must be greater than 0"),
+    (lambda: PSFGauss(0), "sigma: must be greater than 0"),
+    (lambda: PSFGauss(1, ratio=0), "ratio: must be greater than 0"),
     (lambda: PSFGGauss(1, 1, ratio=1.5), "and at most 1; it is 1.5"),
-    (lambda: PSFGGauss(1, -1), "option 'beta' must be greater than 0"),
-    (lambda: PSFMoffat(1, 1), "option 'beta' must be greater than 1"),
-    (lambda: LSFLorentz(kms(-1)), "option 'gamma' must be greater than 0"),
+    (lambda: PSFGGauss(1, -1), "beta: must be greater than 0"),
+    (lambda: PSFMoffat(1, 1), "beta: must be greater than 1"),
+    (lambda: LSFLorentz(kms(-1)), "gamma: must be greater than 0"),
     (lambda: LSFMoffat(kms(1), 0.5),
-     "option 'beta' must be greater than 0.5")])
+     "beta: must be greater than 0.5")])
 def test_invalid_profiles_are_rejected(make, message):
     with pytest.raises(ValueError, match=message):
         make()

@@ -151,6 +151,12 @@ class FitterCMAES(Fitter):
 
     info = FitterInfo('optimizer')
 
+    config_titles = dict(
+        popsize='First population', restarts='Restarts',
+        bipop='Alternate population sizes', maxfevals='Most evaluations',
+        tolfun='Tolerance of the merit', tolx='Tolerance of the step',
+        sigma='Sigma', verbose='Print the progress')
+
     requires = {'cma': "pip install 'gbkfit[cmaes]'"}
 
     @staticmethod

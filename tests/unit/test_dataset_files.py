@@ -105,9 +105,9 @@ def test_a_type_without_a_check_of_its_files_has_none():
     assert check_files(dict(
         type='profile', file='none.ecsv',
         radius=dict(column='r', unit='kpc'))) == ()
-    assert [p.message for p in check_files(dict(
+    assert [(p.path, p.message) for p in check_files(dict(
         type='profile', file='none.ecsv'))] == [
-        "missing required options: 'radius'"]
+        (['radius'], "required; give it")]
 
 
 def test_the_errors_of_reading_the_files_are_at_their_options(tmp_path):

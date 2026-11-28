@@ -94,6 +94,13 @@ class FitterUltraNest(Fitter):
 
     info = FitterInfo('nested', ('posterior', 'evidence'))
 
+    config_titles = dict(
+        min_num_live_points='Fewest live points',
+        dlogz='Error of the evidence to stop at',
+        frac_remain='Fraction of the evidence left',
+        min_ess='Fewest effective samples', max_ncalls='Most evaluations',
+        verbose='Print the progress')
+
     requires = {'ultranest': "pip install 'gbkfit[ultranest]'"}
 
     @staticmethod

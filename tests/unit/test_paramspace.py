@@ -405,7 +405,7 @@ def test_expressions_read_the_decoded_values():
     (dict(), dict(v=dict(type='offsets', origin=4)),
      "an index of the 4 elements"),
     (dict(), dict(v=dict(type='offsets', origin=1.5)),
-     "'origin' must be of type int"),
+     "origin: must be of type int"),
     # An element of v cannot read v, whose decoded values need it
     (dict(v=[1, 2, 3, 'v[0]']), dict(v=dict(type='offsets')),
      "in a cycle: the mode of 'v'")])
@@ -447,7 +447,7 @@ def test_solved_elements_take_their_values_without_data_or_given():
 @pytest.mark.parametrize('properties, modes, pattern', [
     (dict(s=dict(solve=SOLVE, value=1)), {}, r"its 'solve' alone"),
     (dict(s=dict(solve=dict(type='gauss', mean=1, sigma=0))), {},
-     "'sigma' must be finite and greater than 0"),
+     "sigma: must be finite and greater than 0"),
     (dict(s=dict(solve=SOLVE | dict(min=-1))), {},
      r"gives values in \[-1.0, inf\], outside its valid range"),
     (dict(s=dict(solve=dict(type='gauss', mean=1, sigma=1))), {},

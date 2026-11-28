@@ -118,13 +118,21 @@ def test_a_point_source_is_its_flux_at_its_phase(driver):
 
 
 def test_visibilities_have_no_psf():
+    # (their instrument is that of an interferometer)
+    from gbkfit.config import ConfigError
     from gbkfit.instrument import Instrument, PSFGauss
     from gbkfit.observation import (
-        ObservationVisibilities)
-    with pytest.raises(ValueError, match="no PSF"):
+        ObservationVisibilities, observation_parser)
+    with pytest.raises(
+            TypeError,
+            match="instrument: must be of type InterferometerInstrument"):
         ObservationVisibilities(
             coverage=COVERAGE, fov=8,
             instrument=Instrument(psf=PSFGauss(sigma=1)))
+    with pytest.raises(ConfigError, match="instrument: unknown options: 'psf'"):
+        observation_parser.load(dict(
+            type='visibilities', fov=8, coverage=COVERAGE,
+            instrument=dict(psf=dict(type='gauss', sigma=1))))
 
 
 def test_the_pixels_of_visibilities_are_not_oversampled(driver):

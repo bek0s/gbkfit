@@ -9,7 +9,7 @@ import numpy as np
 import scipy.optimize
 from annotated_types import Gt
 
-from gbkfit.config import Choices, Seed, check_options
+from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
     LeastSquaresFunctions, inside_bounds, relative_step)
@@ -127,6 +127,13 @@ class FitterScipyLeastSquares(Fitter):
 
     info = FitterInfo('least_squares', needs=('residuals',))
 
+    config_titles = dict(
+        method='Method', jac='Finite differences',
+        x_scale='Scale of the values', loss='Loss',
+        f_scale='Scale of the loss', max_nfev='Most evaluations',
+        ftol='Tolerance of the cost', xtol='Tolerance of the values',
+        gtol='Tolerance of the gradient', step='Step of the differences')
+
     @staticmethod
     def type() -> str:
         return 'scipy.least_squares'
@@ -167,7 +174,10 @@ class FitterScipyLeastSquares(Fitter):
         check_options(FitterScipyLeastSquares.__init__, locals())
         super().__init__(seed, uncertainty)
         if method == 'lm' and loss != 'linear':
-            raise ValueError("method 'lm' takes only the 'linear' loss")
+            with config_path('loss'):
+                raise ValueError(
+                    f"method 'lm' takes only the 'linear' loss; it is "
+                    f"{loss!r}")
         self._method = method
         self._jac = jac
         self._x_scale = x_scale

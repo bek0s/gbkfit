@@ -687,7 +687,8 @@ def test_the_units_of_a_configuration_are_read_as_fits_reads_them(tmp_path):
         assert next(iter(dataset.values())).unit() == (
             u.erg / u.s / u.cm ** 2 / u.Angstrom)
     data['unit'] = 'ERG/S'
-    with pytest.raises(ValueError, match="^unit 'ERG/S' invalid"):
+    with pytest.raises(
+            ValueError, match=r"^datasets\[0\].unit: unit 'ERG/S' invalid"):
         gbkfit.load(config)
 
 
@@ -712,6 +713,6 @@ def test_the_datasets_of_a_setup_are_those_of_its_observations(tmp_path):
     assert error.value.config_path == ['datasets', 0]
     # (described: an observation without its grid has no data)
     described = gbkfit.describe(config | dict(datasets=[None, None]))
-    assert [p.path for p in described.problems] == [['observations', 1]]
-    assert "without data needs the options ['size']" \
-        in described.problems[0].message
+    assert [(p.path, p.message) for p in described.problems] == [
+        (['observations', 1, 'size'],
+         "needed without data; give it, or pair the observation with data")]

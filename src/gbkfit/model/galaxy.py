@@ -16,7 +16,8 @@ from gbkfit.params import ParamDesc
 from gbkfit.utils import iterutils
 from ._capabilities import Capability, Need
 from ._functions import (
-    GalaxyFunctions, function_names, function_radius_range)
+    GalaxyFunctions, component_function, function_names,
+    function_radius_range)
 from ._galaxy_plan import GalaxyPlan
 from ._galaxy_stage import GalaxyStage
 from ._relations import MassLinks, link
@@ -497,6 +498,14 @@ class Galaxy(Serializable):
         plan_functions), without planning them.
         """
         return function_names(self)
+
+    def component_function(self, index: int, family: str) -> str | None:
+        """
+        Return the name of the function of a family of profiles (e.g.
+        'rotation') of its component of the given index (see
+        plan_functions: e.g. 'rotation_gas'), or None if it has none.
+        """
+        return component_function(self, index, family)
 
     def function_radius_range(
             self, name: str

@@ -222,13 +222,13 @@ def test_depth_options_are_taken(kind):
 
 
 @pytest.mark.parametrize('options, message', [
-    (dict(extent=-1), "'extent' must be 'galaxy', 'legacy' or of type float "
+    (dict(extent=-1), "extent: must be 'galaxy', 'legacy' or of type float "
                       "greater than 0"),
-    (dict(extent='half'), "'extent' must be 'galaxy', 'legacy' or"),
-    (dict(step=0), "'step' must be greater than 0")])
+    (dict(extent='half'), "extent: must be 'galaxy', 'legacy' or"),
+    (dict(step=0), "step: must be greater than 0")])
 def test_invalid_depths_are_rejected(options, message):
     error = load_error(config('image_thick', depth=options))
-    assert error.startswith("observations[0].depth: ")
+    assert error.startswith("observations[0].depth.")
     assert message in error
 
 
@@ -345,8 +345,8 @@ def test_radial_nodes_start_at_the_centre():
     # (one form only: the other would be ignored silently)
     (dict(max=4, sep=1, len=3), "it has those of several"),
     (dict(max=4, sep=5), "sep must be at most max"),
-    (dict(max=4, sep=0), "option 'sep' must be greater than 0"),
-    (dict(max=4, len=1), "option 'len' must be at least 2")])
+    (dict(max=4, sep=0), "sep: must be greater than 0"),
+    (dict(max=4, len=1), "len: must be at least 2")])
 def test_invalid_radial_nodes(rnodes, message):
     disk = {k: v for k, v in LINES_THIN.items() if k != 'rnodes'}
     if rnodes is not None:

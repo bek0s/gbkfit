@@ -143,6 +143,10 @@ class FitterGrid(Fitter):
 
     info = FitterInfo('grid')
 
+    config_titles = dict(
+        batch='Points per batch', max_points='Most points',
+        n='Values per element')
+
     @staticmethod
     def type() -> str:
         return 'grid'
@@ -198,9 +202,11 @@ class FitterGrid(Fitter):
                 f"max_points")
         points = np.stack(
             np.meshgrid(*axes, indexing='ij'), axis=-1).reshape(-1, len(axes))
-        # A grid asked to stop keeps the points it evaluated
+        # A grid asked to stop keeps the points it evaluated; each batch
+        # counts in its progress
         costs = np.full(npoints, np.nan)
         stopped = False
+        problem.set_done(0, npoints, 'points')
         for start in range(0, npoints, self._batch):
             end = min(start + self._batch, npoints)
             try:
@@ -208,6 +214,7 @@ class FitterGrid(Fitter):
             except Stopped:
                 stopped = True
                 break
+            problem.set_done(end, npoints, 'points')
         best = problem.best()
         if best is None:
             raise RuntimeError("the grid found no point with a finite cost")

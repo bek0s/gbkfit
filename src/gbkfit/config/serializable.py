@@ -464,8 +464,8 @@ def parse_options_for_callable(
         if type_ is not None:
             with config_path(option):
                 value = from_config(value, type_)
-            if problem := type_problem(value, type_):
-                raise ConfigError(f"option '{option}' {problem}")
+                if problem := type_problem(value, type_):
+                    raise ConfigError(problem)
         args[option] = value
     return args
 
@@ -627,15 +627,18 @@ def _item_type(type_: Any) -> Any:
 
 def _family_parser(type_: Any) -> 'TypedParser | None':
     """
-    Return the parser of the family whose base is an annotation (e.g.
-    that of the PSFs, for PSF; see gbkfit.config.families), or None if it
-    is the base of none.
+    Return the parser of the family of an annotation, its base or one of
+    its members (e.g. that of the PSFs, for PSF or PSFGauss; see
+    gbkfit.config.families), or None if it is of none. (A member loads by
+    its type too; the annotation then checks its class, see type_problem.)
     """
     if not (isinstance(type_, type) and issubclass(type_, TypedSerializable)):
         return None
     # (families imports this module)
-    from .families import family_of
+    from .families import family_of, member_of
     family = family_of(type_)
+    if family is None and (found := member_of(type_)) is not None:
+        family = found[0]
     return None if family is None else family.parser
 
 

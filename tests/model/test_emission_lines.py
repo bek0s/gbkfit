@@ -187,7 +187,7 @@ def test_line_parameters_and_options():
       dict(name='ha', rest='6563 Angstrom')], "different names"),
     ([dict(name='ha', rest='6562.8 Angstrom'),
       dict(name='vpt', rest='6563 Angstrom')], None),
-    ([dict(name='ha', rest='6562.8')], "'rest' needs its unit")])
+    ([dict(name='ha', rest='6562.8')], "rest: needs its unit")])
 def test_invalid_lines(lines, message):
     from gbkfit.model import galaxy_parser
     info = galaxy_of(with_lines(COMPONENT, lines))

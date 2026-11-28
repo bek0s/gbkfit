@@ -60,6 +60,10 @@ class UncertaintyOptions(Serializable):
         If a number is negative.
     """
 
+    config_titles = dict(
+        covariance='Covariance', scale='Scale by the chi-square',
+        laplace_samples='Laplace samples', rcond='Cut of singular values')
+
     def dump(self) -> dict[str, Any]:
         return dict(
             covariance=self._covariance, scale=self._scale,

@@ -208,7 +208,8 @@ def _describe(
         # (at the option of the error, if any; of this file, unnamed; once)
         found = ConfigProblem(
             severity, list(getattr(error, 'config_path', [])),
-            str(error).removeprefix(f"{filename}: "))
+            getattr(error, 'message', str(error)).removeprefix(
+                f"{filename}: "))
         if found not in problems:
             problems.append(found)
 
@@ -255,7 +256,8 @@ def _describe(
         beam = header_beam(header, filename if beams else None)
     except ValueError as e:
         problems.append(ConfigProblem(
-            'error', ['beam'], str(e).removeprefix(f"{filename}: ")))
+            'error', ['beam'],
+            getattr(e, 'message', str(e)).removeprefix(f"{filename}: ")))
     try:
         values_unit = data_unit(filename, header, unit)
     except InputError:

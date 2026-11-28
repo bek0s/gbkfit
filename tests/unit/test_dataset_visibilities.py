@@ -56,7 +56,7 @@ def test_the_parts_keep_their_own_errors_and_masks_in_the_file():
 
 
 @pytest.mark.parametrize('options, error, message', [
-    (dict(frame='TOPO'), ValueError, "'frame' must be one of"),
+    (dict(frame='TOPO'), ValueError, "frame: must be one of"),
     (dict(frequencies=[1.42e9, 1.4201e9, 1.4203e9]), ValueError,
      "uniform")])
 def test_the_channels_are_checked(options, error, message):

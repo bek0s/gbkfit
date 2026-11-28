@@ -162,7 +162,7 @@ GAUSS_LSF = dict(type='gauss', sigma='1.0 km s-1')
 OBSERVABLES = dict(
     pixel_brightness=(dict(
         size=[20, 16], step=[2, 1], rpix=[3, 4], rval=[1, 2], rota=10),
-        dict(psf=GAUSS, lsf=None), [2, 1]),
+        dict(psf=GAUSS), [2, 1]),
     pixel_spectra=(dict(
         size=[20, 16], step=[2, 1], rpix=[3, 4], rval=[1, 2], rota=10,
         spectral=dict(

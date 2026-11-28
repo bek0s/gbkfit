@@ -52,7 +52,7 @@ def raised(path, call):
         call()
     errors = getattr(e.value, 'exceptions', [e.value])
     assert all(isinstance(error, InputError) for error in errors)
-    return [(error.config_path, str(error).removeprefix(f"{path}: "))
+    return [(error.config_path, error.message.removeprefix(f"{path}: "))
             for error in errors]
 
 
@@ -201,9 +201,9 @@ def test_a_stated_unit_replaces_bunit(tmp_path):
     assert problems(path, unit='Jy/beam') == []
     assert problems(path, unit='Jy/bm') == [(['unit'], "unit 'Jy/bm' invalid")]
     assert str(read_arrays(path, unit='Jy/beam').unit) == 'Jy / beam'
-    with pytest.raises(InputError, match="^unit 'Jy/bm' invalid$"):
+    with pytest.raises(InputError, match="^unit: unit 'Jy/bm' invalid$"):
         read_arrays(path, unit='Jy/bm')
-    with pytest.raises(InputError, match="^unit 'Jy/bm' invalid$"):
+    with pytest.raises(InputError, match="^unit: unit 'Jy/bm' invalid$"):
         read_oriented(path, unit='Jy/bm')
     assert read_oriented(path, unit='Jy/beam')[0].shape == (5, 6, 7)
     # (the beam of a unit per beam stated)

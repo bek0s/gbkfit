@@ -52,7 +52,7 @@ def test_options_given_with_data_serve_only_without_data(caplog):
             assert observation.grid() == of_data.grid()
             assert observation.keys() == of_data.keys()
     assert caplog.text.count("those given are used only without data") == 2
-    with pytest.raises(ValueError, match="without data needs the options"):
+    with pytest.raises(ValueError, match="needed without data"):
         ObservationPixelMoments(spectral)
 
 
@@ -117,14 +117,21 @@ def test_a_model_that_can_have_missing_values_needs_their_residual():
 
 
 def test_the_options_of_a_kind_are_checked():
-    with pytest.raises(ValueError, match="'flux_floor' must be at least 0 and less than 1"):
+    with pytest.raises(ValueError, match="flux_floor: must be at least 0 and less than 1"):
         ObservationPixelMoments(
             size=(8, 8), flux_floor=1,
             spectral=SpectralAxis(convention='relativistic'))
-    with pytest.raises(ValueError, match="no spectral axis for an LSF"):
+    # An image takes the instrument of an image, without an LSF: in
+    # Python as in configurations
+    with pytest.raises(
+            TypeError, match="instrument: must be of type ImageInstrument"):
         ObservationPixelBrightness(
             size=(8, 8),
             instrument=Instrument(lsf=LSFGauss(10 * u.km / u.s)))
+    with pytest.raises(ConfigError, match="instrument: unknown options: 'lsf'"):
+        observation_parser.load(dict(
+            type='pixel_brightness', size=8,
+            instrument=dict(lsf=dict(type='gauss', sigma='10 km/s'))))
 
 
 def test_grid_options_take_one_value_or_one_for_each_axis():
@@ -135,10 +142,10 @@ def test_grid_options_take_one_value_or_one_for_each_axis():
     assert observation.size() == (8, 8)
     assert observation.step() == (0.5, 0.5)
     with pytest.raises(
-            ValueError, match="option 'size' must be a list of 2 values"):
+            ValueError, match="size: must be a list of 2 values"):
         ObservationPixelBrightness(size=(8, 8, 10))
     with pytest.raises(
-            ConfigError, match="option 'size' must be a list of 2 values"):
+            ConfigError, match="size: must be a list of 2 values"):
         observation_parser.load(
             dict(type='pixel_brightness', size=[8, 8, 10]))
 
@@ -147,7 +154,7 @@ def test_observations_need_their_type():
     info = dict(size=[4, 4])
     with pytest.raises(
             ConfigError,
-            match="missing required options: 'type'.*'pixel_brightness'"):
+            match="type: required; the types are: .*'pixel_brightness'"):
         observation_parser.load(info)
     observation = observation_parser.load(info | dict(type='pixel_brightness'))
     assert observation_parser.dump(observation)['type'] == 'pixel_brightness'
@@ -171,7 +178,7 @@ def test_dtypes_without_kernels_are_errors(dtype):
     # (they failed later, in the native code)
     dataset = Data(np.ones((8, 8)))
     from gbkfit.dataset import DatasetPixelBrightness
-    with pytest.raises(ValueError, match="'dtype' must be one of 'float32', 'float64'"):
+    with pytest.raises(ValueError, match="dtype: must be one of 'float32', 'float64'"):
         ObservationPixelBrightness.paired(
             DatasetPixelBrightness(dataset), dtype=dtype)
 
@@ -447,8 +454,7 @@ def test_an_observation_is_paired_with_data_where_the_data_win(caplog):
 def test_an_observation_without_its_grid_needs_data():
     # (its configuration can leave out what data give, for a setup that
     # pairs it with data; alone, it needs them)
-    with pytest.raises(ValueError, match=r"without data needs the options "
-                                         r"\['size'\]"):
+    with pytest.raises(ValueError, match="size: needed without data"):
         observation_parser.load(dict(type='pixel_brightness'))
     paired = observation_parser.load(
         dict(type='pixel_brightness'), dataset=brightness())
@@ -546,7 +552,7 @@ def _subclasses(cls):
 def test_a_wrong_oversampling_is_a_problem_of_its_option():
     from gbkfit.observation import ObservationPixelSpectra
     with pytest.raises(ValueError, match=(
-            r"option 'oversampling' must be a list of 3 values; it is "
+            r"oversampling: must be a list of 3 values; it is "
             r"\[2, 2\]")):
         ObservationPixelSpectra(
             size=4, spectral=SpectralAxis(size=5, step=10, convention='radio'),

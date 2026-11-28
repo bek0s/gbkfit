@@ -445,12 +445,12 @@ def test_a_spheroid_round_trips():
 
 
 @pytest.mark.parametrize('options, message', [
-    (dict(rmax=0), "'rmax' must be finite and greater than 0"),
-    (dict(rmax=float('inf')), "'rmax' must be finite and greater than 0"),
+    (dict(rmax=0), "rmax: must be finite and greater than 0"),
+    (dict(rmax=float('inf')), "rmax: must be finite and greater than 0"),
     (dict(profile=dict(type='mge', ngauss=2),
           shape=dict(type='flattened')), "takes no shape"),
     (dict(profile=dict(type='mge', ngauss=0)),
-     "option 'ngauss' must be at least 1"),
+     "ngauss: must be at least 1"),
     # (stars do not flow out)
     (dict(vptraits=dict(type='uniform', direction='out'),
           dptraits=dict(type='uniform')), "takes velocity traits along"),

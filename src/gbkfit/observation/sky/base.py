@@ -6,6 +6,7 @@ front of them.
 """
 
 import abc
+import typing
 from collections.abc import Mapping, Sequence
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Literal, NamedTuple, TypeAlias)
@@ -14,7 +15,7 @@ import astropy.units
 import numpy as np
 
 import gbkfit.units
-from gbkfit.config import Choices, config_path, make_typed_desc
+from gbkfit.config import Choices, make_typed_desc, option_types
 from gbkfit.dataset import Dataset, DatasetGrid
 from gbkfit.driver import Driver
 from gbkfit.grid import (
@@ -29,12 +30,13 @@ from gbkfit.params import ParamDesc, ParamScalarDesc, ParamVectorDesc
 from .._scene import SeenScenes, make_scenes
 from ..depth import Depth, check_scene
 from ..noise import Noise, noise_parser
-from ..observation import Observation, SeenGalaxies, SkyFrame
+from ..observation import (
+    Observation, SeenGalaxies, SkyFrame, needed_without_data)
 from ..plan import FluxScale, ObservationPlan
 from ..weights import Weights, weights_geometry
 from ._checks import (
-    check_beams, check_flux_scale, check_offsets, has_correlated_noise,
-    light_unit)
+    check_beams, check_flux_scale, check_offsets, check_psf_sampling,
+    has_correlated_noise, light_unit)
 from ._cube_plan import SkyDrawing
 from ._flux_scale import FluxScaledPlan
 from ._options import (
@@ -194,13 +196,15 @@ class ObservationSky(Observation, abc.ABC):
         How the grids of the planes of galaxies behind lenses that it sees
         are laid out (see SourceGrid); SourceGrid() by default (automatic).
     instrument : Instrument, optional
-        The telescope and the instrument; a perfect one by default.
+        The telescope and the instrument, of the parts its kind takes (see
+        instrument_type); a perfect one by default.
     tracer : Tracer, optional
         What its data trace of the light of the components (see Tracer):
         emission lines (e.g. the line of the data), a continuum in a band,
         or the velocities of the stars weighted by their light in a band;
-        each kind takes some (see tracer_types), the first by default (of
-        all the lines, or of the continuum without a band).
+        each kind takes some, those of the annotation of its option (see
+        tracer_types), the first by default (of all the lines, or of the
+        continuum without a band).
     pixel_weights : Weights, optional
         The weights of the pixels of its data (e.g. less weight near the
         minor axis of a disk); none by default.
@@ -290,9 +294,6 @@ class ObservationSky(Observation, abc.ABC):
     # one), or an image; see view
     spectral_view: ClassVar[bool]
 
-    # The tracers it takes (see Tracer), the first by default
-    tracer_types: ClassVar[tuple[type[Tracer], ...]]
-
     # What it sees of the stars on orbits whose weights are solved (see
     # Component.orbit_weights and _check_scenes): their light ('light', of
     # an image), their moments ('moments', see ObservationRegionMoments),
@@ -317,6 +318,16 @@ class ObservationSky(Observation, abc.ABC):
     # those required without data, and the values of the others without
     # data, when not given
     required_without_data: ClassVar[tuple[str, ...]] = ('size',)
+
+    # What a new observation of a kind starts with (see start_config): 48
+    # pixels of an arcsec on each axis, 40 channels of 10 km/s, a Gaussian
+    # PSF and LSF; each kind takes those of its options, and changes some
+    config_start: ClassVar[dict[str, Any]] = dict(
+        size=[48, 48], step=[1, 1],
+        spectral=dict(size=40, step=10, convention='radio'),
+        instrument=dict(
+            psf=dict(type='gauss', sigma=1.5),
+            lsf=dict(type='gauss', sigma='15 km/s')))
     defaults_without_data: ClassVar[Mapping[str, Any]] = dict(
         step=(1, 1), rval=(0, 0), rota=0)
 
@@ -352,7 +363,7 @@ class ObservationSky(Observation, abc.ABC):
         name = dict(name=self._name) if self._name is not None else {}
         # (only a tracer other than that of the kind by default)
         tracer = tracer_parser.dump(self._tracer)
-        tracer = {} if tracer == self.tracer_types[0]().dump() \
+        tracer = {} if tracer == self.tracer_types()[0]().dump() \
             else dict(tracer=tracer)
         pixel_weights = {} if options.pixel_weights is None else dict(
             pixel_weights=options.pixel_weights.dump())
@@ -412,6 +423,40 @@ class ObservationSky(Observation, abc.ABC):
         (see _dump_kind), in their order in the configuration; prefix,
         dump_path and overwrite are those of dump.
         """
+
+    # The entries of the option oversampling that oversample the sky
+    # (those of x and y; see model_sky_sampling)
+    sky_oversampling: ClassVar[tuple[int, ...]] = (0, 1)
+
+    def model_sky_sampling(
+            self
+    ) -> tuple[tuple[float, float], tuple[int, int]]:
+        """
+        Return how its model samples the sky: the step of its pixels on
+        the sky (x, y; arcsec) and their oversampling (x, y), which those
+        of the option oversampling raise (see sky_oversampling). Here,
+        those of its grid; kinds whose model is on pixels of their own
+        override this (e.g. a slit, one pixel across).
+        """
+        oversampling = self._sky_options.oversampling
+        step = self._grid.coords.step
+        return (step[0], step[1]), (oversampling[0], oversampling[1])
+
+    @classmethod
+    def tracer_types(cls) -> tuple[type[Tracer], ...]:
+        """
+        Return the classes of the tracers it takes, the first by default:
+        those of the annotation of its option tracer.
+        """
+        return _option_classes(cls, 'tracer')
+
+    @classmethod
+    def instrument_type(cls) -> type[Instrument]:
+        """
+        Return the class of its instrument, of the parts it takes (see
+        Instrument): that of the annotation of its option instrument.
+        """
+        return _option_classes(cls, 'instrument')[0]
 
     @classmethod
     def options_from_data(cls, dataset: Dataset) -> tuple[str, ...]:
@@ -486,15 +531,13 @@ class ObservationSky(Observation, abc.ABC):
 
         Raises
         ------
-        ValueError
-            If one required without data is not given.
+        InputError
+            If those required without data are not given: each at its
+            option.
         """
-        if missing := [
-                key for key in self.required_without_data
-                if options.get(key) is None]:
-            desc = make_typed_desc(type(self), 'observation')
-            raise ValueError(
-                f"{desc} without data needs the options {missing}")
+        needed_without_data([
+            key for key in self.required_without_data
+            if options.get(key) is None])
         return options | {
             key: value for key, value in self.defaults_without_data.items()
             if options.get(key) is None}
@@ -551,17 +594,11 @@ class ObservationSky(Observation, abc.ABC):
         """
         self._grid = grid
         if tracer is None:
-            tracer = self.tracer_types[0]()
-        elif not isinstance(tracer, self.tracer_types):
-            with config_path('tracer'):
-                raise ValueError(
-                    f"{self.type()} takes the tracers "
-                    f"{[t.type() for t in self.tracer_types]}; "
-                    f"{tracer.type()!r} is not one of them")
+            tracer = self.tracer_types()[0]()
         check_flux_scale(flux_scale, self, name)
         offsets = check_offsets(offsets, name)
         if instrument is None:
-            instrument = Instrument()
+            instrument = self.instrument_type()()
         # (one value per axis, of at least 1, as its kind's annotation
         # gives it)
         oversampling = tuple(oversampling)
@@ -589,6 +626,7 @@ class ObservationSky(Observation, abc.ABC):
             fft_dtype=fft_dtype, pixel_weights=pixel_weights,
             flux_scale_param=scale[0] if one else None)
         self._check_options(self._sky_options)
+        check_psf_sampling(self, instrument.psf())
         # (the unit of the model without data, and its beam, of a unit per
         # beam: those of data of the model, e.g. mock data)
         self._light, self._light_beam = (None, None) if unit is None \
@@ -1188,3 +1226,17 @@ def _check_fft_dtype(dtype: np.dtype, fft_dtype: np.dtype) -> None:
         raise ValueError(
             f"the fft_dtype ({fft_dtype.name}) is less precise than the "
             f"dtype ({dtype.name})")
+
+
+def _option_classes(
+        cls: type[ObservationSky], name: str
+) -> tuple[type, ...]:
+    """
+    Return the classes of the annotation of an option of the constructor
+    of a kind of observation (but None): one, or the members of a union,
+    in their order.
+    """
+    annotation = option_types(cls.__init__)[name]
+    return tuple(
+        x for x in typing.get_args(annotation) or (annotation,)
+        if x is not type(None))

@@ -73,6 +73,14 @@ class FitterNautilus(Fitter):
     info = FitterInfo(
         'nested', ('posterior', 'evidence'), min_free=2)
 
+    config_titles = dict(
+        n_live='Live points', n_networks='Neural networks',
+        n_batch='Evaluations per batch',
+        f_live='Fraction of the evidence left', n_eff='Effective sample size',
+        n_like_max='Most evaluations',
+        discard_exploration='Discard the exploration', timeout='Time limit',
+        verbose='Print the progress')
+
     requires = {'nautilus': "pip install 'gbkfit[nautilus]'"}
 
     @staticmethod

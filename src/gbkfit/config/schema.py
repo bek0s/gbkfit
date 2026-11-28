@@ -35,7 +35,7 @@ import astropy.units
 import numpy as np
 import numpy.typing as npt
 
-from .families import Family, family_of
+from .families import Family, Member, family_of, member_of
 from .serializable import (
     Serializable, is_record, option_titles, start_config)
 from .types import (
@@ -83,7 +83,10 @@ def class_schema(cls: type[Serializable]) -> dict[str, Any]:
         If the class has no configurations.
     """
     writer = SchemaWriter()
-    return writer.document(cls.__qualname__, writer.option(cls))
+    # (a member of a family: its own options, as its load reads them; an
+    # option of the type of members reads their type, see option)
+    schema = writer.own(cls) if member_of(cls) else writer.option(cls)
+    return writer.document(cls.__qualname__, schema)
 
 
 class SchemaWriter:
@@ -180,6 +183,10 @@ class SchemaWriter:
             return self._record(type_)
         if isinstance(type_, type) and (family := family_of(type_)):
             return self._ref(family.name, lambda: self._family(family))
+        if isinstance(type_, type) and (found := member_of(type_)):
+            family, member = found
+            return self._ref(
+                f'{family.name}.{member.type}', lambda: self._member(member))
         if isinstance(type_, type) \
                 and issubclass(type_, Serializable) \
                 and not inspect.isabstract(type_):
@@ -188,6 +195,14 @@ class SchemaWriter:
         raise TypeError(
             f"options of the type {describe_type(type_)} have no "
             f"form in configurations")
+
+    def own(self, cls: type[Serializable]) -> dict[str, Any]:
+        """
+        Return the schema of the configurations of a class as its own load
+        reads them (a reference to a definition; see constructors), not as
+        those of an option of its type (see option).
+        """
+        return self._ref(cls.__qualname__, lambda: self.constructors(cls))
 
     def constructors(
             self,
@@ -269,22 +284,27 @@ class SchemaWriter:
 
     def _family(self, family: Family) -> dict[str, Any]:
         """Return the schema of the configurations of a family."""
-        members = []
-        for member in family.members:
-            schema = self.constructors(member.cls)
-            forms = schema.get('oneOf', [schema])
-            for form in forms:
-                form['properties'] = {
-                    'type': {'const': member.type}} | form['properties']
-                form['required'] = ['type', *form['required']]
-            if not member.available():
-                schema['available'] = False
-                schema['requires'] = '; '.join(
-                    dict.fromkeys(member.missing.values()))
-            members.append(schema | {'title': member.cls.type_title()})
-            if summary := _summary(member.cls):
-                members[-1]['description'] = summary
-        return {'oneOf': members}
+        return {'oneOf': [self._member(member) for member in family.members]}
+
+    def _member(self, member: Member) -> dict[str, Any]:
+        """
+        Return the schema of the configurations of a member of a family:
+        those of its class, with its type (see _family).
+        """
+        schema = self.constructors(member.cls)
+        forms = schema.get('oneOf', [schema])
+        for form in forms:
+            form['properties'] = {
+                'type': {'const': member.type}} | form['properties']
+            form['required'] = ['type', *form['required']]
+        if not member.available():
+            schema['available'] = False
+            schema['requires'] = '; '.join(
+                dict.fromkeys(member.missing.values()))
+        schema |= {'title': member.cls.type_title()}
+        if summary := _summary(member.cls):
+            schema['description'] = summary
+        return schema
 
     def _constructor(
             self,

@@ -148,9 +148,9 @@ def test_a_schwarzschild_spheroid_round_trips():
 
 
 @pytest.mark.parametrize('options, message', [
-    (dict(norbits=0), "'norbits' must be greater than 0"),
-    (dict(turns=-1), "'turns' must be finite and greater than 0"),
-    (dict(seed=-1), "'seed' must be at least 0"),
+    (dict(norbits=0), "norbits: must be greater than 0"),
+    (dict(turns=-1), "turns: must be finite and greater than 0"),
+    (dict(seed=-1), "seed: must be at least 0"),
 ])
 def test_invalid_schwarzschild_kinematics_are_refused(options, message):
     spheroid = SPHEROID | options

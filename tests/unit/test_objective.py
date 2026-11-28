@@ -368,6 +368,34 @@ def test_an_objective_compares_the_observations_with_data(driver):
         objective.with_datasets([other, other])
 
 
+def test_the_reduced_chi2_of_all_and_of_each_observation(driver):
+    # (of the data alone: per independent residual of each observation,
+    # and of all, over the degrees of freedom of a fit of the values
+    # fitted)
+    rng = np.random.default_rng(3)
+    first = Data(rng.normal(0, 1, (24, 32)), error=np.full((24, 32), 0.5))
+    second = Data(rng.normal(0, 1, (12, 16)), error=np.full((12, 16), 2.0))
+    observations = [
+        ObservationPixelBrightness.paired(
+            DatasetPixelBrightness(first), name='wide'),
+        ObservationPixelBrightness.paired(
+            DatasetPixelBrightness(second), name='narrow')]
+    group = ObservationGroup(galaxy_parser.load(GALAXY), observations)
+    objective = Objective(group.plan(driver))
+    params = ParamSpace.from_properties(
+        group.pdescs(), PROPERTIES).evaluate()
+    evaluation = objective.evaluate(params)
+    each = objective.observation_reduced_chi2()
+    models = group.plan(driver).model_h(params)
+    for i, data in enumerate((first, second)):
+        residuals = (data.data() - models[i]['brightness'].data) \
+            / data.error()
+        assert each[i] == pytest.approx(np.mean(residuals ** 2), rel=1e-5)
+    assert objective.dof(2) == 24 * 32 + 12 * 16 - 2
+    assert objective.reduced_chi2(2) == pytest.approx(
+        evaluation.data_chi2 / objective.dof(2), rel=1e-6)
+
+
 KINEMATICS = dict(components=[dict(
     type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 30)),

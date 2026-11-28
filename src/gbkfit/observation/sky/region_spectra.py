@@ -15,7 +15,7 @@ from gbkfit.grid import (
     Grid, Rota, Rpix, Rval, Size, SpectraData, SpectralAxis, Step)
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
-from gbkfit.model import DataUnit, LightUnit, LinesTracer, LosvdTracer, Tracer
+from gbkfit.model import DataUnit, LightUnit, LinesTracer, LosvdTracer
 from ..depth import Depth
 from ..noise import Noise
 from ..plan import FluxScale, ModelData, ModelItem
@@ -77,7 +77,6 @@ class ObservationRegionSpectra(ObservationRegions):
     dataset_class = DatasetRegionSpectra
 
     spectral_view = True
-    tracer_types = (LinesTracer, LosvdTracer)
     orbit_stars = None
 
     # The axes of the cube of the model: x, y and the spectral axis
@@ -132,7 +131,7 @@ class ObservationRegionSpectra(ObservationRegions):
             rota: Rota | None = None,
             source_grid: SourceGrid | None = None,
             instrument: Instrument | None = None,
-            tracer: Tracer | None = None,
+            tracer: LinesTracer | LosvdTracer | None = None,
             pixel_weights: Weights | None = None,
             flux_scale: str | None = None,
             offsets: Mapping[str, bool] | None = None,

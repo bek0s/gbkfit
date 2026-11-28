@@ -9,6 +9,7 @@ import copy
 import numpy as np
 import pytest
 
+from gbkfit.config import ConfigError
 from gbkfit.grid import SpectralAxis
 from gbkfit.model import Extras, galaxy_parser
 
@@ -297,10 +298,14 @@ def test_functions_of_a_spheroid_of_traits():
     assert galaxy.function_radius_range('rotation') == (0.0, 30)
     assert galaxy.function_radius_range('density') == (0.0, np.inf)
     assert np.isnan(bound['rotation'](31.0))
+    # (the names of the functions of its component, by family)
+    assert galaxy.component_function(0, 'rotation') == 'rotation'
     # Without kinematics, its density alone
     galaxy = galaxy_parser.load(dict(components=[copy.deepcopy(SPHEROID)]))
     functions = galaxy.plan_functions()
     assert functions.names() == ('redshift_at', 'density')
+    assert galaxy.component_function(0, 'rotation') is None
+    assert galaxy.component_function(0, 'density') == 'density'
     np.testing.assert_allclose(
         functions.bind(SPHEROID_PARAMS)['density'](4.0), 2.5, rtol=1e-9)
 
@@ -377,7 +382,8 @@ def test_functions_of_a_galaxy_of_mass_alone():
             galaxy,
             ObservationPixelBrightness(size=(4, 4))
         ).plan()
-    with pytest.raises(ValueError, match="at least one component, or mass"):
+    # (a mistake of the configuration, at its components)
+    with pytest.raises(ConfigError, match="at least one component, or mass"):
         galaxy_parser.load(dict())
 
 

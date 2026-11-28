@@ -15,7 +15,7 @@ from gbkfit.driver import Driver
 from gbkfit.grid import GridData, Rota, Rpix, Rval, Size, SpectralAxis, Step
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
-from gbkfit.model import DataUnit, LightUnit, LinesTracer, LosvdTracer, Tracer
+from gbkfit.model import DataUnit, LightUnit, LinesTracer, LosvdTracer
 from gbkfit.moments import (
     FluxFloor, Method, MomentOrders, MomentsPlan, check_moment_items,
     check_moment_orders, moment_item, split_moments)
@@ -100,7 +100,6 @@ class ObservationRegionMoments(ObservationRegions):
     dataset_class = DatasetRegionMoments
 
     spectral_view = True
-    tracer_types = (LinesTracer, LosvdTracer)
     orbit_stars = 'moments'
 
     # The moments have no spectral axis
@@ -164,7 +163,7 @@ class ObservationRegionMoments(ObservationRegions):
             method: Method = 'moments',
             source_grid: SourceGrid | None = None,
             instrument: Instrument | None = None,
-            tracer: Tracer | None = None,
+            tracer: LinesTracer | LosvdTracer | None = None,
             pixel_weights: Weights | None = None,
             flux_scale: str | None = None,
             offsets: Mapping[str, bool] | None = None,

@@ -139,8 +139,7 @@ def test_types_of_missing_modules_say_what_to_install():
 def test_options_must_match_the_annotations():
     with pytest.raises(ConfigError) as error:
         shape_parser.load(dict(type='circle', radius='a'))
-    assert str(error.value) == (
-        "circle: option 'radius' must be of type float; it is 'a'")
+    assert str(error.value) == "radius: must be of type float; it is 'a'"
 
 
 def ellipse(centre, axes: Sequence[float], angle: float = 0, colour=None):
@@ -153,9 +152,9 @@ def test_options_for_callable():
         return parse_options_for_callable(
             info, ellipse, ignore_params=['centre'])
     assert parse(axes=[2, 1], angle=3) == dict(axes=[2, 1], angle=3)
-    with pytest.raises(ConfigError, match="'axes'"):
+    with pytest.raises(ConfigError, match="axes: required"):
         parse(angle=3)
-    with pytest.raises(ConfigError, match="'axes' must be of"):
+    with pytest.raises(ConfigError, match="axes: must be of"):
         parse(axes=2)
     with pytest.raises(RuntimeError, match="has no parameters 'radius'"):
         parse_options_for_callable(
@@ -326,13 +325,13 @@ class Beam(Serializable):
 
 @pytest.mark.parametrize('kwargs, error, message', [
     (dict(bmaj=-1), ValueError,
-     "option 'bmaj' must be greater than 0; it is -1"),
+     "bmaj: must be greater than 0; it is -1"),
     (dict(bmaj=1, ratio=1.5), ValueError,
-     "option 'ratio' must be greater than 0 and at most 1; it is 1.5"),
+     "ratio: must be greater than 0 and at most 1; it is 1.5"),
     (dict(bmaj=1, shape='box'), ValueError,
-     "option 'shape' must be one of 'gauss', 'airy'; it is 'box'"),
+     "shape: must be one of 'gauss', 'airy'; it is 'box'"),
     (dict(bmaj='1'), TypeError,
-     "option 'bmaj' must be of type float; it is '1'")])
+     "bmaj: must be of type float; it is '1'")])
 def test_python_calls_are_checked(kwargs, error, message):
     # Alike: in Python as errors of the arguments, in configurations as
     # mistakes of the configuration

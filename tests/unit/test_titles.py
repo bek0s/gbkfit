@@ -192,6 +192,13 @@ def test_every_option_of_an_observation_has_a_title():
     assert problems == {}
 
 
+def test_every_option_of_a_fitter_has_a_title():
+    schema = gbkfit.fitting.Fitter.schema()
+    problems = dict(_untitled_options(
+        schema, schema['$defs'], set(), 'Fitter'))
+    assert problems == {}
+
+
 def test_the_titles_of_the_options_of_a_class_are_those_of_its_bases_too():
     # (a cone gives its nodes a title of its own, over that of the
     # components, and takes theirs for its velocity)

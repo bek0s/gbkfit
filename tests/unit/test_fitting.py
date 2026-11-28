@@ -21,7 +21,7 @@ from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.fitting import (
     EvaluationLog, FitParamBounded, FitParamPrior, FitProblem, SubFitLog,
     read_chain, read_evaluations)
-from gbkfit.instrument import Instrument, PSFGauss
+from gbkfit.instrument import ImageInstrument, PSFGauss
 from gbkfit.model import galaxy_parser
 from gbkfit.objective import (
     FittedNoise, LikelihoodGauss, LikelihoodUser, Likelihoods, Merits,
@@ -60,7 +60,7 @@ def mock_objective(
     """
     def group(dataset, flux_scale=None):
         observation = ObservationPixelBrightness.paired(
-            dataset, instrument=Instrument(psf=PSFGauss(1.5)),
+            dataset, instrument=ImageInstrument(psf=PSFGauss(1.5)),
             flux_scale=flux_scale, name=name)
         return ObservationGroup(
             galaxy_parser.load(GALAXY), observation).plan(driver)
@@ -890,6 +890,28 @@ def test_a_grid_maps_the_chi2_of_two_free_elements():
         [grid['axes'][0][2], grid['axes'][1][3]])))
 
 
+def test_fitters_of_a_fixed_length_say_how_far_they_are():
+    # (a grid in points, emcee in steps: their ends reported, then the
+    # uncertainty without them)
+    from gbkfit.fitting.fitters.grid import FitterGrid
+    objective = mock_objective(DriverHost())
+    properties = TRUE | dict(
+        posa=dict(min=36, max=44, n=3), incl=dict(min=50, max=60, n=4))
+    params = ParamSpace.from_properties(objective.pdescs(), properties)
+    reports = []
+    FitterGrid(batch=5).fit(objective, params, [reports.append])
+    assert (12, 12, 'points') in [(r.done, r.total, r.unit) for r in reports]
+    assert all(r.done is None for r in reports if r.stage == 'uncertainty')
+    pytest.importorskip('emcee')
+    from gbkfit.fitting import fitter_parser
+    params = ParamSpace.from_properties(
+        objective.pdescs(), prior_properties(10))
+    reports = []
+    fitter_parser.load(dict(type='emcee', nwalkers=16, nsteps=30)).fit(
+        objective, params, [reports.append])
+    assert (30, 30, 'steps') in [(r.done, r.total, r.unit) for r in reports]
+
+
 def test_a_grid_takes_the_priors_on_several_parameters():
     # A tight prior on posa at 36 moves the best point of the grid there
     from gbkfit.fitting.fitters.grid import FitterGrid
@@ -951,7 +973,7 @@ def test_optimizers_of_the_aicp_minimise_it():
     assert FitterMultiStart(FitterCMAES(merit='aicp')).merit() == 'aicp'
     with pytest.raises(ValueError, match="not a likelihood"):
         FitterCMAES(merit='aicp', uncertainty=UncertaintyOptions())
-    with pytest.raises(ValueError, match="option 'merit'"):
+    with pytest.raises(ValueError, match="merit: must be one of"):
         FitterGrid(merit='bic')
 
 
@@ -1288,7 +1310,7 @@ def test_bootstrap_options_that_do_not_suit_the_fit_refused(
 def test_bootstrap_blocks_have_sizes_above_0():
     from gbkfit.fitting import BootstrapOptions
     with pytest.raises(
-            ConfigError, match=r"'size' item \[1\] must be greater than 0"):
+            ConfigError, match=r"scheme.size: item \[1\] must be greater than 0"):
         BootstrapOptions.load(
             dict(nsamples=5, scheme=dict(type='blocks', size=[4, 0])))
 
@@ -1539,7 +1561,7 @@ def test_bootstrap_errors_take_the_noise_the_beam_correlates():
 
     def group(dataset, noise=None):
         observation = ObservationPixelBrightness.paired(
-            dataset, instrument=Instrument(psf=PSFGauss(1.5)),
+            dataset, instrument=ImageInstrument(psf=PSFGauss(1.5)),
             noise=noise)
         return ObservationGroup(
             galaxy_parser.load(GALAXY), observation).plan(DriverHost())
@@ -1748,9 +1770,10 @@ def test_multistart_runs_any_optimizer_with_its_options():
 
 
 def test_fits_report_their_progress():
-    # Every stage (as the starts of multistart finish, then the
-    # uncertainty), at the end a final report; the evaluations grow, the
-    # best never worsens
+    # Every stage (the fit, then the uncertainty), at the end a final
+    # report; the evaluations grow, the best never worsens; how far the
+    # fitter is (the starts of multistart) grows to its end, and is not
+    # of the uncertainty
     pytest.importorskip('lmfit')
     from gbkfit.fitting import fitter_parser
     objective = mock_objective(DriverHost())
@@ -1761,9 +1784,12 @@ def test_fits_report_their_progress():
         type='multistart', local=dict(type='scipy.least_squares'),
         nstarts=2)).fit(objective, params, [reports.append])
     stages = list(dict.fromkeys(report.stage for report in reports))
-    assert stages == [
-        '0 of 2 starts done', '1 of 2 starts done', '2 of 2 starts done',
-        'uncertainty']
+    assert stages == ['fit', 'uncertainty']
+    done = [r.done for r in reports if r.stage == 'fit' and r.done is not None]
+    assert done == sorted(done) and done[-1] == 2
+    assert {(r.total, r.unit) for r in reports if r.done is not None} == {
+        (2, 'starts')}
+    assert all(r.done is None for r in reports if r.stage == 'uncertainty')
     assert reports[-1].final and not any(r.final for r in reports[:-1])
     assert reports[-1].nevals == result.nevals
     nevals = [report.nevals for report in reports]

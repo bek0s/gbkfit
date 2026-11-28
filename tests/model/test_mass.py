@@ -1390,7 +1390,7 @@ def test_zhao_is_nfw_for_its_shape():
 
 
 def test_halo_options_are_checked():
-    with pytest.raises(ValueError, match="'parameterisation' must be one of"):
+    with pytest.raises(ValueError, match="parameterisation: must be one of"):
         ProfileNFW(parameterisation='mass')
     with pytest.raises(ValueError, match="overdensity must be"):
         Halo('h', ProfileNFW(), overdensity='200x')
@@ -1626,7 +1626,7 @@ def test_cosmologies_give_their_epochs():
         70, 0.3).baryon_fraction() is None
     with pytest.raises(ValueError, match="cannot exceed omega_matter"):
         gbkfit.cosmology.CosmologyFlatLambdaCDM(70, 0.3, 0.4)
-    with pytest.raises(ValueError, match="'name' must be one of"):
+    with pytest.raises(ValueError, match="name: must be one of"):
         gbkfit.cosmology.CosmologyPublished('Planck99')
 
 MASS = [
@@ -2610,7 +2610,7 @@ def test_rotation_at_each_height_option():
     trait = traits.vht_parser.load(dict(type='mass', zmax=3))
     assert traits.vht_parser.dump(trait) == dict(type='mass', zmax=3.0)
     assert trait.from_galaxy().heights[-1] == 3.0
-    with pytest.raises(ValueError, match="'zmax' must be finite and greater than 0"):
+    with pytest.raises(ValueError, match="zmax: must be finite and greater than 0"):
         traits.VHTraitMass(0)
 
 

@@ -4,7 +4,7 @@ group with their data (see Objective), and its evaluations and merits.
 """
 
 import dataclasses
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, NamedTuple, Self
 
 import numpy as np
@@ -16,7 +16,7 @@ from gbkfit.observation import GroupPlan, ObservationGroup
 from gbkfit.params import ParamDesc, ParamValues, Solution, Solve
 from ._block import Block
 from ._blocks import make_blocks
-from ._comparisons import comparison_of
+from ._comparisons import Comparison, comparison_of
 from .likelihoods import Likelihoods
 
 
@@ -647,6 +647,63 @@ class Objective:
         """
         return float(sum(
             c.censored_chi2() for c in self._comparisons.values()))
+
+    def dof(self, nfitted: float) -> float:
+        """
+        Return the degrees of freedom of a fit of nfitted values (its free
+        elements, and the effective number of its solved values, see
+        ObjectiveEvaluation.nnuisance): the independent residuals of the
+        data (see nindependent), but those of censored values (see
+        censored_chi2), less nfitted.
+        """
+        return self.nindependent() - self.ncensored() - nfitted
+
+    def reduced_chi2(self, nfitted: float) -> float:
+        """
+        Return the reduced chi-square of the data of the last evaluation
+        (see evaluate), of a fit of nfitted values (see dof): the
+        chi-square of the data over the degrees of freedom; NaN without
+        any.
+        """
+        dof = self.dof(nfitted)
+        return self._data_chi2(self._comparisons.values()) / dof \
+            if dof > 0 else np.nan
+
+    def observation_reduced_chi2(self) -> dict[int, float]:
+        """
+        Return the reduced chi-square of the data of each observation that
+        it compares, of the last evaluation, by its index in the group
+        (see observations): the chi-square of its data (as reduced_chi2)
+        over its independent residuals but those of censored values (no
+        fitted values count against one observation: they are shared by
+        all); NaN without any.
+        """
+        result = {}
+        for i, comparison_ in self._comparisons.items():
+            count = comparison_.nindependent() - comparison_.ncensored()
+            result[i] = self._data_chi2([comparison_]) / count \
+                if count > 0 else np.nan
+        return result
+
+    @staticmethod
+    def _data_chi2(comparisons: Iterable[Comparison]) -> float:
+        """
+        Return the chi-square of the data of comparisons, of the last
+        evaluation: without the noise residuals of a fitted noise, nor the
+        residuals of censored values, nor those of the priors of solved
+        values, which are not of the data.
+        """
+        # (of the data alone: the residuals of the priors of solved values
+        # are not of the data, as the degrees of freedom leave out their
+        # nnuisance, nor the noise residuals of a fitted noise; with them,
+        # it was ~13 for ~2.5 in a Schwarzschild fit, and it scales the
+        # covariance. Nor of censored values, the probabilities of being
+        # below their limits, ~0 well below them, which with a degree of
+        # freedom each made a fit of a moment map with upper limits look
+        # of errors overestimated, 0.72, for errors underestimated, 1.32)
+        return float(sum(
+            c.chi2() - np.sum(c.noise_residuals() ** 2) - c.censored_chi2()
+            for c in comparisons))
 
     def _solve_residuals(self) -> list[np.ndarray]:
         """

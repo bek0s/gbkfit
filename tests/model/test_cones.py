@@ -202,8 +202,8 @@ KINEMATICS = dict(
           rhtraits=dict(type='gauss', zmax=1)),
      "a cone does not take density polar trait mixture_gauss"),
     (dict(rhtraits=None),
-     "option 'rhtraits' cannot be null"),
-    (dict(sides='up'), "'sides' must be one of")])
+     "rhtraits: required; give it"),
+    (dict(sides='up'), "sides: must be one of")])
 def test_what_a_cone_does_not_take(options, message):
     # What disks take, but cones do not
     cone = HOLLOW | dict(type='line_cone', **KINEMATICS) | options

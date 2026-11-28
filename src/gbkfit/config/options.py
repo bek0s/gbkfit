@@ -9,7 +9,8 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from gbkfit.utils import funcutils, iterutils
-from .errors import ConfigError, config_path, quoted_names, report_unknown
+from .errors import (
+    ConfigError, config_path, missing_options, quoted_names, report_unknown)
 from .types import option_types, type_error
 
 if typing.TYPE_CHECKING:
@@ -170,9 +171,7 @@ def parse_options(
     known = required | optional
     if unknown := set(info) - known:
         report_unknown("unknown options", unknown, known)
-    if missing := required - set(info):
-        raise ConfigError(
-            f"missing required options: {quoted_names(missing)}")
+    missing_options(required - set(info))
     return {k: v for k, v in info.items() if k in known}
 
 
@@ -213,7 +212,7 @@ def check_options(func: Callable, values: Mapping[str, Any]) -> None:
     for name in funcutils.parameter_names(func).all:
         if name in types and name in values \
                 and (error := type_error(values[name], types[name])):
-            raise type(error)(f"option '{name}' {error}")
+            raise type(error)(f"{name}: {error}")
 
 
 def load_option(
@@ -255,9 +254,7 @@ def load_option(
     """
     if info.get(key) is None:
         if required:
-            raise ConfigError(
-                f"option '{key}' cannot be null" if key in info else
-                f"missing required options: '{key}'")
+            missing_options([key])
         return None
     with config_path(key):
         return loader(info[key], **kwargs)

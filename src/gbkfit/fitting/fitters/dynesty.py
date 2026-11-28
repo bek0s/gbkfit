@@ -121,6 +121,11 @@ class FitterDynestyStatic(Fitter):
     info = FitterInfo(
         'nested', ('posterior', 'evidence'), batches=False)
 
+    config_titles = dict(
+        nlive='Live points', bound='Bounds', sample='Sampling',
+        dlogz='Evidence left to stop at', maxcall='Most evaluations',
+        verbose='Print the progress')
+
     requires = {'dynesty': "pip install 'gbkfit[dynesty]'"}
 
     @staticmethod
@@ -242,6 +247,12 @@ class FitterDynestyDynamic(Fitter):
 
     info = FitterInfo(
         'nested', ('posterior', 'evidence'), batches=False)
+
+    config_titles = dict(
+        nlive='Live points', bound='Bounds', sample='Sampling',
+        dlogz_init='Evidence left to end the first run',
+        n_effective='Effective sample size', maxcall='Most evaluations',
+        verbose='Print the progress')
 
     requires = {'dynesty': "pip install 'gbkfit[dynesty]'"}
 

@@ -99,11 +99,10 @@ def load_error(component):
 def component_error(name, **options):
     """
     The error message of loading a galaxy with a component of the given
-    kind with bad options, which names the type of the component.
+    kind with bad options, at the path of the component.
     """
     message = load_error(component_info(name, **options))
-    assert message.startswith(
-        f"components[0] [{COMPONENTS[name]['type']}]: ")
+    assert message.startswith("components[0]")
     return message
 
 
@@ -134,13 +133,13 @@ def test_component_loads(name):
 @pytest.mark.parametrize('name, key', REQUIRED_TRAITS)
 def test_required_traits_cannot_be_missing(name, key):
     message = component_error(name, **{key: ...})
-    assert f"missing required options: '{key}'" in message
+    assert f"{key}: required; give it" in message
 
 
 @pytest.mark.parametrize('name, key', REQUIRED_TRAITS)
 def test_required_traits_cannot_be_null(name, key):
     message = component_error(name, **{key: None})
-    assert f"option '{key}' cannot be null" in message
+    assert f"{key}: required; give it" in message
 
 
 @pytest.mark.parametrize('name, key', REQUIRED_TRAITS)
@@ -220,8 +219,8 @@ def test_a_disk_is_thin_or_thick_by_its_type(name):
 
 
 @pytest.mark.parametrize('rhtraits, message', [
-    (..., "missing required options: 'rhtraits'"),
-    (None, "option 'rhtraits' cannot be null")])
+    (..., "rhtraits: required; give it"),
+    (None, "rhtraits: required; give it")])
 @pytest.mark.parametrize('name', THICK_COMPONENTS)
 def test_a_thick_disk_needs_height_traits(name, rhtraits, message):
     assert message in component_error(name, rhtraits=rhtraits)
@@ -321,8 +320,7 @@ def test_errors_have_paths():
     component = component_info('lines_smdisk_thick', vptraits=[
         ARCTAN, dict(type='nw_uniform', direction='rad', sampling='subringz')])
     assert load_error(component).startswith(
-        "components[0].vptraits[1] [nw_uniform]: "
-        "option 'sampling' must be")
+        "components[0].vptraits[1].sampling: must be")
 
 
 def test_at_most_max_traits_of_a_kind():
@@ -334,9 +332,9 @@ def test_at_most_max_traits_of_a_kind():
 
 
 @pytest.mark.parametrize('trait, message', [
-    (dict(type='nw_harmonic', order=-1), "'order' must be at least 0"),
-    (dict(type='nw_harmonic', order=1.5), "'order' must be of type int"),
-    (dict(type='mixture_gauss', nblobs=0), "'nblobs' must be at least 1")])
+    (dict(type='nw_harmonic', order=-1), "order: must be at least 0"),
+    (dict(type='nw_harmonic', order=1.5), "order: must be of type int"),
+    (dict(type='mixture_gauss', nblobs=0), "nblobs: must be at least 1")])
 def test_orders_and_blobs_are_checked(trait, message):
     # The kernels read the phases of the orders above 0, and the
     # parameters of each blob
@@ -348,4 +346,4 @@ def test_orders_and_blobs_are_checked(trait, message):
 def test_zmax_must_be_a_positive_length(zmax):
     message = load_error(component_info(
         'band_smdisk_thick', rhtraits=dict(type='sech2', zmax=zmax)))
-    assert "'zmax' must be finite and greater than 0" in message
+    assert "zmax: must be finite and greater than 0" in message

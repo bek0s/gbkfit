@@ -1,6 +1,6 @@
 # lens_foreground: The image of a source disk behind a lens of two pieces: an elliptical power law with a multipole of order 4, and an external shear; the source drawn on a grid of a given step and extent.
 # (written by make_golden.py; do not edit)
-version: 27
+version: 28
 driver: {type: host}
 galaxies:
 - redshift: 1.5
@@ -31,7 +31,6 @@ observations:
   instrument:
     primary_beam: null
     psf: {type: gauss, sigma: 0.08, ratio: 1.0, posa: 0.0}
-    lsf: null
   oversampling: [1, 1]
   fft_dtype: float64
 datasets:

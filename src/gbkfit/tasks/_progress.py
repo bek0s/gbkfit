@@ -90,7 +90,8 @@ class LogProgress:
 class JsonLinesProgress:
     """
     Every report as a line of JSON in a file (written anew), with the free
-    values at the best chi-square; infinite chi-squares are null.
+    values at the best chi-square and how far the fitter is (null for
+    one that stops at a tolerance); infinite chi-squares are null.
     """
 
     def __init__(self, filename: str):
@@ -103,7 +104,8 @@ class JsonLinesProgress:
             elapsed=round(progress.elapsed, 3), merit=progress.merit,
             chi2=_finite(progress.chi2),
             best_chi2=_finite(progress.best_chi2), best=progress.best,
-            final=progress.final)
+            final=progress.final, done=progress.done, total=progress.total,
+            unit=progress.unit)
         with open(self._filename, 'a') as f:
             f.write(json.dumps(record) + '\n')
 
@@ -139,8 +141,10 @@ def _summary(progress: FitProgress) -> str:
     """Return the progress in one line of text."""
     minutes, seconds = divmod(int(progress.elapsed), 60)
     rate = progress.nevals / progress.elapsed if progress.elapsed > 0 else 0
+    done = '' if progress.total is None \
+        else f" {progress.done} of {progress.total} {progress.unit},"
     return (
-        f"{progress.stage}: {progress.nevals} evaluations, "
+        f"{progress.stage}:{done} {progress.nevals} evaluations, "
         f"{minutes}:{seconds:02d} ({rate:.0f}/s), {progress.merit} "
         f"{progress.chi2:.7g}, best {progress.best_chi2:.7g}")
 

@@ -72,6 +72,11 @@ class FitterLMFitLeastSquares(Fitter):
 
     info = FitterInfo('least_squares', needs=('residuals',))
 
+    config_titles = dict(
+        method='Method', max_nfev='Most evaluations',
+        ftol='Tolerance of the chi-square', xtol='Tolerance of the values',
+        gtol='Tolerance of the gradient', step='Step of the differences')
+
     requires = {'lmfit': "pip install 'gbkfit[lmfit]'"}
 
     @staticmethod

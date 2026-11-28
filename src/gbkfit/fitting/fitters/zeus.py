@@ -12,7 +12,7 @@ import numpy as np
 from annotated_types import Ge, Gt
 from pydantic import FiniteFloat
 
-from gbkfit.config import Choices, Seed, check_options
+from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.control import Stopped
 from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamWalkers
@@ -111,6 +111,10 @@ class FitterZeus(Fitter):
 
     info = FitterInfo('mcmc', ('posterior',))
 
+    config_titles = dict(
+        nwalkers='Walkers', nsteps='Steps', burnin='Burn-in', thin='Thinning',
+        moves='Moves', light_mode='Light mode', width='Width of the starts')
+
     requires = {'zeus': "pip install 'gbkfit[zeus]'"}
 
     @staticmethod
@@ -150,21 +154,25 @@ class FitterZeus(Fitter):
         check_options(FitterZeus.__init__, locals())
         super().__init__(seed, uncertainty)
         if nwalkers is not None and nwalkers % 2:
-            raise ValueError(
-                f"option 'nwalkers' must be even (zeus moves two halves of "
-                f"the walkers in turn); it is {nwalkers}")
+            with config_path('nwalkers'):
+                raise ValueError(
+                    f"must be even (zeus moves two halves of the walkers in "
+                    f"turn); it is {nwalkers}")
         if burnin is not None and burnin >= nsteps:
-            raise ValueError(
-                f"option 'burnin' must be below nsteps; it is {burnin}")
+            with config_path('burnin'):
+                raise ValueError(
+                    f"must be below nsteps ({nsteps}); it is {burnin}")
         burnin = nsteps // 2 if burnin is None else burnin
         if thin > nsteps - burnin:
-            raise ValueError(
-                f"option 'thin' ({thin}) keeps no step of the "
-                f"{nsteps - burnin} after the burn-in")
+            with config_path('thin'):
+                raise ValueError(
+                    f"{thin} keeps no step of the {nsteps - burnin} after "
+                    f"the burn-in")
         if moves == 'global' and burnin == 0:
-            raise ValueError(
-                "the moves 'global' start after a burn-in: give a positive "
-                "burnin")
+            with config_path('moves'):
+                raise ValueError(
+                    "'global' moves start after a burn-in: give a positive "
+                    "burnin")
         self._nwalkers = nwalkers
         self._nsteps = nsteps
         self._burnin = burnin
@@ -202,11 +210,13 @@ class FitterZeus(Fitter):
                 f"zeus needs at least {2 * ndim} walkers (twice the free "
                 f"elements); nwalkers is {nwalkers}")
         coords, log_prob = start_walkers(problem, params, nwalkers, rng)
-        # Each step of the chain goes to the log of the fit as it runs; a
-        # fit asked to stop keeps the chain so far (half of it burn-in, if
-        # shorter than the burn-in). The chain is that of the last stage.
+        # Each step of the chain goes to the log of the fit as it runs, and
+        # counts in its progress (the steps of every stage); a fit asked to
+        # stop keeps the chain so far (half of it burn-in, if shorter than
+        # the burn-in). The chain is that of the last stage.
         stopped = False
         nsteps = ncall = 0
+        problem.set_done(0, self._nsteps, 'steps')
         with _seeded_globals(int(rng.integers(2 ** 31))):
             for move, steps in self._stages():
                 sampler = zeus.EnsembleSampler(
@@ -218,6 +228,8 @@ class FitterZeus(Fitter):
                             coords, log_prob0=log_prob, iterations=steps,
                             progress=False):
                         problem.record_chain(x, z)
+                        problem.set_done(
+                            nsteps + sampler.iteration, self._nsteps, 'steps')
                 except Stopped:
                     stopped = True
                 nsteps += sampler.iteration

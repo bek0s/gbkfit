@@ -366,8 +366,8 @@ class TypedParser(Parser):
     ) -> TypedSerializable:
         if 'type' not in x:
             raise ConfigError(
-                f"missing required options: 'type'; the types are: "
-                f"{quoted_names(self.types())}")
+                f"required; the types are: {quoted_names(self.types())}",
+                ['type'])
         type_ = x.pop('type')
         cls = self.registered_class(type_)
         with config_path(context=type_):

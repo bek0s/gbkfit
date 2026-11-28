@@ -21,7 +21,7 @@ from gbkfit.model import (
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamValues
 from .noise import Noise, noise_parser
 from .plan import HostModelData, ModelData, ModelItem, ObservationPlan
-from .observation import Observation, SeenGalaxies
+from .observation import Observation, SeenGalaxies, needed_without_data
 
 if TYPE_CHECKING:
     from .noise import Noise
@@ -107,6 +107,12 @@ class ObservationProfile(Observation):
     """
 
     dataset_class = DatasetProfile
+
+    # What a new profile starts with (see start_config): the circular
+    # velocity at 10 radii, a kpc apart
+    config_start = dict(
+        functions=['vcirc'],
+        radii=dict(value=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], unit='kpc'))
 
     config_titles = dict(
         functions='Functions', radii='Radii',
@@ -202,9 +208,9 @@ class ObservationProfile(Observation):
         check_options(ObservationProfile.__init__, locals())
         if assumed_distance is not None:
             assumed_distance = assumed_distance * u.Mpc
-        if functions is None or radii is None:
-            raise ValueError(
-                "a profile without data needs its functions and its radii")
+        needed_without_data([
+            name for name, value in
+            (('functions', functions), ('radii', radii)) if value is None])
         keys = tuple(functions)
         for key in keys:
             if GalaxyFunctions.family(key) is None:

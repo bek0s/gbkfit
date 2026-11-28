@@ -1,6 +1,6 @@
 # visibilities: The visibilities of HI channels at random baselines, smoothed by a Hanning correlator response.
 # (written by make_golden.py; do not edit)
-version: 27
+version: 28
 driver: {type: host}
 galaxies:
 - components:
@@ -25,7 +25,6 @@ observations:
   source_grid: {step: auto, extent: auto}
   instrument:
     primary_beam: null
-    psf: null
     lsf: {type: hanning, channels: 1.0}
   oversampling: [1, 1, 1]
   fft_dtype: float64

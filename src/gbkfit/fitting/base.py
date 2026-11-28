@@ -41,6 +41,7 @@ _log = logging.getLogger(__name__)
 
 
 __all__ = [
+    'FITTER_FAMILY_TITLES',
     'FitRun',
     'Fitter',
     'FitterInfo',
@@ -90,6 +91,13 @@ class FitterInfo(NamedTuple):
     needs: tuple[Literal['residuals'], ...] = ()
     batches: bool = True
     min_free: int = 1
+
+
+# The families of fitters (see FitterInfo.family), each with its title,
+# in the order people meet them: from the quickest to the most thorough
+FITTER_FAMILY_TITLES = dict(
+    least_squares='Least squares', optimizer='Optimizer', grid='Grid',
+    multistart='Multi-start', mcmc='MCMC', nested='Nested sampling')
 
 
 @dataclasses.dataclass
@@ -173,6 +181,10 @@ class Fitter(TypedSerializable, abc.ABC):
 
     # What it is and gives, and what it needs
     info: ClassVar[FitterInfo]
+
+    # (the titles of the options of every fitter; each adds its own)
+    config_titles = dict(
+        seed='Random seed', uncertainty='Uncertainty', merit='Merit')
 
     def __init__(
             self,
@@ -575,8 +587,11 @@ class Fitter(TypedSerializable, abc.ABC):
         params = problem.params()
         x = np.asarray(x, dtype=float)
         evaluation = objective.evaluate(params.evaluate(x))
-        censored_chi2 = objective.censored_chi2()
         merits = evaluation.merits
+        # (of this evaluation, the last of the objective)
+        nfitted = problem.ndim() + evaluation.nnuisance
+        dof = objective.dof(nfitted)
+        reduced_chi2 = objective.reduced_chi2(nfitted)
         # (with the values of the solved elements there)
         values = params.evaluate(x, evaluation.solved)
         problems = []
@@ -587,19 +602,6 @@ class Fitter(TypedSerializable, abc.ABC):
             problems.append(('derived_errors', f"no derived values: {e}"))
         nresiduals = objective.nresiduals()
         nevals = 1
-        nfitted = problem.ndim() + evaluation.nnuisance
-        dof = objective.nindependent() - objective.ncensored() - nfitted
-        # (of the data alone: the residuals of the priors of solved values
-        # are not of the data, as the degrees of freedom leave out their
-        # nnuisance, nor the noise residuals of a fitted noise; with them,
-        # it was ~13 for ~2.5 in a Schwarzschild fit, and it scales the
-        # covariance. Nor of censored values, the probabilities of being
-        # below their limits, ~0 well below them, which with a degree of
-        # freedom each made a fit of a moment map with upper limits look
-        # of errors overestimated, 0.72, for errors underestimated, 1.32)
-        reduced_chi2 = (
-            evaluation.data_chi2 - evaluation.noise_chi2 - censored_chi2) \
-            / dof if dof > 0 else np.nan
         # The information criteria: of values solved 'integrated', the
         # marginal (the log-likelihood holds their Occam factor, so they do
         # not count again); of values solved 'profiled', the conditional
