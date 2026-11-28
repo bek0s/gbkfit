@@ -43,12 +43,10 @@ DTYPES = ('float32', 'float64')
 DTYPE_TOLERANCE = 1e-4
 
 
-# TODO: look into these. The golden values of stars_orbits are off by
-# 1.5e-4 (tolerance 1e-4), on both drivers (2026-11-04); so is
-# test_the_orbits_of_a_scaled_potential_are_recorded_again
-# (test_spheroid_orbits.py). The tolerance may be too tight, or the
-# orbits may have drifted.
-SKIPPED = {'stars_orbits': "off by 1.5e-4: to look into (see TODO)"}
+# The cases skipped, with the reason of each (none: stars_orbits, skipped
+# from 2026-11-04 as off by 1.5e-4, matches its golden values on both
+# drivers again, checked 2026-11-28)
+SKIPPED: dict[str, str] = {}
 
 
 @pytest.mark.parametrize('case', [

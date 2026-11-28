@@ -1971,3 +1971,56 @@ def test_samples_without_rows_are_summarised_as_nan():
     summary = posterior.summary()
     assert set(summary) == {'posa', 'x'}
     assert all(np.isnan(v) for values in summary.values() for v in values)
+
+
+# Each fitter, with the options of a short run and a seed, the library it
+# needs (None: none), and whether it samples (its free values with
+# priors, at the truth) or minimises (with bounds). The grid draws no
+# random numbers (its points are fixed), and DNest4 is checked in
+# test_fitter_dnest4.py
+SEEDED = [
+    (dict(type='cmaes', maxfevals=150, seed=3), 'cma', False),
+    (dict(type='dynesty.static', nlive=25, maxcall=400, seed=3),
+     'dynesty', True),
+    (dict(type='dynesty.dynamic', nlive=25, maxcall=400, seed=3),
+     'dynesty', True),
+    (dict(type='emcee', nwalkers=16, nsteps=5, seed=3), 'emcee', True),
+    (dict(type='multistart', nstarts=3, seed=3,
+          local=dict(type='scipy.least_squares')), None, False),
+    # (its networks take some 15 s to train)
+    pytest.param(dict(type='nautilus', n_live=40, n_like_max=500, seed=3),
+                 'nautilus', True, marks=pytest.mark.slow, id='nautilus'),
+    (dict(type='scipy.least_squares', seed=3), None, False),
+    (dict(type='lmfit.least_squares', seed=3), 'lmfit', False),
+    (dict(type='ultranest', min_num_live_points=25, max_ncalls=400,
+          seed=3), 'ultranest', True),
+    (dict(type='zeus', nwalkers=16, nsteps=5, seed=3), 'zeus', True),
+]
+
+
+@pytest.mark.parametrize('fitter, library, samples', [
+    case if isinstance(case, type(pytest.param())) else pytest.param(
+        *case, id=case[0]['type'])
+    for case in SEEDED])
+def test_a_fit_of_a_seed_gives_the_same_result_again(fitter, library, samples):
+    # Of the same seed, the same best values and posterior samples, to the
+    # last bit: what a change of the library that must not change fits is
+    # checked against (the samplers of other libraries change their draws
+    # with their versions, so these compare two runs, not stored values)
+    if library is not None:
+        pytest.importorskip(library)
+    from gbkfit.fitting import fitter_parser
+    objective = mock_objective(DriverHost())
+    if samples:
+        properties = prior_properties(10)
+        for name in properties:
+            properties[name] |= dict(value=TRUE[name], width=1e-3)
+    else:
+        properties = bounded_properties()
+    params = ParamSpace.from_properties(objective.pdescs(), properties)
+    first, second = (
+        fitter_parser.load(fitter).fit(objective, params) for _ in range(2))
+    assert first.best().elements == second.best().elements
+    if first.posterior is not None:
+        np.testing.assert_array_equal(
+            first.posterior.samples, second.posterior.samples)

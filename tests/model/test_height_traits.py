@@ -36,10 +36,16 @@ SCUBE = dict(
     spectral=dict(size=51, step=20, convention='relativistic'))
 
 
-def observe(driver, component):
-    """A spectral cube of a galaxy of the component, on a grid."""
+def observe(driver, component, dtype=None):
+    """
+    A spectral cube of a galaxy of the component, on a grid (of the given
+    floating type; float32 by default).
+    """
+    observation = copy.deepcopy(SCUBE)
+    if dtype is not None:
+        observation |= dict(dtype=dtype, fft_dtype=dtype)
     return group_plan([dict(
-        driver=dict(type=driver.type()), observation=copy.deepcopy(SCUBE),
+        driver=dict(type=driver.type()), observation=observation,
         galaxy=dict(components=[component]))])
 
 
@@ -286,20 +292,22 @@ def test_a_lifted_midplane_carries_its_light(driver, caplog, disk_type):
     # beyond the zmax of its density (8, above the midplane) but within
     # its own (20). The light moves with the midplane, and the depth axis
     # holds it: each column keeps its light (exactly for the clouds; the
-    # smooth disk samples its profile at the centres of the voxels)
+    # smooth disk samples its profile at the centres of the voxels).
+    # The clouds are evaluated in float64: they add to their voxels with
+    # atomics, in an order that changes from run to run, which in float32
+    # moves a voxel of many clouds by about 1e-5 between two evaluations
+    # and hid the exactness this checks
     component = DISK | dict(
         type='line_thick_disk', zptraits=dict(type='nw_uniform', zmax=20))
+    dtype = None
     if disk_type == 'clouds':
         component |= dict(clouds=dict(cflux=1e-3))
-    plan = observe(driver, component)
+        dtype = 'float64'
+    plan = observe(driver, component, dtype)
     properties = PROPERTIES | dict(incl=0)
     flat = flux(plan, properties | dict(zpt_a=[0] * 14))
     extra = Extras()
     lifted = flux(plan, properties | dict(zpt_a=[12] * 14), extra)
-    # TODO: the clouds on the host driver fail this now and then under
-    # load, with one voxel off by a relative 1.02e-5; probably the order
-    # of the sums of the threads. Decide whether the tolerance or the
-    # claim of exactness is wrong.
     np.testing.assert_allclose(lifted, flat, rtol=1e-5)
     bdata = extra.get('bdata', component='component0')
     assert mean_depth(bdata) == pytest.approx(12, abs=0.05)
