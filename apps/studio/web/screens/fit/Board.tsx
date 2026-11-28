@@ -1,0 +1,316 @@
+// The board: how models compare with the data of an observation, as a fit
+// evaluates them (see the server's /views/setup-observed): of a fit, its
+// model through each of its observations (a tab each, with the reduced χ²
+// of its data), at the starts of the next run or at the best fit of a run
+// (see FitBoard); of a comparison, the best fits of several runs against
+// one dataset (see ComparePicture). Its rows are the data, then for each
+// model its model and its residuals (in its colour, if it has one); its
+// columns are where they are compared (channels, cuts or maps), the same
+// in every view. A cube is compared in its channels (side by side, or the
+// models' contours on the data), along its major and minor axes (PV),
+// as global profiles and spectra of pixels (Spectra) and, for the eye
+// only, as moment maps measured alike from the data and each model
+// (Moments); moment maps and images as their maps (see BoardViews). The
+// residuals are in σ on one scale for the whole board, −5 to +5σ, shown
+// once in its bar; the data and the models share the colours of the data,
+// their bar under the grid. One cursor goes on every map of a view, and
+// the readout says what is there: the data (± σ), each model and what it
+// leaves. Display shows the residuals so, or the data minus the model, and
+// each map in its own colours; Export saves the view as a picture (see
+// boardExport), or the models as the observation records them (FITS).
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { api, data } from '../../api/client';
+import { useSchema, useSetupObserved, type SetupObserved } from '../../api/queries';
+import { significant } from '../../components/format';
+import { DropMenu } from '../../components/ui/overlays';
+import { Segments } from '../../components/ui/inputs';
+import type { Defs } from '../../components/SchemaForm';
+import { titled } from '../galaxy/schema';
+import { NO_MARKS, type BoardModel, type ItemArrays, type Marks, type ResidualMode, type Size, type ViewProps } from './BoardParts';
+import { ChannelsView, MapsView, MomentsView, PVView, SpectraView } from './BoardViews';
+import type { Options } from './recipe';
+
+// The views of a cube
+export type CubeView = 'channels' | 'pv' | 'spectra' | 'moments';
+
+const CUBE_VIEWS: { value: CubeView; label: string }[] = [
+  { value: 'channels', label: 'Channels' },
+  { value: 'pv', label: 'PV' },
+  { value: 'spectra', label: 'Spectra' },
+  { value: 'moments', label: 'Moments' },
+];
+
+// What a board shows, as its tools set it: the size of its maps, whether
+// its residuals and how, whether each map has colours of its own, and
+// whether the cursor is on every map of a view; with the body of the view
+// shown (what its pictures are of) and what failed to be saved
+export interface BoardDisplay {
+  size: Size;
+  setSize: (size: Size) => void;
+  residuals: boolean;
+  setResiduals: (shown: boolean) => void;
+  mode: ResidualMode;
+  setMode: (mode: ResidualMode) => void;
+  own: boolean;
+  setOwn: (own: boolean) => void;
+  linked: boolean;
+  setLinked: (linked: boolean) => void;
+  view: RefObject<HTMLDivElement | null>;
+  failed: string | null;
+  setFailed: (failed: string | null) => void;
+}
+
+export function useBoardDisplay(): BoardDisplay {
+  const [size, setSize] = useState<Size>('m');
+  const [residuals, setResiduals] = useState(true);
+  const [mode, setMode] = useState<ResidualMode>('sigma');
+  const [own, setOwn] = useState(false);
+  const [linked, setLinked] = useState(true);
+  const [failed, setFailed] = useState<string | null>(null);
+  const view = useRef<HTMLDivElement>(null);
+  return { size, setSize, residuals, setResiduals, mode, setMode, own, setOwn, linked, setLinked, view, failed, setFailed };
+}
+
+// The tools of a board: Linked cursor, Display, and Export, of its view
+// shown and of its models (the files saved named after the board, and
+// each model, if several, and the view)
+export function BoardTools({ display, models, name, view }: { display: BoardDisplay; models: BoardModel[]; name: string; view: string }) {
+  const { size, setSize, residuals, setResiduals, mode, setMode, own, setOwn, linked, setLinked, setFailed } = display;
+  const fileName = (...parts: (string | null)[]) => [name, ...parts].filter(Boolean).join('-').replace(/[^\w.-]+/g, '_');
+  const saving = async (what: () => Promise<void>) => {
+    setFailed(null);
+    try {
+      await what();
+    } catch (error) {
+      setFailed(error instanceof Error ? error.message : String(error));
+    }
+  };
+  // (the picture of the view shown, its body, as a PNG or a PDF; the code
+  // of the export is read as it is first wanted)
+  const picture = (format: 'png' | 'pdf') => async () => {
+    const body = display.view.current?.querySelector<HTMLElement>('.fx-bd-body');
+    const { savePdf, savePng } = await import('./boardExport');
+    if (body) await (format === 'png' ? savePng : savePdf)(body, fileName(view));
+  };
+  // (the model of each item of each model, as the observation records it)
+  const saveModels = async () => {
+    const { save } = await import('./boardExport');
+    for (const model of models) {
+      for (const item of model.items) {
+        const blob = await data(api.GET('/api/v1/views/fits/{path}', { params: { path: { path: item.model.path }, query: { kind: 'model' } }, parseAs: 'blob' }));
+        save(blob as Blob, `${fileName(models.length > 1 ? model.name : null, 'model', model.items.length > 1 ? item.item : null)}.fits`);
+      }
+    }
+  };
+  return (
+    <span className="fx-bd-tools">
+      <button type="button" className="fx-bd-tool" aria-pressed={linked} title="One cursor on every map of the view" onClick={() => setLinked(!linked)}>
+        Linked cursor
+      </button>
+      <DropMenu
+        label="Display"
+        at="end"
+        target={<button type="button" className="fx-bd-tool">Display</button>}
+        entries={[
+          { section: 'Residuals' },
+          { label: 'In σ', current: mode === 'sigma', onClick: () => setMode('sigma') },
+          { label: 'Data − model', current: mode === 'difference', onClick: () => setMode('difference') },
+          { section: 'Their rows' },
+          { label: 'Shown', current: residuals, onClick: () => setResiduals(true) },
+          { label: 'Hidden', current: !residuals, onClick: () => setResiduals(false) },
+          { section: 'Colours' },
+          { label: 'Shared', current: !own, onClick: () => setOwn(false) },
+          { label: 'Each its own', current: own, onClick: () => setOwn(true) },
+          { section: 'Size' },
+          ...(['s', 'm', 'l'] as const).map((each) => ({ label: { s: 'Small', m: 'Medium', l: 'Large' }[each], current: size === each, onClick: () => setSize(each) })),
+        ]}
+      />
+      <DropMenu
+        label="Export"
+        at="end"
+        target={
+          <button type="button" className="fx-bd-tool" disabled={models.length === 0}>
+            Export
+          </button>
+        }
+        entries={[
+          { label: 'This view as PNG', onClick: () => void saving(picture('png')) },
+          { label: 'This view as PDF', description: 'vector, for a paper', onClick: () => void saving(picture('pdf')) },
+          { label: models.length > 1 ? 'The models as FITS' : 'The model as FITS', description: 'as the observation records it', onClick: () => void saving(saveModels) },
+        ]}
+      />
+    </span>
+  );
+}
+
+// The body of a board: the view chosen of its models (of a cube, one of
+// CUBE_VIEWS; of maps, its maps), what the library noted of them, and what
+// failed to be saved; the data are those of the first model's evaluation
+// (the same data for all)
+export function BoardBody({
+  models,
+  data: dataName,
+  display,
+  view,
+  onView,
+  marks,
+  onMarks,
+}: {
+  models: BoardModel[];
+  // The name of the row of the data (e.g. 'Data', 'Dataset')
+  data: string;
+  display: BoardDisplay;
+  view: CubeView;
+  onView: (view: CubeView) => void;
+  marks: Marks;
+  onMarks: (change: (marks: Marks) => Marks) => void;
+}) {
+  const cube = models[0].items.some((item) => item.model.shape[2] > 1);
+  const switcher = cube ? <Segments label="The view" value={view} onChange={onView} items={CUBE_VIEWS} /> : <span className="fx-faint fx-small">Its maps, with their errors.</span>;
+  const props: ViewProps = {
+    models,
+    data: dataName,
+    size: display.size,
+    residuals: display.residuals,
+    mode: display.mode,
+    own: display.own,
+    linked: display.linked,
+    switcher,
+    marks,
+    onMarks,
+  };
+  const notes = [...new Set(models.flatMap((model) => model.observed.notes))];
+  return (
+    <div ref={display.view}>
+      {display.failed && <p className="fx-bd-error">Not saved: {display.failed}</p>}
+      {!cube ? <MapsView {...props} /> : view === 'pv' ? <PVView {...props} /> : view === 'spectra' ? <SpectraView {...props} /> : view === 'moments' ? <MomentsView {...props} /> : <ChannelsView {...props} />}
+      {notes.length > 0 && (
+        <ul className="fx-notes fx-bd-notes">
+          {notes.map((note, i) => (
+            <li key={i}>{note}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// The board of a fit: its one model through each of its observations, a
+// tab each
+export function FitBoard({
+  title,
+  name,
+  path,
+  setup,
+  observations,
+  model,
+  head,
+}: {
+  // What it shows ('At the starts', 'At the best fit'), and what the files
+  // it saves are named after (e.g. the fit, or the fit and its run)
+  title: string;
+  name: string;
+  // The setup: its file, and its options (null: as its file has them)
+  path: string;
+  setup: Options | null;
+  // Its observations, in their order: the name of each (e.g. its piece;
+  // none: as the library labels it), and its type (none: not known yet)
+  observations: { name: string | null; type: string | null }[];
+  // The name of the row of the model (e.g. 'Model', 'Best fit')
+  model: string;
+  // What goes after the merits in the head (e.g. those of the last run)
+  head?: ReactNode;
+}) {
+  const [chosen, setChosen] = useState(0);
+  const display = useBoardDisplay();
+  // (the view and the marks of each observation, kept as it changes)
+  const [views, setViews] = useState<Record<number, CubeView>>({});
+  const [marks, setMarks] = useState<Record<number, Marks>>({});
+  const count = Math.max(1, observations.length);
+  const index = Math.min(chosen, count - 1);
+  const observed = useSetupObserved(path, setup, index);
+  const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
+  // (the observation as last observed stays while the setup changes, not
+  // as another observation; the merits are of the whole setup)
+  const shown = observed.data?.observation === index ? observed.data : undefined;
+  const merits = observed.data?.merits ?? null;
+  const label = (i: number) => observations[i]?.name ?? merits?.observations[i]?.label ?? `observation ${i + 1}`;
+  const type = (i: number) => (i === index && shown ? shown.type : (observations[i]?.type ?? null));
+  const chi2 = (i: number) => merits?.observations[i]?.reduced_chi2 ?? null;
+  const models: BoardModel[] = shown ? [{ key: 'model', name: model, colour: null, chi2: chi2(index), observed: shown, items: itemArrays(shown) }] : [];
+  const view = views[index] ?? 'channels';
+  return (
+    <section className="fx-card fx-board">
+      <div className="fx-card-head fx-bd-head">
+        <h2>{title}</h2>
+        {merits?.reduced_chi2 != null && (
+          <span className="fx-bd-merit">
+            χ²ᵣ {significant(merits.reduced_chi2, 4)} <small>{count > 1 ? 'all observations' : ''}</small>
+          </span>
+        )}
+        {merits && count > 1 && (
+          <span className="fx-faint fx-small">
+            {merits.observations
+              .map((o, i) => (o.reduced_chi2 === null ? null : `${label(i)} ${significant(o.reduced_chi2, 4)}`))
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
+        {head}
+        {observed.isFetching && <span className="fx-faint fx-small fx-bd-busy">evaluating…</span>}
+      </div>
+      <div className="fx-bd-tabs" role="tablist" aria-label="The observations">
+        {Array.from({ length: count }, (_, i) => (
+          <button key={i} role="tab" className="fx-bd-tab" aria-selected={i === index} onClick={() => setChosen(i)}>
+            {label(i)}
+            <small>{[type(i) !== null ? kindOf(defs, type(i)!) : null, chi2(i) !== null ? `χ²ᵣ ${significant(chi2(i)!, 4)}` : null].filter(Boolean).join(' · ')}</small>
+          </button>
+        ))}
+        <BoardTools display={display} models={models} name={[name, label(index)].join('-')} view={models[0]?.items.some((item) => item.model.shape[2] > 1) ? view : 'maps'} />
+      </div>
+      {observed.error ? (
+        <p className="fx-bd-error">No board: {observed.error.message}</p>
+      ) : models.length === 0 ? (
+        <div className="fx-bd-wait">
+          <div className="gx-map-wait" />
+        </div>
+      ) : (
+        <BoardBody
+          models={models}
+          data="Data"
+          display={display}
+          view={view}
+          onView={(next) => setViews({ ...views, [index]: next })}
+          marks={marks[index] ?? NO_MARKS}
+          onMarks={(change) => setMarks((all) => ({ ...all, [index]: change(all[index] ?? NO_MARKS) }))}
+        />
+      )}
+    </section>
+  );
+}
+
+// The arrays of each data item of an observation observed, in the order of
+// its models
+export function itemArrays(observed: SetupObserved): ItemArrays[] {
+  const of = (kind: string, item: string) => observed.arrays.find((array) => array.kind === kind && array.item === item);
+  return observed.arrays
+    .filter((array) => array.kind === 'model')
+    .map((model) => ({
+      item: model.item,
+      model,
+      data: of('data', model.item),
+      error: of('error', model.item),
+      residual: of('wresidual', model.item),
+      difference: of('residual', model.item),
+    }));
+}
+
+// The type of the options of an observation (none if not known)
+export function typeOf(options: Options | null | undefined): string | null {
+  return typeof options?.type === 'string' ? options.type : null;
+}
+
+// What an observation is, in a few words, as the library titles its type
+function kindOf(defs: Defs | undefined, type: string): string {
+  return titled(defs, 'observation', type).label.toLowerCase();
+}

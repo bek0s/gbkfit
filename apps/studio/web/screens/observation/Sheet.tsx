@@ -17,8 +17,12 @@ import { FoldScope } from '../../components/ui/fold';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { Row } from '../../components/ui/rows';
 import { typesOf } from '../galaxy/schema';
-import { ACCURACY_KEYS, CHANNEL_KEYS, formsOf, givenCount, hasOption, kindsOf, MATCHING_KEYS, noiseOf, objectAt, observationMember, PLACE_KEYS, retypedObservation, samplingKeys, short, withKey, withPath } from './model';
+import { ACCURACY_KEYS, CHANNEL_KEYS, familyTypesOf, formsOf, givenCount, hasOption, isObject, kindsOf, MATCHING_KEYS, objectAt, observationMember, PLACE_KEYS, retypedObservation, samplingKeys, short, withKey, withPath } from './model';
 import { OptionRow, OptionRows, type RowsContext } from './OptionRows';
+import { splitQuantity } from '../../components/ui/inputs';
+import { significant } from '../../components/format';
+import { unitText } from '../../components/units';
+import { Part, type PartOf } from './Instrument';
 
 // ---------------------------------------------------------------------------
 // The kind
@@ -37,7 +41,7 @@ export function KindBlock({ ctx, options, member, onChange }: { ctx: RowsContext
             label: k.title,
             description: k.line,
             current: k.type === options.type,
-            onClick: () => k.type !== options.type && onChange(retypedObservation(options, observationMember(ctx.defs, k.type), k.type)),
+            onClick: () => k.type !== options.type && onChange(retypedObservation(options, member, observationMember(ctx.defs, k.type), k.type, ctx.defs)),
           }))}
           target={
             <button type="button" className="ob-kind" title={typeof member?.description === 'string' ? member.description : undefined}>
@@ -152,7 +156,11 @@ function moreText(options: Options, keys: string[]): string {
 function textOf(value: unknown): string {
   if (typeof value === 'number') return short(value, 5);
   if (Array.isArray(value)) return value.map(textOf).join(', ');
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string') {
+    // (a quantity, its number short, with its unit: e.g. 1.42041e9 Hz)
+    const [number, unit] = splitQuantity(value);
+    return number !== '' && unit !== '' ? `${significant(Number(number), 6)} ${unitText(unit)}` : value;
+  }
   return '…';
 }
 
@@ -166,7 +174,7 @@ export function SeesBlock({ ctx, options, member, onChange, titleOf }: { ctx: Ro
   const catalogue = (useLines().data ?? []) as { name: string }[];
   const value = options.tracer;
   const set = (next: unknown) => onChange(withKey(options, 'tracer', next));
-  const types = typesOf(ctx.defs, 'tracer');
+  const types = typesOf(ctx.defs, 'tracer', familyTypesOf(member, 'tracer', ctx.defs));
   const own = value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Options) : null;
   const form = own ? formsOf(ctx.defs, 'tracer', own).form : undefined;
   if (!hasOption(member, 'tracer')) return null;
@@ -222,60 +230,34 @@ export function SeesBlock({ ctx, options, member, onChange, titleOf }: { ctx: Ro
 }
 
 // ---------------------------------------------------------------------------
-// The noise of its mock data: none, one of the project (shared by name), or
-// its own, of a type
+// The noise of its mock data: a piece (see Part), none, one of the project
+// (shared by name), or its own, of a type
 
-export function NoiseBlock({ ctx, options, member, shared, onChange, titleOf }: { ctx: RowsContext; options: Options; member: Schema; shared: Options | undefined; onChange: (options: Options) => void; titleOf: (family: string, type: unknown) => string }) {
-  const value = options.noise;
-  const set = (next: unknown) => onChange(withKey(options, 'noise', next));
-  const names = ctx.blocks.noise ?? [];
-  const types = typesOf(ctx.defs, 'noise');
-  const named = typeof value === 'string' ? value : null;
-  const own = value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Options) : null;
-  const text = value == null ? 'none' : named ? `${named} · shared` : titleOf('noise', own?.type);
-  const sub = value == null ? 'a setup draws no mock data' : named ? (shared ? noiseOf(shared, titleOf) : ' ') : noiseOf(own ?? {}, titleOf);
-  const form = own ? formsOf(ctx.defs, 'noise', own).form : undefined;
+const NOISE: PartOf = { key: 'noise', title: 'Noise', what: 'noise model', folder: 'noise', none: 'no mock data', noneEntry: 'None: no mock data' };
+
+export function NoiseBlock({ ctx, options, member, shared, onChange }: { ctx: RowsContext; options: Options; member: Schema; shared: Options | undefined; onChange: (options: Options) => void }) {
+  // (unfolded at first if it is of its own options)
+  const [open, setOpen] = useState(() => isObject(options.noise));
   if (!hasOption(member, 'noise')) return null;
   return (
     <section className="sh-block" id="ob-noise">
       <h3 className="sh-head">Mock noise</h3>
-      <div className="sh-rows">
-        <ProblemField path={['noise']} label="Noise">
-          <Row
-            title="Noise"
-            sub={sub}
-            wideBox
-            box={
-              <DropMenu
-                label="The noise of its mock data"
-                width={280}
-                entries={[
-                  { label: 'None', current: value == null, onClick: () => set(undefined) },
-                  ...(names.length ? [{ section: 'Shared' }, ...names.map((n) => ({ label: n, current: n === named, onClick: () => set(n) }))] : []),
-                  ...(named && shared ? [{ label: 'Make it its own (a copy)', onClick: () => set({ ...shared }) }] : []),
-                  ...(named ? [{ label: `Open ${named}`, onClick: () => ctx.openBlock('noise', named) }] : []),
-                  { section: 'Its own' },
-                  ...types.map((t) => ({ label: t.label, current: own?.type === t.value, onClick: () => set({ type: t.value }) })),
-                ]}
-                target={
-                  <button type="button" className="sh-num gm-choice">
-                    <span data-default={value == null || undefined}>{text}</span>
-                  </button>
-                }
-              />
-            }
-          />
-        </ProblemField>
-        {own && form && (
-          <OptionRows
-            ctx={ctx}
-            node={form}
-            keys={Object.keys(propertiesOf(form)).filter((key) => key !== 'type')}
-            value={own}
-            path={['noise']}
-            onChange={(next) => set({ ...next, type: own.type })}
-          />
-        )}
+      <div className="sh-pieces">
+        <Part
+          ctx={ctx}
+          part={NOISE}
+          path={['noise']}
+          value={options.noise}
+          onChange={(next) => onChange(withKey(options, 'noise', next))}
+          shared={shared}
+          open={open}
+          onFold={() => setOpen(!open)}
+          badge={null}
+          subs={{}}
+          beams={[]}
+          hidden={false}
+          onHide={null}
+        />
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 // The events of the server (its route /events): what changed, so that the
-// page asks again, and the preferences of the user, as they changed (see
-// shell/preferences.ts). Returns whether they are connected.
+// page asks again, the reports of the progress of fits, and the
+// preferences of the user, as they changed (see shell/preferences.ts).
+// Returns whether they are connected.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { loadPreferences, preferencesChanged } from '../shell/preferences';
@@ -27,6 +28,11 @@ export function useServerEvents(): boolean {
     };
     source.addEventListener('job', changed);
     source.addEventListener('run', changed);
+    // (a report of the progress of a fit, kept by its job)
+    source.addEventListener('progress', (event) => {
+      const { job, report } = JSON.parse(event.data) as { job: string; report: unknown };
+      client.setQueryData(keys.progress(job), report);
+    });
     // (a render that runs long starts, reaches a stage, or ends)
     source.addEventListener('render', () => void client.invalidateQueries({ queryKey: keys.renders }));
     source.addEventListener('preferences', (event) => preferencesChanged((JSON.parse(event.data) as { values: Record<string, unknown> }).values));

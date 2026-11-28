@@ -4,7 +4,7 @@
 // of its mock data, and more), and what each is in a few words. An
 // observation stands alone, on a sampling of its own: the data it is
 // fitted to are paired with it by the fits.
-import { membersOf, propertiesOf, typeOf, type Defs, type Options, type Schema } from '../../components/SchemaForm';
+import { membersOf, propertiesOf, resolve, typeOf, type Defs, type Options, type Schema } from '../../components/SchemaForm';
 import { firstSentence } from '../galaxy/schema';
 
 // The options of an observation by the block of the sheet that sets them
@@ -82,12 +82,99 @@ export function hasOption(member: Schema | undefined, key: string): boolean {
   return member !== undefined && key in propertiesOf(member);
 }
 
-// An option given another kind: the options of the observation that the
-// new kind has too are kept (what it sees, its instrument, its noise,
-// and e.g. its pixels), the others dropped
-export function retypedObservation(options: Options, member: Schema | undefined, type: string): Options {
-  const keys = member ? Object.keys(propertiesOf(member)) : [];
-  return { ...Object.fromEntries(Object.entries(options).filter(([key]) => key !== 'type' && keys.includes(key))), type };
+// The forms an option of a member takes (but null), resolved: those of a
+// choice (anyOf), or the one
+function formsOfOption(member: Schema | undefined, key: string, defs: Defs | undefined): Schema[] {
+  const node = member && defs ? propertiesOf(member)[key] : undefined;
+  if (!node || !defs) return [];
+  const forms = Array.isArray(node.anyOf) ? (node.anyOf as Schema[]) : [node];
+  return forms.map((form) => resolve(form, defs)).filter((form) => form.type !== 'null');
+}
+
+// The parts of the instrument of a kind (e.g. an image: its primary beam
+// and its PSF): the options of the instrument it takes, as the library
+// declares them
+export function instrumentParts(member: Schema | undefined, defs: Defs | undefined): string[] {
+  const form = formsOfOption(member, 'instrument', defs).find((f) => f.properties);
+  return form ? Object.keys(propertiesOf(form)) : [];
+}
+
+// The types of a family that an option of a member takes (e.g. the
+// tracers of a kind): those of the members it names, in order; null if it
+// takes the whole family
+export function familyTypesOf(member: Schema | undefined, key: string, defs: Defs | undefined): string[] | null {
+  const forms = formsOfOption(member, key, defs);
+  const types = forms.map(typeOf).filter((t): t is string => typeof t === 'string');
+  return types.length > 0 && types.length === forms.length ? types : null;
+}
+
+// An observation given another kind (the member of each, from and to):
+// the options it has that the new kind takes alike are kept, the others
+// dropped (see kept; e.g. the two pixel counts of an image, for a slit of
+// one, or the LSF of a cube, for an image)
+export function retypedObservation(options: Options, from: Schema | undefined, to: Schema | undefined, type: string, defs: Defs | undefined): Options {
+  const before = from ? propertiesOf(from) : {};
+  const after = to ? propertiesOf(to) : {};
+  const kept: Options = {};
+  for (const [key, value] of Object.entries(options)) {
+    if (key === 'type' || !(key in after) || !(key in before) || !defs) continue;
+    const next = keptValue(value, before[key], after[key], defs);
+    if (next !== undefined) kept[key] = next;
+  }
+  return { ...kept, type };
+}
+
+// A value of an option (of the schema node from) as one of the schema
+// node to takes it (undefined if it takes none of it): the value, if
+// the two are alike (but their words, see shape) or the option to takes
+// its type (e.g. a tracer of lines); of an object, its options that the
+// object of to takes alike (e.g. the parts of an instrument)
+function keptValue(value: unknown, from: Schema, to: Schema, defs: Defs): unknown {
+  if (JSON.stringify(shape(from, defs)) === JSON.stringify(shape(to, defs))) return value;
+  if (!isObject(value)) return undefined;
+  if (typeof value.type === 'string') return takesType(to, value.type, defs) ? value : undefined;
+  const source = objectForm(from, defs);
+  const target = objectForm(to, defs);
+  if (!source || !target) return undefined;
+  const before = propertiesOf(source);
+  const after = propertiesOf(target);
+  const kept: Options = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (!(key in before) || !(key in after)) continue;
+    const next = keptValue(item, before[key], after[key], defs);
+    if (next !== undefined) kept[key] = next;
+  }
+  return Object.keys(kept).length > 0 ? kept : undefined;
+}
+
+// What a schema node takes, without its words (titles, descriptions,
+// examples, defaults), its references resolved
+function shape(node: unknown, defs: Defs, depth = 0): unknown {
+  if (Array.isArray(node)) return node.map((item) => shape(item, defs, depth));
+  if (!isObject(node) || depth > 12) return node;
+  const resolved = typeof node.$ref === 'string' ? resolve(node, defs) : node;
+  return Object.fromEntries(
+    Object.entries(resolved)
+      .filter(([key]) => !['title', 'description', 'examples', 'default'].includes(key))
+      .map(([key, item]) => [key, shape(item, defs, depth + 1)]),
+  );
+}
+
+// The forms of a schema node (but null), resolved
+function formsOfNode(node: Schema, defs: Defs): Schema[] {
+  const forms = Array.isArray(node.anyOf) ? (node.anyOf as Schema[]) : [node];
+  return forms.map((form) => resolve(form, defs)).filter((form) => form.type !== 'null');
+}
+
+// Whether a schema node takes a value of a type of a family: one of its
+// forms is of the type, or is a family with a member of it
+function takesType(node: Schema, type: string, defs: Defs): boolean {
+  return formsOfNode(node, defs).some((form) => typeOf(form) === type || membersOf(form, defs).some((m) => typeOf(m) === type));
+}
+
+// The form of a schema node that is an object of options, if any
+function objectForm(node: Schema, defs: Defs): Schema | undefined {
+  return formsOfNode(node, defs).find((form) => form.properties && typeOf(form) === undefined);
 }
 
 // The number of the options of keys that are given

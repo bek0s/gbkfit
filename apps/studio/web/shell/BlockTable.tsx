@@ -33,9 +33,10 @@ export type RowValues = Record<string, SortValue>;
 // The longest name shown whole (characters)
 const NAME_CAP = 28;
 
-// The heads of the columns of a table, each sorting it by its column, and
-// that of the menus of its rows, empty
-export function ColumnHeads({ columns, sort, onSort }: { columns: readonly Column[]; sort: Sort; onSort: (sort: Sort) => void }) {
+// The heads of the columns of a table, each sorting it by its column; of
+// those after them that sort nothing (e.g. of what runs a fit), by what
+// they hold, empty; and that of the menus of its rows, empty
+export function ColumnHeads({ columns, sort, onSort, unsorted = [] }: { columns: readonly Column[]; sort: Sort; onSort: (sort: Sort) => void; unsorted?: readonly string[] }) {
   return (
     <thead>
       <tr>
@@ -43,6 +44,9 @@ export function ColumnHeads({ columns, sort, onSort }: { columns: readonly Colum
           <SortHead key={key} column={key} sort={sort} onSort={onSort} by={by} downFirst={downFirst} className={numeric ? 'ov-num' : undefined}>
             {title}
           </SortHead>
+        ))}
+        {unsorted.map((label) => (
+          <th key={label} aria-label={label} />
         ))}
         <th aria-label="Actions" />
       </tr>
@@ -173,3 +177,11 @@ export function BlockRow({
     </tr>
   );
 }
+
+// The problems of a row that the library finds, once it has said them
+// (none while it is to say them, or if it cannot)
+export function problemsOf(described: { data?: { severity: Severity; message: string }[]; isSuccess: boolean; isPlaceholderData: boolean }): readonly { severity: Severity; message: string }[] {
+  return described.isSuccess && !described.isPlaceholderData ? (described.data ?? NO_PROBLEMS) : NO_PROBLEMS;
+}
+
+const NO_PROBLEMS: readonly { severity: Severity; message: string }[] = [];

@@ -1,0 +1,38 @@
+// A map drawn small, as a picture of what it is (e.g. a dataset, or the
+// light of a galaxy, in the recipe of a fit): its values in the colours of
+// the user's map (sequential), or diverging about zero (e.g. velocities
+// centred on their median), over their robust range (see robustRange),
+// its first row at the bottom, as the sky is shown; where it has no value,
+// the colour of the page. Its pixels stay square and sharp.
+import { useEffect, useRef } from 'react';
+import { rampColour, rampStops, useColourMap } from './colours';
+import { robustRange } from './MapPanel';
+
+export function Thumbnail({ values, width, height, diverging = false, size = 44, label }: { values: Float32Array | null; width: number; height: number; diverging?: boolean; size?: number; label: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  // (drawn again as the user's map changes)
+  const map = useColourMap();
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element || !values || width * height !== values.length) return;
+    element.width = width;
+    element.height = height;
+    const context = element.getContext('2d');
+    if (!context) return;
+    const stops = rampStops(diverging);
+    const [low, high] = robustRange(values, diverging ? 'zero' : 'sequential');
+    const image = context.createImageData(width, height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const value = values[y * width + x];
+        // (the first row at the bottom)
+        const at = ((height - 1 - y) * width + x) * 4;
+        if (!Number.isFinite(value)) continue;
+        const [r, g, b] = rampColour(stops, (value - low) / (high - low || 1));
+        image.data.set([r, g, b, 255], at);
+      }
+    }
+    context.putImageData(image, 0, 0);
+  }, [values, width, height, diverging, map]);
+  return <canvas ref={canvas} className="thumbnail" role="img" aria-label={label} style={{ width: size, height: size }} />;
+}

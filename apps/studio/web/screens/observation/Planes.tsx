@@ -19,7 +19,8 @@ import { short, type Ellipse } from './model';
 // A map of the sky: its values (ny rows of nx, the first row at the bottom),
 // the size of its pixels (arcsec), the pixel at the centre of what is
 // shown (x, y; fractional, 0-based), whether its colours diverge (e.g. a
-// velocity), and its unit
+// velocity), whether they start at 0 (e.g. of light, which is not
+// negative), and its unit
 export interface SkyMap {
   values: Float32Array;
   nx: number;
@@ -27,6 +28,7 @@ export interface SkyMap {
   step: number;
   centre: [number, number];
   diverging: boolean;
+  zero?: boolean;
   unit: string;
 }
 
@@ -103,7 +105,8 @@ export function SkyPlane({
         const value = values[y * nx + x];
         const at = ((ny - 1 - y) * nx + x) * 4;
         if (!Number.isFinite(value)) continue;
-        const [r, g, b] = rampColour(stops, (value - low) / span);
+        // (of a map of one value, the middle of the ramp)
+        const [r, g, b] = rampColour(stops, high > low ? (value - low) / span : 0.5);
         data.data.set([r, g, b, 255], at);
       }
     }
@@ -203,8 +206,8 @@ export function SkyPlane({
       <ScaleBar length={barLength(half)} half={half} />
       <Compass />
       {onCentre && centre ? (
-        <span className="lp-readout lp-readout-corner">
-          x {short(centre[0], 4)}″ · y {short(centre[1], 4)}″
+        <span className="lp-readout lp-readout-corner" title="The centre of the galaxy, from the reference position of the observation (arcsec); a drag moves it">
+          centre x {short(centre[0], 4)}″ · y {short(centre[1], 4)}″
         </span>
       ) : (
         readout && pointer && Number.isFinite(value) && <span className="lp-readout lp-readout-corner">{readout(pointer, value)}</span>
@@ -236,9 +239,12 @@ function PsfMark({ psf, width }: { psf: Ellipse; width: number }) {
 }
 
 // The range of the colours of a map: the robust range of its values (see
-// robustRange; about their median, of one that diverges)
+// robustRange; about their median, of one that diverges), from 0 for one
+// that starts at 0
 export function mapRange(map: SkyMap | undefined): [number, number] | null {
-  return map ? robustRange(map.values, map.diverging ? 'median' : 'sequential') : null;
+  if (!map) return null;
+  const range = robustRange(map.values, map.diverging ? 'median' : 'sequential');
+  return range && map.zero ? [0, Math.max(range[1], 0)] : range;
 }
 
 // The colour bar of a map, under it: its low end, its ramp, its high end
@@ -247,18 +253,28 @@ export function MapBar({ map }: { map: SkyMap | undefined }) {
   useScheme();
   useColourMap();
   const range = useMemo(() => mapRange(map), [map]);
+  const [low, high] = range ? ends(range[0], range[1]) : [' ', ' '];
   return (
     <div className="ob-bar" data-off={range === null || undefined}>
-      <span>{range ? number(range[0]) : ' '}</span>
+      <span>{low}</span>
       <i style={{ background: rampGradient(map?.diverging ?? false, 'to right') }} />
-      <span>{range ? number(range[1]) : ' '}</span>
+      <span>{high}</span>
       <span className="ob-bar-unit">{map?.unit ?? ''}</span>
     </div>
   );
 }
 
-function number(value: number): string {
-  const text = significant(Math.abs(value), 3);
+// The ends of a range in words: of 3 significant digits, or of as many
+// more (up to 6) as tell them apart
+function ends(low: number, high: number): [string, string] {
+  for (let digits = 3; digits < 6; digits++) {
+    if (number(low, digits) !== number(high, digits)) return [number(low, digits), number(high, digits)];
+  }
+  return [number(low, 6), number(high, 6)];
+}
+
+function number(value: number, digits: number): string {
+  const text = significant(Math.abs(value), digits);
   return value < 0 ? `−${text}` : text;
 }
 

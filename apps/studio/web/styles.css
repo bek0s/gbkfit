@@ -1243,6 +1243,10 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
    unit of a quantity, a menu of its units) */
 .sh-num.ob-ro { display: block; overflow: hidden; border-style: dashed; background: none; color: var(--faint); line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
 .sh-num.ob-text-box { text-align: left; font: var(--text-label); }
+/* (values and their unit, side by side: e.g. the radii of profiles) */
+.ob-measure { display: flex; gap: 6px; min-width: 0; }
+.ob-measure > :first-child { flex: 1; min-width: 0; }
+.sh-num.ob-unit-box { flex: none; width: 64px; }
 .ob-unit-pick { max-width: 100%; height: 20px; padding: 0 3px; border: 0; border-radius: 4px; background: none; color: var(--faint); font: var(--text-data-small); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ob-unit-pick:hover, .ob-unit-pick[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 13%, transparent); color: var(--fg); }
 .ob-form-row { display: grid; gap: 2px; }
@@ -1458,7 +1462,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .lp-grp > * + * { border-left: 1px solid var(--line2); }
 .lp-grp > button { cursor: pointer; }
 .lp-grp > button:not([aria-selected="true"]):not(:disabled):hover { background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); }
-.lp-grp > button:disabled { cursor: default; color: var(--faint); }
+.lp-grp > button:disabled { cursor: default; color: var(--faint); opacity: .5; }
 .lp-grp > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* (a choice shown by its ground and colour, not a heavier face, which is
    wider: nothing moves as one is chosen) */
@@ -1581,39 +1585,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-notes { margin: 8px 2px 2px; padding-left: 16px; color: var(--muted); font: var(--text-caption); }
 
 /* (the recipe) */
-.fx-placed-list { display: grid; gap: 8px; justify-items: start; }
-.fx-placed-list > .gm-add { margin-left: -4px; }
-.fx-placed { width: 100%; display: flex; align-items: center; gap: 8px; }
-.fx-placed-piece { flex: 1; min-width: 0; }
-.fx-role { width: 100px; height: 28px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 5px; background: var(--field); color: var(--fg); font: var(--text-data-small); }
-.fx-role:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
-.fx-role[data-invalid] { border-color: var(--err); }
 .fx-link { padding: 0; border: 0; background: none; color: var(--accent-text); font: var(--text-label); white-space: nowrap; }
 .fx-link:hover { text-decoration: underline; }
-.fx-x { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--faint); font: 15px/1 var(--sans); }
-.fx-x:hover { color: var(--err); background: var(--panel2); }
-.fx-seen { width: 100%; display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-.fx-seen-lines { width: 100%; display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 4px 10px; padding-left: 2px; }
-.fx-seen-lines .fx-small { color: var(--fg2); }
-.fx-likelihood { max-width: 220px; }
-.fx-params-sheet { display: grid; gap: 10px; }
-.fx-param-editor { width: 100%; border-collapse: collapse; }
-.fx-param-editor th { padding: 2px 4px 5px; text-align: left; font: var(--text-overline); letter-spacing: var(--caps); text-transform: uppercase; color: var(--faint); }
-.fx-param-editor th.fx-num { text-align: right; }
-.fx-param-editor td { padding: 2px 4px; }
-.fx-param-editor td:nth-child(2) { text-align: center; }
-.fx-param-editor .fx-name { color: var(--fg2); white-space: nowrap; font: var(--text-data-small); max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
-.fx-param-editor tr[data-fixed] .fx-name { color: var(--faint); }
-.fx-param-editor tr[data-own] .fx-name { color: var(--accent-text); }
-.fx-param-editor input[type="checkbox"] { accent-color: var(--accent); }
-.fx-param-editor .fx-item-row td { padding: 10px 4px 3px; border-bottom: 1px solid var(--line); }
-.fx-param-editor .fx-item-row code { font: var(--text-data-small); font-weight: 600; color: var(--fg); }
-.fx-num-field { display: block; width: 66px; }
-.fx-num-field input { text-align: right; }
-.fx-tie { font: var(--text-data-small); color: var(--muted); }
-.fx-tie code { color: var(--fg2); }
-.fx-from { display: inline-flex; align-items: center; gap: 2px; max-width: 110px; padding: 0 6px; border-radius: 9px; background: var(--panel2); font: var(--text-data-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-.fx-from[data-own] { background: var(--sel); color: var(--accent-text); }
 .fx-from-x { padding: 0 0 0 2px; border: 0; background: none; color: inherit; font: 13px/1 var(--sans); }
 .fx-from-x:hover { color: var(--err); }
 .fx-problem { margin: 0; color: var(--err); font: var(--text-label); overflow-wrap: anywhere; }
@@ -1681,8 +1654,98 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-two-cards { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .fx-curves { height: 280px; padding: 0 12px 10px; display: flex; }
 .fx-curves > * { flex: 1; min-width: 0; }
-/* (the fits of the project) */
-.fx-edits-to { display: flex; align-items: center; gap: 10px; }
+/* the fits of the project (see screens/fit/FitsOverview): of a run that
+   runs, how far it is: a bar filled to its fraction (of a fitter of a
+   fixed length), else a stripe that moves; the numbers of the run before,
+   while one runs, marked as its */
+.fx-fits .fx-state { gap: 5px; }
+.fx-progress { display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; }
+.fx-meter { position: relative; display: inline-block; width: 120px; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+.fx-meter i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
+.fx-meter[data-moving] i { width: 30%; animation: fx-meter-move 1.6s ease-in-out infinite; }
+@keyframes fx-meter-move { from { left: -30%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .fx-meter[data-moving] i { left: 0; width: 100%; opacity: .35; animation: none; } }
+.fx-percent { font: var(--text-data-small); color: var(--fg); }
+.fx-warn { display: inline-flex; color: var(--warn); }
+.fx-warn .problem-sign { width: 13px; height: 13px; }
+.fx-changed { color: var(--accent-text); }
+.fx-of { margin-left: 4px; font: var(--text-data-small); color: var(--faint); }
+.ov-table td.fx-act { width: 1%; }
+
+/* the sheet of a fit (see screens/fit/Recipe): its tabs, as the galaxy's;
+   its recipe, the blocks of the sheet of an observation; its parameters,
+   the list of those of a galaxy, with what finds them and where the edits
+   go side by side */
+.fx-sheet .lp-sheet { border-right: 0; overflow: visible; }
+.fx-screen { --fx-model: var(--cat3); --fx-dataset: var(--fg2); }
+/* (the datasets and the model, each a group of its own, with its mark:
+   that of their rows on the board) */
+.fx-group { display: grid; border-bottom: 1px solid var(--line); }
+.fx-group > .sh-block:last-child { border-bottom: 0; }
+.fx-group[data-kind="dataset"] { background: color-mix(in srgb, var(--fx-dataset) 5%, transparent); box-shadow: inset 3px 0 0 var(--fx-dataset); }
+.fx-group[data-kind="model"] { box-shadow: inset 3px 0 0 var(--fx-model); }
+.fx-group[data-kind="model"] > .sh-block .sh-head { font-size: 10.5px; color: var(--muted); }
+.fx-group-head { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 12px 14px 0; font: var(--text-overline); letter-spacing: var(--caps); text-transform: uppercase; color: var(--fg); }
+.fx-group-head .sh-say { letter-spacing: normal; text-transform: none; }
+.sh-block > .fx-group-head { padding: 0; }
+.fx-mark { display: inline-block; width: 9px; height: 9px; flex: none; align-self: center; }
+.fx-mark[data-kind="dataset"] { background: var(--fx-dataset); border-radius: 2px; }
+.fx-mark[data-kind="model"] { background: var(--fx-model); border-radius: 50%; }
+.fx-pictured { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; }
+.fx-pictured > .thumbnail { width: 44px; height: 44px; }
+/* (no fold and no dot beside a picture: their columns empty) */
+.fx-pictured .fx-piece .sh-piece-head { grid-template-columns: 0 0 minmax(0, 1fr) auto auto; column-gap: 4px; }
+.fx-pictured .sh-fold, .fx-pictured .sh-dot { width: 0; min-width: 0; margin: 0; padding: 0; overflow: hidden; }
+.fx-dataset + .fx-dataset { border-top: 1px solid var(--line); }
+.fx-versus { display: flex; align-items: center; gap: 6px; margin: -2px 0 6px 52px; font: var(--text-label); color: var(--muted); }
+.fx-versus-pick { display: inline-flex; align-items: center; gap: 6px; padding: 1px 6px; border: 0; border-radius: 5px; background: none; color: var(--fg); font: var(--text-label); }
+.fx-versus-pick:hover, .fx-versus-pick[aria-expanded="true"] { background: var(--panel2); }
+.fx-piece .sh-piece-head { grid-template-columns: 12px 0 minmax(0, 1fr) auto auto; }
+/* (the rows of an observation: its data, what it sees, its noise, each
+   with the room of the whole row) */
+.fx-piece .sh-piece-body .sh-row { grid-template-columns: 72px minmax(0, 1fr); }
+.fx-fitter-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.fx-params-count { margin: 0; font: var(--text-caption); color: var(--faint); }
+.fx-params-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.fx-params-tools .gp-find { flex: 1; min-width: 160px; }
+.fx-edits-to { display: inline-flex; align-items: center; gap: 8px; }
+.fx-ghead-sub { font: var(--text-caption); letter-spacing: normal; text-transform: none; color: var(--faint); }
+.fx-from-note [data-own] { color: var(--accent-text); }
+.sh-num.fx-ro { text-align: left; }
+/* the picture of a fit as a whole (see screens/fit/SetupMap): its pieces
+   in columns, the lines between them drawn over them */
+.fx-map-area { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 72px; padding: 4px 14px 14px; }
+.fx-map-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fx-map-lines path { fill: none; stroke: var(--line2); stroke-width: 1.5; }
+.fx-map-lines path[data-dashed] { stroke-dasharray: 4 4; }
+.fx-map-column { position: relative; display: grid; align-content: center; gap: 10px; min-width: 0; }
+.fx-map-title { font: var(--text-overline); letter-spacing: var(--caps); text-transform: uppercase; color: var(--faint); }
+.fx-map-box { display: grid; gap: 2px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--bg); color: var(--fg); text-align: left; }
+.fx-map-box:not(:disabled):hover { border-color: var(--accent); }
+.fx-map-box:disabled { cursor: default; }
+.fx-map-box[data-none] { border-style: dashed; background: none; color: var(--muted); }
+.fx-map-box b { font: var(--text-label); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-map-box small { font: var(--text-data-small); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-map-label { position: absolute; transform: translate(-50%, -50%); padding: 0 4px; background: var(--panel); color: var(--muted); font: var(--text-data-small); white-space: nowrap; pointer-events: none; }
+.fx-map-none, .fx-map-empty { color: var(--faint); font: var(--text-caption); }
+.fx-map-empty { margin: 0; padding: 4px 14px 14px; }
+
+/* the screen of a fitter (see screens/fit/FitterScreen): its sheet, the
+   rows of that of an observation; the fits that use it, links; and its
+   picture, the fitters of the library side by side, its own marked */
+.ft-uses { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ft-use { width: 100%; padding: 4px 6px; border: 0; border-radius: 4px; background: none; color: var(--fg); font: var(--text-data); text-align: left; cursor: pointer; }
+.ft-use:hover { background: var(--panel2); }
+.ft-use:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ft-picture { min-height: 0; overflow: auto; display: grid; align-content: start; gap: 8px; padding: 12px 18px 24px; }
+.ft-note { margin: 0 0 4px; color: var(--faint); font: var(--text-caption); }
+.ft-kinds td { vertical-align: top; }
+.ft-kinds td.ft-takes { font: var(--text-data-small); white-space: normal; }
+.ft-type { display: block; font: var(--text-data-small); color: var(--faint); }
+.ft-kind[aria-current] td { background: var(--sel); }
+.ft-kind[aria-current] td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.ft-yes { color: var(--ok); }
+.ft-no { color: var(--faint); }
 
 /* overviews: the screen of all the blocks of a section, a table of them */
 .ov-scroll { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 12px; padding: 12px 18px 24px; }
@@ -1796,6 +1859,11 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .problem-field[data-shown] { border-radius: 4px; }
 .problem-field[data-shown][data-severity="error"] { background: color-mix(in srgb, var(--err) 10%, transparent); }
 .problem-field[data-shown][data-severity="warning"] { background: color-mix(in srgb, var(--warn) 12%, transparent); }
+/* (a field the library errs on does not say what unset means, e.g. 'none':
+   unset is the error, e.g. of an option needed; its own row alone, not
+   those of a group it holds) */
+.problem-field[data-severity="error"] > .sh-row input::placeholder { color: transparent; }
+.problem-field[data-severity="error"] > .sh-row [data-default] { visibility: hidden; }
 .problem-tip { font: var(--text-data-small); white-space: pre-line; }
 .problem-sign { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .problem-counter { flex: none; width: 92px; height: 30px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 4px; background: none; font: var(--text-data); font-variant-numeric: tabular-nums; }
@@ -1820,3 +1888,179 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 /* (a choice of several: a button of the look of a Choice field) */
 .ui-choices .mantine-Input-input { width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-choices [data-default] { color: var(--faint); }
+/* The picture of an observation: a plane of an old picture (of the
+   observation or the galaxy as they were), dimmed; of a kind not drawn, a
+   note alone */
+.ob-picture [data-stale] :is(canvas, .ob-strip) { opacity: .35; }
+.ob-picture-none { display: grid; place-items: center; }
+/* A part of an observation (its instrument, its noise): what it is in a
+   box of its head, which changes it (see Part); a shared one's actions,
+   buttons under its options */
+.ob-piece .sh-piece-type { overflow: visible; }
+.sh-num.ob-part-pick { width: auto; min-width: 104px; max-width: 220px; height: 24px; }
+.ob-part-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; }
+.ob-empty { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 24px; }
+.ob-empty b { font: var(--text-heading); color: var(--fg); }
+.ob-needs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ob-needs button { height: 26px; padding: 0 12px; border: 1px solid var(--err); border-radius: 5px; background: none; color: var(--err); font: var(--text-label); cursor: pointer; }
+.ob-needs button:hover { background: color-mix(in srgb, var(--err) 10%, transparent); }
+.ob-needs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* The board of a fit (see screens/fit/Board.tsx): the model in its own
+   colour (lines, contours, its dot), the rest in the colours of the maps */
+.fx-board { --fx-model: var(--cat3); }
+.fx-bd-head { flex-wrap: wrap; padding-bottom: 10px; }
+.fx-bd-merit { font: var(--text-data); font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+.fx-bd-merit small { font-weight: 400; color: var(--faint); }
+.fx-bd-busy { margin-left: auto; }
+.fx-bd-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: 2px; padding: 0 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.fx-bd-tab { display: flex; align-items: baseline; gap: 7px; padding: 10px 12px 8px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: var(--text-label); white-space: nowrap; cursor: pointer; }
+.fx-bd-tab small { font: var(--text-data-small); color: var(--faint); }
+.fx-bd-tab:hover { color: var(--fg); }
+.fx-bd-tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.fx-bd-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.fx-bd-tool { height: 26px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 5px; background: none; color: var(--muted); font: var(--text-label); cursor: pointer; }
+.fx-bd-tool:hover { color: var(--fg); }
+.fx-bd-tool[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent); background: var(--sel); }
+.fx-bd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.fx-bd-option { display: inline-flex; align-items: center; gap: 8px; font: var(--text-label); color: var(--fg2); }
+.fx-bd-slider { width: 120px; }
+.fx-bd-legend, .fx-bd-end { margin-left: auto; }
+.fx-bd-legend { display: inline-flex; align-items: center; gap: 6px; font: var(--text-data-small); color: var(--faint); white-space: nowrap; }
+.fx-bd-legend i { width: 90px; height: 8px; border-radius: 2px; }
+.fx-bd-readout { min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 7px 14px; border-bottom: 1px solid var(--line); font: var(--text-data-small); color: var(--faint); }
+.fx-bd-value b { font-weight: 400; color: var(--fg); font-variant-numeric: tabular-nums; }
+.fx-bd-value[data-model] b { color: var(--fx-model); }
+.fx-bd-body { min-width: 0; padding: 12px 14px 16px; }
+.fx-bd-scroll { overflow-x: auto; padding-bottom: 6px; }
+.fx-bd-grid { width: max-content; display: grid; align-items: center; gap: 6px 8px; }
+.fx-bd-flow { width: max-content; display: grid; gap: 10px 8px; }
+.fx-bd-head-cell { display: block; padding: 0 2px 3px; font: var(--text-label); color: var(--fg2); white-space: nowrap; }
+.fx-bd-head-cell small { margin-left: 4px; font: var(--text-data-small); color: var(--faint); }
+.fx-bd-row { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-right: 4px; font: var(--text-label); color: var(--fg); }
+.fx-bd-row-name { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fx-bd-row-name b { font-weight: 600; }
+.fx-bd-row-name i { width: 9px; height: 9px; flex: none; border-radius: 50%; box-sizing: border-box; }
+.fx-bd-row[data-kind="model"] .fx-bd-row-name i { background: var(--fx-model); }
+.fx-bd-row[data-kind="data"] .fx-bd-row-name i { background: var(--fx-dataset, var(--fg2)); border-radius: 2px; }
+.fx-bd-row[data-kind="residual"] .fx-bd-row-name i { border: 2px solid var(--fx-model); }
+.fx-bd-row small { font: var(--text-data-small); color: var(--faint); white-space: nowrap; }
+.fx-bd-cell { position: relative; overflow: hidden; border-radius: 4px; background: var(--field); }
+.fx-bd-cell .map canvas { border-radius: 0; cursor: crosshair; }
+.fx-bd-cell[data-grey] .map canvas { filter: grayscale(1); }
+.fx-bd-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fx-bd-cross line { stroke: var(--accent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.fx-bd-cross rect { fill: none; stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.fx-bd-contour { fill: none; stroke: var(--fx-model); stroke-width: 1.3; vector-effect: non-scaling-stroke; }
+.fx-bd-axis { stroke: #fff; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.fx-bd-axis[data-dashed] { stroke-dasharray: 4 3; }
+.fx-bd-caption { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--bg) 75%, transparent); font: var(--text-data-small); color: var(--fg2); pointer-events: none; }
+.fx-bd-bars { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 12px; }
+.fx-bd-colour { width: 200px; display: grid; gap: 4px; font: var(--text-caption); color: var(--fg2); }
+.fx-bd-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font: var(--text-label); color: var(--fg2); }
+.fx-bd-key i, .fx-bd-plot-key i { display: inline-block; width: 14px; height: 2px; }
+.fx-bd-key i + i, .fx-bd-key-model { margin-left: 10px; }
+.fx-bd-key-data { height: 8px !important; border-radius: 2px; background: linear-gradient(to right, #2e343c, #d6dadf); }
+.fx-bd-key-model { background: var(--fx-model); }
+.fx-bd-key-line { background: var(--fg); }
+.fx-bd-split { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 18px; }
+.fx-bd-locator { width: 180px; display: grid; gap: 6px; }
+.fx-bd-main { min-width: 0; }
+.fx-bd-empty, .fx-bd-error { margin: 0; padding: 14px; font: var(--text-body); color: var(--muted); overflow-wrap: anywhere; }
+.fx-bd-error { color: var(--err); }
+.fx-bd-wait { height: 240px; padding: 14px; }
+.fx-bd-plot-wait { height: 260px; border-radius: 8px; }
+.fx-bd-plotcard { max-width: 860px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.fx-bd-plotcard h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0; padding: 8px 12px 0; font: var(--text-label); font-weight: 600; color: var(--fg); }
+.fx-bd-plotcard h3 small { font: var(--text-data-small); font-weight: 400; color: var(--faint); }
+.fx-bd-plot-key { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 400; color: var(--fg2); }
+.fx-bd-plot-key i + i { margin-left: 10px; }
+.fx-bd-plot { display: block; width: 100%; height: auto; }
+.fx-bd-plot text { font: var(--text-data-small); fill: var(--faint); }
+.fx-bd-grid-line { stroke: var(--line); }
+.fx-bd-band { fill: var(--fg); fill-opacity: .14; }
+.fx-bd-steps { fill: none; stroke: var(--fg); stroke-width: 1.4; }
+.fx-bd-model-line { fill: none; stroke: var(--fx-model); stroke-width: 2; stroke-linejoin: round; }
+.fx-bd-thin { stroke-width: 1.4; }
+.fx-bd-strip { fill: none; stroke: var(--line); }
+.fx-bd-zero { stroke: var(--faint); stroke-dasharray: 3 3; }
+.fx-bd-hover { stroke: var(--accent); stroke-width: 1; }
+.fx-bd-under { margin: 10px 0 0 144px; }
+.fx-bd-notes { margin: 0 14px 12px; }
+.fx-bd-colour[data-grey] .colour-ramp, .fx-bd-colour[data-grey] i { filter: grayscale(1); }
+.fx-bd-cut { margin-top: 16px; }
+.fx-bd-cut-read { min-height: 18px; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 12px 0; font: var(--text-data-small); color: var(--faint); }
+.fx-bd-dot { fill: var(--fg); }
+.fx-bd-error-bar { stroke: var(--fg); stroke-opacity: .45; }
+.fx-bd-key-dot { width: 6px !important; height: 6px !important; border-radius: 50%; background: var(--fg); }
+.fx-bd-cut-line { stroke: #fff; stroke-width: 1.4; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.fx-bd-end-handle { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid #fff; border-radius: 50%; background: color-mix(in srgb, var(--bg) 70%, transparent); box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); cursor: grab; touch-action: none; }
+.fx-bd-end-handle[data-end="1"] { background: #fff; }
+.fx-bd-end-handle:active { cursor: grabbing; }
+.fx-bd-dots-halo { fill: none; stroke: var(--bg); stroke-width: 6.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.fx-bd-dots { fill: none; stroke: var(--fx-model); stroke-width: 4.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.fx-bd-pins { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.fx-bd-pin-label { position: absolute; font: var(--text-data-small); font-weight: 600; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
+.fx-bd-plots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.fx-bd-plots .fx-bd-plotcard { max-width: none; }
+.fx-bd-plot-place { min-width: 0; }
+.fx-bd-bars-break { flex-basis: 100%; height: 0; }
+
+/* a map drawn small (see components/Thumbnail) */
+.thumbnail { display: block; flex: none; border-radius: 5px; background: var(--bg); image-rendering: pixelated; object-fit: contain; }
+
+/* the screen of a comparison (see screens/compare/CompareScreen): its
+   sheet, the dataset and the results (each in its colour, as its rows on
+   the board and its curves), and its picture */
+.cp-body { flex: 1; min-height: 0; }
+.cp-results { box-shadow: inset 3px 0 0 var(--line2); }
+.cp-list { display: grid; gap: 2px; }
+.cp-result { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 6px; }
+.cp-result:hover { background: var(--panel2); }
+.cp-dot { width: 9px; height: 9px; border-radius: 50%; }
+.cp-what { display: grid; min-width: 0; }
+.cp-what b { font: var(--text-data); font-weight: 600; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-what small { font: var(--text-caption); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-merit { display: grid; justify-items: end; font: var(--text-data-small); color: var(--fg); }
+.cp-merit small { font: var(--text-caption); color: var(--faint); }
+.cp-eye { width: 24px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); }
+.cp-eye:hover { background: var(--panel2); color: var(--fg); }
+.cp-result[data-hidden] .cp-what, .cp-result[data-hidden] .cp-merit, .cp-result[data-hidden] .cp-dot { opacity: .45; }
+.cp-empty { margin: 24px; color: var(--muted); font: var(--text-body); }
+.fx-bd-sep { grid-column: 1 / -1; height: 1px; margin: 2px 0; background: var(--line); }
+.fx-bd-values { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
+.fx-bd-key-item { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; }
+.fx-bd-key-item .fx-bd-key-model { margin-left: 0; }
+.gx-band { fill-opacity: .18; stroke: none; }
+
+/* The picture of a comparison (see screens/compare/ComparePicture.tsx):
+   its tabs, its board (each result in its colour), its tables, its curves */
+.fx-cp { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.fx-cp-tabs { flex: none; display: flex; gap: 22px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+.fx-cp-tab { padding: 12px 0 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: var(--text-label); font-weight: 600; cursor: pointer; }
+.fx-cp-tab:hover { color: var(--fg); }
+.fx-cp-tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.fx-cp-pane { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 12px; padding: 14px 18px 22px; }
+.fx-cp-board { --fx-model: var(--cat3); min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.fx-cp-board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+.fx-cp-table { overflow-x: auto; padding: 0 6px 4px; }
+.fx-cp table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fx-cp th { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; font: var(--text-overline); letter-spacing: var(--caps); text-transform: uppercase; color: var(--faint); }
+.fx-cp td { padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; font: var(--text-label); color: var(--fg2); }
+.fx-cp th.fx-num, .fx-cp td.fx-num { text-align: right; }
+.fx-cp td.fx-num { font: var(--text-data-small); }
+.fx-cp td small { color: var(--faint); }
+.fx-cp tr[data-hidden] td, .fx-cp td[data-hidden], .fx-cp th[data-hidden] { opacity: .5; }
+.fx-cp td.fx-cp-joint { max-width: 460px; white-space: normal; text-align: left; font: var(--text-caption); }
+.fx-cp-name { display: inline-flex; align-items: center; gap: 6px; font: var(--text-data-small); color: var(--fg); }
+.fx-cp-name i { width: 9px; height: 9px; flex: none; border-radius: 50%; }
+.fx-cp-best { margin-left: 8px; font: var(--text-overline); letter-spacing: var(--caps); color: var(--ok); }
+.fx-cp-flag { color: var(--warn); }
+.fx-cp-differs { padding: 1px 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 60%, transparent); }
+.fx-cp-note { margin: 2px 14px 12px; font: var(--text-caption); color: var(--faint); }
+.fx-cp-empty { margin: 0; font: var(--text-body); color: var(--muted); }
+.fx-cp-curves { display: grid; gap: 12px; }
+.fx-cp-wait { height: 240px; border-radius: 10px; }
+.fx-cp th.fx-cp-math, .fx-cp th .fx-cp-name { text-transform: none; letter-spacing: 0; }
+.fx-cp th.fx-cp-math { font: var(--text-data-small); font-weight: 600; }
+.fx-overline[data-symbol] { text-transform: none; letter-spacing: 0; }

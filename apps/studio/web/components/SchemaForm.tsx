@@ -513,6 +513,7 @@ function PlainField({
       />
     );
   }
+  if (node.type === 'string' && node.format === 'path') return <FileField value={value} onChange={onChange} />;
   if (node.type === 'string' && node.format === 'quantity') {
     return typeof value === 'string' || value === undefined ? (
       <QuantityField node={node} value={value} onChange={onChange} />
@@ -760,6 +761,13 @@ function ListField({ node, value, onChange }: { node: Schema; value: unknown; on
 // its array, whose menu has all those of the file
 function FileField({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
   const { project } = useForm();
+  return <FileBox project={project} value={value} onChange={onChange} />;
+}
+
+// A file of a project (a path relative to it), or a file and its array
+// (its HDU): where it comes from (the workspace, the computer), and of a
+// file of several arrays, which
+export function FileBox({ project, value, onChange }: { project: string; value: unknown; onChange: (value: unknown) => void }) {
   const { file, hdu } = (typeof value === 'string' ? { file: value, hdu: undefined } : isObject(value) ? value : { file: undefined, hdu: undefined }) as {
     file?: unknown;
     hdu?: unknown;

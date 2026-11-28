@@ -13,9 +13,11 @@ import { GalaxiesOverview } from './screens/galaxy/GalaxiesOverview';
 import { GalaxyScreen } from './screens/galaxy/GalaxyScreen';
 import { Home } from './screens/Home';
 import { ObservationScreen } from './screens/observation/ObservationScreen';
+import { CompareOverview } from './screens/compare/CompareOverview';
 import { CompareScreen } from './screens/compare/CompareScreen';
 import { FitScreen } from './screens/fit/FitScreen';
 import { FitsOverview } from './screens/fit/FitsOverview';
+import { FitterScreen } from './screens/fit/FitterScreen';
 import { LensesOverview } from './screens/lens/LensesOverview';
 import { ObservationsOverview } from './screens/observation/ObservationsOverview';
 import { LensScreen } from './screens/lens/LensScreen';
@@ -112,6 +114,7 @@ function ScreenView({ screen }: { screen: Screen }) {
       return <Home />;
     case 'section':
       if (screen.key === 'fit') return <FitsOverview />;
+      if (screen.key === 'compare') return <CompareOverview />;
       if (screen.key === 'data') return <DatasetsOverview />;
       if (screen.key === 'galaxies') return <GalaxiesOverview />;
       if (screen.key === 'lenses') return <LensesOverview />;
@@ -127,6 +130,7 @@ function ScreenView({ screen }: { screen: Screen }) {
       if (screen.folder === 'noise') return <Pending key={address(screen)} up="observations" eyebrow={kindOf(screen.folder)} title={screen.name} folder={screen.folder} />;
       if (screen.folder === 'comparisons') return <CompareScreen key={address(screen)} name={screen.name} />;
       if (screen.folder === 'setups') return <FitScreen key={address(screen)} name={screen.name} />;
+      if (screen.folder === 'fitters') return <FitterScreen key={address(screen)} name={screen.name} />;
       return <Pending key={address(screen)} eyebrow={kindOf(screen.folder)} title={screen.name} folder={screen.folder} />;
     case 'new-dataset':
       if (!isKind(screen.data)) return <Pending eyebrow="New dataset" title="This kind of data comes later" />;

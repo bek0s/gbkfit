@@ -201,6 +201,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fitted/{project}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fitted Runs
+         * @description Return the runs of fits of a project that fitted a dataset of it (by
+         *     name), newest first, each with the observation paired with it (see
+         *     Comparisons.fitted): what a comparison of the dataset can compare.
+         */
+        get: operations["fitted_runs_api_v1_fitted__project__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dataset Picture
+         * @description Draw a dataset of a project small (see Datasets.picture): of a cube,
+         *     its light summed over its channels; of maps, its velocities, if it has
+         *     them, else its first map.
+         */
+        post: operations["dataset_picture_api_v1_datasets_picture_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/header/{path}": {
         parameters: {
             query?: never;
@@ -306,13 +350,62 @@ export interface paths {
          * @description Return the quick moment maps of a cube (NaN where they are not
          *     defined) as a frame of arrays (ny, nx), named so, of the voxels of
          *     the mask of its signal grown from seeds of signal-to-noise ratio snr
-         *     (0: of all of them; see Views.moments): measured as moments, its
-         *     flux, velocity, dispersion, skewness and kurtosis; or of a
-         *     Gauss-Hermite series fitted to each spectrum, its h3 and h4. Its
-         *     spectral axis is read so (see _reading): its channels must be
-         *     velocities.
+         *     (0: of all of them), or of that of the cube at the path mask, if
+         *     given (e.g. of the data, the moments of a model measured alike; see
+         *     Views.moments): measured as moments, its flux, velocity, dispersion,
+         *     skewness and kurtosis; or of a Gauss-Hermite series fitted to each
+         *     spectrum, its h3 and h4. Its spectral axis is read so (see _reading):
+         *     its channels must be velocities.
          */
         get: operations["view_moments_api_v1_views_moments__path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * View Profiles
+         * @description Return the global profiles of the data of an observation and its
+         *     model, and the error of that of the data, if given: cubes of one
+         *     shape, each at its path (its array 0, e.g. of /views/setup-observed),
+         *     summed over the pixels of the footprint of the signal of the data
+         *     (its mask grown from seeds of signal-to-noise ratio snr, in any
+         *     channel; see Views.profiles), with the coordinates of the channels.
+         */
+        get: operations["view_profiles_api_v1_views_profiles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/views/fits/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * View Fits
+         * @description Return a cube kept of an array of an observation (e.g. the model of
+         *     /views/setup-observed) as a FITS file, as the observation records it,
+         *     with its world coordinates, and the provenance of a product of the
+         *     kind (see Views.fits).
+         */
+        get: operations["view_fits_api_v1_views_fits__path__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -528,6 +621,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fitters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fitter Kinds
+         * @description Return the kinds of fitters of the library, as each declares itself
+         *     (see the library's FitterInfo): what it is and gives, what it needs,
+         *     whether it evaluates points in batches, and what the free elements of
+         *     its fits take.
+         */
+        get: operations["fitter_kinds_api_v1_fitters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fitters/describe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fitter Problems
+         * @description Describe a fitter of the options of a piece of a project: its
+         *     problems, each at the path of its option.
+         */
+        post: operations["fitter_problems_api_v1_fitters_describe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/views/lens": {
         parameters: {
             query?: never;
@@ -674,6 +811,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/views/run-curves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * View Run Curves
+         * @description Return the curves of the first galaxy of a run at its best fit, and
+         *     their bands of its posterior, if it has one (see Renders.run_curves).
+         *     The render is cancelled if the client goes away (see RenderPool).
+         */
+        post: operations["view_run_curves_api_v1_views_run_curves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setups/describe": {
         parameters: {
             query?: never;
@@ -697,6 +856,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/setups/changed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Setup Changed
+         * @description Say whether the recipe of a setup (its file as saved, with the pieces
+         *     it names in place) differs from that of a run of it (its
+         *     configuration as it ran).
+         */
+        post: operations["setup_changed_api_v1_setups_changed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/views/setup-observed": {
         parameters: {
             query?: never;
@@ -708,9 +889,10 @@ export interface paths {
         put?: never;
         /**
          * View Setup Observed
-         * @description Evaluate a setup of a project of the given options at the starts of
-         *     its parameters, through one of its observations (see
-         *     Renders.setup_observed), and keep its arrays as /views/observed does.
+         * @description Evaluate a setup of a project of the given options (or of its file)
+         *     at the starts of its parameters, as a fit evaluates it, through one of
+         *     its observations (see Renders.setup_observed): keep its arrays as
+         *     /views/observed does, and return them with its merits.
          */
         post: operations["view_setup_observed_api_v1_views_setup_observed_post"];
         delete?: never;
@@ -1460,6 +1642,47 @@ export interface components {
             };
         };
         /**
+         * DatasetPictureInfo
+         * @description A dataset drawn small (see DatasetPicture): the name of its map drawn,
+         *     what it is ('light' or 'velocity', centred on its median), its width
+         *     and height (pixels), and its values row by row (numpy order; null
+         *     where it has none).
+         */
+        DatasetPictureInfo: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "light" | "velocity";
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Values */
+            values: (number | null)[];
+        };
+        /**
+         * DatasetPictureRequest
+         * @description A dataset of a project to draw small (see Datasets.picture): the
+         *     project, the dataset (a piece of the project by name, or its options)
+         *     and the most pixels across.
+         */
+        DatasetPictureRequest: {
+            /** Project */
+            project: string;
+            /** Dataset */
+            dataset: string | {
+                [key: string]: unknown;
+            };
+            /**
+             * Size
+             * @default 64
+             */
+            size: number;
+        };
+        /**
          * DatasetRequest
          * @description A dataset to check: the project of its piece, and its options (its
          *     files relative to the project).
@@ -1491,8 +1714,9 @@ export interface components {
          * FieldInfo
          * @description The field of an observation on the sky (see Field): its centre (x, y;
          *     arcsec, as the model measures positions, from its reference pixel,
-         *     which can be off the image), its width and height (arcsec), and the
-         *     rotation of its pixels (degrees).
+         *     which can be off the image), its width and height (arcsec), the
+         *     rotation of its pixels (degrees), and its pixels: how many across and
+         *     up, and their size (arcsec).
          */
         FieldInfo: {
             /** Centre */
@@ -1507,6 +1731,16 @@ export interface components {
             ];
             /** Rota */
             rota: number;
+            /** Pixels */
+            pixels: [
+                number,
+                number
+            ];
+            /** Step */
+            step: [
+                number,
+                number
+            ];
         };
         /**
          * FileEntry
@@ -1517,6 +1751,72 @@ export interface components {
             name: string;
             /** Size */
             size: number;
+        };
+        /**
+         * FittedRunInfo
+         * @description A run of a fit that fitted a dataset (see Comparisons.fitted): its
+         *     folder (relative to the workspace), its setup and number, the index of
+         *     its observation paired with the dataset, how many datasets it fitted,
+         *     its status, and when it was made.
+         */
+        FittedRunInfo: {
+            /** Run */
+            run: string;
+            /** Setup */
+            setup: string;
+            /** Number */
+            number: number;
+            /** Observation */
+            observation: number;
+            /** Ndatasets */
+            ndatasets: number;
+            /** Status */
+            status: string;
+            /** Created */
+            created: string;
+        };
+        /**
+         * FitterKindInfo
+         * @description A kind of fitter of the library (see the service's FitterKind): its
+         *     type, what it is (its family, and its title), what it gives besides its solutions
+         *     and their uncertainty, what it needs of the objective, whether it
+         *     evaluates points in batches, the fewest free elements it fits, and
+         *     the properties of the free elements it reads (null: those of the
+         *     fitter it runs).
+         */
+        FitterKindInfo: {
+            /** Type */
+            type: string;
+            /**
+             * Family
+             * @enum {string}
+             */
+            family: "least_squares" | "optimizer" | "mcmc" | "nested" | "grid" | "multistart";
+            /** Family Title */
+            family_title: string;
+            /** Gives */
+            gives: ("posterior" | "evidence")[];
+            /** Needs */
+            needs: "residuals"[];
+            /** Batches */
+            batches: boolean;
+            /** Min Free */
+            min_free: number;
+            /** Properties */
+            properties: string[] | null;
+        };
+        /**
+         * FitterRequest
+         * @description A fitter to describe: the project of its piece and its options (its
+         *     files relative to the project).
+         */
+        FitterRequest: {
+            /** Project */
+            project: string;
+            /** Fitter */
+            fitter: {
+                [key: string]: unknown;
+            };
         };
         /**
          * FolderInfo
@@ -1921,6 +2221,30 @@ export interface components {
             hidden: number[];
         };
         /**
+         * MeritsInfo
+         * @description The merits of a setup evaluated (see Merits): the reduced chi-square
+         *     of the data of its observations with data, as a fit counts it (null
+         *     where not defined), and those of each of its observations, in their
+         *     order.
+         */
+        MeritsInfo: {
+            /** Reduced Chi2 */
+            reduced_chi2: number | null;
+            /** Observations */
+            observations: components["schemas"]["ObservationMeritsInfo"][];
+        };
+        /**
+         * ObservationMeritsInfo
+         * @description The merits of an observation of a setup evaluated: its label, and the
+         *     reduced chi-square of its data (null without data).
+         */
+        ObservationMeritsInfo: {
+            /** Label */
+            label: string;
+            /** Reduced Chi2 */
+            reduced_chi2: number | null;
+        };
+        /**
          * ObservationRequest
          * @description An observation to describe, alone (without data): the project of its
          *     piece, and its options (the pieces it names, of the project; its files
@@ -1936,13 +2260,15 @@ export interface components {
         };
         /**
          * ObservedArrayInfo
-         * @description An array of a galaxy observed: its kind ('model', 'data' or 'error'),
-         *     its item (e.g. 'spectra', 'brightness', 'moment1'), the path the views of
-         *     cubes take it at (its array 0; a map, a cube of one channel; kept for a
-         *     while, see Views.put), its shape in the order of the model (nx, ny,
-         *     nchannels: 1 for a map), the unit of its values ('' if unknown), and
-         *     its pixels on the sky: their size (x, y; arcsec) and the pixel (x, y;
-         *     0-based) that the model measures positions from.
+         * @description An array of a galaxy observed: its kind ('model', 'data' or 'error',
+         *     and of a setup 'residual' and 'wresidual': the data minus the model,
+         *     and over the noise the fit counts), its item (e.g. 'spectra',
+         *     'brightness', 'moment1'), the path the views of cubes take it at (its
+         *     array 0; a map, a cube of one channel; kept for a while, see
+         *     Views.put; of a model, see /views/fits), its shape in the order of the
+         *     model (nx, ny, nchannels: 1 for a map), the unit of its values
+         *     ('' if unknown), and its pixels on the sky: their size (x, y; arcsec)
+         *     and the pixel (x, y; 0-based) that the model measures positions from.
          */
         ObservedArrayInfo: {
             /** Kind */
@@ -1965,8 +2291,11 @@ export interface components {
          * @description A galaxy as an observation of its project sees it: the type of the
          *     observation (e.g. 'pixel_spectra'), its arrays (the model of each item,
          *     and the data and errors of the data, if it has them), the warnings of
-         *     the library as it set them up, and where the galaxy is for it (null of
-         *     a setup, of many galaxies).
+         *     the library as it set them up, where the galaxy is for it (of a
+         *     setup, its first galaxy the observation sees; null without one), and
+         *     of a setup, the rotation of that galaxy along its major axis (null if
+         *     it has none) and its merits (null without data); and the velocities of
+         *     its channels (km/s; null without a spectral axis).
          */
         ObservedInfo: {
             /** Type */
@@ -1976,6 +2305,10 @@ export interface components {
             /** Notes */
             notes: string[];
             placement?: components["schemas"]["PlacementInfo"] | null;
+            rotation?: components["schemas"]["RotationInfo"] | null;
+            merits?: components["schemas"]["MeritsInfo"] | null;
+            /** Velocities */
+            velocities?: number[] | null;
         };
         /**
          * ObservedRequest
@@ -2148,9 +2481,9 @@ export interface components {
         /**
          * PlacementInfo
          * @description Where a galaxy is for an observation (see Placement): its centre (x,
-         *     y; arcsec), its systemic velocity on the channels (km/s), and whether
-         *     they are in the field and in the channels of the observation (null
-         *     for what it or the galaxy has not).
+         *     y; arcsec), its position angle (degrees), its systemic velocity on
+         *     the channels (km/s), and whether they are in the field and in the
+         *     channels of the observation (null for what it or the galaxy has not).
          */
         PlacementInfo: {
             /** Centre */
@@ -2158,6 +2491,8 @@ export interface components {
                 number,
                 number
             ] | null;
+            /** Posa */
+            posa: number | null;
             /** Velocity */
             velocity: number | null;
             /** In Field */
@@ -2217,6 +2552,28 @@ export interface components {
             path: (string | number)[];
             /** Message */
             message: string;
+        };
+        /**
+         * ProfilesView
+         * @description The global profiles of the data of an observation and its model (see
+         *     Profiles): the sum of each in each channel over the npixels pixels of
+         *     the footprint of the signal of the data (none where it has none), and
+         *     the error of that of the data (none without errors); and the
+         *     coordinates of the channels and their unit (as SpectrumView).
+         */
+        ProfilesView: {
+            /** Data */
+            data: (number | null)[];
+            /** Model */
+            model: (number | null)[];
+            /** Error */
+            error: (number | null)[] | null;
+            /** Npixels */
+            npixels: number;
+            /** Spectral */
+            spectral: number[] | null;
+            /** Unit */
+            unit: string | null;
         };
         /**
          * ProjectInfo
@@ -2307,6 +2664,61 @@ export interface components {
             elapsed: number;
         };
         /**
+         * RotationInfo
+         * @description The rotation of a galaxy along its major axis, as an observation sees
+         *     it (see Rotation): at positions along the axis (arcsec from its
+         *     centre, positive towards its position angle), its systemic velocity
+         *     and its rotation on the line of sight, where its lines land on the
+         *     channels (km/s).
+         */
+        RotationInfo: {
+            /** Positions */
+            positions: number[];
+            /** Velocities */
+            velocities: number[];
+        };
+        /**
+         * RunCurvesInfo
+         * @description The curves of the first galaxy of a run at its best fit, and their
+         *     bands of its posterior (see RunCurves): 'radius' (arcsec) and each
+         *     curve, by name (none where not defined); the 16th and the 84th
+         *     percentiles of each at its radii, of nsamples samples (none without a
+         *     posterior); and the problems of the curves that failed.
+         */
+        RunCurvesInfo: {
+            /** Curves */
+            curves: {
+                [key: string]: (number | null)[];
+            };
+            /** Low */
+            low: {
+                [key: string]: (number | null)[];
+            };
+            /** High */
+            high: {
+                [key: string]: (number | null)[];
+            };
+            /** Nsamples */
+            nsamples: number;
+            /** Problems */
+            problems: string[];
+        };
+        /**
+         * RunCurvesRequest
+         * @description A run whose curves to give (see Renders.run_curves): its folder,
+         *     relative to the workspace, and the most samples of its posterior of
+         *     their bands.
+         */
+        RunCurvesRequest: {
+            /** Run */
+            run: string;
+            /**
+             * Samples
+             * @default 100
+             */
+            samples: number;
+        };
+        /**
          * RunInfo
          * @description A run: its manifest (see gbkfit.outputs).
          */
@@ -2386,14 +2798,37 @@ export interface components {
             config: string;
         };
         /**
+         * SetupChange
+         * @description Whether the recipe of a setup changed since a run of it (see
+         *     Setups.changed): None if either cannot be read.
+         */
+        SetupChange: {
+            /** Changed */
+            changed: boolean | null;
+        };
+        /**
+         * SetupChangeRequest
+         * @description A setup of a project (its path, relative to the workspace) and a run
+         *     of it (its folder, relative to the workspace), to compare their
+         *     recipes (see Setups.changed).
+         */
+        SetupChangeRequest: {
+            /** Path */
+            path: string;
+            /** Run */
+            run: string;
+        };
+        /**
          * SetupInfo
          * @description A setup as the library describes it (see Setups.describe): its
-         *     parameters ({name, title, desc, size, default, unit, item, properties,
-         *     source}, in the order of the library; item the name of the item they
-         *     are of, '' for one galaxy without a name; properties those its layers
-         *     give them, by key; source the file of the layer that gives them,
-         *     relative to the project), and its problems ({severity, path,
-         *     message}; paths in the setup).
+         *     parameters ({name, title, desc, size, default, unit, range, period,
+         *     item, owner, properties, source}, in the order of the library; item
+         *     the name of the item they are of, '' for one galaxy without a name;
+         *     owner the option of the setup that makes them, as a path; properties
+         *     those its layers give them, by key; source the file of the layer that
+         *     gives them, relative to the project), its problems ({severity, path,
+         *     message}; paths in the setup), and the sampling of each of its
+         *     observations as a fit makes it (the data win), in their order.
          */
         SetupInfo: {
             /** Parameters */
@@ -2404,20 +2839,26 @@ export interface components {
             problems: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Observations
+             * @default []
+             */
+            observations: components["schemas"]["SamplingInfo"][];
         };
         /**
          * SetupObservedRequest
          * @description A setup to observe at the starts of its parameters (see
-         *     Renders.setup_observed): as SetupRequest, with the index of its
-         *     observation that sees it.
+         *     Renders.setup_observed): as SetupRequest (without its options, as its
+         *     file has it: e.g. the best fit of a run, its fit/best.yaml), with the
+         *     index of its observation that sees it.
          */
         SetupObservedRequest: {
             /** Path */
             path: string;
             /** Setup */
-            setup: {
+            setup?: {
                 [key: string]: unknown;
-            };
+            } | null;
             /**
              * Observation
              * @default 0
@@ -2920,6 +3361,72 @@ export interface operations {
             };
         };
     };
+    fitted_runs_api_v1_fitted__project__get: {
+        parameters: {
+            query: {
+                dataset: string;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FittedRunInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dataset_picture_api_v1_datasets_picture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetPictureRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetPictureInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     header_api_v1_header__path__get: {
         parameters: {
             query?: {
@@ -3075,6 +3582,7 @@ export interface operations {
                 hdu: number;
                 snr?: number;
                 method?: "moments" | "gauss_hermite";
+                mask?: string | null;
                 rest?: string | null;
                 velocity?: ("radio" | "optical") | null;
                 spectral_type?: ("WAVE" | "AWAV" | "WAVE-LOG" | "AWAV-LOG" | "FREQ" | "VRAD" | "VOPT") | null;
@@ -3096,6 +3604,73 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_profiles_api_v1_views_profiles_get: {
+        parameters: {
+            query: {
+                data: string;
+                model: string;
+                error?: string | null;
+                snr?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfilesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_fits_api_v1_views_fits__path__get: {
+        parameters: {
+            query?: {
+                kind?: string;
+            };
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/fits": unknown;
                 };
             };
             /** @description Validation Error */
@@ -3415,6 +3990,59 @@ export interface operations {
             };
         };
     };
+    fitter_kinds_api_v1_fitters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FitterKindInfo"][];
+                };
+            };
+        };
+    };
+    fitter_problems_api_v1_fitters_describe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FitterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     view_lens_api_v1_views_lens_post: {
         parameters: {
             query?: never;
@@ -3613,6 +4241,39 @@ export interface operations {
             };
         };
     };
+    view_run_curves_api_v1_views_run_curves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunCurvesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCurvesInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     setup_description_api_v1_setups_describe_post: {
         parameters: {
             query?: never;
@@ -3633,6 +4294,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setup_changed_api_v1_setups_changed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupChange"];
                 };
             };
             /** @description Validation Error */

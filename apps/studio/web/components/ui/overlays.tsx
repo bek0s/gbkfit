@@ -61,6 +61,7 @@ export function DropMenu({
   width,
   returnFocus = true,
   filters = false,
+  search = false,
 }: {
   target: ReactElement;
   entries: MenuEntry[];
@@ -76,9 +77,12 @@ export function DropMenu({
   // Whether a menu that finds has a chip of each of its sections, which
   // shows that section alone (and one of all)
   filters?: boolean;
+  // Whether it finds whatever its length (e.g. a choice of the kind of
+  // another: as the menu that adds a component); else from SEARCHED entries
+  search?: boolean;
 }) {
   const position = at === 'side' ? 'left-start' : at === 'end' ? 'bottom-end' : 'bottom-start';
-  if (entries.filter((entry) => !('section' in entry)).length > SEARCHED) {
+  if (search || entries.filter((entry) => !('section' in entry)).length > SEARCHED) {
     // (a menu that finds has no submenus: their entries are under their
     // label, as a section)
     const flat = entries.flatMap((entry) => ('entries' in entry ? [{ section: entry.label }, ...entry.entries] : [entry]));

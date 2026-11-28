@@ -45,12 +45,12 @@ export const SECTIONS: Section[] = [
   },
   { key: 'galaxies', title: 'Galaxies', tool: false, groups: [{ folder: 'galaxies', title: 'Galaxies', kind: 'Galaxy' }], overview: { title: 'Galaxies', listsAll: true } },
   { key: 'lenses', title: 'Lenses', tool: false, groups: [{ folder: 'lenses', title: 'Lenses', kind: 'Lens' }], overview: { title: 'Lenses', listsAll: true } },
-  { key: 'compare', title: 'Compare', tool: true, groups: [{ folder: 'comparisons', title: 'Comparisons', kind: 'Comparison' }] },
+  { key: 'compare', title: 'Compare', tool: true, groups: [{ folder: 'comparisons', title: 'Comparisons', kind: 'Comparison' }], overview: { title: 'Compare', listsAll: true } },
   {
     key: 'fit',
     title: 'Fit',
     tool: true,
-    overview: { title: 'Fits', listsAll: false },
+    overview: { title: 'Fits', listsAll: true },
     groups: [
       { folder: 'setups', title: 'Fits', kind: 'Fit' },
       { folder: 'fitters', title: 'Fitters', kind: 'Fitter' },

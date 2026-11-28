@@ -1,442 +1,240 @@
-// The screen of a comparison: galaxies of the project seen by observations
-// of it, side by side, in a grid (a comparison of the Studio, which the
-// library does not know: comparisons/<name>, its galaxies, its
-// observations, the datasets they are paired with, by position, as a setup
-// pairs them, and how it shows them; saved as it changes). Each cell is a
-// galaxy as an observation sees it (see the server's /views/observed), at
-// the values of its parameters as saved (its params block of the same
-// name): one map, the same in every cell (its intensity, velocity or
-// dispersion; the moments of a cube measured as from data), or what is
-// left of the data by it (the residual: data less model). The data of each
-// observation paired with them are a row (or a column) of their own. The
-// maps of one observation share their colours, so that they read alike
-// (or each has its own, as chosen, e.g. of models far fainter than the
-// data): those of its data, if it has them, or else those that hold all
-// its models; the residuals, colours about zero that hold them all.
-import { useQuery } from '@tanstack/react-query';
-import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { api, data } from '../../api/client';
-import { keys, useGalaxyParameters, useObserved, usePiece, useProject, useUpdateBlock } from '../../api/queries';
-import { Choice } from '../../components/ui/inputs';
+// The screen of a comparison (comparisons/<name>, see comparison.ts): the
+// results of fits of one dataset side by side. Its sheet: the dataset
+// (what every result is compared with: a picture of it, what it is and its
+// grid; another one starts the comparison anew, its results being of the
+// one before), and the results, each the best fit of a run that fitted
+// the dataset, in a colour of its own (that of its rows on the board and
+// of its curves): its fit and number, its fitter and when it ran, its χ²
+// reduced and how far its BIC is behind the best (of the runs that fitted
+// that dataset alone: a joint fit's BIC is of more data, and is not
+// compared), what hides it from the picture, and its menu (its fit, or
+// out of the comparison); what adds one, from the runs that fitted the
+// dataset, by fit (those still running, or that failed, not yet). Its
+// picture: the results against the dataset (see ComparePicture). Its edits
+// are written to its file when saved (also Ctrl+S).
+import { useState } from 'react';
+import { useFittedRuns, useSchema } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
-import { MapPanel, robustRange } from '../../components/MapPanel';
-import { SHOWN, useObservedMap, type Colours, type Shown } from '../../components/observedMaps';
-import { frameOf } from '../../components/sky';
-import { Dock, DockSection } from '../../components/ui/dock';
-import { Segments } from '../../components/ui/inputs';
+import { significant, when } from '../../components/format';
+import type { Defs } from '../../components/SchemaForm';
+import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
+import { PieceHead } from '../../components/ui/pieces';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
-import { isObject } from '../galaxy/options';
-import { forRender, type Param, type Properties } from '../galaxy/params';
+import { useEditedBlock } from '../editing';
+import { DatasetKind, DatasetPicture } from '../fit/pictures';
+import { useResultGlances, type FitResultGlance } from '../fit/Runs';
+import { titleOf } from '../../components/SchemaForm';
+import { ComparePicture, type CompareResult } from './ComparePicture';
+import { comparisonOf, resultColour, runTitle, withComparison, type Comparison } from './comparison';
 
-// The sizes of the cells (their height, px)
-const SIZES = { s: 260, m: 340, l: 460 } as const;
-type Size = keyof typeof SIZES;
-
-// A comparison, as its file holds it
-interface Comparison {
-  galaxies: string[];
-  observations: string[];
-  // (the dataset of the project each observation is paired with, at its
-  // place; null: none)
-  datasets: (string | null)[];
-  // (the rows: the galaxies, an observation a column; or the observations)
-  rows: 'galaxies' | 'observations';
-  show: Shown;
-  residuals: boolean;
-  // (the colours of the maps of an observation: shared, or each its own)
-  colours: 'shared' | 'own';
-  size: Size;
-}
-
-function comparisonOf(content: unknown): Comparison {
-  const options = isObject(content) ? content : {};
-  const names = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
-  const observations = names(options.observations);
-  const datasets = Array.isArray(options.datasets) ? options.datasets : [];
-  return {
-    galaxies: names(options.galaxies),
-    observations,
-    datasets: observations.map((_, i) => (typeof datasets[i] === 'string' ? (datasets[i] as string) : null)),
-    rows: options.rows === 'observations' ? 'observations' : 'galaxies',
-    show: SHOWN.some((s) => s.value === options.show) ? (options.show as Shown) : 'intensity',
-    residuals: options.residuals === true,
-    colours: options.colours === 'own' ? 'own' : 'shared',
-    size: typeof options.size === 'string' && options.size in SIZES ? (options.size as Size) : 'm',
-  };
-}
+// A run that fitted the dataset, as the server says it (see /fitted)
+type FittedRun = NonNullable<ReturnType<typeof useFittedRuns>['data']>[number];
 
 export function CompareScreen({ name }: { name: string }) {
   const { project } = useStudio();
   const root = project ?? '.';
+  const edited = useEditedBlock(root, 'comparisons', name);
   const head = useBlockHead(root, 'comparisons', name);
-  const path = joinPath(root, `comparisons/${name}.yaml`);
-  const piece = usePiece(path);
-  const update = useUpdateBlock();
-  const pieces = useProject(project).data?.pieces;
-  // (as it changes, it is shown at once and saved)
-  const [comparison, setComparison] = useState<Comparison | null>(null);
-  useEffect(() => {
-    if (piece.data !== undefined && comparison === null) setComparison(comparisonOf(piece.data));
-  }, [piece.data, comparison]);
-  const change = (next: Partial<Comparison>) => {
-    if (comparison === null) return;
-    const changed = { ...comparison, ...next };
-    setComparison(changed);
-    // (no datasets: none paired)
-    const { datasets, ...rest } = changed;
-    update.mutate({ path, content: datasets.some((dataset) => dataset !== null) ? changed : rest });
-  };
+  const defs = useSchema().data?.$defs as Defs | undefined;
+  const comparison = comparisonOf(edited.options);
+  const fitted = useFittedRuns(root, comparison.dataset).data ?? [];
+  // (the results hidden from the picture, by run: of the screen, not saved)
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const change = (next: Comparison) => edited.set(withComparison(edited.options ?? {}, next));
+  // (each result: its run that fitted the dataset, if the project still
+  // has it)
+  const results = comparison.runs.map((run, i) => ({ run, colour: resultColour(i), fitted: fitted.find((f) => f.run === joinPath(root, run)) ?? null }));
+  const glances = useResultGlances(results.map((r) => r.fitted?.run ?? ''));
+  const shown: CompareResult[] = results.flatMap((r) => (r.fitted ? [{ run: r.fitted.run, title: runTitle(r.fitted.setup, r.fitted.number), colour: r.colour, observation: r.fitted.observation, hidden: hidden.has(r.run) }] : []));
   if (project === null) return null;
-  const count = comparison ? `${comparison.galaxies.length} × ${comparison.observations.length}` : '';
   return (
-    <section className="screen cmp-screen">
-      <ScreenHead eyebrow={`Comparison${count && ` · ${count}`}`} title={head.title}>
-        <SaveControls auto saving={{ dirty: false, saving: update.isPending, saveError: update.error, save: () => undefined, revert: () => undefined }} />
+    <section className="screen cp-screen">
+      <ScreenHead up="compare" tags={[comparison.dataset ?? 'no dataset', `${comparison.runs.length} ${comparison.runs.length === 1 ? 'result' : 'results'}`]} title={head.title}>
+        <SaveControls saving={edited} />
         {head.menu}
       </ScreenHead>
-      {piece.error && <p className="error screen-error">{piece.error.message}</p>}
-      {comparison === null ? (
+      {edited.error && <p className="error screen-error">{edited.error.message}</p>}
+      {!edited.options ? (
         <p className="note screen-error">Reading the comparison…</p>
       ) : (
         <SheetLayout
-          className="ob-body"
-          width={360}
+          className="cp-body"
+          width={400}
           sheet={
-            <Dock label="The comparison">
-              <DockSection id="cmp-what" title="Compare">
-                <div className="ob-form">
-                  <Row label="Galaxies">
-                    <Toggles all={pieces?.galaxies ?? []} chosen={comparison.galaxies} what="galaxy" onChange={(galaxies) => change({ galaxies })} />
-                  </Row>
-                  <Row label="Observations">
-                    <Toggles
-                      all={pieces?.observations ?? []}
-                      chosen={comparison.observations}
-                      what="observation"
-                      // (the data of each kept at its place; one added, none)
-                      onChange={(observations) => change({ observations, datasets: observations.map((o) => comparison.datasets[comparison.observations.indexOf(o)] ?? null) })}
-                    />
-                  </Row>
-                  {comparison.observations.map((o, i) => (
-                    <Row key={o} label={`Data of ${o}`}>
-                      <Choice
-                        label={`The data ${o} is paired with`}
-                        value={comparison.datasets[i] ?? ''}
-                        onChange={(dataset) => change({ datasets: comparison.datasets.map((each, j) => (j === i ? dataset || null : each)) })}
-                        items={[
-                          { value: '', label: 'None: models alone' },
-                          // (one it names that the project has not, as it is)
-                          ...[...new Set([...(comparison.datasets[i] ? [comparison.datasets[i]] : []), ...(pieces?.datasets ?? [])])].map((name) => ({ value: name, label: name })),
-                        ]}
-                      />
-                    </Row>
-                  ))}
-                  <p className="ob-text">Each galaxy at the values of its parameters as saved, seen through each observation: paired with data, on their grid.</p>
-                </div>
-              </DockSection>
-              <DockSection id="cmp-show" title="Show">
-                <div className="ob-form">
-                  <Row label="Map">
-                    <Segments items={SHOWN.map(({ value, label }) => ({ value, label }))} value={comparison.show} onChange={(show) => change({ show })} label="The map each cell shows" />
-                  </Row>
-                  <Row label="Of">
-                    <Segments
-                      items={[
-                        { value: 'model', label: 'Model' },
-                        { value: 'residual', label: 'Residual', title: 'The data less the model, of the observations paired with data' },
-                      ]}
-                      value={comparison.residuals ? 'residual' : 'model'}
-                      onChange={(of) => change({ residuals: of === 'residual' })}
-                      label="What each cell of a galaxy shows"
-                    />
-                  </Row>
-                  <Row label="Colours">
-                    <Segments
-                      items={[
-                        { value: 'shared', label: 'Shared', title: 'The maps of an observation in the same colours: those of its data, or of all its models' },
-                        { value: 'own', label: 'Each its own', title: 'Each map in the colours of its own values' },
-                      ]}
-                      value={comparison.colours}
-                      onChange={(colours) => change({ colours })}
-                      label="The colours of the maps of an observation"
-                    />
-                  </Row>
-                  <Row label="Rows">
-                    <Segments
-                      items={[
-                        { value: 'galaxies', label: 'Galaxies' },
-                        { value: 'observations', label: 'Observations' },
-                      ]}
-                      value={comparison.rows}
-                      onChange={(rows) => change({ rows })}
-                      label="What the rows of the grid are"
-                    />
-                  </Row>
-                  <Row label="Size">
-                    <Segments
-                      items={[
-                        { value: 's', label: 'S' },
-                        { value: 'm', label: 'M' },
-                        { value: 'l', label: 'L' },
-                      ]}
-                      value={comparison.size}
-                      onChange={(size) => change({ size })}
-                      label="The size of the cells"
-                    />
-                  </Row>
-                </div>
-              </DockSection>
-            </Dock>
+            <aside className="lp-sheet ob-sheet cp-sheet" aria-label="The comparison">
+              <DatasetGroup project={project} comparison={comparison} datasets={edited.blocks.datasets ?? []} defs={defs} onChange={change} />
+              <ResultsGroup
+                comparison={comparison}
+                results={results}
+                glances={glances}
+                fitted={fitted}
+                hidden={hidden}
+                defs={defs}
+                onHide={(run) => setHidden((h) => (h.has(run) ? new Set([...h].filter((r) => r !== run)) : new Set([...h, run])))}
+                onChange={change}
+              />
+            </aside>
           }
-          picture={<Grid project={project} comparison={comparison} />}
+          picture={comparison.dataset && shown.length ? <ComparePicture project={project} dataset={comparison.dataset} results={shown} /> : <p className="cp-empty">{comparison.dataset ? 'Add a result: the best fit of a run that fitted the dataset.' : 'Choose the dataset the results are compared with.'}</p>}
         />
       )}
     </section>
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+// The dataset of the comparison: a picture of it, what it is and its menu
+// (it opens; another one starts the comparison anew); none yet, a choice
+function DatasetGroup({ project, comparison, datasets, defs, onChange }: { project: string; comparison: Comparison; datasets: string[]; defs: Defs | undefined; onChange: (next: Comparison) => void }) {
+  const { go } = useStudio();
+  const dataset = comparison.dataset;
+  const choose = (name: string) => onChange({ dataset: name, runs: [] });
+  const entries: MenuEntry[] = datasets.length ? datasets.map((n) => ({ label: n, current: n === dataset, onClick: () => n !== dataset && choose(n) })) : [{ label: 'The project has no dataset yet', onClick: () => {}, disabled: true }];
   return (
-    <div className="ob-row cmp-row">
-      <span className="ob-label">{label}</span>
-      <div>{children}</div>
+    <div className="fx-group" data-kind="dataset">
+      <section className="sh-block">
+        <h3 className="fx-group-head">
+          <i className="fx-mark" data-kind="dataset" aria-hidden="true" />
+          Dataset <span className="sh-say">what every result is compared with</span>
+        </h3>
+        {dataset ? (
+          <div className="fx-pictured">
+            <DatasetPicture project={project} dataset={dataset} label={dataset} />
+            <div className="sh-piece fx-piece">
+              <PieceHead
+                kind="dataset"
+                name={dataset}
+                type={<DatasetKind project={project} dataset={dataset} defs={defs} />}
+                summary="the results below fitted it"
+                open={false}
+                foldable={false}
+                selected={false}
+                onFold={() => {}}
+                onSelect={() => go({ kind: 'block', folder: 'datasets', name: dataset })}
+                menu={[{ label: `Open ${dataset}`, onClick: () => go({ kind: 'block', folder: 'datasets', name: dataset }) }, { label: 'Another dataset (its results go)', entries }]}
+                menuTitle={`The dataset ${dataset}`}
+              />
+            </div>
+          </div>
+        ) : (
+          <DropMenu label="The dataset" search={datasets.length > 8} entries={entries} target={<button type="button" className="ob-add">+ Choose the dataset</button>} />
+        )}
+      </section>
     </div>
   );
 }
 
-// The blocks of a folder, each a chip that is on as it is in the
-// comparison (in its order: one turned on goes last); those it names
-// that the project has not, missing, to take out
-function Toggles({ all, chosen, what, onChange }: { all: string[]; chosen: string[]; what: string; onChange: (names: string[]) => void }) {
-  const missing = chosen.filter((name) => !all.includes(name));
-  if (all.length === 0 && missing.length === 0) return <span className="ob-text">The project has no {what} yet.</span>;
-  return (
-    <span className="cmp-toggles">
-      {all.map((name) => {
-        const on = chosen.includes(name);
-        return (
-          <button key={name} className="cmp-toggle" aria-pressed={on} title={on ? `Take ${name} out` : `Compare ${name}`} onClick={() => onChange(on ? chosen.filter((n) => n !== name) : [...chosen, name])}>
-            {name}
-          </button>
-        );
-      })}
-      {missing.map((name) => (
-        <button key={name} className="cmp-toggle cmp-missing" title={`The project has no ${what} ${name}: take it out`} onClick={() => onChange(chosen.filter((n) => n !== name))}>
-          {name} ×
-        </button>
-      ))}
-    </span>
-  );
-}
-
-// The ranges of the colours of the maps of the grid, as each cell reports
-// its own (by `${observation}|${galaxy}|${layer}`; the galaxy '' of the
-// data): those each observation shares (see the head)
-type Ranges = Record<string, [number, number]>;
-
-function sharedRange(ranges: Ranges, observation: string, galaxies: string[], residuals: boolean): [number, number] | null {
-  if (residuals) {
-    const ends = galaxies.flatMap((g) => ranges[`${observation}|${g}|residual`] ?? []).map(Math.abs);
-    return ends.length ? [-Math.max(...ends), Math.max(...ends)] : null;
-  }
-  const own = ranges[`${observation}||data`];
-  if (own) return own;
-  const all = galaxies.map((g) => ranges[`${observation}|${g}|model`]).filter((r): r is [number, number] => r !== undefined);
-  return all.length ? [Math.min(...all.map((r) => r[0])), Math.max(...all.map((r) => r[1]))] : null;
-}
-
-// The grid: a head of the columns, a row of the data (of the observations
-// that have them), and a row of each galaxy; or, its rows the
-// observations, a column of the data and one of each galaxy
-function Grid({ project, comparison }: { project: string; comparison: Comparison }) {
-  const { galaxies, observations, datasets, rows, show, residuals, colours, size } = comparison;
-  const [ranges, setRanges] = useState<Ranges>({});
-  const report = useCallback((key: string, range: [number, number]) => setRanges((all) => (all[key]?.[0] === range[0] && all[key]?.[1] === range[1] ? all : { ...all, [key]: range })), []);
-  // (the dataset of each observation, by its name)
-  const dataOf = (observation: string) => datasets[observations.indexOf(observation)] ?? null;
-  const withData = observations.filter((o) => dataOf(o) !== null);
-  if (galaxies.length === 0 || observations.length === 0) {
-    return (
-      <div className="cmp-picture cmp-empty">
-        <p>Choose the galaxies and the observations to compare, in the sheet.</p>
-      </div>
-    );
-  }
-  const cell = (galaxy: string, observation: string) => (
-    <Cell
-      key={`${galaxy}|${observation}`}
-      project={project}
-      galaxy={galaxy}
-      observation={observation}
-      dataset={dataOf(observation)}
-      show={show}
-      residual={residuals && withData.includes(observation)}
-      range={colours === 'own' ? null : sharedRange(ranges, observation, galaxies, residuals && withData.includes(observation))}
-      onRange={report}
-    />
-  );
-  const dataCell = (observation: string) =>
-    withData.includes(observation) ? (
-      <Cell key={`|${observation}`} project={project} galaxy={galaxies[0]} observation={observation} dataset={dataOf(observation)} show={show} ofData range={colours === 'own' ? null : sharedRange(ranges, observation, galaxies, false)} onRange={report} />
-    ) : (
-      <div key={`|${observation}`} className="cmp-cell cmp-none">
-        <span>No data</span>
-      </div>
-    );
-  const style = { '--cmp-cell': `${SIZES[size]}px` } as CSSProperties;
-  if (rows === 'galaxies') {
-    return (
-      <div className="cmp-picture" style={style}>
-        <div className="cmp-grid" style={{ gridTemplateColumns: `auto repeat(${observations.length}, minmax(240px, 1fr))` }}>
-          <span />
-          {observations.map((o) => (
-            <Head key={o} name={o} note={residuals && withData.includes(o) ? 'residuals' : undefined} />
-          ))}
-          {withData.length > 0 && (
-            <>
-              <Side name="Data" data />
-              {observations.map(dataCell)}
-            </>
-          )}
-          {galaxies.map((g) => (
-            <Fragment key={g}>
-              <Side name={g} />
-              {observations.map((o) => cell(g, o))}
-            </Fragment>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="cmp-picture" style={style}>
-      <div className="cmp-grid" style={{ gridTemplateColumns: `auto repeat(${galaxies.length + (withData.length > 0 ? 1 : 0)}, minmax(240px, 1fr))` }}>
-        <span />
-        {withData.length > 0 && <Head name="Data" data />}
-        {galaxies.map((g) => (
-          <Head key={g} name={g} />
-        ))}
-        {observations.map((o) => (
-          <Fragment key={o}>
-            <Side name={o} note={residuals && withData.includes(o) ? 'residuals' : undefined} />
-            {withData.length > 0 && dataCell(o)}
-            {galaxies.map((g) => cell(g, o))}
-          </Fragment>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Head({ name, note, data: ofData }: { name: string; note?: string; data?: boolean }) {
-  return (
-    <div className="cmp-head" data-data={ofData || undefined}>
-      <b>{name}</b>
-      {note && <span>{note}</span>}
-    </div>
-  );
-}
-
-function Side({ name, note, data: ofData }: { name: string; note?: string; data?: boolean }) {
-  return (
-    <div className="cmp-side" data-data={ofData || undefined}>
-      <b>{name}</b>
-      {note && <span>{note}</span>}
-    </div>
-  );
-}
-
-// A galaxy as saved: its options, and the properties of its parameters
-// (its params block of the same name, none if it has not one) as a render
-// takes them
-function useSavedGalaxy(project: string, name: string) {
-  const galaxy = usePiece(joinPath(project, `galaxies/${name}.yaml`));
-  const paramsPath = joinPath(project, `params/${name}.yaml`);
-  // (a params block that is not there: none, not asked for again)
-  const params = useQuery({
-    queryKey: keys.piece(paramsPath),
-    retry: false,
-    queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: paramsPath } } })),
-  });
-  const options = isObject(galaxy.data) ? galaxy.data : undefined;
-  const described = useGalaxyParameters(project, options);
-  const saved = isObject(params.data) && isObject(params.data.properties) ? (params.data.properties as Properties) : null;
-  const properties = useMemo(
-    () => (described.data && (saved !== null || params.isError) ? forRender(saved ?? {}, described.data.parameters as unknown as Param[]) : undefined),
-    [described.data, saved, params.isError],
-  );
-  return { options: properties === undefined ? undefined : options, properties: properties ?? {}, error: galaxy.error ?? described.error };
-}
-
-// A cell: a galaxy as an observation sees it, paired with its dataset if
-// any (its model, or the residual of the data), or the data, in the
-// colours the observation shares (until they are known, its own)
-function Cell({
-  project,
-  galaxy,
-  observation,
-  dataset,
-  show,
-  residual = false,
-  ofData = false,
-  range,
-  onRange,
+// The results of the comparison, each in its colour (see the head of the
+// module), and what adds one
+function ResultsGroup({
+  comparison,
+  results,
+  glances,
+  fitted,
+  hidden,
+  defs,
+  onHide,
+  onChange,
 }: {
-  project: string;
-  galaxy: string;
-  observation: string;
-  dataset: string | null;
-  show: Shown;
-  residual?: boolean;
-  ofData?: boolean;
-  range: [number, number] | null;
-  onRange: (key: string, range: [number, number]) => void;
+  comparison: Comparison;
+  results: { run: string; colour: string; fitted: FittedRun | null }[];
+  glances: (FitResultGlance | null)[];
+  fitted: FittedRun[];
+  hidden: Set<string>;
+  defs: Defs | undefined;
+  onHide: (run: string) => void;
+  onChange: (next: Comparison) => void;
 }) {
-  const saved = useSavedGalaxy(project, galaxy);
-  const seen = usePiece(joinPath(project, `observations/${observation}.yaml`));
-  const datasetPiece = usePiece(dataset === null ? null : joinPath(project, `datasets/${dataset}.yaml`));
-  const observed = useObserved(project, saved.options, saved.properties, observation, [seen.data, datasetPiece.data], galaxy, dataset);
-  const model = useObservedMap(observed.data, 'model', show);
-  const measured = useObservedMap(observed.data, 'data', show);
-  const values = useMemo(() => {
-    if (ofData) return measured.values;
-    if (!residual) return model.values;
-    if (!model.values || !measured.values || model.values.length !== measured.values.length) return undefined;
-    return measured.values.map((d, i) => d - model.values![i]);
-  }, [ofData, residual, model.values, measured.values]);
-  const layer = ofData ? 'data' : residual ? 'residual' : 'model';
-  const colours: Colours = residual ? 'zero' : model.colours;
-  const own = useMemo(() => (values ? robustRange(values, colours) : null), [values, colours]);
-  const key = `${observation}|${ofData ? '' : galaxy}|${layer}`;
-  useEffect(() => {
-    if (own) onRange(key, own);
-  }, [key, own, onRange]);
-  const item = (ofData ? measured : model).item;
-  const error = saved.error ?? observed.error ?? model.error ?? measured.error;
-  const note = error ? (
-    <p className="error cmp-error">{ofData ? error.message : `${observation} cannot see ${galaxy}: ${error.message}`}</p>
-  ) : observed.data && !item ? (
-    <p className="note">The Studio does not show this kind of observation ({observed.data.type.replaceAll('_', ' ')}) here yet.</p>
-  ) : (
-    <div className="gx-map-wait" />
-  );
-  const [nx, ny] = item?.shape ?? [1, 1];
+  const { go, project } = useStudio();
+  const root = project ?? '.';
+  // (the BICs that compare: of the runs that fitted the dataset alone)
+  const bics = results.map((r, i) => (r.fitted?.ndatasets === 1 ? (glances[i]?.bic ?? null) : null));
+  const best = Math.min(...bics.filter((b): b is number => b !== null));
+  const relative = (run: FittedRun) => run.run.slice(root.length + 1);
+  const taken = new Set(comparison.runs);
+  // (the runs that can be added, by fit: those done, the others greyed)
+  const bySetup = new Map<string, FittedRun[]>();
+  for (const run of fitted) {
+    if (taken.has(relative(run))) continue;
+    bySetup.set(run.setup, [...(bySetup.get(run.setup) ?? []), run]);
+  }
+  const adds: MenuEntry[] = [...bySetup].flatMap(([setup, runs]) => [
+    { section: setup } as MenuEntry,
+    ...runs.map((run) => ({
+      label: `#${run.number}${run.ndatasets > 1 ? ' · a joint fit' : ''}`,
+      description: run.status === 'complete' ? when(run.created) : run.status,
+      disabled: run.status !== 'complete',
+      onClick: () => onChange({ ...comparison, runs: [...comparison.runs, relative(run)] }),
+    })),
+  ]);
   return (
-    <div className="cmp-cell">
-      <MapPanel
-        values={values ?? null}
-        shape={[ny, nx]}
-        range={range ?? own ?? [0, 1]}
-        diverging={colours !== 'sequential'}
-        unit={(ofData ? measured : model).unit}
-        stretchKey={`${observation}/${show}/${layer === 'residual' ? 'residual' : 'map'}`}
-        frame={item ? frameOf(item.step, item.rpix) : null}
-        label={ofData ? `The data of ${observation}` : `${galaxy} seen by ${observation}${residual ? ': the residual' : ''}`}
-        note={note}
-      />
+    <div className="fx-group cp-results">
+      <section className="sh-block">
+        <h3 className="fx-group-head">
+          Results <span className="sh-say">the best fits of runs{results.length ? ` · ${results.length}` : ''}</span>
+        </h3>
+        {results.length > 0 && (
+          <div className="cp-list">
+            {results.map((result, i) => {
+              const run = result.fitted;
+              const glance = glances[i];
+              const bic = bics[i];
+              const off = hidden.has(result.run);
+              return (
+                <div key={result.run} className="cp-result" data-hidden={off || undefined}>
+                  <i className="cp-dot" style={{ background: result.colour }} aria-hidden="true" />
+                  <div className="cp-what">
+                    <b>{run ? runTitle(run.setup, run.number) : result.run}</b>
+                    <small>
+                      {run === null
+                        ? 'the project has no such run of this dataset'
+                        : [glance?.fitter ? titleOf(defs, 'fitter', glance.fitter) : null, when(run.created), run.ndatasets > 1 ? 'a joint fit: its BIC is of more data' : null].filter(Boolean).join(' · ')}
+                    </small>
+                  </div>
+                  <span className="cp-merit">
+                    {glance?.chi2 != null ? significant(glance.chi2, 4) : '—'}
+                    <small>{bic === null ? (run && run.ndatasets > 1 ? 'χ²ᵣ, of all its data' : 'χ²ᵣ') : bic === best ? 'χ²ᵣ · best' : `ΔBIC +${Math.round(bic - best).toLocaleString('en-GB').replace(/,/g, ' ')}`}</small>
+                  </span>
+                  <button type="button" className="cp-eye" aria-pressed={!off} title={off ? 'Show it in the picture' : 'Hide it from the picture'} onClick={() => onHide(result.run)}>
+                    {off ? '◌' : '◉'}
+                  </button>
+                  <DropMenu
+                    label={`The result ${run ? runTitle(run.setup, run.number) : result.run}`}
+                    at="end"
+                    entries={[
+                      ...(run ? [{ label: `Open the fit ${run.setup}`, onClick: () => go({ kind: 'block', folder: 'setups', name: run.setup }) }] : []),
+                      { label: 'Take it out of the comparison', onClick: () => onChange({ ...comparison, runs: comparison.runs.filter((r) => r !== result.run) }) },
+                    ]}
+                    target={
+                      <button type="button" className="sh-icon" aria-label="Its menu" title="Its menu">
+                        <svg viewBox="0 0 16 16">
+                          <circle cx="3.5" cy="8" r=".9" />
+                          <circle cx="8" cy="8" r=".9" />
+                          <circle cx="12.5" cy="8" r=".9" />
+                        </svg>
+                      </button>
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {comparison.dataset && (
+          <DropMenu
+            label="Add a result"
+            search={fitted.length > 8}
+            entries={adds.length ? adds : [{ label: fitted.length ? 'Every run of this dataset is in it' : 'No run has fitted this dataset yet', onClick: () => {}, disabled: true }]}
+            target={
+              <button type="button" className="ob-add" title="The best fit of a run that fitted the dataset">
+                + Add a result
+              </button>
+            }
+          />
+        )}
+      </section>
     </div>
   );
 }

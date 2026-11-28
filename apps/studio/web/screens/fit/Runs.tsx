@@ -5,10 +5,12 @@
 // what it is (its state, when it started and ran), what stops it while it
 // runs, its log (followed while it runs), and its recipe as it ran.
 import { useMemo, useState } from 'react';
-import { useFileText, useJobs, useProject, useRun, useStopJob } from '../../api/queries';
-import { when } from '../../components/format';
+import { useFileText, useJobProgress, useJobs, useProject, useRun, useRunProductTexts, useSchema, useStopJob } from '../../api/queries';
+import { duration, significant, when } from '../../components/format';
+import { titleOf, type Defs } from '../../components/SchemaForm';
 import { Button } from '../../components/ui/basics';
 import { Segments } from '../../components/ui/inputs';
+import { CompareRunsMenu } from '../compare/CompareRunsMenu';
 import { LiveView } from './Live';
 import { ResultView } from './Results';
 
@@ -20,6 +22,45 @@ export interface RunEntry {
   title: string;
   run: string | null;
   job: Job | null;
+}
+
+// The result of a fit, as its run keeps it (fit/result.json): of its best
+// solution, its χ² reduced and BIC; whether the fitter says it succeeded,
+// and why not; and its fitter
+export interface FitResultGlance {
+  chi2: number | null;
+  bic: number | null;
+  success: boolean;
+  message: string;
+  // (the type of its fitter)
+  fitter: string | null;
+}
+
+// The result of a run of a fit in a few numbers (see FitResultGlance);
+// none before it has one
+export function useResultGlance(run: string | null): FitResultGlance | null {
+  return useResultGlances(run === null ? [] : [run])[0] ?? null;
+}
+
+// The results of runs of fits in a few numbers, in their order (see
+// FitResultGlance; null for one without a result yet)
+export function useResultGlances(runs: string[]): (FitResultGlance | null)[] {
+  const texts = useRunProductTexts(runs, 'fit_result');
+  return useMemo(
+    () =>
+      texts.map((text) => {
+        try {
+          if (!text) return null;
+          const result = JSON.parse(text) as { solutions: { reduced_chi2: number | null; bic: number | null }[]; success: boolean; message: string; fitter?: { type?: string } };
+          return { chi2: result.solutions[0]?.reduced_chi2 ?? null, bic: result.solutions[0]?.bic ?? null, success: result.success, message: result.message, fitter: result.fitter?.type ?? null };
+        } catch {
+          return null;
+        }
+      }),
+    // (as the texts change: a new list each time)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [JSON.stringify(texts)],
+  );
 }
 
 // The runs of a fit of a project (its setup, by name, and its file
@@ -77,19 +118,30 @@ export function runState(entry: RunEntry, status: string | undefined): { word: s
 export function RunCard({ entry, current, onOpen }: { entry: RunEntry; current: boolean; onOpen: () => void }) {
   const manifest = useRun(entry.run).data;
   const { word, sign, state } = runState(entry, manifest?.status);
+  const result = useResultGlance(entry.run);
+  const defs = useSchema().data?.$defs as Defs | undefined;
+  const progress = useJobProgress(state === 'running' ? (entry.job?.id ?? null) : null).data;
+  const created = manifest?.created ?? entry.job?.created ?? null;
+  // (what it gave, or how far it is, or how it ended)
+  const glance =
+    result && result.chi2 !== null
+      ? `χ²ᵣ ${significant(result.chi2, 3)}${result.fitter ? ` · ${titleOf(defs, 'fitter', result.fitter)}` : ''}`
+      : state === 'running' && progress?.total
+        ? `running · ${Math.floor((100 * (progress.done ?? 0)) / progress.total)}%`
+        : state === 'stopped' && manifest
+          ? `stopped after ${duration((Date.parse(manifest.updated) - Date.parse(manifest.created)) / 1000)}`
+          : word.toLowerCase();
   return (
     <li>
       <button aria-current={current || undefined} onClick={onOpen}>
         <span className="fx-strip-top">
-          <span className="fx-state" data-state={state}>
+          <span className="fx-state" data-state={state} title={word}>
             <span className="fx-state-sign">{sign}</span>
           </span>
           <span className="fx-strip-title">{entry.title}</span>
         </span>
-        <span className="fx-strip-glance">
-          {word}
-          {manifest ? ` · ${when(manifest.created)}` : entry.job ? ` · ${when(entry.job.created)}` : ''}
-        </span>
+        <span className="fx-strip-glance">{glance}</span>
+        <span className="fx-strip-glance">{created ? when(created) : ' '}</span>
       </button>
     </li>
   );
@@ -141,6 +193,7 @@ export function RunPage({ project, entry, onStarts }: { project: string; entry: 
               Stop
             </Button>
           )}
+          {entry.run && state === 'complete' && <CompareRunsMenu project={project} run={entry.run} setup={entry.run.slice(project.length + '/runs/'.length).replace(/\/\d+$/, '')} />}
           {entry.run && <span className="fx-faint fx-small fx-run-folder">{entry.run}</span>}
         </span>
       </div>
@@ -149,7 +202,7 @@ export function RunPage({ project, entry, onStarts }: { project: string; entry: 
         {state === 'queued' ? (
           <p className="ob-text">It waits for a free place on the server; it runs as the runs before it end.</p>
         ) : tab === 'result' ? (
-          running ? <LiveView path={productPath('progress')} version={manifest?.updated ?? ''} /> : entry.run && <ResultView project={project} run={entry.run} products={products as { kind: string; path: string; ids?: Record<string, string> }[]} onStarts={onStarts} />
+          running ? <LiveView path={productPath('progress')} version={manifest?.updated ?? ''} /> : entry.run && <ResultView run={entry.run} products={products as { kind: string; path: string; ids?: Record<string, string> }[]} onStarts={onStarts} />
         ) : shown.error ? (
           <p className="error">{shown.error.message}</p>
         ) : shown.data !== undefined ? (

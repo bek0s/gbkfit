@@ -1,8 +1,8 @@
 // The screen of a fit: a setup of the project (setups/<name>), with its
-// fitter. Its sheet is the recipe, what the next run fits (see Recipe):
-// the galaxies, lenses and observations it puts together, its parameters
-// (each with the layer it comes from; the edits go to the fit's own), and
-// its fitter. Its picture is its runs (see Runs): a strip of them, oldest
+// fitter. Its sheet is what the next run fits (see Recipe), in two tabs:
+// its recipe (the galaxies, lenses and observations it puts together, each
+// observation with its data, and its fitter) and its parameters (each with
+// the layer it comes from; the edits go to the fit's own). Its picture is its runs (see Runs): a strip of them, oldest
 // first, and the next run at its end (see Start: the checks of the
 // recipe, and the model at its starts against the data). The recipe is
 // edited as a draft, described by the library as it settles, and saved
@@ -10,8 +10,9 @@
 // queues a run of it on the server.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { usePiece, useSetupDescription, useSubmitJob, useUpdateBlock } from '../../api/queries';
+import { usePiece, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
+import { significant } from '../../components/format';
 import { useEdits } from '../../components/history';
 import { Button } from '../../components/ui/basics';
 import { SheetLayout } from '../../components/ui/sheet';
@@ -20,7 +21,7 @@ import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
 import { isObject } from '../galaxy/options';
-import { RecipeSheet, type SetupParam } from './Recipe';
+import { FitSheet, type SetupParam } from './Recipe';
 import { itemsOf, withOwnProperty, type Options } from './recipe';
 import { RunCard, RunPage, useFitRuns } from './Runs';
 import { StartView } from './Start';
@@ -73,6 +74,7 @@ export function FitScreen({ name }: { name: string }) {
   const description = useSetupDescription(path, settled);
   const params = (description.data?.parameters ?? []) as unknown as SetupParam[];
   const problems = (description.data?.problems ?? []) as { severity: string; path: (string | number)[]; message: string }[];
+  const samplings = description.data?.observations ?? [];
   // (the run shown: by its key, or the id of its job; null: the next one)
   const [shown, setShown] = useState<string | null>(null);
   const submit = useSubmitJob();
@@ -123,10 +125,10 @@ export function FitScreen({ name }: { name: string }) {
       ) : (
         <SheetLayout
           className="fx-body"
-          width={480}
-          sheet={<RecipeSheet project={project} path={path} setup={setup} draft={draft} params={params} problems={problems} described={description.isSuccess && !description.isPlaceholderData} />}
+          width={420}
+          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} problems={problems} samplings={samplings} described={description.isSuccess && !description.isPlaceholderData} />}
           picture={
-            <FitPicture project={project} name={name} path={path} shown={shown} onShow={setShown} onStarts={startFrom}>
+            <FitPicture project={project} name={name} path={path} shown={shown} onShow={setShown} onStarts={startFrom} edited={draft.dirty} setup={settled}>
               <StartView path={path} setup={settled} params={params} problems={problems} pending={description.isPending} failed={description.error?.message ?? null} />
             </FitPicture>
           }
@@ -145,6 +147,8 @@ function FitPicture({
   shown,
   onShow,
   onStarts,
+  edited,
+  setup,
   children,
 }: {
   project: string;
@@ -153,9 +157,15 @@ function FitPicture({
   shown: string | null;
   onShow: (key: string | null) => void;
   onStarts: (values: Record<string, number>) => void;
+  // (whether the recipe has edits not saved)
+  edited: boolean;
+  // (the recipe as the next run shows it)
+  setup: Options | undefined;
   children: ReactNode;
 }) {
   const entries = useFitRuns(project, name, path);
+  // (as the board of the next run evaluated it)
+  const startChi2 = useSetupStartChi2(path, setup);
   const current = shown === null ? undefined : entries.find((entry) => entry.key === shown || entry.job?.id === shown);
   return (
     <div className="fx-picture">
@@ -168,7 +178,8 @@ function FitPicture({
             <span className="fx-strip-top">
               <span className="fx-strip-title">{entries.length ? 'Next run' : 'First run'}</span>
             </span>
-            <span className="fx-strip-glance">checks · the model at its start</span>
+            <span className="fx-strip-glance">{startChi2 === null ? 'at its starts · checks' : `at its starts · χ²ᵣ ${significant(startChi2, 3)}`}</span>
+            <span className="fx-strip-glance">{edited ? 'recipe edited, not saved' : 'recipe saved'}</span>
           </button>
         </li>
       </ol>

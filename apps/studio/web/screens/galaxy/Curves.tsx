@@ -23,20 +23,29 @@ export interface Curve {
   // what the curve is of it (its dash in the key, e.g. 'radial')
   group?: string;
   meaning?: string;
-  // A token of its colour (e.g. 'cat1'), its dash and width
+  // A token of its colour (e.g. 'cat1'; or a colour of CSS, e.g.
+  // 'var(--cat1)'), its dash and width
   colour: string;
   values: (number | null)[];
   dash?: string;
   width?: number;
   // Its own radii (arcsec), if not those of the plot (e.g. of rings)
   radius?: (number | null)[];
+  // A band about it (e.g. of 1 sigma of a posterior), its low and high
+  // values at its radii
+  band?: { low: (number | null)[]; high: (number | null)[] };
+}
+
+// The colour of CSS of a curve: of its token, or as given
+export function paintOf(colour: string): string {
+  return /^(#|rgb|hsl|var\()/.test(colour) ? colour : `var(--${colour})`;
 }
 
 // The circular speeds of the mass of a render: in all (and in Newtonian
 // gravity, if it differs), of each mass component (in its colour: see
 // massColours), with the rotation of its components over them (each in
 // the colour of its component)
-export function massCurves(render: GalaxyRender, colours: Map<string, string>, massColours: Map<string, string>): Curve[] {
+export function massCurves(render: Pick<GalaxyRender, 'curves'>, colours: Map<string, string>, massColours: Map<string, string>): Curve[] {
   const curves: Curve[] = [];
   const names = Object.keys(render.curves);
   const own = (name: string, family: string) => (name === family ? '' : name.slice(family.length + 1));
@@ -105,7 +114,7 @@ export function CurvePlot({
   let low = 0;
   let rmax = 0;
   for (const c of curves) {
-    for (const v of c.values) if (v !== null && Number.isFinite(v)) [high, low] = [Math.max(high, v), Math.min(low, v)];
+    for (const v of [...c.values, ...(c.band?.high ?? []), ...(c.band?.low ?? [])]) if (v !== null && Number.isFinite(v)) [high, low] = [Math.max(high, v), Math.min(low, v)];
     for (const r of radiusOf(c)) if (r !== null) rmax = Math.max(rmax, r);
   }
   // (on a log axis: the decades from the lowest positive value, at most
@@ -136,6 +145,16 @@ export function CurvePlot({
       pen = true;
     });
     return d;
+  };
+  // (a band: its high values out, its low values back, of the radii where
+  // it has both)
+  const bandPath = (c: Curve, band: NonNullable<Curve['band']>) => {
+    const radii = radiusOf(c);
+    const kept = radii.map((r, i) => [r, band.low[i], band.high[i]] as const).filter(([r, low, high]) => r !== null && low !== null && high !== null && Number.isFinite(low) && Number.isFinite(high) && (!log || low > 0));
+    if (kept.length < 2) return '';
+    const out = kept.map(([r, , high]) => `${x(r!).toFixed(1)},${y(high!).toFixed(1)}`);
+    const back = kept.map(([r, low]) => `${x(r!).toFixed(1)},${y(low!).toFixed(1)}`).reverse();
+    return `M${[...out, ...back].join('L')}Z`;
   };
   // (each curve read at the radius of its nearest point)
   const read = at === null ? [] : curves.map((c) => ({ c, i: nearest(radiusOf(c), at) })).filter(({ c, i }) => i !== null && c.values[i] !== null && (!log || (c.values[i] as number) > 0));
@@ -176,14 +195,15 @@ export function CurvePlot({
                 </text>
               ))}
               {rings?.map((r, i) => (r <= rmax ? <line key={i} className="gx-ring" x1={x(r)} x2={x(r)} y1={PAD.top + plotH} y2={PAD.top + plotH - 5} /> : null))}
+              {curves.map((c) => (c.band ? <path key={`${c.name}-band`} className="gx-band" d={bandPath(c, c.band)} style={{ fill: paintOf(c.colour) }} /> : null))}
               {curves.map((c) => (
-                <path key={c.name} d={path(c)} fill="none" stroke={`var(--${c.colour})`} strokeWidth={c.width ?? 1.8} strokeDasharray={c.dash} strokeLinejoin="round" />
+                <path key={c.name} d={path(c)} fill="none" stroke={paintOf(c.colour)} strokeWidth={c.width ?? 1.8} strokeDasharray={c.dash} strokeLinejoin="round" />
               ))}
               {at !== null && (
                 <g className="gx-cursor">
                   <line x1={x(at)} x2={x(at)} y1={PAD.top} y2={PAD.top + plotH} />
                   {read.map(({ c, i }) => (
-                    <circle key={c.name} cx={x(radiusOf(c)[i!] as number)} cy={y(c.values[i!] as number)} r={3} style={{ fill: `var(--${c.colour})` }} />
+                    <circle key={c.name} cx={x(radiusOf(c)[i!] as number)} cy={y(c.values[i!] as number)} r={3} style={{ fill: paintOf(c.colour) }} />
                   ))}
                 </g>
               )}
@@ -208,7 +228,7 @@ export function CurvePlot({
         <div className="gx-key">
           {groups.map(([group, colour]) => (
             <span key={`g-${group}`}>
-              <i style={{ background: `var(--${colour})` }} />
+              <i style={{ background: paintOf(colour) }} />
               {group}
             </span>
           ))}
@@ -235,7 +255,7 @@ export function CurvePlot({
 function KeyLine({ colour, dash, width }: { colour: string; dash?: string; width?: number }) {
   return (
     <svg viewBox="0 0 22 8" aria-hidden="true">
-      <line x1="1" x2="21" y1="4" y2="4" stroke={`var(--${colour})`} strokeWidth={Math.min(width ?? 1.8, 2.4)} strokeDasharray={dash} />
+      <line x1="1" x2="21" y1="4" y2="4" stroke={paintOf(colour)} strokeWidth={Math.min(width ?? 1.8, 2.4)} strokeDasharray={dash} />
     </svg>
   );
 }

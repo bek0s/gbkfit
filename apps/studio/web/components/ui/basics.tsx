@@ -133,7 +133,9 @@ export function NavItem({
 }
 
 // A field of text (search: with the look of a search box), its label
-// shown above it, or read by screen readers alone
+// shown above it, or read by screen readers alone; with autoFocus, the
+// focus as it comes, in a dialog too (whose focus trap gives the focus
+// to what is marked data-autofocus, else to its first button)
 export function TextField({
   value,
   onChange,
@@ -166,6 +168,7 @@ export function TextField({
       label={showLabel ? label : undefined}
       aria-label={showLabel ? undefined : label}
       autoFocus={autoFocus}
+      data-autofocus={autoFocus || undefined}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       size="xs"

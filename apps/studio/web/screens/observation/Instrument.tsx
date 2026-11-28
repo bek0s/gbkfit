@@ -1,5 +1,5 @@
-// The instrument of an observation in its sheet: its primary beam, its
-// PSF and its LSF, a piece each (see ui/pieces). A piece is none (a perfect one), one of the project shared
+// The instrument of an observation in its sheet: the parts its kind takes
+// (of its primary beam, its PSF and its LSF), a piece each (see ui/pieces). A piece is none (a perfect one), one of the project shared
 // by name (its options shown as they are there: opened, or made its own
 // to change them), or its own, of a type (and of a form of it, e.g. a
 // Gaussian by its dispersion or by the axes of a beam), its options rows
@@ -12,27 +12,40 @@ import { propertiesOf, type Options, type Schema } from '../../components/Schema
 import { ProblemField } from '../../components/Problems';
 import { FoldAll, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, Row } from '../../components/ui/rows';
-import type { MenuEntry } from '../../components/ui/overlays';
+import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
+import { Button } from '../../components/ui/basics';
 import { unitText } from '../../components/units';
 import { retyped, typesOf } from '../galaxy/schema';
 import { formsOf, isObject, objectAt, short, withKey, type Ellipse } from './model';
 import { optionTitle, OptionRow, pairText, type RowsContext } from './OptionRows';
 import { significant } from '../../components/format';
 
-// The parts of an instrument: the family of each in the schema, its
-// title, the folder of the project its shared ones are in (none: they
-// are not shared), and what none of it is
-const PARTS = [
-  { key: 'primary_beam', title: 'Primary beam', folder: null, none: 'no attenuation', noneEntry: 'None: no attenuation' },
-  { key: 'psf', title: 'PSF', folder: 'psfs', none: 'a perfect instrument', noneEntry: 'None: a perfect instrument' },
-  { key: 'lsf', title: 'LSF', folder: 'lsfs', none: 'a perfect spectrograph', noneEntry: 'None: a perfect spectrograph' },
-] as const;
+// A piece of options of an observation (a part of its instrument, its
+// noise): the family of its options in the schema (its key), its title,
+// what it is in a sentence, the folder of the project its shared ones are
+// in (none: they are not shared), and what none of it is
+export interface PartOf {
+  key: string;
+  title: string;
+  what: string;
+  folder: string | null;
+  none: string;
+  noneEntry: string;
+}
 
-type PartKey = (typeof PARTS)[number]['key'];
+// The parts of an instrument
+const PARTS: PartOf[] = [
+  { key: 'primary_beam', title: 'Primary beam', what: 'primary beam', folder: null, none: 'no attenuation', noneEntry: 'None: no attenuation' },
+  { key: 'psf', title: 'PSF', what: 'PSF', folder: 'psfs', none: 'a perfect instrument', noneEntry: 'None: a perfect instrument' },
+  { key: 'lsf', title: 'LSF', what: 'LSF', folder: 'lsfs', none: 'a perfect spectrograph', noneEntry: 'None: a perfect spectrograph' },
+];
+
+type PartKey = string;
 
 export function InstrumentBlock({
   ctx,
   options,
+  takes,
   onChange,
   shared,
   psf,
@@ -45,6 +58,8 @@ export function InstrumentBlock({
 }: {
   ctx: RowsContext;
   options: Options;
+  // The parts its kind takes (see instrumentParts)
+  takes: string[];
   onChange: (options: Options) => void;
   // The options of the shared parts it names, as read (by part)
   shared: Partial<Record<PartKey, Options>>;
@@ -66,24 +81,26 @@ export function InstrumentBlock({
     const next = withKey(instrument, key, value);
     onChange(withKey(options, 'instrument', Object.keys(next).length ? next : undefined));
   };
+  const parts = PARTS.filter((p) => takes.includes(p.key));
   // (the parts unfolded: at first those of their own options)
-  const [open, setOpen] = useState<Set<PartKey>>(() => new Set(PARTS.filter((p) => isObject(instrument[p.key])).map((p) => p.key)));
+  const [open, setOpen] = useState<Set<PartKey>>(() => new Set(parts.filter((p) => isObject(instrument[p.key])).map((p) => p.key)));
   const toggle = (key: PartKey) => setOpen((now) => (now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key])));
-  const keys = PARTS.map((p) => p.key);
+  const keys = parts.map((p) => p.key);
   return (
     <section className="sh-block" id="ob-instrument">
       <h3 className="sh-head">
-        Instrument <span className="sh-count">{PARTS.length}</span>
+        Instrument <span className="sh-count">{parts.length}</span>
         <span className="sh-acts">
           <FoldAll what="part" canUnfold={!keys.every((k) => open.has(k))} canFold={keys.some((k) => open.has(k))} onUnfold={() => setOpen(new Set(keys))} onFold={() => setOpen(new Set())} />
         </span>
       </h3>
       <div className="sh-pieces">
-        {PARTS.map((part) => (
+        {parts.map((part) => (
           <Part
             key={part.key}
             ctx={ctx}
             part={part}
+            path={['instrument', part.key]}
             value={instrument[part.key]}
             onChange={(value) => set(part.key, value)}
             shared={shared[part.key]}
@@ -91,7 +108,7 @@ export function InstrumentBlock({
             onFold={() => toggle(part.key)}
             badge={badgeOf(part.key, instrument[part.key], shared[part.key], psf, lsfFwhm)}
             subs={subsOf(part.key, psf, lsfFwhm, channel)}
-            beamMenu={part.key === 'psf' && datasets.length > 0 ? { label: 'Copy the beam of a dataset', entries: datasets.map((d) => ({ label: d, onClick: () => onCopyBeam(d) })) } : null}
+            beams={part.key === 'psf' ? datasets.map((d) => ({ label: d, onClick: () => onCopyBeam(d) })) : []}
             hidden={hidden.has(part.key)}
             onHide={instrument[part.key] == null ? null : () => onHide(part.key)}
           />
@@ -130,9 +147,15 @@ function EyeButton({ hidden, what, onClick }: { hidden: boolean; what: string; o
   );
 }
 
-function Part({
+// A piece of options (see PartOf) at a path of the observation: none, one
+// of the project shared by name (its options shown as they are there), or
+// its own, of a type (and of a form of it), its options rows of the schema
+const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
+
+export function Part({
   ctx,
   part,
+  path,
   value,
   onChange,
   shared,
@@ -140,12 +163,13 @@ function Part({
   onFold,
   badge,
   subs,
-  beamMenu,
+  beams,
   hidden,
   onHide,
 }: {
   ctx: RowsContext;
-  part: (typeof PARTS)[number];
+  part: PartOf;
+  path: (string | number)[];
   value: unknown;
   onChange: (value: unknown) => void;
   shared: Options | undefined;
@@ -153,7 +177,8 @@ function Part({
   onFold: () => void;
   badge: string | null;
   subs: Record<string, ReactNode>;
-  beamMenu: MenuEntry | null;
+  // (what copies the beam of each dataset, as a PSF)
+  beams: MenuEntry[];
   // Whether it is hidden in the picture, and what hides or shows it (none:
   // there is nothing to hide)
   hidden: boolean;
@@ -165,40 +190,69 @@ function Part({
   const types = typesOf(defs, part.key);
   const typeTitle = (type: unknown) => types.find((t) => t.value === type)?.label ?? String(type);
   const sharedNames = part.folder ? (ctx.blocks[part.folder] ?? []) : [];
-  const typeText = named ? `${named} · shared` : own ? typeTitle(own.type) : 'none';
+  const text = named ? `${named} · shared` : own ? typeTitle(own.type) : 'None';
   const summary = value == null ? part.none : named ? (shared ? `set in ${named}: ${optionsText(defs, part.key, shared)}` : `set in ${named}`) : optionsText(defs, part.key, own ?? {});
-  const menu: MenuEntry[] = [
-    ...(beamMenu ? [beamMenu] : []),
-    ...(sharedNames.length ? [{ label: `Use a shared ${part.title}`, entries: sharedNames.map((n) => ({ label: n, current: n === named, onClick: () => onChange(n) })) }] : []),
-    ...(named && shared ? [{ label: 'Make it its own (a copy)', onClick: () => onChange({ ...shared }) }] : []),
-    ...(named && part.folder ? [{ label: `Open ${named}`, onClick: () => ctx.openBlock(part.folder!, named) }] : []),
-    { label: own ? 'Another type' : `A ${part.title} of its own`, entries: types.map((t) => ({ label: t.label, description: t.description, current: own?.type === t.value, onClick: () => onChange(retyped(defs, part.key, own ?? {}, t.value)) })) },
-    ...(value != null ? [{ label: part.noneEntry, onClick: () => onChange(undefined) }] : []),
+  // (what it is, chosen as a component is added: none, of its own of a
+  // type, shared, or the beam of a dataset; see DropMenu's search)
+  const choices: MenuEntry[] = [
+    { label: 'None', description: part.none, current: value == null, onClick: () => onChange(undefined) },
+    { section: 'Of its own' },
+    ...types.map((t) => ({ label: t.label, description: t.description, current: own?.type === t.value, onClick: () => onChange(retyped(defs, part.key, own ?? {}, t.value)) })),
+    ...(sharedNames.length ? [{ section: 'Shared' }, ...sharedNames.map((n) => ({ label: n, current: n === named, onClick: () => onChange(n) }))] : []),
+    ...(beams.length ? [{ section: 'Beam of a dataset' }, ...beams] : []),
   ];
+  const pick = (
+    <span onClick={stop} onKeyDown={stop}>
+      <DropMenu
+        label={`The ${part.what}`}
+        width={300}
+        search
+        filters
+        entries={choices}
+        target={
+          <button type="button" className="sh-num gm-choice ob-part-pick" title={`Its ${part.what}: none, of its own of a type, or shared`}>
+            <span data-default={value == null || undefined}>{text}</span>
+          </button>
+        }
+      />
+    </span>
+  );
   return (
-    <div className="sh-piece ob-piece" data-open={open || undefined} data-none={value == null || undefined}>
-      <ProblemField path={['instrument', part.key]} label={part.title}>
+    <div className="sh-piece ob-piece" data-open={(open && value != null) || undefined} data-none={value == null || undefined}>
+      <ProblemField path={path} label={part.title}>
         <PieceHead
           kind="part"
           name={part.title}
-          type={typeText}
+          type={pick}
           summary={summary}
           badge={badge}
           badgeTitle={badge ? 'As the server measures it' : undefined}
-          open={open}
+          open={open && value != null}
+          foldable={value != null}
           selected={false}
           onFold={onFold}
-          onSelect={onFold}
-          menu={menu}
-          menuTitle={`Its ${part.title}: shared, its own, of a type, or none`}
+          onSelect={() => value != null && onFold()}
           eye={onHide ? <EyeButton hidden={hidden} what={part.title} onClick={onHide} /> : undefined}
         />
       </ProblemField>
-      {open && (
+      {open && value != null && (
         <div className="sh-piece-body">
-          {value == null && <p className="sh-note ob-none-note">None: {part.none}. Its menu gives it one.</p>}
           {named && <SharedRows defs={defs} family={part.key} name={named} options={shared} />}
-          {own && <OwnRows ctx={ctx} family={part.key} value={own} onChange={onChange} subs={subs} />}
+          {named && (
+            <div className="ob-part-acts">
+              {part.folder && (
+                <Button kind="small" onClick={() => ctx.openBlock(part.folder!, named)}>
+                  Open {named}
+                </Button>
+              )}
+              {shared && (
+                <Button kind="small" onClick={() => onChange({ ...shared })}>
+                  Make it its own
+                </Button>
+              )}
+            </div>
+          )}
+          {own && <OwnRows ctx={ctx} family={part.key} path={path} value={own} onChange={onChange} subs={subs} />}
         </div>
       )}
     </div>
@@ -207,28 +261,31 @@ function Part({
 
 // The rows of a part of its own: the form of its type (if it has several,
 // e.g. a Gaussian by its dispersion, its FWHM, the axes of a beam, or a
-// header), and its options
-function OwnRows({ ctx, family, value, onChange, subs }: { ctx: RowsContext; family: PartKey; value: Options; onChange: (value: unknown) => void; subs: Record<string, ReactNode> }) {
+// header), and its options. A form is told by its required options (see
+// formsOf): those still to give are null, not left out, so that the form
+// stays as it is chosen or emptied
+function OwnRows({ ctx, family, path, value, onChange, subs }: { ctx: RowsContext; family: PartKey; path: (string | number)[]; value: Options; onChange: (value: unknown) => void; subs: Record<string, ReactNode> }) {
   const { defs } = ctx;
   const { form, forms } = formsOf(defs, family, value);
   const properties = form ? propertiesOf(form) : {};
   const keys = Object.keys(properties).filter((key) => key !== 'type');
-  const base: (string | number)[] = ['instrument', family];
+  const base = path;
   return (
     <>
       {forms.length > 1 && form && (
         <Row
           title="Given by"
-          wideBox
+          wide
           box={
             <FormPick
               forms={forms}
               form={form}
               onPick={(next) => {
-                // (the options of the new form that the old has kept; the
-                // others to give)
+                // (the options of the new form that the old has kept; its
+                // required others to give)
                 const kept = Object.keys(propertiesOf(next)).filter((key) => key in value);
-                onChange({ type: value.type, ...Object.fromEntries(kept.map((key) => [key, value[key]])) });
+                const given = requiredOf(next).filter((key) => !(key in value));
+                onChange({ type: value.type, ...Object.fromEntries(kept.map((key) => [key, value[key]])), ...Object.fromEntries(given.map((key) => [key, null])) });
               }}
             />
           }
@@ -244,11 +301,16 @@ function OwnRows({ ctx, family, value, onChange, subs }: { ctx: RowsContext; fam
           path={[...base, key]}
           sub={subs[key]}
           hold={key in subs}
-          onChange={(next) => onChange(withKey(value, key, next))}
+          onChange={(next) => onChange(withKey(value, key, next === undefined && form && requiredOf(form).includes(key) ? null : next))}
         />
       ))}
     </>
   );
+}
+
+// The options a form of a type requires (but its type)
+function requiredOf(form: Schema): string[] {
+  return ((form.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
 }
 
 // The forms of a type to choose, each by its required options (e.g.
@@ -256,8 +318,7 @@ function OwnRows({ ctx, family, value, onChange, subs }: { ctx: RowsContext; fam
 function FormPick({ forms, form, onPick }: { forms: Schema[]; form: Schema; onPick: (form: Schema) => void }) {
   const label = (m: Schema) => {
     const properties = propertiesOf(m);
-    const keys = ((m.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
-    return keys.map((key) => optionTitle(properties[key], key)).join(', ') || 'its defaults';
+    return requiredOf(m).map((key) => optionTitle(properties[key], key)).join(', ') || 'its defaults';
   };
   return <ChoiceBox label="The form of its options" text={label(form)} width={260} entries={forms.map((m) => ({ label: label(m), current: m === form, onClick: () => m !== form && onPick(m) }))} />;
 }

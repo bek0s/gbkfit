@@ -9,12 +9,14 @@ import { DropMenu, type MenuEntry } from './overlays';
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
 // The line of a piece: its chevron, which folds or unfolds it, and only
-// that; its colour (that of the piece, --piece), name and type, and,
+// that (none if it has nothing to unfold); its colour (that of the piece,
+// --piece), name and type (words, or a box that changes it), and,
 // folded, what it is in a few words; a badge at the end of the line of its
 // name, which gives way first when the line is short (then its type);
 // its eye (or the room for one, so that nothing moves as it comes); and
-// its menu, which renames it (onRename, if it can be renamed; the field
-// of its name in its place) and does what else is given. A click on the line selects it
+// its menu, if it has anything in it, which renames it (onRename, if it
+// can be renamed; the field of its name in its place) and does what else
+// is given. A click on the line selects it
 // (unfolded, if it was folded) or, if it is selected, selects it no
 // longer (see onSelect). What folds or selects it is given the line.
 export function PieceHead({
@@ -26,6 +28,7 @@ export function PieceHead({
   badgeTitle,
   tag,
   open,
+  foldable = true,
   selected,
   onFold,
   onSelect,
@@ -37,7 +40,7 @@ export function PieceHead({
   // What it is, for the label of its menu (e.g. 'piece')
   kind: string;
   name: string;
-  type: string;
+  type: ReactNode;
   summary: ReactNode;
   badge?: ReactNode;
   badgeTitle?: string;
@@ -45,15 +48,18 @@ export function PieceHead({
   // component; see Tag)
   tag?: ReactNode;
   open: boolean;
+  // (whether it has anything to unfold)
+  foldable?: boolean;
   selected: boolean;
   onFold: (line: HTMLElement) => void;
   onSelect: (line: HTMLElement) => void;
   onRename?: (name: string) => void;
   eye?: ReactNode;
-  menu: MenuEntry[];
-  menuTitle: string;
+  menu?: MenuEntry[];
+  menuTitle?: string;
 }) {
   const [renaming, setRenaming] = useState(false);
+  const entries: MenuEntry[] = [...(onRename ? [{ label: 'Rename', onClick: () => setRenaming(true) }] : []), ...(menu ?? [])];
   return (
     <div
       className="sh-piece-head"
@@ -63,21 +69,25 @@ export function PieceHead({
       onClick={(event) => onSelect(event.currentTarget)}
       onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.click()}
     >
-      <button
-        type="button"
-        className="sh-fold"
-        aria-expanded={open}
-        aria-label={open ? `Fold ${name}` : `Unfold ${name}`}
-        title={open ? 'Fold it' : 'Unfold it'}
-        onClick={(event) => {
-          event.stopPropagation();
-          onFold(event.currentTarget.parentElement!);
-        }}
-      >
-        <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M6 4l4 4-4 4" />
-        </svg>
-      </button>
+      {foldable ? (
+        <button
+          type="button"
+          className="sh-fold"
+          aria-expanded={open}
+          aria-label={open ? `Fold ${name}` : `Unfold ${name}`}
+          title={open ? 'Fold it' : 'Unfold it'}
+          onClick={(event) => {
+            event.stopPropagation();
+            onFold(event.currentTarget.parentElement!);
+          }}
+        >
+          <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6 4l4 4-4 4" />
+          </svg>
+        </button>
+      ) : (
+        <span className="sh-fold" aria-hidden="true" />
+      )}
       <span className="sh-dot" />
       <span className="sh-piece-text">
         <span className="sh-piece-name">
@@ -104,25 +114,27 @@ export function PieceHead({
         {!open && <span className="sh-sum">{summary}</span>}
       </span>
       {eye ?? <span className="sh-eye-room" />}
-      <span onClick={stop} onKeyDown={stop}>
-        <DropMenu
-          label={`The ${kind} ${name}`}
-          width={240}
-          at="end"
-          // (its rename gives the focus to the field of its name)
-          returnFocus={false}
-          entries={onRename ? [{ label: 'Rename', onClick: () => setRenaming(true) }, ...menu] : menu}
-          target={
-            <button type="button" className="sh-icon" title={menuTitle} aria-label="Its actions">
-              <svg viewBox="0 0 16 16">
-                <circle cx="3.5" cy="8" r=".9" />
-                <circle cx="8" cy="8" r=".9" />
-                <circle cx="12.5" cy="8" r=".9" />
-              </svg>
-            </button>
-          }
-        />
-      </span>
+      {entries.length > 0 && (
+        <span onClick={stop} onKeyDown={stop}>
+          <DropMenu
+            label={`The ${kind} ${name}`}
+            width={240}
+            at="end"
+            // (its rename gives the focus to the field of its name)
+            returnFocus={false}
+            entries={entries}
+            target={
+              <button type="button" className="sh-icon" title={menuTitle} aria-label="Its actions">
+                <svg viewBox="0 0 16 16">
+                  <circle cx="3.5" cy="8" r=".9" />
+                  <circle cx="8" cy="8" r=".9" />
+                  <circle cx="12.5" cy="8" r=".9" />
+                </svg>
+              </button>
+            }
+          />
+        </span>
+      )}
     </div>
   );
 }

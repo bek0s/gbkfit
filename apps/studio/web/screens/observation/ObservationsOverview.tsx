@@ -15,10 +15,9 @@ import { useLsfView, useObservationProblems, usePartProblems, usePiece, useProje
 import { joinPath } from '../../components/FilePicker';
 import { significant, when } from '../../components/format';
 import { LinkIcon } from '../../components/icons';
-import type { Severity } from '../../components/Problems';
 import { titleOf, type Defs, type Options } from '../../components/SchemaForm';
 import { sortedKeys, TableTabs, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
-import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
+import { BlockRow, ColumnHeads, problemsOf, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../shell/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { kindOf, sectionNamed } from '../../shell/sections';
@@ -349,14 +348,6 @@ function PartRow({
     </BlockRow>
   );
 }
-
-// The problems that the library finds, once it has said them (none while
-// it is to say them, or if it cannot)
-function problemsOf(described: { data?: { severity: Severity; message: string }[]; isSuccess: boolean; isPlaceholderData: boolean }): { severity: Severity; message: string }[] {
-  return described.isSuccess && !described.isPlaceholderData ? (described.data ?? NO_PROBLEMS) : NO_PROBLEMS;
-}
-
-const NO_PROBLEMS: { severity: Severity; message: string }[] = [];
 
 // ---------------------------------------------------------------------------
 // Sizes

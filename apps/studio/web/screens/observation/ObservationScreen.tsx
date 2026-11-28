@@ -18,7 +18,7 @@ import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { problemText } from '../galaxy/Model';
 import { InstrumentBlock } from './Instrument';
-import { hasOption, isObject, noiseOf, objectAt, observationMember, psfEllipse, samplingKeys, textAt, withKey } from './model';
+import { hasOption, instrumentParts, isObject, noiseOf, objectAt, observationMember, psfEllipse, samplingKeys, textAt, withKey } from './model';
 import type { RowsContext } from './OptionRows';
 import { ObservationPicture } from './Picture';
 import { KindBlock, MoreBlock, NoiseBlock, SamplingBlock, SeesBlock } from './Sheet';
@@ -125,6 +125,7 @@ export function ObservationScreen({ name }: { name: string }) {
                       <InstrumentBlock
                         ctx={ctx}
                         options={options}
+                        takes={instrumentParts(member, defs)}
                         onChange={set}
                         shared={{ psf: psfPiece, lsf: lsfPiece }}
                         psf={psf}
@@ -137,7 +138,7 @@ export function ObservationScreen({ name }: { name: string }) {
                       />
                     )}
                     <SeesBlock ctx={ctx} options={options} member={member} onChange={set} titleOf={title} />
-                    <NoiseBlock ctx={ctx} options={options} member={member} shared={noisePiece} onChange={set} titleOf={title} />
+                    <NoiseBlock ctx={ctx} options={options} member={member} shared={noisePiece} onChange={set} />
                     <MoreBlock ctx={ctx} options={options} member={member} onChange={set} />
                   </>
                 )}

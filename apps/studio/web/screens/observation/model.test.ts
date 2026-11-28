@@ -17,9 +17,27 @@ test('the test galaxy is placed where it is asked to be', () => {
   expect(testGalaxy({ inclination: 0, angle: 0, size: 1, rotation: 0 }, [0, 0], 0, false).options.components).toMatchObject([{ type: 'continuum_thin_disk' }]);
 });
 
-test('another kind keeps the options it has too', () => {
-  const member = { properties: { type: {}, size: {}, step: {}, instrument: {} } };
-  expect(retypedObservation({ type: 'pixel_spectra', size: 8, spectral: { size: 4 }, instrument: { psf: 'beam' } }, member, 'pixel_brightness')).toEqual({ size: 8, instrument: { psf: 'beam' }, type: 'pixel_brightness' });
+test('another kind keeps the options it takes alike', () => {
+  // (the pixels of a cube and an image alike, a slit's one; the PSF of
+  // both instruments, not the LSF an image lacks; a tracer of lines, which
+  // both take, in their words of each)
+  const pairs = { anyOf: [{ type: 'integer' }, { type: 'array', minItems: 2, maxItems: 2 }] };
+  const part = { anyOf: [{ type: 'string' }, { type: 'null' }] };
+  const tracer = (types: string[]) => ({ anyOf: [...types.map((t) => ({ $ref: `#/$defs/tracer.${t}` })), { type: 'null' }], title: 'Tracer' });
+  const defs = {
+    Instrument: { type: 'object', properties: { primary_beam: part, psf: part, lsf: part } },
+    ImageInstrument: { type: 'object', properties: { primary_beam: part, psf: { ...part, title: 'PSF' } } },
+    'tracer.lines': { properties: { type: { const: 'lines' } } },
+    'tracer.losvd': { properties: { type: { const: 'losvd' } } },
+    'tracer.continuum': { properties: { type: { const: 'continuum' } } },
+  };
+  const cube = { properties: { type: {}, size: { ...pairs, description: 'of a cube' }, spectral: {}, instrument: { anyOf: [{ $ref: '#/$defs/Instrument' }, { type: 'null' }] }, tracer: tracer(['lines', 'losvd']) } };
+  const image = { properties: { type: {}, size: { ...pairs, description: 'of an image' }, instrument: { anyOf: [{ $ref: '#/$defs/ImageInstrument' }, { type: 'null' }] }, tracer: tracer(['continuum', 'lines']) } };
+  const slit = { properties: { type: {}, size: { anyOf: [{ type: 'integer' }, { type: 'array', minItems: 1, maxItems: 1 }] } } };
+  const options = { type: 'pixel_spectra', size: [8, 8], spectral: { size: 4 }, instrument: { psf: 'beam', lsf: 'spectrograph' }, tracer: { type: 'lines' } };
+  expect(retypedObservation(options, cube, image, 'pixel_brightness', defs)).toEqual({ size: [8, 8], instrument: { psf: 'beam' }, tracer: { type: 'lines' }, type: 'pixel_brightness' });
+  expect(retypedObservation({ ...options, tracer: { type: 'losvd' } }, cube, image, 'pixel_brightness', defs).tracer).toBeUndefined();
+  expect(retypedObservation(options, cube, slit, 'slit_spectra', defs)).toEqual({ type: 'slit_spectra' });
 });
 
 test('options are set at a path, and emptied ones removed', () => {

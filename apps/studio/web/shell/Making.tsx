@@ -9,18 +9,20 @@ import { Button, TextField } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
 import { DataKindDialog } from './DataKindDialog';
+import { ObservationKindDialog } from './ObservationKindDialog';
 import { useOpenSection } from './Rail';
 import { kindOf, sectionNamed, sectionOf, SECTIONS, type Section, type SectionKey } from './sections';
 
 // How a new block of a folder is made: by its name, from the template of
-// its folder (see NamingDialog), or by a flow of its own
+// its folder (see NamingDialog), or by a flow of its own (a dataset by its
+// kind of data, an observation by its kind)
 export interface AdderProps {
   project: string;
   folder: string;
   onDone: () => void;
 }
 
-const ADDERS: Record<string, ComponentType<AdderProps>> = { datasets: DataKindDialog };
+const ADDERS: Record<string, ComponentType<AdderProps>> = { datasets: DataKindDialog, observations: ObservationKindDialog };
 
 // The new blocks the menu makes, by the section they are in (as the rail
 // shows them)
@@ -63,7 +65,7 @@ export function Adding() {
 // by hand): a galaxy starts empty, its components and its mass added in
 // its sheet; a comparison (of the Studio: it has no template) compares
 // nothing yet; a fit, nothing yet, its pieces added in its sheet
-const STARTS: Record<string, Record<string, unknown>> = { galaxies: {}, comparisons: {}, setups: { galaxies: [], observations: [] } };
+const STARTS: Record<string, Record<string, unknown>> = { galaxies: {}, comparisons: { datasets: [], runs: [] }, setups: { galaxies: [], observations: [] } };
 
 export function NamingDialog({ project, folder, onDone }: AdderProps) {
   const { go } = useStudio();
@@ -96,7 +98,7 @@ export function NamingDialog({ project, folder, onDone }: AdderProps) {
           }}
         />
         <p className="naming-note">
-          Made in {folder}/{folder in STARTS ? ', empty' : ' from the template of its kind'}; a name can have folders, e.g. ngc1313/hi.
+          Made in {folder}/{folder in STARTS ? ', empty' : ', from its template'}; a name can have folders, e.g. ngc1313/hi.
         </p>
         {create.error && <p className="error">{create.error.message}</p>}
         <div className="naming-actions">

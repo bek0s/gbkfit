@@ -184,6 +184,14 @@ export function withDataset(setup: Options, index: number, dataset: string | nul
   return withDatasets(setup, datasets);
 }
 
+// The setup with the data of two observations swapped (e.g. a dataset
+// moved to another observation, which gives its own, if any, in return)
+export function withDatasetsSwapped(setup: Options, first: number, second: number): Options {
+  const datasets = datasetsFor(setup, itemsOf(setup, 'observations').length);
+  [datasets[first], datasets[second]] = [datasets[second], datasets[first]];
+  return withDatasets(setup, datasets);
+}
+
 // The section seen: what each observation sees, by position (names, or
 // null: everything; a list, or none: no section)
 function seensOf(setup: Options): (string[] | null)[] {

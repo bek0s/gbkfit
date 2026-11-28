@@ -1,7 +1,7 @@
 // What the page reads from the server and changes on it, with the keys of
 // its cache (which the events of the server refresh, see events.ts).
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useRef } from 'react';
+import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
 import { api, data, errorMessage } from './client';
 import { decodeFrame } from './frames';
 import type { components, operations } from './schema';
@@ -16,6 +16,7 @@ export const keys = {
   view: (...parts: (string | number)[]) => ['view', ...parts],
   jobs: ['jobs'],
   renders: ['renders'],
+  progress: (job: string) => ['progress', job],
 };
 
 // The paths of the projects of the workspace
@@ -52,6 +53,18 @@ export function usePiece(path: string | null) {
     enabled: path !== null,
     queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: path ?? '' } } })),
   });
+}
+
+// Pieces of the workspace (as usePiece), in their order (undefined until
+// read; none of a path not given)
+export function usePieces(paths: (string | null)[]) {
+  return useQueries({
+    queries: paths.map((path) => ({
+      queryKey: keys.piece(path ?? ''),
+      enabled: path !== null,
+      queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: path ?? '' } } })),
+    })),
+  }).map((result) => result.data);
 }
 
 // A folder of the workspace: its folders and files
@@ -172,6 +185,36 @@ export function useChannel(path: string | null, hdu: number, channel: number, re
   });
 }
 
+// Channels of a cube (as useChannel), in their order (undefined until
+// read; the channel shown before at a place stays while the next comes);
+// without a path, none
+export function useChannels(path: string | null, hdu: number, channels: number[]) {
+  return useQueries({
+    queries: channels.map((channel) => ({
+      queryKey: keys.view('channel', path ?? '', hdu, channel, readingKey(null)),
+      enabled: path !== null,
+      placeholderData: keepPreviousData,
+      queryFn: () => readChannel(path ?? '', hdu, channel, null),
+    })),
+  }).map((result) => result.data);
+}
+
+// Channels of several cubes (as useChannels): of each cube (none: none),
+// its channels, in their order
+export function useChannelsOf(paths: (string | null)[], hdu: number, channels: number[]) {
+  const results = useQueries({
+    queries: paths.flatMap((path) =>
+      channels.map((channel) => ({
+        queryKey: keys.view('channel', path ?? '', hdu, channel, readingKey(null)),
+        enabled: path !== null,
+        placeholderData: keepPreviousData,
+        queryFn: () => readChannel(path ?? '', hdu, channel, null),
+      })),
+    ),
+  });
+  return paths.map((_, i) => results.slice(i * channels.length, (i + 1) * channels.length).map((result) => result.data));
+}
+
 // The values of maps (arrays of files of data, as the first channel of
 // useChannel), in their order (undefined until read)
 export function useMaps(maps: { path: string; hdu: number }[]) {
@@ -213,25 +256,60 @@ export function useSpectrum(
   reading: Reading | null = null,
   enabled = true,
 ) {
+  return useQuery(spectrumQuery(path, hdu, pixel, region, reading, enabled));
+}
+
+// The spectra of pixels of cubes (as useSpectrum: each its cube, of array
+// 0, and its pixel; none: none), in their order
+export function useSpectra(spectra: { path: string | undefined; pixel: [number, number] | undefined }[]) {
+  return useQueries({
+    queries: spectra.map(({ path, pixel }) => spectrumQuery(path ?? '', 0, pixel ?? null, null, null, path !== undefined && pixel !== undefined)),
+  }).map((result) => result.data);
+}
+
+function spectrumQuery(path: string, hdu: number, pixel: [number, number] | null, region: [number, number, number, number] | null, reading: Reading | null, enabled: boolean) {
   const where = pixel !== null ? { x: pixel[0], y: pixel[1] } : region !== null ? { x0: region[0], x1: region[1], y0: region[2], y1: region[3] } : {};
   const query = { hdu, ...where, ...readingQuery(reading) };
-  return useQuery({
+  return {
     queryKey: keys.view('spectrum', path, hdu, pixel?.join() ?? '', region?.join() ?? '', readingKey(reading)),
     enabled,
     placeholderData: keepPreviousData,
     queryFn: () => data(api.GET('/api/v1/views/spectrum/{path}', { params: { path: { path }, query } })),
-  });
+  };
 }
 
 // The quick moment maps of a cube, by name, of the voxels where the cube,
-// smoothed, is above a signal-to-noise ratio (0: all of them): measured as
-// moments, its flux, velocity, dispersion, skewness and kurtosis; or of a
-// Gauss-Hermite series fitted to each spectrum, its h3 and h4; its
-// spectral axis read so (its channels must be velocities)
-export function useMoments(path: string, hdu: number, snr: number, enabled: boolean, method: 'moments' | 'gauss_hermite' = 'moments', reading: Reading | null = null) {
-  const query = { hdu, snr, method, ...readingQuery(reading) };
-  return useQuery({
-    queryKey: keys.view('moments', path, hdu, snr, method, readingKey(reading)),
+// smoothed, is above a signal-to-noise ratio (0: all of them), or where
+// another cube of its shape is (mask: its path; e.g. of the data, the
+// moments of a model measured alike): measured as moments, its flux,
+// velocity, dispersion, skewness and kurtosis; or of a Gauss-Hermite
+// series fitted to each spectrum, its h3 and h4; its spectral axis read
+// so (its channels must be velocities)
+export function useMoments(
+  path: string,
+  hdu: number,
+  snr: number,
+  enabled: boolean,
+  method: 'moments' | 'gauss_hermite' = 'moments',
+  reading: Reading | null = null,
+  mask: string | null = null,
+) {
+  return useQuery(momentsQuery(path, hdu, snr, enabled, method, reading, mask));
+}
+
+// The quick moment maps of several cubes (as useMoments: each its cube, of
+// array 0, as measured, and the cube of its mask; none: none), in their
+// order
+export function useMomentsOf(cubes: { path: string | undefined; snr: number; mask: string | null }[]) {
+  return useQueries({
+    queries: cubes.map(({ path, snr, mask }) => momentsQuery(path ?? '', 0, snr, path !== undefined, 'moments', null, mask)),
+  });
+}
+
+function momentsQuery(path: string, hdu: number, snr: number, enabled: boolean, method: 'moments' | 'gauss_hermite', reading: Reading | null, mask: string | null) {
+  const query = { hdu, snr, method, ...readingQuery(reading), ...(mask ? { mask } : {}) };
+  return {
+    queryKey: keys.view('moments', path, hdu, snr, method, readingKey(reading), mask ?? ''),
     enabled,
     placeholderData: keepPreviousData,
     queryFn: async () =>
@@ -243,7 +321,7 @@ export function useMoments(path: string, hdu: number, snr: number, enabled: bool
           }),
         ),
       ).arrays,
-  });
+  };
 }
 
 // A run of a project (see the server's /runs): its manifest (its task,
@@ -258,6 +336,18 @@ export function useRun(path: string | null) {
   });
 }
 
+// The manifests of several runs (as useRun), in their order (undefined
+// until read)
+export function useRuns(paths: string[]) {
+  return useQueries({
+    queries: paths.map((path) => ({
+      queryKey: ['run', path],
+      retry: false,
+      queryFn: () => data(api.GET('/api/v1/runs/{path}', { params: { path: { path } } })),
+    })),
+  }).map((result) => result.data);
+}
+
 // The text of a file of the workspace (e.g. the log of a run), asked again
 // every few seconds while it may grow (none: once), and as its version
 // changes (e.g. the time its run was last written)
@@ -266,12 +356,49 @@ export function useFileText(path: string | null, every: number | false = false, 
     queryKey: ['file', path ?? '', version],
     enabled: path !== null,
     refetchInterval: every,
-    queryFn: async () => {
-      const { data: text, error, response } = await api.GET('/api/v1/files/{path}', { params: { path: { path: path ?? '' } }, parseAs: 'text' });
-      if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
-      return text ?? '';
-    },
+    queryFn: () => readText(path ?? ''),
   });
+}
+
+async function readText(path: string): Promise<string> {
+  const { data: text, error, response } = await api.GET('/api/v1/files/{path}', { params: { path: { path } }, parseAs: 'text' });
+  if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
+  return text ?? '';
+}
+
+// The curves of the first galaxy of each of runs at its best fit, and
+// their bands of its posterior, if it has one (see the server's
+// /views/run-curves), in their order
+export function useRunCurves(runs: string[]) {
+  return useQueries({
+    queries: runs.map((run) => ({
+      queryKey: keys.view('run-curves', run),
+      retry: false,
+      staleTime: Infinity,
+      queryFn: ({ signal }: { signal: AbortSignal }) => data(api.POST('/api/v1/views/run-curves', { signal, body: { run, samples: 100 } })),
+    })),
+  });
+}
+
+// The texts of the products of a kind of runs, in their order (e.g. the
+// result of each of their fits; undefined until read, or of a run without
+// one), read again as each run's manifest changes (see useRun)
+export function useRunProductTexts(runs: string[], kind: string): (string | undefined)[] {
+  const manifests = useQueries({
+    // (none of a run not known: '')
+    queries: runs.map((run) => ({ queryKey: ['run', run], enabled: run !== '', retry: false, queryFn: () => data(api.GET('/api/v1/runs/{path}', { params: { path: { path: run } } })) })),
+  });
+  const paths = runs.map((run, i) => {
+    const product = manifests[i]?.data?.products.find((p) => p.kind === kind);
+    return product ? { path: `${run}/${String(product.path)}`, version: manifests[i].data!.updated } : null;
+  });
+  return useQueries({
+    queries: paths.map((at) => ({
+      queryKey: ['file', at?.path ?? '', at?.version ?? ''],
+      enabled: at !== null,
+      queryFn: () => readText(at?.path ?? ''),
+    })),
+  }).map((result) => result.data);
 }
 
 export function useJobs() {
@@ -481,6 +608,25 @@ export function useLines() {
 // and the directions of its velocity and dispersion traits)
 export function useComponentTypes() {
   return useQuery({ queryKey: ['components'], staleTime: Infinity, queryFn: () => data(api.GET('/api/v1/components')) });
+}
+
+// The kinds of fitters of the library (see the server's /fitters), by
+// family: what each is and gives, what it needs, whether it evaluates
+// points in batches, and what the free elements of its fits take
+export function useFitterKinds() {
+  return useQuery({ queryKey: ['fitters'], staleTime: Infinity, queryFn: () => data(api.GET('/api/v1/fitters')) });
+}
+
+// The problems of a fitter of options of a piece of a project (see the
+// server's /fitters/describe), each at the path of its option
+export function useFitterProblems(project: string, fitter: Record<string, unknown> | undefined) {
+  return useQuery({
+    queryKey: keys.view('fitter-describe', project, JSON.stringify(fitter ?? null)),
+    enabled: fitter !== undefined,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: ({ signal }) => data(api.POST('/api/v1/fitters/describe', { signal, body: { project, fitter: fitter ?? {} } })),
+  });
 }
 
 // The notes of a project: the text of its README.md ('' if it has none)
@@ -785,18 +931,28 @@ export interface PVDiagram {
 }
 
 export function usePV(path: string | undefined, hdu: number, pa: number, centre: [number, number] | null, width = 1) {
-  return useQuery({
+  return useQuery(pvQuery(path, hdu, pa, centre, width));
+}
+
+// The position-velocity diagrams of several cubes (as usePV: each its
+// cube, of array 0, and its slit; none: none), in their order
+export function usePVs(cuts: { path: string | undefined; pa: number; centre: [number, number] | null }[]) {
+  return useQueries({ queries: cuts.map(({ path, pa, centre }) => pvQuery(path, 0, pa, centre, 1)) }).map((result) => result.data);
+}
+
+function pvQuery(path: string | undefined, hdu: number, pa: number, centre: [number, number] | null, width: number) {
+  return {
     queryKey: keys.view('pv', path ?? '', hdu, pa, JSON.stringify(centre), width),
     enabled: path !== undefined,
     placeholderData: keepPreviousData,
     retry: false,
-    queryFn: async ({ signal }): Promise<PVDiagram> => {
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<PVDiagram> => {
       const query = { hdu, pa, width, ...(centre ? { x: centre[0], y: centre[1] } : {}) };
       const frame = decodeFrame(await data(api.GET('/api/v1/views/pv/{path}', { signal, params: { path: { path: path ?? '' }, query }, parseAs: 'arrayBuffer' })));
       const header = frame.header as { positions: number[]; spectral: number[]; unit: string | null; step: number | null };
       return { values: frame.arrays[0].values, positions: header.positions, spectral: header.spectral, unit: header.unit, step: header.step };
     },
-  });
+  };
 }
 
 // The cube of a galaxy rendered (see the server's /views/galaxy-cube): the
@@ -858,28 +1014,144 @@ export function useGalaxyRender(
 // parameters, each with the properties its layers give it and the file of
 // the layer that does, and its problems; the last stays while the next
 // comes
-export function useSetupDescription(path: string, setup: Record<string, unknown> | undefined) {
+// Whether the recipe of a setup (its file as saved, with the pieces it
+// names in place) differs from that of a run of it (see the server's
+// /setups/changed; null: either cannot be read), asked again as the
+// pieces of its project change (version: e.g. their times)
+export function useSetupChanged(path: string, run: string | null, version: string) {
   return useQuery({
+    queryKey: keys.view('setup-changed', path, run ?? '', version),
+    enabled: run !== null,
+    retry: false,
+    queryFn: ({ signal }) => data(api.POST('/api/v1/setups/changed', { signal, body: { path, run: run ?? '' } })),
+  });
+}
+
+// The progress of a fit, as its job reports it (see the library's
+// FitProgress): how far the fitter is (done of total, in its unit, of a
+// fitter of a fixed length; else null), what it is doing, the evaluations
+// and the time so far
+export interface FitReport {
+  stage: string;
+  nevals: number;
+  elapsed: number;
+  merit: string;
+  best_chi2: number | null;
+  final: boolean;
+  done: number | null;
+  total: number | null;
+  unit: string | null;
+}
+
+// The last report of the progress of the fit of a job, as the events of
+// the server bring them (see useServerEvents); none before its first
+export function useJobProgress(job: string | null) {
+  return useQuery<FitReport | null>({
+    queryKey: keys.progress(job ?? ''),
+    enabled: false,
+    initialData: null,
+    staleTime: Infinity,
+    queryFn: () => null,
+  });
+}
+
+export function useSetupDescription(path: string, setup: Record<string, unknown> | undefined) {
+  return useQuery(setupDescriptionQuery(path, setup));
+}
+
+// Setups described (as useSetupDescription), each of its file and its
+// options, in their order (e.g. the best fits of runs)
+export function useSetupDescriptions(setups: { path: string; setup: Record<string, unknown> | undefined }[]) {
+  return useQueries({ queries: setups.map(({ path, setup }) => setupDescriptionQuery(path, setup)) }).map((result) => result.data);
+}
+
+function setupDescriptionQuery(path: string, setup: Record<string, unknown> | undefined) {
+  return {
     queryKey: keys.view('setup', path, JSON.stringify(setup ?? null)),
     enabled: setup !== undefined,
     placeholderData: keepPreviousData,
     retry: false,
-    queryFn: ({ signal }) => data(api.POST('/api/v1/setups/describe', { signal, body: { path, setup: setup ?? {} } })),
-  });
+    queryFn: ({ signal }: { signal: AbortSignal }) => data(api.POST('/api/v1/setups/describe', { signal, body: { path, setup: setup ?? {} } })),
+  };
 }
 
-// A setup of a project of the given options at the starts of its
-// parameters, through one of its observations (see the server's
-// /views/setup-observed): as useObserved
-export function useSetupObserved(path: string, setup: Record<string, unknown> | undefined, observation: number) {
-  return useQuery({
+// A setup of a project of the given options (null: as its file has them,
+// e.g. the best fit of a run, its fit/best.yaml; none yet: nothing) at
+// the starts of its parameters, as a fit evaluates it, through one of its
+// observations (see the server's /views/setup-observed): as useObserved,
+// with the residuals over the noise of the data, the merits of the setup
+// there, and the index of the observation
+export function useSetupObserved(path: string, setup: Record<string, unknown> | null | undefined, observation: number) {
+  return useQuery(setupObservedQuery(path, setup, observation));
+}
+
+// Setups observed (as useSetupObserved), each of its file, its options
+// and its observation, in their order (e.g. the best fits of runs)
+export function useSetupsObserved(setups: { path: string; setup: Record<string, unknown> | null | undefined; observation: number }[]) {
+  return useQueries({ queries: setups.map(({ path, setup, observation }) => setupObservedQuery(path, setup, observation)) });
+}
+
+function setupObservedQuery(path: string, setup: Record<string, unknown> | null | undefined, observation: number) {
+  return {
     queryKey: keys.view('setup-observed', path, JSON.stringify(setup ?? null), observation),
     enabled: setup !== undefined,
     placeholderData: keepPreviousData,
     retry: false,
     gcTime: 0,
-    queryFn: ({ signal }) => data(api.POST('/api/v1/views/setup-observed', { signal, body: { path, setup: setup ?? {}, observation } })),
-  });
+    // (with the index of the observation it is of: e.g. the last kept
+    // while the next comes is of another)
+    queryFn: async ({ signal }: { signal: AbortSignal }) => ({ observation, ...(await data(api.POST('/api/v1/views/setup-observed', { signal, body: { path, setup: setup ?? null, observation } }))) }),
+  };
+}
+
+// A setup observed (see useSetupObserved)
+export type SetupObserved = NonNullable<ReturnType<typeof useSetupObserved>['data']>;
+
+// The χ² reduced of a setup of the given options at the starts of its
+// parameters (of all its observations with data), as an observation of it
+// already evaluated says it (see useSetupObserved: e.g. that of the board
+// of the fit), without evaluating it again; null until one has
+export function useSetupStartChi2(path: string, setup: Record<string, unknown> | null | undefined): number | null {
+  const client = useQueryClient();
+  const prefix = keys.view('setup-observed', path, JSON.stringify(setup ?? null));
+  const read = () => {
+    for (const [, observed] of client.getQueriesData<SetupObserved>({ queryKey: prefix })) {
+      const chi2 = observed?.merits?.reduced_chi2;
+      if (typeof chi2 === 'number') return chi2;
+    }
+    return null;
+  };
+  return useSyncExternalStore((changed) => client.getQueryCache().subscribe(changed), read, read);
+}
+
+// The global profiles of the data of an observation and its model, and
+// the error of that of the data, if given (cubes of one shape, at their
+// paths; e.g. of useSetupObserved): their sums in each channel over the
+// pixels where the data have signal above a signal-to-noise ratio (see
+// the server's /views/profiles)
+export function useProfiles(data: string | undefined, model: string | undefined, error: string | undefined, snr: number) {
+  return useQuery(profilesQuery(data, model, error, snr));
+}
+
+// The global profiles of several models of one observation (as
+// useProfiles: of its data, each model and the error of the data), in
+// their order
+export function useProfilesOf(data: string | undefined, models: (string | undefined)[], error: string | undefined, snr: number) {
+  return useQueries({ queries: models.map((model) => profilesQuery(data, model, error, snr)) });
+}
+
+function profilesQuery(data: string | undefined, model: string | undefined, error: string | undefined, snr: number) {
+  return {
+    queryKey: keys.view('profiles', data ?? '', model ?? '', error ?? '', snr),
+    enabled: data !== undefined && model !== undefined,
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: ({ signal }: { signal: AbortSignal }) => readProfiles(signal, data ?? '', model ?? '', error, snr),
+  };
+}
+
+function readProfiles(signal: AbortSignal, cube: string, model: string, error: string | undefined, snr: number) {
+  return data(api.GET('/api/v1/views/profiles', { signal, params: { query: { data: cube, model, snr, ...(error ? { error } : {}) } } }));
 }
 
 // A galaxy as an observation of its project sees it (see the server's
@@ -946,6 +1218,34 @@ export type ObservationSampling = NonNullable<ReturnType<typeof useObservationSa
 // What a dataset of a project gives an observation of a type, to copy
 // into it (see the server's /observations/of-dataset): the options of its
 // sampling, and the Gaussian of its beam, if it has one
+// The runs of fits of a project that fitted a dataset of it (by name; see
+// the server's /fitted), newest first, each with the observation paired
+// with it: what a comparison of the dataset can compare (none: nothing)
+export function useFittedRuns(project: string, dataset: string | null) {
+  return useQuery({
+    queryKey: ['fitted', project, dataset ?? ''],
+    enabled: dataset !== null,
+    queryFn: ({ signal }) => data(api.GET('/api/v1/fitted/{project}', { signal, params: { path: { project }, query: { dataset: dataset ?? '' } } })),
+  });
+}
+
+// A dataset of a project drawn small (see the server's /datasets/picture):
+// of a cube, its light summed over its channels; of maps, its velocities
+// (centred on their median), if it has them, else its first map; at most
+// size pixels across (none: nothing)
+export function useDatasetPicture(project: string, dataset: string | Record<string, unknown> | null, size = 48) {
+  return useQuery({
+    queryKey: keys.view('dataset-picture', project, JSON.stringify(dataset), size),
+    enabled: dataset !== null,
+    retry: false,
+    staleTime: Infinity,
+    queryFn: async ({ signal }) => {
+      const picture = await data(api.POST('/api/v1/datasets/picture', { signal, body: { project, dataset: dataset ?? '', size } }));
+      return { ...picture, values: Float32Array.from(picture.values, (v) => (v === null ? NaN : v)) };
+    },
+  });
+}
+
 export function useDatasetGives() {
   return useMutation({
     mutationFn: ({ project, type, dataset }: { project: string; type: string; dataset: string }) => data(api.POST('/api/v1/observations/of-dataset', { body: { project, type, dataset } })),

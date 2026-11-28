@@ -13,7 +13,7 @@
 // Problems), its title the library's, and what it is in its tooltip.
 import { useEffect, useState, type ReactNode } from 'react';
 import { ProblemField } from '../../components/Problems';
-import { choicesOf, membersOf, propertiesOf, resolve, SchemaForm, typeOf, type Defs, type Options, type Schema } from '../../components/SchemaForm';
+import { choicesOf, FileBox, membersOf, propertiesOf, resolve, SchemaForm, typeOf, type Defs, type Options, type Schema } from '../../components/SchemaForm';
 import { splitQuantity } from '../../components/ui/inputs';
 import { DropMenu } from '../../components/ui/overlays';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
@@ -35,7 +35,7 @@ export interface RowsContext {
 }
 
 // The form of an option, as its row shows it
-type Shape = 'choice' | 'switch' | 'integer' | 'number' | 'pair' | 'values' | 'numbers' | 'names' | 'quantity' | 'text' | 'choiceValue' | 'record' | 'typed' | 'typedList' | 'form';
+type Shape = 'choice' | 'switch' | 'integer' | 'number' | 'pair' | 'values' | 'numbers' | 'names' | 'quantity' | 'measure' | 'file' | 'text' | 'choiceValue' | 'record' | 'records' | 'typed' | 'typedList' | 'form';
 
 // The alternatives of a node of the schema, but none (null), its
 // references followed, nested choices flattened
@@ -79,6 +79,23 @@ const isNumbers = (node: Schema) => node.type === 'array' && isObject(node.items
 // null)
 const lengthOf = (node: Schema) => (typeof node.minItems === 'number' && node.minItems === node.maxItems ? node.minItems : null);
 
+// (a group of options: an object of options, not of a type of a family)
+const isRecord = (node: Schema) => node.type === 'object' && isObject(node.properties) && typeOf(node) === undefined;
+
+// The group of options of a list of them (and maybe one alone) that the
+// alternatives of an option are, if they are: e.g. the exposures of a
+// slitless spectrograph
+function recordsOf(all: Schema[], defs: Defs): Schema | undefined {
+  const listed = all.find((n) => n.type === 'array' && isObject(n.items));
+  const record = listed ? resolve(listed.items as Schema, defs) : undefined;
+  if (!record || !isRecord(record)) return undefined;
+  return all.every((n) => n === listed || (isRecord(n) && JSON.stringify(n) === JSON.stringify(record))) ? record : undefined;
+}
+
+// (an object of a value, or values, and their unit, of any unit: e.g. a
+// quantity of astropy)
+const isMeasure = (node: Schema) => node.type === 'object' && isObject(node.properties) && Object.keys(node.properties).sort().join() === 'unit,value';
+
 // The shape of an option of its node, as its value is (e.g. a number that
 // can be a table along the spectral axis is a number while it is one)
 export function shapeOf(node: Schema, defs: Defs, value: unknown): Shape {
@@ -93,6 +110,11 @@ export function shapeOf(node: Schema, defs: Defs, value: unknown): Shape {
     if (listed && (value === undefined || value === null || isObject(value) || Array.isArray(value))) return 'typedList';
     if (!listed && (value === undefined || value === null || isObject(value))) return 'typed';
   }
+  // (a group of options, or a list of them: e.g. the exposures of a
+  // slitless spectrograph)
+  if (recordsOf(all, defs) && (value === undefined || value === null || isObject(value) || Array.isArray(value))) return 'records';
+  // (a value, or values, and their unit: e.g. the radii of profiles)
+  if (all.length === 1 && isMeasure(all[0]) && (value === undefined || value === null || isObject(value))) return 'measure';
   // (a group of options: e.g. the depth axis)
   if (all.length === 1 && all[0].type === 'object' && isObject(all[0].properties) && (value === undefined || value === null || isObject(value))) return 'record';
   // (a choice, or a value of its own: e.g. an extent that spans the
@@ -126,7 +148,7 @@ export function shapeOf(node: Schema, defs: Defs, value: unknown): Shape {
   // it is one
   const texts = all.filter((n) => n.type === 'string');
   if (texts.length === 1 && (value === undefined || value === null || typeof value === 'string')) {
-    return texts[0].format === 'quantity' ? 'quantity' : texts[0].format === undefined ? 'text' : 'form';
+    return texts[0].format === 'quantity' ? 'quantity' : texts[0].format === 'path' ? 'file' : texts[0].format === undefined ? 'text' : 'form';
   }
   return 'form';
 }
@@ -311,16 +333,67 @@ export function OptionRow({
       },
     );
   }
+  if (shape === 'measure') {
+    const given = isObject(value) ? value : {};
+    const unitGiven = typeof given.unit === 'string' ? given.unit : '';
+    const set = (values: unknown, unit: string) => {
+      const next = { ...(values === undefined ? {} : { value: values }), ...(unit === '' ? {} : { unit }) };
+      onChange(Object.keys(next).length ? next : undefined);
+    };
+    return row(
+      <span className="ob-measure">
+        <ListInput value={given.value} label={heading} valid={Number.isFinite} onChange={(v) => set(v, unitGiven)} />
+        <TextBox value={unitGiven} label={`The unit of ${heading.toLowerCase()}`} placeholder="unit" narrow onChange={(u) => set(given.value, u)} />
+      </span>,
+      { wideBox: true },
+    );
+  }
   if (shape === 'choiceValue') {
     return <ChoiceValueRow name={name} node={node} all={all} heading={heading} about={about} line={line} label={label ?? heading} path={path} value={value} fallback={fallback} onChange={onChange} />;
   }
   if (shape === 'record') {
     const record = all[0];
+    // (a group of one option is that option, of its title: e.g. a UV
+    // coverage of its file)
+    const keys = Object.keys(propertiesOf(record));
+    if (keys.length === 1) {
+      const [key] = keys;
+      const given = isObject(value) ? value : {};
+      return <OptionRow ctx={ctx} name={key} node={propertiesOf(record)[key]} value={given[key]} path={[...path, key]} title={heading} sub={sub} hold={hold} label={label ?? heading} onChange={(next) => onChange(next === undefined ? undefined : { ...given, [key]: next })} />;
+    }
     return (
       <ProblemField path={path} label={label ?? heading}>
         <GroupHead heading={heading} about={about} line={line} />
         <div className="ob-group">
           <OptionRows ctx={ctx} node={record} keys={Object.keys(propertiesOf(record))} value={isObject(value) ? value : {}} path={path} onChange={(next) => onChange(Object.keys(next).length ? next : undefined)} />
+        </div>
+      </ProblemField>
+    );
+  }
+  if (shape === 'records') {
+    const record = recordsOf(all, defs)!;
+    const items = Array.isArray(value) ? value : isObject(value) ? [value] : [];
+    const set = (next: unknown[]) => onChange(next.length ? next : undefined);
+    return (
+      <ProblemField path={path} label={label ?? heading}>
+        <GroupHead heading={heading} about={about} line={line} />
+        <div className="ob-group">
+          {items.map((item, i) => (
+            <RecordItem
+              key={i}
+              ctx={ctx}
+              record={record}
+              heading={`${i + 1}`}
+              label={`${heading} ${i + 1}`}
+              path={Array.isArray(value) ? [...path, i] : path}
+              value={isObject(item) ? item : {}}
+              onChange={(next) => set(items.map((x, k) => (k === i ? next : x)))}
+              onRemove={() => set(items.filter((_, k) => k !== i))}
+            />
+          ))}
+          <button type="button" className="ob-add" onClick={() => set([...items, {}])}>
+            + Add one
+          </button>
         </div>
       </ProblemField>
     );
@@ -359,6 +432,9 @@ export function OptionRow({
         </div>
       </ProblemField>
     );
+  }
+  if (shape === 'file') {
+    return row(<FileBox project={ctx.project} value={value} onChange={onChange} />, { wideBox: true });
   }
   if (shape === 'text') {
     return row(<TextBox value={typeof value === 'string' ? value : ''} label={heading} placeholder={typeof fallback === 'string' ? fallback : 'none'} onChange={(text) => onChange(text === '' ? undefined : text)} />, { wideBox: true });
@@ -655,6 +731,28 @@ function TypedRows({
   );
 }
 
+// A group of options of a list (e.g. an exposure): its number, what
+// removes it, and its options, rows under it
+function RecordItem({ ctx, record, heading, label, path, value, onChange, onRemove }: { ctx: RowsContext; record: Schema; heading: string; label: string; path: (string | number)[]; value: Options; onChange: (value: Options) => void; onRemove: () => void }) {
+  return (
+    <ProblemField path={path} label={label}>
+      <Row
+        title={heading}
+        pill={
+          <button type="button" className="sh-icon" title="Remove it" aria-label={`Remove ${label.toLowerCase()}`} onClick={onRemove}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+            </svg>
+          </button>
+        }
+      />
+      <div className="ob-group">
+        <OptionRows ctx={ctx} node={record} keys={Object.keys(propertiesOf(record))} value={value} path={path} onChange={onChange} />
+      </div>
+    </ProblemField>
+  );
+}
+
 // A list of numbers as typed (e.g. '2 × 2 × 1'): a click selects it, to
 // type another over it; set as it is typed once each of its numbers is
 // valid
@@ -664,7 +762,7 @@ function ListInput({ value, label, valid, onChange }: { value: unknown; label: s
     <input
       className="sh-num"
       aria-label={label}
-      value={typing ?? pairText(value)}
+      value={typing ?? listText(value)}
       placeholder="none"
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => {
@@ -688,6 +786,13 @@ export function pairText(value: unknown): string {
   return value === undefined || value === null ? '' : show(value);
 }
 
+// A list of numbers as written, apart by commas (one: the number)
+function listText(value: unknown): string {
+  const show = (v: unknown) => (typeof v === 'number' ? significant(v, 6) : '?');
+  if (Array.isArray(value)) return value.map(show).join(', ');
+  return value === undefined || value === null ? '' : show(value);
+}
+
 // Names as typed, apart by commas or spaces (none: undefined)
 function namesOf(text: string): string[] | undefined {
   const names = text.split(/[\s,]+/).filter(Boolean);
@@ -695,11 +800,11 @@ function namesOf(text: string): string[] | undefined {
 }
 
 // A text, as typed: set as it is left (or entered)
-function TextBox({ value, label, placeholder, onChange }: { value: string; label: string; placeholder: string; onChange: (text: string) => void }) {
+function TextBox({ value, label, placeholder, narrow = false, onChange }: { value: string; label: string; placeholder: string; narrow?: boolean; onChange: (text: string) => void }) {
   const [typing, setTyping] = useState<string | null>(null);
   return (
     <input
-      className="sh-num ob-text-box"
+      className={narrow ? 'sh-num ob-text-box ob-unit-box' : 'sh-num ob-text-box'}
       aria-label={label}
       value={typing ?? value}
       placeholder={placeholder}

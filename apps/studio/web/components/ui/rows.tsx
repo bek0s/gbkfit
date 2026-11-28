@@ -11,7 +11,7 @@
 // as the row opens and kept (a span that followed the value would run
 // away from a drag). A value is settled as it is set (see settled).
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from 'react';
-import { fmt, significant } from '../format';
+import { fitted, fmt } from '../format';
 import { isValid, settled, snap, type Bounds } from '../values';
 import { DropMenu, type MenuEntry } from './overlays';
 
@@ -211,13 +211,17 @@ export function ParamRow({
   );
 }
 
+// The characters a number box shows of its value, at most (see fitted)
+const BOX_CHARS = 9;
+
 // A number, typed: a click (or Tab) selects it, to type another over it;
 // set as it is typed once it is a valid one (not before: e.g. not 0 on
 // the way to 0.5), cleared once typed away, if it can be; Enter keeps
 // it, Escape puts back the value it had as it took the focus (both leave
 // it); shown to 6 digits, small and large ones with an exponent (see
-// significant), not rounded as in a summary (see useScrub for the drag);
-// what is done as it is left, if given
+// significant), fewer if they do not fit the box (see fitted; its value
+// is kept whole), not rounded as in a summary (see useScrub for the
+// drag); what is done as it is left, if given
 export function NumberInput({
   value,
   label,
@@ -243,7 +247,7 @@ export function NumberInput({
       className="sh-num"
       aria-label={label}
       inputMode="decimal"
-      value={typing ?? (value === undefined ? '' : significant(value, 6))}
+      value={typing ?? (value === undefined ? '' : fitted(value, BOX_CHARS))}
       placeholder={placeholder}
       onFocus={(event) => {
         before.current = value;

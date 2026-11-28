@@ -11,6 +11,16 @@ export function significant(value: number, digits: number): string {
   return String(Number(value.toPrecision(digits)));
 }
 
+// A value in at most a number of characters (e.g. what a number box shows
+// of it): of 6 significant digits, or of as many fewer (down to 3) as fit
+export function fitted(value: number, chars: number): string {
+  for (let digits = 6; digits > 3; digits--) {
+    const text = significant(value, digits);
+    if (text.length <= chars) return text;
+  }
+  return significant(value, 3);
+}
+
 // A value short, for a readout or the end of a slider: whole from 100,
 // to a tenth from 10, to a hundredth from 0.01, else to 2 digits
 export function fmt(value: number): string {
@@ -36,4 +46,13 @@ export function when(iso: string): string {
 export function whenInFull(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+// A time in a few words (e.g. '41 s', '14 min 06 s', '2 h 11 min')
+export function duration(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds));
+  const [h, m, s] = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60];
+  if (h) return `${h} h ${String(m).padStart(2, '0')} min`;
+  if (m) return `${m} min ${String(s).padStart(2, '0')} s`;
+  return `${s} s`;
 }

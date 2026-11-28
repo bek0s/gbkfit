@@ -1,19 +1,21 @@
-// The next run of a fit, before it runs: the checks of its recipe (its
-// problems as the library finds them, and what to know: its parameters,
-// those free without a range, an observation without data, no fitter),
-// and the model at its starts against the data, through each of its
-// observations (see the server's /views/setup-observed): the data, the
-// model and the residuals side by side, in the same colours, so that a
-// mistake costs seconds, not a run.
-import { useMemo, useState } from 'react';
-import { useSetupObserved } from '../../api/queries';
-import { MapPanel, robustRange } from '../../components/MapPanel';
-import { SHOWN, useObservedMap, type Shown } from '../../components/observedMaps';
-import { frameOf } from '../../components/sky';
-import { Segments } from '../../components/ui/inputs';
+// The next run of a fit, before it runs: what it fits (see SetupMap),
+// the checks of its recipe (its problems as the library finds them, and
+// what to know: its parameters, those free without a range, an
+// observation without data, no fitter), and the board at its starts (see
+// Board): the model at the starts of its parameters against the data,
+// through each of its observations, as a fit evaluates it, with the
+// reduced χ² there beside that of its last run, so that a mistake costs
+// seconds, not a run.
+import { significant } from '../../components/format';
+import { useMemo } from 'react';
+import { useFileText, useRuns, useSchema } from '../../api/queries';
+import type { Defs } from '../../components/SchemaForm';
 import { isObject } from '../galaxy/options';
-import type { SetupParam } from './Recipe';
+import { FitBoard, typeOf } from './Board';
+import { useItemOptions, type SetupParam } from './Recipe';
 import { itemsOf, type Options } from './recipe';
+import { useFitRuns } from './Runs';
+import { SetupMap } from './SetupMap';
 
 interface Problem {
   severity: string;
@@ -24,14 +26,50 @@ interface Problem {
 export function StartView({ path, setup, params, problems, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; pending: boolean; failed: string | null }) {
   const errors = problems.filter((p) => p.severity === 'error');
   const ready = setup !== undefined && !pending && failed === null && errors.length === 0 && params.length > 0;
+  // (the project of the setup, and its name: setups/<name>.yaml)
+  const [project, file] = path.split('/setups/');
+  const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
+  const last = useLastResult(project, file?.replace(/\.yaml$/, '') ?? '', path);
+  const seen = useItemOptions(project, setup ?? {}, 'observations');
   return (
     <div className="fx-scroll">
       <div className="fx-view-grid">
+        {setup && <SetupMap project={project} setup={setup} defs={defs} />}
         <Checks setup={setup} params={params} problems={problems} pending={pending} failed={failed} />
-        {ready ? <AtTheStart path={path} setup={setup} /> : <div className="fx-card fx-wait-card">The model at its starts shows once the recipe has no error.</div>}
+        {ready ? (
+          <FitBoard
+            title="At the starts"
+            name={file?.replace(/\.yaml$/, '') ?? 'fit'}
+            path={path}
+            setup={setup}
+            observations={itemsOf(setup, 'observations').map((item, i) => ({ name: item.piece ?? item.name, type: typeOf(seen[i]) }))}
+            model="Model"
+            head={last && <span className="fx-faint fx-small">· run {last.title} ended at {significant(last.chi2, 4)}</span>}
+          />
+        ) : (
+          <div className="fx-card fx-wait-card">The board shows the model at its starts once the recipe has no error.</div>
+        )}
       </div>
     </div>
   );
+}
+
+// The last run of a fit that has a result, and the reduced χ² of its best
+// fit (none if no run has one)
+function useLastResult(project: string, name: string, path: string): { title: string; chi2: number } | null {
+  const entries = useFitRuns(project, name, path).filter((entry) => entry.run !== null);
+  const manifests = useRuns(entries.map((entry) => entry.run!));
+  const found = entries
+    .map((entry, i) => ({ entry, product: manifests[i]?.products.find((p) => p.kind === 'fit_result') }))
+    .filter(({ product }) => product !== undefined)
+    .at(-1);
+  const title = found?.entry.title ?? null;
+  const text = useFileText(found ? `${found.entry.run}/${String(found.product!.path)}` : null);
+  return useMemo(() => {
+    if (title === null || !text.data) return null;
+    const chi2 = (JSON.parse(text.data) as { solutions?: { reduced_chi2?: number | null }[] }).solutions?.[0]?.reduced_chi2;
+    return typeof chi2 === 'number' && Number.isFinite(chi2) ? { title, chi2 } : null;
+  }, [title, text.data]);
 }
 
 function Checks({ setup, params, problems, pending, failed }: { setup: Options | undefined; params: SetupParam[]; problems: Problem[]; pending: boolean; failed: string | null }) {
@@ -68,61 +106,6 @@ function Checks({ setup, params, problems, pending, failed }: { setup: Options |
         {lines.length === 0 && <li data-sign="info">{pending ? 'Checking the recipe…' : 'Nothing to check yet.'}</li>}
       </ul>
     </div>
-  );
-}
-
-// The model at its starts through one observation of the fit: the data,
-// the model and the residuals, in the colours of the data (of the model,
-// without data), the residuals about zero
-function AtTheStart({ path, setup }: { path: string; setup: Options }) {
-  const observations = itemsOf(setup, 'observations');
-  const [chosen, setChosen] = useState(0);
-  const [show, setShow] = useState<Shown>('intensity');
-  const index = Math.min(chosen, observations.length - 1);
-  const observed = useSetupObserved(path, setup, index);
-  const model = useObservedMap(observed.data, 'model', show);
-  const measured = useObservedMap(observed.data, 'data', show);
-  const residual = useMemo(() => {
-    if (!model.values || !measured.values || model.values.length !== measured.values.length) return undefined;
-    return measured.values.map((d, i) => d - model.values![i]);
-  }, [model.values, measured.values]);
-  const range = measured.values ? robustRange(measured.values, measured.colours) : model.values ? robustRange(model.values, model.colours) : ([0, 1] as [number, number]);
-  const half = residual ? Math.max(...robustRange(residual, 'zero').map(Math.abs)) : 1;
-  const item = model.item;
-  const [nx, ny] = item?.shape ?? [1, 1];
-  const frame = item ? frameOf(item.step, item.rpix) : null;
-  const labels = observations.map((o, i) => o.piece ?? o.name ?? `observation ${i + 1}`);
-  const panel = (values: Float32Array | undefined, title: string, r: [number, number], diverging: boolean, unit: string, key: string) => (
-    <div>
-      <span className="fx-map-title">{title}</span>
-      <MapPanel values={values ?? null} shape={[ny, nx]} range={r} diverging={diverging} unit={unit} stretchKey={key} frame={frame} label={title} note={observed.error ? null : <div className="gx-map-wait" />} />
-    </div>
-  );
-  return (
-    <figure className="fx-card fx-triptych">
-      <figcaption>
-        <span>At the start</span>
-        <span className="fx-caption-note">the model at the starts of the parameters</span>
-        {observations.length > 1 && <Segments label="The observation" value={String(index)} onChange={(v) => setChosen(Number(v))} items={labels.map((label, i) => ({ value: String(i), label }))} />}
-        <Segments label="The map" value={show} onChange={setShow} items={SHOWN.map(({ value, label }) => ({ value, label }))} />
-      </figcaption>
-      {observed.error ? (
-        <p className="error fx-start-error">{observed.error.message}</p>
-      ) : (
-        <div className="fx-three" data-count={measured.item ? 3 : 1}>
-          {measured.item && panel(measured.values, 'Data', range, measured.colours !== 'sequential', measured.unit, 'fx-start-data')}
-          {panel(model.values, 'Model', range, model.colours !== 'sequential', model.unit, 'fx-start-data')}
-          {measured.item && panel(residual, 'Residuals', [-half, half], true, measured.unit, 'fx-start-residual')}
-        </div>
-      )}
-      {observed.data && observed.data.notes.length > 0 && (
-        <ul className="fx-notes">
-          {observed.data.notes.map((note, i) => (
-            <li key={i}>{note}</li>
-          ))}
-        </ul>
-      )}
-    </figure>
   );
 }
 

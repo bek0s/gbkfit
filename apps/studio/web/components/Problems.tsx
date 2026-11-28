@@ -230,6 +230,17 @@ export function ProblemSign({ severity }: { severity: Severity }) {
 
 // The count of the errors and of the warnings, of a fixed width; a click
 // lists them all, each leading to its field
+// The problems, worst first, each with the label of its field (empty if
+// none is shown) and what leads to it (as the list of ProblemCounter): e.g.
+// what a picture that cannot be drawn names
+export function useProblemList(): { problem: Problem; label: string; lead: () => void }[] {
+  const { problems, homes, lookup, show } = useRegistry();
+  return bySeverity(problems).map((problem) => {
+    const key = homes.get(problem);
+    return { problem, label: (key && lookup(key)?.label) ?? '', lead: () => key && show(key) };
+  });
+}
+
 export function ProblemCounter() {
   const { problems, homes, lookup, show } = useRegistry();
   const [open, setOpen] = useState(false);
