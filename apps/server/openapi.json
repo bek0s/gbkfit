@@ -672,6 +672,98 @@
         }
       }
     },
+    "/api/v1/fitted/{project}": {
+      "get": {
+        "summary": "Fitted Runs",
+        "description": "Return the runs of fits of a project that fitted a dataset of it (by\nname), newest first, each with the observation paired with it (see\nComparisons.fitted): what a comparison of the dataset can compare.",
+        "operationId": "fitted_runs_api_v1_fitted__project__get",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project"
+            }
+          },
+          {
+            "name": "dataset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FittedRunInfo"
+                  },
+                  "title": "Response Fitted Runs Api V1 Fitted  Project  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/datasets/picture": {
+      "post": {
+        "summary": "Dataset Picture",
+        "description": "Draw a dataset of a project small (see Datasets.picture): of a cube,\nits light summed over its channels; of maps, its velocities, if it has\nthem, else its first map.",
+        "operationId": "dataset_picture_api_v1_datasets_picture_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetPictureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetPictureInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/header/{path}": {
       "get": {
         "summary": "Header",
@@ -1158,7 +1250,7 @@
     "/api/v1/views/moments/{path}": {
       "get": {
         "summary": "View Moments",
-        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them; see Views.moments): measured as moments, its\nflux, velocity, dispersion, skewness and kurtosis; or of a\nGauss-Hermite series fitted to each spectrum, its h3 and h4. Its\nspectral axis is read so (see _reading): its channels must be\nvelocities.",
+        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them), or of that of the cube at the path mask, if\ngiven (e.g. of the data, the moments of a model measured alike; see\nViews.moments): measured as moments, its flux, velocity, dispersion,\nskewness and kurtosis; or of a Gauss-Hermite series fitted to each\nspectrum, its h3 and h4. Its spectral axis is read so (see _reading):\nits channels must be velocities.",
         "operationId": "view_moments_api_v1_views_moments__path__get",
         "parameters": [
           {
@@ -1201,6 +1293,22 @@
               "type": "string",
               "default": "moments",
               "title": "Method"
+            }
+          },
+          {
+            "name": "mask",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mask"
             }
           },
           {
@@ -1302,6 +1410,127 @@
             "description": "Successful Response",
             "content": {
               "application/octet-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/views/profiles": {
+      "get": {
+        "summary": "View Profiles",
+        "description": "Return the global profiles of the data of an observation and its\nmodel, and the error of that of the data, if given: cubes of one\nshape, each at its path (its array 0, e.g. of /views/setup-observed),\nsummed over the pixels of the footprint of the signal of the data\n(its mask grown from seeds of signal-to-noise ratio snr, in any\nchannel; see Views.profiles), with the coordinates of the channels.",
+        "operationId": "view_profiles_api_v1_views_profiles_get",
+        "parameters": [
+          {
+            "name": "data",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Data"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Model"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          },
+          {
+            "name": "snr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 5,
+              "title": "Snr"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilesView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/views/fits/{path}": {
+      "get": {
+        "summary": "View Fits",
+        "description": "Return a cube kept of an array of an observation (e.g. the model of\n/views/setup-observed) as a FITS file, as the observation records it,\nwith its world coordinates, and the provenance of a product of the\nkind (see Views.fits).",
+        "operationId": "view_fits_api_v1_views_fits__path__get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "model",
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/fits": {}
             }
           },
           "422": {
@@ -1826,6 +2055,72 @@
         }
       }
     },
+    "/api/v1/fitters": {
+      "get": {
+        "summary": "Fitter Kinds",
+        "description": "Return the kinds of fitters of the library, as each declares itself\n(see the library's FitterInfo): what it is and gives, what it needs,\nwhether it evaluates points in batches, and what the free elements of\nits fits take.",
+        "operationId": "fitter_kinds_api_v1_fitters_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FitterKindInfo"
+                  },
+                  "type": "array",
+                  "title": "Response Fitter Kinds Api V1 Fitters Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fitters/describe": {
+      "post": {
+        "summary": "Fitter Problems",
+        "description": "Describe a fitter of the options of a piece of a project: its\nproblems, each at the path of its option.",
+        "operationId": "fitter_problems_api_v1_fitters_describe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Problem"
+                  },
+                  "type": "array",
+                  "title": "Response Fitter Problems Api V1 Fitters Describe Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/views/lens": {
       "post": {
         "summary": "View Lens",
@@ -2048,6 +2343,45 @@
         }
       }
     },
+    "/api/v1/views/run-curves": {
+      "post": {
+        "summary": "View Run Curves",
+        "description": "Return the curves of the first galaxy of a run at its best fit, and\ntheir bands of its posterior, if it has one (see Renders.run_curves).\nThe render is cancelled if the client goes away (see RenderPool).",
+        "operationId": "view_run_curves_api_v1_views_run_curves_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunCurvesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunCurvesInfo"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/setups/describe": {
       "post": {
         "summary": "Setup Description",
@@ -2087,10 +2421,49 @@
         }
       }
     },
+    "/api/v1/setups/changed": {
+      "post": {
+        "summary": "Setup Changed",
+        "description": "Say whether the recipe of a setup (its file as saved, with the pieces\nit names in place) differs from that of a run of it (its\nconfiguration as it ran).",
+        "operationId": "setup_changed_api_v1_setups_changed_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupChange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/views/setup-observed": {
       "post": {
         "summary": "View Setup Observed",
-        "description": "Evaluate a setup of a project of the given options at the starts of\nits parameters, through one of its observations (see\nRenders.setup_observed), and keep its arrays as /views/observed does.",
+        "description": "Evaluate a setup of a project of the given options (or of its file)\nat the starts of its parameters, as a fit evaluates it, through one of\nits observations (see Renders.setup_observed): keep its arrays as\n/views/observed does, and return them with its merits.",
         "operationId": "view_setup_observed_api_v1_views_setup_observed_post",
         "requestBody": {
           "content": {
@@ -3607,6 +3980,88 @@
         "title": "DatasetGivesRequest",
         "description": "A dataset to copy into an observation of a type (see\nObservations.of_dataset): the project, the type of the observation,\nand the dataset (a piece of the project by name, or its options)."
       },
+      "DatasetPictureInfo": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "light",
+              "velocity"
+            ],
+            "title": "Kind"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "width",
+          "height",
+          "values"
+        ],
+        "title": "DatasetPictureInfo",
+        "description": "A dataset drawn small (see DatasetPicture): the name of its map drawn,\nwhat it is ('light' or 'velocity', centred on its median), its width\nand height (pixels), and its values row by row (numpy order; null\nwhere it has none)."
+      },
+      "DatasetPictureRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            ],
+            "title": "Dataset"
+          },
+          "size": {
+            "type": "integer",
+            "maximum": 256.0,
+            "minimum": 2.0,
+            "title": "Size",
+            "default": 64
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "dataset"
+        ],
+        "title": "DatasetPictureRequest",
+        "description": "A dataset of a project to draw small (see Datasets.picture): the\nproject, the dataset (a piece of the project by name, or its options)\nand the most pixels across."
+      },
       "DatasetRequest": {
         "properties": {
           "project": {
@@ -3688,16 +4143,46 @@
           "rota": {
             "type": "number",
             "title": "Rota"
+          },
+          "pixels": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Pixels"
+          },
+          "step": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Step"
           }
         },
         "type": "object",
         "required": [
           "centre",
           "size",
-          "rota"
+          "rota",
+          "pixels",
+          "step"
         ],
         "title": "FieldInfo",
-        "description": "The field of an observation on the sky (see Field): its centre (x, y;\narcsec, as the model measures positions, from its reference pixel,\nwhich can be off the image), its width and height (arcsec), and the\nrotation of its pixels (degrees)."
+        "description": "The field of an observation on the sky (see Field): its centre (x, y;\narcsec, as the model measures positions, from its reference pixel,\nwhich can be off the image), its width and height (arcsec), the\nrotation of its pixels (degrees), and its pixels: how many across and\nup, and their size (arcsec)."
       },
       "FileEntry": {
         "properties": {
@@ -3717,6 +4202,148 @@
         ],
         "title": "FileEntry",
         "description": "A file of a folder: its name, and its size (bytes)."
+      },
+      "FittedRunInfo": {
+        "properties": {
+          "run": {
+            "type": "string",
+            "title": "Run"
+          },
+          "setup": {
+            "type": "string",
+            "title": "Setup"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "observation": {
+            "type": "integer",
+            "title": "Observation"
+          },
+          "ndatasets": {
+            "type": "integer",
+            "title": "Ndatasets"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "setup",
+          "number",
+          "observation",
+          "ndatasets",
+          "status",
+          "created"
+        ],
+        "title": "FittedRunInfo",
+        "description": "A run of a fit that fitted a dataset (see Comparisons.fitted): its\nfolder (relative to the workspace), its setup and number, the index of\nits observation paired with the dataset, how many datasets it fitted,\nits status, and when it was made."
+      },
+      "FitterKindInfo": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "family": {
+            "type": "string",
+            "enum": [
+              "least_squares",
+              "optimizer",
+              "mcmc",
+              "nested",
+              "grid",
+              "multistart"
+            ],
+            "title": "Family"
+          },
+          "family_title": {
+            "type": "string",
+            "title": "Family Title"
+          },
+          "gives": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "posterior",
+                "evidence"
+              ]
+            },
+            "type": "array",
+            "title": "Gives"
+          },
+          "needs": {
+            "items": {
+              "type": "string",
+              "const": "residuals"
+            },
+            "type": "array",
+            "title": "Needs"
+          },
+          "batches": {
+            "type": "boolean",
+            "title": "Batches"
+          },
+          "min_free": {
+            "type": "integer",
+            "title": "Min Free"
+          },
+          "properties": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Properties"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "family",
+          "family_title",
+          "gives",
+          "needs",
+          "batches",
+          "min_free",
+          "properties"
+        ],
+        "title": "FitterKindInfo",
+        "description": "A kind of fitter of the library (see the service's FitterKind): its\ntype, what it is (its family, and its title), what it gives besides its solutions\nand their uncertainty, what it needs of the objective, whether it\nevaluates points in batches, the fewest free elements it fits, and\nthe properties of the free elements it reads (null: those of the\nfitter it runs)."
+      },
+      "FitterRequest": {
+        "properties": {
+          "project": {
+            "type": "string",
+            "title": "Project"
+          },
+          "fitter": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Fitter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project",
+          "fitter"
+        ],
+        "title": "FitterRequest",
+        "description": "A fitter to describe: the project of its piece and its options (its\nfiles relative to the project)."
       },
       "FolderInfo": {
         "properties": {
@@ -4528,6 +5155,61 @@
         "title": "LensViewRequest",
         "description": "A lens to view (see Lenses.view): as LensRequest, with the properties\nof its parameters (by the names of the lens), the number of points\nacross the field, its half-width and its centre (x and y; arcsec; by\ndefault, fitted to the lens), and the pieces hidden in it (by index)."
       },
+      "MeritsInfo": {
+        "properties": {
+          "reduced_chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reduced Chi2"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/ObservationMeritsInfo"
+            },
+            "type": "array",
+            "title": "Observations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reduced_chi2",
+          "observations"
+        ],
+        "title": "MeritsInfo",
+        "description": "The merits of a setup evaluated (see Merits): the reduced chi-square\nof the data of its observations with data, as a fit counts it (null\nwhere not defined), and those of each of its observations, in their\norder."
+      },
+      "ObservationMeritsInfo": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "reduced_chi2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reduced Chi2"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "reduced_chi2"
+        ],
+        "title": "ObservationMeritsInfo",
+        "description": "The merits of an observation of a setup evaluated: its label, and the\nreduced chi-square of its data (null without data)."
+      },
       "ObservationRequest": {
         "properties": {
           "project": {
@@ -4599,7 +5281,7 @@
           "rpix"
         ],
         "title": "ObservedArrayInfo",
-        "description": "An array of a galaxy observed: its kind ('model', 'data' or 'error'),\nits item (e.g. 'spectra', 'brightness', 'moment1'), the path the views of\ncubes take it at (its array 0; a map, a cube of one channel; kept for a\nwhile, see Views.put), its shape in the order of the model (nx, ny,\nnchannels: 1 for a map), the unit of its values ('' if unknown), and\nits pixels on the sky: their size (x, y; arcsec) and the pixel (x, y;\n0-based) that the model measures positions from."
+        "description": "An array of a galaxy observed: its kind ('model', 'data' or 'error',\nand of a setup 'residual' and 'wresidual': the data minus the model,\nand over the noise the fit counts), its item (e.g. 'spectra',\n'brightness', 'moment1'), the path the views of cubes take it at (its\narray 0; a map, a cube of one channel; kept for a while, see\nViews.put; of a model, see /views/fits), its shape in the order of the\nmodel (nx, ny, nchannels: 1 for a map), the unit of its values\n('' if unknown), and its pixels on the sky: their size (x, y; arcsec)\nand the pixel (x, y; 0-based) that the model measures positions from."
       },
       "ObservedInfo": {
         "properties": {
@@ -4630,6 +5312,40 @@
                 "type": "null"
               }
             ]
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RotationInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MeritsInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "velocities": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Velocities"
           }
         },
         "type": "object",
@@ -4639,7 +5355,7 @@
           "notes"
         ],
         "title": "ObservedInfo",
-        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each item,\nand the data and errors of the data, if it has them), the warnings of\nthe library as it set them up, and where the galaxy is for it (null of\na setup, of many galaxies)."
+        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each item,\nand the data and errors of the data, if it has them), the warnings of\nthe library as it set them up, where the galaxy is for it (of a\nsetup, its first galaxy the observation sees; null without one), and\nof a setup, the rotation of that galaxy along its major axis (null if\nit has none) and its merits (null without data); and the velocities of\nits channels (km/s; null without a spectral axis)."
       },
       "ObservedRequest": {
         "properties": {
@@ -5018,6 +5734,17 @@
             ],
             "title": "Centre"
           },
+          "posa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posa"
+          },
           "velocity": {
             "anyOf": [
               {
@@ -5055,12 +5782,13 @@
         "type": "object",
         "required": [
           "centre",
+          "posa",
           "velocity",
           "in_field",
           "in_channels"
         ],
         "title": "PlacementInfo",
-        "description": "Where a galaxy is for an observation (see Placement): its centre (x,\ny; arcsec), its systemic velocity on the channels (km/s), and whether\nthey are in the field and in the channels of the observation (null\nfor what it or the galaxy has not)."
+        "description": "Where a galaxy is for an observation (see Placement): its centre (x,\ny; arcsec), its position angle (degrees), its systemic velocity on\nthe channels (km/s), and whether they are in the field and in the\nchannels of the observation (null for what it or the galaxy has not)."
       },
       "PreferencesInfo": {
         "properties": {
@@ -5169,6 +5897,99 @@
         ],
         "title": "Problem",
         "description": "A problem of the options of a piece (see gbkfit's ConfigProblem): an\nerror or a warning, the path of the option that fixes it ([] if none)\nand its message."
+      },
+      "ProfilesView": {
+        "properties": {
+          "data": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "model": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Model"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "npixels": {
+            "type": "integer",
+            "title": "Npixels"
+          },
+          "spectral": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spectral"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "model",
+          "error",
+          "npixels",
+          "spectral",
+          "unit"
+        ],
+        "title": "ProfilesView",
+        "description": "The global profiles of the data of an observation and its model (see\nProfiles): the sum of each in each channel over the npixels pixels of\nthe footprint of the signal of the data (none where it has none), and\nthe error of that of the data (none without errors); and the\ncoordinates of the channels and their unit (as SpectrumView)."
       },
       "ProjectInfo": {
         "properties": {
@@ -5307,6 +6128,128 @@
         ],
         "title": "RenderInfo",
         "description": "A render that runs long (see RenderPool): its id, what it renders\n(e.g. \"galaxy ngc2403\"), its kind ('galaxy', 'cube' or 'observed'),\nthe stage it has reached (e.g. 'evaluating') and the seconds since it\nstarted."
+      },
+      "RotationInfo": {
+        "properties": {
+          "positions": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Positions"
+          },
+          "velocities": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Velocities"
+          }
+        },
+        "type": "object",
+        "required": [
+          "positions",
+          "velocities"
+        ],
+        "title": "RotationInfo",
+        "description": "The rotation of a galaxy along its major axis, as an observation sees\nit (see Rotation): at positions along the axis (arcsec from its\ncentre, positive towards its position angle), its systemic velocity\nand its rotation on the line of sight, where its lines land on the\nchannels (km/s)."
+      },
+      "RunCurvesInfo": {
+        "properties": {
+          "curves": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Curves"
+          },
+          "low": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Low"
+          },
+          "high": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "High"
+          },
+          "nsamples": {
+            "type": "integer",
+            "title": "Nsamples"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "curves",
+          "low",
+          "high",
+          "nsamples",
+          "problems"
+        ],
+        "title": "RunCurvesInfo",
+        "description": "The curves of the first galaxy of a run at its best fit, and their\nbands of its posterior (see RunCurves): 'radius' (arcsec) and each\ncurve, by name (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without a\nposterior); and the problems of the curves that failed."
+      },
+      "RunCurvesRequest": {
+        "properties": {
+          "run": {
+            "type": "string",
+            "title": "Run"
+          },
+          "samples": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Samples",
+            "default": 100
+          }
+        },
+        "type": "object",
+        "required": [
+          "run"
+        ],
+        "title": "RunCurvesRequest",
+        "description": "A run whose curves to give (see Renders.run_curves): its folder,\nrelative to the workspace, and the most samples of its posterior of\ntheir bands."
       },
       "RunInfo": {
         "properties": {
@@ -5472,6 +6415,46 @@
         "title": "SessionRequest",
         "description": "A live session to open: its configuration (its path)."
       },
+      "SetupChange": {
+        "properties": {
+          "changed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changed"
+        ],
+        "title": "SetupChange",
+        "description": "Whether the recipe of a setup changed since a run of it (see\nSetups.changed): None if either cannot be read."
+      },
+      "SetupChangeRequest": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "run": {
+            "type": "string",
+            "title": "Run"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "run"
+        ],
+        "title": "SetupChangeRequest",
+        "description": "A setup of a project (its path, relative to the workspace) and a run\nof it (its folder, relative to the workspace), to compare their\nrecipes (see Setups.changed)."
+      },
       "SetupInfo": {
         "properties": {
           "parameters": {
@@ -5489,6 +6472,14 @@
             },
             "type": "array",
             "title": "Problems"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/SamplingInfo"
+            },
+            "type": "array",
+            "title": "Observations",
+            "default": []
           }
         },
         "type": "object",
@@ -5497,7 +6488,7 @@
           "problems"
         ],
         "title": "SetupInfo",
-        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, item, properties,\nsource}, in the order of the library; item the name of the item they\nare of, '' for one galaxy without a name; properties those its layers\ngive them, by key; source the file of the layer that gives them,\nrelative to the project), and its problems ({severity, path,\nmessage}; paths in the setup)."
+        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nitem, owner, properties, source}, in the order of the library; item\nthe name of the item they are of, '' for one galaxy without a name;\nowner the option of the setup that makes them, as a path; properties\nthose its layers give them, by key; source the file of the layer that\ngives them, relative to the project), its problems ({severity, path,\nmessage}; paths in the setup), and the sampling of each of its\nobservations as a fit makes it (the data win), in their order."
       },
       "SetupObservedRequest": {
         "properties": {
@@ -5506,8 +6497,15 @@
             "title": "Path"
           },
           "setup": {
-            "additionalProperties": true,
-            "type": "object",
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Setup"
           },
           "observation": {
@@ -5518,11 +6516,10 @@
         },
         "type": "object",
         "required": [
-          "path",
-          "setup"
+          "path"
         ],
         "title": "SetupObservedRequest",
-        "description": "A setup to observe at the starts of its parameters (see\nRenders.setup_observed): as SetupRequest, with the index of its\nobservation that sees it."
+        "description": "A setup to observe at the starts of its parameters (see\nRenders.setup_observed): as SetupRequest (without its options, as its\nfile has it: e.g. the best fit of a run, its fit/best.yaml), with the\nindex of its observation that sees it."
       },
       "SetupRequest": {
         "properties": {

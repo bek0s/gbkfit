@@ -33,19 +33,23 @@ from gbkfit_server.services.views import Cube, Reading
 from .models import (
     ArrayInfo, CatalogueLine, CheckRequest, CheckResult, ComponentPartInfo,
     ComponentType, CubeRenderInfo, DatasetGivesInfo, DatasetGivesRequest,
-    DatasetRequest, FolderInfo, GalaxyExtraRequest,
+    DatasetPictureInfo, DatasetPictureRequest, FittedRunInfo,
+    DatasetRequest, FitterKindInfo, FitterRequest, FolderInfo,
+    GalaxyExtraRequest,
     GalaxyInfo, GalaxyRenderRequest, GalaxyRequest, GalaxyVolumeRequest,
     HeaderInfo, ImportRequest,
     JobInfo, JobRequest, LensInfo, LensRequest, LensViewInfo,
-    LensViewRequest, LSFRequest, LSFViewInfo, ObservationRequest,
-    ObservedArrayInfo, ObservedInfo, ObservedRequest, PartRequest,
+    LensViewRequest, LSFRequest, LSFViewInfo, MeritsInfo, ObservationRequest,
+    ObservationMeritsInfo, ObservedArrayInfo, ObservedInfo, ObservedRequest,
+    PartRequest,
     PSFRequest, PSFViewInfo,
     PieceContent, PieceReference, PieceRename, PieceRequest, PlacementInfo,
     PreferencesInfo,
-    PreparationInfo, Problem,
-    ProjectInfo, ProjectRename, ProjectRequest, RenderInfo, RunInfo,
-    SamplingInfo, SessionInfo, SessionRequest, SetupInfo, SetupObservedRequest,
-    SetupRequest, SpectrumView)
+    PreparationInfo, Problem, ProfilesView,
+    ProjectInfo, ProjectRename, ProjectRequest, RenderInfo, RotationInfo,
+    RunCurvesInfo, RunCurvesRequest, RunInfo,
+    SamplingInfo, SessionInfo, SessionRequest, SetupChange, SetupChangeRequest,
+    SetupInfo, SetupObservedRequest, SetupRequest, SpectrumView)
 
 
 __all__ = [
@@ -235,6 +239,34 @@ def check_dataset(server: ServerDep, request: DatasetRequest) -> list[Problem]:
             request.project, request.dataset)]
 
 
+@router.get('/fitted/{project:path}')
+def fitted_runs(
+        server: ServerDep, project: str, dataset: str) -> list[FittedRunInfo]:
+    """
+    Return the runs of fits of a project that fitted a dataset of it (by
+    name), newest first, each with the observation paired with it (see
+    Comparisons.fitted): what a comparison of the dataset can compare.
+    """
+    return [
+        FittedRunInfo.model_validate(run, from_attributes=True)
+        for run in server.comparisons.fitted(project, dataset)]
+
+
+@router.post('/datasets/picture')
+def dataset_picture(
+        server: ServerDep, request: DatasetPictureRequest
+) -> DatasetPictureInfo:
+    """
+    Draw a dataset of a project small (see Datasets.picture): of a cube,
+    its light summed over its channels; of maps, its velocities, if it has
+    them, else its first map.
+    """
+    return DatasetPictureInfo.model_validate(
+        server.datasets.picture(
+            request.project, request.dataset, request.size),
+        from_attributes=True)
+
+
 @router.get('/header/{path:path}')
 def header(
         server: ServerDep, path: str, hdu: int | str | None = None
@@ -306,7 +338,7 @@ def view_spectrum(
     values = server.views.spectrum(path, hdu, x, y, region, reading)
     cube = server.views.cube(path, hdu, reading)
     return SpectrumView(
-        values=[float(v) if np.isfinite(v) else None for v in values],
+        values=_listed(values),
         spectral=None if cube.spectral is None else cube.spectral.tolist(),
         unit=cube.unit)
 
@@ -316,23 +348,69 @@ def view_spectrum(
 def view_moments(
         server: ServerDep, path: str, hdu: int, reading: ReadingDep,
         snr: float = 5,
-        method: Literal['moments', 'gauss_hermite'] = 'moments'
+        method: Literal['moments', 'gauss_hermite'] = 'moments',
+        mask: str | None = None
 ) -> Response:
     """
     Return the quick moment maps of a cube (NaN where they are not
     defined) as a frame of arrays (ny, nx), named so, of the voxels of
     the mask of its signal grown from seeds of signal-to-noise ratio snr
-    (0: of all of them; see Views.moments): measured as moments, its
-    flux, velocity, dispersion, skewness and kurtosis; or of a
-    Gauss-Hermite series fitted to each spectrum, its h3 and h4. Its
-    spectral axis is read so (see _reading): its channels must be
-    velocities.
+    (0: of all of them), or of that of the cube at the path mask, if
+    given (e.g. of the data, the moments of a model measured alike; see
+    Views.moments): measured as moments, its flux, velocity, dispersion,
+    skewness and kurtosis; or of a Gauss-Hermite series fitted to each
+    spectrum, its h3 and h4. Its spectral axis is read so (see _reading):
+    its channels must be velocities.
     """
-    maps = server.views.moments(path, hdu, snr, method, reading)
+    maps = server.views.moments(path, hdu, snr, method, reading, mask)
     arrays = [(dict(name=name), data) for name, data in maps.items()]
     return Response(
         frames.array_frame(dict(path=path, hdu=hdu), arrays),
         media_type='application/octet-stream')
+
+
+@router.get('/views/profiles')
+def view_profiles(
+        server: ServerDep, data: str, model: str, error: str | None = None,
+        snr: float = 5
+) -> ProfilesView:
+    """
+    Return the global profiles of the data of an observation and its
+    model, and the error of that of the data, if given: cubes of one
+    shape, each at its path (its array 0, e.g. of /views/setup-observed),
+    summed over the pixels of the footprint of the signal of the data
+    (its mask grown from seeds of signal-to-noise ratio snr, in any
+    channel; see Views.profiles), with the coordinates of the channels.
+    """
+    profiles = server.views.profiles(data, model, error, snr)
+    return ProfilesView(
+        data=_listed(profiles.data), model=_listed(profiles.model),
+        error=None if profiles.error is None else _listed(profiles.error),
+        npixels=profiles.npixels,
+        spectral=None if profiles.spectral is None
+        else profiles.spectral.tolist(),
+        unit=profiles.unit)
+
+
+def _listed(values: np.ndarray) -> list[float | None]:
+    """Return values as a list, None where they are not finite."""
+    return [float(v) if np.isfinite(v) else None for v in values]
+
+
+@router.get(
+    '/views/fits/{path:path}', response_class=Response,
+    responses={200: {'content': {'application/fits': {}}}})
+def view_fits(
+        server: ServerDep, path: str, kind: str = 'model'
+) -> Response:
+    """
+    Return a cube kept of an array of an observation (e.g. the model of
+    /views/setup-observed) as a FITS file, as the observation records it,
+    with its world coordinates, and the provenance of a product of the
+    kind (see Views.fits).
+    """
+    return Response(
+        server.views.fits(path, kind), media_type='application/fits')
 
 
 @router.get(
@@ -474,6 +552,32 @@ def part_problems(server: ServerDep, request: PartRequest) -> list[Problem]:
         Problem.model_validate(problem)
         for problem in server.observations.describe_part(
             request.project, request.family, request.part)]
+
+
+@router.get('/fitters')
+def fitter_kinds(server: ServerDep) -> list[FitterKindInfo]:
+    """
+    Return the kinds of fitters of the library, as each declares itself
+    (see the library's FitterInfo): what it is and gives, what it needs,
+    whether it evaluates points in batches, and what the free elements of
+    its fits take.
+    """
+    return [
+        FitterKindInfo.model_validate(kind, from_attributes=True)
+        for kind in server.fitters.kinds()]
+
+
+@router.post('/fitters/describe')
+def fitter_problems(
+        server: ServerDep, request: FitterRequest) -> list[Problem]:
+    """
+    Describe a fitter of the options of a piece of a project: its
+    problems, each at the path of its option.
+    """
+    return [
+        Problem.model_validate(problem)
+        for problem in server.fitters.describe(
+            request.project, request.fitter)]
 
 
 @router.post('/views/lens')
@@ -621,6 +725,22 @@ async def view_observed(
     return _observed_info(server, observed)
 
 
+@router.post('/views/run-curves')
+async def view_run_curves(
+        server: ServerDep, request: RunCurvesRequest,
+        connection: Request) -> RunCurvesInfo:
+    """
+    Return the curves of the first galaxy of a run at its best fit, and
+    their bands of its posterior, if it has one (see Renders.run_curves).
+    The render is cancelled if the client goes away (see RenderPool).
+    """
+    curves = await server.renders.render('run_curves', dict(
+        run=request.run, samples=request.samples),
+        f"the curves of {request.run.split('/runs/')[-1]}",
+        connection.is_disconnected)
+    return RunCurvesInfo.model_validate(curves, from_attributes=True)
+
+
 @router.post('/setups/describe')
 def setup_description(server: ServerDep, request: SetupRequest) -> SetupInfo:
     """
@@ -634,14 +754,27 @@ def setup_description(server: ServerDep, request: SetupRequest) -> SetupInfo:
         from_attributes=True)
 
 
+@router.post('/setups/changed')
+def setup_changed(
+        server: ServerDep, request: SetupChangeRequest) -> SetupChange:
+    """
+    Say whether the recipe of a setup (its file as saved, with the pieces
+    it names in place) differs from that of a run of it (its
+    configuration as it ran).
+    """
+    return SetupChange(
+        changed=server.setups.changed(request.path, request.run))
+
+
 @router.post('/views/setup-observed')
 async def view_setup_observed(
         server: ServerDep, request: SetupObservedRequest,
         connection: Request) -> ObservedInfo:
     """
-    Evaluate a setup of a project of the given options at the starts of
-    its parameters, through one of its observations (see
-    Renders.setup_observed), and keep its arrays as /views/observed does.
+    Evaluate a setup of a project of the given options (or of its file)
+    at the starts of its parameters, as a fit evaluates it, through one of
+    its observations (see Renders.setup_observed): keep its arrays as
+    /views/observed does, and return them with its merits.
     """
     observed = await server.renders.render('setup_observed', dict(
         path=request.path, setup=request.setup,
@@ -662,7 +795,8 @@ def _observed_info(server: Server, observed: Any) -> ObservedInfo:
             else array.values[np.newaxis]
         spectral = observed.velocities if array.values.ndim == 3 else None
         cube = Cube.of(
-            values, spectral, 'km/s' if spectral is not None else None)
+            values, spectral, 'km/s' if spectral is not None else None,
+            record=array.record)
         nchannels, ny, nx = values.shape
         arrays.append(ObservedArrayInfo(
             kind=array.kind, item=array.item, path=server.views.put(cube),
@@ -671,9 +805,25 @@ def _observed_info(server: Server, observed: Any) -> ObservedInfo:
     placement = None if observed.placement is None \
         else PlacementInfo.model_validate(
             observed.placement, from_attributes=True)
+    merits = None if observed.merits is None else MeritsInfo(
+        reduced_chi2=_finite(observed.merits.reduced_chi2),
+        observations=[
+            ObservationMeritsInfo(label=label, reduced_chi2=_finite(chi2))
+            for label, chi2 in observed.merits.observations])
+    velocities = None if observed.velocities is None \
+        else observed.velocities.tolist()
+    rotation = None if observed.rotation is None \
+        else RotationInfo.model_validate(
+            observed.rotation, from_attributes=True)
     return ObservedInfo(
         type=observed.type, arrays=arrays, notes=observed.notes,
-        placement=placement)
+        placement=placement, rotation=rotation, merits=merits,
+        velocities=velocities)
+
+
+def _finite(value: float) -> float | None:
+    """Return a number, or None if it is not finite (e.g. NaN)."""
+    return float(value) if np.isfinite(value) else None
 
 
 @router.get('/renders')

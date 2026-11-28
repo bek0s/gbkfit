@@ -20,12 +20,12 @@ import gbkfit.project
 from gbkfit.config import (
     ConfigError, ConfigProblem, collect_problems, error_message,
     paths_relative_to, strict_mode)
-from gbkfit.dataset import dataset_parser
 from gbkfit.grid import sky_positions
 from gbkfit.instrument import lsf_parser, psf_parser
 from gbkfit.observation import ObservationSky, noise_parser, observation_parser
 from gbkfit.setup import describe_observation
 
+from .datasets import load_dataset
 from .errors import Invalid
 from .workspace import Workspace
 
@@ -47,12 +47,15 @@ class Field:
     The field of an observation on the sky: its centre (x, y; arcsec, as
     the model measures positions: from the reference pixel of its grid,
     see sky_positions; not that pixel itself, which can be off the
-    image), its width and height (arcsec), and the rotation of its pixels
-    on the sky (degrees; see Coords.rota).
+    image), its width and height (arcsec), the rotation of its pixels on
+    the sky (degrees; see Coords.rota), and its pixels: how many across
+    and up, and their size (arcsec).
     """
     centre: tuple[float, float]
     size: tuple[float, float]
     rota: float
+    pixels: tuple[int, int]
+    step: tuple[float, float]
 
 
 @dataclasses.dataclass
@@ -144,13 +147,8 @@ class Observations:
             If the type is not one of an observation, or the dataset
             cannot be read, or is of another kind of data.
         """
-        root = self._workspace.path(project)
+        data = load_dataset(self._workspace.path(project), dataset)
         try:
-            resolved = gbkfit.project.resolve(
-                dict(datasets=[dataset]), os.path.join(root, 'observe.yaml'),
-                gbkfit.project.open(root))
-            with paths_relative_to(root):
-                data = dataset_parser.load(resolved.config['datasets'][0])
             kind = observation_parser.registered_class(type_)
             sampling = kind.data_options(data)
         except (ConfigError, ValueError, TypeError, OSError) as e:
@@ -228,10 +226,10 @@ def field_of(observation: Any) -> Field | None:
     # (the middle of the first and the last pixels: that of the field)
     centre = (float(x[0, 0] + x[-1, -1]) / 2, float(y[0, 0] + y[-1, -1]) / 2)
     nx, ny = grid.size[:2]
-    step = grid.coords.step
+    step = (abs(float(grid.coords.step[0])), abs(float(grid.coords.step[1])))
     return Field(
-        centre, (abs(nx * float(step[0])), abs(ny * float(step[1]))),
-        float(grid.coords.rota))
+        centre, (nx * step[0], ny * step[1]), float(grid.coords.rota),
+        (int(nx), int(ny)), step)
 
 
 def channels_of(observation: Any) -> Channels | None:

@@ -42,7 +42,7 @@ def main() -> None:
     os.dup2(2, 1)
     from gbkfit import load
     from gbkfit.tasks import log_handler
-    from gbkfit.config import ConfigError, error_message
+    from gbkfit.config import error_message, user_problems
 
     logger = logging.getLogger('gbkfit')
     logger.setLevel(logging.INFO)
@@ -57,7 +57,7 @@ def main() -> None:
         values = _start_values(params)
         outputs = setup.outputs(setup.evaluate(values), data=True)
     except Exception as e:
-        if not isinstance(e, ConfigError):
+        if user_problems(e) is None:
             logger.exception("the configuration cannot be evaluated")
         _write(out, frames.encode(
             dict(type='error', message=error_message(e))))

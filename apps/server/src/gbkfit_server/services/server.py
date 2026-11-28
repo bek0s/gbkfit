@@ -4,6 +4,9 @@ The server: its services, which the API serves (see gbkfit_server.api).
 
 from .checks import Checks
 from .events import Events
+from .comparisons import Comparisons
+from .datasets import Datasets
+from .fitters import Fitters
 from .galaxies import Galaxies
 from .lenses import Lenses
 from .observations import Observations
@@ -46,6 +49,9 @@ class Server:
     checks : Checks
     views : Views
     responses : Responses
+    fitters : Fitters
+    datasets : Datasets
+    comparisons : Comparisons
     galaxies : Galaxies
     lenses : Lenses
     observations : Observations
@@ -64,6 +70,9 @@ class Server:
         self.checks = Checks(self.workspace)
         self.views = Views(self.workspace)
         self.responses = Responses(self.workspace)
+        self.fitters = Fitters(self.workspace)
+        self.datasets = Datasets(self.workspace)
+        self.comparisons = Comparisons(self.workspace)
         self.galaxies = Galaxies(self.workspace)
         self.lenses = Lenses(self.workspace)
         self.observations = Observations(self.workspace)

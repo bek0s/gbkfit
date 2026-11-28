@@ -69,15 +69,15 @@ _PIECES = (
     'noise', 'params', 'fitters', 'setups')
 
 # The folders of the pieces of the Studio, which the library does not
-# know: comparisons, of galaxies seen by observations side by side (their
-# options a dictionary, with lists of the names of the galaxies and the
-# observations they compare, and of the datasets the observations are
-# paired with, by position, as in a setup: null for one without). The
-# workspace writes them itself; by folder, the options of their pieces
+# know: comparisons, of the results of fits of one dataset side by side
+# (their options a dictionary: 'datasets', a list of the name of the
+# dataset they compare with, and 'runs', the runs whose best fits they
+# compare, by their folders relative to the project, e.g. 'runs/disk/2').
+# The workspace writes them itself; by folder, the options of their pieces
 # that name pieces of the project: a list of names of the folder of the
 # same name. As a piece is renamed, the pieces of the Studio that name it
 # follow.
-_STUDIO_PIECES = {'comparisons': ('galaxies', 'observations', 'datasets')}
+_STUDIO_PIECES = {'comparisons': ('datasets',)}
 
 
 @dataclasses.dataclass

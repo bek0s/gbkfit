@@ -14,18 +14,20 @@ Views.put) are kept the same way, at paths of their own ('@render/1').
 import collections
 import dataclasses
 import os
+import tempfile
 import threading
 import warnings
-from typing import Literal
+from typing import Any, Literal
 
 import astropy.units as u
 import astropy.wcs
 import numpy as np
 
 import gbkfit.moments
+import gbkfit.outputs
 from gbkfit import prep
 from gbkfit.analysis import PVDiagram, pv_diagram
-from gbkfit.config import ConfigError
+from gbkfit.config import ConfigError, user_problems
 from gbkfit.io import read_oriented, spectral_points
 
 from .errors import Invalid
@@ -35,6 +37,7 @@ from .workspace import Workspace
 __all__ = [
     'MADE_PREFIX',
     'Cube',
+    'Profiles',
     'Reading',
     'Views'
 ]
@@ -43,9 +46,11 @@ __all__ = [
 # The cubes kept
 _KEPT = 2
 
-# The cubes made here that are kept (the latest), and the start of their
-# paths
-_MADE = 8
+# The cubes made here that are kept: the latest, as many as fit in this
+# many bytes (at least the last one; e.g. the arrays of an observation of
+# moment maps are many and small, those of a cube few and large), and the
+# start of their paths
+_MADE_BYTES = 2 ** 29
 MADE_PREFIX = '@render/'
 
 # The units of the spectral axes shown, by the kind of their coordinates
@@ -111,7 +116,9 @@ class Cube:
     finite values (None if it has none; see cube_extent); and of a cube
     rendered of a galaxy, the size of its pixels (arcsec) and how its
     velocities land on its spectral axis (see CubeAxis; both None of a
-    file).
+    file); and of an array of an observation, the value the observation
+    gives of it (e.g. GridData, with its world coordinates), to write it
+    as the observation records it (see Views.fits; None if none).
     """
     values: np.ndarray
     spectral: np.ndarray | None
@@ -120,6 +127,7 @@ class Cube:
     extent: tuple[float, float] | None
     step: float | None = None
     axis: CubeAxis | None = None
+    record: Any = None
 
     @classmethod
     def of(
@@ -128,19 +136,39 @@ class Cube:
             spectral: np.ndarray | None = None,
             unit: str | None = None,
             step: float | None = None,
-            axis: CubeAxis | None = None
+            axis: CubeAxis | None = None,
+            record: Any = None
     ) -> 'Cube':
         """
-        Return the cube of values (with the coordinates of channels, and
-        of a galaxy rendered, the size of its pixels and its axis).
+        Return the cube of values (with the coordinates of channels, of a
+        galaxy rendered, the size of its pixels and its axis, and of an
+        array of an observation, the value it gives of it).
         """
         return cls(
             values, spectral, unit, cube_range(values), cube_extent(values),
-            step, axis)
+            step, axis, record)
 
     def velocities(self) -> np.ndarray | None:
         """Return the velocities of its channels (km/s), if they are."""
         return self.spectral if self.unit == 'km/s' else None
+
+
+@dataclasses.dataclass(frozen=True)
+class Profiles:
+    """
+    The global profiles of the data of an observation and of its model
+    (see Views.profiles): in each channel, the sum of each over the
+    pixels of the footprint of the signal of the data (npixels of them),
+    and the error of the sum of the data (the root of the sum of the
+    squares of their errors; None without errors); with the coordinates
+    of the channels and their unit (see Cube).
+    """
+    data: np.ndarray
+    model: np.ndarray
+    error: np.ndarray | None
+    npixels: int
+    spectral: np.ndarray | None
+    unit: str | None
 
 
 class Views:
@@ -158,9 +186,11 @@ class Views:
         self._cubes: collections.OrderedDict[tuple, Cube] = \
             collections.OrderedDict()
         # (the moment maps of the cubes kept, by their signal-to-noise
-        # ratios and methods)
+        # ratios, methods and the cubes of their masks; and the masks of
+        # their signal, by their signal-to-noise ratios)
         self._moments: dict[
-            tuple, dict[tuple[float, str], dict[str, np.ndarray]]] = {}
+            tuple, dict[tuple, dict[str, np.ndarray]]] = {}
+        self._masks: dict[tuple, dict[float, np.ndarray]] = {}
         self._lock = threading.Lock()
         # (the cubes made here, by their paths, and how many were made)
         self._made: collections.OrderedDict[str, Cube] = \
@@ -170,16 +200,18 @@ class Views:
     def put(self, cube: Cube) -> str:
         """
         Keep a cube made here (not of a file), and return its path, which
-        the views take as that of a file (its array 0); the latest few are
-        kept.
+        the views take as that of a file (its array 0); the latest are
+        kept (see _MADE_BYTES).
         """
         with self._lock:
             self._count += 1
             path = f'{MADE_PREFIX}{self._count}'
             self._made[path] = cube
-            while len(self._made) > _MADE:
+            while len(self._made) > 1 and sum(
+                    c.values.nbytes for c in self._made.values()) \
+                    > _MADE_BYTES:
                 old, _ = self._made.popitem(last=False)
-                self._moments.pop((old, 0, 0), None)
+                self._forget((old, 0, 0))
         return path
 
     def cube(self, path: str, hdu: int, reading: Reading = Reading()) -> Cube:
@@ -211,8 +243,23 @@ class Views:
             self._cubes[key] = cube
             while len(self._cubes) > _KEPT:
                 old, _ = self._cubes.popitem(last=False)
-                self._moments.pop(old, None)
+                self._forget(old)
         return cube
+
+    def _forget(self, key: tuple) -> None:
+        """
+        Drop what is kept of a cube no longer kept (its moment maps and the
+        masks of its signal), by its key; with the lock held.
+        """
+        self._moments.pop(key, None)
+        self._masks.pop(key, None)
+
+    def _kept(self, key: tuple) -> bool:
+        """
+        Return whether a cube is kept, by its key (what is made of it can
+        be kept with it); with the lock held.
+        """
+        return key in self._cubes or key[0] in self._made
 
     def channel(
             self, path: str, hdu: int, channel: int,
@@ -297,29 +344,57 @@ class Views:
         except ValueError as e:
             raise Invalid(str(e)) from e
 
-    def moments(
+    def signal(
             self, path: str, hdu: int, snr: float,
-            method: Literal['moments', 'gauss_hermite'] = 'moments',
             reading: Reading = Reading()
-    ) -> dict[str, np.ndarray]:
+    ) -> np.ndarray:
         """
-        Return the quick moment maps of a cube, by name, of the voxels of
-        the mask of its signal grown from seeds of a signal-to-noise ratio
-        (see prep.signal_mask; 0: of all of them): measured as moments,
-        its flux, velocity, dispersion, skewness and kurtosis; or of a
-        Gauss-Hermite series fitted to each spectrum (slower), its h3 and
-        h4 (see gbkfit.moments.moment_maps); of its channels as read so
-        (see cube: those of wavelengths or frequencies are velocities of
-        the rest given).
+        Return the mask of the signal of a cube (True where kept): its
+        voxels grown from seeds of a signal-to-noise ratio (see
+        prep.signal_mask), of its channels as read so (see cube).
 
         Raises
         ------
         Invalid
-            If its channels are not of velocities, as read so (or as cube).
+            As cube.
         """
         cube = self.cube(path, hdu, reading)
         key = self._key(path, hdu, reading)
-        kept = (snr, method)
+        with self._lock:
+            if snr in self._masks.get(key, {}):
+                return self._masks[key][snr]
+        mask = prep.signal_mask(cube.values, snr, _GROW * snr, _REGIONS)
+        with self._lock:
+            if self._kept(key):
+                self._masks.setdefault(key, {})[snr] = mask
+        return mask
+
+    def moments(
+            self, path: str, hdu: int, snr: float,
+            method: Literal['moments', 'gauss_hermite'] = 'moments',
+            reading: Reading = Reading(), mask: str | None = None
+    ) -> dict[str, np.ndarray]:
+        """
+        Return the quick moment maps of a cube, by name, of the voxels of
+        the mask of its signal grown from seeds of a signal-to-noise ratio
+        (see signal; 0: of all of them), or of that of the signal of
+        another cube of its shape, at the path mask, if given (its array 0,
+        as read so: e.g. of the data, the moments of a model measured
+        alike): measured as moments, its flux, velocity, dispersion,
+        skewness and kurtosis; or of a Gauss-Hermite series fitted to each
+        spectrum (slower), its h3 and h4 (see gbkfit.moments.moment_maps);
+        of its channels as read so (see cube: those of wavelengths or
+        frequencies are velocities of the rest given).
+
+        Raises
+        ------
+        Invalid
+            If its channels are not of velocities, as read so, or the cube
+            of the mask is not of its shape (or as cube).
+        """
+        cube = self.cube(path, hdu, reading)
+        key = self._key(path, hdu, reading)
+        kept = (snr, method, mask)
         with self._lock:
             if kept in self._moments.get(key, {}):
                 return self._moments[key][kept]
@@ -332,12 +407,18 @@ class Views:
         if snr == 0:
             values, blank = cube.values, None
         else:
-            mask = prep.signal_mask(cube.values, snr, _GROW * snr, _REGIONS)
+            signal = self.signal(mask or path, 0 if mask else hdu, snr,
+                                 reading)
+            if signal.shape != cube.values.shape:
+                raise Invalid(
+                    f"the cube of the mask, {mask}, is of the shape "
+                    f"{signal.shape}, not that of '{path}', "
+                    f"{cube.values.shape}")
             # (a voxel left out has no flux: a missing value (NaN) would
             # mask the moments of its whole spectrum; see moment_maps);
             # the pixels with none kept have no moments
-            values = np.where(mask, cube.values, 0)
-            blank = ~mask.any(axis=0)
+            values = np.where(signal, cube.values, 0)
+            blank = ~signal.any(axis=0)
         maps = gbkfit.moments.moment_maps(
             values, velocities, orders=(0, 1, 2, 3, 4), method=method)
         result = dict(
@@ -350,9 +431,66 @@ class Views:
                 name: np.where(blank, np.nan, values)
                 for name, values in result.items()}
         with self._lock:
-            if key in self._cubes:
+            if self._kept(key):
                 self._moments.setdefault(key, {})[kept] = result
         return result
+
+    def profiles(
+            self, data: str, model: str, error: str | None, snr: float
+    ) -> Profiles:
+        """
+        Return the global profiles of the data of an observation and its
+        model, and the error of that of the data, if given (see Profiles):
+        cubes of one shape, each at its path (its array 0), over the
+        footprint of the signal of the data (the pixels of its mask of
+        that signal-to-noise ratio in any channel, see signal), the
+        values that are not missing (NaN) of each.
+
+        Raises
+        ------
+        Invalid
+            If the cubes are not of one shape (or as cube).
+        """
+        cubes = [self.cube(path, 0) for path in (data, model, error) if path]
+        if len({c.values.shape for c in cubes}) != 1:
+            raise Invalid(
+                f"the cubes are not of one shape: "
+                f"{[c.values.shape for c in cubes]}")
+        footprint = self.signal(data, 0, snr).any(axis=0)
+        sums = [
+            np.nansum(c.values[:, footprint], axis=1)
+            for c in cubes[:2]]
+        errors = None if len(cubes) < 3 else np.sqrt(np.nansum(
+            np.square(cubes[2].values[:, footprint], dtype=np.float64),
+            axis=1))
+        return Profiles(
+            sums[0], sums[1], errors, int(np.count_nonzero(footprint)),
+            cubes[0].spectral, cubes[0].unit)
+
+    def fits(self, path: str, kind: str) -> bytes:
+        """
+        Return a cube made here of an array of an observation (e.g. the
+        model of a setup observed) as a FITS file, as the observation
+        records it, with its world coordinates (see gbkfit.outputs.
+        write_fits), the provenance of a product of a kind (e.g. 'model').
+
+        Raises
+        ------
+        Invalid
+            If the cube is not of an array of an observation (or as cube).
+        """
+        cube = self.cube(path, 0)
+        if cube.record is None:
+            raise Invalid(
+                f"the cube {path} is not of an observation: it has no world "
+                f"coordinates to write")
+        with tempfile.TemporaryDirectory() as directory:
+            filename = os.path.join(directory, 'cube.fits')
+            gbkfit.outputs.write_fits(
+                filename, cube.record,
+                cards=gbkfit.outputs.provenance_cards('view', kind))
+            with open(filename, 'rb') as file:
+                return file.read()
 
     def _key(self, path: str, hdu: int, reading: Reading) -> tuple:
         """
@@ -384,8 +522,11 @@ def _read(filename: str, hdu: int, reading: Reading) -> Cube:
             (filename, hdu), **dataclasses.asdict(reading))
     except ValueError as e:
         # (of what the header says, or the reading: as the library says it,
-        # e.g. "CUNIT3 'km s-1' not of AWAV")
-        raise Invalid(str(e).removeprefix(f"{filename}: ")) from e
+        # e.g. "CUNIT3 'km s-1' not of AWAV"; each of several)
+        problems = user_problems(e) or []
+        raise Invalid('; '.join(
+            p.message.removeprefix(f"{filename}: ") for p in problems)
+            or str(e)) from e
     except (OSError, IndexError, ConfigError) as e:
         raise Invalid(f"cannot read the array {hdu} of {filename}: {e}") \
             from e

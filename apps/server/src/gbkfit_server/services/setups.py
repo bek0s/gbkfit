@@ -7,14 +7,19 @@ problems.
 
 import dataclasses
 import io
+import json
 from collections.abc import Mapping
 from typing import Any
 
 import ruamel.yaml
 
+import gbkfit.migration
+import gbkfit.outputs
 import gbkfit.setup
+from gbkfit.config import ConfigError
 from gbkfit.observation import ObservationGroup
 
+from .observations import Sampling, channels_of, field_of
 from .workspace import Workspace
 
 
@@ -29,16 +34,22 @@ __all__ = [
 class SetupDescription:
     """
     A setup as the library describes it: its parameters (in its names: their
-    titles and descriptions for people, sizes, defaults and units; the item
-    they are of, by its name in the setup, '' for one galaxy without a
-    name; their properties as its layers merge them, if any; and the file
+    titles and descriptions for people, sizes, defaults, units, valid ranges
+    and periods; the item they are of, by its name in the setup, '' for one
+    galaxy without a name; the option of the setup that makes them, as a
+    path (e.g. ['galaxies', 0, 'components', 1] for a component of its
+    first galaxy, ['lenses', 0] for its first lens; [] when it is not
+    known); their properties as its layers merge them, if any; and the file
     of the layer that gives them, relative to the project, if any: e.g. the
     params piece of a galaxy, or the setup itself), in the order of the
-    library; and its problems (their severities, paths in the setup and
-    messages).
+    library; its problems (their severities, paths in the setup and
+    messages); and the sampling of each of its observations as a fit makes
+    it (the data win: e.g. the grid of its data; see Sampling), in their
+    order, if the library could make them.
     """
     parameters: list[dict[str, Any]]
     problems: list[dict[str, Any]]
+    observations: list[Sampling] = dataclasses.field(default_factory=list)
 
 
 class Setups:
@@ -76,6 +87,7 @@ class Setups:
             if isinstance(params, Mapping) else {}
         sources = description.sources.get('parameters', {})
         owners = _owners(group) if group is not None else []
+        options = _options(group) if group is not None else {}
         parameters = []
         for name, desc in pdescs.items():
             # (the keys of its properties: its name, or with elements)
@@ -86,11 +98,45 @@ class Setups:
                 name=name, title=desc.title(), desc=desc.desc(),
                 size=desc.size(), default=desc.default(),
                 unit=None if desc.unit() is None else str(desc.unit()),
-                item=_owner(name, owners),
+                range=str(desc.valid_range()), period=desc.period(),
+                item=_owner(name, owners), owner=options.get(name, []),
                 properties={key: properties[key] for key in keys},
                 source=next(
                     (sources[key] for key in keys if key in sources), None)))
-        return SetupDescription(parameters, problems)
+        observations = [] if group is None else [
+            Sampling(field_of(o), channels_of(o))
+            for o in group.observations()]
+        return SetupDescription(parameters, problems, observations)
+
+
+    def changed(self, path: str, run: str) -> bool | None:
+        """
+        Return whether the recipe of a setup (of a path of a project,
+        relative to the workspace; its file as saved, with the pieces it
+        names in place) differs from that of a run of it (relative to the
+        workspace; its configuration as it ran, in the current version of
+        the format); None if either cannot be read (e.g. the setup has an
+        error, or the run kept no configuration).
+        """
+        try:
+            now = gbkfit.setup.read_config(self._workspace.path(path)).config
+            ran_run = gbkfit.outputs.open(self._workspace.path(run))
+            with open(ran_run.filename(ran_run.product('config'))) as f:
+                ran = ruamel.yaml.YAML(typ='safe').load(f)
+            gbkfit.migration.migrate(ran)
+        except (ConfigError, OSError, LookupError, ValueError):
+            return None
+        # (its version and root are of its file, not of the recipe)
+        ran = {k: v for k, v in ran.items() if k not in ('version', 'root')}
+        return _plain(ran) != _plain(now)
+
+
+def _plain(config: Any) -> Any:
+    """
+    Return a configuration as plain JSON values (e.g. the numbers of YAML
+    and of JSON alike), for comparing two.
+    """
+    return json.loads(json.dumps(config, sort_keys=True, default=str))
 
 
 def setup_text(setup: Mapping[str, Any]) -> str:
@@ -113,6 +159,24 @@ def _owners(group: ObservationGroup) -> list[str]:
             *group.galaxies(), *group.lenses(), *group.observations())]
     return sorted(
         {name for name in names if name}, key=len, reverse=True)
+
+
+def _options(group: ObservationGroup) -> dict[str, list[str | int]]:
+    """
+    Return the option of a setup that makes each parameter of a group of
+    it, by name, as a path in the setup (see SetupDescription): of a
+    galaxy, the option of the galaxy that makes it (see
+    Galaxy.param_owners) under the galaxy; of a lens, the lens.
+    """
+    options: dict[str, list[str | int]] = {}
+    for index, (galaxy, mapping) in enumerate(
+            zip(group.galaxies(), group.mappings())):
+        owners = galaxy.param_owners()
+        for own, name in mapping.items():
+            options[name] = ['galaxies', index, *owners.get(own, ())]
+    for index, mapping in enumerate(group.lens_mappings()):
+        options.update(dict.fromkeys(mapping.values(), ['lenses', index]))
+    return options
 
 
 def _owner(name: str, owners: list[str]) -> str:
