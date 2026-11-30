@@ -38,7 +38,7 @@ math_complex_multiply_and_scale(
 {
     // Parallelization: per item in arr1/arr2
     #pragma omp parallel for
-    for(int i = 0; i < n; ++i)
+    for (int i = 0; i < n; ++i)
     {
         const T ar = arr1[i].real(), ai = arr1[i].imag();
         const T br = arr2[i].real(), bi = arr2[i].imag();
@@ -56,9 +56,9 @@ dmodel_dcube_downscale(
 {
     // Parallelization: per 3d position in the dst dcube
     #pragma omp parallel for collapse(3)
-    for(int z = 0; z < dst_size_z; ++z) {
-    for(int y = 0; y < dst_size_y; ++y) {
-    for(int x = 0; x < dst_size_x; ++x) {
+    for (int z = 0; z < dst_size_z; ++z) {
+    for (int y = 0; y < dst_size_y; ++y) {
+    for (int x = 0; x < dst_size_x; ++x) {
 
     gbkfit::dmodel_dcube_downscale(
             x, y, z,
@@ -267,10 +267,7 @@ dmodel_regions_sum(
     }
 }
 
-template<
-        typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity,
-        bool FullKinematics, bool HasVectors>
-void
+template<typename T> void
 gmodel_mcdisk_evaluate(
         const DiskArgs<T>& a, const GridArgs<T>& g, const MCDiskArgs<T>& mc,
         const FieldsArgs<T>& f)
@@ -278,16 +275,14 @@ gmodel_mcdisk_evaluate(
     // Parallelization: per cloud (each has its own stream of random
     // numbers; see gmodel_mcdisk_evaluate_cloud)
     #pragma omp parallel for
-    for(int ci = 0; ci < mc.nclouds; ++ci)
+    for (int ci = 0; ci < mc.nclouds; ++ci)
     {
-        gbkfit::gmodel_mcdisk_evaluate_cloud<
-                atomic_add<T>, HasOpacity, HasFields, HasLineOpacity,
-                FullKinematics, HasVectors>(ci, a, g, mc, f);
+        gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add<T>>(ci, a, g, mc, f);
     }
 
     // The fields of each voxel, from the moments of its clouds.
     // Parallelization: per voxel
-    if (HasFields) {
+    if (f.fields) {
         const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
                 * g.spat_size[2];
         #pragma omp parallel for
@@ -296,10 +291,7 @@ gmodel_mcdisk_evaluate(
     }
 }
 
-template<
-        typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity,
-        bool FullKinematics>
-void
+template<typename T, Output Out, bool FullKinematics> void
 gmodel_smdisk_evaluate(
         const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
 {
@@ -310,53 +302,11 @@ gmodel_smdisk_evaluate(
     // threads become free.
     const int size_z = gbkfit::gmodel_smdisk_size_z(a, g);
     #pragma omp parallel for collapse(2) schedule(dynamic, 16)
-    for(int y = 0; y < g.spat_size[1]; ++y) {
-    for(int x = 0; x < g.spat_size[0]; ++x) {
-    for(int z = 0; z < size_z; ++z) {
+    for (int y = 0; y < g.spat_size[1]; ++y) {
+    for (int x = 0; x < g.spat_size[0]; ++x) {
+    for (int z = 0; z < size_z; ++z) {
 
-    gbkfit::gmodel_smdisk_evaluate_spaxel<
-            add<T>, HasOpacity, HasFields, HasLineOpacity, FullKinematics>(
-                    x, y, z, a, g, f);
-
-    }
-    }
-    }
-}
-
-template<typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity>
-void
-gmodel_smcone_evaluate(
-        const ConeArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
-{
-    // Parallelization: per 2d spatial position (see gmodel_smdisk_evaluate)
-    #pragma omp parallel for collapse(2) schedule(dynamic, 16)
-    for(int y = 0; y < g.spat_size[1]; ++y) {
-    for(int x = 0; x < g.spat_size[0]; ++x) {
-    for(int z = 0; z < g.spat_size[2]; ++z) {
-
-    gbkfit::gmodel_smcone_evaluate_voxel<
-            add<T>, HasOpacity, HasFields, HasLineOpacity>(x, y, z, a, g, f);
-
-    }
-    }
-    }
-}
-
-template<
-        typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity,
-        bool HasPieces>
-void
-gmodel_smspheroid_evaluate(
-        const SpheroidArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
-{
-    // Parallelization: per 2d spatial position (see gmodel_smdisk_evaluate)
-    #pragma omp parallel for collapse(2) schedule(dynamic, 16)
-    for(int y = 0; y < g.spat_size[1]; ++y) {
-    for(int x = 0; x < g.spat_size[0]; ++x) {
-    for(int z = 0; z < g.spat_size[2]; ++z) {
-
-    gbkfit::gmodel_smspheroid_evaluate_voxel<
-            add<T>, HasOpacity, HasFields, HasLineOpacity, HasPieces>(
+    gbkfit::gmodel_smdisk_evaluate_spaxel<add<T>, Out, FullKinematics>(
             x, y, z, a, g, f);
 
     }
@@ -364,17 +314,51 @@ gmodel_smspheroid_evaluate(
     }
 }
 
-template<typename T, bool HasPieces>
-void
+template<typename T, Output Out> void
+gmodel_smcone_evaluate(
+        const ConeArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
+{
+    // Parallelization: per 2d spatial position (see gmodel_smdisk_evaluate)
+    #pragma omp parallel for collapse(2) schedule(dynamic, 16)
+    for (int y = 0; y < g.spat_size[1]; ++y) {
+    for (int x = 0; x < g.spat_size[0]; ++x) {
+    for (int z = 0; z < g.spat_size[2]; ++z) {
+
+    gbkfit::gmodel_smcone_evaluate_voxel<add<T>, Out>(x, y, z, a, g, f);
+
+    }
+    }
+    }
+}
+
+template<typename T, Output Out> void
+gmodel_smspheroid_evaluate(
+        const SpheroidArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f)
+{
+    // Parallelization: per 2d spatial position (see gmodel_smdisk_evaluate)
+    #pragma omp parallel for collapse(2) schedule(dynamic, 16)
+    for (int y = 0; y < g.spat_size[1]; ++y) {
+    for (int x = 0; x < g.spat_size[0]; ++x) {
+    for (int z = 0; z < g.spat_size[2]; ++z) {
+
+    gbkfit::gmodel_smspheroid_evaluate_voxel<add<T>, Out>(
+            x, y, z, a, g, f);
+
+    }
+    }
+    }
+}
+
+template<typename T> void
 gmodel_smspheroid_evaluate_projected(
         const SpheroidArgs<T>& a, const GridArgs<T>& g)
 {
     // Parallelization: per 2d spatial position
     #pragma omp parallel for collapse(2) schedule(dynamic, 16)
-    for(int y = 0; y < g.spat_size[1]; ++y) {
-    for(int x = 0; x < g.spat_size[0]; ++x) {
+    for (int y = 0; y < g.spat_size[1]; ++y) {
+    for (int x = 0; x < g.spat_size[0]; ++x) {
 
-    gbkfit::gmodel_smspheroid_evaluate_pixel<add<T>, HasPieces>(x, y, a, g);
+    gbkfit::gmodel_smspheroid_evaluate_pixel<add<T>>(x, y, a, g);
 
     }
     }
@@ -458,7 +442,7 @@ gmodel_disk_traits_evaluate(const DiskTraitsArgs<T>& a)
 {
     // Parallelization: per point
     #pragma omp parallel for
-    for(int j = 0; j < a.npoints; ++j)
+    for (int j = 0; j < a.npoints; ++j)
     {
         gbkfit::gmodel_disk_traits_point(j, a);
     }
@@ -472,7 +456,7 @@ objective_residual(
         T scale, T jitter, T* res)
 {
     #pragma omp parallel for
-    for(int i = 0; i < size; ++i) {
+    for (int i = 0; i < size; ++i) {
 
         gbkfit::objective_residual(
                 i,
@@ -494,7 +478,7 @@ objective_noise_sum(
 {
     double sum_ = 0;
     #pragma omp parallel for reduction(+:sum_)
-    for(int i = 0; i < size; ++i) {
+    for (int i = 0; i < size; ++i) {
 
         sum_ += gbkfit::objective_noise_term(
                 i,
@@ -513,7 +497,7 @@ objective_residual_sum(
     // Accumulate in double precision: a cube can have millions of terms
     double sum_ = 0;
     #pragma omp parallel for reduction(+:sum_)
-    for(int i = 0; i < size; ++i) {
+    for (int i = 0; i < size; ++i) {
 
     const double r = residual[i];
     sum_ += squared ? r * r : std::abs(r);
@@ -540,7 +524,7 @@ objective_amplitude_sums(
     constexpr int BLOCK = 256;
     const int nblocks = (ninner + BLOCK - 1) / BLOCK;
     #pragma omp parallel for
-    for(int task = 0; task < nouter * nblocks; ++task) {
+    for (int task = 0; task < nouter * nblocks; ++task) {
 
         const int o = task / nblocks;
         const int i0 = (task % nblocks) * BLOCK;
@@ -574,7 +558,7 @@ orbits_potential(
         T* potential, T* forces)
 {
     #pragma omp parallel for
-    for(int i = 0; i < n; ++i) {
+    for (int i = 0; i < n; ++i) {
 
         gbkfit::orbits_potential_point(i, p, points, potential, forces);
 
@@ -665,122 +649,42 @@ struct Wrapper
         kernels::lens_band_deflection<T>(args...);
     }
 
-    // (the kernels of the fields of disks with line opacity and without, of
-    // disks dimmed by opacity, and of the others, each of the full
-    // kinematics and not (see gmodel_disk_full_kinematics), with the
-    // velocity as a vector and without it: see
-    // gmodel_mcdisk_evaluate_cloud)
     static void
-    gmodel_mcdisk_evaluate(
-            const DiskArgs<T>& a, const GridArgs<T>& g,
-            const MCDiskArgs<T>& mc, const FieldsArgs<T>& f) {
-        const bool full = gbkfit::gmodel_disk_full_kinematics(a);
-        if (full && g.vvec_cmp)
-            mcdisk_evaluate<true, true>(a, g, mc, f);
-        else if (full)
-            mcdisk_evaluate<true, false>(a, g, mc, f);
-        else if (g.vvec_cmp)
-            mcdisk_evaluate<false, true>(a, g, mc, f);
-        else
-            mcdisk_evaluate<false, false>(a, g, mc, f);
+    gmodel_mcdisk_evaluate(auto... args) {
+        kernels::gmodel_mcdisk_evaluate<T>(args...);
     }
 
-    template<bool FullKinematics, bool HasVectors> static void
-    mcdisk_evaluate(
-            const DiskArgs<T>& a, const GridArgs<T>& g,
-            const MCDiskArgs<T>& mc, const FieldsArgs<T>& f) {
-        namespace k = kernels;
-        constexpr bool A = FullKinematics;
-        constexpr bool V = HasVectors;
-        if (f.fields && a.opt.uids)
-            k::gmodel_mcdisk_evaluate<T, false, true, true, A, V>(
-                    a, g, mc, f);
-        else if (f.fields)
-            k::gmodel_mcdisk_evaluate<T, false, true, false, A, V>(
-                    a, g, mc, f);
-        else if (g.opacity)
-            k::gmodel_mcdisk_evaluate<T, true, false, false, A, V>(
-                    a, g, mc, f);
-        else
-            k::gmodel_mcdisk_evaluate<T, false, false, false, A, V>(
-                    a, g, mc, f);
-    }
+    // (the kernels of the smooth components: of their output, see
+    // Output, and those of the disks of their kinematics, see
+    // with_disk_kernel)
 
     static void
     gmodel_smdisk_evaluate(
             const DiskArgs<T>& a, const GridArgs<T>& g,
             const FieldsArgs<T>& f) {
-        if (gbkfit::gmodel_disk_full_kinematics(a))
-            smdisk_evaluate<true>(a, g, f);
-        else
-            smdisk_evaluate<false>(a, g, f);
+        with_disk_kernel(a, g, f, [&]<Output Out, bool Full>() {
+            kernels::gmodel_smdisk_evaluate<T, Out, Full>(a, g, f); });
     }
 
-    template<bool FullKinematics> static void
-    smdisk_evaluate(
-            const DiskArgs<T>& a, const GridArgs<T>& g,
-            const FieldsArgs<T>& f) {
-        namespace k = kernels;
-        constexpr bool A = FullKinematics;
-        if (f.fields && a.opt.uids)
-            k::gmodel_smdisk_evaluate<T, false, true, true, A>(a, g, f);
-        else if (f.fields)
-            k::gmodel_smdisk_evaluate<T, false, true, false, A>(a, g, f);
-        else if (g.opacity)
-            k::gmodel_smdisk_evaluate<T, true, false, false, A>(a, g, f);
-        else
-            k::gmodel_smdisk_evaluate<T, false, false, false, A>(a, g, f);
-    }
-
-    // (the kernels of the fields with line opacity and without, of cones
-    // dimmed by opacity, and of the others)
     static void
     gmodel_smcone_evaluate(
             const ConeArgs<T>& a, const GridArgs<T>& g,
             const FieldsArgs<T>& f) {
-        namespace k = kernels;
-        if (f.fields && a.opt.uids)
-            k::gmodel_smcone_evaluate<T, false, true, true>(a, g, f);
-        else if (f.fields)
-            k::gmodel_smcone_evaluate<T, false, true, false>(a, g, f);
-        else if (g.opacity)
-            k::gmodel_smcone_evaluate<T, true, false, false>(a, g, f);
-        else
-            k::gmodel_smcone_evaluate<T, false, false, false>(a, g, f);
+        with_gmodel_output(g, f, [&]<Output Out>() {
+            kernels::gmodel_smcone_evaluate<T, Out>(a, g, f); });
     }
 
-    // (the kernel of the projection, and on voxels, the kernels of the
-    // fields with line opacity and without, of spheroids dimmed by
-    // opacity, and of the others; each of a density of pieces or not)
+    // (on voxels, or of the projection)
     static void
     gmodel_smspheroid_evaluate(
             const SpheroidArgs<T>& a, const GridArgs<T>& g,
             const FieldsArgs<T>& f) {
-        if (a.npieces)
-            evaluate_spheroid<true>(a, g, f);
-        else
-            evaluate_spheroid<false>(a, g, f);
-    }
-
-    template<bool HasPieces> static void
-    evaluate_spheroid(
-            const SpheroidArgs<T>& a, const GridArgs<T>& g,
-            const FieldsArgs<T>& f) {
-        namespace k = kernels;
-        if (a.projected)
-            k::gmodel_smspheroid_evaluate_projected<T, HasPieces>(a, g);
-        else if (f.fields && a.opt.uids)
-            k::gmodel_smspheroid_evaluate<T, false, true, true, HasPieces>(
-                    a, g, f);
-        else if (f.fields)
-            k::gmodel_smspheroid_evaluate<T, false, true, false, HasPieces>(
-                    a, g, f);
-        else if (g.opacity)
-            k::gmodel_smspheroid_evaluate<T, true, false, false, HasPieces>(
-                    a, g, f);
-        else
-            k::gmodel_smspheroid_evaluate<T, false, false, false, HasPieces>(
-                    a, g, f);
+        if (a.projected) {
+            kernels::gmodel_smspheroid_evaluate_projected<T>(a, g);
+            return;
+        }
+        with_gmodel_output(g, f, [&]<Output Out>() {
+            kernels::gmodel_smspheroid_evaluate<T, Out>(a, g, f); });
     }
 
     static void

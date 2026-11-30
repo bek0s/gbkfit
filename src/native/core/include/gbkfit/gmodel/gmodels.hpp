@@ -140,6 +140,43 @@ gmodel_optical_depth(int x, int y, T pz, const T* opacity, const int* size)
     return tau_front + (p - z) * tau_own;
 }
 
+// What the kernel of a component writes: its light, its light dimmed by
+// the opacity in front of it (see GridArgs::opacity), or instead the fields
+// of the march of radiative transfer (see FieldsArgs::fields), with its
+// line opacity if it has some. A template parameter of the kernels of the
+// smooth components, so that each has the code of its output alone: on a
+// GPU, the code of the others would cost the registers of the slowest.
+enum class Output { Light, Dimmed, Fields };
+
+// The output of the kernel of a component on a grid, with fields or not
+// (see Output)
+template<typename T> constexpr Output
+gmodel_output(const GridArgs<T>& g, const FieldsArgs<T>& f)
+{
+    return f.fields ? Output::Fields
+            : g.opacity ? Output::Dimmed
+            : Output::Light;
+}
+
+// Call fn with the output of the kernel of a component on a grid, with
+// fields or not (see gmodel_output), as its template argument: for the
+// drivers, which launch the kernel of that output
+template<typename T, typename F> void
+with_gmodel_output(const GridArgs<T>& g, const FieldsArgs<T>& f, F&& fn)
+{
+    switch (gmodel_output(g, f)) {
+    case Output::Fields:
+        fn.template operator()<Output::Fields>();
+        break;
+    case Output::Dimmed:
+        fn.template operator()<Output::Dimmed>();
+        break;
+    case Output::Light:
+        fn.template operator()<Output::Light>();
+        break;
+    }
+}
+
 // The opacity that the light of a voxel crosses, in each cube of opacity
 // (see GridArgs::opacity): the optical depth of the voxels in front of it
 // (front), and that of the absorbers of the voxel itself (own), which are
@@ -668,6 +705,23 @@ gmodel_disk_full_kinematics(const DiskArgs<T>& a)
     return a.dpt_directions || a.deq_vertical || a.vpress;
 }
 
+// Call fn with the output of the kernel of a disk on a grid, with fields or
+// not (see with_gmodel_output), and whether it has the full kinematics
+// (see gmodel_disk_full_kinematics), as its template arguments: for the
+// drivers, which launch the kernel of those
+template<typename T, typename F> void
+with_disk_kernel(
+        const DiskArgs<T>& a, const GridArgs<T>& g, const FieldsArgs<T>& f,
+        F&& fn)
+{
+    with_gmodel_output(g, f, [&]<Output Out>() {
+        if (gmodel_disk_full_kinematics(a))
+            fn.template operator()<Out, true>();
+        else
+            fn.template operator()<Out, false>();
+    });
+}
+
 // The velocity dispersion of a disk on the line of sight at the point
 // (x, y, r, theta) of its plane, in the ring rnidx, at the height h above
 // it, seen at the inclination incl (radians): its dispersion traits (each
@@ -884,7 +938,7 @@ ring_info(
     // Linear search for the first node beyond the radius: the outer node
     // of its ring (the last, if no other is: the radius is below it,
     // checked above)
-    for(index = 1; index < nnodes - 1; ++index)
+    for (index = 1; index < nnodes - 1; ++index)
     {
         T radius_cur = rnode_radius(
                 x, y, loose, tilted, index, xpos, ypos, sincos);
@@ -932,7 +986,7 @@ ring_info(
     // Linear search for the first node beyond the radius: the outer node
     // of its ring (the last, if no other is: the radius is below it,
     // checked above)
-    for(index = 1; index < nnodes - 1; ++index)
+    for (index = 1; index < nnodes - 1; ++index)
     {
         T radius_cur = rnode_radius(
                 x, y, z, loose, tilted, index, xpos, ypos, sincos);
@@ -1011,35 +1065,30 @@ gmodel_fields_vref(const DiskArgs<T>& a)
     return a.vsys ? a.vsys[0] : T{0};
 }
 
-// Evaluate the cloud ci of a Monte Carlo disk. HasOpacity is whether
-// opacity dims the disk (g.opacity is not null), HasFields whether it
-// writes the fields of the march instead of its light (f.fields is not
-// null), HasLineOpacity whether they have its line opacity (a.opt has
-// traits), FullKinematics whether it has the rarer terms of the
-// kinematics (see gmodel_disk_full_kinematics), and HasVectors whether it writes its velocity
-// as a vector (g.vvec_cmp is not null): template parameters, so that the
-// other kernels have none of their code (nor its registers and local
-// memory, on a GPU).
-template<
-        auto AtomicAddFunT, bool HasOpacity, bool HasFields,
-        bool HasLineOpacity, bool FullKinematics, bool HasVectors,
-        typename T>
+// Evaluate the cloud ci of a Monte Carlo disk: the output of the grid
+// and its fields (see gmodel_output; its line opacity, if a.opt has
+// traits), with the rarer terms of the kinematics if it has them (see
+// gmodel_disk_full_kinematics), and its velocity as a vector, if wanted
+// (g.vvec_cmp). One kernel for all of them, unlike the smooth components:
+// measured on a GPU, the Monte Carlo disk runs about 10 % faster so than
+// as a kernel for each.
+template<auto AtomicAddFunT, typename T>
 constexpr void
 gmodel_mcdisk_evaluate_cloud(
         int ci, const DiskArgs<T>& a, const GridArgs<T>& g,
         const MCDiskArgs<T>& mc, const FieldsArgs<T>& f)
 {
-    int rnidx=0, tidx=0;
+    int rnidx = 0, tidx = 0;
     const T* rpt_cptr = a.rpt.cvalues;
     const T* rpt_pptr = a.rpt.pvalues;
     const T* rht_cptr = a.rht.cvalues;
     const T* rht_pptr = a.rht.pvalues;
-    T xd=0, yd=0, zd=0, rd=0, theta=0, sign=1;
-    T vsysi=0, xposi=0, yposi=0, posai=0, incli=0;
-    T rvalue=0, vvalue=0, dvalue=0, zvalue=0;
+    T xd = 0, yd = 0, zd = 0, rd = 0, theta = 0, sign = 1;
+    T vsysi = 0, xposi = 0, yposi = 0, posai = 0, incli = 0;
+    T rvalue = 0, vvalue = 0, dvalue = 0, zvalue = 0;
 
     // Find the pool of the cloud; its clouds share its flux
-    while(ci >= mc.ncloudscsum[rnidx]) {
+    while (ci >= mc.ncloudscsum[rnidx]) {
         rnidx++;
     }
     rvalue = mc.cloud_flux[rnidx];
@@ -1055,7 +1104,7 @@ gmodel_mcdisk_evaluate_cloud(
     // (centred on the subnodes between the first and the last), and one
     // for its tail beyond the last node, if it has one (see rp_trait_tail)
     int rings = 0;
-    for(tidx = 0; tidx < a.rpt.n; ++tidx)
+    for (tidx = 0; tidx < a.rpt.n; ++tidx)
     {
         rings = mc.has_analytical_integral[tidx] ? 1 : a.nrnodes - 2;
         const int size = rings + rp_trait_has_tail(a.rpt.uids[tidx]);
@@ -1126,7 +1175,7 @@ gmodel_mcdisk_evaluate_cloud(
     posai *= DEG_TO_RAD<T>;
     incli *= DEG_TO_RAD<T>;
 
-    T xn=xd, yn=yd, zn=zd;
+    T xn = xd, yn = yd, zn = zd;
     transform_cpos_posa_incl_inverse(xn, yn, zn, xposi, yposi, posai, incli);
 
     // world-to-image transform
@@ -1149,40 +1198,49 @@ gmodel_mcdisk_evaluate_cloud(
     const int z = pz;
 
     // Velocity traits: their speeds, projected on the line of sight
-    vvalue = gmodel_disk_los_velocity<FullKinematics>(
-            a, rnidx, xd, yd, rd, theta, height, height, incli);
+    const bool full = gmodel_disk_full_kinematics(a);
+    vvalue = full
+            ? gmodel_disk_los_velocity<true>(
+                    a, rnidx, xd, yd, rd, theta, height, height, incli)
+            : gmodel_disk_los_velocity<false>(
+                    a, rnidx, xd, yd, rd, theta, height, height, incli);
 
     // Apply systemic velocity
     vvalue += vsysi;
 
     // The velocity as a vector of the grid (if wanted)
     T vvec[3] = {0, 0, 0};
-    if (HasVectors) {
+    if (g.vvec_cmp) {
         gmodel_disk_velocity(
                 vvec, a.vpt, a.vht, a.vpt_directions, rnidx, a.rnodes,
                 a.nrnodes, xd, yd, rd, theta, height, height, incli,
-                FullKinematics ? a.vpress : nullptr);
+                a.vpress);
         gmodel_vector_to_grid(vvec, posai, incli, g);
     }
 
     // Dispersion traits, and the dispersion of the vertical equilibrium,
     // on the line of sight
-    dvalue = gmodel_disk_dispersion<FullKinematics>(
-            a, rnidx, xd, yd, rd, theta, height, incli);
+    dvalue = full
+            ? gmodel_disk_dispersion<true>(
+                    a, rnidx, xd, yd, rd, theta, height, incli)
+            : gmodel_disk_dispersion<false>(
+                    a, rnidx, xd, yd, rd, theta, height, incli);
 
     // The opacity in front of the light, and the light that it lets
     // through (that of the image, or of the first line)
+    const Output output = gmodel_output(g, f);
+    const bool dimmed = output == Output::Dimmed;
     VoxelOpacity<T> opacity;
-    if (HasOpacity) {
+    if (dimmed) {
         opacity = gmodel_voxel_opacity(x, y, z, g);
     }
-    const T orvalue = HasOpacity
+    const T orvalue = dimmed
             ? rvalue * gmodel_attenuation(
                     opacity, g.nopacity, g.opacity_ratios)
             : rvalue;
     gmodel_light_write<AtomicAddFunT>(
             x, y, rvalue, orvalue, vvalue, dvalue,
-            HasOpacity ? &opacity : nullptr, g);
+            dimmed ? &opacity : nullptr, g);
 
     const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
 
@@ -1202,7 +1260,7 @@ gmodel_mcdisk_evaluate_cloud(
     if (g.vdata_cmp) {
         AtomicAddFunT(&g.vdata_cmp[idx], std::abs(rvalue) * vvalue);
     }
-    if (HasVectors) {
+    if (g.vvec_cmp) {
         const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
                 * g.spat_size[2];
         for (int i = 0; i < 3; ++i)
@@ -1218,10 +1276,10 @@ gmodel_mcdisk_evaluate_cloud(
     // The moments of the clouds of the voxel (see
     // gmodel_mcdisk_fields_moments), and their light times the coefficient
     // of each line
-    if (HasFields) {
+    if (output == Output::Fields) {
         const long long nspat = 1LL * g.spat_size[0] * g.spat_size[1]
                 * g.spat_size[2];
-        const int nk = HasLineOpacity ? g.nlines : 0;
+        const int nk = a.opt.uids ? g.nlines : 0;
         const T weight = std::abs(rvalue);
         const T dv = vvalue - gmodel_fields_vref(a);
         AtomicAddFunT(&f.fields[idx], rvalue);
@@ -1229,7 +1287,7 @@ gmodel_mcdisk_evaluate_cloud(
         AtomicAddFunT(
                 &f.fields[2 * nspat + idx],
                 weight * (dv * dv + dvalue * dvalue));
-        if (HasLineOpacity) {
+        if (a.opt.uids) {
             T coefficients[TRAIT_NUM_MAX];
             gmodel_line_opacity(
                     coefficients, rnidx, xd, yd, rd, theta, a, g.nlines);
@@ -1381,13 +1439,10 @@ gmodel_smdisk_size_z(const DiskArgs<T>& a, const GridArgs<T>& g)
 // crossing. AddFunT adds the light of the voxel to the pixel and the
 // spectrum of its spaxel, which the other voxels of the spaxel add to too:
 // it must be atomic if they are evaluated in parallel. Only this voxel
-// writes to its other outputs. HasOpacity is whether opacity dims the disk,
-// HasFields whether it writes the fields of the march, HasLineOpacity
-// whether they have its line opacity, and FullKinematics whether it has
-// the rarer terms of the kinematics (see gmodel_mcdisk_evaluate_cloud).
-template<
-        auto AddFunT, bool HasOpacity, bool HasFields, bool HasLineOpacity,
-        bool FullKinematics, typename T>
+// writes to its other outputs. Out is what it writes (see Output), and
+// FullKinematics whether it has the rarer terms of the kinematics (see
+// gmodel_disk_full_kinematics).
+template<auto AddFunT, Output Out, bool FullKinematics, typename T>
 constexpr void
 gmodel_smdisk_evaluate_spaxel(
         int x, int y, int z, const DiskArgs<T>& a, const GridArgs<T>& g,
@@ -1396,8 +1451,8 @@ gmodel_smdisk_evaluate_spaxel(
     bool is_thin = a.rht.uids == nullptr;
     bool has_depth = g.spat_step[2] != 0;
 
-    T vsysi=0, xposi=0, yposi=0, posai=0, incli=0;
-    T xn=x, yn=y, zn=z, rn=0, theta=0;
+    T vsysi = 0, xposi = 0, yposi = 0, posai = 0, incli = 0;
+    T xn = x, yn = y, zn = z, rn = 0, theta = 0;
     int rnidx = -1;
 
     // image-to-world transform
@@ -1454,7 +1509,7 @@ gmodel_smdisk_evaluate_spaxel(
     theta = std::atan2(yn, xn);
 
     // These are needed for trait evaluation
-    T rvalue=0, vvalue=0, dvalue=0, zvalue=0;
+    T rvalue = 0, vvalue = 0, dvalue = 0, zvalue = 0;
 
     // Selection traits
     if (!gmodel_selected(a.spt, rnidx, a.rnodes, a.nrnodes, xn, yn, rn, theta))
@@ -1535,23 +1590,24 @@ gmodel_smdisk_evaluate_spaxel(
     // The opacity in front of the light (that of a thin disk is a layer,
     // which only the opacity in front of it dims), and the light that it
     // lets through (that of the image, or of the first line)
+    constexpr bool dimmed = Out == Output::Dimmed;
     VoxelOpacity<T> opacity;
-    if (HasOpacity) {
+    if (dimmed) {
         opacity = is_thin
                 ? gmodel_layer_opacity(x, y, pz, g)
                 : gmodel_voxel_opacity(x, y, z, g);
     }
-    const T orvalue = HasOpacity
+    const T orvalue = dimmed
             ? rvalue * gmodel_attenuation(
                     opacity, g.nopacity, g.opacity_ratios)
             : rvalue;
     gmodel_light_write<AddFunT>(
             x, y, rvalue, orvalue, vvalue, dvalue,
-            HasOpacity ? &opacity : nullptr, g);
+            dimmed ? &opacity : nullptr, g);
 
     // The fields of the layer of a thin disk, wherever its plane crosses
     // the line of sight (see FieldsArgs::fields)
-    if (HasFields && is_thin) {
+    if (Out == Output::Fields && is_thin) {
         const long long nimage = 1LL * g.spat_size[0] * g.spat_size[1];
         const int idx = index_2d_to_1d(x, y, g.spat_size[0]);
         f.fields[idx] = rvalue;
@@ -1573,9 +1629,9 @@ gmodel_smdisk_evaluate_spaxel(
 
     // The fields of the voxel of a thick disk, and its light times the
     // coefficient of each line
-    if (HasFields && !is_thin) {
+    if (Out == Output::Fields && !is_thin) {
         gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
-        if (HasLineOpacity) {
+        if (a.opt.uids) {
             gmodel_line_opacity_fields_write(
                     idx, rvalue, rnidx, xn, yn, rn, theta, a, g, f);
         }
@@ -1590,14 +1646,10 @@ gmodel_smdisk_evaluate_spaxel(
 // wall = 90 degrees, |d| = |z|). AddFunT adds the light of the voxel to
 // the pixel and the spectrum of its spaxel, which the other voxels of the
 // spaxel add to too: it must be atomic if they are evaluated in parallel.
-// Only this voxel writes to its other outputs. HasOpacity is whether
-// opacity dims the cone, HasFields whether it writes the fields of the
-// march, and HasLineOpacity whether they have its line opacity (a.opt has
-// traits, of its shells, as its density traits): template parameters, so
-// that the other kernels have none of their code.
-template<
-        auto AddFunT, bool HasOpacity, bool HasFields, bool HasLineOpacity,
-        typename T>
+// Only this voxel writes to its other outputs. Out is what it writes (see
+// Output; its line opacity, if a.opt has traits, of its shells, as its
+// density traits).
+template<auto AddFunT, Output Out, typename T>
 constexpr void
 gmodel_smcone_evaluate_voxel(
         int x, int y, int z, const ConeArgs<T>& a, const GridArgs<T>& g,
@@ -1663,22 +1715,23 @@ gmodel_smcone_evaluate_voxel(
 
     // The opacity in front of the light, and the light that it lets
     // through (that of the image, or of the first line)
+    constexpr bool dimmed = Out == Output::Dimmed;
     VoxelOpacity<T> opacity;
-    if (HasOpacity)
+    if (dimmed)
         opacity = gmodel_voxel_opacity(x, y, z, g);
-    const T orvalue = HasOpacity
+    const T orvalue = dimmed
             ? rvalue * gmodel_attenuation(
                     opacity, g.nopacity, g.opacity_ratios)
             : rvalue;
     gmodel_light_write<AddFunT>(
             x, y, rvalue, orvalue, vvalue, dvalue,
-            HasOpacity ? &opacity : nullptr, g);
+            dimmed ? &opacity : nullptr, g);
 
     const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
     gmodel_maps_write(idx, rvalue, orvalue, vvalue, vvec, dvalue, g);
-    if (HasFields) {
+    if constexpr (Out == Output::Fields) {
         gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
-        if (HasLineOpacity) {
+        if (a.opt.uids) {
             gmodel_line_opacity_fields_write(
                     idx, rvalue, rnidx, xn, yn, rn, theta, a, g, f);
         }
@@ -1794,8 +1847,8 @@ gmodel_spheroid_pieces_surface_density(T R, const SpheroidArgs<T>& a)
 }
 
 // The density of a spheroid at the point (x, y, z) of its frame (see
-// SpheroidArgs), of its pieces (HasPieces, a.npieces > 0) or its function
-template<bool HasPieces, typename T> constexpr T
+// SpheroidArgs), of its pieces (a.npieces > 0) or its function
+template<typename T> constexpr T
 gmodel_spheroid_density(T x, T y, T z, const SpheroidArgs<T>& a)
 {
     // (every term is within the sphere of radius rmax)
@@ -1810,7 +1863,7 @@ gmodel_spheroid_density(T x, T y, T z, const SpheroidArgs<T>& a)
         const T m = std::sqrt(R2 + z * z / (q * q));
         if (m > a.rmax / std::max(T{1}, q))
             continue;
-        if constexpr (HasPieces)
+        if (a.npieces)
             density += term[0] * gmodel_spheroid_pieces_density(
                     m / term[1], a);
         else
@@ -1822,8 +1875,8 @@ gmodel_spheroid_density(T x, T y, T z, const SpheroidArgs<T>& a)
 
 // The surface density of the projection of a spheroid at the point (x,
 // y) of the sky, x along its major axis and y along its minor axis (see
-// SpheroidArgs::projected), of its pieces (HasPieces) or its function
-template<bool HasPieces, typename T> constexpr T
+// SpheroidArgs::projected), of its pieces (a.npieces > 0) or its function
+template<typename T> constexpr T
 gmodel_spheroid_surface_density(T x, T y, const SpheroidArgs<T>& a)
 {
     T density = 0;
@@ -1831,7 +1884,7 @@ gmodel_spheroid_surface_density(T x, T y, const SpheroidArgs<T>& a)
     {
         const T* term = a.terms + 3 * k;
         const T m = std::sqrt(x * x + y * y / (term[2] * term[2]));
-        if constexpr (HasPieces)
+        if (a.npieces)
             density += term[0] * gmodel_spheroid_pieces_surface_density(
                     m / term[1], a);
         else
@@ -2052,8 +2105,8 @@ gmodel_spheroid_kinematics(
 // after it), of the given velocity (also as a vector of the grid, vvec)
 // and dispersion, at (x, y, z) of the grid g: to its pixel of the image or
 // its spectrum of the spectral cube (with AddFunT, see
-// gmodel_light_write), and to its maps and fields.
-template<auto AddFunT, bool HasFields, typename T>
+// gmodel_light_write), and to its maps, and its fields (see Output).
+template<auto AddFunT, Output Out, typename T>
 constexpr void
 gmodel_spheroid_light_write(
         int x, int y, int z, T rvalue, T orvalue, T vvalue, const T* vvec,
@@ -2064,7 +2117,7 @@ gmodel_spheroid_light_write(
             x, y, rvalue, orvalue, vvalue, dvalue, opacity, g);
     const int idx = index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]);
     gmodel_maps_write(idx, rvalue, orvalue, vvalue, vvec, dvalue, g);
-    if (HasFields)
+    if constexpr (Out == Output::Fields)
         gmodel_volume_fields_write(idx, rvalue, vvalue, dvalue, g, f);
 }
 
@@ -2075,16 +2128,11 @@ gmodel_spheroid_light_write(
 // points of their mean density). AddFunT
 // adds the light of the voxel to the pixel of its spaxel, which the other
 // voxels of the spaxel add to too: it must be atomic if they are evaluated
-// in parallel. Only this voxel writes to its other outputs. HasOpacity is
-// whether opacity dims the spheroid, HasFields whether it writes the
-// fields of the march, HasLineOpacity whether they have its line opacity
-// (a.opt has traits, of the spherical radius and the azimuth, on spheres,
-// as its dispersion traits; at the centre of the voxel), and HasPieces
-// whether its density is of its pieces (a.npieces > 0): template
-// parameters, so that the other kernels have none of their code.
-template<
-        auto AddFunT, bool HasOpacity, bool HasFields, bool HasLineOpacity,
-        bool HasPieces, typename T>
+// in parallel. Only this voxel writes to its other outputs. Out is what it
+// writes (see Output; its line opacity, if a.opt has traits, of the
+// spherical radius and the azimuth, on spheres, as its dispersion traits;
+// at the centre of the voxel).
+template<auto AddFunT, Output Out, typename T>
 constexpr void
 gmodel_smspheroid_evaluate_voxel(
         int x, int y, int z, const SpheroidArgs<T>& a, const GridArgs<T>& g,
@@ -2129,7 +2177,7 @@ gmodel_smspheroid_evaluate_voxel(
                     y + (j + T{0.5}) / n - T{0.5},
                     z + (k + T{0.5}) / n - T{0.5},
                     posa, incl, a, g, xs, ys, zs);
-            const T density = gmodel_spheroid_density<HasPieces>(
+            const T density = gmodel_spheroid_density(
                     xs, ys, zs, a);
             rvalue += density;
             if (moves && density)
@@ -2159,7 +2207,7 @@ gmodel_smspheroid_evaluate_voxel(
     }
     else
     {
-        rvalue = gmodel_spheroid_density<HasPieces>(xn, yn, zn, a);
+        rvalue = gmodel_spheroid_density(xn, yn, zn, a);
         if (moves && rvalue)
             gmodel_spheroid_kinematics(
                     xn, yn, zn, incl, a, vvalue, dvalue, vector);
@@ -2172,17 +2220,18 @@ gmodel_smspheroid_evaluate_voxel(
 
     // The opacity in front of the light, and the light that it lets
     // through (that of the image)
+    constexpr bool dimmed = Out == Output::Dimmed;
     VoxelOpacity<T> opacity;
-    if (HasOpacity)
+    if (dimmed)
         opacity = gmodel_voxel_opacity(x, y, z, g);
-    const T orvalue = HasOpacity
+    const T orvalue = dimmed
             ? rvalue * gmodel_attenuation(
                     opacity, g.nopacity, g.opacity_ratios)
             : rvalue;
-    gmodel_spheroid_light_write<AddFunT, HasFields>(
+    gmodel_spheroid_light_write<AddFunT, Out>(
             x, y, z, rvalue, orvalue, vvalue, vvec, dvalue,
-            HasOpacity ? &opacity : nullptr, g, f);
-    if (HasFields && HasLineOpacity) {
+            dimmed ? &opacity : nullptr, g, f);
+    if (Out == Output::Fields && a.opt.uids) {
         const T theta = std::atan2(yn, xn);
         gmodel_line_opacity_fields_write(
                 index_3d_to_1d(x, y, z, g.spat_size[0], g.spat_size[1]),
@@ -2194,9 +2243,9 @@ gmodel_smspheroid_evaluate_voxel(
 
 // Evaluate the pixel (x, y) of the projection of a smooth spheroid, on a
 // grid without a depth axis: its surface density (see SPHEROID_SUBGRID) is
-// its light, of its pieces (HasPieces; see gmodel_smspheroid_evaluate_voxel)
-// or its function. Only this pixel writes to its outputs.
-template<auto AddFunT, bool HasPieces, typename T>
+// its light, of its pieces or its function (see
+// gmodel_spheroid_surface_density). Only this pixel writes to its outputs.
+template<auto AddFunT, typename T>
 constexpr void
 gmodel_smspheroid_evaluate_pixel(
         int x, int y, const SpheroidArgs<T>& a, const GridArgs<T>& g)
@@ -2222,19 +2271,19 @@ gmodel_smspheroid_evaluate_pixel(
                     x + (i + T{0.5}) / n - T{0.5},
                     y + (j + T{0.5}) / n - T{0.5},
                     posa, a, g, xs, ys);
-            rvalue += gmodel_spheroid_surface_density<HasPieces>(xs, ys, a);
+            rvalue += gmodel_spheroid_surface_density(xs, ys, a);
         }
         rvalue /= n * n;
     }
     else
     {
-        rvalue = gmodel_spheroid_surface_density<HasPieces>(xn, yn, a);
+        rvalue = gmodel_spheroid_surface_density(xn, yn, a);
     }
     if (!rvalue)
         return;
     // (a spheroid without kinematics, seen without depth: no velocity)
     const T vvec[3] = {0, 0, 0};
-    gmodel_spheroid_light_write<AddFunT, false, T>(
+    gmodel_spheroid_light_write<AddFunT, Output::Light, T>(
             x, y, 0, rvalue, rvalue, T{0}, vvec, T{0}, nullptr, g,
             FieldsArgs<T>{});
 }

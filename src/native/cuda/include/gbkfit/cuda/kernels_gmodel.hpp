@@ -7,10 +7,7 @@
 
 namespace gbkfit::cuda::kernels {
 
-template<
-        typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity,
-        bool FullKinematics, bool HasVectors>
-__global__ void
+template<typename T> __global__ void
 gmodel_mcdisk_evaluate(
         GBKFIT_GRID_CONSTANT const DiskArgs<T> a,
         GBKFIT_GRID_CONSTANT const GridArgs<T> g,
@@ -24,9 +21,7 @@ gmodel_mcdisk_evaluate(
 
     // (each cloud has its own stream of random numbers; see
     // gmodel_mcdisk_evaluate_cloud)
-    gbkfit::gmodel_mcdisk_evaluate_cloud<
-            atomic_add<T>, HasOpacity, HasFields, HasLineOpacity,
-            FullKinematics, HasVectors>(tid, a, g, mc, f);
+    gbkfit::gmodel_mcdisk_evaluate_cloud<atomic_add<T>>(tid, a, g, mc, f);
 }
 
 template<typename T> __global__ void
@@ -42,86 +37,56 @@ gmodel_mcdisk_fields_moments(DiskArgs<T> a, GridArgs<T> g, FieldsArgs<T> f)
     gbkfit::gmodel_mcdisk_fields_moments(tid, a, g, f);
 }
 
-template<
-        typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity,
-        bool FullKinematics>
-__global__ void
+template<typename T, Output Out, bool FullKinematics> __global__ void
 gmodel_smdisk_evaluate(
         GBKFIT_GRID_CONSTANT const DiskArgs<T> a,
         GBKFIT_GRID_CONSTANT const GridArgs<T> g,
         GBKFIT_GRID_CONSTANT const FieldsArgs<T> f)
 {
-    // Parallelization: per 3d spatial position, or per 2d spatial position
-    // for a thin disk (64-bit indices: there can be more voxels than an int
-    // holds)
-    const long long nthreads = 1LL * g.spat_size[0] * g.spat_size[1]
-            * gbkfit::gmodel_smdisk_size_z(a, g);
-    const long long tid = 1LL * blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= nthreads) {
+    // Parallelization: per voxel, or per spaxel of a thin disk
+    int x, y, z;
+    if (!thread_voxel(
+            g.spat_size[0], g.spat_size[1],
+            gbkfit::gmodel_smdisk_size_z(a, g), x, y, z))
         return;
-    }
-
-    const int x = tid % g.spat_size[0];
-    const int y = tid / g.spat_size[0] % g.spat_size[1];
-    const int z = tid / (1LL * g.spat_size[0] * g.spat_size[1]);
 
     gbkfit::gmodel_smdisk_evaluate_spaxel<
-            atomic_add<T>, HasOpacity, HasFields, HasLineOpacity,
-            FullKinematics>(x, y, z, a, g, f);
+            atomic_add<T>, Out, FullKinematics>(x, y, z, a, g, f);
 }
 
-template<typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity>
-__global__ void
+template<typename T, Output Out> __global__ void
 gmodel_smcone_evaluate(
         GBKFIT_GRID_CONSTANT const ConeArgs<T> a,
         GBKFIT_GRID_CONSTANT const GridArgs<T> g,
         GBKFIT_GRID_CONSTANT const FieldsArgs<T> f)
 {
-    // Parallelization: per 3d spatial position (see gmodel_smdisk_evaluate)
-    const long long nthreads = 1LL * g.spat_size[0] * g.spat_size[1]
-            * g.spat_size[2];
-    const long long tid = 1LL * blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= nthreads) {
+    // Parallelization: per voxel
+    int x, y, z;
+    if (!thread_voxel(
+            g.spat_size[0], g.spat_size[1], g.spat_size[2], x, y, z))
         return;
-    }
 
-    const int x = tid % g.spat_size[0];
-    const int y = tid / g.spat_size[0] % g.spat_size[1];
-    const int z = tid / (1LL * g.spat_size[0] * g.spat_size[1]);
-
-    gbkfit::gmodel_smcone_evaluate_voxel<
-            atomic_add<T>, HasOpacity, HasFields, HasLineOpacity>(
+    gbkfit::gmodel_smcone_evaluate_voxel<atomic_add<T>, Out>(
             x, y, z, a, g, f);
 }
 
-template<
-        typename T, bool HasOpacity, bool HasFields, bool HasLineOpacity,
-        bool HasPieces>
-__global__ void
+template<typename T, Output Out> __global__ void
 gmodel_smspheroid_evaluate(
         GBKFIT_GRID_CONSTANT const SpheroidArgs<T> a,
         GBKFIT_GRID_CONSTANT const GridArgs<T> g,
         GBKFIT_GRID_CONSTANT const FieldsArgs<T> f)
 {
-    // Parallelization: per 3d spatial position (see gmodel_smdisk_evaluate)
-    const long long nthreads = 1LL * g.spat_size[0] * g.spat_size[1]
-            * g.spat_size[2];
-    const long long tid = 1LL * blockIdx.x * blockDim.x + threadIdx.x;
-    if (tid >= nthreads) {
+    // Parallelization: per voxel
+    int x, y, z;
+    if (!thread_voxel(
+            g.spat_size[0], g.spat_size[1], g.spat_size[2], x, y, z))
         return;
-    }
 
-    const int x = tid % g.spat_size[0];
-    const int y = tid / g.spat_size[0] % g.spat_size[1];
-    const int z = tid / (1LL * g.spat_size[0] * g.spat_size[1]);
-
-    gbkfit::gmodel_smspheroid_evaluate_voxel<
-            atomic_add<T>, HasOpacity, HasFields, HasLineOpacity, HasPieces>(
+    gbkfit::gmodel_smspheroid_evaluate_voxel<atomic_add<T>, Out>(
             x, y, z, a, g, f);
 }
 
-template<typename T, bool HasPieces>
-__global__ void
+template<typename T> __global__ void
 gmodel_smspheroid_evaluate_projected(
         GBKFIT_GRID_CONSTANT const SpheroidArgs<T> a,
         GBKFIT_GRID_CONSTANT const GridArgs<T> g)
@@ -135,8 +100,7 @@ gmodel_smspheroid_evaluate_projected(
     int x, y;
     index_1d_to_2d(x, y, tid, g.spat_size[0]);
 
-    gbkfit::gmodel_smspheroid_evaluate_pixel<atomic_add<T>, HasPieces>(
-            x, y, a, g);
+    gbkfit::gmodel_smspheroid_evaluate_pixel<atomic_add<T>>(x, y, a, g);
 }
 
 template<typename T> __global__ void

@@ -1,5 +1,3 @@
-#include <algorithm>
-
 #include "gbkfit/cuda/kernels_dmodel.hpp"
 #include "launch.cuh"
 #include "gbkfit/cuda/wrapper_dmodel.hpp"

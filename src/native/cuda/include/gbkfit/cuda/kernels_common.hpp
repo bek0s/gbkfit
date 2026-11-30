@@ -27,4 +27,19 @@ atomic_add(T* addr, T val)
     atomicAdd(addr, val);
 }
 
+// The voxel (x, y, z) of the thread of a kernel of one thread per voxel of
+// size_x x size_y x size_z voxels, if the thread has one (64-bit indices:
+// there can be more voxels than an int holds)
+__device__ inline bool
+thread_voxel(int size_x, int size_y, int size_z, int& x, int& y, int& z)
+{
+    const long long tid = 1LL * blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= 1LL * size_x * size_y * size_z)
+        return false;
+    x = tid % size_x;
+    y = tid / size_x % size_y;
+    z = tid / (1LL * size_x * size_y);
+    return true;
+}
+
 } // namespace gbkfit::cuda::kernels

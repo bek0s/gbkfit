@@ -42,10 +42,13 @@ target_compile_features(
   cuda_std_20
 )
 
+# Compress all the GPU code of the module (nvcc leaves the kernels it
+# deems small as they are)
 target_compile_options(
   _cuda
   PRIVATE
   $<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>
+  $<$<COMPILE_LANGUAGE:CUDA>:-Xfatbin=-compress-all>
 )
 
 target_compile_definitions(
