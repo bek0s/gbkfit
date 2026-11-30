@@ -8,7 +8,7 @@ setups give (see Likelihoods).
 
 import abc
 import copy
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from numbers import Real
 from typing import (
     TYPE_CHECKING, Annotated, Any, Literal, NamedTuple, Self, TypeAlias)
@@ -192,6 +192,36 @@ class Likelihood(TypedSerializable, abc.ABC):
         the data have some (e.g. the velocity of a spectrum below the
         flux_floor of a moment map; see LikelihoodGauss).
         """
+
+    def linear_form(
+            self, keys: Collection[str], data: Dataset | None
+    ) -> str | None:
+        """
+        Return why its weighted residuals of the given data items of an
+        observation are not W (m - d), linear in the model m by a map W of
+        their own, or None if they are: elements of the form Additive can
+        then be solved from them (see solvable, and
+        Comparison.weighted_pieces); of the given data, or without data,
+        as far as their items tell (see check). Here, they are not known
+        to be.
+        """
+        return (
+            f"the likelihood of the observation, {self.type()}, is not "
+            f"known to be linear in the model")
+
+    def pointwise_form(
+            self, keys: Collection[str], data: Dataset | None
+    ) -> str | None:
+        """
+        Return why its weighted residual of each value of the given data
+        items of an observation is not c (m - d), of the model m of that
+        value alone (W of linear_form diagonal), or None if it is:
+        elements of the forms Orbits and FluxScale can then be solved from
+        them (see solvable, Comparison.pointwise_factors and
+        Comparison.scale_sums); of the given data, or without data, as far
+        as their items tell. Here, the reason of linear_form.
+        """
+        return self.linear_form(keys, data)
 
 
 class LikelihoodGauss(Likelihood):
@@ -493,6 +523,34 @@ class LikelihoodGauss(Likelihood):
 
     def takes_missing_values(self) -> bool:
         return self._missing_residual is not None
+
+    def linear_form(
+            self, keys: Collection[str], data: Dataset | None
+    ) -> str | None:
+        # (not of a data item with an upper limit, whose residuals of the
+        # values below it are not linear; the residual of a value missing
+        # from the model is a constant: models linear in the light have
+        # every value, see ObservationSky.linear_in_light)
+        for key in keys:
+            if key in self._upper_limits:
+                return (
+                    f"'{key}' has an upper limit, whose residuals are not "
+                    f"linear in the model")
+        return None
+
+    def pointwise_form(
+            self, keys: Collection[str], data: Dataset | None
+    ) -> str | None:
+        # (nor of a data item with correlated noise, whose whitened
+        # residuals mix the values)
+        if (reason := self.linear_form(keys, data)) is not None:
+            return reason
+        for key in keys:
+            if data is not None and data.noise_correlation(key) is not None:
+                return (
+                    f"'{key}' has correlated noise, whose whitened residuals "
+                    f"mix the values")
+        return None
 
     def upper_limit(self, key: str) -> UpperLimit | None:
         """

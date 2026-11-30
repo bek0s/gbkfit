@@ -46,6 +46,7 @@ from ..base import (
     Component, ComponentLinks, ComponentPart, ComponentState, FieldsLayout,
     FrameParams, NativeGrid, SceneTarget)
 from ...geometries import geometry_pdesc
+from ...linearity import Additive, Orbits
 from ..extinction import ExtinctionLaw
 from ..lines import Band, Line
 from ..nodes import Nodes, as_nodes
@@ -125,7 +126,7 @@ class LightProfile(TypedSerializable, abc.ABC):
     def amplitudes(self) -> tuple[str, ...]:
         """
         Return its parameters whose elements are the amplitudes of its
-        terms: its light is linear in them (see Component.light_amplitudes).
+        terms: its light is linear in them (see Component.linear_params).
         """
         pass
 
@@ -1019,23 +1020,26 @@ class Spheroid(Component, abc.ABC):
             params, self.axis_ratio(params), params.get('incl', 0.0),
             major, minor)
 
-    def light_amplitudes(self) -> dict[str, str | None]:
+    def linear_params(self) -> dict[str, Additive | Orbits | str]:
         # (the amplitudes of the terms of its profile; its motion can take
-        # its light, e.g. the density of the Jeans equations)
+        # its light, e.g. the density of the Jeans equations; and the
+        # weights of the orbits of its stars, if they move on orbits whose
+        # weights are solved)
         reason = self._profile.amplitudes_nonlinear()
         if self._motion is not None and self._motion.takes_light():
             reason = f"its {self._motion.kind()} kinematics take its light"
-        return dict.fromkeys(self._profile.amplitudes(), reason)
+        params: dict[str, Additive | Orbits | str] = dict.fromkeys(
+            self._profile.amplitudes(), reason or Additive())
+        if self._motion is not None \
+                and (weights := self._motion.orbit_weights()) is not None:
+            params[weights] = Orbits()
+        return params
 
     def profile_families(self) -> dict[str, tuple[float, float]]:
         return spheroid_families(self, False)
 
     def profiles(self, driver: Driver) -> SpheroidProfiles:
         return SpheroidProfiles(self)
-
-    def orbit_weights(self) -> str | None:
-        return None if self._motion is None \
-            else self._motion.orbit_weights()
 
     def needs_depth(self, view: View) -> bool:
         # (an image is its projection; in a spectral view, its velocities

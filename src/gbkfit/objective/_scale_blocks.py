@@ -10,8 +10,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 
 from gbkfit.driver import DeviceArray
-from gbkfit.observation import (
-    FluxScale, GroupPlan, ModelData, ObservationGroup)
+from gbkfit.observation import FluxScale, GroupPlan, ModelData
 from gbkfit.params import ParamValues, Solution, Solve, element_names
 from ._block import Block
 from ._comparisons import Comparison
@@ -19,8 +18,7 @@ from ._comparisons import Comparison
 
 __all__ = [
     'FluxScales',
-    'ScaleBlock',
-    'scale_blocks'
+    'ScaleBlock'
 ]
 
 
@@ -117,54 +115,6 @@ class ScaleBlock(Block):
         """
         flat = scales.reshape(-1)
         flat[slice(None) if self._indices is None else self._indices] = values
-
-
-def scale_blocks(
-        group: ObservationGroup,
-        comparisons: Mapping[int, Comparison],
-        solves: Mapping[str, Solve]
-) -> tuple[ScaleBlock, ...]:
-    """
-    Return the solves of the solved elements of the flux scales of the
-    observations of a group, of the comparison of each observation with
-    data (by index) and the solve of each solved element (by element name;
-    those of other parameters are left): those of one parameter and one
-    solve together.
-
-    Raises
-    ------
-    ValueError
-        If an observation without data has solved elements of its flux
-        scale, or the weighted residuals of the comparison of an
-        observation are not pointwise (see Comparison.pointwise_form).
-    """
-    pdescs = group.pdescs()
-    result = []
-    for i, observation in enumerate(group.observations()):
-        if (flux_scale := observation.flux_scale()) is None:
-            continue
-        param, scale = flux_scale
-        pdesc = pdescs[param]
-        names = element_names(
-            param, None if pdesc.is_scalar() else range(pdesc.size()))
-        indices_of: dict[int, list[int]] = {}
-        for k, name in enumerate(names):
-            if name in solves:
-                indices_of.setdefault(id(solves[name]), []).append(k)
-        if indices_of and i not in comparisons:
-            raise ValueError(
-                f"the flux scale of observation {i} ({param}) cannot be "
-                f"solved: the observation has no data to solve it from")
-        if indices_of and (
-                reason := comparisons[i].pointwise_form(scale.items)):
-            raise ValueError(
-                f"the flux scale of observation {i} ({param}) cannot be "
-                f"solved: {reason}")
-        for indices in indices_of.values():
-            result.append(ScaleBlock(
-                i, param, None if pdesc.is_scalar() else np.array(indices),
-                scale, solves[names[indices[0]]], comparisons[i]))
-    return tuple(result)
 
 
 class FluxScales:

@@ -1,6 +1,6 @@
 """
 Tests of the amplitudes of the light of components solved by the
-objective (see Component.light_amplitudes and Objective): together, as
+objective (see Component.linear_params and Objective): together, as
 the least squares of the parts of the model (one for each amplitude), in
 one or several observations, and refused where the model is not linear
 in them.
@@ -191,7 +191,7 @@ def test_the_pieces_of_a_model_are_its_parts_and_are_weighed(driver):
         [galaxy_parser.load(dict(components=copy.deepcopy([CORE, ENVELOPE])))],
         [ObservationPixelBrightness.from_data(dataset)])
     plan = group.plan(driver)
-    pieces = plan.amplitude_pieces(TRUTH, AMPLITUDES[:2], [0])[0]
+    pieces = plan.linear_pieces(TRUTH, AMPLITUDES[:2], [0])[0]
     base = driver.mem_copy_d2h(pieces.base['brightness'].data)
     parts = driver.mem_copy_d2h(pieces.pieces['brightness'])
     atol = 1e-6 * image.max()
@@ -210,3 +210,37 @@ def test_the_pieces_of_a_model_are_its_parts_and_are_weighed(driver):
     np.testing.assert_allclose(
         driver.mem_copy_d2h(rows), parts.reshape(2, -1) / ERROR,
         atol=atol / ERROR)
+
+
+def test_what_can_be_solved_is_known_without_devices():
+    # Every parameter has a form or a reason, from the galaxies, the
+    # observations and their likelihoods alone; the rules of the solves
+    # give every problem at once, as the objective raises them
+    from gbkfit.model import Additive
+    from gbkfit.objective import check_solves, solvable
+    from gbkfit.observation import FluxScale
+    from gbkfit.params import SolveGauss
+    data = np.zeros((16, 16))
+    dataset = image_data(data)
+    group = ObservationGroup(
+        [galaxy_parser.load(dict(components=copy.deepcopy([CORE, ENVELOPE])))],
+        [ObservationPixelBrightness.from_data(
+            dataset, flux_scale='one', name='obs'),
+         ObservationPixelBrightness(size=(8, 8), name='other')])
+    likelihoods = Likelihoods(group, [dataset, None])
+    answers = solvable(group, likelihoods)
+    assert set(answers) == set(group.pdescs())
+    assert isinstance(answers['core_i0'], Additive)
+    assert answers['obs_flux_scale'] == FluxScale(('brightness',), None, 1)
+    assert answers['core_xpos'] == "the model is not linear in it"
+    solve = SolveGauss(1, 1)
+    problems = check_solves(group, likelihoods, {
+        'core_i0[0]': solve, 'obs_flux_scale': solve, 'core_xpos': solve,
+        'nothing': solve})
+    assert problems == [
+        "these elements are not parameters: ['nothing']",
+        "core_xpos cannot be solved: the model is not linear in it; fit it "
+        "instead",
+        "core_i0 cannot be solved with the solved flux scale of observation "
+        "0 (obs_flux_scale): the model is not linear in both"]
+    assert check_solves(group, likelihoods, {'envelope_ie': solve}) == []

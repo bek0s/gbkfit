@@ -373,18 +373,14 @@ def test_likelihoods_name_items_of_their_observation(options, message):
 def test_residuals_of_upper_limits_are_not_linear_in_the_model():
     # (so that no elements of the model are solved from them)
     from gbkfit.dataset import DatasetPixelSpectra
-    from gbkfit.driver.drivers.host import DriverHost
-    from gbkfit.objective import comparison_of
-    from gbkfit.observation import ObservationPixelSpectra
     data = DatasetPixelSpectra(
         Data(np.ones((10, 4, 4))),
         spectral=SpectralAxis(convention='relativistic'))
-    observation = ObservationPixelSpectra.from_data(data)
-    comparison_ = comparison_of(observation, data, LikelihoodGauss(
-        upper_limits=dict(spectra=UpperLimit(limit=0.1, error=0.05))),
-        DriverHost())
-    for form in (comparison_.linear_form, comparison_.pointwise_form):
-        assert "has an upper limit" in form(['spectra'])
+    likelihood = LikelihoodGauss(
+        upper_limits=dict(spectra=UpperLimit(limit=0.1, error=0.05)))
+    for form in (likelihood.linear_form, likelihood.pointwise_form):
+        assert "has an upper limit" in form(['spectra'], data)
+        assert "has an upper limit" in form(['spectra'], None)
 
 
 def test_the_psf_must_be_the_beam_of_data_of_a_beam(caplog):
@@ -535,7 +531,6 @@ def test_oversampling_has_a_value_for_each_axis_of_each_kind():
     # (the annotation of each kind: one value for each axis of its data,
     # those on the sky and its spectral axis, of at least 1)
     import annotated_types
-    import typing
     from gbkfit.config.types import option_types
     from gbkfit.observation.sky import base
     # (the kinds of configurations, not their bases, e.g. of regions)

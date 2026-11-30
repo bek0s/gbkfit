@@ -2,7 +2,7 @@
 A group of galaxies and observations planned on devices (GroupPlan): the
 stage of each galaxy and the plan of each observation, each on its
 driver, with the memory of their models, and the models of observations
-linear in amplitudes of their light (LinearPieces).
+that are sums of parts (LinearPieces).
 """
 
 import concurrent.futures
@@ -48,7 +48,7 @@ _NO_ITEM = ModelItem(None)
 class LinearPieces(NamedTuple):
     """
     The model of an observation as linear in elements of the parameters
-    (see GroupPlan.amplitude_pieces): base + sum_k x_k pieces[k] at the
+    (see GroupPlan.linear_pieces): base + sum_k x_k pieces[k] at the
     values x_k of the elements, on the driver of the observation.
 
     Attributes
@@ -83,10 +83,11 @@ class GroupPlan:
     OrbitMomentsPlan), whatever data an objective compares it with (see
     objective.Objective).
 
-    The models of observations that see amplitudes of the light of
-    components (see Component.light_amplitudes) are linear in them: it
-    gives them as pieces (see amplitude_pieces), from which an objective
-    solves them (see objective.Objective).
+    The models of observations are sums of parts in elements of the
+    form Additive (e.g. amplitudes of the light; see
+    ObservationGroup.linear_params): it gives them as pieces (see
+    linear_pieces), from which an objective solves them (see
+    objective.Objective).
 
     An evaluation skips each part of the stage of a galaxy, or the model
     of an observation, when the parameters it reads have exactly the
@@ -230,8 +231,8 @@ class GroupPlan:
         self._h_model_data: list[HostModelData] = [
             dict() for _ in observations]
         self._d_model_data: list[ModelData] = [dict() for _ in observations]
-        # The pieces of the models linear in amplitudes of the light, of
-        # each observation that has some (see amplitude_pieces)
+        # The pieces of the models that are sums of parts, of each
+        # observation that has some (see linear_pieces)
         self._pieces: dict[int, LinearPieces] = {}
         # The times of the steps of its evaluations (and of those of the
         # objectives of it)
@@ -484,7 +485,7 @@ class GroupPlan:
 
     def close(self) -> None:
         """
-        Release the memory of the pieces of models (see amplitude_pieces)
+        Release the memory of the pieces of models (see linear_pieces)
         now, rather than when Python collects it. The next evaluation
         allocates it again.
         """
@@ -550,18 +551,18 @@ class GroupPlan:
                 else observations, params, states, out_extra)
         return self._d_model_data
 
-    def amplitude_pieces(
+    def linear_pieces(
             self,
             params: ParamValues,
             elements: Sequence[tuple[str, int | None]],
             observations: Sequence[int]
     ) -> dict[int, LinearPieces]:
         """
-        Evaluate the models of the given observations as linear in elements
-        of the parameters that are amplitudes of the light they see (see
-        ObservationGroup.light_amplitudes): the base, with the elements at
-        0, and the piece of each, the model with it at 1 alone less the
-        base (see LinearPieces). With K elements, the models of these
+        Evaluate the models of the given observations as sums of parts in
+        elements of the parameters of the form Additive (see
+        ObservationGroup.linear_params): the base, with the elements at 0,
+        and the piece of each, the model with it at 1 alone less the base
+        (see LinearPieces). With K elements, the models of these
         observations (not those of the others) are evaluated K + 1 times,
         as model_d evaluates them, with BLAS on one thread.
 
@@ -600,7 +601,7 @@ class GroupPlan:
     def _keep_base(self, index: int, size: int) -> None:
         """
         Copy the model of the observation of the given index to the base of
-        its pieces (see amplitude_pieces), for the given number of pieces.
+        its pieces (see linear_pieces), for the given number of pieces.
         """
         driver = self._observation_drivers[index]
         model = self._d_model_data[index]
@@ -617,7 +618,7 @@ class GroupPlan:
     def _keep_piece(self, index: int, k: int) -> None:
         """
         Make the model of the observation of the given index less the base
-        its piece k (see amplitude_pieces).
+        its piece k (see linear_pieces).
         """
         driver = self._observation_drivers[index]
         pieces = self._pieces[index]
@@ -762,7 +763,7 @@ def _alloc_pieces(
 ) -> LinearPieces:
     """
     Allocate the pieces of a model of the given number of pieces (see
-    GroupPlan.amplitude_pieces), on its driver: the base of each array of
+    GroupPlan.linear_pieces), on its driver: the base of each array of
     the model (its values, its mask and its weights), and the pieces of
     its values.
     """

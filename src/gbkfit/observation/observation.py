@@ -27,7 +27,7 @@ from gbkfit.lensing import Tracer
 from gbkfit.model import DataUnit, DepthUnit, Galaxy, Reference
 from gbkfit.params import ParamDesc
 from .noise import Noise
-from .plan import FluxScale, ObservationPlan
+from .plan import FluxScale, Linearity, ObservationPlan
 
 if TYPE_CHECKING:
     from ._frames import FrameShift
@@ -726,29 +726,16 @@ class Observation(TypedSerializable, abc.ABC):
         return _same_unit(self.data_unit(), other.data_unit()) \
             and self.dtype() == other.dtype()
 
-    def light_amplitudes(self, seen: SeenGalaxies) -> dict[str, str | None]:
+    def linear_params(self, seen: SeenGalaxies) -> dict[str, Linearity]:
         """
-        Return the amplitudes of the light that its model takes (see
-        Component.light_amplitudes), by their names in its observation
-        group: those of the components whose light it sees, of the
-        galaxies it sees, each with None if its model is linear in it, or
-        why not (also when it is not linear in the light: see
-        ObservationSky.linear_in_light); none here, where it sees no light.
+        Return the parameters that its model can be linear in, by their
+        names in its observation group, each with how, or why not (see
+        Linearity): those of the galaxies it sees (see
+        Galaxy.linear_params) that its model takes, also why not when it
+        is not linear in the light (see ObservationSky.linear_in_light),
+        and its flux scale, if any; none here, where it sees no light.
         """
         return {}
-
-    def orbit_components(
-            self, seen: SeenGalaxies
-    ) -> tuple[tuple[int, int], ...]:
-        """
-        Return the components of the galaxies it sees whose stars it sees
-        on orbits whose weights are solved (see Component.orbit_weights;
-        with data, an objective solves them, see objective.OrbitBlock),
-        each as the index of its galaxy (among
-        those it sees) and its own index; none here, where it sees no
-        light.
-        """
-        return ()
 
     @abc.abstractmethod
     def check(self, seen: SeenGalaxies) -> None:

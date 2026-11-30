@@ -1,7 +1,8 @@
 """
 The plan of an observation: the evaluation of its model data (see
 ObservationPlan), the model of each of its data items (see ModelItem),
-and how a flux scale scales them (see FluxScale).
+how a flux scale scales them (see FluxScale), and how a model is linear
+in a parameter (see Linearity).
 """
 
 import abc
@@ -10,7 +11,7 @@ from typing import TYPE_CHECKING, NamedTuple, TypeAlias
 import numpy as np
 
 from gbkfit.driver import DeviceArray
-from gbkfit.model import Extras, SceneState
+from gbkfit.model import Additive, Extras, Orbits, SceneState
 from gbkfit.params import ParamValues
 
 if TYPE_CHECKING:
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
 __all__ = [
     'FluxScale',
     'HostModelData',
+    'Linearity',
     'ModelData',
     'ModelItem',
     'ObservationPlan'
@@ -63,11 +65,20 @@ class FluxScale(NamedTuple):
     ObservationSky): the data items of light that they multiply, the axis
     of their arrays along which each value is one (one value at each point
     of the other axes, in their order, e.g. one for each spectrum), or None
-    for one value for all, and the number of values.
+    for one value for all, and the number of values. The model is linear
+    in each value alone (see Linearity): an objective can solve them from
+    the model at scale 1, after the models (see objective.ScaleBlock).
     """
     items: tuple[str, ...]
     axis: int | None
     size: int
+
+
+# How the model of an observation is linear in a parameter (see
+# Observation.linear_params): as a sum of parts or in the weights of
+# orbits (see model.Additive and model.Orbits), as in its flux scale
+# (FluxScale), or why not
+Linearity: TypeAlias = Additive | Orbits | FluxScale | str
 
 
 class ObservationPlan(abc.ABC):

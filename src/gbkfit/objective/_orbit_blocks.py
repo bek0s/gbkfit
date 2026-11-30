@@ -1,9 +1,8 @@
 """
 The solves of the weights of orbits of an objective (OrbitBlock): the
-weights of the orbits of the stars of a spheroid (see
-Component.orbit_weights), solved to fit the observations with data that
-see them, whose models are linear in them in the series of their data
-(see OrbitRecording).
+weights of the orbits of the stars of a spheroid (see model.Orbits),
+solved to fit the observations with data that measure them, whose models
+are linear in them in the series of their data (see OrbitRecording).
 """
 
 import functools
@@ -13,17 +12,17 @@ import numpy as np
 
 from gbkfit.observation import GroupPlan, ModelData
 from gbkfit.params import (
-    ParamValues, ParamView, Solution, Solve, StageCache, element_names,
-    solve_together_rows)
+    ParamValues, ParamView, Solution, Solve, StageCache, solve_together_rows)
 from gbkfit.utils import threadutils
 from ._block import BasisBlock
 from ._comparisons import Comparison
 from ._orbit_series import OrbitRecording, OrbitSeries
+from ._solvable import OrbitElements
 
 
 __all__ = [
     'OrbitBlock',
-    'orbit_blocks'
+    'orbit_block'
 ]
 
 
@@ -72,12 +71,6 @@ class OrbitBlock(BasisBlock):
         The names of the elements of its weights, in their order.
     solve : Solve
         Their solve.
-
-    Raises
-    ------
-    ValueError
-        If the weighted residuals of the comparison of an observation of
-        it are not pointwise (see Comparison.pointwise_form).
     """
 
     def __init__(
@@ -88,16 +81,9 @@ class OrbitBlock(BasisBlock):
             elements: Sequence[str],
             solve: Solve
     ):
-        indices = recording.observations()
-        observed = [group_plan.group().observations()[i] for i in indices]
         self._recording = recording
-        self._comparisons = tuple(comparisons[i] for i in indices)
-        for i, comparison, observation in zip(
-                indices, self._comparisons, observed):
-            if reason := comparison.pointwise_form(observation.keys()):
-                raise ValueError(
-                    f"the weights of the orbits {recording.weights()!r} "
-                    f"cannot be solved from observation {i}: {reason}")
+        self._comparisons = tuple(
+            comparisons[i] for i in recording.observations())
         # (the data of each observation, 0 where missing, by key)
         self._data = tuple(
             {key: np.nan_to_num(np.asarray(dataset[key].data(), float))
@@ -215,52 +201,22 @@ class OrbitBlock(BasisBlock):
             solution.log_term, solution.m_eff)
 
 
-def orbit_blocks(
+def orbit_block(
         group_plan: GroupPlan,
         comparisons: Mapping[int, Comparison],
-        solves: Mapping[str, Solve]
-) -> tuple[OrbitBlock, ...]:
+        weights: OrbitElements
+) -> OrbitBlock:
     """
-    Return the solves of the weights of the orbits of a group plan (see
-    OrbitBlock): one for each spheroid whose stars observations with data
-    see on orbits whose weights are solved (see
-    ObservationGroup.orbit_components), of the comparison of each
-    observation with data (by index), and the solve of each solved element
-    (by element name).
-
-    Raises
-    ------
-    ValueError
-        If the weights of the orbits of a spheroid are not solved, or not
-        by one solve, or an orbit solve cannot be made (see OrbitBlock).
+    Return the block of the solved weights of the orbits of the stars of a
+    spheroid of a group plan (see OrbitBlock), of the comparison of each
+    observation with data (by index): its recording in the series of the
+    data of the observations that measure them.
     """
-    group = group_plan.group()
-    pdescs = group.pdescs()
-    seen: dict[tuple[int, int], list[int]] = {}
-    for i in comparisons:
-        for key in group.orbit_components(i):
-            seen.setdefault(key, []).append(i)
-    blocks = []
-    for (g, c), observations in seen.items():
-        recording = OrbitRecording(
-            group, g, c, observations,
-            [comparisons[i].dataset() for i in observations],
-            group_plan.galaxy_drivers()[g],
-            [group_plan.observation_drivers()[i] for i in observations])
-        param = recording.weights()
-        elements = element_names(param, range(pdescs[param].size()))
-        if not all(element in solves for element in elements):
-            raise ValueError(
-                f"the weights of the orbits of the stars of "
-                f"{recording.spheroid().name()!r} ({param!r}) are solved to "
-                f"fit the data: give them a solve, e.g. {param}: {{solve: "
-                f"{{type: gauss, mean: 1, sigma: 1, min: 0, "
-                f"likelihood: profiled}}}}")
-        if len({id(solves[element]) for element in elements}) > 1:
-            raise ValueError(
-                f"the weights of the orbits {param!r} are solved by one "
-                f"solve")
-        blocks.append(OrbitBlock(
-            recording, group_plan, comparisons, elements,
-            solves[elements[0]]))
-    return tuple(blocks)
+    observations = weights.observations
+    recording = OrbitRecording(
+        group_plan.group(), weights.galaxy, weights.component, observations,
+        [comparisons[i].dataset() for i in observations],
+        group_plan.galaxy_drivers()[weights.galaxy],
+        [group_plan.observation_drivers()[i] for i in observations])
+    return OrbitBlock(
+        recording, group_plan, comparisons, weights.elements, weights.solve)

@@ -18,6 +18,7 @@ from .extras import *
 from .galaxy import *
 from .geometries import *
 from .gravity import *
+from .linearity import *
 from .mass import *
 from .scenes import *
 

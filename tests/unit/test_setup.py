@@ -66,6 +66,26 @@ def test_a_configuration_with_data_sets_up_its_objective(tmp_path):
             output.kind for output in outputs.values()}
 
 
+def test_the_solves_are_checked_before_any_plan(tmp_path):
+    # (describe gives the problems of the solved elements at the
+    # parameters, as the objective would raise them; without data there is
+    # no objective, and nothing to check)
+    properties = PARAMS['properties'] | dict(
+        rpt_a=dict(solve=dict(type='gauss', mean=1, sigma=1)))
+    config = dict(
+        version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
+        observations=[imaged()], datasets=[image(tmp_path / 'image.fits')],
+        params=dict(properties=properties))
+    (problem,) = gbkfit.describe(config).problems
+    assert problem.path == ['params']
+    assert problem.message == (
+        "rpt_a cannot be solved: the model is not linear in it; fit it "
+        "instead")
+    del config['datasets']
+    config['observations'] = [observation()]
+    assert not gbkfit.describe(config).problems
+
+
 def test_a_setup_in_python_is_that_of_its_configuration(tmp_path):
     # (of the objects of the sections of the configuration: the group of
     # its galaxies and observations, and its parameters)

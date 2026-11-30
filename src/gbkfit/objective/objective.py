@@ -18,6 +18,7 @@ from gbkfit.params import ParamDesc, ParamValues, Solution, Solve
 from ._block import Block
 from ._blocks import make_blocks
 from ._comparisons import Comparison, comparison_of
+from ._solvable import solved_elements
 from .likelihoods import Likelihoods
 
 
@@ -109,25 +110,25 @@ class Objective:
 
     The elements of parameters can be solved at each evaluation, rather
     than fitted (see Solve and ParamSpace): those that the models are
-    linear in, in blocks solved together. The plan of the group gives the
-    models as linear in them, and the comparisons weigh their pieces (see
-    Comparison.linear_form and Comparison.weighted_pieces). A flux scale
-    of an observation (see ObservationSky; ScaleBlock): the model is
-    evaluated with it at 1, the comparison of the observation gives its
-    sums, its solve its values, and the comparison then compares the model
-    times them (see Comparison.evaluate). Amplitudes of the light of
-    components (see Component.light_amplitudes; AmplitudeBlock), solved
-    together where their parts of the model fall on the same data (in one
-    or several observations): the plan gives the models with them at 0
-    and the piece of each (see GroupPlan.amplitude_pieces), and the models
-    are evaluated at their values. They do not go with a solved flux scale
-    of the same observation (the model is then not linear in both). The
-    weights of the orbits of the stars of a spheroid (see
-    Component.orbit_weights; OrbitBlock): the models of the observations
-    with data that see the stars are linear in them in the series of
-    their data (see OrbitRecording), which it compares with the data in
-    place of the models of their plans (see model_h). The values are
-    solved from the observations with data alone. The priors of the
+    linear in (see solvable, and check_solves for the rules), in blocks
+    solved together, by the form in which the models are linear in them.
+    Sums of parts (see model.Additive; AdditiveBlock), e.g. amplitudes of
+    the light of components, solved together where their parts of the
+    model fall on the same data (in one or several observations): the
+    plan gives the models with them at 0 and the piece of each (see
+    GroupPlan.linear_pieces), the comparisons weigh the pieces (see
+    Comparison.weighted_pieces), and the models are evaluated at their
+    values. The weights of the orbits of the stars of a spheroid (see
+    model.Orbits; OrbitBlock): the models of the observations with data
+    that measure them are linear in them in the series of their data (see
+    OrbitRecording), which it compares with the data in place of the
+    models of their plans (see model_h). A flux scale of an observation
+    (see FluxScale; ScaleBlock): the model is evaluated with it at 1, the
+    comparison of the observation gives its sums, its solve its values,
+    and the comparison then compares the model times them (see
+    Comparison.evaluate); it goes alone (the model is not linear in it
+    together with another solved value of the same observation). The
+    values are solved from the observations with data alone. The priors of the
     solved values add residuals after those of the data; the
     log-likelihood has the values integrated out, or at their best values
     (see Solve). They are nuisance parameters (see
@@ -163,15 +164,8 @@ class Objective:
     ------
     ValueError
         If no observation has data, the likelihoods are of another group,
-        the comparison of an observation cannot be made (see Comparison),
-        or a solved element is neither of the flux scale of an observation
-        with data whose comparison can solve it (see
-        Comparison.pointwise_form), nor an amplitude of the light that the
-        models of observations with data are linear in (see
-        Component.light_amplitudes, ObservationSky.linear_in_light and
-        Comparison.linear_form), nor a weight of orbits; or the weights of
-        the orbits of stars that observations with data see are not solved
-        (see OrbitBlock).
+        the solves have problems (all of them, see check_solves), or the
+        comparison of an observation cannot be made (see Comparison).
     """
 
     def __init__(
@@ -189,6 +183,8 @@ class Objective:
             raise ValueError(
                 "an objective compares observations with their data, and no "
                 "observation has data")
+        self._solves = dict(solves or {})
+        solved = solved_elements(group, likelihoods, self._solves)
         observations = group.observations()
         drivers = group_plan.observation_drivers()
         self._group_plan = group_plan
@@ -203,11 +199,10 @@ class Objective:
             i: comparison_of(
                 observations[i], datasets[i], likelihood, drivers[i])
             for i, likelihood in likelihoods.items()}
-        self._solves = dict(solves or {})
         # The blocks solved before the models, and the flux scales, solved
         # after them (see make_blocks)
         self._basis_blocks, self._scales = make_blocks(
-            group_plan, self._comparisons, self._solves)
+            group_plan, self._comparisons, solved)
         # Every block, in the order of their values (see evaluate)
         self._blocks: tuple[Block, ...] = (
             *self._scales.blocks(), *self._basis_blocks)

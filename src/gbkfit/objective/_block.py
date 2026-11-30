@@ -17,9 +17,11 @@ __all__ = [
 
 class Block(abc.ABC):
     """
-    Solved elements that the objective solves together: those of the flux
-    scale of an observation (ScaleBlock), amplitudes of the light of the
-    models (AmplitudeBlock), or the weights of orbits (OrbitBlock).
+    Solved elements that the objective solves together, by the form in
+    which the models are linear in them (see solvable): those of the flux
+    scale of an observation (ScaleBlock), of sums of parts of the models
+    (AdditiveBlock, e.g. amplitudes of the light), or the weights of
+    orbits (OrbitBlock).
     """
 
     @abc.abstractmethod
@@ -40,8 +42,8 @@ class Block(abc.ABC):
 class BasisBlock(Block):
     """
     Solved elements that the models are linear in, solved before the
-    models are evaluated at their values (see Objective): amplitudes of
-    the light (AmplitudeBlock) or the weights of orbits (OrbitBlock).
+    models are evaluated at their values (see Objective): of sums of parts
+    of the models (AdditiveBlock) or the weights of orbits (OrbitBlock).
     """
 
     @abc.abstractmethod

@@ -25,14 +25,15 @@ from gbkfit.instrument import Instrument, instrument_parser
 from gbkfit.io import Beam
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import (
-    DataUnit, LightUnit, Reference, Tracer, View, tracer_parser)
+    Additive, DataUnit, LightUnit, Orbits, Reference, Tracer, View,
+    tracer_parser)
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamVectorDesc
 from .._scene import SeenScenes, make_scenes
 from ..depth import Depth, check_scene
 from ..noise import Noise, noise_parser
 from ..observation import (
     DataProperties, Observation, SeenGalaxies, SkyFrame, needed_without_data)
-from ..plan import FluxScale, ObservationPlan
+from ..plan import FluxScale, Linearity, ObservationPlan
 from ..weights import Weights, weights_geometry
 from ._checks import (
     check_beams, check_flux_scale, check_offsets, check_psf_sampling,
@@ -1061,27 +1062,31 @@ class ObservationSky(Observation, abc.ABC):
         """Return the floating type of the FFT convolutions of the model."""
         return self._sky_options.fft_dtype
 
-    def light_amplitudes(self, seen: SeenGalaxies) -> dict[str, str | None]:
+    def linear_params(self, seen: SeenGalaxies) -> dict[str, Linearity]:
+        # (those of the components whose light it sees; the weights of
+        # orbits only of those whose stars it sees on them, see
+        # orbit_stars; and its flux scale)
+        scenes = self._scenes(seen)
+        orbits = set(scenes.orbit_emitters())
         linear = self.linear_in_light()
-        amplitudes = {}
-        for g, i, component in self._scenes(seen).components():
+        params: dict[str, Linearity] = {}
+        for g, i, component in scenes.components():
             galaxy, mapping = seen.galaxies[g], seen.mappings[g]
-            reasons = galaxy.light_amplitudes()
+            forms = galaxy.linear_params()
             names = galaxy.component_param_names(i)
-            for param in component.light_amplitudes():
-                reason = reasons[names[param]]
-                if reason is None and not linear:
-                    reason = (
+            for param in component.linear_params():
+                form = forms[names[param]]
+                if isinstance(form, Orbits) and (g, i) not in orbits:
+                    continue
+                if isinstance(form, Additive) and not linear:
+                    form = (
                         f"the observation of type {self.type()!r} is not "
                         f"linear in the light (e.g. moments, ratios of sums "
                         f"of the light)")
-                amplitudes[mapping[names[param]]] = reason
-        return amplitudes
-
-    def orbit_components(
-            self, seen: SeenGalaxies
-    ) -> tuple[tuple[int, int], ...]:
-        return self._scenes(seen).orbit_emitters()
+                params[mapping[names[param]]] = form
+        if (flux_scale := self.flux_scale()) is not None:
+            params[flux_scale[0]] = flux_scale[1]
+        return params
 
     def _scenes(self, seen: SeenGalaxies) -> SeenScenes:
         """

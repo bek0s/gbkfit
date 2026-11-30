@@ -46,11 +46,13 @@ class Comparison(abc.ABC):
     data items, which it applies to a copy of the model of its own.
 
     Its weighted residuals can be linear in the model, W (m - d) of a
-    linear map W (see linear_form), and pointwise, of each value alone
-    (see pointwise_form): elements of the parameters that the model is
-    linear in can then be solved (see Objective). It gives the weighted
-    pieces of the model, W p (see weighted_pieces), and of a solved scale
-    its sums (see scale_sums).
+    linear map W, and pointwise, of each value alone (see
+    Likelihood.linear_form and Likelihood.pointwise_form): elements of
+    the parameters that the model is linear in can then be solved (see
+    Objective). It gives the weighted pieces of the model, W p (see
+    weighted_pieces), the factors of pointwise residuals (see
+    pointwise_factors), and of a solved scale its sums (see
+    scale_sums).
 
     Its memory on the device (and the host) is allocated by prepare and
     released by close. The methods of the residuals return arrays that the
@@ -233,38 +235,15 @@ class Comparison(abc.ABC):
             on the device that broadcast to the item.
         """
 
-    def linear_form(self, keys: Collection[str]) -> str | None:
-        """
-        Return why its weighted residuals of the given data items are not
-        W (m - d), linear in the model m by a map W of their own, or None
-        if they are (e.g. amplitudes of the light are solved from the
-        weighted pieces of the model, see weighted_pieces): here, they are
-        not known to be.
-        """
-        return (
-            f"the likelihood of the observation, "
-            f"{self._likelihood.type()}, is not known to be "
-            f"linear in the model")
-
-    def pointwise_form(self, keys: Collection[str]) -> str | None:
-        """
-        Return why its weighted residual of each value of the given data
-        items is not c (m - d), of the model m of that value alone (W of
-        linear_form diagonal), or None if it is (e.g. solved scales are
-        solved from the sums of each spectrum, see scale_sums, and the
-        weights of orbits from c, see pointwise_factors): here, the reason
-        of linear_form.
-        """
-        return self.linear_form(keys)
-
     def pointwise_factors(
             self, keys: Collection[str], params: ParamValues
     ) -> dict[str, np.ndarray]:
         """
         Return the factor c of the weighted residual c (m - d) of each
-        value of the given data items (see pointwise_form), without the
-        pixel weights of the model, which multiply it (see Weights). Only
-        comparisons whose weighted residuals are pointwise give them.
+        value of the given data items (see Likelihood.pointwise_form),
+        without the pixel weights of the model, which multiply it (see
+        Weights). Only comparisons whose weighted residuals are pointwise
+        give them.
 
         Parameters
         ----------
@@ -289,10 +268,10 @@ class Comparison(abc.ABC):
     ) -> None:
         """
         Write its weighted pieces of the model (see
-        GroupPlan.amplitude_pieces) to the rows of out, one for each piece,
+        GroupPlan.linear_pieces) to the rows of out, one for each piece,
         as its residuals: W p, of the map W of its weighted residuals (see
-        linear_form). Only comparisons whose weighted residuals are linear
-        in the model give them. It overwrites its residuals.
+        Likelihood.linear_form). Only comparisons whose weighted residuals
+        are linear in the model give them. It overwrites its residuals.
 
         Parameters
         ----------
@@ -319,7 +298,8 @@ class Comparison(abc.ABC):
         A = sum w m^2 and B = sum w m d of the values along it, m the
         model, d the data and w the weight of the value in the chi-square.
         Only comparisons whose weighted residuals are pointwise give them
-        (see pointwise_form). It overwrites the residuals of the item.
+        (see Likelihood.pointwise_form). It overwrites the residuals of the
+        item.
 
         Parameters
         ----------
@@ -747,39 +727,6 @@ class ComparisonGauss(Comparison):
         if self._noise_params:
             self._update_noise_residuals(
                 model, scaled_models, weights, params)
-
-    def linear_form(self, keys: Collection[str]) -> str | None:
-        """
-        Return why its weighted residuals of the given data items are not
-        linear in the model (see Comparison.linear_form), or None if they
-        are: a data item with an upper limit, whose residuals of the
-        values below it are not. (The residual of a value missing from
-        the model is a constant: the models of observations linear in the
-        light have every value, see ObservationSky.linear_in_light.)
-        """
-        for key in keys:
-            if key in self._upper_limits:
-                return (
-                    f"'{key}' has an upper limit, whose residuals are not "
-                    f"linear in the model")
-        return None
-
-    def pointwise_form(self, keys: Collection[str]) -> str | None:
-        """
-        Return why its weighted residual of each value of the given data
-        items is not of the model of that value alone (see
-        Comparison.pointwise_form), or None if it is: that of linear_form,
-        or a data item with correlated noise, whose whitened residuals mix
-        the values.
-        """
-        if (reason := self.linear_form(keys)) is not None:
-            return reason
-        for key in keys:
-            if self._dataset.noise_correlation(key) is not None:
-                return (
-                    f"'{key}' has correlated noise, whose whitened residuals "
-                    f"mix the values")
-        return None
 
     def pointwise_factors(
             self, keys: Collection[str], params: ParamValues

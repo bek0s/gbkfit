@@ -22,7 +22,7 @@ from gbkfit.config import ConfigError
 from gbkfit.grid import Coords, SpectralAxis
 from gbkfit.io import write_data
 from gbkfit.model import (
-    MassSpheroid, ProfileNodewise, ProfileSersic, ShapeFlattened,
+    Additive, MassSpheroid, ProfileNodewise, ProfileSersic, ShapeFlattened,
     ContinuumSpheroid, component_parser, galaxy_parser)
 from gbkfit.model.mass import G, _numerics
 from gbkfit.model.mass._nodewise import NodewiseSigma
@@ -337,8 +337,8 @@ def test_the_light_of_a_nodewise_profile_for_its_motion(interp):
     np.testing.assert_allclose(
         density, NodewiseSigma(NODES, BRIGHTNESS + [0], interp).density(m)
         / 0.6, rtol=1e-12)
-    reason = spheroid.light_amplitudes()['i']
-    assert (reason is None) == (interp == 'linear')
+    form = spheroid.linear_params()['i']
+    assert isinstance(form, Additive) == (interp == 'linear')
 
 
 @pytest.mark.parametrize('dtype', ['float32', 'float64'])

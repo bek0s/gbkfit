@@ -17,6 +17,7 @@ from gbkfit.config import TypedSerializable, check_name, option_names
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Grid
 from gbkfit.params import ParamDesc, ParamValues
+from ..linearity import Additive, Orbits
 from .roles import Light, Opacity
 from .tracers import View
 
@@ -373,28 +374,29 @@ class Component(TypedSerializable, abc.ABC):
         """
         return ()
 
-    def light_amplitudes(self) -> dict[str, str | None]:
+    def linear_params(self) -> dict[str, Additive | Orbits | str]:
         """
-        Return its parameters whose elements are amplitudes of its light,
-        by name: its light is the sum of parts, each times one element
-        (e.g. the Gaussians of an MGE), so that models of it can be linear
-        in them, and solve them (see params.Solve). Each with None if its
-        models are linear in it, or why not (e.g. kinematics that take its
-        light). None by default.
+        Return its parameters that its models can be linear in, by name,
+        each with how (see Additive and Orbits), or why not (e.g.
+        amplitudes of its light that its kinematics take): those whose
+        elements an objective can solve rather than fit (see params.Solve
+        and objective.solvable). None by default.
         """
         return {}
 
     def orbit_weights(self) -> str | None:
         """
         Return its parameter of the weights of the orbits of its stars, if
-        they move on orbits whose weights are solved to fit the data (e.g.
-        a spheroid of Schwarzschild kinematics; see objective.Objective,
-        which solves them); None by default. Its part in the stage of its
-        galaxy does not read them (see ComponentStage): only the
-        observations of the orbits weigh the orbits by them (see
+        they move on orbits whose weights are solved to fit the data (its
+        parameter of the form Orbits, see linear_params; e.g. that of a
+        spheroid of Schwarzschild kinematics), or None. Its part in the
+        stage of its galaxy does not read them (see ComponentStage): only
+        the observations of the orbits weigh the orbits by them (see
         OrbitMomentsPlan, and objective.OrbitBlock).
         """
-        return None
+        return next((
+            name for name, form in self.linear_params().items()
+            if isinstance(form, Orbits)), None)
 
     def bounding_radius(self) -> float:
         """

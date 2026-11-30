@@ -35,6 +35,7 @@ from .components.spheroids import (
     DustSpheroid, LineJeansSpheroid, LineSpheroid)
 from .distance import Distance, distance_parser
 from .gravity import Gravity, GravityNewton, gravity_parser
+from .linearity import Additive, Orbits
 from .mass import MassComponent, MassModel, mass_component_parser
 
 
@@ -257,24 +258,24 @@ class Galaxy(Serializable):
                 self.distance().pdescs(), ('distance',)))
         return owners
 
-    def light_amplitudes(self) -> dict[str, str | None]:
+    def linear_params(self) -> dict[str, Additive | Orbits | str]:
         """
-        Return the parameters of its components whose elements are
-        amplitudes of their light (see Component.light_amplitudes), by
-        their names in the galaxy, each with None if its models are linear
-        in it, or why not: also when a mass follows the light of their
-        component (the light then moves its gravity).
+        Return the parameters of its components that its models can be
+        linear in (see Component.linear_params), by their names in the
+        galaxy, each with how, or why not: also when a mass follows the
+        light of their component, whose amplitudes then move its gravity.
         """
         followed = self._links.followed
-        amplitudes = {}
+        params: dict[str, Additive | Orbits | str] = {}
         for i, component in enumerate(self.components()):
             names = self.component_param_names(i)
-            for param, reason in component.light_amplitudes().items():
-                if reason is None and component.name() in followed:
-                    reason = (f"a mass follows the light of the component "
-                              f"{component.name()!r}")
-                amplitudes[names[param]] = reason
-        return amplitudes
+            for param, form in component.linear_params().items():
+                if isinstance(form, Additive) \
+                        and component.name() in followed:
+                    form = (f"a mass follows the light of the component "
+                            f"{component.name()!r}")
+                params[names[param]] = form
+        return params
 
     def mass_model(self) -> MassModel | None:
         """Return its mass, as a mass model, if any."""

@@ -17,8 +17,8 @@ from annotated_types import Ge
 from gbkfit.config import (
     FORMAT_VERSION, ConfigError, ConfigLeaf, ConfigProblem, Family,
     collect_problems, config_leaves, config_path, families, from_config,
-    name_problem, paths_relative_to, plain_values, report_unknown,
-    strict_mode, type_problem, warn)
+    name_problem, paths_relative_to, plain_values, raise_all,
+    report_unknown, strict_mode, type_problem, warn)
 from gbkfit.config.schema import SchemaWriter
 from gbkfit.cosmology import Cosmology, cosmology_parser
 from gbkfit.dataset import Dataset, dataset_parser
@@ -28,7 +28,7 @@ import gbkfit.observation
 import gbkfit.project
 from gbkfit.driver import Driver, driver_by_name, driver_parser
 from gbkfit.fitting import BootstrapOptions, Fitter, fitter_parser
-from gbkfit.objective import Likelihood, Likelihoods
+from gbkfit.objective import Likelihood, Likelihoods, check_solves
 from gbkfit.observation import DepthGroup, MockOptions, ObservationGroup
 from gbkfit.parallel import Workers, workers_parser
 from gbkfit.params import (
@@ -621,7 +621,8 @@ def _load_sections(
     """
     Load the sections of a configuration, each with its checks at its
     path (see config_path), in order: its galaxies and their
-    observations, their likelihoods, its parameters, its fitter (with the
+    observations, their likelihoods, its parameters (with the rules of
+    their solved elements, see check_solves), its fitter (with the
     rules of the start of a fit, see Fitter.check), its options of mock
     data and of a bootstrap, where its galaxies and observations go among
     its drivers (see _load_placement), and its workers.
@@ -659,6 +660,14 @@ def _load_sections(
     params = sections.params = _load_params(
         cfg, group.pdescs() | likelihoods.pdescs(), group.constants(),
         group.function_names())
+    # (the rules of the solved elements, as the objective of observations
+    # compared checks them, but before any plan; see check_solves)
+    if likelihoods.observations():
+        with config_path('params'):
+            raise_all(
+                [ConfigError(problem) for problem in check_solves(
+                    group, likelihoods, params.solves())],
+                "problems of the solved elements")
     fitter = sections.fitter = _load_fitter(cfg)
     if fitter is not None:
         # (the rules of the start of a fit, at the paths of the options

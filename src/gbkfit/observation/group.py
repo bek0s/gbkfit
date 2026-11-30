@@ -26,6 +26,7 @@ from ._frames import (
     warn_frames)
 from .group_plan import GroupPlan, place_drivers
 from .observation import Observation, SeenGalaxies, SeenPlane
+from .plan import Linearity
 
 
 __all__ = [
@@ -856,25 +857,14 @@ class ObservationGroup:
         """
         return self._members[index].galaxies.shift.shifts(params)
 
-    def orbit_components(self, index: int) -> tuple[tuple[int, int], ...]:
+    def linear_params(self, index: int) -> dict[str, Linearity]:
         """
-        Return the components whose stars the observation of the given
-        index sees on orbits whose weights are solved (see
-        Observation.orbit_components), each as the index of its galaxy (in
-        the group) and its own index.
-        """
-        member = self._members[index]
-        components = member.observation.orbit_components(member.galaxies)
-        return tuple((member.seen[g], i) for g, i in components)
-
-    def light_amplitudes(self, index: int) -> dict[str, str | None]:
-        """
-        Return the amplitudes of the light that the model of the
-        observation of the given index takes, each with None if its model
-        is linear in it, or why not (see Observation.light_amplitudes).
+        Return the parameters that the model of the observation of the
+        given index can be linear in, by name, each with how, or why not
+        (see Observation.linear_params).
         """
         member = self._members[index]
-        return member.observation.light_amplitudes(member.galaxies)
+        return member.observation.linear_params(member.galaxies)
 
     def model_params(self, index: int) -> tuple[str, ...]:
         """
