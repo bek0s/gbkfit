@@ -40,10 +40,10 @@ def make_objective(
     and the given values).
     """
     dataset = DatasetPixelBrightness(data, footprint=footprint)
-    observation = ObservationPixelBrightness.paired(
+    observation = ObservationPixelBrightness.from_data(
         dataset, name=name)
     group = ObservationGroup(galaxy_parser.load(GALAXY), observation)
-    likelihoods = Likelihoods(group, likelihood)
+    likelihoods = Likelihoods(group, [dataset], likelihood)
     params = ParamSpace.from_properties(
         group.pdescs() | likelihoods.pdescs(), PROPERTIES | values).evaluate()
     return Objective(group.plan(driver), likelihoods), params
@@ -335,7 +335,7 @@ def test_an_objective_needs_an_observation_with_data(driver):
     observation = ObservationPixelBrightness(size=(32, 24))
     group = ObservationGroup(galaxy_parser.load(GALAXY), observation)
     with pytest.raises(ValueError, match="no observation has data"):
-        Objective(group.plan(driver))
+        Objective(group.plan(driver), Likelihoods(group))
 
 
 def test_an_objective_compares_the_observations_with_data(driver):
@@ -346,11 +346,12 @@ def test_an_objective_compares_the_observations_with_data(driver):
     dataset = DatasetPixelBrightness(data)
     observations = [
         ObservationPixelBrightness(size=(32, 24), name='band'),
-        ObservationPixelBrightness.paired(dataset, name='image')]
+        ObservationPixelBrightness.from_data(dataset, name='image')]
     group = ObservationGroup(galaxy_parser.load(GALAXY), observations)
     alone, params = make_objective(driver, data, name='image')
-    objective = Objective(group.plan(driver))
-    assert group.observed() == objective.observations() == (1,)
+    objective = Objective(
+        group.plan(driver), Likelihoods(group, [None, dataset]))
+    assert objective.observations() == (1,)
     assert objective.datasets() == (dataset,)
     assert objective.chi2(params) == pytest.approx(
         alone.chi2(params), rel=1e-6)
@@ -362,7 +363,7 @@ def test_an_objective_compares_the_observations_with_data(driver):
     # (its copies with other data take data of those it compares)
     other = dataset.with_data(dict(brightness=rng.normal(0, 1, (24, 32))))
     copy = objective.with_datasets([other])
-    assert copy.group().observations()[0].dataset() is None
+    assert copy.group().observations()[0].data_properties() is None
     assert copy.datasets() == (other,)
     with pytest.raises(ValueError, match="one dataset for each"):
         objective.with_datasets([other, other])
@@ -375,13 +376,12 @@ def test_the_reduced_chi2_of_all_and_of_each_observation(driver):
     rng = np.random.default_rng(3)
     first = Data(rng.normal(0, 1, (24, 32)), error=np.full((24, 32), 0.5))
     second = Data(rng.normal(0, 1, (12, 16)), error=np.full((12, 16), 2.0))
+    datasets = [DatasetPixelBrightness(first), DatasetPixelBrightness(second)]
     observations = [
-        ObservationPixelBrightness.paired(
-            DatasetPixelBrightness(first), name='wide'),
-        ObservationPixelBrightness.paired(
-            DatasetPixelBrightness(second), name='narrow')]
+        ObservationPixelBrightness.from_data(datasets[0], name='wide'),
+        ObservationPixelBrightness.from_data(datasets[1], name='narrow')]
     group = ObservationGroup(galaxy_parser.load(GALAXY), observations)
-    objective = Objective(group.plan(driver))
+    objective = Objective(group.plan(driver), Likelihoods(group, datasets))
     params = ParamSpace.from_properties(
         group.pdescs(), PROPERTIES).evaluate()
     evaluation = objective.evaluate(params)
@@ -425,10 +425,10 @@ def test_a_model_without_values_where_the_data_have_some_pays(driver):
         order: Data(model[f'moment{order}'].data, error=np.full(
             (24, 24), errors[f'moment{order}']))
         for order in (0, 1, 2)})
-    plan = group(ObservationPixelMoments.paired(
+    plan = group(ObservationPixelMoments.from_data(
         dataset, spectral=SpectralAxis(convention='relativistic')))
     objective = Objective(plan, Likelihoods(
-        plan.group(), LikelihoodGauss(missing_residual=3)))
+        plan.group(), [dataset], LikelihoodGauss(missing_residual=3)))
     truth = ParamSpace.from_properties(objective.pdescs(), DISK).evaluate()
     compact = ParamSpace.from_properties(
         objective.pdescs(), DISK | dict(rpt_s=0.1)).evaluate()
@@ -464,12 +464,13 @@ def test_missing_values_take_the_noise_of_their_error(driver):
     dataset = DatasetPixelMoments({
         order: Data(model[f'moment{order}'].data, error=np.full((24, 24), 5.0))
         for order in (0, 1)})
-    plan = group(ObservationPixelMoments.paired(
+    plan = group(ObservationPixelMoments.from_data(
         dataset, spectral=SpectralAxis(convention='relativistic'),
         name='obs'))
-    objective = Objective(plan, Likelihoods(plan.group(), LikelihoodGauss(
-        missing_residual=3, fitted_noise=dict(
-            moment1=FittedNoise(scale=True, scale_min=0.1)))))
+    objective = Objective(plan, Likelihoods(
+        plan.group(), [dataset], LikelihoodGauss(
+            missing_residual=3, fitted_noise=dict(
+                moment1=FittedNoise(scale=True, scale_min=0.1)))))
     compact = ParamSpace.from_properties(objective.pdescs(), DISK | dict(
         rpt_s=0.1, obs_noise_scale_moment1=2.0)).evaluate()
     moment1 = objective.group_plan().model_h(compact)[0]['moment1'].data
@@ -545,7 +546,8 @@ def residual_products(objective, params, name):
     """
     from gbkfit.setup import evaluation_outputs
     outputs = evaluation_outputs(
-        objective.group_plan(), objective, params, False, True, False)
+        objective.group_plan(), objective.likelihoods().datasets(),
+        objective, params, False, True, False)
     return {
         output.kind: output.value.data for output in outputs.values()
         if output.ids == dict(observation=name, item='brightness')}
@@ -589,11 +591,11 @@ def test_the_residuals_of_the_fit_are_written_where_they_differ(driver):
     assert set(residual_products(objective, params, 'observation0')) == {
         'residual', 'wresidual'}
     dataset = DatasetPixelBrightness(data)
-    observation = ObservationPixelBrightness.paired(
+    observation = ObservationPixelBrightness.from_data(
         dataset, pixel_weights=Weights('disk', WeightAzimuthPower(2)))
     group = ObservationGroup(galaxy_parser.load(dict(components=[
         GALAXY['components'][0] | dict(name='disk')])), observation)
-    objective = Objective(group.plan(driver))
+    objective = Objective(group.plan(driver), Likelihoods(group, [dataset]))
     params = ParamSpace.from_properties(
         group.pdescs(),
         {f'disk_{key}': value for key, value in PROPERTIES.items()}
@@ -885,7 +887,7 @@ def test_copies_with_other_data_share_the_plans_of_the_models(driver):
     group_plan = objective.group_plan()
     other = objective.datasets()[0].with_data(
         dict(brightness=rng.normal(0, 1, (24, 32))))
-    copy = group_plan.with_datasets({0: other})
+    copy = group_plan.for_datasets({0: other})
     assert copy._plans[0] is group_plan._plans[0]
     np.testing.assert_array_equal(
         copy.model_h(params)[0]['brightness'].data,
@@ -1022,12 +1024,12 @@ def test_an_objective_evaluates_only_the_observations_it_compares(driver):
     # prediction, is evaluated by the outputs, not at each step)
     rng = np.random.default_rng(13)
     dataset = DatasetPixelBrightness(Data(rng.normal(0, 1, (24, 32))))
-    observed = ObservationPixelBrightness.paired(
+    observed = ObservationPixelBrightness.from_data(
         dataset, name='data')
     predicted = ObservationPixelBrightness(size=(16, 16), name='model')
     group = ObservationGroup(
         galaxy_parser.load(GALAXY), [observed, predicted])
-    likelihoods = Likelihoods(group)
+    likelihoods = Likelihoods(group, [dataset, None])
     params = ParamSpace.from_properties(
         group.pdescs(), PROPERTIES).evaluate()
     plan = group.plan(driver)

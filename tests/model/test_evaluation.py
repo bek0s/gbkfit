@@ -301,7 +301,7 @@ def test_mocks_and_plans_with_other_data_evaluate_again(driver):
     noise = NoiseGauss(rms=1.0)
     [mocks] = draw_mocks(
         two_observations(driver, noise), TWO_PARAMS, MockOptions(seed=1))
-    first = two_observations(driver, noise).with_datasets(
+    first = two_observations(driver, noise).for_datasets(
         dict(enumerate(mocks)))
     counts = counted(first)
     models = spectra(first.model_h(TWO_PARAMS))
@@ -309,7 +309,7 @@ def test_mocks_and_plans_with_other_data_evaluate_again(driver):
     for got, want in zip(spectra(first.model_h(TWO_PARAMS)), models):
         np.testing.assert_array_equal(got, want)
     assert counts == dict(a=2, b=2)
-    second = first.with_datasets(dict(enumerate(mocks)))
+    second = first.for_datasets(dict(enumerate(mocks)))
     assert second._plans == first._plans
     second.model_h(TWO_PARAMS | dict(vpt_vt=100))
     for got, want in zip(spectra(first.model_h(TWO_PARAMS)), models):

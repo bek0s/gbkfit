@@ -16,7 +16,7 @@ import numpy as np
 
 import gbkfit.units
 from gbkfit.config import Choices, make_typed_desc, option_types
-from gbkfit.dataset import Dataset, DatasetGrid
+from gbkfit.dataset import Dataset, DatasetGrid, Deferred
 from gbkfit.driver import Driver
 from gbkfit.grid import (
     Grid, GridData, SpectraData, SpectralAxis, check_convention,
@@ -52,20 +52,6 @@ if TYPE_CHECKING:
 __all__ = [
     'ObservationSky'
 ]
-
-
-def unmasked_pixels(dataset: Dataset, shape: tuple[int, int]) -> np.ndarray:
-    """
-    Return the pixels of a grid of the given shape (ny, nx) where an item
-    of the data has a value that counts (see Data.mask), in any channel.
-    The items are of the grid, or of its channels before it (e.g. a
-    spectral cube).
-    """
-    measured = np.zeros(shape, dtype=bool)
-    for key in dataset.keys():
-        counts = dataset[key].mask() != 0
-        measured |= counts.reshape((-1,) + shape).any(axis=0)
-    return measured
 
 
 # The floating types of models: those the native modules have kernels for
@@ -635,17 +621,18 @@ class ObservationSky(Observation, abc.ABC):
         """
         Return what a dataset of it says of how it was measured (see
         Observation._data_properties_of): also whether the noise of an
-        item is correlated, the pixels where the data have values that
-        count, of kinds whose data are on pixels (see _data_pixels_shape),
-        and where the instrument looked, of data on a grid.
+        item is correlated, and of data on a grid, where the instrument
+        looked and, of kinds whose data are on pixels (see
+        _data_pixels_shape), the pixels where they have values that count:
+        both read when first used, as the plan takes them (making it for
+        data reads their headers alone).
         """
-        shape = self._data_pixels_shape()
+        grid = dataset if isinstance(dataset, DatasetGrid) else None
         return super()._data_properties_of(dataset)._replace(
             correlated_noise=has_correlated_noise(dataset),
-            measured=None if shape is None
-            else unmasked_pixels(dataset, shape),
-            footprint=dataset.footprint()
-            if isinstance(dataset, DatasetGrid) else None)
+            measured=None if grid is None or self._data_pixels_shape() is None
+            else grid.counted_pixels(),
+            footprint=None if grid is None else grid.deferred_footprint())
 
     def _take_data_properties(self, properties: DataProperties) -> None:
         """
@@ -774,11 +761,11 @@ class ObservationSky(Observation, abc.ABC):
             The dataset, of the dataset class of its kind.
         """
 
-    def footprint(self) -> np.ndarray | None:
+    def footprint(self) -> Deferred | None:
         """
         Return where the instrument looked, as the data it is made for say
-        (see DataProperties); None without data on a grid, or without a
-        footprint.
+        (see DataProperties), read when first used; None without data on a
+        grid, or without a footprint.
         """
         properties = self._data_properties
         return None if properties is None else properties.footprint
@@ -1208,9 +1195,10 @@ class ObservationSky(Observation, abc.ABC):
         np.ndarray
             The pixels, a bool array of shape (ny, nx).
         """
+        shape = self._data_pixels_shape()
         if self._data_properties is None:
-            return np.ones(self._data_pixels_shape(), dtype=bool)
-        return self._data_properties.measured
+            return np.ones(shape, dtype=bool)
+        return self._data_properties.measured.values().reshape(shape)
 
     def _data_pixels_shape(self) -> tuple[int, int] | None:
         """

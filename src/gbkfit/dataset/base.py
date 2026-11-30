@@ -527,6 +527,16 @@ class DatasetGrid(Dataset):
         else:
             self._grid = _grids.cube_grid(
                 self, step, rpix, rval, rota, spectral)
+        # (made when first asked for, see counted_pixels)
+        self._counted: Deferred | None = None
+
+    def __copy__(self) -> Self:
+        # (copies are made to change the values of the items, see
+        # with_data: the pixels they count are made again)
+        copied = object.__new__(type(self))
+        copied.__dict__.update(self.__dict__)
+        copied._counted = None
+        return copied
 
     def _checked_footprint(
             self, footprint: np.ndarray | Deferred) -> Deferred:
@@ -571,6 +581,36 @@ class DatasetGrid(Dataset):
         if self._footprint is None:
             return None
         return self._footprint.values().astype(self.dtype())
+
+    def deferred_footprint(self) -> Deferred | None:
+        """
+        Return where the instrument looked (1 inside, 0 outside, see
+        footprint), if given, read when first used (see Deferred): the
+        same for each call, and for its copies of other values (see
+        with_data).
+        """
+        return self._footprint
+
+    def counted_pixels(self) -> Deferred:
+        """
+        Return the pixels of its sky where an item has a value that counts
+        (see Data.mask), in any channel, read when first used (see
+        Deferred), the same for each call: an array of bool of the shape
+        of its items, or of their sky after their channels, of a kind of
+        data with a spectral axis.
+        """
+        if self._counted is None:
+            shape = self.shape()
+            sky = shape[1:] if self.spectral_axis is not None else shape
+
+            def read() -> np.ndarray:
+                counted = np.zeros(sky, dtype=bool)
+                for item in self.values():
+                    counted |= (item.mask() != 0).reshape(
+                        (-1, *sky)).any(axis=0)
+                return counted
+            self._counted = Deferred(sky, read)
+        return self._counted
 
     def footprint_of(self, key: str) -> np.ndarray | None:
         if self._footprint is None:

@@ -61,13 +61,15 @@ def evaluate(plan):
     return {k: v.data.copy() for k, v in data.items()}, extra, params
 
 
-def mock_data(plan, params, **options):
+def mock_data(plan, params, data=None, **options):
     """
-    The mock datasets of the observation, of its noise (see draw_mocks).
+    The mock datasets of the observation, of its noise, or else of the
+    errors of its data, if given (see draw_mocks).
     """
     return [
         dataset for dataset, in draw_mocks(
-            plan, params, MockOptions(**options))]
+            plan, params, MockOptions(**options),
+            None if data is None else [data])]
 
 
 @pytest.mark.parametrize('name', ['pixel_brightness', 'pixel_spectra'])
@@ -124,8 +126,8 @@ def test_setups_mock_observations_for_fits_under_their_likelihoods(
     # (the likelihoods of a setup without data are those of the fits of
     # its mocks, as a configuration of them takes them)
     from gbkfit import Setup
+    from gbkfit.dataset import Dataset
     from gbkfit.objective import LikelihoodGauss, Likelihoods
-    from gbkfit.observation import ObservationGroup
     plan = plan_of(driver, dict(
         type='pixel_brightness', noise=NoiseGauss(rms=0.01))
         | RECORDED['pixel_brightness'])
@@ -133,7 +135,7 @@ def test_setups_mock_observations_for_fits_under_their_likelihoods(
     params = gbkfit.params.ParamSpace.from_properties(
         group.pdescs(), PROPERTIES)
     likelihoods = Likelihoods(
-        group, LikelihoodGauss(white_floor=0.2), mocked=True)
+        group, likelihoods=LikelihoodGauss(white_floor=0.2), mocked=True)
     options = MockOptions(nmocks=2, seed=1)
     with Setup(
             group, params, likelihoods, driver=driver,
@@ -141,9 +143,9 @@ def test_setups_mock_observations_for_fits_under_their_likelihoods(
         mocks = setup.mock(params.evaluate())
     assert [len(mock) for mock in mocks] == [1, 1]
     for [mock] in mocks:
-        assert mock.dataset() is not None
-        fitted = likelihoods.with_group(
-            ObservationGroup(group.galaxies(), [mock]))
+        assert isinstance(mock, Dataset)
+        fitted = likelihoods.with_datasets(
+            group.for_datasets({0: mock}), [mock])
         assert fitted.observations() == (0,)
         assert fitted.of(0).white_floor() == 0.2
 
@@ -155,7 +157,7 @@ def test_mocks_have_the_unit_beam_and_correlation_of_their_data(driver):
     # observation with the data keeps its noise, rather than that of the
     # errors of the data, which declare none)
     from gbkfit.dataset import Data
-    from gbkfit.objective import Objective
+    from gbkfit.objective import Likelihoods, Objective
     plan = plan_of(driver, dict(
         type='pixel_spectra', psf=dict(type='gauss', sigma=1.5),
         noise=NoiseGauss(rms=0.01, spatial_correlation='instrument'))
@@ -165,13 +167,14 @@ def test_mocks_have_the_unit_beam_and_correlation_of_their_data(driver):
     data = observation.make_dataset({'spectra': Data(
         model['spectra'], error=np.full_like(model['spectra'], 0.01),
         unit='Jy/beam', beam=dict(bmaj=4, bmin=3, bpa=10))})
-    plan = plan.with_datasets({0: data})
+    plan = plan.for_datasets({0: data})
     [mock] = mock_data(plan, params, seed=1)
     assert mock['spectra'].unit() == data['spectra'].unit()
     assert mock['spectra'].beam() == data['spectra'].beam()
     assert mock['spectra'].spatial_correlation() \
         == observation.instrument().psf()
-    with Objective(plan.with_datasets({0: mock})) as objective:
+    mocked = plan.for_datasets({0: mock})
+    with Objective(mocked, Likelihoods(mocked.group(), [mock])) as objective:
         assert objective.nindependent() < objective.nresiduals()
 
 
@@ -193,7 +196,7 @@ def test_mocks_keep_where_the_instrument_looked(driver, tmp_path):
     data = dataset_parser.load(
         made.dump(prefix=str(tmp_path / '')) | dict(
             footprint=str(tmp_path / 'field.fits')))
-    [mock] = mock_data(plan.with_datasets({0: data}), params, seed=1)
+    [mock] = mock_data(plan.for_datasets({0: data}), params, seed=1)
     np.testing.assert_array_equal(mock.footprint(), footprint)
     assert not mock['spectra'].mask()[:, :, :3].any()
 
@@ -228,7 +231,7 @@ def test_mocks_without_data_have_the_unit_and_beam_of_their_model(
     else:
         assert beam.bmaj == beam.bmin
     mocked = ObservationGroup(
-        plan.group().galaxies(), [observation.with_dataset(mock)])
+        plan.group().galaxies(), [observation.for_data(mock)])
     np.testing.assert_allclose(
         evaluate(mocked.plan(driver))[0]['spectra'], model['spectra'],
         rtol=1e-6)
@@ -246,7 +249,7 @@ def test_mocks_of_correlated_noise_have_float64_models(driver):
     model, _, params = evaluate(plan)
     assert model['spectra'].dtype == np.float32
     [mock] = mock_data(plan, params, seed=1)
-    mocked = evaluate(plan.with_datasets({0: mock}))[0]['spectra']
+    mocked = evaluate(plan.for_datasets({0: mock}))[0]['spectra']
     assert mocked.dtype == np.float64
     np.testing.assert_allclose(
         mocked, model['spectra'], rtol=1e-5,
@@ -368,7 +371,7 @@ def test_the_noise_of_recorded_data_is_that_of_their_errors(driver, name):
     error = np.linspace(0.01, 0.02, value.size).reshape(value.shape)
     data = plan.group().observations()[0].make_dataset({key: Data(
         value, error=error, spatial_correlation=PSFGauss(1.5))})
-    [mock] = mock_data(plan.with_datasets({0: data}), params, seed=1)
+    [mock] = mock_data(plan.for_datasets({0: data}), params, data, seed=1)
     np.testing.assert_allclose(mock[key].error(), error, rtol=1e-6)
     assert mock[key].spatial_correlation() == data[key].spatial_correlation()
     assert ((mock[key].data() - value) / error).std() \
@@ -392,17 +395,18 @@ def test_mocks_need_a_noise_the_data_cannot_give(
     from gbkfit.dataset import Data
     plan = plan_of(driver, observable)
     model, _, params = evaluate(plan)
+    data = None
     if errors is not None:
         # (its model as its data, with errors of 1 or without errors)
         observation = plan.group().observations()[0]
         data = observation.make_dataset({
             key: Data(value, error=np.ones_like(value) if errors else None)
             for key, value in model.items()})
-        plan = plan.with_datasets({0: data})
+        plan = plan.for_datasets({0: data})
     with pytest.raises(
             ValueError, match=r"the observation has no noise for its mock "
             r"data \(its option noise\): " + message):
-        mock_data(plan, params, seed=1)
+        mock_data(plan, params, data, seed=1)
 
 
 def test_the_noise_of_an_observation_dumps_and_loads(tmp_path):
@@ -437,7 +441,7 @@ def test_mocks_of_an_observation_without_data_share_its_plan(driver, name):
         driver, dict(type=name, noise=NoiseGauss(rms=0.01)) | RECORDED[name])
     model, _, params = evaluate(plan)
     [dataset] = mock_data(plan, params)
-    copy = plan.with_datasets({0: dataset})
+    copy = plan.for_datasets({0: dataset})
     assert copy._plans[0] is plan._plans[0]
     np.testing.assert_array_equal(
         next(iter(copy.model_h(params)[0].values())).data,
@@ -455,7 +459,7 @@ def test_data_without_a_unit_take_no_light_of_a_unit(driver):
         galaxy=dict(components=[disk('continuum') | dict(unit='MJy/sr')]),
         unit='MJy/sr')])
     with pytest.raises(ValueError, match="the data have no unit"):
-        lit.with_datasets({0: dataset})
+        lit.for_datasets({0: dataset})
 
 
 def mock_setup_config(observable, likelihoods=None):
@@ -480,7 +484,6 @@ def test_fits_of_mocks_have_the_parameters_of_their_likelihoods():
     # data: its parameter is the setup's, and that of the fit of a mock
     import gbkfit
     from gbkfit import Setup
-    from gbkfit.observation import ObservationGroup
     image = dict(type='pixel_brightness') | RECORDED['pixel_brightness']
     config = mock_setup_config(image, dict(
         type='gauss',
@@ -490,9 +493,9 @@ def test_fits_of_mocks_have_the_parameters_of_their_likelihoods():
     with gbkfit.load(config) as setup:
         assert 'img_noise_scale_brightness' in setup.params().pdescs()
         [[mock]] = setup.mock(setup.evaluate().values)
-        group = ObservationGroup(setup.group().galaxies(), [mock])
+        group = setup.group().for_datasets({0: mock})
         with Setup(group, setup.params(),
-                   setup.likelihoods().with_group(group)) as fit:
+                   setup.likelihoods().with_datasets(group, [mock])) as fit:
             evaluation = fit.evaluate()
     assert np.isfinite(evaluation.objective.merits.chi2)
 

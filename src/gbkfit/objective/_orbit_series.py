@@ -1,9 +1,9 @@
 """
-The recordings of orbits of a group plan (OrbitRecording): the orbits of
+The recordings of orbits of an objective (OrbitRecording): the orbits of
 the stars of a spheroid whose weights are solved (see
 Component.orbit_weights), recorded in the bins of the observations with
-data that see them, whose models are linear in the weights there (see
-OrbitSeries).
+data that see them, in the series of their data, where the models of the
+bins are linear in the weights (see OrbitSeries).
 """
 
 import dataclasses
@@ -19,13 +19,11 @@ from gbkfit.model import GalaxyState
 from gbkfit.model.components.spheroids import (
     OrbitIntegrator, OrbitLibraryState, SkyGrid, Spheroid)
 from gbkfit.moments import gauss_hermite_norm, moment_item
+from gbkfit.observation import ModelData, ModelItem
 from gbkfit.params import ModelEvaluationError, ParamValues
-from .plan import ModelData, ModelItem
-from .sky._orbit_sky import bins_sky_grid
 
 if TYPE_CHECKING:
-    from .group import ObservationGroup
-    from .sky import ObservationRegionMoments
+    from gbkfit.observation import ObservationGroup, ObservationRegionMoments
 
 
 __all__ = [
@@ -95,17 +93,17 @@ class OrbitRecording:
     """
     The orbits of the stars of a spheroid whose weights are solved (see
     Component.orbit_weights), recorded in the bins of the observations
-    with data that see them (see GroupPlan), whose models are linear in
+    with data that see them (see OrbitBlock), whose models are linear in
     the weights there (see OrbitSeries).
 
     At each recording (see record), the orbits of the state of the
     spheroid (see OrbitLibraryState) are integrated once, on the driver of
     its galaxy, and recorded in the bins of every observation through its
-    PSF (see bins_sky_grid), in the Gauss-Hermite series of the
-    data of each bin (its V and sigma; Rix et al. 1997): gamma h_m of
-    each orbit, g_m. The model of a bin is then linear in the light of the
-    orbits w_k (see OrbitLibraryState.orbit_light: their shares of the
-    light times their weights f_k):
+    PSF (see ObservationRegionMoments.orbit_sky_grid), in the Gauss-Hermite
+    series of the data of each bin (its V and sigma; Rix et al. 1997):
+    gamma h_m of each orbit, g_m. The model of a bin is then linear in the
+    light of the orbits w_k (see OrbitLibraryState.orbit_light: their
+    shares of the light times their weights f_k):
 
         V = V_d + sqrt(2) sigma_d g_1 / gamma
         sigma = sigma_d (1 + sqrt(2) g_2 / gamma)
@@ -116,10 +114,12 @@ class OrbitRecording:
     bin, and N_b = 1 + sum over even m >= 4 of h_m sqrt(m!) / m!! of the
     data): to first order in g_1 and g_2, the series fitted to the model
     (van der Marel & Franx 1993), whose residuals are the constraints of
-    Rix et al. It is the model of the observations (see model_d), which
-    an objective fits (see objective.Objective). The light of the
-    spheroid in the bins and in the cells (see OrbitLibraryState), with
-    errors of 1%, constrains the weights.
+    Rix et al. It is the model of the observations that an objective
+    compares with their data (see model_d and Objective), not that of
+    their plans (the moments of the spectra of the orbits, see
+    OrbitMomentsPlan). The light of the spheroid in the bins and in the
+    cells (see OrbitLibraryState), with errors of 1%, constrains the
+    weights.
 
     Parameters
     ----------
@@ -184,10 +184,7 @@ class OrbitRecording:
                 observed, datasets, observations))
         self._order = max(data.order for data in self._data)
         self._grids = tuple(
-            bins_sky_grid(
-                observation.regions(), observation.instrument(),
-                observation.oversampling())
-            for observation in observed)
+            observation.orbit_sky_grid() for observation in observed)
         # (and those of the offsets of the frames of its observations)
         self._reads = tuple(dict.fromkeys((*self._names.values(), *(
             name for observation in observed
@@ -529,32 +526,3 @@ def _cells_integral(
             break
     return integral
 
-
-def orbit_recordings(
-        group: 'ObservationGroup',
-        datasets: Sequence[Dataset | None],
-        galaxy_drivers: Sequence[Driver],
-        observation_drivers: Sequence[Driver]
-) -> tuple[OrbitRecording, ...]:
-    """
-    Return the recordings of orbits of the observations of a group (see
-    OrbitRecording), of their data (datasets: those of each observation,
-    None for one without), on the drivers of its galaxies and its
-    observations: one for each component whose stars observations with
-    data see on orbits (see Component.orbit_weights).
-
-    Raises
-    ------
-    ValueError
-        If a recording cannot be made (see OrbitRecording).
-    """
-    seen: dict[tuple[int, int], list[int]] = {}
-    for i, dataset in enumerate(datasets):
-        if dataset is not None:
-            for key in group.orbit_components(i):
-                seen.setdefault(key, []).append(i)
-    return tuple(
-        OrbitRecording(
-            group, g, c, observations, [datasets[i] for i in observations],
-            galaxy_drivers[g], [observation_drivers[i] for i in observations])
-        for (g, c), observations in seen.items())

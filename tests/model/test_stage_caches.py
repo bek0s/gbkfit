@@ -63,15 +63,24 @@ def _same_models(actual: list, expected: list) -> None:
     """
     Check that the model data of two evaluations are the same, to 1000
     times the precision of their dtype (relative to the largest value of
-    each array): some kernels add in an order that changes from run to
-    run (e.g. those of clouds), even on the host.
+    each part of the model of an observation, over its items: an item of
+    values about 0, e.g. the h3 of a symmetric galaxy, is all rounding):
+    some kernels add in an order that changes from run to run (e.g. those
+    of clouds, or the spectra of orbits), even on the host.
     """
     for model, other in zip(actual, expected, strict=True):
+        scales: dict[str, float] = {}
+        for item in other.values():
+            for part, array in zip(item._fields, item):
+                if array is not None:
+                    scales[part] = max(
+                        scales.get(part, 0),
+                        np.nanmax(np.abs(array), initial=0))
         for key, item in model.items():
             for part, array, expected in zip(item._fields, item, other[key]):
                 if array is None:
                     continue
-                scale = np.nanmax(np.abs(expected), initial=0)
+                scale = scales[part]
                 np.testing.assert_allclose(
                     array, expected, rtol=0,
                     atol=1e3 * np.finfo(array.dtype).eps * scale,

@@ -159,7 +159,7 @@ def test_a_fit_to_mock_data_of_particles_recovers_their_disk(tmp_path):
     # with its central brightness 5% too low and its inclination 2
     # degrees, so it is oversampled
     from gbkfit.fitting import fitter_parser
-    from gbkfit.objective import Objective
+    from gbkfit.objective import Likelihoods, Objective
     from gbkfit.observation import (
         MockOptions, NoiseGauss, ObservationGroup, draw_mocks)
     particles = dict(components=[dict(
@@ -177,8 +177,9 @@ def test_a_fit_to_mock_data_of_particles_recovers_their_disk(tmp_path):
     disk = observation_group([dict(
         driver=dict(type='host'), galaxy=DISK,
         observation=CUBE | dict(oversampling=[4, 4, 1]))])
-    objective = Objective(ObservationGroup(
-        disk.galaxies(), disk.observations()[0].with_dataset(mock)).plan())
+    fitted = ObservationGroup(
+        disk.galaxies(), disk.observations()[0].for_data(mock))
+    objective = Objective(fitted.plan(), Likelihoods(fitted, [mock]))
     properties = DISK_PROPERTIES | dict(
         posa=dict(value=30, min=0, max=90),
         incl=dict(value=50, min=20, max=80),

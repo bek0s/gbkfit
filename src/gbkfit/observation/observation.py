@@ -19,7 +19,7 @@ from gbkfit.config import (
     InputError, TypedParser, TypedSerializable, check_name, constructor_of,
     make_typed_desc, parse_options_for_callable, raise_all)
 from gbkfit.cosmology import Cosmology
-from gbkfit.dataset import Data, Dataset
+from gbkfit.dataset import Data, Dataset, Deferred
 from gbkfit.driver import Driver
 from gbkfit.grid import GridData, SpectraData
 from gbkfit.io import Beam
@@ -63,24 +63,26 @@ class DataProperties(NamedTuple):
         it lacks).
     correlated_noise : bool
         Whether the noise of a data item is correlated (see Data).
-    measured : ndarray, optional
+    measured : Deferred, optional
         The pixels where the data have a value that counts (see
-        Data.mask), of shape (ny, nx); None for data not on pixels (e.g.
-        regions, or visibilities).
-    footprint : ndarray, optional
-        Where the instrument looked (see DatasetGrid); None for data
-        without one.
+        DatasetGrid.counted_pixels), read when first used; None for data
+        not on pixels (e.g. regions, or visibilities).
+    footprint : Deferred, optional
+        Where the instrument looked (see DatasetGrid.deferred_footprint),
+        read when first used; None for data without one.
     """
     options: tuple[str, ...]
     units: dict[str, tuple[astropy.units.UnitBase | None, Beam | None]]
     correlated_noise: bool
-    measured: np.ndarray | None
-    footprint: np.ndarray | None
+    measured: Deferred | None
+    footprint: Deferred | None
 
     def same(self, other: 'DataProperties') -> bool:
         """
         Check whether other data say the same of how they were measured
-        (arrays, e.g. the beams of each channel, compared by value).
+        (arrays, e.g. the beams of each channel, compared by value; those
+        read when first used are read only if they are not the same, of
+        the same data, see _same_values).
         """
         return (
             self.options == other.options
@@ -94,11 +96,17 @@ class DataProperties(NamedTuple):
 
 def _same_values(a: Any, b: Any) -> bool:
     """
-    Check whether two values are the same: arrays by value, and tuples
-    (e.g. a unit and a beam, whose fields can be arrays) item by item.
+    Check whether two values are the same: arrays by value, those read
+    when first used (see Deferred) too unless they are one (e.g. of the
+    same data: none is read then), and tuples (e.g. a unit and a beam,
+    whose fields can be arrays) item by item.
     """
     if isinstance(a, tuple) and isinstance(b, tuple):
         return len(a) == len(b) and all(map(_same_values, a, b))
+    if isinstance(a, Deferred) or isinstance(b, Deferred):
+        return a is b or (
+            isinstance(a, Deferred) and isinstance(b, Deferred)
+            and a.shape == b.shape and np.array_equal(a.values(), b.values()))
     if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
         return np.array_equal(a, b)
     return a == b
@@ -735,8 +743,8 @@ class Observation(TypedSerializable, abc.ABC):
         """
         Return the components of the galaxies it sees whose stars it sees
         on orbits whose weights are solved (see Component.orbit_weights;
-        with data, a recording of the orbits models it, see
-        GroupPlan.orbit_series), each as the index of its galaxy (among
+        with data, an objective solves them, see objective.OrbitBlock),
+        each as the index of its galaxy (among
         those it sees) and its own index; none here, where it sees no
         light.
         """

@@ -383,11 +383,12 @@ def test_observations_have_their_own_dtype(tmp_path):
     # (the data are converted to it when they are sent to the device)
     from gbkfit.observation import observation_parser
     fits.writeto(tmp_path / 'image.fits', np.ones((8, 20), np.float64))
+    dataset = dataset_parser.load(dict(
+        type='pixel_brightness', data=str(tmp_path / 'image.fits')))
     observation = observation_parser.load(
-        dict(type='pixel_brightness'), dataset=dataset_parser.load(dict(
-            type='pixel_brightness', data=str(tmp_path / 'image.fits'))))
+        dict(type='pixel_brightness'), dataset=dataset)
     assert observation.dtype() == np.float32
-    assert observation.dataset().dtype() == np.float64
+    assert dataset.dtype() == np.float64
     assert observation.size() == (20, 8)
 
 
@@ -522,14 +523,15 @@ def test_other_data_of_an_observation_give_it_their_grid():
     data = DatasetPixelBrightness(Data(np.ones((8, 20))), rota=30)
     moments = DatasetPixelMoments({0: Data(np.ones((8, 20)))})
     observation = ObservationPixelBrightness(size=(10, 10), median_size=3)
-    copy = observation.with_dataset(data)
-    assert copy.dataset() is data and observation.dataset() is None
+    copy = observation.for_data(data)
+    assert copy.data_properties() is not None
+    assert observation.data_properties() is None
     assert copy.grid() == data.grid()
     assert copy.dump()['median_size'] == 3
     with pytest.raises(ValueError, match="data of pixel moments"):
-        observation.with_dataset(moments)
+        observation.for_data(moments)
     with pytest.raises(ValueError, match="data of pixel moments"):
-        ObservationPixelBrightness.paired(moments, size=(20, 8))
+        ObservationPixelBrightness.from_data(moments, size=(20, 8))
 
 
 def test_pixel_spectra_rest_comes_from_the_data(tmp_path):

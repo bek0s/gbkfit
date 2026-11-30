@@ -68,10 +68,10 @@ def group_plan(cases):
 def config_group(config):
     """
     An ObservationGroup of the galaxies and observations of a config,
-    loaded as gbkfit.load loads them.
+    loaded as gbkfit.load loads them (without their data).
     """
     from gbkfit.setup import _config
-    return _config._load_observation_group(config)
+    return _config._load_observation_group(config)[0]
 
 
 def config_group_plan(config):

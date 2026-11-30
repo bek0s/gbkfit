@@ -1,8 +1,9 @@
 """
 Tests of the Schwarzschild kinematics of spheroids (its configuration,
 the gravity and the observations it takes), of the recording of the
-orbits in the bins of their stars with data (observation.orbits) and of
-the objective that solves their weights (objective._orbit_blocks): the
+orbits in the bins of their stars with data (objective._orbit_series)
+and of the objective that solves their weights (objective._orbit_blocks):
+the
 sky of the bins, the light of the spheroid in them, the solved weights
 and the model of the bins there.
 """
@@ -24,8 +25,7 @@ from gbkfit.objective import (
 from gbkfit.observation import (
     Depth, ObservationGroup, ObservationPixelSpectra,
     ObservationRegionMoments)
-from gbkfit.observation.orbits import _bins_light
-from gbkfit.observation.sky._orbit_sky import bins_sky_grid
+from gbkfit.objective._orbit_series import _bins_light
 from gbkfit.params import ParamSpace
 from test_spheroids import hernquist_mge
 
@@ -68,12 +68,11 @@ def bins(rota=0.0):
     return RegionsBins(index, step=(2, 2), rpix=(15.5, 15.5), rota=rota)
 
 
-def observation(regions, psf=1.0, oversampling=(1, 1), data=None):
+def moments_data(regions, data=None):
     """
     pPXF kinematics of the stars in the bins (by default V 0 and sigma 150
     km/s, h3 and h4 0; or V, sigma, h3 and h4 by order), of the errors 5
-    km/s and 0.03, through a Gaussian PSF of the given dispersion
-    (arcsec).
+    km/s and 0.03.
     """
     n = regions.nregions()
     data = data or {1: np.zeros(n), 2: np.full(n, 150.0), 3: np.zeros(n),
@@ -83,10 +82,18 @@ def observation(regions, psf=1.0, oversampling=(1, 1), data=None):
     def item(m):
         return Data(np.asarray(data[m], float), error=np.full(n, errors[m]))
     # (V and sigma, and the coefficients h3 and h4)
-    dataset = DatasetRegionMoments(
+    return DatasetRegionMoments(
         {m: item(m) for m in (1, 2)}, regions, {m: item(m) for m in (3, 4)})
-    return ObservationRegionMoments.paired(
-        dataset, method='gauss_hermite',
+
+
+def observation(regions, psf=1.0, oversampling=(1, 1), data=None):
+    """
+    The moments of the stars in the bins, made for their data (see
+    moments_data), through a Gaussian PSF of the given dispersion
+    (arcsec).
+    """
+    return ObservationRegionMoments.from_data(
+        moments_data(regions, data), method='gauss_hermite',
         spectral=SpectralAxis(convention='log', rest='5000 Angstrom'),
         depth=Depth(step=2),
         instrument=Instrument(psf=None if psf is None else PSFGauss(psf)),
@@ -94,13 +101,16 @@ def observation(regions, psf=1.0, oversampling=(1, 1), data=None):
         oversampling=oversampling)
 
 
-def likelihoods_of(group):
+def likelihoods_of(group, datasets=None):
     """
     The likelihoods of the observations of a group of moments of bins (and
-    others): Gaussian, with the residual of a value missing from a model
-    (see LikelihoodGauss).
+    others), with their data (by default, those of moments_data of the
+    observation of bins alone): Gaussian, with the residual of a value
+    missing from a model (see LikelihoodGauss).
     """
-    return Likelihoods(group, LikelihoodGauss(missing_residual=3))
+    if datasets is None:
+        datasets = [moments_data(bins())]
+    return Likelihoods(group, datasets, LikelihoodGauss(missing_residual=3))
 
 
 def moments_of(obs, **options):
@@ -123,12 +133,6 @@ def without_data(obs, noise=None):
         obs, depth=obs.depth(), instrument=obs.instrument(),
         tracer=LosvdTracer(), dtype='float64',
         oversampling=obs.oversampling(), noise=noise)
-
-
-def sky_grid(obs):
-    """The sky grid of the bins of an observation (see SkyGrid)."""
-    return bins_sky_grid(
-        obs.regions(), obs.instrument(), obs.oversampling())
 
 
 def galaxy(**changes):
@@ -221,7 +225,7 @@ def test_orbits_are_seen_without_what_their_recording_ignores(driver):
         instrument=Instrument(
             psf=PSFGauss(1.0), lsf=LSFGauss(20.0 * u.km / u.s)),
         tracer=LosvdTracer(), dtype='float64'
-    ).with_dataset(seen.dataset())
+    ).for_data(moments_data(bins()))
     with pytest.raises(ValueError, match="without an LSF"):
         ObservationGroup([galaxy()], [with_lsf]).plan(driver)
 
@@ -232,12 +236,14 @@ def test_an_image_sees_the_light_of_stars_on_orbits(driver):
     from gbkfit.observation import ObservationPixelBrightness
     dataset = DatasetPixelBrightness(
         Data(np.ones((16, 16)), error=np.ones((16, 16))), step=(2, 2))
-    image = ObservationPixelBrightness.paired(dataset)
+    image = ObservationPixelBrightness.from_data(dataset)
     group = ObservationGroup([galaxy()], [observation(bins()), image])
     params = ParamSpace.from_properties(group.pdescs(), PROPERTIES | dict(
         stars_weights=dict(solve=SOLVE['solve'])))
     objective = Objective(
-        group.plan(driver), likelihoods_of(group), params.solves())
+        group.plan(driver),
+        likelihoods_of(group, [moments_data(bins()), dataset]),
+        params.solves())
     assert np.isfinite(objective.chi2(params.evaluate()))
 
 
@@ -260,12 +266,12 @@ def test_the_weights_are_solved_again_when_their_noise_moves(
     stars = moments_of(
         seen, depth=seen.depth(), instrument=seen.instrument(),
         tracer=LosvdTracer(), dtype='float64', name='bins'
-    ).with_dataset(seen.dataset())
+    ).for_data(moments_data(bins()))
     dataset = DatasetPixelBrightness(
         Data(np.ones((16, 16)), error=np.ones((16, 16))), step=(2, 2))
-    image = ObservationPixelBrightness.paired(dataset, name='image')
+    image = ObservationPixelBrightness.from_data(dataset, name='image')
     group = ObservationGroup([galaxy()], [stars, image])
-    likelihoods = Likelihoods(group, dict(
+    likelihoods = Likelihoods(group, [moments_data(bins()), dataset], dict(
         bins=LikelihoodGauss(
             missing_residual=3,
             fitted_noise=dict(
@@ -299,7 +305,9 @@ def test_bins_of_stars_on_orbits_have_a_positive_sigma(driver):
         stars_weights=dict(solve=SOLVE['solve'])))
     with pytest.raises(ValueError, match="have a positive sigma"):
         Objective(
-            group.plan(driver), likelihoods_of(group), params.solves())
+            group.plan(driver),
+            likelihoods_of(group, [moments_data(bins(), data)]),
+            params.solves())
 
 
 def test_orbits_cut_by_the_most_steps_are_warned_of(
@@ -330,7 +338,7 @@ def test_the_sky_grid_of_bins_holds_their_pixels(rota, oversampling):
     # Without a PSF, the share of its own bin in the light of the centre of
     # each pixel is 1, on a grid rotated and oversampled
     regions = bins(rota)
-    grid = sky_grid(observation(regions, None, oversampling))
+    grid = observation(regions, None, oversampling).orbit_sky_grid()
     x, y = sky_positions(regions.grid())
     cx, cy = grid.cells @ np.stack((x.ravel(), y.ravel(), np.ones(x.size)))
     cells = np.floor(cy).astype(int) * grid.shape[1] \
@@ -364,10 +372,10 @@ def test_the_light_of_bins_is_that_of_the_spheroid():
         y[inside][:, None] + dy - centre[1])
     direct = np.bincount(index[inside], density.mean(axis=1) * 4)
     exact = _bins_light(
-        spheroid, values, sky_grid(observation(regions, None)), centre)
+        spheroid, values, observation(regions, None).orbit_sky_grid(), centre)
     np.testing.assert_allclose(exact, direct, rtol=1e-4)
     blurred = _bins_light(
-        spheroid, values, sky_grid(observation(regions, 1.0)), centre)
+        spheroid, values, observation(regions, 1.0).orbit_sky_grid(), centre)
     assert blurred.sum() == pytest.approx(direct.sum(), rel=0.01)
     assert not np.allclose(blurred, direct, rtol=1e-3)
 
@@ -495,19 +503,20 @@ def test_the_model_of_the_objective_is_the_series_of_the_data(driver):
     model = group.plan(driver).model_h(
         PROPERTIES | dict(stars_weights=np.ones(400)))[0]
     data = {m: model[KEYS[m]].data for m in range(1, 5)}
-    obs = observation(bins(), data=data)
-    group = ObservationGroup([galaxy()], [obs])
+    dataset = moments_data(bins(), data)
+    group = ObservationGroup([galaxy()], [observation(bins(), data=data)])
     params = ParamSpace.from_properties(group.pdescs(), PROPERTIES | dict(
         stars_weights=dict(solve=dict(
             type='gauss', mean=1, sigma=1e-6, min=0,
             likelihood='profiled'))))
     objective = Objective(
-        group.plan(driver), likelihoods_of(group), params.solves())
+        group.plan(driver), likelihoods_of(group, [dataset]),
+        params.solves())
     evaluation = objective.evaluate(params.evaluate())
     np.testing.assert_allclose(
         list(evaluation.solved.values()), 1, rtol=1e-6)
     residuals = objective.residual_nddata_h(params.evaluate())[0]
-    errors = {key: obs.dataset()[key].error() for key in residuals}
+    errors = {key: dataset[key].error() for key in residuals}
     assert np.abs(data[4]).max() > 0.08
     np.testing.assert_allclose(
         residuals['moment1'] * errors['moment1'], 0, atol=1e-6)
@@ -532,11 +541,12 @@ def compared_model(objective, params):
 
 
 def test_the_model_of_bins_with_data_is_that_of_the_objective(driver):
-    # The model of the bins of an observation with data, at the solved
-    # weights, is the model that the objective compares with the data (of
-    # the orbits in the series of the data), which the outputs and the
-    # bootstrap of a fit read; not that of the orbits as they are (of the
-    # observation without data), whose sigma is up to 7 km/s off here
+    # The model of the bins of an observation with data that the objective
+    # gives, at the solved weights, is the model it compares with the data
+    # (of the orbits in the series of the data), which the outputs and the
+    # bootstrap of a fit read. The plan holds no data: its model is that
+    # of the orbits as they are, as without data, whose sigma is up to 7
+    # km/s off here
     obs = observation(bins())
     group = ObservationGroup([galaxy()], [obs])
     params = ParamSpace.from_properties(group.pdescs(), PROPERTIES | dict(
@@ -545,13 +555,17 @@ def test_the_model_of_bins_with_data_is_that_of_the_objective(driver):
         group.plan(driver), likelihoods_of(group), params.solves())
     evaluation = objective.evaluate(params.evaluate())
     values = params.evaluate(solved=evaluation.solved)
-    model = objective.group_plan().model_h(values)[0]
+    model = objective.model_h(values)[0]
     for key, compared in compared_model(
             objective, params.evaluate()).items():
         np.testing.assert_allclose(
             model[key].data, compared, rtol=1e-12, atol=1e-12)
+    planned = objective.group_plan().model_h(values)[0]
     forward = ObservationGroup([galaxy()], [without_data(obs)]).plan(
         driver).model_h(values)[0]
+    for key in model:
+        np.testing.assert_allclose(
+            planned[key].data, forward[key].data, rtol=1e-9, atol=1e-9)
     assert np.abs(model['moment2'].data - forward['moment2'].data).max() > 1
 
 
@@ -614,7 +628,7 @@ def test_schwarzschild_models_recover_the_exact_mock(driver):
         2: Data(mock.sigma, error=mock.sigma_error)}, regions, {
         3: Data(mock.h[:, 0], error=mock.h_error[:, 0]),
         4: Data(mock.h[:, 1], error=mock.h_error[:, 1])})
-    obs = ObservationRegionMoments.paired(
+    obs = ObservationRegionMoments.from_data(
         dataset, method='gauss_hermite',
         spectral=SpectralAxis(convention='log', rest='5000 Angstrom'),
         depth=Depth(step=2),
@@ -643,7 +657,7 @@ def test_schwarzschild_models_recover_the_exact_mock(driver):
                 mass_bh_log_m=np.log10(bh_mass)))
             if objective is None:
                 objective = Objective(
-                    group.plan(driver), likelihoods_of(group),
+                    group.plan(driver), likelihoods_of(group, [dataset]),
                     params.solves())
             residuals = objective.residual_vector_h(params.evaluate())
             chi2[bh_mass, factor] = float(np.sum(residuals[0] ** 2))
@@ -707,7 +721,7 @@ def test_schwarzschild_models_of_jeans_data_find_their_mass(driver):
             model[KEYS[m]].data, error=np.full(regions.nregions(), errors[m]))
     dataset = DatasetRegionMoments(
         {m: item(m) for m in (1, 2)}, regions, {m: item(m) for m in (3, 4)})
-    obs = ObservationRegionMoments.paired(
+    obs = ObservationRegionMoments.from_data(
         dataset, method='gauss_hermite',
         spectral=SpectralAxis(convention='log', rest='5000 Angstrom'),
         depth=depth, instrument=instrument, tracer=LosvdTracer())
@@ -722,7 +736,8 @@ def test_schwarzschild_models_of_jeans_data_find_their_mass(driver):
             mass_stars_upsilon=1e8 * factor, stars_weights=solve))
         if objective is None:
             objective = Objective(
-                group.plan(driver), likelihoods_of(group), params.solves())
+                group.plan(driver), likelihoods_of(group, [dataset]),
+                params.solves())
         residuals = objective.residual_nddata_h(params.evaluate())[0]
         chi2[factor] = sum(float(np.sum(r ** 2)) for r in residuals.values())
         if factor == 1.0:

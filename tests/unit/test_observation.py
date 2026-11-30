@@ -27,7 +27,7 @@ def test_options_from_data():
     data = DatasetPixelMoments(
         {0: Data(np.ones((8, 20))), 1: Data(np.full((8, 20), 1500.0))},
         step=2, rota=30)
-    observation = ObservationPixelMoments.paired(
+    observation = ObservationPixelMoments.from_data(
         data, spectral=SpectralAxis(step=5, convention='relativistic'))
     assert observation.grid() == data.grid()
     assert observation.orders() == (0, 1)
@@ -43,11 +43,11 @@ def test_options_given_with_data_serve_only_without_data(caplog):
         {0: Data(np.ones((8, 20))), 1: Data(np.full((8, 20), 1500.0))},
         step=2)
     spectral = SpectralAxis(step=5, convention='relativistic')
-    of_data = ObservationPixelMoments.paired(data, spectral=spectral)
+    of_data = ObservationPixelMoments.from_data(data, spectral=spectral)
     with caplog.at_level(logging.INFO, 'gbkfit.observation.observation'):
         for given in (dict(size=(28, 28), step=1, orders=(0, 1, 2)),
                       dict(step=0.5)):
-            observation = ObservationPixelMoments.paired(
+            observation = ObservationPixelMoments.from_data(
                 data, spectral=spectral, **given)
             assert observation.grid() == of_data.grid()
             assert observation.keys() == of_data.keys()
@@ -68,7 +68,7 @@ def test_spectra_keep_the_convention_of_their_data(
     data = getattr(gbkfit.dataset, dataset_class)(
         Data(np.zeros(shape)),
         spectral=SpectralAxis(convention='log', rest='6564.61 Angstrom'))
-    observation = getattr(gbkfit.observation, observation_class).paired(
+    observation = getattr(gbkfit.observation, observation_class).from_data(
         data)
     assert observation.grid() == data.grid()
     assert observation.grid().coords.convention == 'log'
@@ -77,7 +77,7 @@ def test_spectra_keep_the_convention_of_their_data(
 def moments_group(names=('maps',), data=True):
     """
     A group of a disk and observations of moment maps of it of the given
-    names (with or without data).
+    names, made for data or not, and the data of each (or None).
     """
     from gbkfit.model import galaxy_parser
     galaxy = galaxy_parser.load(dict(components=[dict(
@@ -87,7 +87,7 @@ def moments_group(names=('maps',), data=True):
         dptraits=dict(type='uniform'))]))
     dataset = DatasetPixelMoments(
         {0: Data(np.ones((8, 20))), 1: Data(np.full((8, 20), 1500.0))})
-    maps = ObservationPixelMoments.paired(
+    maps = ObservationPixelMoments.from_data(
         dataset, spectral=SpectralAxis(step=5, convention='relativistic'))
     # (without data, of the options the data gave)
     observations = [
@@ -95,25 +95,26 @@ def moments_group(names=('maps',), data=True):
             maps.spectral(), size=maps.size(), orders=maps.orders(),
             name=name)
         for name in names]
-    return ObservationGroup(galaxy, [
-        observation.with_dataset(dataset) if data else observation
+    group = ObservationGroup(galaxy, [
+        observation.for_data(dataset) if data else observation
         for observation in observations])
+    return group, [dataset if data else None for _ in names]
 
 
 def test_a_model_that_can_have_missing_values_needs_their_residual():
     # A velocity map: the model has no velocity where its flux is below
     # the mask cutoff, and the residual there is the user's choice; the
     # default likelihood has none
-    group = moments_group()
+    group, datasets = moments_group()
     with pytest.raises(ValueError, match="option missing_residual"):
-        Likelihoods(group)
-    Likelihoods(group, LikelihoodGauss(missing_residual=3))
+        Likelihoods(group, datasets)
+    Likelihoods(group, datasets, LikelihoodGauss(missing_residual=3))
     # (without data, only a likelihood given is checked: e.g. that of the
     # fit that a setup of mock data prepares)
-    group = moments_group(data=False)
+    group, _ = moments_group(data=False)
     assert Likelihoods(group).observations() == ()
     with pytest.raises(ValueError, match="option missing_residual"):
-        Likelihoods(group, LikelihoodGauss())
+        Likelihoods(group, likelihoods=LikelihoodGauss())
 
 
 def test_the_options_of_a_kind_are_checked():
@@ -179,7 +180,7 @@ def test_dtypes_without_kernels_are_errors(dtype):
     dataset = Data(np.ones((8, 8)))
     from gbkfit.dataset import DatasetPixelBrightness
     with pytest.raises(ValueError, match="dtype: must be one of 'float32', 'float64'"):
-        ObservationPixelBrightness.paired(
+        ObservationPixelBrightness.from_data(
             DatasetPixelBrightness(dataset), dtype=dtype)
 
 
@@ -207,16 +208,17 @@ def test_the_data_choose_the_dtype_unless_it_is_given():
     chosen = ObservationPixelBrightness(size=(8, 8))
     assert chosen.dtype() == np.float32
     assert 'dtype' not in chosen.dump()
-    assert chosen.with_dataset(correlated).dtype() == np.float64
+    assert chosen.for_data(correlated).dtype() == np.float64
     given = ObservationPixelBrightness(size=(8, 8), dtype='float32')
-    assert given.with_dataset(correlated).dtype() == np.float32
+    assert given.for_data(correlated).dtype() == np.float32
     assert given.dump()['dtype'] == 'float32'
 
 
 def image_group(*names, data=(True,)):
     """
     A group of a disk and images of it of the given names (one without a
-    name by default), each with data (in Jy) or not.
+    name by default), each made for data (in Jy) or not, and the data of
+    each (or None).
     """
     from gbkfit.model import galaxy_parser
     galaxy = galaxy_parser.load(dict(components=[dict(
@@ -226,9 +228,10 @@ def image_group(*names, data=(True,)):
     names = names or (None,) * len(data)
     observations = [
         ObservationPixelBrightness(size=(8, 8), name=name) for name in names]
-    return ObservationGroup([galaxy], [
-        observation.with_dataset(dataset) if with_data else observation
+    group = ObservationGroup([galaxy], [
+        observation.for_data(dataset) if with_data else observation
         for observation, with_data in zip(observations, data, strict=True)])
+    return group, [dataset if with_data else None for with_data in data]
 
 
 def test_the_parameters_of_likelihoods_have_the_units_of_their_data():
@@ -236,13 +239,15 @@ def test_the_parameters_of_likelihoods_have_the_units_of_their_data():
     # Likelihood.param_units): those of a group with data of another unit
     # are in it (it kept the old: audit 2026-11-11), and not those of the
     # group, whose models do not read them
-    group = image_group('obs')
-    likelihoods = Likelihoods(group, LikelihoodGauss(fitted_noise=dict(
-        brightness=FittedNoise(jitter=True))))
+    group, datasets = image_group('obs')
+    likelihoods = Likelihoods(group, datasets, LikelihoodGauss(
+        fitted_noise=dict(brightness=FittedNoise(jitter=True))))
     jitter = 'obs_noise_jitter_brightness'
     assert jitter not in group.pdescs()
     assert likelihoods.pdescs()[jitter].unit() == u.Jy
-    other = likelihoods.with_group(group.with_datasets({0: brightness('mJy')}))
+    other_data = brightness('mJy')
+    other = likelihoods.with_datasets(
+        group.for_datasets({0: other_data}), [other_data])
     assert other.pdescs()[jitter].unit() == u.mJy
     assert other.of(0).noise_params('brightness') == (None, jitter)
 
@@ -251,15 +256,14 @@ def test_a_group_with_other_data_is_a_copy_of_the_same_parameters():
     # (a copy shares what the group made of each observation, and its
     # parameters, which the data do not change; the observations it gives
     # no data keep theirs)
-    group = image_group('a', 'b', data=(True, False))
-    copied = group.with_datasets({0: brightness('mJy')})
+    group, _ = image_group('a', 'b', data=(True, False))
+    copied = group.for_datasets({0: brightness('mJy')})
     assert copied.seen_by(0) is group.seen_by(0)
     assert copied.pdescs() == group.pdescs()
     assert copied.observations()[1] is group.observations()[1]
-    assert copied.observations()[0].dataset()['brightness'].unit() == u.mJy
-    assert group.with_datasets({1: brightness()}).observed() == (0, 1)
+    assert copied.observations()[0].model_unit('brightness')[0] == u.mJy
     with pytest.raises(ValueError, match="no observations \\[2\\]"):
-        group.with_datasets({2: brightness()})
+        group.for_datasets({2: brightness()})
 
 
 def test_likelihoods_are_one_for_all_or_by_observation_name():
@@ -267,13 +271,13 @@ def test_likelihoods_are_one_for_all_or_by_observation_name():
     # out; the parameters are named after their observations)
     fitted = LikelihoodGauss(
         weights=2.0, fitted_noise=dict(brightness=FittedNoise(jitter=True)))
-    group = image_group('a', 'b', 'c', data=(True, True, False))
-    one = Likelihoods(group, fitted)
-    assert one.observations() == group.observed() == (0, 1)
+    group, datasets = image_group('a', 'b', 'c', data=(True, True, False))
+    one = Likelihoods(group, datasets, fitted)
+    assert one.observations() == (0, 1)
     assert set(one.pdescs()) == {
         'a_noise_jitter_brightness', 'b_noise_jitter_brightness'}
     assert one.given() is fitted
-    by_name = Likelihoods(group, dict(b=fitted))
+    by_name = Likelihoods(group, datasets, dict(b=fitted))
     assert by_name.of(0).weight('brightness') == 1.0
     assert by_name.of(1).weight('brightness') == 2.0
     assert set(by_name.pdescs()) == {'b_noise_jitter_brightness'}
@@ -281,9 +285,11 @@ def test_likelihoods_are_one_for_all_or_by_observation_name():
         by_name.of(2)
     # (a likelihood of an observation without data is checked against
     # its items, for the fit it prepares, and compares nothing)
-    assert Likelihoods(group, dict(c=fitted)).observations() == (0, 1)
+    assert Likelihoods(
+        group, datasets, dict(c=fitted)).observations() == (0, 1)
     with pytest.raises(ValueError, match=r"does not have: \['spectra'\]"):
-        Likelihoods(group, dict(c=LikelihoodGauss(weights=dict(spectra=2))))
+        Likelihoods(group, datasets, dict(c=LikelihoodGauss(
+            weights=dict(spectra=2))))
 
 
 @pytest.mark.parametrize('names, data, given, message', [
@@ -307,12 +313,12 @@ def test_likelihoods_are_checked_against_their_observations(
     # (by name, each observation with data needs a name: the label of one
     # without, its position, would change with the order)
     with pytest.raises(ValueError, match=message):
-        Likelihoods(image_group(*names, data=data), given)
+        Likelihoods(*image_group(*names, data=data), given)
 
 
 def test_the_errors_of_likelihoods_by_name_are_at_their_names():
     with pytest.raises(ValueError) as info, config_path('likelihoods'):
-        Likelihoods(image_group('a', 'b', data=(True, True)), dict(
+        Likelihoods(*image_group('a', 'b', data=(True, True)), dict(
             b=LikelihoodGauss(weights=dict(moment1=2))))
     assert info.value.config_path == ['likelihoods', 'b']
 
@@ -323,21 +329,22 @@ def test_likelihoods_have_parameters_of_names_of_their_own():
     from gbkfit.model import galaxy_parser
     from gbkfit.objective import LikelihoodUser
     likelihood = LikelihoodUser(lambda *args: 0.0, 'log_likelihood', ['s'])
-    assert set(Likelihoods(image_group('a'), likelihood).pdescs()) == {'a_s'}
+    assert set(Likelihoods(*image_group('a'), likelihood).pdescs()) == {
+        'a_s'}
     galaxy = galaxy_parser.load(dict(components=[dict(
         type='continuum_thin_disk', name='disk', rnodes=[0, 1, 2],
         rptraits=dict(type='exponential'))]))
     dataset = brightness()
-    group = ObservationGroup(galaxy, ObservationPixelBrightness.paired(
+    group = ObservationGroup(galaxy, ObservationPixelBrightness.from_data(
         dataset, name='disk'))
     clash = LikelihoodUser(lambda *args: 0.0, 'log_likelihood', ['rpt_a'])
     with pytest.raises(ValueError, match=r"names of parameters of the group:"
                                          r" \['disk_rpt_a'\]"):
-        Likelihoods(group, clash)
+        Likelihoods(group, [dataset], clash)
 
 
 def test_options_by_observation_are_one_for_all_or_by_name():
-    group = image_group('a', 'b', 'c', data=(True, False, False))
+    group, _ = image_group('a', 'b', 'c', data=(True, False, False))
     assert group.per_observation(5, 'noise') == {0: 5, 1: 5, 2: 5}
     assert group.per_observation(
         dict(a=1, b=2), 'noise', [0, 1]) == {0: 1, 1: 2}
@@ -345,7 +352,7 @@ def test_options_by_observation_are_one_for_all_or_by_name():
         dict(b=2), 'scheme', [1], complete=False) == {1: 2}
     with pytest.raises(ValueError, match=r"these have none: \['c'\]"):
         group.per_observation(dict(a=1, b=2), 'noise')
-    unnamed = image_group(data=(True, False))
+    unnamed, _ = image_group(data=(True, False))
     assert unnamed.per_observation(5, 'noise') == {0: 5, 1: 5}
     with pytest.raises(ValueError, match=r"observations \[0, 1\] have no"):
         unnamed.per_observation({}, 'noise')
@@ -359,7 +366,7 @@ def test_likelihoods_name_items_of_their_observation(options, message):
     # A typo in the name of an item of the options of a likelihood would
     # leave the option out without a word
     with pytest.raises(ValueError, match=message):
-        Likelihoods(moments_group(), LikelihoodGauss(
+        Likelihoods(*moments_group(), LikelihoodGauss(
             missing_residual=3, **options))
 
 
@@ -372,8 +379,8 @@ def test_residuals_of_upper_limits_are_not_linear_in_the_model():
     data = DatasetPixelSpectra(
         Data(np.ones((10, 4, 4))),
         spectral=SpectralAxis(convention='relativistic'))
-    observation = ObservationPixelSpectra.paired(data)
-    comparison_ = comparison_of(observation, LikelihoodGauss(
+    observation = ObservationPixelSpectra.from_data(data)
+    comparison_ = comparison_of(observation, data, LikelihoodGauss(
         upper_limits=dict(spectra=UpperLimit(limit=0.1, error=0.05))),
         DriverHost())
     for form in (comparison_.linear_form, comparison_.pointwise_form):
@@ -396,7 +403,7 @@ def test_the_psf_must_be_the_beam_of_data_of_a_beam(caplog):
         data = DatasetPixelSpectra(
             Data(np.zeros((3, 4, 4)), unit='Jy/beam', beam=beam),
             spectral=SpectralAxis(step=10, rval=0, rest=hi))
-        ObservationPixelSpectra.paired(
+        ObservationPixelSpectra.from_data(
             data, size=(4, 4), spectral=spectral,
             instrument=Instrument(psf=psf))
         return caplog.text
@@ -423,29 +430,32 @@ def test_the_psf_must_be_the_beam_of_data_of_a_beam(caplog):
         "instrument varies" in warnings(varying, beam)
 
 
-def test_an_observation_is_paired_with_data_where_the_data_win(caplog):
+def test_an_observation_is_made_for_data_where_the_data_win(caplog):
     # (its options that data give are theirs: the grid and the unit, with
-    # a line in the log for those given; its dump has neither them nor the
-    # data, and the observation alone stays as it was)
+    # a line in the log for those given; it keeps no data, its dump has
+    # neither those options nor the data, and the observation alone stays
+    # as it was)
     observation = ObservationPixelBrightness(
         size=(4, 4), step=2, unit='Jy', name='image')
     data = brightness('mJy')
     with caplog.at_level(logging.INFO, 'gbkfit.observation.observation'):
-        paired = ObservationPixelBrightness.paired(
+        made = ObservationPixelBrightness.from_data(
             data, size=(4, 4), step=2, unit='Jy', name='image')
     assert "data give the options ['size', 'step', 'unit']" in caplog.text
-    assert paired.grid() == data.grid() and paired.dataset() is data
-    assert paired.model_unit('brightness')[0] == u.mJy
-    dumped = paired.dump()
+    assert made.grid() == data.grid()
+    assert made.data_properties() is not None
+    assert made.model_unit('brightness')[0] == u.mJy
+    dumped = made.dump()
     assert not {'size', 'step', 'unit', 'dataset'} & set(dumped)
     assert dumped['name'] == 'image'
-    assert observation.dataset() is None and observation.size() == (4, 4)
-    # (paired again, the copy of other data; of the observation alone, the
+    assert observation.data_properties() is None
+    assert observation.size() == (4, 4)
+    # (made again, the copy for other data; of the observation alone, the
     # same; neither logs, of options it has, not given)
     caplog.clear()
     with caplog.at_level(logging.INFO, 'gbkfit.observation.observation'):
-        again = paired.with_dataset(brightness('Jy'))
-        alone = observation.with_dataset(data)
+        again = made.for_data(brightness('Jy'))
+        alone = observation.for_data(data)
     assert caplog.text == ""
     assert again.model_unit('brightness')[0] == u.Jy
     assert alone.dump() == dumped and alone.grid() == data.grid()
@@ -453,12 +463,12 @@ def test_an_observation_is_paired_with_data_where_the_data_win(caplog):
 
 def test_an_observation_without_its_grid_needs_data():
     # (its configuration can leave out what data give, for a setup that
-    # pairs it with data; alone, it needs them)
+    # makes it for data; alone, it needs them)
     with pytest.raises(ValueError, match="size: needed without data"):
         observation_parser.load(dict(type='pixel_brightness'))
-    paired = observation_parser.load(
+    made = observation_parser.load(
         dict(type='pixel_brightness'), dataset=brightness())
-    assert paired.size() == (8, 8)
+    assert made.size() == (8, 8)
 
 
 def test_the_sampling_of_data_is_copied_as_options(tmp_path):
@@ -501,24 +511,24 @@ def test_a_copy_of_data_of_another_grid_does_not_share_its_plan():
     # (the data win: a copy of other data of another grid has a plan of
     # its own; of the same grid, it shares it)
     from gbkfit.dataset import DatasetPixelBrightness
-    group = image_group('image')
+    group, _ = image_group('image')
     observation = group.observations()[0]
     other = DatasetPixelBrightness(Data(np.ones((6, 8))))
     seen = group.seen_by(0)
     assert observation.same_plan(
-        observation.with_dataset(brightness('Jy')), seen)
-    assert not observation.same_plan(observation.with_dataset(other), seen)
+        observation.for_data(brightness('Jy')), seen)
+    assert not observation.same_plan(observation.for_data(other), seen)
 
 
 def test_a_group_takes_no_data_that_change_its_frames():
     # (a copy of a group shares its parameters and frames: data that move
     # the origin of the grid of an observation need a group of their own)
     from gbkfit.dataset import DatasetPixelBrightness
-    group = image_group('image')
+    group, _ = image_group('image')
     moved = DatasetPixelBrightness(Data(np.ones((8, 8))), rval=(10, 20))
     with pytest.raises(ValueError, match="change its parameters or its "
                                          "frame"):
-        group.with_datasets({0: moved})
+        group.for_datasets({0: moved})
 
 
 def test_oversampling_has_a_value_for_each_axis_of_each_kind():

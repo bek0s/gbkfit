@@ -43,15 +43,16 @@ GOLDEN = pathlib.Path(__file__).parents[1] / 'data' / 'golden'
 def group_plan(driver, data, error):
     """
     The plan of the observations of a disk seen in data with the given
-    errors, named 'obs', with a flux scale per spectrum.
+    errors, named 'obs', with a flux scale per spectrum, and the data.
     """
     dataset = DatasetPixelSpectra(
         Data(data, error=np.full_like(data, error)), step=STEP[:2],
         spectral=SpectralAxis(step=STEP[2], convention='relativistic'))
-    return ObservationGroup(
-        [galaxy_parser.load(GALAXY)], [ObservationPixelSpectra.paired(
+    plan = ObservationGroup(
+        [galaxy_parser.load(GALAXY)], [ObservationPixelSpectra.from_data(
             dataset, flux_scale='per_spectrum', name='obs')]
     ).plan(driver)
+    return plan, dataset
 
 
 def objective(driver, data, error, scale=None, likelihood=None, **values):
@@ -60,8 +61,8 @@ def objective(driver, data, error, scale=None, likelihood=None, **values):
     likelihood (Gaussian by default), and its parameters (PARAMS and the
     given values), of the given flux scale (solved by SOLVE by default).
     """
-    plan = group_plan(driver, data, error)
-    likelihoods = Likelihoods(plan.group(), likelihood)
+    plan, dataset = group_plan(driver, data, error)
+    likelihoods = Likelihoods(plan.group(), [dataset], likelihood)
     scale = dict(solve=SOLVE) if scale is None else scale
     params = ParamSpace.from_properties(
         plan.group().pdescs() | likelihoods.pdescs(),
@@ -142,24 +143,25 @@ def test_a_solved_flux_scale_of_one_value_is_that_of_the_data(driver):
         dataset = DatasetPixelMoments({
             0: Data(moment0, error=np.full_like(moment0, 1e-3)),
             1: Data(moment1, error=np.full_like(moment1, 1.0))})
-        return ObservationGroup(
-            [galaxy_parser.load(GALAXY)], [ObservationPixelMoments.paired(
+        plan = ObservationGroup(
+            [galaxy_parser.load(GALAXY)], [ObservationPixelMoments.from_data(
                 dataset, spectral=SpectralAxis(
                     size=21, step=20, convention='relativistic'),
                 flux_scale='one', name='obs')]
         ).plan(driver)
-    blank = moments(np.zeros(SIZE[1::-1]), np.zeros(SIZE[1::-1]))
+        return plan, dataset
+    blank, _ = moments(np.zeros(SIZE[1::-1]), np.zeros(SIZE[1::-1]))
     model = blank.model_h(ParamSpace.from_properties(
         blank.group().pdescs(), PARAMS | dict(obs_flux_scale=1)
     ).evaluate())[0]
-    scaled = moments(
+    scaled, dataset = moments(
         2 * model['moment0'].data, np.nan_to_num(model['moment1'].data))
     params = ParamSpace.from_properties(
         scaled.group().pdescs(),
         PARAMS | dict(obs_flux_scale=dict(solve=SOLVE)))
     obj = Objective(
         scaled, Likelihoods(
-            scaled.group(), LikelihoodGauss(missing_residual=3)),
+            scaled.group(), [dataset], LikelihoodGauss(missing_residual=3)),
         params.solves())
     assert obj.evaluate(params.evaluate()).solved['obs_flux_scale'] \
         == pytest.approx(2, rel=1e-6)
@@ -268,11 +270,11 @@ def test_a_likelihood_of_no_weight_has_no_terms_of_solved_scales(driver):
 def test_flux_scales_need_light_and_a_name():
     data = DatasetPixelMoments({1: Data(np.zeros((4, 4)))})
     with pytest.raises(ValueError, match=r"has the flux scales \[\]"):
-        ObservationPixelMoments.paired(
+        ObservationPixelMoments.from_data(
             data, spectral=SpectralAxis(convention='relativistic'),
             flux_scale='one', name='obs')
     with pytest.raises(ValueError, match="needs a name"):
-        ObservationPixelSpectra.paired(
+        ObservationPixelSpectra.from_data(
             DatasetPixelSpectra(
                 Data(np.zeros((5, 4, 4))),
                 spectral=SpectralAxis(convention='relativistic')),
@@ -282,9 +284,11 @@ def test_flux_scales_need_light_and_a_name():
 def test_only_linear_parameters_of_gaussian_likelihoods_are_solved(
         driver, tmp_path):
     spectra = model(driver)
-    plan = group_plan(driver, spectra, 1.0)
+    plan, dataset = group_plan(driver, spectra, 1.0)
     with pytest.raises(ValueError, match="vsys cannot be solved"):
-        Objective(plan, solves=dict(vsys=SolveGauss(0, 10)))
+        Objective(
+            plan, Likelihoods(plan.group(), [dataset]),
+            dict(vsys=SolveGauss(0, 10)))
     (tmp_path / 'like.py').write_text(
         "def like(key, data, model, error, mask, params):\n"
         "    return model - data\n")
@@ -304,11 +308,12 @@ def test_mocks_take_flux_scales_per_spectrum_of_1_only(driver):
     from gbkfit.observation import MockOptions, draw_mocks
     obj, params = objective(driver, np.zeros(SIZE[::-1]), 1.0, scale=1)
     options = MockOptions(nsamples=2, seed=1)
-    draw_mocks(obj.group_plan(), params.evaluate(), options)
+    datasets = obj.likelihoods().datasets()
+    draw_mocks(obj.group_plan(), params.evaluate(), options, datasets)
     values = params.evaluate() | dict(
         obs_flux_scale=np.full(SIZE[0] * SIZE[1], 2.0))
     with pytest.raises(ValueError, match="of 1 only"):
-        draw_mocks(obj.group_plan(), values, options)
+        draw_mocks(obj.group_plan(), values, options, datasets)
 
 
 def test_the_outputs_have_the_solved_scales(driver):
@@ -318,7 +323,7 @@ def test_the_outputs_have_the_solved_scales(driver):
     spectra = model(driver)
     error = 1e-3 * spectra.max()
     obj, params = objective(driver, 2 * spectra, error)
-    setup = Setup(obj.group(), params, driver=driver)
+    setup = Setup(obj.group(), params, obj.likelihoods(), driver=driver)
     outputs = {
         x.kind: x.value for x in setup.outputs(setup.evaluate()).values()}
     scales = best_scales(spectra, 2 * spectra, error)

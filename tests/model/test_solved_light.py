@@ -45,12 +45,20 @@ SOLVE = dict(solve=dict(
     type='gauss', mean=0, sigma=100, min=0, likelihood='profiled'))
 
 
+def image_data(data):
+    """An image of pixels of 0.5 arcsec of the given data."""
+    return DatasetPixelBrightness(
+        Data(data, error=np.full_like(data, ERROR)), step=(0.5, 0.5))
+
+
 def observation(size, data=None):
-    """An image of size pixels of 0.5 arcsec of the given data, if any."""
+    """
+    An image of size pixels of 0.5 arcsec, or made for the given data, if
+    any (see image_data).
+    """
     if data is None:
         return ObservationPixelBrightness(size=size, step=(0.5, 0.5))
-    return ObservationPixelBrightness.paired(DatasetPixelBrightness(
-        Data(data, error=np.full_like(data, ERROR)), step=(0.5, 0.5)))
+    return ObservationPixelBrightness.from_data(image_data(data))
 
 
 def models(driver, sizes, values, galaxy=(CORE, ENVELOPE)):
@@ -80,12 +88,14 @@ def test_solved_amplitudes_are_the_least_squares_of_their_parts(driver):
     rng = np.random.default_rng(3)
     data = [m + ERROR * rng.normal(size=m.shape)
             for m in models(driver, sizes, TRUTH)]
+    datasets = [image_data(d) for d in data]
     group = ObservationGroup(
         [galaxy_parser.load(dict(components=copy.deepcopy([CORE, ENVELOPE])))],
-        [observation(None, d) for d in data])
+        [ObservationPixelBrightness.from_data(d) for d in datasets])
     params = ParamSpace.from_properties(
         group.pdescs(), TRUTH | dict(core_i0=SOLVE, envelope_ie=SOLVE))
-    objective = Objective(group.plan(driver), solves=params.solves())
+    objective = Objective(
+        group.plan(driver), Likelihoods(group, datasets), params.solves())
     evaluation = objective.evaluate(params.evaluate())
     chi2 = evaluation.merits.chi2
     parts = np.array([
@@ -129,12 +139,13 @@ def test_amplitudes_of_models_not_linear_in_them_are_refused(
         from gbkfit.observation import ObservationPixelMoments
         core |= dict(vptraits=dict(type='uniform', direction='tan'),
                      dptraits=dict(type='uniform'))
-        moments = DatasetPixelMoments({1: Data(data, error=data + 1)})
-        obs = ObservationPixelMoments.paired(
-            moments, spectral=SpectralAxis(convention='relativistic'),
+        dataset = DatasetPixelMoments({1: Data(data, error=data + 1)})
+        obs = ObservationPixelMoments.from_data(
+            dataset, spectral=SpectralAxis(convention='relativistic'),
             depth=Depth(step=0.5), tracer=LosvdTracer())
     else:
-        obs = observation(None, data)
+        dataset = image_data(data)
+        obs = ObservationPixelBrightness.from_data(dataset)
     group = ObservationGroup([galaxy_parser.load(galaxy)], [obs])
     pdescs = group.pdescs()
     properties = {name: 1.0 for name in pdescs if not pdescs[name].size() > 1}
@@ -145,7 +156,8 @@ def test_amplitudes_of_models_not_linear_in_them_are_refused(
     with pytest.raises(ValueError, match=message):
         Objective(
             group.plan(driver),
-            Likelihoods(group, LikelihoodGauss(missing_residual=3)),
+            Likelihoods(
+                group, [dataset], LikelihoodGauss(missing_residual=3)),
             params.solves())
 
 
@@ -153,7 +165,7 @@ def test_amplitudes_with_a_solved_flux_scale_are_refused(driver):
     # (the model is the scale times the amplitudes: not linear in both)
     data = np.zeros((16, 16))
     dataset = DatasetPixelBrightness(Data(data, error=data + 1))
-    obs = ObservationPixelBrightness.paired(
+    obs = ObservationPixelBrightness.from_data(
         dataset, flux_scale='one', name='obs')
     group = ObservationGroup(
         [galaxy_parser.load(dict(components=[copy.deepcopy(CORE)]))], [obs])
@@ -163,7 +175,9 @@ def test_amplitudes_with_a_solved_flux_scale_are_refused(driver):
         core_i0=SOLVE, obs_flux_scale=dict(solve=dict(
             type='gauss', mean=1, sigma=0.5, min=0))))
     with pytest.raises(ValueError, match="not linear in both"):
-        Objective(group.plan(driver), solves=params.solves())
+        Objective(
+            group.plan(driver), Likelihoods(group, [dataset]),
+            params.solves())
 
 
 def test_the_pieces_of_a_model_are_its_parts_and_are_weighed(driver):
@@ -172,9 +186,10 @@ def test_the_pieces_of_a_model_are_its_parts_and_are_weighed(driver):
     # image of each amplitude alone; the comparison weighs them by the
     # errors of the data
     image = models(driver, [(32, 32)], TRUTH)[0]
+    dataset = image_data(image)
     group = ObservationGroup(
         [galaxy_parser.load(dict(components=copy.deepcopy([CORE, ENVELOPE])))],
-        [observation(None, image)])
+        [ObservationPixelBrightness.from_data(dataset)])
     plan = group.plan(driver)
     pieces = plan.amplitude_pieces(TRUTH, AMPLITUDES[:2], [0])[0]
     base = driver.mem_copy_d2h(pieces.base['brightness'].data)
@@ -188,7 +203,7 @@ def test_the_pieces_of_a_model_are_its_parts_and_are_weighed(driver):
             driver, [(32, 32)], with_amplitudes(TRUTH, np.eye(3)[k]))[0],
             atol=atol)
     obs = group.observations()[0]
-    comparison_ = comparison_of(obs, LikelihoodGauss(), driver)
+    comparison_ = comparison_of(obs, dataset, LikelihoodGauss(), driver)
     comparison_.prepare()
     rows = driver.mem_alloc_d((2, image.size), np.float64)
     comparison_.weighted_pieces(pieces, TRUTH, rows)

@@ -16,6 +16,7 @@ from gbkfit.grid import GridData, Rota, Rpix, Rval, Size, SpectralAxis, Step
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import DataUnit, LightUnit, LinesTracer, LosvdTracer
+from gbkfit.model.components.spheroids import SkyGrid
 from gbkfit.moments import (
     FluxFloor, Method, MomentOrders, MomentsPlan, check_moment_items,
     check_moment_orders, moment_item, split_moments)
@@ -29,6 +30,7 @@ from ._cube_plan import SkyDrawing
 from ._data_units import ItemUnits, flux_data_unit
 from ._options import Oversampling2
 from ._orbit_moments import OrbitMomentsPlan, check_orbits
+from ._orbit_sky import bins_sky_grid
 from ._regions import (
     ObservationRegions, RegionsPlan, spatial_options_from_regions)
 from .base import DType, SkyOptions
@@ -216,6 +218,16 @@ class ObservationRegionMoments(ObservationRegions):
         Return the spectral axis of the cube the moments are measured from.
         """
         return self._spectral
+
+    def orbit_sky_grid(self) -> SkyGrid:
+        """
+        Return the grid of the sky in which orbits are recorded in its
+        regions, bins of the pixels of a grid (see bins_sky_grid): the
+        cells of its model and the share of each region in the light of a
+        point in each, through its PSF.
+        """
+        return bins_sky_grid(
+            self.regions(), self.instrument(), self.oversampling())
 
     def keys(self) -> tuple[str, ...]:
         return tuple(moment_item(i, self._method) for i in self._orders)

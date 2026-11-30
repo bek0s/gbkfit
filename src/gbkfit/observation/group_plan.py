@@ -9,7 +9,6 @@ import concurrent.futures
 import contextlib
 import contextvars
 import copy
-import functools
 import threading
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, Self
@@ -26,10 +25,10 @@ from gbkfit.params import (
     ModelEvaluationError, ParamFunctions, ParamValues, ParamView, StageCache,
     with_elements)
 from gbkfit.utils import threadutils, timeutils
-from .orbits import OrbitRecording, OrbitSeries, orbit_recordings
 from .plan import HostModelData, ModelData, ModelItem, ObservationPlan
 
 if TYPE_CHECKING:
+    from gbkfit.model import ComponentState
     from .group import ObservationGroup
 
 
@@ -79,28 +78,23 @@ class GroupPlan:
     (see ObservationGroup.plan); plans of it for other data share them
     (see for_datasets).
 
-    The orbits of the stars of a spheroid whose weights are solved (see
-    Component.orbit_weights) that observations with data see are recorded
-    once for all of them, in the series of the bins of their data (see
-    OrbitRecording and orbit_series): their models are linear in the
-    weights there, as an objective fits them (see objective.Objective).
-    It keeps those data alone; the observations never hold data.
-    Observations of the orbits without data have the models of their own
-    plans (see OrbitMomentsPlan).
+    It holds no data: the model of each observation is that of its plan
+    (e.g. of stars on orbits, the moments of their spectra; see
+    OrbitMomentsPlan), whatever data an objective compares it with (see
+    objective.Objective).
 
     The models of observations that see amplitudes of the light of
     components (see Component.light_amplitudes) are linear in them: it
     gives them as pieces (see amplitude_pieces), from which an objective
     solves them (see objective.Objective).
 
-    An evaluation skips each part of the stage of a galaxy, a recording
-    of orbits, or the model of an observation, when the parameters it
-    reads have exactly the values of its last evaluation, and the parts
-    it takes are those of it (see model_d and stage_caches): e.g. a
-    fitter that moves the noise of an observation, or the offset of its
-    frame, evaluates no other model again, and one that moves the
-    position angle of a spheroid of Jeans kinematics only the models of
-    its observations. The stage of a galaxy whose mass a piece of a lens
+    An evaluation skips each part of the stage of a galaxy, or the model
+    of an observation, when the parameters it reads have exactly the
+    values of its last evaluation, and the parts it takes are those of it
+    (see model_d and stage_caches): e.g. a fitter that moves the noise of
+    an observation, or the offset of its frame, evaluates no other model
+    again, and one that moves the position angle of a spheroid of Jeans
+    kinematics only the models of its observations. The stage of a galaxy whose mass a piece of a lens
     is lays out its mass on the sky (see GalaxyState.sky), which the
     model of each observation whose light that lens bends takes (see
     ObservationGroup.bending_masses), whether it sees the galaxy or not.
@@ -108,7 +102,7 @@ class GroupPlan:
     The observations on one driver evaluate their models one after the
     other; those on different drivers (e.g. one on each GPU, for models
     too big for one) at the same time, each driver in a thread of its own,
-    after the stages of the galaxies and the recordings of orbits.
+    after the stages of the galaxies.
 
     A copy of it (e.g. pickled for another process) is a plan of its group
     on drivers like its own, with memory of its own.
@@ -128,17 +122,11 @@ class GroupPlan:
         which need them, with the masses on the sky there of the galaxies
         whose masses pieces of lenses are (see Reference); its copies keep
         them.
-    datasets : Sequence, optional
-        The data of each observation, in their order, None for one without
-        (see Likelihoods.datasets), of which the recordings of orbits take
-        those of the observations that see orbits (see above); none by
-        default.
 
     Raises
     ------
     ValueError
-        If there is not one driver per galaxy and one per observation, or
-        not one dataset (or None) per observation.
+        If there is not one driver per galaxy and one per observation.
     ValueError
         If what an observation sees does not go with it (see
         Observation.plan), a galaxy cannot plan its stage (see
@@ -151,8 +139,7 @@ class GroupPlan:
             group: 'ObservationGroup',
             galaxy_drivers: Sequence[Driver],
             observation_drivers: Sequence[Driver],
-            reference: ParamValues | None = None,
-            datasets: Sequence[Dataset | None] | None = None
+            reference: ParamValues | None = None
     ):
         galaxies, observations = group.galaxies(), group.observations()
         if len(galaxy_drivers) != len(galaxies) \
@@ -162,18 +149,10 @@ class GroupPlan:
                 f"{len(observations)} observations needs a driver for each; "
                 f"there are {len(galaxy_drivers)} and "
                 f"{len(observation_drivers)}")
-        if datasets is None:
-            datasets = [None] * len(observations)
-        elif len(datasets) != len(observations):
-            raise ValueError(
-                f"a group of {len(observations)} observations takes one "
-                f"dataset (or None) for each; there are {len(datasets)}")
         self._group = group
         self._galaxy_drivers = tuple(galaxy_drivers)
         self._observation_drivers = tuple(observation_drivers)
         self._reference = reference
-        # (for the recordings of orbits alone, see _init_recordings)
-        self._datasets = tuple(datasets)
         self._functions = _GroupFunctions(group, self._galaxy_drivers)
         # The stages first: the reference takes the masses on the sky of
         # the galaxies that lenses are the masses of, the plans the
@@ -197,7 +176,6 @@ class GroupPlan:
                     driver, group.seen_by(i), self._reference_state))
         self._plans = tuple(plans)
         self._lock = threading.RLock()
-        self._init_recordings()
         # The cache of the model of each observation (see model_d)
         self._model_caches = tuple(
             self._model_cache(i) for i in range(len(observations)))
@@ -259,52 +237,23 @@ class GroupPlan:
         # objectives of it)
         self._timers = timeutils.Timers()
 
-    def _init_recordings(self) -> None:
-        """
-        Make the recordings of orbits of the observations with data (see
-        OrbitRecording), and their caches (see model_d): each takes the
-        state of its spheroid (its orbits).
-        """
-        self._recordings = orbit_recordings(
-            self._group, self._datasets, self._galaxy_drivers,
-            self._observation_drivers)
-        caches = []
-        for recording in self._recordings:
-            g, c = recording.component()
-            caches.append(StageCache(
-                recording.reads(), (self._stages[g].state_cache(c),)))
-        self._recording_caches: tuple[StageCache[OrbitSeries], ...] = \
-            tuple(caches)
-        # The recording that models each observation of one, by index
-        self._recording_of = {
-            i: k for k, recording in enumerate(self._recordings)
-            for i in recording.observations()}
-
     def _model_cache(self, index: int) -> StageCache[ModelData]:
         """
         Return a cache of the model of the observation of the given index
         (see model_d): of those of its parameters that its model reads
         (see ObservationGroup.model_params), taking the masses on the sky
         of the galaxies whose masses bend its light (see
-        ObservationGroup.bending_masses); or of the weights of the orbits
-        of the recording that models it (see orbit_series), which it
-        takes.
+        ObservationGroup.bending_masses).
         """
-        k = self._recording_of.get(index)
-        if k is None:
-            group = self._group
-            return StageCache(group.model_params(index), (
-                self._stages[g].sky_cache()
-                for g in group.bending_masses(index)))
-        recording = self._recordings[k]
-        return StageCache(
-            (recording.weights(),), (self._recording_caches[k],))
+        group = self._group
+        return StageCache(group.model_params(index), (
+            self._stages[g].sky_cache() for g in group.bending_masses(index)))
 
     def __reduce__(self) -> tuple[type, tuple]:
         # (pickled copies make their memory, lock and threads again)
         return GroupPlan, (
             self._group, self._galaxy_drivers, self._observation_drivers,
-            self._reference, self._datasets)
+            self._reference)
 
     def __copy__(self) -> Self:
         # (shallow copies share them, see for_datasets)
@@ -363,9 +312,7 @@ class GroupPlan:
         lock): evaluated at the same time (e.g. in two threads), they wait
         for each other (plans on other drivers do not, see
         ObservationGroup.plan). They share their last evaluations too (see
-        model_d), but those of the observations that its recordings of
-        orbits model (see orbit_series): the copy has recordings of its
-        own, in the series of its data.
+        model_d).
 
         Parameters
         ----------
@@ -388,10 +335,6 @@ class GroupPlan:
         olds, news = self._group.observations(), group.observations()
         copied = copy.copy(self)
         copied._group = group
-        copied._datasets = tuple(
-            datasets.get(i, dataset)
-            for i, dataset in enumerate(self._datasets))
-        copied._init_recordings()
         plans = []
         caches = []
         for i, (plan, cache, new, old, driver) in enumerate(zip(
@@ -401,8 +344,6 @@ class GroupPlan:
                 with config_path('observations', i):
                     plan = new.plan(
                         driver, group.seen_by(i), self._reference_state)
-                cache = copied._model_cache(i)
-            elif i in copied._recording_of:
                 cache = copied._model_cache(i)
             plans.append(plan)
             caches.append(cache)
@@ -447,10 +388,13 @@ class GroupPlan:
     def galaxy_states(self, params: ParamValues) -> list[GalaxyState]:
         """
         Return the state of each galaxy in an evaluation (see
-        GalaxyStage.evaluate), as model_d evaluates it: each part of it
-        that of its last evaluation if what it reads is the same.
+        GalaxyStage.evaluate), as model_d evaluates it, with BLAS on one
+        thread (the parts it keeps are those model_d takes, to the last
+        bit: e.g. the orbits of a spheroid, chaotic, change with the
+        rounding of its potential): each part of it that of its last
+        evaluation if what it reads is the same.
         """
-        with self._lock:
+        with self._lock, threadutils.single_threaded_blas():
             return self._galaxy_states(params, None)
 
     def scene_state(
@@ -487,11 +431,10 @@ class GroupPlan:
         by label: those of the parts of the stage of each galaxy (see
         GalaxyStage.caches), as 'galaxy.{galaxy}.{part}', which read the
         parameters of the galaxy by its own names (see
-        ObservationGroup.mappings); and those of its recordings of orbits,
-        as 'recording.{k}', and of the model of each observation, as
-        'observation.{observation}', which read those of the group. Each
-        has the names of the parameters it reads, the caches it takes and
-        its version (see StageCache).
+        ObservationGroup.mappings); and those of the model of each
+        observation, as 'observation.{observation}', which read those of
+        the group. Each has the names of the parameters it reads, the
+        caches it takes and its version (see StageCache).
         """
         group = self._group
         caches: dict[str, StageCache[Any]] = {}
@@ -500,61 +443,21 @@ class GroupPlan:
                 f'galaxy.{group.galaxy_label(g)}.{name}': cache
                 for name, cache in stage.caches().items()}
         caches |= {
-            f'recording.{k}': cache
-            for k, cache in enumerate(self._recording_caches)}
-        caches |= {
             f'observation.{group.observation_label(i)}': cache
             for i, cache in enumerate(self._model_caches)}
         return caches
 
-    def orbit_recordings(self) -> tuple[OrbitRecording, ...]:
+    def state_cache(
+            self, galaxy: int, component: int
+    ) -> StageCache['ComponentState | None']:
         """
-        Return its recordings of orbits (see OrbitRecording): one for each
-        spheroid whose orbits observations with data see.
+        Return the cache of the state of a component in the stage of its
+        galaxy (see GalaxyStage.state_cache), by the index of its galaxy
+        in the group and its own, which takes part: of what takes the
+        state apart from its evaluations (e.g. the orbits of a spheroid,
+        see objective.OrbitBlock), to know when it changes.
         """
-        return self._recordings
-
-    def orbit_caches(self) -> tuple[StageCache[OrbitSeries], ...]:
-        """
-        Return the cache of each of its recordings of orbits (see
-        orbit_series), in their order: of the parameters it reads (see
-        OrbitRecording.reads), taking the orbits of its spheroid.
-        """
-        return self._recording_caches
-
-    def orbit_series(self, params: ParamValues) -> list[OrbitSeries]:
-        """
-        Return the orbits of each of its recordings of orbits in the series
-        of the bins of its observations (see OrbitRecording.record), as
-        model_d records them (with BLAS on one thread): those of its last
-        recording if the parameters it reads (see OrbitRecording.reads),
-        and the orbits of its spheroid, are the same.
-        The models of the observations are linear in the weights of the
-        orbits there (see OrbitSeries): e.g. an objective solves the
-        weights (see objective.Objective), and model_d gives the models at
-        their values.
-        """
-        with self._lock, threadutils.single_threaded_blas():
-            return self._orbit_series(
-                params, self._galaxy_states(params, None))
-
-    def _orbit_series(
-            self,
-            params: ParamValues,
-            states: Sequence[GalaxyState]
-    ) -> list[OrbitSeries]:
-        """
-        Return the orbits of each recording of orbits in the series of the
-        bins of its observations, in the states of the galaxies: those of
-        its last recording if what it reads is the same (see model_d), else
-        recorded again.
-        """
-        with self._timers.measure('model_orbits'):
-            return [
-                cache.evaluate(params, functools.partial(
-                    recording.record, states=states))
-                for recording, cache in zip(
-                    self._recordings, self._recording_caches)]
+        return self._stages[galaxy].state_cache(component)
 
     @contextlib.contextmanager
     def borrow_plans(self) -> Iterator[tuple[ObservationPlan, ...]]:
@@ -581,17 +484,11 @@ class GroupPlan:
 
     def close(self) -> None:
         """
-        Release the memory of its recordings of orbits now, rather than when
-        Python collects it: the samples of the orbits on the device (up to
-        a gigabyte, see OrbitIntegrator) and the orbits of the last
-        recording on the host; and that of the pieces of models (see
-        amplitude_pieces). The next evaluation allocates it again.
+        Release the memory of the pieces of models (see amplitude_pieces)
+        now, rather than when Python collects it. The next evaluation
+        allocates it again.
         """
         with self._lock:
-            for recording, cache in zip(
-                    self._recordings, self._recording_caches):
-                recording.close()
-                cache.forget()
             self._pieces = {}
 
     def model_d(
@@ -604,10 +501,6 @@ class GroupPlan:
         Evaluate the model data of the observations (all, or those given),
         on their drivers, with BLAS on one thread (see
         threadutils.single_threaded_blas).
-        Those of the observations that a recording of orbits models (see
-        orbit_series) are of its orbits in the series of their data, at
-        the weights of the orbits in the parameters; their extra outputs
-        are those of their own plans (see OrbitMomentsPlan).
 
         Without extra outputs, an observation whose parameters (see
         ObservationGroup.model_params) have exactly the values of its last
@@ -616,15 +509,11 @@ class GroupPlan:
         evaluation, which nothing else writes; so does each part of the
         stage of a galaxy (see GalaxyStage) whose parameters, and the parts
         it takes, are those of its last evaluation (with extra outputs too,
-        but the states of the components). A recording of orbits keeps the
-        orbits of its last recording while the parameters it reads (see
-        OrbitRecording.reads) and the orbits of its spheroid do (with extra
-        outputs too: it has none), and the model of an observation it
-        models while those and the weights of the orbits do. NaN is never
-        the value of the last evaluation (see StageCache).
+        but the states of the components). NaN is never the value of the
+        last evaluation (see StageCache).
 
-        After the stages of the galaxies and the recordings of orbits (on
-        the drivers of the galaxies), the observations on each driver are
+        After the stages of the galaxies (on their drivers), the
+        observations on each driver are
         evaluated one after the other, and those on different drivers at
         the same time, each driver in a thread of its own (the extra
         outputs of each observation go to out_extra after, in their
@@ -656,10 +545,9 @@ class GroupPlan:
               threadutils.single_threaded_blas()):
             with self._timers.measure('model_gravity'):
                 states = self._galaxy_states(params, out_extra)
-            series = self._orbit_series(params, states)
             self._evaluate_models(
                 range(len(self._plans)) if observations is None
-                else observations, params, states, series, out_extra)
+                else observations, params, states, out_extra)
         return self._d_model_data
 
     def amplitude_pieces(
@@ -693,17 +581,7 @@ class GroupPlan:
             The pieces of the model of each observation, by index, on its
             driver; they are overwritten by the next call (hold the lock
             while reading them, see lock).
-
-        Raises
-        ------
-        ValueError
-            If a recording of orbits models one of the observations (see
-            orbit_series): its model is not linear in the light.
         """
-        if recorded := sorted(set(observations) & set(self._recording_of)):
-            raise ValueError(
-                f"the models of observations {recorded} are of orbits, not "
-                f"linear in the light")
         base = with_elements(params, elements, 0.0)
         with (self._lock, self._timers.measure('model_pieces'),
               threadutils.single_threaded_blas()):
@@ -711,7 +589,7 @@ class GroupPlan:
                 values = base if k == 0 \
                     else with_elements(base, [elements[k - 1]], 1.0)
                 states = self._galaxy_states(values, None)
-                self._evaluate_models(observations, values, states, (), None)
+                self._evaluate_models(observations, values, states, None)
                 for i in observations:
                     if k == 0:
                         self._keep_base(i, len(elements))
@@ -752,7 +630,6 @@ class GroupPlan:
             indices: Iterable[int],
             params: ParamValues,
             states: Sequence[GalaxyState],
-            series: Sequence[OrbitSeries],
             out_extra: Extras | None
     ) -> None:
         """
@@ -763,23 +640,20 @@ class GroupPlan:
         """
         if self._executor is None:
             for i in indices:
-                self._evaluate_model(i, params, states, series, out_extra)
+                self._evaluate_model(i, params, states, out_extra)
         else:
-            self._evaluate_models_at_once(
-                indices, params, states, series, out_extra)
+            self._evaluate_models_at_once(indices, params, states, out_extra)
 
     def _evaluate_model(
             self,
             index: int,
             params: ParamValues,
             states: Sequence[GalaxyState],
-            series: Sequence[OrbitSeries],
             out_extra: Extras | None
     ) -> None:
         """
         Evaluate the model of the observation of the given index, in the
-        states of the galaxies and of the orbits of the recordings (see
-        model_d).
+        states of the galaxies (see model_d).
         """
         group = self._group
         plan = self._plans[index]
@@ -787,17 +661,10 @@ class GroupPlan:
         seen = self.scene_state(index, states)
         extra = None if out_extra is None else out_extra.scoped(
             observation=group.observation_label(index))
-        k = self._recording_of.get(index)
-        if k is not None and extra is not None:
-            # (its extra outputs, of the orbits as they are; its model is
-            # that of the recording)
-            plan.evaluate(group.moved(index, params), seen, extra)
 
         def model(view: ParamView) -> ModelData:
             # (of the values of the parameters it reads)
-            if k is None:
-                return plan.evaluate(group.moved(index, view), seen, extra)
-            return self._recordings[k].model_d(series[k], index, view)
+            return plan.evaluate(group.moved(index, view), seen, extra)
         evaluate = cache.evaluate if extra is None else cache.refresh
         self._d_model_data[index] = evaluate(params, model)
 
@@ -806,7 +673,6 @@ class GroupPlan:
             indices: Iterable[int],
             params: ParamValues,
             states: Sequence[GalaxyState],
-            series: Sequence[OrbitSeries],
             out_extra: Extras | None
     ) -> None:
         """
@@ -823,8 +689,7 @@ class GroupPlan:
         def evaluate(on_driver: tuple[int, ...]) -> None:
             for i in on_driver:
                 if i in wanted:
-                    self._evaluate_model(
-                        i, params, states, series, extras[i])
+                    self._evaluate_model(i, params, states, extras[i])
         futures = [
             self._executor.submit(
                 contextvars.copy_context().run, evaluate, on_driver)

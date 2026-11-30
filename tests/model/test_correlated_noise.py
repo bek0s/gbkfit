@@ -35,8 +35,8 @@ def objective(driver, data, likelihood):
     dataset = DatasetPixelSpectra(data, step=STEP[:2], spectral=SPECTRAL)
     group = ObservationGroup(
         [galaxy_parser.load(GALAXY)],
-        [ObservationPixelSpectra.paired(dataset)])
-    likelihoods = Likelihoods(group, likelihood)
+        [ObservationPixelSpectra.from_data(dataset)])
+    likelihoods = Likelihoods(group, [dataset], likelihood)
     return (Objective(group.plan(driver), likelihoods),
             ParamSpace.from_properties(
                 group.pdescs() | likelihoods.pdescs(), PARAMS).evaluate())
@@ -135,20 +135,20 @@ def test_cubes_of_correlated_noise_go_without_solved_scales(driver):
         noisy_cube(np.random.default_rng(9), None), step=STEP[:2],
         spectral=SPECTRAL)
     group = ObservationGroup(
-        [galaxy_parser.load(GALAXY)], [ObservationPixelSpectra.paired(
+        [galaxy_parser.load(GALAXY)], [ObservationPixelSpectra.from_data(
             dataset, flux_scale='one', name='obs')])
     with pytest.raises(ValueError, match="has correlated noise"):
-        Objective(group.plan(driver),
-                  solves=dict(obs_flux_scale=SolveGauss(1, 0.5, 0)))
+        Objective(group.plan(driver), Likelihoods(group, [dataset]),
+                  dict(obs_flux_scale=SolveGauss(1, 0.5, 0)))
 
 
-def spectra_objective(driver, observation, likelihood):
+def spectra_objective(driver, observation, dataset, likelihood):
     """
     The objective of a disk seen in spectra that are not of a cube (of
-    a slit, or of regions), with data, under a likelihood.
+    a slit, or of regions), with their data, under a likelihood.
     """
     group = ObservationGroup([galaxy_parser.load(GALAXY)], [observation])
-    likelihoods = Likelihoods(group, likelihood)
+    likelihoods = Likelihoods(group, [dataset], likelihood)
     return (Objective(group.plan(driver), likelihoods),
             ParamSpace.from_properties(
                 group.pdescs() | likelihoods.pdescs(), PARAMS).evaluate())
@@ -206,7 +206,7 @@ def test_slit_spectra_have_the_chi2_of_their_spectral_correlation(
     dataset = DatasetSlitSpectra(
         data, step=(1,), spectral=SPECTRAL, slit_pa=-60)
     obj, params = spectra_objective(
-        driver, ObservationSlitSpectra.paired(dataset),
+        driver, ObservationSlitSpectra.from_data(dataset), dataset,
         LikelihoodGauss(white_floor=0.05))
     check_spectral_chi2(obj, params, data)
 
@@ -223,8 +223,8 @@ def test_region_spectra_have_the_chi2_of_their_spectral_correlation(
     data = noisy_spectra(np.random.default_rng(12), 6, blank)
     dataset = DatasetRegionSpectra(data, regions, spectral=SPECTRAL)
     obj, params = spectra_objective(
-        driver, ObservationRegionSpectra.paired(
-            dataset, size=SIZE[:2], step=STEP[:2]),
+        driver, ObservationRegionSpectra.from_data(
+            dataset, size=SIZE[:2], step=STEP[:2]), dataset,
         LikelihoodGauss(white_floor=0.05))
     check_spectral_chi2(obj, params, data)
 
@@ -239,7 +239,7 @@ def test_spectra_of_correlated_noise_keep_whole_spectra(tmp_path):
     def likelihoods(dataset):
         return Likelihoods(ObservationGroup(
             [galaxy_parser.load(GALAXY)],
-            [ObservationSlitSpectra.paired(dataset)]))
+            [ObservationSlitSpectra.from_data(dataset)]), [dataset])
     data = noisy_spectra(np.random.default_rng(13), 14, [])
     mask = data.mask().copy()
     mask[3, 6] = 0

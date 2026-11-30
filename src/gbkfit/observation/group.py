@@ -600,8 +600,7 @@ class ObservationGroup:
             self,
             driver: Driver | None = None,
             placement: Mapping[str, Driver] | None = None,
-            reference: ParamValues | None = None,
-            datasets: Sequence[Dataset | None] | None = None
+            reference: ParamValues | None = None
     ) -> 'GroupPlan':
         """
         Plan the evaluation of the group on devices (see GroupPlan): the
@@ -623,11 +622,6 @@ class ObservationGroup:
             the grids of the planes behind lenses that observations see,
             which need them (with the masses on the sky there of the
             galaxies whose masses pieces of lenses are, see GroupPlan).
-        datasets : Sequence, optional
-            The data of each observation, in their order, None for one
-            without (see Likelihoods.datasets): the recordings of the
-            orbits of stars that observations with data see are in the
-            series of their data (see GroupPlan); none by default.
 
         Returns
         -------
@@ -645,8 +639,7 @@ class ObservationGroup:
             values.
         """
         return GroupPlan(
-            self, *place_drivers(self, driver, placement), reference,
-            datasets)
+            self, *place_drivers(self, driver, placement), reference)
 
     def follows_observations(self, index: int) -> bool:
         """

@@ -5,6 +5,7 @@ The blocks of the objective: solved elements that it solves together
 
 import abc
 
+from gbkfit.observation import ModelData
 from gbkfit.params import ParamValues, Solution
 
 
@@ -59,3 +60,14 @@ class BasisBlock(Block):
         Return the values of the parameters with the elements at their
         values in a solution of them (copies of those it changes).
         """
+
+    def models(self, params: ParamValues) -> dict[int, ModelData]:
+        """
+        Return the models of the observations that the objective compares
+        with their data that it gives in place of the plan of the group, by
+        index, on their drivers, at the values of the parameters (with its
+        elements at theirs, see solved): e.g. the orbits in the series of
+        the data, which the weights of orbits are solved in (see
+        OrbitBlock); none by default.
+        """
+        return {}

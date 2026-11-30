@@ -325,11 +325,11 @@ def make_data(case: Case, folder: pathlib.Path) -> None:
     observations = []
     data = []
     for i, observation in enumerate(fitted):
-        mocked = observation.with_dataset(datasets[i])
+        mocked = observation.for_data(datasets[i])
         observations.append(_rebased(observation_parser.dump(
             mocked, f'{prefix}{labels[i]}_', overwrite=True), prefix))
         data.append(_compacted(_rebased(dataset_parser.dump(
-            mocked.dataset(), f'{prefix}{labels[i]}_', overwrite=True),
+            datasets[i], f'{prefix}{labels[i]}_', overwrite=True),
             prefix), folder) | data_options[i])
     # (what the observations see after them, as their datasets)
     seen = {key: value for key, value in sections.items() if key == 'seen'}
@@ -429,7 +429,7 @@ def golden_values(
         objective = setup.objective()
         evaluation = objective.evaluate(values)
         chi2, log_likelihood, _ = evaluation.merits
-        models = group_plan.model_h(params.evaluate(
+        models = objective.model_h(params.evaluate(
             solved=evaluation.solved))
         golden: dict[str, Any] = dict(model=[
             {key: {_PARTS[part]: summary(array)

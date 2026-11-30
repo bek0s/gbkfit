@@ -306,17 +306,17 @@ def test_workers_evaluate_lensed_models_as_the_objective_does(driver):
     [image] = evaluate(ObservationGroup(source, ObservationPixelBrightness(
         size=(SIZE, SIZE), step=STEP, dtype='float64'), [sis()]),
         truth, driver)
-    observation = ObservationPixelBrightness.paired(
-        DatasetPixelBrightness(
-            Data(image, error=np.full(image.shape, 0.01)), step=STEP),
-        dtype='float64')
+    dataset = DatasetPixelBrightness(
+        Data(image, error=np.full(image.shape, 0.01)), step=STEP)
+    observation = ObservationPixelBrightness.from_data(
+        dataset, dtype='float64')
     group = ObservationGroup(source, observation, [sis()])
     params = ParamSpace.from_properties(
         group.pdescs(), truth | dict(
             lens_sie_theta_e=dict(value=THETA_E, min=0.3, max=0.7),
             arc_disk_rpt_s=dict(value=SIGMA, min=0.1, max=0.2)))
     plan = group.plan(driver, reference=params.evaluate())
-    objective = Objective(plan, Likelihoods(group))
+    objective = Objective(plan, Likelihoods(group, [dataset]))
     # (the free elements in their order: the dispersion, then the
     # Einstein radius; the truth in the middle)
     assert list(params.free_properties()) == [

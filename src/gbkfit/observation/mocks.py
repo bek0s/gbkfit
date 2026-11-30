@@ -163,11 +163,11 @@ def draw_mocks(
     are missing). The mock data have the unit and the beam of the
     model of their observation (see Observation.model_unit): those of
     the data it is made for, if any, or else those its options give it
-    (e.g. the unit of ObservationSky). Those of the observations
-    that a recording of orbits models are of the orbits as they are, as
-    without data (see OrbitMomentsPlan): their model, of the orbits in
-    the series of their data (see GroupPlan.model_d), is not of what
-    their instruments record.
+    (e.g. the unit of ObservationSky). Those of observations of stars
+    on orbits are the moments of the spectra of the orbits (see
+    OrbitMomentsPlan), what their instruments record, not the model
+    an objective compares with their data (the orbits in the series of
+    the data, see objective.OrbitBlock).
 
     The noise of each observation is its own, or of the errors of its
     data, if given (see noise_of). The draws

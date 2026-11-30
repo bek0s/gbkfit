@@ -68,12 +68,13 @@ def test_a_loaded_dataset_reads_its_values_when_first_used(tmp_path, reads):
 
 def test_an_observation_of_data_is_built_from_their_headers(tmp_path, reads):
     config, _ = _cube(tmp_path)
+    dataset = dataset_parser.load(config)
     observation = observation_parser.load(
         dict(type='pixel_spectra',
              instrument=dict(psf=dict(type='gauss', sigma=1))),
-        dataset=dataset_parser.load(config))
+        dataset=dataset)
     assert reads == []
-    assert observation.grid() == observation.dataset().grid()
+    assert observation.grid() == dataset.grid()
 
 
 def test_describing_a_setup_reads_no_values(tmp_path, monkeypatch):
@@ -94,7 +95,7 @@ def test_describing_a_setup_reads_no_values(tmp_path, monkeypatch):
             vpt_rt=1, vpt_vt=100, dpt_a=10)))
     described = describe(setup)
     assert not [p for p in described.problems if p.severity == 'error']
-    assert described.group.observations()[0].dataset() is not None
+    assert described.likelihoods.datasets()[0] is not None
     # (of data of another kind, the problem is of the dataset of the
     # observation)
     described = describe(setup | dict(

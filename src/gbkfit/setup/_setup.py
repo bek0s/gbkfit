@@ -173,8 +173,7 @@ class Setup:
         # reference values of the parameters: e.g. the start of a fit)
         self._group_plan = group.plan(
             driver, placement,
-            params.reference() if group.lenses() else None,
-            likelihoods.datasets())
+            params.reference() if group.lenses() else None)
         self._params = params
         self._likelihoods = likelihoods
         self._objective = None

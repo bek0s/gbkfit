@@ -99,8 +99,7 @@ def prior_predictive(
         try:
             # (the models at the solved values that the chi-square takes)
             evaluation = objective.evaluate(params.evaluate(x))
-            models = objective.group_plan().model_h(
-                params.evaluate(x, evaluation.solved))
+            models = objective.model_h(params.evaluate(x, evaluation.solved))
         except EvaluationError:
             continue
         chi2[k] = evaluation.merits.chi2

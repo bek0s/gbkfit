@@ -120,7 +120,8 @@ def evaluation_outputs(
     the form the observations give them (their images made on their
     drivers), in observations/<observation>/<kind>/<item> of each data
     item: the models of every observation (kind 'model'; 'model_mask' and
-    'model_weight'), and the residuals of those that the objective
+    'model_weight'; as the objective compares them, if given, see
+    Objective.model_h), and the residuals of those that the objective
     compares (those with data): data - model ('residual', in the unit of
     the data), over the noise of the data ('wresidual'), and the
     residuals of the fit, where they differ ('chi2_residual'; see
@@ -145,7 +146,8 @@ def evaluation_outputs(
         The data of each observation, in their order, None for one without
         (see Likelihoods.datasets), whose weights the images take.
     objective : Objective or None
-        The objective of the group, which the residuals need.
+        The objective of the group, which the residuals need, and whose
+        models are the outputs (see Objective.model_h).
     values : ParamValues
         The values of the parameters of the evaluation.
     model : bool
@@ -170,10 +172,12 @@ def evaluation_outputs(
         raise ValueError("the residuals need an objective")
     outputs = []
     extras = Extras() if extra else None
-    # (the plan reuses its arrays of the models, so copy them: the next
-    # evaluation would overwrite the outputs)
-    models = copy.deepcopy(group_plan.model_h(values, extras)) \
-        if model or residuals else []
+    # (as the objective compares them; the plan reuses its arrays of the
+    # models, so copy them: the next evaluation would overwrite the
+    # outputs)
+    models = [] if not (model or residuals) \
+        else objective.model_h(values, extras) if objective is not None \
+        else copy.deepcopy(group_plan.model_h(values, extras))
     if model:
         for i, data_i in enumerate(models):
             observation = group.observations()[i]

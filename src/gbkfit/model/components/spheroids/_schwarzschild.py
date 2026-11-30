@@ -310,8 +310,8 @@ class SchwarzschildMotion(SpheroidMotion):
     The gravity must be the gradient of a potential (Newtonian), in which
     the orbits keep their energy. The observations of its stars are the
     bins of region_moments of the method gauss_hermite (their V, sigma,
-    h3, h4 ...), which model the orbits in the series of their data (see
-    observation.orbits.OrbitRecording).
+    h3, h4 ...): an objective compares their data with the orbits in the
+    series of the data (see objective.OrbitBlock).
 
     It is that of a spheroid of the given rmax (arcsec, which bounds the
     table of the potential): its orbits in each evaluation (its state,

@@ -156,13 +156,13 @@ def blob_objective():
     from gbkfit.dataset import Data, DatasetPixelBrightness
     from gbkfit.driver.drivers.host import DriverHost
     from gbkfit.instrument import ImageInstrument, PSFGauss
-    from gbkfit.objective import Objective
+    from gbkfit.objective import Likelihoods, Objective
     from gbkfit.observation import (
         ObservationGroup, ObservationPixelBrightness)
 
     def group(dataset):
         return ObservationGroup(
-            galaxy_parser.load(GALAXY), ObservationPixelBrightness.paired(
+            galaxy_parser.load(GALAXY), ObservationPixelBrightness.from_data(
                 dataset, instrument=ImageInstrument(psf=PSFGauss(1.5)))
         ).plan(DriverHost())
     shape = (16, 16)
@@ -176,8 +176,10 @@ def blob_objective():
     model = model['brightness'].data
     sigma = 0.02 * model.max()
     noise = np.random.default_rng(1).normal(0, sigma, shape)
-    return Objective(group(DatasetPixelBrightness(
-        Data(model + noise, error=np.full(shape, sigma)))))
+    dataset = DatasetPixelBrightness(
+        Data(model + noise, error=np.full(shape, sigma)))
+    plan = group(dataset)
+    return Objective(plan, Likelihoods(plan.group(), [dataset]))
 
 
 def test_a_stopped_fit_keeps_its_saves():

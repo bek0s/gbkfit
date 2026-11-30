@@ -445,7 +445,7 @@ def run_bootstrap(
     observed = objective.observations()
     by_index = options.schemes(objective.likelihoods())
     schemes = [by_index[i] for i in observed]
-    model_data = objective.group_plan().model_h(values)
+    model_data = objective.model_h(values)
     models = [
         {key: item.data.copy() for key, item in model_data[i].items()}
         for i in observed]

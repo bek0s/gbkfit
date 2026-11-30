@@ -59,7 +59,7 @@ def mock_objective(
     scale (with nothing solved).
     """
     def group(dataset, flux_scale=None):
-        observation = ObservationPixelBrightness.paired(
+        observation = ObservationPixelBrightness.from_data(
             dataset, instrument=ImageInstrument(psf=PSFGauss(1.5)),
             flux_scale=flux_scale, name=name)
         return ObservationGroup(
@@ -74,7 +74,7 @@ def mock_objective(
     dataset = DatasetPixelBrightness(
         Data(model + noise, error=np.full(shape, error_scale * sigma)))
     plan = group(dataset, flux_scale)
-    return Objective(plan, Likelihoods(plan.group(), likelihood))
+    return Objective(plan, Likelihoods(plan.group(), [dataset], likelihood))
 
 
 def bounded_properties():
@@ -370,14 +370,15 @@ def test_minpack_refuses_points_the_objective_cannot_evaluate():
 def test_a_prior_chosen_by_the_aicp_needs_fits_of_the_aicp():
     # (a fit of the chi-square would minimise a mix of both)
     from gbkfit.fitting import fitter_parser
-    plan = mock_objective(
-        DriverHost(), name='obs', flux_scale='one').group_plan()
+    mocked = mock_objective(
+        DriverHost(), name='obs', flux_scale='one')
+    plan = mocked.group_plan()
     params = ParamSpace.from_properties(
         plan.group().pdescs(), bounded_properties() | dict(
             obs_flux_scale=dict(solve=dict(
             type='gauss', mean=1, sigma_aicp=[0.1, 10], min=0,
             likelihood='profiled'))))
-    objective = Objective(plan, solves=params.solves())
+    objective = Objective(plan, mocked.likelihoods(), params.solves())
     with pytest.raises(ValueError, match="minimises the aicp"):
         fitter_parser.load(dict(type='cmaes')).fit(objective, params)
     result = fitter_parser.load(dict(
@@ -391,13 +392,14 @@ def test_the_reduced_chi2_is_of_the_data_alone():
     # its prior is in the chi-square, but not of the data, and the degrees
     # of freedom leave its value out (nnuisance)
     from gbkfit.fitting.fitters.scipy import FitterScipyLeastSquares
-    plan = mock_objective(
-        DriverHost(), name='obs', flux_scale='one').group_plan()
+    mocked = mock_objective(
+        DriverHost(), name='obs', flux_scale='one')
+    plan = mocked.group_plan()
     params = ParamSpace.from_properties(
         plan.group().pdescs(), bounded_properties() | dict(
             rpt_a=TRUE['rpt_a'], obs_flux_scale=dict(solve=dict(
             type='gauss', mean=1.5, sigma=0.05, min=0))))
-    objective = Objective(plan, solves=params.solves())
+    objective = Objective(plan, mocked.likelihoods(), params.solves())
     best = FitterScipyLeastSquares().fit(objective, params).best()
     residuals = objective.residuals(params.evaluate(list(best.free.values())))
     data_chi2 = float(np.sum(residuals[:objective.nresiduals()] ** 2))
@@ -410,13 +412,14 @@ def test_a_fit_of_solved_values_has_a_covariance():
     # the elements (and so the whole covariance) fail; they have NaN
     # errors, and the other elements theirs
     from gbkfit.fitting.fitters.scipy import FitterScipyLeastSquares
-    plan = mock_objective(
-        DriverHost(), name='obs', flux_scale='one').group_plan()
+    mocked = mock_objective(
+        DriverHost(), name='obs', flux_scale='one')
+    plan = mocked.group_plan()
     params = ParamSpace.from_properties(
         plan.group().pdescs(), bounded_properties() | dict(
             rpt_a=TRUE['rpt_a'], obs_flux_scale=dict(solve=dict(
             type='gauss', mean=1, sigma=1e8, min=0))))
-    objective = Objective(plan, solves=params.solves())
+    objective = Objective(plan, mocked.likelihoods(), params.solves())
     result = FitterScipyLeastSquares().fit(objective, params)
     best = result.best()
     assert 'uncertainty_errors' not in result.diagnostics
@@ -951,13 +954,14 @@ def test_optimizers_of_the_aicp_minimise_it():
     from gbkfit.fitting.fitters.grid import FitterGrid
     from gbkfit.fitting.fitters.multistart import FitterMultiStart
     from gbkfit.fitting.uncertainty import UncertaintyOptions
-    plan = mock_objective(
-        DriverHost(), name='obs', flux_scale='one').group_plan()
+    mocked = mock_objective(
+        DriverHost(), name='obs', flux_scale='one')
+    plan = mocked.group_plan()
     params = ParamSpace.from_properties(plan.group().pdescs(), TRUE | dict(
         obs_flux_scale=dict(solve=dict(
             type='gauss', mean=1, sigma=0.1, min=0)),
         posa=dict(min=36, max=44, n=5)))
-    objective = Objective(plan, solves=params.solves())
+    objective = Objective(plan, mocked.likelihoods(), params.solves())
     reports = []
     result = FitterGrid(merit='aicp').fit(objective, params, [reports.append])
     # (its progress reports its cost, not a chi-square)
@@ -1269,13 +1273,14 @@ def test_a_bootstrap_refits_fits_of_solved_values():
     # to those of the objective)
     from gbkfit.fitting import (
         BootstrapGauss, BootstrapOptions, fitter_parser, run_bootstrap)
-    plan = mock_objective(
-        DriverHost(), name='obs', flux_scale='one').group_plan()
+    mocked = mock_objective(
+        DriverHost(), name='obs', flux_scale='one')
+    plan = mocked.group_plan()
     params = ParamSpace.from_properties(
         plan.group().pdescs(), bounded_properties() | dict(
             obs_flux_scale=dict(solve=dict(
             type='gauss', mean=1, sigma=0.1, min=0))))
-    objective = Objective(plan, solves=params.solves())
+    objective = Objective(plan, mocked.likelihoods(), params.solves())
     fitter = fitter_parser.load(dict(type='scipy.least_squares'))
     result = fitter.fit(objective, params)
     boot = run_bootstrap(
@@ -1319,12 +1324,12 @@ def test_bootstrap_schemes_by_name_are_of_the_observations_with_data():
     # (and those of the observations without data, which it does not
     # refit, are taken as given: e.g. of the fit a mock setup prepares)
     from gbkfit.fitting import BootstrapGauss, BootstrapOptions
-    objective = mock_objective(DriverHost(), name='mock')
-    group = objective.group()
+    likelihoods = mock_objective(DriverHost(), name='mock').likelihoods()
     options = BootstrapOptions.load(dict(nsamples=5, scheme=dict(
         mock=dict(type='gauss'))))
-    assert options.schemes(group) == {0: options.schemes(group)[0]}
-    assert isinstance(options.schemes(group)[0], BootstrapGauss)
+    assert options.schemes(likelihoods) == {
+        0: options.schemes(likelihoods)[0]}
+    assert isinstance(options.schemes(likelihoods)[0], BootstrapGauss)
     assert options.dump()['scheme'] == dict(mock=dict(type='gauss'))
 
 
@@ -1560,7 +1565,7 @@ def test_bootstrap_errors_take_the_noise_the_beam_correlates():
     from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
 
     def group(dataset, noise=None):
-        observation = ObservationPixelBrightness.paired(
+        observation = ObservationPixelBrightness.from_data(
             dataset, instrument=ImageInstrument(psf=PSFGauss(1.5)),
             noise=noise)
         return ObservationGroup(
@@ -1578,7 +1583,8 @@ def test_bootstrap_errors_take_the_noise_the_beam_correlates():
         # (without the correlation that mocks declare)
         dataset = DatasetPixelBrightness(Data(
             mock['brightness'].data(), error=mock['brightness'].error()))
-        objective = Objective(group(dataset))
+        plan = group(dataset)
+        objective = Objective(plan, Likelihoods(plan.group(), [dataset]))
         params = ParamSpace.from_properties(
             objective.pdescs(), bounded_properties())
         fits.append((objective, params, fitter.fit(objective, params)))
@@ -1666,14 +1672,15 @@ def test_a_nested_evidence_of_profiled_solves_says_it_is_not_one(caplog):
     # (the likelihood takes their best values, not their integral)
     pytest.importorskip('dynesty')
     from gbkfit.fitting.fitters.dynesty import FitterDynestyStatic
-    plan = mock_objective(
-        DriverHost(), name='obs', flux_scale='one').group_plan()
+    mocked = mock_objective(
+        DriverHost(), name='obs', flux_scale='one')
+    plan = mocked.group_plan()
     params = ParamSpace.from_properties(plan.group().pdescs(), TRUE | dict(
         incl=dict(prior=dict(type='uniform', min=50, max=60)),
         obs_flux_scale=dict(solve=dict(
             type='gauss', mean=1, sigma=0.5, min=0,
             likelihood='profiled'))))
-    objective = Objective(plan, solves=params.solves())
+    objective = Objective(plan, mocked.likelihoods(), params.solves())
     result = FitterDynestyStatic(nlive=20, dlogz=10).fit(objective, params)
     assert "['obs_flux_scale']" in result.diagnostics['evidence_note']
     assert any('is not one' in r.message for r in caplog.records)
@@ -1911,15 +1918,16 @@ def test_the_information_criteria_take_solved_values_by_their_likelihood():
     from gbkfit.fitting.fitters.grid import FitterGrid
     best = {}
     for likelihood in ('integrated', 'profiled'):
-        plan = mock_objective(
-            DriverHost(), name='obs', flux_scale='one').group_plan()
+        mocked = mock_objective(
+            DriverHost(), name='obs', flux_scale='one')
+        plan = mocked.group_plan()
         params = ParamSpace.from_properties(plan.group().pdescs(), TRUE | dict(
             obs_flux_scale=dict(solve=dict(
                 type='gauss', mean=1, sigma=0.1, min=0,
                 likelihood=likelihood)),
             posa=dict(min=36, max=44, n=3)))
         best[likelihood] = FitterGrid().fit(
-            Objective(plan, solves=params.solves()), params).best()
+            Objective(plan, mocked.likelihoods(), params.solves()), params).best()
     integrated, profiled = best['integrated'], best['profiled']
     ln_n = np.log(integrated.nresiduals)
     assert integrated.aic == pytest.approx(-2 * integrated.log_likelihood + 2)

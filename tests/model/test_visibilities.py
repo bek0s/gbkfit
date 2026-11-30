@@ -159,33 +159,36 @@ def observation_of_data(driver, offset, noise=None):
     dataset = DatasetVisibilities(
         Data(model.real + offset, error=error),
         Data(model.imag + offset, error=error), COVERAGE)
-    observation = ObservationVisibilities.paired(
+    observation = ObservationVisibilities.from_data(
         dataset, **GRID, noise=noise)
     group = ObservationGroup(galaxy_parser.load(DISK), observation)
     return (group.plan(driver),
             ParamSpace.from_properties(
-                group.pdescs(), DISK_PROPERTIES).evaluate())
+                group.pdescs(), DISK_PROPERTIES).evaluate(),
+            dataset)
 
 
 def test_the_residuals_are_those_of_both_parts(driver):
     # Data 0.5 above the model in each part, of error 1: chi2 = 0.25 for
     # each part of each visibility
-    from gbkfit.objective import Objective
-    plan, params = observation_of_data(driver, 0.5)
+    from gbkfit.objective import Likelihoods, Objective
+    plan, params, dataset = observation_of_data(driver, 0.5)
     nvalues = COVERAGE.nchannels() * COVERAGE.nrows()
-    assert Objective(plan).chi2(params) == pytest.approx(
+    objective = Objective(plan, Likelihoods(plan.group(), [dataset]))
+    assert objective.chi2(params) == pytest.approx(
         0.25 * 2 * nvalues, rel=1e-4)
 
 
 def test_the_outputs_have_the_dirty_images(driver):
     # Of the data, the model and the data minus the model (on the grid,
     # from the highest frequency), and the dirty beam
-    from gbkfit.objective import Objective
+    from gbkfit.objective import Likelihoods, Objective
     import gbkfit.setup
-    plan, params = observation_of_data(driver, 0.5)
-    outputs = gbkfit.setup.data_outputs(plan) \
+    plan, params, dataset = observation_of_data(driver, 0.5)
+    objective = Objective(plan, Likelihoods(plan.group(), [dataset]))
+    outputs = gbkfit.setup.data_outputs(plan, [dataset]) \
         | gbkfit.setup.evaluation_outputs(
-            plan, Objective(plan), params, True, True)
+            plan, [dataset], objective, params, True, True)
     images = {
         (x.kind, x.ids['image']): x.value.data for x in outputs.values()
         if x.kind.endswith('_image')}
@@ -203,7 +206,7 @@ def test_mock_visibilities_are_the_model_plus_the_noise(driver):
     # Of rms 0.1 in each part, independent: their errors are 0.1, and
     # (mock - model) / 0.1 has a mean of 0 and a dispersion of 1
     from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
-    plan, params = observation_of_data(driver, 0, NoiseGauss(rms=0.1))
+    plan, params, _ = observation_of_data(driver, 0, NoiseGauss(rms=0.1))
     [[dataset]] = draw_mocks(plan, params, MockOptions(seed=1))
     model = visibilities(driver, DISK, DISK_PROPERTIES)
     z = {}
@@ -218,7 +221,7 @@ def test_the_noise_of_visibilities_is_not_correlated_on_the_sky(driver):
     from gbkfit.instrument import PSFGauss
     from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
     noise = NoiseGauss(rms=0.1, spatial_correlation=PSFGauss(sigma=1))
-    plan, params = observation_of_data(driver, 0, noise)
+    plan, params, _ = observation_of_data(driver, 0, noise)
     with pytest.raises(ValueError, match="not on the sky"):
         draw_mocks(plan, params, MockOptions(seed=1))
 

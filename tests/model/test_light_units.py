@@ -64,7 +64,7 @@ def model(
         galaxy.update(redshift=redshift)
     options = cube | dict(instrument=Instrument(psf=psf), unit=unit)
     observation = ObservationPixelSpectra(**options) if data is None \
-        else ObservationPixelSpectra.paired(data, **options)
+        else ObservationPixelSpectra.from_data(data, **options)
     group = ObservationGroup([galaxy_parser.load(galaxy)], [observation])
     plan = group.plan(driver)
     space = ParamSpace.from_properties(group.pdescs(), params)

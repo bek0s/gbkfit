@@ -15,7 +15,7 @@ from gbkfit.model.components.spheroids import OrbitIntegrator
 from gbkfit.moments import MomentsPlan
 from gbkfit.params import ParamValues
 from . import _moments, _orbit_outputs
-from ._orbit_sky import PixelCube, bins_sky_grid
+from ._orbit_sky import PixelCube
 from ..plan import HostModelData, ModelData, ModelItem, ObservationPlan
 
 if TYPE_CHECKING:
@@ -91,12 +91,12 @@ class OrbitMomentsPlan(ObservationPlan):
     (see Component.orbit_weights), at given weights: the orbits of the
     state of their spheroid (see OrbitLibraryState), integrated and
     recorded with the light of their weights in the bins, through the PSF
-    (see bins_sky_grid), as the spectrum of each bin on the spectral axis
-    of the moments, whose moments are measured as those of the spectra of
-    any regions (see RegionMomentsPlan). They are the model
-    of an observation without data; that of an observation with data is
-    of the orbits in the series of its data (see OrbitRecording), which an
-    objective fits.
+    (see ObservationRegionMoments.orbit_sky_grid), as the spectrum of each
+    bin on the spectral axis of the moments, whose moments are measured as
+    those of the spectra of any regions (see RegionMomentsPlan). An
+    objective compares the data of the bins with another model, linear in
+    the weights, which it solves: the orbits in the series of the data
+    (see objective.OrbitBlock).
 
     Its mock data are the moments of the bins of the cube of the pixels
     of their grid plus the noise (see mock), as those of RegionMomentsPlan,
@@ -149,8 +149,7 @@ class OrbitMomentsPlan(ObservationPlan):
         self._ids = dict(
             galaxy=scene.galaxy_label(galaxy),
             component=spheroid.name() or f'component{component}')
-        self._grid = bins_sky_grid(
-            moments.regions(), instrument, oversampling)
+        self._grid = moments.orbit_sky_grid()
         self._driver = driver
         self._dtype = dtype
         nregions = moments.regions().nregions()

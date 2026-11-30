@@ -210,10 +210,10 @@ def test_region_moments_objective_residual(driver):
         for key, value in model.items()}, regions)
     group = ObservationGroup(
         [galaxy_parser.load(copy.deepcopy(GALAXY))],
-        [ObservationRegionMoments.paired(dataset, **moments)])
+        [ObservationRegionMoments.from_data(dataset, **moments)])
     residual = Objective(group.plan(driver), Likelihoods(
-        group, LikelihoodGauss(missing_residual=3))).residual_nddata_h(
-        params.evaluate())
+        group, [dataset], LikelihoodGauss(missing_residual=3))
+    ).residual_nddata_h(params.evaluate())
     for key in ('moment1', 'moment2'):
         np.testing.assert_allclose(residual[0][key], -0.5, rtol=1e-4)
 

@@ -141,7 +141,7 @@ def test_weights_are_normalised_over_the_values_compared(driver, incl):
     import gbkfit.params
     from gbkfit.dataset import Data, DatasetPixelSpectra
     from gbkfit.model import galaxy_parser
-    from gbkfit.objective import Objective
+    from gbkfit.objective import Likelihoods, Objective
     from gbkfit.observation import (
         ObservationGroup, ObservationPixelSpectra, Weights)
     values = PROPERTIES | dict(gas_incl=incl)
@@ -152,17 +152,19 @@ def test_weights_are_normalised_over_the_values_compared(driver, incl):
         dataset = DatasetPixelSpectra(
             Data(data, error=np.ones_like(data), mask=mask), step=step[:2],
             spectral=SpectralAxis(step=step[2], convention='relativistic'))
-        return ObservationGroup(
-            galaxy_parser.load(gas), [ObservationPixelSpectra.paired(
+        plan_ = ObservationGroup(
+            galaxy_parser.load(gas), [ObservationPixelSpectra.from_data(
                 dataset,
                 pixel_weights=Weights('gas', WeightAzimuthPower(2)))]
         ).plan(driver)
-    blank = plan(np.zeros(size[::-1]), None)
+        return plan_, dataset
+    blank, _ = plan(np.zeros(size[::-1]), None)
     params = gbkfit.params.ParamSpace.from_properties(
         blank.group().pdescs(), values)
     model = blank.model_h(params.evaluate())[0]['spectra'].data
     mask = np.random.default_rng(1).random(model.shape) < 0.5
-    objective = Objective(plan(model - 1, mask))
+    masked, dataset = plan(model - 1, mask)
+    objective = Objective(masked, Likelihoods(masked.group(), [dataset]))
     assert objective.chi2(params.evaluate()) \
         == pytest.approx(np.count_nonzero(mask), rel=1e-4)
 

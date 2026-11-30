@@ -1617,8 +1617,9 @@ def test_observations_without_names_are_named_by_their_labels():
         "likelihood given by observation name")) in changes
     # (which the configuration then loads)
     from gbkfit.setup import _config
+    observations = config['observations']
     likelihoods = _config._load_likelihoods(
-        config, _group_of(config['observations']))
+        config, _group_of(observations), [None] * len(observations))
     assert list(likelihoods.given()) == ['observation0']
     assert likelihoods.given()['observation0'].missing_residual() == 3
 

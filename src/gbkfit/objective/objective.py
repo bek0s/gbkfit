@@ -12,7 +12,8 @@ import numpy as np
 from gbkfit.dataset import Dataset
 from gbkfit.driver import DeviceArray
 from gbkfit.model import Extras
-from gbkfit.observation import GroupPlan, ObservationGroup
+from gbkfit.observation import (
+    GroupPlan, HostModelData, ModelData, ModelItem, ObservationGroup)
 from gbkfit.params import ParamDesc, ParamValues, Solution, Solve
 from ._block import Block
 from ._blocks import make_blocks
@@ -123,14 +124,15 @@ class Objective:
     of the same observation (the model is then not linear in both). The
     weights of the orbits of the stars of a spheroid (see
     Component.orbit_weights; OrbitBlock): the models of the observations
-    with data that see the stars are linear in them (the orbits in the
-    series of their data, see OrbitRecording), and the models are
-    evaluated at their values. The values are solved from the
-    observations with data alone. The priors of the solved values add
-    residuals after those of the data; the log-likelihood has the values
-    integrated out, or at their best values (see Solve). They are
-    nuisance parameters (see ObjectiveEvaluation.nnuisance); an
-    evaluation gives their values (see evaluate).
+    with data that see the stars are linear in them in the series of
+    their data (see OrbitRecording), which it compares with the data in
+    place of the models of their plans (see model_h). The values are
+    solved from the observations with data alone. The priors of the
+    solved values add residuals after those of the data; the
+    log-likelihood has the values integrated out, or at their best values
+    (see Solve). They are nuisance parameters (see
+    ObjectiveEvaluation.nnuisance); an evaluation gives their values (see
+    evaluate).
 
     Its memory on the devices (and the host) is allocated on the first
     evaluation, and released by close, or when Python collects it. An
@@ -289,9 +291,9 @@ class Objective:
         """
         Release its memory on the devices and the host now, rather than
         when Python collects it (e.g. hundreds of megabytes of the whitening
-        of correlated noise; see LikelihoodGauss), with that of the
-        recordings of orbits of its plan (see GroupPlan.close). The next
-        evaluation allocates it again.
+        of correlated noise, see LikelihoodGauss; the samples of orbits, see
+        OrbitRecording), with that of its plan (see GroupPlan.close). The
+        next evaluation allocates it again.
         """
         self._reset_memory()
         self._group_plan.close()
@@ -830,7 +832,8 @@ class Objective:
         lock of the plan of the models (see GroupPlan.lock): the blocks
         solved before the models (see BasisBlock), each at the values of
         those before it, the models at their values (with solved scales
-        at 1), and the scales from those models (see FluxScales).
+        at 1, see _models_d), and the scales from those models (see
+        FluxScales).
         """
         self.prepare()
         group_plan = self._group_plan
@@ -840,10 +843,76 @@ class Objective:
             for block in self._basis_blocks:
                 solutions[block] = solution = block.solve(values)
                 values = block.solved(values, solution)
-            models = group_plan.model_d(values, out_extra, self._observed)
+            models = self._models_d(values, out_extra, self._observed)
             with group_plan.timers().measure('objective_residual_eval'):
                 scaled, scales = self._scales.solve(models, values)
                 solutions |= scaled
                 for i, comparison_ in self._comparisons.items():
                     comparison_.evaluate(models[i], values, scales.get(i, {}))
         self._solutions = solutions
+
+    def model_h(
+            self,
+            params: ParamValues,
+            out_extra: Extras | None = None
+    ) -> list[HostModelData]:
+        """
+        Evaluate the model data of every observation of the group as it
+        compares them with their data, on the host, in new arrays: those
+        that its blocks give (e.g. the orbits in the series of the data,
+        see OrbitBlock), and the others as the plan evaluates them (see
+        GroupPlan.model_h). The values of the parameters must have those of
+        the solved elements (see evaluate and ObjectiveEvaluation.solved),
+        which the models take.
+
+        Parameters
+        ----------
+        params : ParamValues
+            The parameters of the models, prefixed (see pdescs), with the
+            values of the solved elements.
+        out_extra : Extras, optional
+            Where the extra outputs of the models go, if wanted (see
+            GroupPlan.model_d).
+
+        Returns
+        -------
+        list of HostModelData
+            The model data of each observation.
+        """
+        group_plan = self._group_plan
+        with group_plan.lock():
+            models = self._models_d(
+                params, out_extra, range(self._group.nobservations()))
+            return [
+                {key: ModelItem._make(
+                    None if array is None else driver.mem_copy_d2h(array)
+                    for array in item)
+                 for key, item in model.items()}
+                for model, driver in zip(
+                    models, group_plan.observation_drivers())]
+
+    def _models_d(
+            self,
+            values: ParamValues,
+            out_extra: Extras | None,
+            observations: Iterable[int]
+    ) -> list[ModelData]:
+        """
+        Return the model data of the observations of the given indices as
+        it compares them, on their drivers, at the values of the parameters
+        with those of the solved elements (by index; the others as they
+        were): those that its blocks give (see BasisBlock.models), and the
+        others evaluated by the plan (see GroupPlan.model_d), which
+        evaluates the given ones too for their extra outputs, if wanted.
+        The caller holds the lock of the plan.
+        """
+        given: dict[int, ModelData] = {}
+        for block in self._basis_blocks:
+            given |= block.models(values)
+        observations = list(observations)
+        evaluated = observations if out_extra is not None \
+            else [i for i in observations if i not in given]
+        models = list(self._group_plan.model_d(values, out_extra, evaluated))
+        for i, model in given.items():
+            models[i] = model
+        return models

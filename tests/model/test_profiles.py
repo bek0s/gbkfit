@@ -13,7 +13,7 @@ from gbkfit.config import ConfigError
 from gbkfit.dataset import Data, DatasetProfile, dataset_parser
 from gbkfit.grid import SpectralAxis
 from gbkfit.model import galaxy_parser
-from gbkfit.objective import Objective
+from gbkfit.objective import Likelihoods, Objective
 from gbkfit.observation import (
     MockOptions, NoiseGauss, ObservationGroup,
     ObservationProfile, ObservationPixelBrightness, ObservationPixelSpectra,
@@ -69,8 +69,8 @@ def test_rotation_curve_of_a_mass_model():
     # Data of the model have no residuals
     data = observation.make_dataset(
         {'vcirc': Data(vcirc(radii), error=np.ones(3))})
-    objective = Objective(
-        ObservationGroup(galaxy, observation.with_dataset(data)).plan())
+    group = ObservationGroup(galaxy, observation.for_data(data))
+    objective = Objective(group.plan(), Likelihoods(group, [data]))
     assert objective.chi2(PARAMS) == pytest.approx(0, abs=1e-20)
 
 
@@ -105,10 +105,10 @@ def test_profile_of_a_table_file(tmp_path):
         type='profile', file=str(file), format='ascii.no_header',
         radius=dict(column='col1', unit='kpc'), assumed_distance=20,
         vcirc=dict(column='col2', error='col3'))
+    dataset = dataset_parser.load(copy.deepcopy(info))
     observation = observation_parser.load(
-        dict(type='profile', name='rc'),
-        dataset=dataset_parser.load(copy.deepcopy(info)))
-    data = observation.dataset()
+        dict(type='profile', name='rc'), dataset=dataset)
+    data = observation.compared_data(dataset)
     assert observation.keys() == ('vcirc',)
     np.testing.assert_array_equal(observation.radii(), [1, 2, 4] * u.kpc)
     assert observation.assumed_distance() == 20 * u.Mpc
@@ -118,13 +118,13 @@ def test_profile_of_a_table_file(tmp_path):
     # the data)
     assert observation_parser.dump(observation) == dict(
         type='profile', name='rc')
-    dumped = dataset_parser.dump(data, prefix=str(tmp_path / 'dumped_'))
+    dumped = dataset_parser.load(
+        dataset_parser.dump(data, prefix=str(tmp_path / 'dumped_')))
     again = observation_parser.load(
-        dict(type='profile', name='rc'),
-        dataset=dataset_parser.load(dumped))
+        dict(type='profile', name='rc'), dataset=dumped)
     np.testing.assert_array_equal(again.radii(), observation.radii())
     np.testing.assert_array_equal(
-        again.dataset()['vcirc'].data(), data['vcirc'].data())
+        again.compared_data(dumped)['vcirc'].data(), data['vcirc'].data())
     assert again.assumed_distance() == observation.assumed_distance()
     # (and that of the observation alone, of the options of the data)
     alone = observation_parser.load(dict(
@@ -221,7 +221,7 @@ def test_profiles_refuse_what_they_cannot_measure():
         ObservationGroup(
             galaxy, ObservationProfile(['rotation_gas'], radii)).plan()
     with pytest.raises(ValueError, match="in a unit of km / s"):
-        ObservationProfile.paired(DatasetProfile(
+        ObservationProfile.from_data(DatasetProfile(
             {'vcirc': Data(np.ones(2), unit='kpc')}, radii))
     # (a galaxy of mass alone needs no distance for radii in kpc; at radii
     # in angles, or lengths measured at a distance, it does)
@@ -239,38 +239,38 @@ def test_profiles_refuse_what_they_cannot_measure():
 
 def test_groups_with_other_data_check_what_their_profiles_see():
     # The functions and the radii of a profile are those of its data: a
-    # group with other data of the same parameters (a copy, see
-    # ObservationGroup.with_data) checks them as a new group would
+    # group for other data of the same parameters (a copy, see
+    # ObservationGroup.for_datasets) checks them as a new group would
     def dataset(keys, radii):
         return DatasetProfile({key: Data(np.ones(2)) for key in keys}, radii)
     alone = galaxy_parser.load(dict(mass=copy.deepcopy(MASS)))
-    group = ObservationGroup(alone, ObservationProfile.paired(
+    group = ObservationGroup(alone, ObservationProfile.from_data(
         dataset(['vcirc'], [1.0, 3.0] * u.kpc)))
     with pytest.raises(ValueError, match="needs a distance"):
-        group.with_datasets({0: dataset(['vcirc'], [1.0, 3.0] * u.arcsec)})
+        group.for_datasets({0: dataset(['vcirc'], [1.0, 3.0] * u.arcsec)})
     with pytest.raises(ValueError, match="has no functions"):
-        group.with_datasets({0: dataset(['vcirc_disk'], [1.0, 3.0] * u.kpc)})
+        group.for_datasets({0: dataset(['vcirc_disk'], [1.0, 3.0] * u.kpc)})
 
 
 def test_plans_with_other_data_evaluate_profiles_at_their_radii():
     # The plan of a profile takes its functions and its radii from its
-    # data: a plan with other data (see GroupPlan.with_data) shares it
+    # data: a plan for other data (see GroupPlan.for_datasets) shares it
     # only where they are the same (lengths in another unit are)
     def dataset(keys, radii):
         return DatasetProfile({key: Data(np.ones(2)) for key in keys}, radii)
     alone = galaxy_parser.load(dict(mass=copy.deepcopy(MASS)))
     params = {k: v for k, v in PARAMS.items() if k != 'distance'}
-    plan = ObservationGroup(alone, ObservationProfile.paired(
+    plan = ObservationGroup(alone, ObservationProfile.from_data(
         dataset(['vcirc'], [1.0, 3.0] * u.kpc))).plan()
-    assert plan.with_datasets(
+    assert plan.for_datasets(
         {0: dataset(['vcirc'], [1e3, 3e3] * u.pc)})._plans[0] \
         is plan._plans[0]
     for keys, radii in [(['vcirc'], [5.0, 7.0] * u.kpc),
                         (['vcirc_halo'], [1.0, 3.0] * u.kpc)]:
         other = dataset(keys, radii)
         fresh = ObservationGroup(
-            alone, ObservationProfile.paired(other)).plan().model_h(params)[0]
-        copied = plan.with_datasets({0: other}).model_h(params)[0]
+            alone, ObservationProfile.from_data(other)).plan().model_h(params)[0]
+        copied = plan.for_datasets({0: other}).model_h(params)[0]
         assert copied.keys() == fresh.keys()
         for key in keys:
             np.testing.assert_array_equal(copied[key].data, fresh[key].data)
@@ -283,7 +283,7 @@ def test_a_profile_of_data_takes_their_functions_and_radii():
     for functions, profile_radii, distance in (
             (None, None, None), (['vcirc'], radii, 10),
             (['vcirc_halo'], [1.0, 2.0] * u.kpc, 20)):
-        given = ObservationProfile.paired(
+        given = ObservationProfile.from_data(
             data, functions=functions, radii=profile_radii,
             assumed_distance=distance)
         assert np.array_equal(given.radii(), radii)
@@ -294,9 +294,9 @@ def test_a_profile_of_data_takes_their_functions_and_radii():
 def test_profile_data_in_another_unit_are_converted():
     # (to the unit of the function: m/s to km/s, values and errors)
     radii = [1.0, 3.0] * u.kpc
-    observation = ObservationProfile.paired(DatasetProfile({'vcirc': Data(
-        [1e5, 2e5], error=[5e3, 5e3], unit='m/s')}, radii))
-    vcirc = observation.dataset()['vcirc']
+    data = DatasetProfile({'vcirc': Data(
+        [1e5, 2e5], error=[5e3, 5e3], unit='m/s')}, radii)
+    vcirc = ObservationProfile.from_data(data).compared_data(data)['vcirc']
     assert vcirc.unit() == u.km / u.s
     np.testing.assert_allclose(vcirc.data(), [100, 200])
     np.testing.assert_allclose(vcirc.error(), [5, 5])
@@ -307,11 +307,12 @@ def test_outputs_of_profiles_are_tables():
     observation = ObservationProfile(['vcirc'], [1.0, 3.0] * u.kpc, name='rc')
     data = observation.make_dataset({'vcirc': Data(
         [100.0, 150.0], error=[5.0, 5.0], unit='km/s')})
-    plan = ObservationGroup(
-        mass_galaxy(), observation.with_dataset(data)).plan()
+    group = ObservationGroup(mass_galaxy(), observation.for_data(data))
+    plan = group.plan()
     # (with the extra outputs of the gravity of a galaxy of mass alone)
     outputs = gbkfit.setup.evaluation_outputs(
-        plan, Objective(plan), PARAMS, True, True)
+        plan, [data], Objective(plan, Likelihoods(group, [data])), PARAMS,
+        True, True)
     assert {
         f'observations/rc/{kind}/vcirc.ecsv'
         for kind in ('model', 'residual', 'wresidual')} <= set(outputs)
@@ -372,16 +373,17 @@ def test_rotation_curve_of_sparc(tmp_path):
               dict(type='table', name='disk') | rotmod_info(file, 'col5'),
               dict(type='halo', name='halo', profile=dict(type='nfw'))],
         distance=dict(type='parameter')))
+    data = dataset_parser.load(dict(
+        type='profile', file=str(file), format='ascii.no_header',
+        radius=dict(column='col1', unit='kpc'), assumed_distance=10,
+        vcirc=dict(column='col2', error='col3')))
     observation = observation_parser.load(
-        dict(type='profile', name='rc', inclination=60),
-        dataset=dataset_parser.load(dict(
-            type='profile', file=str(file), format='ascii.no_header',
-            radius=dict(column='col1', unit='kpc'), assumed_distance=10,
-            vcirc=dict(column='col2', error='col3'))))
+        dict(type='profile', name='rc', inclination=60), dataset=data)
     params = dict(
         distance=10, mass_gas_upsilon=1, mass_disk_upsilon=0.5,
         mass_halo_log_m=11.5, mass_halo_c=10, rc_incl=60)
-    objective = Objective(ObservationGroup(galaxy, observation).plan())
+    group = ObservationGroup(galaxy, observation)
+    objective = Objective(group.plan(), Likelihoods(group, [data]))
     radii = np.array([0.5, 1.0, 2.0, 4.0])
     halo = galaxy.plan_functions().bind(params)['vcirc_halo'](radii)
     gas = np.array([-3.0, 5.0, 12.0, 20.0])

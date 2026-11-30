@@ -141,17 +141,17 @@ def test_slitless_spectra_objective_residual(driver):
     # (model - data) / error is -0.5
     from gbkfit.dataset import Data, DatasetSlitlessSpectra
     from gbkfit.model import galaxy_parser
-    from gbkfit.objective import Objective
+    from gbkfit.objective import Likelihoods, Objective
     from gbkfit.observation import ObservationGroup, observation_parser
     model = evaluate(driver, SLITLESS)
     dataset = DatasetSlitlessSpectra(
         Data(model + 1, error=np.full_like(model, 2)))
     # (on the grid of the data, that of SLITLESS)
     observation = observation_parser.load(
-        copy.deepcopy(SLITLESS)).with_dataset(dataset)
+        copy.deepcopy(SLITLESS)).for_data(dataset)
     group = ObservationGroup(
         [galaxy_parser.load(copy.deepcopy(GALAXY))], [observation])
-    objective = Objective(group.plan(driver))
+    objective = Objective(group.plan(driver), Likelihoods(group, [dataset]))
     params = gbkfit.params.ParamSpace.from_properties(
         group.pdescs(), PROPERTIES)
     residual = objective.residual_nddata_h(params.evaluate())
@@ -275,7 +275,7 @@ def test_slitless_spectra_have_flux_scales_per_row(driver):
     # have light
     from gbkfit.dataset import Data, DatasetSlitlessSpectra
     from gbkfit.model import galaxy_parser
-    from gbkfit.objective import Objective
+    from gbkfit.objective import Likelihoods, Objective
     from gbkfit.observation import ObservationGroup, observation_parser
     model = evaluate(driver, SLITLESS)
     scales = 1 + 0.3 * np.sin(np.arange(model.shape[0]))
@@ -284,7 +284,7 @@ def test_slitless_spectra_have_flux_scales_per_row(driver):
         model * scales[:, None], error=np.full_like(model, error)))
     # (on the grid of the data, that of SLITLESS)
     observation = observation_parser.load(copy.deepcopy(SLITLESS) | dict(
-        flux_scale='per_row', name='grism')).with_dataset(dataset)
+        flux_scale='per_row', name='grism')).for_data(dataset)
     assert observation.flux_scale_kinds()['per_row'].axis == 1
     group = ObservationGroup(
         [galaxy_parser.load(copy.deepcopy(GALAXY))], [observation])
@@ -292,7 +292,8 @@ def test_slitless_spectra_have_flux_scales_per_row(driver):
         group.pdescs(), PROPERTIES | dict(
             grism_flux_scale=dict(solve=dict(
             type='gauss', mean=1, sigma=0.5, min=0))))
-    objective = Objective(group.plan(driver), solves=params.solves())
+    objective = Objective(
+        group.plan(driver), Likelihoods(group, [dataset]), params.solves())
     found = np.array(list(
         objective.evaluate(params.evaluate()).solved.values()))
     a = (model ** 2).sum(axis=1) / error ** 2 + 1 / 0.5 ** 2

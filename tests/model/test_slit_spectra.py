@@ -99,7 +99,7 @@ def test_slit_spectra_objective_residual(driver):
     # (model - data) / error is -0.5
     from gbkfit.dataset import Data
     from gbkfit.dataset import DatasetSlitSpectra
-    from gbkfit.objective import Objective
+    from gbkfit.objective import Likelihoods, Objective
     observable = dict(
         type='slit_spectra', size=[32], step=[1],
         spectral=dict(size=51, step=10, convention='relativistic'),
@@ -112,10 +112,10 @@ def test_slit_spectra_objective_residual(driver):
     from gbkfit.model import galaxy_parser
     from gbkfit.observation import ObservationGroup, observation_parser
     observation = observation_parser.load(
-        copy.deepcopy(observable)).with_dataset(dataset)
+        copy.deepcopy(observable)).for_data(dataset)
     group = ObservationGroup(
         [galaxy_parser.load(copy.deepcopy(GALAXY))], [observation])
-    objective = Objective(group.plan(driver))
+    objective = Objective(group.plan(driver), Likelihoods(group, [dataset]))
     params = gbkfit.params.ParamSpace.from_properties(
         group.pdescs(), PROPERTIES)
     residual = objective.residual_nddata_h(params.evaluate())

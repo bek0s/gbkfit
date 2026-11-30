@@ -71,6 +71,7 @@ def test_a_setup_in_python_is_that_of_its_configuration(tmp_path):
     # its galaxies and observations, and its parameters)
     from gbkfit.dataset import dataset_parser
     from gbkfit.model import galaxy_parser
+    from gbkfit.objective import Likelihoods
     from gbkfit.observation import ObservationGroup, observation_parser
     from gbkfit.params import ParamSpace
     data = image(tmp_path / 'image.fits') | dict(
@@ -79,12 +80,14 @@ def test_a_setup_in_python_is_that_of_its_configuration(tmp_path):
             version=VERSION, galaxies=[GALAXY], observations=[imaged()],
             datasets=[data], params=PARAMS)) as loaded:
         expected = loaded.evaluate().objective.merits
+    dataset = dataset_parser.load(data)
     group = ObservationGroup(
         galaxy_parser.load(GALAXY), observation_parser.load(
-            imaged(), dataset=dataset_parser.load(data)))
+            imaged(), dataset=dataset))
     params = ParamSpace.from_properties(group.pdescs(), PARAMS['properties'])
     # (to rounding: the host kernels sum in no fixed order)
-    with gbkfit.Setup(group, params) as built:
+    with gbkfit.Setup(
+            group, params, Likelihoods(group, [dataset])) as built:
         assert tuple(built.evaluate().objective.merits) == pytest.approx(
             tuple(expected), rel=1e-12)
 
@@ -350,7 +353,7 @@ def load_plan(galaxy=GALAXY, **sections):
     the sections of a configuration, on its drivers.
     """
     cfg = dict(galaxies=[galaxy]) | sections
-    group = _config._load_observation_group(cfg)
+    group, _ = _config._load_observation_group(cfg)
     from gbkfit.driver.drivers.host import DriverHost
     return group.plan(*_config._load_placement(
         cfg, group, _config._load_drivers(cfg), DriverHost()))
@@ -449,7 +452,7 @@ def test_a_setup_in_python_places_its_galaxies_as_its_configuration():
             observation(name='o1', driver='cpu1'),
             observation(name='o2', driver='cpu2')],
         seen=[['m', 'a', 'b'], ['b', 'c']])
-    group = _config._load_observation_group(config)
+    group, _ = _config._load_observation_group(config)
     properties = dict.fromkeys(group.pdescs(), 1.0)
     names = {id(cpu1): 'cpu1', id(cpu2): 'cpu2'}
 
@@ -569,10 +572,11 @@ def two_galaxies(**sections):
 def test_the_section_seen_says_what_each_observation_sees():
     # (one item for each observation, in their order: null for everything,
     # or names of galaxies, one or a list of them)
-    group = _config._load_observation_group(two_galaxies(seen=[None, 'b']))
+    group, _ = _config._load_observation_group(
+        two_galaxies(seen=[None, 'b']))
     assert group.seen_galaxies(0) == (0, 1)
     assert group.seen_galaxies(1) == (1,)
-    group = _config._load_observation_group(two_galaxies())
+    group, _ = _config._load_observation_group(two_galaxies())
     assert group.seen_galaxies(1) == (0, 1)
 
 
@@ -683,7 +687,7 @@ def test_the_units_of_a_configuration_are_read_as_fits_reads_them(tmp_path):
         observations=[imaged()], datasets=[data], params=PARAMS)
     data['unit'] = 'erg/s/cm2/Angstrom'
     with gbkfit.load(config) as loaded:
-        dataset = loaded.group().observations()[0].dataset()
+        dataset = loaded.likelihoods().datasets()[0]
         assert next(iter(dataset.values())).unit() == (
             u.erg / u.s / u.cm ** 2 / u.Angstrom)
     data['unit'] = 'ERG/S'
@@ -700,7 +704,7 @@ def test_the_datasets_of_a_setup_are_those_of_its_observations(tmp_path):
         observations=[observation(name='a'), imaged('b')], params=PARAMS)
     data = image(tmp_path / 'image.fits')
     with gbkfit.load(config | dict(datasets=[None, data])) as loaded:
-        assert loaded.group().observed() == (1,)
+        assert loaded.likelihoods().observations() == (1,)
     with pytest.raises(ConfigError, match=(
             r"the section has 1 datasets for 2 observations: give one for "
             r"each observation, in their order \(null for one without "

@@ -168,7 +168,7 @@ def test_region_spectra_objective_residual(driver):
     # Data equal to the model plus 1, with errors of 2: every residual
     # (model - data) / error is -0.5
     from gbkfit.model import galaxy_parser
-    from gbkfit.objective import Objective
+    from gbkfit.objective import Likelihoods, Objective
     from gbkfit.instrument import Instrument, instrument_parser
     from gbkfit.observation import ObservationGroup
     case = aspec_of_apertures(APERTURES[:2])
@@ -178,22 +178,24 @@ def test_region_spectra_objective_residual(driver):
         observation_of(case).regions(),
         spectral=SpectralAxis(step=10, convention='relativistic'))
     observation = observation_of(
-        case, instrument=Instrument()).with_dataset(dataset)
+        case, instrument=Instrument()).for_data(dataset)
     group = ObservationGroup(
         [galaxy_parser.load(copy.deepcopy(GALAXY))], [observation])
     params = gbkfit.params.ParamSpace.from_properties(
         group.pdescs(), PROPERTIES)
-    residual = Objective(group.plan(driver)).residual_nddata_h(
-        params.evaluate())
+    residual = Objective(
+        group.plan(driver), Likelihoods(group, [dataset])
+    ).residual_nddata_h(params.evaluate())
     # Without the instrument, the model differs from the data
     assert not np.allclose(residual[0]['spectra'], -0.5)
     observation = observation_of(
         case, instrument=instrument_parser.load(copy.deepcopy(INSTRUMENT))
-    ).with_dataset(dataset)
+    ).for_data(dataset)
     group = ObservationGroup(
         [galaxy_parser.load(copy.deepcopy(GALAXY))], [observation])
-    residual = Objective(group.plan(driver)).residual_nddata_h(
-        params.evaluate())
+    residual = Objective(
+        group.plan(driver), Likelihoods(group, [dataset])
+    ).residual_nddata_h(params.evaluate())
     np.testing.assert_allclose(residual[0]['spectra'], -0.5, rtol=1e-5)
 
 
@@ -311,7 +313,7 @@ def test_other_region_spectra_give_their_spectral_axis():
     dataset = DatasetRegionSpectra(
         Data(np.ones((51, 3))), observation_of(case).regions(),
         spectral=SpectralAxis(step=5, convention='relativistic'))
-    copied = observation_of(case).with_dataset(dataset)
+    copied = observation_of(case).for_data(dataset)
     assert copied.spectral_grid() == dataset.spectral_grid()
 
 
@@ -332,7 +334,7 @@ def test_region_spectra_observation_of_data_on_a_rotated_grid(kind):
     dataset = DatasetRegionSpectra(
         Data(np.ones((5, 1))), regions,
         spectral=SpectralAxis(step=10, convention='relativistic'))
-    ObservationRegionSpectra.paired(
+    ObservationRegionSpectra.from_data(
         dataset, regions=regions, spectral=spectral, **grid)
 
 def test_region_spectra_spatial_grid_options():
