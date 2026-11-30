@@ -20,7 +20,7 @@ from ._functions import (
     function_radius_range)
 from ._galaxy_plan import GalaxyPlan
 from ._galaxy_stage import GalaxyStage
-from ._relations import MassLinks, link
+from ._relations import MassLinks, followed_densities, link
 from .components._needs import check_given, galaxy_gives
 from .components.base import (
     Component, DepthAxis, FrameParams, OpacityCubes, Ringed, SceneTarget)
@@ -165,7 +165,8 @@ class Galaxy(Serializable):
         mass = iterutils.tuplify(mass)
         self._components = components = iterutils.tuplify(components)
         self._distance = distance
-        self._mass_model = mass_model = MassModel(mass) if mass else None
+        self._mass_model = mass_model = MassModel(
+            mass, followed_densities(components)) if mass else None
         # (as given, for its configuration; and the gravity of its mass)
         self._gravity = gravity
         self._field_gravity = GravityNewton() if gravity is None else gravity

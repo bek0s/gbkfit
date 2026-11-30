@@ -98,6 +98,7 @@ def dump_cone_component(
 
 def make_cone(
         cone_class: type[_nodal.NodalCone],
+        *,
         rptraits: tuple[traits.RPTrait, ...],
         rhtraits: tuple[traits.RHTrait, ...],
         kinematics: KinematicTraits | None,

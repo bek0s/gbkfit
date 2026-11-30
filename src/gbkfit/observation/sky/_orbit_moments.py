@@ -10,7 +10,7 @@ import numpy as np
 
 from gbkfit.driver import Driver
 from gbkfit.grid import Coords, Grid, GridData
-from gbkfit.model import Extras, SceneState
+from gbkfit.model import Extras, SceneState, orbit_weights
 from gbkfit.model.components.spheroids import OrbitIntegrator
 from gbkfit.moments import MomentsPlan
 from gbkfit.params import ParamValues
@@ -88,7 +88,7 @@ def check_orbits(
 class OrbitMomentsPlan(ObservationPlan):
     """
     The moments of the bins of stars on orbits whose weights are solved
-    (see Component.orbit_weights), at given weights: the orbits of the
+    (see linearity.orbit_weights), at given weights: the orbits of the
     state of their spheroid (see OrbitLibraryState), integrated and
     recorded with the light of their weights in the bins, through the PSF
     (see ObservationRegionMoments.orbit_sky_grid), as the spectrum of each
@@ -141,7 +141,7 @@ class OrbitMomentsPlan(ObservationPlan):
         self._component = component
         self._names = scene.component_names(galaxy, component)
         spheroid = scene.component(galaxy, component)
-        self._weights = spheroid.orbit_weights()
+        self._weights = orbit_weights(spheroid)
         # (an orbit spheroid moves, and has a centre, a systemic velocity
         # and an axis)
         self._frame = spheroid.frame_params()

@@ -4,7 +4,7 @@ vertical structure (see vertical), each chosen on its own (MassDisk), or
 the density that a disk component traces (TracedDisk).
 """
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Mapping
 from typing import Annotated, Any
 
 import numpy as np
@@ -14,7 +14,8 @@ from annotated_types import Gt
 
 from gbkfit.config import check_name, check_options
 from gbkfit.params import ParamDesc, ParamValues
-from .base import DiskDensity, MassComponent, MassContext, forces_in_plane
+from .base import (
+    DiskDensity, FollowedDensity, MassComponent, MassContext, forces_in_plane)
 from .sky import (
     LinearBetweenKnots, SkyLayer, SkyPlacement, band_layer, elliptical_layer,
     fixed_geometry, height_profile, plane_stretch, ring_geometry)
@@ -187,9 +188,9 @@ class MassDisk(MassComponent):
         return self._surface.surface_density(R, params, context) \
             * self._vertical.height_pdf(R, z, params, context)
 
-    def gives_density(self, thick: Collection[str]) -> bool:
+    def gives_density(self, followed: Mapping[str, FollowedDensity]) -> bool:
         # (a thin disk has a surface density only)
-        return not self._vertical.thin_given(thick)
+        return not self._vertical.thin_given(followed)
 
     def gives_surface_density(self) -> bool:
         return True
@@ -224,7 +225,9 @@ class MassDisk(MassComponent):
                 weights * R * sigma, axis=1)
         return masses
 
-    def gives_cell_masses(self, thick: Collection[str]) -> bool:
+    def gives_cell_masses(
+            self, followed: Mapping[str, FollowedDensity]
+    ) -> bool:
         return True
 
     def enclosed_mass(

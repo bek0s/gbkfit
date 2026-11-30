@@ -401,13 +401,14 @@ class Point(Component, abc.ABC):
 
     def __init__(
             self,
+            *,
             light: Light,
             kinematics: PointKinematics | None,
             depth: bool,
             name: str | None
     ):
         # (the options are checked by the constructor of the subclass)
-        super().__init__(name, light, None)
+        super().__init__(name=name, light=light)
         self._kinematics = kinematics
         self._depth = depth
         self._pdescs = _light_pdescs(
@@ -486,7 +487,8 @@ class LinePoint(LineRole, Point):
     ):
         check_options(LinePoint.__init__, locals())
         super().__init__(
-            self.make_light(lines, unit), kinematics, depth, name)
+            light=self.make_light(lines, unit), kinematics=kinematics,
+            depth=depth, name=name)
 
 
 class ContinuumPoint(ContinuumRole, Point):
@@ -515,4 +517,5 @@ class ContinuumPoint(ContinuumRole, Point):
     ):
         check_options(ContinuumPoint.__init__, locals())
         super().__init__(
-            self.make_light(bands, unit), kinematics, depth, name)
+            light=self.make_light(bands, unit), kinematics=kinematics,
+            depth=depth, name=name)

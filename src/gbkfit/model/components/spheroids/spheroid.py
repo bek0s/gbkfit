@@ -27,7 +27,7 @@ from gbkfit.params import (
     ParamVectorDesc, pdescs_with_units)
 from ...mass._numerics import (
     sersic_b, sersic_density_table, sersic_tables)
-from ...mass import SpheroidDensity, projected_ratio
+from ...mass import FollowedDensity, SpheroidDensity, projected_ratio
 from ...mass._nodewise import NodewiseSigma
 from ...mass.profiles import (
     ProfileGauss, ProfileNodewise, ProfileSersic, SpheroidProfile)
@@ -819,7 +819,7 @@ class Spheroid(Component, abc.ABC):
     rmax : float
         How far it is drawn on a grid with a depth axis: the radius
         (arcsec) of the sphere around its centre that holds its light
-        there, which sets the depth axis (see Component.bounding_radius).
+        there, which sets the depth axis (see Bounded).
     shape : SpheroidShape, optional
         Its shape (see mass.shapes): a sphere (the default), or flattened
         of the axis ratio q (a parameter), with the face-on projection of
@@ -879,6 +879,7 @@ class Spheroid(Component, abc.ABC):
 
     def __init__(
             self,
+            *,
             profile: LightProfile,
             rmax: RMax,
             light: Light | None,
@@ -914,7 +915,7 @@ class Spheroid(Component, abc.ABC):
             raise ValueError(
                 f"the nodes of a spheroid go to its rmax ({rmax}) at least, "
                 f"where its light is; they go to {radii[-1]:g}")
-        super().__init__(name, light, opacity)
+        super().__init__(name=name, light=light, opacity=opacity)
         if shape is None and profile.takes_shape():
             shape = ShapeSphere()
         profile = profile.on_nodes(radii, interp)
@@ -1079,14 +1080,23 @@ class Spheroid(Component, abc.ABC):
         return owners
 
     def bounding_radius(self) -> float:
+        """Return its rmax: the radius of its sphere (see Bounded)."""
         return self._rmax
 
     def extent_cut(self, params: ParamValues) -> tuple[str, float]:
+        """
+        Return its rmax, which sets its sphere, and the share of its light
+        that it cuts at the values of its parameters (see Bounded).
+        """
         return 'rmax', self._profile.cut(
             params, self.axis_ratio(params), self._rmax)
 
-    def density_kind(self) -> 'type[SpheroidDensity]':
-        return SpheroidDensity
+    def followed_density(self) -> FollowedDensity:
+        """
+        Return what the mass can follow of its density (see Followable): a
+        spheroid, which has a height.
+        """
+        return FollowedDensity(SpheroidDensity, thick=True)
 
     def plan_stage(
             self,
@@ -1180,21 +1190,24 @@ class TraitSpheroid(Spheroid, abc.ABC):
 
     def __init__(
             self,
+            *,
             profile: LightProfile,
             rmax: RMax,
-            light: Light | None,
+            light: Light | None = None,
             shape: SpheroidShape | None,
-            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None,
-            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None,
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
             vhtraits:
-            traits.VHTrait | Sequence[traits.VHTrait | None] | None,
+            traits.VHTrait | Sequence[traits.VHTrait | None] | None = None,
             rnodes: Nodes | RNodes | None,
-            rstep: RStep | None,
+            rstep: RStep | None = None,
             interp: Interp,
-            opacity: Opacity | None,
+            opacity: Opacity | None = None,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass)
+        # (the options are checked by the constructor of the subclass, which
+        # passes those of its type by name: the others are those of other
+        # spheroids, e.g. the kinematics of one that emits)
         kinematics = kinematic_traits(vptraits, dptraits, vhtraits, None)
         # (the nodes in the form they were given in, for its configuration)
         nodes = None if rnodes is None else as_nodes(rnodes)
@@ -1207,8 +1220,9 @@ class TraitSpheroid(Spheroid, abc.ABC):
                 "rstep is the step of the traits of a spheroid: give it "
                 "vptraits and dptraits")
         super().__init__(
-            profile, rmax, light, shape, motion, name, opacity, nodes,
-            interp)
+            profile=profile, rmax=rmax, light=light, shape=shape,
+            motion=motion, name=name, opacity=opacity, rnodes=nodes,
+            interp=interp)
         self._kinematics = kinematics
         self._traits_motion = motion
         self._rstep = rstep
@@ -1314,6 +1328,7 @@ class JeansSpheroid(Spheroid, abc.ABC):
 
     def __init__(
             self,
+            *,
             profile: LightProfile,
             rmax: RMax,
             light: Light,
@@ -1334,7 +1349,8 @@ class JeansSpheroid(Spheroid, abc.ABC):
         else:
             motion = CylindricalJeans(float(rmax))
         super().__init__(
-            profile, rmax, light, shape, motion, name,
+            profile=profile, rmax=rmax, light=light, shape=shape,
+            motion=motion, name=name,
             rnodes=None if rnodes is None else as_nodes(rnodes),
             interp=interp)
         self._alignment = alignment
@@ -1401,6 +1417,7 @@ class OrbitSpheroid(Spheroid, abc.ABC):
 
     def __init__(
             self,
+            *,
             profile: LightProfile,
             rmax: RMax,
             light: Light,
@@ -1415,7 +1432,8 @@ class OrbitSpheroid(Spheroid, abc.ABC):
         # (the options are checked by the constructor of the subclass)
         motion = SchwarzschildMotion(norbits, float(turns), seed, float(rmax))
         super().__init__(
-            profile, rmax, light, shape, motion, name,
+            profile=profile, rmax=rmax, light=light, shape=shape,
+            motion=motion, name=name,
             rnodes=None if rnodes is None else as_nodes(rnodes),
             interp=interp)
         self._orbits = motion
@@ -1467,9 +1485,10 @@ class LineSpheroid(SelfAbsorbingRole, TraitSpheroid):
         self.check_absorption(
             self_absorption is not None, vptraits is not None)
         super().__init__(
-            profile, rmax, self.make_light(lines, unit), shape, vptraits,
-            dptraits, vhtraits, rnodes, rstep, interp, self_absorption,
-            name)
+            profile=profile, rmax=rmax, light=self.make_light(lines, unit),
+            shape=shape, vptraits=vptraits, dptraits=dptraits,
+            vhtraits=vhtraits, rnodes=rnodes, rstep=rstep, interp=interp,
+            opacity=self_absorption, name=name)
 
 
 class ContinuumSpheroid(ContinuumRole, TraitSpheroid):
@@ -1506,8 +1525,10 @@ class ContinuumSpheroid(ContinuumRole, TraitSpheroid):
     ):
         check_options(ContinuumSpheroid.__init__, locals())
         super().__init__(
-            profile, rmax, self.make_light(bands, unit), shape, vptraits,
-            dptraits, vhtraits, rnodes, rstep, interp, None, name)
+            profile=profile, rmax=rmax, light=self.make_light(bands, unit),
+            shape=shape, vptraits=vptraits, dptraits=dptraits,
+            vhtraits=vhtraits, rnodes=rnodes, rstep=rstep, interp=interp,
+            name=name)
 
 
 class DustSpheroid(DustRole, TraitSpheroid):
@@ -1538,8 +1559,8 @@ class DustSpheroid(DustRole, TraitSpheroid):
     ):
         check_options(DustSpheroid.__init__, locals())
         super().__init__(
-            profile, rmax, None, shape, None, None, None, rnodes, None,
-            interp, self.make_opacity(law), name)
+            profile=profile, rmax=rmax, shape=shape, rnodes=rnodes,
+            interp=interp, opacity=self.make_opacity(law), name=name)
 
 
 class LineJeansSpheroid(LineRole, JeansSpheroid):
@@ -1573,8 +1594,9 @@ class LineJeansSpheroid(LineRole, JeansSpheroid):
     ):
         check_options(LineJeansSpheroid.__init__, locals())
         super().__init__(
-            profile, rmax, self.make_light(lines, unit), shape, alignment,
-            anisotropy, rnodes, interp, name)
+            profile=profile, rmax=rmax, light=self.make_light(lines, unit),
+            shape=shape, alignment=alignment, anisotropy=anisotropy,
+            rnodes=rnodes, interp=interp, name=name)
 
 
 class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
@@ -1608,8 +1630,9 @@ class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
     ):
         check_options(ContinuumJeansSpheroid.__init__, locals())
         super().__init__(
-            profile, rmax, self.make_light(bands, unit), shape, alignment,
-            anisotropy, rnodes, interp, name)
+            profile=profile, rmax=rmax, light=self.make_light(bands, unit),
+            shape=shape, alignment=alignment, anisotropy=anisotropy,
+            rnodes=rnodes, interp=interp, name=name)
 
 
 class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):
@@ -1645,8 +1668,9 @@ class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):
     ):
         check_options(ContinuumOrbitSpheroid.__init__, locals())
         super().__init__(
-            profile, rmax, self.make_light(bands, unit), shape, norbits,
-            turns, seed, rnodes, interp, name)
+            profile=profile, rmax=rmax, light=self.make_light(bands, unit),
+            shape=shape, norbits=norbits, turns=turns, seed=seed,
+            rnodes=rnodes, interp=interp, name=name)
 
 
 class SpheroidPlan(NativePlan):

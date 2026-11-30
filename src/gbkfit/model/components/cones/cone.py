@@ -127,16 +127,17 @@ class Cone(Component, abc.ABC):
 
     def __init__(
             self,
+            *,
             rptraits: traits.RPTrait | Sequence[traits.RPTrait],
             rhtraits: traits.RHTrait | Sequence[traits.RHTrait],
-            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None,
-            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None,
+            vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
+            dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
             vhtraits:
-            traits.VHTrait | Sequence[traits.VHTrait | None] | None,
+            traits.VHTrait | Sequence[traits.VHTrait | None] | None = None,
             dhtraits:
-            traits.DHTrait | Sequence[traits.DHTrait | None] | None,
-            light: Light | None,
-            opacity: Opacity | None,
+            traits.DHTrait | Sequence[traits.DHTrait | None] | None = None,
+            light: Light | None = None,
+            opacity: Opacity | None = None,
             sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None,
             sides: Sides,
             rnodes: Nodes | RNodes | None,
@@ -144,16 +145,19 @@ class Cone(Component, abc.ABC):
             interp: Interp,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass)
-        super().__init__(name, light, opacity)
+        # (the options are checked by the constructor of the subclass, which
+        # passes those of its type by name: the others are those of other
+        # cones, e.g. the kinematics of one that emits)
+        super().__init__(name=name, light=light, opacity=opacity)
         rptraits, rhtraits, _ = density_traits(rptraits, rhtraits, True)
         self._kinematics = kinematics = kinematic_traits(
             vptraits, dptraits, vhtraits, dhtraits)
         # In the form it was given in, for its configuration (see dump)
         self._rnodes = rnodes = as_nodes(rnodes)
         self._cone = _build.make_cone(
-            _nodal.SmoothCone, rptraits, rhtraits, kinematics, light,
-            opacity, sptraits, sides, rnodes=rnodes, rstep=rstep,
+            _nodal.SmoothCone, rptraits=rptraits, rhtraits=rhtraits,
+            kinematics=kinematics, light=light, opacity=opacity,
+            sptraits=sptraits, sides=sides, rnodes=rnodes, rstep=rstep,
             interp=interp)
         self._light_pdescs = light_pdescs(self._cone.pdescs(), light)
 
@@ -261,9 +265,11 @@ class LineCone(SelfAbsorbingRole, Cone):
         self.check_absorption(
             self_absorption is not None, vptraits is not None)
         super().__init__(
-            rptraits, rhtraits, vptraits, dptraits, vhtraits, dhtraits,
-            self.make_light(lines, unit), self_absorption, sptraits, sides,
-            rnodes, rstep, interp, name)
+            rptraits=rptraits, rhtraits=rhtraits, vptraits=vptraits,
+            dptraits=dptraits, vhtraits=vhtraits, dhtraits=dhtraits,
+            light=self.make_light(lines, unit), opacity=self_absorption,
+            sptraits=sptraits, sides=sides, rnodes=rnodes, rstep=rstep,
+            interp=interp, name=name)
 
 
 class ContinuumCone(ContinuumRole, Cone):
@@ -304,9 +310,11 @@ class ContinuumCone(ContinuumRole, Cone):
     ):
         check_options(ContinuumCone.__init__, locals())
         super().__init__(
-            rptraits, rhtraits, vptraits, dptraits, vhtraits, dhtraits,
-            self.make_light(bands, unit), None, sptraits, sides, rnodes,
-            rstep, interp, name)
+            rptraits=rptraits, rhtraits=rhtraits, vptraits=vptraits,
+            dptraits=dptraits, vhtraits=vhtraits, dhtraits=dhtraits,
+            light=self.make_light(bands, unit), sptraits=sptraits,
+            sides=sides, rnodes=rnodes, rstep=rstep, interp=interp,
+            name=name)
 
 
 class DustCone(DustRole, Cone):
@@ -339,6 +347,6 @@ class DustCone(DustRole, Cone):
     ):
         check_options(DustCone.__init__, locals())
         super().__init__(
-            rptraits, rhtraits, None, None, None, None, None,
-            self.make_opacity(law), sptraits, sides, rnodes, rstep, interp,
-            name)
+            rptraits=rptraits, rhtraits=rhtraits,
+            opacity=self.make_opacity(law), sptraits=sptraits, sides=sides,
+            rnodes=rnodes, rstep=rstep, interp=interp, name=name)

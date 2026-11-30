@@ -5,7 +5,7 @@ which the galaxy checks when it is made (see check_needs), and which can
 be asked before (see galaxy_gives).
 """
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from .._capabilities import Capability, Need
 from ..gravity import Gravity
@@ -121,16 +121,11 @@ def check_given(
                 f"{need.what}, which it does not give: {reason}")
 
 
-def check_densities(
-        needs: Iterable[Need],
-        mass_model: MassModel,
-        thick: Collection[str]
-) -> None:
+def check_densities(needs: Iterable[Need], mass_model: MassModel) -> None:
     """
     Check that the mass components whose densities (or surface densities)
-    needs take give them (see MassComponent.gives_density and
-    gives_surface_density), in a galaxy whose thick components have the
-    given names.
+    needs take give them, in their galaxy (see MassModel.gives_density and
+    MassComponent.gives_surface_density).
 
     Raises
     ------
@@ -142,9 +137,8 @@ def check_densities(
     for need in needs:
         kind = 'surface density' if need.surface else 'density'
         for name in need.densities:
-            component = mass_model.component(name)
-            gives = component.gives_surface_density() if need.surface \
-                else component.gives_density(thick)
+            gives = mass_model.component(name).gives_surface_density() \
+                if need.surface else mass_model.gives_density(name)
             if not gives:
                 raise ValueError(
                     f"{need.what} of the mass component {name!r}, which "

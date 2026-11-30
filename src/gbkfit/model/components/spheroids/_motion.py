@@ -86,7 +86,7 @@ class SpheroidMotion(abc.ABC):
         """
         Return its parameter of the weights of the orbits of the stars, if
         they move on orbits whose weights are solved (see
-        Component.orbit_weights); None by default.
+        linearity.orbit_weights); None by default.
         """
         return None
 

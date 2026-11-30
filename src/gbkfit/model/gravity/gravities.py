@@ -10,7 +10,7 @@ need it check when the galaxy is made.
 """
 
 import abc
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Sequence
 from typing import Annotated, Any, Literal, TypeAlias
 
 import astropy.constants
@@ -181,14 +181,12 @@ class Gravity(TypedSerializable, abc.ABC):
         """
         return False
 
-    def check_mass_model(
-            self, mass_model: MassModel, thick: Collection[str]
-    ) -> None:
+    def check_mass_model(self, mass_model: MassModel) -> None:
         """
         Raise ValueError, saying why, unless it takes the mass model of
-        its galaxy, whose thick components have the given names (e.g. the
-        names of mass components it refers to, or what it takes of them,
-        see MassComponent.gives_density); here, it does.
+        its galaxy (e.g. the names of mass components it refers to, or
+        what it takes of them, see MassModel.gives_density); here, it
+        does.
         """
 
     @abc.abstractmethod
@@ -404,14 +402,12 @@ class GravityMOND(Gravity):
         return _GradientField(
             newton, phantom_gradient(masses, newton.forces, boost), 1.0)
 
-    def check_mass_model(
-            self, mass_model: MassModel, thick: Collection[str]
-    ) -> None:
+    def check_mass_model(self, mass_model: MassModel) -> None:
         if self._form != 'qumond':
             return
         if cellless := [
                 component.name() for component in mass_model.components()
-                if not component.gives_cell_masses(thick)]:
+                if not mass_model.gives_cell_masses(component.name())]:
             raise ValueError(
                 f"the field of QUMOND (the form 'qumond' of MOND) is "
                 f"sourced by where the mass is; the mass components "
@@ -642,18 +638,16 @@ class GravityHuSawicki(Gravity):
             _NewtonField(mass_model, params, context),
             grid.gradient(w, w_out), _C2 * background / 2)
 
-    def check_mass_model(
-            self, mass_model: MassModel, thick: Collection[str]
-    ) -> None:
+    def check_mass_model(self, mass_model: MassModel) -> None:
         names = [component.name() for component in mass_model.components()]
         if unknown := [name for name in self._screened if name not in names]:
             raise ValueError(
                 f"the screened mass components {unknown} are not in the "
                 f"mass model; its components: {names}")
         if massless := [
-                component.name() for component in mass_model.components()
-                if component.name() not in self._screened
-                and not component.gives_cell_masses(thick)]:
+                name for name in names
+                if name not in self._screened
+                and not mass_model.gives_cell_masses(name)]:
             raise ValueError(
                 f"the field of f(R) gravity is sourced by the mass of the "
                 f"mass components that are not screened; the mass "
@@ -821,12 +815,10 @@ class GravityPalatini(Gravity):
         return _PalatiniField(
             _NewtonField(mass_model, params, context), density, alpha)
 
-    def check_mass_model(
-            self, mass_model: MassModel, thick: Collection[str]
-    ) -> None:
+    def check_mass_model(self, mass_model: MassModel) -> None:
         if densityless := [
                 component.name() for component in mass_model.components()
-                if not component.gives_density(thick)]:
+                if not mass_model.gives_density(component.name())]:
             raise ValueError(
                 f"Palatini f(R) gravity takes the density of every mass "
                 f"component; the mass components {densityless} do not give "

@@ -276,7 +276,10 @@ class NativeComponentPlan(ComponentPlan):
             out_extra: dict[str, Any] | None,
             state: ComponentState | None
     ) -> None:
-        # The density of the component is its optical depth
+        """
+        Add its optical depth times scale to a cube of opacity (see
+        Absorbing): the density of the component is its optical depth.
+        """
         self._plan.evaluate(
             params, grid, dict(rdata=odata), out_extra, 'odata',
             rdata_scale=scale, state=state)

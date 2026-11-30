@@ -123,6 +123,7 @@ def dump_disk_component(
 
 
 def make_disk(
+        *,
         rptraits: tuple[traits.RPTrait, ...],
         rhtraits: tuple[traits.RHTrait, ...],
         height: traits.RHTraitEquilibrium | None,
@@ -157,7 +158,8 @@ def make_disk(
     node_args = parse_component_rnode_args(
         rnodes=rnodes, rstep=rstep, interp=interp)
     traits_ = _disk_traits(
-        rptraits, rhtraits, kinematics, light, zptraits, sptraits, thick)
+        rptraits=rptraits, rhtraits=rhtraits, kinematics=kinematics,
+        light=light, zptraits=zptraits, sptraits=sptraits, thick=thick)
     (THICK_DISK_TRAITS if thick else THIN_DISK_TRAITS).check(traits_)
     _check_waves(traits_)
     # (not the coefficients of line opacity: a uniform one is common, e.g.
@@ -201,6 +203,7 @@ def _check_waves(traits_: dict[str, tuple[traits.Trait, ...]]) -> None:
 
 
 def _disk_traits(
+        *,
         rptraits: tuple[traits.RPTrait, ...],
         rhtraits: tuple[traits.RHTrait, ...],
         kinematics: KinematicTraits | None,
@@ -307,7 +310,7 @@ class DiskComponentPlan(NativeComponentPlan):
         cuts more than 1% of its profile at a ring, and for each vertical
         distortion trait whose zmax limits its displacement somewhere (at a
         ring, at azimuths around it): zmax then shapes the disk, rather
-        than holding it (see RHTrait and ZPTrait).
+        than holding it (see RHTrait and ZPTrait; and Truncated).
         """
         disk = self._disk
         for index, cut, radius in _height_cuts(disk, params):

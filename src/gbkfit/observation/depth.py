@@ -63,9 +63,8 @@ class Depth(Serializable):
           line across the field, for disks, which do not end at their
           last ring (see Disk), or twice the bounding radius of the
           largest of the components that have one (e.g. a spheroid, see
-          Component.bounding_radius), if longer; through radiative
-          transfer, where each galaxy has a depth axis of its own, that of
-          each galaxy;
+          Bounded), if longer; through radiative transfer, where each
+          galaxy has a depth axis of its own, that of each galaxy;
         - 'legacy': the longer (in arcsec) of those x and y axes, as the
           3d models of earlier versions took it.
 
@@ -142,8 +141,8 @@ class Depth(Serializable):
         """
         Return the axis on the given grid of the x and y axes, for
         galaxies of the given bounding radius (arcsec, of those of their
-        components that have one; see Component.bounding_radius): as many
-        voxels as cover the extent, centred on 0.
+        components that have one; see Bounded): as many voxels as cover
+        the extent, centred on 0.
 
         Parameters
         ----------

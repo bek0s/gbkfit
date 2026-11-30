@@ -43,7 +43,8 @@ from gbkfit.driver import Driver
 from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.grid import GridData, SpectraData, doppler, sky_to_pixel
 from gbkfit.model import (
-    Component, Extras, Galaxy, GalaxyFunctions, galaxy_parser)
+    Bounded, Component, Extras, Galaxy, GalaxyFunctions, galaxy_parser,
+    orbit_weights)
 from gbkfit.observation import ObservationGroup, observation_parser
 from gbkfit.params import ParamSpace
 
@@ -880,7 +881,9 @@ def _radius(galaxy: Galaxy) -> float:
     radii = [
         float(nodes[-1]) for name, nodes in galaxy.constants().items()
         if name == 'rnodes' or name.endswith('_rnodes')]
-    radii += [cmp.bounding_radius() for cmp in galaxy.components()]
+    radii += [
+        cmp.bounding_radius() for cmp in galaxy.components()
+        if isinstance(cmp, Bounded)]
     radius = max(radii, default=0.0)
     return radius if radius > 0 else _FIELD
 
@@ -999,7 +1002,7 @@ def _moving_stars(component: Component) -> bool:
     cube of their velocities (LOSVD) sees them: not on orbits whose weights
     are solved (see ObservationSky.orbit_stars).
     """
-    return component.moves() and component.orbit_weights() is None
+    return component.moves() and orbit_weights(component) is None
 
 
 def _names(galaxy: Galaxy, components: list[Component]) -> list[str] | None:

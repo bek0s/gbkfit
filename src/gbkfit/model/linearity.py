@@ -7,11 +7,16 @@ form of its flux scale (see observation.FluxScale).
 """
 
 import dataclasses
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .components import Component
 
 
 __all__ = [
     'Additive',
-    'Orbits'
+    'Orbits',
+    'orbit_weights'
 ]
 
 
@@ -34,3 +39,18 @@ class Orbits:
     data (Rix et al. 1997; see objective.OrbitBlock). Observations with
     data that measure them always solve them, by one solve.
     """
+
+
+def orbit_weights(component: 'Component') -> str | None:
+    """
+    Return the parameter of a component of the weights of the orbits of
+    its stars (its parameter of the form Orbits, see
+    Component.linear_params; e.g. that of a spheroid of Schwarzschild
+    kinematics), if they move on orbits whose weights are solved, or
+    None. Its part in the stage of its galaxy does not read them: only
+    the observations of the orbits weigh the orbits by them (see
+    OrbitMomentsPlan, and objective.OrbitBlock).
+    """
+    return next((
+        name for name, form in component.linear_params().items()
+        if isinstance(form, Orbits)), None)

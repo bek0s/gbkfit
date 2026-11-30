@@ -8,7 +8,7 @@ the galaxy (TracedSpheroid).
 """
 
 import abc
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -21,7 +21,8 @@ from .._capabilities import Capability, Need
 from gbkfit.config import TypedParser, check_name, check_options
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
-from .base import MassComponent, MassContext, SpheroidDensity
+from .base import (
+    FollowedDensity, MassComponent, MassContext, SpheroidDensity)
 from .halo_params import DARK_FRACTIONS, Overdensity
 from .halos import (
     HaloProfile, ScaledHaloProfile, SphericalHalo, halo_profile_parser)
@@ -138,10 +139,12 @@ class _ShapedMass(MassComponent, abc.ABC):
         return self._shape.density(
             R, z, self._profile_at(params, context), params, context)
 
-    def gives_density(self, thick: Collection[str]) -> bool:
+    def gives_density(self, followed: Mapping[str, FollowedDensity]) -> bool:
         return True
 
-    def gives_cell_masses(self, thick: Collection[str]) -> bool:
+    def gives_cell_masses(
+            self, followed: Mapping[str, FollowedDensity]
+    ) -> bool:
         return True
 
     def forces(
@@ -866,7 +869,7 @@ class TracedSpheroid(MassComponent):
             lambda shape, profile, values: shape.density(
                 R, z, profile, values, context), params, context)
 
-    def gives_density(self, thick: Collection[str]) -> bool:
+    def gives_density(self, followed: Mapping[str, FollowedDensity]) -> bool:
         return True
 
     def gives_surface_density(self) -> bool:

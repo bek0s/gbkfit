@@ -2,7 +2,7 @@
 Mass models: the components of the mass of a galaxy, which add up.
 """
 
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 
 import dataclasses
@@ -16,7 +16,7 @@ from gbkfit.cosmology import Cosmology
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.utils import iterutils
 from ..geometries import geometry_pdesc
-from .base import MassComponent, MassContext
+from .base import FollowedDensity, MassComponent, MassContext
 from .disks import MassDisk, TracedDisk
 from .points import MassPoint
 from .sky import MassPlace, MassPlane, SkyMass, SkyPlacement, SkyProjected
@@ -77,6 +77,10 @@ class MassModel(Serializable):
     ----------
     components : MassComponent or Sequence of MassComponent
         Its mass components.
+    followed : Mapping, optional
+        What its components can follow of the densities of the components
+        of its galaxy, by their names (see FollowedDensity): its galaxy
+        gives them; none by default.
 
     Raises
     ------
@@ -92,7 +96,11 @@ class MassModel(Serializable):
         return dict(components=mass_component_parser.dump(
             list(self._components)))
 
-    def __init__(self, components: MassComponent | Sequence[MassComponent]):
+    def __init__(
+            self,
+            components: MassComponent | Sequence[MassComponent],
+            followed: Mapping[str, FollowedDensity] | None = None
+    ):
         check_options(MassModel.__init__, locals())
         components = iterutils.tuplify(components)
         if not components:
@@ -103,6 +111,7 @@ class MassModel(Serializable):
                 f"the components of a mass model must have different "
                 f"names; repeated: {repeated}")
         self._components = components
+        self._followed = dict(followed or {})
         self._check_responses()
         place = (('xpos', 'ypos') if self.takes_mass_centre() else ()) \
             + (('posa', 'incl') if self.takes_mass_plane() else ())
@@ -182,6 +191,27 @@ class MassModel(Serializable):
             If it has none of that name.
         """
         return self._components[self._index(name)]
+
+    def followed(self) -> Mapping[str, FollowedDensity]:
+        """
+        Return what its components can follow of the densities of the
+        components of its galaxy, by their names (see FollowedDensity).
+        """
+        return self._followed
+
+    def gives_density(self, name: str) -> bool:
+        """
+        Check whether its mass component of a name gives its density, in
+        its galaxy (see MassComponent.gives_density).
+        """
+        return self.component(name).gives_density(self._followed)
+
+    def gives_cell_masses(self, name: str) -> bool:
+        """
+        Check whether its mass component of a name gives its mass in cells,
+        in its galaxy (see MassComponent.gives_cell_masses).
+        """
+        return self.component(name).gives_cell_masses(self._followed)
 
     def check_fluid(self, names: Sequence[str], what: str) -> None:
         """

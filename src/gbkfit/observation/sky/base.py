@@ -215,11 +215,11 @@ class ObservationSky(Observation, abc.ABC):
         The noise of its mock data (see Observation).
     oversampling : Sequence of int, optional
         How many times the model is oversampled along each axis of the
-        data (an accuracy setting); 1 along each by default. The smooth components
-        are sampled at the centre of each (sub)pixel, which differs from
-        the mean of the pixel where the light or the velocity changes
-        within it: at the centre of a disk a few pixels across, at edges
-        inside the data, and in cubes, whose lines then miss the
+        data (an accuracy setting); 1 along each by default. The smooth
+        components are sampled at the centre of each (sub)pixel, which
+        differs from the mean of the pixel where the light or the velocity
+        changes within it: at the centre of a disk a few pixels across, at
+        edges inside the data, and in cubes, whose lines then miss the
         broadening by the velocity gradient within the pixel. On a mock
         disk of scale length 2.5 pixels at peak S/N 20, 1 biased the
         dispersion by +2 error bars and 2 by +0.5; on data of many pixels
@@ -281,7 +281,7 @@ class ObservationSky(Observation, abc.ABC):
     spectral_view: ClassVar[bool]
 
     # What it sees of the stars on orbits whose weights are solved (see
-    # Component.orbit_weights and _check_scenes): their light ('light', of
+    # linearity.orbit_weights and _check_scenes): their light ('light', of
     # an image), their moments ('moments', see ObservationRegionMoments),
     # or nothing
     orbit_stars: ClassVar[Literal['light', 'moments'] | None]

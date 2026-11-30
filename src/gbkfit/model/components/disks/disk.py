@@ -14,7 +14,7 @@ from gbkfit.config import check_name, check_options, report_unknown
 from gbkfit.driver import Driver
 from gbkfit.params import ParamDesc
 from gbkfit.utils import iterutils
-from ...mass import DiskDensity
+from ...mass import DiskDensity, FollowedDensity
 from .. import traits
 from .._needs import Need
 from .._common import Interp, RNodes, RStep
@@ -163,31 +163,34 @@ class Disk(Component, abc.ABC):
 
     def __init__(
             self,
+            *,
             rptraits: traits.RPTrait | Sequence[traits.RPTrait],
             rhtraits: traits.RHTrait | Sequence[traits.RHTrait] | None,
             vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None,
             dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None,
             vhtraits:
-            traits.VHTrait | Sequence[traits.VHTrait | None] | None,
+            traits.VHTrait | Sequence[traits.VHTrait | None] | None = None,
             dhtraits:
-            traits.DHTrait | Sequence[traits.DHTrait | None] | None,
-            equilibrium: traits.DispersionEquilibrium | None,
-            pressure_support: traits.PressureSupport | None,
+            traits.DHTrait | Sequence[traits.DHTrait | None] | None = None,
+            equilibrium: traits.DispersionEquilibrium | None = None,
+            pressure_support: traits.PressureSupport | None = None,
             fluid: str | Sequence[str] | None,
-            light: Light | None,
-            opacity: Opacity | None,
-            zptraits: traits.ZPTrait | Sequence[traits.ZPTrait] | None,
+            light: Light | None = None,
+            opacity: Opacity | None = None,
+            zptraits: traits.ZPTrait | Sequence[traits.ZPTrait] | None = None,
             sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None,
             loose: bool,
             tilted: bool,
             rnodes: Nodes | RNodes | None,
             rstep: RStep | None,
             interp: Interp,
-            clouds: Clouds | None,
+            clouds: Clouds | None = None,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass)
-        super().__init__(name, light, opacity)
+        # (the options are checked by the constructor of the subclass, which
+        # passes those of its type by name: the others are those of other
+        # disks, e.g. the clouds of a thick one)
+        super().__init__(name=name, light=light, opacity=opacity)
         thick = self.has_height()
         rptraits, rhtraits, height = density_traits(
             rptraits, rhtraits, thick)
@@ -199,10 +202,11 @@ class Disk(Component, abc.ABC):
         # In the form it was given in, for its configuration (see dump)
         self._rnodes = rnodes = as_nodes(rnodes)
         self._disk = _build.make_disk(
-            rptraits, rhtraits, height, kinematics, pressure_support, fluid,
-            light, opacity, zptraits, sptraits, thick=thick, loose=loose,
-            tilted=tilted, rnodes=rnodes, rstep=rstep, interp=interp,
-            clouds=clouds)
+            rptraits=rptraits, rhtraits=rhtraits, height=height,
+            kinematics=kinematics, pressure_support=pressure_support,
+            fluid=fluid, light=light, opacity=opacity, zptraits=zptraits,
+            sptraits=sptraits, thick=thick, loose=loose, tilted=tilted,
+            rnodes=rnodes, rstep=rstep, interp=interp, clouds=clouds)
         self._light_pdescs = light_pdescs(self._disk.pdescs(), light)
 
     def kinematics(self) -> KinematicTraits | None:
@@ -329,11 +333,12 @@ class Disk(Component, abc.ABC):
         return _profiles.DiskProfiles(
             self._disk, self._disk.plan(driver, 0, np.float64))
 
-    def density_kind(self) -> 'type[DiskDensity]':
-        return DiskDensity
-
-    def density_has_height(self) -> bool:
-        return self.has_height()
+    def followed_density(self) -> FollowedDensity:
+        """
+        Return what the mass can follow of its density (see Followable): a
+        disk, thick if its density has a height.
+        """
+        return FollowedDensity(DiskDensity, thick=self.has_height())
 
     def balance_gravity(self) -> str | None:
         """
@@ -602,10 +607,11 @@ class LineThinDisk(LineRole, ThinDisk):
     ):
         check_options(LineThinDisk.__init__, locals())
         super().__init__(
-            rptraits, rhtraits, vptraits, dptraits, None, None, None,
-            pressure_support, fluid, self.make_light(lines, unit), None,
-            None, sptraits, loose, tilted, rnodes, rstep, interp, None,
-            name)
+            rptraits=rptraits, rhtraits=rhtraits, vptraits=vptraits,
+            dptraits=dptraits, pressure_support=pressure_support,
+            fluid=fluid, light=self.make_light(lines, unit),
+            sptraits=sptraits, loose=loose, tilted=tilted, rnodes=rnodes,
+            rstep=rstep, interp=interp, name=name)
 
 
 class ContinuumThinDisk(ContinuumRole, ThinDisk):
@@ -645,10 +651,11 @@ class ContinuumThinDisk(ContinuumRole, ThinDisk):
     ):
         check_options(ContinuumThinDisk.__init__, locals())
         super().__init__(
-            rptraits, rhtraits, vptraits, dptraits, None, None, None,
-            pressure_support, fluid, self.make_light(bands, unit), None,
-            None, sptraits, loose, tilted, rnodes, rstep, interp, None,
-            name)
+            rptraits=rptraits, rhtraits=rhtraits, vptraits=vptraits,
+            dptraits=dptraits, pressure_support=pressure_support,
+            fluid=fluid, light=self.make_light(bands, unit),
+            sptraits=sptraits, loose=loose, tilted=tilted, rnodes=rnodes,
+            rstep=rstep, interp=interp, name=name)
 
 
 class LineThickDisk(SelfAbsorbingRole, ThickDisk):
@@ -699,10 +706,13 @@ class LineThickDisk(SelfAbsorbingRole, ThickDisk):
         self.check_absorption(
             self_absorption is not None, vptraits is not None)
         super().__init__(
-            rptraits, rhtraits, vptraits, dptraits, vhtraits, dhtraits,
-            equilibrium, pressure_support, fluid,
-            self.make_light(lines, unit), self_absorption, zptraits,
-            sptraits, loose, tilted, rnodes, rstep, interp, clouds, name)
+            rptraits=rptraits, rhtraits=rhtraits, vptraits=vptraits,
+            dptraits=dptraits, vhtraits=vhtraits, dhtraits=dhtraits,
+            equilibrium=equilibrium, pressure_support=pressure_support,
+            fluid=fluid, light=self.make_light(lines, unit),
+            opacity=self_absorption, zptraits=zptraits, sptraits=sptraits,
+            loose=loose, tilted=tilted, rnodes=rnodes, rstep=rstep,
+            interp=interp, clouds=clouds, name=name)
 
 
 class ContinuumThickDisk(ContinuumRole, ThickDisk):
@@ -749,10 +759,13 @@ class ContinuumThickDisk(ContinuumRole, ThickDisk):
     ):
         check_options(ContinuumThickDisk.__init__, locals())
         super().__init__(
-            rptraits, rhtraits, vptraits, dptraits, vhtraits, dhtraits,
-            equilibrium, pressure_support, fluid,
-            self.make_light(bands, unit), None, zptraits, sptraits, loose,
-            tilted, rnodes, rstep, interp, clouds, name)
+            rptraits=rptraits, rhtraits=rhtraits, vptraits=vptraits,
+            dptraits=dptraits, vhtraits=vhtraits, dhtraits=dhtraits,
+            equilibrium=equilibrium, pressure_support=pressure_support,
+            fluid=fluid, light=self.make_light(bands, unit),
+            zptraits=zptraits, sptraits=sptraits, loose=loose,
+            tilted=tilted, rnodes=rnodes, rstep=rstep, interp=interp,
+            clouds=clouds, name=name)
 
 
 class DustThickDisk(DustRole, ThickDisk):
@@ -801,9 +814,11 @@ class DustThickDisk(DustRole, ThickDisk):
     ):
         check_options(DustThickDisk.__init__, locals())
         super().__init__(
-            rptraits, rhtraits, vptraits, dptraits, None, None, None, None,
-            fluid, None, self.make_opacity(law), zptraits, sptraits, loose,
-            tilted, rnodes, rstep, interp, clouds, name)
+            rptraits=rptraits, rhtraits=rhtraits, vptraits=vptraits,
+            dptraits=dptraits, fluid=fluid, opacity=self.make_opacity(law),
+            zptraits=zptraits, sptraits=sptraits, loose=loose,
+            tilted=tilted, rnodes=rnodes, rstep=rstep, interp=interp,
+            clouds=clouds, name=name)
         if self.kinematics() is not None \
                 and self.height_equilibrium() is None:
             raise ValueError(

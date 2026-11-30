@@ -1,7 +1,7 @@
 """
 The recordings of orbits of an objective (OrbitRecording): the orbits of
 the stars of a spheroid whose weights are solved (see
-Component.orbit_weights), recorded in the bins of the observations with
+linearity.orbit_weights), recorded in the bins of the observations with
 data that see them, in the series of their data, where the models of the
 bins are linear in the weights (see OrbitSeries).
 """
@@ -15,7 +15,7 @@ import numpy as np
 
 from gbkfit.dataset import Dataset
 from gbkfit.driver import Driver
-from gbkfit.model import GalaxyState
+from gbkfit.model import GalaxyState, orbit_weights
 from gbkfit.model.components.spheroids import (
     OrbitIntegrator, OrbitLibraryState, SkyGrid, Spheroid)
 from gbkfit.moments import gauss_hermite_norm, moment_item
@@ -92,7 +92,7 @@ class OrbitSeries:
 class OrbitRecording:
     """
     The orbits of the stars of a spheroid whose weights are solved (see
-    Component.orbit_weights), recorded in the bins of the observations
+    linearity.orbit_weights), recorded in the bins of the observations
     with data that see them (see OrbitBlock), whose models are linear in
     the weights there (see OrbitSeries).
 
@@ -172,7 +172,7 @@ class OrbitRecording:
             param: names[param]
             for param in (*frame, *spheroid.light_params())
             if param is not None}
-        self._weights = names[spheroid.orbit_weights()]
+        self._weights = names[orbit_weights(spheroid)]
         self._observations = tuple(observations)
         self._galaxy_driver = galaxy_driver
         self._observation_drivers = tuple(observation_drivers)

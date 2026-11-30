@@ -5,7 +5,7 @@ spherical components (MassSpherical).
 
 import abc
 import dataclasses
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 __all__ = [
     'ComponentDensity',
     'DiskDensity',
+    'FollowedDensity',
     'MassComponent',
     'MassContext',
     'MassSpherical',
@@ -217,6 +218,19 @@ class SpheroidDensity:
 
     def mass_per_unit(self) -> float | None:
         return self._mass_per_unit
+
+
+@dataclasses.dataclass(frozen=True)
+class FollowedDensity:
+    """
+    What the mass of a galaxy can follow of the density of one of its
+    components, known when the galaxy is made (see
+    components.Followable): its kind (e.g. DiskDensity, see
+    MassComponent.followed_kind), and whether it has a height (thick: of a
+    thick disk, see DiskDensity.thick; or of a spheroid).
+    """
+    kind: type[ComponentDensity]
+    thick: bool
 
 
 @dataclasses.dataclass(frozen=True)
@@ -453,11 +467,11 @@ class MassComponent(TypedSerializable, abc.ABC):
         raise NotImplementedError(
             f"the mass component '{self.type()}' does not give its density")
 
-    def gives_density(self, thick: Collection[str]) -> bool:
+    def gives_density(self, followed: Mapping[str, FollowedDensity]) -> bool:
         """
-        Check whether it gives its density, in a galaxy whose thick
-        components (those whose densities have pdfs of the height, see
-        DiskDensity.thick) have the given names; here, it does not.
+        Check whether it gives its density, in a galaxy whose components
+        that the mass follows have the given densities, by name (see
+        FollowedDensity); here, it does not.
         """
         return False
 
@@ -499,13 +513,15 @@ class MassComponent(TypedSerializable, abc.ABC):
             np.diff(r_edges ** 3), np.diff(np.sin(b_edges)))
         return density.mean(axis=(2, 3)) * volumes
 
-    def gives_cell_masses(self, thick: Collection[str]) -> bool:
+    def gives_cell_masses(
+            self, followed: Mapping[str, FollowedDensity]
+    ) -> bool:
         """
         Check whether it gives its mass in cells (see cell_masses), in a
-        galaxy whose thick components have the given names (see
-        gives_density); by default, if it gives its density.
+        galaxy whose components that the mass follows have the given
+        densities (see gives_density); by default, if it gives its density.
         """
-        return self.gives_density(thick)
+        return self.gives_density(followed)
 
     def surface_density(
             self,
@@ -646,7 +662,7 @@ class MassSpherical(MassComponent, abc.ABC):
     def spherical(self) -> bool:
         return True
 
-    def gives_density(self, thick: Collection[str]) -> bool:
+    def gives_density(self, followed: Mapping[str, FollowedDensity]) -> bool:
         return True
 
     @abc.abstractmethod

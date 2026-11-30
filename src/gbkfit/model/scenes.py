@@ -31,9 +31,10 @@ from ._transfer import (
 from ._galaxy_stage import GalaxyState
 from .components._units import DataUnit
 from .components.base import (
-    ComponentState, DepthAxis, FrameParams, SceneTarget)
+    Bounded, ComponentState, DepthAxis, FrameParams, SceneTarget)
 from .components.tracers import LosvdTracer, View
 from .extras import Extras
+from .linearity import orbit_weights
 
 if TYPE_CHECKING:
     from gbkfit.instrument import PSF
@@ -307,7 +308,7 @@ class Scene:
     def orbit_emitters(self) -> tuple[tuple[int, int], ...]:
         """
         Return the components whose light is drawn and whose stars move on
-        orbits whose weights are solved (see Component.orbit_weights), in
+        orbits whose weights are solved (see linearity.orbit_weights), in
         a view of the velocities of stars (the tracer losvd; an image sees
         their light, as that of any component), each as the index of its
         galaxy (in the scene) and its own index.
@@ -319,7 +320,7 @@ class Scene:
             for g, (galaxy, emitters) in enumerate(
                 zip(self._galaxies, self._emitters))
             for i in emitters
-            if galaxy.components()[i].orbit_weights() is not None)
+            if orbit_weights(galaxy.components()[i]) is not None)
 
     def has_dust(self) -> bool:
         """Check whether a component of its galaxies has dust."""
@@ -739,13 +740,13 @@ def _bounding_radius(galaxy: 'Galaxy', emitters: Sequence[int]) -> float:
     Return the radius (arcsec) of the sphere around the centre of a galaxy
     that holds all the density of the components that an observation
     evaluates (of the given emitters, and the components with dust) that
-    have one, at any inclination (see Component.bounding_radius); 0
-    without.
+    have one, at any inclination (see Bounded); 0 without.
     """
     radii = [
         cmp.bounding_radius()
         for i, cmp in enumerate(galaxy.components())
-        if i in emitters or i in galaxy.absorbers()]
+        if (i in emitters or i in galaxy.absorbers())
+        and isinstance(cmp, Bounded)]
     return max(radii, default=0.0)
 
 

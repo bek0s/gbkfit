@@ -640,7 +640,9 @@ struct GModel
                         Traits* self, Ints uids, Values cvalues, Ints ccounts,
                         Values pvalues, Ints pcounts) {
                     new (self) Traits{
-                            uids, cvalues, ccounts, pvalues, pcounts};
+                            .uids = uids, .cvalues = cvalues,
+                            .ccounts = ccounts, .pvalues = pvalues,
+                            .pcounts = pcounts};
                 },
                 nb::arg("uids").noconvert(),
                 nb::arg("cvalues").noconvert(),
@@ -667,13 +669,30 @@ struct GModel
                         return traits ? std::optional(*traits) : std::nullopt;
                     };
                     new (self) Disk{
-                            loose, tilted, rnodes, vsys, xpos, ypos, posa,
-                            incl, optional(rpt), optional(rht),
-                            optional(vpt), optional(vht), optional(dpt),
-                            optional(dht), optional(zpt), optional(spt),
-                            optional(opt), vpt_directions, dpt_directions,
-                            opt_rows, posa_incl_sincos, deq, deq_vertical,
-                            vpress};
+                            .loose = loose,
+                            .tilted = tilted,
+                            .rnodes = rnodes,
+                            .vsys = vsys,
+                            .xpos = xpos,
+                            .ypos = ypos,
+                            .posa = posa,
+                            .incl = incl,
+                            .rpt = optional(rpt),
+                            .rht = optional(rht),
+                            .vpt = optional(vpt),
+                            .vht = optional(vht),
+                            .dpt = optional(dpt),
+                            .dht = optional(dht),
+                            .zpt = optional(zpt),
+                            .spt = optional(spt),
+                            .opt = optional(opt),
+                            .vpt_directions = vpt_directions,
+                            .dpt_directions = dpt_directions,
+                            .opt_rows = opt_rows,
+                            .posa_incl_sincos = posa_incl_sincos,
+                            .deq = deq,
+                            .deq_vertical = deq_vertical,
+                            .vpress = vpress};
                 },
                 nb::arg("loose"), nb::arg("tilted"),
                 nb::arg("rnodes").noconvert(),
@@ -716,11 +735,25 @@ struct GModel
                         return traits ? std::optional(*traits) : std::nullopt;
                     };
                     new (self) Cone{
-                            positive, negative, rnodes, vsys, xpos, ypos,
-                            posa, incl, wall, optional(rpt), optional(rht),
-                            optional(vpt), optional(vht), optional(dpt),
-                            optional(dht), optional(spt), optional(opt),
-                            vpt_directions, opt_rows};
+                            .positive = positive,
+                            .negative = negative,
+                            .rnodes = rnodes,
+                            .vsys = vsys,
+                            .xpos = xpos,
+                            .ypos = ypos,
+                            .posa = posa,
+                            .incl = incl,
+                            .wall = wall,
+                            .rpt = optional(rpt),
+                            .rht = optional(rht),
+                            .vpt = optional(vpt),
+                            .vht = optional(vht),
+                            .dpt = optional(dpt),
+                            .dht = optional(dht),
+                            .spt = optional(spt),
+                            .opt = optional(opt),
+                            .vpt_directions = vpt_directions,
+                            .opt_rows = opt_rows};
                 },
                 nb::arg("positive"), nb::arg("negative"),
                 nb::arg("rnodes").noconvert(),
@@ -761,13 +794,30 @@ struct GModel
                         return traits ? std::optional(*traits) : std::nullopt;
                     };
                     new (self) Spheroid{
-                            xpos, ypos, posa, incl, vsys, rmax, terms,
-                            function, table, table_range, pieces, jeans,
-                            jeans_range, jeans_shape, jeans_spherical, rnodes,
-                            optional(vpt),
-                            optional(vht), optional(dpt), optional(dht),
-                            optional(opt), vpt_directions, dpt_directions,
-                            opt_rows};
+                            .xpos = xpos,
+                            .ypos = ypos,
+                            .posa = posa,
+                            .incl = incl,
+                            .vsys = vsys,
+                            .rmax = rmax,
+                            .terms = terms,
+                            .function = function,
+                            .table = table,
+                            .table_range = table_range,
+                            .pieces = pieces,
+                            .jeans = jeans,
+                            .jeans_range = jeans_range,
+                            .jeans_shape = jeans_shape,
+                            .jeans_spherical = jeans_spherical,
+                            .rnodes = rnodes,
+                            .vpt = optional(vpt),
+                            .vht = optional(vht),
+                            .dpt = optional(dpt),
+                            .dht = optional(dht),
+                            .opt = optional(opt),
+                            .vpt_directions = vpt_directions,
+                            .dpt_directions = dpt_directions,
+                            .opt_rows = opt_rows};
                 },
                 nb::arg("xpos").noconvert(),
                 nb::arg("ypos").noconvert(),
@@ -801,8 +851,11 @@ struct GModel
                         typename Emitter::Rows lines,
                         typename Emitter::Rows opacity_ratios) {
                     new (self) Emitter{
-                            layer, line_opacity, fields, lines,
-                            opacity_ratios};
+                            .layer = layer,
+                            .line_opacity = line_opacity,
+                            .fields = fields,
+                            .lines = lines,
+                            .opacity_ratios = opacity_ratios};
                 },
                 nb::arg("layer"), nb::arg("line_opacity"),
                 nb::arg("fields").noconvert(),

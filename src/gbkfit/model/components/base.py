@@ -26,7 +26,8 @@ if TYPE_CHECKING:
 
     from ..extras import Extras
     from ..gravity import GravityField
-    from ..mass import ComponentDensity, MassContext, MassModel
+    from ..mass import (
+        ComponentDensity, FollowedDensity, MassContext, MassModel)
     from ..mass.sky import RingPlacement, SpheroidAxis
     from ._needs import Need
     from ._profiles import ComponentProfiles
@@ -34,8 +35,10 @@ if TYPE_CHECKING:
 
 
 __all__ = [
+    'Absorbing',
     'Balanced',
     'BalancedLayer',
+    'Bounded',
     'Component',
     'ComponentLinks',
     'ComponentPart',
@@ -44,6 +47,7 @@ __all__ = [
     'ComponentState',
     'DepthAxis',
     'FieldsLayout',
+    'Followable',
     'Frame',
     'FrameParams',
     'GalaxyMass',
@@ -52,7 +56,9 @@ __all__ = [
     'Placed',
     'Ringed',
     'SceneTarget',
-    'SkyPlacements'
+    'SkyPlacements',
+    'Thickened',
+    'Truncated'
 ]
 
 
@@ -268,9 +274,10 @@ class Component(TypedSerializable, abc.ABC):
 
     def __init__(
             self,
+            *,
             name: str | None,
             light: Light | None,
-            opacity: Opacity | None
+            opacity: Opacity | None = None
     ):
         check_name(name)
         if light is None and opacity is None:
@@ -384,38 +391,6 @@ class Component(TypedSerializable, abc.ABC):
         """
         return {}
 
-    def orbit_weights(self) -> str | None:
-        """
-        Return its parameter of the weights of the orbits of its stars, if
-        they move on orbits whose weights are solved to fit the data (its
-        parameter of the form Orbits, see linear_params; e.g. that of a
-        spheroid of Schwarzschild kinematics), or None. Its part in the
-        stage of its galaxy does not read them (see ComponentStage): only
-        the observations of the orbits weigh the orbits by them (see
-        OrbitMomentsPlan, and objective.OrbitBlock).
-        """
-        return next((
-            name for name, form in self.linear_params().items()
-            if isinstance(form, Orbits)), None)
-
-    def bounding_radius(self) -> float:
-        """
-        Return the radius (arcsec) of the sphere around its centre that
-        holds all its density, at any inclination, if it has one: the
-        depth axis of a grid holds it (see Depth.axis); 0 here, and for
-        disks and cones, which do not end (see Disk; the depth axis holds
-        what the field sees of them).
-        """
-        return 0.0
-
-    def extent_cut(self, params: ParamValues) -> tuple[str, float] | None:
-        """
-        Return the option that bounds its extent on a grid with a depth
-        axis (e.g. 'rmax'), if one does, and the share of its light that it
-        cuts at the values of its parameters; None here.
-        """
-        return None
-
     def profile_families(self) -> dict[str, tuple[float, float]]:
         """
         Return the families of its radial profiles (see ComponentProfiles:
@@ -431,22 +406,6 @@ class Component(TypedSerializable, abc.ABC):
         given driver in float64, if it has any; none here.
         """
         return None
-
-    def density_kind(self) -> 'type[ComponentDensity] | None':
-        """
-        Return the kind of the density that it gives the mass of its
-        galaxy to follow (e.g. mass.DiskDensity; see
-        mass.MassComponent.followed_kind), if any; none here.
-        """
-        return None
-
-    def density_has_height(self) -> bool:
-        """
-        Check whether the density that it gives the mass of its galaxy to
-        follow has a height (that of a thick disk, see
-        mass.DiskDensity.thick); not here.
-        """
-        return False
 
     def plan_stage(
             self,
@@ -549,15 +508,15 @@ class GalaxyMass:
     the mass (with the length of an arcsec in the galaxy, kpc; None
     without a distance, which only what takes it needs, see
     Capability.DISTANCE), the field of the mass in the gravity of the
-    galaxy (see Gravity; None while the mass is built, see
-    ComponentStage.thickness), and the values of the parameters of the
-    layers that the field sets and the mass follows, by the names of
-    their components (see Balanced; none without them).
+    galaxy (see Gravity; None while the mass is built, see Thickened),
+    and the values of the parameters of the layers that the field sets
+    and the mass follows, by the names of their components (see
+    Balanced; none without them).
     """
     model: 'MassModel'
     params: ParamValues
     context: 'MassContext'
-    field: 'GravityField'
+    field: 'GravityField | None'
     layers: Mapping[str, ParamValues] = dataclasses.field(
         default_factory=dict)
 
@@ -601,20 +560,6 @@ class ComponentStage(abc.ABC):
         """
         return None
 
-    def thickness(
-            self, values: ParamValues, mass: 'GalaxyMass'
-    ) -> ParamValues:
-        """
-        Return the values of the parameters of its thickness that the mass
-        of its galaxy sets, by name (e.g. the scale heights of the
-        vertical equilibrium of a disk), at the values of the parameters
-        of its light (see values), in the mass of its galaxy as it is
-        built (its model, parameters, context and length of an arcsec,
-        without its field): its density of them is what the mass that
-        follows it takes (see density); none here.
-        """
-        return {}
-
     def state_params(self) -> tuple[str, ...]:
         """
         Return the names of its parameters (its own names) that its state
@@ -650,6 +595,27 @@ class ComponentStage(abc.ABC):
         outputs, if wanted, go to out_extra (with the id of the component).
         """
         return None
+
+
+@runtime_checkable
+class Thickened(Protocol):
+    """
+    The part of a component in the stage of its galaxy (see
+    ComponentStage) whose thickness the mass of the galaxy sets as it is
+    built, before its field (e.g. the vertical equilibrium 'sheet' of a
+    disk, of the surface density of its fluid): the density that the
+    mass follows is of that thickness (see ComponentStage.density).
+    """
+
+    def thickness(
+            self, values: ParamValues, mass: GalaxyMass
+    ) -> ParamValues:
+        """
+        Return the values of the parameters of its thickness that the mass
+        sets, by name (none if the mass sets none), at the values of the
+        parameters of its light (see ComponentStage.values), in the mass
+        of its galaxy as it is built (its field None).
+        """
 
 
 class BalancedLayer(Protocol):
@@ -807,6 +773,42 @@ class Ringed(Protocol):
         """
 
 
+@runtime_checkable
+class Followable(Protocol):
+    """
+    A component whose density the mass of its galaxy can follow (e.g. a
+    disk, or a spheroid; see mass.MassComponent.followed_kind).
+    """
+
+    def followed_density(self) -> 'FollowedDensity':
+        """
+        Return what the mass can follow of its density, known when its
+        galaxy is made: its kind, and whether it has a height.
+        """
+
+
+@runtime_checkable
+class Bounded(Protocol):
+    """
+    A component whose density lies within a sphere around its centre, at
+    any inclination (e.g. a spheroid within its rmax, the particles within
+    the farthest): the depth axis of a grid holds it (see Depth.axis).
+    Disks and cones do not end; the depth axis holds what the field sees
+    of them.
+    """
+
+    def bounding_radius(self) -> float:
+        """Return the radius of its sphere (arcsec)."""
+
+    def extent_cut(self, params: ParamValues) -> tuple[str, float] | None:
+        """
+        Return the option that sets its sphere (e.g. 'rmax'), if one does,
+        and the share of its light outside it that it cuts on a grid with a
+        depth axis, at the values of its parameters; None if its sphere
+        holds all its light.
+        """
+
+
 class Frame(NamedTuple):
     """
     Where a part of a component is in the frame of the mass of its galaxy
@@ -825,18 +827,11 @@ class Frame(NamedTuple):
 class ComponentPlan(abc.ABC):
     """
     The evaluation of a component on a driver and dtype, in two stages:
-    the opacity of all the components of a galaxy, then the light of
-    those an observation sees, dimmed by that opacity; or, for the march
-    of radiative transfer, the fields of the light instead of the light.
+    the opacity of all the components of a galaxy (those whose plans are
+    Absorbing), then the light of those an observation sees, dimmed by
+    that opacity; or, for the march of radiative transfer, the fields of
+    the light instead of the light.
     """
-
-    def warn_truncation(self, params: ParamValues, label: str) -> None:
-        """
-        Log a warning where an option of the component shapes it rather
-        than holds it, at the values of its parameters (e.g. the zmax of a
-        height trait of a disk), with its label (its name, or its
-        position) in the message; none here.
-        """
 
     @abc.abstractmethod
     def evaluate_emission(
@@ -920,6 +915,29 @@ class ComponentPlan(abc.ABC):
         """
         pass
 
+
+@runtime_checkable
+class Truncated(Protocol):
+    """
+    A plan of a component that an option can shape rather than hold
+    (e.g. the zmax of a height trait of a disk; see ComponentPlan).
+    """
+
+    def warn_truncation(self, params: ParamValues, label: str) -> None:
+        """
+        Log a warning where an option of its component shapes it, at the
+        values of its parameters, with its label (its name, or its
+        position) in the message.
+        """
+
+
+@runtime_checkable
+class Absorbing(Protocol):
+    """
+    A plan of a component whose opacity dims the light of the others (see
+    Opacity.dims_others; e.g. that of dust; see ComponentPlan).
+    """
+
     def evaluate_opacity(
             self,
             params: ParamValues,
@@ -933,8 +951,5 @@ class ComponentPlan(abc.ABC):
         Add the optical depth of the component times scale to that of
         each voxel of a cube of opacity (odata), with what its galaxy
         gives it, its state, if any (see ComponentStage.state); its extra
-        output 'odata' has its optical depth (at V). Only components with
-        opacity have it.
+        output 'odata' has its optical depth (at V).
         """
-        raise NotImplementedError(
-            f"{type(self).__name__} has no opacity to evaluate")

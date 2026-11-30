@@ -18,8 +18,7 @@ from gbkfit.config import ConfigError
 from gbkfit.dataset import Data, DatasetRegionMoments, RegionsBins
 from gbkfit.grid import SpectralAxis, sky_positions
 from gbkfit.instrument import Instrument, PSFGauss
-from gbkfit.model import galaxy_parser
-from gbkfit.model import LosvdTracer
+from gbkfit.model import LosvdTracer, galaxy_parser, orbit_weights
 from gbkfit.objective import (
     FittedNoise, LikelihoodGauss, Likelihoods, Objective)
 from gbkfit.observation import (
@@ -148,7 +147,7 @@ def test_a_schwarzschild_spheroid_round_trips():
         == (200, 20.0, 0)
     # (an element for each orbit and its twin)
     assert loaded.pdescs()['stars_weights'].size() == 400
-    assert loaded.components()[0].orbit_weights() == 'weights'
+    assert orbit_weights(loaded.components()[0]) == 'weights'
 
 
 @pytest.mark.parametrize('options, message', [

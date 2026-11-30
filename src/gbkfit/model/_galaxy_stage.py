@@ -21,7 +21,7 @@ from gbkfit.params import (
     ModelEvaluationError, ParamValues, ParamView, StageCache)
 from ._capabilities import Capability
 from ._fixed_point import fixed_point
-from .components.base import Balanced, GalaxyMass, Placed
+from .components.base import Balanced, GalaxyMass, Placed, Thickened
 from .extras import Extras
 from .mass import MassContext
 from .mass.sky import (
@@ -574,12 +574,13 @@ class GalaxyStage:
         # take them: then the densities of those thicknesses)
         built = GalaxyMass(mass_model, view, context, None)
         thicknesses = {
-            i: self._stages[i].thickness(lights[i], built)
-            for i in self._followed}
+            i: stage.thickness(lights[i], built)
+            for i in self._followed
+            if isinstance(stage := self._stages[i], Thickened)}
         if any(thicknesses.values()):
             context = dataclasses.replace(context, densities={
                 components[i].name(): self._stages[i].density(
-                    lights[i] | thicknesses[i], scale)
+                    lights[i] | thicknesses.get(i, {}), scale)
                 for i in self._followed})
         built = GalaxyMass(mass_model, view, context, None)
         return self._balance(built, scale, lights) if self._balanced \

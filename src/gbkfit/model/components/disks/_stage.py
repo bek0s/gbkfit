@@ -292,10 +292,11 @@ class DiskStage(ComponentStage):
         Return the scale heights of the vertical equilibrium 'sheet' of the
         thickness of its disk at its subnodes, if it draws one (see
         _height_scales; by the names of their parameters, see
-        NodalDisk.height_params), in the mass of its galaxy as it is built:
-        of the surface density of its fluid, which does not take them
-        ('rotation' is of a galaxy without mass, and the layer of 'galaxy'
-        that the mass follows is solved with the field, see Balanced).
+        NodalDisk.height_params), in the mass of its galaxy as it is built
+        (see Thickened): of the surface density of its fluid, which does not
+        take them ('rotation' is of a galaxy without mass, and the layer of
+        'galaxy' that the mass follows is solved with the field, see
+        Balanced).
         """
         height = self._disk.height_equilibrium()
         if not self._disk.height_params() or height.gravity() != 'sheet':

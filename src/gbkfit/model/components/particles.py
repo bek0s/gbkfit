@@ -474,12 +474,13 @@ class Particles(Component, abc.ABC):
 
     def __init__(
             self,
+            *,
             particles: Mapping[str, np.ndarray],
             light: Light,
             name: str | None
     ):
         # (the options are checked by the constructor of the subclass)
-        super().__init__(name, light, None)
+        super().__init__(name=name, light=light)
         # (the file of those made from a file: their configuration; see
         # from_file and dump)
         self._file: str | None = None
@@ -512,9 +513,17 @@ class Particles(Component, abc.ABC):
         return self._pdescs
 
     def bounding_radius(self) -> float:
+        """
+        Return the distance of its farthest particle from its centre: the
+        radius of its sphere (see Bounded).
+        """
         return float(np.sqrt(np.max(
             self._particles['x'] ** 2 + self._particles['y'] ** 2
             + self._particles['z'] ** 2)))
+
+    def extent_cut(self, params: ParamValues) -> None:
+        """Return None: its sphere holds all its light (see Bounded)."""
+        return None
 
     def plan(
             self,
@@ -578,7 +587,9 @@ class LineParticles(LineRole, Particles):
             name: str | None = None
     ):
         check_options(LineParticles.__init__, locals())
-        super().__init__(particles, self.make_light(lines, unit), name)
+        super().__init__(
+            particles=particles, light=self.make_light(lines, unit),
+            name=name)
 
 
 class ContinuumParticles(ContinuumRole, Particles):
@@ -628,4 +639,6 @@ class ContinuumParticles(ContinuumRole, Particles):
             name: str | None = None
     ):
         check_options(ContinuumParticles.__init__, locals())
-        super().__init__(particles, self.make_light(bands, unit), name)
+        super().__init__(
+            particles=particles, light=self.make_light(bands, unit),
+            name=name)

@@ -17,7 +17,8 @@ from gbkfit.driver import DeviceArray
 from gbkfit.grid import Coords, Grid, GridData
 from gbkfit.params import ParamValues
 from .components.base import (
-    ComponentState, DepthAxis, NativeGrid, OpacityCubes, SceneTarget)
+    Absorbing, Bounded, ComponentState, DepthAxis, NativeGrid, OpacityCubes,
+    SceneTarget, Truncated)
 from .extras import Extras
 
 if TYPE_CHECKING:
@@ -257,6 +258,15 @@ class ComponentPlans:
         self.plans |= {
             i: components[i].plan(target, False, None, redshift)
             for i in absorbers if i not in self.plans}
+        # (and those of the absorbers again, as what they are)
+        self._absorbing: dict[int, Absorbing] = {}
+        for i in absorbers:
+            if not isinstance(plan := self.plans[i], Absorbing):
+                raise TypeError(
+                    f"{_label(components, i)}: its opacity dims the light "
+                    f"of the others, but its plan evaluates no opacity "
+                    f"(see Absorbing)")
+            self._absorbing[i] = plan
 
     def params(self, params: ParamValues) -> dict[int, ParamValues]:
         """
@@ -287,7 +297,7 @@ class ComponentPlans:
         for i in self.absorbers:
             cube, scale = self._deposits[i]
             extra = {} if extras is not None else None
-            self.plans[i].evaluate_opacity(
+            self._absorbing[i].evaluate_opacity(
                 params[i], grid, odata[cube], float(scale[0]), extra,
                 states.get(i))
             if extras is not None:
@@ -297,20 +307,24 @@ class ComponentPlans:
         """
         Log a warning for each component it evaluates, with the parameters
         of each by index (see params), whose extent cuts more than 1% of
-        its light on a grid with a depth axis (see Component.extent_cut),
+        its light on a grid with a depth axis (see Bounded.extent_cut),
         and where an option of a component shapes it rather than holds it
-        (see ComponentPlan.warn_truncation).
+        (see Truncated).
         """
         components = self._galaxy.components()
         for i, plan in self.plans.items():
-            extent = components[i].extent_cut(params[i]) \
-                if self._depth is not None else None
+            component = components[i]
+            label = _label(components, i)
+            extent = None
+            if self._depth is not None and isinstance(component, Bounded):
+                extent = component.extent_cut(params[i])
             if extent is not None and extent[1] > _MAX_CUT:
                 option, cut = extent
                 _log.warning(
-                    f"{_label(components, i)}: its {option} cuts "
-                    f"{cut:.1%} of its light: {option} shapes it; raise it")
-            plan.warn_truncation(params[i], _label(components, i))
+                    f"{label}: its {option} cuts {cut:.1%} of its light: "
+                    f"{option} shapes it; raise it")
+            if isinstance(plan, Truncated):
+                plan.warn_truncation(params[i], label)
 
     def light_resolution(
             self,

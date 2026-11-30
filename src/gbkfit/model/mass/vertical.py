@@ -7,7 +7,7 @@ which may change with radius.
 """
 
 import abc
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Mapping
 from typing import Annotated, Any, Self
 
 import numpy as np
@@ -21,7 +21,8 @@ from gbkfit.config import (
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from . import _disk_forces, _disk_gravity
-from .base import DiskDensity, MassContext, height_potential
+from .base import (
+    DiskDensity, FollowedDensity, MassContext, height_potential)
 from .sky import HeightProfile, height_profile
 
 
@@ -183,11 +184,11 @@ class DiskVertical(TypedSerializable, abc.ABC):
         pass
 
     @abc.abstractmethod
-    def thin_given(self, thick: Collection[str]) -> bool:
+    def thin_given(self, followed: Mapping[str, FollowedDensity]) -> bool:
         """
-        Check whether the disk is thin, in a galaxy whose thick components
-        (see DiskDensity.thick) have the given names: as thin is, but
-        known when the galaxy is made.
+        Check whether the disk is thin, in a galaxy whose components that
+        the mass follows have the given densities, by name (see
+        FollowedDensity): as thin is, but known when the galaxy is made.
         """
         pass
 
@@ -251,7 +252,7 @@ class VerticalLaw(DiskVertical, abc.ABC):
     def thin(self, context: MassContext) -> bool:
         return False
 
-    def thin_given(self, thick: Collection[str]) -> bool:
+    def thin_given(self, followed: Mapping[str, FollowedDensity]) -> bool:
         return False
 
     def height_pdf(
@@ -366,7 +367,7 @@ class VerticalThin(VerticalLaw):
     def thin(self, context: MassContext) -> bool:
         return True
 
-    def thin_given(self, thick: Collection[str]) -> bool:
+    def thin_given(self, followed: Mapping[str, FollowedDensity]) -> bool:
         return True
 
     def height_pdf(
@@ -596,8 +597,9 @@ class VerticalComponent(DiskVertical):
     def thin(self, context: MassContext) -> bool:
         return not context.density(self._component).thick()
 
-    def thin_given(self, thick: Collection[str]) -> bool:
-        return self._component not in thick
+    def thin_given(self, followed: Mapping[str, FollowedDensity]) -> bool:
+        density = followed.get(self._component)
+        return density is None or not density.thick
 
     def height_pdf(
             self,

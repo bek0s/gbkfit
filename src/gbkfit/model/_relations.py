@@ -13,17 +13,18 @@ from gbkfit.params import ParamDesc, pdescs_with_units
 from gbkfit.utils import iterutils
 from .components import _units
 from .components._needs import Need, check_densities, check_needs
-from .components.base import Component, ComponentLinks
+from .components.base import Component, ComponentLinks, Followable
 from .distance import Distance
 from .gravity import Capability, Gravity, GravityNewton
 from .mass import (
-    ComponentDensity, DiskDensity, MassComponent, MassModel,
+    ComponentDensity, DiskDensity, FollowedDensity, MassComponent, MassModel,
     SpheroidDensity, mass_component_parser)
 
 
 __all__ = [
     'GalaxyParams',
     'MassLinks',
+    'followed_densities',
     'link'
 ]
 
@@ -49,15 +50,12 @@ class MassLinks:
     The links of the components of a galaxy and its mass: the names of
     the mass components that follow the density of each component, by
     its name (followers: by its surface density or its layer), the names
-    of the components whose layer the mass follows (layers), the names of
-    the components whose densities have a height (thick, which the
-    gravity of the mass takes), and whether the galaxy has mass (mass).
-    A galaxy without mass has none.
+    of the components whose layer the mass follows (layers), and whether
+    the galaxy has mass (mass). A galaxy without mass has none.
     """
     followers: dict[str, tuple[str, ...]] = dataclasses.field(
         default_factory=dict)
     layers: frozenset[str] = frozenset()
-    thick: tuple[str, ...] = ()
     mass: bool = False
 
     @property
@@ -71,6 +69,20 @@ class MassLinks:
         return ComponentLinks(
             self.followers.get(name, ()) if name is not None else (),
             self.mass, name in self.layers)
+
+
+def followed_densities(
+        components: Sequence[Component]
+) -> dict[str, FollowedDensity]:
+    """
+    Return what the mass of a galaxy of the given components can follow
+    of their densities, by their names (see Followable): its mass model
+    takes them (see MassModel). The mass follows components by name, so
+    one without a name is not among them.
+    """
+    return {
+        cmp.name(): cmp.followed_density() for cmp in components
+        if isinstance(cmp, Followable) and cmp.name() is not None}
 
 
 def link(
@@ -134,7 +146,7 @@ def _with_mass(
     Component.needs: e.g. the mass, or the distance, see
     _distance_needs), a mass
     component follows a component whose density it cannot follow (see
-    Component.density_kind), the gravity does not take the mass model (see
+    Followable), the gravity does not take the mass model (see
     Gravity.check_mass_model) or does not give the shares of a dark
     fraction, or the names of the parameters repeat.
     """
@@ -152,18 +164,16 @@ def _with_mass(
     check_needs(
         _distance_needs(components, mass_model), mass_model, gravity,
         distance is not None)
-    kinds = {cmp.name(): cmp.density_kind() for cmp in components
-             if cmp.density_kind() is not None}
+    kinds = {
+        name: density.kind
+        for name, density in mass_model.followed().items()}
     for index, mass_component in enumerate(mass_model.components()):
         for name in mass_component.followed_components():
             if kinds.get(name) is not mass_component.followed_kind():
                 with config_path('mass', index):
                     raise ValueError(
                         _follow_error(mass_component, name, kinds))
-    # (of density height traits, as the densities that mass disks follow:
-    # see DiskDensity.thick)
-    thick = [cmp.name() for cmp in components if cmp.density_has_height()]
-    gravity.check_mass_model(mass_model, thick)
+    gravity.check_mass_model(mass_model)
     followers: dict[str, tuple[str, ...]] = {}
     for mass_component in mass_model.components():
         for name in mass_component.followed_components():
@@ -174,7 +184,7 @@ def _with_mass(
         layers=frozenset(
             mass.followed_layer() for mass in mass_model.components()
         ) - {None},
-        thick=tuple(thick), mass=True)
+        mass=True)
     _check_needs(components, links, mass_model, gravity)
     lights = {cmp.name(): cmp.light() for cmp in components}
     mass = pdescs_with_units(mass_model.pdescs(), {
@@ -206,7 +216,7 @@ def _check_needs(
             needs = cmp.needs(links.of(cmp))
             check_needs(needs, mass_model, gravity)
             if mass_model is not None:
-                check_densities(needs, mass_model, links.thick)
+                check_densities(needs, mass_model)
 
 
 def _distance_needs(
