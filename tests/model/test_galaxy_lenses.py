@@ -108,12 +108,11 @@ def galaxy_values_of(galaxy, properties):
 
 def evaluate(group, values, driver):
     """
-    Return copies of the model images of the observations of a group,
-    planned at the values, and the plan.
+    Return the model images of the observations of a group, planned at
+    the values, and the plan.
     """
     plan = group.plan(driver, reference=values)
-    images = [model['brightness'].data.copy()
-              for model in plan.model_h(values)]
+    images = [model['brightness'].data for model in plan.model_h(values)]
     return images, plan
 
 

@@ -26,7 +26,7 @@ def evaluate(driver, galaxy, observable, properties):
     params = gbkfit.params.ParamSpace.from_properties(
         plan.group().pdescs(), properties)
     data = plan.model_h(params.evaluate())[0]
-    return next(iter(data.values())).data.copy()
+    return next(iter(data.values())).data
 
 
 # The area of a pixel of the test images and cubes

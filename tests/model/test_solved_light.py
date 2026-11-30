@@ -191,7 +191,7 @@ def test_the_pieces_of_a_model_are_its_parts_and_are_weighed(driver):
         [galaxy_parser.load(dict(components=copy.deepcopy([CORE, ENVELOPE])))],
         [ObservationPixelBrightness.from_data(dataset)])
     plan = group.plan(driver)
-    pieces = plan.linear_pieces(TRUTH, AMPLITUDES[:2], [0])[0]
+    pieces = plan.linear_pieces_d(TRUTH, AMPLITUDES[:2], [0])[0]
     base = driver.mem_copy_d2h(pieces.base['brightness'].data)
     parts = driver.mem_copy_d2h(pieces.pieces['brightness'])
     atol = 1e-6 * image.max()

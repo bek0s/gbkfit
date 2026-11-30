@@ -268,7 +268,7 @@ class Comparison(abc.ABC):
     ) -> None:
         """
         Write its weighted pieces of the model (see
-        GroupPlan.linear_pieces) to the rows of out, one for each piece,
+        GroupPlan.linear_pieces_d) to the rows of out, one for each piece,
         as its residuals: W p, of the map W of its weighted residuals (see
         Likelihood.linear_form). Only comparisons whose weighted residuals
         are linear in the model give them. It overwrites its residuals.

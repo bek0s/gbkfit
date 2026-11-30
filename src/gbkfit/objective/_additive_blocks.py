@@ -3,7 +3,7 @@ The solves of the elements of the form Additive of an objective
 (AdditiveBlock): elements of parameters that the models are sums of parts
 in (e.g. amplitudes of the light of components; see model.Additive),
 solved together to fit the observations whose models take them (see
-GroupPlan.linear_pieces).
+GroupPlan.linear_pieces_d).
 """
 
 from collections.abc import Mapping, Sequence
@@ -48,7 +48,7 @@ class AdditiveBlock(BasisBlock):
     the same data: in one or several observations (see Objective).
 
     The plan of the group gives the models of the observations as sums of
-    parts in them (see GroupPlan.linear_pieces): the base, with them at 0,
+    parts in them (see GroupPlan.linear_pieces_d): the base, with them at 0,
     and the piece of each. The comparison of each observation weighs the
     pieces, the rows R (see Comparison.weighted_pieces), and gives the
     residuals r of the base (see Comparison.evaluate): the sums over the
@@ -117,12 +117,12 @@ class AdditiveBlock(BasisBlock):
         """
         Solve the elements from the pieces of the models of their
         observations at the values of the parameters (see
-        GroupPlan.linear_pieces), and return them. It overwrites the
+        GroupPlan.linear_pieces_d), and return them. It overwrites the
         residuals of the comparisons of the observations.
         """
         if not self._sums:
             self._prepare()
-        pieces = self._group_plan.linear_pieces(
+        pieces = self._group_plan.linear_pieces_d(
             params, self._keys, self._observations)
         size = len(self._keys)
         normal = np.zeros((size, size))

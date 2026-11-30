@@ -4,7 +4,6 @@ runs (see gbkfit.outputs): the models and residuals of the observations
 (evaluation_outputs), and their data (data_outputs).
 """
 
-import copy
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -172,12 +171,10 @@ def evaluation_outputs(
         raise ValueError("the residuals need an objective")
     outputs = []
     extras = Extras() if extra else None
-    # (as the objective compares them; the plan reuses its arrays of the
-    # models, so copy them: the next evaluation would overwrite the
-    # outputs)
+    # (as the objective compares them, if any)
     models = [] if not (model or residuals) \
         else objective.model_h(values, extras) if objective is not None \
-        else copy.deepcopy(group_plan.model_h(values, extras))
+        else group_plan.model_h(values, extras)
     if model:
         for i, data_i in enumerate(models):
             observation = group.observations()[i]

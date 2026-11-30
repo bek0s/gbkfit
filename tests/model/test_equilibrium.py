@@ -76,7 +76,7 @@ def evaluate(driver, galaxy_, properties):
             size=51, step=10, convention='relativistic'))])
     params = ParamSpace.from_properties(group.pdescs(), properties)
     return group.plan(driver).model_h(
-        params.evaluate())[0]['spectra'].data.copy()
+        params.evaluate())[0]['spectra'].data
 
 
 @pytest.mark.parametrize('disk_type', ['smooth', 'clouds'])

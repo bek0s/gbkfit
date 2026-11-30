@@ -127,8 +127,8 @@ def test_a_flux_scale_of_one_value_scales_the_flux(driver):
             ParamSpace.from_properties(
                 plan.group().pdescs(), PARAMS | scale).evaluate())
         return (
-            data[0]['moment0'].data.copy(), data[0]['moment1'].data.copy(),
-            data[1]['spectra'].data.copy())
+            data[0]['moment0'].data, data[0]['moment1'].data,
+            data[1]['spectra'].data)
     moment0, moment1, spectra = evaluate(None)
     scaled = evaluate('one')
     np.testing.assert_allclose(scaled[0], 2 * moment0, rtol=1e-6)
@@ -344,7 +344,7 @@ def test_the_scales_of_slitless_rows_scale_their_rows():
     import gbkfit
     setup = gbkfit.load(str(GOLDEN / 'slitless_rows' / 'config.yaml'))
     unscaled = setup.group_plan().model_h(
-        setup.params().evaluate())[0]['spectra'].data.copy()
+        setup.params().evaluate())[0]['spectra'].data
     outputs = {
         x.kind: x.value for x in setup.outputs(setup.evaluate()).values()}
     scales = outputs['flux_scale']

@@ -53,7 +53,7 @@ def evaluate(driver, component, properties):
     plan = observe(driver, component)
     params = gbkfit.params.ParamSpace.from_properties(
         plan.group().pdescs(), properties)
-    return plan.model_h(params.evaluate())[0]['spectra'].data.copy()
+    return plan.model_h(params.evaluate())[0]['spectra'].data
 
 
 def with_density(**traits):
@@ -218,7 +218,7 @@ def evaluate_with(plan, properties, out_extra=None):
     params = gbkfit.params.ParamSpace.from_properties(
         plan.group().pdescs(), properties)
     return plan.model_h(
-        params.evaluate(), out_extra)[0]['spectra'].data.copy()
+        params.evaluate(), out_extra)[0]['spectra'].data
 
 
 def flux(plan, properties, out_extra=None):

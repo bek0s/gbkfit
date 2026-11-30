@@ -68,7 +68,7 @@ def model(
     group = ObservationGroup([galaxy_parser.load(galaxy)], [observation])
     plan = group.plan(driver)
     space = ParamSpace.from_properties(group.pdescs(), params)
-    return plan.model_h(space.evaluate())[0]['spectra'].data.copy()
+    return plan.model_h(space.evaluate())[0]['spectra'].data
 
 
 def per_kelvin(vsys):

@@ -21,7 +21,7 @@ class Additive:
     The models are the sum of parts, each times one element (e.g. the
     amplitudes of the Gaussians of an MGE): the model with every element
     at 0, and the part of each at 1, give them all (see
-    observation.GroupPlan.linear_pieces). Observations with data solve
+    observation.GroupPlan.linear_pieces_d). Observations with data solve
     them together where their parts fall on the same data.
     """
 

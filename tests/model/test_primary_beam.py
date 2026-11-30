@@ -51,7 +51,7 @@ def evaluate(
         observation=copy.deepcopy(observable))])
     params = gbkfit.params.ParamSpace.from_properties(
         plan.group().pdescs(), properties)
-    return plan.model_h(params.evaluate())[0][key].data.copy()
+    return plan.model_h(params.evaluate())[0][key].data
 
 
 @pytest.mark.parametrize('beam_class', [PrimaryBeamGauss, PrimaryBeamAiry])

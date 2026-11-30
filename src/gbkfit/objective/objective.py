@@ -10,10 +10,9 @@ from typing import Any, NamedTuple, Self
 import numpy as np
 
 from gbkfit.dataset import Dataset
-from gbkfit.driver import DeviceArray
 from gbkfit.model import Extras
 from gbkfit.observation import (
-    GroupPlan, HostModelData, ModelData, ModelItem, ObservationGroup)
+    GroupPlan, HostModelData, ModelData, ObservationGroup, models_to_host)
 from gbkfit.params import ParamDesc, ParamValues, Solution, Solve
 from ._block import Block
 from ._blocks import make_blocks
@@ -116,7 +115,7 @@ class Objective:
     the light of components, solved together where their parts of the
     model fall on the same data (in one or several observations): the
     plan gives the models with them at 0 and the piece of each (see
-    GroupPlan.linear_pieces), the comparisons weigh the pieces (see
+    GroupPlan.linear_pieces_d), the comparisons weigh the pieces (see
     Comparison.weighted_pieces), and the models are evaluated at their
     values. The weights of the orbits of the stars of a spheroid (see
     model.Orbits; OrbitBlock): the models of the observations with data
@@ -145,8 +144,10 @@ class Objective:
 
     The methods for fitters return totals over all observations and new
     arrays (chi2, log_likelihood, aicp, merits, residuals). The others
-    return a value or the arrays of each observation it compares (see
-    observations), which are overwritten by the next evaluation.
+    return a value or new arrays of each observation it compares (see
+    observations): what it returns on the host is the caller's (its
+    methods end in _h); its memory on the devices, which the next
+    evaluation overwrites, it keeps to itself.
 
     Parameters
     ----------
@@ -504,8 +505,11 @@ class Objective:
             If an observation gives no residuals (see require_residuals).
         """
         self.require_residuals()
-        vectors = self.residual_vector_h(params, out_extra)
-        noise = [c.noise_residuals() for c in self._comparisons.values()]
+        self._update_residual_h(params, out_extra)
+        comparisons = self._comparisons.values()
+        # (joined from the memory of the comparisons into a new array)
+        vectors = [c.residual_vector_h() for c in comparisons]
+        noise = [c.noise_residuals() for c in comparisons]
         return np.concatenate(
             [*vectors, *self._solve_residuals(), *noise], dtype=np.float64)
 
@@ -748,8 +752,7 @@ class Objective:
         """
         Return the residuals of each observation it compares (see
         observations), on the host: its data items one after the other, in
-        one array that the next evaluation overwrites (without its noise
-        residuals; see residuals). They are
+        a new array (without its noise residuals; see residuals). They are
         the residuals of its comparison, whose squares sum to its
         chi-square (see Comparison): weighted, and whitened where the
         noise is correlated.
@@ -767,19 +770,8 @@ class Objective:
             The residuals of each observation.
         """
         self._update_residual_h(params, out_extra)
-        return [c.residual_vector_h() for c in self._comparisons.values()]
-
-    def residual_vector_d(
-            self,
-            params: ParamValues,
-            out_extra: Extras | None = None
-    ) -> list[DeviceArray]:
-        """
-        Return the residuals of each observation, on its device (see
-        residual_vector_h).
-        """
-        self._update_residual_d(params, out_extra)
-        return [c.residual_vector_d() for c in self._comparisons.values()]
+        return [
+            c.residual_vector_h().copy() for c in self._comparisons.values()]
 
     def residual_nddata_h(
             self,
@@ -788,23 +780,14 @@ class Objective:
     ) -> list[dict[str, np.ndarray]]:
         """
         Return the residuals of each data item of each observation it
-        compares, on the host, as arrays of the shape of the data, which
-        the next evaluation overwrites (see residual_vector_h).
+        compares, on the host, as new arrays of the shape of the data (see
+        residual_vector_h).
         """
         self._update_residual_h(params, out_extra)
-        return [c.residual_nddata_h() for c in self._comparisons.values()]
-
-    def residual_nddata_d(
-            self,
-            params: ParamValues,
-            out_extra: Extras | None = None
-    ) -> list[dict[str, DeviceArray]]:
-        """
-        Return the residuals of each data item of each observation it
-        compares, on its device (see residual_nddata_h).
-        """
-        self._update_residual_d(params, out_extra)
-        return [c.residual_nddata_d() for c in self._comparisons.values()]
+        return [
+            {key: residual.copy()
+             for key, residual in c.residual_nddata_h().items()}
+            for c in self._comparisons.values()]
 
     def _update_residual_h(
             self,
@@ -878,13 +861,7 @@ class Objective:
         with group_plan.lock():
             models = self._models_d(
                 params, out_extra, range(self._group.nobservations()))
-            return [
-                {key: ModelItem._make(
-                    None if array is None else driver.mem_copy_d2h(array)
-                    for array in item)
-                 for key, item in model.items()}
-                for model, driver in zip(
-                    models, group_plan.observation_drivers())]
+            return models_to_host(models, group_plan.observation_drivers())
 
     def _models_d(
             self,

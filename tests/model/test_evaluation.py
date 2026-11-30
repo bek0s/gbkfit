@@ -50,7 +50,7 @@ def test_evaluation_does_not_modify_params(driver):
         modes=dict(vpt_vt=gbkfit.params.ParamModeOffsets()))
     values = params.evaluate()
     values_before = copy.deepcopy(values)
-    first = copy.deepcopy(plan.model_h(values)[0]['spectra'].data)
+    first = plan.model_h(values)[0]['spectra'].data
     second = plan.model_h(values)[0]['spectra'].data
     np.testing.assert_array_equal(values['vpt_vt'], values_before['vpt_vt'])
     np.testing.assert_array_equal(first, second)
@@ -135,7 +135,7 @@ def test_one_galaxy_observed_on_grids_with_different_steps(driver, kind):
         params = gbkfit.params.ParamSpace.from_properties(
             group.pdescs(), properties)
         return group.plan(driver).model_h(
-            params.evaluate())[i][key].data.copy()
+            params.evaluate())[i][key].data
 
     shared = ObservationGroup(
         [galaxy_parser.load(galaxy_info)], [observation(1), observation(0.5)])
@@ -265,8 +265,8 @@ TWO_PARAMS = dict(
 
 
 def spectra(models):
-    """Copies of the spectra of the models of observations."""
-    return [model['spectra'].data.copy() for model in models]
+    """The spectra of the models of observations."""
+    return [model['spectra'].data for model in models]
 
 
 def test_evaluations_skip_what_reads_no_changed_parameter(driver):

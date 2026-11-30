@@ -34,7 +34,7 @@ def image_of(galaxy, params, observation=IMAGE):
     """The image of a galaxy, and its observation group."""
     group = ObservationGroup(
         galaxy_parser.load(galaxy), observation_parser.load(dict(observation)))
-    return group, group.plan().model_h(params)[0]['brightness'].data.copy()
+    return group, group.plan().model_h(params)[0]['brightness'].data
 
 
 def write_truth(path, rval=None):

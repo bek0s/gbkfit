@@ -66,7 +66,7 @@ def evaluate_disk(
         plan.group().pdescs(),
         config['params']['properties'] | (properties or {}))
     data = plan.model_h(params.evaluate(), out_extra)
-    return data[0]['spectra'].data.copy()
+    return data[0]['spectra'].data
 
 
 def velocity_field(scube):
@@ -494,7 +494,7 @@ def test_the_clouds_of_a_pool_stay_when_another_changes(driver):
     plan = group_plan([case])
     params = dict(
         xpos=0, ypos=0, posa=0, incl=0, rpt_a=np.ones(10), rht_s=0.2)
-    first = plan.model_h(params)[0]['brightness'].data.copy()
+    first = plan.model_h(params)[0]['brightness'].data
     params['rpt_a'] = np.where(np.arange(10) == 3, 2.0, 1.0)
     second = plan.model_h(params)[0]['brightness'].data
     y, x = np.indices(first.shape)

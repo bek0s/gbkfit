@@ -51,7 +51,7 @@ def evaluate(driver, observable):
     params = gbkfit.params.ParamSpace.from_properties(
         plan.group().pdescs(), PROPERTIES)
     data = plan.model_h(params.evaluate())[0]
-    return next(iter(data.values())).data.copy()
+    return next(iter(data.values())).data
 
 
 def aspec_of_apertures(apertures):

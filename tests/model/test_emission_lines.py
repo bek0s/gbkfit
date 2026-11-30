@@ -50,7 +50,7 @@ def evaluate(driver, galaxy, observable, properties):
         observation=copy.deepcopy(observable))])
     params = gbkfit.params.ParamSpace.from_properties(
         plan.group().pdescs(), properties)
-    return plan.model_h(params.evaluate())[0]['spectra'].data.copy()
+    return plan.model_h(params.evaluate())[0]['spectra'].data
 
 
 def galaxy_of(component):
@@ -218,7 +218,7 @@ def evaluate_observation(
     params = gbkfit.params.ParamSpace.from_properties(
         group.pdescs(), properties)
     data = plan.model_h(params.evaluate())[0]
-    return {key: value.data.copy() for key, value in data.items()}
+    return {key: value.data for key, value in data.items()}
 
 
 LINES = [dict(name='ha', rest='6562.8 Angstrom'),

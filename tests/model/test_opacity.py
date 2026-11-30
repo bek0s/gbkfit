@@ -3,7 +3,6 @@ Tests for the components with opacity (dust): they absorb the light of
 the components behind them along the line of sight.
 """
 
-import copy
 
 import gbkfit.model
 import gbkfit.params
@@ -62,7 +61,7 @@ def evaluate(driver, with_opacity, opacity, times=1):
         plan.group().pdescs(), properties)
     values = params.evaluate()
     return [
-        copy.deepcopy(plan.model_h(values)[0]['spectra'].data)
+        plan.model_h(values)[0]['spectra'].data
         for _ in range(times)]
 
 

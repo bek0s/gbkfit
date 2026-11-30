@@ -154,7 +154,7 @@ def test_profile_beside_a_sky_observation():
     group = ObservationGroup(galaxy, [profile, cube])
     params = PARAMS | GAS_PARAMS
     plan = group.plan()
-    rotation = plan.model_h(params)[0]['rotation_gas'].data.copy()
+    rotation = plan.model_h(params)[0]['rotation_gas'].data
     assert plan.stage_caches()['galaxy.galaxy0.mass'].version() == 1
     expected = galaxy.plan_functions().bind(params)['rotation_gas'](radii)
     np.testing.assert_allclose(rotation, expected, rtol=1e-12)

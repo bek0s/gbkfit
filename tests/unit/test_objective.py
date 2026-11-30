@@ -65,6 +65,27 @@ def test_totals_agree_with_the_residuals(driver):
     assert aicp == chi2
 
 
+def test_what_is_returned_on_the_host_is_the_callers(driver):
+    # (new arrays on every call: a later evaluation leaves those of an
+    # earlier one as they were; the memory on the devices is lent)
+    rng = np.random.default_rng(1)
+    data = Data(rng.normal(0.1, 1, (24, 32)), error=np.full((24, 32), 0.5))
+    objective, params = make_objective(driver, data)
+    moved = params | dict(posa=params['posa'] + 40)
+    plan = objective.group_plan()
+    results = [
+        lambda values: plan.model_h(values)[0]['brightness'].data,
+        lambda values: objective.model_h(values)[0]['brightness'].data,
+        lambda values: objective.residual_vector_h(values)[0],
+        lambda values: objective.residual_nddata_h(values)[0]['brightness']]
+    for result in results:
+        first = result(params)
+        kept = first.copy()
+        second = result(moved)
+        assert not np.array_equal(second, kept)
+        np.testing.assert_array_equal(first, kept)
+
+
 def test_the_log_likelihoods_of_the_points_sum_to_it(driver):
     # (and the samples of a fit give them, one evaluation each; not with
     # a fitted noise, whose terms are sums over the points)

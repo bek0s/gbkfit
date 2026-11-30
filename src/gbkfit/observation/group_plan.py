@@ -13,8 +13,6 @@ import threading
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, Self
 
-import numpy as np
-
 from gbkfit.config import config_path
 from gbkfit.dataset import Dataset
 from gbkfit.driver import DeviceArray, Driver
@@ -35,20 +33,15 @@ if TYPE_CHECKING:
 __all__ = [
     'GroupPlan',
     'LinearPieces',
+    'models_to_host',
     'place_drivers'
 ]
-
-
-# The host arrays of an item of model data before its first copy to the
-# host (see GroupPlan.model_h): none, so the copy allocates them (see
-# _host_buffer)
-_NO_ITEM = ModelItem(None)
 
 
 class LinearPieces(NamedTuple):
     """
     The model of an observation as linear in elements of the parameters
-    (see GroupPlan.linear_pieces): base + sum_k x_k pieces[k] at the
+    (see GroupPlan.linear_pieces_d): base + sum_k x_k pieces[k] at the
     values x_k of the elements, on the driver of the observation.
 
     Attributes
@@ -74,6 +67,10 @@ class GroupPlan:
 
     Its evaluations write the memory of its plans, under its lock (see
     lock): threads that evaluate it at the same time wait for each other.
+    What it returns on the host is the caller's, new arrays (its methods
+    that end in _h, see model_h); its memory on the devices it lends (its
+    methods that end in _d, see model_d and linear_pieces_d), until its
+    next evaluation, to be read under its lock.
     Plans of the group on other drivers have their own memory and lock
     (see ObservationGroup.plan); plans of it for other data share them
     (see for_datasets).
@@ -86,7 +83,7 @@ class GroupPlan:
     The models of observations are sums of parts in elements of the
     form Additive (e.g. amplitudes of the light; see
     ObservationGroup.linear_params): it gives them as pieces (see
-    linear_pieces), from which an objective solves them (see
+    linear_pieces_d), from which an objective solves them (see
     objective.Objective).
 
     An evaluation skips each part of the stage of a galaxy, or the model
@@ -95,10 +92,11 @@ class GroupPlan:
     (see model_d and stage_caches): e.g. a fitter that moves the noise of
     an observation, or the offset of its frame, evaluates no other model
     again, and one that moves the position angle of a spheroid of Jeans
-    kinematics only the models of its observations. The stage of a galaxy whose mass a piece of a lens
-    is lays out its mass on the sky (see GalaxyState.sky), which the
-    model of each observation whose light that lens bends takes (see
-    ObservationGroup.bending_masses), whether it sees the galaxy or not.
+    kinematics only the models of its observations. The stage of a galaxy
+    whose mass is a piece of a lens lays out its mass on the sky (see
+    GalaxyState.sky), which the model of each observation whose light
+    that lens bends takes (see ObservationGroup.bending_masses), whether
+    it sees the galaxy or not.
 
     The observations on one driver evaluate their models one after the
     other; those on different drivers (e.g. one on each GPU, for models
@@ -225,14 +223,12 @@ class GroupPlan:
     def _init_evaluations(self) -> None:
         """
         Make what its evaluations write: the model data of each observation
-        on the host and the device, and the times of the steps.
+        on its device, and the times of the steps.
         """
         observations = self._group.observations()
-        self._h_model_data: list[HostModelData] = [
-            dict() for _ in observations]
         self._d_model_data: list[ModelData] = [dict() for _ in observations]
         # The pieces of the models that are sums of parts, of each
-        # observation that has some (see linear_pieces)
+        # observation that has some (see linear_pieces_d)
         self._pieces: dict[int, LinearPieces] = {}
         # The times of the steps of its evaluations (and of those of the
         # objectives of it)
@@ -485,7 +481,7 @@ class GroupPlan:
 
     def close(self) -> None:
         """
-        Release the memory of the pieces of models (see linear_pieces)
+        Release the memory of the pieces of models (see linear_pieces_d)
         now, rather than when Python collects it. The next evaluation
         allocates it again.
         """
@@ -551,7 +547,7 @@ class GroupPlan:
                 else observations, params, states, out_extra)
         return self._d_model_data
 
-    def linear_pieces(
+    def linear_pieces_d(
             self,
             params: ParamValues,
             elements: Sequence[tuple[str, int | None]],
@@ -601,7 +597,7 @@ class GroupPlan:
     def _keep_base(self, index: int, size: int) -> None:
         """
         Copy the model of the observation of the given index to the base of
-        its pieces (see linear_pieces), for the given number of pieces.
+        its pieces (see linear_pieces_d), for the given number of pieces.
         """
         driver = self._observation_drivers[index]
         model = self._d_model_data[index]
@@ -618,7 +614,7 @@ class GroupPlan:
     def _keep_piece(self, index: int, k: int) -> None:
         """
         Make the model of the observation of the given index less the base
-        its piece k (see linear_pieces).
+        its piece k (see linear_pieces_d).
         """
         driver = self._observation_drivers[index]
         pieces = self._pieces[index]
@@ -722,40 +718,30 @@ class GroupPlan:
         Returns
         -------
         list of HostModelData
-            The model data of each observation, copied to the host; they
-            are overwritten by the next evaluation.
+            The model data of each observation, in new arrays on the host
+            (see models_to_host).
         """
         with self._lock:
-            self.model_d(params, out_extra)
-            self._copy_to_host()
-        return self._h_model_data
-
-    def _copy_to_host(self) -> None:
-        """Copy the model data of the last evaluation to the host."""
-        with self._timers.measure('model_d2h'):
-            for i, driver in enumerate(self._observation_drivers):
-                h_model = self._h_model_data[i]
-                for key, d_item in self._d_model_data[i].items():
-                    # (into the buffers of the first copy, which the next
-                    # ones reuse)
-                    h_item = h_model.get(key, _NO_ITEM)
-                    h_model[key] = ModelItem._make(
-                        None if d_array is None
-                        else driver.mem_copy_d2h(
-                            d_array, _host_buffer(driver, d_array, h_array))
-                        for d_array, h_array in zip(d_item, h_item))
+            models = self.model_d(params, out_extra)
+            with self._timers.measure('model_d2h'):
+                return models_to_host(models, self._observation_drivers)
 
 
-def _host_buffer(
-        driver: Driver, d_array: DeviceArray, h_array: np.ndarray | None
-) -> np.ndarray:
+def models_to_host(
+        models: Sequence[ModelData], drivers: Sequence[Driver]
+) -> list[HostModelData]:
     """
-    Return the buffer on the host of the copies of a device array: the
-    given one, or else a new one for transfers (see Driver.mem_alloc_h).
+    Return copies on the host, in new arrays, of the model data of
+    observations on their drivers (e.g. those of GroupPlan.model_d, which
+    the next evaluation overwrites): each array of each item (its values,
+    its mask and its weights).
     """
-    if h_array is not None:
-        return h_array
-    return driver.mem_alloc_h(d_array.shape, d_array.dtype)
+    return [
+        {key: ModelItem._make(
+            None if array is None else driver.mem_copy_d2h(array)
+            for array in item)
+         for key, item in model.items()}
+        for model, driver in zip(models, drivers)]
 
 
 def _alloc_pieces(
@@ -763,7 +749,7 @@ def _alloc_pieces(
 ) -> LinearPieces:
     """
     Allocate the pieces of a model of the given number of pieces (see
-    GroupPlan.linear_pieces), on its driver: the base of each array of
+    GroupPlan.linear_pieces_d), on its driver: the base of each array of
     the model (its values, its mask and its weights), and the pieces of
     its values.
     """

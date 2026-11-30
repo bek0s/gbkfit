@@ -99,7 +99,7 @@ def test_weights_are_worked_out_again_only_as_the_disk_turns(
     for changed in (dict(), dict(gas_rpt_s=5), dict(gas_posa=50)):
         params = gbkfit.params.ParamSpace.from_properties(
             plan.group().pdescs(), PROPERTIES | changed).evaluate()
-        weights.append(plan.model_h(params)[0]['spectra'].weights.copy())
+        weights.append(plan.model_h(params)[0]['spectra'].weights)
     assert len(calls) == 2
     np.testing.assert_array_equal(weights[1], weights[0])
     assert not np.allclose(weights[2], weights[0])

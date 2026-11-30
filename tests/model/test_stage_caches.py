@@ -5,7 +5,6 @@ evaluates again exactly the stages that read it, and those that take
 them, and gives the models of a plan evaluated anew.
 """
 
-import copy
 import pathlib
 
 import numpy as np
@@ -88,8 +87,8 @@ def _same_models(actual: list, expected: list) -> None:
 
 
 def _evaluate(plan: GroupPlan, values: ParamValues) -> list:
-    """Return copies of the model data of a plan on the host."""
-    return copy.deepcopy(plan.model_h(values))
+    """Return the model data of a plan on the host."""
+    return plan.model_h(values)
 
 
 @pytest.mark.parametrize('case', CASES)
