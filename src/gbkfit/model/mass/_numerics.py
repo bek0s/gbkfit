@@ -13,8 +13,8 @@ import scipy.integrate
 import scipy.interpolate
 import scipy.special
 
+from gbkfit.constants import G
 from gbkfit.params import ModelEvaluationError
-from .units import G
 
 
 # The integrals of J1 (see bessel_j1_integral): integrated between the

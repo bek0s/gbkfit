@@ -15,12 +15,12 @@ import numpy as np
 import scipy.integrate
 from astropy.table import Table
 
+from gbkfit.constants import G
 from gbkfit.driver import Driver
 from gbkfit.params import ModelEvaluationError, ParamValues
 from ...extras import Extras
 from ...mass import MassContext, MassModel
 from ...mass.sky import RingGeometry
-from ...mass.units import G
 from .._images import ImageMaps
 from .._units import mass_per_unit
 from ..base import (

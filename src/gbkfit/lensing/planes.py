@@ -8,7 +8,8 @@ front of it bend (see Tracer).
 from collections.abc import Sequence
 from typing import NamedTuple
 
-import astropy.constants
+
+from gbkfit.constants import C_KMS
 
 
 __all__ = [
@@ -18,9 +19,6 @@ __all__ = [
     'velocity_separation'
 ]
 
-
-# The speed of light (km/s)
-_C = astropy.constants.c.to_value('km/s')
 
 # The velocity separation (km/s) within which galaxies and lenses share a
 # plane: within a group or a cluster, their differences of redshift are
@@ -59,7 +57,7 @@ def velocity_separation(z1: float, z2: float) -> float:
     float
         The separation (km/s), positive if z2 is the further.
     """
-    return _C * (z2 - z1) / (1 + z1)
+    return C_KMS * (z2 - z1) / (1 + z1)
 
 
 def plane_layout(

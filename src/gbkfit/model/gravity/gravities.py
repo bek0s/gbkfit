@@ -21,12 +21,12 @@ from annotated_types import Gt
 
 from gbkfit.config import (
     Choices, TypedParser, TypedSerializable, check_options)
+from gbkfit.constants import C_KMS, G
 from gbkfit.params import ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .._capabilities import Capability
 from ..mass import (
     MassContext, MassModel, forces_in_plane, height_potential)
-from ..mass.units import G
 from ._field_grid import FieldGradient
 from ._qumond import phantom_gradient
 from ._scalar_field import solve_field
@@ -72,9 +72,6 @@ MONDInterpolation: TypeAlias = Annotated[
 MOND_FORMS = ('qumond', 'algebraic')
 MONDForm: TypeAlias = Annotated[Literal[MOND_FORMS], Choices(
     qumond='QUMOND', algebraic='Algebraic')]
-
-# The square of the speed of light ((km/s)^2)
-_C2 = astropy.constants.c.to_value('km/s') ** 2
 
 # The central differences of the gradient of the density of Palatini
 # f(R): their steps, of this fraction of R and of |z|, and at least this
@@ -608,14 +605,15 @@ class GravityHuSawicki(Gravity):
         background = 10 ** float(params['gravity_log_fr0']) * (
             context.ricci_scalar_today / ricci) ** (n + 1)
         a = ricci / (3 * background)
-        b = 8 * np.pi * G / (3 * _C2 * background)
+        b = 8 * np.pi * G / (3 * C_KMS ** 2 * background)
         compton = np.sqrt((n + 1) / a)
         # (of the uniform sphere of the environment: Phi(0) = -2 pi G rho
         # lambda_C^2)
         environment = 0.0
         if self._environment:
-            environment = (10 ** float(params['gravity_log_phi_ext']) * _C2
-                           / (2 * np.pi * G * compton ** 2))
+            environment = (
+                10 ** float(params['gravity_log_phi_ext']) * C_KMS ** 2
+                / (2 * np.pi * G * compton ** 2))
         sources = [
             component.name() for component in mass_model.components()
             if component.name() not in self._screened]
@@ -636,7 +634,7 @@ class GravityHuSawicki(Gravity):
         grid, w, w_out = solve_field(rmax, masses, a, b, n)
         return _GradientField(
             _NewtonField(mass_model, params, context),
-            grid.gradient(w, w_out), _C2 * background / 2)
+            grid.gradient(w, w_out), C_KMS ** 2 * background / 2)
 
     def check_mass_model(self, mass_model: MassModel) -> None:
         names = [component.name() for component in mass_model.components()]

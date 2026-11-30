@@ -25,11 +25,11 @@ from astropy.stats import gaussian_fwhm_to_sigma
 from gbkfit.config import (
     TypedParser, TypedSerializable, Unit, check_name,
     check_options)
+from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import _disk_forces, _disk_gravity, _numerics
 from .base import ComponentDensity, MassContext, height_potential
-from .units import G
 from .vertical import DiskVertical, VerticalComponent, VerticalLaw
 
 

@@ -26,10 +26,10 @@ from typing import Annotated, Literal, TypeAlias
 import numpy as np
 
 from gbkfit.config import Choices
+from gbkfit.constants import G
 from gbkfit.params import ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .base import MassContext
-from .units import G
 
 
 __all__ = [

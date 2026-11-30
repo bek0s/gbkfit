@@ -16,11 +16,11 @@ import scipy.integrate
 import scipy.interpolate
 
 from gbkfit.config import TypedParser, TypedSerializable
+from gbkfit.constants import G
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .base import MassContext
 from .halo_params import Overdensity
-from .units import G
 
 
 __all__ = [

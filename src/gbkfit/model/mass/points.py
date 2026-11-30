@@ -5,11 +5,11 @@ Point masses (e.g. a central black hole).
 import numpy as np
 import numpy.typing as npt
 
+from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .base import MassContext, MassSpherical
 from .sky import PointLayer, SkyLayer, SkyPlacement
-from .units import G
 
 
 __all__ = [

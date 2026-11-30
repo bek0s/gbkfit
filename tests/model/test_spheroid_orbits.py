@@ -9,12 +9,12 @@ import numpy as np
 import pytest
 import scipy.sparse
 
+from gbkfit.constants import G
 from gbkfit.model.components.spheroids._orbits import (
     OrbitIntegrator, PotentialTable, SkyGrid, potential_at, potential_table)
 from gbkfit.model.gravity import GravityNewton
 from gbkfit.model.mass import (
-    G, Halo, MassContext, MassModel, MassPoint, ProfileZhao,
-    ShapeFlattened)
+    Halo, MassContext, MassModel, MassPoint, ProfileZhao, ShapeFlattened)
 
 
 # A Hernquist spheroid (the Zhao profile of (alpha, beta, gamma) = (1, 4,

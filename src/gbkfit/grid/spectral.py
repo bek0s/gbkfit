@@ -18,6 +18,7 @@ import gbkfit.units
 from gbkfit.config import (
     BasicParser, Choices, QuantityOrText, Serializable, Unit, UnitKinds,
     check_options)
+from gbkfit.constants import C_KMS, C_MS
 
 if typing.TYPE_CHECKING:
     from .coords import Coords, Grid
@@ -44,8 +45,7 @@ __all__ = [
 ]
 
 
-# The speed of light (km/s), and the unit of velocities
-_C = astropy.constants.c.to_value('km/s')
+# The unit of velocities
 _KMS = astropy.units.km / astropy.units.s
 
 _T = TypeVar('_T')
@@ -248,7 +248,7 @@ def doppler(velocity: float | np.ndarray) -> float | np.ndarray:
     Return the Doppler factor of a radial velocity (km/s, relativistic):
     the 1 + z of its light, sqrt((1 + v / c) / (1 - v / c)).
     """
-    beta = velocity / _C
+    beta = velocity / C_KMS
     return np.sqrt((1 + beta) / (1 - beta))
 
 
@@ -422,23 +422,23 @@ class VelocityConvention:
         """Return the 1 + z of the light at velocities of the axis (km/s)."""
         v = np.asarray(velocity, dtype=float)
         if self._name == 'optical':
-            return 1 + v / _C
+            return 1 + v / C_KMS
         if self._name == 'log':
-            return np.exp(v / _C)
+            return np.exp(v / C_KMS)
         if self._name == 'radio':
-            return 1 / (1 - v / _C)
+            return 1 / (1 - v / C_KMS)
         return doppler(v)
 
     def velocity(self, factor: npt.ArrayLike) -> np.ndarray:
         """Return the velocities of the axis (km/s) of light of 1 + z."""
         d = np.asarray(factor, dtype=float)
         if self._name == 'optical':
-            return _C * (d - 1)
+            return C_KMS * (d - 1)
         if self._name == 'log':
-            return _C * np.log(d)
+            return C_KMS * np.log(d)
         if self._name == 'radio':
-            return _C * (1 - 1 / d)
-        return _C * (d ** 2 - 1) / (d ** 2 + 1)
+            return C_KMS * (1 - 1 / d)
+        return C_KMS * (d ** 2 - 1) / (d ** 2 + 1)
 
     def log_slope(self, velocity: npt.ArrayLike) -> np.ndarray:
         """
@@ -448,12 +448,12 @@ class VelocityConvention:
         """
         v = np.asarray(velocity, dtype=float)
         if self._name == 'optical':
-            return 1 / (_C + v)
+            return 1 / (C_KMS + v)
         if self._name == 'log':
-            return np.full_like(v, 1 / _C)
+            return np.full_like(v, 1 / C_KMS)
         if self._name == 'radio':
-            return 1 / (_C - v)
-        return 1 / (_C * (1 - (v / _C) ** 2))
+            return 1 / (C_KMS - v)
+        return 1 / (C_KMS * (1 - (v / C_KMS) ** 2))
 
     def stretch(self, velocity: npt.ArrayLike) -> np.ndarray:
         """
@@ -461,7 +461,7 @@ class VelocityConvention:
         the light) spans at velocities of the axis: 1 + v / c (optical),
         1 (log), 1 - v / c (radio), or 1 - (v / c)^2 (relativistic).
         """
-        return 1 / (_C * self.log_slope(velocity))
+        return 1 / (C_KMS * self.log_slope(velocity))
 
     def span(
             self, width: astropy.units.Quantity, velocity: npt.ArrayLike
@@ -500,7 +500,7 @@ class VelocityConvention:
         v = np.asarray(velocity, dtype=float)
         unit = width.unit
         if unit.is_equivalent(_KMS):
-            relative = width.to_value(_KMS) / _C
+            relative = width.to_value(_KMS) / C_KMS
         elif unit.is_equivalent(astropy.units.m, astropy.units.spectral()):
             # The light at the velocities, in the unit of the width (e.g.
             # its frequency, for a width in kHz)
@@ -600,14 +600,14 @@ class VelocityConvention:
             return astropy.units.doppler_radio(rest)
         wavelength = self._rest_wavelength
         kms = astropy.units.km / astropy.units.s
-        c = astropy.constants.c.si.value
         return astropy.units.Equivalency([
             (kms, astropy.units.m,
-             lambda v: wavelength * np.exp(v / _C),
-             lambda w: _C * np.log(w / wavelength)),
+             lambda v: wavelength * np.exp(v / C_KMS),
+             lambda w: C_KMS * np.log(w / wavelength)),
             (kms, astropy.units.Hz,
-             lambda v: c / (wavelength * np.exp(v / _C)),
-             lambda f: _C * np.log(c / (f * wavelength)))], 'doppler_log')
+             lambda v: C_MS / (wavelength * np.exp(v / C_KMS)),
+             lambda f: C_KMS * np.log(C_MS / (f * wavelength)))],
+            'doppler_log')
 
     def _require_rest(self, value: _T) -> _T:
         """Return a value of the rest, or raise if the axis has none."""

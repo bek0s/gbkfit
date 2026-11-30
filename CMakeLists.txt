@@ -23,7 +23,7 @@ if(GBKFIT_CUDA)
   enable_language(CUDA)
 endif()
 
-find_package(Python 3.12 REQUIRED
+find_package(Python 3.14 REQUIRED
   COMPONENTS Interpreter Development.Module Development.SABIModule)
 # Ask Python where nanobind is, so that builds outside pip find it too
 execute_process(

@@ -71,11 +71,12 @@ import numpy.typing as npt
 import scipy.sparse
 import scipy.special
 
+from gbkfit.constants import G
+from ._cache import cached
 from ._disk_gravity import (
     _KEY_RESOLUTION, HeightGrid, _Geometry, _Panels, _height_grid,
     _thick_kernel, check_pdfs, height_grid)
 from .base import height_integral
-from .units import G
 
 
 __all__ = [
@@ -192,7 +193,7 @@ class _SheetWeights:
     means: np.ndarray
 
 
-@functools.lru_cache(maxsize=16)
+@cached
 def _sheet_weights(
         knots_key: bytes, radii_key: bytes, degree: int, axis: Axis
 ) -> _SheetWeights:
@@ -295,7 +296,7 @@ class _ThickPlan:
     order: np.ndarray
 
 
-@functools.lru_cache(maxsize=64)
+@cached
 def _thick_plan(
         points_key: bytes, odd: bool, heights_key: bytes) -> _ThickPlan:
     z = np.frombuffer(points_key) / _KEY_RESOLUTION
@@ -431,7 +432,7 @@ def _multipoles(moments: np.ndarray) -> np.ndarray:
         for i in range(len(_FAR_ORDERS))])
 
 
-@functools.lru_cache(maxsize=16)
+@cached
 def _radial_weights(knots_key: bytes, degree: int) -> np.ndarray:
     """
     Return the weights of the radial moments of a disk of outer radius 1:
@@ -629,7 +630,7 @@ class _PotentialMaps:
     means: np.ndarray
 
 
-@functools.lru_cache(maxsize=4)
+@cached
 def _potential_maps(
         knots_key: bytes,
         radii_key: bytes,
@@ -700,7 +701,7 @@ class TabulatedPotential:
     distance), and give the potential of a density in a product of
     matrices: e.g. 15 ms where the integral of its force takes 600 ms, for
     the layer of a gas disk of 50 subnodes, and the same to 6e-10 of the
-    largest (the heights rounded in the keys of the caches, where the pdf
+    largest (the heights rounded in the keys of the cache, where the pdf
     is steepest: in a layer 0.04 kpc thick; measured 2026-11-18).
     """
 

@@ -12,6 +12,7 @@ import numpy as np
 from annotated_types import Gt
 
 from gbkfit.config import Choices, check_options
+from gbkfit.constants import ARCSEC_PER_RADIAN, C_KMS, C_MS
 from gbkfit.dataset import Data, Dataset, DatasetVisibilities, UVCoverage
 from gbkfit.driver import Driver
 from gbkfit.grid import (
@@ -45,11 +46,6 @@ _Transform: TypeAlias = Annotated[
         exact='Exact', sin='SIN projection',
         flat='SIN projection, no w-term')]
 
-
-# The speed of light (km/s and m/s), and arcsec per radian
-_C_KMS = 299792.458
-_C = 299792458.0
-_ARCSEC = np.degrees(1) * 3600
 
 # The tolerance of the transforms of models of each type: about the
 # rounding of their values (that FINUFFT reaches, for float64)
@@ -250,8 +246,8 @@ class ObservationVisibilities(ObservationSky):
         # highest frequency
         frequencies = coverage.frequencies()
         rest = coverage.rest().value
-        channel = _C_KMS * abs(frequencies[1] - frequencies[0]) / rest
-        velocity = _C_KMS * (1 - frequencies.max() / rest)
+        channel = C_KMS * abs(frequencies[1] - frequencies[0]) / rest
+        velocity = C_KMS * (1 - frequencies.max() / rest)
         grid = self._make_grid(
             size, step, rpix, rval, rota, SpectralAxis(
                 size=coverage.nchannels(), step=channel, rpix=0,
@@ -594,9 +590,9 @@ def _default_step(coverage: UVCoverage) -> float:
     Nyquist rate f (_NYQUIST_RATE).
     """
     uv = np.hypot(*coverage.uvw()[:, :2].T).max(initial=0)
-    u_max = uv * coverage.frequencies().max() / _C
+    u_max = uv * coverage.frequencies().max() / C_MS
     if u_max == 0:
         raise ValueError(
             "the baselines are all of zero length; give the step of the "
             "pixels")
-    return float(_ARCSEC / (2 * _NYQUIST_RATE * u_max))
+    return float(ARCSEC_PER_RADIAN / (2 * _NYQUIST_RATE * u_max))

@@ -21,8 +21,9 @@ import astropy.units as u
 import astropy.wcs
 import numpy as np
 
-from gbkfit.config import InputError, warn
 import gbkfit.units
+from gbkfit.config import InputError, warn
+from gbkfit.constants import C_KMS
 from gbkfit.grid import (
     FRAMES, Coords, Rest, SPECTRAL_TYPES, air_refractive_index,
     make_convention, make_medium, make_rest, spectral_unit,
@@ -70,8 +71,7 @@ _AIPS_FRAMES = dict(LSR=1, HEL=2, OBS=3)
 # The conventions of velocities (see _with_velocity_convention)
 _VELOCITY_CONVENTIONS = ('radio', 'optical')
 
-# The speed of light (km/s), and the unit of velocities
-_C = astropy.constants.c.to_value('km/s')
+# The unit of velocities
 _KM_S = u.km / u.s
 
 # The units of spectral axes: of wavelengths, frequencies and velocities
@@ -690,7 +690,7 @@ def _radio_axis_of_optical(
     spec = wcs.wcs.spec
     to_km_s = u.Unit(str(wcs.wcs.cunit[spec]) or 'm/s').to(_KM_S)
     velocity = wcs.wcs.crval[spec] * to_km_s
-    factor = 1 + velocity / _C
+    factor = 1 + velocity / C_KMS
     wcs.wcs.ctype[spec] = 'VRAD'
     wcs.wcs.cunit[spec] = 'km/s'
     wcs.wcs.crval[spec] = velocity / factor
@@ -794,7 +794,7 @@ def _optical_velocities(
     the factor of its steps.
     """
     ratio = unit.to(u.m) / rest_wavelength
-    return _C * (crval * ratio - 1), _C * ratio
+    return C_KMS * (crval * ratio - 1), C_KMS * ratio
 
 
 def _radio_velocities(
@@ -805,7 +805,7 @@ def _radio_velocities(
     frequencies f as those of a linear axis (see _optical_velocities).
     """
     ratio = unit.to(u.Hz) / rest_frequency
-    return _C * (1 - crval * ratio), -_C * ratio
+    return C_KMS * (1 - crval * ratio), -C_KMS * ratio
 
 
 def _velocities_of(
@@ -820,9 +820,9 @@ def _velocities_of(
     _optical_velocities).
     """
     if kind == 'VOPT':
-        crval = _C * (ratio - 1) + ratio * crval * unit.to(_KM_S)
+        crval = C_KMS * (ratio - 1) + ratio * crval * unit.to(_KM_S)
     else:
-        crval = _C * (1 - ratio) + ratio * crval * unit.to(_KM_S)
+        crval = C_KMS * (1 - ratio) + ratio * crval * unit.to(_KM_S)
     return crval, ratio * unit.to(_KM_S)
 
 
@@ -887,8 +887,8 @@ def _log_velocity_axis(
     wcs = wcs.deepcopy()
     unit = u.Unit(str(wcs.wcs.cunit[spec]) or 'm')
     crval = float(wcs.wcs.crval[spec])
-    _scale_axis(wcs, spec, _C / crval)
-    wcs.wcs.crval[spec] = _C * np.log(crval / rest.to_value(unit))
+    _scale_axis(wcs, spec, C_KMS / crval)
+    wcs.wcs.crval[spec] = C_KMS * np.log(crval / rest.to_value(unit))
     wcs.wcs.ctype[spec] = 'VOPT'
     wcs.wcs.cunit[spec] = 'km/s'
     _set_rest(wcs, wavelength=vacuum)
@@ -1191,10 +1191,10 @@ def _velocity_axis_keywords(
     vacuum = None if medium is None else (
         vacuum_wavelength(rest.value) if medium == 'air' else rest.value)
     if convention == 'log' and rest is not None:
-        crval = rest.value * np.exp(coords.rval[index] / _C)
+        crval = rest.value * np.exp(coords.rval[index] / C_KMS)
         return {
             f'CTYPE{n}': _LOG_TYPES[medium], f'CUNIT{n}': 'm',
-            f'CDELT{n}': coords.step[index] * crval / _C,
+            f'CDELT{n}': coords.step[index] * crval / C_KMS,
             f'CRPIX{n}': coords.rpix[index] + 1, f'CRVAL{n}': crval,
             'RESTWAV': vacuum, 'AIRORVAC': _HEADER_MEDIUMS[medium]}
     header = {

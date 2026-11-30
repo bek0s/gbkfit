@@ -16,7 +16,7 @@ import scipy.integrate
 import scipy.interpolate
 import scipy.special
 
-from gbkfit.model.mass import G
+from gbkfit.constants import G
 from .gauss_hermite import fit_gauss_hermite
 from .kinematics import BinnedField, StellarKinematics
 from .profiles import Hernquist

@@ -21,7 +21,7 @@ from collections.abc import Callable
 import numpy as np
 import scipy.sparse.linalg
 
-from ..mass.units import G
+from gbkfit.constants import G
 from ._field_grid import CellMasses, FieldGradient, FieldGrid
 
 

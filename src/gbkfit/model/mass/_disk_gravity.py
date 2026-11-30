@@ -16,24 +16,23 @@ The radii are cut into panels at knots, where the profile may have kinks
 polynomial of a given degree through its values at the Gauss-Lobatto
 points of the panel (degree 1: linear between the knots), and v^2 is a
 linear map of the density at those points (and at fixed heights, see
-HeightGrid): weights that depend on the geometry only, cached. The
-weights integrate the
-kernel against each polynomial of the panels: by Gauss-Legendre
-quadrature on panels far from R, and on panels near R on sub-panels of
-geometric widths toward R, where the kernel of a thin disk has a
-logarithm and a pole, whose principal value is exact (the two sides of R
-cancel; an edge of the disk, where the profile jumps, pulls infinitely,
-as a thin disk truly does).
+HeightGrid): weights that depend on the geometry only, kept in the cache
+of _cache. The weights integrate the kernel against each polynomial of
+the panels: by Gauss-Legendre quadrature on panels far from R, and on
+panels near R on sub-panels of geometric widths toward R, where the
+kernel of a thin disk has a logarithm and a pole, whose principal value
+is exact (the two sides of R cancel; an edge of the disk, where the
+profile jumps, pulls infinitely, as a thin disk truly does).
 """
 
 import dataclasses
-import functools
 
 import numpy as np
 import numpy.typing as npt
 import scipy.special
 
-from .units import G
+from gbkfit.constants import G
+from ._cache import cached
 
 
 __all__ = [
@@ -115,7 +114,7 @@ class HeightGrid:
     piece of them. (A pdf cut within a panel would integrate there only to
     about its jump times the width of the panel: e.g. to 1.0002 for a
     sech2 cut at 3.75 scale heights.) The key of the cuts names the grid
-    in the caches of the weights.
+    in the cache of the weights.
     """
     edges: np.ndarray
     nodes: np.ndarray
@@ -123,7 +122,7 @@ class HeightGrid:
     key: bytes
 
 
-@functools.lru_cache(maxsize=32)
+@cached
 def _height_grid(key: bytes) -> HeightGrid:
     """Return the height grid of the cuts of a key (see height_grid)."""
     cuts = np.frombuffer(key) / _KEY_RESOLUTION
@@ -137,7 +136,7 @@ def height_grid(cuts: npt.ArrayLike = (), scale: float = 1.0) -> HeightGrid:
     Return the heights of a thick disk of the outer radius scale (kpc),
     whose pdfs of the height end at the cuts (kpc, above its plane; see
     HeightGrid): those within the panels of its heights, rounded as the
-    radii of the caches are.
+    radii of the cache are.
     """
     relative = np.asarray(cuts, dtype=float).ravel() / scale
     inside = relative[
@@ -303,7 +302,7 @@ class _ThickWeights:
     right: np.ndarray
 
 
-@functools.lru_cache(maxsize=16)
+@cached
 def _thin_weights(
         knots_key: bytes, radii_key: bytes, degree: int) -> _ThinWeights:
     knots = np.frombuffer(knots_key) / _KEY_RESOLUTION
@@ -342,7 +341,7 @@ def _thin_weights(
     return _ThinWeights(weights, edge_sides, edge_points)
 
 
-@functools.lru_cache(maxsize=8)
+@cached
 def _thick_weights(
         knots_key: bytes, radii_key: bytes, degree: int, heights_key: bytes
 ) -> _ThickWeights:

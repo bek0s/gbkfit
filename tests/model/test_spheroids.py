@@ -19,12 +19,13 @@ import scipy.optimize
 import scipy.special
 
 from gbkfit.config import ConfigError
+from gbkfit.constants import G
 from gbkfit.grid import Coords, SpectralAxis
 from gbkfit.io import write_data
 from gbkfit.model import (
     Additive, MassSpheroid, ProfileNodewise, ProfileSersic, ShapeFlattened,
     ContinuumSpheroid, component_parser, galaxy_parser)
-from gbkfit.model.mass import G, _numerics
+from gbkfit.model.mass import _numerics
 from gbkfit.model.mass._nodewise import NodewiseSigma
 from gbkfit.params import ModelEvaluationError
 

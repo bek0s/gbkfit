@@ -18,6 +18,7 @@ import numpy.typing as npt
 
 import gbkfit.units
 from gbkfit.config import InputError
+from gbkfit.constants import ARCSEC_PER_RADIAN
 from .spectral import SpectralAxis, make_convention, make_medium, make_rest
 
 
@@ -39,9 +40,6 @@ __all__ = [
     'x_axis_rota'
 ]
 
-
-# Arcsec per radian
-_ARCSEC = np.degrees(1) * 3600
 
 _T = TypeVar('_T')
 
@@ -474,7 +472,8 @@ def _to_sky(
     (degrees), as a gnomonic (TAN) projection.
     """
     ra0, dec0 = np.radians(rval[:2])
-    east, north = -np.asarray(x) / _ARCSEC, np.asarray(y) / _ARCSEC
+    east = -np.asarray(x) / ARCSEC_PER_RADIAN
+    north = np.asarray(y) / ARCSEC_PER_RADIAN
     denominator = np.cos(dec0) - north * np.sin(dec0)
     ra = ra0 + np.arctan2(east, denominator)
     dec = np.arctan2(
@@ -494,7 +493,7 @@ def _from_sky(
     north = (
         np.cos(dec0) * np.sin(dec)
         - np.sin(dec0) * np.cos(dec) * np.cos(ra - ra0)) / cos_distance
-    return -east * _ARCSEC, north * _ARCSEC
+    return -east * ARCSEC_PER_RADIAN, north * ARCSEC_PER_RADIAN
 
 
 def pixels_on(grid: Grid, other: Grid) -> tuple[np.ndarray, np.ndarray]:

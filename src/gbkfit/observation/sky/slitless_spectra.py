@@ -17,6 +17,7 @@ from pydantic import FiniteFloat
 
 from gbkfit.config import (
     BasicParser, Serializable, Unit, check_options)
+from gbkfit.constants import C_KMS
 from gbkfit.dataset import Data, DatasetSlitlessSpectra
 from gbkfit.driver import Driver
 from gbkfit.grid import (
@@ -46,8 +47,6 @@ __all__ = [
     'pixel_footprints'
 ]
 
-
-_C = astropy.constants.c.to_value('km/s')
 
 # The segments of a chunk of pixel_footprints (a bound of its memory)
 _FOOTPRINT_CHUNK = 20000
@@ -654,8 +653,8 @@ class ObservationSlitlessSpectra(ObservationSky):
             np.arange(spectral.size()) - spectral.rpix())
         velocities = centres[:, None] + np.array([-0.5, 0.5]) * step
         if spectral.convention() == 'log':
-            return rest * np.exp(velocities / _C)
-        return rest * (1 + velocities / _C)
+            return rest * np.exp(velocities / C_KMS)
+        return rest * (1 + velocities / C_KMS)
 
     def _pixels(self, offset: Sequence[float]) -> np.ndarray:
         """Return an offset (arcsec along the axes of the image) in pixels."""

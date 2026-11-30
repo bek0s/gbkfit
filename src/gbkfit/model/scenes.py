@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import astropy.units
 import numpy as np
-import scipy.constants
 
+from gbkfit.constants import C_MS
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Coords, Grid, VelocityConvention
 from gbkfit.params import ParamValues
@@ -731,7 +731,7 @@ def _behind_wavelengths(
     if convention.rest() is None:
         return (None,) * size
     # (from the frequencies, in vacuum whatever the medium of the axis)
-    wavelengths = scipy.constants.c / convention.frequency(velocities)
+    wavelengths = C_MS / convention.frequency(velocities)
     return tuple(float(w) * 1e6 for w in wavelengths)
 
 

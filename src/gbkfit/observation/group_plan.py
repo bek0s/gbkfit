@@ -14,11 +14,11 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, Self
 
 from gbkfit.config import config_path
+from gbkfit.constants import G
 from gbkfit.dataset import Dataset
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.model import (
     Extras, GalaxyFunctions, GalaxyState, Reference, SceneState)
-from gbkfit.model.mass.units import G
 from gbkfit.params import (
     ModelEvaluationError, ParamFunctions, ParamValues, ParamView, StageCache,
     with_elements)

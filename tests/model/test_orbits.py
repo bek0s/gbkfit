@@ -9,7 +9,8 @@ import pytest
 import scipy.integrate
 import scipy.optimize
 
-from gbkfit.model.mass import G, MassContext
+from gbkfit.constants import G
+from gbkfit.model.mass import MassContext
 from orbit_mock.gauss_hermite import (
     fit_gauss_hermite, gauss_hermite_losvd, hermite_weights, mass_factor)
 from orbit_mock.mocks import MockGalaxy

@@ -14,8 +14,8 @@ import scipy.integrate
 
 from .._capabilities import Capability, Need
 from gbkfit.config import TypedSerializable, check_name, check_options
+from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
-from .units import G
 
 if TYPE_CHECKING:
     from .profiles import SpheroidProfile

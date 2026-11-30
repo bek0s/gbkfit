@@ -13,11 +13,11 @@ opacity (see OpacityScales).
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
-import astropy.constants as const
 import astropy.units as u
 import numpy as np
 
 import gbkfit.units
+from gbkfit.constants import C_KMS
 from gbkfit.grid import Grid, VelocityConvention, doppler
 from .lines import Band, LinePlacement
 
@@ -83,9 +83,6 @@ _H_MASS = 1.00794 * u.u
 # solid angle), and its integral over the velocity of a line
 _INTENSITY = u.Jy / u.sr
 _INTEGRATED = u.Jy * u.km / u.s / u.sr
-
-# The speed of light (km/s)
-_C = const.c.to_value(u.km / u.s)
 
 # Two frequencies at which the factor of a band must agree when the band
 # is not known (see BandFactors)
@@ -748,7 +745,8 @@ def _axis_integral(light: u.Quantity, frame: LineFrame) -> u.Quantity:
     if light.unit.is_equivalent(u.cm ** -2):
         light = light / _HI_COLUMN
     if light.unit.is_equivalent(u.W / u.m ** 2 / u.sr):
-        light = (light / (frame.emitted / (_C * u.km / u.s))).to(_INTEGRATED)
+        light = (light / (frame.emitted / (C_KMS * u.km / u.s))).to(
+            _INTEGRATED)
     if light.unit.is_equivalent(u.K * u.km / u.s):
         temperature = light.to(u.K * u.km / u.s) / (u.km / u.s)
         light = temperature.to(

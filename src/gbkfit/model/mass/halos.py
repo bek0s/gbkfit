@@ -18,6 +18,7 @@ import numpy.typing as npt
 import scipy.special
 
 from gbkfit.config import TypedParser, TypedSerializable, Unit, check_options
+from gbkfit.constants import G
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import _numerics
@@ -25,7 +26,6 @@ from .base import MassContext
 from .halo_params import (
     DARK_FRACTIONS, ParameterisationChoice, halo_scale_radius, halo_scales,
     parameterisation_pdescs)
-from .units import G
 
 
 __all__ = [

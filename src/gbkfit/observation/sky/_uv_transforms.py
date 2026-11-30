@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 import numpy as np
 import scipy.special
 
+from gbkfit.constants import ARCSEC_PER_RADIAN, C_MS
 from gbkfit.driver import DeviceArray, Driver, NUFFT
 from gbkfit.grid import Grid, sky_positions
 
@@ -23,10 +24,6 @@ __all__ = [
     'uv_transforms'
 ]
 
-
-# The speed of light (m/s), and arcsec per radian
-_C = 299792458.0
-_ARCSEC = np.degrees(1) * 3600
 
 
 class UVTransform(abc.ABC):
@@ -504,7 +501,7 @@ def _grid_baselines(
     rotation = _frame(grid.coords.rval[:2]) @ _frame(phase_centre).T
     baselines = []
     for frequency in frequencies:
-        uvw_p = uvw * (frequency / _C)
+        uvw_p = uvw * (frequency / C_MS)
         uvw_c = uvw_p @ rotation.T
         rephase = np.exp(-2j * np.pi * (uvw_c[:, 2] - uvw_p[:, 2]))
         baselines.append((uvw_c, rephase))
@@ -530,7 +527,7 @@ def _offsets(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
     the east and to the north (radians), of shape (ny, nx).
     """
     x, y = sky_positions(grid)
-    return -x / _ARCSEC, y / _ARCSEC
+    return -x / ARCSEC_PER_RADIAN, y / ARCSEC_PER_RADIAN
 
 
 def _steps(grid: Grid) -> np.ndarray:

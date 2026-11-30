@@ -34,9 +34,9 @@ import dataclasses
 import math
 from collections.abc import Callable
 
-import astropy.constants
 import numpy as np
 
+from gbkfit.constants import C_KMS, G
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.model.mass import (
     BandLayer, EllipticalLayer, HeightProfile, LogTable, PointLayer,
@@ -53,8 +53,7 @@ __all__ = [
 
 
 # K = 4 G / c^2 (kpc / Msun)
-K = (4 * astropy.constants.G / astropy.constants.c ** 2).to_value(
-    'kpc / solMass')
+K = 4 * G / C_KMS ** 2
 
 
 def tanh_sinh_nodes(

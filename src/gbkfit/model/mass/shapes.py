@@ -11,11 +11,11 @@ import numpy as np
 import numpy.typing as npt
 
 from gbkfit.config import TypedParser, TypedSerializable
+from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .base import MassContext, forces_in_plane
 from .profiles import SphericalProfile
-from .units import G
 
 
 __all__ = [

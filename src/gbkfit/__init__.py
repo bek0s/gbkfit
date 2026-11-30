@@ -15,6 +15,7 @@ points use them.
 Foundations
     utils        helpers of plain Python (functions, paths, timers)
     units        physical units, read by the rules of the FITS standard
+    constants    physical constants in the units the library computes in
     math         numerical algorithms (interpolation, overlaps, noise)
     control      stopping work as it runs (StopControl)
     config       configurations: their parsing, errors, schema, version

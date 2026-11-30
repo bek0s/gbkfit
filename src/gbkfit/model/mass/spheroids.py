@@ -19,6 +19,7 @@ import scipy.optimize
 
 from .._capabilities import Capability, Need
 from gbkfit.config import TypedParser, check_name, check_options
+from gbkfit.constants import G
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .base import (
@@ -35,7 +36,6 @@ from .sky import (
     LinearBetweenKnots, SkyLayer, SkyPlacement, SpheroidAxis, band_layer,
     elliptical_layer, fixed_geometry, round_layer, spheroid_stretch)
 from . import _numerics
-from .units import G
 
 
 __all__ = [

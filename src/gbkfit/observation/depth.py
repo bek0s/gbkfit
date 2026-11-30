@@ -13,10 +13,10 @@ from typing import Annotated, Any, Literal, TypeAlias
 
 import astropy.units
 import numpy as np
-import scipy.constants
 from annotated_types import Ge, Gt, Le
 
 from gbkfit.config import Choices, Serializable, Unit, check_options, warn
+from gbkfit.constants import C_MS
 from gbkfit.driver import Driver
 from gbkfit.grid import Grid, VelocityConvention
 from gbkfit.lensing import (
@@ -476,4 +476,4 @@ def _observed_wavelengths(grid: Grid, view: View) -> np.ndarray | None:
     step = grid.coords.step[axis]
     edges = grid.zero()[axis] - step / 2 + step * np.arange(
         grid.size[axis] + 1)
-    return scipy.constants.c / convention.frequency(edges) * 1e6
+    return C_MS / convention.frequency(edges) * 1e6

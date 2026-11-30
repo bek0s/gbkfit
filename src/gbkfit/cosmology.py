@@ -20,6 +20,7 @@ from annotated_types import Gt, Le
 
 from gbkfit.config import (
     Choices, TypedParser, TypedSerializable, Unit, check_options)
+from gbkfit.constants import C_KMS, G
 
 
 __all__ = [
@@ -44,11 +45,6 @@ _TITLES = dict(
 # The option of a published cosmology
 _Published: TypeAlias = Annotated[Literal[_PUBLISHED], Choices({
     name: _TITLES.get(name, name) for name in _PUBLISHED})]
-
-# The speed of light (km/s), and the gravitational constant (kpc
-# (km/s)^2 / Msun)
-_C = astropy.constants.c.to_value('km/s')
-_G = astropy.constants.G.to_value('kpc km2 / (s2 solMass)')
 
 
 class Cosmology(TypedSerializable, abc.ABC):
@@ -129,7 +125,7 @@ class Cosmology(TypedSerializable, abc.ABC):
         density = self.critical_density(redshift) * (
             self.omega_m(redshift)
             + (1 - 3 * cosmology.w(redshift)) * cosmology.Ode(redshift))
-        return float(8 * np.pi * _G * density / _C ** 2)
+        return float(8 * np.pi * G * density / C_KMS ** 2)
 
     def baryon_fraction(self) -> float | None:
         """

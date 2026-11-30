@@ -38,6 +38,7 @@ import gbkfit.setup
 import gbkfit.units
 from gbkfit.config import (
     FORMAT_VERSION, ConfigError, error_message, paths_relative_to)
+from gbkfit.constants import C_KMS
 from gbkfit.dataset import dataset_parser
 from gbkfit.driver import Driver
 from gbkfit.driver.drivers.host import DriverHost
@@ -1091,13 +1092,12 @@ def _on_channels(velocities: np.ndarray, axis: CubeAxis) -> np.ndarray:
     galaxy where the light of velocities of its maps lands (see
     _observed_velocities).
     """
-    c = astropy.constants.c.to_value('km/s')
     factor = axis.shift * doppler(velocities)
     if axis.convention == 'relativistic':
-        return c * (factor ** 2 - 1) / (factor ** 2 + 1)
+        return C_KMS * (factor ** 2 - 1) / (factor ** 2 + 1)
     if axis.convention == 'optical':
-        return c * (factor - 1)
-    return c * (1 - 1 / factor)
+        return C_KMS * (factor - 1)
+    return C_KMS * (1 - 1 / factor)
 
 
 def _line_offsets(components: list[Any]) -> list[float]:

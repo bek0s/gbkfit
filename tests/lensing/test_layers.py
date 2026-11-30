@@ -12,6 +12,7 @@ import math
 import numpy as np
 import pytest
 
+from gbkfit.constants import G
 from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.lensing import LensNFW, SkyPoints, _layers
 from gbkfit.lensing._deflections import nfw_convergence, nfw_round_deflection
@@ -21,7 +22,6 @@ from gbkfit.model.mass import (
     ProfilePseudoIsothermal, RingGeometry, RoundLayer, SkyPlacement,
     SurfaceExponential, SurfaceNodewise, TracedDisk, VerticalComponent,
     VerticalExponential, VerticalSech2, VerticalThin, sky)
-from gbkfit.model.mass.units import G
 from layer_references import (
     band_deflection, elliptical_deflection, keeton_deflection,
     layers_deflection)

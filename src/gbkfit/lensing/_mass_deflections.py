@@ -6,12 +6,12 @@ by the mass of a galaxy in an evaluation (see MassBending).
 """
 
 import dataclasses
-import math
 from collections.abc import Sequence
 from typing import NamedTuple
 
 import numpy as np
 
+from gbkfit.constants import ARCSEC_PER_RADIAN
 from gbkfit.driver import Driver
 from gbkfit.model.mass import SkyLayer, SkyMass
 from ._layers import unit_deflection
@@ -23,9 +23,6 @@ __all__ = [
     'MassDeflections'
 ]
 
-
-# The arcsec of a radian
-_ARCSEC = math.degrees(1) * 3600
 
 
 class _KeptLayer(NamedTuple):
@@ -107,7 +104,7 @@ class MassDeflections:
                 alpha_x += item.layer.scale * item.unit[0]
                 alpha_y += item.layer.scale * item.unit[1]
         self._kept = kept
-        return _ARCSEC * alpha_x, _ARCSEC * alpha_y
+        return ARCSEC_PER_RADIAN * alpha_x, ARCSEC_PER_RADIAN * alpha_y
 
     def _part(
             self,

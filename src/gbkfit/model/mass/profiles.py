@@ -15,13 +15,13 @@ import numpy.typing as npt
 import scipy.special
 
 from gbkfit.config import TypedSerializable, Unit, check_options
+from gbkfit.constants import G
 from gbkfit.math.interpolation import Interp
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import _numerics
 from ._nodewise import NodewiseSigma
 from .base import MassContext
-from .units import G
 
 
 __all__ = [

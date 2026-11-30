@@ -14,6 +14,7 @@ import astropy.cosmology
 import numpy as np
 import pytest
 import scipy.integrate
+import scipy.sparse
 import scipy.special
 
 import gbkfit.cosmology
@@ -33,7 +34,7 @@ from gbkfit.model.mass import (
     TracedDisk, VerticalComponent, VerticalExponential, VerticalGauss,
     VerticalSech, VerticalSech2, VerticalThin, mass_component_parser,
     sidm_core)
-from gbkfit.model.mass import _disk_gravity
+from gbkfit.model.mass import _cache, _disk_forces, _disk_gravity
 from gbkfit.params import ModelEvaluationError, ParamSpace
 
 
@@ -479,6 +480,40 @@ def test_the_heights_of_a_thick_disk_are_split_where_its_pdfs_end():
     plain = _disk_gravity.height_grid([], outer)
     assert abs(2 * outer * (pdf(plain.nodes * outer) @ plain.weights) - 1) \
         > 1e-6
+
+
+def test_the_weights_of_disks_are_cached_by_their_bytes():
+    # (the cache is bounded by the bytes of its entries, so that each of
+    # them must count those it holds)
+    knots = np.linspace(0, 10, 11)
+    radius = np.linspace(0.5, 10, 20)
+    R, z = np.meshgrid(radius, np.linspace(0, 1, 5), indexing='ij')
+    _disk_gravity.thin_disk_gravity(knots, radius)
+    _disk_gravity.thick_disk_gravity(knots, radius)
+    _disk_forces.disk_force('z', knots, R, z)
+    entries = dict(_cache._cache.items())
+    assert {key[0] for key in entries} >= {
+        '_thin_weights', '_thick_weights', '_height_grid', '_sheet_weights',
+        '_radial_weights'}
+    assert all(_cache.nbytes(entry) > 0 for entry in entries.values())
+    assert _cache._cache.currsize <= _cache._MAX_BYTES
+
+
+def test_the_bytes_of_an_entry_are_those_of_its_arrays():
+    @dataclasses.dataclass(frozen=True)
+    class Entry:
+        weights: np.ndarray
+        sheets: scipy.sparse.csr_array
+        key: bytes
+        parts: tuple[np.ndarray, ...]
+        name: str
+    sheets = scipy.sparse.csr_array(np.eye(3))
+    entry = Entry(
+        np.zeros(4), sheets, b'abc', (np.zeros(2), np.zeros(1, np.float32)),
+        'thick')
+    assert _cache.nbytes(entry) == 32 + (
+        sheets.data.nbytes + sheets.indices.nbytes + sheets.indptr.nbytes) \
+        + 3 + 16 + 4
 
 
 def test_mass_disks_follow_one_component_or_two():
@@ -1763,7 +1798,8 @@ def test_mass_trait_is_the_circular_velocity_at_the_subnodes(
     massive = disk_galaxy(
         disk_type, dict(type='mass'), MASS, DISTANCE, thick=thick)
     given = disk_galaxy(
-        disk_type, dict(type='nw_uniform', direction='tan', sampling='subrings'),
+        disk_type,
+        dict(type='nw_uniform', direction='tan', sampling='subrings'),
         thick=thick)
     subrnodes = np.array(given.constants()['subrnodes'])
     vcirc = np.sqrt(mass_model(MASS).vcirc2(
@@ -2610,7 +2646,8 @@ def test_rotation_at_each_height_option():
     trait = traits.vht_parser.load(dict(type='mass', zmax=3))
     assert traits.vht_parser.dump(trait) == dict(type='mass', zmax=3.0)
     assert trait.from_galaxy().heights[-1] == 3.0
-    with pytest.raises(ValueError, match="zmax: must be finite and greater than 0"):
+    with pytest.raises(
+            ValueError, match="zmax: must be finite and greater than 0"):
         traits.VHTraitMass(0)
 
 

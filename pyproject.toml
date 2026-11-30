@@ -15,7 +15,7 @@ license-files = [
     'src/native/third_party/pocketfft/LICENSE.md'  # BSD-3-Clause
 ]
 authors = [{ name = 'Georgios Bekiaris', email = 'gbkfit@gmail.com' }]
-requires-python = '>=3.12'
+requires-python = '>=3.14'
 classifiers = [
     'Development Status :: 3 - Alpha',
     'Environment :: Console',
@@ -27,8 +27,6 @@ classifiers = [
     'Programming Language :: C++',
     'Programming Language :: Python :: 3',
     'Programming Language :: Python :: 3 :: Only',
-    'Programming Language :: Python :: 3.12',
-    'Programming Language :: Python :: 3.13',
     'Programming Language :: Python :: 3.14',
     'Topic :: Scientific/Engineering :: Astronomy'
 ]
@@ -36,6 +34,7 @@ dependencies = [
     'annotated-types',
     'asdf',
     'astropy',
+    'cachetools',
     'gwcs',
     'numpy>=2.5',
     'pydantic>=2',
@@ -94,7 +93,7 @@ dev = [
 minimum-version = 'build-system.requires'
 build-dir = 'build/{wheel_tag}'
 wheel.packages = ['src/gbkfit']
-wheel.py-api = 'cp312'
+wheel.py-api = 'cp314'
 sdist.include = ['src/gbkfit/_version.py']
 # The apps are packages of their own.
 sdist.exclude = ['apps/']
@@ -126,9 +125,9 @@ markers = [
 ]
 
 [tool.cibuildwheel]
-# The wheels use the stable ABI (abi3): each one is built on Python 3.12
-# and then reused, and tested, on every later Python version listed here.
-build = ['cp312-*', 'cp313-*', 'cp314-*']
+# The wheels use the stable ABI (abi3): each one is built on Python 3.14,
+# the oldest the library imports on, and reused on every later version.
+build = ['cp314-*']
 skip = ['*-musllinux_*']
 archs = ['auto64']
 test-groups = ['test']
