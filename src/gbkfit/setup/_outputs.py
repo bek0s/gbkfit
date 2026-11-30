@@ -11,6 +11,7 @@ from typing import Any
 import astropy.units
 import numpy as np
 
+from gbkfit.dataset import Data, Dataset
 from gbkfit.driver import Driver
 from gbkfit.model import Extra, Extras
 from gbkfit.objective import Likelihood, Objective
@@ -32,10 +33,14 @@ _EXTRA_FOLDERS = dict(
     group='groups', component='components')
 
 
-def data_outputs(group_plan: GroupPlan) -> dict[str, Output]:
+def data_outputs(
+        group_plan: GroupPlan, datasets: Sequence[Dataset | None]
+) -> dict[str, Output]:
     """
-    Return the data of the observations of a plan of a group as outputs
-    (the images on the drivers of the observations), by path, in the form
+    Return the data of the observations of a plan of a group (datasets:
+    those of each observation, in their order, None for one without; see
+    Likelihoods.datasets) as outputs (the images on the drivers of the
+    observations), by path, in the form
     the observations give them (see Observation.output): their values
     (kind 'data', NaN where masked) and errors ('error'), in their units,
     of each data item, and the images of their values and of their PSF
@@ -45,9 +50,10 @@ def data_outputs(group_plan: GroupPlan) -> dict[str, Output]:
     """
     group = group_plan.group()
     outputs = []
-    for i, (observation, driver) in enumerate(zip(
-            group.observations(), group_plan.observation_drivers())):
-        if (dataset := observation.dataset()) is None:
+    for i, (observation, dataset, driver) in enumerate(zip(
+            group.observations(), datasets,
+            group_plan.observation_drivers())):
+        if dataset is None:
             continue
         name = group.observation_label(i)
         for key in observation.keys():
@@ -102,6 +108,7 @@ def _unit(
 
 def evaluation_outputs(
         group_plan: GroupPlan,
+        datasets: Sequence[Dataset | None],
         objective: Objective | None,
         values: ParamValues,
         model: bool,
@@ -134,6 +141,9 @@ def evaluation_outputs(
     ----------
     group_plan : GroupPlan
         The plan of the group.
+    datasets : Sequence
+        The data of each observation, in their order, None for one without
+        (see Likelihoods.datasets), whose weights the images take.
     objective : Objective or None
         The objective of the group, which the residuals need.
     values : ParamValues
@@ -180,7 +190,8 @@ def evaluation_outputs(
                     outputs.append(
                         _observation_output(name, kind, key, output))
             outputs += _images(
-                observation, group_plan.observation_drivers()[i], name,
+                observation, datasets[i],
+                group_plan.observation_drivers()[i], name,
                 {key: item.data for key, item in data_i.items()})
             if (scale := _flux_scale_map(observation, values, data_i)) \
                     is not None:
@@ -219,7 +230,7 @@ def _residual_outputs(
     for k, i in enumerate(objective.observations()):
         observation, model = group.observations()[i], models[i]
         name = group.observation_label(i)
-        dataset = observation.dataset()
+        dataset = objective.datasets()[k]
         likelihood = objective.likelihoods().of(i)
         for key, item in model.items():
             data = dataset[key]
@@ -232,8 +243,7 @@ def _residual_outputs(
                 _observation_output(
                     name, 'wresidual', key,
                     observation.output(residual / noise))]
-            if _fit_residual_differs(
-                    observation, likelihood, key, item):
+            if _fit_residual_differs(likelihood, data, item):
                 if fit is None:
                     fit = objective.residual_nddata_h(values)
                 # (the fit takes model - data)
@@ -244,9 +254,8 @@ def _residual_outputs(
 
 
 def _fit_residual_differs(
-        observation: Observation,
         likelihood: Likelihood,
-        key: str,
+        item: Data,
         model: ModelItem[np.ndarray]
 ) -> bool:
     """
@@ -254,9 +263,8 @@ def _fit_residual_differs(
     likelihood takes residuals of its own (see
     Likelihood.gives_residuals), other than its wresidual (see
     _residual_outputs): those of noise correlated in the data, whitened,
-    or of a model with pixel weights, times them.
+    or of a model (of the item) with pixel weights, times them.
     """
-    item = observation.dataset()[key]
     correlated = item.spatial_correlation() is not None \
         or item.spectral_correlation() is not None
     return likelihood.gives_residuals() \
@@ -285,16 +293,17 @@ def _flux_scale_map(
 
 def _images(
         observation: Observation,
+        dataset: Dataset | None,
         driver: Driver,
         name: str,
         model: Mapping[str, np.ndarray]
 ) -> list[Output]:
     """
     Return the images that an observation (of the given name in the
-    outputs) makes of its model ('model_image') and of its data minus the
-    model ('residual_image'; see Observation.images), on its driver.
+    outputs) makes of its model ('model_image') and of its data, if any,
+    minus the model ('residual_image'; see Observation.images), on its
+    driver.
     """
-    dataset = observation.dataset()
     weights = _weights(dataset)
     units = _units(dataset)
     images = [

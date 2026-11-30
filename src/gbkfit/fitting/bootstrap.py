@@ -20,8 +20,7 @@ from gbkfit.fitting.base import Fitter
 from gbkfit.control import StopControl, Stopped
 from gbkfit.fitting.evaluation_log import SubFitLog
 from gbkfit.fitting.result import Bootstrap
-from gbkfit.objective import Objective
-from gbkfit.observation import ObservationGroup
+from gbkfit.objective import Likelihoods, Objective
 from gbkfit.params import ParamEvaluationError, ParamSpace, ParamValues
 
 if TYPE_CHECKING:
@@ -301,10 +300,11 @@ class BootstrapOptions(Serializable):
         """Return the seed of the redrawn residuals, if given."""
         return self._seed
 
-    def schemes(self, group: ObservationGroup) -> dict[int, BootstrapScheme]:
+    def schemes(self, likelihoods: Likelihoods) -> dict[int, BootstrapScheme]:
         """
-        Return the scheme of each observation with data of a group (those
-        a bootstrap refits), by index.
+        Return the scheme of each observation with data of the group of
+        some likelihoods (those a bootstrap refits; see
+        Likelihoods.observations), by index.
 
         Raises
         ------
@@ -312,25 +312,28 @@ class BootstrapOptions(Serializable):
             If the schemes are given by name, and do not name each
             observation with data (see ObservationGroup.per_observation).
         """
-        observed = group.observed()
-        schemes = group.per_observation(self._scheme, 'scheme', observed)
+        observed = likelihoods.observations()
+        schemes = likelihoods.group().per_observation(
+            self._scheme, 'scheme', observed)
         return {i: schemes[i] for i in observed}
 
-    def check(self, group: ObservationGroup, params: ParamSpace) -> None:
+    def check(self, likelihoods: Likelihoods, params: ParamSpace) -> None:
         """
         Raise ValueError unless the options suit the observations with
-        data of a group and its parameters: their schemes their data (see
+        data of the group of some likelihoods, and its parameters: their
+        schemes their data (see Likelihoods.datasets and
         BootstrapScheme.check), and the free properties of the parameters
         the fitter of the refits, if given (see Fitter.load_fit_params).
         """
-        observations = group.observations()
+        observations = likelihoods.group().observations()
+        datasets = likelihoods.datasets()
         with config_path('scheme'):
-            schemes = self.schemes(group)
+            schemes = self.schemes(likelihoods)
         for i, scheme in schemes.items():
             name = [observations[i].name()] \
                 if isinstance(self._scheme, dict) else []
             with config_path('scheme', *name):
-                scheme.check(observations[i].dataset(), params)
+                scheme.check(datasets[i], params)
         if self._fitter is not None:
             with config_path('fitter'):
                 self._fitter.load_fit_params(params)
@@ -423,7 +426,7 @@ def run_bootstrap(
     Stopped
         If it was asked to stop (see control).
     """
-    options.check(objective.group(), params)
+    options.check(objective.likelihoods(), params)
     refitter = (options.fitter() or fitter).without_uncertainty()
     seed = refitter.seed() if options.seed() is None else options.seed()
     # (of the draws of the data of each refit, and of its fitter, of
@@ -440,7 +443,7 @@ def run_bootstrap(
     values = start_params.evaluate(solved=evaluation.solved)
     # (of the observations that the objective compares, those with data)
     observed = objective.observations()
-    by_index = options.schemes(objective.group())
+    by_index = options.schemes(objective.likelihoods())
     schemes = [by_index[i] for i in observed]
     model_data = objective.group_plan().model_h(values)
     models = [

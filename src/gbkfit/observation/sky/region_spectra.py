@@ -22,7 +22,7 @@ from ..plan import FluxScale, ModelData, ModelItem
 from ..weights import Weights
 from . import _model_cube
 from ._cube_plan import SkyDrawing
-from ._data_units import flux_data_unit
+from ._data_units import ItemUnits, flux_data_unit
 from ._options import Oversampling3
 from ._regions import (
     ObservationRegions, RegionsPlan, spatial_options_from_regions)
@@ -47,8 +47,8 @@ class ObservationRegionSpectra(ObservationRegions):
 
     The spatial axes of the cube are those of the regions if they are on a
     grid (bins), or given (apertures). Its options are those below, then
-    those of every observation on the sky (see ObservationSky). Data paired
-    with it give its regions and its spectral axis, and regions on a grid
+    those of every observation on the sky (see ObservationSky). Data it is
+    made for give its regions and its spectral axis, and regions on a grid
     give the spatial grid (given too, they serve only without data);
     without data, regions and spectral are required.
 
@@ -171,10 +171,10 @@ class ObservationRegionSpectra(ObservationRegions):
 
     def _data_unit(
             self,
-            dataset: Dataset | None,
+            units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
-        return flux_data_unit(dataset, 'spectra', False, light)
+        return flux_data_unit(units, 'spectra', False, light)
 
     def light_items(self) -> tuple[str, ...]:
         return ('spectra',)

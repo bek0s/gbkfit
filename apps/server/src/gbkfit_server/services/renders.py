@@ -652,8 +652,8 @@ class Renders:
                 plan = group.plan(_driver())
                 tell('evaluating')
                 outputs = gbkfit.setup.evaluation_outputs(
-                    plan, None, values, True, False, False) \
-                    | gbkfit.setup.data_outputs(plan)
+                    plan, [data], None, values, True, False, False) \
+                    | gbkfit.setup.data_outputs(plan, [data])
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
             raise Invalid(error_message(e)) from e
         observed = _observed(seen[0], outputs, None, notes)

@@ -519,15 +519,6 @@ class ObservationGroup:
                 traced))
         return tuple(seen_planes)
 
-    def observed(self) -> tuple[int, ...]:
-        """
-        Return the observations with data, by index: those whose models an
-        objective compares with their data (see Objective).
-        """
-        return tuple(
-            i for i, member in enumerate(self._members)
-            if member.observation.dataset() is not None)
-
     def per_observation[T](
             self,
             values: T | Mapping[str, T],
@@ -609,7 +600,8 @@ class ObservationGroup:
             self,
             driver: Driver | None = None,
             placement: Mapping[str, Driver] | None = None,
-            reference: ParamValues | None = None
+            reference: ParamValues | None = None,
+            datasets: Sequence[Dataset | None] | None = None
     ) -> 'GroupPlan':
         """
         Plan the evaluation of the group on devices (see GroupPlan): the
@@ -631,6 +623,11 @@ class ObservationGroup:
             the grids of the planes behind lenses that observations see,
             which need them (with the masses on the sky there of the
             galaxies whose masses pieces of lenses are, see GroupPlan).
+        datasets : Sequence, optional
+            The data of each observation, in their order, None for one
+            without (see Likelihoods.datasets): the recordings of the
+            orbits of stars that observations with data see are in the
+            series of their data (see GroupPlan); none by default.
 
         Returns
         -------
@@ -648,7 +645,8 @@ class ObservationGroup:
             values.
         """
         return GroupPlan(
-            self, *place_drivers(self, driver, placement), reference)
+            self, *place_drivers(self, driver, placement), reference,
+            datasets)
 
     def follows_observations(self, index: int) -> bool:
         """
@@ -660,21 +658,21 @@ class ObservationGroup:
         """
         return self._galaxies[index].mass_model() is None
 
-    def with_datasets(self, datasets: Mapping[int, Dataset]) -> Self:
+    def for_datasets(self, datasets: Mapping[int, Dataset]) -> Self:
         """
-        Return a copy of the group with other data of some of its
-        observations (e.g. those of a bootstrap, or mock data; see
-        Observation.with_dataset): the others keep theirs, or have none. Its
-        parameters and the frames of its observations are those of this
-        one: the data must not change them (data of another sampling can,
-        e.g. the size of a flux scale per spectrum, or the origin of the
-        frame of an observation on the sky; a group of the observations
-        paired with them is then a new one).
+        Return a copy of the group with some of its observations made for
+        other data (e.g. those of a bootstrap, or mock data; see
+        Observation.for_data); the others are as they are. Its parameters
+        and the frames of its observations are those of this one: the data
+        must not change them (data of another sampling can, e.g. the size
+        of a flux scale per spectrum, or the origin of the frame of an
+        observation on the sky; a group of the observations made for them
+        is then a new one).
 
         Parameters
         ----------
         datasets : Mapping of int to Dataset
-            The data of each observation that takes some, by index.
+            The data of each observation made for other data, by index.
 
         Returns
         -------
@@ -686,8 +684,8 @@ class ObservationGroup:
         ValueError
             If an index is not that of an observation, a dataset does not
             suit its observation, the data change the parameters or the
-            frame of their observation, or an observation with its new data
-            cannot see its galaxies (see Observation.check).
+            frame of their observation, or an observation made for its new
+            data cannot see its galaxies (see Observation.check).
         """
         if unknown := sorted(set(datasets) - set(range(len(self._members)))):
             raise ValueError(
@@ -696,20 +694,20 @@ class ObservationGroup:
         members = list(self._members)
         for i, dataset in datasets.items():
             old = members[i].observation
-            new = old.with_dataset(dataset)
+            new = old.for_data(dataset)
             if dump_pdescs_dict(new.pdescs()) != dump_pdescs_dict(
                     old.pdescs()) or new.sky_frame() != old.sky_frame():
                 raise ValueError(
                     f"the data of observation {members[i].label} change its "
                     f"parameters or its frame (e.g. the size of a flux scale "
                     f"per spectrum, or the origin of its grid on the sky): "
-                    f"make a group of the observations paired with them")
+                    f"make a group of the observations made for them")
             members[i] = members[i]._replace(observation=new)
         group = copy.copy(self)
         group._members = tuple(members)
-        # (what an observation can see may depend on its data: e.g. the
-        # radii of a profile are those of its data, and radii in angles
-        # need a galaxy with a distance)
+        # (what an observation can see may depend on the data it is made
+        # for: e.g. the radii of a profile are those of its data, and radii
+        # in angles need a galaxy with a distance)
         group._check_observations()
         return group
 

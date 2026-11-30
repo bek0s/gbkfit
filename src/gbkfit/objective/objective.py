@@ -148,10 +148,11 @@ class Objective:
     Parameters
     ----------
     group_plan : GroupPlan
-        The plan of the observations, of which at least one has data.
-    likelihoods : Likelihoods, optional
-        The likelihoods of the observations, of the group of the plan;
-        Gaussian by default (see Likelihoods).
+        The plan of the observations.
+    likelihoods : Likelihoods
+        The likelihoods of the observations, of the group of the plan,
+        with the data of each (see Likelihoods), of which at least one
+        observation has data.
     solves : Mapping, optional
         The solve of each solved element of the parameters, by element
         name (see ParamSpace.solves); none by default.
@@ -174,16 +175,14 @@ class Objective:
     def __init__(
             self,
             group_plan: GroupPlan,
-            likelihoods: Likelihoods | None = None,
+            likelihoods: Likelihoods,
             solves: Mapping[str, Solve] | None = None
     ):
         group = group_plan.group()
-        if likelihoods is None:
-            likelihoods = Likelihoods(group)
-        elif likelihoods.group() is not group:
+        if likelihoods.group() is not group:
             raise ValueError(
                 "the likelihoods are of another group than that of the plan "
-                "(see Likelihoods.with_group)")
+                "(see Likelihoods.with_datasets)")
         if not likelihoods.observations():
             raise ValueError(
                 "an objective compares observations with their data, and no "
@@ -196,10 +195,11 @@ class Objective:
         # The observations it compares, by index, their data, and the
         # comparison of each, by index
         self._observed = likelihoods.observations()
-        self._datasets = tuple(
-            observations[i].dataset() for i in self._observed)
+        datasets = likelihoods.datasets()
+        self._datasets = tuple(datasets[i] for i in self._observed)
         self._comparisons = {
-            i: comparison_of(observations[i], likelihood, drivers[i])
+            i: comparison_of(
+                observations[i], datasets[i], likelihood, drivers[i])
             for i, likelihood in likelihoods.items()}
         self._solves = dict(solves or {})
         # The blocks solved before the models, and the flux scales, solved
@@ -258,10 +258,11 @@ class Objective:
         """
         Return a copy of it with other data of the observations it compares
         (e.g. those of a bootstrap): one dataset for each, in the order of
-        observations. Its plan shares what it can with its own (see
-        GroupPlan.with_datasets), and its comparisons share what they can with
-        its own (see Comparison.share): e.g. the refits of a bootstrap work
-        out the whitening of correlated noise once.
+        observations, for which its observations are made (see
+        Observation.for_data). Its plan shares what it can with its own
+        (see GroupPlan.for_datasets), and its comparisons share what they
+        can with its own (see Comparison.share): e.g. the refits of a
+        bootstrap work out the whitening of correlated noise once.
 
         Raises
         ------
@@ -274,10 +275,12 @@ class Objective:
                 f"the copy takes one dataset for each observation the "
                 f"objective compares ({len(self._observed)}); there are "
                 f"{len(datasets)}")
-        plan = self._group_plan.with_datasets(
-            dict(zip(self._observed, datasets)))
-        objective = Objective(
-            plan, self._likelihoods.with_group(plan.group()), self._solves)
+        new = dict(zip(self._observed, datasets))
+        plan = self._group_plan.for_datasets(new)
+        likelihoods = self._likelihoods.with_datasets(plan.group(), [
+            new.get(i, dataset)
+            for i, dataset in enumerate(self._likelihoods.datasets())])
+        objective = Objective(plan, likelihoods, self._solves)
         for i, comparison_ in objective._comparisons.items():
             comparison_.share(self._comparisons[i])
         return objective

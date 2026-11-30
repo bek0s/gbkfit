@@ -11,12 +11,12 @@ from annotated_types import Ge, Len
 
 from gbkfit.config import warn
 from gbkfit.dataset import (
-    Dataset, Regions, RegionsBins, UVCoverage, regions_parser)
+    Regions, RegionsBins, UVCoverage, regions_parser)
 from gbkfit.grid import Count, Grid, SpectralAxis, grid_options
 from gbkfit.instrument import Instrument
 
 if TYPE_CHECKING:
-    from .base import ObservationSky
+    from ..observation import DataProperties
 
 
 # The options of the axes on the sky of the grid of an observation (see
@@ -80,19 +80,16 @@ def config_value(
 
 
 def without_options_from_data(
-        observation: 'ObservationSky',
-        info: dict[str, Any],
-        dataset: Dataset | None
+        info: dict[str, Any], properties: 'DataProperties | None'
 ) -> dict[str, Any]:
     """
     Return the options of the kind of an observation (info, as dumped)
-    without those its data give (see ObservationSky.options_from_data), if
-    it is paired with data.
+    without those that the data it is made for gave (see DataProperties),
+    if it is made for data.
     """
-    if dataset is None:
+    if properties is None:
         return info
-    options = observation.options_from_data(dataset)
-    return {k: v for k, v in info.items() if k not in options}
+    return {k: v for k, v in info.items() if k not in properties.options}
 
 
 def check_median_size(median_size: int | None) -> None:

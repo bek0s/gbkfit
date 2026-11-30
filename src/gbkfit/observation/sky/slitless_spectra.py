@@ -17,7 +17,7 @@ from pydantic import FiniteFloat
 
 from gbkfit.config import (
     BasicParser, Serializable, Unit, check_options)
-from gbkfit.dataset import Data, Dataset, DatasetSlitlessSpectra
+from gbkfit.dataset import Data, DatasetSlitlessSpectra
 from gbkfit.driver import Driver
 from gbkfit.grid import (
     Grid, Rota, Rpix, Rval, Size, SpectralAxis, Step, grid_options,
@@ -33,7 +33,7 @@ from ..plan import FluxScale, HostModelData, ModelData, ModelItem
 from ..weights import Weights
 from . import _model_cube, _moments
 from ._cube_plan import CubePlan, SkyDrawing
-from ._data_units import data_unit
+from ._data_units import ItemUnits, data_unit
 from ._options import Oversampling2
 from ._sparse_sums import SparseSumsPlan
 from .base import DType, ObservationSky, SkyOptions
@@ -375,7 +375,7 @@ class ObservationSlitlessSpectra(ObservationSky):
     its own.
 
     Its options are those below, then those of every observation on the
-    sky (see ObservationSky). Data paired with it give those of its grid
+    sky (see ObservationSky). Data it is made for give those of its grid
     (given too, they serve only without data); without data, size is
     required.
 
@@ -575,12 +575,12 @@ class ObservationSlitlessSpectra(ObservationSky):
 
     def _data_unit(
             self,
-            dataset: Dataset | None,
+            units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
         # (the light of a pixel is integrated over the lines, as moment 0)
         return data_unit(
-            dataset, 'spectra', abs(self.step()[0] * self.step()[1]), True,
+            units, 'spectra', abs(self.step()[0] * self.step()[1]), True,
             light)
 
     def linear_in_light(self) -> bool:

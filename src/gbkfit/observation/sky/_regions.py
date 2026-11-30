@@ -87,8 +87,8 @@ class ObservationRegions(ObservationSky):
     a grid (bins), or given (apertures; see spatial_grid_of_regions): of
     its options, regions and the spatial grid of the cube (size, step,
     rpix, rval, rota), for regions on the sky; size is then required, and
-    regions on a grid give it, when it must not be given. Data paired with
-    it give its regions, which its configuration without data has in a
+    regions on a grid give it, when it must not be given. Data it is made
+    for give its regions, which its configuration without data has in a
     file (see _dump_kind). It does not support pixel weights yet.
     """
 
@@ -139,13 +139,13 @@ class ObservationRegions(ObservationSky):
         # give them (the other options that the data give are left out of
         # the dump after it is made, see without_options_from_data)
         info = {}
-        if self._dataset is None:
+        if self._data_properties is None:
             info.update(regions=regions_parser.dump(
                 self._regions, prefix=prefix, dump_path=dump_path,
                 overwrite=overwrite))
         return info | without_options_from_data(
-            self, self._dump_options(prefix, dump_path, overwrite),
-            self._dataset)
+            self._dump_options(prefix, dump_path, overwrite),
+            self._data_properties)
 
     def _dump_spatial_grid(self) -> dict[str, Any]:
         """

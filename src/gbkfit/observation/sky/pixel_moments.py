@@ -6,8 +6,6 @@ maps.
 from collections.abc import Mapping
 from typing import Any
 
-import numpy as np
-
 from gbkfit.config import check_options
 from gbkfit.dataset import Data, Dataset, DatasetPixelMoments
 from gbkfit.driver import Driver
@@ -26,9 +24,9 @@ from ..plan import ModelData
 from ..weights import Weights
 from . import _model_cube, _moments
 from ._cube_plan import CubePlan, SkyDrawing
-from ._data_units import data_unit
+from ._data_units import ItemUnits, data_unit
 from ._options import MedianSize, Oversampling2, check_median_size
-from .base import DType, ObservationSky, SkyOptions, unmasked_pixels
+from .base import DType, ObservationSky, SkyOptions
 
 
 __all__ = [
@@ -48,7 +46,7 @@ class ObservationPixelMoments(ObservationSky):
     for its defaults).
 
     Its options are those below, then those of every observation on the
-    sky (see ObservationSky). Data paired with it give those of its grid
+    sky (see ObservationSky). Data it is made for give those of its grid
     and its orders (given too, they serve only without data); without
     data, size is required.
 
@@ -201,8 +199,8 @@ class ObservationPixelMoments(ObservationSky):
             pixel_weights, flux_scale, offsets, noise, oversampling, depth,
             dtype, fft_dtype, name, unit)
 
-    def _measured_pixels(self) -> np.ndarray:
-        return unmasked_pixels(self._dataset, self._grid.size[1::-1])
+    def _data_pixels_shape(self) -> tuple[int, int]:
+        return self._grid.size[1::-1]
 
     def keys(self) -> tuple[str, ...]:
         return tuple(moment_item(i, self._method) for i in self._orders)
@@ -214,11 +212,11 @@ class ObservationPixelMoments(ObservationSky):
 
     def _data_unit(
             self,
-            dataset: Dataset | None,
+            units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
         return data_unit(
-            dataset, 'moment0' if 0 in self._orders else None,
+            units, 'moment0' if 0 in self._orders else None,
             abs(self.step()[0] * self.step()[1]), True, light)
 
     def light_items(self) -> tuple[str, ...]:

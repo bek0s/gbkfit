@@ -128,7 +128,7 @@ def covered(
 ) -> dict[str, Any]:
     """
     Return the spectral axis of the cube that the moments of an
-    observation paired with data are measured from, as its option
+    observation made for data are measured from, as its option
     spectral: the given one, that covers the velocities of the data
     unless its size and rval are given (see spectral_axis); none if it is
     not given, or they are.

@@ -26,7 +26,7 @@ from ..plan import ModelData, ObservationPlan
 from ..weights import Weights
 from . import _model_cube, _moments
 from ._cube_plan import SkyDrawing
-from ._data_units import flux_data_unit
+from ._data_units import ItemUnits, flux_data_unit
 from ._options import Oversampling2
 from ._orbit_moments import OrbitMomentsPlan, check_orbits
 from ._regions import (
@@ -53,7 +53,7 @@ class ObservationRegionMoments(ObservationRegions):
     The spatial axes of the cube are those of the regions if they are on a
     grid (bins), or given (apertures); its spectral axis is as that of
     ObservationPixelMoments. Its options are those below, then those of
-    every observation on the sky (see ObservationSky). Data paired with it
+    every observation on the sky (see ObservationSky). Data it is made for
     give its regions and its orders, and regions on a grid give the
     spatial grid (given too, they serve only without data); without data,
     regions are required.
@@ -226,11 +226,11 @@ class ObservationRegionMoments(ObservationRegions):
 
     def _data_unit(
             self,
-            dataset: Dataset | None,
+            units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
         return flux_data_unit(
-            dataset, 'moment0' if 0 in self._orders else None, True, light)
+            units, 'moment0' if 0 in self._orders else None, True, light)
 
     def light_items(self) -> tuple[str, ...]:
         return ('moment0',) if 0 in self._orders else ()

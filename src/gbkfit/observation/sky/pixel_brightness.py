@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 
 from gbkfit.config import check_options
-from gbkfit.dataset import Data, Dataset, DatasetPixelBrightness
+from gbkfit.dataset import Data, DatasetPixelBrightness
 from gbkfit.driver import Driver
 from gbkfit.grid import (
     Grid, GridData, Rota, Rpix, Rval, Size, Step, grid_options)
@@ -22,9 +22,9 @@ from ..plan import ModelData, ModelItem
 from ..weights import Weights
 from . import _model_cube
 from ._cube_plan import CubePlan, SkyDrawing
-from ._data_units import data_unit
+from ._data_units import ItemUnits, data_unit
 from ._options import MedianSize, Oversampling2, check_median_size
-from .base import DType, ObservationSky, unmasked_pixels
+from .base import DType, ObservationSky
 
 __all__ = [
     'ObservationPixelBrightness'
@@ -45,7 +45,7 @@ class ObservationPixelBrightness(ObservationSky):
     the instrument (which has no LSF).
 
     Its options are those below, then those of every observation on the
-    sky (see ObservationSky). Data paired with it give those of its grid
+    sky (see ObservationSky). Data it is made for give those of its grid
     (given too, they serve only without data); without data, size is
     required.
 
@@ -137,8 +137,8 @@ class ObservationPixelBrightness(ObservationSky):
             pixel_weights, flux_scale, offsets, noise, oversampling, depth,
             dtype, fft_dtype, name, unit)
 
-    def _measured_pixels(self) -> np.ndarray:
-        return unmasked_pixels(self._dataset, self._grid.size[1::-1])
+    def _data_pixels_shape(self) -> tuple[int, int]:
+        return self._grid.size[1::-1]
 
     def keys(self) -> tuple[str, ...]:
         return ('brightness',)
@@ -152,11 +152,11 @@ class ObservationPixelBrightness(ObservationSky):
 
     def _data_unit(
             self,
-            dataset: Dataset | None,
+            units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
         return data_unit(
-            dataset, 'brightness', abs(self.step()[0] * self.step()[1]),
+            units, 'brightness', abs(self.step()[0] * self.step()[1]),
             False, light)
 
     def light_items(self) -> tuple[str, ...]:

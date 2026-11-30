@@ -9,13 +9,14 @@ from collections.abc import Mapping, Sequence
 from typing import Self
 
 from gbkfit.control import StopControl
+from gbkfit.dataset import Dataset
 from gbkfit.driver import Driver
 from gbkfit.fitting import (
     Bootstrap, BootstrapOptions, EvaluationLog, Fitter, FitResult,
     ProgressObserver, SubFitLog, run_bootstrap)
 from gbkfit.objective import Likelihoods, Objective, ObjectiveEvaluation
 from gbkfit.observation import (
-    GroupPlan, MockOptions, Observation, ObservationGroup, draw_mocks)
+    GroupPlan, MockOptions, ObservationGroup, draw_mocks)
 from gbkfit.outputs import Output
 from gbkfit.parallel import WorkerPool, Workers
 from gbkfit.params import ParamSpace, ParamValues
@@ -80,8 +81,8 @@ class Setup:
         and of the constants and functions of the group (see
         ObservationGroup.constants and function_names).
     likelihoods : Likelihoods, optional
-        The likelihoods of the observations, of the group; Gaussian by
-        default (see Likelihoods).
+        The likelihoods of the observations, of the group, with the data
+        of each (see Likelihoods); by default Gaussian, without data.
     fitter : Fitter, optional
         The fitter of its fits (see fit).
     driver : Driver, optional
@@ -116,8 +117,10 @@ class Setup:
 
     Examples
     --------
+    >>> observation = ObservationPixelMoments.from_data(dataset)
     >>> group = ObservationGroup(galaxy, observation)
-    >>> likelihoods = Likelihoods(group, LikelihoodGauss(missing_residual=3))
+    >>> likelihoods = Likelihoods(
+    ...     group, [dataset], LikelihoodGauss(missing_residual=3))
     >>> params = ParamSpace(
     ...     group.pdescs() | likelihoods.pdescs(),
     ...     dict(incl=60, vpt_vt=FreeElement(min=50, max=300)),
@@ -146,7 +149,7 @@ class Setup:
         elif likelihoods.group() is not group:
             raise ValueError(
                 "the likelihoods are of another group (see "
-                "Likelihoods.with_group)")
+                "Likelihoods.with_datasets)")
         elif mock_options is not None and not likelihoods.mocked():
             raise ValueError(
                 "the likelihoods of a setup of mock data are those of the "
@@ -165,12 +168,13 @@ class Setup:
         if fitter is not None:
             fitter.check(params, likelihoods)
         if bootstrap_options is not None and likelihoods.observations():
-            bootstrap_options.check(group, params)
+            bootstrap_options.check(likelihoods, params)
         # (the grids of the planes behind lenses are laid out at the
         # reference values of the parameters: e.g. the start of a fit)
         self._group_plan = group.plan(
             driver, placement,
-            params.reference() if group.lenses() else None)
+            params.reference() if group.lenses() else None,
+            likelihoods.datasets())
         self._params = params
         self._likelihoods = likelihoods
         self._objective = None
@@ -298,11 +302,12 @@ class Setup:
             evaluation_outputs).
         """
         residuals = evaluation.objective is not None
+        datasets = self._likelihoods.datasets()
         outputs = evaluation_outputs(
-            self._group_plan, self._objective, evaluation.values, True,
-            residuals, extra)
+            self._group_plan, datasets, self._objective, evaluation.values,
+            True, residuals, extra)
         if data:
-            outputs |= data_outputs(self._group_plan)
+            outputs |= data_outputs(self._group_plan, datasets)
         return outputs
 
     def fit(
@@ -397,13 +402,15 @@ class Setup:
             self._objective, self._params, start, self._fitter, options,
             self._pool, control, log)
 
-    def mock(self, values: ParamValues) -> list[list[Observation]]:
+    def mock(self, values: ParamValues) -> list[list[Dataset]]:
         """
         Draw mock data of its observations at values of the parameters, by
         its options (see MockOptions): their models measured from what
         their instruments record of the models plus noise, with their
-        errors (see draw_mocks). A fit of them compares them with the
-        models under its likelihoods (see likelihoods).
+        errors (see draw_mocks), the noise of each observation without its
+        own that of the errors of its data. A fit of them compares them
+        with the models under its likelihoods (see likelihoods), its
+        observations made for them (see Observation.for_data).
 
         Parameters
         ----------
@@ -412,8 +419,9 @@ class Setup:
 
         Returns
         -------
-        list of list of Observation
-            The observations with their mock data: those of each mock.
+        list of list of Dataset
+            The mock data of each mock: a dataset for each observation,
+            in their order.
 
         Raises
         ------
@@ -424,11 +432,8 @@ class Setup:
         options = self._mock_options
         if options is None:
             raise ValueError("mock data need their options (section 'mock')")
-        observations = self.group().observations()
-        return [
-            [observation.with_dataset(dataset)
-             for observation, dataset in zip(observations, datasets)]
-            for datasets in draw_mocks(self._group_plan, values, options)]
+        return draw_mocks(
+            self._group_plan, values, options, self._likelihoods.datasets())
 
     def close(self) -> None:
         """

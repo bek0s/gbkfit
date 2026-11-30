@@ -38,7 +38,7 @@ def light_unit(
 ) -> tuple[LightUnit, Beam | None]:
     """
     Return the unit of the light of the model of an observation without
-    data, as given (see ObservationSky: unit; data paired with it give
+    data, as given (see ObservationSky: unit; data it is made for give
     theirs), and its beam: for a unit per beam, that of the PSF of its
     instrument (see _psf_beam), of each channel of the spectral axis of
     the observation for a PSF that varies; else None.
@@ -223,20 +223,20 @@ def has_correlated_noise(dataset: Dataset) -> bool:
 
 
 def check_beams(
-        dataset: Dataset,
+        beams: Mapping[str, Beam | None],
         instrument: Instrument,
         observation: 'ObservationSky'
 ) -> None:
     """
-    Warn (see warn) if an item of the data has a beam, and the PSF of the
-    instrument is not that beam: the data, of a radio interferometer, are
-    smoothed by their beam, a Gaussian, and their light per beam is per
-    it, but the PSF smooths the model otherwise. A cube of a beam for each
-    channel is checked against the PSF at the point of each (see PSF.at).
+    Warn (see warn) if an item of the data has a beam (beams: that of each
+    item, by name, or None), and the PSF of the instrument is not that
+    beam: the data, of a radio interferometer, are smoothed by their beam,
+    a Gaussian, and their light per beam is per it, but the PSF smooths
+    the model otherwise. A cube of a beam for each channel is checked
+    against the PSF at the point of each (see PSF.at).
     """
     psf = instrument.psf()
-    for key in dataset.keys():
-        beam = dataset[key].beam()
+    for key, beam in beams.items():
         if beam is None:
             continue
         if beam.spectral is None:

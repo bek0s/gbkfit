@@ -21,7 +21,8 @@ from gbkfit.model import (
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamValues
 from .noise import Noise, noise_parser
 from .plan import HostModelData, ModelData, ModelItem, ObservationPlan
-from .observation import Observation, SeenGalaxies, needed_without_data
+from .observation import (
+    DataProperties, Observation, SeenGalaxies, needed_without_data)
 
 if TYPE_CHECKING:
     from .noise import Noise
@@ -75,10 +76,11 @@ class ObservationProfile(Observation):
     galaxy (see GalaxyState), with the profiles of the disks sampled on
     its driver, and copied to its driver.
 
-    Data paired with it (a DatasetProfile, see Observation.with_dataset)
+    Data it is made for (a DatasetProfile, see Observation.from_data)
     give its functions, radii and assumed distance (given too, they serve
     only without data, and are left out with a line in the log); without
-    data, its functions and radii are required.
+    data, its functions and radii are required. Its model is compared
+    with them in the units of its functions (see compared_data).
 
     Parameters
     ----------
@@ -134,9 +136,9 @@ class ObservationProfile(Observation):
         """
         Dump the observation to its configuration.
 
-        Its options that its data give, if it is paired with data, are
-        left out (see options_from_data); it has no data (a setup pairs it
-        with its dataset).
+        Its options that its data give, if it is made for data, are left
+        out (see options_from_data); it has no data (a setup makes it for
+        its dataset).
 
         Parameters
         ----------
@@ -161,7 +163,7 @@ class ObservationProfile(Observation):
             info['noise'] = noise_parser.dump(
                 self._noise, prefix=prefix, dump_path=dump_path,
                 overwrite=overwrite)
-        if self._dataset is not None:
+        if self._data_properties is not None:
             return info
         return info | _profile_options(
             self.keys(), self._radii, self._assumed_distance)
@@ -306,10 +308,33 @@ class ObservationProfile(Observation):
         """Return the floating type of its model: float64."""
         return np.dtype(np.float64)
 
-    def _pair(self, dataset: Dataset) -> None:
-        # (its data in the units of its functions, see _checked_data)
-        super()._pair(_checked_data(
-            dataset, self.keys(), self._radii, self._assumed_distance))
+    def check_dataset(self, dataset: Dataset) -> None:
+        # (also a table of its functions at its radii and distance, in
+        # units of the kinds of theirs, see _checked_data)
+        super().check_dataset(dataset)
+        self._in_units_of_functions(dataset)
+
+    def _data_properties_of(self, dataset: Dataset) -> DataProperties:
+        # (of the data in the units of its functions, which its model
+        # takes, see compared_data)
+        return super()._data_properties_of(
+            self._in_units_of_functions(dataset))
+
+    def compared_data(self, dataset: Dataset) -> Dataset:
+        """
+        Return a dataset as its model is compared with it (see
+        Observation.compared_data): in the units of its functions,
+        converted from other units of their kinds (e.g. m/s).
+        """
+        return self._in_units_of_functions(super().compared_data(dataset))
+
+    def _in_units_of_functions(self, dataset: Dataset) -> DatasetProfile:
+        """
+        Return a dataset of it in the units of its functions (see
+        _checked_data).
+        """
+        return _checked_data(
+            dataset, self.keys(), self._radii, self._assumed_distance)
 
     def _constructor_options(self) -> dict[str, Any]:
         distance = self._assumed_distance

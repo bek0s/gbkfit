@@ -43,7 +43,8 @@ def make_blocks(
     """
     orbits = orbit_blocks(group_plan, comparisons, solves)
     scales = FluxScales(group_plan, scale_blocks(
-        group_plan.group(), comparisons, _unclaimed(solves, orbits)))
+        group_plan.group(), comparisons, _unclaimed(solves, orbits)),
+        comparisons)
     amplitudes = amplitude_blocks(
         group_plan, comparisons,
         _unclaimed(solves, (*orbits, *scales.blocks())),

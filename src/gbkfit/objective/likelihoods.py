@@ -836,10 +836,14 @@ likelihood_parser = TypedParser(
 
 class Likelihoods:
     """
-    The likelihoods of the observations of a group (see ObservationGroup):
-    how an objective compares the model of each observation with data
-    with them (see Objective). In configurations, the section
-    'likelihoods' of a setup.
+    The likelihoods of the observations of a group (see ObservationGroup),
+    with the data of each: how an objective compares the model of each
+    observation with data with them (see Objective). In configurations,
+    the sections 'likelihoods' and 'datasets' of a setup. The
+    observations never hold data: each is made for its data (see
+    Observation.from_data), and the data are checked against it once
+    here, as its model is compared with them (see
+    Observation.compared_data).
 
     They are one likelihood for every observation, or likelihoods by
     observation name, which need a name of each observation with data (a
@@ -866,6 +870,10 @@ class Likelihoods:
     ----------
     group : ObservationGroup
         The group.
+    datasets : Sequence, optional
+        The data of each observation of the group, in their order, None
+        for one without (e.g. one that predicts a band without data); no
+        data by default (e.g. a setup of mock data).
     likelihoods : Likelihood or Mapping of str to Likelihood, optional
         One likelihood for every observation, or likelihoods by
         observation name; Gaussian by default.
@@ -876,7 +884,9 @@ class Likelihoods:
     Raises
     ------
     ValueError
-        If the likelihoods by name name unknown observations, or an
+        If there is not one dataset (or None) for each observation, a
+        dataset is not of its observation (see Observation.compared_data),
+        the likelihoods by name name unknown observations, or an
         observation compared has no name; or a likelihood has parameters
         but its observation no name, does not suit its observation (see
         Likelihood.check), takes no values missing from a model that can
@@ -914,14 +924,26 @@ class Likelihoods:
     def __init__(
             self,
             group: 'ObservationGroup',
+            datasets: Sequence[Dataset | None] | None = None,
             likelihoods: Likelihood | Mapping[str, Likelihood] | None = None,
             mocked: bool = False
     ):
         observations = group.observations()
+        if datasets is None:
+            datasets = [None] * len(observations)
+        elif len(datasets) != len(observations):
+            raise ValueError(
+                f"the group has {len(observations)} observations, and there "
+                f"are {len(datasets)} datasets: give one for each, in their "
+                f"order (None for one without data)")
+        # (the data of each, as its model is compared with them)
+        self._datasets = tuple(
+            None if dataset is None else observation.compared_data(dataset)
+            for observation, dataset in zip(observations, datasets))
         # (the observations compared: with data, or all of a setup of mock
         # data, whose fits compare its mock data of every observation)
         compared = tuple(range(len(observations))) if mocked \
-            else group.observed()
+            else self._with_data()
         by_name = isinstance(likelihoods, Mapping)
         given = {} if likelihoods is None else group.per_observation(
             likelihoods, 'likelihoods', compared, complete=False)
@@ -941,7 +963,7 @@ class Likelihoods:
             with config_path(*((observation.name(),) if named else ())):
                 self._likelihoods[i] = _bound(
                     given.get(i, LikelihoodGauss()), observation,
-                    None if named else i)
+                    self._datasets[i], None if named else i)
         if repeated := sorted(self.pdescs().keys() & group.pdescs().keys()):
             raise ValueError(
                 f"the parameters of the likelihoods have the names of "
@@ -966,13 +988,26 @@ class Likelihoods:
         """
         return self._mocked
 
+    def _with_data(self) -> tuple[int, ...]:
+        """Return the observations with data, by index."""
+        return tuple(
+            i for i, dataset in enumerate(self._datasets)
+            if dataset is not None)
+
+    def datasets(self) -> tuple[Dataset | None, ...]:
+        """
+        Return the data of each observation of the group, in their order,
+        as their models are compared with them (see
+        Observation.compared_data); None for one without data.
+        """
+        return self._datasets
+
     def observations(self) -> tuple[int, ...]:
         """
         Return the observations with data, by index: those whose models
         an objective compares with their data.
         """
-        return tuple(
-            i for i in self._compared if i in self._group.observed())
+        return tuple(i for i in self._compared if i in self._with_data())
 
     def of(self, index: int) -> Likelihood:
         """
@@ -1003,42 +1038,47 @@ class Likelihoods:
         Likelihood.param_units), and without units without data (e.g. of
         a setup of mock data, whose mock data give them theirs).
         """
-        observations = self._group.observations()
         pdescs = {}
         for i in self._compared:
             likelihood = self._likelihoods[i]
-            dataset = observations[i].dataset()
+            dataset = self._datasets[i]
             pdescs |= pdescs_with_units(
                 likelihood.pdescs(),
                 {} if dataset is None else likelihood.param_units(dataset))
         return pdescs
 
-    def with_group(self, group: 'ObservationGroup') -> 'Likelihoods':
+    def with_datasets(
+            self,
+            group: 'ObservationGroup',
+            datasets: Sequence[Dataset | None]
+    ) -> 'Likelihoods':
         """
         Return the likelihoods as given of another group of the same
-        observations (e.g. with other data, see
-        ObservationGroup.with_datasets), checked against it, of a setup of
-        mock data if they are.
+        observations made for other data (see ObservationGroup.for_datasets),
+        with those data (one for each observation, in their order, None
+        for one without), checked against them, of a setup of mock data
+        if they are.
         """
-        return Likelihoods(group, self._given, self._mocked)
+        return Likelihoods(group, datasets, self._given, self._mocked)
 
 
 def _bound(
         likelihood: Likelihood,
         observation: 'Observation',
+        dataset: Dataset | None,
         index: int | None
 ) -> Likelihood:
     """
-    Return the likelihood of an observation checked against it (see
-    Likelihoods), with the names of its parameters, of the name of the
-    observation (see Likelihood.with_prefix). The errors name the
-    observation, of the given index, if given (e.g. of one likelihood for
-    every observation; those given by name are at its name in the
-    configuration).
+    Return the likelihood of an observation checked against it and its
+    data, if any (see Likelihoods), with the names of its parameters, of
+    the name of the observation (see Likelihood.with_prefix). The errors
+    name the observation, of the given index, if given (e.g. of one
+    likelihood for every observation; those given by name are at its name
+    in the configuration).
     """
     name = observation.name()
     try:
-        likelihood.check(observation.keys(), observation.dataset())
+        likelihood.check(observation.keys(), dataset)
         if name is None and likelihood.pdescs():
             raise ValueError(
                 "a likelihood with parameters (e.g. a fitted noise) needs a "

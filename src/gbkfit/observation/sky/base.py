@@ -31,13 +31,14 @@ from .._scene import SeenScenes, make_scenes
 from ..depth import Depth, check_scene
 from ..noise import Noise, noise_parser
 from ..observation import (
-    Observation, SeenGalaxies, SkyFrame, needed_without_data)
+    DataProperties, Observation, SeenGalaxies, SkyFrame, needed_without_data)
 from ..plan import FluxScale, ObservationPlan
 from ..weights import Weights, weights_geometry
 from ._checks import (
     check_beams, check_flux_scale, check_offsets, check_psf_sampling,
     has_correlated_noise, light_unit)
 from ._cube_plan import SkyDrawing
+from ._data_units import ItemUnits
 from ._flux_scale import FluxScaledPlan
 from ._options import (
     GRID_OPTIONS, config_value, dump_grid, in_files,
@@ -53,17 +54,13 @@ __all__ = [
 ]
 
 
-def unmasked_pixels(
-        dataset: Dataset | None, shape: tuple[int, int]
-) -> np.ndarray:
+def unmasked_pixels(dataset: Dataset, shape: tuple[int, int]) -> np.ndarray:
     """
     Return the pixels of a grid of the given shape (ny, nx) where an item
-    of the data has a value that counts (see Data.mask), in any channel;
-    all of them without data. The items are of the grid, or of its
-    channels before it (e.g. a spectral cube).
+    of the data has a value that counts (see Data.mask), in any channel.
+    The items are of the grid, or of its channels before it (e.g. a
+    spectral cube).
     """
-    if dataset is None:
-        return np.ones(shape, dtype=bool)
     measured = np.zeros(shape, dtype=bool)
     for key in dataset.keys():
         counts = dataset[key].mask() != 0
@@ -126,7 +123,7 @@ class ObservationSky(Observation, abc.ABC):
     An observation on the sky: galaxies seen through an instrument as one
     kind of data (its type: e.g. an image, moment maps or a spectral
     cube). They are seen along a line of sight, through the lenses in
-    front of them (see ObservationGroup) and the instrument; paired with
+    front of them (see ObservationGroup) and the instrument; made for
     data, an objective compares the model of the galaxies with them under
     the likelihood of its setup (see Observation).
 
@@ -137,19 +134,21 @@ class ObservationSky(Observation, abc.ABC):
     options are those of its kind, then those of every observation on the
     sky (below).
 
-    Paired with data (see Observation.with_dataset), of the dataset class
-    of its kind, the data give the options of its kind of
-    sampling_from_data (its sampling: e.g. its grid; see
-    _options_from_data), and the unit of its light (see unit): the data
-    win, and those given, for the observation without data (e.g. one that
-    renders galaxies on its own grid, and is fitted to data of any grid),
-    are left out, with a line in the log. Without data, those of
+    Made for data (see Observation.from_data), of the dataset class of
+    its kind, the data give the options of its kind of sampling_from_data
+    (its sampling: e.g. its grid; see _options_from_data), and the unit
+    of its light (see unit): the data win, and those given, for the
+    observation without data (e.g. one that renders galaxies on its own
+    grid, and is fitted to data of any grid), are left out, with a line
+    in the log. It keeps the pixels where the data have values that
+    count, which its model draws (see _measured_pixels), and where the
+    instrument looked (see footprint). Without data, those of
     required_without_data are required, and the others take their values
     of defaults_without_data. The files of its options (e.g. regions
     without data) are named with the prefix of the dump, as those of the
     datasets.
 
-    Its model is in the unit of its data, if it is paired with data (see
+    Its model is in the unit of its data, if it is made for data (see
     data_unit): the light of the components whose light has a unit is
     turned into it (see Component.plan), and that of the others is in it.
     Without data, the model is in its unit, if given, or else in the unit
@@ -251,8 +250,8 @@ class ObservationSky(Observation, abc.ABC):
         Data): the whitening of its residuals (see LikelihoodGauss)
         magnifies the rounding of a float32 model enough to stop least
         squares up to about 1 sigma short of the best fit; float32
-        otherwise (and without data). Paired with other data (see
-        with_dataset, e.g. mock data), it chooses again, by them.
+        otherwise (and without data). Made for other data (see for_data,
+        e.g. mock data), it chooses again, by them.
     fft_dtype : str, optional
         The floating type of the FFT convolutions of the model by the PSF
         and the LSF: 'float64' (by default) or 'float32' (faster, for a
@@ -337,9 +336,9 @@ class ObservationSky(Observation, abc.ABC):
     ) -> dict[str, Any]:
         """
         Dump the observation to its configuration: its type, the options
-        of its kind but those its data give, if it is paired with data
-        (see options_from_data), and those of every observation on the
-        sky. It has no data (a setup pairs it with its dataset).
+        of its kind but those its data give, if it is made for data (see
+        options_from_data), and those of every observation on the sky. It
+        has no data (a setup makes it for its dataset).
 
         Parameters
         ----------
@@ -402,9 +401,9 @@ class ObservationSky(Observation, abc.ABC):
         without data. prefix, dump_path and overwrite are those of dump.
         """
         return without_options_from_data(
-            self, self._dump_grid()
+            self._dump_grid()
             | self._dump_options(prefix, dump_path, overwrite),
-            self._dataset)
+            self._data_properties)
 
     def _dump_grid(self) -> dict[str, Any]:
         """
@@ -515,9 +514,9 @@ class ObservationSky(Observation, abc.ABC):
         """
         Return the options of its kind (see the class), as given (None
         where not given), completed, before it is made: those of
-        required_without_data are required (paired with data, the data
-        give them; see Observation.with_dataset), and those not given take
-        their values of defaults_without_data.
+        required_without_data are required (made for data, the data give
+        them; see Observation.from_data), and those not given take their
+        values of defaults_without_data.
 
         Parameters
         ----------
@@ -608,8 +607,8 @@ class ObservationSky(Observation, abc.ABC):
         super().__init__(
             self.keys(), noise, name,
             self.model_can_have_missing_values())
-        # (as given, for copies of other data and dumps: by default, the
-        # data choose it, see _pair)
+        # (as given, for copies made for other data and dumps: by default,
+        # the data choose it, see _take_data_properties)
         self._given_dtype = dtype
         dtype = np.dtype('float32' if dtype is None else dtype)
         fft_dtype = np.dtype(fft_dtype)
@@ -632,27 +631,44 @@ class ObservationSky(Observation, abc.ABC):
         self._light, self._light_beam = (None, None) if unit is None \
             else light_unit(unit, self, instrument)
 
-    def _pair(self, dataset: Dataset) -> None:
+    def _data_properties_of(self, dataset: Dataset) -> DataProperties:
         """
-        Pair it with a dataset (see Observation._pair): the data must be
-        of its data items and measured where it is modelled (see
-        check_dataset); they choose the floating type of its model, if not
-        given (see the class); and their beams are checked against its PSF
-        (see check_beams).
+        Return what a dataset of it says of how it was measured (see
+        Observation._data_properties_of): also whether the noise of an
+        item is correlated, the pixels where the data have values that
+        count, of kinds whose data are on pixels (see _data_pixels_shape),
+        and where the instrument looked, of data on a grid.
+        """
+        shape = self._data_pixels_shape()
+        return super()._data_properties_of(dataset)._replace(
+            correlated_noise=has_correlated_noise(dataset),
+            measured=None if shape is None
+            else unmasked_pixels(dataset, shape),
+            footprint=dataset.footprint()
+            if isinstance(dataset, DatasetGrid) else None)
+
+    def _take_data_properties(self, properties: DataProperties) -> None:
+        """
+        Keep what the data it is made for say of how they were measured
+        (see Observation._take_data_properties): data of correlated noise
+        choose the floating type of its model, if not given (see the
+        class); and their beams are checked against its PSF (see
+        check_beams).
 
         Raises
         ------
         ValueError
-            If the data are not of it, or the fft_dtype is less precise
-            than the floating type the data choose.
+            If the fft_dtype is less precise than the floating type the
+            data choose.
         """
-        self.check_dataset(dataset)
-        super()._pair(dataset)
-        if self._given_dtype is None and has_correlated_noise(dataset):
+        super()._take_data_properties(properties)
+        if self._given_dtype is None and properties.correlated_noise:
             options = self._sky_options._replace(dtype=np.dtype(np.float64))
             _check_fft_dtype(options.dtype, options.fft_dtype)
             self._sky_options = options
-        check_beams(dataset, self._sky_options.instrument, self)
+        check_beams(
+            {key: beam for key, (_, beam) in properties.units.items()},
+            self._sky_options.instrument, self)
 
     def _constructor_options(self) -> dict[str, Any]:
         options = self._sky_options
@@ -673,8 +689,7 @@ class ObservationSky(Observation, abc.ABC):
         Return the options of its kind (those of its __init__ but those of
         every observation on the sky), all of them, as it has them (with
         those its data gave, if any): they make it again (see
-        Observation.with_dataset), and its plan takes them (see
-        same_plan).
+        Observation.for_data), and its plan takes them (see same_plan).
         """
 
     def grid(self) -> Grid:
@@ -761,12 +776,12 @@ class ObservationSky(Observation, abc.ABC):
 
     def footprint(self) -> np.ndarray | None:
         """
-        Return where the instrument looked, as its data say (see
-        DatasetGrid); None without data on a grid, or without a footprint.
+        Return where the instrument looked, as the data it is made for say
+        (see DataProperties); None without data on a grid, or without a
+        footprint.
         """
-        dataset = self._dataset
-        return dataset.footprint() if isinstance(dataset, DatasetGrid) \
-            else None
+        properties = self._data_properties
+        return None if properties is None else properties.footprint
 
     def data_unit(self) -> DataUnit | None:
         """
@@ -774,12 +789,14 @@ class ObservationSky(Observation, abc.ABC):
         (see _data_unit); None without data (its model is then in the unit
         of the components it sees), or without data of light.
         """
-        return self._data_unit(self._dataset, self._light)
+        properties = self._data_properties
+        return self._data_unit(
+            None if properties is None else properties.units, self._light)
 
     @abc.abstractmethod
     def _data_unit(
             self,
-            dataset: Dataset | None,
+            units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
         """
@@ -787,8 +804,9 @@ class ObservationSky(Observation, abc.ABC):
 
         Parameters
         ----------
-        dataset : Dataset, optional
-            The data.
+        units : Mapping, optional
+            The unit and the beam of each item of the data it is made for
+            (see DataProperties); None without data.
         light : LightUnit, optional
             The unit of the light of its model without data, if given.
 
@@ -843,10 +861,9 @@ class ObservationSky(Observation, abc.ABC):
 
     def check_dataset(self, dataset: Dataset) -> None:
         """
-        Check that a dataset holds the data of this observation.
-
-        The dataset must be of the dataset class of its kind, have its
-        data items, and have been measured where it is modelled.
+        Check that a dataset holds the data of this observation (see
+        Observation.check_dataset): also that it has its data items, and
+        was measured where it is modelled.
 
         Parameters
         ----------
@@ -855,6 +872,8 @@ class ObservationSky(Observation, abc.ABC):
 
         Raises
         ------
+        InputError
+            If it is not of the dataset class of its kind.
         ValueError
             If the dataset does not hold the data of this observation.
         """
@@ -865,6 +884,8 @@ class ObservationSky(Observation, abc.ABC):
                 f"{desc} has the data items {sorted(self.keys())}, but the "
                 f"data have {sorted(dataset.keys())}")
         self._check_dataset_coordinates(dataset)
+        # (the correlation of the noise of each item, once it has them)
+        super().check_dataset(dataset)
 
     def _check_dataset_coordinates(self, dataset: Dataset) -> None:
         """
@@ -997,7 +1018,7 @@ class ObservationSky(Observation, abc.ABC):
         beam of the PSF of its instrument for a unit per beam (see
         light_unit), and the others none.
         """
-        if self._dataset is not None or self._light is None \
+        if self._data_properties is not None or self._light is None \
                 or key not in self.light_items():
             return super().model_unit(key)
         return self._light.unit, self._light_beam
@@ -1169,21 +1190,36 @@ class ObservationSky(Observation, abc.ABC):
             return plan
         return FluxScaledPlan(plan, driver, *scale, self._sky_options.dtype)
 
-    @abc.abstractmethod
     def _measured_pixels(self) -> np.ndarray:
         """
         Return the pixels of the grid of the cube of its model (x and y,
         before the oversampling; see ModelCube) whose light its data
-        measure: those unmasked of data on its pixels, those of its
-        regions or slits; all of them without data, or for data that see
-        the whole field (e.g. visibilities). From them, the rays through
-        the lenses in front of what it sees are traced (see TracePlan).
+        measure. From them, the rays through the lenses in front of what
+        it sees are traced (see TracePlan).
+
+        Here, of kinds whose data are on pixels (see _data_pixels_shape):
+        those where the data it is made for have values that count (see
+        DataProperties), or all of them without data. Kinds of other data
+        override this: those of their regions, or all of them for data
+        that see the whole field (e.g. visibilities).
 
         Returns
         -------
         np.ndarray
             The pixels, a bool array of shape (ny, nx).
         """
+        if self._data_properties is None:
+            return np.ones(self._data_pixels_shape(), dtype=bool)
+        return self._data_properties.measured
+
+    def _data_pixels_shape(self) -> tuple[int, int] | None:
+        """
+        Return the shape (ny, nx) of the pixels of its data, of kinds whose
+        data are on pixels (see _measured_pixels; e.g. an image, or the
+        pixels along a slit); here None, of the others (e.g. regions, or
+        visibilities).
+        """
+        return None
 
     @abc.abstractmethod
     def _plan(self, driver: Driver, drawing: SkyDrawing) -> ObservationPlan:

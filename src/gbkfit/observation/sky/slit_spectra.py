@@ -23,9 +23,9 @@ from ..plan import FluxScale, ModelData, ModelItem
 from ..weights import Weights
 from . import _model_cube
 from ._cube_plan import CubePlan, SkyDrawing
-from ._data_units import data_unit
+from ._data_units import ItemUnits, data_unit
 from ._options import Oversampling2, warn_unsmoothed_weights
-from .base import DType, ObservationSky, SkyOptions, unmasked_pixels
+from .base import DType, ObservationSky, SkyOptions
 
 __all__ = [
     'ObservationSlitSpectra'
@@ -57,7 +57,7 @@ class ObservationSlitSpectra(ObservationSky):
     +x axis, the way the positions along it increase.
 
     Its options are those below, then those of every observation on the
-    sky (see ObservationSky). Data paired with it give those of its grid
+    sky (see ObservationSky). Data it is made for give those of its grid
     and slit_pa (given too, they serve only without data); without data,
     size and spectral are required.
 
@@ -219,9 +219,9 @@ class ObservationSlitSpectra(ObservationSky):
     def sky_rval(self) -> tuple[float, float]:
         return self._sky_rval
 
-    def _measured_pixels(self) -> np.ndarray:
+    def _data_pixels_shape(self) -> tuple[int, int]:
         # (the cube of a slit is one pixel across it, see _plan)
-        return unmasked_pixels(self._dataset, (1, self._grid.size[0]))
+        return 1, self._grid.size[0]
 
     def keys(self) -> tuple[str, ...]:
         return ('spectra',)
@@ -233,12 +233,12 @@ class ObservationSlitSpectra(ObservationSky):
 
     def _data_unit(
             self,
-            dataset: Dataset | None,
+            units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
         # (a pixel spans the step along the slit and the width of the slit)
         return data_unit(
-            dataset, 'spectra', abs(self.step()[0]) * self._slit_width,
+            units, 'spectra', abs(self.step()[0]) * self._slit_width,
             False, light)
 
     def light_items(self) -> tuple[str, ...]:

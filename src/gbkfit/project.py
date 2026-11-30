@@ -237,7 +237,7 @@ type: scipy.least_squares
 # A setup: the pieces of the project it is made of, by name (their paths
 # in their folders, without .yaml), or written in place. Preview it, or
 # evaluate or fit it (a fit needs a fitter, and fits the observations
-# paired with data under their likelihoods: Gaussian by default, or one
+# with data under their likelihoods: Gaussian by default, or one
 # for all as below, or likelihoods by observation name). The datasets are
 # the data of the observations, one for each, in their order (null for
 # one without data). With several galaxies, name each in the setup and

@@ -1,8 +1,9 @@
 """
 The base of the observations: how the model of galaxies gives data of
-one kind, alone or paired with a dataset (see Observation), the galaxies
-an observation sees (see SeenGalaxies), and the frame of an observation
-on the sky (see SkyFrame).
+one kind, alone or made for a dataset (see Observation), what an
+observation made for data keeps of them (see DataProperties), the
+galaxies an observation sees (see SeenGalaxies), and the frame of an
+observation on the sky (see SkyFrame).
 """
 
 import abc
@@ -33,6 +34,7 @@ if TYPE_CHECKING:
 
 
 __all__ = [
+    'DataProperties',
     'Observation',
     'SeenGalaxies',
     'SeenPlane',
@@ -43,6 +45,63 @@ __all__ = [
 
 
 _log = logging.getLogger(__name__)
+
+
+class DataProperties(NamedTuple):
+    """
+    What data say about how they were measured, which an observation made
+    for them keeps (see Observation.from_data): never their values, which
+    stay in the data.
+
+    Attributes
+    ----------
+    options : tuple of str
+        The names of the options of the observation that the data gave
+        (see Observation.options_from_data).
+    units : dict
+        The unit and the beam of each data item, by name (None for those
+        it lacks).
+    correlated_noise : bool
+        Whether the noise of a data item is correlated (see Data).
+    measured : ndarray, optional
+        The pixels where the data have a value that counts (see
+        Data.mask), of shape (ny, nx); None for data not on pixels (e.g.
+        regions, or visibilities).
+    footprint : ndarray, optional
+        Where the instrument looked (see DatasetGrid); None for data
+        without one.
+    """
+    options: tuple[str, ...]
+    units: dict[str, tuple[astropy.units.UnitBase | None, Beam | None]]
+    correlated_noise: bool
+    measured: np.ndarray | None
+    footprint: np.ndarray | None
+
+    def same(self, other: 'DataProperties') -> bool:
+        """
+        Check whether other data say the same of how they were measured
+        (arrays, e.g. the beams of each channel, compared by value).
+        """
+        return (
+            self.options == other.options
+            and self.units.keys() == other.units.keys()
+            and all(_same_values(self.units[key], other.units[key])
+                    for key in self.units)
+            and self.correlated_noise == other.correlated_noise
+            and _same_values(self.measured, other.measured)
+            and _same_values(self.footprint, other.footprint))
+
+
+def _same_values(a: Any, b: Any) -> bool:
+    """
+    Check whether two values are the same: arrays by value, and tuples
+    (e.g. a unit and a beam, whose fields can be arrays) item by item.
+    """
+    if isinstance(a, tuple) and isinstance(b, tuple):
+        return len(a) == len(b) and all(map(_same_values, a, b))
+    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+        return np.array_equal(a, b)
+    return a == b
 
 
 class SeenPlane(NamedTuple):
@@ -132,16 +191,18 @@ class Observation(TypedSerializable, abc.ABC):
     configuration has no data: an observation alone renders its model (e.g.
     to draw mock data of it, see draw_mocks).
 
-    Paired with a dataset of its kind (see paired, with_dataset and load;
-    in configurations, the section 'datasets' of a setup, one dataset for
-    each observation, in their order), it is fitted to those data: an
-    objective compares its model
-    with them under the likelihood its setup gives it (see Likelihoods and
-    Objective). The data win at the pairing: the options that they give
+    Made for a dataset of its kind (see from_data, for_data and load), it
+    is measured as those data were, and never holds them: the likelihoods
+    of its group hold the data of each observation (in configurations,
+    the section 'datasets' of a setup, one dataset for each observation,
+    in their order), and an objective compares its model with them (see
+    Likelihoods and Objective). The data win: the options that they give
     (see options_from_data; e.g. the grid of the model) are theirs, and
     those given are used only without data (they are left out, with a
-    line in the log); the data are checked against the others (e.g. the
-    data items, and the correlation of their noise).
+    line in the log); it keeps what else they say of how they were
+    measured (see DataProperties; e.g. the unit of each item, and the
+    pixels with data), and the data are checked against its other options
+    (e.g. the data items, and the correlation of their noise).
 
     Its data are named items of one shape (see keys). Its kind can have
     parameters of its own, named after it (see pdescs), e.g. a flux scale
@@ -154,9 +215,8 @@ class Observation(TypedSerializable, abc.ABC):
     noise : Noise, optional
         The noise of its mock data (see draw_mocks), added to what its
         instrument records (e.g. a cube, of which moments are measured).
-        By default, Gaussian noise of the errors of its data, if it is
-        paired with data, whose errors are of what it records (e.g.
-        spectra, an image).
+        Without it, mock data need a noise from elsewhere (e.g. that of
+        the errors of the data of a setup, see Setup.mock).
     name : str, optional
         Its name, which is the id of its extra outputs instead of its
         position (see ObservationGroup.observation_label), starts the
@@ -175,7 +235,7 @@ class Observation(TypedSerializable, abc.ABC):
         If the name is invalid.
     """
 
-    # The class of the datasets of its kind, which it is paired with
+    # The class of the datasets of its kind, which it is made for
     dataset_class: ClassVar[type[Dataset]]
 
     config_titles = dict(noise='Noise', name='Name')
@@ -185,17 +245,17 @@ class Observation(TypedSerializable, abc.ABC):
             cls, info: dict[str, Any], dataset: Dataset | None = None
     ) -> Self:
         """
-        Load an observation from its configuration, paired with a dataset
-        if given (see the class): the options that the data give are then
-        theirs, and those its configuration needs without data (e.g. the
-        grid of its model) can be left out.
+        Load an observation from its configuration, made for a dataset if
+        given (see the class and from_data): the options that the data
+        give are then theirs, and those its configuration needs without
+        data (e.g. the grid of its model) can be left out.
 
         Parameters
         ----------
         info : dict
             The configuration.
         dataset : Dataset, optional
-            The data it is fitted to (in configurations, those of the
+            The data it is made for (in configurations, those of the
             section 'datasets' of its setup).
 
         Returns
@@ -209,12 +269,13 @@ class Observation(TypedSerializable, abc.ABC):
             If the configuration has an error.
         ValueError, TypeError
             If an object it makes refuses its options, or the data are not
-            of it (see paired).
+            of it (see from_data).
         """
         if dataset is None:
             return super().load(info)
         func, _ = constructor_of(cls, info)
-        return cls.paired(dataset, **parse_options_for_callable(info, func))
+        return cls.from_data(
+            dataset, **parse_options_for_callable(info, func))
 
     def __init__(
             self,
@@ -226,8 +287,9 @@ class Observation(TypedSerializable, abc.ABC):
         keys = tuple(keys)
         check_name(name)
         self._keys = keys
-        # (its data, once it is paired with them: see _pair)
-        self._dataset: Dataset | None = None
+        # (what the data it is made for say of how they were measured, if
+        # any: see from_data)
+        self._data_properties: DataProperties | None = None
         self._noise = noise
         self._name = name
         self._model_can_have_missing_values = model_can_have_missing_values
@@ -238,7 +300,7 @@ class Observation(TypedSerializable, abc.ABC):
         """
         Return the options of an observation of its kind that a dataset
         gives (e.g. the grid of its model): those of the data, when it is
-        paired with them (see the class).
+        made for them (see the class).
 
         Parameters
         ----------
@@ -321,8 +383,8 @@ class Observation(TypedSerializable, abc.ABC):
     def check_dataset_class(cls, dataset: Dataset) -> None:
         """
         Check that a dataset is of the dataset class of its kind (see
-        dataset_class), which an observation of its kind can be paired with
-        (see paired).
+        dataset_class), which an observation of its kind can be made for
+        (see from_data).
 
         Parameters
         ----------
@@ -340,15 +402,16 @@ class Observation(TypedSerializable, abc.ABC):
                 f"{cls.dataset_class.type_title().lower()}")
 
     @classmethod
-    def paired(cls, dataset: Dataset, /, **options: Any) -> Self:
+    def from_data(cls, dataset: Dataset, /, **options: Any) -> Self:
         """
-        Make an observation of its kind of the given options paired with a
-        dataset (see the class; in configurations, see load): the options
-        that the data give are theirs, and those given are left out, with
-        a line in the log; those needed without data (e.g. the grid of its
-        model) can be left out. E.g. one observation fitted to the data of
-        many galaxies, each with its own grid, is made of its options for
-        each dataset.
+        Make an observation of its kind of the given options for a dataset
+        (see the class; in configurations, see load): the options that the
+        data give are theirs, and those given are left out, with a line in
+        the log; those needed without data (e.g. the grid of its model) can
+        be left out. It keeps what the data say of how they were measured
+        (see DataProperties), not the data. E.g. one observation fitted to
+        the data of many galaxies, each with its own grid, is made of its
+        options for each dataset.
 
         Parameters
         ----------
@@ -368,11 +431,11 @@ class Observation(TypedSerializable, abc.ABC):
             If the data are not of the dataset class of its kind.
         ValueError, TypeError
             If the observation refuses its options, or the data are not of
-            it (see _pair).
+            it (see check_dataset).
 
         Examples
         --------
-        >>> observation = ObservationPixelSpectra.paired(
+        >>> observation = ObservationPixelSpectra.from_data(
         ...     DatasetPixelSpectra.from_files('cube.fits'),
         ...     instrument=Instrument(psf=PSFGauss(1.5)))
         """
@@ -387,46 +450,148 @@ class Observation(TypedSerializable, abc.ABC):
             key: value for key, value in options.items()
             if key not in from_data}
         observation = cls(**own | cls._options_from_data(dataset, own))
-        observation._pair(dataset)
+        observation.check_dataset(dataset)
+        observation._take_data_properties(
+            observation._data_properties_of(dataset))
         return observation
 
-    def _pair(self, dataset: Dataset) -> None:
+    def for_data(self, dataset: Dataset) -> Self:
         """
-        Pair it with a dataset, which gave it the options that data give
-        (see paired): check the data against its other options, and take
-        them. Here, the noise of each data item must be correlated as its
-        kind of data can have it (see Dataset.noise_correlation); kinds
-        check more (e.g. ObservationSky, and the beams of the data against
-        its PSF).
+        Return it made for other data (see from_data): the options that the
+        data give are theirs (e.g. the grid of its model), and the others
+        are those it has. Of those, the ones that took values from the data
+        it was made for (e.g. the channels of the cube of moment maps,
+        which cover the velocities of the data) keep them: made for data
+        of its own options (e.g. mock data drawn on its grid, see
+        draw_mocks, or those of a bootstrap), it is the same observation.
+
+        Parameters
+        ----------
+        dataset : Dataset
+            The data, of the dataset class of its kind.
+
+        Returns
+        -------
+        Observation
+            The observation made for them.
 
         Raises
         ------
+        InputError
+            If the data are not of the dataset class of its kind.
         ValueError
-            If the data are not of it.
+            If the data are not of it (see check_dataset).
         """
+        from_data = self.options_from_data(dataset)
+        return self.from_data(dataset, **{
+            key: value for key, value in self._constructor_options().items()
+            if key not in from_data})
+
+    def check_dataset(self, dataset: Dataset) -> None:
+        """
+        Check that a dataset holds data of this observation: here, of the
+        dataset class of its kind, whose noise of each data item is
+        correlated as its kind of data can have it (see
+        Dataset.noise_correlation); kinds check more (e.g. ObservationSky:
+        its data items, where they were measured, and their beams against
+        its PSF).
+
+        Parameters
+        ----------
+        dataset : Dataset
+            The data.
+
+        Raises
+        ------
+        InputError
+            If they are not of the dataset class of its kind.
+        ValueError
+            If they are not data of it.
+        """
+        self.check_dataset_class(dataset)
         for key in self._keys:
             dataset.noise_correlation(key)
-        self._dataset = dataset
+
+    def _data_properties_of(self, dataset: Dataset) -> DataProperties:
+        """
+        Return what a dataset of it says of how it was measured (see
+        DataProperties): here, the options of it that the data give, and
+        the unit and the beam of each item; kinds of data on the sky add
+        the rest (see ObservationSky).
+        """
+        return DataProperties(
+            options=self.options_from_data(dataset),
+            units={key: (dataset[key].unit(), dataset[key].beam())
+                   for key in self._keys},
+            correlated_noise=False, measured=None, footprint=None)
+
+    def _take_data_properties(self, properties: DataProperties) -> None:
+        """
+        Keep what the data it is made for say of how they were measured
+        (see from_data); kinds whose options the data choose (e.g. the
+        floating type of ObservationSky) take them too.
+        """
+        self._data_properties = properties
+
+    def compared_data(self, dataset: Dataset) -> Dataset:
+        """
+        Return a dataset as its model is compared with it (see
+        Likelihoods): the data of this observation, measured as those it
+        was made for (see from_data); here, as they are, and kinds that
+        compare data in other units convert them (e.g. ObservationProfile).
+
+        Parameters
+        ----------
+        dataset : Dataset
+            The data.
+
+        Returns
+        -------
+        Dataset
+            The data to compare its model with.
+
+        Raises
+        ------
+        InputError
+            If they are not of the dataset class of its kind.
+        ValueError
+            If they are not data of it (see check_dataset), it was not made
+            for data, or made for data measured otherwise (see for_data).
+        """
+        self.check_dataset(dataset)
+        desc = make_typed_desc(self.__class__, 'observation')
+        if self._data_properties is None:
+            raise ValueError(
+                f"{desc} was made without data: make it for the data it is "
+                f"compared with (see from_data)")
+        if not self._data_properties.same(self._data_properties_of(dataset)):
+            raise ValueError(
+                f"{desc} was made for data measured otherwise (their "
+                f"options, the units of their items, or the pixels they "
+                f"measure): make it for these data (see for_data)")
+        return dataset
 
     @abc.abstractmethod
     def _constructor_options(self) -> dict[str, Any]:
         """
         Return the options of its constructor that make it again, as it
-        has them (with those its data gave, if any; see with_dataset).
+        has them (with those its data gave, if any; see for_data).
         """
 
     def name(self) -> str | None:
         """Return its name, if any."""
         return self._name
 
-    def dataset(self) -> Dataset | None:
-        """Return the data it is paired with, if any (see with_dataset)."""
-        return self._dataset
+    def data_properties(self) -> DataProperties | None:
+        """
+        Return what the data it is made for say of how they were measured,
+        if it is made for data (see from_data).
+        """
+        return self._data_properties
 
     def noise(self) -> Noise | None:
         """
-        Return the noise of its mock data, if given (see draw_mocks: by
-        default, that of the errors of its data).
+        Return the noise of its mock data, if given (see draw_mocks).
         """
         return self._noise
 
@@ -504,9 +669,9 @@ class Observation(TypedSerializable, abc.ABC):
         their beam, of a unit per beam: those that data of the model
         have (e.g. mock data; see draw_mocks).
 
-        Here, those of its data, if any (None for those they lack), and
-        none without data; kinds whose model has a unit without data add
-        it (see ObservationSky).
+        Here, those of the data it is made for, if any (None for those
+        they lack; see DataProperties), and none without data; kinds whose
+        model has a unit without data add it (see ObservationSky).
 
         Parameters
         ----------
@@ -518,54 +683,19 @@ class Observation(TypedSerializable, abc.ABC):
         tuple
             The unit, or None, and the beam, or None.
         """
-        if self._dataset is None:
+        if self._data_properties is None:
             return None, None
-        item = self._dataset[key]
-        return item.unit(), item.beam()
+        return self._data_properties.units[key]
 
     @abc.abstractmethod
     def dtype(self) -> np.dtype:
         """Return the floating type of its model."""
 
-    def with_dataset(self, dataset: Dataset) -> Self:
-        """
-        Return a copy of it paired with a dataset (see the class): the
-        options that the data give are theirs (e.g. the grid of its model),
-        and the others are those it has. With data of its own options (e.g.
-        mock data drawn on its grid, see draw_mocks, or those of a
-        bootstrap), the copy is the same observation with other data. Of
-        its other options, those that took values from its data (e.g. the
-        channels of the cube of moment maps, which cover the velocities of
-        the data) keep them; its options paired with other data (see
-        paired and load) take theirs.
-
-        Parameters
-        ----------
-        dataset : Dataset
-            The data, of the dataset class of its kind.
-
-        Returns
-        -------
-        Observation
-            The copy.
-
-        Raises
-        ------
-        InputError
-            If the data are not of the dataset class of its kind.
-        ValueError
-            If the data are not of it (see _pair).
-        """
-        from_data = self.options_from_data(dataset)
-        return self.paired(dataset, **{
-            key: value for key, value in self._constructor_options().items()
-            if key not in from_data})
-
     def same_plan(self, other: 'Observation', seen: SeenGalaxies) -> bool:
         """
         Check whether its plan is also that of another observation, the
-        same one with other data (see with_dataset), which can then share
-        it (see GroupPlan.with_datasets): whether all that its plan of the
+        same one made for other data (see for_data), which can then share
+        it (see GroupPlan.for_datasets): whether all that its plan of the
         galaxies it sees takes from its data is the same in the other.
 
         Here, the unit of their light (see data_unit) and the floating
@@ -752,7 +882,7 @@ def needed_without_data(names: Sequence[str]) -> None:
     """
     Raise the errors of the options that an observation needs without
     data and is not given, if any: each at its option (see raise_all).
-    Paired with data (see Observation.with_dataset), the data give them.
+    Made for data (see Observation.from_data), the data give them.
 
     Parameters
     ----------

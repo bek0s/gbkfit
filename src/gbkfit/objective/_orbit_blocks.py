@@ -96,7 +96,7 @@ class OrbitBlock(BasisBlock):
             {key: np.nan_to_num(np.asarray(dataset[key].data(), float))
              for key in dataset}
             for dataset in (
-                observation.dataset() for observation in observations))
+                comparison.dataset() for comparison in self._comparisons))
         self._elements = tuple(elements)
         self._solve = solve
         self._group_plan = group_plan

@@ -199,7 +199,9 @@ def objective_on(parts: CopyParts, placement: Drivers) -> Objective:
     """
     likelihoods = parts.likelihoods
     return Objective(
-        GroupPlan(likelihoods.group(), *placement, parts.reference),
+        GroupPlan(
+            likelihoods.group(), *placement, parts.reference,
+            likelihoods.datasets()),
         likelihoods, parts.solves)
 
 

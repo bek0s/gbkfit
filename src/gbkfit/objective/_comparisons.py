@@ -11,6 +11,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+from gbkfit.dataset import Dataset
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.observation import LinearPieces, ModelData, Observation
 from gbkfit.params import ParamValues
@@ -58,7 +59,10 @@ class Comparison(abc.ABC):
     Parameters
     ----------
     observation : Observation
-        The observation, with data.
+        The observation, made for its data (see Observation.from_data).
+    dataset : Dataset
+        Its data, as its model is compared with them (see
+        Likelihoods.datasets).
     likelihood : Likelihood
         Its likelihood, with the names of its parameters (see
         Likelihoods.of).
@@ -69,13 +73,14 @@ class Comparison(abc.ABC):
     def __init__(
             self,
             observation: Observation,
+            dataset: Dataset,
             likelihood: Likelihood,
             driver: Driver
     ):
         self._observation = observation
         self._likelihood = likelihood
         self._driver = driver
-        self._dataset = observation.dataset()
+        self._dataset = dataset
         # The number of values of each data item that the data do not mask
         # (over which the pixel weights of the model are normalised; see
         # _pixel_weight)
@@ -158,6 +163,10 @@ class Comparison(abc.ABC):
         its chi-square (see ComparisonUser).
         """
         return True
+
+    def dataset(self) -> Dataset:
+        """Return the data it compares the model with."""
+        return self._dataset
 
     def share(self, other: 'Comparison') -> None:
         """
@@ -498,10 +507,11 @@ class ComparisonGauss(Comparison):
     def __init__(
             self,
             observation: Observation,
+            dataset: Dataset,
             likelihood: LikelihoodGauss,
             driver: Driver
     ):
-        super().__init__(observation, likelihood, driver)
+        super().__init__(observation, dataset, likelihood, driver)
         keys = observation.keys()
         # The weight of each data item, and the residual of the values the
         # model does not have: NaN where the model cannot have missing
@@ -973,10 +983,11 @@ class ComparisonUser(Comparison):
     def __init__(
             self,
             observation: Observation,
+            dataset: Dataset,
             likelihood: LikelihoodUser,
             driver: Driver
     ):
-        super().__init__(observation, likelihood, driver)
+        super().__init__(observation, dataset, likelihood, driver)
         # The data, errors and mask of each data item that its function
         # takes, by name: read-only views, so that it cannot change the
         # dataset (e.g. by 'data -= 1')
@@ -1031,7 +1042,10 @@ _COMPARISONS: dict[type[Likelihood], type[Comparison]] = {
 
 
 def comparison_of(
-        observation: Observation, likelihood: Likelihood, driver: Driver
+        observation: Observation,
+        dataset: Dataset,
+        likelihood: Likelihood,
+        driver: Driver
 ) -> Comparison:
     """
     Return the comparison of an observation with its data under a
@@ -1041,7 +1055,10 @@ def comparison_of(
     Parameters
     ----------
     observation : Observation
-        The observation, with data.
+        The observation, made for its data (see Observation.from_data).
+    dataset : Dataset
+        Its data, as its model is compared with them (see
+        Likelihoods.datasets).
     likelihood : Likelihood
         Its likelihood, with the names of its parameters (see
         Likelihoods.of).
@@ -1060,7 +1077,8 @@ def comparison_of(
     """
     for kind in type(likelihood).__mro__:
         if kind in _COMPARISONS:
-            return _COMPARISONS[kind](observation, likelihood, driver)
+            return _COMPARISONS[kind](
+                observation, dataset, likelihood, driver)
     raise ValueError(
         f"no comparison is of the likelihood {likelihood.type()!r}")
 

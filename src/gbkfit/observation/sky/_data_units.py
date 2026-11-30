@@ -4,54 +4,60 @@ ObservationSky.data_unit): of the pixels of grids, and of fluxes, sums of
 the light of pixels (e.g. of regions, or visibilities).
 """
 
+from collections.abc import Mapping
+
 import astropy.units
 
 import gbkfit.units
-from gbkfit.dataset import Dataset
+from gbkfit.io import Beam
 from gbkfit.model import DataUnit, LightUnit
 
 
+# The unit and the beam of each item of data, by name (see
+# DataProperties.units)
+ItemUnits = Mapping[str, tuple[astropy.units.UnitBase | None, Beam | None]]
+
+
 def data_unit(
-        dataset: Dataset | None,
+        units: ItemUnits | None,
         key: str | None,
         pixel: float,
         integrated: bool,
         light: LightUnit | None = None
 ) -> DataUnit | None:
     """
-    Return the unit of the light of a dataset (see
-    ObservationSky.data_unit): that of its item of the given key (None:
-    it has none), with its beam, whose pixels have the given solid angle
-    (arcsec^2), and whose light is integrated over the lines or not;
-    without data, that of the given light, if any; None without either,
-    or without an item of light.
+    Return the unit of the light of data (see ObservationSky.data_unit),
+    of the units and beams of their items: that of their item of the
+    given key (None: they have none), with its beam, whose pixels have
+    the given solid angle (arcsec^2), and whose light is integrated over
+    the lines or not; without data (units None), that of the given light,
+    if any; None without either, or without an item of light.
     """
     if key is None:
         return None
-    if dataset is None:
+    if units is None:
         return None if light is None else DataUnit(
             light.unit, pixel, light.beam, light.beam_spectral, integrated)
-    data = dataset[key]
-    beam = data.beam()
+    unit, beam = units[key]
     return DataUnit(
-        data.unit(), pixel,
+        unit, pixel,
         None if beam is None else beam.area(),
         None if beam is None else beam.spectral, integrated)
 
 
 def flux_data_unit(
-        dataset: Dataset | None,
+        units: ItemUnits | None,
         key: str | None,
         integrated: bool,
         light: LightUnit | None = None
 ) -> DataUnit | None:
     """
-    Return the unit of the light of a dataset of fluxes (see data_unit;
+    Return the unit of the light of data of fluxes (see data_unit;
     e.g. of regions, or visibilities): the sums of the surface brightness
     of the model over pixels, times the area of each (see flux_weights),
     so the model takes the unit per arcsec^2 (see flux_per_area).
     """
-    result = data_unit(dataset, key, 1.0, integrated, light)
+    result = data_unit(units, key, 1.0, integrated, light)
     if result is None or result.unit is None:
         return result
     return result._replace(

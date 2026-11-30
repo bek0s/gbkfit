@@ -487,7 +487,7 @@ def describe_observation(
     Describe the configuration of an observation alone, without devices,
     galaxies or data: load it, with its PSF, LSF and noise given in place,
     with every rule of the observation without data checked (those of
-    what it sees of galaxies, and of the data it is paired with, are of
+    what it sees of galaxies, and of the data it is made for, are of
     the setups that have them), and collect its problems, past its
     unknown names (see collect_problems).
 
@@ -651,8 +651,10 @@ def _load_sections(
     from gbkfit.driver.drivers.host import DriverHost
     host = DriverHost()
     _log.info("setting up galaxies and observations...")
-    group = sections.group = _load_observation_group(cfg)
-    likelihoods = sections.likelihoods = _load_likelihoods(cfg, group)
+    group, datasets = _load_observation_group(cfg)
+    sections.group = group
+    likelihoods = sections.likelihoods = _load_likelihoods(
+        cfg, group, datasets)
     _log.info("setting up params...")
     params = sections.params = _load_params(
         cfg, group.pdescs() | likelihoods.pdescs(), group.constants(),
@@ -668,7 +670,7 @@ def _load_sections(
                     "a fit needs data, and no observation has any: the "
                     "configuration can only be evaluated")
     sections.mock = _load_mock(cfg)
-    sections.bootstrap = _load_bootstrap(cfg, group, params)
+    sections.bootstrap = _load_bootstrap(cfg, likelihoods, params)
     sections.driver, sections.placement = _load_placement(
         cfg, group, drivers, host)
     sections.workers = _load_workers(
@@ -864,14 +866,17 @@ def _driver_path(name: str | None) -> tuple[str, ...]:
     return ('driver',) if name is None else ('drivers', name)
 
 
-def _load_observation_group(cfg: dict[str, Any]) -> ObservationGroup:
+def _load_observation_group(
+        cfg: dict[str, Any]
+) -> tuple[ObservationGroup, list[Dataset | None]]:
     """
     Return the galaxies, lenses and observations of a configuration, as an
-    ObservationGroup, the observations paired with their data (its section
-    'datasets', see _load_datasets; Observation.load), with the order of
-    the galaxies along the line of sight of its section 'depth_order', the
-    cosmology of its section 'cosmology', and what each observation sees
-    of the galaxies of its section 'seen' (see _load_seen). The galaxies
+    ObservationGroup, the observations made for their data (see
+    Observation.load), with the order of the galaxies along the line of
+    sight of its section 'depth_order', the cosmology of its section
+    'cosmology', and what each observation sees of the galaxies of its
+    section 'seen' (see _load_seen); and the data of each observation
+    (its section 'datasets', see _load_datasets). The galaxies
     and observations name lines of the catalogue of GBKFIT and of the
     section 'lines' of the configuration, and bands of its section 'bands'
     (see LineCatalogue and lines_from). Their option driver places them on a
@@ -898,8 +903,9 @@ def _load_observation_group(cfg: dict[str, Any]) -> ObservationGroup:
         with config_path('cosmology'):
             cosmology = cosmology_parser.load(cfg['cosmology'])
     seen = _load_seen(cfg)
-    return gbkfit.observation.ObservationGroup(
+    group = gbkfit.observation.ObservationGroup(
         galaxies, observations, lenses, depth_order, cosmology, seen)
+    return group, datasets
 
 
 def _load_seen(cfg: dict[str, Any]) -> list[Any] | None:
@@ -979,15 +985,18 @@ def _load_datasets(
 
 
 def _load_likelihoods(
-        cfg: dict[str, Any], group: ObservationGroup
+        cfg: dict[str, Any],
+        group: ObservationGroup,
+        datasets: Sequence[Dataset | None]
 ) -> Likelihoods:
     """
     Return the likelihoods of the observations of a group of a
-    configuration: of its section 'likelihoods' (one likelihood, a
-    dictionary with its type, or likelihoods by observation name), or by
-    default Gaussian (see Likelihoods), checked against the observations;
-    of every observation in a configuration of mock data (its section
-    mock), whose fits compare them with its mock data.
+    configuration, with their data (see Likelihoods): of its section
+    'likelihoods' (one likelihood, a dictionary with its type, or
+    likelihoods by observation name), or by default Gaussian, checked
+    against the observations and their data; of every observation in a
+    configuration of mock data (its section mock), whose fits compare
+    them with its mock data.
 
     Raises
     ------
@@ -997,12 +1006,12 @@ def _load_likelihoods(
     mocked = cfg.get('mock') is not None
     if 'likelihoods' not in cfg:
         with config_path('likelihoods'):
-            return Likelihoods(group, mocked=mocked)
+            return Likelihoods(group, datasets, mocked=mocked)
     with config_path('likelihoods'):
         given = from_config(cfg['likelihoods'], _LIKELIHOODS)
         if problem := type_problem(given, _LIKELIHOODS):
             raise ConfigError(f"section 'likelihoods' {problem}")
-        return Likelihoods(group, given, mocked)
+        return Likelihoods(group, datasets, given, mocked)
 
 
 def _without_driver(infos: Sequence[Any]) -> list[Any]:
@@ -1110,19 +1119,19 @@ def _load_mock(cfg: dict[str, Any]) -> MockOptions | None:
 
 
 def _load_bootstrap(
-        cfg: dict[str, Any], group: ObservationGroup, params: ParamSpace
+        cfg: dict[str, Any], likelihoods: Likelihoods, params: ParamSpace
 ) -> BootstrapOptions | None:
     """
     Return the options of a bootstrap of a configuration (its section
-    'bootstrap'), if it has them, checked for a fit of the data of a
-    group, if it has some, and the parameters.
+    'bootstrap'), if it has them, checked for a fit of the data of the
+    likelihoods, if they have some, and the parameters.
     """
     if 'bootstrap' not in cfg:
         return None
     with config_path('bootstrap'):
         options = BootstrapOptions.load(cfg['bootstrap'])
-        if group.observed():
-            options.check(group, params)
+        if likelihoods.observations():
+            options.check(likelihoods, params)
     return options
 
 

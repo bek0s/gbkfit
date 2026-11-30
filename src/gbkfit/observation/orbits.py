@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 
+from gbkfit.dataset import Dataset
 from gbkfit.driver import Driver
 from gbkfit.model import GalaxyState
 from gbkfit.model.components.spheroids import (
@@ -128,6 +129,8 @@ class OrbitRecording:
         The index of the galaxy of the spheroid in the group, and its own.
     observations : Sequence of int
         The observations with data that see its stars.
+    datasets : Sequence of Dataset
+        The data of each of those observations.
     galaxy_driver : Driver
         The driver of the stage of its galaxy.
     observation_drivers : Sequence of Driver
@@ -148,6 +151,7 @@ class OrbitRecording:
             galaxy: int,
             component: int,
             observations: Sequence[int],
+            datasets: Sequence[Dataset],
             galaxy_driver: Driver,
             observation_drivers: Sequence[Driver]
     ):
@@ -175,8 +179,9 @@ class OrbitRecording:
         observed = [group.observations()[i] for i in observations]
         self._dtypes = tuple(observation.dtype() for observation in observed)
         self._data = tuple(
-            _BinsData(observation, i)
-            for observation, i in zip(observed, observations))
+            _BinsData(observation, dataset, i)
+            for observation, dataset, i in zip(
+                observed, datasets, observations))
         self._order = max(data.order for data in self._data)
         self._grids = tuple(
             bins_sky_grid(
@@ -387,8 +392,12 @@ class _BinsData:
     normalisation N_b of the series of each (see gauss_hermite_norm).
     """
 
-    def __init__(self, observation: 'ObservationRegionMoments', index: int):
-        dataset = observation.dataset()
+    def __init__(
+            self,
+            observation: 'ObservationRegionMoments',
+            dataset: Dataset,
+            index: int
+    ):
         orders = observation.orders()
         self.order = len(orders)
         # (the Gauss-Hermite series of the stars: V, sigma, h3 ... hM)
@@ -523,14 +532,16 @@ def _cells_integral(
 
 def orbit_recordings(
         group: 'ObservationGroup',
+        datasets: Sequence[Dataset | None],
         galaxy_drivers: Sequence[Driver],
         observation_drivers: Sequence[Driver]
 ) -> tuple[OrbitRecording, ...]:
     """
     Return the recordings of orbits of the observations of a group (see
-    OrbitRecording), on the drivers of its galaxies and its observations:
-    one for each component whose stars observations with data see on
-    orbits (see Component.orbit_weights).
+    OrbitRecording), of their data (datasets: those of each observation,
+    None for one without), on the drivers of its galaxies and its
+    observations: one for each component whose stars observations with
+    data see on orbits (see Component.orbit_weights).
 
     Raises
     ------
@@ -538,12 +549,12 @@ def orbit_recordings(
         If a recording cannot be made (see OrbitRecording).
     """
     seen: dict[tuple[int, int], list[int]] = {}
-    for i, observation in enumerate(group.observations()):
-        if observation.dataset() is not None:
+    for i, dataset in enumerate(datasets):
+        if dataset is not None:
             for key in group.orbit_components(i):
                 seen.setdefault(key, []).append(i)
     return tuple(
         OrbitRecording(
-            group, g, c, observations, galaxy_drivers[g],
-            [observation_drivers[i] for i in observations])
+            group, g, c, observations, [datasets[i] for i in observations],
+            galaxy_drivers[g], [observation_drivers[i] for i in observations])
         for (g, c), observations in seen.items())

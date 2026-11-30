@@ -180,10 +180,19 @@ class FluxScales:
         The plan of the observations.
     blocks : Sequence of ScaleBlock
         The blocks of the solved elements of their scales.
+    comparisons : Mapping of int to Comparison
+        The comparison of each observation with data of the group, by
+        index, whose data give the shapes of the scales.
     """
 
-    def __init__(self, group_plan: GroupPlan, blocks: Sequence[ScaleBlock]):
+    def __init__(
+            self,
+            group_plan: GroupPlan,
+            blocks: Sequence[ScaleBlock],
+            comparisons: Mapping[int, Comparison]
+    ):
         self._group = group_plan.group()
+        self._comparisons = comparisons
         self._drivers = group_plan.observation_drivers()
         self._blocks = tuple(blocks)
         self._observations = tuple(sorted(
@@ -211,7 +220,8 @@ class FluxScales:
             _, scale = observation.flux_scale()
             shape = tuple(
                 1 if scale.axis in (None, k) else n
-                for k, n in enumerate(observation.dataset().shape()))
+                for k, n in enumerate(
+                    self._comparisons[i].dataset().shape()))
             self._h_scales[i], self._d_scales[i] = \
                 self._drivers[i].mem_alloc_s(shape, observation.dtype())
 

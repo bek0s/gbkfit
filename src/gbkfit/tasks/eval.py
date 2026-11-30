@@ -56,8 +56,8 @@ def eval_(
     draw_mocks). Each mock k is the files of the data of each
     observation (in mocks/<k>/observations/<observation>/, kind
     'mock_data') and a configuration that fits them (mocks/<k>/
-    config.yaml, 'mock_config'): the configuration with each observation
-    paired with its mock data (its section 'datasets', in the order of the
+    config.yaml, 'mock_config'): the configuration with the mock data of
+    each observation (its section 'datasets', in the order of the
     observations), which its section 'likelihoods' compares with the
     models (see Likelihoods; it can be given without data). The section
     'mock' of the configuration has the options
@@ -277,11 +277,11 @@ def _write_mocks(
         mocks = setup.mock(values)
     sections = {
         k: v for k, v in cfg.items() if k not in ('mock', 'datasets')}
-    for k, mocked_observations in enumerate(mocks):
+    for k, mock in enumerate(mocks):
         observations = []
         datasets = []
-        for i, (mocked, info) in enumerate(zip(
-                mocked_observations, cfg['observations'])):
+        for i, (observation, dataset, info) in enumerate(zip(
+                group.observations(), mock, cfg['observations'])):
             name = group.observation_label(i)
             folder = f'mocks/{k}/observations/{name}'
             directory = os.path.join(run.path, *folder.split('/'))
@@ -292,11 +292,14 @@ def _write_mocks(
             # directory replaces)
             prefix = directory + os.sep
             new_prefix = os.path.relpath(directory, root) + os.sep
-            observation = _rebased(
-                observation_parser.dump(mocked, prefix, overwrite=True),
+            # (the observation made for its mock data, whose dump leaves
+            # out the options that the data give)
+            dumped = _rebased(
+                observation_parser.dump(
+                    observation.for_data(dataset), prefix, overwrite=True),
                 prefix, new_prefix)
             datasets.append(_rebased(
-                dataset_parser.dump(mocked.dataset(), prefix, overwrite=True),
+                dataset_parser.dump(dataset, prefix, overwrite=True),
                 prefix, new_prefix))
             for filename in sorted(os.listdir(directory)):
                 run.record(
@@ -307,7 +310,7 @@ def _write_mocks(
             # of the configuration)
             driver = {} if info.get('driver') is None \
                 else dict(driver=info['driver'])
-            observations.append(driver | observation)
+            observations.append(driver | dumped)
         # (its datasets after its observations)
         config = {}
         for key, value in sections.items():

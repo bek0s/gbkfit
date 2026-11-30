@@ -27,7 +27,7 @@ from ..plan import HostModelData, ModelData, ModelItem
 from ..weights import Weights
 from . import _model_cube
 from ._cube_plan import CubePlan, SkyDrawing
-from ._data_units import flux_data_unit
+from ._data_units import ItemUnits, flux_data_unit
 from ._options import Oversampling3
 from ._uv_transforms import UVTransform, uv_transforms
 from .base import DType, ObservationSky, SkyOptions
@@ -96,7 +96,7 @@ class ObservationVisibilities(ObservationSky):
     smoothing), and its primary beam attenuates the cube.
 
     Its options are those below, then those of every observation on the
-    sky (see ObservationSky). Data paired with it give its coverage (given
+    sky (see ObservationSky). Data it is made for give its coverage (given
     too, it serves only without data); without data, the coverage is
     required, a file of its arrays (see UVCoverage.from_file).
 
@@ -185,7 +185,7 @@ class ObservationVisibilities(ObservationSky):
         # (the dump of the coverage writes a file: only without data,
         # which give it; the grid is that of the field, without its size)
         info = {}
-        if self._dataset is None:
+        if self._data_properties is None:
             info.update(coverage=self._coverage.dump(
                 prefix, dump_path, overwrite))
         return info | self._dump_options(prefix, dump_path, overwrite)
@@ -292,12 +292,12 @@ class ObservationVisibilities(ObservationSky):
 
     def _data_unit(
             self,
-            dataset: Dataset | None,
+            units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
         # (the visibilities are sums of the flux of the pixels: of their
         # surface brightness times their area, see VisibilitiesPlan)
-        return flux_data_unit(dataset, 're', False, light)
+        return flux_data_unit(units, 're', False, light)
 
     def light_items(self) -> tuple[str, ...]:
         return ('re', 'im')

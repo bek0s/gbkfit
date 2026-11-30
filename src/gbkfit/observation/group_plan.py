@@ -76,14 +76,15 @@ class GroupPlan:
     Its evaluations write the memory of its plans, under its lock (see
     lock): threads that evaluate it at the same time wait for each other.
     Plans of the group on other drivers have their own memory and lock
-    (see ObservationGroup.plan); plans of it with other data share them
-    (see with_datasets).
+    (see ObservationGroup.plan); plans of it for other data share them
+    (see for_datasets).
 
     The orbits of the stars of a spheroid whose weights are solved (see
     Component.orbit_weights) that observations with data see are recorded
     once for all of them, in the series of the bins of their data (see
     OrbitRecording and orbit_series): their models are linear in the
     weights there, as an objective fits them (see objective.Objective).
+    It keeps those data alone; the observations never hold data.
     Observations of the orbits without data have the models of their own
     plans (see OrbitMomentsPlan).
 
@@ -127,11 +128,17 @@ class GroupPlan:
         which need them, with the masses on the sky there of the galaxies
         whose masses pieces of lenses are (see Reference); its copies keep
         them.
+    datasets : Sequence, optional
+        The data of each observation, in their order, None for one without
+        (see Likelihoods.datasets), of which the recordings of orbits take
+        those of the observations that see orbits (see above); none by
+        default.
 
     Raises
     ------
     ValueError
-        If there is not one driver per galaxy and one per observation.
+        If there is not one driver per galaxy and one per observation, or
+        not one dataset (or None) per observation.
     ValueError
         If what an observation sees does not go with it (see
         Observation.plan), a galaxy cannot plan its stage (see
@@ -144,7 +151,8 @@ class GroupPlan:
             group: 'ObservationGroup',
             galaxy_drivers: Sequence[Driver],
             observation_drivers: Sequence[Driver],
-            reference: ParamValues | None = None
+            reference: ParamValues | None = None,
+            datasets: Sequence[Dataset | None] | None = None
     ):
         galaxies, observations = group.galaxies(), group.observations()
         if len(galaxy_drivers) != len(galaxies) \
@@ -154,10 +162,18 @@ class GroupPlan:
                 f"{len(observations)} observations needs a driver for each; "
                 f"there are {len(galaxy_drivers)} and "
                 f"{len(observation_drivers)}")
+        if datasets is None:
+            datasets = [None] * len(observations)
+        elif len(datasets) != len(observations):
+            raise ValueError(
+                f"a group of {len(observations)} observations takes one "
+                f"dataset (or None) for each; there are {len(datasets)}")
         self._group = group
         self._galaxy_drivers = tuple(galaxy_drivers)
         self._observation_drivers = tuple(observation_drivers)
         self._reference = reference
+        # (for the recordings of orbits alone, see _init_recordings)
+        self._datasets = tuple(datasets)
         self._functions = _GroupFunctions(group, self._galaxy_drivers)
         # The stages first: the reference takes the masses on the sky of
         # the galaxies that lenses are the masses of, the plans the
@@ -250,7 +266,8 @@ class GroupPlan:
         state of its spheroid (its orbits).
         """
         self._recordings = orbit_recordings(
-            self._group, self._galaxy_drivers, self._observation_drivers)
+            self._group, self._datasets, self._galaxy_drivers,
+            self._observation_drivers)
         caches = []
         for recording in self._recordings:
             g, c = recording.component()
@@ -287,10 +304,10 @@ class GroupPlan:
         # (pickled copies make their memory, lock and threads again)
         return GroupPlan, (
             self._group, self._galaxy_drivers, self._observation_drivers,
-            self._reference)
+            self._reference, self._datasets)
 
     def __copy__(self) -> Self:
-        # (shallow copies share them, see with_datasets)
+        # (shallow copies share them, see for_datasets)
         copied = object.__new__(type(self))
         copied.__dict__.update(self.__dict__)
         return copied
@@ -322,7 +339,7 @@ class GroupPlan:
     def lock(self) -> threading.RLock:
         """
         Return the lock of the memory of its plans, which its plans with
-        other data share (see with_datasets). Its evaluations hold it; who
+        other data share (see for_datasets). Its evaluations hold it; who
         reads the model data on the devices (see model_d) holds it until
         done with them (e.g. an objective, from the evaluation of the
         models to their residuals), as the next evaluation of a plan that
@@ -330,10 +347,10 @@ class GroupPlan:
         """
         return self._lock
 
-    def with_datasets(self, datasets: Mapping[int, Dataset]) -> Self:
+    def for_datasets(self, datasets: Mapping[int, Dataset]) -> Self:
         """
-        Return a plan of the group with other data of some of its
-        observations (see ObservationGroup.with_datasets), on the same
+        Return a plan of the group with some of its observations made for
+        other data (see ObservationGroup.for_datasets), on the same
         drivers.
 
         The plans of the observations take little from their data (their
@@ -353,8 +370,8 @@ class GroupPlan:
         Parameters
         ----------
         datasets : Mapping of int to Dataset
-            The data of each observation that takes some, by index; the
-            others keep theirs, or have none.
+            The data of each observation made for other data, by index;
+            the others keep theirs, or have none.
 
         Returns
         -------
@@ -367,10 +384,13 @@ class GroupPlan:
             If an index is not that of an observation, or a dataset does
             not suit its observation.
         """
-        group = self._group.with_datasets(datasets)
+        group = self._group.for_datasets(datasets)
         olds, news = self._group.observations(), group.observations()
         copied = copy.copy(self)
         copied._group = group
+        copied._datasets = tuple(
+            datasets.get(i, dataset)
+            for i, dataset in enumerate(self._datasets))
         copied._init_recordings()
         plans = []
         caches = []
@@ -592,7 +612,7 @@ class GroupPlan:
         Without extra outputs, an observation whose parameters (see
         ObservationGroup.model_params) have exactly the values of its last
         evaluation (by this plan, or by one with other data that shares
-        its plans, see with_datasets) keeps the model data of that
+        its plans, see for_datasets) keeps the model data of that
         evaluation, which nothing else writes; so does each part of the
         stage of a galaxy (see GalaxyStage) whose parameters, and the parts
         it takes, are those of its last evaluation (with extra outputs too,
