@@ -124,10 +124,10 @@ _USER_ERRORS = (ConfigError, InputError, OSError)
 
 class _Several:
     """
-    Several errors of one type together (see raise_all), an error of that
-    type itself, so that the code that catches the one catches them: at
-    the path of the part they are in (see config_path), each at its own
-    path in it.
+    Several errors of one type together (see raise_all), an error of
+    that type itself, so that the code that catches the one catches
+    them: at the path of the part they are in (see config_path), each at
+    its own path in it.
     """
 
     def __new__(cls, message: str, errors: Sequence[Exception]):
@@ -138,7 +138,7 @@ class _Several:
         self.config_path = []
         self.config_context = None
 
-    def derive(self, errors: Sequence[Exception]) -> '_Several':
+    def derive(self, errors: Sequence[Exception]) -> _Several:
         return type(self)(self.message, errors)
 
     def __str__(self) -> str:
@@ -196,14 +196,14 @@ def missing_options(names: Iterable[str]) -> None:
         "missing required options")
 
 
-def user_problems(error: BaseException) -> list['ConfigProblem'] | None:
+def user_problems(error: BaseException) -> list[ConfigProblem] | None:
     """
     Return the problems of an error that a user fixes, each an error at
-    its path (see config_path) with its message alone: of the error, if it
-    is of a configuration (ConfigError), of what it is given (InputError)
-    or of files and folders (OSError); or of each of a group of them (see
-    raise_all), after the path of the group. None if it is another (e.g. a
-    bug, which keeps its traceback).
+    its path (see config_path) with its message alone: of the error, if
+    it is of a configuration (ConfigError), of what it is given
+    (InputError) or of files and folders (OSError); or of each of a
+    group of them (see raise_all), after the path of the group. None if
+    it is another (e.g. a bug, which keeps its traceback).
     """
     # (a group first: those of one type are of that type too)
     if not isinstance(error, ExceptionGroup):
@@ -273,7 +273,8 @@ def error_location(
 def error_message(error: BaseException) -> str:
     """
     Return the message of an error raised while a configuration was
-    loaded, with its path in the configuration, if any (see config_path).
+    loaded, with its path in the configuration, if any
+    (see config_path).
 
     Parameters
     ----------
@@ -300,8 +301,8 @@ _location: contextvars.ContextVar[
     tuple[tuple[Sequence[str | int], str | None], ...]] = \
     contextvars.ContextVar('location', default=())
 
-# The start of the note of the path of an error that is not a ConfigError
-# (see config_path)
+# The start of the note of the path of an error that is not a
+# ConfigError (see config_path)
 _NOTE = "in the configuration at "
 
 
@@ -315,8 +316,9 @@ def config_path(
     block, and of the warnings of warn.
 
     A ConfigError has the path in its message. Any other error passes as
-    it is, of its own type, with the path (see error_location) and a note
-    of it in its traceback (e.g. "in the configuration at galaxies[0]").
+    it is, of its own type, with the path (see error_location) and a
+    note of it in its traceback (e.g. "in the configuration at
+    galaxies[0]").
 
     Parameters
     ----------
@@ -330,9 +332,10 @@ def config_path(
     token = _location.set(_location.get() + ((segments, context),))
     try:
         yield
-    # Errors keep their type: when they became ConfigErrors, bugs, failed
-    # runs and failures of devices read as mistakes of the configuration,
-    # and code that catches RuntimeError (e.g. a bootstrap) missed them
+    # Errors keep their type: when they became ConfigErrors, bugs,
+    # failed runs and failures of devices read as mistakes of the
+    # configuration, and code that catches RuntimeError (e.g. a
+    # bootstrap) missed them
     except Exception as e:
         _add_location(e, segments, context)
         raise
@@ -477,8 +480,8 @@ def report_unknown(
         known: Iterable[str]
 ) -> None:
     """
-    Report unknown names: an error, or in lenient mode a warning that they
-    are ignored (see strict_mode).
+    Report unknown names: an error, or in lenient mode a warning that
+    they are ignored (see strict_mode).
 
     Parameters
     ----------
@@ -505,8 +508,8 @@ def warn(message: str) -> None:
     """
     Log a warning about the part of the configuration being loaded.
 
-    The warning starts with the path to that part, as errors do (see
-    config_path), and is collected with it (see collect_problems).
+    The warning starts with the path to that part, as errors do
+    (see config_path), and is collected with it (see collect_problems).
 
     Parameters
     ----------
@@ -527,9 +530,10 @@ class ConfigProblem(NamedTuple):
     message: str
 
 
-# The problems collected in this context (thread or task), if any (see
-# collect_problems): per context, as strict mode, so that configurations
-# loaded at once in two threads do not collect those of each other
+# The problems collected in this context (thread or task), if any
+# (see collect_problems): per context, as strict mode, so that
+# configurations loaded at once in two threads do not collect those of
+# each other
 _problems: contextvars.ContextVar[list[ConfigProblem] | None] = \
     contextvars.ContextVar('problems', default=None)
 
@@ -538,10 +542,10 @@ _problems: contextvars.ContextVar[list[ConfigProblem] | None] = \
 def collect_problems() -> Generator[list[ConfigProblem]]:
     """
     Collect the problems of the configuration loaded in the block: the
-    warnings logged about it (see warn), its unknown names, as errors (see
-    report_unknown, in lenient mode), and the error that ends the block,
-    if any, which it stops; each with its full path (that of the blocks
-    of config_path around too), in order.
+    warnings logged about it (see warn), its unknown names, as errors
+    (see report_unknown, in lenient mode), and the error that ends the
+    block, if any, which it stops; each with its full path (that of the
+    blocks of config_path around too), in order.
 
     The error that ends the block is of any type: a ConfigError, or one
     of what the configuration is used for (e.g. a ValueError of a
@@ -557,8 +561,8 @@ def collect_problems() -> Generator[list[ConfigProblem]]:
     token = _problems.set(problems)
     try:
         yield problems
-    # Of any type, so that a program that shows the problems (e.g.
-    # Studio) shows every error at its path, not only ConfigErrors
+    # Of any type, so that a program that shows the problems
+    # (e.g. Studio) shows every error at its path, not only ConfigErrors
     except Exception as e:
         _locate(e)
         found = user_problems(e)
@@ -591,8 +595,8 @@ def _problem(
 def _log_problem(error: ConfigError, note: str | None = None) -> None:
     """
     Log a problem of the part of the configuration being loaded as a
-    warning (see warn), with a note after it in the log only, and collect
-    it (see collect_problems).
+    warning (see warn), with a note after it in the log only, and
+    collect it (see collect_problems).
     """
     _locate(error)
     text = str(error) if note is None else f"{error}; {note}"

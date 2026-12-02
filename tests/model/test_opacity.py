@@ -135,7 +135,8 @@ def test_dust_density_gives_the_face_on_optical_depth(
     inside = radius < 10
     smdisk = face_on_optical_depth(driver, evaluate_cases, 'smooth')
     np.testing.assert_allclose(smdisk[inside], expected[inside], rtol=1e-2)
-    # The clouds of the Monte Carlo disk add up to the same optical depth
+    # The clouds of the Monte Carlo disk add up to the same optical
+    # depth
     mcdisk = face_on_optical_depth(driver, evaluate_cases, 'clouds')
     np.testing.assert_allclose(
         mcdisk[inside].sum(), smdisk[inside].sum(), rtol=1e-2)
@@ -158,10 +159,10 @@ def test_monte_carlo_opacity_mixtures(driver, evaluate_cases):
 
 def test_the_near_side_is_where_outflows_approach(driver, evaluate_cases):
     # A thick disk with an outflow and a thin layer of absorbers at its
-    # midplane. Along the lines of sight of the near half of the disk, its
-    # light behind the absorbers comes from closer to the centre (it is
-    # brighter) than in the far half: the near half is the more absorbed.
-    # Its outflow approaches the viewer (negative velocities).
+    # midplane. Along the lines of sight of the near half of the disk,
+    # its light behind the absorbers comes from closer to the centre (it
+    # is brighter) than in the far half: the near half is the more
+    # absorbed. Its outflow approaches the viewer (negative velocities).
     nodes = list(range(0, 16, 2))
     gas = dict(
         LINE_THICK_DISK, name='gas', rnodes=nodes,
@@ -226,8 +227,8 @@ def image_and_optical_depth(driver, evaluate_cases, opacity, depth_step):
 def test_mixed_absorbers_let_through_the_exact_fraction(
         driver, evaluate_cases, depth_step):
     # When the absorbers have the same distribution as the emitters, a
-    # line of sight of optical depth tau lets through (1 - exp(-tau)) / tau
-    # of its light, whatever the size of the voxels
+    # line of sight of optical depth tau lets through (1 - exp(-tau)) /
+    # tau of its light, whatever the size of the voxels
     clear, _ = image_and_optical_depth(
         driver, evaluate_cases, 0, depth_step)
     dimmed, tau = image_and_optical_depth(
@@ -263,9 +264,9 @@ THIN_GAS_PROPERTIES = dict(
      'spectra')])
 def test_a_depth_axis_sees_a_thin_disk_as_the_sky_does(
         driver, evaluate_cases, force_evaluation, observable, key):
-    # Without dust, the depth of the plane of the disk changes nothing: a
-    # thin disk is seen on the plane of the sky, which gives what a depth
-    # axis would
+    # Without dust, the depth of the plane of the disk changes nothing:
+    # a thin disk is seen on the plane of the sky, which gives what a
+    # depth axis would
     component = THIN_GAS if key == 'spectra' else dict(
         CONTINUUM_THIN_DISK, name='gas')
     properties = {
@@ -282,9 +283,9 @@ def test_a_depth_axis_sees_a_thin_disk_as_the_sky_does(
 
 def face_on_dust_case(driver, components):
     """
-    An image of a galaxy of the given components and a face-on thick disk
-    of dust, symmetric about the plane of the sky, on a depth axis of an
-    even number of voxels (that plane is between two of them).
+    An image of a galaxy of the given components and a face-on thick
+    disk of dust, symmetric about the plane of the sky, on a depth axis
+    of an even number of voxels (that plane is between two of them).
     """
     dust = dict(DUST_THICK_DISK, name='dust')
     return dict(
@@ -326,8 +327,8 @@ def test_dust_dims_a_point_in_front_of_its_depth(
         driver, evaluate_cases, depth, fraction):
     # A point at the centre of a pixel, by default in the plane of the
     # centre of its galaxy (in the middle of the dust), or at a depth in
-    # front of the dust, in it, or behind it: it crosses that fraction of
-    # the optical depth of its line of sight
+    # front of the dust, in it, or behind it: it crosses that fraction
+    # of the optical depth of its line of sight
     nucleus = dict(type='continuum_point', name='nucleus')
     properties = dict(nucleus_xpos=0.5, nucleus_ypos=0.5, nucleus_flux=1)
     if depth is not None:
@@ -349,8 +350,8 @@ def test_dust_dims_a_point_in_front_of_its_depth(
         np.exp(-fraction * tau) if on_axis else 0, rel=1e-5)
 
 
-# Extinction laws whose ratios differ much between halpha (6564.61 A) and
-# nii6583 (6585.27 A): 1.031 and 0.721 (A), 1.469 and 1.779 (B)
+# Extinction laws whose ratios differ much between halpha (6564.61 A)
+# and nii6583 (6585.27 A): 1.031 and 0.721 (A), 1.469 and 1.779 (B)
 TABLE_A = dict(type='table', wavelengths=[0.65, 0.66], ratios=[2.0, 0.5])
 TABLE_B = dict(type='table', wavelengths=[0.65, 0.66], ratios=[0.5, 2.0])
 RATIOS = {
@@ -364,10 +365,10 @@ LINE_WINDOWS = dict(halpha=(-300, 300), nii6583=(643, 1243))
 def lines_in_dust(driver, evaluate_cases, emitter, laws, lines, opacity):
     """
     The spectral cube of halpha and nii6583 of a face-on thin disk or a
-    point (emitter) in the middle of face-on disks of dust, one of each of
-    the given laws, of the given face-on optical depth at V at the centre,
-    seen in the given lines. Also return the optical depth at V of each
-    disk of dust along each line of sight.
+    point (emitter) in the middle of face-on disks of dust, one of each
+    of the given laws, of the given face-on optical depth at V at the
+    centre, seen in the given lines. Also return the optical depth at V
+    of each disk of dust along each line of sight.
     """
     emission = ['halpha', 'nii6583']
     if emitter == 'disk':
@@ -426,8 +427,8 @@ def line_flux(cube, line):
     (('A', 'B'), ['halpha'])])
 def test_dust_dims_each_line_by_its_law(
         driver, evaluate_cases, emitter, laws, lines):
-    # The light of each line crosses half of the dust, whose optical depth
-    # at the line is that at V times the ratio of its law there
+    # The light of each line crosses half of the dust, whose optical
+    # depth at the line is that at V times the ratio of its law there
     tables = dict(A=TABLE_A, B=TABLE_B)
     args = (
         driver, evaluate_cases, emitter, [tables[law] for law in laws],
@@ -456,8 +457,8 @@ CCM = dict(type='ccm')
 
 def dusty_galaxy(gas, laws=(CCM,), **options):
     """
-    A galaxy of the given disk of gas and of a disk of dust of each of the
-    given extinction laws.
+    A galaxy of the given disk of gas and of a disk of dust of each of
+    the given extinction laws.
     """
     dust = [dict(DUST_THICK_DISK, name=f'dust{i}', law=law)
             for i, law in enumerate(laws)]
@@ -466,10 +467,11 @@ def dusty_galaxy(gas, laws=(CCM,), **options):
 
 
 def test_dust_reads_its_law_in_its_frame():
-    # At the wavelength of the light in the frame of the dust, at rest in
-    # its galaxy (at 1 + z; dust has no systemic velocity): of the band of
-    # an image, the band over 1 + z; of a line, its rest wavelength times
-    # D(vsys of the gas), the law at its rest wavelength at vsys 0
+    # At the wavelength of the light in the frame of the dust, at rest
+    # in its galaxy (at 1 + z; dust has no systemic velocity): of the
+    # band of an image, the band over 1 + z; of a line, its rest
+    # wavelength times D(vsys of the gas), the law at its rest
+    # wavelength at vsys 0
     from gbkfit.grid import doppler
     from gbkfit.model._opacity import opacity_cubes
     band = gbkfit.model.Band('r', '6166 Angstrom')

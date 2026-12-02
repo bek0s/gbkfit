@@ -1,7 +1,8 @@
 """
 The renders of the server in their worker processes (see RenderPool): a
 long render is announced and can be stopped, a waiting one is dropped
-when its client goes, and the errors of a render are those of the render.
+when its client goes, and the errors of a render are those of the
+render.
 """
 
 import asyncio
@@ -14,8 +15,8 @@ from gbkfit_server.services.render_pool import RenderPool
 from gbkfit_server.services.workspace import Workspace
 
 
-# A thin gas disk, which renders at once, and a thick disk of many clouds,
-# which renders for seconds or more
+# A thin gas disk, which renders at once, and a thick disk of many
+# clouds, which renders for seconds or more
 DISK = dict(components=[dict(
     type='line_thin_disk', loose=False, tilted=False,
     rnodes=list(range(0, 11, 2)), rptraits=dict(type='exponential'),
@@ -36,7 +37,9 @@ SLOW_VALUES = dict(
 
 
 def render_args(galaxy, values):
-    """The arguments of the render of a galaxy of the project 'study'."""
+    """
+    The arguments of the render of a galaxy of the project 'study'.
+    """
     return dict(project='study', options=galaxy, properties=values)
 
 
@@ -62,7 +65,8 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
         try:
             slow = asyncio.create_task(pool.render(
                 'galaxy', render_args(SLOW, SLOW_VALUES), 'galaxy slow'))
-            # (announced, and running: not waiting for its worker to start)
+            # (announced, and running: not waiting for its worker to
+            # start)
             await until(lambda: any(
                 r['stage'] == 'evaluating' for r in pool.running()))
             info, = pool.running()
@@ -94,8 +98,8 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
 
             async def gone():
                 return True
-            # (the one worker renders the slow one: this one waits, and its
-            # client has gone)
+            # (the one worker renders the slow one: this one waits, and
+            # its client has gone)
             with pytest.raises(Cancelled):
                 await pool.render(
                     'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk',

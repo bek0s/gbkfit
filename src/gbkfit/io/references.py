@@ -23,7 +23,6 @@ __all__ = [
 ]
 
 
-# The keywords of a CD matrix
 _CD_KEYWORDS = re.compile(r'CD\d+_\d+')
 
 
@@ -37,9 +36,9 @@ def reference_errors(
     Return the errors of the steps and the references of the axes on the
     sky and of the spectral axis of a header (of an array of the given
     shape, numpy order) that it leaves out, each at the option of a
-    dataset that states it instead, unless the dataset states it (stated:
-    the names of those options it states: 'step', 'rpix', 'rval', or
-    those of its spectral axis, 'spectral.step', ...):
+    dataset that states it instead, unless the dataset states it
+    (stated: the names of those options it states: 'step', 'rpix',
+    'rval', or those of its spectral axis, 'spectral.step', ...):
 
     - a missing CDELTn (without a CD matrix), or with a CD matrix, a
       CDELTn too that is neither 1 nor CDn_n (FITS, and wcslib, leave it
@@ -47,8 +46,8 @@ def reference_errors(
       step;
     - a missing CRPIXn: of rpix, and a missing CRVALn: of rval; but of
       rval and of rpix, if the other is stated alone: one reference
-      stated alone takes the other from the header (see
-      coords_from_header), which then needs both.
+      stated alone takes the other from the header
+      (see coords_from_header), which then needs both.
 
     Axes of length 1, or beyond those of the array, are not looked at:
     reading leaves them out. A step stated is that of the grid of the
@@ -79,8 +78,8 @@ def _spectral_axis(
 ) -> int | None:
     """
     Return the spectral axis of a header (FITS order, from 0): of its
-    type, or of a type FITS does not define, or of none (see
-    unstated_spectral_axis); None if it has none.
+    type, or of a type FITS does not define, or of none
+    (see unstated_spectral_axis); None if it has none.
     """
     axis = spectral_axis_index(header, shape)
     if axis is None:
@@ -114,8 +113,8 @@ def _axis_errors(
     if is_stated('step'):
         pass
     elif cd and cdelt is not None and cdelt not in (1, diagonal):
-        # (wcslib leaves CDELTn out, as FITS says; other tools read it: of
-        # 1, or of the diagonal of the matrix, they agree)
+        # (wcslib leaves CDELTn out, as FITS says; other tools read it:
+        # of 1, or of the diagonal of the matrix, they agree)
         errors.append(error(
             f"CDELT{n} {cdelt:g} with CD{n}_{n} {diagonal:g}", 'step'))
     elif cd and cdelt is None \

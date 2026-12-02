@@ -59,16 +59,18 @@ class ObservationPixelBrightness(ObservationSky):
     rota : float, optional
         The rotation of the image on the sky; 0 by default without data.
     median_size : int, optional
-        The size (an odd number of pixels, at least 3) of the median filter
-        that smoothed the data on the sky, which smooths the model as well:
-        each pixel takes the median of the square of the size about it,
-        with zero beyond the edges (see ModelCube); none by default.
+        The size (an odd number of pixels, at least 3) of the median
+        filter that smoothed the data on the sky, which smooths the
+        model as well: each pixel takes the median of the square of the
+        size about it, with zero beyond the edges (see ModelCube); none
+        by default.
 
     Raises
     ------
     ValueError
-        If median_size is not an odd number of at least 3, or an option of
-        every observation on the sky is not valid (see ObservationSky).
+        If median_size is not an odd number of at least 3, or an option
+        of every observation on the sky is not valid
+        (see ObservationSky).
     """
 
     dataset_class = DatasetPixelBrightness
@@ -79,7 +81,6 @@ class ObservationPixelBrightness(ObservationSky):
     config_start = dict(instrument=dict(psf=dict(type='gauss', sigma=1.5)))
     orbit_stars = 'light'
 
-    # An image has no spectral axis
     spectral_axis = None
 
     @staticmethod
@@ -94,7 +95,6 @@ class ObservationPixelBrightness(ObservationSky):
     def _options_from_data(
             cls, dataset: DatasetPixelBrightness, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (the grid of the image)
         return grid_options(dataset.grid())
 
     def _dump_options(
@@ -172,7 +172,7 @@ class ObservationPixelBrightness(ObservationSky):
 
     def _plan(
             self, driver: Driver, drawing: SkyDrawing
-    ) -> 'PixelBrightnessPlan':
+    ) -> PixelBrightnessPlan:
         options = self._sky_options
         # The cube of an image has one channel (of no width)
         coords = self._grid.coords
@@ -198,12 +198,12 @@ class PixelBrightnessPlan(CubePlan):
         return self._model_cube_plan.high_res_grid().spatial()
 
     def has_exact_errors(self) -> bool:
-        # (but through a median filter, whose noise no formula gives: then
-        # the scatter of draws)
+        # (but through a median filter, whose noise no formula gives:
+        # then the scatter of draws)
         return self._model_cube.median_size() is None
 
     def _exact_errors(
-            self, noise: 'Noise', recorded: np.ndarray
+            self, noise: Noise, recorded: np.ndarray
     ) -> dict[str, np.ndarray] | None:
         if not self.has_exact_errors():
             return None

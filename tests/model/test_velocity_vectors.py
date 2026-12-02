@@ -15,8 +15,8 @@ THICK = dict(
     rptraits=dict(type='exponential'), rhtraits=dict(type='sech2', zmax=4))
 GEOMETRY = dict(xpos=0.5, ypos=-0.5, posa=30, incl=55, vsys=20)
 
-# A speed along each direction of a disk (but outward), and a flow along a
-# bar, in the plane
+# A speed along each direction of a disk (but outward), and a flow along
+# a bar, in the plane
 SPEEDS = [
     dict(type='uniform', direction='tan'),
     dict(type='uniform', direction='rad'),
@@ -46,7 +46,8 @@ COMPONENTS = dict(
     cloud_disk=(
         disk(THICK, clouds=dict(cflux=1e-3)),
         dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
-    # (the pressure support corrects the rotation of the tangential trait)
+    # (the pressure support corrects the rotation of the tangential
+    # trait)
     thin_disk_pressure=(
         disk(dict(rptraits=dict(type='exponential')),
              pressure_support=PRESSURE),
@@ -91,7 +92,9 @@ def case(driver, component):
 
 
 def vectors(extra):
-    """Return the velocity as a vector of the component of the extras."""
+    """
+    Return the velocity as a vector of the component of the extras.
+    """
     return np.stack([
         extra.get(f'v{axis}data', component='component0').data
         for axis in 'xyz'])
@@ -114,9 +117,10 @@ def test_the_vector_along_the_line_of_sight_is_the_velocity(
 
 
 def test_the_length_of_the_vector_is_the_speed(driver, evaluate_cases):
-    # A smooth thick disk: one point of it in each voxel, of the speeds 100,
-    # 20 and 10 km/s along the tangential, radial and vertical directions
-    # (wherever the disk has them: off its axis and its midplane)
+    # A smooth thick disk: one point of it in each voxel, of the speeds
+    # 100, 20 and 10 km/s along the tangential, radial and vertical
+    # directions (wherever the disk has them: off its axis and its
+    # midplane)
     component = disk(THICK) | dict(vptraits=SPEEDS[:3], dptraits=UNIFORM)
     _, extra = evaluate_cases(
         [case(driver, component)],
@@ -153,7 +157,8 @@ def test_a_galaxy_of_one_component_has_no_totals(driver, evaluate_cases):
 def test_the_totals_of_several_components_add_up_their_light(
         driver, evaluate_cases):
     # Two copies of a component, one twice as bright: their light adds
-    # up, and their velocity as a vector, weighted by it, is that of each
+    # up, and their velocity as a vector, weighted by it, is that of
+    # each
     component, values = COMPONENTS['thick_disk']
     pair = case(driver, component)
     pair['galaxy']['components'] = [
@@ -172,9 +177,9 @@ def test_the_totals_of_several_components_add_up_their_light(
 
 
 def test_a_radial_flow_points_away_from_the_centre(driver, evaluate_cases):
-    # The velocity of a radial flow of a disk is along the offset from its
-    # centre, which the sky sees projected as the vector: (vx, vy) along
-    # the offset on the sky, outwards (audit 2026-10-31 #86)
+    # The velocity of a radial flow of a disk is along the offset from
+    # its centre, which the sky sees projected as the vector: (vx, vy)
+    # along the offset on the sky, outwards (audit 2026-10-31 #86)
     component = dict(
         type='line_thin_disk', loose=False, tilted=False,
         rnodes=list(range(0, 9)), rptraits=dict(type='exponential'),

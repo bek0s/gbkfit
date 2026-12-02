@@ -78,9 +78,9 @@ export function useFolder(path: string) {
 // The convention of velocities that a header leaves ambiguous (see the
 // server's ArrayInfo)
 export type Velocity = 'radio' | 'optical';
-// (what a spectral axis whose header gives it a type FITS does not define
-// is said to be; see the server's describe)
-export type SpectralTypeOption = NonNullable<NonNullable<operations['describe_api_v1_describe__path__get']['parameters']['query']>['spectral_type']>;
+// (what the values of a spectral axis whose header gives it a type FITS
+// does not define are said to be; see the server's describe)
+export type SpectralKindOption = NonNullable<NonNullable<operations['describe_api_v1_describe__path__get']['parameters']['query']>['spectral_kind']>;
 
 // How the spectral axis of a cube is read, as a dataset of it reads it:
 // in a unit its header gives none of (or one not valid), as the type of
@@ -89,18 +89,18 @@ export type SpectralTypeOption = NonNullable<NonNullable<operations['describe_ap
 // frequencies); null: as its header says. Every view of a cube reads it
 // alike, so that their channels are the same (a rest may reverse them).
 // How a file of data is read (see the server's _reading): the rest and the
-// convention of velocities of its spectral axis, its type and unit where
+// convention of velocities of its spectral axis, its kind and unit where
 // its header does not say them, and the unit of its values (instead of
 // BUNIT)
-export type Reading = { rest: string | null; velocity: Velocity | null; type: SpectralTypeOption | null; spectralUnit: string | null; dataUnit: string | null };
+export type Reading = { rest: string | null; velocity: Velocity | null; kind: SpectralKindOption | null; spectralUnit: string | null; dataUnit: string | null };
 
 // The query of a reading (see the server's _reading), and its part of the
 // keys of the views
-function readingQuery(reading: Reading | null): { rest?: string; velocity?: Velocity; spectral_type?: SpectralTypeOption; spectral_unit?: string; unit?: string } {
+function readingQuery(reading: Reading | null): { rest?: string; velocity?: Velocity; spectral_kind?: SpectralKindOption; spectral_unit?: string; unit?: string } {
   return {
     ...(reading?.rest ? { rest: reading.rest } : {}),
     ...(reading?.velocity ? { velocity: reading.velocity } : {}),
-    ...(reading?.type ? { spectral_type: reading.type } : {}),
+    ...(reading?.kind ? { spectral_kind: reading.kind } : {}),
     ...(reading?.spectralUnit ? { spectral_unit: reading.spectralUnit } : {}),
     ...(reading?.dataUnit ? { unit: reading.dataUnit } : {}),
   };

@@ -42,12 +42,12 @@ def _log_sums(out_extra: dict[str, Any], density_key: str) -> None:
 
 class ExtraMaps:
     """
-    The maps of the extra outputs that the plan of a component writes, on
-    its 3d grid (each if asked for): the density of the component, the
-    means of its velocity (on the line of sight, and as a vector) and of
-    its dispersion, weighted by the absolute density (the kernels add to
-    their weighted sums and to the sum of the weights), and its density
-    after the opacity that dims it.
+    The maps of the extra outputs that the plan of a component writes,
+    on its 3d grid (each if asked for): the density of the component,
+    the means of its velocity (on the line of sight, and as a vector)
+    and of its dispersion, weighted by the absolute density (the kernels
+    add to their weighted sums and to the sum of the weights), and its
+    density after the opacity that dims it.
     """
 
     def __init__(
@@ -77,7 +77,9 @@ class ExtraMaps:
         self._opacity = zeros() if opacity else None
 
     def native(self) -> dict[str, DeviceArray | None]:
-        """Return the maps as the native evaluation functions take them."""
+        """
+        Return the maps as the native evaluation functions take them.
+        """
         return dict(
             rdata_cmp=self._density, ordata_cmp=self._opacity,
             vdata_cmp=self._velocity, ddata_cmp=self._dispersion,
@@ -113,8 +115,8 @@ class ExtraMaps:
 
 def depth_planes(depths: np.ndarray, grid: NativeGrid) -> np.ndarray:
     """
-    Return the planes of the grid (of its slab, see NativeGrid) that hold
-    the given depths along the line of sight (arcsec, away from the
+    Return the planes of the grid (of its slab, see NativeGrid) that
+    hold the given depths along the line of sight (arcsec, away from the
     viewer): those nearest them, which can be off the grid; 0 without a
     depth axis.
     """
@@ -128,13 +130,13 @@ def depth_planes(depths: np.ndarray, grid: NativeGrid) -> np.ndarray:
 class HostMaps:
     """
     The maps of the extra outputs of a component evaluated on the host
-    (a point, particles), as ExtraMaps holds those of the native kernels:
-    its light (as its density, 'bdata'), its light after the opacity that
-    dims it (if the grid has opacity: dimmed), and if it moves (on a
-    spectral axis that sees its lines: moves) the means of its velocity
-    (on the line of sight, and as a vector) and of its dispersion,
-    weighted by its absolute light. Its points of light add to them (see
-    add), which then go to the outputs (see collect).
+    (a point, particles), as ExtraMaps holds those of the native
+    kernels: its light (as its density, 'bdata'), its light after the
+    opacity that dims it (if the grid has opacity: dimmed), and if it
+    moves (on a spectral axis that sees its lines: moves) the means of
+    its velocity (on the line of sight, and as a vector) and of its
+    dispersion, weighted by its absolute light. Its points of light add
+    to them (see add), which then go to the outputs (see collect).
     """
 
     def __init__(self, grid: NativeGrid, dimmed: bool, moves: bool):
@@ -143,8 +145,8 @@ class HostMaps:
         nvoxels = int(np.prod(self._shape))
         self._light = np.zeros(nvoxels)
         self._dimmed = np.zeros(nvoxels) if dimmed else None
-        # (the weighted sums of the velocity, its parts along the axes and
-        # the dispersion, and the sum of the weights)
+        # (the weighted sums of the velocity, its parts along the axes
+        # and the dispersion, and the sum of the weights)
         self._motion = np.zeros((6, nvoxels)) if moves else None
 
     def add(
@@ -159,14 +161,14 @@ class HostMaps:
             dispersion: np.ndarray | None = None
     ) -> None:
         """
-        Add points of light to the maps: in the pixels (xs, ys) of the grid
-        at their depths along the line of sight (arcsec, away from the
-        viewer; those off the grid, or off its slab, are left out), their
-        light, and that after the opacity (dimmed) if the maps have it;
-        if they move, their velocities on the line of sight, their vectors
-        (of shape (3, n): along the x and y axes of the grid and the line
-        of sight, without the systemic velocity) and their dispersions
-        (the arguments broadcast together).
+        Add points of light to the maps: in the pixels (xs, ys) of the
+        grid at their depths along the line of sight (arcsec, away from
+        the viewer; those off the grid, or off its slab, are left out),
+        their light, and that after the opacity (dimmed) if the maps
+        have it; if they move, their velocities on the line of sight,
+        their vectors (of shape (3, n): along the x and y axes of the
+        grid and the line of sight, without the systemic velocity) and
+        their dispersions (the arguments broadcast together).
         """
         size_x, size_y, size_z = self._grid['spat_size']
         zs = depth_planes(depths, self._grid)
@@ -196,12 +198,13 @@ class HostMaps:
             out_extra: dict[str, Any] | None
     ) -> None:
         """
-        Add the light to the light of the galaxy in the outputs ('bdata',
-        and that after the opacity, 'obdata'), those it has, and the maps
-        to the extra outputs, if wanted, as ExtraMaps.collect does: the
-        light ('bdata'), that after the opacity ('obdata'), the velocity
-        ('vdata'), its parts along the axes of the grid ('vxdata',
-        'vydata', 'vzdata') and the dispersion ('ddata').
+        Add the light to the light of the galaxy in the outputs
+        ('bdata', and that after the opacity, 'obdata'), those it has,
+        and the maps to the extra outputs, if wanted, as
+        ExtraMaps.collect does: the light ('bdata'), that after the
+        opacity ('obdata'), the velocity ('vdata'), its parts along the
+        axes of the grid ('vxdata', 'vydata', 'vzdata') and the
+        dispersion ('ddata').
         """
 
         def host(values: np.ndarray) -> np.ndarray:

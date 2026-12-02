@@ -12,7 +12,7 @@ import { useLines } from '../../api/queries';
 import { keptAxes, keptAxisUnits } from '../../components/arrays';
 import { ProblemField } from '../../components/Problems';
 import { Choice, NumberField, Segments } from '../../components/ui/inputs';
-import { catalogueLineOf, catalogueRests, LINE_UNITS, mediumOf, restOf, SPECTRAL_TYPES, spectrumOf, type Resolved, type Spectral, type SpectralType } from './model';
+import { catalogueLineOf, catalogueRests, LINE_UNITS, mediumOf, mediumOfKind, restOf, SPECTRAL_KINDS, spectrumOf, type Resolved, type Spectral, type SpectralKind } from './model';
 import { significant } from '../../components/format';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
@@ -25,18 +25,18 @@ function problemAt(problems: ArrayProblem[], option: string): ArrayProblem | nul
 export function hasSpectralChoices({ kind, draft, arrays }: Resolved): boolean {
   const data = arrays.cube?.found.data;
   if (kind !== 'cube' || data === undefined) return false;
-  const { type, convention, line, axisUnit } = draft.spectral;
-  return data.problems.some((problem) => problem.path[0] === 'spectral') || type !== null || convention !== null || line.trim() !== '' || axisUnit !== '';
+  const { kind: spectralKind, convention, line, axisUnit } = draft.spectral;
+  return data.problems.some((problem) => problem.path[0] === 'spectral') || spectralKind !== null || convention !== null || line.trim() !== '' || axisUnit !== '';
 }
 
 export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onChange?: (spectral: Spectral) => void }) {
   const { draft, arrays } = resolved;
   const { spectral } = draft;
   const data = arrays.cube?.found.data;
-  const spectrum = spectrumOf(data, spectral.type);
-  // (the type of the axis: as given, or of its header)
-  const axis = spectral.type ?? (data ? keptAxes(data)[2] : '');
-  const said = SPECTRAL_TYPES.find(({ type }) => type === spectral.type);
+  const spectrum = spectrumOf(data, spectral.kind);
+  // (the type of the axis in its header, and the kind given, if any)
+  const axis = data ? keptAxes(data)[2] : '';
+  const said = SPECTRAL_KINDS.find(({ kind }) => kind === spectral.kind);
   // (the unit of the line: one of those of the axis)
   const units = spectrum ? LINE_UNITS[spectrum] : [];
   useEffect(() => {
@@ -45,7 +45,7 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
   // (the lines of the catalogue, in the medium of the axis, and the one
   // whose rest is typed)
   const catalogue = useLines().data ?? [];
-  const medium = mediumOf(axis);
+  const medium = spectral.kind !== null ? mediumOfKind(spectral.kind) : mediumOf(axis);
   const unit = spectral.unit || units[0];
   const restsIn = (unit: string) => (spectrum ? catalogueRests(catalogue, spectrum, medium, unit) : []);
   const rests = restsIn(unit);
@@ -57,26 +57,26 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
   };
   if (data === undefined) return null;
   const at = (option: string) => problemAt(data.problems, option);
-  const [typeProblem, unitProblem, conventionProblem, restProblem] = ['spectral.type', 'spectral.unit', 'spectral.convention', 'spectral.rest'].map(at);
+  const [kindProblem, unitProblem, conventionProblem, restProblem] = ['spectral.kind', 'spectral.unit', 'spectral.convention', 'spectral.rest'].map(at);
   const rest = restOf(spectral);
   const restWord = spectrum === 'wave' ? 'wavelength' : 'frequency';
   const others = spectrum ? othersNear(rests, chosen, Number(spectral.line), spectrum) : [];
   const fixed = (text: string) => <span className="sp-fixed">{text || '—'}</span>;
   return (
     <div className="sp-rows">
-      <Row label="Type" option="type">
-        {!(typeProblem || spectral.type) ? (
+      <Row label="Kind" option="kind">
+        {!(kindProblem || spectral.kind) ? (
           fixed(axis)
         ) : onChange ? (
           <Choice
-            items={SPECTRAL_TYPES.map(({ type, text }) => ({ value: type, label: `${text} (${type})` }))}
-            value={spectral.type ?? ''}
+            items={SPECTRAL_KINDS.map(({ kind, text }) => ({ value: kind, label: text }))}
+            value={spectral.kind ?? ''}
             placeholder="Choose"
-            label="The type of the spectral axis"
-            onChange={(type) => onChange({ ...spectral, type: type as SpectralType })}
+            label="What the values of the spectral axis are"
+            onChange={(kind) => onChange({ ...spectral, kind: kind as SpectralKind })}
           />
         ) : (
-          fixed(said ? `${said.text} (${said.type})` : '')
+          fixed(said ? said.text : '')
         )}
       </Row>
       <Row label="Unit" option="unit">

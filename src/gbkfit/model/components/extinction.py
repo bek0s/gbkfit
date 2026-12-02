@@ -1,7 +1,7 @@
 """
 Extinction laws: the optical depth of dust at a wavelength, relative to
-that at V (A(lambda) / A(V)), which scales the opacity of dust (see
-DustOpacity) at the wavelength of each line or band.
+that at V (A(lambda) / A(V)), which scales the opacity of dust
+(see DustOpacity) at the wavelength of each line or band.
 """
 
 import abc

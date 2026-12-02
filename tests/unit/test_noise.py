@@ -1,6 +1,7 @@
 """
-Tests for the noise of mock observations: its dispersion, its correlation
-on the sky and along the spectral axis, and its configuration.
+Tests for the noise of mock observations: its dispersion, its
+correlation on the sky and along the spectral axis, and its
+configuration.
 """
 
 import numpy as np
@@ -23,7 +24,9 @@ BEAM = PSFGauss(sigma=30 / np.sqrt(8 * np.log(2)))
 
 
 def correlation(noise, shift, axis):
-    """The correlation of the noise of values shift apart along an axis."""
+    """
+    The correlation of the noise of values shift apart along an axis.
+    """
     head = np.take(noise, range(shift, noise.shape[axis]), axis)
     tail = np.take(noise, range(noise.shape[axis] - shift), axis)
     return np.mean(head * tail) / np.mean(noise ** 2)
@@ -43,8 +46,8 @@ def test_white_noise_has_the_dispersion_of_each_value():
 
 
 def test_student_t_noise_has_the_dispersion_and_heavier_tails():
-    # Of rms 2 at dof 5: its dispersion 2, and its kurtosis 3 + 6 / (dof -
-    # 4) = 9, beyond the 3 of Gaussian noise
+    # Of rms 2 at dof 5: its dispersion 2, and its kurtosis 3 + 6 /
+    # (dof - 4) = 9, beyond the 3 of Gaussian noise
     rng = np.random.default_rng(2)
     noise = NoiseStudentT(5, rms=2).draw(rng, GRID, None, SIGNAL)
     assert noise.std() == pytest.approx(2, rel=0.01)
@@ -91,8 +94,8 @@ def test_poisson_noise_counts_the_signal():
 def test_poisson_noise_over_a_background():
     # The background b (e.g. of the sky) is counted with the signal: the
     # data are Poisson draws of (s + b) 4, divided by 4, less b, of the
-    # dispersion sqrt(4 (s + b)) / 4, so that the data without signal have
-    # errors too (they had none, and were left out of fits: audit
+    # dispersion sqrt(4 (s + b)) / 4, so that the data without signal
+    # have errors too (they had none, and were left out of fits: audit
     # 2026-11-11 d)
     rng = np.random.default_rng(5)
     signal = np.broadcast_to(np.linspace(0, 50, 128), (64, 128, 128))
@@ -120,7 +123,9 @@ SKY = GRID.spatial()
 
 
 def write_error(path, error, coords):
-    """Write an error map with world coordinates; return its filename."""
+    """
+    Write an error map with world coordinates; return its filename.
+    """
     from gbkfit.io import write_data
     filename = str(path / 'error.fits')
     write_data(filename, error, coords, 2 if error.ndim == 3 else None)
@@ -181,8 +186,8 @@ def test_the_beam_is_the_correlation_of_the_noise():
 
 def test_the_noise_of_hanning_smoothed_spectra():
     # White noise smoothed by the Hanning kernel (1/4, 1/2, 1/4) has the
-    # correlation of the kernel convolved by itself: (1, 4, 6, 4, 1) / 16,
-    # 4/6 for neighbouring channels and 1/6 for channels two apart
+    # correlation of the kernel convolved by itself: (1, 4, 6, 4, 1) /
+    # 16, 4/6 for neighbouring channels and 1/6 for channels two apart
     rng = np.random.default_rng(3)
     hanning = LSFHanning()
     noise = NoiseGauss(
@@ -220,8 +225,8 @@ def test_what_the_noise_refuses(options, psf, message):
 
 
 def test_a_spectral_correlation_is_drawn_on_the_channels_of_the_data():
-    # (a Hanning smoothing of half a channel is not: it needs channels of
-    # the data divided by 2, as of a model)
+    # (a Hanning smoothing of half a channel is not: it needs channels
+    # of the data divided by 2, as of a model)
     with pytest.raises(RuntimeError, match="the spectral correlation of the "
                                            "noise is drawn on the channels"):
         NoiseGauss(rms=1, spectral_correlation=LSFHanning(0.5)).draw(

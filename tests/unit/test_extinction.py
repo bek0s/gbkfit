@@ -57,8 +57,8 @@ def test_laws_of_equal_options_share_a_cube():
     ExtinctionCCM(), ExtinctionCalzetti(),
     ExtinctionTable([0.3, 0.5, 0.9], [2, 1.2, 0.5])])
 def test_laws_take_arrays(law):
-    # An array of wavelengths (e.g. the channels of a cube) at once, each
-    # as alone, across every branch of the law
+    # An array of wavelengths (e.g. the channels of a cube) at once,
+    # each as alone, across every branch of the law
     import numpy as np
     low, high = law.range()
     wavelengths = np.geomspace(low, high, 101).reshape(1, -1)

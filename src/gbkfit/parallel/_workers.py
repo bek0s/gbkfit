@@ -11,7 +11,7 @@ import threading
 import time
 import typing
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any, TypeAlias, TypeVar
+from typing import Any, TypeAlias
 
 import threadpoolctl
 
@@ -25,37 +25,35 @@ if typing.TYPE_CHECKING:
     from .pool import Placement
 
 
-Item = TypeVar('Item')
-Result = TypeVar('Result')
-
-# How often the feeders of the workers look whether to stop them, as they
-# wait for their results (s; see WorkerPool.map_lazily)
+# How often the feeders of the workers look whether to stop them, as
+# they wait for their results (s; see WorkerPool.map_lazily)
 POLL_INTERVAL = 0.2
 
 
-# The drivers of a copy: of each galaxy and of each observation (see
-# place_drivers)
+# The drivers of a copy: of each galaxy and of each observation
+# (see place_drivers)
 Drivers: TypeAlias = tuple[tuple[Driver, ...], tuple[Driver, ...]]
 
 
 class Worker(abc.ABC):
     """
-    A worker, which runs functions of its copy of an objective, and stops
-    them when it is interrupted (see submit_controlled).
+    A worker, which runs functions of its copy of an objective, and
+    stops them when it is interrupted (see submit_controlled).
     """
 
     @abc.abstractmethod
-    def submit(
+    def submit[Item, Result](
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
     ) -> concurrent.futures.Future:
         """
-        Return the future of function(copy, item) for each item, in order.
+        Return the future of function(copy, item) for each item, in
+        order.
         """
 
     @abc.abstractmethod
-    def submit_controlled(
+    def submit_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item
@@ -68,8 +66,8 @@ class Worker(abc.ABC):
     @abc.abstractmethod
     def interrupt(self) -> None:
         """
-        Set the flag of the control of the function it runs: stop it (see
-        submit_controlled).
+        Set the flag of the control of the function it runs: stop it
+        (see submit_controlled).
         """
 
     @abc.abstractmethod
@@ -122,12 +120,13 @@ class PolledFlag:
 
 class CopyParts(typing.NamedTuple):
     """
-    What a worker makes a copy of an objective of (see objective_on), sent
-    to it pickled: its likelihoods (see Objective.likelihoods), whose
-    group it plans (the group and the likelihoods of its observations
-    share it), its solves, and the values of the parameters at which its
-    plan lays out what it lays out once (see GroupPlan.reference; e.g. the
-    grids of the planes behind lenses), if any.
+    What a worker makes a copy of an objective of (see objective_on),
+    sent to it pickled: its likelihoods (see Objective.likelihoods),
+    whose group it plans (the group and the likelihoods of its
+    observations share it), its solves, and the values of the parameters
+    at which its plan lays out what it lays out once
+    (see GroupPlan.reference; e.g. the grids of the planes behind
+    lenses), if any.
     """
     likelihoods: Likelihoods
     solves: Mapping[str, Solve]
@@ -145,7 +144,8 @@ class ActorCopy:
     """
     The copy of an objective of a worker that is an actor of Ray or Dask
     (see WorkersRay and WorkersDask), which runs functions of it: those
-    with a control, with a flag of its own (Ray), or the given one (Dask).
+    with a control, with a flag of its own (Ray), or the given one
+    (Dask).
     """
 
     def __init__(
@@ -159,14 +159,14 @@ class ActorCopy:
         if threads is not None:
             threadpoolctl.threadpool_limits(threads)
 
-    def run(
+    def run[Item, Result](
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
     ) -> list[Result]:
         return [function(self._copy, item) for item in items]
 
-    def run_controlled(
+    def run_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item,
@@ -184,8 +184,8 @@ class ActorCopy:
 
 def cores() -> int:
     """
-    Return the cores that this process may run on (e.g. those of a job of
-    a cluster), or those of the machine where that is not known.
+    Return the cores that this process may run on (e.g. those of a job
+    of a cluster), or those of the machine where that is not known.
     """
     if hasattr(os, 'sched_getaffinity'):
         return len(os.sched_getaffinity(0))
@@ -211,8 +211,8 @@ def own_placement(objective: Objective) -> Drivers:
 
 def placement_drivers(objective: Objective, placement: Placement) -> Drivers:
     """
-    Return the drivers of a copy of an objective on a placement, or raise
-    ValueError if it names unknown galaxies or observations.
+    Return the drivers of a copy of an objective on a placement, or
+    raise ValueError if it names unknown galaxies or observations.
     """
     driver, by_label = (placement, None) if isinstance(placement, Driver) \
         else placement
@@ -221,9 +221,9 @@ def placement_drivers(objective: Objective, placement: Placement) -> Drivers:
 
 def dump_placements(placements: Sequence[Placement]) -> list[Any]:
     """
-    Return the configurations of placements: those of their drivers (see
-    Workers). Raise TypeError for placements of drivers by label, which
-    configurations do not have.
+    Return the configurations of placements: those of their drivers
+    (see Workers). Raise TypeError for placements of drivers by label,
+    which configurations do not have.
     """
     if any(not isinstance(p, Driver) for p in placements):
         raise TypeError(

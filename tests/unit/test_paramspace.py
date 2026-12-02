@@ -474,8 +474,8 @@ def test_expressions_cannot_read_solved_elements():
 
 
 def test_error_types():
-    # Invalid properties are configuration errors; failed evaluations are
-    # evaluation errors
+    # Invalid properties are configuration errors; failed evaluations
+    # are evaluation errors
     with pytest.raises(ConfigError, match="have no value"):
         ParamSpace.from_properties(make_pdescs(a=S), {})
     space = ParamSpace.from_properties(
@@ -575,8 +575,9 @@ def derived_params(derived, properties=None):
 
 def test_derived_values():
     # Each derived value reads the functions, and those before it; only
-    # those wanted are evaluated, with those they read, and the functions
-    # are bound only for those that use them (and needed only then)
+    # those wanted are evaluated, with those they read, and the
+    # functions are bound only for those that use them (and needed only
+    # then)
     functions = Functions()
     params = derived_params(dict(
         v='vcirc(2 * b)', m='v ** 2 / G', c='a + 1',
@@ -665,7 +666,8 @@ def test_elements_in_python():
 
 
 def test_invalid_elements_in_python_are_value_errors():
-    # And the same problems in properties are mistakes of a configuration
+    # And the same problems in properties are mistakes of a
+    # configuration
     pdescs = make_pdescs(a=S, b=S)
     with pytest.raises(ValueError, match="invalid syntax") as error:
         ParamSpace(pdescs, {'a': Tied('nonsense +'), 'b': 1})

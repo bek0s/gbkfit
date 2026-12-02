@@ -1,6 +1,6 @@
 """
-Run a task of GBKFIT in a process of its own, for the programs that start
-tasks (e.g. a server that runs jobs):
+Run a task of GBKFIT in a process of its own, for the programs that
+start tasks (e.g. a server that runs jobs):
 
     python -m gbkfit.tasks [--lenient] [--verbose] TASK [OPTIONS]
 
@@ -57,7 +57,8 @@ def _make_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     """
-    Run a task: parse the command line, and run the task with its options.
+    Run a task: parse the command line, and run the task with its
+    options.
     """
     parser = _make_parser()
     args = parser.parse_args()

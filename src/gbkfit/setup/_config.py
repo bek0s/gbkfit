@@ -73,8 +73,8 @@ class _Section(NamedTuple):
 
 
 # The form of the section 'likelihoods': one likelihood for every
-# observation (a dictionary with its type), or likelihoods by observation
-# name (see Likelihoods)
+# observation (a dictionary with its type), or likelihoods by
+# observation name (see Likelihoods)
 _LIKELIHOODS = Likelihood | Mapping[str, Likelihood]
 
 # The sections of configurations, by name
@@ -143,8 +143,8 @@ _SECTIONS = dict(
     bootstrap=_Section(BootstrapOptions, "A bootstrap of a fit."))
 
 # The sections that are lists of items (or one), and the required
-# sections, and the others (but those read before them, see
-# _check_version and _root)
+# sections, and the others (but those read before them,
+# see _check_version and _root)
 _LISTED = tuple(k for k, v in _SECTIONS.items() if v.listed)
 _REQUIRED = tuple(k for k, v in _SECTIONS.items() if v.required)
 _OPTIONAL = tuple(
@@ -159,8 +159,8 @@ def catalogue() -> dict[str, Family]:
     'type'; e.g. the PSFs), and their members (see Family).
 
     A member that needs modules GBKFIT does not always have (e.g. the
-    nautilus fitter, or the cuda driver; see Serializable.requires) is in
-    it whether they are installed or not, with what to install.
+    nautilus fitter, or the cuda driver; see Serializable.requires) is
+    in it whether they are installed or not, with what to install.
 
     Returns
     -------
@@ -173,11 +173,11 @@ def catalogue() -> dict[str, Family]:
 
 def setup_leaves(config: Mapping[str, Any]) -> Iterator[ConfigLeaf]:
     """
-    Yield the leaves of a configuration (as plain values) that name files
-    or other parts of it (see gbkfit.config.config_leaves), by the types
-    of its sections, each with its path from the configuration (its
-    section first; e.g. ('datasets', 0, 'data')). Unknown sections have
-    none.
+    Yield the leaves of a configuration (as plain values) that name
+    files or other parts of it (see gbkfit.config.config_leaves), by the
+    types of its sections, each with its path from the configuration
+    (its section first; e.g. ('datasets', 0, 'data')). Unknown sections
+    have none.
     """
     for name, value in config.items():
         if (section := _SECTIONS.get(name)) is None:
@@ -196,9 +196,9 @@ def schema() -> dict[str, Any]:
     configurations call: the options of each, with their types, ranges,
     choices, units (the keyword 'unit'), defaults and descriptions. The
     members of families that need modules that are not installed are in
-    it too, with the keywords 'available' (false) and 'requires' (what to
-    install): it is the same on every machine. Classes have the schemas
-    of their own configurations (see Serializable.schema).
+    it too, with the keywords 'available' (false) and 'requires' (what
+    to install): it is the same on every machine. Classes have the
+    schemas of their own configurations (see Serializable.schema).
 
     Returns
     -------
@@ -223,9 +223,9 @@ class ConfigFile(NamedTuple):
     """
     A configuration read from its file (see read_config): the
     configuration, the directory its relative paths are relative to (its
-    root), and the project it is in, if any (see gbkfit.project), with the
-    name of its setup (none out of the folder setups) and its sources (see
-    gbkfit.project.Resolved).
+    root), and the project it is in, if any (see gbkfit.project), with
+    the name of its setup (none out of the folder setups) and its
+    sources (see gbkfit.project.Resolved).
 
     Attributes
     ----------
@@ -255,8 +255,8 @@ def read_config(
 ) -> ConfigFile:
     """
     Read a configuration file (YAML or JSON), with the pieces of its
-    project that it names in place (see gbkfit.project.resolve), and check
-    its sections.
+    project that it names in place (see gbkfit.project.resolve), and
+    check its sections.
 
     Parameters
     ----------
@@ -273,8 +273,8 @@ def read_config(
     Returns
     -------
     ConfigFile
-        The configuration, as plain JSON values (see load). Its root is its
-        optional section 'root' (itself relative to the file), or by
+        The configuration, as plain JSON values (see load). Its root is
+        its optional section 'root' (itself relative to the file), or by
         default the folder of its project, or else the directory of the
         file.
 
@@ -349,12 +349,12 @@ class Description:
     fitter : Fitter or None
         Its fitter, if it has one and no error before it.
     sources : dict
-        The files of the pieces of its project that it names (see
-        gbkfit.project.Resolved).
+        The files of the pieces of its project that it names
+        (see gbkfit.project.Resolved).
     root : str or None
-        The directory that its relative paths are relative to (see load),
-        if it could be read: that of the sections that tasks load (e.g.
-        'mock').
+        The directory that its relative paths are relative to
+        (see load), if it could be read: that of the sections that tasks
+        load (e.g. 'mock').
     """
     problems: tuple[ConfigProblem, ...]
     config: dict[str, Any] | None
@@ -375,23 +375,25 @@ def describe(
     observations and likelihoods, its parameters, its fitter and its
     options of mock data and of a bootstrap as descriptions, with every
     rule of them checked (see ObservationGroup), but no drivers and no
-    plans; and collect its problems, past its unknown names (see
-    collect_problems). Its drivers are checked by name and type only.
+    plans; and collect its problems, past its unknown names
+    (see collect_problems). Its drivers are checked by name and type
+    only.
 
     Parameters
     ----------
     config : str or Mapping
-        The configuration: its file (see read_config), or a dictionary (see
-        load).
+        The configuration: its file (see read_config), or a dictionary
+        (see load).
     texts : Mapping of str to str, optional
-        Texts to read in place of files, by their absolute paths (see
-        read_config): of the configuration, or of the pieces of its project
-        (e.g. edits not saved yet).
+        Texts to read in place of files, by their absolute paths
+        (see read_config): of the configuration, or of the pieces of its
+        project (e.g. edits not saved yet).
 
     Returns
     -------
     Description
-        What it describes, as far as it could be loaded, and its problems.
+        What it describes, as far as it could be loaded, and its
+        problems.
     """
     file = None
     # (filled as they load: those before an error are described)
@@ -426,11 +428,12 @@ class GalaxyDescription:
         Its warnings and its unknown names, then its error, if any, each
         with its path in the configuration of the galaxy.
     galaxy : Galaxy or None
-        The galaxy, if it has no error: its parameters (see Galaxy.pdescs)
-        and the options that make them (see Galaxy.param_owners).
+        The galaxy, if it has no error: its parameters
+        (see Galaxy.pdescs) and the options that make them
+        (see Galaxy.param_owners).
     """
     problems: tuple[ConfigProblem, ...]
-    galaxy: 'gbkfit.model.Galaxy | None'
+    galaxy: gbkfit.model.Galaxy | None
 
 
 def describe_galaxy(
@@ -438,17 +441,17 @@ def describe_galaxy(
 ) -> GalaxyDescription:
     """
     Describe the configuration of a galaxy alone, without devices or
-    observations: load it, with every rule of the galaxy checked (those of
-    what observations see of it are theirs), and collect its problems,
-    past its unknown names (see collect_problems).
+    observations: load it, with every rule of the galaxy checked (those
+    of what observations see of it are theirs), and collect its
+    problems, past its unknown names (see collect_problems).
 
     Parameters
     ----------
     config : Mapping
         The configuration of the galaxy, of the current format.
     root : str, optional
-        The directory that its relative paths are relative to; the current
-        directory by default.
+        The directory that its relative paths are relative to; the
+        current directory by default.
 
     Returns
     -------
@@ -477,7 +480,7 @@ class ObservationDescription:
         The observation, if it has no error.
     """
     problems: tuple[ConfigProblem, ...]
-    observation: 'gbkfit.observation.Observation | None'
+    observation: gbkfit.observation.Observation | None
 
 
 def describe_observation(
@@ -485,21 +488,21 @@ def describe_observation(
 ) -> ObservationDescription:
     """
     Describe the configuration of an observation alone, without devices,
-    galaxies or data: load it, with its PSF, LSF and noise given in place,
-    with every rule of the observation without data checked (those of
-    what it sees of galaxies, and of the data it is made for, are of
-    the setups that have them), and collect its problems, past its
-    unknown names (see collect_problems).
+    galaxies or data: load it, with its PSF, LSF and noise given in
+    place, with every rule of the observation without data checked
+    (those of what it sees of galaxies, and of the data it is made for,
+    are of the setups that have them), and collect its problems, past
+    its unknown names (see collect_problems).
 
     Parameters
     ----------
     config : Mapping
-        The configuration of the observation, of the current format (of a
-        project, see gbkfit.project.resolve: the pieces it names, in
+        The configuration of the observation, of the current format (of
+        a project, see gbkfit.project.resolve: the pieces it names, in
         place).
     root : str, optional
-        The directory that its relative paths are relative to; the current
-        directory by default.
+        The directory that its relative paths are relative to; the
+        current directory by default.
 
     Returns
     -------
@@ -520,10 +523,10 @@ def load(
     """
     Set up a configuration: the plan of the observations of its galaxies
     on its drivers, the likelihoods of the observations, its parameters,
-    its objective if an observation has data, its fitter, its workers and
-    its options of mock data and of a bootstrap if it has them (see
-    Setup). Its fitter, workers and bootstrap need data only to fit (see
-    Setup.fit).
+    its objective if an observation has data, its fitter, its workers
+    and its options of mock data and of a bootstrap if it has them
+    (see Setup). Its fitter, workers and bootstrap need data only to fit
+    (see Setup.fit).
 
     Parameters
     ----------
@@ -534,8 +537,8 @@ def load(
         current directory), or else to the current directory.
     drivers : Mapping of str or None to Driver, optional
         The drivers to evaluate on, by name, in place of those that the
-        configuration declares (its section 'driver', of the name None, or
-        'drivers'; e.g. {None: DriverCuda()}), which its galaxies,
+        configuration declares (its section 'driver', of the name None,
+        or 'drivers'; e.g. {None: DriverCuda()}), which its galaxies,
         observations and workers name.
 
     Returns
@@ -550,7 +553,8 @@ def load(
     ValueError
         If its options are invalid together (e.g. a fitter that cannot
         fit its parameters, see Fitter.check), with their path in the
-        configuration (see config_path), as other errors of what it makes.
+        configuration (see config_path), as other errors of what it
+        makes.
 
     Examples
     --------
@@ -594,8 +598,8 @@ class _Sections:
     bootstrap : BootstrapOptions or None
         Its options of a bootstrap.
     driver : Driver or None
-        The driver of the galaxies and observations that name none (see
-        _load_placement).
+        The driver of the galaxies and observations that name none
+        (see _load_placement).
     placement : dict or None
         The drivers of those that name one, by label.
     workers : Workers or None
@@ -622,18 +626,19 @@ def _load_sections(
     Load the sections of a configuration, each with its checks at its
     path (see config_path), in order: its galaxies and their
     observations, their likelihoods, its parameters (with the rules of
-    their solved elements, see check_solves), its fitter (with the
-    rules of the start of a fit, see Fitter.check), its options of mock
-    data and of a bootstrap, where its galaxies and observations go among
-    its drivers (see _load_placement), and its workers.
+    their solved elements, see check_solves), its fitter (with the rules
+    of the start of a fit, see Fitter.check), its options of mock data
+    and of a bootstrap, where its galaxies and observations go among its
+    drivers (see _load_placement), and its workers.
 
     Parameters
     ----------
     cfg : dict
         The configuration, as plain values (see read_config).
     drivers : Mapping of str or None to Driver
-        Its drivers, by name (see _load_drivers), or anything that stands
-        for them (e.g. their configurations, to check the names only).
+        Its drivers, by name (see _load_drivers), or anything that
+        stands for them (e.g. their configurations, to check the names
+        only).
     described : bool, optional
         Whether it is described without devices (see describe): its
         workers are then on the host in place of its drivers, and a
@@ -660,8 +665,9 @@ def _load_sections(
     params = sections.params = _load_params(
         cfg, group.pdescs() | likelihoods.pdescs(), group.constants(),
         group.function_names())
-    # (the rules of the solved elements, as the objective of observations
-    # compared checks them, but before any plan; see check_solves)
+    # (the rules of the solved elements, as the objective of
+    # observations compared checks them, but before any plan;
+    # see check_solves)
     if likelihoods.observations():
         with config_path('params'):
             raise_all(
@@ -689,8 +695,8 @@ def _load_sections(
 
 def _root(config: Any) -> str | None:
     """
-    Remove the section 'root' of a configuration, and return it, if it has
-    one.
+    Remove the section 'root' of a configuration, and return it, if it
+    has one.
 
     Raises
     ------
@@ -706,8 +712,8 @@ def _root(config: Any) -> str | None:
 
 def _config_file(config: Mapping[str, Any]) -> ConfigFile:
     """
-    Return a configuration given as a dictionary as if read from its file
-    (see read_config and load).
+    Return a configuration given as a dictionary as if read from its
+    file (see read_config and load).
     """
     config = dict(config)
     root = os.path.abspath(_root(config) or os.curdir)
@@ -719,10 +725,10 @@ def _check_version(
         config: Any, project: gbkfit.project.Project | None
 ) -> None:
     """
-    Remove the section 'version' of a configuration, and check that it is
-    the current version of the format (see gbkfit.config.FORMAT_VERSION);
-    a setup of a project is of the version of its project, which it need
-    not give.
+    Remove the section 'version' of a configuration, and check that it
+    is the current version of the format
+    (see gbkfit.config.FORMAT_VERSION); a setup of a project is of the
+    version of its project, which it need not give.
 
     Raises
     ------
@@ -801,8 +807,8 @@ def _merge_pdescs(
         pdescs2: dict[str, ParamDesc]
 ) -> dict[str, ParamDesc]:
     """
-    Return the descriptions of the parameters of the galaxies (pdescs1) and
-    those of a configuration (pdescs2), which must have other names.
+    Return the descriptions of the parameters of the galaxies (pdescs1)
+    and those of a configuration (pdescs2), which must have other names.
 
     Raises
     ------
@@ -825,8 +831,8 @@ def _declared_drivers(cfg: dict[str, Any]) -> dict[str | None, Any]:
     Raises
     ------
     ConfigError
-        If it has both sections 'driver' and 'drivers', a name is invalid,
-        or a driver is not a dictionary of a known type.
+        If it has both sections 'driver' and 'drivers', a name is
+        invalid, or a driver is not a dictionary of a known type.
     """
     if 'driver' in cfg and 'drivers' in cfg:
         raise ConfigError(
@@ -850,8 +856,8 @@ def _declared_drivers(cfg: dict[str, Any]) -> dict[str | None, Any]:
 def _load_drivers(cfg: dict[str, Any]) -> dict[str | None, Driver]:
     """
     Return the drivers of a configuration, by name: the one of its
-    section 'driver' (named None), those of its section 'drivers' (a dict
-    of drivers by name), or none.
+    section 'driver' (named None), those of its section 'drivers' (a
+    dict of drivers by name), or none.
 
     Raises
     ------
@@ -879,17 +885,18 @@ def _load_observation_group(
         cfg: dict[str, Any]
 ) -> tuple[ObservationGroup, list[Dataset | None]]:
     """
-    Return the galaxies, lenses and observations of a configuration, as an
-    ObservationGroup, the observations made for their data (see
-    Observation.load), with the order of the galaxies along the line of
-    sight of its section 'depth_order', the cosmology of its section
-    'cosmology', and what each observation sees of the galaxies of its
-    section 'seen' (see _load_seen); and the data of each observation
-    (its section 'datasets', see _load_datasets). The galaxies
-    and observations name lines of the catalogue of GBKFIT and of the
-    section 'lines' of the configuration, and bands of its section 'bands'
-    (see LineCatalogue and lines_from). Their option driver places them on a
-    driver of the configuration (see _load_placement).
+    Return the galaxies, lenses and observations of a configuration, as
+    an ObservationGroup, the observations made for their data
+    (see Observation.load), with the order of the galaxies along the
+    line of sight of its section 'depth_order', the cosmology of its
+    section 'cosmology', and what each observation sees of the galaxies
+    of its section 'seen' (see _load_seen); and the data of each
+    observation (its section 'datasets', see _load_datasets). The
+    galaxies and observations name lines of the catalogue of GBKFIT and
+    of the section 'lines' of the configuration, and bands of its
+    section 'bands' (see LineCatalogue and lines_from). Their option
+    driver places them on a driver of the configuration
+    (see _load_placement).
     """
     catalogue = gbkfit.model.LineCatalogue(cfg.get('lines'), cfg.get('bands'))
     infos = _without_driver(cfg['observations'])
@@ -919,14 +926,14 @@ def _load_observation_group(
 
 def _load_seen(cfg: dict[str, Any]) -> list[Any] | None:
     """
-    Return what each observation of a configuration sees of its galaxies:
-    its section 'seen' (see ObservationGroup), if any.
+    Return what each observation of a configuration sees of its
+    galaxies: its section 'seen' (see ObservationGroup), if any.
 
     Raises
     ------
     ConfigError
-        If the section is not a list, or an item is not null, a name or a
-        list of names.
+        If the section is not a list, or an item is not null, a name or
+        a list of names.
     """
     if (info := cfg.get('seen')) is None:
         return None
@@ -951,17 +958,17 @@ def _load_datasets(
         cfg: dict[str, Any], observations: Sequence[Any]
 ) -> list[Dataset | None]:
     """
-    Return the datasets of the section 'datasets' of a configuration: the
-    data of each of its observations (see _load_observation_group), in
-    their order, each of the kind of its observation (see
-    Observation.check_dataset_class), or None for one without data; all
-    None without the section.
+    Return the datasets of the section 'datasets' of a configuration:
+    the data of each of its observations (see _load_observation_group),
+    in their order, each of the kind of its observation
+    (see Observation.check_dataset_class), or None for one without data;
+    all None without the section.
 
     Raises
     ------
     ConfigError
-        If the section has not one item for each observation, or a dataset
-        has an error.
+        If the section has not one item for each observation, or a
+        dataset has an error.
     InputError
         If a dataset is not of the kind of its observation.
     """
@@ -982,8 +989,8 @@ def _load_datasets(
                 continue
             with config_path(i):
                 dataset = dataset_parser.load(info)
-                # (of an observation of a known type; the others have the
-                # errors of their types)
+                # (of an observation of a known type; the others have
+                # the errors of their types)
                 type_ = observation.get('type') \
                     if isinstance(observation, dict) else None
                 if isinstance(type_, str) \
@@ -1040,12 +1047,12 @@ def _load_placement[T](
         host: T
 ) -> tuple[T, dict[str, T]]:
     """
-    Return where the galaxies and observations of a configuration (see
-    _load_observation_group) go among its drivers (or anything that
+    Return where the galaxies and observations of a configuration
+    (see _load_observation_group) go among its drivers (or anything that
     stands for them, e.g. their configurations, to check the names only;
-    see describe), as Setup takes it: the driver of those that name none,
-    and the drivers of those that name one, by label (see
-    place_drivers, which places the others).
+    see describe), as Setup takes it: the driver of those that name
+    none, and the drivers of those that name one, by label
+    (see place_drivers, which places the others).
 
     The option driver of a galaxy or an observation is not a driver but
     the name of one of the drivers of the configuration, which declares
@@ -1053,8 +1060,8 @@ def _load_placement[T](
     leave it out when there is one driver, and have the host when there
     are none. A galaxy without mass can leave it out whatever the
     drivers: it then has the driver of the observations that see it, if
-    they share one, and else that of those that name none (see
-    place_drivers).
+    they share one, and else that of those that name none
+    (see place_drivers).
 
     Raises
     ------
@@ -1089,9 +1096,9 @@ def _load_params(
         function_names: Sequence[str] = ()
 ) -> ParamSpace:
     """
-    Return the parameters of a configuration (its section 'params'), with
-    the descriptions of the parameters of the galaxies and those of its
-    optional section 'pdescs', and the names of the functions of the
+    Return the parameters of a configuration (its section 'params'),
+    with the descriptions of the parameters of the galaxies and those of
+    its optional section 'pdescs', and the names of the functions of the
     galaxies that its derived values can use.
     """
     if 'pdescs' in cfg:
@@ -1150,16 +1157,17 @@ def _load_workers(
         stand_in: Driver | None = None
 ) -> Workers | None:
     """
-    Return the workers of the section 'workers' of a configuration, if it
-    has one (see Workers): their placements are names of the given
-    drivers (those of the configuration, or anything that stands for them,
-    see _load_placement), or drivers; all of them on the stand-in driver,
-    if given (e.g. to check the section without devices).
+    Return the workers of the section 'workers' of a configuration, if
+    it has one (see Workers): their placements are names of the given
+    drivers (those of the configuration, or anything that stands for
+    them, see _load_placement), or drivers; all of them on the stand-in
+    driver, if given (e.g. to check the section without devices).
 
     Raises
     ------
     ConfigError
-        If the section has an error, or a name is not one of the drivers.
+        If the section has an error, or a name is not one of the
+        drivers.
     """
     if 'workers' not in cfg:
         return None

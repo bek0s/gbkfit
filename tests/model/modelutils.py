@@ -8,9 +8,9 @@ def split_case(case):
     A galaxy, an observation of it and the configuration of its driver,
     from a case of the tests: a dict with a driver, a galaxy, an
     observation (its options, with the primary beam, psf and lsf of its
-    instrument among them), an optional name, which names the galaxy, the
-    optional depth axis and tracer of the observation, and the unit of
-    the light of its model. The observation of a named galaxy sees it
+    instrument among them), an optional name, which names the galaxy,
+    the optional depth axis and tracer of the observation, and the unit
+    of the light of its model. The observation of a named galaxy sees it
     alone (see seen_of).
     """
     case = dict(case)
@@ -34,7 +34,8 @@ def split_case(case):
 def seen_of(case):
     """
     What the observation of a case of the tests sees (see split_case and
-    ObservationGroup: seen): its galaxy alone, if named; else everything.
+    ObservationGroup: seen): its galaxy alone, if named; else
+    everything.
     """
     return None if case.get('name') is None else [case['name']]
 
@@ -89,8 +90,8 @@ def config_group_plan(config):
 def located_message(error):
     """
     The message of an error of a configuration with its path in it: that
-    of a ConfigError, and that of any other after its path, if any (see
-    gbkfit.config.config_path).
+    of a ConfigError, and that of any other after its path, if any
+    (see gbkfit.config.config_path).
     """
     from gbkfit.config import ConfigError, error_location, format_location
     where = format_location(*error_location(error))

@@ -150,8 +150,8 @@ def test_real_texts_that_are_not_units_are_refused(text):
     ('Jy / beam', u.Jy / u.beam),
     ('Jy km / (beam s)', u.Jy * u.km / u.s / u.beam),
     ('MJy / sr', u.MJy / u.sr),
-    # Brackets, at any depth, with a power or not (astropy alone reads the
-    # first as Jy / (beam km pix s), and refuses the second)
+    # Brackets, at any depth, with a power or not (astropy alone reads
+    # the first as Jy / (beam km pix s), and refuses the second)
     ('Jy/(beam pix) km/s', u.Jy * u.km / (u.beam * u.pix * u.s)),
     ('(Jy/beam) (km/s)', u.Jy * u.km / (u.beam * u.s)),
     ('erg/(s (cm (arcsec)2))', u.erg / (u.s * u.cm * u.arcsec ** 2)),
@@ -159,7 +159,8 @@ def test_real_texts_that_are_not_units_are_refused(text):
     ('(km/s)**2', u.km ** 2 / u.s ** 2),
     ('(km/s)^(-2)', u.s ** 2 / u.km ** 2),
     ('(m2)^(1/2)', u.m),
-    # Names followed by brackets (powers, or a function), read by astropy
+    # Names followed by brackets (powers, or a function), read by
+    # astropy
     ('m(3/2)', u.m ** 1.5),
     ('m**(-2)', u.m ** -2),
     ('Hz^(1/2)', u.Hz ** 0.5),
@@ -211,7 +212,8 @@ def test_a_number_only_comes_first():
 
 
 def test_names_are_read_as_the_units_they_name():
-    # Nothing is corrected: S is the siemens, A the ampere and B the byte
+    # Nothing is corrected: S is the siemens, A the ampere and B the
+    # byte
     assert parse_unit('S') == u.S
     assert parse_unit('erg/s/cm2/A') == u.erg / u.s / u.cm ** 2 / u.A
     assert parse_unit('B') == u.byte
@@ -227,7 +229,8 @@ def test_a_unit_that_is_refused_raises_no_warnings():
 
 
 def test_units_of_several_slashes_are_read_without_warnings():
-    # Silencing astropy's warning would change the warnings of every thread
+    # Silencing astropy's warning would change the warnings of every
+    # thread
     with warnings.catch_warnings():
         warnings.simplefilter('error')
         assert parse_unit('erg/s/cm2/arcsec2') == (
@@ -315,7 +318,9 @@ def test_an_invalid_unit_says_why():
 
 
 def emission(info):
-    """The light of a point of the given type and options of its role."""
+    """
+    The light of a point of the given type and options of its role.
+    """
     return component_parser.load(info).light()
 
 
@@ -369,7 +374,9 @@ C = 299792.458
 
 
 def doppler(vsys):
-    """The 1 + z of a systemic velocity (relativistic; see LinePlacement)."""
+    """
+    The 1 + z of a systemic velocity (relativistic; see LinePlacement).
+    """
     return np.sqrt((1 + vsys / C) / (1 - vsys / C))
 
 
@@ -377,10 +384,10 @@ def factors(
         source, target, rest=HI, lines=(1.0,), redshift=0.0, convention=None,
         **options):
     """
-    Return the factors of the lines of the given 1 + z on the axis (see
-    Lines.factors) of a component of the source unit, of a galaxy at the
-    redshift, in data of the target unit, on an axis of the rest and the
-    convention.
+    Return the factors of the lines of the given 1 + z on the axis
+    (see Lines.factors) of a component of the source unit, of a galaxy
+    at the redshift, in data of the target unit, on an axis of the rest
+    and the convention.
     """
     spectral = Grid((11,), Coords(
         (10,), (5,), (0,), 0, rest, None, convention), 0)
@@ -399,13 +406,13 @@ def factors(
 def test_hi_mass_is_its_moment_0_by_the_textbook():
     # N_HI = 1.105e24 S / (bmaj bmin) cm^-2 for S in Jy/beam km/s, and
     # 1.249e20 H atoms per cm^2 in 1 Msun/pc^2: the factor computed by
-    # hand for NGC 1313 (to 0.1%, the rounding of those constants) at the
-    # rest frequency, which the textbook takes; at a systemic velocity,
-    # the brightness temperature is that at the frequency of the line
-    # there, and the data see the HI dimmed by (1 + z)^-3 (1 + z that of
-    # vsys), its km/s spanning 1 - u / c = 1 / (1 + z) km/s of the radio
-    # axis (u the radio velocity of the line): (1 + z)^-4 in all (as M_HI
-    # = 2.356e5 D_L^2 int S du, u of the axis)
+    # hand for NGC 1313 (to 0.1%, the rounding of those constants) at
+    # the rest frequency, which the textbook takes; at a systemic
+    # velocity, the brightness temperature is that at the frequency of
+    # the line there, and the data see the HI dimmed by (1 + z)^-3 (1 +
+    # z that of vsys), its km/s spanning 1 - u / c = 1 / (1 + z) km/s of
+    # the radio axis (u the radio velocity of the line): (1 + z)^-4 in
+    # all (as M_HI = 2.356e5 D_L^2 int S du, u of the axis)
     hi = factors('Msun/pc2', 'Jy/beam km/s', beam=BEAM, integrated=True)
     for vsys in (0, 470, 5000):
         assert hi(vsys) == pytest.approx(
@@ -414,10 +421,11 @@ def test_hi_mass_is_its_moment_0_by_the_textbook():
 
 def test_light_per_frequency_or_wavelength_is_per_km_s_of_the_axis():
     # The model holds light per km/s of the axis: an optical line of
-    # energy is c / lambda_rest km/s per Angstrom of the axis (lambda_rest
-    # of the axis, at any velocity), times the area of a spaxel; and on an
-    # axis of radio velocities, nu_rest / c Hz per km/s; the energy is
-    # dimmed by (1 + z)^-4, 1 + z that of vsys on both axes
+    # energy is c / lambda_rest km/s per Angstrom of the axis
+    # (lambda_rest of the axis, at any velocity), times the area of a
+    # spaxel; and on an axis of radio velocities, nu_rest / c Hz per
+    # km/s; the energy is dimmed by (1 + z)^-4, 1 + z that of vsys on
+    # both axes
     halpha = factors(
         '1e-17 erg/s/cm2/arcsec2', '1e-20 erg/s/cm2/Angstrom', HALPHA)
     hi = factors('1e-17 erg/s/cm2/arcsec2', 'Jy/arcsec2')
@@ -432,10 +440,10 @@ def test_light_per_frequency_or_wavelength_is_per_km_s_of_the_axis():
 
 def test_the_temperature_of_a_line_at_its_frequency():
     # K km/s per channel is K dimmed by 1 / (1 + z), 1 + z that of vsys,
-    # times the km/s of the radio axis that a km/s of the galaxy spans at
-    # the line (1 - u / c = 1 / (1 + z)), also for a line of another rest
-    # (k = 1.02, which spans k / (1 + z)); in Jy/beam, the intensity at the
-    # rest frequency dimmed by (1 + z)^-3
+    # times the km/s of the radio axis that a km/s of the galaxy spans
+    # at the line (1 - u / c = 1 / (1 + z)), also for a line of another
+    # rest (k = 1.02, which spans k / (1 + z)); in Jy/beam, the
+    # intensity at the rest frequency dimmed by (1 + z)^-3
     assert factors('K km/s', 'K')(470) == pytest.approx(
         doppler(470) ** -2, rel=1e-12)
     assert factors('K km/s', 'K', lines=[1 / 1.02])(470) \
@@ -448,22 +456,22 @@ def test_the_temperature_of_a_line_at_its_frequency():
 
 
 def test_lines_at_a_redshift_by_the_textbook():
-    # At z = 1.5, CO 2-1 of 1 K km/s (I_CO, as the galaxy emits it) on an
-    # axis of radio velocities at its observed frequency: L' = I_CO area =
-    # 3.25e7 S dv nu_obs^-2 D_L^2 (1 + z)^-3 (Solomon & Vanden Bout 2005,
-    # ARA&A 43, 677; K km/s pc^2, Jy km/s, GHz, Mpc), and D_L = (1 + z)^2
-    # D_A, so S dv in a beam = I_CO Omega 1e12 nu_obs^2 / (3.25e7 (1 + z))
-    # (to 0.2%: 3.25e7 rounds c^2 / 2k); and Halpha of energy on an axis
-    # at its rest (k = 1 + z) is dimmed by (1 + z)^-4
+    # At z = 1.5, CO 2-1 of 1 K km/s (I_CO, as the galaxy emits it) on
+    # an axis of radio velocities at its observed frequency: L' = I_CO
+    # area = 3.25e7 S dv nu_obs^-2 D_L^2 (1 + z)^-3 (Solomon & Vanden
+    # Bout 2005, ARA&A 43, 677; K km/s pc^2, Jy km/s, GHz, Mpc), and D_L
+    # = (1 + z)^2 D_A, so S dv in a beam = I_CO Omega 1e12 nu_obs^2 /
+    # (3.25e7 (1 + z)) (to 0.2%: 3.25e7 rounds c^2 / 2k); and Halpha of
+    # energy on an axis at its rest (k = 1 + z) is dimmed by (1 + z)^-4
     co = factors(
         'K km/s', 'Jy/beam km/s', 230.538 / 2.5 * u.GHz, redshift=1.5,
         beam=BEAM, integrated=True)
     omega = (BEAM * u.arcsec ** 2).to_value(u.sr)
     assert co(0) == pytest.approx(
         omega * 1e12 * (230.538 / 2.5) ** 2 / (3.25e7 * 2.5), rel=2e-3)
-    # (on an axis of log velocities, a km/s of the galaxy spans one km/s of
-    # the axis, not 2.5: the line is 2.5 times narrower in its km/s, of
-    # 1 / 2.5 the light per km/s, the same per Angstrom)
+    # (on an axis of log velocities, a km/s of the galaxy spans one km/s
+    # of the axis, not 2.5: the line is 2.5 times narrower in its km/s,
+    # of 1 / 2.5 the light per km/s, the same per Angstrom)
     for convention, stretch in (('optical', 2.5), ('log', 1)):
         halpha = factors(
             '1e-17 erg/s/cm2/arcsec2', '1e-20 erg/s/cm2/Angstrom', HALPHA,
@@ -503,8 +511,8 @@ def test_bands_per_beam_and_per_pixel():
 
 def test_bands_dimmed_by_the_redshift():
     # Per Hz by (1 + z)^-3, per Angstrom by (1 + z)^-5 (the galaxy emits
-    # at (1 + z) times the frequency of the band), 1 + z = (1 + redshift)
-    # times that of vsys
+    # at (1 + z) times the frequency of the band), 1 + z = (1 +
+    # redshift) times that of vsys
     jy, per_a = (parse_unit(unit) for unit in (
         'Jy/arcsec2', '1e-20 erg/s/cm2/Angstrom/arcsec2'))
     band = Band('h', '1.65 um')

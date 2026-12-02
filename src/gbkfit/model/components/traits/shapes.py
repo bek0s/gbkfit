@@ -1,12 +1,12 @@
 """
 The shapes that traits of several families share, each declared once: a
-mixin of its type, title and uid in the native kernels (the same in every
-family), whether it is axisymmetric, and its parameters. Its amplitude a
-is what its family says (see Amplitude): a surface density (rpt), a
-velocity dispersion (dpt), ...; the concrete classes of the families
-(e.g. RPTraitGauss and DPTraitGauss) keep their own names, docstrings and
-options, and the maths that only their family has (e.g. the cloud flux of
-a density).
+mixin of its type, title and uid in the native kernels (the same in
+every family), whether it is axisymmetric, and its parameters. Its
+amplitude a is what its family says (see Amplitude): a surface density
+(rpt), a velocity dispersion (dpt), ...; the concrete classes of the
+families (e.g. RPTraitGauss and DPTraitGauss) keep their own names,
+docstrings and options, and the maths that only their family has
+(e.g. the cloud flux of a density).
 """
 
 from collections.abc import Sequence
@@ -61,10 +61,10 @@ __all__ = [
 ]
 
 
-# The uids of the shapes in the native kernels (traits.hpp PT_UID_*): the
-# same in every family; the traits of one family alone have uids from 201
-# (see each family), so that the kernels take the shapes in the default
-# case of the switch of each family
+# The uids of the shapes in the native kernels (traits.hpp PT_UID_*):
+# the same in every family; the traits of one family alone have uids
+# from 201 (see each family), so that the kernels take the shapes in the
+# default case of the switch of each family
 PT_UID_UNIFORM = 1
 PT_UID_EXP = 2
 PT_UID_GAUSS = 3
@@ -254,9 +254,10 @@ class Sech2Shape(_Shape):
 
 class _Blobs(_Shape):
     """
-    A shape of elliptical blobs (see options.Blobs): the columns of their
-    table, of the amplitudes of its family, and with the shape b of the
-    7-parameter mixtures, of the valid range _SHAPE (None without b).
+    A shape of elliptical blobs (see options.Blobs): the columns of
+    their table, of the amplitudes of its family, and with the shape b
+    of the 7-parameter mixtures, of the valid range _SHAPE (None without
+    b).
     """
 
     config_titles = dict(nblobs='Blobs')
@@ -518,7 +519,9 @@ class ExponentialFactor(_FactorP1):
 
 
 class GaussFactor(_FactorP1):
-    """The factor exp(-z^2 / (2 s^2)), which falls with the scale height s."""
+    """
+    The factor exp(-z^2 / (2 s^2)), which falls with the scale height s.
+    """
 
     @staticmethod
     def type() -> str:

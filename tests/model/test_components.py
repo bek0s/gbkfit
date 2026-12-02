@@ -44,7 +44,8 @@ COMPONENTS = dict(
     dust_smdisk=dict(type='dust_thick_disk', **THICK),
     dust_mcdisk=dict(type='dust_thick_disk', clouds=CLOUDS, **THICK))
 
-# The options of a thick disk that a thin one does not take, with a value
+# The options of a thick disk that a thin one does not take, with a
+# value
 THICK_OPTIONS = [
     ('self_absorption', dict(coefficients=UNIFORM)),
     ('clouds', CLOUDS),
@@ -72,7 +73,9 @@ DUST_COMPONENTS = [
 
 
 def updated(info, options):
-    """The info with its options updated; an option set to ... is left out."""
+    """
+    The info with its options updated; an option set to ... is left out.
+    """
     info = info | options
     return {key: value for key, value in info.items() if value is not ...}
 
@@ -114,8 +117,9 @@ def test_the_parts_of_a_type_of_component_are_options_of_it(cls):
         + [part.heights for part in cls.parts() if part.heights]
     assert set(named) <= options
     assert len(set(named)) == len(named)
-    # (heights are paired with the polar traits of their kind; every type
-    # has the part of its role: its lines, its bands or its dust law)
+    # (heights are paired with the polar traits of their kind; every
+    # type has the part of its role: its lines, its bands or its dust
+    # law)
     pairs = {
         (TRAIT_OPTIONS[polar][0], TRAIT_OPTIONS[height][0])
         for height, polar in HEIGHT_KINDS.items()}
@@ -257,8 +261,8 @@ def test_a_lenient_thin_disk_leaves_out_the_options_of_a_thick_disk(caplog):
 
 @pytest.mark.parametrize('name', LINE_COMPONENTS)
 def test_a_disk_of_lines_without_kinematics_is_still(name):
-    # (an image sees it; a spectral axis refuses it, see
-    # test_component_types)
+    # (an image sees it; a spectral axis refuses it,
+    # see test_component_types)
     galaxy = galaxy_parser.load(dict(components=[
         component_info(name, vptraits=..., dptraits=...)]))
     assert not galaxy.components()[0].moves()
@@ -278,8 +282,8 @@ def test_a_component_has_the_light_or_the_dust_of_its_type(name):
     ('light', dict(type='continuum'))])
 @pytest.mark.parametrize('name', DUST_COMPONENTS)
 def test_dust_takes_no_light(name, option, value):
-    # (one density cannot be its light in a unit and the optical depth of
-    # its dust: the dust is a component of its own)
+    # (one density cannot be its light in a unit and the optical depth
+    # of its dust: the dust is a component of its own)
     message = component_error(name, **{option: value})
     assert f"unknown options: '{option}'" in message
 

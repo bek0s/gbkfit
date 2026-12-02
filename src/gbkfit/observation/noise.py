@@ -18,7 +18,7 @@ from gbkfit.config import (
     split_data_file)
 from gbkfit.grid import (
     Grid, VelocityConvention, frame_to_pixels, sky_positions)
-from gbkfit.instrument import LSF, PSF, Channel, lsf_parser, psf_parser
+from gbkfit.instrument import LSF, PSF, VelocityChannel, lsf_parser, psf_parser
 from gbkfit.io import (
     has_wcs, parse_wcs, read_data, read_header, write_data, write_image)
 from gbkfit.math.correlation import periodic_correlation
@@ -65,8 +65,8 @@ class Noise(TypedSerializable, abc.ABC):
             The start of the names of the files of its data (e.g. an
             error map), if any.
         dump_path : bool, optional
-            Whether the configuration has the paths of the files, or only
-            their names.
+            Whether the configuration has the paths of the files, or
+            only their names.
         overwrite : bool, optional
             Whether to overwrite existing files.
 
@@ -78,9 +78,9 @@ class Noise(TypedSerializable, abc.ABC):
 
     def correlations(self) -> tuple[PSF | str | None, LSF | None]:
         """
-        Return its correlation on the sky (a PSF, or 'instrument': the PSF
-        of the instrument) and along the spectral axis, which the mock
-        data of it declare (see draw_mocks); none for noise
+        Return its correlation on the sky (a PSF, or 'instrument': the
+        PSF of the instrument) and along the spectral axis, which the
+        mock data of it declare (see draw_mocks); none for noise
         independent from value to value.
         """
         return None, None
@@ -88,7 +88,8 @@ class Noise(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def sigma(self, grid: Grid, signal: np.ndarray) -> np.ndarray:
         """
-        Return the dispersion of the noise of each value of data on a grid.
+        Return the dispersion of the noise of each value of data on a
+        grid.
 
         Parameters
         ----------
@@ -96,14 +97,14 @@ class Noise(TypedSerializable, abc.ABC):
             The grid of the data.
         signal : ndarray
             The data without noise, which the noise is added to (of the
-            shape of the data); noise that does not depend on them ignores
-            them.
+            shape of the data); noise that does not depend on them
+            ignores them.
 
         Returns
         -------
         ndarray
-            The dispersion, of the shape of the data (the reversed size of
-            the grid).
+            The dispersion, of the shape of the data (the reversed size
+            of the grid).
 
         Raises
         ------
@@ -131,8 +132,8 @@ class Noise(TypedSerializable, abc.ABC):
         psf : PSF, optional
             The PSF of the instrument that records the data.
         signal : ndarray
-            The data without noise, which the noise is added to (see
-            sigma).
+            The data without noise, which the noise is added to
+            (see sigma).
 
         Returns
         -------
@@ -163,15 +164,15 @@ class NoiseOfDispersion(Noise):
         The dispersion of every value.
     error : array_like, optional
         The dispersion of each value: an array that broadcasts to the
-        shape of the data (e.g. one value per pixel, ny by nx, for all the
-        channels of a cube); values whose error is not finite are
+        shape of the data (e.g. one value per pixel, ny by nx, for all
+        the channels of a cube); values whose error is not finite are
         missing (NaN).
 
     Raises
     ------
     ValueError
-        If not exactly one of rms and error is given, or the error map has
-        negative values.
+        If not exactly one of rms and error is given, or the error map
+        has negative values.
     """
 
     config_titles = dict(rms='RMS', error='Error map')
@@ -202,10 +203,11 @@ class NoiseOfDispersion(Noise):
 
     def sigma(self, grid: Grid, signal: np.ndarray) -> np.ndarray:
         """
-        Return the dispersion of each value of data on a grid, of rms or of
-        the error map (see Noise.sigma); raise ValueError if the error map
-        does not broadcast to the data, or the world coordinates of its
-        file do not put its pixels on those of the data (see the class).
+        Return the dispersion of each value of data on a grid, of rms or
+        of the error map (see Noise.sigma); raise ValueError if the
+        error map does not broadcast to the data, or the world
+        coordinates of its file do not put its pixels on those of the
+        data (see the class).
         """
         shape = grid.size[::-1]
         if self._rms is not None:
@@ -247,10 +249,10 @@ class NoiseOfDispersion(Noise):
             cls, file: DataFile, *args: Any, **options: Any
     ) -> Self:
         """
-        Return a noise of the error map of a file (see _read_error) and of
-        the other options given (see from_file of its kinds), which keeps
-        the grid of the map on the sky, if its file gives one (see the
-        class).
+        Return a noise of the error map of a file (see _read_error) and
+        of the other options given (see from_file of its kinds), which
+        keeps the grid of the map on the sky, if its file gives one
+        (see the class).
         """
         error, grid = _read_error(file)
         noise = cls(*args, error=error, **options)
@@ -264,9 +266,9 @@ class NoiseGauss(NoiseOfDispersion):
     an error map. It is independent from value to value, unless
     correlated on the sky or along the spectral axis.
 
-    The correlation of the noise of two values at the separation (dx, dy)
-    on the sky and dz along the spectral axis is C_xy(dx, dy) C_z(dz):
-    the shapes of the PSF spatial_correlation and of the LSF
+    The correlation of the noise of two values at the separation (dx,
+    dy) on the sky and dz along the spectral axis is C_xy(dx, dy)
+    C_z(dz): the shapes of the PSF spatial_correlation and of the LSF
     spectral_correlation, divided by their values at their centres. The
     PSF of the instrument ('instrument') is the correlation of the noise
     of a radio interferometer, which the beam correlates; a correlation
@@ -285,12 +287,12 @@ class NoiseGauss(NoiseOfDispersion):
         The dispersion of every value.
     error : ndarray, optional
         The dispersion of each value: an array that broadcasts to the
-        shape of the data (e.g. one value per pixel, ny by nx, for all the
-        channels of a cube); values whose error is not finite are
+        shape of the data (e.g. one value per pixel, ny by nx, for all
+        the channels of a cube); values whose error is not finite are
         missing (NaN).
     spatial_correlation : PSF or str, optional
-        The correlation on the sky: a PSF, or 'instrument' (the PSF of the
-        instrument).
+        The correlation on the sky: a PSF, or 'instrument' (the PSF of
+        the instrument).
     spectral_correlation : LSF, optional
         The correlation along the spectral axis (see Data), drawn at the
         middle channel of the data (see LSF.on); it must not vary.
@@ -338,7 +340,7 @@ class NoiseGauss(NoiseOfDispersion):
             error: DataFile,
             spatial_correlation: PSF | _Instrument | None = None,
             spectral_correlation: LSF | None = None
-    ) -> 'NoiseGauss':
+    ) -> NoiseGauss:
         """
         Make a noise of an error map read from a FITS file, in the
         orientation of the model (see read_data): by its world
@@ -400,9 +402,9 @@ class NoiseGauss(NoiseOfDispersion):
         sigma = self.sigma(grid, signal)
         spatial = self._spatial_kernels(grid, psf)
         spectral = self._spectral_kernel(grid)
-        # White noise of unit variance on a periodic grid larger than the
-        # data by the kernels, which their correlations do not wrap around
-        # (see _correlated)
+        # White noise of unit variance on a periodic grid larger than
+        # the data by the kernels, which their correlations do not wrap
+        # around (see _correlated)
         shape = sigma.shape
         padded = list(shape)
         if spectral is not None:
@@ -423,8 +425,9 @@ class NoiseGauss(NoiseOfDispersion):
             self, grid: Grid, psf: PSF | None
     ) -> np.ndarray | None:
         """
-        Return the spatial correlation on the pixels of a grid: one image
-        for all the channels, or one for each if it varies (nz, ny, nx).
+        Return the spatial correlation on the pixels of a grid: one
+        image for all the channels, or one for each if it varies (nz,
+        ny, nx).
         """
         spatial = self._spatial_correlation
         sky_axes = len(grid.size) - (grid.spectral_axis is not None)
@@ -464,7 +467,7 @@ class NoiseGauss(NoiseOfDispersion):
             raise ValueError(
                 "the noise has a spectral correlation, but the data have no "
                 "spectral axis")
-        channel = Channel.middle(grid)
+        channel = VelocityChannel.middle(grid)
         try:
             return spectral.asarray(channel.width, channel)
         except RuntimeError as e:
@@ -496,8 +499,8 @@ class NoiseStudentT(NoiseOfDispersion):
     Raises
     ------
     ValueError
-        If not exactly one of rms and error is given, or the error map has
-        negative values.
+        If not exactly one of rms and error is given, or the error map
+        has negative values.
     """
 
     config_titles = dict(dof='Degrees of freedom')
@@ -524,7 +527,7 @@ class NoiseStudentT(NoiseOfDispersion):
             cls,
             dof: Annotated[float, Gt(2)],
             error: DataFile
-    ) -> 'NoiseStudentT':
+    ) -> NoiseStudentT:
         """
         Make a noise of an error map read from a FITS file (as
         NoiseGauss.from_file).
@@ -574,9 +577,9 @@ class NoiseStudentT(NoiseOfDispersion):
 class NoisePoisson(Noise):
     """
     Poisson noise of data of counts, independent from value to value, of
-    the signal (the data without noise) over a background: the light that
-    was taken out of the data (e.g. that of the sky), whose counts are
-    noisy too.
+    the signal (the data without noise) over a background: the light
+    that was taken out of the data (e.g. that of the sky), whose counts
+    are noisy too.
 
     The data become counts / gain - background, the counts Poisson draws
     of (signal + background) gain, of the dispersion sqrt((signal +
@@ -628,7 +631,9 @@ class NoisePoisson(Noise):
         return self._gain
 
     def background(self) -> float:
-        """Return the level of the background, in the unit of the data."""
+        """
+        Return the level of the background, in the unit of the data.
+        """
         return self._background
 
     def sigma(self, grid: Grid, signal: np.ndarray) -> np.ndarray:
@@ -674,11 +679,11 @@ def _read_error(file: DataFile) -> tuple[np.ndarray, Grid | None]:
 
 def _check_same_sky(error_grid: Grid, grid: Grid) -> None:
     """
-    Raise ValueError unless the grid of an error map on the sky (see
-    _read_error) puts its pixels on those of the data of a grid, by their
-    world coordinates (the step, rpix, rval and rota of x and y): the
-    first and the last pixels of the data at those of the map, within
-    _GRID_TOLERANCE.
+    Raise ValueError unless the grid of an error map on the sky
+    (see _read_error) puts its pixels on those of the data of a grid, by
+    their world coordinates (the step, rpix, rval and rota of x and y):
+    the first and the last pixels of the data at those of the map,
+    within _GRID_TOLERANCE.
     """
     if len(grid.size) - (grid.spectral_axis is not None) < 2:
         raise ValueError(
@@ -717,15 +722,15 @@ def _correlated(
 ) -> np.ndarray:
     """
     Return white noise of unit variance filtered along its last naxes
-    axes into noise of unit variance and the given correlation: its array
-    along those axes (odd sizes, centred; e.g. a PSF image), one for all
-    the other axes or one for each (e.g. for each channel).
+    axes into noise of unit variance and the given correlation: its
+    array along those axes (odd sizes, centred; e.g. a PSF image), one
+    for all the other axes or one for each (e.g. for each channel).
 
     The noise is periodic, so its first m - k + 1 values along each axis
-    (m its size, k that of the correlation) have the correlation (divided
-    by its value at the centre) exactly. The filter is the square root of
-    the power spectrum of the nearest correlation on the periodic grid of
-    the noise (see periodic_correlation).
+    (m its size, k that of the correlation) have the correlation
+    (divided by its value at the centre) exactly. The filter is the
+    square root of the power spectrum of the nearest correlation on the
+    periodic grid of the noise (see periodic_correlation).
     """
     shape = white.shape[-naxes:]
     axes = tuple(range(-naxes, 0))

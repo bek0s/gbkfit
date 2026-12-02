@@ -1,11 +1,11 @@
 """
-How the tasks show the progress of fits (see FitProgress): on a terminal,
-a line at the bottom of the console, rewritten in place, with the log
-above it (see _console and console_progress); elsewhere (a file, a pipe),
-where rewritten lines would pile up, a line in the log now and then; every
-report as a line of JSON in a file (JSON Lines), for programs to read;
-and the best values so far, now and then (e.g. as a configuration to fit
-again from, if the fit is stopped).
+How the tasks show the progress of fits (see FitProgress): on a
+terminal, a line at the bottom of the console, rewritten in place, with
+the log above it (see _console and console_progress); elsewhere (a file,
+a pipe), where rewritten lines would pile up, a line in the log now and
+then; every report as a line of JSON in a file (JSON Lines), for
+programs to read; and the best values so far, now and then (e.g. as a
+configuration to fit again from, if the fit is stopped).
 """
 
 import contextlib
@@ -89,9 +89,9 @@ class LogProgress:
 
 class JsonLinesProgress:
     """
-    Every report as a line of JSON in a file (written anew), with the free
-    values at the best chi-square and how far the fitter is (null for
-    one that stops at a tolerance); infinite chi-squares are null.
+    Every report as a line of JSON in a file (written anew), with the
+    free values at the best chi-square and how far the fitter is (null
+    for one that stops at a tolerance); infinite chi-squares are null.
     """
 
     def __init__(self, filename: str):
@@ -112,9 +112,9 @@ class JsonLinesProgress:
 
 class BestValues:
     """
-    The free values at the best chi-square so far, given to write (e.g. a
-    configuration to fit again from) at most every interval seconds when
-    they change, and at the end.
+    The free values at the best chi-square so far, given to write
+    (e.g. a configuration to fit again from) at most every interval
+    seconds when they change, and at the end.
     """
 
     def __init__(

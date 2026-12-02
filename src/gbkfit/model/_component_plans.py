@@ -35,26 +35,27 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 # The share of the light of a component beyond its extent above which a
-# warning says that the extent shapes it (see
-# ComponentPlans.warn_truncation)
+# warning says that the extent shapes it
+# (see ComponentPlans.warn_truncation)
 _MAX_CUT = 0.01
 
-# The voxels whose light the resolution of the light checks: those with at
-# least this share of the light of the brightest voxel of their component
-# (see ComponentPlans.light_resolution)
+# The voxels whose light the resolution of the light checks: those with
+# at least this share of the light of the brightest voxel of their
+# component (see ComponentPlans.light_resolution)
 _BRIGHT = 0.05
 
-# Where the grid of the extra outputs of the components is (see
-# ComponentPlans.extra)
+# Where the grid of the extra outputs of the components is
+# (see ComponentPlans.extra)
 _ON_THE_GRID = (
     "On the pixels of the observation (finer by its option oversampling), "
     "along the line of sight if it has a depth axis (z = 0 at the plane of "
     "the galaxy, away from the viewer), or else in an image.")
 
-# The axes of the parts of the velocity as a vector (see vxdata), and what
-# they are
+# The axes of the parts of the velocity as a vector (see vxdata), and
+# what they are
 _VECTOR_AXES = dict(
-    x="the x axis of the grid", y="the y axis of the grid",
+    x="the x axis of the grid",
+    y="the y axis of the grid",
     z="the line of sight (away from the viewer)")
 _VECTOR_DESCRIPTION = (
     "The part along {axis} of the velocity of {whose} in each voxel, as a "
@@ -68,8 +69,8 @@ _DIMENSIONLESS = astropy.units.dimensionless_unscaled
 
 # The titles, the descriptions and the units (None for the light, whose
 # unit the plans do not know) of the extra outputs of each component, by
-# name, and of their totals over the components of a galaxy (see
-# ComponentPlans.add_extras)
+# name, and of their totals over the components of a galaxy
+# (see ComponentPlans.add_extras)
 _COMPONENT_EXTRAS = dict(
     bdata=(
         "Brightness",
@@ -117,10 +118,10 @@ _TOTAL_EXTRAS = dict(
 
 def galaxy_extra_fields(ncomponents: int) -> int:
     """
-    Return the most fields on the grid (on its depth axis, if it has one)
-    that the extra outputs of a galaxy of the given number of components
-    that it draws hold (see ComponentPlans.add_extras): one of each kind
-    for each component, and for several, one of each total.
+    Return the most fields on the grid (on its depth axis, if it has
+    one) that the extra outputs of a galaxy of the given number of
+    components that it draws hold (see ComponentPlans.add_extras): one
+    of each kind for each component, and for several, one of each total.
 
     Parameters
     ----------
@@ -158,17 +159,18 @@ def _total_vector(extras: list[dict[str, Any]]) -> dict[str, np.ndarray]:
 class ComponentPlans:
     """
     The plans of the components of a galaxy on the grid of an
-    observation: the x and y axes of its data, and a depth axis along the
-    line of sight (or none: the plane of the sky), with the spectral axis
-    of its data (or that of an image). It plans the given emitters, whose
-    light is evaluated, and the components with dust (the absorbers: all
-    of them, since they absorb whatever the observation sees; the line
-    opacity of an emitter is that of its own lines, see LineOpacity). Each
-    component has its parameters, and those that its galaxy gives it (see
-    GalaxyStage).
+    observation: the x and y axes of its data, and a depth axis along
+    the line of sight (or none: the plane of the sky), with the spectral
+    axis of its data (or that of an image). It plans the given emitters,
+    whose light is evaluated, and the components with dust (the
+    absorbers: all of them, since they absorb whatever the observation
+    sees; the line opacity of an emitter is that of its own lines,
+    see LineOpacity). Each component has its parameters, and those that
+    its galaxy gives it (see GalaxyStage).
 
     The absorbers add the optical depth of each voxel to the cubes of
-    opacity, as the given OpacityCubes hold the dust (see opacity_cubes).
+    opacity, as the given OpacityCubes hold the dust
+    (see opacity_cubes).
 
     Parameters
     ----------
@@ -184,9 +186,9 @@ class ComponentPlans:
     emitters : Sequence of int
         The indices of the components whose light is evaluated.
     cubes : OpacityCubes
-        How the cubes of opacity hold the dust of the absorbers, and that
-        of other galaxies, which dims the light of the emitters (see
-        opacity_cubes).
+        How the cubes of opacity hold the dust of the absorbers, and
+        that of other galaxies, which dims the light of the emitters
+        (see opacity_cubes).
 
     Attributes
     ----------
@@ -221,7 +223,7 @@ class ComponentPlans:
 
     def __init__(
             self,
-            galaxy: 'Galaxy',
+            galaxy: Galaxy,
             target: SceneTarget,
             depth: DepthAxis | None,
             emitters: Sequence[int],
@@ -246,8 +248,8 @@ class ComponentPlans:
         self.ratios = cubes.ratios
         self.ncubes = cubes.ncubes
         self._deposits = cubes.deposits
-        # The plans of the emitters, and of the absorbers that do not emit
-        # here
+        # The plans of the emitters, and of the absorbers that do not
+        # emit here
         self.plans = {}
         for i in emitters:
             try:
@@ -270,8 +272,9 @@ class ComponentPlans:
 
     def params(self, params: ParamValues) -> dict[int, ParamValues]:
         """
-        Return the values of the parameters of each component it evaluates
-        (by its own names), by index, from those of the galaxy.
+        Return the values of the parameters of each component it
+        evaluates (by its own names), by index, from those of the
+        galaxy.
         """
         components = self._galaxy.components()
         return {
@@ -289,10 +292,10 @@ class ComponentPlans:
     ) -> None:
         """
         Add the optical depth of each voxel of the grid of the absorbers
-        to the cubes of opacity odata (of shape (ncubes, nz, ny, nx)), each
-        with the parameters of its index in params and what its galaxy
-        gives it, its state, if any (see GalaxyState). With extras, the
-        extra outputs of each absorber go to extras[index].
+        to the cubes of opacity odata (of shape (ncubes, nz, ny, nx)),
+        each with the parameters of its index in params and what its
+        galaxy gives it, its state, if any (see GalaxyState). With
+        extras, the extra outputs of each absorber go to extras[index].
         """
         for i in self.absorbers:
             cube, scale = self._deposits[i]
@@ -305,11 +308,11 @@ class ComponentPlans:
 
     def warn_truncation(self, params: dict[int, ParamValues]) -> None:
         """
-        Log a warning for each component it evaluates, with the parameters
-        of each by index (see params), whose extent cuts more than 1% of
-        its light on a grid with a depth axis (see Bounded.extent_cut),
-        and where an option of a component shapes it rather than holds it
-        (see Truncated).
+        Log a warning for each component it evaluates, with the
+        parameters of each by index (see params), whose extent cuts more
+        than 1% of its light on a grid with a depth axis
+        (see Bounded.extent_cut), and where an option of a component
+        shapes it rather than holds it (see Truncated).
         """
         components = self._galaxy.components()
         for i, plan in self.plans.items():
@@ -333,17 +336,18 @@ class ComponentPlans:
             smoothing: float
     ) -> float:
         """
-        Return how finely the depth axis resolves the velocity of the light
-        of the emitters, with the values of their parameters and their
-        extra outputs (extras, by index: the light, velocity and dispersion
-        of each voxel, 'bdata', 'vdata' and 'ddata'): the largest change of
-        the velocity between adjacent voxels along a line of sight, where
-        both are bright (see _BRIGHT), over the width of the lines there,
-        that of their dispersion (the smaller of the two) and the given
-        spectral smoothing of the instrument (km/s) in quadrature, on the
-        spectral axis (see ComponentPlan.line_values; the widest scale of
-        the lines of each emitter). Lines of no width are left out; 0
-        without adjacent bright voxels (e.g. without a depth axis).
+        Return how finely the depth axis resolves the velocity of the
+        light of the emitters, with the values of their parameters and
+        their extra outputs (extras, by index: the light, velocity and
+        dispersion of each voxel, 'bdata', 'vdata' and 'ddata'): the
+        largest change of the velocity between adjacent voxels along a
+        line of sight, where both are bright (see _BRIGHT), over the
+        width of the lines there, that of their dispersion (the smaller
+        of the two) and the given spectral smoothing of the instrument
+        (km/s) in quadrature, on the spectral axis
+        (see ComponentPlan.line_values; the widest scale of the lines of
+        each emitter). Lines of no width are left out; 0 without
+        adjacent bright voxels (e.g. without a depth axis).
         """
         worst = 0.0
         for i in self.emitters:
@@ -372,15 +376,15 @@ class ComponentPlans:
         """
         Add the extra outputs of each component (extras, by index: e.g.
         'bdata', see _COMPONENT_EXTRAS) to out_extra, with the id
-        'component': its name, or its position if it has none (e.g.
-        'component0'); and their totals over several components
+        'component': its name, or its position if it has none
+        (e.g. 'component0'); and their totals over several components
         ('total_*', see _TOTAL_EXTRAS; the total of one would be its own
         output): the given ones (of the light of several emitters), the
         optical depth at V of the absorbers ('total_odata') and the
-        velocity as a vector of the emitters that move, weighted by their
-        brightness ('total_vxdata' ...); with the given position of the
-        first voxel of the depth axis, if not that of the axis (see
-        extra).
+        velocity as a vector of the emitters that move, weighted by
+        their brightness ('total_vxdata' ...); with the given position
+        of the first voxel of the depth axis, if not that of the axis
+        (see extra).
         """
         components = self._galaxy.components()
         for index, extra in extras.items():
@@ -411,11 +415,12 @@ class ComponentPlans:
             unit: gbkfit.units.AnyUnit | None = None
     ) -> GridData:
         """
-        Return an extra output on the grid: an image without a depth axis,
-        a cube with one (along the line of sight, from z = 0 at the plane
-        of the galaxy), whose first voxel is at the given position (arcsec;
-        by default, that of the depth axis; it differs for the galaxies
-        that a march evaluates together, see TransferPlan).
+        Return an extra output on the grid: an image without a depth
+        axis, a cube with one (along the line of sight, from z = 0 at
+        the plane of the galaxy), whose first voxel is at the given
+        position (arcsec; by default, that of the depth axis; it differs
+        for the galaxies that a march evaluates together,
+        see TransferPlan).
         """
         grid = self._grid
         if self._depth is None:
@@ -433,8 +438,8 @@ class ComponentPlans:
             self, data: np.ndarray, unit: gbkfit.units.AnyUnit | None = None
     ) -> GridData:
         """
-        Return an extra output of the shape of the output on the grid: an
-        image (2d data), or a cube along the spectral axis (3d data).
+        Return an extra output of the shape of the output on the grid:
+        an image (2d data), or a cube along the spectral axis (3d data).
         """
         coords = self._grid.coords
         if data.ndim == 2:
@@ -448,7 +453,7 @@ class ComponentPlans:
             convention=spectral.convention), 2, unit)
 
 
-def _label(components: Sequence['Component'], index: int) -> str:
+def _label(components: Sequence[Component], index: int) -> str:
     """
     Return the label of a component of the given index: its name, or its
     position if it has none (e.g. 'component0').

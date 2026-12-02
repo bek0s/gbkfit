@@ -48,13 +48,13 @@ class BalanceGravity(TraitOption):
     """
     The option gravity of a trait of the vertical balance of a disk: the
     gravity that its disk balances (one of BALANCE_GRAVITIES).
-    - 'galaxy': the vertical force of all the mass of its galaxy (see
-      mass.MassComponent.vertical_force). It needs the forces of the
-      gravity off the plane.
+    - 'galaxy': the vertical force of all the mass of its galaxy
+      (see mass.MassComponent.vertical_force). It needs the forces of
+      the gravity off the plane.
     - 'sheet': the disk as an isothermal sheet of the surface density
       Sigma of its fluid (see Disk), z0 = sigma^2 / (pi G Sigma), in
-      Newtonian gravity (Burkert et al. 2010): it leaves out the vertical
-      pull of the other masses.
+      Newtonian gravity (Burkert et al. 2010): it leaves out the
+      vertical pull of the other masses.
     - 'rotation': the pull of a spherical mass, of the angular speed
       Omega = v / R of the rotation of its fitted tangential velocity
       traits (GalPaK3D); in a galaxy without mass alone, as where a disk
@@ -74,24 +74,25 @@ class DispersionEquilibrium(Serializable):
     sigma_eq(R) at the subnodes of the disk, linear between them; the
     option equilibrium of a thick disk (see ThickDisk). It adds to the
     dispersion of the dispersion traits of the disk in quadrature, sigma
-    = hypot(|their sum|, sigma_eq), at every height (isothermal in z), as
-    an independent source of random motion; the dispersion traits add up
-    linearly. By gravity:
+    = hypot(|their sum|, sigma_eq), at every height (isothermal in z),
+    as an independent source of random motion; the dispersion traits add
+    up linearly. By gravity:
     - 'galaxy': sigma_eq^2 = int_0^inf z rho(z) (-F_z(R, z)) dz /
       int_0^inf rho(z) dz, the dispersion of the column weighted by its
       density (the vertical virial theorem, Binney & Tremaine 2008, eq.
-      4.222), exact for any mass and profile of the height; the dispersion
-      of the midplane is that of a profile isothermal in its own potential
-      only (audit 2026-10-31 #13).
+      4.222), exact for any mass and profile of the height; the
+      dispersion of the midplane is that of a profile isothermal in its
+      own potential only (audit 2026-10-31 #13).
     - 'sheet': sigma_eq^2 = 2 sqrt(3) G Sigma h, of the surface density
       Sigma of its fluid and the rms height h: exact for the isothermal
       sheet, sech^2(z / z0) (<z^2> = pi^2 z0^2 / 12).
-    - 'rotation': sigma_eq = h v / R, of the rms height h and the rotation
-      v of the tangential velocity traits (the vertical virial theorem in
-      a spherical gravity, for h << R; the thick disk of GalPaK3D).
+    - 'rotation': sigma_eq = h v / R, of the rms height h and the
+      rotation v of the tangential velocity traits (the vertical virial
+      theorem in a spherical gravity, for h << R; the thick disk of
+      GalPaK3D).
     At the centre, where v / R and F_z / z are 0 / 0, the value at the
-    next subnode; NaN where there is no solution (e.g. a negative Sigma).
-    It has no parameters.
+    next subnode; NaN where there is no solution (e.g. a negative
+    Sigma). It has no parameters.
 
     Parameters
     ----------
@@ -137,12 +138,12 @@ class DispersionEquilibrium(Serializable):
 
 class RHTraitEquilibrium(RHTrait):
     """
-    The thickness that the dispersion of a disk holds up against a gravity
-    (its option gravity, see BalanceGravity), which its galaxy derives at
-    each evaluation at the subnodes of the disk, linear between them,
-    from its vertical dispersion sigma_z at the midplane (that of its
-    dispersion traits, isothermal in z: its dispersion height traits are
-    'one'). By gravity:
+    The thickness that the dispersion of a disk holds up against a
+    gravity (its option gravity, see BalanceGravity), which its galaxy
+    derives at each evaluation at the subnodes of the disk, linear
+    between them, from its vertical dispersion sigma_z at the midplane
+    (that of its dispersion traits, isothermal in z: its dispersion
+    height traits are 'one'). By gravity:
     - 'galaxy': the profile of the vertical force of all the mass of its
       galaxy, rho(z) ~ exp(-(Phi(R, z) - Phi(R, 0)) / sigma_z^2), Phi(R,
       z) - Phi(R, 0) = -int_0^z F_z dz' (Olling 1995; Bacchini et al.
@@ -150,8 +151,8 @@ class RHTraitEquilibrium(RHTrait):
       linear between them. It needs the forces of the gravity off the
       plane. A mass disk can follow its layer: the mass then takes the
       thickness that its own field sets, and the galaxy solves the two
-      together (the fixed point of the layers and the field, see
-      GalaxyStage).
+      together (the fixed point of the layers and the field,
+      see GalaxyStage).
     - 'sheet': the isothermal sheet of the surface density Sigma of its
       fluid, sech^2(z / z0) / (2 z0), z0 = sigma_z^2 / (pi G Sigma)
       (Burkert et al. 2010); in Newtonian gravity.
@@ -161,11 +162,11 @@ class RHTraitEquilibrium(RHTrait):
     At the centre, where v / R is 0 / 0, Omega at the next subnode. It
     has no parameters. It is the one density height trait of its disk,
     which every density polar trait shares, and its disk derives no
-    dispersion besides (see DispersionEquilibrium). A thick disk draws it,
-    within zmax of its midplane; a thin disk does not ('sheet' and
+    dispersion besides (see DispersionEquilibrium). A thick disk draws
+    it, within zmax of its midplane; a thin disk does not ('sheet' and
     'rotation' alone), and its pressure support takes the density at its
-    midplane, Sigma / (2 z0) or Sigma / (sqrt(2 pi) h) (see
-    traits.PressureSupport).
+    midplane, Sigma / (2 z0) or Sigma / (sqrt(2 pi) h)
+    (see traits.PressureSupport).
 
     Parameters
     ----------
@@ -173,8 +174,8 @@ class RHTraitEquilibrium(RHTrait):
         The gravity: 'galaxy', 'sheet' or 'rotation'.
     zmax : float, optional
         The height above the midplane (arcsec) within which the density
-        lies (see RHTrait): required on a thick disk, which draws it; none
-        on a thin one.
+        lies (see RHTrait): required on a thick disk, which draws it;
+        none on a thin one.
     name : str, optional
         Its name, which prefixes its parameter (see Trait).
 
@@ -196,8 +197,8 @@ class RHTraitEquilibrium(RHTrait):
         return 'Vertical equilibrium'
 
     def uid(self) -> int:
-        # (the kernels draw its profile, of the scale its galaxy gives, or
-        # its table)
+        # (the kernels draw its profile, of the scale its galaxy gives,
+        # or its table)
         return RHT_UID_TABLE if self._profile is None \
             else self._profile.uid()
 
@@ -233,7 +234,9 @@ class RHTraitEquilibrium(RHTrait):
         return self._option(BalanceGravity).name
 
     def drawn(self) -> bool:
-        """Check whether a thick disk can draw it: whether it has a zmax."""
+        """
+        Check whether a thick disk can draw it: whether it has a zmax.
+        """
         return self._zmax is not None
 
     def heights(self) -> np.ndarray:

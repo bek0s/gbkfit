@@ -39,7 +39,8 @@ class TypedKinematics(Rule):
     """
 
     _OPTIONS = dict(
-        equilibrium_density='mass', equilibrium_direction='direction')
+        equilibrium_density='mass',
+        equilibrium_direction='direction')
 
     @staticmethod
     def version() -> int:
@@ -66,8 +67,8 @@ class TypedKinematics(Rule):
             self, kinematics: MutableMapping[str, Any]
     ) -> dict[str, Any] | None:
         """
-        Remove the options of the vertical equilibrium of kinematics, and
-        return it in its new form.
+        Remove the options of the vertical equilibrium of kinematics,
+        and return it in its new form.
         """
         options = {
             new: kinematics.pop(old) for old, new in self._OPTIONS.items()
@@ -89,9 +90,9 @@ class SpectralAxes(Rule):
     migration of a project stopped before its end.
     """
 
-    # The observables of spec_* options, and those of a spectral axis that
-    # is the last axis of their grid, with the number of their axes on the
-    # sky
+    # The observables of spec_* options, and those of a spectral axis
+    # that is the last axis of their grid, with the number of their axes
+    # on the sky
     _SPEC = ('pixel_moments', 'region_moments', 'region_spectra',
              'slitless_spectra')
     _CUBES = dict(pixel_spectra=2, slit_spectra=1)
@@ -135,8 +136,8 @@ class SpectralAxes(Rule):
 
     def _spec(self, observable: MutableMapping[str, Any]) -> bool:
         """
-        Move the options spec_* of an observable into its option spectral;
-        return whether it had any.
+        Move the options spec_* of an observable into its option
+        spectral; return whether it had any.
         """
         if 'spectral' in observable:
             return False
@@ -154,10 +155,10 @@ class SpectralAxes(Rule):
             model: bool
     ) -> bool:
         """
-        Move the spectral axis of the grid of an observable (model) or of
-        its data, the axis after its nspatial axes on the sky, and its
-        rest, medium and convention, into its option spectral; return
-        whether it had any.
+        Move the spectral axis of the grid of an observable (model) or
+        of its data, the axis after its nspatial axes on the sky, and
+        its rest, medium and convention, into its option spectral;
+        return whether it had any.
         """
         if 'spectral' in options:
             return False
@@ -348,7 +349,9 @@ class ImageTraitFiles(Rule):
         return changes
 
     def _walk(self, value: Any, path: list[str | int]) -> list[Change]:
-        """Rewrite the image traits in a value and its items, in place."""
+        """
+        Rewrite the image traits in a value and its items, in place.
+        """
         changes = []
         if isinstance(value, MutableMapping):
             if value.get('type') == 'image' and 'size' in value \
@@ -398,8 +401,8 @@ class RangeNames(Rule):
     """
     The ranges of parameters and of solves are min and max (2026-10-28),
     as those of priors: the options minimum and maximum of the
-    descriptions of parameters (section pdescs), and minimum of the solves
-    of parameters (the properties of section params).
+    descriptions of parameters (section pdescs), and minimum of the
+    solves of parameters (the properties of section params).
     """
 
     _NEW = dict(minimum='min', maximum='max')

@@ -1,8 +1,8 @@
 """
 The grids of the sky for orbits (see SkyGrid) of the moments of stars on
 orbits in bins (see _orbit_moments.OrbitMomentsPlan): that of the bins
-(see bins_sky_grid), and that of the pixels of their grid (see
-PixelCube), both through the PSF.
+(see bins_sky_grid), and that of the pixels of their grid
+(see PixelCube), both through the PSF.
 """
 
 from collections.abc import Sequence
@@ -24,17 +24,17 @@ __all__ = [
 ]
 
 
-# The smallest share of a bin in the light of a point of the sky that the
-# sky grids of orbits keep (see bins_sky_grid)
+# The smallest share of a bin in the light of a point of the sky that
+# the sky grids of orbits keep (see bins_sky_grid)
 _SHARE_FLOOR = 1e-6
 
 
 class _PSFCells(NamedTuple):
     """
-    The PSF on the cells of a grid of the sky for orbits (see _psf_cells):
-    its image (ny, nx; a point without a PSF), its half size along y and
-    x (the margins of cells around the pixels), and the affine map from
-    the sky to the cells (see SkyGrid).
+    The PSF on the cells of a grid of the sky for orbits
+    (see _psf_cells): its image (ny, nx; a point without a PSF), its
+    half size along y and x (the margins of cells around the pixels),
+    and the affine map from the sky to the cells (see SkyGrid).
     """
     kernel: np.ndarray
     margins: tuple[int, int]
@@ -45,9 +45,10 @@ def _psf_cells(
         grid: Grid, instrument: Instrument, oversampling: Sequence[int]
 ) -> _PSFCells:
     """
-    Return the PSF of an instrument on the cells of the pixels of a grid,
-    of the given oversampling (along x and y, as that of the model), with
-    margins of half the size of the PSF around them (see _PSFCells).
+    Return the PSF of an instrument on the cells of the pixels of a
+    grid, of the given oversampling (along x and y, as that of the
+    model), with margins of half the size of the PSF around them
+    (see _PSFCells).
     """
     fx, fy = oversampling[:2]
     step = grid.coords.step[:2]
@@ -71,9 +72,9 @@ def bins_sky_grid(
     the PSF of an instrument: the pixels of the bins, of the given
     oversampling (along x and y, as that of the model), and around them
     the half size of the PSF; the share of a bin in the light of a point
-    in a cell is its mask correlated with the PSF there (the share of the
-    light of the point that the PSF puts in it), shares below 1e-6 left
-    out.
+    in a cell is its mask correlated with the PSF there (the share of
+    the light of the point that the PSF puts in it), shares below 1e-6
+    left out.
 
     Raises
     ------
@@ -110,11 +111,11 @@ def bins_sky_grid(
 
 class PixelCube:
     """
-    The pixels of the grid of the bins of an observation as a grid of the
-    sky for orbits (see SkyGrid): the cells of the pixels at the given
-    oversampling (along x and y) and around them half the size of the PSF,
-    each its own target (the spectra of the targets are convolved with
-    the PSF after, see cube).
+    The pixels of the grid of the bins of an observation as a grid of
+    the sky for orbits (see SkyGrid): the cells of the pixels at the
+    given oversampling (along x and y) and around them half the size of
+    the PSF, each its own target (the spectra of the targets are
+    convolved with the PSF after, see cube).
 
     Parameters
     ----------
@@ -158,10 +159,10 @@ class PixelCube:
 
     def cube(self, spectra: np.ndarray) -> np.ndarray:
         """
-        Return the cube (nchannels, ny, nx) of the pixels of the spectra of
-        the targets of its grid (an array of shape (nchannels, ncells)):
-        convolved with the PSF, summed over the cells of each pixel, and
-        per arcsec^2 (as the model cubes of other stars).
+        Return the cube (nchannels, ny, nx) of the pixels of the spectra
+        of the targets of its grid (an array of shape (nchannels,
+        ncells)): convolved with the PSF, summed over the cells of each
+        pixel, and per arcsec^2 (as the model cubes of other stars).
         """
         (ny, nx), (fy, fx), (my, mx) = \
             self.shape, self._oversampling, self._margins

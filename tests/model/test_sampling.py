@@ -92,9 +92,10 @@ def test_node_wise_parameters_have_a_value_for_each_subnode():
 
 
 def test_traits_evaluated_apart_are_sampled_as_by_their_disk(driver):
-    # Node-wise values given at the nodes are interpolated to the subnodes
-    # with the interpolation of the disk, and linearly between them, up to
-    # its last node; beyond, the density traits go on as their tails
+    # Node-wise values given at the nodes are interpolated to the
+    # subnodes with the interpolation of the disk, and linearly between
+    # them, up to its last node; beyond, the density traits go on as
+    # their tails
     from gbkfit.model import ContinuumThinDisk
     from gbkfit.model.components import traits
     rnodes, curve = (0.0, 4.0, 10.0, 20.0), [1.0, 3.0, 2.0, 0.5]
@@ -131,8 +132,8 @@ def test_flaring_at_the_subnodes():
 
 
 def evaluate_curve(component, free):
-    # Evaluate the velocity field of the component with vmax and rt free,
-    # as a fitter does
+    # Evaluate the velocity field of the component with vmax and rt
+    # free, as a fitter does
     obs_group = group(component)
     pdescs = obs_group.pdescs() | dict(
         vmax=ParamScalarDesc(), rt=ParamScalarDesc())
@@ -148,8 +149,8 @@ def evaluate_curve(component, free):
 @pytest.mark.parametrize('vmax, rt', [(150, 2), (220, 4)])
 def test_an_expression_of_the_subnodes_follows_the_curve(
         evaluate_cases, vmax, rt):
-    # With two nodes, a curve given at the subnodes is the analytical one,
-    # up to its linear interpolation between the subnodes
+    # With two nodes, a curve given at the subnodes is the analytical
+    # one, up to its linear interpolation between the subnodes
     rnodes = [0, 20]
     analytical = disk(
         'smooth', rnodes, dict(type='arctan', direction='tan'), rstep=0.1)
@@ -160,8 +161,8 @@ def test_an_expression_of_the_subnodes_follows_the_curve(
         [case(analytical)], PROPERTIES | dict(vpt_vt=vmax, vpt_rt=rt))
     expected = extra.get('vdata', component='component0').data
     actual = evaluate_curve(at_subnodes, dict(vmax=vmax, rt=rt))
-    # (within the last node: beyond it, the curve at the subnodes keeps its
-    # value there, and the analytical one goes on)
+    # (within the last node: beyond it, the curve at the subnodes keeps
+    # its value there, and the analytical one goes on)
     y, x = np.indices(expected.shape) - 15.5
     p, i = np.radians(PROPERTIES['posa']), np.radians(PROPERTIES['incl'])
     radius = np.hypot(

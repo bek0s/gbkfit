@@ -1,8 +1,8 @@
 """
-The depth order of the galaxies of a group (see DepthOrder): the galaxies
-along the line of sight, alone or in groups of galaxies that pass through
-each other (see DepthGroup), and the parameters of the separations of
-the galaxies of a group.
+The depth order of the galaxies of a group (see DepthOrder): the
+galaxies along the line of sight, alone or in groups of galaxies that
+pass through each other (see DepthGroup), and the parameters of the
+separations of the galaxies of a group.
 """
 
 from collections.abc import Sequence
@@ -22,11 +22,12 @@ __all__ = [
 class DepthGroup(NamedTuple):
     """
     Galaxies that can pass through each other along the line of sight
-    (e.g. a merger), by name, which radiative transfer evaluates together
-    (see TransferPlan), and the name of the group (the id 'group' of its
-    extra outputs). Each galaxy after the first has a parameter of its
-    position along the line of sight from the first, '{galaxy}_separation'
-    (arcsec; positive behind it, away from the viewer).
+    (e.g. a merger), by name, which radiative transfer evaluates
+    together (see TransferPlan), and the name of the group (the id
+    'group' of its extra outputs). Each galaxy after the first has a
+    parameter of its position along the line of sight from the first,
+    '{galaxy}_separation' (arcsec; positive behind it, away from the
+    viewer).
     """
     name: str
     galaxies: tuple[str, ...]
@@ -36,10 +37,10 @@ class DepthOrder:
     """
     The depth order of the galaxies of a group (see ObservationGroup:
     depth_order), of the names of the galaxies and of the observations,
-    and the prefixes of the parameters of each galaxy: its items, each the
-    name of its group (None for a galaxy alone) and the indices of its
-    galaxies, and the parameter of the separation of each galaxy of a
-    group after its first ('{prefix}separation').
+    and the prefixes of the parameters of each galaxy: its items, each
+    the name of its group (None for a galaxy alone) and the indices of
+    its galaxies, and the parameter of the separation of each galaxy of
+    a group after its first ('{prefix}separation').
 
     Raises
     ------
@@ -50,7 +51,7 @@ class DepthOrder:
 
     def __init__(
             self,
-            order: Sequence['str | DepthGroup'],
+            order: Sequence[str | DepthGroup],
             galaxies: Sequence[str | None],
             observations: Sequence[str | None],
             prefixes: Sequence[str]
@@ -63,8 +64,8 @@ class DepthOrder:
 
     def items(self) -> tuple[tuple[str | None, tuple[int, ...]], ...]:
         """
-        Return its items, front to back: each the name of its group (None
-        for a galaxy alone) and the indices of its galaxies.
+        Return its items, front to back: each the name of its group
+        (None for a galaxy alone) and the indices of its galaxies.
         """
         return self._items
 
@@ -110,11 +111,11 @@ def _items(
         observations: Sequence[str | None]
 ) -> tuple[tuple[str | None, tuple[int, ...]], ...]:
     """
-    Return the items of a depth order (see ObservationGroup: depth_order)
-    as the name of each group (None for a galaxy) and the indices of its
-    galaxies, among the names of the galaxies. Raise ValueError if a name
-    is unknown or repeats, or a group has fewer than two galaxies or the
-    name of a galaxy or an observation.
+    Return the items of a depth order (see ObservationGroup:
+    depth_order) as the name of each group (None for a galaxy) and the
+    indices of its galaxies, among the names of the galaxies. Raise
+    ValueError if a name is unknown or repeats, or a group has fewer
+    than two galaxies or the name of a galaxy or an observation.
     """
     items = []
     for item in order:

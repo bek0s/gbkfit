@@ -3,10 +3,10 @@ Options of PSFs and LSFs that vary along the spectral axis, and the
 points of the spectral axis that things are given at.
 
 An option that varies is a table of its values at points of the spectral
-axis: wavelengths, frequencies or velocities (SpectralTable). Between the
-points the values are interpolated linearly, and beyond them they are
-those of the nearest point (see SpectralPoints). A PSF or an LSF whose
-options vary is made by the varying of its class, e.g.
+axis: wavelengths, frequencies or velocities (SpectralTable). Between
+the points the values are interpolated linearly, and beyond them they
+are those of the nearest point (see SpectralPoints). A PSF or an LSF
+whose options vary is made by the varying of its class, e.g.
 
     alpha = SpectralTable([4800, 7000, 9300] * u.AA, [0.75, 0.65, 0.58])
     psf = PSFMoffat.varying(alpha=alpha, beta=2.5)
@@ -23,8 +23,8 @@ points and of the values (see SpectralTable.from_file), e.g.
 
     alpha: {file: psf.ecsv, points: wavelength, column: alpha}
 
-Values without a unit are in the unit of the option (e.g. arcsec for
-the widths of PSFs); the widths of LSFs, Quantities, have a unit of their
+Values without a unit are in the unit of the option (e.g. arcsec for the
+widths of PSFs); the widths of LSFs, Quantities, have a unit of their
 own (e.g. Angstrom), which tables give. Velocities are in the convention
 of the spectral axis (see VelocityConvention): optical or log for a rest
 wavelength, radio for a rest frequency.
@@ -58,9 +58,9 @@ def _convert(
         convention: VelocityConvention | None
 ) -> np.ndarray:
     """
-    Points of the spectral axis in the unit of another kind of point (e.g.
-    velocities as wavelengths): only between velocities and the others
-    is the convention needed.
+    Points of the spectral axis in the unit of another kind of point
+    (e.g. velocities as wavelengths): only between velocities and the
+    others is the convention needed.
     """
     if points.unit.is_equivalent(unit, u.spectral()):
         return points.to_value(unit, u.spectral())
@@ -159,8 +159,8 @@ def to_frequencies(
 def merged_points(points: Sequence[u.Quantity]) -> u.Quantity | None:
     """
     Return the points of the spectral axis of several sets (e.g. of
-    tables), each once, in the unit of the first set; or None if some are
-    velocities and others wavelengths or frequencies, which only the
+    tables), each once, in the unit of the first set; or None if some
+    are velocities and others wavelengths or frequencies, which only the
     convention of the velocities of the spectral axis puts together.
 
     Parameters
@@ -184,9 +184,10 @@ class SpectralPoints:
     """
     The points of the spectral axis that things are given at (e.g. the
     values of a table, or images): wavelengths, frequencies or
-    velocities, each once. Between the points things are blended linearly
-    along the axis of the points (e.g. in wavelength), and beyond them
-    they are those of the nearest point (see interpolate and blend).
+    velocities, each once. Between the points things are blended
+    linearly along the axis of the points (e.g. in wavelength), and
+    beyond them they are those of the nearest point (see interpolate and
+    blend).
 
     Parameters
     ----------
@@ -338,9 +339,9 @@ class SpectralTable(Serializable):
     """
     The values of an option at points of the spectral axis.
 
-    Between the points the values are interpolated linearly along the axis
-    of the points (e.g. in wavelength), and beyond them they are those of
-    the nearest point (see SpectralPoints).
+    Between the points the values are interpolated linearly along the
+    axis of the points (e.g. in wavelength), and beyond them they are
+    those of the nearest point (see SpectralPoints).
 
     Parameters
     ----------
@@ -363,17 +364,21 @@ class SpectralTable(Serializable):
     """
 
     config_titles = dict(
-        points='Points', values='Values', unit='Unit', file='File',
-        column='Column', units='Units')
+        points='Points',
+        values='Values',
+        unit='Unit',
+        file='File',
+        column='Column',
+        units='Units')
 
     config_constructors = ('__init__', 'from_file')
 
     @staticmethod
     def is_config(value: Any) -> bool:
         """
-        Check whether the configuration of an option is a table (see
-        load): a dict of points, inline or of a file. A Quantity, of a
-        value and a unit, is not one.
+        Check whether the configuration of an option is a table
+        (see load): a dict of points, inline or of a file. A Quantity,
+        of a value and a unit, is not one.
 
         Parameters
         ----------
@@ -424,7 +429,7 @@ class SpectralTable(Serializable):
             points: str,
             column: str,
             units: Mapping[str, str] | None = None
-    ) -> 'SpectralTable':
+    ) -> SpectralTable:
         """
         Read a table from two columns of a table file (FITS, ECSV or
         CSV): those of its points and of its values.
@@ -435,8 +440,8 @@ class SpectralTable(Serializable):
         Parameters
         ----------
         file : DataFile
-            The file, and of a FITS file the HDU of the table (see
-            read_table).
+            The file, and of a FITS file the HDU of the table
+            (see read_table).
         points : str
             The column of the points.
         column : str
@@ -474,7 +479,8 @@ class SpectralTable(Serializable):
 
     def dump(self) -> dict[str, Any]:
         """
-        Dump the table to its configuration (with its points and values).
+        Dump the table to its configuration (with its points and
+        values).
 
         Returns
         -------

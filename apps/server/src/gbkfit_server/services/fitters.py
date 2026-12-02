@@ -1,8 +1,8 @@
 """
 The fitters of the library: what each kind of fitter is and gives, and
-what the free elements of its fits take (see the library's FitterInfo and
-FitParam.properties), and the problems of the options of a fitter of a
-project.
+what the free elements of its fits take (see the library's FitterInfo
+and FitParam.properties), and the problems of the options of a fitter of
+a project.
 """
 
 import dataclasses
@@ -28,12 +28,12 @@ class FitterKind:
     """
     A kind of fitter of the library (see FitterInfo): its type, what it
     is (its family: least squares, an optimizer, a grid, multi-start,
-    MCMC or nested sampling) and the title of that, what it gives besides
-    its solutions and their uncertainty (a posterior, an evidence), what
-    it needs of the objective (its residuals), whether it evaluates
-    points in batches, the fewest free elements it fits, and the
-    properties of the free elements that it reads (e.g. a prior; None:
-    those of another fitter that it runs, as multi-start runs an
+    MCMC or nested sampling) and the title of that, what it gives
+    besides its solutions and their uncertainty (a posterior, an
+    evidence), what it needs of the objective (its residuals), whether
+    it evaluates points in batches, the fewest free elements it fits,
+    and the properties of the free elements that it reads (e.g. a prior;
+    None: those of another fitter that it runs, as multi-start runs an
     optimizer).
     """
     type: str
@@ -63,8 +63,9 @@ class Fitters:
     @staticmethod
     def kinds() -> list[FitterKind]:
         """
-        Return the kinds of fitters of the library, by family (in the order
-        of FITTER_FAMILY_TITLES), each family in the order of its types.
+        Return the kinds of fitters of the library, by family (in the
+        order of FITTER_FAMILY_TITLES), each family in the order of its
+        types.
         """
         kinds = [
             _kind(member.type, member.cls)
@@ -90,11 +91,13 @@ class Fitters:
 
 
 def _kind(type_: str, cls: type[Fitter]) -> FitterKind:
-    """Return the kind of fitter of a class of fitters (see FitterKind)."""
+    """
+    Return the kind of fitter of a class of fitters (see FitterKind).
+    """
     info = cls.info
-    # (the class of the options of the free elements is the fitter's own,
-    # of its class, but for a fitter that runs another, whose fits take
-    # those of the other: an instance's)
+    # (the class of the options of the free elements is the fitter's
+    # own, of its class, but for a fitter that runs another, whose fits
+    # take those of the other: an instance's)
     own = isinstance(
         inspect.getattr_static(cls, 'fit_param_class'), staticmethod)
     return FitterKind(

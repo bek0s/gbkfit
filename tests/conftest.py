@@ -3,9 +3,9 @@ Shared test configuration and fixtures.
 
 Tests that use the `driver` fixture run once per driver (host and cuda).
 A driver that is not available is skipped, unless it is listed in the
-GBKFIT_REQUIRE_DRIVERS environment variable (e.g. "host" or "host,cuda"),
-in which case its tests fail. This lets CI make sure the native modules
-were actually built and are being tested.
+GBKFIT_REQUIRE_DRIVERS environment variable (e.g. "host" or
+"host,cuda"), in which case its tests fail. This lets CI make sure the
+native modules were actually built and are being tested.
 
 Tests marked slow (e.g. full fits by samplers) run only with --runslow.
 """
@@ -40,7 +40,9 @@ def pytest_collection_modifyitems(config, items):
 
 
 def _create_driver(name):
-    """Create the named driver. Raise an exception if it is unavailable."""
+    """
+    Create the named driver. Raise an exception if it is unavailable.
+    """
     if name == 'host':
         from gbkfit.driver.drivers.host import DriverHost
         return DriverHost()
@@ -84,9 +86,9 @@ def force_evaluation(monkeypatch):
     from then on in the test be evaluated as given (a SceneEvaluation of
     gbkfit.model, or its value: 'plane', 'depth' or 'transfer') instead
     of as their components need (see Scene.evaluation): for the tests
-    that compare the evaluations of one scene that can evaluate it (e.g.
-    a thin disk on the plane of the sky and on a depth axis, which give
-    the same model).
+    that compare the evaluations of one scene that can evaluate it
+    (e.g. a thin disk on the plane of the sky and on a depth axis, which
+    give the same model).
     """
     from gbkfit.model import Scene, SceneEvaluation
 

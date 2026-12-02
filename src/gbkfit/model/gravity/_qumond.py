@@ -6,10 +6,10 @@ axisymmetric galaxy (see gravity.GravityMOND): its gravity is g =
     laplacian(Phi) = -div[nu(|g_N| / a0) g_N]
 
 of the Newtonian gravity g_N of its mass. It is g_N plus the gravity of
-the phantom of the mass, -grad(Phi_ph), of laplacian(Phi_ph) = -div[(nu -
-1) g_N]: that solved here, on a grid of the meridional plane (see
-FieldGrid), sourced by the Newtonian gravity on the same grid, of the
-masses in its cells. Beyond the grid (_RMAX), where the mass is
+the phantom of the mass, -grad(Phi_ph), of laplacian(Phi_ph) =
+-div[(nu - 1) g_N]: that solved here, on a grid of the meridional plane
+(see FieldGrid), sourced by the Newtonian gravity on the same grid, of
+the masses in its cells. Beyond the grid (_RMAX), where the mass is
 spherical, the gravity of the phantom is (nu - 1) g_N, as QUMOND is
 there.
 """
@@ -44,23 +44,25 @@ _NLAT = 40
 
 class _Solver:
     """
-    The grid of the phantom and the factors of its flux matrix (see
-    FieldGrid.flux_matrix), the same in every evaluation: its solutions,
-    of the integrals of the laplacian over the cells, with a field of 0 at
-    the outer edge.
+    The grid of the phantom and the factors of its flux matrix
+    (see FieldGrid.flux_matrix), the same in every evaluation: its
+    solutions, of the integrals of the laplacian over the cells, with a
+    field of 0 at the outer edge.
     """
 
     def __init__(self):
         self.grid = FieldGrid(_RMAX, _DLNR, _NLAT)
         matrix, self.boundary = self.grid.flux_matrix()
         self._factors = scipy.sparse.linalg.splu(matrix.tocsc())
-        # (its factors are not safe to solve with in two threads at once)
+        # (its factors are not safe to solve with in two threads at
+        # once)
         self._lock = threading.Lock()
 
     def solve(self, integrals: np.ndarray) -> np.ndarray:
         """
-        Return the field at the centres of the cells, of shape (nr, nlat),
-        of the integrals of its laplacian over them, of that shape.
+        Return the field at the centres of the cells, of shape (nr,
+        nlat), of the integrals of its laplacian over them, of that
+        shape.
         """
         with self._lock:
             w = self._factors.solve(integrals.ravel())
@@ -79,11 +81,11 @@ def phantom_gradient(
         boost: Callable[[np.ndarray], np.ndarray]
 ) -> FieldGradient:
     """
-    Return the gradient of the potential of the phantom of a mass (see the
-    module), at any points (R, z): of the masses of its cells, its
-    Newtonian forces (beyond the grid), and its boost nu(|g_N| / a0) - 1
-    of the size of the Newtonian gravity |g_N| ((km/s)^2/kpc; 0 where
-    |g_N| is 0).
+    Return the gradient of the potential of the phantom of a mass
+    (see the module), at any points (R, z): of the masses of its cells,
+    its Newtonian forces (beyond the grid), and its boost
+    nu(|g_N| / a0) - 1 of the size of the Newtonian gravity |g_N|
+    ((km/s)^2/kpc; 0 where |g_N| is 0).
 
     The Newtonian potential on the grid is that of the masses of its
     cells (that within its inner radius pulls through its inner edge as
@@ -100,8 +102,8 @@ def phantom_gradient(
     cells = masses(edges, grid.b_edges)
     inner, cells = cells[0], cells[1:]
     total = inner.sum() + cells.sum()
-    # (the integral of the laplacian of the Newtonian potential over a cell
-    # above the plane, 4 pi G times half its mass at both sides)
+    # (the integral of the laplacian of the Newtonian potential over a
+    # cell above the plane, 4 pi G times half its mass at both sides)
     cells[0] += inner
     phi_out = -G * total / _RMAX
     newton = solver.solve(
@@ -110,8 +112,8 @@ def phantom_gradient(
     radial, polar = grid.edge_gradients(
         newton, np.full(grid.shape[1], phi_out))
     radial[0] = G * inner.sum() / grid.r_edges[0] ** 2
-    # (the size of the gravity at the edges: across them, and along them,
-    # the mean of that at the centres of the cells at their sides)
+    # (the size of the gravity at the edges: across them, and along
+    # them, the mean of that at the centres of the cells at their sides)
     along_radial = _means(_centres(polar, axis=1), axis=0)
     along_polar = _means(_centres(radial, axis=0), axis=1)
     flux_radial = grid.radial_areas * radial * boost(
@@ -122,8 +124,8 @@ def phantom_gradient(
     # phantom has the flux of its source, or none by symmetry)
     flux_radial[0] = 0
     sources = np.diff(flux_radial, axis=0) + np.diff(flux_polar, axis=1)
-    # (of the gravity g_N = -grad(Phi_N): laplacian(Phi_ph) = div[(nu - 1)
-    # grad(Phi_N)])
+    # (of the gravity g_N = -grad(Phi_N): laplacian(Phi_ph) = div[(nu -
+    # 1) grad(Phi_N)])
     phantom = solver.solve(sources)
     inside = grid.gradient(phantom, np.zeros(grid.shape[1]))
 

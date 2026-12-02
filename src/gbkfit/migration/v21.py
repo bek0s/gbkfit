@@ -68,9 +68,9 @@ class DatasetPairing(Rule):
 def _rewrite_pieces(view: PiecesView) -> list[Change]:
     """
     Rewrite the pieces of a project (see DatasetPairing), in place, and
-    return the changes: untyped dataset pieces take the type profile, and
-    the observation pieces lose their datasets, taking the options that
-    their data gave them.
+    return the changes: untyped dataset pieces take the type profile,
+    and the observation pieces lose their datasets, taking the options
+    that their data gave them.
     """
     changes = []
     for path, dataset in items(view, 'datasets'):
@@ -105,9 +105,9 @@ def _sampled(
     """
     Give an observation piece of a project (of a name, at a path) the
     options that its dataset (in place, or the name of a dataset piece)
-    gave it, but those it gives itself, in place, and return the changes;
-    with a warning (and a change to make by hand) where its data cannot
-    be read, or it does not stand alone with them.
+    gave it, but those it gives itself, in place, and return the
+    changes; with a warning (and a change to make by hand) where its
+    data cannot be read, or it does not stand alone with them.
     """
     project = view.project
     if project is None:
@@ -127,8 +127,8 @@ def _sampled(
         return _by_hand(path, name, f"its data do not give them: {e}")
     copied = _with_options(observation, options)
     unit = copied.pop('unit', None)
-    # (with the unit of its data, if it stands alone with it: one per beam
-    # needs a PSF)
+    # (with the unit of its data, if it stands alone with it: one per
+    # beam needs a PSF)
     for candidate in ([copied | dict(unit=unit)] if unit else []) + [copied]:
         try:
             with paths_relative_to(project.path):
@@ -158,8 +158,8 @@ def _sampled(
 
 def _inline(value: Any) -> Any:
     """
-    Return an option of plain values in the flow style of YAML (e.g. size:
-    [48, 48]).
+    Return an option of plain values in the flow style of YAML
+    (e.g. size: [48, 48]).
     """
     if isinstance(value, Mapping):
         return flow({key: _inline(item) for key, item in value.items()})
@@ -176,10 +176,10 @@ def _options_of_data(
         data: Dataset
 ) -> dict[str, Any]:
     """
-    Return the options that data give an observation piece (see
-    Observation.data_options, and the unit of the light of its data, if
-    they have one), as a configuration: those of the data alone, not
-    those in files.
+    Return the options that data give an observation piece
+    (see Observation.data_options, and the unit of the light of its
+    data, if they have one), as a configuration: those of the data
+    alone, not those in files.
 
     Raises
     ------
@@ -201,10 +201,10 @@ def _with_options(
         observation: Mapping[str, Any], options: Mapping[str, Any]
 ) -> dict[str, Any]:
     """
-    Return the options that an observation piece takes of its data: those
-    it does not give itself, and of those that are options of options
-    (e.g. a spectral axis), the whole of those it gives, with the options
-    of the data that it does not give.
+    Return the options that an observation piece takes of its data:
+    those it does not give itself, and of those that are options of
+    options (e.g. a spectral axis), the whole of those it gives, with
+    the options of the data that it does not give.
     """
     copied = {}
     for key, value in options.items():

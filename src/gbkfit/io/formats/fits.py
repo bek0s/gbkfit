@@ -29,8 +29,8 @@ __all__ = [
 def open_fits(filename: str) -> Iterator[astropy.io.fits.HDUList]:
     """
     Open a FITS file, as astropy does, but with the failures of astropy
-    to read it as OSErrors of short messages: a file that is not FITS, or
-    one empty or truncated (also as its data are read, in the block).
+    to read it as OSErrors of short messages: a file that is not FITS,
+    or one empty or truncated (also as its data are read, in the block).
     """
     try:
         with astropy.io.fits.open(filename) as hdus:
@@ -52,8 +52,8 @@ def read_image(
         filename: str, key: int | str | None
 ) -> tuple[np.ndarray, astropy.io.fits.Header]:
     """
-    Return the image of an HDU of a FITS file and its header (see
-    _image_hdu).
+    Return the image of an HDU of a FITS file and its header
+    (see _image_hdu).
     """
     with open_fits(filename) as hdus:
         found = _image_hdu(filename, hdus, key)
@@ -64,8 +64,8 @@ def read_header(
         filename: str, key: int | str | None
 ) -> astropy.io.fits.Header:
     """
-    Return the header of the HDU of an image of a FITS file (see
-    _image_hdu), without its data.
+    Return the header of the HDU of an image of a FITS file
+    (see _image_hdu), without its data.
     """
     with open_fits(filename) as hdus:
         return _image_hdu(filename, hdus, key).header.copy()
@@ -75,9 +75,9 @@ def read_channel_beams(
         filename: str, header: astropy.io.fits.Header
 ) -> astropy.table.QTable | None:
     """
-    Return the beams of the channels of a cube of a FITS file of the given
-    header, if the file has a table of them (BEAMS, of CASA; see
-    casa_beam_table).
+    Return the beams of the channels of a cube of a FITS file of the
+    given header, if the file has a table of them (BEAMS, of CASA;
+    see casa_beam_table).
     """
     # (the file opened once: of a compressed file, each opening reads it
     # through to the table, at its end)
@@ -99,8 +99,8 @@ def _image_hdu(
     Raises
     ------
     ValueError
-        If the file has no such HDU, or it is not an image (e.g. a table),
-        or it has no data.
+        If the file has no such HDU, or it is not an image (e.g. a
+        table), or it has no data.
     """
     # (by their headers, so that the data of the HDUs are not read)
     if key is None:
@@ -179,8 +179,8 @@ def write_image(
     header : astropy.io.fits.Header, optional
         Its header, but for its BUNIT: the unit is that given.
     unit : AnyUnit, optional
-        The unit of its values, written as BUNIT (see
-        gbkfit.units.format_unit).
+        The unit of its values, written as BUNIT
+        (see gbkfit.units.format_unit).
     cards : Mapping, optional
         Further header cards, by keyword (e.g. provenance).
     checksum : bool, optional

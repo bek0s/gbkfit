@@ -11,8 +11,8 @@ from gbkfit.config import check_options
 from gbkfit.control import StopControl
 from gbkfit.driver import Driver
 from gbkfit.objective import Objective
-from ._detail import (
-    Drivers, Item, LocalWorker, Result, Worker, copy_parts, dump_placements,
+from ._workers import (
+    Drivers, LocalWorker, Worker, copy_parts, dump_placements,
     objective_on, own_placement, placement_drivers)
 from .pool import Placement, Workers
 
@@ -35,11 +35,11 @@ class WorkersThreads(Workers):
     kernels use every core), nor do the parts of the models that run in
     Python (see WorkersProcesses).
 
-    Its stoppable functions (see WorkerPool.map_lazily; e.g. the refits of
-    a bootstrap) run one after the other: the libraries they use may keep
-    state of their process (e.g. the random numbers of numpy, which CMA-ES
-    draws), so that two at once in one process would not give the results
-    of each alone. Workers of processes run them at once.
+    Its stoppable functions (see WorkerPool.map_lazily; e.g. the refits
+    of a bootstrap) run one after the other: the libraries they use may
+    keep state of their process (e.g. the random numbers of numpy, which
+    CMA-ES draws), so that two at once in one process would not give the
+    results of each alone. Workers of processes run them at once.
 
     Parameters
     ----------
@@ -97,10 +97,10 @@ class WorkersThreads(Workers):
 
 class _ThreadWorker(LocalWorker):
     """
-    A worker in a thread of its own, of a copy of an objective (or of the
-    objective itself, which it does not own: it does not close it), whose
-    controlled functions hold the lock that the workers of its pool share
-    (see WorkersThreads).
+    A worker in a thread of its own, of a copy of an objective (or of
+    the objective itself, which it does not own: it does not close it),
+    whose controlled functions hold the lock that the workers of its
+    pool share (see WorkersThreads).
     """
 
     def __init__(self, copy: Objective, owned: bool, lock: threading.Lock):
@@ -112,7 +112,7 @@ class _ThreadWorker(LocalWorker):
         self._executor = concurrent.futures.ThreadPoolExecutor(
             1, thread_name_prefix='gbkfit-worker')
 
-    def submit(
+    def submit[Item, Result](
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
@@ -120,7 +120,7 @@ class _ThreadWorker(LocalWorker):
         return self._executor.submit(
             lambda: [function(self.copy, item) for item in items])
 
-    def submit_controlled(
+    def submit_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item

@@ -20,9 +20,9 @@ __all__ = [
 
 class DriverNUFFTCuda(DriverNUFFT):
     """
-    The non-uniform FFTs of the cuda driver: cuFINUFFT, on its GPU (in the
-    default stream, as all the work of the driver). The points and the
-    frequencies are uploaded when a NUFFT is made or moved.
+    The non-uniform FFTs of the cuda driver: cuFINUFFT, on its GPU (in
+    the default stream, as all the work of the driver). The points and
+    the frequencies are uploaded when a NUFFT is made or moved.
     """
 
     def __init__(self, device: cp.cuda.Device):

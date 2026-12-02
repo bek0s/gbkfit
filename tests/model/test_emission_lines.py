@@ -34,8 +34,8 @@ INSTRUMENT = dict(
 
 def scube(rest, **options):
     """
-    A cube of the axis of the given rest (of its velocities by default), or
-    of relativistic velocities.
+    A cube of the axis of the given rest (of its velocities by default),
+    or of relativistic velocities.
     """
     spectral = dict(size=301, step=10, rval=500) | (
         dict(convention='relativistic') if rest is None else dict(rest=rest))
@@ -90,12 +90,12 @@ def placed(properties, convention, offset):
      [dict(name='co13', rest='330.587965 GHz'),
       dict(name='c18o', rest='0.91030867 mm')], 'radio')])
 def test_lines_are_at_their_places(driver, rest, lines, convention):
-    # The second line, with the flux ratio, is a line without a name where
-    # it is, at offset, c (k - 1) for optical velocities and c (1 - k) for
-    # radio ones at vsys = 0, where k is the ratio of the rests (of the
-    # wavelengths with optical velocities, of the frequencies with radio
-    # velocities), with the same motions: the scale of each line is that
-    # where it lands on the axis
+    # The second line, with the flux ratio, is a line without a name
+    # where it is, at offset, c (k - 1) for optical velocities and c (1
+    # - k) for radio ones at vsys = 0, where k is the ratio of the rests
+    # (of the wavelengths with optical velocities, of the frequencies
+    # with radio velocities), with the same motions: the scale of each
+    # line is that where it lands on the axis
     single = evaluate(
         driver, galaxy_of(COMPONENT), scube(rest), PROPERTIES)
     double = evaluate(
@@ -114,8 +114,8 @@ def test_lines_are_at_their_places(driver, rest, lines, convention):
 
 
 def test_lines_of_a_monte_carlo_disk_share_the_clouds(driver):
-    # With the same clouds, the flux of the cube is (1 + ratio) times that
-    # of one line
+    # With the same clouds, the flux of the cube is (1 + ratio) times
+    # that of one line
     component = dict(
         COMPONENT, type='line_thick_disk', clouds=dict(cflux=1e-2),
         rptraits=dict(type='exponential'), rhtraits=dict(type='sech2', zmax=8))
@@ -132,14 +132,15 @@ def test_lines_of_a_monte_carlo_disk_share_the_clouds(driver):
 
 
 def test_one_line_without_a_rest_is_at_the_velocity_of_the_axis(driver):
-    # Without lines, the line is at the rest of the axis, whatever it is.
-    # With a rest (here of optical velocities), the line is at u = c (D -
-    # 1), D the 1 + z of vsys, and the motions about it are those of the
-    # galaxy, each spanning 1 + u / c km/s of the axis (see LinePlacement);
-    # an axis without a rest is of relativistic velocities: the line at
-    # vsys = u spans 1 - (u / c)^2 km/s of it for each km/s of the galaxy
-    # (without an LSF: in km/s of the light, each axis stretches it at the
-    # middle of its channels, see test_lines)
+    # Without lines, the line is at the rest of the axis, whatever it
+    # is. With a rest (here of optical velocities), the line is at u = c
+    # (D - 1), D the 1 + z of vsys, and the motions about it are those
+    # of the galaxy, each spanning 1 + u / c km/s of the axis
+    # (see LinePlacement); an axis without a rest is of relativistic
+    # velocities: the line at vsys = u spans 1 - (u / c)^2 km/s of it
+    # for each km/s of the galaxy (without an LSF: in km/s of the light,
+    # each axis stretches it at the middle of its channels,
+    # see test_lines)
     beta = PROPERTIES['vsys'] / C
     centre = C * (np.sqrt((1 + beta) / (1 - beta)) - 1)
     stretch = 1 / (1 - centre / C)
@@ -202,8 +203,8 @@ def test_invalid_lines(lines, message):
 def evaluate_observation(
         driver, galaxy, observable, properties, seen=None, **options):
     """
-    The model of an observation with options (e.g. its tracer), which sees
-    what seen says (see ObservationGroup; everything by default).
+    The model of an observation with options (e.g. its tracer), which
+    sees what seen says (see ObservationGroup; everything by default).
     """
     from gbkfit.model import galaxy_parser
     from gbkfit.observation import ObservationGroup, observation_parser
@@ -226,8 +227,8 @@ LINES = [dict(name='ha', rest='6562.8 Angstrom'),
 
 
 def test_observations_see_their_lines(driver):
-    # The first line alone is the model of one line; the second alone has
-    # its flux ratio; together they are the model of both
+    # The first line alone is the model of one line; the second alone
+    # has its flux ratio; together they are the model of both
     galaxy = galaxy_of(with_lines(COMPONENT, LINES))
     observable = dict(
         type='pixel_spectra', size=[32, 41], step=[1, 1], rval=[0, 0],
@@ -264,8 +265,8 @@ def test_moment_maps_of_one_line(driver):
         driver, galaxy_of(COMPONENT), observable, PROPERTIES)
     np.testing.assert_allclose(
         ha['moment1'], single['moment1'], rtol=1e-5, atol=1e-3)
-    # Both lines: their moments would mix them (off by more than 100 km/s
-    # here), which the observation refuses
+    # Both lines: their moments would mix them (off by more than
+    # 100 km/s here), which the observation refuses
     with pytest.raises(ValueError, match="the moments of a spectrum mix"):
         evaluate_observation(driver, galaxy, observable, properties)
 

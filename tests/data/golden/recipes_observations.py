@@ -13,7 +13,8 @@ import numpy as np
 _C_KMS = 299792.458
 
 
-# --- Shared pieces -------------------------------------------------------
+# --- Shared pieces
+# -------------------------------------------------------
 
 def _thin_disk(**options: Any) -> dict[str, Any]:
     """A thin disk of rings, emitting lines, with the given options."""
@@ -25,7 +26,9 @@ def _thin_disk(**options: Any) -> dict[str, Any]:
 
 
 def _named(prefix: str, properties: dict[str, Any]) -> dict[str, Any]:
-    """Return parameter properties with their names prefixed (prefix_name)."""
+    """
+    Return parameter properties with their names prefixed (prefix_name).
+    """
     return {f'{prefix}_{name}': value for name, value in properties.items()}
 
 
@@ -98,8 +101,8 @@ _STARS_TRIAL = _STARS_TRUTH | dict(
 def _mge_stars(kind: str, **options: Any) -> list[dict[str, Any]]:
     """
     A galaxy of a spheroid of stars of two Gaussians of light, of the
-    given kind (continuum_jeans_spheroid or continuum_orbit_spheroid) and
-    options, in the gravity of its light and a black hole.
+    given kind (continuum_jeans_spheroid or continuum_orbit_spheroid)
+    and options, in the gravity of its light and a black hole.
     """
     return [dict(
         components=[dict(
@@ -137,19 +140,23 @@ _GRISM = dict(
 
 
 def _band_disk() -> dict[str, Any]:
-    """A small thin disk emitting in a band (no kinematics), for images."""
+    """
+    A small thin disk emitting in a band (no kinematics), for images.
+    """
     return dict(
         type='continuum_thin_disk', loose=False, tilted=False,
         rnodes=[round(0.1 * i, 1) for i in range(13)],
         rptraits=dict(type='exponential'))
 
 
-# --- Files written by prepare --------------------------------------------
+# --- Files written by prepare
+# --------------------------------------------
 
 def _write_voronoi_bins(folder: pathlib.Path) -> None:
     """
-    Write bins.fits: the Voronoi bins of a 24 x 24 grid of 0.5 arcsec, of
-    seeded generators denser near the centre; no bin beyond 5.5 arcsec.
+    Write bins.fits: the Voronoi bins of a 24 x 24 grid of 0.5 arcsec,
+    of seeded generators denser near the centre; no bin beyond
+    5.5 arcsec.
     """
     from gbkfit.io import write_data
     from gbkfit.grid import Coords
@@ -182,7 +189,7 @@ def _write_uv_coverage(folder: pathlib.Path) -> None:
     uvw = np.random.default_rng(1).uniform(-1, 1, (60, 3)) \
         * [15e3, 15e3, 5e3]
     UVCoverage(
-        uvw, hi * (1 - velocities / _C_KMS), (150.001, -30.0005), 'LSRK',
+        uvw, hi * (1 - velocities / _C_KMS), (150.001, -30.0005), 'lsrk',
         f'{hi} Hz').write(str(folder / 'coverage.npz'), overwrite=True)
 
 
@@ -241,7 +248,9 @@ def jitter_log_likelihood(item, data, model, error, mask, params):
 
 
 def _write_user_likelihoods(folder: pathlib.Path) -> None:
-    """Write user_likelihoods.py: the functions of the user likelihoods."""
+    """
+    Write user_likelihoods.py: the functions of the user likelihoods.
+    """
     (folder / 'user_likelihoods.py').write_text(_USER_LIKELIHOODS)
 
 
@@ -251,7 +260,8 @@ def _user_likelihood(func: str, form: str, *params: str) -> dict[str, Any]:
                 form=form, params=list(params))
 
 
-# --- The recipes ---------------------------------------------------------
+# --- The recipes
+# ---------------------------------------------------------
 
 # A lens at z = 0.5 of a source at z = 1.5, whose strengths are quoted
 # for that source (as the masses of the lens of an observation were,
@@ -271,13 +281,14 @@ _LENS_TRIAL = _LENS_TRUTH | dict(
     lens_shear_gamma=dict(value=0.06, min=0, max=0.2))
 
 
-# The first science: a thick, turbulent disk with three clumps of a galaxy
-# at z = 1.5 (some 8.5 kpc per arcsec) that emits Halpha and [NII] 6583,
-# in the cube of an IFU (0.1 arcsec pixels, a PSF of 0.47 arcsec FWHM,
-# channels of 2.7 Angstrom at 1.64 um and R = 3600, as KMOS), whose
-# spectral axis is in optical velocities of Halpha at rest (as a linear
-# axis of wavelengths reads; Halpha at 1.5 c, [NII] 2360 km/s beyond it,
-# widths stretched by 1 + z), in float32 (the default)
+# The first science: a thick, turbulent disk with three clumps of a
+# galaxy at z = 1.5 (some 8.5 kpc per arcsec) that emits Halpha and
+# [NII] 6583, in the cube of an IFU (0.1 arcsec pixels, a PSF of
+# 0.47 arcsec FWHM, channels of 2.7 Angstrom at 1.64 um and R = 3600, as
+# KMOS), whose spectral axis is in optical velocities of Halpha at rest
+# (as a linear axis of wavelengths reads; Halpha at 1.5 c, [NII]
+# 2360 km/s beyond it, widths stretched by 1 + z), in float32 (the
+# default)
 _CLUMPY_DISK = dict(
     type='line_thick_disk', loose=False, tilted=False,
     rnodes=[0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6],

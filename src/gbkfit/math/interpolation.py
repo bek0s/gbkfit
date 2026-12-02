@@ -2,8 +2,8 @@
 """
 Interpolators of the values y at the points x (increasing) of nodes, by
 the name of their kind (see INTERPOLATORS): each a cubic (or linear)
-polynomial between two nodes, whose coefficients it gives (see
-Interpolator.pieces).
+polynomial between two nodes, whose coefficients it gives
+(see Interpolator.pieces).
 """
 
 import abc
@@ -35,10 +35,11 @@ class Interpolator(abc.ABC):
     @abc.abstractmethod
     def pieces(self) -> np.ndarray:
         """
-        Return its polynomial between each two nodes, of shape (4, n - 1)
-        for n nodes: the coefficients c of piece i, between x[i] and x[i +
-        1], of the powers 3, 2, 1 and 0 of t = x - x[i] (c[0] t^3 + c[1] t^2
-        + c[2] t + c[3]), as scipy.interpolate.PPoly has them.
+        Return its polynomial between each two nodes, of shape (4, n -
+        1) for n nodes: the coefficients c of piece i, between x[i] and
+        x[i + 1], of the powers 3, 2, 1 and 0 of t = x - x[i] (c[0] t^3
+        + c[1] t^2 + c[2] t + c[3]), as scipy.interpolate.PPoly has
+        them.
         """
 
 
@@ -99,8 +100,8 @@ INTERPOLATORS: dict[str, type[Interpolator]] = {
     cls.type(): cls
     for cls in (InterpolatorLinear, InterpolatorAkima, InterpolatorPCHIP)}
 
-# The names of the interpolations, and the option that chooses one, as the
-# configurations take it
+# The names of the interpolations, and the option that chooses one, as
+# the configurations take it
 INTERPOLATIONS = ('linear', 'akima', 'pchip')
 Interp: TypeAlias = Annotated[Literal[INTERPOLATIONS], Choices(
     linear='Linear', akima='Akima spline', pchip='Monotone cubic (PCHIP)')]

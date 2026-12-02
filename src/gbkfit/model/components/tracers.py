@@ -1,12 +1,12 @@
 """
 What the data of an observation trace of the light of the components of
-the galaxies it sees (Tracer): the light of emission lines (LinesTracer),
-the continuum in a band (ContinuumTracer), or the distribution of the
-velocities of the stars along the line of sight, weighted by their light
-in a band (LosvdTracer, the data of stellar kinematics). An observation
-sees the light of the components that its tracer traces, on its spectral
-axis or in its image (View), and asks only facts of their light (see
-Light).
+the galaxies it sees (Tracer): the light of emission lines
+(LinesTracer), the continuum in a band (ContinuumTracer), or the
+distribution of the velocities of the stars along the line of sight,
+weighted by their light in a band (LosvdTracer, the data of stellar
+kinematics). An observation sees the light of the components that its
+tracer traces, on its spectral axis or in its image (View), and asks
+only facts of their light (see Light).
 """
 
 import abc
@@ -44,8 +44,8 @@ class LightSetup:
     """
     What the plan of a component evaluates of its light, seen in a view
     (see View.setup): the number of lines its plan adds to spectral axes
-    (0 in an image, or without light), the row of the line of each of its
-    traits of line opacity among them (-1 for a line it does not
+    (0 in an image, or without light), the row of the line of each of
+    its traits of line opacity among them (-1 for a line it does not
     evaluate; None without lines), the fluxes of its rows of light (of
     its lines on a spectral axis; in an image, their sum is its light),
     the place of each line on the spectral axis, and the scales of its
@@ -72,8 +72,8 @@ class Tracer(TypedSerializable, abc.ABC):
     (see the module): which components it sees (sees), and how their
     light is drawn (setup) and dimmed by dust (wavelengths), on a
     spectral axis or in an image (spectral; see View). Each kind of
-    observation takes some tracers, and has one by default (see
-    ObservationSky).
+    observation takes some tracers, and has one by default
+    (see ObservationSky).
     """
 
     def dump(self) -> dict[str, Any]:
@@ -119,8 +119,8 @@ class Tracer(TypedSerializable, abc.ABC):
         ------
         ValueError
             If it would see the light only in part (e.g. without the
-            velocities that it traces): the component must be left out of
-            what the observation sees.
+            velocities that it traces): the component must be left out
+            of what the observation sees.
         """
 
     @abc.abstractmethod
@@ -128,18 +128,18 @@ class Tracer(TypedSerializable, abc.ABC):
             self,
             light: Light,
             spectral: bool,
-            axis: 'Grid',
+            axis: Grid,
             data_unit: DataUnit | None,
             redshift: float,
             opacity_lines: Sequence[int] = ()
     ) -> LightSetup:
         """
-        Return what a plan of a component evaluates of its light, which it
-        sees (see LightSetup), on a spectral axis (spectral, of the grid
-        axis) or in an image, in the unit of the data (if any; see
-        Component.plan), at the redshift of its galaxy. opacity_lines has
-        the line of each trait of line opacity of the component: its index
-        among its lines.
+        Return what a plan of a component evaluates of its light, which
+        it sees (see LightSetup), on a spectral axis (spectral, of the
+        grid axis) or in an image, in the unit of the data (if any;
+        see Component.plan), at the redshift of its galaxy.
+        opacity_lines has the line of each trait of line opacity of the
+        component: its index among its lines.
         """
 
     @abc.abstractmethod
@@ -157,10 +157,11 @@ class Tracer(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def rows(self, light: Light, spectral: bool) -> tuple[str | None, ...]:
         """
-        Return what it draws on a spectral axis of the light of a component
-        that it sees, one entry for each row: the name of each line (None
-        for the one line without a name, and for a row without a rest:
-        e.g. the velocities of stars); none in an image (spectral false).
+        Return what it draws on a spectral axis of the light of a
+        component that it sees, one entry for each row: the name of each
+        line (None for the one line without a name, and for a row
+        without a rest: e.g. the velocities of stars); none in an image
+        (spectral false).
         """
 
 
@@ -169,16 +170,17 @@ class LinesTracer(Tracer):
     The light of emission lines (e.g. of the gas): of the lines of the
     given names, or all of them. On a spectral axis, each line is at its
     place and its velocities; in an image, the light of the lines,
-    integrated over their velocities (e.g. a narrow-band image of Halpha,
-    without its continuum). It sees the components of lines that have
-    one of the lines (a component of one line without a name, only
+    integrated over their velocities (e.g. a narrow-band image of
+    Halpha, without its continuum). It sees the components of lines that
+    have one of the lines (a component of one line without a name, only
     without names).
 
     An image of the lines sees their light dimmed by dust at one
     wavelength: that of its one line (dust of an extinction law cannot
-    dim several lines of an image, each at its wavelength); it cannot see
-    lines with line opacity (their light depends on their profile), nor
-    yet the light of lines with a unit in data with a unit (see setup).
+    dim several lines of an image, each at its wavelength); it cannot
+    see lines with line opacity (their light depends on their profile),
+    nor yet the light of lines with a unit in data with a unit
+    (see setup).
 
     Parameters
     ----------
@@ -242,7 +244,7 @@ class LinesTracer(Tracer):
             self,
             light: Light,
             spectral: bool,
-            axis: 'Grid',
+            axis: Grid,
             data_unit: DataUnit | None,
             redshift: float,
             opacity_lines: Sequence[int] = ()
@@ -267,13 +269,14 @@ class LinesTracer(Tracer):
                     "unit (its density is then in the unit of the image), "
                     "or see the lines in a spectral cube")
             return LightSetup(fluxes=Fluxes(len(selected), ratios))
-        # (and the row of the line of each trait of line opacity among the
-        # lines it evaluates)
+        # (and the row of the line of each trait of line opacity among
+        # the lines it evaluates)
         opacity_rows = [
             selected.index(line) if line in selected else -1
             for line in opacity_lines]
         factors = lines.factors(axis, redshift)[list(selected)]
-        # (with a unit, the frequency at which the galaxy emits each line)
+        # (with a unit, the frequency at which the galaxy emits each
+        # line)
         frequencies = None if unit is None \
             else lines.frequencies(axis, redshift)[list(selected)]
         # (with a unit, the coefficients of line opacity are 1/S in 1/K)
@@ -316,12 +319,12 @@ class LinesTracer(Tracer):
 
 class _BandTracer(Tracer, abc.ABC):
     """
-    A tracer of the continuum of the components in a band (see
-    ContinuumTracer and LosvdTracer): of those that emit in the band (a
-    continuum without bands emits in every band). Its band, if known,
-    gives the flux ratio of the light of a component of bands, and the
-    wavelength at which dust of an extinction law dims it; it is needed
-    to see a component of bands.
+    A tracer of the continuum of the components in a band
+    (see ContinuumTracer and LosvdTracer): of those that emit in the
+    band (a continuum without bands emits in every band). Its band, if
+    known, gives the flux ratio of the light of a component of bands,
+    and the wavelength at which dust of an extinction law dims it; it is
+    needed to see a component of bands.
     """
 
     config_titles = dict(band='Band')
@@ -387,16 +390,16 @@ class _BandTracer(Tracer, abc.ABC):
 
 class ContinuumTracer(_BandTracer):
     """
-    The continuum in a band (e.g. the light of the stars in an image): of
-    the components of a continuum that emit in the band (see _BandTracer),
-    flat across it.
+    The continuum in a band (e.g. the light of the stars in an image):
+    of the components of a continuum that emit in the band
+    (see _BandTracer), flat across it.
 
     Parameters
     ----------
     band : str or Band, optional
-        The band, or the name of a band of the catalogue in use (see
-        lines_from); not known if None, which can see only components of
-        a continuum without bands.
+        The band, or the name of a band of the catalogue in use
+        (see lines_from); not known if None, which can see only
+        components of a continuum without bands.
     """
 
     @staticmethod
@@ -418,7 +421,7 @@ class ContinuumTracer(_BandTracer):
             self,
             light: Light,
             spectral: bool,
-            axis: 'Grid',
+            axis: Grid,
             data_unit: DataUnit | None,
             redshift: float,
             opacity_lines: Sequence[int] = ()
@@ -432,21 +435,21 @@ class ContinuumTracer(_BandTracer):
 class LosvdTracer(_BandTracer):
     """
     The distribution of the velocities of the stars along the line of
-    sight (LOSVD; e.g. the kinematics of pPXF), weighted by their light in
-    a band: on a spectral axis of velocities, one row of light without a
-    rest for each component of a continuum that emits in the band (see
-    _BandTracer), at its velocities, of its flux in the band. Every
-    component that emits in the band must move: the velocities of the
-    stars are those of all their light, so a component without
+    sight (LOSVD; e.g. the kinematics of pPXF), weighted by their light
+    in a band: on a spectral axis of velocities, one row of light
+    without a rest for each component of a continuum that emits in the
+    band (see _BandTracer), at its velocities, of its flux in the band.
+    Every component that emits in the band must move: the velocities of
+    the stars are those of all their light, so a component without
     kinematics must be left out of what the observation sees (the
     section seen of its setup).
 
     Parameters
     ----------
     band : str or Band, optional
-        The band of the light that weights the velocities, or the name of
-        a band of the catalogue in use (see lines_from); not known if None
-        (as ContinuumTracer).
+        The band of the light that weights the velocities, or the name
+        of a band of the catalogue in use (see lines_from); not known if
+        None (as ContinuumTracer).
     """
 
     @staticmethod
@@ -476,7 +479,7 @@ class LosvdTracer(_BandTracer):
             self,
             light: Light,
             spectral: bool,
-            axis: 'Grid',
+            axis: Grid,
             data_unit: DataUnit | None,
             redshift: float,
             opacity_lines: Sequence[int] = ()
@@ -512,9 +515,9 @@ class View:
         Raises
         ------
         ValueError
-            If it would see the light only in part (see Tracer.sees), e.g.
-            lines on a spectral axis without the velocities of their
-            component.
+            If it would see the light only in part (see Tracer.sees),
+            e.g. lines on a spectral axis without the velocities of
+            their component.
         """
         sees = self.tracer.sees(light, moves)
         if sees and self.spectral and light.needs_velocities() and not moves:
@@ -527,7 +530,7 @@ class View:
     def setup(
             self,
             light: Light,
-            axis: 'Grid',
+            axis: Grid,
             data_unit: DataUnit | None,
             redshift: float,
             opacity_lines: Sequence[int] = ()

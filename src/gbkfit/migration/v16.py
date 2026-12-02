@@ -43,8 +43,8 @@ class PalatiniAlpha(Rule):
         return 16
 
     def rewrite(self, config: MutableMapping[str, Any]) -> list[Change]:
-        # (once each: a project sees a galaxy piece and the copies of it in
-        # its setups, see migrate_project)
+        # (once each: a project sees a galaxy piece and the copies of it
+        # in its setups, see migrate_project)
         names = list(dict.fromkeys(
             (f"{galaxy['name']}_" if 'name' in galaxy else '')
             + 'gravity_alpha'

@@ -1,9 +1,9 @@
 """
 Writing data as FITS files with world coordinates: data on the grid of
-the model (see write_data), and spectra of regions, of the model (see
-write_spectra) or of data read from files (see spectra_header). The
-headers are made here, and the FITS format writes them (see
-formats.fits.write_image).
+the model (see write_data), and spectra of regions, of the model
+(see write_spectra) or of data read from files (see spectra_header). The
+headers are made here, and the FITS format writes them
+(see formats.fits.write_image).
 """
 
 from collections.abc import Mapping
@@ -17,7 +17,7 @@ import gbkfit.units
 from gbkfit.grid import Coords
 from .formats import write_image
 from .headers import _with_shape, parse_wcs
-from .spectral import _velocity_axis_keywords
+from .spectral import _velocity_axis_keywords, specsys
 
 
 __all__ = [
@@ -46,13 +46,13 @@ def write_data(
     """
     Write data with the world coordinates of the model to a FITS file.
 
-    The axes of the data are the x and y axes of the sky (RA and Dec, TAN
-    projection, rotated with a PC matrix), alone (spectral_axis = None)
-    or followed by the spectral axis (spectral_axis = 2, a velocity) or
-    by a position along the line of sight (spectral_axis = None, in
-    arcsec); or a position along a slit (in arcsec from its reference
-    pixel) followed by the spectral axis (spectral_axis = 1); or the
-    spectral axis alone (spectral_axis = 0).
+    The axes of the data are the x and y axes of the sky (RA and Dec,
+    TAN projection, rotated with a PC matrix), alone (spectral_axis =
+    None) or followed by the spectral axis (spectral_axis = 2, a
+    velocity) or by a position along the line of sight (spectral_axis =
+    None, in arcsec); or a position along a slit (in arcsec from its
+    reference pixel) followed by the spectral axis (spectral_axis = 1);
+    or the spectral axis alone (spectral_axis = 0).
 
     Parameters
     ----------
@@ -90,8 +90,8 @@ def write_spectra(
     """
     Write spectra of regions to a FITS file.
 
-    The regions are along x (their index, from 0), and the velocity along
-    y (see SpectraData).
+    The regions are along x (their index, from 0), and the velocity
+    along y (see SpectraData).
 
     Parameters
     ----------
@@ -147,8 +147,8 @@ def _header_from_coords(
 ) -> astropy.io.fits.Header:
     """
     Return the header of the world coordinates of the model (see Coords)
-    of data of ndim axes, of which the spectral axis is spectral_axis (see
-    write_data), with the frame of their velocities (SPECSYS).
+    of data of ndim axes, of which the spectral axis is spectral_axis
+    (see write_data), with the frame of their velocities (SPECSYS).
 
     Raises
     ------
@@ -196,11 +196,11 @@ def _with_frame(
         header: astropy.io.fits.Header, coords: Coords
 ) -> astropy.io.fits.Header:
     """
-    Return a header with the frame of the velocities of world coordinates
-    (SPECSYS), if they have one.
+    Return a header with the frame of the velocities of world
+    coordinates (SPECSYS), if they have one.
     """
     if coords.frame is not None:
-        header['SPECSYS'] = coords.frame
+        header['SPECSYS'] = specsys(coords.frame)
     return header
 
 
@@ -232,7 +232,9 @@ def _offset_keywords(
         rpix: float,
         rval: float
 ) -> dict[str, float | str]:
-    """Return the header keywords of an offset in arcsec, FITS axis n."""
+    """
+    Return the header keywords of an offset in arcsec, FITS axis n.
+    """
     return {
         f'CTYPE{n}': 'OFFSET', f'CUNIT{n}': 'arcsec', f'CDELT{n}': step,
         f'CRPIX{n}': rpix + 1, f'CRVAL{n}': rval}

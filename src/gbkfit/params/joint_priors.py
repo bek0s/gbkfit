@@ -48,17 +48,18 @@ class JointPrior(TypedSerializable, abc.ABC):
     """
     A prior on several parameters at once: on values computed from all
     the parameter values (after ties, modes and fixed values) and the
-    constants (e.g. the radial nodes of disks) by expressions, as those of
-    the properties (see ParamSpace.expression). For example, a prior on a
-    rotation speed derived from several parameters, or the smoothness of
-    a parameter from ring to ring.
+    constants (e.g. the radial nodes of disks) by expressions, as those
+    of the properties (see ParamSpace.expression). For example, a prior
+    on a rotation speed derived from several parameters, or the
+    smoothness of a parameter from ring to ring.
 
     It is given by residuals r, of a number that does not depend on the
-    values: its chi-square, -2 ln p up to a constant, is the sum of their
-    squares. The fitters use them as they use the residuals of the prior
-    of each element (see Prior and FitProblem): least squares append
-    them to the residuals, the other optimizers add the chi-square to
-    theirs, and the samplers add -chi2 / 2 to the log-prior.
+    values: its chi-square, -2 ln p up to a constant, is the sum of
+    their squares. The fitters use them as they use the residuals of the
+    prior of each element (see Prior and FitProblem): least squares
+    append them to the residuals, the other optimizers add the
+    chi-square to theirs, and the samplers add -chi2 / 2 to the
+    log-prior.
     """
 
     @abc.abstractmethod
@@ -69,9 +70,9 @@ class JointPrior(TypedSerializable, abc.ABC):
     ) -> Residuals:
         """
         Return the function of the residuals of the prior, of the values
-        of the parameters of a space (whose expressions it compiles), with
-        the functions of the models that the derived values they read
-        call (see ParamSpace.derived_values).
+        of the parameters of a space (whose expressions it compiles),
+        with the functions of the models that the derived values they
+        read call (see ParamSpace.derived_values).
 
         Raises
         ------
@@ -139,16 +140,16 @@ class JointPriorSmooth(JointPrior):
     """
     A prior on the smoothness of a vector, e.g. a parameter of each ring
     of a disk. It is on its first differences (order 1, a random walk:
-    penalises jumps) or its second differences (order 2: penalises bends,
-    not steady trends), with standard deviation std from element to
-    element.
+    penalises jumps) or its second differences (order 2: penalises
+    bends, not steady trends), with standard deviation std from element
+    to element.
 
     With the positions of the elements (e.g. the radial nodes), the
-    differences are those of the derivatives over the positions, in units
-    of their mean spacing: the residuals are the terms of the integral of
-    the squared first or second derivative. For evenly spaced elements,
-    order 1 gives (x[k+1] - x[k]) / std, and order 2 gives
-    (x[k+1] - 2 x[k] + x[k-1]) / std.
+    differences are those of the derivatives over the positions, in
+    units of their mean spacing: the residuals are the terms of the
+    integral of the squared first or second derivative. For evenly
+    spaced elements, order 1 gives (x[k+1] - x[k]) / std, and order 2
+    gives (x[k+1] - 2 x[k] + x[k-1]) / std.
 
     Parameters
     ----------
@@ -215,16 +216,16 @@ class JointPriorSmooth(JointPrior):
 
     def _spacing(self, positions: np.ndarray, n: int) -> np.ndarray:
         """
-        Return the spacing of the positions of n elements, in units of its
-        mean.
+        Return the spacing of the positions of n elements, in units of
+        its mean.
 
         Raises
         ------
         ValueError
             If the positions are not one per element.
         ParamEvaluationError
-            If they are not increasing (a point that cannot be evaluated,
-            of positions that are parameters).
+            If they are not increasing (a point that cannot be
+            evaluated, of positions that are parameters).
         """
         if positions.shape != (n,):
             raise ValueError(
@@ -239,8 +240,8 @@ class JointPriorSmooth(JointPrior):
     def _differences(self, x: np.ndarray, h: np.ndarray) -> np.ndarray:
         """
         Return the differences of the derivative of the given order, of
-        values at the spacing h, weighted as the terms of the integral of
-        its square.
+        values at the spacing h, weighted as the terms of the integral
+        of its square.
 
         Raises
         ------
@@ -266,14 +267,14 @@ class JointPriorSmooth2D(JointPrior):
     The map is a vector of nx ny values, row by row (an image c of shape
     (ny, nx), x along its columns), and the prior is on its differences
     from cell to cell, with standard deviation std. Order 1 (first
-    differences: penalises jumps) gives (c[j, i+1] - c[j, i]) / std along
-    x and (c[j+1, i] - c[j, i]) / std along y. Order 2 (second
-    differences: penalises bends, not steady gradients) gives
-    (c[j, i+1] - 2 c[j, i] + c[j, i-1]) / std along x, the same along y,
-    and sqrt(2) (c[j+1, i+1] - c[j+1, i] - c[j, i+1] + c[j, i]) / std
-    across: the terms of the thin-plate energy f_xx^2 + 2 f_xy^2 + f_yy^2,
-    which is the same in every direction (without the term across, a
-    saddle c = x y would cost nothing).
+    differences: penalises jumps) gives (c[j, i+1] - c[j, i]) / std
+    along x and (c[j+1, i] - c[j, i]) / std along y. Order 2 (second
+    differences: penalises bends, not steady gradients) gives (c[j,
+    i+1] - 2 c[j, i] + c[j, i-1]) / std along x, the same along y, and
+    sqrt(2) (c[j+1, i+1] - c[j+1, i] - c[j, i+1] + c[j, i]) / std
+    across: the terms of the thin-plate energy f_xx^2 + 2 f_xy^2 +
+    f_yy^2, which is the same in every direction (without the term
+    across, a saddle c = x y would cost nothing).
 
     Parameters
     ----------
@@ -347,11 +348,11 @@ class JointPriorSmooth2D(JointPrior):
 class JointPriorBound(JointPrior):
     """
     A soft bound on an expression: no penalty inside the bounds, and one
-    that grows beyond them. Outside, the residual is (lower - g) / std or
-    (g - upper) / std, for each element of its value (e.g. a mass that
-    grows with radius: the differences of r v^2 above 0). The residuals
-    are 0 inside, so their derivatives jump at the bounds; a hard bound
-    (std near 0) would stall least squares.
+    that grows beyond them. Outside, the residual is (lower - g) / std
+    or (g - upper) / std, for each element of its value (e.g. a mass
+    that grows with radius: the differences of r v^2 above 0). The
+    residuals are 0 inside, so their derivatives jump at the bounds; a
+    hard bound (std near 0) would stall least squares.
 
     Parameters
     ----------
@@ -424,11 +425,10 @@ class JointPriorBound(JointPrior):
 class JointPriorMVN(JointPrior):
     """
     A multivariate Gaussian prior on several expressions together, with
-    their covariance. It suits e.g. the inclination and position angle of
-    a previous fit, and their correlation. Its residuals are
-    L^-1 (g - mean), with L the Cholesky factor of the covariance
-    (L L^T = cov), so that the sum of their squares is
-    (g - mean)^T cov^-1 (g - mean).
+    their covariance. It suits e.g. the inclination and position angle
+    of a previous fit, and their correlation. Its residuals are L^-1 (g
+    - mean), with L the Cholesky factor of the covariance (L L^T = cov),
+    so that the sum of their squares is (g - mean)^T cov^-1 (g - mean).
 
     Parameters
     ----------
@@ -500,7 +500,9 @@ class JointPriorMVN(JointPrior):
 
     @staticmethod
     def _scalar(value: np.ndarray, expr: str) -> float:
-        """Return the value of an expression, which must be one number."""
+        """
+        Return the value of an expression, which must be one number.
+        """
         if value.size != 1:
             raise ValueError(
                 f"{expr}: each expression of an mvn prior must give one "
@@ -523,13 +525,13 @@ def joint_prior_residuals(
     """
     Return the residual functions of the priors on several parameters of
     a parameter space (its priors: see ParamSpace), in order, with the
-    functions of the models that the derived values they read call (see
-    ParamSpace.derived_values).
+    functions of the models that the derived values they read call
+    (see ParamSpace.derived_values).
 
     Raises
     ------
     ValueError
-        If an expression of a prior is invalid (which the parameter space
-        checks when it is made).
+        If an expression of a prior is invalid (which the parameter
+        space checks when it is made).
     """
     return [prior.residuals(params, functions) for prior in params.priors()]

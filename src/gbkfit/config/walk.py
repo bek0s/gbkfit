@@ -1,10 +1,10 @@
 """
-The leaves of a configuration that name files or other parts of it (see
-config_leaves), found as configurations are read (see from_config): by
-the annotations of the options of the constructors they call, FilePath
-and DataFile for files, and Serializable.config_references for the
-options that name other parts of the configuration (e.g. the component
-that a mass disk follows).
+The leaves of a configuration that name files or other parts of it
+(see config_leaves), found as configurations are read (see from_config):
+by the annotations of the options of the constructors they call,
+FilePath and DataFile for files, and Serializable.config_references for
+the options that name other parts of the configuration (e.g. the
+component that a mass disk follows).
 """
 
 import copy
@@ -44,8 +44,8 @@ class ConfigLeaf(NamedTuple):
         dict, that of its file).
     kind : str
         'file' for a file, or else the option of the configuration that
-        holds it whose items it names (see
-        Serializable.config_references; e.g. 'components').
+        holds it whose items it names
+        (see Serializable.config_references; e.g. 'components').
     value : str
         The filename, as the configuration gives it, or the name.
     """
@@ -59,9 +59,9 @@ def config_leaves(value: Any, type_: Any) -> Iterator[ConfigLeaf]:
     Yield the leaves of the configuration of an option of a type
     annotation (e.g. a galaxy, of Galaxy) that name files or other parts
     of the configuration (see ConfigLeaf), in the order of the
-    configuration, as from_config reads it: the options of objects by the
-    annotations of the constructors they call (of a family, chosen by
-    their type), the items of sequences and the values of Mappings by
+    configuration, as from_config reads it: the options of objects by
+    the annotations of the constructors they call (of a family, chosen
+    by their type), the items of sequences and the values of Mappings by
     theirs. What it cannot read (e.g. an unknown type) has none.
 
     Parameters
@@ -163,8 +163,9 @@ def _object_leaves(
         path: tuple[str | int, ...]
 ) -> Iterator[ConfigLeaf]:
     """
-    Yield the leaves of the configuration of an object of a class, of the
-    constructor it calls (none if it calls none; see constructor_of).
+    Yield the leaves of the configuration of an object of a class, of
+    the constructor it calls (none if it calls none;
+    see constructor_of).
     """
     try:
         func, _ = constructor_of(cls, value)

@@ -1,8 +1,8 @@
 """
 The FITS header of a linear grid that stands for world coordinates of
 any kind (of the APE 14 interface of astropy, e.g. the gwcs of an ASDF
-file), when they are those of a grid the model represents (see
-linear_header).
+file), when they are those of a grid the model represents
+(see linear_header).
 """
 
 import astropy.coordinates
@@ -36,10 +36,10 @@ def linear_header(
     """
     Return the FITS header of world coordinates of any kind (of the APE
     14 interface of astropy, e.g. the gwcs of an ASDF file) of an array,
-    if they are those of a grid that the model represents: celestial axes
-    of a grid on the plane tangent to the sky, and a spectral axis linear
-    in wavelength, frequency or velocity, or in the logarithm of the
-    wavelength (WAVE-LOG).
+    if they are those of a grid that the model represents: celestial
+    axes of a grid on the plane tangent to the sky, and a spectral axis
+    linear in wavelength, frequency or velocity, or in the logarithm of
+    the wavelength (WAVE-LOG).
 
     The header is that of the grid at the centre of the array, and must
     give the pixels of the world coordinates within _LINEAR_TOLERANCE at
@@ -64,9 +64,9 @@ def linear_header(
     ValueError
         If the world coordinates are not of the axes of the array, have
         axes that are not celestial or spectral, or couple the spectral
-        axis to others, or are not those of such a grid (e.g. distortions,
-        or a spectral axis linear in none of those): the array must then
-        be resampled first.
+        axis to others, or are not those of such a grid
+        (e.g. distortions, or a spectral axis linear in none of those):
+        the array must then be resampled first.
     """
     low = getattr(wcs, 'low_level_wcs', wcs)
     n = len(shape)
@@ -122,8 +122,9 @@ def linear_header(
         crval[a], crval[b] = world[lon], world[lat]
         linear.wcs.radesys, linear.wcs.equinox = (
             frame.wcs.radesys, frame.wcs.equinox)
-        # The step along each of their pixel axes, on the plane tangent to
-        # the sky at the centre (a WCS whose pixels are degrees of it)
+        # The step along each of their pixel axes, on the plane tangent
+        # to the sky at the centre (a WCS whose pixels are degrees of
+        # it)
         tangent = frame.deepcopy()
         tangent.wcs.crval = crval[a], crval[b]
         tangent.wcs.crpix = 1, 1
@@ -188,9 +189,9 @@ def _linear_spectral_axis(
     Return the type, unit, value at the centre and step (CTYPE, CUNIT,
     CRVAL and CDELT) of the spectral axis of APE 14 coordinates (world
     axis axis, along the pixel axis pixel), of the kind it is the most
-    linear in (see linear_header; e.g. a short axis of log wavelengths is
-    nearly linear in wavelength too); its step at the centre for an axis
-    of one pixel.
+    linear in (see linear_header; e.g. a short axis of log wavelengths
+    is nearly linear in wavelength too); its step at the centre for an
+    axis of one pixel.
     """
     unit = u.Unit(low.world_axis_units[axis])
     if size > 1:

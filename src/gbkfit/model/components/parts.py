@@ -1,8 +1,8 @@
 """
 The traits of the components made of nodes (rings or shells along a
-radius, e.g. disks), which they take as options of their own (see
-traits): the checks of their density traits (density_traits) and their
-kinematic traits (KinematicTraits, see kinematic_traits).
+radius, e.g. disks), which they take as options of their own
+(see traits): the checks of their density traits (density_traits) and
+their kinematic traits (KinematicTraits, see kinematic_traits).
 """
 
 from collections.abc import Sequence
@@ -47,10 +47,11 @@ def _height_traits(
         polar_option: str
 ) -> tuple[traits.HTrait | None, ...] | None:
     """
-    Return the height traits of an option as a tuple (None if not given),
-    in which an item can be None (a default trait): one that every polar
-    trait shares (one trait, or a list of one), or one for each polar
-    trait, in their order. Raise ValueError for another number.
+    Return the height traits of an option as a tuple (None if not
+    given), in which an item can be None (a default trait): one that
+    every polar trait shares (one trait, or a list of one), or one for
+    each polar trait, in their order. Raise ValueError for another
+    number.
     """
     if value is None:
         return None
@@ -66,8 +67,8 @@ def _height_traits(
 def _check_rotation_at_heights(vptrait: traits.VPTrait) -> None:
     """
     Raise ValueError unless the velocity polar trait can pair with the
-    velocity height trait 'mass': the trait 'mass' (see
-    traits.VHTraitMass).
+    velocity height trait 'mass': the trait 'mass'
+    (see traits.VHTraitMass).
     """
     if not isinstance(vptrait, traits.VPTraitMass):
         raise ValueError(
@@ -113,21 +114,22 @@ def density_traits(
         tuple[traits.RPTrait, ...], tuple[traits.RHTrait, ...],
         traits.RHTraitEquilibrium | None]:
     """
-    Return the density traits of a component as tuples: its polar traits,
-    the density per unit area of its surface (the plane of a disk, seen
-    face-on), and of a thick one, its height traits, the probability
-    density of the distance from the surface of each (none for a thin
-    one); and its vertical equilibrium, if any (see
-    traits.RHTraitEquilibrium): the one height trait that they all share,
-    drawn by a thick component, and on a thin one not drawn.
+    Return the density traits of a component as tuples: its polar
+    traits, the density per unit area of its surface (the plane of a
+    disk, seen face-on), and of a thick one, its height traits, the
+    probability density of the distance from the surface of each (none
+    for a thin one); and its vertical equilibrium, if any
+    (see traits.RHTraitEquilibrium): the one height trait that they all
+    share, drawn by a thick component, and on a thin one not drawn.
 
     Raises
     ------
     ValueError
         If there are no polar traits or too many, a thick component has
-        neither one height trait that they share nor one for each, a thin
-        one has height traits but its equilibrium, or the equilibrium is
-        not the one height trait, of a zmax if drawn and of none if not.
+        neither one height trait that they share nor one for each, a
+        thin one has height traits but its equilibrium, or the
+        equilibrium is not the one height trait, of a zmax if drawn and
+        of none if not.
     """
     rptraits = _polar_traits('rptraits', rptraits)
     if rhtraits is None:
@@ -176,7 +178,7 @@ def kinematic_traits(
         dhtraits:
         traits.DHTrait | Sequence[traits.DHTrait | None] | None = None,
         equilibrium: traits.DispersionEquilibrium | None = None
-) -> 'KinematicTraits | None':
+) -> KinematicTraits | None:
     """
     Return the kinematic traits of a component (see KinematicTraits), or
     None if it has none: a component without velocity traits and a
@@ -187,8 +189,8 @@ def kinematic_traits(
     ------
     ValueError
         If only one of the velocity and the dispersion is given, height
-        traits are given without them, or the traits are not valid (see
-        KinematicTraits).
+        traits are given without them, or the traits are not valid
+        (see KinematicTraits).
     """
     dispersion = dptraits is not None or equilibrium is not None
     if vptraits is None and not dispersion:
@@ -210,9 +212,9 @@ class KinematicTraits:
     How a component moves as its traits give: the velocity and the
     velocity dispersion of each of its points (see traits). The velocity
     traits add up, so motions combine; the rotation of a disk in the
-    gravity of the galaxy is the velocity trait 'mass' (see
-    traits.VPTraitMass). Disks, cones and spheroids of traits take them
-    as options of their own (see kinematic_traits).
+    gravity of the galaxy is the velocity trait 'mass'
+    (see traits.VPTraitMass). Disks, cones and spheroids of traits take
+    them as options of their own (see kinematic_traits).
 
     Parameters
     ----------
@@ -225,9 +227,9 @@ class KinematicTraits:
         one. They add up; none with an equilibrium alone.
     vhtraits : VHTrait or Sequence of VHTrait, optional
         The velocity height traits of a thick component: one that every
-        velocity polar trait shares (parameters 'vht_*'), or one for each
-        (None items or none at all: the velocity does not change with the
-        distance from the surface).
+        velocity polar trait shares (parameters 'vht_*'), or one for
+        each (None items or none at all: the velocity does not change
+        with the distance from the surface).
     dhtraits : DHTrait or Sequence of DHTrait, optional
         The dispersion height traits of a thick component, one shared or
         one for each dispersion polar trait (as vhtraits).

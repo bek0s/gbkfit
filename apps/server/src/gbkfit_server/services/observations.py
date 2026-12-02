@@ -1,12 +1,12 @@
 """
-The observations of the projects, as their screens show them: the problems
-of an observation of the options of a piece alone, without data, as the
-library finds them (see gbkfit.setup.describe_observation; those of the
-data it is paired with are of the setups that pair them), and those of a
-part that observations share by name (a PSF, an LSF or a noise); the
-sampling of an observation (its field on the sky and its channels, see
-Sampling); and what a dataset gives an observation of a kind (its
-sampling and its beam, see DatasetGives), to copy it.
+The observations of the projects, as their screens show them: the
+problems of an observation of the options of a piece alone, without
+data, as the library finds them (see gbkfit.setup.describe_observation;
+those of the data it is paired with are of the setups that pair them),
+and those of a part that observations share by name (a PSF, an LSF or a
+noise); the sampling of an observation (its field on the sky and its
+channels, see Sampling); and what a dataset gives an observation of a
+kind (its sampling and its beam, see DatasetGives), to copy it.
 """
 
 import dataclasses
@@ -110,10 +110,10 @@ class Observations:
             self, project: str, observation: Mapping[str, Any]
     ) -> list[dict[str, Any]]:
         """
-        Return the problems of an observation of the options of a piece of
-        a project alone, without data (with the pieces it names, of the
-        project), each at the path of its option, as the library finds
-        them (see describe_observation).
+        Return the problems of an observation of the options of a piece
+        of a project alone, without data (with the pieces it names, of
+        the project), each at the path of its option, as the library
+        finds them (see describe_observation).
         """
         root = self._workspace.path(project)
         problems, _ = self._described(root, observation)
@@ -123,10 +123,10 @@ class Observations:
             self, project: str, observation: Mapping[str, Any]
     ) -> Sampling:
         """
-        Return the sampling of an observation of the options of a piece of
-        a project alone (with the pieces it names, of the project): its
-        field on the sky and its channels, as far as the library can make
-        it (none of either, for an observation it cannot make).
+        Return the sampling of an observation of the options of a piece
+        of a project alone (with the pieces it names, of the project):
+        its field on the sky and its channels, as far as the library can
+        make it (none of either, for an observation it cannot make).
         """
         _, made = self._described(self._workspace.path(project), observation)
         if made is None:
@@ -173,10 +173,10 @@ class Observations:
             root: str, observation: Mapping[str, Any]
     ) -> tuple[list[ConfigProblem], Any]:
         """
-        Return the problems of an observation of the options of a piece of
-        the project of a folder alone, without data (with the pieces it
-        names, of the project), and the observation, if the library could
-        make it (see describe_observation).
+        Return the problems of an observation of the options of a piece
+        of the project of a folder alone, without data (with the pieces
+        it names, of the project), and the observation, if the library
+        could make it (see describe_observation).
         """
         resolved = None
         # (the pieces it names, in place: as the observation of a setup)
@@ -198,8 +198,8 @@ class Observations:
     ) -> list[dict[str, Any]]:
         """
         Return the problems of a part that observations share (a PSF, an
-        LSF or a noise) of the options of a piece of a project (its files
-        relative to the project), each at the path of its option.
+        LSF or a noise) of the options of a piece of a project (its
+        files relative to the project), each at the path of its option.
         """
         root = self._workspace.path(project)
         with strict_mode(False), collect_problems() as problems, \
@@ -210,9 +210,9 @@ class Observations:
 
 def field_of(observation: Any) -> Field | None:
     """
-    Return the field of an observation on the sky (see Field): of its grid
-    of pixels on the sky, if it has one whose first two axes are x and y;
-    else None.
+    Return the field of an observation on the sky (see Field): of its
+    grid of pixels on the sky, if it has one whose first two axes are x
+    and y; else None.
     """
     if not isinstance(observation, ObservationSky):
         return None
@@ -250,8 +250,8 @@ def channels_of(observation: Any) -> Channels | None:
 
 def _problem(problem: ConfigProblem) -> dict[str, Any]:
     """
-    Return a problem as the API gives it, at the path of its option in the
-    observation (not in the setup it is resolved in, see describe).
+    Return a problem as the API gives it, at the path of its option in
+    the observation (not in the setup it is resolved in, see describe).
     """
     path = list(problem.path)
     if path[:2] == ['observations', 0]:

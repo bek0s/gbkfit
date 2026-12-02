@@ -16,8 +16,8 @@ __all__ = [
 
 
 # The options of a thick disk that a thin one does not take, by the
-# option of the disk they are in ('': the disk itself); the density height
-# traits, which make a disk thick, are not among them
+# option of the disk they are in ('': the disk itself); the density
+# height traits, which make a disk thick, are not among them
 _THICK_OPTIONS = {
     '': ('opacity', 'zptraits', 'clouds'),
     'kinematics': ('vhtraits', 'dhtraits', 'equilibrium')}
@@ -26,12 +26,13 @@ _THICK_OPTIONS = {
 class DiskThickness(Rule):
     """
     A disk is thin or thick by its type (2026-11-05): the component type
-    'disk' is 'thick_disk' if its density has height traits (htraits), and
-    'thin_disk' if not. A thin disk takes none of the options of a thick
-    one (its opacity, vertical distortions and clouds, and the height
-    traits and the equilibrium of its kinematics; they were errors on a
-    disk without height traits): those that are none (null, or an empty
-    list) are removed, and the others are left to change by hand.
+    'disk' is 'thick_disk' if its density has height traits (htraits),
+    and 'thin_disk' if not. A thin disk takes none of the options of a
+    thick one (its opacity, vertical distortions and clouds, and the
+    height traits and the equilibrium of its kinematics; they were
+    errors on a disk without height traits): those that are none (null,
+    or an empty list) are removed, and the others are left to change by
+    hand.
     """
 
     @staticmethod

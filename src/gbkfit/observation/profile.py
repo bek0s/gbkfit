@@ -33,18 +33,18 @@ __all__ = [
 ]
 
 
-# The families of the functions of rotation velocities (see
-# GalaxyFunctions.family), which an inclination scales
+# The families of the functions of rotation velocities
+# (see GalaxyFunctions.family), which an inclination scales
 _ROTATIONS = ('vcirc', 'vnewton', 'rotation')
 
 
 class ObservationProfile(Observation):
     """
-    An observation of profiles of a galaxy (e.g. its rotation curve): the
-    values of functions of the galaxy at radii, compared with a table of
-    them. The functions are those of GalaxyFunctions (e.g. vcirc, the
-    circular velocity of its mass), and the table is a DatasetProfile
-    (see Observation).
+    An observation of profiles of a galaxy (e.g. its rotation curve):
+    the values of functions of the galaxy at radii, compared with a
+    table of them. The functions are those of GalaxyFunctions
+    (e.g. vcirc, the circular velocity of its mass), and the table is a
+    DatasetProfile (see Observation).
 
     Its data items are named after the functions they measure, in their
     units: of its mass, vcirc, vnewton and vcirc_{component} (km/s),
@@ -57,30 +57,33 @@ class ObservationProfile(Observation):
     angles are lengths at its distance, and so are lengths measured at a
     distance (their angles are the lengths over it): e.g. the radii of a
     table in kpc, at the distance it was made at, follow a fitted
-    distance. Lengths without a distance are physical radii (e.g.
-    galactocentric, in the Milky Way). The functions of the mass take the
-    radii in kpc, by the distance of the galaxy where they are angles;
-    those of the disks in arcsec, which radii of physical lengths are not.
+    distance. Lengths without a distance are physical radii
+    (e.g. galactocentric, in the Milky Way). The functions of the mass
+    take the radii in kpc, by the distance of the galaxy where they are
+    angles; those of the disks in arcsec, which radii of physical
+    lengths are not.
 
     A rotation curve deprojected at an inclination i0 (e.g. of a fit of
     tilted rings) can take the inclination of the galaxy as a parameter
     (see inclination): the rotation velocities of its model (vcirc,
     vnewton, vcirc_*, rotation_*) are then times sin(incl) / sin(i0),
     compared with the data and their errors as they are, as the
-    chi-square of the data and their errors deprojected at incl (e.g. the
-    fits of SPARC of Li et al. 2018).
+    chi-square of the data and their errors deprojected at incl
+    (e.g. the fits of SPARC of Li et al. 2018).
 
     It sees one galaxy, whole (of several, the one that its group
-    chooses for it; see ObservationGroup: seen). Its model is evaluated in float64, from the state
-    of the galaxy that is evaluated once for all the observations of the
-    galaxy (see GalaxyState), with the profiles of the disks sampled on
-    its driver, and copied to its driver.
+    chooses for it; see ObservationGroup: seen). Its model is evaluated
+    in float64, from the state of the galaxy that is evaluated once for
+    all the observations of the galaxy (see GalaxyState), with the
+    profiles of the disks sampled on its driver, and copied to its
+    driver.
 
     Data it is made for (a DatasetProfile, see Observation.from_data)
-    give its functions, radii and assumed distance (given too, they serve
-    only without data, and are left out with a line in the log); without
-    data, its functions and radii are required. Its model is compared
-    with them in the units of its functions (see compared_data).
+    give its functions, radii and assumed distance (given too, they
+    serve only without data, and are left out with a line in the log);
+    without data, its functions and radii are required. Its model is
+    compared with them in the units of its functions
+    (see compared_data).
 
     Parameters
     ----------
@@ -103,9 +106,10 @@ class ObservationProfile(Observation):
     ------
     ValueError
         If its functions or its radii are not given, an item is not a
-        function of radii, the radii or the distance are invalid (see
-        check_profile_radii), a slope has a radius of 0, the inclination is not above 0 and at most 90, or it
-        has no name or no rotation velocities, or see Observation.
+        function of radii, the radii or the distance are invalid
+        (see check_profile_radii), a slope has a radius of 0, the
+        inclination is not above 0 and at most 90, or it has no name or
+        no rotation velocities, or see Observation.
     """
 
     dataset_class = DatasetProfile
@@ -117,7 +121,8 @@ class ObservationProfile(Observation):
         radii=dict(value=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], unit='kpc'))
 
     config_titles = dict(
-        functions='Functions', radii='Radii',
+        functions='Functions',
+        radii='Radii',
         assumed_distance='Assumed distance',
         inclination='Deprojection inclination')
 
@@ -137,17 +142,17 @@ class ObservationProfile(Observation):
         Dump the observation to its configuration.
 
         Its options that its data give, if it is made for data, are left
-        out (see options_from_data); it has no data (a setup makes it for
-        its dataset).
+        out (see options_from_data); it has no data (a setup makes it
+        for its dataset).
 
         Parameters
         ----------
         prefix : str, optional
-            The start of the names of the files of its options (see
-            Noise.dump).
+            The start of the names of the files of its options
+            (see Noise.dump).
         dump_path : bool, optional
-            Whether the configuration has the paths of the files, or only
-            their names.
+            Whether the configuration has the paths of the files, or
+            only their names.
         overwrite : bool, optional
             Whether to overwrite existing files.
 
@@ -170,7 +175,6 @@ class ObservationProfile(Observation):
 
     @classmethod
     def options_from_data(cls, dataset: Dataset) -> tuple[str, ...]:
-        # (its functions, at the radii of the data and their distance)
         return 'functions', 'radii', 'assumed_distance'
 
     @classmethod
@@ -257,8 +261,8 @@ class ObservationProfile(Observation):
 
     def assumed_distance(self) -> u.Quantity | None:
         """
-        Return the distance of radii in lengths that were measured at one,
-        if given.
+        Return the distance of radii in lengths that were measured at
+        one, if given.
         """
         return self._assumed_distance
 
@@ -287,13 +291,15 @@ class ObservationProfile(Observation):
         return inclination
 
     def _inclination_param(self) -> str | None:
-        """Return the name of the parameter of the inclination, if any."""
+        """
+        Return the name of the parameter of the inclination, if any.
+        """
         return None if self._inclination is None else f'{self._name}_incl'
 
     def make_dataset(self, items: Mapping[str, Data]) -> Dataset:
         """
-        Make the table of data items of its functions (e.g. mock data) at
-        its radii (see DatasetProfile).
+        Make the table of data items of its functions (e.g. mock data)
+        at its radii (see DatasetProfile).
         """
         return DatasetProfile(
             items, self._radii,
@@ -322,16 +328,16 @@ class ObservationProfile(Observation):
 
     def compared_data(self, dataset: Dataset) -> Dataset:
         """
-        Return a dataset as its model is compared with it (see
-        Observation.compared_data): in the units of its functions,
+        Return a dataset as its model is compared with it
+        (see Observation.compared_data): in the units of its functions,
         converted from other units of their kinds (e.g. m/s).
         """
         return self._in_units_of_functions(super().compared_data(dataset))
 
     def _in_units_of_functions(self, dataset: Dataset) -> DatasetProfile:
         """
-        Return a dataset of it in the units of its functions (see
-        _checked_data).
+        Return a dataset of it in the units of its functions
+        (see _checked_data).
         """
         return _checked_data(
             dataset, self.keys(), self._radii, self._assumed_distance)
@@ -347,9 +353,10 @@ class ObservationProfile(Observation):
 
     def same_plan(self, other: Observation, seen: SeenGalaxies) -> bool:
         """
-        Check whether its plan is also that of another observation (see
-        Observation.same_plan): its plan takes the functions, the radii
-        and their assumed distance of its data, and the inclination.
+        Check whether its plan is also that of another observation
+        (see Observation.same_plan): its plan takes the functions, the
+        radii and their assumed distance of its data, and the
+        inclination.
         """
         if not isinstance(other, ObservationProfile) \
                 or not super().same_plan(other, seen):
@@ -378,18 +385,18 @@ class ObservationProfile(Observation):
     def check(self, seen: SeenGalaxies) -> None:
         """
         Check that it sees one galaxy, whole, which has its functions,
-        those of a component at radii in angles, in their range (see
-        Galaxy.function_radius_range and Observation.check), and a
-        distance for those of radii in kpc at radii in angles (or lengths
-        measured at a distance).
+        those of a component at radii in angles, in their range
+        (see Galaxy.function_radius_range and Observation.check), and a
+        distance for those of radii in kpc at radii in angles (or
+        lengths measured at a distance).
 
         Raises
         ------
         ValueError
             If it sees several galaxies, or some components of one, the
-            galaxy does not have a function, a function of a component is
-            at radii of physical lengths or out of its range, or one of
-            radii in kpc is at radii in angles and the galaxy has no
+            galaxy does not have a function, a function of a component
+            is at radii of physical lengths or out of its range, or one
+            of radii in kpc is at radii in angles and the galaxy has no
             distance.
         """
         if len(seen.galaxies) > 1:
@@ -447,9 +454,10 @@ class ObservationProfile(Observation):
             reference: Reference | None
     ) -> ObservationPlan:
         """
-        Plan the evaluation of its model (see ObservationGroup.plan): the
-        functions of the galaxy it sees at its radii (see
-        GalaxyFunctions), which are intrinsic to it: no lens bends them.
+        Plan the evaluation of its model (see ObservationGroup.plan):
+        the functions of the galaxy it sees at its radii
+        (see GalaxyFunctions), which are intrinsic to it: no lens bends
+        them.
 
         Parameters
         ----------
@@ -517,8 +525,8 @@ def _checked_data(
     Return a dataset of the data of a profile of the given functions,
     radii and distance (a table of it, see DatasetProfile, of those
     functions, at those radii and distance), each in the unit of its
-    function: converted from another unit of its kind (e.g. m/s), or taken
-    to be in it without a unit.
+    function: converted from another unit of its kind (e.g. m/s), or
+    taken to be in it without a unit.
 
     Raises
     ------
@@ -563,12 +571,12 @@ def _checked_data(
 
 class _ProfilePlan(ObservationPlan):
     """
-    The evaluation of a profile (see ObservationProfile): the functions of
-    its galaxy, the mapping of the parameters of the galaxy to those of
-    the observation group, the names of the functions, the radii as
-    angles (arcsec) or as physical lengths (kpc), the inclination, if any
-    (the name of its parameter, the sine of the inclination of the data
-    and the functions it scales), and the driver of the model data.
+    The evaluation of a profile (see ObservationProfile): the functions
+    of its galaxy, the mapping of the parameters of the galaxy to those
+    of the observation group, the names of the functions, the radii as
+    angles (arcsec) or as physical lengths (kpc), the inclination, if
+    any (the name of its parameter, the sine of the inclination of the
+    data and the functions it scales), and the driver of the model data.
     """
 
     def __init__(
@@ -609,7 +617,7 @@ class _ProfilePlan(ObservationPlan):
             self,
             params: ParamValues,
             state: SceneState,
-            noise: 'Noise',
+            noise: Noise,
             rng: np.random.Generator,
             ndraws: int
     ) -> tuple[list[HostModelData], dict[str, np.ndarray]]:

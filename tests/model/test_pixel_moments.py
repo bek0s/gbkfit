@@ -30,12 +30,12 @@ def moments_from_scube(scube, spec_step):
 
 
 def test_pixel_moments_matches_moments_of_pixel_spectra(evaluate_config):
-    # thin_disk_pixel_moments and thin_disk_pixel_spectra describe the same galaxy with
-    # the same PSF and LSF, so the moment maps must match the moments of
-    # the spectral cube. The channels hold the mean of the lines over each
-    # channel, which adds the variance of a channel (step^2 / 12) to the
-    # lines: the spectral cube has channels of 10, and the cube of the
-    # moment maps of 1 (the default).
+    # thin_disk_pixel_moments and thin_disk_pixel_spectra describe the
+    # same galaxy with the same PSF and LSF, so the moment maps must
+    # match the moments of the spectral cube. The channels hold the mean
+    # of the lines over each channel, which adds the variance of a
+    # channel (step^2 / 12) to the lines: the spectral cube has channels
+    # of 10, and the cube of the moment maps of 1 (the default).
     run = evaluate_config(REFERENCE_DIR / 'thin_disk_pixel_moments.yaml')
     scube = np.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.npz')['model_0_spectra_d']
     moment1, moment2, intensity = moments_from_scube(
@@ -102,8 +102,8 @@ def test_higher_moments_of_a_gaussian_line(driver):
 
 
 def test_moment_maps_of_a_galaxy_at_a_high_velocity(driver):
-    # B24: the spectral axis was fixed at +-500 around 0. With one around
-    # the systemic velocity, the velocity at the centre is vsys.
+    # B24: the spectral axis was fixed at +-500 around 0. With one
+    # around the systemic velocity, the velocity at the centre is vsys.
     from gbkfit.observation import ObservationPixelMoments
     observation = ObservationPixelMoments(
         size=(32, 32),

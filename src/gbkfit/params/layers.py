@@ -20,10 +20,10 @@ def merge_layers(
         layers: Sequence[Mapping[str, Any]]
 ) -> tuple[dict[str, Any], dict[str, int]]:
     """
-    Merge layers of parameters (params configurations, see
-    ParamSpace.load), in order: e.g. those of the section params of a
-    setup (see gbkfit.project.resolve), each of whose layers can be the
-    parameters of an item of it (see prefixed_params).
+    Merge layers of parameters (params configurations,
+    see ParamSpace.load), in order: e.g. those of the section params of
+    a setup (see gbkfit.project.resolve), each of whose layers can be
+    the parameters of an item of it (see prefixed_params).
 
     The properties of a parameter in a layer (by its name, with or
     without subscripts) replace all those of the parameter in the layers
@@ -66,7 +66,9 @@ def merge_layers(
 
 
 def _merge_option(key: str, merged: Any, value: Any) -> Any:
-    """Return an option of the merged layers with that of the next one."""
+    """
+    Return an option of the merged layers with that of the next one.
+    """
     if key == 'priors':
         if not isinstance(value, list):
             raise ConfigError("must be a list")

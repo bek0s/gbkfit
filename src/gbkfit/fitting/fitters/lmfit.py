@@ -27,7 +27,6 @@ __all__ = [
 ]
 
 
-# The option of the method
 _Method: TypeAlias = Annotated[Literal['leastsq', 'least_squares'], Choices(
     leastsq='Levenberg-Marquardt', least_squares='Trust region reflective')]
 
@@ -37,8 +36,8 @@ class FitterLMFitLeastSquares(Fitter):
     Least squares with lmfit: Levenberg-Marquardt or trust region
     reflective. The methods are MINPACK's Levenberg-Marquardt (method
     'leastsq'; lmfit maps bounded values to unbounded ones) and scipy's
-    trust region reflective (method 'least_squares'). GBKFIT computes the
-    Jacobian by forward differences (see LeastSquaresFunctions).
+    trust region reflective (method 'least_squares'). GBKFIT computes
+    the Jacobian by forward differences (see LeastSquaresFunctions).
 
     The free elements take a value (where to start), and optional min,
     max and a Gaussian or uniform prior (see FitParamLeastSquares).
@@ -48,9 +47,9 @@ class FitterLMFitLeastSquares(Fitter):
     method : {'leastsq', 'least_squares'}, optional
         The method.
     max_nfev : int, optional
-        The most evaluations of the residuals by the method, not counting
-        those of the Jacobians (by default, lmfit's: 2000 times (the
-        number of free elements + 1)).
+        The most evaluations of the residuals by the method, not
+        counting those of the Jacobians (by default, lmfit's: 2000 times
+        (the number of free elements + 1)).
     ftol, xtol, gtol : float, optional
         The tolerances of the relative change of the chi-square, of the
         relative change of the values, and of the gradient (by default,
@@ -73,9 +72,12 @@ class FitterLMFitLeastSquares(Fitter):
     info = FitterInfo('least_squares', needs=('residuals',))
 
     config_titles = dict(
-        method='Method', max_nfev='Most evaluations',
-        ftol='Tolerance of the chi-square', xtol='Tolerance of the values',
-        gtol='Tolerance of the gradient', step='Step of the differences')
+        method='Method',
+        max_nfev='Most evaluations',
+        ftol='Tolerance of the chi-square',
+        xtol='Tolerance of the values',
+        gtol='Tolerance of the gradient',
+        step='Step of the differences')
 
     requires = {'lmfit': "pip install 'gbkfit[lmfit]'"}
 
@@ -133,25 +135,25 @@ class FitterLMFitLeastSquares(Fitter):
         upper = np.array([p.maximum() for p in params])
         scales = np.array([p.scale() for p in params])
         step = self._step or relative_step(problem.precision(), 'forward')
-        # MINPACK's own steps (sqrt(epsfcn) times the value) are too small
-        # for float32 models at small values, and scipy's at 0: GBKFIT
-        # computes the Jacobian (see LeastSquaresFunctions)
+        # MINPACK's own steps (sqrt(epsfcn) times the value) are too
+        # small for float32 models at small values, and scipy's at 0:
+        # GBKFIT computes the Jacobian (see LeastSquaresFunctions)
         minpack = self._method == 'leastsq'
         functions = LeastSquaresFunctions(
             problem.residuals_batch, lower, upper, scales, 'forward', step,
             takes_bad_points=not minpack)
-        # A start on a bound does not move: lmfit's map of bounded values
-        # (leastsq) is flat there, and TRF's first steps are tiny
+        # A start on a bound does not move: lmfit's map of bounded
+        # values (leastsq) is flat there, and TRF's first steps are tiny
         x0 = inside_bounds(
             x0, lower, upper, finite_difference_steps(x0, scales, step))
-        # lmfit names its parameters; the names of elements (e.g. 'v[3]')
-        # are not valid ones
+        # lmfit names its parameters; the names of elements
+        # (e.g. 'v[3]') are not valid ones
         lmfit_params = lmfit.Parameters()
         for i, value in enumerate(x0):
             lmfit_params.add(
                 f'p{i}', value=value, min=lower[i], max=upper[i])
 
-        def values(lmfit_values: 'lmfit.Parameters') -> np.ndarray:
+        def values(lmfit_values: lmfit.Parameters) -> np.ndarray:
             return np.array(list(lmfit_values.valuesdict().values()))
 
         options: dict[str, Any] = dict(
@@ -176,17 +178,18 @@ class FitterLMFitLeastSquares(Fitter):
 
     def _message(
             self,
-            result: 'lmfit.minimizer.MinimizerResult',
+            result: lmfit.minimizer.MinimizerResult,
             max_nfev: int
     ) -> str:
         """
-        Return why the method stopped. For 'leastsq', lmfit reports every
-        convergence of MINPACK as 'Fit succeeded.', whichever test stopped
-        it (also the values not changing because no step was accepted),
-        and lmfit 1.3.4 replaces its message for a run stopped by max_nfev
-        with 'Tolerance seems to be too small.': MINPACK's message says
-        which test stopped it. 'least_squares' keeps scipy's message, and
-        lmfit's own when stopped by max_nfev.
+        Return why the method stopped. For 'leastsq', lmfit reports
+        every convergence of MINPACK as 'Fit succeeded.', whichever test
+        stopped it (also the values not changing because no step was
+        accepted), and lmfit 1.3.4 replaces its message for a run
+        stopped by max_nfev with 'Tolerance seems to be too
+        small.': MINPACK's message says which test stopped it.
+        'least_squares' keeps scipy's message, and lmfit's own when
+        stopped by max_nfev.
         """
         if self._method != 'leastsq':
             return str(result.message)

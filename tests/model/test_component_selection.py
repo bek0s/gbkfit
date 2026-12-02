@@ -82,8 +82,9 @@ def test_observations_of_different_components_add_up(driver):
 
 
 def test_components_with_opacity_always_absorb(driver):
-    # The light of each component goes through the opacity of the galaxy:
-    # that of its dust, which no observation selects (it emits nothing)
+    # The light of each component goes through the opacity of the
+    # galaxy: that of its dust, which no observation selects (it emits
+    # nothing)
     emitters = [disk('ha', THICK), disk('co', THICK)]
     dust = dict(
         type='dust_thick_disk', name='dust', loose=False, tilted=False,

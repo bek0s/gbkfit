@@ -33,9 +33,9 @@ __all__ = [
 # a pixel.
 _COUPLING_TOLERANCE = 1e-10
 
-# How skewed the pixel grid may be on the sky, as the cosine of the angle
-# of its axes (0 if they are perpendicular): rounding left by the tools
-# that compute the matrices of headers
+# How skewed the pixel grid may be on the sky, as the cosine of the
+# angle of its axes (0 if they are perpendicular): rounding left by the
+# tools that compute the matrices of headers
 _SKEW_TOLERANCE = 1e-6
 
 
@@ -50,29 +50,29 @@ def coords_from_header(
         spectral_axis: int | None = None
 ) -> Coords:
     """
-    Return the world coordinates of the model (see Coords) of a header in
-    its orientation (see model_header).
+    Return the world coordinates of the model (see Coords) of a header
+    in its orientation (see model_header).
 
     The reference pixel (rpix, CRPIX - 1) or its world position there
     (rval, CRVAL) can be given instead of those of the header, for each
     axis, and the other is computed from the header (the axes are
     uncoupled, but the celestial ones, which take the same one: both or
     neither are given). The celestial positions are of ICRS: the RA and
-    Dec of the reference pixel, given or of the header (of another frame,
-    e.g. Galactic or FK4, turned into ICRS). The rotation of the pixel
-    grid (rota) is the position angle of its +y axis at the reference
-    pixel, from north of ICRS there, whatever the projection and the
-    frame of the header (on the sky, it changes away from the reference
-    pixel, by a hair only within fields of a degree or so).
+    Dec of the reference pixel, given or of the header (of another
+    frame, e.g. Galactic or FK4, turned into ICRS). The rotation of the
+    pixel grid (rota) is the position angle of its +y axis at the
+    reference pixel, from north of ICRS there, whatever the projection
+    and the frame of the header (on the sky, it changes away from the
+    reference pixel, by a hair only within fields of a degree or so).
 
     The rest of the spectral axis is that of the header (RESTWAV or
     RESTFRQ), or rest, if given, and the convention of its velocities
     that of its type (see _spectral_convention). A spectral axis of
     logarithmic wavelengths (WAVE-LOG) is that of their log velocities,
     of the convention 'log' (see _log_velocity_axis). The wavelengths of
-    a spectral axis of optical velocities are in vacuum (FITS), or in the
-    medium of the keyword AIRORVAC ('air' or 'vac') of the header, or in
-    the given medium.
+    a spectral axis of optical velocities are in vacuum (FITS), or in
+    the medium of the keyword AIRORVAC ('air' or 'vac') of the header,
+    or in the given medium.
 
     Parameters
     ----------
@@ -83,15 +83,17 @@ def coords_from_header(
     rpix, rval : float or Sequence[float or None], optional
         The reference pixel or its world position, in the units of the
         model (of the celestial axes, the RA and Dec of ICRS, in
-        degrees): a value for each axis (None: not given) or one for all.
+        degrees): a value for each axis (None: not given) or one for
+        all.
     rest : str or Quantity, optional
         The rest of the spectral axis (see make_rest): that of the
-        header, after model_header gave it, or of a spectral axis that the
-        header does not have (e.g. of data without world coordinates).
+        header, after model_header gave it, or of a spectral axis that
+        the header does not have (e.g. of data without world
+        coordinates).
     medium : str, optional
-        The medium of the wavelengths of the spectral axis, if its header
-        does not state it (by the type of the axis, e.g. AWAV, or by
-        AIRORVAC; see make_medium).
+        The medium of the wavelengths of the spectral axis, if its
+        header does not state it (by the type of the axis, e.g. AWAV, or
+        by AIRORVAC; see make_medium).
     spectral_axis : int, optional
         The index (FITS order, from 0) that the spectral axis (if any)
         must have.
@@ -107,8 +109,8 @@ def coords_from_header(
         If the world coordinates are invalid, or ones the model cannot
         represent: a skewed pixel grid, celestial axes coupled to other
         axes, or a spectral axis that is not of velocities or is not
-        linear in velocity; if the axes are not in the orientation of the
-        model; if the reference of only one of the celestial axes is
+        linear in velocity; if the axes are not in the orientation of
+        the model; if the reference of only one of the celestial axes is
         given; if the spectral axis is not at spectral_axis; or if the
         medium is not valid or not the one the header states.
     """
@@ -147,7 +149,8 @@ def _grid_of_wcs(
             f"orientation of the model (see model_header)")
     lng, lat = wcs.wcs.lng, wcs.wcs.lat
     # The linear transformation from pixels to intermediate world
-    # coordinates: a row for each world axis, a column for each pixel axis
+    # coordinates: a row for each world axis, a column for each pixel
+    # axis
     linear = wcs.pixel_scale_matrix
     # The factor from the world units of each axis to model units
     scale = [_axis_scale(source, wcs, axis) for axis in range(naxis)]
@@ -159,8 +162,8 @@ def _grid_of_wcs(
         if axis in (lng, lat)
         else linear[axis, axis] * scale[axis]
         for axis in range(naxis)]
-    # NaN where not given: an axis takes the other one of the WCS, at the
-    # values of the header on the other axes, which do not change it
+    # NaN where not given: an axis takes the other one of the WCS, at
+    # the values of the header on the other axes, which do not change it
     rpix, rval = _per_axis('rpix', rpix, naxis), _per_axis('rval', rval, naxis)
     given_rval = ~np.isnan(rval)
     native = rval.copy()
@@ -196,8 +199,8 @@ def _per_axis(
         option: str, value: float | Sequence[float | None] | None, naxis: int
 ) -> np.ndarray:
     """
-    Return a value given for each of naxis axes, or one for all (see
-    coords_from_header), as floats: NaN where it is not given.
+    Return a value given for each of naxis axes, or one for all
+    (see coords_from_header), as floats: NaN where it is not given.
 
     Raise ValueError if it has neither one value nor one for each axis.
     """
@@ -213,8 +216,8 @@ def _axis_scale(source: str, wcs: astropy.wcs.WCS, axis: int) -> float:
     Return the factor from the world units of an axis to model units:
     celestial axes stay in degrees (only their steps become arcsec),
     velocity axes become km/s, other axes in units of angle (e.g. the
-    position along a slit, OFFSET) become arcsec, and the other axes keep
-    their units.
+    position along a slit, OFFSET) become arcsec, and the other axes
+    keep their units.
     """
     if axis != wcs.wcs.spec:
         unit = u.Unit(wcs.wcs.cunit[axis])
@@ -227,9 +230,9 @@ def _axis_scale(source: str, wcs: astropy.wcs.WCS, axis: int) -> float:
 
 def _check_unskewed(source: str, linear: np.ndarray) -> None:
     """
-    Raise ValueError if the pixel grid is skewed on the sky: its axes, of
-    the linear transformation of the celestial axes (the first two), are
-    not perpendicular.
+    Raise ValueError if the pixel grid is skewed on the sky: its axes,
+    of the linear transformation of the celestial axes (the first two),
+    are not perpendicular.
     """
     column_x, column_y = linear[:2, :2].T
     cosine = column_x @ column_y / np.hypot(*column_x) / np.hypot(*column_y)
@@ -294,7 +297,8 @@ def _sky_reference(
     WCS (rpix, from 0, of each axis), and the position angle (degrees,
     north of ICRS through east) of the +y pixel axis there: the mean of
     the directions to the pixels half a pixel along it on each side,
-    which leaves out the first order of the curve of the axis on the sky.
+    which leaves out the first order of the curve of the axis on the
+    sky.
     """
     frame = _celestial_frame(source, wcs)
     lng, lat = wcs.wcs.lng, wcs.wcs.lat

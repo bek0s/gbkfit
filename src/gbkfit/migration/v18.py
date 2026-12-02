@@ -19,13 +19,13 @@ __all__ = [
 
 class ObservationNoise(Rule):
     """
-    The noise of mock data (the option noise of the section mock: one for
-    every observation, or one for each by observation name) is the option
-    noise of each observation (2026-11-19), after its dataset; the section
-    mock keeps nmocks, nsamples and seed. A setup of a project that gives
-    a noise to an observation piece it names stops the migration: other
-    setups may name the piece too, with other noises, so its noise is to
-    be given by hand.
+    The noise of mock data (the option noise of the section mock: one
+    for every observation, or one for each by observation name) is the
+    option noise of each observation (2026-11-19), after its dataset;
+    the section mock keeps nmocks, nsamples and seed. A setup of a
+    project that gives a noise to an observation piece it names stops
+    the migration: other setups may name the piece too, with other
+    noises, so its noise is to be given by hand.
     """
 
     @staticmethod
@@ -37,8 +37,8 @@ class ObservationNoise(Rule):
         if not isinstance(mock, MutableMapping) or 'noise' not in mock:
             return []
         noise = mock['noise']
-        # (by observation name: a dictionary without a type, see
-        # ObservationGroup.per_observation)
+        # (by observation name: a dictionary without a type,
+        # see ObservationGroup.per_observation)
         by_name = isinstance(noise, Mapping) and 'type' not in noise
         changes = []
         for path, observation in items(config, 'observations'):

@@ -97,8 +97,8 @@ def best_scales(spectra, data, error):
 def config(driver, kinds, flux_scale):
     """
     A configuration of the disk seen by observations of the given kinds
-    (their types and options), named 'first' and 'second'; the first with
-    the given flux scale.
+    (their types and options), named 'first' and 'second'; the first
+    with the given flux scale.
     """
     observations = [
         kind | dict(name=name)
@@ -110,8 +110,8 @@ def config(driver, kinds, flux_scale):
 
 
 def test_a_flux_scale_of_one_value_scales_the_flux(driver):
-    # Moment 0 of a scaled observation is times its scale; the velocities
-    # (moment 1) and the other observations are not
+    # Moment 0 of a scaled observation is times its scale; the
+    # velocities (moment 1) and the other observations are not
     kinds = [
         dict(
             type='pixel_moments', size=[24, 24], orders=[0, 1],
@@ -169,8 +169,8 @@ def test_a_solved_flux_scale_of_one_value_is_that_of_the_data(driver):
 
 def test_solved_scales_take_the_brightness_of_each_spectrum(driver):
     # Data that are the model times a scale for each spectrum, of small
-    # errors: the solved scales are those scales (but for the pull of the
-    # prior, small), and the chi-square mostly that of their prior,
+    # errors: the solved scales are those scales (but for the pull of
+    # the prior, small), and the chi-square mostly that of their prior,
     # ((a - 1) / s)^2; the scales count in the degrees of freedom by how
     # much their data decide them
     spectra = model(driver)
@@ -188,8 +188,9 @@ def test_solved_scales_take_the_brightness_of_each_spectrum(driver):
     np.testing.assert_allclose(found[lit], scales[lit], rtol=1e-3)
     assert chi2 == pytest.approx(
         np.sum(((found - 1) / SIGMA) ** 2), rel=1e-3)
-    # (each scale counts by how much its data decide it, a / (a + 1/s^2),
-    # a = sum m^2 / e^2: about 1 where the spectrum has light, 0 where not)
+    # (each scale counts by how much its data decide it, a / (a +
+    # 1/s^2), a = sum m^2 / e^2: about 1 where the spectrum has light, 0
+    # where not)
     a = (spectra ** 2).sum(axis=0) / error ** 2
     assert obj.evaluate(params.evaluate()).nnuisance == pytest.approx(
         np.sum(a / (a + 1 / SIGMA ** 2)), rel=1e-4)
@@ -236,10 +237,10 @@ def test_solved_scales_weigh_the_values_by_their_fitted_noise(driver):
 
 
 def test_the_log_likelihood_integrates_the_solved_scales(driver):
-    # Noisy data, some spectra of which the model fits best with no light
-    # (a = 0): the log-likelihood is the sum of the logs of the integrals
-    # of exp(-chi2(a) / 2) of each spectrum times the prior of a (Gaussian
-    # around 1, cut at 0), computed here on a fine grid of a
+    # Noisy data, some spectra of which the model fits best with no
+    # light (a = 0): the log-likelihood is the sum of the logs of the
+    # integrals of exp(-chi2(a) / 2) of each spectrum times the prior of
+    # a (Gaussian around 1, cut at 0), computed here on a fine grid of a
     spectra = model(driver)
     rng = np.random.default_rng(2)
     error = 0.05 * spectra.max()
@@ -317,8 +318,8 @@ def test_mocks_take_flux_scales_per_spectrum_of_1_only(driver):
 
 
 def test_the_outputs_have_the_solved_scales(driver):
-    # The model in the outputs is that which the residuals compare (times
-    # the solved scales), and the scales are an image
+    # The model in the outputs is that which the residuals compare
+    # (times the solved scales), and the scales are an image
     from gbkfit import Setup
     spectra = model(driver)
     error = 1e-3 * spectra.max()
@@ -338,9 +339,9 @@ def test_the_outputs_have_the_solved_scales(driver):
 
 
 def test_the_scales_of_slitless_rows_scale_their_rows():
-    # Slitless spectra dispersed along x (the golden case slitless_rows: 24
-    # rows of 32 pixels) have a solved scale for each row, which scales its
-    # row in the model of the outputs
+    # Slitless spectra dispersed along x (the golden case slitless_rows:
+    # 24 rows of 32 pixels) have a solved scale for each row, which
+    # scales its row in the model of the outputs
     import gbkfit
     setup = gbkfit.load(str(GOLDEN / 'slitless_rows' / 'config.yaml'))
     unscaled = setup.group_plan().model_h(

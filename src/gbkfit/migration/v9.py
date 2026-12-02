@@ -40,11 +40,12 @@ def _likelihoods(
 
 class GaussTypes(Rule):
     """
-    Gaussians are of the type gauss everywhere (2026-11-12), as were those
-    of the PSFs, the LSFs, the priors and the noise of mock data: the
-    likelihood gaussian (of observations and of mock data), the bootstrap
-    scheme gaussian, the solve gaussian (of the properties of params),
-    and the surface density gaussian_ring of mass disks (gauss_ring).
+    Gaussians are of the type gauss everywhere (2026-11-12), as were
+    those of the PSFs, the LSFs, the priors and the noise of mock data:
+    the likelihood gaussian (of observations and of mock data), the
+    bootstrap scheme gaussian, the solve gaussian (of the properties of
+    params), and the surface density gaussian_ring of mass disks
+    (gauss_ring).
     """
 
     @staticmethod
@@ -78,8 +79,8 @@ def _retyped(
         options: MutableMapping[str, Any], new: str, old: str = 'gaussian'
 ) -> bool:
     """
-    Give options of an old type the new type, in place, and return whether
-    they were of it.
+    Give options of an old type the new type, in place, and return
+    whether they were of it.
     """
     if options.get('type') != old:
         return False
@@ -113,10 +114,10 @@ def _solves(
 
 class GaussFitMethod(Rule):
     """
-    The moment maps of a Gaussian fitted to each spectrum are those of the
-    method gauss_fit (2026-11-12; was gaussian_fit), as those of a
-    Gauss-Hermite series are of gauss_hermite: of the observables of pixel
-    and region moments.
+    The moment maps of a Gaussian fitted to each spectrum are those of
+    the method gauss_fit (2026-11-12; was gaussian_fit), as those of a
+    Gauss-Hermite series are of gauss_hermite: of the observables of
+    pixel and region moments.
     """
 
     _MOMENTS = ('pixel_moments', 'region_moments')
@@ -142,9 +143,9 @@ class GaussFitMethod(Rule):
 class FittedNoiseOption(Rule):
     """
     The noise that a Gaussian likelihood fits is its option fitted_noise
-    (2026-11-12; was noise, a name it shared with the noise of mock data):
-    of the likelihoods of observations and of mock data. Its parameters
-    keep their names ('{name}_noise_scale_{item}' and
+    (2026-11-12; was noise, a name it shared with the noise of mock
+    data): of the likelihoods of observations and of mock data. Its
+    parameters keep their names ('{name}_noise_scale_{item}' and
     '{name}_noise_jitter_{item}').
     """
 
@@ -190,12 +191,12 @@ class SlitPositionAngles(Rule):
     """
     Slit spectra are oriented by the position angle of their slit
     (2026-11-12), slit_pa: that of their +x axis, along the slit, as the
-    PA of a slit is quoted. Their rota was the rotation of their grid, the
-    position angle of +y, across the slit, which is 90 degrees more: rota
-    r is slit_pa r - 90, of the observables of slit spectra and of their
-    data (in place, or pieces of projects). Without rota a slit stays as
-    it was: the default slit_pa of an observable is -90, as its rota was
-    0, and data still take that of the x axis of their files.
+    PA of a slit is quoted. Their rota was the rotation of their grid,
+    the position angle of +y, across the slit, which is 90 degrees more:
+    rota r is slit_pa r - 90, of the observables of slit spectra and of
+    their data (in place, or pieces of projects). Without rota a slit
+    stays as it was: the default slit_pa of an observable is -90, as its
+    rota was 0, and data still take that of the x axis of their files.
     """
 
     @staticmethod
@@ -244,8 +245,8 @@ def _slit_pa(
         f"of the slit, 90 degrees less)"))]
 
 
-# The types of the masses of lenses (of version 8) placed by a centre, and
-# those oriented by a position angle
+# The types of the masses of lenses (of version 8) placed by a centre,
+# and those oriented by a position angle
 _CENTRED_MASSES = ('sie', 'epl', 'nfw', 'multipole')
 _ORIENTED_MASSES = _CENTRED_MASSES + ('shear',)
 
@@ -253,10 +254,10 @@ _ORIENTED_MASSES = _CENTRED_MASSES + ('shear',)
 class LensParameterNames(Rule):
     """
     The centre and the position angle of the masses of a lens are named
-    as those of disks (2026-11-12): xpos, ypos and posa (were x, y and pa;
-    e.g. hst_lens_main_xpos, was hst_lens_main_x). In the params sections
-    of the configuration, they are renamed in their properties and modes
-    and in expressions.
+    as those of disks (2026-11-12): xpos, ypos and posa (were x, y and
+    pa; e.g. hst_lens_main_xpos, was hst_lens_main_x). In the params
+    sections of the configuration, they are renamed in their properties
+    and modes and in expressions.
     """
 
     @staticmethod
@@ -278,11 +279,11 @@ class LensParameterNames(Rule):
 
 def _lens_renames(observation: Mapping[str, Any]) -> dict[str, str]:
     """
-    Return the old and the new names of the parameters of the centres and
-    the position angles of the masses of the lens of an observation, if
-    any: '{observation}_lens_{mass}_x' and so on, of the prefix of each
-    mass (see Lens.pdescs: its name and '_' if all have names, or else
-    'mass' and its index and '_', none for the first).
+    Return the old and the new names of the parameters of the centres
+    and the position angles of the masses of the lens of an observation,
+    if any: '{observation}_lens_{mass}_x' and so on, of the prefix of
+    each mass (see Lens.pdescs: its name and '_' if all have names, or
+    else 'mass' and its index and '_', none for the first).
     """
     name = observation.get('name')
     foreground = observation.get('foreground')

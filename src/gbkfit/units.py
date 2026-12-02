@@ -103,12 +103,12 @@ def parse_unit(text: str) -> AnyUnit:
 
     What they join is read by astropy: names of units (those of the
     standard and more, e.g. 'Msun'), powers (e.g. 'm2' or 'm**(-2)'),
-    and a number, which only comes first, as a scale (e.g.
-    '1e-17 erg/s'). A function is one of astropy (e.g. 'dex(solMass)')
-    or the square root of the standard ('sqrt(Hz)'), and its argument is
-    read by the same rules as the whole text: 'mag(Jy/beam km/s)' is
-    mag(Jy km / (beam s)). A unit of a function can only be the whole
-    unit, with no power.
+    and a number, which only comes first, as a scale
+    (e.g. '1e-17 erg/s'). A function is one of astropy
+    (e.g. 'dex(solMass)') or the square root of the standard
+    ('sqrt(Hz)'), and its argument is read by the same rules as the
+    whole text: 'mag(Jy/beam km/s)' is mag(Jy km / (beam s)). A unit of
+    a function can only be the whole unit, with no power.
 
     Names are case-sensitive, and nothing is corrected: 'JY/BEAM' is not
     a unit, and 'S' is the siemens. An empty text is dimensionless.
@@ -392,8 +392,8 @@ def _bracketed(operand: str) -> AnyUnit:
     """
     Return the unit of an operand that starts with a bracket: the
     expression in the brackets (see _expression), to the power after
-    them, if any.
-    For example, '(km/s)', '(km/s)2', '(km/s)**2' or '(km/s)^(-1/2)'.
+    them, if any. For example, '(km/s)', '(km/s)2', '(km/s)**2' or
+    '(km/s)^(-1/2)'.
 
     Such an operand is read here, not by astropy: the brackets hold a
     whole expression, read by the rules of the FITS standard, and

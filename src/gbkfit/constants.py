@@ -27,5 +27,4 @@ C_MS = float(astropy.constants.c.to_value('m/s'))
 # The gravitational constant (kpc (km/s)^2 / Msun)
 G = float(astropy.constants.G.to_value('kpc km2 / (s2 solMass)'))
 
-# The arcseconds in a radian
 ARCSEC_PER_RADIAN = float(astropy.units.rad.to(astropy.units.arcsec))

@@ -1,7 +1,7 @@
 """
 Gravitational lenses (see Lens): flat bendings of the light at a
-redshift, with no light of their own, made of pieces (see
-gbkfit.lensing.pieces).
+redshift, with no light of their own, made of pieces
+(see gbkfit.lensing.pieces).
 """
 
 from collections.abc import Mapping, Sequence
@@ -43,8 +43,8 @@ class Lens(Serializable):
     A gravitational lens: a flat bending of the light that passes its
     plane, at a redshift, with no light of its own (a galaxy's light is
     that of a galaxy at the redshift; see Galaxy). It is made of pieces
-    (see LensPiece), whose deflections add up, and bends the light of the
-    galaxies behind it, of every observation of them (see Tracer).
+    (see LensPiece), whose deflections add up, and bends the light of
+    the galaxies behind it, of every observation of them (see Tracer).
 
     The strengths of its quoted pieces (see Normalisation; e.g. the
     Einstein radius of an SIE) are those of a source at the
@@ -58,9 +58,9 @@ class Lens(Serializable):
 
     Its parameters are those of its pieces, each prefixed by its name,
     one piece alone too ('main_theta_e', 'shear_gamma'; a piece is named
-    after its type by default: 'sie_theta_e'); its name prefixes them all
-    among those of the galaxies and the observations (e.g.
-    'lens_main_theta_e').
+    after its type by default: 'sie_theta_e'); its name prefixes them
+    all among those of the galaxies and the observations
+    (e.g. 'lens_main_theta_e').
 
     Parameters
     ----------
@@ -89,7 +89,9 @@ class Lens(Serializable):
     """
 
     config_titles = dict(
-        name='Name', redshift='Redshift', pieces='Pieces',
+        name='Name',
+        redshift='Redshift',
+        pieces='Pieces',
         source_redshift='Source redshift')
 
     def dump(
@@ -171,8 +173,8 @@ class Lens(Serializable):
         self._redshift = redshift
         self._pieces = pieces
         self._source_redshift = source_redshift
-        # (each prefixed by its name, one alone too: adding a piece leaves
-        # the names of the others as they were)
+        # (each prefixed by its name, one alone too: adding a piece
+        # leaves the names of the others as they were)
         self._prefixes = [f'{piece_name}_' for piece_name in names]
         self._pdescs, self._mappings = iterutils.merge_with_prefixes(
             [piece.pdescs() for piece in pieces], self._prefixes)
@@ -187,8 +189,8 @@ class Lens(Serializable):
 
     def source_redshift(self) -> float | None:
         """
-        Return the redshift of the source of its quoted pieces without one
-        of their own, if any (see source_redshift_of).
+        Return the redshift of the source of its quoted pieces without
+        one of their own, if any (see source_redshift_of).
         """
         return self._source_redshift
 
@@ -209,8 +211,8 @@ class Lens(Serializable):
 
     def galaxies(self) -> tuple[str, ...]:
         """
-        Return the names of the galaxies whose masses its pieces are (see
-        OfGalaxy), in the order of its pieces.
+        Return the names of the galaxies whose masses its pieces are
+        (see OfGalaxy), in the order of its pieces.
         """
         return tuple(
             piece.galaxy() for piece in self._pieces
@@ -218,9 +220,9 @@ class Lens(Serializable):
 
     def pdescs(self) -> dict[str, ParamScalarDesc]:
         """
-        Return its parameters, by name: those of its pieces, with the name
-        of each piece and '_' before them when it has several (e.g.
-        'shear_gamma').
+        Return its parameters, by name: those of its pieces, with the
+        name of each piece and '_' before them when it has several
+        (e.g. 'shear_gamma').
         """
         return dict(self._pdescs)
 
@@ -228,11 +230,11 @@ class Lens(Serializable):
             self, redshift: float, cosmology: Cosmology
     ) -> tuple[float, ...]:
         """
-        Return the factor that turns the deflection of each of its pieces
-        into that of D_ls / D_s = 1, at the distance of the given redshift
-        (that of its plane; see plane_layout): of a quoted piece (see
-        Normalisation), D_s / D_ls of its source (see source_redshift_of);
-        1 of the others.
+        Return the factor that turns the deflection of each of its
+        pieces into that of D_ls / D_s = 1, at the distance of the given
+        redshift (that of its plane; see plane_layout): of a quoted
+        piece (see Normalisation), D_s / D_ls of its source
+        (see source_redshift_of); 1 of the others.
 
         Parameters
         ----------
@@ -268,13 +270,13 @@ class Lens(Serializable):
             points: SkyPoints,
             params: Mapping[str, float],
             quoted_factors: Sequence[float],
-            driver: 'Driver',
+            driver: Driver,
             galaxies: Mapping[str, GalaxyBending] | None = None
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Return its deflection at points of its plane, at D_ls / D_s = 1
-        (alpha-hat): the sum of those of its pieces, each times the factor
-        that turns it into it (see quoted_factors).
+        (alpha-hat): the sum of those of its pieces, each times the
+        factor that turns it into it (see quoted_factors).
 
         Parameters
         ----------
@@ -285,12 +287,13 @@ class Lens(Serializable):
         quoted_factors : Sequence of float
             The factor of each of its pieces (see quoted_factors).
         driver : Driver
-            The driver whose native kernels compute the deflections of its
-            pieces that have any (see Deflects).
+            The driver whose native kernels compute the deflections of
+            its pieces that have any (see Deflects).
         galaxies : Mapping of str to GalaxyBending, optional
-            The bending of the light by the mass of each galaxy whose mass
-            its pieces are (see galaxies and OfGalaxy), by name (others may
-            be there too); none by default, for a lens of no such pieces.
+            The bending of the light by the mass of each galaxy whose
+            mass its pieces are (see galaxies and OfGalaxy), by name
+            (others may be there too); none by default, for a lens of no
+            such pieces.
 
         Returns
         -------
@@ -331,8 +334,8 @@ def quoted_factor(
 ) -> float:
     """
     Return the factor that turns a deflection quoted for a source at a
-    redshift into that of D_ls / D_s = 1, of a plane at another, in front
-    of it: D_s / D_ls (see Lens.quoted_factors).
+    redshift into that of D_ls / D_s = 1, of a plane at another, in
+    front of it: D_s / D_ls (see Lens.quoted_factors).
     """
     return cosmology.angular_diameter_distance(source_redshift) \
         / cosmology.angular_diameter_distance_between(

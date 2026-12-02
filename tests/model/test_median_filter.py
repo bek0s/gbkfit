@@ -44,7 +44,9 @@ def model(driver, observation, galaxy, item, out_extra=None):
 
 
 def zero_padded_median(data, size):
-    """The median filter on the sky, channel by channel, with zero beyond."""
+    """
+    The median filter on the sky, channel by channel, with zero beyond.
+    """
     return scipy.ndimage.median_filter(
         data, size=(1,) * (data.ndim - 2) + (size, size), mode='constant',
         cval=0.0)
@@ -89,10 +91,10 @@ def test_moment_maps_are_of_the_filtered_spectra(driver):
 
 
 def test_a_median_filter_is_not_linear_and_its_noise_is_drawn(driver):
-    # A median does not add (solved amplitudes of the light assume models
-    # that do), and the noise of mock data goes through it: their errors
-    # are the scatter of draws, about 0.41 of the noise for 3 x 3 pixels
-    # (not the noise itself, 2.4 times too large)
+    # A median does not add (solved amplitudes of the light assume
+    # models that do), and the noise of mock data goes through it: their
+    # errors are the scatter of draws, about 0.41 of the noise for 3 x 3
+    # pixels (not the noise itself, 2.4 times too large)
     from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
     assert ObservationPixelBrightness(size=(8, 8)).linear_in_light()
     assert not ObservationPixelBrightness(

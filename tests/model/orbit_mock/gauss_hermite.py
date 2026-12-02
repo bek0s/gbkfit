@@ -2,7 +2,8 @@
 Gauss-Hermite series of line-of-sight velocity distributions (LOSVDs),
 in the convention of van der Marel & Franx (1993):
 
-    L(v) = gamma / sigma alpha(w) sum_m h_m H_m(w),  w = (v - V) / sigma,
+    L(v) = gamma / sigma alpha(w) sum_m h_m H_m(w),
+    w = (v - V) / sigma,
 
 with alpha(w) = exp(-w^2 / 2) / sqrt(2 pi), the Hermite polynomials H_m
 orthonormal under the weight alpha^2 (up to 1 / (2 sqrt(pi))), h_0 = 1,
@@ -10,8 +11,8 @@ and h_1 = h_2 = 0 when V and sigma are those of the best fit. Then
 
     gamma h_m = 2 sqrt(pi) int L(v) alpha(w) H_m(w) dv,
 
-which is linear in L: the form of the constraints of Schwarzschild models
-(Rix et al. 1997).
+which is linear in L: the form of the constraints of Schwarzschild
+models (Rix et al. 1997).
 """
 
 import dataclasses
@@ -154,8 +155,8 @@ def hermite_weights(
     -------
     np.ndarray
         An array of shape (*shape, bins, order + 1), where shape is that
-        of mean and sigma broadcast together: gamma h_m of a histogram is
-        the sum of its contents times these weights over the bins.
+        of mean and sigma broadcast together: gamma h_m of a histogram
+        is the sum of its contents times these weights over the bins.
     """
     edges = np.asarray(edges, dtype=float)
     mean, sigma = np.broadcast_arrays(

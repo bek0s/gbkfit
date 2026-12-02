@@ -27,11 +27,11 @@ def kmos3d_lsf_table(
         primary: fits.Header, cube: fits.Header
 ) -> astropy.table.QTable:
     """
-    Return the LSF of a cube of KMOS3D: a Gaussian of its resolving power,
-    a polynomial of the wavelength in micron (ESO K3D RES COEFF0, ..., of
-    order ESO K3D RES ORDER, of its primary header), as a table of its
-    FWHM against wavelength (see resolving_power_lsf_table), across the
-    channels of the cube.
+    Return the LSF of a cube of KMOS3D: a Gaussian of its resolving
+    power, a polynomial of the wavelength in micron (ESO K3D RES COEFF0,
+    ..., of order ESO K3D RES ORDER, of its primary header), as a table
+    of its FWHM against wavelength (see resolving_power_lsf_table),
+    across the channels of the cube.
 
     Parameters
     ----------
@@ -69,9 +69,9 @@ def kmos3d_lsf_table(
 
 def kmos3d_psf(header: fits.Header) -> PSFMoffat:
     """
-    Return the PSF of a cube of KMOS3D: the Moffat fitted to the image of
-    its PSF (ESO K3D PSF MOFFAT, of the header of the image), by its FWHM
-    (see PSFMoffat.from_fwhm).
+    Return the PSF of a cube of KMOS3D: the Moffat fitted to the image
+    of its PSF (ESO K3D PSF MOFFAT, of the header of the image), by its
+    FWHM (see PSFMoffat.from_fwhm).
 
     Its position angle (PA) is north through east, as the major axes of
     the images show (of the 240 cubes of the field UDS), and its axis
@@ -91,7 +91,8 @@ def kmos3d_psf(header: fits.Header) -> PSFMoffat:
     Raises
     ------
     ValueError
-        If the header has no Moffat of KMOS3D, or its options are invalid.
+        If the header has no Moffat of KMOS3D, or its options are
+        invalid.
     """
     key = 'ESO K3D PSF MOFFAT'
     if f'{key} FWHM_MAJ' not in header:

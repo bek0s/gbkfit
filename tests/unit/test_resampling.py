@@ -87,7 +87,7 @@ def test_visibilities_redraw_in_cells_of_the_uv_plane():
     shape = (3, len(uvw))
     item = Data(np.zeros(shape), error=np.ones(shape))
     dataset = DatasetVisibilities(item, item, UVCoverage(
-        uvw, 1.42e9 - np.arange(3) * 1e5, (150, -30), 'LSRK',
+        uvw, 1.42e9 - np.arange(3) * 1e5, (150, -30), 'lsrk',
         '1420.405752 MHz'))
     dataset.check_blocks([20])
     r = residuals(shape)

@@ -35,9 +35,9 @@ def make_objective(
         driver, data, likelihood=None, name=None, footprint=None, **values):
     """
     The objective of an observation of the given name under a likelihood
-    (Gaussian by default), of data where the instrument looked (footprint;
-    by default, everywhere), and the values of the parameters (PROPERTIES
-    and the given values).
+    (Gaussian by default), of data where the instrument looked
+    (footprint; by default, everywhere), and the values of the
+    parameters (PROPERTIES and the given values).
     """
     dataset = DatasetPixelBrightness(data, footprint=footprint)
     observation = ObservationPixelBrightness.from_data(
@@ -238,8 +238,8 @@ def test_masked_values_do_not_count(driver):
 
 
 def test_masked_values_with_an_upper_limit_are_non_detections(driver):
-    # Below the limit L, of noise e: -2 log Phi((L - model) / e) each, and
-    # they count as residuals
+    # Below the limit L, of noise e: -2 log Phi((L - model) / e) each,
+    # and they count as residuals
     mask = np.ones((24, 32))
     mask[:, :8] = 0
     data = Data(
@@ -287,8 +287,9 @@ def test_upper_limits_count_within_their_footprint(driver):
 
 def test_a_fitted_noise_is_exact_to_a_constant(driver):
     # -2 log L = sum ((m - d) / s)^2 + sum log s^2, s = sqrt((f e)^2 +
-    # j^2): the residuals of the data are over s, and the noise residual,
-    # last, holds the rest, to a constant (the same at every f and j)
+    # j^2): the residuals of the data are over s, and the noise
+    # residual, last, holds the rest, to a constant (the same at every f
+    # and j)
     rng = np.random.default_rng(4)
     error = rng.uniform(0.2, 0.6, (24, 32))
     data = Data(rng.normal(0.1, 1, (24, 32)), error=error)
@@ -430,9 +431,10 @@ DISK = dict(
 
 
 def test_a_model_without_values_where_the_data_have_some_pays(driver):
-    # A model can no longer lower the chi-square by having no flux (and so
-    # no velocity) where the data have some: its moment 0 there is 0, and
-    # its moments 1 and 2 count as misses of 3 errors (they counted 0)
+    # A model can no longer lower the chi-square by having no flux (and
+    # so no velocity) where the data have some: its moment 0 there is 0,
+    # and its moments 1 and 2 count as misses of 3 errors (they counted
+    # 0)
     def group(observation):
         return ObservationGroup(
             galaxy_parser.load(KINEMATICS), observation).plan(driver)
@@ -470,8 +472,8 @@ def test_a_model_without_values_where_the_data_have_some_pays(driver):
 
 def test_missing_values_take_the_noise_of_their_error(driver):
     # Their residual, missing_residual, does not take the fitted noise:
-    # they add to its normalisation (the noise residual, sum log((f e)^2 /
-    # (f_min e)^2) over the values the model has) that of their error,
+    # they add to its normalisation (the noise residual, sum log((f e)^2
+    # / (f_min e)^2) over the values the model has) that of their error,
     # log(1 / f_min^2), which the scale does not change; the chi-square
     # and -2 log L differ by one constant, however many are missing
     def group(observation):
@@ -528,8 +530,8 @@ def correlated_data(rng, correlation):
 def test_correlated_noise_has_the_chi2_of_its_covariance(driver):
     # chi2 = r^T C^-1 r over the kept pixels: r = w (m - d) / s, s =
     # sqrt((f e)^2 + j^2), and C = (1 - floor) K + floor I, K_ab the
-    # correlation at the separation of pixels a and b (an elongated beam,
-    # which a swap of x and y would turn)
+    # correlation at the separation of pixels a and b (an elongated
+    # beam, which a swap of x and y would turn)
     from gbkfit.instrument import PSFGauss
     data = correlated_data(np.random.default_rng(5), PSFGauss(2, 0.5, 20))
     noise = dict(brightness=FittedNoise(scale=True, scale_min=0.1, jitter=True))
@@ -575,10 +577,11 @@ def residual_products(objective, params, name):
 
 
 def test_the_residual_products_of_correlated_noise(driver):
-    # 'residual' is data - model, 'wresidual' (data - model) / sigma (the
-    # fitted noise; not times the weight of the item, nor whitened), and
-    # 'chi2_residual' the residuals of the fit, data - model whitened and
-    # weighted: the sum of their squares is its chi-square
+    # 'residual' is data - model, 'wresidual' (data - model) / sigma
+    # (the fitted noise; not times the weight of the item, nor
+    # whitened), and 'chi2_residual' the residuals of the fit, data -
+    # model whitened and weighted: the sum of their squares is its
+    # chi-square
     from gbkfit.instrument import PSFGauss
     data = correlated_data(np.random.default_rng(5), PSFGauss(2, 0.5, 20))
     noise = dict(brightness=FittedNoise(scale=True, scale_min=0.1))
@@ -654,8 +657,8 @@ def test_correlated_noise_goes_without_upper_limits_and_a_floor_of_0():
 @pytest.mark.parametrize('mean, sigma, minimum', [
     (1.0, 0.5, 0.0), (1.3, 0.4, 0.2), (-0.5, 2.0, None)])
 def test_solved_values_are_the_best_and_integrate_out(mean, sigma, minimum):
-    # (sums of a value that the data pull below its minimum, one near its
-    # mean, and one whose values do not count)
+    # (sums of a value that the data pull below its minimum, one near
+    # its mean, and one whose values do not count)
     a, b = np.array([4.0, 9.0, 0.0]), np.array([-3.0, 11.0, 0.0])
     solution = SolveGauss(mean, sigma, minimum).solve(a, b)
     lower = -np.inf if minimum is None else minimum
@@ -692,9 +695,9 @@ def test_solved_values_are_the_best_and_integrate_out(mean, sigma, minimum):
 
 def least_squares_problem(seed):
     """
-    The weighted model matrix and data of a linear problem of 3 values on
-    40 data values (pieces that overlap, so the values are coupled), and
-    its sums N and b (see SolveGauss.solve_coupled).
+    The weighted model matrix and data of a linear problem of 3 values
+    on 40 data values (pieces that overlap, so the values are coupled),
+    and its sums N and b (see SolveGauss.solve_coupled).
     """
     rng = np.random.default_rng(seed)
     pieces = np.abs(rng.normal(size=(40, 3))) + 0.2
@@ -704,8 +707,8 @@ def least_squares_problem(seed):
 
 def effective_number(solve, pieces, data, eps=1e-6):
     """
-    The trace of the hat matrix of a solve by finite differences: how much
-    the fitted model at each data value moves with that data value.
+    The trace of the hat matrix of a solve by finite differences: how
+    much the fitted model at each data value moves with that data value.
     """
     def fitted(d):
         return pieces @ solve.solve_coupled(
@@ -717,10 +720,11 @@ def effective_number(solve, pieces, data, eps=1e-6):
 
 
 def test_values_solved_together_are_the_best_and_integrate_out():
-    # Without a minimum: the best values of the chi-square of the data and
-    # the prior (numpy's least squares of the data and the prior rows), its
-    # integral over the values (a grid in 3-D) and their effective number
-    # (the trace of the hat matrix, by finite differences)
+    # Without a minimum: the best values of the chi-square of the data
+    # and the prior (numpy's least squares of the data and the prior
+    # rows), its integral over the values (a grid in 3-D) and their
+    # effective number (the trace of the hat matrix, by finite
+    # differences)
     pieces, data, normal, rhs = least_squares_problem(1)
     mean, sigma = 0.5, 1.5
     solve = SolveGauss(mean, sigma)
@@ -746,9 +750,10 @@ def test_values_solved_together_are_the_best_and_integrate_out():
 
 
 def test_values_solved_together_above_a_minimum_are_profiled():
-    # The best values above the minimum (scipy's bounded least squares of
-    # the data and the prior rows), and their effective number over those
-    # above it; their integral has no exact formula, so 'profiled' only
+    # The best values above the minimum (scipy's bounded least squares
+    # of the data and the prior rows), and their effective number over
+    # those above it; their integral has no exact formula, so 'profiled'
+    # only
     pieces, data, normal, rhs = least_squares_problem(2)
     mean, sigma, minimum = 0.0, 3.0, 0.0
     with pytest.raises(ValueError, match="'profiled'"):
@@ -770,8 +775,8 @@ def test_values_solved_together_above_a_minimum_are_profiled():
     (None, 'integrated'), (0.0, 'profiled')])
 def test_values_solved_on_rows_are_those_of_their_sums(minimum, likelihood):
     # Of two solves, with and without a minimum: their values, the
-    # integral of the likelihood and the effective number, as those of the
-    # sums of the rows (solve_together)
+    # integral of the likelihood and the effective number, as those of
+    # the sums of the rows (solve_together)
     rng = np.random.default_rng(4)
     rows = np.abs(rng.normal(size=(30, 12)))
     target = rows @ rng.normal(1, 1, 12) + rng.normal(size=30)
@@ -809,9 +814,9 @@ def test_many_values_solved_on_few_rows_are_the_bounded_least_squares():
 
 def test_a_sigma_chosen_by_aicp_has_the_least_aicp():
     # Of 300 values above 0 on 40 rows (e.g. the weights of orbits): the
-    # values of the sigma of the least AICp = chi2 of the data + 2 m_eff,
-    # within its range, as low as that of the best of a fine grid of
-    # sigmas, and inside the range (the data favour neither end)
+    # values of the sigma of the least AICp = chi2 of the data + 2
+    # m_eff, within its range, as low as that of the best of a fine grid
+    # of sigmas, and inside the range (the data favour neither end)
     rng = np.random.default_rng(6)
     rows = rng.random((40, 300)) * (rng.random((40, 300)) < 0.2)
     target = rows @ rng.exponential(1, 300) + rng.normal(size=40)
@@ -862,8 +867,8 @@ def test_a_closed_objective_releases_its_memory_and_evaluates_again(driver):
 
 
 def test_copies_with_other_data_share_the_whitening_of_their_masks(driver):
-    # (a bootstrap works it out once; a copy whose mask differs works out
-    # its own)
+    # (a bootstrap works it out once; a copy whose mask differs works
+    # out its own)
     from gbkfit.instrument import PSFGauss
     rng = np.random.default_rng(11)
     data = correlated_data(rng, PSFGauss(2))
@@ -991,8 +996,8 @@ def test_user_likelihoods_take_parameters_of_their_observation(
 
 
 def test_user_likelihoods_cannot_change_the_data(driver):
-    # (a function that changed them in place, e.g. data -= 1, changed the
-    # data of every later evaluation)
+    # (a function that changed them in place, e.g. data -= 1, changed
+    # the data of every later evaluation)
     from gbkfit.objective import LikelihoodUser
     writeable = []
 

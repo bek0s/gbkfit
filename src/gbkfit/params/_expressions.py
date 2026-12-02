@@ -1,15 +1,15 @@
 """
-The expressions of parameter properties (e.g. 'hi_vpt_vt': 'a * 2'). They
-can use numbers, parameters and their elements, constants, arithmetic,
-comparisons, conditional expressions, tuples and lists, a few builtins,
-of numpy (np, np.linalg): its ufuncs (e.g. np.sin), numbers (e.g.
-np.pi), scalar types (e.g. np.int64) and the functions on numbers and
-arrays of _NUMPY_FUNCTIONS, and the scaling relations of gbkfit.relations
-(e.g. relations.dz_c); and the other names they are given (e.g. derived
-values, and the functions of the models, see ParamSpace). Nothing else,
-so a configuration cannot run arbitrary code (numpy also holds modules
-such as os, and functions that read and write files), and an expression
-cannot change the values it reads.
+The expressions of parameter properties (e.g. 'hi_vpt_vt': 'a * 2').
+They can use numbers, parameters and their elements, constants,
+arithmetic, comparisons, conditional expressions, tuples and lists, a
+few builtins, of numpy (np, np.linalg): its ufuncs (e.g. np.sin),
+numbers (e.g. np.pi), scalar types (e.g. np.int64) and the functions on
+numbers and arrays of _NUMPY_FUNCTIONS, and the scaling relations of
+gbkfit.relations (e.g. relations.dz_c); and the other names they are
+given (e.g. derived values, and the functions of the models,
+see ParamSpace). Nothing else, so a configuration cannot run arbitrary
+code (numpy also holds modules such as os, and functions that read and
+write files), and an expression cannot change the values it reads.
 """
 
 import ast
@@ -36,8 +36,9 @@ BUILTINS = {
     name: getattr(builtins, name)
     for name in ('abs', 'min', 'max', 'round', 'sum', 'len')}
 
-# The names that expressions reserve: of numpy, of the scaling relations,
-# and of the builtins they can call; no parameter or constant has one
+# The names that expressions reserve: of numpy, of the scaling
+# relations, and of the builtins they can call; no parameter or constant
+# has one
 RESERVED = frozenset(('np', 'relations', *BUILTINS))
 
 # The nodes that expressions can have (and their operators)
@@ -58,8 +59,8 @@ _KEYWORDS = frozenset(('out', 'where'))
 # The numpy modules whose members expressions can use
 _NUMPY_MODULES = {'np': np, 'np.linalg': np.linalg}
 
-# The numpy functions that expressions can call, besides the ufuncs: they
-# compute on numbers and arrays only
+# The numpy functions that expressions can call, besides the ufuncs:
+# they compute on numbers and arrays only
 _NUMPY_FUNCTIONS = {
     'np': frozenset((
         'all', 'allclose', 'amax', 'amin', 'any', 'append', 'arange',
@@ -79,8 +80,8 @@ _NUMPY_FUNCTIONS = {
 def check_name(name: str) -> str | None:
     """
     Return why a parameter or a constant cannot have a name, or None if
-    it can: it must be a Python identifier that is not a keyword, and not
-    a name of expressions (np, and the builtins they can call).
+    it can: it must be a Python identifier that is not a keyword, and
+    not a name of expressions (np, and the builtins they can call).
     """
     if not isinstance(name, str) or not name.isidentifier():
         return "it is not a valid name"
@@ -92,7 +93,9 @@ def check_name(name: str) -> str | None:
 
 
 def _dotted_name(node: ast.expr) -> str | None:
-    """Return the dotted name of a node (e.g. 'np.linalg.norm'), or None."""
+    """
+    Return the dotted name of a node (e.g. 'np.linalg.norm'), or None.
+    """
     names = []
     while isinstance(node, ast.Attribute):
         names.append(node.attr)
@@ -111,8 +114,8 @@ def _is_relation(node: ast.expr) -> bool:
 def _is_numpy(node: ast.expr) -> bool:
     """
     Check whether a node names one of _NUMPY_MODULES, or a member of one
-    that expressions can use: a ufunc, a number, a scalar type, or one of
-    _NUMPY_FUNCTIONS.
+    that expressions can use: a ufunc, a number, a scalar type, or one
+    of _NUMPY_FUNCTIONS.
     """
     name = _dotted_name(node)
     if name in _NUMPY_MODULES:
@@ -156,9 +159,9 @@ class Expression:
     An expression, checked and compiled once.
 
     Its attribute reads has the elements of the parameters it reads: the
-    set of indices of each vector parameter, and None for each scalar; and
-    its attribute uses, the other names it reads or calls (of names).
-    Raises InvalidExpressionError if it is invalid.
+    set of indices of each vector parameter, and None for each scalar;
+    and its attribute uses, the other names it reads or calls (of
+    names). Raises InvalidExpressionError if it is invalid.
 
     Parameters
     ----------
@@ -194,8 +197,8 @@ class Expression:
         self._check(tree, pdescs, constants, names, unavailable or {})
         self._code: CodeType = compile(tree, '<expression>', 'eval')
 
-    # Copies (e.g. pickled for other processes) compile the source again:
-    # code objects do not pickle
+    # Copies (e.g. pickled for other processes) compile the source
+    # again: code objects do not pickle
     def __getstate__(self) -> dict[str, Any]:
         return {k: v for k, v in self.__dict__.items() if k != '_code'}
 
@@ -207,10 +210,10 @@ class Expression:
 
     def evaluate(self, namespace: Mapping[str, Any]) -> Any:
         """Evaluate with the values of the parameters and constants."""
-        # The warnings of numpy (e.g. of np.log(0)) are off: a warning shown
-        # from here would import through the builtins of the expression,
-        # which have no __import__. Values that are not finite are refused
-        # after the evaluation anyway.
+        # The warnings of numpy (e.g. of np.log(0)) are off: a warning
+        # shown from here would import through the builtins of the
+        # expression, which have no __import__. Values that are not
+        # finite are refused after the evaluation anyway.
         with np.errstate(all='ignore'):
             return eval(self._code, {
                 '__builtins__': BUILTINS, 'np': np, 'relations': relations},
@@ -311,7 +314,9 @@ class Expression:
             pdesc: ParamDesc,
             indices: np.ndarray | None
     ) -> None:
-        """Record the elements of a parameter that it reads (all if None)."""
+        """
+        Record the elements of a parameter that it reads (all if None).
+        """
         if pdesc.is_scalar():
             self.reads[name] = None
             return

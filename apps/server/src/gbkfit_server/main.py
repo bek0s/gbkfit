@@ -1,7 +1,8 @@
 """
 gbkfit-server: serve the projects of a folder (see gbkfit_server).
 
-    gbkfit-server [FOLDER] [--ip IP] [--port PORT] [--jobs N] [--gpus LIST]
+    gbkfit-server [FOLDER] [--ip IP] [--port PORT] [--jobs N] [--gpus
+    LIST]
                   [--open]
 
 It prints the link to connect with, which has its token (and opens it

@@ -19,8 +19,8 @@ from gbkfit.config import Choices, make_typed_desc, option_types
 from gbkfit.dataset import Dataset, DatasetGrid, Deferred
 from gbkfit.driver import Driver
 from gbkfit.grid import (
-    Grid, GridData, SpectraData, SpectralAxis, check_convention,
-    make_cube_grid, make_grid, per_axis)
+    Grid, GridData, SpectraData, SpectralAxis, make_cube_grid, make_grid,
+    per_axis)
 from gbkfit.instrument import Instrument, instrument_parser
 from gbkfit.io import Beam
 from gbkfit.lensing import SourceGrid
@@ -36,8 +36,8 @@ from ..observation import (
 from ..plan import FluxScale, Linearity, ObservationPlan
 from ..weights import Weights, weights_geometry
 from ._checks import (
-    check_beams, check_flux_scale, check_offsets, check_psf_sampling,
-    has_correlated_noise, light_unit)
+    check_beams, check_convention, check_flux_scale, check_offsets,
+    check_psf_sampling, has_correlated_noise, light_unit)
 from ._cube_plan import SkyDrawing
 from ._data_units import ItemUnits
 from ._flux_scale import FluxScaledPlan
@@ -55,7 +55,8 @@ __all__ = [
 ]
 
 
-# The floating types of models: those the native modules have kernels for
+# The floating types of models: those the native modules have kernels
+# for
 DType: TypeAlias = Annotated[
     Literal[tuple(dt.name for dt in Driver.dtypes())], Choices(
         float32='Single precision (float32)',
@@ -74,8 +75,9 @@ class SkyOptions(NamedTuple):
         one, on which its plan plans its scene (see plan_scene of
         gbkfit.observation.depth).
     source_grid : SourceGrid
-        How the grids of the planes behind lenses are laid out, which its
-        plan draws them on (see plan_scenes of gbkfit.observation.depth).
+        How the grids of the planes behind lenses are laid out, which
+        its plan draws them on (see plan_scenes of
+        gbkfit.observation.depth).
     instrument : Instrument
         The telescope and the instrument.
     oversampling : tuple of int
@@ -89,11 +91,11 @@ class SkyOptions(NamedTuple):
     pixel_weights : Weights or None
         The pixel weights of the data, if any.
     flux_scale_param : str or None
-        The name of the parameter of the flux scale of the observation, if
-        it is one value (the flux scale 'one'), which scales the flux of
-        the model where the observation records it. A flux scale of
-        several values multiplies the items of light of the model instead
-        (see ObservationSky), and is not here.
+        The name of the parameter of the flux scale of the observation,
+        if it is one value (the flux scale 'one'), which scales the flux
+        of the model where the observation records it. A flux scale of
+        several values multiplies the items of light of the model
+        instead (see ObservationSky), and is not here.
     """
     depth: Depth
     source_grid: SourceGrid
@@ -107,145 +109,148 @@ class SkyOptions(NamedTuple):
 
 class ObservationSky(Observation, abc.ABC):
     """
-    An observation on the sky: galaxies seen through an instrument as one
-    kind of data (its type: e.g. an image, moment maps or a spectral
+    An observation on the sky: galaxies seen through an instrument as
+    one kind of data (its type: e.g. an image, moment maps or a spectral
     cube). They are seen along a line of sight, through the lenses in
     front of them (see ObservationGroup) and the instrument; made for
-    data, an objective compares the model of the galaxies with them under
-    the likelihood of its setup (see Observation).
+    data, an objective compares the model of the galaxies with them
+    under the likelihood of its setup (see Observation).
 
     Each kind of data is a subclass, which gives the form of the data
-    (their items, see keys) and where they are measured (e.g. their grid),
-    declares the index of the spectral axis of its data (spectral_axis,
-    None if none) and the class of its datasets (dataset_class). Its
-    options are those of its kind, then those of every observation on the
-    sky (below).
+    (their items, see keys) and where they are measured (e.g. their
+    grid), declares the index of the spectral axis of its data
+    (spectral_axis, None if none) and the class of its datasets
+    (dataset_class). Its options are those of its kind, then those of
+    every observation on the sky (below).
 
     Made for data (see Observation.from_data), of the dataset class of
-    its kind, the data give the options of its kind of sampling_from_data
-    (its sampling: e.g. its grid; see _options_from_data), and the unit
-    of its light (see unit): the data win, and those given, for the
-    observation without data (e.g. one that renders galaxies on its own
-    grid, and is fitted to data of any grid), are left out, with a line
-    in the log. It keeps the pixels where the data have values that
-    count, which its model draws (see _measured_pixels), and where the
-    instrument looked (see footprint). Without data, those of
-    required_without_data are required, and the others take their values
-    of defaults_without_data. The files of its options (e.g. regions
-    without data) are named with the prefix of the dump, as those of the
-    datasets.
+    its kind, the data give the options of its kind of
+    sampling_from_data (its sampling: e.g. its grid;
+    see _options_from_data), and the unit of its light (see unit): the
+    data win, and those given, for the observation without data
+    (e.g. one that renders galaxies on its own grid, and is fitted to
+    data of any grid), are left out, with a line in the log. It keeps
+    the pixels where the data have values that count, which its model
+    draws (see _measured_pixels), and where the instrument looked
+    (see footprint). Without data, those of required_without_data are
+    required, and the others take their values of defaults_without_data.
+    The files of its options (e.g. regions without data) are named with
+    the prefix of the dump, as those of the datasets.
 
-    Its model is in the unit of its data, if it is made for data (see
-    data_unit): the light of the components whose light has a unit is
-    turned into it (see Component.plan), and that of the others is in it.
-    Without data, the model is in its unit, if given, or else in the unit
-    of the components it sees, which must then have one (or none).
+    Its model is in the unit of its data, if it is made for data
+    (see data_unit): the light of the components whose light has a unit
+    is turned into it (see Component.plan), and that of the others is in
+    it. Without data, the model is in its unit, if given, or else in the
+    unit of the components it sees, which must then have one (or none).
 
-    Its model can have a flux scale: its items of light (see light_items)
-    are times the values of the parameter '{name}_flux_scale', one value
-    ('one'; e.g. the calibration between the instruments of a joint fit),
-    one for each spectrum of its data ('per_spectrum'), or one for each
-    line of the image of slitless spectra along the dispersion
-    ('per_row', the row amplitudes of geko). Its values can be fixed,
-    tied, free or solved (see ParamSpace): e.g. {solve: {type: gauss,
-    mean: 1, sigma: 0.5, min: 0}} (see SolveGauss). Scales per spectrum
-    make a fit take the shape of each spectrum from the model (where its
-    lines are, how wide; with beam smearing, also how the light of the
-    model weighs its velocities), and its brightness mostly from the
-    data, which suits a model whose light misses structure of the data
-    (e.g. the clumps of a clumpy disk); solved, each is worked out at each
-    evaluation with exact formulas, never putting the flux of the data
-    into the model.
+    Its model can have a flux scale: its items of light
+    (see light_items) are times the values of the parameter
+    '{name}_flux_scale', one value ('one'; e.g. the calibration between
+    the instruments of a joint fit), one for each spectrum of its data
+    ('per_spectrum'), or one for each line of the image of slitless
+    spectra along the dispersion ('per_row', the row amplitudes of
+    geko). Its values can be fixed, tied, free or solved
+    (see ParamSpace): e.g. {solve: {type: gauss, mean: 1, sigma: 0.5,
+    min: 0}} (see SolveGauss). Scales per spectrum make a fit take the
+    shape of each spectrum from the model (where its lines are, how
+    wide; with beam smearing, also how the light of the model weighs its
+    velocities), and its brightness mostly from the data, which suits a
+    model whose light misses structure of the data (e.g. the clumps of a
+    clumpy disk); solved, each is worked out at each evaluation with
+    exact formulas, never putting the flux of the data into the model.
 
-    Why that prior for scales per spectrum: the log-likelihood of samplers
-    needs one (they integrate the solved values out). A flat prior on a
-    scale makes the integral grow as the model gets fainter (half the
-    light, twice the scales, twice the integral): samplers would prefer
-    galaxies of no light. A flat prior on the flux of each spectrum (the
-    scale times the sum of the model there) removes that, but favours
-    model lines whose flux the data pin down loosely (broad lines) where
-    the spectra are faint: in 4000 random spectra of 61 channels of
-    10 km/s (noise 1), the log-evidence of a 60 km/s model line over a
-    30 km/s one was +0.35 on noise alone and +0.22 on a faint line truly
-    30 km/s wide (flux 3); with this prior (sigma 0.5), +0.03 and -0.09.
-    Over thousands of faint spectra (e.g. of clumpy disks at z ~ 1.5) the
-    flat prior would pull the dispersion up. This prior is proper (the
-    evidence is a normal one), and keeps the brightness of the model
-    meaningful: it is the mean brightness, about which the spectra
-    scatter. Its cost is sigma, a statement of how much the spectra may
-    differ from the model: a very large sigma is a flat prior on the
-    scales again, with its bias.
+    Why that prior for scales per spectrum: the log-likelihood of
+    samplers needs one (they integrate the solved values out). A flat
+    prior on a scale makes the integral grow as the model gets fainter
+    (half the light, twice the scales, twice the integral): samplers
+    would prefer galaxies of no light. A flat prior on the flux of each
+    spectrum (the scale times the sum of the model there) removes that,
+    but favours model lines whose flux the data pin down loosely (broad
+    lines) where the spectra are faint: in 4000 random spectra of 61
+    channels of 10 km/s (noise 1), the log-evidence of a 60 km/s model
+    line over a 30 km/s one was +0.35 on noise alone and +0.22 on a
+    faint line truly 30 km/s wide (flux 3); with this prior (sigma 0.5),
+    +0.03 and -0.09. Over thousands of faint spectra (e.g. of clumpy
+    disks at z ~ 1.5) the flat prior would pull the dispersion up. This
+    prior is proper (the evidence is a normal one), and keeps the
+    brightness of the model meaningful: it is the mean brightness, about
+    which the spectra scatter. Its cost is sigma, a statement of how
+    much the spectra may differ from the model: a very large sigma is a
+    flat prior on the scales again, with its bias.
 
     Parameters
     ----------
     source_grid : SourceGrid, optional
-        How the grids of the planes of galaxies behind lenses that it sees
-        are laid out (see SourceGrid); SourceGrid() by default (automatic).
+        How the grids of the planes of galaxies behind lenses that it
+        sees are laid out (see SourceGrid); SourceGrid() by default
+        (automatic).
     instrument : Instrument, optional
-        The telescope and the instrument, of the parts its kind takes (see
-        instrument_type); a perfect one by default.
+        The telescope and the instrument, of the parts its kind takes
+        (see instrument_type); a perfect one by default.
     tracer : Tracer, optional
         What its data trace of the light of the components (see Tracer):
-        emission lines (e.g. the line of the data), a continuum in a band,
-        or the velocities of the stars weighted by their light in a band;
-        each kind takes some, those of the annotation of its option (see
-        tracer_types), the first by default (of all the lines, or of the
-        continuum without a band).
+        emission lines (e.g. the line of the data), a continuum in a
+        band, or the velocities of the stars weighted by their light in
+        a band; each kind takes some, those of the annotation of its
+        option (see tracer_types), the first by default (of all the
+        lines, or of the continuum without a band).
     pixel_weights : Weights, optional
         The weights of the pixels of its data (e.g. less weight near the
         minor axis of a disk); none by default.
     flux_scale : str, optional
-        The flux scale of its model (see above): 'one', or of a kind that
-        has them (see flux_scale_kinds), 'per_spectrum' or 'per_row'; its name
-        is then required. None by default. Mock data take scales per
-        spectrum or per row of 1 only.
+        The flux scale of its model (see above): 'one', or of a kind
+        that has them (see flux_scale_kinds), 'per_spectrum' or
+        'per_row'; its name is then required. None by default. Mock data
+        take scales per spectrum or per row of 1 only.
     offsets : Mapping, optional
-        The offsets of its frame that are fitted, for data whose positions
-        or velocities are off from those of the other observations (e.g.
-        by the error of their astrometry, or of the zero point of their
-        velocities): 'position' (true or false) adds the parameters
-        '{name}_dx' and '{name}_dy' (arcsec, +x to the west, +y to the
-        north), and 'velocity' adds '{name}_dv' (km/s); its name is then
-        required. They move what it sees: the centres (xpos, ypos) and
-        systemic velocities (vsys) of all the components of the galaxies
-        it sees, and the lenses in front of them (see TracePlan). None by
-        default; a galaxy needs an observation without them (see
-        ObservationGroup).
+        The offsets of its frame that are fitted, for data whose
+        positions or velocities are off from those of the other
+        observations (e.g. by the error of their astrometry, or of the
+        zero point of their velocities): 'position' (true or false) adds
+        the parameters '{name}_dx' and '{name}_dy' (arcsec, +x to the
+        west, +y to the north), and 'velocity' adds '{name}_dv' (km/s);
+        its name is then required. They move what it sees: the centres
+        (xpos, ypos) and systemic velocities (vsys) of all the
+        components of the galaxies it sees, and the lenses in front of
+        them (see TracePlan). None by default; a galaxy needs an
+        observation without them (see ObservationGroup).
     noise : Noise, optional
         The noise of its mock data (see Observation).
     oversampling : Sequence of int, optional
         How many times the model is oversampled along each axis of the
         data (an accuracy setting); 1 along each by default. The smooth
         components are sampled at the centre of each (sub)pixel, which
-        differs from the mean of the pixel where the light or the velocity
-        changes within it: at the centre of a disk a few pixels across, at
-        edges inside the data, and in cubes, whose lines then miss the
-        broadening by the velocity gradient within the pixel. On a mock
-        disk of scale length 2.5 pixels at peak S/N 20, 1 biased the
-        dispersion by +2 error bars and 2 by +0.5; on data of many pixels
-        per beam (e.g. the cubes of LVHIS), it changed nothing.
+        differs from the mean of the pixel where the light or the
+        velocity changes within it: at the centre of a disk a few pixels
+        across, at edges inside the data, and in cubes, whose lines then
+        miss the broadening by the velocity gradient within the pixel.
+        On a mock disk of scale length 2.5 pixels at peak S/N 20, 1
+        biased the dispersion by +2 error bars and 2 by +0.5; on data of
+        many pixels per beam (e.g. the cubes of LVHIS), it changed
+        nothing.
     depth : Depth, optional
-        The depth axis along the line of sight, if what it sees needs one
-        (thick components, or opacity; see Scene.evaluation), and the
-        options of radiative transfer along it; Depth() by default. What
-        it sees decides how it is evaluated along the line of sight: on
-        the plane of the sky, on the depth axis, or by radiative transfer
-        (line opacity, or several galaxies that dim one another).
+        The depth axis along the line of sight, if what it sees needs
+        one (thick components, or opacity; see Scene.evaluation), and
+        the options of radiative transfer along it; Depth() by default.
+        What it sees decides how it is evaluated along the line of
+        sight: on the plane of the sky, on the depth axis, or by
+        radiative transfer (line opacity, or several galaxies that dim
+        one another).
     dtype : str, optional
-        The floating type of the model: 'float32' or 'float64'. By default
-        float64 if the noise of an item of its data is correlated (see
-        Data): the whitening of its residuals (see LikelihoodGauss)
-        magnifies the rounding of a float32 model enough to stop least
-        squares up to about 1 sigma short of the best fit; float32
-        otherwise (and without data). Made for other data (see for_data,
-        e.g. mock data), it chooses again, by them.
+        The floating type of the model: 'float32' or 'float64'. By
+        default float64 if the noise of an item of its data is
+        correlated (see Data): the whitening of its residuals
+        (see LikelihoodGauss) magnifies the rounding of a float32 model
+        enough to stop least squares up to about 1 sigma short of the
+        best fit; float32 otherwise (and without data). Made for other
+        data (see for_data, e.g. mock data), it chooses again, by them.
     fft_dtype : str, optional
-        The floating type of the FFT convolutions of the model by the PSF
-        and the LSF: 'float64' (by default) or 'float32' (faster, for a
-        float32 model only). The rounding of an FFT in float32 adds about
-        1e-7 to 1e-6 of the brightest values of the cube to every value,
-        which spoils the faint ones (e.g. their moments, and the
-        finite-difference derivatives of fits).
+        The floating type of the FFT convolutions of the model by the
+        PSF and the LSF: 'float64' (by default) or 'float32' (faster,
+        for a float32 model only). The rounding of an FFT in float32
+        adds about 1e-7 to 1e-6 of the brightest values of the cube to
+        every value, which spoils the faint ones (e.g. their moments,
+        and the finite-difference derivatives of fits).
     name : str, optional
         Its name, which is the id of its extra outputs instead of its
         position (see ObservationGroup.observation_label).
@@ -255,67 +260,80 @@ class ObservationSky(Observation, abc.ABC):
         takes the beam of the PSF of the instrument (see PSF.beam_area),
         of each point of the spectral axis for a PSF that varies. Mock
         data of the model have the unit, and that beam: of a PSF that is
-        not a Gaussian, the round Gaussian of its solid angle (see
-        draw_mocks).
+        not a Gaussian, the round Gaussian of its solid angle
+        (see draw_mocks).
 
     Raises
     ------
     ValueError
-        If a name is invalid, its tracer is not one of its kind, it has a
-        flux scale or
-        offsets but no name, its flux scale is not one of its kind, the
-        offsets are not position and velocity, true or false, the
-        oversampling is not one integer of at least 1 for each axis, an
-        option of its kind needed without data is missing, its kind
-        cannot be seen through the instrument (see _check_options), the
-        dtype or the fft_dtype is not one of the native modules (see
-        Driver.dtypes), or the fft_dtype is less precise than the dtype,
-        or the unit is not a unit, or is per beam without a beam (see
-        light_unit).
+        If a name is invalid, its tracer is not one of its kind, it has
+        a flux scale or offsets but no name, its flux scale is not one
+        of its kind, the offsets are not position and velocity, true or
+        false, the oversampling is not one integer of at least 1 for
+        each axis, an option of its kind needed without data is missing,
+        its kind cannot be seen through the instrument
+        (see _check_options), the dtype or the fft_dtype is not one of
+        the native modules (see Driver.dtypes), or the fft_dtype is less
+        precise than the dtype, or the unit is not a unit, or is per
+        beam without a beam (see light_unit).
     """
 
     spectral_axis: ClassVar[int | None]
 
-    # Whether it sees a spectral axis (a spectral cube and what is made of
-    # one), or an image; see view
+    # Whether it sees a spectral axis (a spectral cube and what is made
+    # of one), or an image; see view
     spectral_view: ClassVar[bool]
 
-    # What it sees of the stars on orbits whose weights are solved (see
-    # linearity.orbit_weights and _check_scenes): their light ('light', of
-    # an image), their moments ('moments', see ObservationRegionMoments),
-    # or nothing
+    # What it sees of the stars on orbits whose weights are solved
+    # (see linearity.orbit_weights and _check_scenes): their light
+    # ('light', of an image), their moments ('moments',
+    # see ObservationRegionMoments), or nothing
     orbit_stars: ClassVar[Literal['light', 'moments'] | None]
 
     # The titles of its options, and of those of several kinds: of their
     # grids (the spatial axes, and the spectral axis of a kind with one)
     # and their smoothing
     config_titles = dict(
-        size='Pixels', step='Pixel size', rpix='Reference pixel',
-        rval='Reference position', rota='Rotation',
-        spectral='Spectral axis', smooth_weights='Smooth weights',
-        median_size='Median filter', source_grid='Source-plane grid',
-        instrument='Instrument', tracer='Tracer',
+        size='Pixels',
+        step='Pixel size',
+        rpix='Reference pixel',
+        rval='Reference position',
+        rota='Rotation',
+        spectral='Spectral axis',
+        smooth_weights='Smooth weights',
+        median_size='Median filter',
+        source_grid='Source-plane grid',
+        instrument='Instrument',
+        tracer='Tracer',
         pixel_weights='Pixel weights',
-        flux_scale='Flux scale', offsets='Offsets',
-        oversampling='Oversampling', depth='Depth', dtype='Precision',
-        fft_dtype='FFT precision', unit='Unit')
+        flux_scale='Flux scale',
+        offsets='Offsets',
+        oversampling='Oversampling',
+        depth='Depth',
+        dtype='Precision',
+        fft_dtype='FFT precision',
+        unit='Unit')
 
     # The options of its kind that data give (see sampling_from_data):
     # those required without data, and the values of the others without
     # data, when not given
     required_without_data: ClassVar[tuple[str, ...]] = ('size',)
 
-    # What a new observation of a kind starts with (see start_config): 48
-    # pixels of an arcsec on each axis, 40 channels of 10 km/s, a Gaussian
-    # PSF and LSF; each kind takes those of its options, and changes some
+    # What a new observation of a kind starts with (see start_config):
+    # 48 pixels of an arcsec on each axis, 40 channels of 10 km/s, a
+    # Gaussian PSF and LSF; each kind takes those of its options, and
+    # changes some
     config_start: ClassVar[dict[str, Any]] = dict(
-        size=[48, 48], step=[1, 1],
+        size=[48, 48],
+        step=[1, 1],
         spectral=dict(size=40, step=10, convention='radio'),
         instrument=dict(
             psf=dict(type='gauss', sigma=1.5),
             lsf=dict(type='gauss', sigma='15 km/s')))
     defaults_without_data: ClassVar[Mapping[str, Any]] = dict(
-        step=(1, 1), rval=(0, 0), rota=0)
+        step=(1, 1),
+        rval=(0, 0),
+        rota=0)
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,
@@ -323,19 +341,19 @@ class ObservationSky(Observation, abc.ABC):
     ) -> dict[str, Any]:
         """
         Dump the observation to its configuration: its type, the options
-        of its kind but those its data give, if it is made for data (see
-        options_from_data), and those of every observation on the sky. It
-        has no data (a setup makes it for its dataset).
+        of its kind but those its data give, if it is made for data
+        (see options_from_data), and those of every observation on the
+        sky. It has no data (a setup makes it for its dataset).
 
         Parameters
         ----------
         prefix : str, optional
-            The start of the names of the files of its parts (e.g. images;
-            see Dataset.dump), and of its options (e.g. the table of a
-            trace).
+            The start of the names of the files of its parts
+            (e.g. images; see Dataset.dump), and of its options
+            (e.g. the table of a trace).
         dump_path : bool, optional
-            Whether the configuration has the paths of the files, or only
-            their names.
+            Whether the configuration has the paths of the files, or
+            only their names.
         overwrite : bool, optional
             Whether to overwrite existing files.
 
@@ -381,11 +399,12 @@ class ObservationSky(Observation, abc.ABC):
     ) -> dict[str, Any]:
         """
         Return the configuration of the options of its kind (see dump):
-        its grid (see _dump_grid) and its other options (see
-        _dump_options), without those that its data give, if any (see
-        options_from_data). Kinds with options in files that their data
-        give (e.g. regions) override this: such a file is written only
-        without data. prefix, dump_path and overwrite are those of dump.
+        its grid (see _dump_grid) and its other options
+        (see _dump_options), without those that its data give, if any
+        (see options_from_data). Kinds with options in files that their
+        data give (e.g. regions) override this: such a file is written
+        only without data. prefix, dump_path and overwrite are those of
+        dump.
         """
         return without_options_from_data(
             self._dump_grid()
@@ -394,9 +413,9 @@ class ObservationSky(Observation, abc.ABC):
 
     def _dump_grid(self) -> dict[str, Any]:
         """
-        Return the configuration of its grid (see dump_grid); kinds whose
-        options give their grid otherwise (e.g. a slit by its position
-        angle) override this.
+        Return the configuration of its grid (see dump_grid); kinds
+        whose options give their grid otherwise (e.g. a slit by its
+        position angle) override this.
         """
         return dump_grid(self._grid)
 
@@ -419,10 +438,10 @@ class ObservationSky(Observation, abc.ABC):
     ) -> tuple[tuple[float, float], tuple[int, int]]:
         """
         Return how its model samples the sky: the step of its pixels on
-        the sky (x, y; arcsec) and their oversampling (x, y), which those
-        of the option oversampling raise (see sky_oversampling). Here,
-        those of its grid; kinds whose model is on pixels of their own
-        override this (e.g. a slit, one pixel across).
+        the sky (x, y; arcsec) and their oversampling (x, y), which
+        those of the option oversampling raise (see sky_oversampling).
+        Here, those of its grid; kinds whose model is on pixels of their
+        own override this (e.g. a slit, one pixel across).
         """
         oversampling = self._sky_options.oversampling
         step = self._grid.coords.step
@@ -431,16 +450,17 @@ class ObservationSky(Observation, abc.ABC):
     @classmethod
     def tracer_types(cls) -> tuple[type[Tracer], ...]:
         """
-        Return the classes of the tracers it takes, the first by default:
-        those of the annotation of its option tracer.
+        Return the classes of the tracers it takes, the first by
+        default: those of the annotation of its option tracer.
         """
         return _option_classes(cls, 'tracer')
 
     @classmethod
     def instrument_type(cls) -> type[Instrument]:
         """
-        Return the class of its instrument, of the parts it takes (see
-        Instrument): that of the annotation of its option instrument.
+        Return the class of its instrument, of the parts it takes
+        (see Instrument): that of the annotation of its option
+        instrument.
         """
         return _option_classes(cls, 'instrument')[0]
 
@@ -448,8 +468,9 @@ class ObservationSky(Observation, abc.ABC):
     def options_from_data(cls, dataset: Dataset) -> tuple[str, ...]:
         """
         Return the options of an observation of its kind that a dataset
-        gives (see Observation.options_from_data): those of its kind (its
-        sampling, see sampling_from_data), and the unit of its light.
+        gives (see Observation.options_from_data): those of its kind
+        (its sampling, see sampling_from_data), and the unit of its
+        light.
         """
         return (*cls.sampling_from_data(dataset), 'unit')
 
@@ -457,8 +478,8 @@ class ObservationSky(Observation, abc.ABC):
     def sampling_from_data(cls, dataset: Dataset) -> tuple[str, ...]:
         """
         Return the options of its kind that a dataset gives: where and
-        what the data were measured (e.g. the grid, the regions, the orders
-        of moments).
+        what the data were measured (e.g. the grid, the regions, the
+        orders of moments).
 
         Here, the grid (and its spectral axis, if any); kinds of other
         data override this.
@@ -485,9 +506,9 @@ class ObservationSky(Observation, abc.ABC):
             overwrite: bool = False
     ) -> dict[str, Any]:
         """
-        Return the options of its kind that a dataset gives (see
-        sampling_from_data) as a configuration, as far as the data alone
-        give them (see Observation.data_options).
+        Return the options of its kind that a dataset gives
+        (see sampling_from_data) as a configuration, as far as the data
+        alone give them (see Observation.data_options).
         """
         cls.check_dataset_class(dataset)
         values = cls._options_from_data(dataset, {})
@@ -539,11 +560,11 @@ class ObservationSky(Observation, abc.ABC):
             spectral: SpectralAxis | None = None
     ) -> Grid:
         """
-        Make the grid of its data: its axes on the sky (size, step, rpix,
-        rval, rota; rpix is the centre if None), and of a kind with a
-        spectral axis (see spectral_axis), the spectral axis after them
-        (see make_cube_grid), whose velocities need their convention (see
-        check_convention).
+        Make the grid of its data: its axes on the sky (size, step,
+        rpix, rval, rota; rpix is the centre if None), and of a kind
+        with a spectral axis (see spectral_axis), the spectral axis
+        after them (see make_cube_grid), whose velocities need their
+        convention (see check_convention).
         """
         # (the axes on the sky are those before the spectral axis, or
         # without one, those of an image)
@@ -574,9 +595,9 @@ class ObservationSky(Observation, abc.ABC):
         """
         Make the observation of a kind, on the grid of its data: a kind
         checks its options first (see check_options of gbkfit.config),
-        completes those of its kind (see _options), and sets what it needs
-        to give its data items (see keys) and its flux scales (see
-        flux_scale_kinds).
+        completes those of its kind (see _options), and sets what it
+        needs to give its data items (see keys) and its flux scales
+        (see flux_scale_kinds).
         """
         self._grid = grid
         if tracer is None:
@@ -594,14 +615,15 @@ class ObservationSky(Observation, abc.ABC):
         super().__init__(
             self.keys(), noise, name,
             self.model_can_have_missing_values())
-        # (as given, for copies made for other data and dumps: by default,
-        # the data choose it, see _take_data_properties)
+        # (as given, for copies made for other data and dumps: by
+        # default, the data choose it, see _take_data_properties)
         self._given_dtype = dtype
         dtype = np.dtype('float32' if dtype is None else dtype)
         fft_dtype = np.dtype(fft_dtype)
         _check_fft_dtype(dtype, fft_dtype)
-        # (a flux scale of one value scales the flux of the model where it
-        # records it; one of several values, its items of light, see plan)
+        # (a flux scale of one value scales the flux of the model where
+        # it records it; one of several values, its items of light,
+        # see plan)
         scale = self.flux_scale()
         one = scale is not None and scale[1].axis is None
         self._sky_options = SkyOptions(
@@ -613,20 +635,20 @@ class ObservationSky(Observation, abc.ABC):
             flux_scale_param=scale[0] if one else None)
         self._check_options(self._sky_options)
         check_psf_sampling(self, instrument.psf())
-        # (the unit of the model without data, and its beam, of a unit per
-        # beam: those of data of the model, e.g. mock data)
+        # (the unit of the model without data, and its beam, of a unit
+        # per beam: those of data of the model, e.g. mock data)
         self._light, self._light_beam = (None, None) if unit is None \
             else light_unit(unit, self, instrument)
 
     def _data_properties_of(self, dataset: Dataset) -> DataProperties:
         """
-        Return what a dataset of it says of how it was measured (see
-        Observation._data_properties_of): also whether the noise of an
-        item is correlated, and of data on a grid, where the instrument
-        looked and, of kinds whose data are on pixels (see
-        _data_pixels_shape), the pixels where they have values that count:
-        both read when first used, as the plan takes them (making it for
-        data reads their headers alone).
+        Return what a dataset of it says of how it was measured
+        (see Observation._data_properties_of): also whether the noise of
+        an item is correlated, and of data on a grid, where the
+        instrument looked and, of kinds whose data are on pixels
+        (see _data_pixels_shape), the pixels where they have values that
+        count: both read when first used, as the plan takes them (making
+        it for data reads their headers alone).
         """
         grid = dataset if isinstance(dataset, DatasetGrid) else None
         return super()._data_properties_of(dataset)._replace(
@@ -638,10 +660,10 @@ class ObservationSky(Observation, abc.ABC):
     def _take_data_properties(self, properties: DataProperties) -> None:
         """
         Keep what the data it is made for say of how they were measured
-        (see Observation._take_data_properties): data of correlated noise
-        choose the floating type of its model, if not given (see the
-        class); and their beams are checked against its PSF (see
-        check_beams).
+        (see Observation._take_data_properties): data of correlated
+        noise choose the floating type of its model, if not given
+        (see the class); and their beams are checked against its PSF
+        (see check_beams).
 
         Raises
         ------
@@ -674,10 +696,11 @@ class ObservationSky(Observation, abc.ABC):
     @abc.abstractmethod
     def _kind_options(self) -> dict[str, Any]:
         """
-        Return the options of its kind (those of its __init__ but those of
-        every observation on the sky), all of them, as it has them (with
-        those its data gave, if any): they make it again (see
-        Observation.for_data), and its plan takes them (see same_plan).
+        Return the options of its kind (those of its __init__ but those
+        of every observation on the sky), all of them, as it has them
+        (with those its data gave, if any): they make it again
+        (see Observation.for_data), and its plan takes them
+        (see same_plan).
         """
 
     def grid(self) -> Grid:
@@ -706,9 +729,10 @@ class ObservationSky(Observation, abc.ABC):
 
     def sky_rval(self) -> tuple[float, float]:
         """
-        Return the RA and Dec (degrees) of the origin of the frame of its
-        model, from which the centres of what it sees are measured (see
-        ObservationGroup): those of the reference pixel of its grid.
+        Return the RA and Dec (degrees) of the origin of the frame of
+        its model, from which the centres of what it sees are measured
+        (see ObservationGroup): those of the reference pixel of its
+        grid.
         """
         rval = self.rval()
         return float(rval[0]), float(rval[1])
@@ -728,8 +752,8 @@ class ObservationSky(Observation, abc.ABC):
         """
         Check whether its model can have missing values (NaN) where the
         data have some (e.g. the velocity of a spectrum below its
-        flux_floor): the likelihood then needs a residual for them (see
-        LikelihoodGauss).
+        flux_floor): the likelihood then needs a residual for them
+        (see LikelihoodGauss).
         """
 
     def linear_in_light(self) -> bool:
@@ -738,18 +762,18 @@ class ObservationSky(Observation, abc.ABC):
         the sum of the models of parts of the light, each times its
         amplitude (e.g. images and spectra, but not moments, which are
         ratios of sums of the light, nor a model that can have missing
-        values, see model_can_have_missing_values), so that amplitudes of
-        the light can be solved (see params.Solve); False here.
+        values, see model_can_have_missing_values), so that amplitudes
+        of the light can be solved (see params.Solve); False here.
         """
         return False
 
     @abc.abstractmethod
-    def make_dataset(self, items: Mapping[str, 'Data']) -> Dataset:
+    def make_dataset(self, items: Mapping[str, Data]) -> Dataset:
         """
-        Make the dataset of data items measured as this observation (e.g.
-        mock data), where its model is: the inverse of its options from
-        data (see _options_from_data), where its data say the instrument
-        looked (see footprint).
+        Make the dataset of data items measured as this observation
+        (e.g. mock data), where its model is: the inverse of its options
+        from data (see _options_from_data), where its data say the
+        instrument looked (see footprint).
 
         Parameters
         ----------
@@ -764,9 +788,9 @@ class ObservationSky(Observation, abc.ABC):
 
     def footprint(self) -> Deferred | None:
         """
-        Return where the instrument looked, as the data it is made for say
-        (see DataProperties), read when first used; None without data on a
-        grid, or without a footprint.
+        Return where the instrument looked, as the data it is made for
+        say (see DataProperties), read when first used; None without
+        data on a grid, or without a footprint.
         """
         properties = self._data_properties
         return None if properties is None else properties.footprint
@@ -774,8 +798,8 @@ class ObservationSky(Observation, abc.ABC):
     def data_unit(self) -> DataUnit | None:
         """
         Return the unit of the light of its data, which its model takes
-        (see _data_unit); None without data (its model is then in the unit
-        of the components it sees), or without data of light.
+        (see _data_unit); None without data (its model is then in the
+        unit of the components it sees), or without data of light.
         """
         properties = self._data_properties
         return self._data_unit(
@@ -788,13 +812,14 @@ class ObservationSky(Observation, abc.ABC):
             light: LightUnit | None
     ) -> DataUnit | None:
         """
-        Return the unit of the light of data of it, which its model takes.
+        Return the unit of the light of data of it, which its model
+        takes.
 
         Parameters
         ----------
         units : Mapping, optional
-            The unit and the beam of each item of the data it is made for
-            (see DataProperties); None without data.
+            The unit and the beam of each item of the data it is made
+            for (see DataProperties); None without data.
         light : LightUnit, optional
             The unit of the light of its model without data, if given.
 
@@ -819,9 +844,9 @@ class ObservationSky(Observation, abc.ABC):
 
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
         """
-        Return the flux scales that its model can have (see the class), by
-        kind: 'one', of its items of light, if any. Kinds of spectra add
-        'per_spectrum' (or, of the lines of an image along an axis,
+        Return the flux scales that its model can have (see the class),
+        by kind: 'one', of its items of light, if any. Kinds of spectra
+        add 'per_spectrum' (or, of the lines of an image along an axis,
         'per_row').
         """
         items = self.light_items()
@@ -834,7 +859,8 @@ class ObservationSky(Observation, abc.ABC):
         model and its pixel weights, if any), before any plan.
 
         It warns about the options of its kind that the instrument makes
-        useless (see warn). Here, every option suits; kinds override this.
+        useless (see warn). Here, every option suits; kinds override
+        this.
 
         Parameters
         ----------
@@ -849,9 +875,9 @@ class ObservationSky(Observation, abc.ABC):
 
     def check_dataset(self, dataset: Dataset) -> None:
         """
-        Check that a dataset holds the data of this observation (see
-        Observation.check_dataset): also that it has its data items, and
-        was measured where it is modelled.
+        Check that a dataset holds the data of this observation
+        (see Observation.check_dataset): also that it has its data
+        items, and was measured where it is modelled.
 
         Parameters
         ----------
@@ -877,8 +903,8 @@ class ObservationSky(Observation, abc.ABC):
 
     def _check_dataset_coordinates(self, dataset: Dataset) -> None:
         """
-        Raise ValueError unless the data were measured on the grid of this
-        observation. Kinds of other data override this.
+        Raise ValueError unless the data were measured on the grid of
+        this observation. Kinds of other data override this.
         """
         if dataset.grid() != self._grid:
             desc = make_typed_desc(self.__class__, 'observation')
@@ -888,11 +914,11 @@ class ObservationSky(Observation, abc.ABC):
 
     def same_plan(self, other: Observation, seen: SeenGalaxies) -> bool:
         """
-        Check whether its plan is also that of another observation (see
-        Observation.same_plan): its plan takes the options of its kind,
-        which data give (e.g. its grid; see _kind_options); with planes
-        behind lenses, the pixels its data measure too, whose rays it
-        traces (see _measured_pixels).
+        Check whether its plan is also that of another observation
+        (see Observation.same_plan): its plan takes the options of its
+        kind, which data give (e.g. its grid; see _kind_options); with
+        planes behind lenses, the pixels its data measure too, whose
+        rays it traces (see _measured_pixels).
         """
         if not super().same_plan(other, seen) or type(other) is not type(
                 self) or other._kind_options() != self._kind_options():
@@ -910,8 +936,8 @@ class ObservationSky(Observation, abc.ABC):
 
     def view(self) -> View:
         """
-        Return what it sees of the light of the components (see View): its
-        tracer, on its spectral axis or in its image.
+        Return what it sees of the light of the components (see View):
+        its tracer, on its spectral axis or in its image.
         """
         return View(self.spectral_view, self._tracer)
 
@@ -951,8 +977,8 @@ class ObservationSky(Observation, abc.ABC):
     def _offset_params(self) -> tuple[str | None, str | None, str | None]:
         """
         Return the names of the parameters of the offsets of its frame
-        (see the class): of x, y and the velocity, None for those it does
-        not fit.
+        (see the class): of x, y and the velocity, None for those it
+        does not fit.
         """
         position = self._offsets.get('position', False)
         velocity = self._offsets.get('velocity', False)
@@ -965,9 +991,9 @@ class ObservationSky(Observation, abc.ABC):
         """
         Return the frame of its model on the sky (see SkyFrame and
         ObservationGroup): its origin is the reference pixel of its grid
-        (see sky_rval), its offsets those it fits (see the class), and the
-        frame of rest of its velocities that of its spectral axis (see
-        SpectralAxis), if it has one that gives it.
+        (see sky_rval), its offsets those it fits (see the class), and
+        the frame of rest of its velocities that of its spectral axis
+        (see SpectralAxis), if it has one that gives it.
         """
         spectral = self.spectral()
         return SkyFrame(
@@ -976,8 +1002,8 @@ class ObservationSky(Observation, abc.ABC):
 
     def flux_scale(self) -> tuple[str, FluxScale] | None:
         """
-        Return the parameter of its flux scale and how it scales its model
-        (see the class), if it has one.
+        Return the parameter of its flux scale and how it scales its
+        model (see the class), if it has one.
         """
         if self._flux_scale is None:
             return None
@@ -986,8 +1012,8 @@ class ObservationSky(Observation, abc.ABC):
 
     def source_grid(self) -> SourceGrid:
         """
-        Return how the grids of the planes behind lenses that it sees are
-        laid out.
+        Return how the grids of the planes behind lenses that it sees
+        are laid out.
         """
         return self._sky_options.source_grid
 
@@ -1000,11 +1026,11 @@ class ObservationSky(Observation, abc.ABC):
     ) -> tuple[astropy.units.UnitBase | None, Beam | None]:
         """
         Return the unit of the values of a data item of its model, and
-        their beam, of a unit per beam (see Observation.model_unit): those
-        of its data, if any; without data, its items of light (see
-        light_items) have its unit, if given (see the class), with the
-        beam of the PSF of its instrument for a unit per beam (see
-        light_unit), and the others none.
+        their beam, of a unit per beam (see Observation.model_unit):
+        those of its data, if any; without data, its items of light
+        (see light_items) have its unit, if given (see the class), with
+        the beam of the PSF of its instrument for a unit per beam
+        (see light_unit), and the others none.
         """
         if self._data_properties is not None or self._light is None \
                 or key not in self.light_items():
@@ -1017,8 +1043,8 @@ class ObservationSky(Observation, abc.ABC):
             unit: astropy.units.UnitBase | None = None
     ) -> GridData | SpectraData | np.ndarray:
         """
-        Return an array of the form of its data as an output (see
-        _output), with the unit, if given and the output takes it
+        Return an array of the form of its data as an output
+        (see _output), with the unit, if given and the output takes it
         (GridData, SpectraData).
         """
         output = self._output(data)
@@ -1034,8 +1060,8 @@ class ObservationSky(Observation, abc.ABC):
         Return an array of the form of the data as an output, without a
         unit.
 
-        Here, on the grid of the observation, with its world coordinates;
-        kinds of other data override this.
+        Here, on the grid of the observation, with its world
+        coordinates; kinds of other data override this.
 
         Parameters
         ----------
@@ -1059,13 +1085,15 @@ class ObservationSky(Observation, abc.ABC):
         return self._sky_options.dtype
 
     def fft_dtype(self) -> np.dtype:
-        """Return the floating type of the FFT convolutions of the model."""
+        """
+        Return the floating type of the FFT convolutions of the model.
+        """
         return self._sky_options.fft_dtype
 
     def linear_params(self, seen: SeenGalaxies) -> dict[str, Linearity]:
         # (those of the components whose light it sees; the weights of
-        # orbits only of those whose stars it sees on them, see
-        # orbit_stars; and its flux scale)
+        # orbits only of those whose stars it sees on them,
+        # see orbit_stars; and its flux scale)
         scenes = self._scenes(seen)
         orbits = set(scenes.orbit_emitters())
         linear = self.linear_in_light()
@@ -1111,8 +1139,8 @@ class ObservationSky(Observation, abc.ABC):
         Check that it can see its scenes (see make_scenes) through its
         instrument, with its flux scale of one value, if any, before any
         plan. Here, that it sees the stars on orbits whose weights are
-        solved, if any (see orbit_stars); the kinds of moments also check
-        that they see one line (see _moments.check_one_line), and
+        solved, if any (see orbit_stars); the kinds of moments also
+        check that they see one line (see _moments.check_one_line), and
         ObservationRegionMoments more.
 
         Parameters
@@ -1146,8 +1174,8 @@ class ObservationSky(Observation, abc.ABC):
     ) -> ObservationPlan:
         """
         Plan the evaluation of what it sees (see ObservationGroup.plan):
-        the scenes of the galaxies it sees, along its line of sight (see
-        make_scenes), as its kind of data (see _plan).
+        the scenes of the galaxies it sees, along its line of sight
+        (see make_scenes), as its kind of data (see _plan).
 
         Parameters
         ----------
@@ -1156,10 +1184,10 @@ class ObservationSky(Observation, abc.ABC):
         seen : SeenGalaxies
             The galaxies it sees.
         reference : Reference, optional
-            The values of the parameters at which the grids of the planes
-            behind lenses that it sees are laid out (see
-            ParamSpace.reference), with the masses of galaxies there;
-            required with them.
+            The values of the parameters at which the grids of the
+            planes behind lenses that it sees are laid out
+            (see ParamSpace.reference), with the masses of galaxies
+            there; required with them.
 
         Returns
         -------
@@ -1169,9 +1197,9 @@ class ObservationSky(Observation, abc.ABC):
         Raises
         ------
         ValueError
-            If what it sees does not go with it (see make_scenes), or with
-            its kind (see _plan), or it sees planes behind lenses and has
-            no reference values.
+            If what it sees does not go with it (see make_scenes), or
+            with its kind (see _plan), or it sees planes behind lenses
+            and has no reference values.
         """
         plan = self._plan(driver, SkyDrawing(
             self._scenes(seen), reference, self._measured_pixels))
@@ -1189,11 +1217,12 @@ class ObservationSky(Observation, abc.ABC):
         measure. From them, the rays through the lenses in front of what
         it sees are traced (see TracePlan).
 
-        Here, of kinds whose data are on pixels (see _data_pixels_shape):
-        those where the data it is made for have values that count (see
-        DataProperties), or all of them without data. Kinds of other data
-        override this: those of their regions, or all of them for data
-        that see the whole field (e.g. visibilities).
+        Here, of kinds whose data are on pixels
+        (see _data_pixels_shape): those where the data it is made for
+        have values that count (see DataProperties), or all of them
+        without data. Kinds of other data override this: those of their
+        regions, or all of them for data that see the whole field
+        (e.g. visibilities).
 
         Returns
         -------
@@ -1207,19 +1236,19 @@ class ObservationSky(Observation, abc.ABC):
 
     def _data_pixels_shape(self) -> tuple[int, int] | None:
         """
-        Return the shape (ny, nx) of the pixels of its data, of kinds whose
-        data are on pixels (see _measured_pixels; e.g. an image, or the
-        pixels along a slit); here None, of the others (e.g. regions, or
-        visibilities).
+        Return the shape (ny, nx) of the pixels of its data, of kinds
+        whose data are on pixels (see _measured_pixels; e.g. an image,
+        or the pixels along a slit); here None, of the others
+        (e.g. regions, or visibilities).
         """
         return None
 
     @abc.abstractmethod
     def _plan(self, driver: Driver, drawing: SkyDrawing) -> ObservationPlan:
         """
-        Plan the evaluation of what it draws (see SkyDrawing) as its kind
-        of data, with its options of every observation on the sky: its
-        depth axis, for a scene that needs one, and the grids of the
+        Plan the evaluation of what it draws (see SkyDrawing) as its
+        kind of data, with its options of every observation on the sky:
+        its depth axis, for a scene that needs one, and the grids of the
         planes behind lenses (see plan_scenes of
         gbkfit.observation.depth), its instrument, the oversampling and
         the floating types of its model, its pixel weights and its flux

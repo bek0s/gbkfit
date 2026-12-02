@@ -1,9 +1,10 @@
 """
-Tests of the mass of galaxies laid out on the sky (see
-gbkfit.model.mass.sky): the layers of each mass component against direct
-integrals of its density (projected masses, lines of sight), the vertical
-structures of thick disks, the bands of traced disks, the placement and
-its errors, and the unit shapes that a change of a scale keeps.
+Tests of the mass of galaxies laid out on the sky
+(see gbkfit.model.mass.sky): the layers of each mass component against
+direct integrals of its density (projected masses, lines of sight), the
+vertical structures of thick disks, the bands of traced disks, the
+placement and its errors, and the unit shapes that a change of a scale
+keeps.
 """
 
 import math
@@ -96,8 +97,8 @@ def _line_of_sight(density, x, y, centre, posa, incl):
     """
     Return the integral of a density of a frame (a function of its R and
     z) along the lines of sight through points of the sky (kpc), of a
-    frame at a centre of the sky, oriented as a disk (posa, incl; see the
-    native transform_cpos_posa_incl).
+    frame at a centre of the sky, oriented as a disk (posa, incl; see
+    the native transform_cpos_posa_incl).
     """
     p, i = np.radians(posa), np.radians(incl)
     out = []
@@ -176,9 +177,9 @@ def test_round_contracted_halo_against_quadrature():
 
 @pytest.mark.parametrize('q', [0.5, 1.6])
 def test_flattened_halo_against_lines_of_sight(q):
-    # A flattened (q < 1) or elongated (q > 1) NFW halo in the plane of the
-    # mass: the q' identity, against the density integrated along lines of
-    # sight
+    # A flattened (q < 1) or elongated (q > 1) NFW halo in the plane of
+    # the mass: the q' identity, against the density integrated along
+    # lines of sight
     halo = Halo('halo', ProfileNFW('density_radius'), shape=ShapeFlattened())
     params = dict(log_rho=7.0, rs=8.0, q=q)
     (layer,) = _layers(halo, params)
@@ -238,9 +239,9 @@ def test_thin_disk_inclined():
 
 
 def test_thick_disk_profile():
-    # A sech2 disk: its surface density, and its pdf of the height to where
-    # its tails hold 1e-10 of its mass (tanh(top / hz) = 1 - 1e-10), at one
-    # knot, of the scale height of sech2
+    # A sech2 disk: its surface density, and its pdf of the height to
+    # where its tails hold 1e-10 of its mass (tanh(top / hz) = 1 -
+    # 1e-10), at one knot, of the scale height of sech2
     disk = MassDisk('disk', SurfaceExponential(), VerticalSech2())
     (layer,) = _layers(disk, dict(log_m=10.0, rd=3.0, hz=0.4))
     R = np.array([0.1, 1.0, 5.0, 20.0])
@@ -290,7 +291,8 @@ class _DiskDensity:
     def __init__(self, knots, sigmas, heights=None, cut=None):
         self._knots = np.asarray(knots, dtype=float)
         self._sigmas = np.atleast_2d(sigmas)
-        # (the scale height of a sech2 profile of each term, at each knot)
+        # (the scale height of a sech2 profile of each term, at each
+        # knot)
         self._heights = heights
         self._cut = cut
 
@@ -340,11 +342,11 @@ def test_traced_thin_disk_as_bands_on_its_rings():
 
 
 def test_traced_thick_disk_profile_of_each_term():
-    # In its own layer: each term its surface density times the pdf of its
-    # height at each knot, linear between them: bands between the knots, of
-    # a surface density of 1 times the shapes at their two knots, the sums
-    # of the terms (unnormalised: their columns add up to its surface
-    # density)
+    # In its own layer: each term its surface density times the pdf of
+    # its height at each knot, linear between them: bands between the
+    # knots, of a surface density of 1 times the shapes at their two
+    # knots, the sums of the terms (unnormalised: their columns add up
+    # to its surface density)
     knots = np.linspace(0, 10, 21)
     sigmas = [100 * np.exp(-knots / 3), 30 * np.exp(-knots / 5)]
     heights = [0.2 + 0.05 * knots, 0.8 + 0 * knots]
@@ -447,8 +449,8 @@ def test_the_mass_plane_is_its_own():
 
 def test_the_place_of_the_mass():
     # Its centre if a component lies at it, its plane if one lies in it;
-    # neither if its components all follow components (which lie on them);
-    # none of its own parameters (see Galaxy.sky_pdescs)
+    # neither if its components all follow components (which lie on
+    # them); none of its own parameters (see Galaxy.sky_pdescs)
     round_ = MassModel([MassPoint('bh'), Halo('halo', ProfileNFW())])
     assert list(round_.place_pdescs()) == ['mass_xpos', 'mass_ypos']
     assert round_.place(dict(mass_xpos=1.0, mass_ypos=-2.0)) \

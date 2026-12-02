@@ -33,19 +33,20 @@ __all__ = [
 @dataclasses.dataclass
 class SetupDescription:
     """
-    A setup as the library describes it: its parameters (in its names: their
-    titles and descriptions for people, sizes, defaults, units, valid ranges
-    and periods; the item they are of, by its name in the setup, '' for one
-    galaxy without a name; the option of the setup that makes them, as a
-    path (e.g. ['galaxies', 0, 'components', 1] for a component of its
-    first galaxy, ['lenses', 0] for its first lens; [] when it is not
-    known); their properties as its layers merge them, if any; and the file
-    of the layer that gives them, relative to the project, if any: e.g. the
-    params piece of a galaxy, or the setup itself), in the order of the
-    library; its problems (their severities, paths in the setup and
-    messages); and the sampling of each of its observations as a fit makes
-    it (the data win: e.g. the grid of its data; see Sampling), in their
-    order, if the library could make them.
+    A setup as the library describes it: its parameters (in its names:
+    their titles and descriptions for people, sizes, defaults, units,
+    valid ranges and periods; the item they are of, by its name in the
+    setup, '' for one galaxy without a name; the option of the setup
+    that makes them, as a path (e.g. ['galaxies', 0, 'components', 1]
+    for a component of its first galaxy, ['lenses', 0] for its first
+    lens; [] when it is not known); their properties as its layers merge
+    them, if any; and the file of the layer that gives them, relative to
+    the project, if any: e.g. the params piece of a galaxy, or the setup
+    itself), in the order of the library; its problems (their
+    severities, paths in the setup and messages); and the sampling of
+    each of its observations as a fit makes it (the data win: e.g. the
+    grid of its data; see Sampling), in their order, if the library
+    could make them.
     """
     parameters: list[dict[str, Any]]
     problems: list[dict[str, Any]]
@@ -69,9 +70,9 @@ class Setups:
             self, path: str, setup: Mapping[str, Any]
     ) -> SetupDescription:
         """
-        Describe a setup of the given options as the file of a path (of a
-        project, relative to the workspace; e.g. as it is edited, not saved
-        yet): its parameters and its problems.
+        Describe a setup of the given options as the file of a path (of
+        a project, relative to the workspace; e.g. as it is edited, not
+        saved yet): its parameters and its problems.
         """
         filename = self._workspace.path(path)
         description = gbkfit.setup.describe(
@@ -113,10 +114,10 @@ class Setups:
         """
         Return whether the recipe of a setup (of a path of a project,
         relative to the workspace; its file as saved, with the pieces it
-        names in place) differs from that of a run of it (relative to the
-        workspace; its configuration as it ran, in the current version of
-        the format); None if either cannot be read (e.g. the setup has an
-        error, or the run kept no configuration).
+        names in place) differs from that of a run of it (relative to
+        the workspace; its configuration as it ran, in the current
+        version of the format); None if either cannot be read (e.g. the
+        setup has an error, or the run kept no configuration).
         """
         try:
             now = gbkfit.setup.read_config(self._workspace.path(path)).config
@@ -133,8 +134,8 @@ class Setups:
 
 def _plain(config: Any) -> Any:
     """
-    Return a configuration as plain JSON values (e.g. the numbers of YAML
-    and of JSON alike), for comparing two.
+    Return a configuration as plain JSON values (e.g. the numbers of
+    YAML and of JSON alike), for comparing two.
     """
     return json.loads(json.dumps(config, sort_keys=True, default=str))
 
@@ -151,8 +152,8 @@ def setup_text(setup: Mapping[str, Any]) -> str:
 def _owners(group: ObservationGroup) -> list[str]:
     """
     Return the names of the items of a group of a setup (its galaxies,
-    lenses and observations), which prefix the names of their parameters;
-    longest first.
+    lenses and observations), which prefix the names of their
+    parameters; longest first.
     """
     names = [
         item.name() for item in (
@@ -165,8 +166,8 @@ def _options(group: ObservationGroup) -> dict[str, list[str | int]]:
     """
     Return the option of a setup that makes each parameter of a group of
     it, by name, as a path in the setup (see SetupDescription): of a
-    galaxy, the option of the galaxy that makes it (see
-    Galaxy.param_owners) under the galaxy; of a lens, the lens.
+    galaxy, the option of the galaxy that makes it
+    (see Galaxy.param_owners) under the galaxy; of a lens, the lens.
     """
     options: dict[str, list[str | int]] = {}
     for index, (galaxy, mapping) in enumerate(
@@ -181,8 +182,8 @@ def _options(group: ObservationGroup) -> dict[str, list[str | int]]:
 
 def _owner(name: str, owners: list[str]) -> str:
     """
-    Return the item of a setup a parameter is of, by its name (see
-    _owners): '' for one galaxy without a name.
+    Return the item of a setup a parameter is of, by its name
+    (see _owners): '' for one galaxy without a name.
     """
     return next((owner for owner in owners if name.startswith(f'{owner}_')),
                 '')

@@ -1,10 +1,11 @@
 """
-Tests of the deflections of the mass of galaxies laid out on the sky (see
-gbkfit.lensing._layers and gbkfit.model.mass.sky): the native kernels
-against their numpy references, the bands and ellipses against 2D brute
-force integrals, and analytic lenses made of mass components (a point,
-an isothermal sphere, an NFW halo, an inclined disk, a warped disk); and
-thick layers to exactly edge-on against the integral over their height.
+Tests of the deflections of the mass of galaxies laid out on the sky
+(see gbkfit.lensing._layers and gbkfit.model.mass.sky): the native
+kernels against their numpy references, the bands and ellipses against
+2D brute force integrals, and analytic lenses made of mass components (a
+point, an isothermal sphere, an NFW halo, an inclined disk, a warped
+disk); and thick layers to exactly edge-on against the integral over
+their height.
 """
 
 import math
@@ -53,9 +54,9 @@ def _brute_force(
     """
     Return the deflection at points of a surface density of the sky
     sigma_sky(a) on the ellipses of the semi-major axis a (from a_in to
-    a_out) of the axis ratio q and the position angle posa about a centre,
-    by a 2D sum over its ellipses (Gauss-Legendre in a, uniform in their
-    angle).
+    a_out) of the axis ratio q and the position angle posa about a
+    centre, by a 2D sum over its ellipses (Gauss-Legendre in a, uniform
+    in their angle).
     """
     nodes, weights = np.polynomial.legendre.leggauss(na)
     a = (a_out - a_in) / 2 * nodes + (a_out + a_in) / 2
@@ -126,8 +127,8 @@ def test_band_is_zero_inside():
 
 @pytest.mark.parametrize('q', [0.2, 0.6, 1.0])
 def test_uniform_ellipse_against_brute_force(q):
-    # A uniform ellipse: one band from the centre, of a constant density;
-    # inside it, the deflection is linear in the position
+    # A uniform ellipse: one band from the centre, of a constant
+    # density; inside it, the deflection is linear in the position
     sigma = 1.0
     layer = _band(q, (sigma, 0, 0), edges=(0.0, 2.0), sigma1=1.0)
     x, y = _points(40, 5, seed=3)
@@ -142,8 +143,8 @@ def test_uniform_ellipse_against_brute_force(q):
         alpha[:, outside], reference[:, outside], rtol=0,
         atol=1e-12 * np.abs(reference).max())
     # (inside, of the convergence pi K Sigma_sky, Sigma_sky = sigma / q:
-    # alpha_u = 2 pi K Sigma_sky q u / (1 + q), alpha_v = 2 pi K Sigma_sky
-    # v / (1 + q))
+    # alpha_u = 2 pi K Sigma_sky q u / (1 + q), alpha_v = 2 pi K
+    # Sigma_sky v / (1 + q))
     inside = np.hypot(u, v / q) < 1.9
     alpha_u = -alpha[0] * np.sin(p) + alpha[1] * np.cos(p)
     alpha_v = -alpha[0] * np.cos(p) - alpha[1] * np.sin(p)
@@ -167,8 +168,9 @@ def _elliptical(q, values, r_end=3.0):
 @pytest.mark.parametrize('q', [0.02, 0.2, 0.6, 0.95, 1.0])
 def test_elliptical_against_one_band(q):
     # A quadratic surface density to the end of its table, by Keeton's
-    # integral, against the band of it in closed form: inside and out (to
-    # about 1e-7, the tanh-sinh quadrature of 52 nodes; 4e-7 at q = 0.02)
+    # integral, against the band of it in closed form: inside and out
+    # (to about 1e-7, the tanh-sinh quadrature of 52 nodes; 4e-7 at q =
+    # 0.02)
     n = 400
     start = math.log(3.0) - math.log(10) / 64 * (n - 1)
     R = np.exp(start + math.log(10) / 64 * np.arange(n))
@@ -229,9 +231,10 @@ def test_point_mass():
 
 
 def test_isothermal_sphere_gives_the_sis_ring():
-    # A pseudo-isothermal halo of a core much smaller than the rays bends
-    # as an SIS of its asymptotic circular velocity: 2 pi (v / c)^2, and at
-    # any radius as 2 pi (v / c)^2 (sqrt(1 + R^2 / rc^2) - 1) rc / R
+    # A pseudo-isothermal halo of a core much smaller than the rays
+    # bends as an SIS of its asymptotic circular velocity: 2 pi (v /
+    # c)^2, and at any radius as 2 pi (v / c)^2 (sqrt(1 + R^2 / rc^2) -
+    # 1) rc / R
     halo = Halo('halo', ProfilePseudoIsothermal('density_radius'))
     rho_s, rc = 1e9, 0.01
     params = {'mass_halo_log_rho': math.log10(rho_s), 'mass_halo_rs': rc}
@@ -298,10 +301,11 @@ class _Rings:
 def _disk_brute_force(
         sigma, rings, edges, x, y, nr=600, nphi=720):
     """
-    Return the deflection at points of a thin disk of the surface density
-    sigma(R), of rings of the geometry of rings (see _Rings) at each
-    radius, as the disk is drawn: each point of its plane (R, theta) on
-    the sky where the geometry of its radius puts it, by a 2D sum.
+    Return the deflection at points of a thin disk of the surface
+    density sigma(R), of rings of the geometry of rings (see _Rings) at
+    each radius, as the disk is drawn: each point of its plane (R,
+    theta) on the sky where the geometry of its radius puts it, by a 2D
+    sum.
     """
     nodes, weights = np.polynomial.legendre.leggauss(nr)
     R = (edges[1] - edges[0]) / 2 * nodes + (edges[1] + edges[0]) / 2
@@ -386,10 +390,10 @@ def test_inclined_thin_disk_against_direct_integration():
 
 
 def test_warped_disk_as_rings_against_direct_integration():
-    # A traced disk whose rings tilt, turn and lift with radius, as bands
-    # of the geometry of their middles, against the 2D sum of its mass as
-    # the disk draws it (continuous): equal to second order in the change
-    # of the geometry across a band
+    # A traced disk whose rings tilt, turn and lift with radius, as
+    # bands of the geometry of their middles, against the 2D sum of its
+    # mass as the disk draws it (continuous): equal to second order in
+    # the change of the geometry across a band
     knots = np.linspace(0, 10, 201)
     density = _Density(knots, 1e8 * (1 - knots / 10) ** 2)
     rings = _Rings(x=0.1, y=0.3, posa=20.0, incl=50.0, dposa=3.0,
@@ -410,8 +414,9 @@ def test_warped_disk_as_rings_against_direct_integration():
 
 @pytest.mark.parametrize('q', [0.3, 0.7, 0.98])
 def test_elliptical_nfw_lens_as_its_convergence_by_keeton(q):
-    # LensNFW by the native kernel of a table of its convergence, against
-    # Keeton's integral of its closed convergence (the numpy kernel it had)
+    # LensNFW by the native kernel of a table of its convergence,
+    # against Keeton's integral of its closed convergence (the numpy
+    # kernel it had)
     params = dict(kappa_s=0.3, r_s=1.5, q=q, posa=25.0, xpos=0.2, ypos=-0.1)
     x, y = _points(2000, 20, seed=8)
     alpha = np.array(LensNFW().deflection(
@@ -494,16 +499,18 @@ def test_elliptical_nfw_lens_on_the_driver(driver):
         rtol=0, atol=1e-12 * np.abs(reference).max())
 
 
-# Thick layers, to exactly edge-on: the kernels against the integral over
-# the height of the numpy references of their sheets, by adaptive
+# Thick layers, to exactly edge-on: the kernels against the integral
+# over the height of the numpy references of their sheets, by adaptive
 # quadrature (see layer_references); at most 1e-5 of the largest
-# deflection apart (0.02 mas of a disk of 5e10 Msun at z 0.35, rays
-# 0.1 to 20 arcsec from its centre)
+# deflection apart (0.02 mas of a disk of 5e10 Msun at z 0.35, rays 0.1
+# to 20 arcsec from its centre)
 THICK_TOLERANCE = 1e-5
 
 
 def _rays(seed=0):
-    """Rays (kpc) near the centre of a disk (0.5-5 kpc) and far (10-100)."""
+    """
+    Rays (kpc) near the centre of a disk (0.5-5 kpc) and far (10-100).
+    """
     rng = np.random.default_rng(seed)
     angle = rng.uniform(0, 2 * np.pi, 8)
     radius = np.concatenate([rng.uniform(0.5, 5, 5), rng.uniform(10, 100, 3)])
@@ -511,9 +518,10 @@ def _rays(seed=0):
 
 
 # Of a smooth layer whose shape changes with radius: the tanh-sinh
-# quadrature of its sheets does not resolve the bends of its shape at its
-# knots (some 5e-5 of each sheet, measured against adaptive quadrature),
-# which the quadrature of the height then integrates as noise
+# quadrature of its sheets does not resolve the bends of its shape at
+# its knots (some 5e-5 of each sheet, measured against adaptive
+# quadrature), which the quadrature of the height then integrates as
+# noise
 KNOTS_TOLERANCE = 5e-5
 
 
@@ -540,8 +548,8 @@ def test_thick_elliptical_disk_to_edge_on(incl, vertical):
 
 @pytest.mark.parametrize('incl', [60.0, 90.0])
 def test_thick_bands_to_edge_on(incl):
-    # (a nodewise disk, of bands in the plane of the mass, linear between
-    # its nodes)
+    # (a nodewise disk, of bands in the plane of the mass, linear
+    # between its nodes)
     disk = MassDisk('disk', SurfaceNodewise([0, 2, 5, 9, 14]),
                     VerticalSech2())
     placement = SkyPlacement(
@@ -591,8 +599,8 @@ class _ThickDensity:
 
 def test_thick_disk_in_the_layer_of_a_component():
     # (an elliptical layer whose shape changes with radius, of terms of
-    # their own cuts; edge-on as the others, of the same quadrature of the
-    # height)
+    # their own cuts; edge-on as the others, of the same quadrature of
+    # the height)
     incl = 60.0
     disk = MassDisk('disk', SurfaceExponential(), VerticalComponent('gas'))
     density = _ThickDensity(np.linspace(0, 12, 13))
@@ -608,8 +616,8 @@ def test_thick_disk_in_the_layer_of_a_component():
 
 
 def test_warped_thick_disk_through_edge_on():
-    # A traced disk in its own layer, of rings from 85 to 93 degrees, which
-    # turn and tilt: each band of its own plane, through edge-on
+    # A traced disk in its own layer, of rings from 85 to 93 degrees,
+    # which turn and tilt: each band of its own plane, through edge-on
     density = _ThickDensity(np.linspace(0, 8, 9))
     rings = _Rings(posa=20.0, incl=85.0, dposa=2.0, dincl=1.0, tilt=0.02)
     placement = SkyPlacement((0.0, 0.0), disks={'gas': rings})

@@ -21,30 +21,32 @@ class NodewiseSigma:
     """
     A projected density S(R) given at radial nodes x_0 = 0 < x_1 < ... <
     x_n (in any unit of length), interpolated between them (a polynomial
-    of R of degree 3 at most on each piece [x_i, x_i+1], see
-    math.interpolation), 0 at the last node and beyond it; seen as the
-    face-on surface density of a sphere. The density of the sphere is its
-    Abel deprojection
+    of R of degree 3 at most on each piece [x_i, x_i+1],
+    see math.interpolation), 0 at the last node and beyond it; seen as
+    the face-on surface density of a sphere. The density of the sphere
+    is its Abel deprojection
 
         rho(r) = -1/pi int_r^inf S'(R) / sqrt(R^2 - r^2) dR,
 
-    with S' a quadratic alpha + beta R + gamma R^2 on each piece: the sum
-    over the pieces beyond r of alpha K_0 + beta K_1 + gamma K_2 between
-    max(a, r) and b, K_n the antiderivative of R^n / sqrt(R^2 - r^2) (K_0
-    = acosh(R / r), K_1 = sqrt(R^2 - r^2), K_n = R^(n-1) K_1 / n + (n - 1)
-    / n r^2 K_n-2). It has a logarithmic cusp at the centre where S falls
-    there (S'(0) < 0), and its derivative a singularity of 1 / sqrt(x^2 -
-    r^2) within each node x where S' jumps (between linear pieces), which
-    integrals of it take. Its mass within the sphere of radius r,
+    with S' a quadratic alpha + beta R + gamma R^2 on each piece: the
+    sum over the pieces beyond r of alpha K_0 + beta K_1 + gamma K_2
+    between max(a, r) and b, K_n the antiderivative of R^n / sqrt(R^2 -
+    r^2) (K_0 = acosh(R / r), K_1 = sqrt(R^2 - r^2), K_n = R^(n-1) K_1 /
+    n + (n - 1) / n r^2 K_n-2). It has a logarithmic cusp at the centre
+    where S falls there (S'(0) < 0), and its derivative a singularity of
+    1 / sqrt(x^2 - r^2) within each node x where S' jumps (between
+    linear pieces), which integrals of it take. Its mass within the
+    sphere of radius r,
 
         M(r) = -4 int_0^inf S'(R) I(R, r) dR,
 
-    I(R, r) = int_0^min(r, R) s^2 / sqrt(R^2 - s^2) ds (pi R^2 / 4 within
-    r, (R^2 asin(r / R) - r sqrt(R^2 - r^2)) / 2 beyond it), and the outer
-    part of its potential, 4 pi int_r^inf rho s ds = -4 int_r^inf S'(R)
-    sqrt(R^2 - r^2) dR, are as exact (see _k_terms). A projected density
-    that rises outward too steeply has a negative density, of no model;
-    the callers check (see mass.profiles.ProfileNodewise).
+    I(R, r) = int_0^min(r, R) s^2 / sqrt(R^2 - s^2) ds (pi R^2 / 4
+    within r, (R^2 asin(r / R) - r sqrt(R^2 - r^2)) / 2 beyond it), and
+    the outer part of its potential, 4 pi int_r^inf rho s ds = -4
+    int_r^inf S'(R) sqrt(R^2 - r^2) dR, are as exact (see _k_terms). A
+    projected density that rises outward too steeply has a negative
+    density, of no model; the callers check
+    (see mass.profiles.ProfileNodewise).
 
     Parameters
     ----------
@@ -53,8 +55,8 @@ class NodewiseSigma:
     values : array_like
         The projected density at each node, 0 at the last.
     interp : str
-        The interpolation between the nodes: 'linear', 'akima' or 'pchip'
-        (see math.interpolation.INTERPOLATORS).
+        The interpolation between the nodes: 'linear', 'akima' or
+        'pchip' (see math.interpolation.INTERPOLATORS).
     """
 
     def __init__(
@@ -62,8 +64,8 @@ class NodewiseSigma:
     ):
         nodes = np.asarray(nodes, dtype=float)
         values = np.asarray(values, dtype=float)
-        # The coefficients of the powers 3 to 0 of t = R - a on each piece
-        # [a, b], and those of the powers of R
+        # The coefficients of the powers 3 to 0 of t = R - a on each
+        # piece [a, b], and those of the powers of R
         local = INTERPOLATORS[interp](nodes, values).pieces()
         a, b = nodes[:-1], nodes[1:]
         d3, d2, d1, d0 = local
@@ -71,8 +73,8 @@ class NodewiseSigma:
         p2 = d2 - 3 * d3 * a
         p1 = d1 - 2 * d2 * a + 3 * d3 * a ** 2
         p0 = d0 - d1 * a + d2 * a ** 2 - d3 * a ** 3
-        # (S' at the end of each piece, and its jump there, to that of the
-        # next piece, or to 0 beyond the last node)
+        # (S' at the end of each piece, and its jump there, to that of
+        # the next piece, or to 0 beyond the last node)
         h = b - a
         end_slopes = d1 + 2 * d2 * h + 3 * d3 * h ** 2
         self._nodes = nodes
@@ -87,9 +89,10 @@ class NodewiseSigma:
 
     def local_pieces(self) -> np.ndarray:
         """
-        Return its polynomial on each piece, of shape (4, n) for n pieces:
-        the coefficients of the powers 3, 2, 1 and 0 of R minus the inner
-        radius of the piece (see math.interpolation.Interpolator.pieces).
+        Return its polynomial on each piece, of shape (4, n) for n
+        pieces: the coefficients of the powers 3, 2, 1 and 0 of R minus
+        the inner radius of the piece
+        (see math.interpolation.Interpolator.pieces).
         """
         return self._local
 
@@ -132,8 +135,8 @@ class NodewiseSigma:
         Return the derivative of the density of its sphere along the
         radius at the radii r (> 0, broadcast): -1/pi times int_r^inf
         S''(R) R / (r sqrt(R^2 - r^2)) dR of the pieces beyond r, with
-        S'' = 2 p2 + 6 p3 R, plus J x / (r sqrt(x^2 - r^2)) of each node x
-        beyond r where S' jumps by J.
+        S'' = 2 p2 + 6 p3 R, plus J x / (r sqrt(x^2 - r^2)) of each node
+        x beyond r where S' jumps by J.
         """
         r, lower, beyond = self._spans(r)
         _, _, p2, p3 = self._powers
@@ -152,8 +155,8 @@ class NodewiseSigma:
 
     def enclosed(self, r: npt.ArrayLike) -> np.ndarray:
         """
-        Return the mass of its sphere within the radii r (broadcast): 0 at
-        r = 0, its total at the last node and beyond.
+        Return the mass of its sphere within the radii r (broadcast): 0
+        at r = 0, its total at the last node and beyond.
         """
         r = np.asarray(r, dtype=float)[..., None]
         a, b = self._a, self._b
@@ -199,7 +202,8 @@ class NodewiseSigma:
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
         Return the radii r with an axis for the pieces, the inner end of
-        the part of each piece beyond r, and which pieces reach beyond r.
+        the part of each piece beyond r, and which pieces reach beyond
+        r.
         """
         r = np.asarray(r, dtype=float)[..., None]
         return r, np.maximum(self._a, r), self._b > r
@@ -225,10 +229,10 @@ def _k_terms(
 def _mass_terms(R: np.ndarray, r: np.ndarray) -> list[np.ndarray]:
     """
     Return the antiderivatives of R^n I(R, r) beyond r (R >= r > 0,
-    broadcast; see NodewiseSigma), for n = 0, 1 and 2, up to constants of
-    r: (A_n+2 - r L_n) / 2, A_m = int R^m asin(r / R) dR = R^(m+1) / (m +
-    1) asin(r / R) + r / (m + 1) K_m (by parts), L_n = int R^n sqrt(R^2 -
-    r^2) dR = K_n+2 - r^2 K_n.
+    broadcast; see NodewiseSigma), for n = 0, 1 and 2, up to constants
+    of r: (A_n+2 - r L_n) / 2, A_m = int R^m asin(r / R) dR = R^(m+1) /
+    (m + 1) asin(r / R) + r / (m + 1) K_m (by parts), L_n = int R^n
+    sqrt(R^2 - r^2) dR = K_n+2 - r^2 K_n.
     """
     k = _k_terms(R, r, 4)
     angle = np.arcsin(np.minimum(r / R, 1.0))

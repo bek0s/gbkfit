@@ -33,11 +33,11 @@ _NOT_LINEAR = "the model is not linear in it"
 
 class AdditiveElements(NamedTuple):
     """
-    Solved elements of the form Additive that an objective solves together
-    (see AdditiveBlock): each the name of its parameter and its index
-    (None for a scalar), in runs of one solve; the runs, each the solve
-    and the number of its elements; and the observations with data whose
-    models take them, by index.
+    Solved elements of the form Additive that an objective solves
+    together (see AdditiveBlock): each the name of its parameter and its
+    index (None for a scalar), in runs of one solve; the runs, each the
+    solve and the number of its elements; and the observations with data
+    whose models take them, by index.
     """
     elements: tuple[tuple[str, int | None], ...]
     runs: tuple[tuple[Solve, int], ...]
@@ -46,10 +46,10 @@ class AdditiveElements(NamedTuple):
 
 class OrbitElements(NamedTuple):
     """
-    The solved weights of the orbits of the stars of a spheroid (see
-    OrbitBlock): the index of its galaxy in the group and its own index,
-    the observations with data that measure them, by index, the names of
-    the elements, and their solve.
+    The solved weights of the orbits of the stars of a spheroid
+    (see OrbitBlock): the index of its galaxy in the group and its own
+    index, the observations with data that measure them, by index, the
+    names of the elements, and their solve.
     """
     galaxy: int
     component: int
@@ -60,10 +60,10 @@ class OrbitElements(NamedTuple):
 
 class ScaleElements(NamedTuple):
     """
-    Solved elements of the flux scale of an observation of one solve (see
-    ScaleBlock): the observation, by index, the parameter of the scale,
-    the indices of the elements (None for a scalar), how the scale scales
-    the model, and their solve.
+    Solved elements of the flux scale of an observation of one solve
+    (see ScaleBlock): the observation, by index, the parameter of the
+    scale, the indices of the elements (None for a scalar), how the
+    scale scales the model, and their solve.
     """
     observation: int
     param: str
@@ -91,15 +91,16 @@ def solvable(
     observations and of their likelihoods, by name: the form in which an
     objective can solve its elements (see Linearity), or why it cannot.
 
-    The models are those of the observations compared (see
-    Likelihoods.observations): those with data, or every observation of
-    a setup of mock data. Each that takes a parameter says how its model
-    is linear in it, or why not (see ObservationGroup.linear_params), and
-    its likelihood whether its residuals allow the form (see
-    Likelihood.linear_form and Likelihood.pointwise_form). A parameter is
-    solvable in the form they all give; else the first reason, or that no
-    observation compared takes it (e.g. a flux scale of an observation
-    without data), or that the model is not linear in it.
+    The models are those of the observations compared
+    (see Likelihoods.observations): those with data, or every
+    observation of a setup of mock data. Each that takes a parameter
+    says how its model is linear in it, or why not
+    (see ObservationGroup.linear_params), and its likelihood whether its
+    residuals allow the form (see Likelihood.linear_form and
+    Likelihood.pointwise_form). A parameter is solvable in the form they
+    all give; else the first reason, or that no observation compared
+    takes it (e.g. a flux scale of an observation without data), or that
+    the model is not linear in it.
 
     Parameters
     ----------
@@ -123,21 +124,21 @@ def check_solves(
         solves: Mapping[str, Solve]
 ) -> list[str]:
     """
-    Return the problems of the solves of elements of parameters of a group
-    of observations and of their likelihoods: those an objective of them
-    cannot make (see Objective), all of them.
+    Return the problems of the solves of elements of parameters of a
+    group of observations and of their likelihoods: those an objective
+    of them cannot make (see Objective), all of them.
 
-    Each solved element must be of a parameter that the models are linear
-    in (see solvable); the weights of orbits are solved, all of them by
-    one solve, wherever observations compared measure them; a solved flux
-    scale goes alone (the model is not linear in it together with another
-    solved value of the same observation); and the elements solved
-    together must be solvable together (see check_together). The solves
-    before the models are then independent of each other, in any order:
-    no model reads an element of the form Additive but as a sum of parts
-    (else its owner says why not, e.g. kinematics or a mass that take
-    the light), and only the observations of the orbits read their
-    weights.
+    Each solved element must be of a parameter that the models are
+    linear in (see solvable); the weights of orbits are solved, all of
+    them by one solve, wherever observations compared measure them; a
+    solved flux scale goes alone (the model is not linear in it together
+    with another solved value of the same observation); and the elements
+    solved together must be solvable together (see check_together). The
+    solves before the models are then independent of each other, in any
+    order: no model reads an element of the form Additive but as a sum
+    of parts (else its owner says why not, e.g. kinematics or a mass
+    that take the light), and only the observations of the orbits read
+    their weights.
 
     Parameters
     ----------
@@ -146,8 +147,8 @@ def check_solves(
     likelihoods : Likelihoods
         Their likelihoods, with their data.
     solves : Mapping of str to Solve
-        The solve of each solved element, by element name (see
-        ParamSpace.solves).
+        The solve of each solved element, by element name
+        (see ParamSpace.solves).
 
     Returns
     -------
@@ -163,10 +164,10 @@ def solved_elements(
         solves: Mapping[str, Solve]
 ) -> SolvedElements:
     """
-    Return the solved elements of an objective of a group of observations
-    and of their likelihoods, by form (see SolvedElements), of the solve
-    of each solved element, by element name, which the objective solves
-    in blocks (see make_blocks).
+    Return the solved elements of an objective of a group of
+    observations and of their likelihoods, by form (see SolvedElements),
+    of the solve of each solved element, by element name, which the
+    objective solves in blocks (see make_blocks).
 
     Raises
     ------
@@ -191,7 +192,8 @@ def _solved(
     """
     pdescs = group.pdescs() | likelihoods.pdescs()
     # (the indices of the solved elements of each parameter with some,
-    # None for a scalar, in the order of the parameters and their elements)
+    # None for a scalar, in the order of the parameters and their
+    # elements)
     indices: dict[str, list[int | None]] = {}
     for param, pdesc in pdescs.items():
         all_ = None if pdesc.is_scalar() else range(pdesc.size())
@@ -269,10 +271,11 @@ def _taking(
 ) -> dict[str, dict[int, Linearity]]:
     """
     Return the observations compared (see Likelihoods.observations) that
-    take each parameter of the group, by name, each with how its model is
-    linear in it, or why not (see ObservationGroup.linear_params): also
-    why not when its likelihood does not allow the form (see
-    Likelihood.linear_form and Likelihood.pointwise_form), by index.
+    take each parameter of the group, by name, each with how its model
+    is linear in it, or why not (see ObservationGroup.linear_params):
+    also why not when its likelihood does not allow the form
+    (see Likelihood.linear_form and Likelihood.pointwise_form), by
+    index.
     """
     observations = group.observations()
     datasets = likelihoods.datasets()
@@ -302,8 +305,9 @@ def _answers(
         taking: Mapping[str, Mapping[int, Linearity]]
 ) -> dict[str, Linearity]:
     """
-    Return the form of each parameter, or why it cannot be solved (see
-    solvable), of the observations compared that take each (see _taking).
+    Return the form of each parameter, or why it cannot be solved
+    (see solvable), of the observations compared that take each
+    (see _taking).
     """
     declared = {
         param
@@ -331,11 +335,11 @@ def _additive(
 ) -> list[AdditiveElements]:
     """
     Return the solved elements of the form Additive that an objective
-    solves together (see AdditiveElements): those of the parameters whose
-    models fall on the same observations, of the form of each parameter
-    (see _answers), the observations that take each (see _taking), the
-    indices of the solved elements of each parameter and the solve of each
-    solved element.
+    solves together (see AdditiveElements): those of the parameters
+    whose models fall on the same observations, of the form of each
+    parameter (see _answers), the observations that take each
+    (see _taking), the indices of the solved elements of each parameter
+    and the solve of each solved element.
     """
     groups: list[tuple[list[str], set[int]]] = []
     for param in indices:
@@ -368,8 +372,8 @@ def _additive(
 def _component_of(group: ObservationGroup, param: str) -> tuple[int, int]:
     """
     Return the galaxy of a parameter of a component of a galaxy of a
-    group, by index, and the component, by its index in the galaxy (see
-    Galaxy.param_owners).
+    group, by index, and the component, by its index in the galaxy
+    (see Galaxy.param_owners).
     """
     for g, (galaxy, mapping) in enumerate(
             zip(group.galaxies(), group.mappings())):

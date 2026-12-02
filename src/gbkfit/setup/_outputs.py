@@ -25,11 +25,14 @@ __all__ = [
 ]
 
 
-# The folders of the extra outputs by their ids, in this order (see
-# _extra_output)
+# The folders of the extra outputs by their ids, in this order
+# (see _extra_output)
 _EXTRA_FOLDERS = dict(
-    observation='observations', plane='planes', galaxy='galaxies',
-    group='groups', component='components')
+    observation='observations',
+    plane='planes',
+    galaxy='galaxies',
+    group='groups',
+    component='components')
 
 
 def data_outputs(
@@ -37,14 +40,14 @@ def data_outputs(
 ) -> dict[str, Output]:
     """
     Return the data of the observations of a plan of a group (datasets:
-    those of each observation, in their order, None for one without; see
-    Likelihoods.datasets) as outputs (the images on the drivers of the
-    observations), by path, in the form
-    the observations give them (see Observation.output): their values
-    (kind 'data', NaN where masked) and errors ('error'), in their units,
-    of each data item, and the images of their values and of their PSF
-    that the observations make ('data_image'; e.g. the dirty image and
-    beam of visibilities, see Observation.images and psf_images), in
+    those of each observation, in their order, None for one without;
+    see Likelihoods.datasets) as outputs (the images on the drivers of
+    the observations), by path, in the form the observations give them
+    (see Observation.output): their values (kind 'data', NaN where
+    masked) and errors ('error'), in their units, of each data item, and
+    the images of their values and of their PSF that the observations
+    make ('data_image'; e.g. the dirty image and beam of visibilities,
+    see Observation.images and psf_images), in
     observations/<observation>/<kind>/<item or image>.
     """
     group = group_plan.group()
@@ -75,7 +78,9 @@ def data_outputs(
 
 
 def _units(dataset: Any) -> dict[str, Any] | None:
-    """Return the units of the data items of a dataset; None without data."""
+    """
+    Return the units of the data items of a dataset; None without data.
+    """
     return None if dataset is None \
         else {key: x.unit() for key, x in dataset.items()}
 
@@ -115,26 +120,25 @@ def evaluation_outputs(
         extra: bool = True
 ) -> dict[str, Output]:
     """
-    Return the outputs of an evaluation of a plan of a group, by path, in
-    the form the observations give them (their images made on their
+    Return the outputs of an evaluation of a plan of a group, by path,
+    in the form the observations give them (their images made on their
     drivers), in observations/<observation>/<kind>/<item> of each data
-    item: the models of every observation (kind 'model'; 'model_mask' and
-    'model_weight'; as the objective compares them, if given, see
-    Objective.model_h), and the residuals of those that the objective
-    compares (those with data): data - model ('residual', in the unit of
-    the data), over the noise of the data ('wresidual'), and the
-    residuals of the fit, where they differ ('chi2_residual'; see
-    _residual_outputs). These need the objective; the values of the
-    parameters must have
-    those of the solved elements that it solves (see Setup.evaluate),
-    which the models take. With the models, a flux scale of several
-    values of an observation (see ObservationSky) is 'flux_scale'
-    (observations/<observation>/flux_scale), of the shape of its spectra
-    but their axis. With the models, the images that the
+    item: the models of every observation (kind 'model'; 'model_mask'
+    and 'model_weight'; as the objective compares them, if given,
+    see Objective.model_h), and the residuals of those that the
+    objective compares (those with data): data - model ('residual', in
+    the unit of the data), over the noise of the data ('wresidual'), and
+    the residuals of the fit, where they differ ('chi2_residual';
+    see _residual_outputs). These need the objective; the values of the
+    parameters must have those of the solved elements that it solves
+    (see Setup.evaluate), which the models take. With the models, a flux
+    scale of several values of an observation (see ObservationSky) is
+    'flux_scale' (observations/<observation>/flux_scale), of the shape
+    of its spectra but their axis. With the models, the images that the
     observations make of them ('model_image', in place of the item: the
     name of the image; see Observation.images), and of the data minus
-    them ('residual_image'), with the weights of the data. Unless left out
-    (extra), the extra outputs of the models are 'extra', with their
+    them ('residual_image'), with the weights of the data. Unless left
+    out (extra), the extra outputs of the models are 'extra', with their
     titles and descriptions (see _extra_output).
 
     Parameters
@@ -142,8 +146,9 @@ def evaluation_outputs(
     group_plan : GroupPlan
         The plan of the group.
     datasets : Sequence
-        The data of each observation, in their order, None for one without
-        (see Likelihoods.datasets), whose weights the images take.
+        The data of each observation, in their order, None for one
+        without (see Likelihoods.datasets), whose weights the images
+        take.
     objective : Objective or None
         The objective of the group, which the residuals need, and whose
         models are the outputs (see Objective.model_h).
@@ -154,7 +159,8 @@ def evaluation_outputs(
     residuals : bool
         Whether to give the residuals.
     extra : bool, optional
-        Whether to give the extra outputs of the models; True by default.
+        Whether to give the extra outputs of the models; True by
+        default.
 
     Returns
     -------
@@ -212,21 +218,21 @@ def _residual_outputs(
 ) -> list[Output]:
     """
     Return the residuals of the data items of the observations that an
-    objective compares (see evaluation_outputs), of their models (those of
-    each observation of the group) at the values of the parameters: data -
-    model ('residual', in the unit of the data); over the noise of the
-    data ('wresidual': the errors, with the fitted noise of the
-    likelihood, if any, see Likelihood.noise; NaN where masked);
-    and, of the items whose fit takes other residuals (see
-    _fit_residual_differs), those of the fit, whose squares sum to its
-    chi-square ('chi2_residual': whitened where the noise is correlated,
-    times the weights; see Objective.residual_nddata_h), as data - model
-    (0 where nothing counts).
+    objective compares (see evaluation_outputs), of their models (those
+    of each observation of the group) at the values of the parameters:
+    data - model ('residual', in the unit of the data); over the noise
+    of the data ('wresidual': the errors, with the fitted noise of the
+    likelihood, if any, see Likelihood.noise; NaN where masked); and, of
+    the items whose fit takes other residuals
+    (see _fit_residual_differs), those of the fit, whose squares sum to
+    its chi-square ('chi2_residual': whitened where the noise is
+    correlated, times the weights; see Objective.residual_nddata_h), as
+    data - model (0 where nothing counts).
     """
     group = objective.group()
     outputs = []
-    # (the residuals of the fit, of one evaluation of the objective, if an
-    # item needs them; each is read once, into an output of its own)
+    # (the residuals of the fit, of one evaluation of the objective, if
+    # an item needs them; each is read once, into an output of its own)
     fit = None
     for k, i in enumerate(objective.observations()):
         observation, model = group.observations()[i], models[i]
@@ -261,10 +267,11 @@ def _fit_residual_differs(
 ) -> bool:
     """
     Return whether the fit of a data item of an observation under its
-    likelihood takes residuals of its own (see
-    Likelihood.gives_residuals), other than its wresidual (see
-    _residual_outputs): those of noise correlated in the data, whitened,
-    or of a model (of the item) with pixel weights, times them.
+    likelihood takes residuals of its own
+    (see Likelihood.gives_residuals), other than its wresidual
+    (see _residual_outputs): those of noise correlated in the data,
+    whitened, or of a model (of the item) with pixel weights, times
+    them.
     """
     correlated = item.spatial_correlation() is not None \
         or item.spectral_correlation() is not None
@@ -279,9 +286,9 @@ def _flux_scale_map(
 ) -> np.ndarray | None:
     """
     Return the values of the flux scale of an observation of several
-    values (see ObservationSky), of the shape of its model but the axis of
-    the scale (e.g. an image of the scale of each spectrum of a cube);
-    None for an observation without one.
+    values (see ObservationSky), of the shape of its model but the axis
+    of the scale (e.g. an image of the scale of each spectrum of a
+    cube); None for an observation without one.
     """
     if (flux_scale := observation.flux_scale()) is None \
             or flux_scale[1].axis is None:
@@ -311,8 +318,8 @@ def _images(
         _observation_output(name, 'model_image', image, x, 'image')
         for image, x in observation.images(
             driver, model, weights, units).items()]
-    # (an observation that makes no images of its model makes none of the
-    # residual either)
+    # (an observation that makes no images of its model makes none of
+    # the residual either)
     if images and dataset is not None:
         residual = {key: dataset[key].data() - model[key] for key in model}
         images += [
@@ -324,13 +331,14 @@ def _images(
 
 def _extra_output(extra: Extra) -> Output:
     """
-    Return an extra output of a model (kind 'extra', with its ids and its
-    name as the id 'name'), in the folders of its ids (see
-    _EXTRA_FOLDERS; e.g. observations/<observation>/galaxies/<galaxy>/
+    Return an extra output of a model (kind 'extra', with its ids and
+    its name as the id 'name'), in the folders of its ids
+    (see _EXTRA_FOLDERS; e.g.
+    observations/<observation>/galaxies/<galaxy>/
     components/<component>/<name>, or observations/<observation>/planes/
     <plane>/<name> of a plane behind lenses), or in observations/
-    <observation>/extra/<name> if it is of the observation alone (e.g.
-    the model cube; its folder holds the other outputs of the
+    <observation>/extra/<name> if it is of the observation alone
+    (e.g. the model cube; its folder holds the other outputs of the
     observation by kind).
     """
     folders = []

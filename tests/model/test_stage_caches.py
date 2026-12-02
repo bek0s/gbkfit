@@ -37,9 +37,10 @@ def _stepped(value: float | np.ndarray) -> float | np.ndarray:
 
 def _declared(plan: GroupPlan, name: str) -> set[str]:
     """
-    Return the labels of the stages of a plan (see GroupPlan.stage_caches)
-    that a step in the parameter of the given name evaluates again: those
-    that read it, and those that take one that does.
+    Return the labels of the stages of a plan
+    (see GroupPlan.stage_caches) that a step in the parameter of the
+    given name evaluates again: those that read it, and those that take
+    one that does.
     """
     group = plan.group()
     labels = [group.galaxy_label(g) for g in range(len(group.galaxies()))]
@@ -64,8 +65,8 @@ def _same_models(actual: list, expected: list) -> None:
     times the precision of their dtype (relative to the largest value of
     each part of the model of an observation, over its items: an item of
     values about 0, e.g. the h3 of a symmetric galaxy, is all rounding):
-    some kernels add in an order that changes from run to run (e.g. those
-    of clouds, or the spectra of orbits), even on the host.
+    some kernels add in an order that changes from run to run
+    (e.g. those of clouds, or the spectra of orbits), even on the host.
     """
     for model, other in zip(actual, expected, strict=True):
         scales: dict[str, float] = {}

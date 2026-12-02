@@ -14,8 +14,9 @@ from gbkfit.tasks.plot import plot
 
 def write_run(directory, task, with_posterior=False):
     """
-    Write a run with the outputs of a fit of a map, a cube, region values
-    and a profile (without its result and samples, if the task is eval).
+    Write a run with the outputs of a fit of a map, a cube, region
+    values and a profile (without its result and samples, if the task is
+    eval).
     """
     rng = np.random.default_rng(1)
     y, x = np.indices((16, 20))

@@ -30,9 +30,9 @@ def make_blocks(
     Return the blocks of the solved elements of an objective of a group
     plan, of the comparison of each observation with data (by index) and
     its solved elements by form (see solved_elements): those that the
-    models are linear in, solved before the models (of the forms Additive
-    and Orbits; independent of each other, see check_solves), and the flux
-    scales, solved after them.
+    models are linear in, solved before the models (of the forms
+    Additive and Orbits; independent of each other, see check_solves),
+    and the flux scales, solved after them.
     """
     additive = tuple(
         AdditiveBlock(

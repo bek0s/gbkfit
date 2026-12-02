@@ -1,11 +1,12 @@
 """
-The colours of the palette, as #rrggbb, on ColorAide: made from OKLCH (its
-lightness from 0 to 1, chroma, and hue in degrees: a space in which equal
-steps look equal), brought into sRGB by lessening their chroma as CSS does;
-mixed; and measured: their lightness (OKLab), the contrast of two (WCAG
-2), their difference (OKLab, times 100: about 2 is the least seen, 15 or
-more told apart at a glance), and as those with colour blindness see them
-(Machado, Oliveira and Fernandes 2009, at full severity).
+The colours of the palette, as #rrggbb, on ColorAide: made from OKLCH
+(its lightness from 0 to 1, chroma, and hue in degrees: a space in which
+equal steps look equal), brought into sRGB by lessening their chroma as
+CSS does; mixed; and measured: their lightness (OKLab), the contrast of
+two (WCAG 2), their difference (OKLab, times 100: about 2 is the least
+seen, 15 or more told apart at a glance), and as those with colour
+blindness see them (Machado, Oliveira and Fernandes 2009, at full
+severity).
 """
 
 import functools
@@ -95,8 +96,8 @@ def _seen(colour: str, blindness: str) -> Color:
 @functools.cache
 def blind_difference(first: str, second: str) -> float:
     """
-    Return the difference of two colours as those with red or green colour
-    blindness see them (the least of the two).
+    Return the difference of two colours as those with red or green
+    colour blindness see them (the least of the two).
     """
     return min(
         _seen(first, kind).delta_e(_seen(second, kind), method='ok') * 100
@@ -105,9 +106,9 @@ def blind_difference(first: str, second: str) -> float:
 
 def solve(start: float, end: float, meets: Callable[[float], bool]) -> float:
     """
-    Return the value, from one end of a range towards the other, at which
-    a test is first met, which it meets more the further it goes (by
-    halving); the far end if it is never met.
+    Return the value, from one end of a range towards the other, at
+    which a test is first met, which it meets more the further it goes
+    (by halving); the far end if it is never met.
     """
     if not meets(end):
         return end

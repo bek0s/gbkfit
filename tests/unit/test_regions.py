@@ -16,8 +16,8 @@ def _pixels(size):
 
 def test_ellipse_pixel_overlaps_are_exact():
     i, j = _pixels(20)
-    # A circle of radius 3, an ellipse rotated by 30 degrees, and a small
-    # circle inside one pixel
+    # A circle of radius 3, an ellipse rotated by 30 degrees, and a
+    # small circle inside one pixel
     circle = overlap.ellipse_pixel_overlaps(
         np.eye(2) / 3, -np.array([5.2, 4.7]) / 3, i, j)
     np.testing.assert_allclose(circle.sum(), np.pi * 9, rtol=1e-12)
@@ -190,7 +190,8 @@ def test_region_sums(driver):
 
 
 def test_region_sums_of_chunks_and_empty_regions(driver):
-    # Regions of 0 to 1000 pixels (in chunks of 256), the last ones empty
+    # Regions of 0 to 1000 pixels (in chunks of 256), the last ones
+    # empty
     from gbkfit.observation.sky._sparse_sums import SparseSumsPlan
     rng = np.random.default_rng(1)
     lengths = np.append(rng.integers(0, 1000, 50), [0, 0])

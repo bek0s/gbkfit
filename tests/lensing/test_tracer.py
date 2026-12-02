@@ -83,8 +83,8 @@ def test_the_distance_between_two_redshifts():
 
 
 def test_an_isothermal_sphere_makes_an_einstein_ring():
-    # A source at the redshift its Einstein radius is quoted for: the ring
-    # of that radius about its centre is the image of the centre
+    # A source at the redshift its Einstein radius is quoted for: the
+    # ring of that radius about its centre is the image of the centre
     tracer = tracer_of(
         [('deflector', 0.35), ('arc', 2.1)], [sis('lens', 0.35, 2.1)])
     centre = (0.1, -0.2)
@@ -180,9 +180,9 @@ def two_planes():
 
 
 def test_two_planes_make_the_ring_of_their_sum():
-    # Two aligned spheres: a ray of the axis, at theta on it, crosses the
-    # second plane at theta - f12 b1 and reaches the source at
-    # theta - f13 b1 - f23 b2: the ring of that radius
+    # Two aligned spheres: a ray of the axis, at theta on it, crosses
+    # the second plane at theta - f12 b1 and reaches the source at theta
+    # - f13 b1 - f23 b2: the ring of that radius
     tracer, units = two_planes()
     b1, b2 = 0.9 * units[0], 0.5 * units[1]
     f12 = distance(0.3, 1.0) / distance(1.0)

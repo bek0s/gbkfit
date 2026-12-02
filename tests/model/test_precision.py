@@ -105,8 +105,8 @@ def test_float64_ffts_keep_the_faint_values_of_float32_models(
 def _largest_errors(single, double):
     """
     The largest error of the values of a model, relative to the values
-    (moments: to the largest of each map), where there is flux above 1e-8
-    of the peak (moments: 1e-6); infinite where one of them is NaN.
+    (moments: to the largest of each map), where there is flux above
+    1e-8 of the peak (moments: 1e-6); infinite where one of them is NaN.
     """
     if 'moment0' not in double:
         value = double['spectra']

@@ -11,12 +11,14 @@ import pytest
 
 from gbkfit.grid import make_grid
 from gbkfit.observation.sky._model_cube import ModelCube, cube_extra
-from gbkfit.instrument import Channel, LSFGauss
+from gbkfit.instrument import LSFGauss, VelocityChannel
 from gbkfit.instrument import PSFGauss
 
 
 def cube_grid(size, step, rpix, rval):
-    """A grid of x, y and a spectral axis of velocities without a rest."""
+    """
+    A grid of x, y and a spectral axis of velocities without a rest.
+    """
     return make_grid(size, step, rpix, rval, 0, spectral_axis=2)
 
 
@@ -45,7 +47,7 @@ def test_grids(driver, psf, lsf):
     size_high_res = np.multiply(size, oversampling)
     edge_high_res = np.zeros(3, int)
     if psf:
-        lsf_size = lsf.on(Channel(width=step[2])).size(step_high_res[2])
+        lsf_size = lsf.on(VelocityChannel(0.0, step[2])).size(step_high_res[2])
         kernel_size = psf.size(tuple(step_high_res[:2])) + (lsf_size,)
         fft = driver.fft(np.float64)
         size_z = size_high_res[2] + lsf_size - 1
@@ -130,8 +132,9 @@ def test_weights_with_smoothing(driver):
 
 def test_lsf_only_keeps_the_image_on_a_non_square_cube(driver):
     # An LSF smooths each spectrum only, so the image (the cube summed
-    # over its spectral axis) must stay the same. Without a PSF, ModelCube
-    # uses a point PSF, which must have the shape of a non-square image.
+    # over its spectral axis) must stay the same. Without a PSF,
+    # ModelCube uses a point PSF, which must have the shape of a
+    # non-square image.
     from gbkfit.instrument import LSFGauss
     images = []
     for lsf in (None, LSFGauss(2.0 * u.km / u.s)):

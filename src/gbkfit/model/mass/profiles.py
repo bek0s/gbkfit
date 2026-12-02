@@ -34,12 +34,12 @@ __all__ = [
 
 class SphericalProfile(Protocol):
     """
-    A spherical density, which a shape lays out (see shapes): its density
-    (Msun/kpc^3), its mass within spheres (Msun) and its potential
-    ((km/s)^2) at the spherical radii r (kpc), of the values of the
-    parameters of its spheroid and of its context. The profile of a
-    spheroid (SpheroidProfile), or a halo at the values of its parameters
-    (halos.SphericalHalo).
+    A spherical density, which a shape lays out (see shapes): its
+    density (Msun/kpc^3), its mass within spheres (Msun) and its
+    potential ((km/s)^2) at the spherical radii r (kpc), of the values
+    of the parameters of its spheroid and of its context. The profile of
+    a spheroid (SpheroidProfile), or a halo at the values of its
+    parameters (halos.SphericalHalo).
     """
 
     def density(
@@ -81,8 +81,8 @@ class SpheroidProfile(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return its density (Msun/kpc^3) at the spherical radii r (kpc; see
-        MassComponent.vcirc2 for the other arguments).
+        Return its density (Msun/kpc^3) at the spherical radii r (kpc;
+        see MassComponent.vcirc2 for the other arguments).
         """
         pass
 
@@ -94,8 +94,8 @@ class SpheroidProfile(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return its mass (Msun) within the spherical radii r (kpc; see
-        MassComponent.vcirc2 for the other arguments).
+        Return its mass (Msun) within the spherical radii r (kpc;
+        see MassComponent.vcirc2 for the other arguments).
         """
         pass
 
@@ -106,8 +106,8 @@ class SpheroidProfile(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return its projected density (Msun/kpc^2) at the radii R (kpc; see
-        MassComponent.vcirc2 for the other arguments).
+        Return its projected density (Msun/kpc^2) at the radii R (kpc;
+        see MassComponent.vcirc2 for the other arguments).
 
         Raises
         ------
@@ -120,8 +120,8 @@ class SpheroidProfile(TypedSerializable, abc.ABC):
 
     def gives_surface_density(self) -> bool:
         """
-        Check whether it gives its projected density (see
-        surface_density); here, it does not.
+        Check whether it gives its projected density
+        (see surface_density); here, it does not.
         """
         return False
 
@@ -148,12 +148,12 @@ class SpheroidProfile(TypedSerializable, abc.ABC):
 
 class ProfileSersic(SpheroidProfile):
     """
-    The spherical deprojection of a Sersic profile (e.g. of a bulge). Its
-    total mass is 10^log_m (Msun), its effective radius re (kpc; within
-    which half of the projected mass is) and its index n: the surface
-    density S_e exp(-b ((R / re)^(1/n) - 1)), with b(n) exact. The
-    density, enclosed mass and potential are computed numerically (see
-    _numerics.sersic_tables), for n in [0.3, 12].
+    The spherical deprojection of a Sersic profile (e.g. of a bulge).
+    Its total mass is 10^log_m (Msun), its effective radius re (kpc;
+    within which half of the projected mass is) and its index n: the
+    surface density S_e exp(-b ((R / re)^(1/n) - 1)), with b(n) exact.
+    The density, enclosed mass and potential are computed numerically
+    (see _numerics.sersic_tables), for n in [0.3, 12].
     """
 
     @staticmethod
@@ -203,8 +203,8 @@ class ProfileSersic(SpheroidProfile):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # S_e exp(-b ((R / re)^(1/n) - 1)), of the total mass 2 pi n re^2
-        # S_e e^b b^(-2n) Gamma(2n)
+        # S_e exp(-b ((R / re)^(1/n) - 1)), of the total mass 2 pi n
+        # re^2 S_e e^b b^(-2n) Gamma(2n)
         mass, re, _ = self._scales(params)
         n = float(params['n'])
         b = _numerics.sersic_b(n)
@@ -311,27 +311,28 @@ class ProfileGauss(SpheroidProfile):
 class ProfileNodewise(SpheroidProfile):
     """
     The spherical deprojection of a projected density given at radial
-    nodes. It is as the surface density of a nodewise disk (see
-    surfaces.SurfaceNodewise): 10^log_sigma (Msun/kpc^2) at each node (kpc)
-    but the last, where it is 0, interpolated in between (linear by
-    default; see interp), and 0 beyond; e.g. the surface density of a
-    bulge, measured (times a mass-to-light ratio) or free. Of any shape,
-    it keeps that projection face-on (see shapes.ShapeFlattened).
+    nodes. It is as the surface density of a nodewise disk
+    (see surfaces.SurfaceNodewise): 10^log_sigma (Msun/kpc^2) at each
+    node (kpc) but the last, where it is 0, interpolated in between
+    (linear by default; see interp), and 0 beyond; e.g. the surface
+    density of a bulge, measured (times a mass-to-light ratio) or free.
+    Of any shape, it keeps that projection face-on
+    (see shapes.ShapeFlattened).
 
     Its density, enclosed mass and potential are exact for that profile:
     the Abel deprojection of the projected density, a polynomial on each
-    segment of the nodes, in closed form on each (see
-    _nodewise.NodewiseSigma); a logarithmic cusp at the centre, where the
-    projected density falls. A projected density that rises outward (too
-    steeply for its falls beyond) has a negative density and mass, of no
-    model: an error (ModelEvaluationError).
+    segment of the nodes, in closed form on each
+    (see _nodewise.NodewiseSigma); a logarithmic cusp at the centre,
+    where the projected density falls. A projected density that rises
+    outward (too steeply for its falls beyond) has a negative density
+    and mass, of no model: an error (ModelEvaluationError).
 
     Parameters
     ----------
     nodes : Sequence of float
-        The radii (kpc) of its nodes: at least two, from 0, increasing (a
-        projected density with a hole at the centre would need a negative
-        density).
+        The radii (kpc) of its nodes: at least two, from 0, increasing
+        (a projected density with a hole at the centre would need a
+        negative density).
     interp : str, optional
         How the projected density is interpolated between the nodes:
         'linear' (the default), 'akima' or 'pchip' (a cubic on each
@@ -435,7 +436,9 @@ class ProfileNodewise(SpheroidProfile):
         return -G * (inner + outer)
 
     def _sigma(self, params: ParamValues) -> NodewiseSigma:
-        """Return its projected density at the values of its parameters."""
+        """
+        Return its projected density at the values of its parameters.
+        """
         sigma = np.append(10 ** np.asarray(params['log_sigma']), 0)
         return NodewiseSigma(self._nodes, sigma, self._interp)
 
@@ -445,17 +448,17 @@ def _non_negative(
 ) -> np.ndarray:
     """
     Return values of what (the density or the enclosed mass) of a
-    nodewise profile of the given parameters, checked: negative where its
-    projected density rises outward (only there: on falling segments,
-    each term is not negative).
+    nodewise profile of the given parameters, checked: negative where
+    its projected density rises outward (only there: on falling
+    segments, each term is not negative).
 
     Raises
     ------
     ModelEvaluationError
         If one is negative.
     """
-    # (an error, not a negative mass, which the model would take silently:
-    # audit 2026-10-31 #8, #30c)
+    # (an error, not a negative mass, which the model would take
+    # silently: audit 2026-10-31 #8, #30c)
     if np.any(values < 0):
         log_sigma = np.round(np.asarray(params['log_sigma']), 3).tolist()
         raise ModelEvaluationError(

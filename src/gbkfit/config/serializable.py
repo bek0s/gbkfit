@@ -1,9 +1,9 @@
 """
 The objects that configurations describe, and how their options are
 read: each is a parameter of a constructor of the class of the object,
-__init__ or a named one (e.g. from_file; see
-Serializable.config_constructors), in the form of its annotation (see
-parse_options_for_callable).
+__init__ or a named one (e.g. from_file;
+see Serializable.config_constructors), in the form of its annotation
+(see parse_options_for_callable).
 """
 
 import abc
@@ -52,14 +52,14 @@ class Serializable(abc.ABC):
 
     # The constructors that configurations call, by name: '__init__' or
     # named ones (e.g. 'from_file'). A configuration has the options of
-    # one of them, which it is the only one to have (see
-    # config_constructor)
+    # one of them, which it is the only one to have
+    # (see config_constructor)
     config_constructors: tuple[str, ...] = ('__init__',)
 
     # The options of its configurations that are not those of its
     # config_constructors, or are in other forms, and their types, which
-    # its load reads (e.g. the drivers of the placements of workers, which
-    # configurations name instead of giving the Drivers)
+    # its load reads (e.g. the drivers of the placements of workers,
+    # which configurations name instead of giving the Drivers)
     config_options: ClassVar[Mapping[str, Any]] = {}
 
     # The titles of its options for people, by option (e.g. 'Rings' for
@@ -68,20 +68,22 @@ class Serializable(abc.ABC):
     config_titles: ClassVar[Mapping[str, str]] = {}
 
     # The options of its configurations that name other things of the
-    # configuration that holds it, by option, with the option there whose
-    # items they name (e.g. 'components' for the component that a mass
-    # component follows, one of those of its galaxy); its schema says so
+    # configuration that holds it, by option, with the option there
+    # whose items they name (e.g. 'components' for the component that a
+    # mass component follows, one of those of its galaxy); its schema
+    # says so
     config_references: ClassVar[Mapping[str, str]] = {}
 
     # The options that a new one starts with (see start_config): those
     # that it requires and no default gives (e.g. the zmax of a height
-    # trait), but those that only its configuration can give (the files of
-    # its data, its name, the names of the things it refers to), and those
-    # that make it of use at once (e.g. the motions of a disk of lines).
-    # Those of its bases that it takes are its own too, its own over
-    # theirs (a base can start an option that only some of its subclasses
-    # take, e.g. the direction of the velocity traits), but those it gives
-    # None (left to their defaults); its schema gives them
+    # trait), but those that only its configuration can give (the files
+    # of its data, its name, the names of the things it refers to), and
+    # those that make it of use at once (e.g. the motions of a disk of
+    # lines). Those of its bases that it takes are its own too, its own
+    # over theirs (a base can start an option that only some of its
+    # subclasses take, e.g. the direction of the velocity traits), but
+    # those it gives None (left to their defaults); its schema gives
+    # them
     config_start: ClassVar[Mapping[str, Any]] = {}
 
     # The modules it needs beyond those GBKFIT always has (e.g. optional
@@ -99,8 +101,8 @@ class Serializable(abc.ABC):
         of its annotation, objects of other classes included (e.g. the
         PSF of an Instrument; see parse_options_for_callable). A class
         overrides it only for options in other forms (e.g. the tables of
-        a PSF that varies) or loaded with what its caller gives (e.g. the
-        catalogue of lines of a light), and then calls it. The
+        a PSF that varies) or loaded with what its caller gives
+        (e.g. the catalogue of lines of a light), and then calls it. The
         configuration is not changed.
 
         Parameters
@@ -119,12 +121,13 @@ class Serializable(abc.ABC):
     @classmethod
     def schema(cls) -> dict[str, Any]:
         """
-        Return the JSON Schema (2020-12) of the configurations of the class.
+        Return the JSON Schema (2020-12) of the configurations of the
+        class.
 
         Those of the base of a family (e.g. PSF) are those of any of its
-        members, with their type, as the parser of the family reads them;
-        those of another class (e.g. PSFGauss, or Galaxy) are its own
-        options, as its load reads them. See gbkfit.schema, of whole
+        members, with their type, as the parser of the family reads
+        them; those of another class (e.g. PSFGauss, or Galaxy) are its
+        own options, as its load reads them. See gbkfit.schema, of whole
         configurations.
 
         Returns
@@ -135,14 +138,15 @@ class Serializable(abc.ABC):
         Raises
         ------
         TypeError
-            If the class has no configurations (an abstract class that is
-            the base of no family).
+            If the class has no configurations (an abstract class that
+            is the base of no family).
 
         Examples
         --------
         >>> import jsonschema
         >>> from gbkfit.instrument import PSF, PSFGauss
-        >>> jsonschema.validate(dict(type='gauss', sigma=0.6), PSF.schema())
+        >>> jsonschema.validate(
+        ...     dict(type='gauss', sigma=0.6), PSF.schema())
         >>> jsonschema.validate(dict(sigma=0.6), PSFGauss.schema())
         """
         # (the schema imports this module)
@@ -163,8 +167,8 @@ class Serializable(abc.ABC):
 
 def missing_modules(cls: type[Serializable]) -> dict[str, str]:
     """
-    Return the modules that a class needs (see Serializable.requires) and
-    that are not installed, each with how to install it.
+    Return the modules that a class needs (see Serializable.requires)
+    and that are not installed, each with how to install it.
 
     Parameters
     ----------
@@ -184,10 +188,10 @@ def missing_modules(cls: type[Serializable]) -> dict[str, str]:
 def option_titles(cls: type) -> dict[str, str]:
     """
     Return the titles of the options of a class for people, by option:
-    its config_titles and those of its bases, its own over theirs (e.g.
-    'Shells' for the rnodes of a cone, over the 'Rings' of components
-    of nodes). A record (see is_record) has them as a class attribute
-    too.
+    its config_titles and those of its bases, its own over theirs
+    (e.g. 'Shells' for the rnodes of a cone, over the 'Rings' of
+    components of nodes). A record (see is_record) has them as a class
+    attribute too.
     """
     return _merged(cls, 'config_titles')
 
@@ -226,8 +230,8 @@ def option_names(cls: type[Serializable]) -> set[str]:
 
 def _merged(cls: type, attribute: str) -> dict[str, Any]:
     """
-    Return the dicts of an attribute of a class and of its bases, merged,
-    its own over theirs.
+    Return the dicts of an attribute of a class and of its bases,
+    merged, its own over theirs.
     """
     merged: dict[str, Any] = {}
     for owner in reversed(cls.__mro__):
@@ -269,8 +273,8 @@ def config_constructor(
     Raises
     ------
     ConfigError
-        If the configuration has the own options of none or of several of
-        the constructors.
+        If the configuration has the own options of none or of several
+        of the constructors.
     """
     names = cls.config_constructors
     if len(names) == 1:
@@ -319,8 +323,8 @@ def constructor_of(
     Raises
     ------
     ConfigError
-        If the configuration has the own options of none or of several of
-        the constructors.
+        If the configuration has the own options of none or of several
+        of the constructors.
     """
     name = config_constructor(cls, info)
     func = _constructor_function(cls, name)
@@ -356,8 +360,9 @@ class TypedSerializable(Serializable, abc.ABC):
     def type_title() -> str:
         """
         Return the name of the type for people: a few words in sentence
-        case, unique in its family (e.g. 'Thick disk', 'Generalised
-        Gaussian'). Unlike the type, it is never parsed, and can change.
+        case, unique in its family (e.g. 'Thick disk',
+        'Generalised Gaussian'). Unlike the type, it is never parsed,
+        and can change.
 
         Returns
         -------
@@ -367,7 +372,7 @@ class TypedSerializable(Serializable, abc.ABC):
 
 
 def make_typed_desc(
-        cls: type['TypedSerializable'],
+        cls: type[TypedSerializable],
         label: str | None = None
 ) -> str:
     """
@@ -405,18 +410,18 @@ def parse_options_for_callable(
     if any, and its range (see type_problem). Unknown options are
     reported (see report_unknown) and left out.
 
-    Options of some types are given in a form of their own (see
-    from_config): a FilePath is relative to the directory of the
-    configuration (see resolve_path), a ScalarQuantity is its text (e.g.
-    '2.5 Angstrom'; see gbkfit.units.parse_quantity), a DataFile is a
-    filename or a dict with the filename (file) and the HDU (hdu) or the
-    path of its array (path), a record (a NamedTuple, e.g. a Column) is a
-    dict of its fields, another Quantity is a dict with its value and
-    unit (e.g. {value: [1, 2], unit: kpc}), an object of a family (e.g. a
-    PSF) is a dict of its options with its type, one of another
-    serializable class (e.g. an Instrument) is a dict of its options,
-    and the items of a sequence and the values of a Mapping are in the
-    forms of their type.
+    Options of some types are given in a form of their own
+    (see from_config): a FilePath is relative to the directory of the
+    configuration (see resolve_path), a ScalarQuantity is its text
+    (e.g. '2.5 Angstrom'; see gbkfit.units.parse_quantity), a DataFile
+    is a filename or a dict with the filename (file) and the HDU (hdu)
+    or the path of its array (path), a record (a NamedTuple, e.g. a
+    Column) is a dict of its fields, another Quantity is a dict with its
+    value and unit (e.g. {value: [1, 2], unit: kpc}), an object of a
+    family (e.g. a PSF) is a dict of its options with its type, one of
+    another serializable class (e.g. an Instrument) is a dict of its
+    options, and the items of a sequence and the values of a Mapping are
+    in the forms of their type.
 
     Parameters
     ----------
@@ -473,8 +478,8 @@ def parse_options_for_callable(
 def from_config(value: Any, type_: Any) -> Any:
     """
     Return the value of an option of a type annotation from the form a
-    configuration gives it in (see parse_options_for_callable); values in
-    no form of their own are returned as they are (e.g. numbers, and
+    configuration gives it in (see parse_options_for_callable); values
+    in no form of their own are returned as they are (e.g. numbers, and
     objects given in Python).
 
     A dict is in the form of a member of a union annotation that takes
@@ -499,7 +504,8 @@ def from_config(value: Any, type_: Any) -> Any:
     ConfigError
         If the value is in a form of its own and invalid.
     """
-    # (an object given in Python, which may be a mapping, e.g. a Dataset)
+    # (an object given in Python, which may be a mapping, e.g. a
+    # Dataset)
     if isinstance(value, Serializable):
         return value
     members = tuple(
@@ -516,9 +522,9 @@ def from_config(value: Any, type_: Any) -> Any:
 
 def _bare(type_: Any) -> Any:
     """
-    Return an annotation without its metadata (e.g. its Unit), whose form
-    in configurations is that of its type; but for the types of a form of
-    their own (e.g. FilePath), which are annotations.
+    Return an annotation without its metadata (e.g. its Unit), whose
+    form in configurations is that of its type; but for the types of a
+    form of their own (e.g. FilePath), which are annotations.
     """
     if typing.get_origin(type_) is Annotated and config_form(type_) is None:
         return typing.get_args(type_)[0]
@@ -526,7 +532,9 @@ def _bare(type_: Any) -> Any:
 
 
 def _from_string(value: str, members: tuple[Any, ...]) -> Any:
-    """Return the value of a string, of the members of a union annotation."""
+    """
+    Return the value of a string, of the members of a union annotation.
+    """
     for member in members:
         form = config_form(member)
         if form == 'path':
@@ -542,7 +550,9 @@ def _from_string(value: str, members: tuple[Any, ...]) -> Any:
 
 
 def _from_dict(value: Mapping[str, Any], members: tuple[Any, ...]) -> Any:
-    """Return the value of a dict, of the members of a union annotation."""
+    """
+    Return the value of a dict, of the members of a union annotation.
+    """
     forms = [x for x in members if _takes_dicts(x)]
     parsers = [p for p in map(_family_parser, forms) if p is not None]
     others = [x for x in forms if _family_parser(x) is None]
@@ -568,7 +578,9 @@ def _from_dict(value: Mapping[str, Any], members: tuple[Any, ...]) -> Any:
 
 
 def _from_list(value: list | tuple, members: tuple[Any, ...]) -> Any:
-    """Return the value of a list, of the members of a union annotation."""
+    """
+    Return the value of a list, of the members of a union annotation.
+    """
     item_types = [x for x in map(_item_type, members) if x is not None]
     if not item_types:
         return value
@@ -614,8 +626,9 @@ def _takes_dicts(type_: Any) -> bool:
 
 def _item_type(type_: Any) -> Any:
     """
-    Return the annotation of the items of a sequence annotation (e.g.
-    ``Sequence[PSF]``, or ``tuple[PSF, ...]``), or None if it is not one.
+    Return the annotation of the items of a sequence annotation
+    (e.g. ``Sequence[PSF]``, or ``tuple[PSF, ...]``), or None if it is
+    not one.
     """
     origin, args = typing.get_origin(type_), typing.get_args(type_)
     if origin in (list, Sequence) and args:
@@ -625,12 +638,13 @@ def _item_type(type_: Any) -> Any:
     return None
 
 
-def _family_parser(type_: Any) -> 'TypedParser | None':
+def _family_parser(type_: Any) -> TypedParser | None:
     """
     Return the parser of the family of an annotation, its base or one of
-    its members (e.g. that of the PSFs, for PSF or PSFGauss; see
-    gbkfit.config.families), or None if it is of none. (A member loads by
-    its type too; the annotation then checks its class, see type_problem.)
+    its members (e.g. that of the PSFs, for PSF or PSFGauss;
+    see gbkfit.config.families), or None if it is of none. (A member
+    loads by its type too; the annotation then checks its class,
+    see type_problem.)
     """
     if not (isinstance(type_, type) and issubclass(type_, TypedSerializable)):
         return None
@@ -653,9 +667,9 @@ def is_record(type_: Any) -> bool:
 
 def dump_quantity(quantity: astropy.units.Quantity) -> dict[str, Any]:
     """
-    Return the configuration of a Quantity: a dict with its value and its
-    unit (as gbkfit.units.format_unit writes it), which configurations
-    read back (see from_config).
+    Return the configuration of a Quantity: a dict with its value and
+    its unit (as gbkfit.units.format_unit writes it), which
+    configurations read back (see from_config).
 
     Parameters
     ----------
@@ -676,8 +690,8 @@ def dump_quantity(quantity: astropy.units.Quantity) -> dict[str, Any]:
 def _quantity(info: Mapping[str, Any]) -> astropy.units.Quantity:
     """Return the Quantity of a dict with its value and unit."""
     options = parse_options(dict(info), required={'value', 'unit'})
-    # The unit is parsed here, so that what is wrong with it is a mistake
-    # of the configuration
+    # The unit is parsed here, so that what is wrong with it is a
+    # mistake of the configuration
     try:
         unit = gbkfit.units.parse_unit(options['unit'])
     except ValueError as e:

@@ -1,11 +1,11 @@
 """
-Compare the code with the golden values of the cases in tests/data/golden
-(see make_golden.py there): end to end, from a configuration with data to
-its model, chi-square and log-likelihood, on each driver, with the
-reference of the case (those of the host, but of the cases that keep
-their own). A change that must not change the results must pass them as
-they are; one that changes them on purpose makes them again
-(make_golden.py values CASE ...).
+Compare the code with the golden values of the cases in
+tests/data/golden (see make_golden.py there): end to end, from a
+configuration with data to its model, chi-square and log-likelihood, on
+each driver, with the reference of the case (those of the host, but of
+the cases that keep their own). A change that must not change the
+results must pass them as they are; one that changes them on purpose
+makes them again (make_golden.py values CASE ...).
 """
 
 import importlib.util
@@ -33,8 +33,8 @@ def _load_make_golden():
 
 make_golden = _load_make_golden()
 
-# The floating types in which the drivers are compared (see
-# test_drivers_and_dtypes_agree)
+# The floating types in which the drivers are compared
+# (see test_drivers_and_dtypes_agree)
 DTYPES = ('float32', 'float64')
 
 # The relative tolerance of float32 against float64: the rounding of the
@@ -43,9 +43,9 @@ DTYPES = ('float32', 'float64')
 DTYPE_TOLERANCE = 1e-4
 
 
-# The cases skipped, with the reason of each (none: stars_orbits, skipped
-# from 2026-11-04 as off by 1.5e-4, matches its golden values on both
-# drivers again, checked 2026-11-28)
+# The cases skipped, with the reason of each (none: stars_orbits,
+# skipped from 2026-11-04 as off by 1.5e-4, matches its golden values on
+# both drivers again, checked 2026-11-28)
 SKIPPED: dict[str, str] = {}
 
 

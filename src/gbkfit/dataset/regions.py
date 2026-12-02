@@ -31,9 +31,9 @@ __all__ = [
 
 class Regions(TypedSerializable, abc.ABC):
     """
-    The regions of the sky in which data were measured, each the weighted
-    sum of the pixels of a spatial grid (see weights()): e.g. bins of
-    spaxels, or apertures.
+    The regions of the sky in which data were measured, each the
+    weighted sum of the pixels of a spatial grid (see weights()): e.g.
+    bins of spaxels, or apertures.
     """
 
     @abc.abstractmethod
@@ -43,24 +43,25 @@ class Regions(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def grid(self) -> Grid | None:
         """
-        Return the spatial grid on which the regions are defined, or None
-        if they are defined on the sky (and can be put on any grid that
-        covers them).
+        Return the spatial grid on which the regions are defined, or
+        None if they are defined on the sky (and can be put on any grid
+        that covers them).
         """
 
     @abc.abstractmethod
     def centres(self) -> np.ndarray:
         """
-        Return the centre of each region, x and y (arcsec, in the frame of
-        the model, like xpos and ypos), of shape (nregions, 2): of bins,
-        the mean of the positions of their pixels; of apertures, their
-        centres (see Aperture.centre).
+        Return the centre of each region, x and y (arcsec, in the frame
+        of the model, like xpos and ypos), of shape (nregions, 2): of
+        bins, the mean of the positions of their pixels; of apertures,
+        their centres (see Aperture.centre).
         """
 
     @abc.abstractmethod
     def weights(self, grid: Grid) -> scipy.sparse.csr_array:
         """
-        Return the weights of the pixels of a spatial grid in the regions.
+        Return the weights of the pixels of a spatial grid in the
+        regions.
 
         Parameters
         ----------
@@ -82,10 +83,10 @@ class Regions(TypedSerializable, abc.ABC):
 
     def valid(self) -> np.ndarray | None:
         """
-        Return which pixels of its grid count in each channel of spectra:
-        1 or 0, of shape (channels, ny, nx), e.g. of a spectrum of a bin
-        that sums the valid pixels of each channel of a cube (see
-        RegionsBins); None (here) if all do.
+        Return which pixels of its grid count in each channel of
+        spectra: 1 or 0, of shape (channels, ny, nx), e.g. of a spectrum
+        of a bin that sums the valid pixels of each channel of a cube
+        (see RegionsBins); None (here) if all do.
         """
         return None
 
@@ -104,8 +105,8 @@ class RegionsBins(Regions):
     negative or not finite (e.g. NaN) for the pixels in no bin. Each bin
     is the sum of its pixels; of spectra, optionally of those valid in
     each channel (valid: 1 or 0, of shape (channels, ny, nx), e.g. those
-    of a cube of which some spaxels are masked in some channels; see
-    prep_region_spectra), which the model sums too.
+    of a cube of which some spaxels are masked in some channels;
+    see prep_region_spectra), which the model sums too.
 
     Parameters
     ----------
@@ -115,7 +116,8 @@ class RegionsBins(Regions):
         The world coordinates of the grid of the bins (see Coords); with
         the defaults of make_grid.
     rota : float, optional
-        The rotation of the grid on the sky; 0 by default (see make_grid).
+        The rotation of the grid on the sky; 0 by default
+        (see make_grid).
     valid : array_like, optional
         Which pixels are valid in each channel (see above); all by
         default.
@@ -136,8 +138,11 @@ class RegionsBins(Regions):
         return 'Bins of pixels'
 
     config_titles = dict(
-        file='File', step='Pixel size', rpix='Reference pixel',
-        rval='Reference position', rota='Rotation',
+        file='File',
+        step='Pixel size',
+        rpix='Reference pixel',
+        rval='Reference position',
+        rota='Rotation',
         valid='Valid pixels')
 
     config_constructors = ('from_file',)
@@ -151,21 +156,21 @@ class RegionsBins(Regions):
             rval: Rval | None = None,
             rota: Rota | None = None,
             valid: DataFile | None = None
-    ) -> 'RegionsBins':
+    ) -> RegionsBins:
         """
-        Read the bins from a FITS file, with the world coordinates of its
-        header unless given, and which pixels are valid in each channel
-        from another, if given.
+        Read the bins from a FITS file, with the world coordinates of
+        its header unless given, and which pixels are valid in each
+        channel from another, if given.
 
         Parameters
         ----------
         file : str or tuple
-            The file of the bin of each pixel (see the class): a filename,
-            or a filename and the HDU.
+            The file of the bin of each pixel (see the class): a
+            filename, or a filename and the HDU.
         step, rpix, rval : float or Sequence of float, optional
-            The world coordinates of the grid (see Coords); by
-            default, those of the header. Either rpix or rval can be given,
-            and the other comes from the header (see read_data).
+            The world coordinates of the grid (see Coords); by default,
+            those of the header. Either rpix or rval can be given, and
+            the other comes from the header (see read_data).
         rota : float, optional
             The rotation of the grid on the sky; by default, that of the
             header.
@@ -228,8 +233,8 @@ class RegionsBins(Regions):
             raise ValueError(
                 f"the bins of the pixels must be an image; they have "
                 f"{index.ndim} axes")
-        # (maps of bins, e.g. made from the tables of VorBin or GIST, often
-        # mark the pixels in no bin with NaN)
+        # (maps of bins, e.g. made from the tables of VorBin or GIST,
+        # often mark the pixels in no bin with NaN)
         index = np.where(np.isfinite(index), index, -1)
         if np.any(index != np.round(index)):
             raise ValueError("the bins of the pixels must be integers")

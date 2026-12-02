@@ -76,10 +76,10 @@ def load_function_from_file(file_path: str, name: str) -> Callable:
 
     The file is run as a module of its own, which is not added to
     sys.modules. Functions of such modules cannot be pickled, so the
-    function is returned in a wrapper that can be: a copy of it (e.g.
-    sent to another process) runs the file again there to get the
-    function, so the code at the top level of the file runs again in each
-    process. inspect.unwrap gives the function itself.
+    function is returned in a wrapper that can be: a copy of it
+    (e.g. sent to another process) runs the file again there to get the
+    function, so the code at the top level of the file runs again in
+    each process. inspect.unwrap gives the function itself.
 
     Parameters
     ----------
@@ -104,9 +104,9 @@ def load_function_from_file(file_path: str, name: str) -> Callable:
 
 class _FileFunction:
     """
-    A function of a Python file (see load_function_from_file). It pickles
-    as the absolute path of its file and the function's name, so that a
-    copy can run the file again, from any directory.
+    A function of a Python file (see load_function_from_file). It
+    pickles as the absolute path of its file and the function's name, so
+    that a copy can run the file again, from any directory.
     """
 
     def __init__(self, file_path: str, name: str):

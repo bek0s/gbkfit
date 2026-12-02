@@ -47,15 +47,17 @@ class MockGalaxy:
     A spherical galaxy of Hernquist light (Lsun, kpc), of the mass-to-
     light ratio upsilon (Msun/Lsun) and a central black hole of bh_mass
     (Msun), its stars isotropic: their distribution function f(E) is
-    that of Eddington's formula, for the binding energy E = Psi - v^2 / 2
-    in the relative potential Psi = -Phi.
+    that of Eddington's formula, for the binding energy E = Psi - v^2 /
+    2 in the relative potential Psi = -Phi.
     """
     light: Hernquist
     upsilon: float
     bh_mass: float
 
     def relative_potential(self, r: npt.ArrayLike) -> np.ndarray:
-        """Return its relative potential Psi ((km/s)^2) at the radii r."""
+        """
+        Return its relative potential Psi ((km/s)^2) at the radii r.
+        """
         r = np.asarray(r, dtype=float)
         return G * (self.upsilon * self.light.total / (r + self.light.a)
                     + self.bh_mass / r)
@@ -76,17 +78,18 @@ class MockGalaxy:
 
     def distribution_function(self, energy: npt.ArrayLike) -> np.ndarray:
         """
-        Return its distribution function (Lsun / kpc^3 / (km/s)^3) at the
-        binding energies ((km/s)^2) given (0 where they are not
+        Return its distribution function (Lsun / kpc^3 / (km/s)^3) at
+        the binding energies ((km/s)^2) given (0 where they are not
         positive).
         """
         return self._df.f(energy)
 
     def density(self, r: npt.ArrayLike) -> np.ndarray:
         """
-        Return the density of its light (Lsun/kpc^3) at the radii r, from
-        its distribution function: 4 pi int_0^Psi f(E) sqrt(2 (Psi - E))
-        dE (the Hernquist density, to the precision of its tables).
+        Return the density of its light (Lsun/kpc^3) at the radii r,
+        from its distribution function: 4 pi int_0^Psi f(E) sqrt(2 (Psi
+        - E)) dE (the Hernquist density, to the precision of its
+        tables).
         """
         return np.array([
             4 * np.pi * self._velocity_moment(psi, 1)
@@ -95,10 +98,11 @@ class MockGalaxy:
 
     def dispersion(self, r: npt.ArrayLike) -> np.ndarray:
         """
-        Return the dispersion (km/s) of the velocities of its stars along
-        any direction at the radii r, from its distribution function:
-        (4 pi / 3) int_0^Psi f(E) (2 (Psi - E))^(3/2) dE over its density
-        (the isotropic Jeans dispersion, to the precision of its tables).
+        Return the dispersion (km/s) of the velocities of its stars
+        along any direction at the radii r, from its distribution
+        function: (4 pi / 3) int_0^Psi f(E) (2 (Psi - E))^(3/2) dE over
+        its density (the isotropic Jeans dispersion, to the precision of
+        its tables).
         """
         psi = np.ravel(self.relative_potential(r))
         moments = np.array([
@@ -109,8 +113,8 @@ class MockGalaxy:
 
     def losvd(self, R: npt.ArrayLike, v: npt.ArrayLike) -> np.ndarray:
         """
-        Return its LOSVD (Lsun / kpc^2 / (km/s)) at the projected radii R
-        (kpc) and the line-of-sight velocities v (km/s).
+        Return its LOSVD (Lsun / kpc^2 / (km/s)) at the projected radii
+        R (kpc) and the line-of-sight velocities v (km/s).
 
         Parameters
         ----------
@@ -125,8 +129,8 @@ class MockGalaxy:
             An array of shape (n, m).
         """
         # L(R, v) = 4 pi int_0^inf F(Psi(r) - v^2 / 2) dz, with F(Q) the
-        # integral of f(E) from 0 to Q, from z = 0 to where Psi(r) = v^2 /
-        # 2; in t, z = R sinh(t) (smooth in log r)
+        # integral of f(E) from 0 to Q, from z = 0 to where Psi(r) = v^2
+        # / 2; in t, z = R sinh(t) (smooth in log r)
         R = np.asarray(R, dtype=float)[:, None, None]
         v = np.abs(np.asarray(v, dtype=float))[None, :, None]
         reach = np.minimum(
@@ -140,7 +144,7 @@ class MockGalaxy:
         return 4 * np.pi * top[..., 0] / 2 * (integrand @ weights)
 
     @functools.cached_property
-    def _df(self) -> '_DistributionTables':
+    def _df(self) -> _DistributionTables:
         """Return the tables of its distribution function."""
         return _DistributionTables.of(self)
 
@@ -174,26 +178,29 @@ class MockGalaxy:
 @dataclasses.dataclass(frozen=True)
 class _DistributionTables:
     """
-    The distribution function f(E) of a mock galaxy and its integral F(Q)
-    from 0 to Q, as splines of their logarithms in log r(E), the log of
-    the radius of the potential E (where both are near power laws, with
-    or without a black hole), extended linearly beyond their ends.
+    The distribution function f(E) of a mock galaxy and its integral
+    F(Q) from 0 to Q, as splines of their logarithms in log r(E), the
+    log of the radius of the potential E (where both are near power
+    laws, with or without a black hole), extended linearly beyond their
+    ends.
     """
     galaxy: MockGalaxy
     log_f: scipy.interpolate.CubicSpline
     log_cumulative: scipy.interpolate.CubicSpline
 
     @classmethod
-    def of(cls, galaxy: MockGalaxy) -> '_DistributionTables':
-        """Return the tables of the distribution function of a galaxy."""
+    def of(cls, galaxy: MockGalaxy) -> _DistributionTables:
+        """
+        Return the tables of the distribution function of a galaxy.
+        """
         x = np.linspace(*np.log(np.multiply(galaxy.light.a, _DF_RADII)),
                         _DF_ENERGIES)
         energies = galaxy.relative_potential(np.exp(x))
         f = np.array([_eddington(galaxy, e) for e in energies])
         log_f = scipy.interpolate.CubicSpline(x, np.log(f))
-        # F: int_r^inf f(Psi(r')) |dPsi/dr'| dr', in log r', from the outer
-        # end inwards; beyond it f is a power law of E, f ~ E^k, whose
-        # integral is f E / (k + 1)
+        # F: int_r^inf f(Psi(r')) |dPsi/dr'| dr', in log r', from the
+        # outer end inwards; beyond it f is a power law of E, f ~ E^k,
+        # whose integral is f E / (k + 1)
         fine = np.linspace(x[0], x[-1], _CUMULATIVE_ENERGIES)
         r = np.exp(fine)
         integrand = np.exp(log_f(fine)) * galaxy._potential_slope(r) * r
@@ -242,9 +249,9 @@ class _DistributionTables:
 def _eddington(galaxy: MockGalaxy, energy: float) -> float:
     """
     Return the distribution function of a galaxy at a binding energy, by
-    Eddington's formula: f(E) = 1 / (sqrt(8) pi^2) int_0^E d^2 nu / dPsi^2
-    dPsi / sqrt(E - Psi) (the boundary term is 0: d nu / dPsi = 0 at Psi =
-    0).
+    Eddington's formula: f(E) = 1 / (sqrt(8) pi^2) int_0^E d^2 nu /
+    dPsi^2 dPsi / sqrt(E - Psi) (the boundary term is 0: d nu / dPsi = 0
+    at Psi = 0).
     """
     # In r = r_E exp(s^2), from the radius r_E of Psi = E outwards: the
     # integrand is smooth, and E - Psi(r) is computed without
@@ -280,8 +287,8 @@ def observe(
 ) -> StellarKinematics:
     """
     Observe a mock galaxy in the bins of a field, without noise: its
-    LOSVDs convolved with the PSF, summed over the pixels of each bin, and
-    fitted by Gauss-Hermite series.
+    LOSVDs convolved with the PSF, summed over the pixels of each bin,
+    and fitted by Gauss-Hermite series.
 
     Parameters
     ----------
@@ -306,8 +313,9 @@ def observe(
         field, distance, *[np.zeros(0)] * 8).kpc_per_arcsec()
     width = field.psf_fwhm / np.sqrt(8 * np.log(2))
     v = np.arange(-vmax, vmax + dv / 2, dv)
-    # The radii of the tables (arcsec): logarithmic near the centre, then
-    # finer than the PSF to the corners of the field plus 6 PSF widths
+    # The radii of the tables (arcsec): logarithmic near the centre,
+    # then finer than the PSF to the corners of the field plus 6 PSF
+    # widths
     x, y = field.pixel_centres()
     corner = np.hypot(x, y).max() + field.pixel + 6 * width
     step = width / 20
@@ -362,8 +370,8 @@ def add_noise(
     """
     Return kinematics with errors and Gaussian noise of those errors: of
     the mean and the dispersion error times the dispersion, of each h
-    error / sqrt(2) (as those of h_1 and h_2, Rix et al. 1997), and of the
-    light flux_error times it.
+    error / sqrt(2) (as those of h_1 and h_2, Rix et al. 1997), and of
+    the light flux_error times it.
 
     Parameters
     ----------

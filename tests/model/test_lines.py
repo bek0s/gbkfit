@@ -108,9 +108,10 @@ def test_configurations_name_known_lines():
 
 @pytest.mark.parametrize('medium, offset', [('air', 0), ('vacuum', 82.7)])
 def test_lines_in_vacuum_on_an_axis_in_air(medium, offset):
-    # The rest wavelengths of the lines are in vacuum: Halpha is at 6562.80
-    # Angstrom in air, so on an axis in air of that rest it is at velocity
-    # 0, and on an axis in vacuum it is 83 km/s above it (at 6564.61)
+    # The rest wavelengths of the lines are in vacuum: Halpha is at
+    # 6562.80 Angstrom in air, so on an axis in air of that rest it is
+    # at velocity 0, and on an axis in vacuum it is 83 km/s above it (at
+    # 6564.61)
     from gbkfit.model import LineCatalogue
     from gbkfit.model.components.lines import LinePlacement, Lines
     from gbkfit.grid import make_grid
@@ -125,9 +126,9 @@ def test_lines_in_vacuum_on_an_axis_in_air(medium, offset):
 
 def halpha_nii(rest, convention=None):
     """
-    The offsets and scales of Halpha and [NII] 6583 of a galaxy at z = 1.5
-    and the systemic velocity 0, on an axis of a rest (Angstrom) and a
-    convention (see LinePlacement).
+    The offsets and scales of Halpha and [NII] 6583 of a galaxy at z =
+    1.5 and the systemic velocity 0, on an axis of a rest (Angstrom) and
+    a convention (see LinePlacement).
     """
     from gbkfit.model import LineCatalogue
     from gbkfit.model.components.lines import LinePlacement, Lines
@@ -142,10 +143,10 @@ def halpha_nii(rest, convention=None):
 
 @pytest.mark.parametrize('rest, k', [(6564.61 * 2.5, 1.0), (6564.61, 2.5)])
 def test_the_redshift_places_the_lines(rest, k):
-    # A galaxy at z = 1.5 on an axis of the rest of Halpha as observed (k =
-    # 1) or in its frame (k = 1 + z): Halpha is at 0 or at c z (optical
-    # velocities), [NII] 6583 is 943.6 km/s of the galaxy above it, and a
-    # km/s of the galaxy spans k km/s of the axis
+    # A galaxy at z = 1.5 on an axis of the rest of Halpha as observed
+    # (k = 1) or in its frame (k = 1 + z): Halpha is at 0 or at c z
+    # (optical velocities), [NII] 6583 is 943.6 km/s of the galaxy above
+    # it, and a km/s of the galaxy spans k km/s of the axis
     (halpha, halpha_scale), (nii, nii_scale) = halpha_nii(rest)
     assert halpha == pytest.approx(C * (k - 1), abs=1e-6)
     assert halpha_scale == pytest.approx(k, rel=1e-12)
@@ -156,9 +157,9 @@ def test_the_redshift_places_the_lines(rest, k):
 
 @pytest.mark.parametrize('rest, k', [(6564.61 * 2.5, 1.0), (6564.61, 2.5)])
 def test_the_redshift_places_the_lines_on_log_axes(rest, k):
-    # The same on an axis uniform in ln w (log velocities, c ln D): Halpha
-    # is at c ln k, [NII] 6583 at c ln(6585.27 / 6564.61) above it, and a
-    # km/s of the galaxy spans one of the axis
+    # The same on an axis uniform in ln w (log velocities, c ln D):
+    # Halpha is at c ln k, [NII] 6583 at c ln(6585.27 / 6564.61) above
+    # it, and a km/s of the galaxy spans one of the axis
     (halpha, halpha_scale), (nii, nii_scale) = halpha_nii(rest, 'log')
     assert halpha == pytest.approx(C * np.log(k), abs=1e-6)
     assert nii - halpha == pytest.approx(
@@ -174,13 +175,13 @@ def test_the_redshift_places_the_lines_on_log_axes(rest, k):
     (None, None, 10000, 1 - (10000 / C) ** 2)])
 def test_the_systemic_velocity_is_one_on_every_axis(
         rest, convention, centre, stretch):
-    # A galaxy at the redshift 0 and vsys = 10000 km/s, on an axis of the
-    # rest of its line: the line is at the velocity of its 1 + z in the
-    # convention of the axis, c (1 - 1 / D) for radio velocities, c (D -
-    # 1) for optical ones, and 10000 km/s on an axis without a rest, of
-    # relativistic velocities, and c ln D for log ones; a km/s of the
-    # galaxy spans 1 - u / c, 1 + u / c, 1 - (u / c)^2 and 1 km/s of them
-    # (1 / D, D, 1 - (vsys / c)^2 and 1)
+    # A galaxy at the redshift 0 and vsys = 10000 km/s, on an axis of
+    # the rest of its line: the line is at the velocity of its 1 + z in
+    # the convention of the axis, c (1 - 1 / D) for radio velocities, c
+    # (D - 1) for optical ones, and 10000 km/s on an axis without a
+    # rest, of relativistic velocities, and c ln D for log ones; a km/s
+    # of the galaxy spans 1 - u / c, 1 + u / c, 1 - (u / c)^2 and 1 km/s
+    # of them (1 / D, D, 1 - (vsys / c)^2 and 1)
     from gbkfit.model.components.lines import LinePlacement, Lines
     from gbkfit.grid import make_grid
     spectral = make_grid(
@@ -192,10 +193,10 @@ def test_the_systemic_velocity_is_one_on_every_axis(
 
 
 def test_the_dispersion_is_in_the_frame_of_the_galaxy(driver, evaluate_cases):
-    # A disk of HI of dispersion 30 km/s, without rotation, at vsys 0 and
-    # 10000 km/s on a radio axis of the rest of HI: its line, at the radio
-    # velocity u = c (1 - 1 / D), is 1 - u / c = 1 / D as wide on the axis
-    # (to 1e-5: the channels add their width^2 / 12)
+    # A disk of HI of dispersion 30 km/s, without rotation, at vsys 0
+    # and 10000 km/s on a radio axis of the rest of HI: its line, at the
+    # radio velocity u = c (1 - 1 / D), is 1 - u / c = 1 / D as wide on
+    # the axis (to 1e-5: the channels add their width^2 / 12)
     def width(vsys):
         doppler = np.sqrt((1 + vsys / C) / (1 - vsys / C))
         centre = C * (1 - 1 / doppler)
@@ -226,12 +227,12 @@ def test_the_dispersion_is_in_the_frame_of_the_galaxy(driver, evaluate_cases):
 def test_the_lsf_is_in_km_s_of_the_light(driver, evaluate_cases):
     # A disk of dispersion 30 km/s, without rotation, at z = 1.5, seen
     # through an LSF of 32 km/s (of the light: c dw / w) on the same
-    # wavelengths, on an axis of optical velocities of the rest of Halpha
-    # as observed (channels of 10 km/s) or in the frame of the galaxy
-    # (where a km/s of the light spans 2.5 km/s, as the channels of 25
-    # km/s): its line is 2.5 times as wide on the second, where the LSF
-    # spans 2.5 km/s per km/s of the light, as the motions of the galaxy
-    # (see Channel.span)
+    # wavelengths, on an axis of optical velocities of the rest of
+    # Halpha as observed (channels of 10 km/s) or in the frame of the
+    # galaxy (where a km/s of the light spans 2.5 km/s, as the channels
+    # of 25 km/s): its line is 2.5 times as wide on the second, where
+    # the LSF spans 2.5 km/s per km/s of the light, as the motions of
+    # the galaxy (see VelocityChannel.span)
     def width(rest, step):
         k = step / 10
         centre = C * (k - 1)

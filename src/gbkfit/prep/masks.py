@@ -30,8 +30,8 @@ def range_mask(
         maximum: float | None = None
 ) -> np.ndarray:
     """
-    Return the mask of the values in a range (True where kept); NaN values
-    are left to the other masks (kept here).
+    Return the mask of the values in a range (True where kept); NaN
+    values are left to the other masks (kept here).
     """
     with np.errstate(invalid='ignore'):
         kept = np.ones(data.shape, bool)
@@ -65,8 +65,8 @@ def noise_errors(data: np.ndarray, mask: np.ndarray) -> np.ndarray:
     mask keeps), 1.4826 times the median of their absolute values; NaN
     for channels with fewer than 5 negative values. The noise must be of
     mean 0 (e.g. of a cube without continuum, as the models are).
-    Emission (positive) biases it less than it does the dispersion of all
-    the values, even sigma-clipped (its faint wings stay), but faint
+    Emission (positive) biases it less than it does the dispersion of
+    all the values, even sigma-clipped (its faint wings stay), but faint
     emission over much of a channel biases it low, as it makes values of
     noise less negative: to 0.95 of the noise where 30% of the channel
     holds emission at 1 sigma, 0.85 where 60% does.
@@ -100,10 +100,10 @@ def grown_mask(
     """
     Return the mask (True where kept) grown from seeds: the values whose
     signal-to-noise reaches grow and that connect (through neighbours
-    along the axes) to one that reaches seed (seed >= grow), as the masks
-    of SoFiA, 3D Barolo or qubefit keep faint emission next to bright
-    emission and drop isolated noise. Of a map or a cube (or any number of
-    axes); NaN values are not kept.
+    along the axes) to one that reaches seed (seed >= grow), as the
+    masks of SoFiA, 3D Barolo or qubefit keep faint emission next to
+    bright emission and drop isolated noise. Of a map or a cube (or any
+    number of axes); NaN values are not kept.
 
     Raises
     ------
@@ -126,21 +126,21 @@ def signal_mask(
         min_ratio: float | None = None
 ) -> np.ndarray:
     """
-    Return the mask (True where kept) of the signal of a cube: the values
-    whose signal-to-noise ratio reaches grow, connected to one that
-    reaches seed (see grown_mask), the noise of each channel from its
-    negative values (see noise_errors), in the regions at least min_ratio
-    times the largest, if given (see largest_regions_mask). NaN values are
-    not kept.
+    Return the mask (True where kept) of the signal of a cube: the
+    values whose signal-to-noise ratio reaches grow, connected to one
+    that reaches seed (see grown_mask), the noise of each channel from
+    its negative values (see noise_errors), in the regions at least
+    min_ratio times the largest, if given (see largest_regions_mask).
+    NaN values are not kept.
 
     Parameters
     ----------
     cube : np.ndarray
-        The cube, of shape (nz, ny, nx), of noise of mean 0 (e.g. without
-        continuum).
+        The cube, of shape (nz, ny, nx), of noise of mean 0
+        (e.g. without continuum).
     seed, grow : float
-        The signal-to-noise ratios of the seeds and of their growth (seed
-        >= grow).
+        The signal-to-noise ratios of the seeds and of their growth
+        (seed >= grow).
     min_ratio : float, optional
         The size of the smallest region kept, as a fraction of the size
         of the largest.
@@ -169,10 +169,10 @@ def subtract_continuum(
         degree: int = 1
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return a cube less its continuum, and the continuum: of each spectrum,
-    the polynomial of the given degree in the channel fitted by least
-    squares to its channels outside the line (and with values; NaN where
-    a spectrum has fewer of them than the degree needs).
+    Return a cube less its continuum, and the continuum: of each
+    spectrum, the polynomial of the given degree in the channel fitted
+    by least squares to its channels outside the line (and with values;
+    NaN where a spectrum has fewer of them than the degree needs).
 
     Parameters
     ----------
@@ -186,8 +186,8 @@ def subtract_continuum(
     Returns
     -------
     tuple of np.ndarray
-        The cube less its continuum, and the continuum (both of the shape
-        of the cube).
+        The cube less its continuum, and the continuum (both of the
+        shape of the cube).
 
     Raises
     ------
@@ -226,8 +226,8 @@ def largest_regions_mask(
         min_ratio: float | None = None
 ) -> np.ndarray:
     """
-    Return the mask (True where kept) of the largest connected regions of
-    the pixels a mask keeps: the count largest, those of at least
+    Return the mask (True where kept) of the largest connected regions
+    of the pixels a mask keeps: the count largest, those of at least
     min_pixels pixels, and those at least min_ratio times the largest
     (each criterion if given).
     """

@@ -5,8 +5,8 @@ That of an exponential disk follows from the Hankel transform S(k) of
 its surface density (Binney & Tremaine 2008, 2.165): v^2(R) = 2 pi G R
 int_0^inf k J1(k R) S(k) T(k) dk, with T(k) the transform of the pdf of
 its height (1 for a thin disk); that of the others, from the pull of
-their rings (see _disk_gravity). The forces of each off their plane, from
-the pull of their rings there (see _disk_forces).
+their rings (see _disk_gravity). The forces of each off their plane,
+from the pull of their rings there (see _disk_forces).
 """
 
 import abc
@@ -59,9 +59,9 @@ _COMPONENT_PANELS = 64
 
 
 # The gravity of thin Gaussian rings (see SurfaceGaussRing): of their
-# surface density within this many dispersions of the peak (beyond, below
-# exp(-50) of it), by Gauss-Legendre quadrature on panels of half a
-# dispersion, and of widths that halve towards each radius (where the
+# surface density within this many dispersions of the peak (beyond,
+# below exp(-50) of it), by Gauss-Legendre quadrature on panels of half
+# a dispersion, and of widths that halve towards each radius (where the
 # kernel has a logarithm and a pole) down to 2^-40 of a dispersion
 _RING_REACH = 10
 _RING_X, _RING_W = np.polynomial.legendre.leggauss(8)
@@ -76,10 +76,10 @@ def _ring_vcirc2(
 ) -> np.ndarray:
     """
     Return v^2 at the radii R > 0 of a thin disk of the surface density
-    surface (a function) within _RING_REACH sigma of peak: 2 G PV int S(a)
-    [a K / (a + R) - a E / (a - R)] da (see _disk_gravity), with the
-    principal value of the pole -2 R / (a - R) as S(R) times that of 1 /
-    (a - R), analytic, plus the integral of (S(a) - S(R)) / (a - R).
+    surface (a function) within _RING_REACH sigma of peak: 2 G PV int
+    S(a) [a K / (a + R) - a E / (a - R)] da (see _disk_gravity), with
+    the principal value of the pole -2 R / (a - R) as S(R) times that of
+    1 / (a - R), analytic, plus the integral of (S(a) - S(R)) / (a - R).
     """
     lo = max(0.0, peak - _RING_REACH * sigma)
     hi = peak + _RING_REACH * sigma
@@ -121,7 +121,9 @@ def _exponential_shape_direct(
 @functools.lru_cache(maxsize=None)
 def _exponential_shape_table(
         law: type[VerticalLaw]) -> scipy.interpolate.RectBivariateSpline:
-    """Return the table of the shape of thick disks of a vertical law."""
+    """
+    Return the table of the shape of thick disks of a vertical law.
+    """
     table = [
         _exponential_shape_direct(
             _TABLE_X, functools.partial(law.transform, h=eta))
@@ -133,11 +135,11 @@ def _exponential_shape_table(
 def _exponential_shape(
         x: np.ndarray, law: type[VerticalLaw], eta: float) -> np.ndarray:
     """
-    Return F(x) = x int_0^inf q J1(q x) (1 + q^2)^(-3/2) T(q eta) dq, the
-    shape of the circular velocity of a thick exponential disk of a
-    vertical law (v^2 = G M / rd F(R / rd), with eta = hz / rd), at x > 0:
-    from its table where the table covers x and eta, and otherwise on a
-    log grid (see _numerics.on_log_grid).
+    Return F(x) = x int_0^inf q J1(q x) (1 + q^2)^(-3/2) T(q eta) dq,
+    the shape of the circular velocity of a thick exponential disk of a
+    vertical law (v^2 = G M / rd F(R / rd), with eta = hz / rd), at x >
+    0: from its table where the table covers x and eta, and otherwise on
+    a log grid (see _numerics.on_log_grid).
     """
     out = np.empty_like(x)
     inside = (x >= _TABLE_X[0]) & (x <= _TABLE_X[-1]) \
@@ -211,8 +213,8 @@ class DiskSurface(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return the surface density (Msun/kpc^2) at the radii R (kpc; see
-        MassComponent.vcirc2 for the other arguments).
+        Return the surface density (Msun/kpc^2) at the radii R (kpc;
+        see MassComponent.vcirc2 for the other arguments).
 
         Raises
         ------
@@ -231,9 +233,9 @@ class DiskSurface(TypedSerializable, abc.ABC):
     ) -> np.ndarray:
         """
         Return the square of the circular velocity in the plane of the
-        disk of this surface density and the vertical structure (see
-        MassComponent.vcirc2; params has the values of the parameters of
-        both).
+        disk of this surface density and the vertical structure
+        (see MassComponent.vcirc2; params has the values of the
+        parameters of both).
         """
         pass
 
@@ -248,12 +250,12 @@ class DiskSurface(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return the radial ('R') or the vertical ('z') force per unit mass
-        ((km/s)^2/kpc) of the disk of this surface density and the
-        vertical structure at the points (R, z) (kpc), broadcast together,
-        by the pull of its rings off its plane (see _disk_forces), of the
-        density that its circular velocity takes (see MassComponent.forces
-        for the other arguments).
+        Return the radial ('R') or the vertical ('z') force per unit
+        mass ((km/s)^2/kpc) of the disk of this surface density and the
+        vertical structure at the points (R, z) (kpc), broadcast
+        together, by the pull of its rings off its plane
+        (see _disk_forces), of the density that its circular velocity
+        takes (see MassComponent.forces for the other arguments).
         """
         pass
 
@@ -266,10 +268,10 @@ class DiskSurface(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return the height potential ((km/s)^2) of the disk of this surface
-        density and the vertical structure at the radii R and the heights
-        z (kpc, see MassComponent.height_potential); by default, of its
-        vertical force (see force).
+        Return the height potential ((km/s)^2) of the disk of this
+        surface density and the vertical structure at the radii R and
+        the heights z (kpc, see MassComponent.height_potential); by
+        default, of its vertical force (see force).
         """
         return height_potential(
             lambda r, h: self.force('z', r, h, vertical, params, context),
@@ -281,13 +283,13 @@ class SurfaceExponential(DiskSurface):
     An exponential disk: the surface density M / (2 pi rd^2) exp(-R /
     rd), of the total mass M = 10^log_m (Msun) and the scale length rd
     (kpc). Its Hankel transform is S(k) = M / (2 pi) (1 + k^2
-    rd^2)^(-3/2), and its circular velocity v^2 = G M / rd F(R / rd), with
-    F of the integral above:
+    rd^2)^(-3/2), and its circular velocity v^2 = G M / rd F(R / rd),
+    with F of the integral above:
 
     - thin, the closed form of Freeman (1970);
     - of a vertical law, of the scale height hz, computed numerically
-      (interpolated in a table for hz / rd from 1e-3 to 1 and R / rd from
-      1e-4 to 1e4, to about 1e-6, and computed directly otherwise);
+      (interpolated in a table for hz / rd from 1e-3 to 1 and R / rd
+      from 1e-4 to 1e4, to about 1e-6, and computed directly otherwise);
     - as thick as a component (see vertical.VerticalComponent): its
       shape beyond its last subnode, where it is held, at every radius,
       by the integral above (with T(k) of the shape, computed on the
@@ -373,8 +375,8 @@ class SurfaceExponential(DiskSurface):
         shapes = vertical.shapes(gravity.radii, gravity.heights, context)
         outer = shapes[-1]
 
-        # The outer shape at every radius: v^2 = G M / rd F(R / rd), with
-        # T(q / rd) of the shape, smooth in ln k (see on_log_grid)
+        # The outer shape at every radius: v^2 = G M / rd F(R / rd),
+        # with T(q / rd) of the shape, smooth in ln k (see on_log_grid)
         def transform(q: np.ndarray) -> np.ndarray:
             return _numerics.on_log_grid(
                 q / rd, lambda k: gravity.height_transform(outer, k))
@@ -401,10 +403,10 @@ class SurfaceExponential(DiskSurface):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # From the tables of the disk of M = rd = 1 (see
-        # _disk_forces.ExponentialForce); as thick as a component, as
-        # vcirc2: of the outer shape at every radius, and the difference to
-        # the shape within the subnodes, of the rings
+        # From the tables of the disk of M = rd = 1
+        # (see _disk_forces.ExponentialForce); as thick as a component,
+        # as vcirc2: of the outer shape at every radius, and the
+        # difference to the shape within the subnodes, of the rings
         mass = 10 ** params['log_m']
         rd = params['rd']
         R, z = np.broadcast_arrays(
@@ -440,15 +442,15 @@ class SurfaceExponential(DiskSurface):
 
 class SurfaceGaussRing(DiskSurface):
     """
-    A ring whose surface density is a Gaussian of the radius (thin only).
-    Of the total mass 10^log_m (Msun), the peak radius r_peak (kpc) and
-    the full width at half maximum fwhm (kpc), it is the surface density
-    S_0 exp(-(R - r_peak)^2 / (2 s^2)), s = fwhm / (2 (2 ln 2)^(1/2)),
-    with M = 2 pi S_0 (s^2 exp(-r_peak^2 / (2 s^2)) + r_peak s (pi /
-    2)^(1/2) (1 + erf(r_peak / (s 2^(1/2))))). Thin only (as DysmalPy's
-    GaussianRing): its circular velocity is the pull of its rings, by
-    quadrature (see _ring_vcirc2), to about 1e-10 of its largest value;
-    negative inside it, which it pulls outwards.
+    A ring whose surface density is a Gaussian of the radius (thin
+    only). Of the total mass 10^log_m (Msun), the peak radius r_peak
+    (kpc) and the full width at half maximum fwhm (kpc), it is the
+    surface density S_0 exp(-(R - r_peak)^2 / (2 s^2)), s = fwhm / (2 (2
+    ln 2)^(1/2)), with M = 2 pi S_0 (s^2 exp(-r_peak^2 / (2 s^2)) +
+    r_peak s (pi / 2)^(1/2) (1 + erf(r_peak / (s 2^(1/2))))). Thin only
+    (as DysmalPy's GaussianRing): its circular velocity is the pull of
+    its rings, by quadrature (see _ring_vcirc2), to about 1e-10 of its
+    largest value; negative inside it, which it pulls outwards.
     """
 
     @staticmethod
@@ -515,12 +517,12 @@ class SurfaceGaussRing(DiskSurface):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (polynomials of degree 8 on panels of half a dispersion, within
-        # _RING_REACH of the peak)
-        # TODO: speed. The weights of its rings change with its parameters,
-        # so that they are not cached in a fit (about 1 s a step at the
-        # heights of a layer at 40 radii); a table of the ring of unit
-        # dispersion over r_peak / s would scale
+        # (polynomials of degree 8 on panels of half a dispersion,
+        # within _RING_REACH of the peak) TODO: speed. The weights of
+        # its rings change with its parameters, so that they are not
+        # cached in a fit (about 1 s a step at the heights of a layer at
+        # 40 radii); a table of the ring of unit dispersion over r_peak
+        # / s would scale
         if not vertical.thin(context):
             raise NotImplementedError(
                 "a Gaussian ring is thin only (vertical: thin)")
@@ -543,20 +545,22 @@ class SurfaceGaussRing(DiskSurface):
 
 class SurfaceNodewise(DiskSurface):
     """
-    A surface density given at radial nodes, linear between them (e.g.
-    measured from photometry, or free). It is 10^log_sigma (Msun/kpc^2)
-    at each node (kpc) but the last, where it is 0, linear in between, and
-    0 outside the nodes (a first node above 0 leaves a hole, with a jump
-    at its edge). Its circular velocity is the pull of its rings (see
-    _disk_gravity), exact for its linear profile to about 1e-10 (thin) or
-    1e-7 (thick; as thick as a component, polynomials of degree 2 between
-    the nodes and the subnodes of the component, where both are linear);
-    a thin disk pulls infinitely at a jump of its surface density.
+    A surface density given at radial nodes, linear between them
+    (e.g. measured from photometry, or free). It is 10^log_sigma
+    (Msun/kpc^2) at each node (kpc) but the last, where it is 0, linear
+    in between, and 0 outside the nodes (a first node above 0 leaves a
+    hole, with a jump at its edge). Its circular velocity is the pull of
+    its rings (see _disk_gravity), exact for its linear profile to about
+    1e-10 (thin) or 1e-7 (thick; as thick as a component, polynomials of
+    degree 2 between the nodes and the subnodes of the component, where
+    both are linear); a thin disk pulls infinitely at a jump of its
+    surface density.
 
     Parameters
     ----------
     nodes : Sequence of float
-        The radii (kpc) of its nodes: at least two, from 0 up, increasing.
+        The radii (kpc) of its nodes: at least two, from 0 up,
+        increasing.
 
     Raises
     ------
@@ -567,11 +571,11 @@ class SurfaceNodewise(DiskSurface):
     config_titles = dict(nodes='Nodes')
     config_start = dict(nodes=[0, 2, 5, 10])
 
-    # The surface density falls to 0 at the last node rather than being a
-    # parameter there, and is given by its log10 elsewhere: values at every
-    # node (linear, from 0) would be more flexible (e.g. 0 at inner nodes),
-    # but a disk that ends with a jump pulls infinitely at its edge if
-    # thin, and a fit could make its density negative
+    # The surface density falls to 0 at the last node rather than being
+    # a parameter there, and is given by its log10 elsewhere: values at
+    # every node (linear, from 0) would be more flexible (e.g. 0 at
+    # inner nodes), but a disk that ends with a jump pulls infinitely at
+    # its edge if thin, and a fit could make its density negative
 
     @staticmethod
     def type() -> str:
@@ -668,35 +672,36 @@ class SurfaceNodewise(DiskSurface):
 class SurfaceComponent(DiskSurface):
     """
     The surface density of a disk component of the galaxy (e.g. of its
-    light, or the optical depth of its dust), times a mass per unit of it.
-    It is never the data: upsilon times the azimuthal mean of the density
-    of the component, as it evaluates it (its density polar traits, where
-    its selection traits keep it), at its subnodes and linear between
-    them (exactly its node-wise traits), or at those of rings of width
-    rstep. A component with warps (tilted or loose rings, vertical
-    distortions) is taken flat: its rings coplanar and concentric, as the
-    rotation of the velocity traits 'mass' takes them. Its circular
-    velocity is the pull of its rings (see _disk_gravity); a thin disk
-    pulls infinitely at a jump of its surface density (e.g. at the edge of
-    the component, unless the density is 0 there). The azimuthal means of
-    axisymmetric traits are exact (one azimuth); those of the others take
-    at least 128 azimuths, more until they converge: structure narrower
-    than their spacing (e.g. tiny blobs) can be missed.
+    light, or the optical depth of its dust), times a mass per unit of
+    it. It is never the data: upsilon times the azimuthal mean of the
+    density of the component, as it evaluates it (its density polar
+    traits, where its selection traits keep it), at its subnodes and
+    linear between them (exactly its node-wise traits), or at those of
+    rings of width rstep. A component with warps (tilted or loose rings,
+    vertical distortions) is taken flat: its rings coplanar and
+    concentric, as the rotation of the velocity traits 'mass' takes
+    them. Its circular velocity is the pull of its rings
+    (see _disk_gravity); a thin disk pulls infinitely at a jump of its
+    surface density (e.g. at the edge of the component, unless the
+    density is 0 there). The azimuthal means of axisymmetric traits are
+    exact (one azimuth); those of the others take at least 128 azimuths,
+    more until they converge: structure narrower than their spacing
+    (e.g. tiny blobs) can be missed.
 
-    upsilon is the mass per unit of the density of the component: without
-    a unit of its light, in Msun/kpc^2 per unit; with one, of HI (its
-    first line hi21), the mass of gas per mass of HI, of which the density
-    gives the exact mass (1.33 with helium; see _units.mass_per_unit);
-    with another unit, in Msun/pc^2 per unit (e.g. alpha_CO in Msun/pc^2
-    per K km/s, or a mass-to-light ratio).
+    upsilon is the mass per unit of the density of the component:
+    without a unit of its light, in Msun/kpc^2 per unit; with one, of HI
+    (its first line hi21), the mass of gas per mass of HI, of which the
+    density gives the exact mass (1.33 with helium;
+    see _units.mass_per_unit); with another unit, in Msun/pc^2 per unit
+    (e.g. alpha_CO in Msun/pc^2 per K km/s, or a mass-to-light ratio).
 
     Parameters
     ----------
     component : str
         The name of the component of its galaxy that it follows.
     rstep : float, optional
-        The width (in the units of the rings of the component, e.g. arcsec)
-        of the rings at whose subnodes it takes the density; by
+        The width (in the units of the rings of the component, e.g.
+        arcsec) of the rings at whose subnodes it takes the density; by
         default, the subnodes of the component.
 
     Raises
@@ -755,8 +760,8 @@ class SurfaceComponent(DiskSurface):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (at the subnodes, linear between them, and 0 beyond the edges of
-        # the component, as its gravity takes it)
+        # (at the subnodes, linear between them, and 0 beyond the edges
+        # of the component, as its gravity takes it)
         density = context.density(self._component)
         knots = density.knots(self._rstep)
         return self._upsilon(density, params) * np.interp(
@@ -775,9 +780,9 @@ class SurfaceComponent(DiskSurface):
         upsilon = self._upsilon(density, params)
         R = np.asarray(R, dtype=float)
         if self._own_layer(vertical, context):
-            # In the thick layer of the same component (see
-            # disks.TracedDisk): its density, each term of the pdf of its
-            # height
+            # In the thick layer of the same component
+            # (see disks.TracedDisk): its density, each term of the pdf
+            # of its height
             gravity = _disk_gravity.thick_disk_gravity(
                 np.union1d(knots, vertical.knots(context)), R.ravel(),
                 cuts=vertical.height_cuts(context))
@@ -872,8 +877,8 @@ class SurfaceComponent(DiskSurface):
     def _upsilon(density: ComponentDensity, params: ParamValues) -> float:
         """
         Return the mass surface density (Msun/kpc^2) of one unit of the
-        density of the component: upsilon, times the mass of a unit of its
-        density if it has a physical unit.
+        density of the component: upsilon, times the mass of a unit of
+        its density if it has a physical unit.
         """
         upsilon = params['upsilon']
         if (mass := density.mass_per_unit()) is not None:

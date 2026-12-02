@@ -32,9 +32,9 @@ _WIDTH = "the full width of the wedge in azimuth"
 
 class SPTraitAzimuthalRange(SPTrait):
     """
-    A wedge of the component: the azimuths within s / 2 of p. Its parameters:
-    p, the azimuth of its centre, and s, its full width (fitted without
-    slopes, see SPTrait).
+    A wedge of the component: the azimuths within s / 2 of p. Its
+    parameters: p, the azimuth of its centre, and s, its full width
+    (fitted without slopes, see SPTrait).
 
     Parameters
     ----------

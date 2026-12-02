@@ -1,17 +1,17 @@
 """
 The JSON Schema (2020-12) of the configurations of GBKFIT, written from
-the signatures of the constructors that configurations call (see
-Serializable.config_constructors): their parameters are the options,
-with the types, ranges and choices of their annotations, their units
-(Unit; the keyword 'unit'), their defaults, the descriptions of their
-docstrings and their titles (see Serializable.config_titles), and what
-they name if they name other things (the keyword 'references', see
-Serializable.config_references). Each member of a family is described
-by the first paragraph of the docstring of its class, and named by the
-title of its type (see TypedSerializable.type_title), and each form of
-the configurations of a class of several (see
-Serializable.config_constructors) by that of its named constructor (not
-__init__, which the class describes). The choices of an option with
+the signatures of the constructors that configurations call
+(see Serializable.config_constructors): their parameters are the
+options, with the types, ranges and choices of their annotations, their
+units (Unit; the keyword 'unit'), their defaults, the descriptions of
+their docstrings and their titles (see Serializable.config_titles), and
+what they name if they name other things (the keyword 'references',
+see Serializable.config_references). Each member of a family is
+described by the first paragraph of the docstring of its class, and
+named by the title of its type (see TypedSerializable.type_title), and
+each form of the configurations of a class of several
+(see Serializable.config_constructors) by that of its named constructor
+(not __init__, which the class describes). The choices of an option with
 titles (see Choices) are each a constant with its title. The
 configuration that a new object of a class starts with is its example
 (the keyword 'examples', see start_config).
@@ -23,6 +23,7 @@ install), so that the schema is the same on every machine.
 """
 
 import collections.abc
+import enum
 import inspect
 import re
 import types
@@ -39,8 +40,8 @@ from .families import Family, Member, family_of, member_of
 from .serializable import (
     Serializable, is_record, option_titles, start_config)
 from .types import (
-    Choices, DataFile, FilePath, config_form, describe_type, option_types,
-    unit_kinds_of, unit_of, varying_table)
+    Choices, DataFile, FilePath, LabelledEnum, config_form, describe_type,
+    option_types, unit_kinds_of, unit_of, varying_table)
 
 
 __all__ = [
@@ -49,7 +50,6 @@ __all__ = [
 ]
 
 
-# The dialect of the schemas
 _DIALECT = 'https://json-schema.org/draft/2020-12/schema'
 
 # The keywords of JSON Schema of the bounds of a range
@@ -74,8 +74,8 @@ _PLAIN = {
 
 def class_schema(cls: type[Serializable]) -> dict[str, Any]:
     """
-    Return the JSON Schema (2020-12) of the configurations of a class (see
-    Serializable.schema).
+    Return the JSON Schema (2020-12) of the configurations of a class
+    (see Serializable.schema).
 
     Raises
     ------
@@ -92,8 +92,8 @@ def class_schema(cls: type[Serializable]) -> dict[str, Any]:
 class SchemaWriter:
     """
     The writer of the schemas of options and classes. The schemas of the
-    families and the classes that options name are written once, into its
-    definitions ($defs), which their options refer to ($ref).
+    families and the classes that options name are written once, into
+    its definitions ($defs), which their options refer to ($ref).
     """
 
     def __init__(self):
@@ -126,8 +126,8 @@ class SchemaWriter:
 
     def option(self, type_: Any) -> dict[str, Any]:
         """
-        Return the schema of the values of an option of a type annotation,
-        as configurations give them (see from_config).
+        Return the schema of the values of an option of a type
+        annotation, as configurations give them (see from_config).
 
         Raises
         ------
@@ -169,6 +169,12 @@ class SchemaWriter:
             return members[0] if len(members) == 1 else {'anyOf': members}
         if origin is Literal:
             return {'enum': list(args)}
+        if isinstance(type_, type) and issubclass(type_, enum.Enum):
+            schema = {'enum': [member.value for member in type_]}
+            if issubclass(type_, LabelledEnum):
+                return _titled_choices(schema, Choices(
+                    {member.value: member.label for member in type_}))
+            return schema
         if origin in (list, tuple, collections.abc.Sequence):
             return self._sequence(origin, args)
         if origin in (dict, collections.abc.Mapping):
@@ -198,9 +204,9 @@ class SchemaWriter:
 
     def own(self, cls: type[Serializable]) -> dict[str, Any]:
         """
-        Return the schema of the configurations of a class as its own load
-        reads them (a reference to a definition; see constructors), not as
-        those of an option of its type (see option).
+        Return the schema of the configurations of a class as its own
+        load reads them (a reference to a definition; see constructors),
+        not as those of an option of its type (see option).
         """
         return self._ref(cls.__qualname__, lambda: self.constructors(cls))
 
@@ -233,9 +239,10 @@ class SchemaWriter:
             options: Mapping[str, Any]
     ) -> dict[str, Any]:
         """
-        Return a schema (a reference to a definition) with options besides
-        its own (e.g. the driver of a galaxy in a configuration): of every
-        one of its forms, as a definition of its own.
+        Return a schema (a reference to a definition) with options
+        besides its own (e.g. the driver of a galaxy in a
+        configuration): of every one of its forms, as a definition of
+        its own.
         """
         name = schema['$ref'].removeprefix('#/$defs/')
         extra = {key: self.option(type_) for key, type_ in options.items()}
@@ -247,8 +254,8 @@ class SchemaWriter:
         """Return the schema of an Annotated annotation."""
         inner, *metadata = typing.get_args(type_)
         if config_form(type_) == 'quantity':
-            # (its text, with the units of its kinds, e.g. for the units a
-            # form suggests; its bounds are checked when it is read)
+            # (its text, with the units of its kinds, e.g. for the units
+            # a form suggests; its bounds are checked when it is read)
             schema = {'type': 'string', 'format': 'quantity'}
             if (kinds := unit_kinds_of(type_)) is not None:
                 schema['unit_kinds'] = {
@@ -279,7 +286,9 @@ class SchemaWriter:
         return schema
 
     def _record(self, cls: type) -> dict[str, Any]:
-        """Return the schema of a record (a NamedTuple) in a configuration."""
+        """
+        Return the schema of a record (a NamedTuple) in a configuration.
+        """
         return self._properties(cls, cls, _param_docs(cls, None))
 
     def _family(self, family: Family) -> dict[str, Any]:
@@ -323,8 +332,9 @@ class SchemaWriter:
             docs: dict[str, str]
     ) -> dict[str, Any]:
         """
-        Return the schema of an object of the options of the parameters of
-        a callable (a constructor, or a record), with their descriptions.
+        Return the schema of an object of the options of the parameters
+        of a callable (a constructor, or a record), with their
+        descriptions.
         """
         hints = option_types(func)
         params = inspect.signature(func).parameters
@@ -345,8 +355,8 @@ class SchemaWriter:
                 others = schema
                 continue
             if (table := varying_table(hints.get(name))) is not None:
-                # (an option that varies along the spectral axis is given
-                # as a table of its values too, see Varying)
+                # (an option that varies along the spectral axis is
+                # given as a table of its values too, see Varying)
                 schema = {'anyOf': [schema, self.option(table)]}
             if (unit := unit_of(hints.get(name))) is not None:
                 schema['unit'] = unit
@@ -373,9 +383,9 @@ class SchemaWriter:
 
     def _ref(self, name: str, write: Callable[[], dict]) -> dict[str, Any]:
         """
-        Return a reference to a definition, writing it first if it is not
-        written (a definition being written is referred to as it is, e.g.
-        by the components of a sum of PSFs).
+        Return a reference to a definition, writing it first if it is
+        not written (a definition being written is referred to as it is,
+        e.g. by the components of a sum of PSFs).
         """
         if name not in self._defs:
             self._defs[name] = {}
@@ -396,7 +406,7 @@ def _titled_choices(
         If the schema is not of choices, or a choice has no title.
     """
     if 'enum' not in schema:
-        raise TypeError("titles of choices are those of a Literal")
+        raise TypeError("titles of choices are those of a Literal or an Enum")
     if untitled := [x for x in schema['enum'] if choices.of(x) is None]:
         raise TypeError(f"the choices {untitled} have no titles")
     rest = {key: value for key, value in schema.items() if key != 'enum'}
@@ -448,8 +458,8 @@ def _json(value: Any) -> Any:
 
 def _summary(obj: Any) -> str:
     """
-    Return the first paragraph of the docstring of a class or a function,
-    in a line.
+    Return the first paragraph of the docstring of a class or a
+    function, in a line.
     """
     doc = inspect.cleandoc(obj.__doc__ or '')
     return ' '.join(doc.split('\n\n')[0].split())
@@ -459,10 +469,11 @@ def _param_docs(cls: type, func: Callable | None) -> dict[str, str]:
     """
     Return the descriptions of the parameters of a constructor, by name,
     from its numpydoc docstring: of the class for __init__ (func None),
-    and of its bases for the parameters that it does not describe (e.g.
-    the options of every observation on the sky, which ObservationSky
-    describes for its kinds); of a named constructor (func), its own,
-    and those of the class for the parameters that it does not describe.
+    and of its bases for the parameters that it does not describe
+    (e.g. the options of every observation on the sky, which
+    ObservationSky describes for its kinds); of a named constructor
+    (func), its own, and those of the class for the parameters that it
+    does not describe.
     """
     docs: dict[str, str] = {}
     # (from the most basic class, so that each class describes its own)
@@ -475,8 +486,8 @@ def _param_docs(cls: type, func: Callable | None) -> dict[str, str]:
 
 def _docstring_params(obj: Any) -> dict[str, str]:
     """
-    Return the descriptions of the parameters in the numpydoc docstring of
-    a class or a function, by name.
+    Return the descriptions of the parameters in the numpydoc docstring
+    of a class or a function, by name.
     """
     lines = inspect.cleandoc(obj.__doc__ or '').split('\n')
     try:

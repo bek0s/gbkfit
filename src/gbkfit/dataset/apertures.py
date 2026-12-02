@@ -60,9 +60,9 @@ def _pixels_in_box(
         upper: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    The pixel indices (i, j) of a spatial grid whose pixels overlap the box
-    from lower to upper (pixel coordinates), and the flat indices of the
-    pixels.
+    The pixel indices (i, j) of a spatial grid whose pixels overlap the
+    box from lower to upper (pixel coordinates), and the flat indices of
+    the pixels.
     """
     size_x, size_y = grid.size[:2]
     i_min = max(0, int(np.floor(lower[0] + 0.5)))
@@ -77,16 +77,16 @@ def _pixels_in_box(
 
 
 def _overlaps_inside_grid(
-        aperture: 'Aperture',
+        aperture: Aperture,
         indices: np.ndarray,
         areas: np.ndarray,
         area: float
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    The pixels (flat indices) that overlap an aperture and the fraction of
-    each inside it, given the areas of the overlaps (pixel units) of the
-    pixels of a grid. Raise RuntimeError if the aperture, of the given
-    area, is not inside the grid.
+    The pixels (flat indices) that overlap an aperture and the fraction
+    of each inside it, given the areas of the overlaps (pixel units) of
+    the pixels of a grid. Raise RuntimeError if the aperture, of the
+    given area, is not inside the grid.
     """
     inside = np.sum(areas)
     if inside < area * (1 - _AREA_TOLERANCE):
@@ -101,10 +101,10 @@ def _overlaps_inside_grid(
 class Aperture(TypedSerializable, abc.ABC):
     """
     A region of the sky whose data are the sum of the pixels of a grid,
-    each weighted by the fraction of its area inside the region (exactly).
-    Positions are in arcsec in the frame of the model (x and y from the
-    reference pixel of the grid, like xpos and ypos), position angles in
-    degrees, north through east (like posa).
+    each weighted by the fraction of its area inside the region
+    (exactly). Positions are in arcsec in the frame of the model (x and
+    y from the reference pixel of the grid, like xpos and ypos),
+    position angles in degrees, north through east (like posa).
     """
 
     config_titles = dict(x='Centre x', y='Centre y', posa='Position angle')
@@ -112,8 +112,8 @@ class Aperture(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def centre(self) -> tuple[float, float]:
         """
-        Return the centre of the aperture, x and y (arcsec): of a polygon,
-        the centroid of its area.
+        Return the centre of the aperture, x and y (arcsec): of a
+        polygon, the centroid of its area.
 
         Raises
         ------
@@ -124,8 +124,8 @@ class Aperture(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def overlaps(self, grid: Grid) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return the pixels of a spatial grid that overlap the aperture, and
-        the fraction of the area of each inside it.
+        Return the pixels of a spatial grid that overlap the aperture,
+        and the fraction of the area of each inside it.
 
         Parameters
         ----------
@@ -244,10 +244,10 @@ def _ellipse_overlaps(
         posa: float
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    The overlaps of an ellipse aperture with the pixels of a grid (see
-    Aperture.overlaps). The map from pixels to the coordinates in which
-    the ellipse is the unit disk: disk = ellipse @ (sky - centre), with
-    sky = inverse(matrix) @ (pixel - offset).
+    The overlaps of an ellipse aperture with the pixels of a grid
+    (see Aperture.overlaps). The map from pixels to the coordinates in
+    which the ellipse is the unit disk: disk = ellipse @ (sky - centre),
+    with sky = inverse(matrix) @ (pixel - offset).
     """
     along, across = _axes(posa)
     ellipse = np.array([along / a, across / b])

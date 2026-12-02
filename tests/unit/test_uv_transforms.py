@@ -32,8 +32,8 @@ def unit_vectors(ra, dec):
 
 def baseline_vectors(uvw, frequency, centre):
     """
-    Return baselines (u, v, w) in wavelengths as vectors, from the axes of
-    the phase centre: east (the pole times it) and north.
+    Return baselines (u, v, w) in wavelengths as vectors, from the axes
+    of the phase centre: east (the pole times it) and north.
     """
     direction = unit_vectors(*np.radians(centre))
     east = np.cross([0, 0, 1], direction)
@@ -48,8 +48,8 @@ def tan_directions():
 
 
 def sin_directions():
-    # The inverse of the orthographic projection of the offsets about the
-    # reference pixel
+    # The inverse of the orthographic projection of the offsets about
+    # the reference pixel
     x, y = sky_positions(GRID)
     east, north = -np.radians(x / 3600), np.radians(y / 3600)
     n = np.sqrt(1 - east ** 2 - north ** 2)
@@ -62,8 +62,8 @@ def sin_directions():
 def direct_sums(directions, w_term=True):
     """
     Return the visibilities of the pixels at their directions, V = sum
-    a_j exp(-2 pi i b . (s_j - p)); without the w-term about the reference
-    pixel c, times exp(2 pi i (b . c) (s_j . c - 1)).
+    a_j exp(-2 pi i b . (s_j - p)); without the w-term about the
+    reference pixel c, times exp(2 pi i (b . c) (s_j . c - 1)).
     """
     phase_centre = unit_vectors(*np.radians(PHASE_CENTRE))
     reference = unit_vectors(*np.radians(GRID.coords.rval[:2]))
@@ -121,9 +121,9 @@ def test_the_adjoint_is_that_of_the_transform(driver, name):
 
 
 def test_the_projections_differ_by_the_cube_of_the_angle():
-    # SIN pixels are t^3 / 2 nearer to the reference pixel than TAN ones,
-    # at an angle t from it: up to 1.6e-9 rad for the corner pixels here
-    # (t = 2.3e-3 rad)
+    # SIN pixels are t^3 / 2 nearer to the reference pixel than TAN
+    # ones, at an angle t from it: up to 1.6e-9 rad for the corner
+    # pixels here (t = 2.3e-3 rad)
     def angle(a, b):
         return 2 * np.arcsin(np.linalg.norm(a - b, axis=-1) / 2)
     reference = unit_vectors(*np.radians(GRID.coords.rval[:2]))

@@ -49,18 +49,20 @@ __all__ = [
 # their precision by cancellation)
 _X_SERIES = 1e-3
 
-# Below this |y|, expm1(y) / y is taken as its series (see _power_integral)
+# Below this |y|, expm1(y) / y is taken as its series
+# (see _power_integral)
 _Y_SERIES = 1e-8
 
 
 class SphericalHalo(abc.ABC):
     """
-    A spherical halo at the values of its parameters (see HaloProfile.at):
-    its density, its mass within spheres and its potential at the
-    spherical radii r (kpc). It is the profile of its spheroid (see
-    shapes): it takes the values of the parameters of the spheroid and
-    its context, as profiles do (see profiles.SpheroidProfile), and uses
-    neither, since it has no parameters left.
+    A spherical halo at the values of its parameters
+    (see HaloProfile.at): its density, its mass within spheres and its
+    potential at the spherical radii r (kpc). It is the profile of its
+    spheroid (see shapes): it takes the values of the parameters of the
+    spheroid and its context, as profiles do
+    (see profiles.SpheroidProfile), and uses neither, since it has no
+    parameters left.
     """
 
     @abc.abstractmethod
@@ -91,8 +93,8 @@ class SphericalHalo(abc.ABC):
     ) -> np.ndarray:
         """
         Return its potential ((km/s)^2) at the spherical radii r: 0 at
-        infinity, or at the centre if it is infinite at infinity (see
-        zero_at_infinity); here by quadrature.
+        infinity, or at the centre if it is infinite at infinity
+        (see zero_at_infinity); here by quadrature.
         """
         return _numerics.spherical_potential(
             self.density, self.enclosed_mass, np.asarray(r, dtype=float))
@@ -155,9 +157,9 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
     parameterisation : str, optional
         Its parameterisation: 'mass_concentration' (the default),
         'velocity_concentration', 'density_radius',
-        'dark_fraction_concentration' or 'dark_fraction_radius' (see
-        halo_params; its halo solves those of a dark fraction, see
-        spheroids.Halo).
+        'dark_fraction_concentration' or 'dark_fraction_radius'
+        (see halo_params; its halo solves those of a dark fraction,
+        see spheroids.Halo).
 
     Raises
     ------
@@ -205,8 +207,8 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
             self, params: ParamValues, overdensity_density: float
     ) -> SphericalHalo:
         """
-        See HaloProfile.at; not of a dark fraction, which its halo solves
-        (see at_scales).
+        See HaloProfile.at; not of a dark fraction, which its halo
+        solves (see at_scales).
 
         Raises
         ------
@@ -225,16 +227,16 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
     ) -> SphericalHalo:
         """
         Return the halo of the scale density rho_s (Msun/kpc^3) and
-        radius r_s (kpc), and of the values of the parameters of the shape
-        of its profile.
+        radius r_s (kpc), and of the values of the parameters of the
+        shape of its profile.
         """
         return _ScaledHalo(self, rho_s, r_s, self._shape_values(params, r_s))
 
     def _scaling_mass(
             self, c: float, params: ParamValues, r_s: float) -> float:
         """
-        Return m(c), the mass shape at the concentration c of the halo of
-        the scale radius r_s (see halo_params): that of its profile.
+        Return m(c), the mass shape at the concentration c of the halo
+        of the scale radius r_s (see halo_params): that of its profile.
         """
         return float(self._mass_shape(
             np.array(c, dtype=float), self._shape_values(params, r_s)))
@@ -249,7 +251,9 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
         return {name: params[name] for name in self._shape_pdescs()}
 
     def _shape_pdescs(self) -> dict[str, ParamScalarDesc]:
-        """Return the parameters of the shape of its profile, by name."""
+        """
+        Return the parameters of the shape of its profile, by name.
+        """
         return {}
 
     @abc.abstractmethod
@@ -337,9 +341,9 @@ class _ScaledHalo(SphericalHalo):
 class ProfileNFW(ScaledHaloProfile):
     """
     The halo of Navarro, Frenk & White (1997): a density that falls as
-    r^-1 inside its scale radius and as r^-3 outside. Its shape is f(x) =
-    1 / (x (1 + x)^2), m(x) = ln(1 + x) - x / (1 + x), and its potential
-    -4 pi G rho_s r_s^2 ln(1 + x) / x.
+    r^-1 inside its scale radius and as r^-3 outside. Its shape is f(x)
+    = 1 / (x (1 + x)^2), m(x) = ln(1 + x) - x / (1 + x), and its
+    potential -4 pi G rho_s r_s^2 ln(1 + x) / x.
 
     Parameters
     ----------
@@ -375,9 +379,9 @@ class ProfileBurkert(ScaledHaloProfile):
     """
     The cored halo of Burkert (1995): a density that is flat inside its
     core radius and falls as r^-3 outside. Its shape is f(x) = 1 / ((1 +
-    x) (1 + x^2)), m(x) = (ln((1 + x)^2 (1 + x^2)) - 2 arctan(x)) / 4. Its
-    scale radius r_s is the core radius r_0, and its concentration r_D /
-    r_0.
+    x) (1 + x^2)), m(x) = (ln((1 + x)^2 (1 + x^2)) - 2 arctan(x)) / 4.
+    Its scale radius r_s is the core radius r_0, and its concentration
+    r_D / r_0.
 
     Parameters
     ----------
@@ -410,12 +414,12 @@ class ProfileBurkert(ScaledHaloProfile):
 class ProfilePseudoIsothermal(ScaledHaloProfile):
     """
     The pseudo-isothermal sphere: a density that is flat inside its core
-    radius and falls as r^-2 outside (of a flat rotation curve). Its shape
-    is f(x) = 1 / (1 + x^2), m(x) = x - arctan(x). Its scale radius r_s is
-    the core radius r_c, and its concentration r_D / r_c. Its mass grows
-    without bound, so its potential at infinity is infinite: it is given
-    relative to the centre, 4 pi G rho_s r_s^2 (ln(1 + x^2) / 2 +
-    arctan(x) / x - 1).
+    radius and falls as r^-2 outside (of a flat rotation curve). Its
+    shape is f(x) = 1 / (1 + x^2), m(x) = x - arctan(x). Its scale
+    radius r_s is the core radius r_c, and its concentration r_D / r_c.
+    Its mass grows without bound, so its potential at infinity is
+    infinite: it is given relative to the centre, 4 pi G rho_s r_s^2
+    (ln(1 + x^2) / 2 + arctan(x) / x - 1).
 
     Parameters
     ----------
@@ -456,13 +460,14 @@ class ProfilePseudoIsothermal(ScaledHaloProfile):
 
 class ProfileEinasto(ScaledHaloProfile):
     """
-    The halo of Einasto (1965): a density whose logarithmic slope steepens
-    with radius, as r^alpha. Its shape is f(x) = exp(-(2 / a) (x^a - 1)),
-    with a its shape (parameter alpha), and m(x) = e^(2/a) / a (a /
-    2)^(3/a) gamma(3 / a, (2 / a) x^a) (gamma: the lower incomplete gamma
-    function). Its scale radius r_s is r_-2, where the logarithmic slope
-    of its density is -2; its concentration is r_D / r_-2. Its potential
-    has a closed form, with the upper incomplete gamma function.
+    The halo of Einasto (1965): a density whose logarithmic slope
+    steepens with radius, as r^alpha. Its shape is f(x) = exp(-(2 / a)
+    (x^a - 1)), with a its shape (parameter alpha), and m(x) = e^(2/a) /
+    a (a / 2)^(3/a) gamma(3 / a, (2 / a) x^a) (gamma: the lower
+    incomplete gamma function). Its scale radius r_s is r_-2, where the
+    logarithmic slope of its density is -2; its concentration is r_D /
+    r_-2. Its potential has a closed form, with the upper incomplete
+    gamma function.
 
     Parameters
     ----------
@@ -509,15 +514,15 @@ class ProfileEinasto(ScaledHaloProfile):
 
 class ProfileZhao(ScaledHaloProfile):
     """
-    The halo of Zhao (1996): a density of a free inner slope, outer slope
-    and sharpness of the transition between them. Its shape is f(x) =
-    x^-g (1 + x^a)^(-(b - g) / a), of the shape parameters alpha (a, the
-    sharpness of the transition), beta (b, the outer slope) and gamma (g,
-    the inner slope, below 3), and m(x) = x^(3 - g) / (3 - g) 2F1((3 - g)
-    / a, (b - g) / a; (3 - g) / a + 1; -x^a). The generalised NFW halo is
-    the case a = 1, b = 3, and NFW a = 1, b = 3, g = 1. Its scale radius
-    r_s is that of this formula (not r_-2), and its concentration r_D /
-    r_s. Its potential is finite for b > 2.
+    The halo of Zhao (1996): a density of a free inner slope, outer
+    slope and sharpness of the transition between them. Its shape is
+    f(x) = x^-g (1 + x^a)^(-(b - g) / a), of the shape parameters alpha
+    (a, the sharpness of the transition), beta (b, the outer slope) and
+    gamma (g, the inner slope, below 3), and m(x) = x^(3 - g) / (3 - g)
+    2F1((3 - g) / a, (b - g) / a; (3 - g) / a + 1; -x^a). The
+    generalised NFW halo is the case a = 1, b = 3, and NFW a = 1, b = 3,
+    g = 1. Its scale radius r_s is that of this formula (not r_-2), and
+    its concentration r_D / r_s. Its potential is finite for b > 2.
 
     Parameters
     ----------
@@ -561,17 +566,18 @@ class ProfileZhao(ScaledHaloProfile):
 
 class ProfileDekelZhao(ScaledHaloProfile):
     """
-    The halo of Dekel et al. 2017 and Freundlich et al. 2020: a cusp or a
-    core of a free inner slope, falling as r^-3.5 outside. Its mean
-    density within r is rho_s / (x^g (1 + x^(1/2))^(2 (3 - g))): f(x) = (1
+    The halo of Dekel et al. 2017 and Freundlich et al. 2020: a cusp or
+    a core of a free inner slope, falling as r^-3.5 outside. Its mean
+    density within r is rho_s / (x^g (1 + x^(1/2))^(2 (3 - g))): f(x) =
+    (1
     - g / 3) / (x^g (1 + x^(1/2))^(7 - 2 g)), of the inner slope g (its
     shape parameter gamma, below 3; a of the papers) and the outer slope
     -3.5, and m(x) = chi^(2 (3 - g)) / 3, with chi = x^(1/2) / (1 +
     x^(1/2)). Its scale radius r_s is r_c of the papers (its slope is -2
     at ((2 - g) / 1.5)^2 r_s), and its concentration r_D / r_s. Its
-    potential has a closed form for g < 2: -(2 / 3) ((1 - chi^(4 - 2 g)) /
-    (4 - 2 g) - (1 - chi^(5 - 2 g)) / (5 - 2 g)) in units of 4 pi G rho_s
-    r_s^2.
+    potential has a closed form for g < 2: -(2 / 3) ((1 - chi^(4 - 2 g))
+    / (4 - 2 g) - (1 - chi^(5 - 2 g)) / (5 - 2 g)) in units of 4 pi G
+    rho_s r_s^2.
 
     Parameters
     ----------
@@ -616,13 +622,14 @@ class ProfileDekelZhao(ScaledHaloProfile):
 class ProfileCoreNFW(ScaledHaloProfile):
     """
     The cored NFW halo of Read, Agertz & Collins (2016, coreNFW): an NFW
-    halo whose central cusp is flattened into a core. Its mass is that of
-    the NFW halo of its parameters times t^n, t = tanh(r / r_c), of the
-    core radius r_c (kpc; parameter rc) and the strength of the core n (0:
-    the NFW halo, 1: a full core). With x_c = r_c / r_s: m(x) = m_NFW(x)
-    t^n, and f(x) = f_NFW(x) t^n + n t^(n - 1) (1 - t^2) m_NFW(x) / (x^2
-    x_c). Its scale radius and concentration are those of the NFW halo,
-    whose mass within r_D is M_D (the cored halo has t(r_D)^n of it).
+    halo whose central cusp is flattened into a core. Its mass is that
+    of the NFW halo of its parameters times t^n, t = tanh(r / r_c), of
+    the core radius r_c (kpc; parameter rc) and the strength of the core
+    n (0: the NFW halo, 1: a full core). With x_c = r_c / r_s: m(x) =
+    m_NFW(x) t^n, and f(x) = f_NFW(x) t^n + n t^(n - 1) (1 - t^2)
+    m_NFW(x) / (x^2 x_c). Its scale radius and concentration are those
+    of the NFW halo, whose mass within r_D is M_D (the cored halo has
+    t(r_D)^n of it).
 
     Parameters
     ----------
@@ -679,15 +686,15 @@ class ProfileCoreNFW(ScaledHaloProfile):
 
 class ProfileTruncatedNFW(ScaledHaloProfile):
     """
-    An NFW halo cut off exponentially beyond a truncation radius, so that
-    its mass is finite. It is the NFW halo of its parameters truncated as
-    galpy's ExpTruncNFWPotential: f(x) = f_NFW(x) exp(-x / x_t), of the
-    truncation radius r_t (kpc; parameter rt), x_t = r_t / r_s. With a = 1
-    / x_t, its mass is m(x) = (1 + a) e^a (E1(a) - E1(a (1 + x))) - 1 +
-    e^(-a x) / (1 + x) (E1: the exponential integral), finite as x grows;
-    for r_t above r_s / 700. Its scale radius and concentration are those
-    of the NFW halo, whose mass within r_D is M_D (more than that of the
-    truncated halo).
+    An NFW halo cut off exponentially beyond a truncation radius, so
+    that its mass is finite. It is the NFW halo of its parameters
+    truncated as galpy's ExpTruncNFWPotential: f(x) = f_NFW(x) exp(-x /
+    x_t), of the truncation radius r_t (kpc; parameter rt), x_t = r_t /
+    r_s. With a = 1 / x_t, its mass is m(x) = (1 + a) e^a (E1(a) - E1(a
+    (1 + x))) - 1 + e^(-a x) / (1 + x) (E1: the exponential integral),
+    finite as x grows; for r_t above r_s / 700. Its scale radius and
+    concentration are those of the NFW halo, whose mass within r_D is
+    M_D (more than that of the truncated halo).
 
     Parameters
     ----------
@@ -750,20 +757,21 @@ def _nfw_mass_shape(x: np.ndarray) -> np.ndarray:
 
 class ProfileNodewiseHalo(HaloProfile):
     """
-    A halo of a density given at radial nodes: 10^log_rho (Msun/kpc^3) at
-    each node (kpc), a power law between them (linear in log r and log
-    rho), continued within the first node and beyond the last; positive
-    by construction. Its mass and its potential are in closed form. Its
-    mass at the centre must be finite: its density there must fall less
-    steeply than r^-3 (or an error, ModelEvaluationError). Its potential
-    is 0 at infinity if its density beyond the last node falls more
-    steeply than r^-2, and from the centre otherwise (see
-    SphericalHalo.zero_at_infinity).
+    A halo of a density given at radial nodes: 10^log_rho (Msun/kpc^3)
+    at each node (kpc), a power law between them (linear in log r and
+    log rho), continued within the first node and beyond the last;
+    positive by construction. Its mass and its potential are in closed
+    form. Its mass at the centre must be finite: its density there must
+    fall less steeply than r^-3 (or an error, ModelEvaluationError). Its
+    potential is 0 at infinity if its density beyond the last node falls
+    more steeply than r^-2, and from the centre otherwise
+    (see SphericalHalo.zero_at_infinity).
 
     Parameters
     ----------
     nodes : Sequence of float
-        The radii (kpc) of its nodes: at least two, positive, increasing.
+        The radii (kpc) of its nodes: at least two, positive,
+        increasing.
 
     Raises
     ------
@@ -869,10 +877,11 @@ class _NodewiseHalo(SphericalHalo):
             params: ParamValues | None = None,
             context: MassContext | None = None
     ) -> np.ndarray:
-        # -G (M(<r) / r + 4 pi int_r^inf rho s ds) from infinity, and G (4
-        # pi int_0^r rho s ds - M(<r) / r) from the centre (of the same
-        # gradient G M(<r) / r^2, and 0 at the centre), each integral 4 pi
-        # rho_ref r_ref^2 int t^(k + 1) dt over the segments
+        # -G (M(<r) / r + 4 pi int_r^inf rho s ds) from infinity, and G
+        # (4 pi int_0^r rho s ds - M(<r) / r) from the centre (of the
+        # same gradient G M(<r) / r^2, and 0 at the centre), each
+        # integral 4 pi rho_ref r_ref^2 int t^(k + 1) dt over the
+        # segments
         r = np.asarray(r, dtype=float)
         x = np.clip(r[..., None], self._a, self._b)
         if self.zero_at_infinity():
@@ -896,8 +905,8 @@ class _NodewiseHalo(SphericalHalo):
             self, lower: np.ndarray, upper: np.ndarray, power: int
     ) -> np.ndarray:
         """
-        Return int t^(k + power - 1) dt from lower / r_ref to upper / r_ref
-        on each segment (0 where they meet).
+        Return int t^(k + power - 1) dt from lower / r_ref to upper /
+        r_ref on each segment (0 where they meet).
         """
         p = self._k + power
         with np.errstate(divide='ignore', invalid='ignore'):
@@ -911,8 +920,8 @@ def _power_integral(L: np.ndarray, p: np.ndarray) -> np.ndarray:
     Return int_1^(e^L) t^(p - 1) dt = (e^(p L) - 1) / p, of L, the log
     of the upper limit, and p (broadcast together): L (e^y - 1) / y, y =
     p L, which tends to L as p goes to 0; at L = -inf (an upper limit of
-    0), -1 / p for p > 0 (and -inf otherwise), and at L = inf, -1 / p for
-    p < 0 (and inf otherwise).
+    0), -1 / p for p > 0 (and -inf otherwise), and at L = inf, -1 / p
+    for p < 0 (and inf otherwise).
     """
     y = p * L
     with np.errstate(invalid='ignore', divide='ignore', over='ignore'):

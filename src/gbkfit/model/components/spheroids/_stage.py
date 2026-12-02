@@ -23,19 +23,20 @@ __all__ = [
 class SpheroidStage(ComponentStage):
     """
     The part of a spheroid in the stage of its galaxy (see GalaxyStage):
-    where it is (see Placed: its centre, and its axis, if it has one), its
-    density, which the mass of the galaxy follows (see
-    mass.TracedSpheroid), of the given mass surface density of one unit
-    of its light (Msun/kpc^2; see _units.mass_per_unit), if its light
-    has a unit; and its state, that of the motion of its kinematics, if
-    any (see SpheroidMotion.state; e.g. the tables of its Jeans
-    kinematics), of its groundwork (see SpheroidMotion.groundwork). Its
-    light reads the parameters of its profile and its shape (see
-    Spheroid.light_params), its state those of its motion that it
-    declares (see SpheroidMotion.state_params).
+    where it is (see Placed: its centre, and its axis, if it has one),
+    its density, which the mass of the galaxy follows
+    (see mass.TracedSpheroid), of the given mass surface density of one
+    unit of its light (Msun/kpc^2; see _units.mass_per_unit), if its
+    light has a unit; and its state, that of the motion of its
+    kinematics, if any (see SpheroidMotion.state; e.g. the tables of its
+    Jeans kinematics), of its groundwork
+    (see SpheroidMotion.groundwork). Its light reads the parameters of
+    its profile and its shape (see Spheroid.light_params), its state
+    those of its motion that it declares
+    (see SpheroidMotion.state_params).
     """
 
-    def __init__(self, spheroid: 'Spheroid', mass_per_unit: float | None):
+    def __init__(self, spheroid: Spheroid, mass_per_unit: float | None):
         self._spheroid = spheroid
         self._mass_per_unit = mass_per_unit
 
@@ -63,8 +64,8 @@ class SpheroidStage(ComponentStage):
     ) -> None:
         """
         Add the centre (kpc) and the axis of its spheroid (of a sphere
-        none) to the placement of the mass of its galaxy (see
-        Placed.place).
+        none) to the placement of the mass of its galaxy
+        (see Placed.place).
         """
         frame = self._spheroid.frame_params()
         angles = [

@@ -1,6 +1,6 @@
 """
-The rule of the imports of the Studio: as every application of GBKFIT, it
-uses the public API of the library only, and no other application (it
+The rule of the imports of the Studio: as every application of GBKFIT,
+it uses the public API of the library only, and no other application (it
 starts the server as a program, and the server finds its page by its
 entry point).
 """

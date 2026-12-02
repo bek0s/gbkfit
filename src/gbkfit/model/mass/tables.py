@@ -38,18 +38,19 @@ class MassTable(MassComponent):
     scaled by a ratio of masses. Its table is of the circular velocity V
     in its plane at radii (e.g. the curves of the gas, the disk and the
     bulge of SPARC, Vgas, Vdisk and Vbul, of Lelli et al. 2016), and its
-    parameter upsilon is the ratio of its mass to that of the table (e.g.
-    the mass-to-light ratio of a curve of a stellar disk of upsilon 1):
-    v^2 = upsilon V |V|, negative where V is (where it pushes outwards,
-    e.g. the gas inside a ring).
+    parameter upsilon is the ratio of its mass to that of the table
+    (e.g. the mass-to-light ratio of a curve of a stellar disk of
+    upsilon 1): v^2 = upsilon V |V|, negative where V is (where it
+    pushes outwards, e.g. the gas inside a ring).
 
     Its radii are angles or lengths. Lengths measured at a distance D0
     (e.g. the distance of the photometry that made the table) follow the
-    distance D of the galaxy as its light does: its radii are times D/D0,
-    and so is V^2 (the mass of the light is times (D/D0)^2), as SPARC fits
-    take them (Li et al. 2018). Angles are lengths at the distance of the
-    galaxy, and V^2 is times D/D0 too if D0 is given; without D0, V^2 is as
-    given, and lengths are physical radii (e.g. in the Milky Way).
+    distance D of the galaxy as its light does: its radii are times
+    D/D0, and so is V^2 (the mass of the light is times (D/D0)^2), as
+    SPARC fits take them (Li et al. 2018). Angles are lengths at the
+    distance of the galaxy, and V^2 is times D/D0 too if D0 is given;
+    without D0, V^2 is as given, and lengths are physical radii (e.g. in
+    the Milky Way).
 
     Between its radii, V |V| is the cubic spline through them, exact at
     them, from V = 0 at the centre (a radius of 0 is added if the table
@@ -69,8 +70,8 @@ class MassTable(MassComponent):
     name : str
         Its name (see MassComponent).
     radii : Quantity
-        The radii of the table: angles or lengths, finite and at least 0,
-        increasing.
+        The radii of the table: angles or lengths, finite and at least
+        0, increasing.
     velocities : Sequence of float
         The circular velocity at each radius (km/s).
     assumed_distance : float, optional
@@ -84,9 +85,13 @@ class MassTable(MassComponent):
     """
 
     config_titles = dict(
-        radii='Radii', velocities='Velocities',
-        assumed_distance='Assumed distance', file='File',
-        radius='Radius column', velocity='Velocity column', format='Format')
+        radii='Radii',
+        velocities='Velocities',
+        assumed_distance='Assumed distance',
+        file='File',
+        radius='Radius column',
+        velocity='Velocity column',
+        format='Format')
     config_start = dict(
         radii=dict(value=[1, 2, 4, 8], unit='kpc'),
         velocities=[60, 90, 110, 120])
@@ -185,7 +190,8 @@ class MassTable(MassComponent):
         self._velocities = velocities * (u.km / u.s)
         self._assumed_distance = None if assumed_distance is None \
             else float(assumed_distance)
-        # The spline of V |V| ((km/s)^2) in the radii of the table, from 0
+        # The spline of V |V| ((km/s)^2) in the radii of the table, from
+        # 0
         x = self._radii.value
         v = self._velocities.to_value(u.km / u.s)
         if x[0] > 0:
@@ -232,8 +238,8 @@ class MassTable(MassComponent):
     ) -> np.ndarray:
         R = np.asarray(R, dtype=float)
         x, scale = self._table_radii(R, context)
-        # (radii of the table that the distances turned into others round
-        # off: the last one can come out a hair beyond itself)
+        # (radii of the table that the distances turned into others
+        # round off: the last one can come out a hair beyond itself)
         last = self._spline.x[-1]
         if np.any(x > last * (1 + _RADIUS_ROUNDING)):
             raise ValueError(

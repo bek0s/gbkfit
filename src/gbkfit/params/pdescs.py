@@ -6,8 +6,8 @@ dict of parameters it belongs to. Models that combine others give the
 parameters of each a prefix (e.g. 'vt' of a trait becomes 'hi_vpt_vt' of
 a model), and their dicts share the descriptions.
 
-Vector parameters of the same size can be the columns of a table (see
-ParamTable), whose rows are e.g. the blobs of a mixture trait.
+Vector parameters of the same size can be the columns of a table
+(see ParamTable), whose rows are e.g. the blobs of a mixture trait.
 """
 
 import abc
@@ -53,13 +53,13 @@ class ParamTable:
     A table of parameters: vector parameters of the same size, its
     columns (see ParamColumn), whose elements of one index form a row
     (e.g. a blob of a mixture trait: its radius, azimuth, amplitude...),
-    and its empty row: the values of columns with which a row adds nothing
-    to the model (e.g. amplitude 0, with a valid size). Every fitter fits
-    all its rows, but one that varies their number (see FitterDNest4) uses
-    some and writes the empty row into the others. The descriptions of
-    its columns share it: a table is told apart from another by its
-    identity, whatever the names its columns get in the models that
-    combine others.
+    and its empty row: the values of columns with which a row adds
+    nothing to the model (e.g. amplitude 0, with a valid size). Every
+    fitter fits all its rows, but one that varies their number
+    (see FitterDNest4) uses some and writes the empty row into the
+    others. The descriptions of its columns share it: a table is told
+    apart from another by its identity, whatever the names its columns
+    get in the models that combine others.
 
     Parameters
     ----------
@@ -85,8 +85,8 @@ class ParamTable:
 @dataclasses.dataclass(frozen=True)
 class ParamColumn:
     """
-    A column of a table of parameters (see ParamTable): the table, and the
-    name of the column in it.
+    A column of a table of parameters (see ParamTable): the table, and
+    the name of the column in it.
     """
     table: ParamTable
     name: str
@@ -94,9 +94,9 @@ class ParamColumn:
 
 class ValidRange(NamedTuple):
     """
-    The valid range of a parameter (see ParamDesc): its lowest and highest
-    values (-inf and +inf where it has none), and whether each is out of
-    it (exclusive).
+    The valid range of a parameter (see ParamDesc): its lowest and
+    highest values (-inf and +inf where it has none), and whether each
+    is out of it (exclusive).
     """
     min: float = -np.inf
     max: float = np.inf
@@ -136,9 +136,9 @@ class ParamDesc(TypedSerializable, abc.ABC):
         What it is, for people (e.g. "the core radius").
     unit : str or UnitBase, optional
         The unit of its values (an astropy unit, e.g. 'km/s'), if it has
-        one: a label of its values, which stay plain numbers in that unit
-        (in configurations, expressions and evaluations), for people and
-        outputs.
+        one: a label of its values, which stay plain numbers in that
+        unit (in configurations, expressions and evaluations), for
+        people and outputs.
     min, max : float, optional
         Its lowest and highest valid values. Its valid range holds the
         values for which the models that have it are defined, not those
@@ -149,12 +149,12 @@ class ParamDesc(TypedSerializable, abc.ABC):
         default.
     default : float, optional
         A typical value, in its valid range, with which a model that has
-        it can be evaluated before values are chosen (e.g. 200 km/s for a
-        rotation speed); every element of a vector has it.
+        it can be evaluated before values are chosen (e.g. 200 km/s for
+        a rotation speed); every element of a vector has it.
     period : float, optional
-        The period of its values, if they repeat (e.g. 360 for an azimuth
-        in degrees): a value and that value plus the period give the same
-        models.
+        The period of its values, if they repeat (e.g. 360 for an
+        azimuth in degrees): a value and that value plus the period give
+        the same models.
     title : str, optional
         Its name, for people: a few words in sentence case (e.g. "Core
         radius"), where its name is a symbol (e.g. rc).
@@ -162,9 +162,9 @@ class ParamDesc(TypedSerializable, abc.ABC):
     Raises
     ------
     ValueError
-        If the unit is not a unit, a bound is exclusive but not given, the
-        valid range is empty, the default is not finite or outside it, or
-        the period is not positive.
+        If the unit is not a unit, a bound is exclusive but not given,
+        the valid range is empty, the default is not finite or outside
+        it, or the period is not positive.
     """
 
     def dump(self) -> dict[str, Any]:
@@ -284,9 +284,9 @@ class ParamDesc(TypedSerializable, abc.ABC):
     def with_title(self, title: str | None, desc: str | None) -> Self:
         """
         Return a copy of it of another title and description: for the
-        models whose parts describe parameters whose role the model knows
-        (e.g. the amplitudes of density traits that are the coefficients
-        of line opacity, not densities).
+        models whose parts describe parameters whose role the model
+        knows (e.g. the amplitudes of density traits that are the
+        coefficients of line opacity, not densities).
         """
         pdesc = copy.copy(self)
         pdesc._title = title
@@ -374,8 +374,8 @@ class ParamVectorDesc(ParamDesc):
     desc : str, optional
         What it is (see ParamDesc).
     min, max : float, optional
-        The lowest and highest valid values of each element (see
-        ParamDesc).
+        The lowest and highest valid values of each element
+        (see ParamDesc).
     min_exclusive, max_exclusive : bool, optional
         Whether min and max are out of the valid range (see ParamDesc).
     unit : str or UnitBase, optional
@@ -383,8 +383,8 @@ class ParamVectorDesc(ParamDesc):
     default : float, optional
         The typical value of each element (see ParamDesc).
     period : float, optional
-        The period of the values of its elements, if they repeat (see
-        ParamDesc).
+        The period of the values of its elements, if they repeat
+        (see ParamDesc).
     title : str, optional
         Its name for people (see ParamDesc).
 
@@ -430,8 +430,9 @@ class ParamVectorDesc(ParamDesc):
 
     def with_column(self, column: ParamColumn) -> Self:
         """
-        Return a copy of it that is a column of a table (see ParamTable):
-        for the models that declare tables (not part of configurations).
+        Return a copy of it that is a column of a table
+        (see ParamTable): for the models that declare tables (not part
+        of configurations).
         """
         pdesc = copy.copy(self)
         pdesc._column = column
@@ -542,9 +543,9 @@ def pdescs_with_units(
         units: Mapping[str, str | ParamUnit | None]
 ) -> dict[str, ParamDesc]:
     """
-    Return descriptions of parameters with some of other units (see
-    ParamDesc.with_unit): for the models whose parts describe parameters
-    whose units the model knows.
+    Return descriptions of parameters with some of other units
+    (see ParamDesc.with_unit): for the models whose parts describe
+    parameters whose units the model knows.
 
     Parameters
     ----------

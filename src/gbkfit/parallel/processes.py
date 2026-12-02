@@ -14,9 +14,9 @@ from gbkfit.config import check_options
 from gbkfit.control import StopControl, StopFlag
 from gbkfit.driver import Driver
 from gbkfit.objective import Objective
-from ._detail import (
-    CopyParts, Drivers, Item, LocalWorker, Result, Worker, copy_parts,
-    cores, dump_placements, objective_on, own_placement, placement_drivers)
+from ._workers import (
+    CopyParts, Drivers, LocalWorker, Worker, copy_parts, cores,
+    dump_placements, objective_on, own_placement, placement_drivers)
 from .pool import Placement, Workers
 
 
@@ -29,15 +29,15 @@ class WorkersProcesses(Workers):
     """
     Workers in processes of this machine, each with its copy of the
     objective. There are a number of them on the drivers of the
-    objective, or one on each of the given placements (e.g. one per GPU).
-    Each process imports GBKFIT (spawned, see multiprocessing) and makes
-    its copy of the objective, which goes to it pickled (see Objective):
-    its data, once.
+    objective, or one on each of the given placements (e.g. one per
+    GPU). Each process imports GBKFIT (spawned, see multiprocessing) and
+    makes its copy of the objective, which goes to it pickled
+    (see Objective): its data, once.
 
     Unlike threads (see WorkersThreads), processes evaluate at the same
     time the parts of the models that run in Python, and models on the
-    host: then each has its share of the cores, as the kernels of the host
-    driver use every core they are given.
+    host: then each has its share of the cores, as the kernels of the
+    host driver use every core they are given.
 
     Parameters
     ----------
@@ -48,15 +48,15 @@ class WorkersProcesses(Workers):
         placement can be listed more than once (e.g. two copies on one
         GPU).
     threads : int, optional
-        The threads of the host of each worker (of the kernels of the host
-        driver, and of BLAS); by default, the cores of the machine shared
-        out among the workers.
+        The threads of the host of each worker (of the kernels of the
+        host driver, and of BLAS); by default, the cores of the machine
+        shared out among the workers.
 
     Raises
     ------
     ValueError
-        If neither or both of count and drivers are given, or there are no
-        placements.
+        If neither or both of count and drivers are given, or there are
+        no placements.
     """
 
     # Configurations name the drivers of the placements, see Workers
@@ -124,14 +124,14 @@ class _ProcessWorker(LocalWorker):
             1, mp_context=context, initializer=_start_process,
             initargs=(parts, placement, threads, self._flag))
 
-    def submit(
+    def submit[Item, Result](
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
     ) -> concurrent.futures.Future:
         return self._executor.submit(_run_in_process, function, items)
 
-    def submit_controlled(
+    def submit_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item
@@ -155,9 +155,9 @@ def _start_process(
         flag: StopFlag
 ) -> None:
     """
-    Make the copy of the objective of a worker process and the control of
-    its flag, and give its host its threads (those of the libraries loaded
-    by then, as the host driver loads its own).
+    Make the copy of the objective of a worker process and the control
+    of its flag, and give its host its threads (those of the libraries
+    loaded by then, as the host driver loads its own).
     """
     global _process_copy, _process_control
     _process_copy = objective_on(parts, placement)
@@ -165,15 +165,17 @@ def _start_process(
     threadpoolctl.threadpool_limits(threads)
 
 
-def _run_in_process(
+def _run_in_process[Item, Result](
         function: Callable[[Objective, Item], Result],
         items: Sequence[Item]
 ) -> list[Result]:
-    """Return function(copy, item) for each item, in a worker process."""
+    """
+    Return function(copy, item) for each item, in a worker process.
+    """
     return [function(_process_copy, item) for item in items]
 
 
-def _run_controlled_in_process(
+def _run_controlled_in_process[Item, Result](
         function: Callable[[Objective, Item, StopControl], Result],
         item: Item
 ) -> Result:

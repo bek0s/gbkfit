@@ -23,8 +23,8 @@ yaml = ruamel.yaml.YAML(typ='safe')
 
 def run_task(workdir, task, **options):
     """
-    Run a task of gbkfit (python -m gbkfit.tasks) in a directory; fail the
-    test if it fails.
+    Run a task of gbkfit (python -m gbkfit.tasks) in a directory; fail
+    the test if it fails.
     """
     result = subprocess.run(
         [sys.executable, '-m', 'gbkfit.tasks', task, json.dumps(options)],
@@ -41,7 +41,9 @@ def evaluate_model(workdir):
 
 
 def read(directory, kind, **ids):
-    """Return the one product of a kind and ids of the run in a directory."""
+    """
+    Return the one product of a kind and ids of the run in a directory.
+    """
     run = outputs.open(directory)
     return run.read(run.product(kind, **ids))
 
@@ -86,7 +88,8 @@ def test_fit_recovers_the_parameters_of_noiseless_data(tmp_path):
     for name in ('xpos', 'posa', 'vpt_vt'):
         assert best_config['params']['properties'][name]['value'] \
             == pytest.approx(truth[name], abs=1e-3)
-    # The arrays of the result, and the model and residuals at the best fit
+    # The arrays of the result, and the model and residuals at the best
+    # fit
     for kind in ('covariance', 'laplace'):
         assert run.product(kind, solution='0')
     for kind in ('data', 'model', 'residual', 'wresidual'):
@@ -114,10 +117,10 @@ def test_fit_recovers_the_parameters_of_noiseless_data(tmp_path):
 
 
 def test_the_best_fit_so_far_starts_at_it(tmp_path):
-    # fit/best.yaml starts the free elements at the best fit so far, those
-    # of a parameter given as offsets (a mode) too: the elements it starts
-    # at are those of the best point of the progress (a few evaluations of
-    # the golden case of the features of the parameters)
+    # fit/best.yaml starts the free elements at the best fit so far,
+    # those of a parameter given as offsets (a mode) too: the elements
+    # it starts at are those of the best point of the progress (a few
+    # evaluations of the golden case of the features of the parameters)
     import gbkfit
     golden = pathlib.Path(__file__).parents[1] / 'data' / 'golden'
     config = yaml.load(golden / 'params_features' / 'config.yaml')
@@ -138,8 +141,8 @@ def test_the_best_fit_so_far_starts_at_it(tmp_path):
 
 @pytest.mark.slow
 def test_a_fit_resumes_from_its_output_directory(tmp_path):
-    # Its configuration and the log of its evaluations are there: resumed,
-    # it replays them all, and ends where it ended
+    # Its configuration and the log of its evaluations are there:
+    # resumed, it replays them all, and ends where it ended
     pytest.importorskip('cma')
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     yaml.dump(config, tmp_path / 'model.yaml')
@@ -170,8 +173,8 @@ def test_a_fit_resumes_from_its_output_directory(tmp_path):
 
 @pytest.mark.slow
 def test_a_fit_is_bootstrapped_as_it_ends_or_later(tmp_path):
-    # With a section 'bootstrap', the fit refits its residuals redrawn as
-    # it ends; later, the fit is bootstrapped again from its output
+    # With a section 'bootstrap', the fit refits its residuals redrawn
+    # as it ends; later, the fit is bootstrapped again from its output
     # directory, by another configuration, with another fitter
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     yaml.dump(config, tmp_path / 'model.yaml')

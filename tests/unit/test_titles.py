@@ -1,9 +1,9 @@
 """
 Tests that what configurations choose and what models fit is named for
-people: the type of each member of a family has a title (see
-TypedSerializable.type_title), every choice of an option has one (see
-Choices), every option of a galaxy and of an observation has one (see
-Serializable.config_titles), and every parameter that the library
+people: the type of each member of a family has a title
+(see TypedSerializable.type_title), every choice of an option has one
+(see Choices), every option of a galaxy and of an observation has one
+(see Serializable.config_titles), and every parameter that the library
 declares has a title and a description (see ParamDesc).
 """
 
@@ -87,8 +87,9 @@ def _choices(type_, where):
 def _options_with_choices():
     """
     Yield the Literal options of the constructors that configurations
-    call, each once (an option can be in several constructors of a class,
-    e.g. its __init__ and from_file), with its Choices and where it is.
+    call, each once (an option can be in several constructors of a
+    class, e.g. its __init__ and from_file), with its Choices and where
+    it is.
     """
     classes = [*CLASSES, *(
         member.cls for family in FAMILIES.values()
@@ -170,7 +171,8 @@ def _untitled_options(node, defs, seen, where):
             seen.add(name)
             yield from _untitled_options(defs[name], defs, seen, name)
     for key, option in node.get('properties', {}).items():
-        # (the type of a member of a family is named by its type's title)
+        # (the type of a member of a family is named by its type's
+        # title)
         if key != 'type' and (problem := _title_problem(option.get('title'))):
             yield f"{where}.{key}", problem
     for key, value in node.items():

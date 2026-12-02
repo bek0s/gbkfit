@@ -26,8 +26,8 @@ from gbkfit.grid import Step
 from gbkfit.io import (
     Beam, beam_area, header_beam, model_header, parse_wcs, read_header,
     read_image, spectral_points)
-from . import _detail, _profiles
-from ._detail import WING_FLUX
+from . import _profiles, _responses
+from ._responses import WING_FLUX
 from .varying import SpectralTable
 
 
@@ -58,7 +58,7 @@ _GGaussBeta: TypeAlias = Annotated[float, Gt(0), Varying(SpectralTable)]
 _MoffatBeta: TypeAlias = Annotated[float, Gt(1), Varying(SpectralTable)]
 
 
-class PSF(_detail.SpreadFunction):
+class PSF(_responses.SpreadFunction):
     """
     A point spread function, drawn on arrays of pixels.
     """
@@ -86,7 +86,7 @@ class PSF(_detail.SpreadFunction):
             wings are too heavy for a finite array.
         """
         self._check_not_varying()
-        return _detail.odd_size(self, *self._size_impl(step))
+        return _responses.odd_size(self, *self._size_impl(step))
 
     def asarray(
             self,
@@ -105,12 +105,11 @@ class PSF(_detail.SpreadFunction):
         size : tuple of int, optional
             The number of pixels along x and y; by default, size(step).
         offset : tuple of int, optional
-            The offset of the centre of the PSF from the pixel size // 2,
-            along x and y. Each size + offset must be odd.
+            The offset of the centre of the PSF from the pixel size //
+            2, along x and y. Each size + offset must be odd.
         rota : float, optional
-            The rotation of the pixels on the sky (degrees, see
-            Coords): a PSF of position angle posa is drawn at
-            posa - rota.
+            The rotation of the pixels on the sky (degrees, see Coords):
+            a PSF of position angle posa is drawn at posa - rota.
 
         Returns
         -------
@@ -120,20 +119,20 @@ class PSF(_detail.SpreadFunction):
         Raises
         ------
         RuntimeError
-            If the PSF varies along the spectral axis (see at), or a size
-            + offset is even.
+            If the PSF varies along the spectral axis (see at), or a
+            size + offset is even.
         """
         self._check_not_varying()
         if size is None:
             size = self.size(step)
-        _detail.check_odd_centre(size, offset, "PSF")
+        _responses.check_odd_centre(size, offset, "PSF")
         return self._asarray_impl(step, size, offset, rota)
 
     def beam_area(self) -> float:
         """
         Return the solid angle of its beam (arcsec^2), as of the unit of
-        light per beam (e.g. Jy/beam): its integral over its peak, of the
-        PSF itself (exact for the analytic ones).
+        light per beam (e.g. Jy/beam): its integral over its peak, of
+        the PSF itself (exact for the analytic ones).
 
         Returns
         -------
@@ -154,9 +153,9 @@ class PSF(_detail.SpreadFunction):
 
     def beam(self) -> Beam:
         """
-        Return it as a radio beam (see Beam), as of the unit of light per
-        beam: here, a round Gaussian beam of its solid angle (see
-        beam_area), the beam that data per beam carry (see Data); a
+        Return it as a radio beam (see Beam), as of the unit of light
+        per beam: here, a round Gaussian beam of its solid angle
+        (see beam_area), the beam that data per beam carry (see Data); a
         Gaussian PSF is its own beam.
 
         Raises
@@ -171,17 +170,17 @@ class PSF(_detail.SpreadFunction):
 
     def exact_beam(self) -> Beam | None:
         """
-        Return it as a radio beam if it is one exactly (a Gaussian; see
-        beam), else None.
+        Return it as a radio beam if it is one exactly (a Gaussian;
+        see beam), else None.
         """
         return None
 
     def _beam_area_impl(self) -> float:
         """
         Return the solid angle of its beam (see beam_area): here, of the
-        PSF drawn on pixels of 1/400 of the width of its array of pixels of
-        1 arcsec (0.0025 arcsec, for a PSF narrower than that), as the area
-        of a pixel over the peak (the PSF sums to 1).
+        PSF drawn on pixels of 1/400 of the width of its array of pixels
+        of 1 arcsec (0.0025 arcsec, for a PSF narrower than that), as
+        the area of a pixel over the peak (the PSF sums to 1).
         """
         width = max(self.size((1.0, 1.0)))
         step = (width / 400, width / 400)
@@ -210,9 +209,9 @@ def _elliptical_radii(
         posa: float
 ) -> np.ndarray:
     """
-    The elliptical radius of the pixels of an array from its centre (see
-    PSF.asarray), for an axis ratio and the position angle of the major
-    axis.
+    The elliptical radius of the pixels of an array from its centre
+    (see PSF.asarray), for an axis ratio and the position angle of the
+    major axis.
     """
     center_x = size[0] // 2 + offset[0]
     center_y = size[1] // 2 + offset[1]
@@ -239,13 +238,13 @@ def _transform_lh_rotate_z(
     return out_x, out_y
 
 
-class _AnalyticPSF(_detail.AnalyticSpreadFunction, PSF):
+class _AnalyticPSF(_responses.AnalyticSpreadFunction, PSF):
     """
-    A PSF of a profile of the elliptical radius r, round or elliptical by
-    its axis ratio and the position angle of its major axis, of a scale
-    along its major axis (arcsec). Configurations give its scale, or its
-    full width at half maximum along its major axis (see from_fwhm), and
-    dumps write the one given.
+    A PSF of a profile of the elliptical radius r, round or elliptical
+    by its axis ratio and the position angle of its major axis, of a
+    scale along its major axis (arcsec). Configurations give its scale,
+    or its full width at half maximum along its major axis
+    (see from_fwhm), and dumps write the one given.
 
     Parameters
     ----------
@@ -265,7 +264,7 @@ class _AnalyticPSF(_detail.AnalyticSpreadFunction, PSF):
         self._posa = posa
 
     @staticmethod
-    def _tables_class() -> type['PSFTables']:
+    def _tables_class() -> type[PSFTables]:
         return PSFTables
 
     def _size_impl(self, step: tuple[float, float]) -> tuple[float, float]:
@@ -322,14 +321,14 @@ class PSFPoint(PSF):
             offset: tuple[int, int],
             rota: float
     ) -> np.ndarray:
-        return _detail.embed(np.ones((1, 1)), size, offset)
+        return _responses.embed(np.ones((1, 1)), size, offset)
 
 
 class PSFGauss(_AnalyticPSF):
     """
-    A Gaussian, round or elliptical: by its sigma, its full width at half
-    maximum, or those of its axes, as of radio beams (also of the header
-    of a file).
+    A Gaussian, round or elliptical: by its sigma, its full width at
+    half maximum, or those of its axes, as of radio beams (also of the
+    header of a file).
 
     Its profile is exp(-r^2 / 2 sigma^2). Configurations give its sigma,
     its FWHM (see from_fwhm), its beam (see from_beam), or a file whose
@@ -347,8 +346,11 @@ class PSFGauss(_AnalyticPSF):
     """
 
     config_titles = dict(
-        sigma='Dispersion', bmaj='Major FWHM', bmin='Minor FWHM',
-        bpa='Position angle', file='Header file')
+        sigma='Dispersion',
+        bmaj='Major FWHM',
+        bmin='Minor FWHM',
+        bpa='Position angle',
+        file='Header file')
     config_start = dict(fwhm=1)
 
     config_constructors = ('__init__', 'from_fwhm', 'from_beam', 'from_file')
@@ -377,15 +379,16 @@ class PSFGauss(_AnalyticPSF):
             fwhm: _Width,
             ratio: _Ratio = 1.0,
             posa: _Angle = 0.0
-    ) -> 'PSFGauss':
+    ) -> PSFGauss:
         """
-        Make the Gaussian of a full width at half maximum along its major
-        axis: of sigma = FWHM / (2 sqrt(2 ln 2)).
+        Make the Gaussian of a full width at half maximum along its
+        major axis: of sigma = FWHM / (2 sqrt(2 ln 2)).
 
         Parameters
         ----------
         fwhm : float
-            The full width at half maximum along the major axis (arcsec).
+            The full width at half maximum along the major axis
+            (arcsec).
         ratio : float, optional
             The axis ratio (minor over major), in (0, 1].
         posa : float, optional
@@ -407,7 +410,7 @@ class PSFGauss(_AnalyticPSF):
             bmaj: _Width,
             bmin: _Width,
             bpa: _Angle = 0.0
-    ) -> 'PSFGauss':
+    ) -> PSFGauss:
         """
         Make the Gaussian of a radio beam: by the full widths at half
         maximum of its axes and the angle of its major axis, as in the
@@ -440,17 +443,17 @@ class PSFGauss(_AnalyticPSF):
         )._given_as(bmaj=bmaj, bmin=bmin, bpa=bpa)
 
     @classmethod
-    def from_file(cls, file: DataFile) -> 'PSFGauss':
+    def from_file(cls, file: DataFile) -> PSFGauss:
         """
-        Read the beam of a file, e.g. of the data, as datasets read it (see
-        header_beam): that of its header (BMAJ, BMIN and BPA, in degrees),
-        or the last that AIPS wrote in its history.
+        Read the beam of a file, e.g. of the data, as datasets read it
+        (see header_beam): that of its header (BMAJ, BMIN and BPA, in
+        degrees), or the last that AIPS wrote in its history.
 
         Parameters
         ----------
         file : DataFile
-            The file of the header, and where it is in it (see
-            read_header).
+            The file of the header, and where it is in it
+            (see read_header).
 
         Returns
         -------
@@ -479,8 +482,8 @@ class PSFGauss(_AnalyticPSF):
 
     def beam(self) -> Beam:
         """
-        Return it as a radio beam: the full widths at half maximum of its
-        axes (arcsec) and the position angle of its major axis.
+        Return it as a radio beam: the full widths at half maximum of
+        its axes (arcsec) and the position angle of its major axis.
 
         Returns
         -------
@@ -498,7 +501,8 @@ class PSFGauss(_AnalyticPSF):
         return 2 * np.pi * self._scale ** 2 * self._ratio
 
     def _wings(self) -> float:
-        # (the wings of a 2D Gaussian beyond r hold exp(-r^2 / 2 sigma^2))
+        # (the wings of a 2D Gaussian beyond r hold exp(-r^2 / 2
+        # sigma^2))
         return np.sqrt(-2 * np.log(WING_FLUX))
 
     def _profile(self, r: np.ndarray, scale: float) -> np.ndarray:
@@ -556,7 +560,7 @@ class PSFGGauss(_AnalyticPSF):
             beta: _GGaussBeta,
             ratio: _Ratio = 1.0,
             posa: _Angle = 0.0
-    ) -> 'PSFGGauss':
+    ) -> PSFGGauss:
         """
         Make the generalised Gaussian of a full width at half maximum
         along its major axis: of alpha = FWHM / (2 (ln 2)^(1 / beta)).
@@ -564,7 +568,8 @@ class PSFGGauss(_AnalyticPSF):
         Parameters
         ----------
         fwhm : float
-            The full width at half maximum along the major axis (arcsec).
+            The full width at half maximum along the major axis
+            (arcsec).
         beta : float
             The shape, > 0.
         ratio : float, optional
@@ -600,8 +605,8 @@ class PSFGGauss(_AnalyticPSF):
 
 class PSFMoffat(_AnalyticPSF):
     """
-    The usual model of atmospheric seeing: a core with power-law wings; by
-    its scale or its full width at half maximum.
+    The usual model of atmospheric seeing: a core with power-law wings;
+    by its scale or its full width at half maximum.
 
     Its profile is (1 + (r / alpha)^2)^(-beta), round or elliptical.
     Configurations give its scale, or its FWHM (see from_fwhm).
@@ -648,16 +653,18 @@ class PSFMoffat(_AnalyticPSF):
             beta: _MoffatBeta,
             ratio: _Ratio = 1.0,
             posa: _Angle = 0.0
-    ) -> 'PSFMoffat':
+    ) -> PSFMoffat:
         """
         Make the Moffat of a full width at half maximum along its major
-        axis (e.g. of the seeing): of alpha = FWHM / (2 sqrt(2^(1 / beta)
+        axis (e.g. of the seeing): of alpha = FWHM / (2 sqrt(2^(1 /
+        beta)
         - 1)).
 
         Parameters
         ----------
         fwhm : float
-            The full width at half maximum along the major axis (arcsec).
+            The full width at half maximum along the major axis
+            (arcsec).
         beta : float
             The slope of the wings, > 1.
         ratio : float, optional
@@ -680,8 +687,8 @@ class PSFMoffat(_AnalyticPSF):
         return np.pi * self._scale ** 2 / (self._beta - 1) * self._ratio
 
     def _wings(self) -> float:
-        # (the wings of a 2D Moffat beyond r hold (1 + (r / alpha)^2)^(1 -
-        # beta))
+        # (the wings of a 2D Moffat beyond r hold (1 + (r / alpha)^2)^(1
+        # - beta))
         return np.sqrt(WING_FLUX ** (1 / (1 - self._beta)) - 1)
 
     def _profile(self, r: np.ndarray, scale: float) -> np.ndarray:
@@ -694,14 +701,15 @@ def _read_images(
         spectral_axis: int | None = None
 ) -> tuple[str, np.ndarray, astropy.wcs.WCS, Step]:
     """
-    The PSF image or images of a file in the orientation of the model, as
-    data are read (see model_header), with the filename, their world
+    The PSF image or images of a file in the orientation of the model,
+    as data are read (see model_header), with the filename, their world
     coordinates in it, and the size of their pixels: step, or by default
-    that of their celestial axes (arcsec). An image is without its axes of
-    length 1, and images (nz, ny, nx) have their spectral axis, if any, at
-    the axis spectral_axis.
+    that of their celestial axes (arcsec). An image is without its axes
+    of length 1, and images (nz, ny, nx) have their spectral axis, if
+    any, at the axis spectral_axis.
 
-    Raise ValueError if step is not given and there are no celestial axes.
+    Raise ValueError if step is not given and there are no celestial
+    axes.
     """
     filename = split_data_file(file)[0]
     data, header = read_image(file)
@@ -730,10 +738,10 @@ class PSFImage(PSF):
     """
     A measured PSF, from an image.
 
-    It is centred on the centre of the image, and resampled to the pixels
-    it is drawn on (with splines of order 5). Pixels of the image that
-    are not finite (e.g. beyond the field of the star it was measured
-    on) hold no light.
+    It is centred on the centre of the image, and resampled to the
+    pixels it is drawn on (with splines of order 5). Pixels of the image
+    that are not finite (e.g. beyond the field of the star it was
+    measured on) hold no light.
 
     The image is in the frame of the pixels of the data, so it is not
     rotated with them. Configurations give its file (see from_file).
@@ -762,18 +770,19 @@ class PSFImage(PSF):
     @classmethod
     def from_file(
             cls, file: DataFile, step: Step | None = None
-    ) -> 'PSFImage':
+    ) -> PSFImage:
         """
-        Read a PSF image from a file, in the orientation of the model, as
-        data are (see model_header), without its axes of length 1.
+        Read a PSF image from a file, in the orientation of the model,
+        as data are (see model_header), without its axes of length 1.
 
         Parameters
         ----------
         file : DataFile
-            The file of the image, and where it is in it (see read_image).
+            The file of the image, and where it is in it
+            (see read_image).
         step : float or Sequence of float, optional
-            The size of the pixels of the image along x and y (arcsec); by
-            default, that of the celestial axes of the header.
+            The size of the pixels of the image along x and y (arcsec);
+            by default, that of the celestial axes of the header.
 
         Returns
         -------
@@ -784,8 +793,8 @@ class PSFImage(PSF):
         ------
         ValueError
             If the file has no image of two axes, its header has invalid
-            world coordinates (see model_header), or step is not given and
-            the header has no celestial axes.
+            world coordinates (see model_header), or step is not given
+            and the header has no celestial axes.
         """
         check_options(PSFImage.from_file, locals())
         filename, data, _, step = _read_images(file, step)
@@ -800,7 +809,7 @@ class PSFImage(PSF):
             self, prefix: str = '', dump_path: bool = True,
             overwrite: bool = False
     ) -> dict[str, Any]:
-        return _detail.dump_image(
+        return _responses.dump_image(
             self, self._data, 'psf', prefix, dump_path, overwrite) | dict(
             step=list(self._step))
 
@@ -838,10 +847,10 @@ class PSFImage(PSF):
             rota: float
     ) -> np.ndarray:
         step_ratio = (step[0] / self._step[0], step[1] / self._step[1])
-        return _detail.resample(self._data, step_ratio, size, offset)
+        return _responses.resample(self._data, step_ratio, size, offset)
 
 
-class PSFImages(_detail.SpreadFunctionImages, PSF):
+class PSFImages(_responses.SpreadFunctionImages, PSF):
     """
     A measured PSF that changes with wavelength, from a cube.
 
@@ -882,21 +891,24 @@ class PSFImages(_detail.SpreadFunctionImages, PSF):
             file: DataFile,
             points: u.Quantity | None = None,
             step: Step | None = None
-    ) -> 'PSFImages':
+    ) -> PSFImages:
         """
         Read PSF images from a cube (nz, ny, nx), in the orientation of
-        the model, as data are (see model_header): its spectral axis last.
+        the model, as data are (see model_header): its spectral axis
+        last.
 
         Parameters
         ----------
         file : DataFile
-            The file of the cube, and where it is in it (see read_image).
+            The file of the cube, and where it is in it
+            (see read_image).
         points : Quantity, optional
-            The point of each image: wavelengths, frequencies or velocities;
-            by default, those of the spectral axis of the cube.
+            The point of each image: wavelengths, frequencies or
+            velocities; by default, those of the spectral axis of the
+            cube.
         step : float or Sequence of float, optional
-            The size of the pixels of the images along x and y (arcsec); by
-            default, that of the celestial axes of the cube.
+            The size of the pixels of the images along x and y (arcsec);
+            by default, that of the celestial axes of the cube.
 
         Returns
         -------
@@ -930,7 +942,7 @@ class PSFImages(_detail.SpreadFunctionImages, PSF):
             self, prefix: str = '', dump_path: bool = True,
             overwrite: bool = False
     ) -> dict[str, Any]:
-        return _detail.dump_image(
+        return _responses.dump_image(
             self, self._data, 'psf_images', prefix, dump_path, overwrite
         ) | dict(points=self._dump_points(), step=list(self._step))
 
@@ -951,30 +963,32 @@ class PSFImages(_detail.SpreadFunctionImages, PSF):
         return PSFImage(data, self._step)
 
 
-class PSFSum(_detail.SpreadFunctionSum, PSF):
+class PSFSum(_responses.SpreadFunctionSum, PSF):
     """
-    A sum of PSFs (e.g. a double Gaussian, or a Gaussian core with Moffat
-    wings), each with its fraction of the light.
+    A sum of PSFs (e.g. a double Gaussian, or a Gaussian core with
+    Moffat wings), each with its fraction of the light.
 
     Parameters
     ----------
     psfs : Sequence of PSF
         The PSFs.
     weights : Sequence of float
-        The weight of each PSF, positive; they are normalised to sum to 1.
+        The weight of each PSF, positive; they are normalised to sum to
+        1.
     """
 
     config_titles = dict(psfs='PSFs', weights='Weights')
     config_start = dict(
-        psfs=[dict(type='gauss', fwhm=1)], weights=[1])
+        psfs=[dict(type='gauss', fwhm=1)],
+        weights=[1])
 
-    def __init__(self, psfs: Sequence[PSF], weights: _detail.Weights):
+    def __init__(self, psfs: Sequence[PSF], weights: _responses.Weights):
         check_options(PSFSum.__init__, locals())
         super().__init__(psfs, weights, "a sum of PSFs")
 
     def _beam_area_impl(self) -> float:
-        # (its terms, each of an integral of 1, peak at 1 over their beam
-        # areas)
+        # (its terms, each of an integral of 1, peak at 1 over their
+        # beam areas)
         return float(np.sum(self._weights) / sum(
             weight / psf.beam_area()
             for weight, psf in zip(self._weights, self._terms)))
@@ -996,7 +1010,7 @@ class PSFSum(_detail.SpreadFunctionSum, PSF):
             for weight, psf in zip(self._weights, self._terms))
 
 
-class PSFConvolution(_detail.SpreadFunctionConvolution, PSF):
+class PSFConvolution(_responses.SpreadFunctionConvolution, PSF):
     """
     The convolution of PSFs: e.g. the PSF of an adaptive optics system
     and the seeing, or a PSF and the response of the pixels.
@@ -1030,15 +1044,15 @@ class PSFConvolution(_detail.SpreadFunctionConvolution, PSF):
         data = np.ones((1, 1))
         for psf in self._terms:
             data = scipy.signal.convolve(data, psf.asarray(step, rota=rota))
-        return _detail.embed(data / data.sum(), size, offset)
+        return _responses.embed(data / data.sum(), size, offset)
 
 
-class PSFTables(_detail.SpreadFunctionTables, PSF):
+class PSFTables(_responses.SpreadFunctionTables, PSF):
     """
-    A PSF of an analytic type whose options vary along the spectral axis,
-    as tables of their values: at each point, a PSF of the type (see at).
-    It is not drawn itself. It is made by the varying of the class of the
-    type (e.g. PSFMoffat.varying).
+    A PSF of an analytic type whose options vary along the spectral
+    axis, as tables of their values: at each point, a PSF of the type
+    (see at). It is not drawn itself. It is made by the varying of the
+    class of the type (e.g. PSFMoffat.varying).
     """
 
 

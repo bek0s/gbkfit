@@ -39,8 +39,8 @@ _Width: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
 def _slit_grid_options(grid: Grid, sizes: bool = True) -> dict[str, Any]:
     """
     Return the options of the grid of a slit (see grid_options) but its
-    rotation, which the position angle of the slit gives (see
-    x_axis_rota).
+    rotation, which the position angle of the slit gives
+    (see x_axis_rota).
     """
     options = grid_options(grid, sizes)
     del options['rota']
@@ -69,21 +69,22 @@ class ObservationSlitSpectra(ObservationSky):
         The spectral axis: its size, its world coordinates and the
         convention of its velocities (see make_cube_grid).
     step, rpix, rval : float or Sequence of float, optional
-        The world coordinates of the positions along the slit (see
-        Coords; one value each); without data, a step of 1, rval 0, and
-        rpix the centre by default.
+        The world coordinates of the positions along the slit
+        (see Coords; one value each); without data, a step of 1, rval 0,
+        and rpix the centre by default.
     slit_pa : float, optional
         The position angle of the slit (degrees, north through east), of
-        its +x axis; without data, -90 by default (+x to the west, as the
-        x axis of an image of north up and east to the left). The rotation
-        of its grid (see Coords), the position angle of +y, across the
-        slit, is 90 degrees more (see x_axis_rota).
+        its +x axis; without data, -90 by default (+x to the west, as
+        the x axis of an image of north up and east to the left). The
+        rotation of its grid (see Coords), the position angle of +y,
+        across the slit, is 90 degrees more (see x_axis_rota).
     slit_width : float, optional
         The width of the slit; by default, the step along it.
     sky_rval : Sequence of float, optional
-        The RA and Dec (degrees) of the reference point of the slit (rpix
-        along it), the origin of its frame (see ObservationSky.sky_rval);
-        (0, 0) by default, as the grids of data without coordinates.
+        The RA and Dec (degrees) of the reference point of the slit
+        (rpix along it), the origin of its frame
+        (see ObservationSky.sky_rval); (0, 0) by default, as the grids
+        of data without coordinates.
     smooth_weights : bool, optional
         Whether the weights of the model are smoothed by the PSF and the
         LSF, as the model is.
@@ -93,8 +94,8 @@ class ObservationSlitSpectra(ObservationSky):
     ValueError
         If the spectral axis is not valid (see make_cube_grid),
         slit_width is not positive, sky_rval is not two numbers, or an
-        option of every observation on the sky is not valid (see
-        ObservationSky).
+        option of every observation on the sky is not valid
+        (see ObservationSky).
     """
 
     dataset_class = DatasetSlitSpectra
@@ -115,7 +116,8 @@ class ObservationSlitSpectra(ObservationSky):
         return 'Slit spectra (long slit)'
 
     config_titles = dict(
-        slit_pa='Slit position angle', slit_width='Slit width',
+        slit_pa='Slit position angle',
+        slit_width='Slit width',
         sky_rval='Sky reference position')
 
     required_without_data = ('size', 'spectral')
@@ -128,7 +130,8 @@ class ObservationSlitSpectra(ObservationSky):
     def _options_from_data(
             cls, dataset: DatasetSlitSpectra, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (oriented by the slit of the data, not the rotation of its grid)
+        # (oriented by the slit of the data, not the rotation of its
+        # grid)
         return _slit_grid_options(dataset.grid()) \
             | dict(slit_pa=dataset.slit_pa())
 
@@ -236,7 +239,8 @@ class ObservationSlitSpectra(ObservationSky):
             units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
-        # (a pixel spans the step along the slit and the width of the slit)
+        # (a pixel spans the step along the slit and the width of the
+        # slit)
         return data_unit(
             units, 'spectra', abs(self.step()[0]) * self._slit_width,
             False, light)
@@ -245,8 +249,8 @@ class ObservationSlitSpectra(ObservationSky):
         return ('spectra',)
 
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
-        # (each spectrum runs along the first axis, at each position along
-        # the slit)
+        # (each spectrum runs along the first axis, at each position
+        # along the slit)
         return super().flux_scale_kinds() \
             | dict(per_spectrum=FluxScale(('spectra',), 0, self.size()[0]))
 
@@ -260,22 +264,22 @@ class ObservationSlitSpectra(ObservationSky):
     def _check_options(self, options: SkyOptions) -> None:
         warn_unsmoothed_weights(self._smooth_weights, options.instrument)
 
-    # (the oversampling along the slit; that across it follows, see
-    # model_sky_sampling)
+    # (the oversampling along the slit; that across it follows,
+    # see model_sky_sampling)
     sky_oversampling = (0,)
 
     def model_sky_sampling(
             self
     ) -> tuple[tuple[float, float], tuple[int, int]]:
-        # The cube of a slit is one pixel (the slit width) across the slit,
-        # sampled as finely as the pixels along it (the model is the mean
-        # over the slit)
+        # The cube of a slit is one pixel (the slit width) across the
+        # slit, sampled as finely as the pixels along it (the model is
+        # the mean over the slit)
         step = self._grid.coords.step[0]
         along = self._sky_options.oversampling[0]
         across = along * max(1, round(self._slit_width / step))
         return (step, self._slit_width), (along, across)
 
-    def _plan(self, driver: Driver, drawing: SkyDrawing) -> 'SlitSpectraPlan':
+    def _plan(self, driver: Driver, drawing: SkyDrawing) -> SlitSpectraPlan:
         options = self._sky_options
         size, coords = self._grid.size, self._grid.coords
         step, rpix, rval = coords.step, coords.rpix, coords.rval
@@ -297,15 +301,15 @@ class ObservationSlitSpectra(ObservationSky):
 class SlitSpectraPlan(CubePlan):
 
     def _model_extra(self, value: GridData) -> np.ndarray:
-        # The slit has no position on the sky, so the extra outputs of the
-        # model, which are on the sky, are plain arrays
+        # The slit has no position on the sky, so the extra outputs of
+        # the model, which are on the sky, are plain arrays
         return value.data
 
     def has_exact_errors(self) -> bool:
         return True
 
     def _exact_errors(
-            self, noise: 'Noise', recorded: np.ndarray
+            self, noise: Noise, recorded: np.ndarray
     ) -> dict[str, np.ndarray]:
         return dict(
             spectra=noise.sigma(self._model_cube.grid(), recorded)[:, 0, :])

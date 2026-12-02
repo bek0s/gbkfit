@@ -34,8 +34,8 @@ OBSERVATION = dict(
 def merged(observation):
     """
     An observation of a configuration of an older version, as the
-    version of 12 has it: its observable merged into it (see
-    migration.v12).
+    version of 12 has it: its observable merged into it
+    (see migration.v12).
     """
     result = {}
     for key, value in observation.items():
@@ -302,7 +302,8 @@ def test_a_mass_table_alone_is_migrated_too():
 
 def test_the_spectral_axes_of_migrated_configurations_are_left_alone():
     # A project whose migration stopped is migrated again from its old
-    # version: the spatial step that stays used to replace the spectral axis
+    # version: the spatial step that stays used to replace the spectral
+    # axis
     observation = dict(type='sky', observable=dict(
         type='pixel_spectra', size=[4, 4, 5], step=0.5))
     config = dict(observations=[observation])
@@ -688,9 +689,9 @@ def test_the_hdu_of_the_file_of_a_table_is_in_the_file():
 
 
 def test_the_widths_of_lsfs_get_their_unit():
-    # Numbers of km/s of the light, and inline tables without a unit; the
-    # Hanning smoothing is of the channels of the data, of every LSF of an
-    # instrument, a sum, and the noise
+    # Numbers of km/s of the light, and inline tables without a unit;
+    # the Hanning smoothing is of the channels of the data, of every LSF
+    # of an instrument, a sum, and the noise
     table = dict(points=dict(value=[0, 1], unit='km/s'), values=[10, 20])
     filed = dict(file='lsf.ecsv', points='wavelength', column='sigma')
     lsf = dict(type='sum', weights=[1, 1], lsfs=[
@@ -734,8 +735,8 @@ def test_the_lsfs_of_a_project_are_migrated(tmp_path):
 
 
 def test_gaussian_beams_are_gaussians():
-    # Of the same options, by their beam or a file; in instruments, sums,
-    # and the noise
+    # Of the same options, by their beam or a file; in instruments,
+    # sums, and the noise
     beam = dict(type='gauss_beam', bmaj=6, bmin=3, bpa=30)
     psf = dict(type='sum', weights=[1, 1], psfs=[
         dict(type='gauss_beam', file='cube.fits'), dict(type='moffat',
@@ -795,8 +796,8 @@ def test_tables_of_pieces_of_projects_have_their_hdu_in_their_file(tmp_path):
 
 
 def test_components_are_flat():
-    # Version 8: the groups of options without a choice of kind go, and a
-    # spheroid's type says how its stars move
+    # Version 8: the groups of options without a choice of kind go, and
+    # a spheroid's type says how its stars move
     thick = dict(
         type='thick_disk', name='gas',
         density=dict(
@@ -828,8 +829,8 @@ def test_components_are_flat():
         'type', 'name', 'rptraits', 'rhtraits', 'vptraits', 'dptraits',
         'equilibrium']
     assert thick['rhtraits'] == dict(type='sech2', zmax=8)
-    # (and its equilibrium its option equilibrium: see
-    # test_the_vertical_balance_is_stated_once)
+    # (and its equilibrium its option equilibrium:
+    # see test_the_vertical_balance_is_stated_once)
     assert thick['dptraits'] == [dict(type='uniform')]
     assert thick['equilibrium'] == dict(gravity='galaxy')
     assert spheroids == [
@@ -870,8 +871,8 @@ def test_the_vertical_balance_is_stated_once():
     massive = dict(components=disks, mass=[dict(type='point', name='bh')])
     central = dict(components=[thick(dict(type='central'))])
     changes = migration.migrate(dict(galaxies=[massive, central]), 7)
-    # (version 14: the equilibrium is the option equilibrium of the disk,
-    # without the name of the trait it was)
+    # (version 14: the equilibrium is the option equilibrium of the
+    # disk, without the name of the trait it was)
     fitted = dict(type='uniform')
     assert [disk['dptraits'] for disk in disks[:3]] == [
         [fitted], [fitted], [dict(type='uniform', name='floor')]]
@@ -880,8 +881,8 @@ def test_the_vertical_balance_is_stated_once():
         dict(gravity='sheet')]
     assert [disk.get('fluid') for disk in disks] == [
         None, 'hi', ['hi', 'h2'], ['hi', 'h2']]
-    # (the self-gravitating support of a thin disk is that of jeans in the
-    # sheet of its fluid)
+    # (the self-gravitating support of a thin disk is that of jeans in
+    # the sheet of its fluid)
     assert [disk.get('pressure_support') for disk in disks] == [
         None, dict(type='jeans'), None, dict(type='jeans')]
     assert disks[3]['rhtraits'] == dict(type='equilibrium', gravity='sheet')
@@ -963,8 +964,8 @@ def test_flat_components_keep_their_comments(tmp_path):
 
 def test_trait_parameters_are_named_after_their_kind():
     # Version 8: pt and ht are rpt and rht; unnamed traits are numbered
-    # from the second (pt1 -> rpt2); named traits keep their kind (rot ->
-    # vpt_rot); the coefficients of line opacity are numbered so too
+    # from the second (pt1 -> rpt2); named traits keep their kind (rot
+    # -> vpt_rot); the coefficients of line opacity are numbered so too
     disk = dict(
         type='thick_disk', name='gas',
         density=dict(
@@ -997,8 +998,8 @@ def test_trait_parameters_are_named_after_their_kind():
 
 
 def test_trait_parameters_of_the_galaxies_of_a_project_are_renamed():
-    # (their params are in the setups: renamed alike, unless two galaxies
-    # rename a prefix in different ways)
+    # (their params are in the setups: renamed alike, unless two
+    # galaxies rename a prefix in different ways)
     def galaxy(*rptraits):
         return dict(components=[dict(
             type='thin_disk', name='disk',
@@ -1065,8 +1066,8 @@ def test_mass_that_traces_a_component_has_its_own_types():
 
 def test_halos_are_renamed():
     # Version 8: nfw_truncated is truncated_nfw; the inner slope of
-    # dekel_zhao is gamma, the radius of a dark fraction rfdm, and the age
-    # of an SIDM halo age, in the params sections too
+    # dekel_zhao is gamma, the radius of a dark fraction rfdm, and the
+    # age of an SIDM halo age, in the params sections too
     mass = [
         dict(type='spheroid', name='a', profile=dict(type='nfw_truncated')),
         dict(type='spheroid', name='b', profile=dict(type='dekel_zhao'),
@@ -1096,11 +1097,11 @@ def test_halos_are_renamed():
 
 def test_spheroids_of_dark_matter_are_halos():
     # Version 8: a mass spheroid of the profile of a halo, or that
-    # responds to baryons or is given by a dark fraction, is a halo, of the
-    # parameterisation and the overdensity of its profile; its response
-    # is its contraction, or sidm; a dark fraction of its mass or its
-    # scale density is its parameterisation; gnedin04 has the parameters
-    # a0 and w, at its values before
+    # responds to baryons or is given by a dark fraction, is a halo, of
+    # the parameterisation and the overdensity of its profile; its
+    # response is its contraction, or sidm; a dark fraction of its mass
+    # or its scale density is its parameterisation; gnedin04 has the
+    # parameters a0 and w, at its values before
     mass = [
         dict(type='disk', name='stars', surface=dict(type='exponential'),
              vertical=dict(type='thin')),
@@ -1238,7 +1239,8 @@ def test_the_cosmology_of_distances_is_that_of_the_configuration():
 def test_the_setups_of_a_project_take_the_cosmology_of_their_galaxies(
         tmp_path):
     # Of the galaxy pieces they name; a setup whose galaxies have
-    # different cosmologies is refused, and the project is left as it was
+    # different cosmologies is refused, and the project is left as it
+    # was
     study = project.create(str(tmp_path / 'study'))
     yaml.dump(dict(format=project.FORMAT, version=7),
               tmp_path / 'study' / project.MARKER)
@@ -1385,9 +1387,10 @@ def test_the_mask_of_slitless_spectra_is_a_slit_mask():
 
 def test_slits_are_oriented_by_their_position_angle():
     # Version 9: the rota r of slit spectra (the position angle of +y,
-    # across the slit) is slit_pa r - 90 (that of +x, along it), of their
-    # observables and their data (in place, or pieces); null stays null
-    # (that of the files), and the grids of other types keep their rota
+    # across the slit) is slit_pa r - 90 (that of +x, along it), of
+    # their observables and their data (in place, or pieces); null stays
+    # null (that of the files), and the grids of other types keep their
+    # rota
     config = dict(observations=[
         dict(type='sky', observable=dict(
             type='slit_spectra', size=[40], rota=30, slit_width=1.5)),
@@ -1502,9 +1505,9 @@ def test_the_lens_parameters_of_a_project_are_renamed_with_its_pieces(
     # Of a params piece with an observation piece; of the params of a
     # setup that names the observation piece; and of a params piece of a
     # setup with its observation in place: their names of version 9, and
-    # those of the lens of version 15, which the observation piece and the
-    # observation in place share (the piece lenses/lens.yaml, which the
-    # setup of the piece names; the other has it in place)
+    # those of the lens of version 15, which the observation piece and
+    # the observation in place share (the piece lenses/lens.yaml, which
+    # the setup of the piece names; the other has it in place)
     study = project.create(str(tmp_path / 'study'))
     yaml.dump(dict(format=project.FORMAT, version=8),
               tmp_path / 'study' / project.MARKER)
@@ -1552,15 +1555,15 @@ def with_data(name=None, **options):
 
 def migrated(observation):
     """
-    The configuration of an observation of version 9 or 10 (see with_data)
-    as it is in the current version: without its data, which the section
-    datasets of its setup pairs it with (see DATA).
+    The configuration of an observation of version 9 or 10
+    (see with_data) as it is in the current version: without its data,
+    which the section datasets of its setup pairs it with (see DATA).
     """
     return {k: v for k, v in observation.items() if k != 'data'}
 
 
-# The data of an observation of with_data, as the section datasets of its
-# setup has them
+# The data of an observation of with_data, as the section datasets of
+# its setup has them
 DATA = dict(type='pixel_brightness', data='image.fits')
 
 
@@ -1678,8 +1681,8 @@ def test_the_mock_likelihood_of_a_setup_without_data_is_its_likelihoods():
     ([with_data()], [MOMENTS, MOMENTS], True)])
 def test_the_mock_likelihood_of_a_setup_with_data_is_dropped(
         observations, mock, by_hand):
-    # (the fits of the mocks take the likelihoods of the setup, which are
-    # those of its data)
+    # (the fits of the mocks take the likelihoods of the setup, which
+    # are those of its data)
     config = dict(observations=observations, mock=dict(
         noise=dict(type='gauss', rms=1), likelihood=mock))
     changes = migration.migrate(config, 9)
@@ -1818,8 +1821,8 @@ def test_the_line_of_sight_leaves_for_the_depth_of_the_observation(
         line_of_sight, depth):
     # Version 11: the components decide how an observation is evaluated
     # along the line of sight; its depth axis and the options of
-    # radiative transfer are its option depth, in the place of the line of
-    # sight
+    # radiative transfer are its option depth, in the place of the line
+    # of sight
     config = dict(observations=[dict(
         type='sky', name='hi', line_of_sight=line_of_sight,
         observable=dict(type='pixel_brightness', size=[8, 8]))])
@@ -1861,9 +1864,9 @@ def test_a_migrated_line_of_sight_keeps_the_comments(tmp_path):
 
 
 def test_the_data_of_an_observation_are_its_dataset():
-    # Version 11: the dataset of an observation, in place or the name of a
-    # piece, is its option dataset, in its place; the values of its items
-    # keep their option data
+    # Version 11: the dataset of an observation, in place or the name of
+    # a piece, is its option dataset, in its place; the values of its
+    # items keep their option data
     config = dict(observations=[
         dict(type='sky', name='hi', data=dict(
             type='pixel_brightness', data='image.fits'),
@@ -1980,7 +1983,9 @@ def test_the_dispersion_equilibrium_is_an_option_of_the_disk():
 
 
 def lensed(name, *masses, **lens):
-    """An observation of version 14 behind a lens of the given masses."""
+    """
+    An observation of version 14 behind a lens of the given masses.
+    """
     return dict(
         type='pixel_brightness', name=name, size=[16, 16],
         foreground=dict(lens=dict(
@@ -2050,9 +2055,9 @@ def test_a_multipole_is_an_option_of_the_shape_it_is_tied_to():
 
 @pytest.mark.parametrize('scaled', [False, True])
 def test_deflection_maps_are_quoted_for_the_galaxies_they_bent(scaled):
-    # A map was the deflection of the light of the galaxies it bent (or a
-    # scale of one made for another source, by hand then); the redshifts
-    # scale it now. Shifted maps keep their shifts
+    # A map was the deflection of the light of the galaxies it bent (or
+    # a scale of one made for another source, by hand then); the
+    # redshifts scale it now. Shifted maps keep their shifts
     config = dict(
         galaxies=[dict(redshift=1, components=[])],
         observations=[lensed('muse', dict(
@@ -2091,9 +2096,10 @@ def test_lenses_that_cannot_be_one_stop_the_migration(
 
 def test_the_alpha_of_palatini_gravity_takes_the_sign_of_its_action():
     # Version 16: the alpha of Palatini f(R) gravity is negated, as a
-    # number, an expression, or free (its bounds and prior turned around),
-    # and the expressions that read it read -alpha; of the galaxies of
-    # Palatini gravity alone; a prior that cannot be negated is by hand
+    # number, an expression, or free (its bounds and prior turned
+    # around), and the expressions that read it read -alpha; of the
+    # galaxies of Palatini gravity alone; a prior that cannot be negated
+    # is by hand
     config = dict(
         galaxies=[
             dict(name='a', gravity=dict(type='palatini')),
@@ -2158,8 +2164,8 @@ def test_a_params_piece_of_palatini_gravity_is_negated_once(tmp_path):
 
 def test_the_mass_of_a_lens_has_a_place_on_the_sky():
     # Version 17: a galaxy that a lens bends light by has its mass at a
-    # centre (if a mass component lies at it) and in a plane (if one lies
-    # in it) of its own: tied to the first component that its mass
+    # centre (if a mass component lies at it) and in a plane (if one
+    # lies in it) of its own: tied to the first component that its mass
     # follows, else moves, else the first (its plane to the first disk),
     # at 0 without components; a galaxy that no lens takes has none, and
     # one whose mass all follows components neither
@@ -2193,8 +2199,8 @@ def test_the_mass_of_a_lens_has_a_place_on_the_sky():
 
 
 def test_the_mass_of_a_lens_piece_of_a_project_has_a_place(tmp_path):
-    # Of a project: the params of a setup whose lens piece takes a galaxy
-    # piece get the place of its mass
+    # Of a project: the params of a setup whose lens piece takes a
+    # galaxy piece get the place of its mass
     study = project.create(str(tmp_path / 'study'))
     yaml.dump(dict(format=project.FORMAT, version=16),
               tmp_path / 'study' / project.MARKER)
@@ -2242,8 +2248,8 @@ def test_the_noise_of_mock_data_goes_into_the_observations():
 def test_the_noise_a_setup_gives_an_observation_piece_is_given_by_hand(
         tmp_path):
     # Of a project: an observation piece can be named by several setups,
-    # each with its noise; the migration stops, and leaves the project as
-    # it was
+    # each with its noise; the migration stops, and leaves the project
+    # as it was
     study = project.create(str(tmp_path / 'study'))
     yaml.dump(dict(format=project.FORMAT, version=17),
               tmp_path / 'study' / project.MARKER)
@@ -2284,9 +2290,10 @@ def test_the_parameters_of_a_lens_of_one_piece_are_named_after_it():
 
 
 def test_the_footprint_of_moment_maps_is_one_of_their_dataset():
-    # Version 20: the footprint of the maps of moments, the same for all,
-    # is that of the dataset (in place in an observation, or a piece);
-    # those of moments of regions go; different ones stop the migration
+    # Version 20: the footprint of the maps of moments, the same for
+    # all, is that of the dataset (in place in an observation, or a
+    # piece); those of moments of regions go; different ones stop the
+    # migration
     maps = dict(
         type='pixel_moments',
         moment0=dict(data='m0.fits', footprint='field.fits'),
@@ -2311,9 +2318,9 @@ def test_the_footprint_of_moment_maps_is_one_of_their_dataset():
 
 
 def test_the_dataset_of_an_observation_pairs_it_in_its_setup():
-    # Version 21: the dataset of an observation is in the section datasets,
-    # at its place (null for an observation without data); the dataset of
-    # a profile takes its type; the pixel weights stay
+    # Version 21: the dataset of an observation is in the section
+    # datasets, at its place (null for an observation without data); the
+    # dataset of a profile takes its type; the pixel weights stay
     weights = dict(
         component='disk', traits=[dict(type='azimuth_power', power=2)])
     config = dict(
@@ -2369,13 +2376,13 @@ def test_a_migrated_file_has_its_datasets_after_its_observations(tmp_path):
 
 def test_the_datasets_of_observation_pieces_pair_them_in_their_setups(
         tmp_path, caplog):
-    # Of a project: the observation pieces lose their datasets, into each
-    # setup that names them, at their places (the setups stay as they
-    # were written); a named dataset piece stays named, and an untyped one
-    # (of a profile) takes its type. A
-    # piece takes the sampling (and the unit) its data gave it, but what
-    # it gives itself, so that it stands alone; one whose data cannot be
-    # read is left without them, with a warning
+    # Of a project: the observation pieces lose their datasets, into
+    # each setup that names them, at their places (the setups stay as
+    # they were written); a named dataset piece stays named, and an
+    # untyped one (of a profile) takes its type. A piece takes the
+    # sampling (and the unit) its data gave it, but what it gives
+    # itself, so that it stands alone; one whose data cannot be read is
+    # left without them, with a warning
     import logging
     from astropy.io import fits
     import numpy as np
@@ -2448,10 +2455,11 @@ def test_the_datasets_of_observation_pieces_pair_them_in_their_setups(
 
 
 def test_what_an_observation_sees_moves_into_the_section_seen():
-    # Version 22: the options galaxies and components of the observations
-    # are the section seen of their setup, after them, one item for each
-    # observation (null for everything); components alone of one galaxy
-    # seen are qualified by its name when there are several galaxies
+    # Version 22: the options galaxies and components of the
+    # observations are the section seen of their setup, after them, one
+    # item for each observation (null for everything); components alone
+    # of one galaxy seen are qualified by its name when there are
+    # several galaxies
     config = dict(
         galaxies=[dict(name='ngc1'), dict(name='ngc2')],
         observations=[
@@ -2512,9 +2520,10 @@ def test_what_observation_pieces_see_moves_into_their_setups(tmp_path):
 
 
 def test_a_point_psf_or_lsf_is_none():
-    # Version 23: a PSF or LSF of the type point (alone: none) is left out,
-    # of instruments and of the correlations of noise; a point term of a
-    # convolution too (it did nothing); one of a sum is replaced by hand
+    # Version 23: a PSF or LSF of the type point (alone: none) is left
+    # out, of instruments and of the correlations of noise; a point term
+    # of a convolution too (it did nothing); one of a sum is replaced by
+    # hand
     config = dict(
         observations=[
             dict(type='pixel_spectra', instrument=dict(
@@ -2556,8 +2565,8 @@ def test_a_point_lsf_piece_is_taken_out_by_hand(tmp_path):
 
 
 def test_the_light_options_of_observations_become_their_tracer():
-    # Version 24: an observation says what its data trace (tracer): lines
-    # of named lines, losvd of the continuum, continuum of a band
+    # Version 24: an observation says what its data trace (tracer):
+    # lines of named lines, losvd of the continuum, continuum of a band
     config = dict(
         bands=dict(mine='5000 Angstrom'),
         observations=[
@@ -2576,15 +2585,16 @@ def test_the_light_options_of_observations_become_their_tracer():
     assert not any(
         key in o for o in config['observations']
         for key in ('lines', 'continuum', 'band'))
-    # (one that saw the lines too sees them by hand, in an observation of
-    # their own)
+    # (one that saw the lines too sees them by hand, in an observation
+    # of their own)
     [by_hand] = [c for c in changes if c.message.startswith('by hand')]
     assert by_hand.path == ['observations', 4, 'tracer']
 
 
 def test_the_emission_of_a_component_is_its_light():
     # Version 24: emission is light, its type band continuum; a point of
-    # lines moves (kinematics); light and dust in one component is by hand
+    # lines moves (kinematics); light and dust in one component is by
+    # hand
     config = dict(galaxies=[dict(components=[
         dict(type='thin_disk', name='gas', emission=dict(type='lines')),
         dict(type='spheroid', name='bulge', emission=dict(type='band')),
@@ -2603,8 +2613,9 @@ def test_the_emission_of_a_component_is_its_light():
 
 
 def test_the_bands_that_gbkfit_knew_are_declared():
-    # Version 24: GBKFIT knows no bands: those it knew that a configuration
-    # names are declared in its section bands, with their wavelengths
+    # Version 24: GBKFIT knows no bands: those it knew that a
+    # configuration names are declared in its section bands, with their
+    # wavelengths
     config = dict(
         galaxies=[dict(components=[dict(
             type='thin_disk', name='stars',
@@ -2619,8 +2630,8 @@ def test_the_bands_that_gbkfit_knew_are_declared():
 
 def test_the_dispersion_of_a_spheroid_of_traits_is_on_spheres():
     # Version 25: a spheroid of traits takes no dispersion height traits
-    # (its dispersion is on spheres): removed, by hand unless of the factor
-    # one; the others say that its dispersion is on spheres
+    # (its dispersion is on spheres): removed, by hand unless of the
+    # factor one; the others say that its dispersion is on spheres
     traits = dict(
         vptraits=dict(type='uniform', direction='tan'),
         dptraits=dict(type='uniform'))
@@ -2644,7 +2655,8 @@ def test_the_dispersion_of_a_spheroid_of_traits_is_on_spheres():
 
 def test_a_jeans_spheroid_keeps_its_cylinders():
     # Version 26: a Jeans spheroid chooses the alignment of its velocity
-    # ellipsoid, spherical by default: those without one were cylindrical
+    # ellipsoid, spherical by default: those without one were
+    # cylindrical
     config = dict(galaxies=[dict(components=[
         dict(type='jeans_spheroid', name='a'),
         dict(type='jeans_spheroid', name='b', alignment='spherical'),
@@ -2658,10 +2670,10 @@ def test_a_jeans_spheroid_keeps_its_cylinders():
 
 
 def test_the_type_of_a_component_says_what_its_light_is():
-    # Version 27: types line_*, continuum_* and dust_*, the options of the
-    # light and the opacity of a component its own; dust keeps only the
-    # kinematics of the vertical equilibrium of its thickness, and no
-    # systemic velocity
+    # Version 27: types line_*, continuum_* and dust_*, the options of
+    # the light and the opacity of a component its own; dust keeps only
+    # the kinematics of the vertical equilibrium of its thickness, and
+    # no systemic velocity
     moving = dict(
         vptraits=dict(type='arctan', direction='tan'),
         dptraits=dict(type='uniform'))
@@ -2725,4 +2737,31 @@ def test_an_instrument_has_the_parts_of_its_kind():
         ['observations', 0, 'instrument', 'lsf'],
         ['observations', 1, 'instrument', 'psf'],
         ['observations', 3, 'instrument', 'lsf']]
+    assert changes[-1].message.startswith("by hand")
+
+
+def test_spectral_axes_name_their_frames_and_kinds_in_words():
+    # Version 29: the codes of FITS of the rest frames and the types of
+    # spectral axes become words (type becomes kind, at its place), and
+    # so do the codes of CASA of the frames of coverages; a value that
+    # was no code is left to change by hand
+    config = dict(
+        datasets=[dict(type='pixel_spectra', spectral=dict(
+            type='AWAV', rest='6658.8 Angstrom', frame='BARYCENT'))],
+        observations=[
+            dict(type='pixel_spectra', spectral=dict(frame='LSRK')),
+            dict(type='visibilities', coverage=dict(frame='BARY')),
+            dict(type='pixel_spectra', spectral=dict(frame='LSR'))])
+    changes = rewritten(config, 28, 29)
+    dataset = config['datasets'][0]
+    cube, visibilities, bad = config['observations']
+    assert list(dataset['spectral']) == ['kind', 'rest', 'frame']
+    assert dataset['spectral']['kind'] == 'air_wavelength'
+    assert dataset['spectral']['frame'] == 'barycentric'
+    assert cube['spectral'] == dict(frame='lsrk')
+    assert visibilities['coverage'] == dict(frame='barycentric')
+    assert bad['spectral'] == dict(frame='LSR')
+    assert [change.message for change in changes[:2]] == [
+        "type: AWAV -> kind: air_wavelength", "BARYCENT -> barycentric"]
+    assert changes[-1].path == ['observations', 2, 'spectral', 'frame']
     assert changes[-1].message.startswith("by hand")

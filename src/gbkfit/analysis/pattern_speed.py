@@ -31,7 +31,8 @@ class PatternSpeed:
         km/s/arcsec); positive for a pattern that turns as a disk whose
         receding side is at the position angle.
     omega_sini_error : float
-        Its error (1 sigma), from the scatter of the slits about the line.
+        Its error (1 sigma), from the scatter of the slits about the
+        line.
     omega, omega_error : float or None
         Omega_p and its error, if the inclination is given.
     intercept : float
@@ -40,8 +41,9 @@ class PatternSpeed:
     offsets : np.ndarray
         The offset of each slit from the major axis.
     x, v : np.ndarray
-        <X> and <V> of each slit: the flux-weighted means of the position
-        along the major axis and of the velocity (less the systemic).
+        <X> and <V> of each slit: the flux-weighted means of the
+        position along the major axis and of the velocity (less the
+        systemic).
     """
     omega_sini: float
     omega_sini_error: float
@@ -73,8 +75,8 @@ def pattern_speed(
     Omega_p makes <V> = Omega_p sin(i) <X>; Omega_p sin(i) is the slope
     of the straight line fitted to the slits (with an intercept, which
     takes errors of the systemic velocity and of the centre). The tracer
-    must obey the continuity equation (e.g. old stars), and the points of
-    the maps be of equal areas (e.g. pixels).
+    must obey the continuity equation (e.g. old stars), and the points
+    of the maps be of equal areas (e.g. pixels).
 
     Parameters
     ----------

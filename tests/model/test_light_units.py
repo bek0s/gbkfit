@@ -47,8 +47,9 @@ def model(
         redshift=None, psf=None, unit=None):
     """
     The model of the spectra of a galaxy of the given components (and
-    redshift, if any), seen in data of the given unit (none: without data)
-    through the PSF, if given, in the given unit without data, if any.
+    redshift, if any), seen in data of the given unit (none: without
+    data) through the PSF, if given, in the given unit without data, if
+    any.
     """
     cube = dict(
         size=SIZE[:2], step=STEP[:2], rval=(0, 0), spectral=SpectralAxis(
@@ -72,7 +73,9 @@ def model(
 
 
 def per_kelvin(vsys):
-    """Return Jy/beam per K at the frequency of HI at a systemic velocity."""
+    """
+    Return Jy/beam per K at the frequency of HI at a systemic velocity.
+    """
     frequency = HI * (1 - vsys / 299792.458)
     return ((1 * u.K).to(u.Jy / u.sr, u.brightness_temperature(frequency))
             * BEAM.area() * u.arcsec ** 2).to_value(u.Jy)
@@ -80,11 +83,12 @@ def per_kelvin(vsys):
 
 def test_one_hi_disk_in_any_unit_of_data(driver):
     # A disk of HI of 1 Msun/pc^2 at its centre, without a unit (in the
-    # unit of the data), and in Msun/pc^2 seen in K and in Jy/beam: N_HI =
-    # 1.823e18 cm^-2 per K km/s of the galaxy, its brightness temperature
-    # dimmed by 1 / (1 + z) = 1 - vsys / c, and each of its km/s spanning
-    # 1 - vsys / c km/s of the radio axis; K to Jy/beam by Rayleigh-Jeans
-    # at the frequency of the line at the systemic velocity, in the beam
+    # unit of the data), and in Msun/pc^2 seen in K and in Jy/beam: N_HI
+    # = 1.823e18 cm^-2 per K km/s of the galaxy, its brightness
+    # temperature dimmed by 1 / (1 + z) = 1 - vsys / c, and each of its
+    # km/s spanning 1 - vsys / c km/s of the radio axis; K to Jy/beam by
+    # Rayleigh-Jeans at the frequency of the line at the systemic
+    # velocity, in the beam
     plain = model(driver, disk(), 'K')
     kelvin = model(driver, disk('Msun/pc2'), 'K')
     jansky = model(driver, disk('Msun/pc2'), 'Jy/beam')
@@ -139,9 +143,9 @@ def test_the_units_of_model_and_data_must_go_together(
 
 def test_a_line_without_a_name_has_no_unit_with_a_redshift(driver):
     # Its unit needs the frequency at which the galaxy emits it; with a
-    # redshift, the rest of the axis may be that of the line as emitted or
-    # as observed (its dimming then off by 1 + z or more), which named
-    # lines do not leave open
+    # redshift, the rest of the axis may be that of the line as emitted
+    # or as observed (its dimming then off by 1 + z or more), which
+    # named lines do not leave open
     unnamed = {
         key: value for key, value in disk('K km/s').items()
         if key != 'lines'}
@@ -176,8 +180,8 @@ def test_a_continuum_with_a_unit_needs_the_redshift_where_seen(driver):
 
 
 def test_a_model_without_data_is_in_its_unit(driver):
-    # Jy/beam of the beam of its PSF, as data of that unit and beam; with
-    # data, theirs (the data win)
+    # Jy/beam of the beam of its PSF, as data of that unit and beam;
+    # with data, theirs (the data win)
     components = [disk('K km/s')]
     psf = PSFGauss.from_beam(BEAM.bmaj, BEAM.bmin, BEAM.bpa)
     in_data = model(driver, components, 'Jy/beam', psf=psf)

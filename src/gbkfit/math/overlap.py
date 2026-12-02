@@ -25,12 +25,12 @@ def polygon_area(vertices: np.ndarray) -> float:
 def polygon_pixel_overlaps(
         vertices: np.ndarray, i: np.ndarray, j: np.ndarray) -> np.ndarray:
     """
-    The areas of the overlaps of a simple polygon (vertices of shape
-    (n, 2), in either order; it can be concave) with the pixels (i, j)
+    The areas of the overlaps of a simple polygon (vertices of shape (n,
+    2), in either order; it can be concave) with the pixels (i, j)
     (integer arrays of one shape). The area of a polygon in a pixel is
-    that below and to the left of the pixel's top right corner, less those
-    below and to the left of its top left and bottom right corners, plus
-    that below and to the left of its bottom left corner.
+    that below and to the left of the pixel's top right corner, less
+    those below and to the left of its top left and bottom right
+    corners, plus that below and to the left of its bottom left corner.
     """
     vertices = np.asarray(vertices, float)
     i = np.asarray(i, float)
@@ -50,9 +50,9 @@ def _polygon_area_below_left(
     (arrays of one shape). Along a vertical line, the length of the
     polygon below y is the sum, over the edges the line crosses, of
     min(edge height, y), with the sign of the edge's direction (Green's
-    theorem: the area of a counterclockwise polygon is minus the integral
-    of y dx along its edges). So the area is minus the sum over the edges
-    of the integral of min(edge height, y) dx, up to x.
+    theorem: the area of a counterclockwise polygon is minus the
+    integral of y dx along its edges). So the area is minus the sum over
+    the edges of the integral of min(edge height, y) dx, up to x.
     """
     x1, y1 = vertices.T
     x2, y2 = np.roll(vertices, -1, axis=0).T
@@ -89,17 +89,18 @@ def ellipse_pixel_overlaps(
         i: np.ndarray, j: np.ndarray) -> np.ndarray:
     """
     The areas of the overlaps of the ellipse of the points p with
-    |matrix @ p + offset| <= 1 (matrix of shape (2, 2), not singular) with
-    the pixels (i, j) (integer arrays of one shape). The map takes the
-    ellipse to the unit disk and each pixel to a parallelogram; the area
-    of the disk inside a parallelogram, a sum over its edges, is divided
-    by the area of the parallelogram (|det matrix|).
+    |matrix @ p + offset| <= 1 (matrix of shape (2, 2), not singular)
+    with the pixels (i, j) (integer arrays of one shape). The map takes
+    the ellipse to the unit disk and each pixel to a parallelogram; the
+    area of the disk inside a parallelogram, a sum over its edges, is
+    divided by the area of the parallelogram (|det matrix|).
     """
     matrix = np.asarray(matrix, float)
     offset = np.asarray(offset, float)
     i = np.asarray(i, float)[..., None]
     j = np.asarray(j, float)[..., None]
-    # The corners of each pixel, counterclockwise, then in disk coordinates
+    # The corners of each pixel, counterclockwise, then in disk
+    # coordinates
     corners_x = i + np.array([-0.5, 0.5, 0.5, -0.5])
     corners_y = j + np.array([-0.5, -0.5, 0.5, 0.5])
     corners = np.stack([corners_x, corners_y], axis=-1)
@@ -113,10 +114,10 @@ def ellipse_pixel_overlaps(
 def _unit_disk_triangle_area(p: np.ndarray, q: np.ndarray) -> np.ndarray:
     """
     The signed area of the part of the unit disk inside the triangle of
-    the origin and the points p and q (arrays of shape (..., 2)), positive
-    if the triangle goes counterclockwise. The segment from p to q is
-    split where it crosses the circle: its pieces inside the disk add
-    triangles with the origin, and those outside add sectors.
+    the origin and the points p and q (arrays of shape (..., 2)),
+    positive if the triangle goes counterclockwise. The segment from p
+    to q is split where it crosses the circle: its pieces inside the
+    disk add triangles with the origin, and those outside add sectors.
     """
     d = q - p
     qa = np.sum(d * d, axis=-1)

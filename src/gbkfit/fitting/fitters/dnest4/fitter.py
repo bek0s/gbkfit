@@ -51,17 +51,17 @@ class FitterDNest4(Fitter):
     table (e.g. a blob of amplitude 0).
 
     Only the rows of a table that share all their settings are
-    interchangeable, and only they can be dropped: a row with settings of
-    its own (see ParamSpace.own_settings: e.g. 'rpt2_r[0]') is always
-    used, and so are the rows whose empty columns are not free (e.g.
-    blobs of a fixed amplitude), and all those of a table of a parameter
-    with a mode.
+    interchangeable, and only they can be dropped: a row with settings
+    of its own (see ParamSpace.own_settings: e.g. 'rpt2_r[0]') is always
+    used, and so are the rows whose empty columns are not free
+    (e.g. blobs of a fixed amplitude), and all those of a table of a
+    parameter with a mode.
 
     The free elements take a prior (or min and max for a uniform prior;
-    see FitParamPrior). DNest4 evaluates one point at a time, and saves a
-    particle every save_interval steps. It gives the posterior (the saved
-    particles, weighted, with NaN in the rows a particle does not use),
-    the posterior of the number of rows of each table (diagnostics
+    see FitParamPrior). DNest4 evaluates one point at a time, and saves
+    a particle every save_interval steps. It gives the posterior (the
+    saved particles, weighted, with NaN in the rows a particle does not
+    use), the posterior of the number of rows of each table (diagnostics
     'rows': the probability of each number of rows used, from none to
     all), and the evidence (without priors on several parameters; with
     them, it is not given). Its best solution is the point with the
@@ -115,11 +115,15 @@ class FitterDNest4(Fitter):
         'nested', ('posterior', 'evidence'), batches=False)
 
     config_titles = dict(
-        particles='Particles', new_level_interval='Points per new level',
+        particles='Particles',
+        new_level_interval='Points per new level',
         save_interval='Steps between saves',
-        thread_steps='Steps between updates', max_levels='Levels',
-        backtracking='Backtracking', beta='Evenness of the levels',
-        max_saves='Saves to end at', min_rows='Fewest rows of tables',
+        thread_steps='Steps between updates',
+        max_levels='Levels',
+        backtracking='Backtracking',
+        beta='Evenness of the levels',
+        max_saves='Saves to end at',
+        min_rows='Fewest rows of tables',
         verbose='Print the progress')
 
     @staticmethod
@@ -258,9 +262,9 @@ class FitterDNest4(Fitter):
 class _Progress:
     """
     The progress of a run of DNest4, from its files, at most every
-    _PROGRESS_INTERVAL seconds: its saves, as how far the problem is (see
-    FitProblem.set_done), and printed in full if verbose (see
-    FitterDNest4).
+    _PROGRESS_INTERVAL seconds: its saves, as how far the problem is
+    (see FitProblem.set_done), and printed in full if verbose
+    (see FitterDNest4).
     """
 
     def __init__(
@@ -337,8 +341,8 @@ def _samples(
     """
     Return the free values of the saved particles (one per row, those of
     an unused row of a table in the rows a particle does not use, as its
-    likelihood was evaluated), which free elements each does not use, and
-    the number of rows of each table each uses (particles, tables).
+    likelihood was evaluated), which free elements each does not use,
+    and the number of rows of each table each uses (particles, tables).
     """
     coordinates, counts = _coordinates(layout, output.samples)
     samples = problem.prior_transform(coordinates)

@@ -26,8 +26,8 @@ class StructureFunction:
     separation : np.ndarray
         The mean separation (pixels) of the pairs of each bin.
     value : np.ndarray
-        S2 of each bin: the mean of (v(x) - v(x + l))^2 of its pairs (NaN
-        without any).
+        S2 of each bin: the mean of (v(x) - v(x + l))^2 of its pairs
+        (NaN without any).
     pairs : np.ndarray
         The number of the pairs of each bin (each pair counted once).
     """
@@ -45,16 +45,16 @@ def structure_function(
     <(v(x) - v(x + l))^2> over all the pairs of its pixels with values
     whose separation |l| (pixels) falls in each bin: 2 sigma^2 at every
     separation for white noise of sigma, rising with the separation for
-    correlated values. Exact, by correlations through FFTs: of the mask m,
-    of m v and of m v^2.
+    correlated values. Exact, by correlations through FFTs: of the mask
+    m, of m v and of m v^2.
 
     Parameters
     ----------
     values : ArrayLike
         The map (ny, nx; NaN where it has no value).
     edges : ArrayLike, optional
-        The edges of the bins of the separations (pixels): by default, one
-        pixel wide, about each whole separation from 1.
+        The edges of the bins of the separations (pixels): by default,
+        one pixel wide, about each whole separation from 1.
 
     Returns
     -------

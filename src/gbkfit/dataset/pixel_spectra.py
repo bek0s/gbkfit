@@ -12,9 +12,9 @@ from gbkfit.grid import Rota, Rpix, Rval, SpectralAxis, Step
 from gbkfit.instrument import LSF, PSF
 from gbkfit.io import ErrorKind, MaskKind
 from . import _grids, _outliers
-from .base import DatasetGrid, NoiseCorrelation, cleaned
+from .base import DatasetGrid, cleaned
 from .deferred import Deferred
-from .data import Data, DataFiles, Error
+from .data import Data, DataFiles, Error, NoiseCorrelation
 
 
 __all__ = [
@@ -26,16 +26,16 @@ class DatasetPixelSpectra(DatasetGrid):
     """
     Spectra on a grid of pixels: a spectral cube.
 
-    Its configuration has the options of from_files: the files of its one
-    data item (data, mask, error) and its world coordinates.
+    Its configuration has the options of from_files: the files of its
+    one data item (data, mask, error) and its world coordinates.
 
     Parameters
     ----------
     spectra : Data
         The cube, of shape (nz, ny, nx): x, y and the spectral axis.
     step, rpix, rval : float or Sequence of float, optional
-        The world coordinates of the axes on the sky (x and y; see
-        Coords); their defaults are those of make_grid.
+        The world coordinates of the axes on the sky (x and y;
+        see Coords); their defaults are those of make_grid.
     rota : float, optional
         The rotation of the grid on the sky (see Coords).
     spectral : SpectralAxis, optional
@@ -85,36 +85,37 @@ class DatasetPixelSpectra(DatasetGrid):
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid',
             footprint: DataFile | None = None
-    ) -> 'DatasetPixelSpectra':
+    ) -> DatasetPixelSpectra:
         """
-        Read the dataset from FITS files, with the world coordinates of the
-        file of its values unless given.
+        Read the dataset from FITS files, with the world coordinates of
+        the file of its values unless given.
 
         Parameters
         ----------
         data : str or tuple
-            The file of the values: a filename, or a filename and the HDU.
+            The file of the values: a filename, or a filename and the
+            HDU.
         mask : str or tuple, optional
             The file of the mask.
         error : str or tuple or float, optional
             The file of the errors, or one error for all the values.
         unit : str, optional
-            The unit of the values; by default, that of the header (see
-            Data.from_files).
+            The unit of the values; by default, that of the header
+            (see Data.from_files).
         beam : Mapping, optional
-            The options of their beam (see Beam); by default, that of the
-            header.
+            The options of their beam (see Beam); by default, that of
+            the header.
         step, rpix, rval : float or Sequence of float, optional
-            The world coordinates of the axes on the sky (see
-            Coords); by default, those of the header. Either rpix
-            or rval can be given, and the other comes from the header (see
-            coords_from_header).
+            The world coordinates of the axes on the sky (see Coords);
+            by default, those of the header. Either rpix or rval can be
+            given, and the other comes from the header
+            (see coords_from_header).
         rota : float, optional
             The rotation of the grid on the sky; by default, that of the
             header.
         spectral : SpectralAxis, optional
-            The world coordinates of the spectral axis, the convention of
-            its velocities, its rest and its medium, given instead of
+            The world coordinates of the spectral axis, the convention
+            of its velocities, its rest and its medium, given instead of
             those of the header (as those of the axes on the sky; the
             medium of the header, see coords_from_header); not its size,
             which the data give.
@@ -127,18 +128,18 @@ class DatasetPixelSpectra(DatasetGrid):
             (see screen_outliers), which are masked.
         mask_whole_spectra : bool, optional
             Whether every spectrum with a masked value is masked whole,
-            but for the channels masked in every spectrum (see
-            mask_whole_spectra), after the outliers.
+            but for the channels masked in every spectrum
+            (see mask_whole_spectra), after the outliers.
         error_kind : str, optional
             What the file of the errors holds: 'sigma' (standard
-            deviations), 'variance' or 'inverse_variance' (see
-            read_arrays).
+            deviations), 'variance' or 'inverse_variance'
+            (see read_arrays).
         mask_kind : str, optional
             What the file of the mask marks with values other than 0:
             'valid' (by default) or 'invalid' values (see read_arrays).
         footprint : str or tuple, optional
-            The file of where the instrument looked (see DatasetGrid): of
-            the shape of the cube, or of its sky.
+            The file of where the instrument looked (see DatasetGrid):
+            of the shape of the cube, or of its sky.
 
         Returns
         -------
@@ -152,7 +153,7 @@ class DatasetPixelSpectra(DatasetGrid):
             references['rest'], cls.spectral_axis, references['medium'],
             unit, beam, spatial_correlation, spectral_correlation,
             references['velocity'], error_kind,
-            spectral_type=references['spectral_type'],
+            spectral_kind=references['spectral_kind'],
             spectral_unit=references['spectral_unit'], mask_kind=mask_kind,
             stated=_grids.stated_options(step, rpix, rval, spectral))
         _grids.check_axes(item.shape(), cls.ndim)
@@ -172,7 +173,7 @@ class DatasetPixelSpectra(DatasetGrid):
             options.get('spectral'))
         read = dict(
             rest=references['rest'], velocity=references['velocity'],
-            spectral_type=references['spectral_type'],
+            spectral_kind=references['spectral_kind'],
             spectral_unit=references['spectral_unit'],
             medium=references['medium'], spectral_axis=cls.spectral_axis)
         files = DataFiles(
@@ -204,11 +205,11 @@ class DatasetPixelSpectra(DatasetGrid):
             dict(spectra=spectra), step, rpix, rval, rota, spectral,
             footprint)
 
-    def mask_whole_spectra(self) -> 'DatasetPixelSpectra':
+    def mask_whole_spectra(self) -> DatasetPixelSpectra:
         """
         Return a copy of it with each spectrum of its cube masked whole
-        where it masks any of its channels, but for the channels it masks
-        in every spectrum (see Dataset.mask_whole_spectra).
+        where it masks any of its channels, but for the channels it
+        masks in every spectrum (see Dataset.mask_whole_spectra).
         """
         return self.with_values(
             lambda key, item: _grids.whole_spectra(item),
@@ -217,7 +218,7 @@ class DatasetPixelSpectra(DatasetGrid):
     def noise_correlation(self, key: str) -> NoiseCorrelation | None:
         """
         Return the correlation of the noise of a data item on the
-        separations of its pixels and channels (see
-        Dataset.noise_correlation).
+        separations of its pixels and channels
+        (see Dataset.noise_correlation).
         """
         return _grids.grid_noise_correlation(self, key)

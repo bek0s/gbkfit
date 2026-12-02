@@ -13,10 +13,10 @@ from gbkfit.model import galaxy_parser
 UNIFORM = dict(type='uniform')
 
 # A hollow cone of a continuum (of lines, of the type line_cone): its
-# walls (smooth, within 1.5 arcsec of their mid-surface at 30 degrees from
-# the axis) touch neither its axis nor the plane of its apex. Its density
-# is 1 between the shells 4 and 10, linear to 0 at 3.5 and 10.5, and 0
-# within 3.5 and beyond 10.5 (its tail is that of 0).
+# walls (smooth, within 1.5 arcsec of their mid-surface at 30 degrees
+# from the axis) touch neither its axis nor the plane of its apex. Its
+# density is 1 between the shells 4 and 10, linear to 0 at 3.5 and 10.5,
+# and 0 within 3.5 and beyond 10.5 (its tail is that of 0).
 HOLLOW_RNODES = [0, 3.5, 4, 10, 10.5]
 HOLLOW_A = [0, 0, 1, 1, 0]
 HOLLOW = dict(
@@ -30,8 +30,8 @@ GEOMETRY = dict(xpos=1.5, ypos=-1, posa=30, incl=60)
 
 def case(driver, cone, observable, components=()):
     """
-    A galaxy of a cone and other components, seen as the observable, with
-    a depth axis of voxels of 0.25 arcsec.
+    A galaxy of a cone and other components, seen as the observable,
+    with a depth axis of voxels of 0.25 arcsec.
     """
     return dict(
         driver=dict(type=driver.type()),
@@ -49,10 +49,11 @@ def image(driver, cone, **options):
 def cone_frame(grid_data, xpos, ypos, posa, incl):
     """
     The position of each voxel of an extra output on a 3d grid in the
-    frame of a cone of the given apex (xpos, ypos) and axis (see traits):
-    x along the major axis of the disk of the axis, on the side of posa
-    (from north, +y, towards -x), y towards the far side, and z along the
-    axis, away from the viewer for inclinations below 90 degrees.
+    frame of a cone of the given apex (xpos, ypos) and axis
+    (see traits): x along the major axis of the disk of the axis, on the
+    side of posa (from north, +y, towards -x), y towards the far side,
+    and z along the axis, away from the viewer for inclinations below 90
+    degrees.
     """
     coords = grid_data.coords
     depth, y, x = np.meshgrid(*(
@@ -79,8 +80,8 @@ def test_a_cone_has_the_light_of_its_walls_on_its_sides(
     # pi sin(wall) times the integral of r a(r) (a its density at the
     # shell r) of the area of its mid-surface, exactly for walls that
     # touch neither the axis nor the plane of the apex (up to the
-    # sampling of the voxels). The positive side is along +z of the frame
-    # of the cone.
+    # sampling of the voxels). The positive side is along +z of the
+    # frame of the cone.
     cone = HOLLOW | dict(sides=sides)
     data, extra = evaluate_cases(
         [image(driver, cone)], GEOMETRY | HOLLOW_PROPERTIES)
@@ -100,11 +101,11 @@ def test_a_cone_has_the_light_of_its_walls_on_its_sides(
 @pytest.mark.parametrize('direction, speed', [('tan', 'vt'), ('out', 'vo')])
 def test_the_velocity_of_each_voxel(
         driver, evaluate_cases, direction, speed):
-    # vsys plus the speed of 100 km/s around the axis (tan) or out of the
-    # apex (out), projected on the line of sight: in the frame of the
-    # cone, whose line of sight is (0, sin(incl), cos(incl)), 100 x
-    # sin(incl) / R (R the distance from the axis) or 100 (y sin(incl) + z
-    # cos(incl)) / r (r the distance from the apex)
+    # vsys plus the speed of 100 km/s around the axis (tan) or out of
+    # the apex (out), projected on the line of sight: in the frame of
+    # the cone, whose line of sight is (0, sin(incl), cos(incl)), 100 x
+    # sin(incl) / R (R the distance from the axis) or 100 (y sin(incl) +
+    # z cos(incl)) / r (r the distance from the apex)
     cone = HOLLOW | dict(
         type='line_cone',
         vptraits=dict(type='uniform', direction=direction),
@@ -131,13 +132,14 @@ def test_the_velocity_of_each_voxel(
 
 
 def test_a_uniform_wall_is_a_hard_cone(driver, evaluate_cases):
-    # The hard walls of Barolo and DysmalPy: the angles theta from the axis
-    # between theta_in = 20 and theta_out = 40 degrees. The distance of a
-    # point from the mid-surface at wall = 30 degrees is r sin(theta -
-    # wall), so the walls are within r sin(10 degrees) of it: a uniform
-    # height trait of that half-width at each node, which is linear in r
-    # between them as the cone interpolates it (of the hollow cone, whose
-    # density is 0 within 3.5: the half-width there is that at 3.5).
+    # The hard walls of Barolo and DysmalPy: the angles theta from the
+    # axis between theta_in = 20 and theta_out = 40 degrees. The
+    # distance of a point from the mid-surface at wall = 30 degrees is r
+    # sin(theta - wall), so the walls are within r sin(10 degrees) of
+    # it: a uniform height trait of that half-width at each node, which
+    # is linear in r between them as the cone interpolates it (of the
+    # hollow cone, whose density is 0 within 3.5: the half-width there
+    # is that at 3.5).
     cone = HOLLOW | dict(
         rhtraits=dict(type='uniform', zmax=2, nodewise=True))
     _, extra = evaluate_cases([image(driver, cone)], GEOMETRY | dict(
@@ -149,8 +151,8 @@ def test_a_uniform_wall_is_a_hard_cone(driver, evaluate_cases):
     theta = np.degrees(np.arctan2(np.hypot(x, y), np.abs(z)))
     inside = (r > 3.5) & (r < 10.5) & (theta > 20) & (theta < 40)
     # (but where the voxels are on the edges, to rounding, and within a
-    # subring, 0.25 arcsec, of the shells 3.5 and 10.5, where the density,
-    # linear between the subnodes, is not quite 0)
+    # subring, 0.25 arcsec, of the shells 3.5 and 10.5, where the
+    # density, linear between the subnodes, is not quite 0)
     clear = (np.abs(theta - 20) > 0.1) & (np.abs(theta - 40) > 0.1) \
         & (np.abs(r - 3.5) > 0.25) & (np.abs(r - 10.5) > 0.25)
     assert inside.sum() > 1000
@@ -160,9 +162,9 @@ def test_a_uniform_wall_is_a_hard_cone(driver, evaluate_cases):
 @pytest.mark.parametrize('evaluation', ['depth', 'transfer'])
 def test_the_dust_of_the_disk_dims_the_far_cone(
         driver, evaluate_cases, force_evaluation, evaluation):
-    # A face-on cone out of the plane of a thin layer of dust (that of the
-    # disk the cone flows out of): its far side (positive) is behind all
-    # the dust of each line of sight, its near side in front of it
+    # A face-on cone out of the plane of a thin layer of dust (that of
+    # the disk the cone flows out of): its far side (positive) is behind
+    # all the dust of each line of sight, its near side in front of it
     dust = dict(
         type='dust_thick_disk', name='dust', loose=False, tilted=False,
         rnodes=list(range(0, 13)),

@@ -98,13 +98,13 @@ class PieceLink(BaseModel):
 class ProjectInfo(BaseModel):
     """
     A project: its path, the names of its pieces and setups by folder
-    (e.g. 'galaxies'), the paths of its runs, and its links: each piece or
-    setup that names a piece, with the piece it names (see PieceLink).
-    Also whether it has notes (its README.md), the type of each piece that
-    has one (its option 'type'), by folder and name, when the file of each
-    piece last changed (ISO 8601, UTC), by folder and name, and the status
-    of the latest run of each setup that has run ('running', 'complete' or
-    'failed'), by name.
+    (e.g. 'galaxies'), the paths of its runs, and its links: each piece
+    or setup that names a piece, with the piece it names
+    (see PieceLink). Also whether it has notes (its README.md), the type
+    of each piece that has one (its option 'type'), by folder and name,
+    when the file of each piece last changed (ISO 8601, UTC), by folder
+    and name, and the status of the latest run of each setup that has
+    run ('running', 'complete' or 'failed'), by name.
     """
     path: str
     pieces: dict[str, list[str]]
@@ -137,8 +137,9 @@ class GalaxyRequest(BaseModel):
 
 class ComponentPartInfo(BaseModel):
     """
-    A part of a type of component (see gbkfit's ComponentPart): its option,
-    and the option of the height traits paired with its traits, if any.
+    A part of a type of component (see gbkfit's ComponentPart): its
+    option, and the option of the height traits paired with its traits,
+    if any.
     """
     option: str
     heights: str | None
@@ -147,13 +148,13 @@ class ComponentPartInfo(BaseModel):
 class ComponentType(BaseModel):
     """
     A type of component: its role and its shape, the two halves of its
-    type, with their titles (e.g. 'line', 'Lines'; 'thick_disk', 'Thick
-    disk'; see gbkfit's Component.role_name), its parts, in the order
-    people read them (see Component.parts; its other options are its
-    settings), and the traits it takes (see TraitTable), if it takes
-    traits: the types of its traits of each kind (e.g. 'vpt': ['uniform',
-    'arctan', ...]), and the directions of its velocity and dispersion
-    traits.
+    type, with their titles (e.g. 'line', 'Lines'; 'thick_disk',
+    'Thick disk'; see gbkfit's Component.role_name), its parts, in the
+    order people read them (see Component.parts; its other options are
+    its settings), and the traits it takes (see TraitTable), if it takes
+    traits: the types of its traits of each kind
+    (e.g. 'vpt': ['uniform', 'arctan', ...]), and the directions of its
+    velocity and dispersion traits.
     """
     role: str
     role_title: str
@@ -170,8 +171,8 @@ class CatalogueLine(BaseModel):
     An emission line of the catalogue of GBKFIT (see its LineCatalogue):
     its name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and
     as a number: its rest wavelength in vacuum (m) and in air (m; above
-    2000 Angstrom, where air wavelengths are used), or its rest frequency
-    (Hz), as the catalogue gives it.
+    2000 Angstrom, where air wavelengths are used), or its rest
+    frequency (Hz), as the catalogue gives it.
     """
     name: str
     rest: str
@@ -215,8 +216,8 @@ class LensInfo(BaseModel):
 class ObservationRequest(BaseModel):
     """
     An observation to describe, alone (without data): the project of its
-    piece, and its options (the pieces it names, of the project; its files
-    relative to it).
+    piece, and its options (the pieces it names, of the project; its
+    files relative to it).
     """
     project: str
     observation: dict[str, Any]
@@ -224,9 +225,10 @@ class ObservationRequest(BaseModel):
 
 class DatasetGivesRequest(BaseModel):
     """
-    A dataset to copy into an observation of a type (see
-    Observations.of_dataset): the project, the type of the observation,
-    and the dataset (a piece of the project by name, or its options).
+    A dataset to copy into an observation of a type
+    (see Observations.of_dataset): the project, the type of the
+    observation, and the dataset (a piece of the project by name, or its
+    options).
     """
     project: str
     type: str
@@ -235,9 +237,9 @@ class DatasetGivesRequest(BaseModel):
 
 class PartRequest(BaseModel):
     """
-    A part that observations share to describe: the project of its piece,
-    its family (a PSF, an LSF or a noise) and its options (its files
-    relative to the project).
+    A part that observations share to describe: the project of its
+    piece, its family (a PSF, an LSF or a noise) and its options (its
+    files relative to the project).
     """
     project: str
     family: Literal['psf', 'lsf', 'noise']
@@ -256,11 +258,11 @@ class FitterRequest(BaseModel):
 class FitterKindInfo(BaseModel):
     """
     A kind of fitter of the library (see the service's FitterKind): its
-    type, what it is (its family, and its title), what it gives besides its solutions
-    and their uncertainty, what it needs of the objective, whether it
-    evaluates points in batches, the fewest free elements it fits, and
-    the properties of the free elements it reads (null: those of the
-    fitter it runs).
+    type, what it is (its family, and its title), what it gives besides
+    its solutions and their uncertainty, what it needs of the objective,
+    whether it evaluates points in batches, the fewest free elements it
+    fits, and the properties of the free elements it reads (null: those
+    of the fitter it runs).
     """
     type: str
     family: Literal[
@@ -285,11 +287,11 @@ class SetupRequest(BaseModel):
 
 class FieldInfo(BaseModel):
     """
-    The field of an observation on the sky (see Field): its centre (x, y;
-    arcsec, as the model measures positions, from its reference pixel,
-    which can be off the image), its width and height (arcsec), the
-    rotation of its pixels (degrees), and its pixels: how many across and
-    up, and their size (arcsec).
+    The field of an observation on the sky (see Field): its centre (x,
+    y; arcsec, as the model measures positions, from its reference
+    pixel, which can be off the image), its width and height (arcsec),
+    the rotation of its pixels (degrees), and its pixels: how many
+    across and up, and their size (arcsec).
     """
     centre: tuple[float, float]
     size: tuple[float, float]
@@ -326,9 +328,9 @@ class SetupInfo(BaseModel):
     item, owner, properties, source}, in the order of the library; item
     the name of the item they are of, '' for one galaxy without a name;
     owner the option of the setup that makes them, as a path; properties
-    those its layers give them, by key; source the file of the layer that
-    gives them, relative to the project), its problems ({severity, path,
-    message}; paths in the setup), and the sampling of each of its
+    those its layers give them, by key; source the file of the layer
+    that gives them, relative to the project), its problems ({severity,
+    path, message}; paths in the setup), and the sampling of each of its
     observations as a fit makes it (the data win), in their order.
     """
     parameters: list[dict[str, Any]]
@@ -348,18 +350,18 @@ class SetupChangeRequest(BaseModel):
 
 class SetupChange(BaseModel):
     """
-    Whether the recipe of a setup changed since a run of it (see
-    Setups.changed): None if either cannot be read.
+    Whether the recipe of a setup changed since a run of it
+    (see Setups.changed): None if either cannot be read.
     """
     changed: bool | None
 
 
 class SetupObservedRequest(BaseModel):
     """
-    A setup to observe at the starts of its parameters (see
-    Renders.setup_observed): as SetupRequest (without its options, as its
-    file has it: e.g. the best fit of a run, its fit/best.yaml), with the
-    index of its observation that sees it.
+    A setup to observe at the starts of its parameters
+    (see Renders.setup_observed): as SetupRequest (without its options,
+    as its file has it: e.g. the best fit of a run, its fit/best.yaml),
+    with the index of its observation that sees it.
     """
     path: str
     setup: dict[str, Any] | None = None
@@ -368,10 +370,11 @@ class SetupObservedRequest(BaseModel):
 
 class LensViewRequest(BaseModel):
     """
-    A lens to view (see Lenses.view): as LensRequest, with the properties
-    of its parameters (by the names of the lens), the number of points
-    across the field, its half-width and its centre (x and y; arcsec; by
-    default, fitted to the lens), and the pieces hidden in it (by index).
+    A lens to view (see Lenses.view): as LensRequest, with the
+    properties of its parameters (by the names of the lens), the number
+    of points across the field, its half-width and its centre (x and y;
+    arcsec; by default, fitted to the lens), and the pieces hidden in it
+    (by index).
     """
     project: str
     lens: dict[str, Any]
@@ -384,11 +387,12 @@ class LensViewRequest(BaseModel):
 
 class LensViewInfo(BaseModel):
     """
-    What a lens makes of a source behind it (see Lenses.view and LensView):
-    the half-width and the centre of the field (arcsec), the redshift of
-    the source it is of (None: at D_ls / D_s = 1), the points across it,
-    the deflection at each (arcsec, row-major, y up), the critical curves
-    and the caustics (lists of [x, y]), and the pieces left out of it.
+    What a lens makes of a source behind it (see Lenses.view and
+    LensView): the half-width and the centre of the field (arcsec), the
+    redshift of the source it is of (None: at D_ls / D_s = 1), the
+    points across it, the deflection at each (arcsec, row-major, y up),
+    the critical curves and the caustics (lists of [x, y]), and the
+    pieces left out of it.
     """
     half: float
     centre: tuple[float, float]
@@ -403,8 +407,8 @@ class LensViewInfo(BaseModel):
 
 class GalaxyVolumeRequest(BaseModel):
     """
-    A galaxy to render in 3d (see Renders.volume): as GalaxyRenderRequest,
-    but always face-on.
+    A galaxy to render in 3d (see Renders.volume): as
+    GalaxyRenderRequest, but always face-on.
     """
     project: str
     galaxy: dict[str, Any]
@@ -416,8 +420,8 @@ class GalaxyVolumeRequest(BaseModel):
 class GalaxyExtraRequest(BaseModel):
     """
     An extra output of a galaxy to render (see Renders.extra): as
-    GalaxyRenderRequest, with the name and the ids of the output (see the
-    list of a render of the galaxy).
+    GalaxyRenderRequest, with the name and the ids of the output
+    (see the list of a render of the galaxy).
     """
     project: str
     galaxy: dict[str, Any]
@@ -431,14 +435,15 @@ class GalaxyExtraRequest(BaseModel):
 
 class GalaxyRenderRequest(BaseModel):
     """
-    A galaxy to render (see Renders.galaxy): the project of its piece, its
-    options (its files relative to the project), the values of its
+    A galaxy to render (see Renders.galaxy): the project of its piece,
+    its options (its files relative to the project), the values of its
     parameters (numbers, or lists of them for vectors; the defaults for
-    those not given), how it is seen ('sky', 'face-on' or 'edge-on'), the
-    pixels across, and the width and the centre of its field (arcsec; x
-    and y as the model measures them), if given (by default, about the
-    origin, as wide as the galaxy); and what it is, for the pages that
-    show the renders that run long (e.g. the name of its piece).
+    those not given), how it is seen ('sky', 'face-on' or 'edge-on'),
+    the pixels across, and the width and the centre of its field
+    (arcsec; x and y as the model measures them), if given (by default,
+    about the origin, as wide as the galaxy); and what it is, for the
+    pages that show the renders that run long (e.g. the name of its
+    piece).
     """
     project: str
     galaxy: dict[str, Any]
@@ -452,15 +457,15 @@ class GalaxyRenderRequest(BaseModel):
 
 class ObservedRequest(BaseModel):
     """
-    A galaxy to observe (see Renders.observed): the project of its piece,
-    its options and the values of its parameters (as a galaxy to render;
-    the defaults for those not given, also of the observation), the
-    observation of the project that sees it, by name, or its options
+    A galaxy to observe (see Renders.observed): the project of its
+    piece, its options and the values of its parameters (as a galaxy to
+    render; the defaults for those not given, also of the observation),
+    the observation of the project that sees it, by name, or its options
     (e.g. as it is edited), and the dataset it is paired with, if any (a
     piece of the project by name, or its options); a shift of the galaxy
-    on the sky, if any (x, y; arcsec: e.g. as it is dragged in a picture;
-    see Renders.observed); and what the galaxy is, for the pages that
-    show the renders that run long.
+    on the sky, if any (x, y; arcsec: e.g. as it is dragged in a
+    picture; see Renders.observed); and what the galaxy is, for the
+    pages that show the renders that run long.
     """
     project: str
     galaxy: dict[str, Any]
@@ -475,8 +480,8 @@ class RenderInfo(BaseModel):
     """
     A render that runs long (see RenderPool): its id, what it renders
     (e.g. "galaxy ngc2403"), its kind ('galaxy', 'cube' or 'observed'),
-    the stage it has reached (e.g. 'evaluating') and the seconds since it
-    started.
+    the stage it has reached (e.g. 'evaluating') and the seconds since
+    it started.
     """
     id: str
     what: str
@@ -490,12 +495,13 @@ class ObservedArrayInfo(BaseModel):
     An array of a galaxy observed: its kind ('model', 'data' or 'error',
     and of a setup 'residual' and 'wresidual': the data minus the model,
     and over the noise the fit counts), its item (e.g. 'spectra',
-    'brightness', 'moment1'), the path the views of cubes take it at (its
-    array 0; a map, a cube of one channel; kept for a while, see
-    Views.put; of a model, see /views/fits), its shape in the order of the
-    model (nx, ny, nchannels: 1 for a map), the unit of its values
-    ('' if unknown), and its pixels on the sky: their size (x, y; arcsec)
-    and the pixel (x, y; 0-based) that the model measures positions from.
+    'brightness', 'moment1'), the path the views of cubes take it at
+    (its array 0; a map, a cube of one channel; kept for a while,
+    see Views.put; of a model, see /views/fits), its shape in the order
+    of the model (nx, ny, nchannels: 1 for a map), the unit of its
+    values ('' if unknown), and its pixels on the sky: their size (x, y;
+    arcsec) and the pixel (x, y; 0-based) that the model measures
+    positions from.
     """
     kind: str
     item: str
@@ -511,7 +517,8 @@ class PlacementInfo(BaseModel):
     Where a galaxy is for an observation (see Placement): its centre (x,
     y; arcsec), its position angle (degrees), its systemic velocity on
     the channels (km/s), and whether they are in the field and in the
-    channels of the observation (null for what it or the galaxy has not).
+    channels of the observation (null for what it or the galaxy has
+    not).
     """
     centre: tuple[float, float] | None
     posa: float | None
@@ -535,8 +542,8 @@ class RunCurvesInfo(BaseModel):
     The curves of the first galaxy of a run at its best fit, and their
     bands of its posterior (see RunCurves): 'radius' (arcsec) and each
     curve, by name (none where not defined); the 16th and the 84th
-    percentiles of each at its radii, of nsamples samples (none without a
-    posterior); and the problems of the curves that failed.
+    percentiles of each at its radii, of nsamples samples (none without
+    a posterior); and the problems of the curves that failed.
     """
     curves: dict[str, list[float | None]]
     low: dict[str, list[float | None]]
@@ -547,8 +554,8 @@ class RunCurvesInfo(BaseModel):
 
 class RotationInfo(BaseModel):
     """
-    The rotation of a galaxy along its major axis, as an observation sees
-    it (see Rotation): at positions along the axis (arcsec from its
+    The rotation of a galaxy along its major axis, as an observation
+    sees it (see Rotation): at positions along the axis (arcsec from its
     centre, positive towards its position angle), its systemic velocity
     and its rotation on the line of sight, where its lines land on the
     channels (km/s).
@@ -559,8 +566,8 @@ class RotationInfo(BaseModel):
 
 class ObservationMeritsInfo(BaseModel):
     """
-    The merits of an observation of a setup evaluated: its label, and the
-    reduced chi-square of its data (null without data).
+    The merits of an observation of a setup evaluated: its label, and
+    the reduced chi-square of its data (null without data).
     """
     label: str
     reduced_chi2: float | None
@@ -580,13 +587,13 @@ class MeritsInfo(BaseModel):
 class ObservedInfo(BaseModel):
     """
     A galaxy as an observation of its project sees it: the type of the
-    observation (e.g. 'pixel_spectra'), its arrays (the model of each item,
-    and the data and errors of the data, if it has them), the warnings of
-    the library as it set them up, where the galaxy is for it (of a
-    setup, its first galaxy the observation sees; null without one), and
-    of a setup, the rotation of that galaxy along its major axis (null if
-    it has none) and its merits (null without data); and the velocities of
-    its channels (km/s; null without a spectral axis).
+    observation (e.g. 'pixel_spectra'), its arrays (the model of each
+    item, and the data and errors of the data, if it has them), the
+    warnings of the library as it set them up, where the galaxy is for
+    it (of a setup, its first galaxy the observation sees; null without
+    one), and of a setup, the rotation of that galaxy along its major
+    axis (null if it has none) and its merits (null without data); and
+    the velocities of its channels (km/s; null without a spectral axis).
     """
     type: str
     arrays: list[ObservedArrayInfo]
@@ -600,9 +607,9 @@ class ObservedInfo(BaseModel):
 class FittedRunInfo(BaseModel):
     """
     A run of a fit that fitted a dataset (see Comparisons.fitted): its
-    folder (relative to the workspace), its setup and number, the index of
-    its observation paired with the dataset, how many datasets it fitted,
-    its status, and when it was made.
+    folder (relative to the workspace), its setup and number, the index
+    of its observation paired with the dataset, how many datasets it
+    fitted, its status, and when it was made.
     """
     run: str
     setup: str
@@ -616,8 +623,8 @@ class FittedRunInfo(BaseModel):
 class DatasetPictureRequest(BaseModel):
     """
     A dataset of a project to draw small (see Datasets.picture): the
-    project, the dataset (a piece of the project by name, or its options)
-    and the most pixels across.
+    project, the dataset (a piece of the project by name, or its
+    options) and the most pixels across.
     """
     project: str
     dataset: str | dict[str, Any]
@@ -626,10 +633,10 @@ class DatasetPictureRequest(BaseModel):
 
 class DatasetPictureInfo(BaseModel):
     """
-    A dataset drawn small (see DatasetPicture): the name of its map drawn,
-    what it is ('light' or 'velocity', centred on its median), its width
-    and height (pixels), and its values row by row (numpy order; null
-    where it has none).
+    A dataset drawn small (see DatasetPicture): the name of its map
+    drawn, what it is ('light' or 'velocity', centred on its median),
+    its width and height (pixels), and its values row by row (numpy
+    order; null where it has none).
     """
     key: str
     kind: Literal['light', 'velocity']
@@ -641,9 +648,9 @@ class DatasetPictureInfo(BaseModel):
 class DatasetGivesInfo(BaseModel):
     """
     What a dataset gives an observation of a kind, to copy into it: the
-    options of its sampling, and its PSF (the Gaussian of the beam of the
-    data; null if they have none, or one for each channel, with why in
-    psf_note).
+    options of its sampling, and its PSF (the Gaussian of the beam of
+    the data; null if they have none, or one for each channel, with why
+    in psf_note).
     """
     sampling: dict[str, Any]
     psf: dict[str, Any] | None
@@ -653,12 +660,12 @@ class DatasetGivesInfo(BaseModel):
 class CubeRenderInfo(BaseModel):
     """
     The cube of a galaxy rendered (see Renders.cube): the path the views
-    of cubes take it at (its array 0; kept for a while, see Views.put), its
-    shape in the order of the model (nx, ny, nchannels), the unit of the
-    coordinates of its channels (km/s), the size of its pixels (arcsec),
-    and how the velocities of the galaxy land on its channels (see
-    CubeAxis): the convention of their velocities ('optical', 'radio' or
-    'relativistic') and the 1 + z of its lines (shift).
+    of cubes take it at (its array 0; kept for a while, see Views.put),
+    its shape in the order of the model (nx, ny, nchannels), the unit of
+    the coordinates of its channels (km/s), the size of its pixels
+    (arcsec), and how the velocities of the galaxy land on its channels
+    (see CubeAxis): the convention of their velocities ('optical',
+    'radio' or 'relativistic') and the 1 + z of its lines (shift).
     """
     path: str
     shape: list[int]
@@ -682,14 +689,14 @@ class PSFRequest(BaseModel):
 class LSFRequest(BaseModel):
     """
     An LSF to draw: the project of its piece, its options (its files
-    relative to the project), the width of the channels (none: of its own
-    scale), the rest of the line it is drawn at (e.g. '6562.8 Angstrom';
-    widths in a unit of wavelength or frequency need it), the unit of the
-    channels: km/s (velocities) by default, or another, which draws it as
-    its widths give it (e.g. 'Angstrom', or 'pix': channels of the data;
-    without a rest), and the width of the channels of the data, which its
-    widths in pixels and its Hanning smoothing are of (none: those it is
-    drawn on).
+    relative to the project), the width of the channels (none: of its
+    own scale), the rest of the line it is drawn at
+    (e.g. '6562.8 Angstrom'; widths in a unit of wavelength or frequency
+    need it), the unit of the channels: km/s (velocities) by default, or
+    another, which draws it as its widths give it (e.g. 'Angstrom', or
+    'pix': channels of the data; without a rest), and the width of the
+    channels of the data, which its widths in pixels and its Hanning
+    smoothing are of (none: those it is drawn on).
     """
     project: str
     options: dict[str, Any]
@@ -703,10 +710,10 @@ class PSFViewInfo(BaseModel):
     """
     A PSF drawn on pixels (see Responses.psf): its values (rows of y,
     from the bottom; they sum to 1), the size of the pixels (x, y;
-    arcsec), the solid angle of its beam (arcsec^2) and the full width at
-    half maximum of the circular Gaussian of that beam (arcsec; none for
-    a point), and its full widths at half maximum along its major and
-    minor axes (arcsec) and the position angle of its major axis
+    arcsec), the solid angle of its beam (arcsec^2) and the full width
+    at half maximum of the circular Gaussian of that beam (arcsec; none
+    for a point), and its full widths at half maximum along its major
+    and minor axes (arcsec) and the position angle of its major axis
     (degrees; none if round), as measured (none for a point).
     """
     values: list[list[float]]
@@ -719,8 +726,8 @@ class PSFViewInfo(BaseModel):
 class LSFViewInfo(BaseModel):
     """
     An LSF drawn on channels (see Responses.lsf): its values (they sum
-    to 1), the width of the channels, its full width at half maximum (none
-    for a point), and the unit of both (e.g. 'km/s').
+    to 1), the width of the channels, its full width at half maximum
+    (none for a point), and the unit of both (e.g. 'km/s').
     """
     values: list[float]
     step: float
@@ -747,8 +754,8 @@ class FolderInfo(BaseModel):
 class Problem(BaseModel):
     """
     A problem of the options of a piece (see gbkfit's ConfigProblem): an
-    error or a warning, the path of the option that fixes it ([] if none)
-    and its message.
+    error or a warning, the path of the option that fixes it ([] if
+    none) and its message.
     """
     severity: Literal['error', 'warning']
     path: list[str | int]
@@ -757,11 +764,11 @@ class Problem(BaseModel):
 
 class ArrayProblem(Problem):
     """
-    A problem of an array of a file (see gbkfit's describe_fits): an error
-    (a dataset of it refuses it) or a warning (it is read as FITS says,
-    but may not be meant), the option of a dataset of it that fixes it
-    (e.g. ['spectral', 'unit']; [] if none) and its message (e.g. "CUNIT3
-    'KMS' invalid").
+    A problem of an array of a file (see gbkfit's describe_fits): an
+    error (a dataset of it refuses it) or a warning (it is read as FITS
+    says, but may not be meant), the option of a dataset of it that
+    fixes it (e.g. ['spectral', 'unit']; [] if none) and its message
+    (e.g. "CUNIT3 'KMS' invalid").
     """
 
 
@@ -779,23 +786,23 @@ class ArrayInfo(BaseModel):
     An array of a file of data (e.g. an HDU of a FITS file), from its
     header: its index and name in the file, its shape and the types and
     units of its axes as written (CTYPE and CUNIT; '' none), in the
-    order of the model (x, y, then the spectral axis),
-    the unit of its values, the size of its pixels in that order (arcsec,
-    and km/s along a velocity axis; the spatial ones alone while its
-    spectral axis cannot be read, e.g. velocities of no convention or
-    wavelengths without a rest; none if its header has no coordinates on
-    the sky), the pixel (x, y; 0-based) that the model measures positions
-    on the sky from (its reference pixel; none without coordinates), its
-    beam (bmaj and bmin in arcsec, bpa in degrees; lists
-    for a beam of each channel), the noise of its values that its header
-    states (keyword RMS or NOISE), whether its header leaves it open
-    whether its velocities are radio or optical, its problems, each at
-    the option of a dataset of it that fixes it (see ArrayProblem), what
-    its values are as errors, if its header states it ('sigma',
-    'variance' or 'inverse_variance'; see gbkfit's
-    HDUDescription.error_kind), and the rest of its spectral axis (e.g.
-    '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that given;
-    none if none, or while the axis cannot be read).
+    order of the model (x, y, then the spectral axis), the unit of its
+    values, the size of its pixels in that order (arcsec, and km/s along
+    a velocity axis; the spatial ones alone while its spectral axis
+    cannot be read, e.g. velocities of no convention or wavelengths
+    without a rest; none if its header has no coordinates on the sky),
+    the pixel (x, y; 0-based) that the model measures positions on the
+    sky from (its reference pixel; none without coordinates), its beam
+    (bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each
+    channel), the noise of its values that its header states (keyword
+    RMS or NOISE), whether its header leaves it open whether its
+    velocities are radio or optical, its problems, each at the option of
+    a dataset of it that fixes it (see ArrayProblem), what its values
+    are as errors, if its header states it ('sigma', 'variance' or
+    'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the
+    rest of its spectral axis (e.g. '6562.8 Angstrom': its header's,
+    RESTWAV or RESTFRQ, or that given; none if none, or while the axis
+    cannot be read).
     """
     index: int
     name: str
@@ -827,11 +834,11 @@ class SpectrumView(BaseModel):
 
 class ProfilesView(BaseModel):
     """
-    The global profiles of the data of an observation and its model (see
-    Profiles): the sum of each in each channel over the npixels pixels of
-    the footprint of the signal of the data (none where it has none), and
-    the error of that of the data (none without errors); and the
-    coordinates of the channels and their unit (as SpectrumView).
+    The global profiles of the data of an observation and its model
+    (see Profiles): the sum of each in each channel over the npixels
+    pixels of the footprint of the signal of the data (none where it has
+    none), and the error of that of the data (none without errors); and
+    the coordinates of the channels and their unit (as SpectrumView).
     """
     data: list[float | None]
     model: list[float | None]
@@ -855,17 +862,17 @@ class RunInfo(BaseModel):
 
 class JobRequest(BaseModel):
     """
-    A job to run: its task, and the options of the task (see
-    gbkfit.tasks), with their paths relative to the workspace. eval and
-    fit need a configuration ('config'), and write their run in the runs
-    of its setup, unless they give its folder ('output_dir'); resume
-    needs the folder of the run of the fit ('output_dir'); prep needs the
-    folder of the prepared files ('output_dir'), where they are kept as
-    imported files are (an identical file is reused; a name taken is
-    numbered), and how they were prepared is recorded (see
-    PreparationInfo). A job of prep can be a preview: its files stay
-    apart, to be looked at, until kept (POST /jobs/{id}/keep); previews
-    not kept are removed in time.
+    A job to run: its task, and the options of the task
+    (see gbkfit.tasks), with their paths relative to the workspace. eval
+    and fit need a configuration ('config'), and write their run in the
+    runs of its setup, unless they give its folder ('output_dir');
+    resume needs the folder of the run of the fit ('output_dir'); prep
+    needs the folder of the prepared files ('output_dir'), where they
+    are kept as imported files are (an identical file is reused; a name
+    taken is numbered), and how they were prepared is recorded
+    (see PreparationInfo). A job of prep can be a preview: its files
+    stay apart, to be looked at, until kept (POST /jobs/{id}/keep);
+    previews not kept are removed in time.
     """
     task: Literal[TASKS]
     options: dict[str, Any] = {}
@@ -899,10 +906,10 @@ class JobInfo(BaseModel):
 class PreparationInfo(BaseModel):
     """
     How a file of data was prepared by a job of prep: the task, its
-    options (their files: a path, or {file, hdu}; of moment maps, lists),
-    the files it prepared (by the options of their files, as those of a
-    job), with their paths relative to the workspace, and when (ISO 8601,
-    UTC).
+    options (their files: a path, or {file, hdu}; of moment maps,
+    lists), the files it prepared (by the options of their files, as
+    those of a job), with their paths relative to the workspace, and
+    when (ISO 8601, UTC).
     """
     task: str
     options: dict[str, Any]
@@ -946,7 +953,9 @@ class SessionInfo(BaseModel):
 
 
 class CheckRequest(BaseModel):
-    """The text of a file to check (e.g. not saved yet), and its path."""
+    """
+    The text of a file to check (e.g. not saved yet), and its path.
+    """
     path: str
     text: str
 
@@ -984,10 +993,10 @@ class PieceContent(BaseModel):
 
 class PieceRequest(BaseModel):
     """
-    A piece (or a setup) to create: its project, its folder (e.g.
-    galaxies, psfs or setups), its name (its path in the folder, without
-    .yaml), and its content (its options); by default, that of the
-    template of its folder.
+    A piece (or a setup) to create: its project, its folder
+    (e.g. galaxies, psfs or setups), its name (its path in the folder,
+    without .yaml), and its content (its options); by default, that of
+    the template of its folder.
     """
     project: str
     folder: str

@@ -50,13 +50,13 @@ class Change(NamedTuple):
 
 class PiecesView(dict):
     """
-    The pieces of a project, together, as rules rewrite them (see
-    migrate_project): a configuration whose sections are lists of the
-    pieces (of some sections, followed by copies of the items in place in
-    its setups, whose changes are not kept). Not one setup: a rule that
-    makes a choice for a whole setup (e.g. its cosmology, from those of
-    its galaxies) leaves it to the setups, which it sees with their
-    galaxies.
+    The pieces of a project, together, as rules rewrite them
+    (see migrate_project): a configuration whose sections are lists of
+    the pieces (of some sections, followed by copies of the items in
+    place in its setups, whose changes are not kept). Not one setup: a
+    rule that makes a choice for a whole setup (e.g. its cosmology, from
+    those of its galaxies) leaves it to the setups, which it sees with
+    their galaxies.
 
     Parameters
     ----------
@@ -73,7 +73,7 @@ class PiecesView(dict):
     def __init__(
             self,
             *args: Any,
-            project: 'gbkfit.project.Project | None' = None,
+            project: gbkfit.project.Project | None = None,
             names: Mapping[str, Sequence[str]] | None = None,
             **sections: Any
     ):
@@ -84,8 +84,8 @@ class PiecesView(dict):
 
     def piece(self, section: str, name: str) -> Any:
         """
-        Return the piece of a section by its name, as the rules rewrote it
-        so far; None if the section has no piece of the name.
+        Return the piece of a section by its name, as the rules rewrote
+        it so far; None if the section has no piece of the name.
         """
         found = self.names.get(section, [])
         return self[section][found.index(name)] if name in found else None
@@ -134,8 +134,8 @@ class Rule(abc.ABC):
         config : MutableMapping
             The configuration. It can have only some of its sections
             (e.g. a piece of a project), and their items can be names of
-            pieces, which are left as they are. A section can be a list of
-            dictionaries (e.g. the pieces of a project).
+            pieces, which are left as they are. A section can be a list
+            of dictionaries (e.g. the pieces of a project).
 
         Returns
         -------
@@ -262,10 +262,10 @@ def renamed_params(
     """
     Rename parameters of a params section by their names, in place, at
     once (so that renames do not chain): the keys of its properties and
-    modes (e.g. a, a[1:]), and the names in its expressions; the function
-    of its transforms is code, which the changes say to rename by hand.
-    The changes of the expressions say whose parameters were renamed
-    (what, e.g. 'halos').
+    modes (e.g. a, a[1:]), and the names in its expressions; the
+    function of its transforms is code, which the changes say to rename
+    by hand. The changes of the expressions say whose parameters were
+    renamed (what, e.g. 'halos').
     """
     changes = []
     for option in ('properties', 'modes'):

@@ -1,10 +1,10 @@
 """
-Compare the code with the reference values of the member cases (see
-tests/data/members/make_members.py): one small model for each member of
-each family of the catalogue that makes models, on each driver. A change
-that must not change a model must pass them as they are; one that
-changes the model of a member on purpose makes its values again
-(make_members.py values FAMILY), which its commit says.
+Compare the code with the reference values of the member cases
+(see tests/data/members/make_members.py): one small model for each
+member of each family of the catalogue that makes models, on each
+driver. A change that must not change a model must pass them as they
+are; one that changes the model of a member on purpose makes its values
+again (make_members.py values FAMILY), which its commit says.
 
 Two checks keep the cases honest: every member of the catalogue is
 checked by a member case or a golden case (tests/data/golden), or its
@@ -157,8 +157,8 @@ def test_every_member_is_checked(monkeypatch):
     assert not unchecked, (
         "members that no case checks (add a slot or an entry of "
         "make_members.py): " + ', '.join(unchecked))
-    # (the members said to be checked elsewhere are: by a golden case, or
-    # by tests that exist)
+    # (the members said to be checked elsewhere are: by a golden case,
+    # or by tests that exist)
     for name, reason in make_members.NO_CASE.items():
         files = [w for w in reason.split() if w.startswith('tests/')]
         assert name in named or (

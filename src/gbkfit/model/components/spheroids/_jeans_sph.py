@@ -1,8 +1,8 @@
 """
 The Jeans kinematics of a spheroid with its velocity ellipsoid aligned
 with spheres (SphericalJeans; the equations of JAM 9, Cappellari 2026,
-MNRAS 549, stag420, hereafter C26, of any anisotropy beta(r, theta), see
-_anisotropy), tabled for the kernels in each evaluation
+MNRAS 549, stag420, hereafter C26, of any anisotropy beta(r, theta),
+see _anisotropy), tabled for the kernels in each evaluation
 (SphericalTables), by one of two solvers, as the light of the spheroid
 asks: the spectral solver of C26, as JamPy 9 (see _jeans_spectral), for
 light that goes on at every radius, whose slope changes smoothly (e.g. a
@@ -84,8 +84,9 @@ def linear_in_log(
         rows: np.ndarray, zero: float, step: float, R: np.ndarray
 ) -> np.ndarray:
     """
-    Return rows of values at ln R = zero + i step at the radii R, linearly
-    in ln R between them, and beyond them, their first or last values.
+    Return rows of values at ln R = zero + i step at the radii R,
+    linearly in ln R between them, and beyond them, their first or last
+    values.
     """
     n = rows.shape[1]
     with np.errstate(divide='ignore'):
@@ -103,12 +104,12 @@ def spherical_forces(
         kpc_per_arcsec: float
 ) -> SpectralForces | MarchForces:
     """
-    Return the groundwork of the spherical Jeans tables of a spheroid, of
-    its light, its rmax (arcsec), in the gravity of its galaxy (field), in
-    a galaxy of the given length of an arcsec (kpc): that of the spectral
-    solver (see spectral_forces) where its light goes on at every radius,
-    else that of the integral along the characteristics (see
-    march_forces).
+    Return the groundwork of the spherical Jeans tables of a spheroid,
+    of its light, its rmax (arcsec), in the gravity of its galaxy
+    (field), in a galaxy of the given length of an arcsec (kpc): that of
+    the spectral solver (see spectral_forces) where its light goes on at
+    every radius, else that of the integral along the characteristics
+    (see march_forces).
     """
     solver = march_forces if math.isfinite(light.extent()) \
         else spectral_forces
@@ -123,11 +124,12 @@ def spherical_tables(
         values: str
 ) -> SphericalTables:
     """
-    Return the spherical Jeans tables of a spheroid (see SphericalJeans):
-    of its anisotropy (beta at points of r (arcsec) and theta (radians)),
-    gamma and kappa (see split_rotation), and their groundwork (see
-    spherical_forces), by its solver; values names the values of its
-    parameters, for messages (e.g. "ratio = 0.8, gamma = 0, kappa = 1").
+    Return the spherical Jeans tables of a spheroid
+    (see SphericalJeans): of its anisotropy (beta at points of r
+    (arcsec) and theta (radians)), gamma and kappa (see split_rotation),
+    and their groundwork (see spherical_forces), by its solver; values
+    names the values of its parameters, for messages (e.g. "ratio = 0.8,
+    gamma = 0, kappa = 1").
     """
     def beta_at(r: np.ndarray, theta: np.ndarray) -> np.ndarray:
         beta = np.broadcast_to(
@@ -161,30 +163,30 @@ class SphericalJeans(JeansMotion):
     """
     The stars of a spheroid in a steady state in the gravity of its
     galaxy, by the Jeans equations with their velocity ellipsoid aligned
-    with spheres (those of JAM 9: Cappellari 2026, MNRAS 549, stag420). At
-    each point (r, theta: the spherical radius and the polar angle from the
-    axis), from the forces of all the mass of the galaxy and the density
-    nu of the light of the spheroid (its whole profile), the pressure P =
-    nu <v_r^2> of
+    with spheres (those of JAM 9: Cappellari 2026, MNRAS 549, stag420).
+    At each point (r, theta: the spherical radius and the polar angle
+    from the axis), from the forces of all the mass of the galaxy and
+    the density nu of the light of the spheroid (its whole profile), the
+    pressure P = nu <v_r^2> of
 
         -cos(theta) dP/dln r + sin(theta) d[(1 - beta) P]/dtheta
             - 2 beta cos(theta) P = nu r dPhi/dz,
         nu <v_phi^2> = dP/dln r + (1 + beta) P + nu dPhi/dln r,
         sigma_theta^2 = (1 - beta) <v_r^2>,
 
-    of its anisotropy beta(r, theta) = 1 - sigma_theta^2 / sigma_r^2 (see
-    JeansAnisotropy; 0 without one), solved by the solver its light asks
-    (see spherical_forces), and the split of
-    <v_phi^2> into its rotation and dispersion of the parameters gamma
-    (the azimuthal anisotropy 1 - sigma_phi^2 / sigma_r^2 of a model of no
-    rotation; 0: sigma_phi = sigma_r, C26 eq 26) and kappa (see
-    split_rotation). Each point moves with a Gaussian distribution of
-    velocities of that mean and the dispersion of that velocity ellipsoid
-    on the line of sight (see JeansMotion).
+    of its anisotropy beta(r, theta) = 1 - sigma_theta^2 / sigma_r^2
+    (see JeansAnisotropy; 0 without one), solved by the solver its light
+    asks (see spherical_forces), and the split of <v_phi^2> into its
+    rotation and dispersion of the parameters gamma (the azimuthal
+    anisotropy 1 - sigma_phi^2 / sigma_r^2 of a model of no rotation; 0:
+    sigma_phi = sigma_r, C26 eq 26) and kappa (see split_rotation). Each
+    point moves with a Gaussian distribution of velocities of that mean
+    and the dispersion of that velocity ellipsoid on the line of sight
+    (see JeansMotion).
 
     It is that of a spheroid of the given rmax (arcsec, which bounds its
-    tables) and anisotropy: its tables in each evaluation (its state, see
-    spherical_tables).
+    tables) and anisotropy: its tables in each evaluation (its state,
+    see spherical_tables).
     """
 
     def __init__(self, rmax: float, anisotropy: JeansAnisotropy | None):

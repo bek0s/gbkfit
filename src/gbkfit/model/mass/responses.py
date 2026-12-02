@@ -1,9 +1,9 @@
 """
-The responses of spherical halos to the gravity of their baryons (see
-spheroids.Halo): the adiabatic contractions of Blumenthal et al. (1986)
-and Gnedin et al. (2004) and that of Cautun et al. (2020) (see
-Contraction), and the isothermal core of self-interacting dark matter
-(see sidm_vcirc2).
+The responses of spherical halos to the gravity of their baryons
+(see spheroids.Halo): the adiabatic contractions of Blumenthal et al.
+(1986) and Gnedin et al. (2004) and that of Cautun et al. (2020)
+(see Contraction), and the isothermal core of self-interacting dark
+matter (see sidm_vcirc2).
 """
 
 import abc
@@ -55,8 +55,8 @@ _VCirc2 = Callable[[np.ndarray], np.ndarray]
 # A mass (Msun) within spheres of the radii (kpc)
 _Mass = Callable[[np.ndarray], np.ndarray]
 
-# The units of the scattering rate of SIDM: the cross-section (cm^2/g) in
-# kpc^2/Msun, and a velocity (km/s) times a time (Gyr) in kpc
+# The units of the scattering rate of SIDM: the cross-section (cm^2/g)
+# in kpc^2/Msun, and a velocity (km/s) times a time (Gyr) in kpc
 _SIGMA_UNIT = (1 * astropy.units.Unit('cm2 / g')).to_value('kpc2 / solMass')
 _TIME_UNIT = (1 * astropy.units.Unit('km Gyr / s')).to_value('kpc')
 
@@ -121,16 +121,17 @@ class Contraction(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return the squared circular velocity ((km/s)^2) of the halo after
-        its contraction at the radii R (kpc; 1-D), of that of the halo
-        before and the mass of the baryons within spheres (functions of
-        the radius), the values of the parameters of its halo and its
-        context (see MassComponent.vcirc2).
+        Return the squared circular velocity ((km/s)^2) of the halo
+        after its contraction at the radii R (kpc; 1-D), of that of the
+        halo before and the mass of the baryons within spheres
+        (functions of the radius), the values of the parameters of its
+        halo and its context (see MassComponent.vcirc2).
 
         Raises
         ------
         ModelEvaluationError
-            If the halo before has no virial radius (see _virial_radius).
+            If the halo before has no virial radius
+            (see _virial_radius).
         """
 
 
@@ -140,16 +141,17 @@ class ContractionBlumenthal86(Contraction):
     contracts in the pull of its baryons, each shell keeping r M(<r). It
     starts as a halo that holds the baryons that later cool, of the same
     profile: the dark matter within r' ends within r, with r' M(r') / (1
-    - f_b) = r (M(r') + M_b(r)), of the masses within spheres of the halo
+    - f_b) = r (M(r') + M_b(r)), of the masses within spheres of the
+      halo
     before (of dark matter, M = v^2 r / G) and of the baryons, and f_b
     the share of the baryons of the galaxy in its mass within the virial
     radius r_vir (within which the mean density of the halo is 180 times
-    the mean matter density), M_b / (M_b + M) there: v^2(r) = G M(r') / r
-    = v^2(r') r' / r. (Burkert et al. 2010, Eq. 19, leaves out 1 - f_b,
-    which contracts the halo more: a few % locally, about 20% at high
-    redshift. Their Eq. 18, which DysmalPy's documentation quotes, writes
-    v^2(r') for this term, smaller by r / r': it does not keep the mass
-    that Eq. 19 moves within r.)
+    the mean matter density), M_b / (M_b + M) there: v^2(r) = G M(r') /
+    r = v^2(r') r' / r. (Burkert et al. 2010, Eq. 19, leaves out 1 -
+    f_b, which contracts the halo more: a few % locally, about 20% at
+    high redshift. Their Eq. 18, which DysmalPy's documentation quotes,
+    writes v^2(r') for this term, smaller by r / r': it does not keep
+    the mass that Eq. 19 moves within r.)
     """
 
     @staticmethod
@@ -175,14 +177,14 @@ class ContractionBlumenthal86(Contraction):
 
 class ContractionGnedin04(Contraction):
     """
-    The adiabatic contraction of Gnedin et al. 2004: that of Blumenthal et
-    al. 1986 on orbit-averaged radii, which contracts the halo less. It is
-    that of Blumenthal et al. (see ContractionBlumenthal86) with the
-    orbit-averaged radii r_bar = a0 r_vir (r / r_vir)^w in the masses, of
-    the virial radius r_vir of their calibration (within which the mean
-    density of the halo is 180 times the mean matter density). Its
-    parameters: a0 and w, 0.85 and 0.8 by default (Gnedin et al. 2004;
-    a0 = 1.6 is the calibration of Gnedin et al. 2011).
+    The adiabatic contraction of Gnedin et al. 2004: that of Blumenthal
+    et al. 1986 on orbit-averaged radii, which contracts the halo less.
+    It is that of Blumenthal et al. (see ContractionBlumenthal86) with
+    the orbit-averaged radii r_bar = a0 r_vir (r / r_vir)^w in the
+    masses, of the virial radius r_vir of their calibration (within
+    which the mean density of the halo is 180 times the mean matter
+    density). Its parameters: a0 and w, 0.85 and 0.8 by default (Gnedin
+    et al. 2004; a0 = 1.6 is the calibration of Gnedin et al. 2011).
     """
 
     @staticmethod
@@ -224,11 +226,11 @@ class ContractionCautun20(Contraction):
     The contraction of Cautun et al. 2020, fitted to simulations: the
     mass of the halo within each radius grows with that of the baryons.
     It is the mass of the halo within r times 0.45 + 0.38 (eta +
-    1.16)^0.53 (their Eq. 11), eta = M_b (1 - f_b) / (f_b M) of the masses
-    within the sphere of r of the halo before (of dark matter only, M =
-    v^2 r / G) and of the baryons, f_b the cosmic baryon fraction of the
-    cosmology of the galaxy (about 1 at eta = 1: baryons that follow the
-    dark matter).
+    1.16)^0.53 (their Eq. 11), eta = M_b (1 - f_b) / (f_b M) of the
+    masses within the sphere of r of the halo before (of dark matter
+    only, M = v^2 r / G) and of the baryons, f_b the cosmic baryon
+    fraction of the cosmology of the galaxy (about 1 at eta = 1: baryons
+    that follow the dark matter).
     """
 
     @staticmethod
@@ -289,9 +291,9 @@ def sidm_vcirc2(
     """
     Return the squared circular velocity ((km/s)^2) at the radii R (kpc;
     1-D) of a halo of self-interacting dark matter (SIDM; Kaplinghat et
-    al. 2014, 2016; Jiang et al. 2023), of that of the halo before (after
-    its contraction if it has one; Jiang et al. 2023 contract it as
-    Gnedin et al. 2004), the mass of its baryons within spheres
+    al. 2014, 2016; Jiang et al. 2023), of that of the halo before
+    (after its contraction if it has one; Jiang et al. 2023 contract it
+    as Gnedin et al. 2004), the mass of its baryons within spheres
     (functions of the radius) and the values of its parameters. Within
     the radius r1 where a particle of the halo has scattered once in the
     age of the halo,
@@ -299,18 +301,18 @@ def sidm_vcirc2(
         (4 / sqrt(pi)) rho(r1) v(r1) sigma_m age = 1
 
     (Jiang et al. 2023, Eq. 1; rho and v the density and the 1D velocity
-    dispersion of the halo before, isotropic, of the Jeans equation in the
-    potential of the halo and of the baryons), the dark matter is
-    isothermal: rho = rho0 exp(-(Phi - Phi(0)) / v0^2) in the potential Phi
-    of itself and of the baryons (Eq. 4-5), of rho0 and v0 such that its
-    density and its mass match those of the halo before at r1 (the
-    solution of the lower density: Elbert et al. 2018; Jiang et al. 2023,
-    Sect. 2.3). Outside r1, it is the halo before. The baryons are taken
-    spherical, of their mass within spheres (as the contractions take
-    them; Jiang et al. 2023 take a Hernquist sphere). Without scatterings
-    within the age, the halo is that before. (Jiang et al. 2023 take v
-    from a Dekel-Zhao profile fitted to the halo before, of dark matter
-    alone, for speed.)
+    dispersion of the halo before, isotropic, of the Jeans equation in
+    the potential of the halo and of the baryons), the dark matter is
+    isothermal: rho = rho0 exp(-(Phi - Phi(0)) / v0^2) in the potential
+    Phi of itself and of the baryons (Eq. 4-5), of rho0 and v0 such that
+    its density and its mass match those of the halo before at r1 (the
+    solution of the lower density: Elbert et al. 2018; Jiang et al.
+    2023, Sect. 2.3). Outside r1, it is the halo before. The baryons are
+    taken spherical, of their mass within spheres (as the contractions
+    take them; Jiang et al. 2023 take a Hernquist sphere). Without
+    scatterings within the age, the halo is that before. (Jiang et al.
+    2023 take v from a Dekel-Zhao profile fitted to the halo before, of
+    dark matter alone, for speed.)
 
     Its parameters (SIDM_PDESCS): 'sigma_m', the cross-section per unit
     mass (cm^2/g), and 'age', the age of the halo (Gyr). The core is
@@ -338,8 +340,8 @@ def sidm_core(
         params: ParamValues
 ) -> SIDMCore | None:
     """
-    Return the isothermal core of a halo of SIDM (see sidm_vcirc2 for the
-    arguments); None without scatterings within the age of the halo.
+    Return the isothermal core of a halo of SIDM (see sidm_vcirc2 for
+    the arguments); None without scatterings within the age of the halo.
 
     Raises
     ------
@@ -406,8 +408,8 @@ def _sidm_core(
 
 class _IsothermalCore:
     """
-    The isothermal cores of SIDM to the radius r1 in the potential of the
-    baryons (of their mass within spheres): their density at r1 and
+    The isothermal cores of SIDM to the radius r1 in the potential of
+    the baryons (of their mass within spheres): their density at r1 and
     their mass within the radii, of their central density rho0 and
     velocity dispersion v0 (arrays of several), by Runge-Kutta in ln r.
     """
@@ -455,8 +457,8 @@ class _IsothermalCore:
             self, rho0: float, v0: float
     ) -> Callable[[np.ndarray], np.ndarray]:
         """
-        Return the mass within the radii (< r1) of the core of rho0 and v0:
-        uniform within the first step, interpolated in ln r beyond.
+        Return the mass within the radii (< r1) of the core of rho0 and
+        v0: uniform within the first step, interpolated in ln r beyond.
         """
         _, masses = self.integrate(np.array([rho0]), np.array([v0]))
         steps = self.radii[::2]
@@ -476,11 +478,11 @@ def _sidm_match(
 ) -> tuple[float, float]:
     """
     Return ln rho0 and ln v0 of the isothermal core whose density and
-    mass at r1 are those of the halo before (rho1, mass1; v1 its velocity
-    dispersion there), of the lowest rho0 that matches: on a grid, for
-    each rho0, the v0 of the density at r1 (which grows with v0), and the
-    first rho0 up from rho1 whose mass at r1 matches too; then refined by
-    Newton iterations.
+    mass at r1 are those of the halo before (rho1, mass1; v1 its
+    velocity dispersion there), of the lowest rho0 that matches: on a
+    grid, for each rho0, the v0 of the density at r1 (which grows with
+    v0), and the first rho0 up from rho1 whose mass at r1 matches too;
+    then refined by Newton iterations.
 
     Raises
     ------
@@ -520,7 +522,8 @@ def _sidm_match(
     t = mass[j] / (mass[j] - mass[j + 1])
     x = np.array([ln_rho[j] + t * (ln_rho[j + 1] - ln_rho[j]),
                   matched[j] + t * (matched[j + 1] - matched[j])])
-    # (Newton, of the Jacobian by forward differences, in one integration)
+    # (Newton, of the Jacobian by forward differences, in one
+    # integration)
     h = 1e-6
     for _ in range(_SIDM_ITERATIONS):
         f = misfits(x[0] + np.array([0, h, 0]), x[1] + np.array([0, 0, h]))
@@ -577,15 +580,15 @@ def _contracted(
     """
     Return the squared circular velocity at the radii R of a halo
     contracted adiabatically by baryons, of the virial radius r_vir, of
-    the orbit-averaged radii r_bar = a0 r_vir (r / r_vir)^w (Gnedin et al.
-    2004; r_bar = r, a0 = w = 1: Blumenthal et al. 1986): the dark matter
-    within r_bar' of the shell of the radius r' ends within r_bar of r,
-    with r' M(r_bar') / (1 - f_b) = r (M(r_bar') + M_b(r_bar)) (Blumenthal
-    et al. 1986; Gnedin et al. 2004), of the masses within spheres of the
-    halo before (M = v^2 r / G, of halo_vcirc2) and of the baryons
-    (baryons_mass), functions of the radius, and the share of the baryons
-    in the mass within r_vir, f_b = M_b / (M_b + M) there: at R = r_bar,
-    v^2 = G M(r_bar') / R.
+    the orbit-averaged radii r_bar = a0 r_vir (r / r_vir)^w (Gnedin et
+    al. 2004; r_bar = r, a0 = w = 1: Blumenthal et al. 1986): the dark
+    matter within r_bar' of the shell of the radius r' ends within r_bar
+    of r, with r' M(r_bar') / (1 - f_b) = r (M(r_bar') + M_b(r_bar))
+    (Blumenthal et al. 1986; Gnedin et al. 2004), of the masses within
+    spheres of the halo before (M = v^2 r / G, of halo_vcirc2) and of
+    the baryons (baryons_mass), functions of the radius, and the share
+    of the baryons in the mass within r_vir, f_b = M_b / (M_b + M)
+    there: at R = r_bar, v^2 = G M(r_bar') / R.
     """
     out = np.zeros_like(R)
     valid = R > 0

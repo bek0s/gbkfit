@@ -36,9 +36,9 @@ def test_options_from_data():
 
 def test_options_given_with_data_serve_only_without_data(caplog):
     # The options that the data give, given too, are those of the
-    # observation without data (e.g. one that renders galaxies on its own
-    # grid, and is fitted to data of any grid): with data, those of the
-    # data, with a line in the log
+    # observation without data (e.g. one that renders galaxies on its
+    # own grid, and is fitted to data of any grid): with data, those of
+    # the data, with a line in the log
     data = DatasetPixelMoments(
         {0: Data(np.ones((8, 20))), 1: Data(np.full((8, 20), 1500.0))},
         step=2)
@@ -61,8 +61,8 @@ def test_options_given_with_data_serve_only_without_data(caplog):
     ('DatasetSlitSpectra', 'ObservationSlitSpectra', (10, 4))])
 def test_spectra_keep_the_convention_of_their_data(
         dataset_class, observation_class, shape):
-    # Spectra on an axis of log velocities (WAVE-LOG) make an observation
-    # of their grid, its convention included
+    # Spectra on an axis of log velocities (WAVE-LOG) make an
+    # observation of their grid, its convention included
     import gbkfit.dataset
     import gbkfit.observation
     data = getattr(gbkfit.dataset, dataset_class)(
@@ -109,8 +109,8 @@ def test_a_model_that_can_have_missing_values_needs_their_residual():
     with pytest.raises(ValueError, match="option missing_residual"):
         Likelihoods(group, datasets)
     Likelihoods(group, datasets, LikelihoodGauss(missing_residual=3))
-    # (without data, only a likelihood given is checked: e.g. that of the
-    # fit that a setup of mock data prepares)
+    # (without data, only a likelihood given is checked: e.g. that of
+    # the fit that a setup of mock data prepares)
     group, _ = moments_group(data=False)
     assert Likelihoods(group).observations() == ()
     with pytest.raises(ValueError, match="option missing_residual"):
@@ -235,10 +235,10 @@ def image_group(*names, data=(True,)):
 
 
 def test_the_parameters_of_likelihoods_have_the_units_of_their_data():
-    # The parameters of a fitted noise are in the units of the data (see
-    # Likelihood.param_units): those of a group with data of another unit
-    # are in it (it kept the old: audit 2026-11-11), and not those of the
-    # group, whose models do not read them
+    # The parameters of a fitted noise are in the units of the data
+    # (see Likelihood.param_units): those of a group with data of
+    # another unit are in it (it kept the old: audit 2026-11-11), and
+    # not those of the group, whose models do not read them
     group, datasets = image_group('obs')
     likelihoods = Likelihoods(group, datasets, LikelihoodGauss(
         fitted_noise=dict(brightness=FittedNoise(jitter=True))))
@@ -254,8 +254,8 @@ def test_the_parameters_of_likelihoods_have_the_units_of_their_data():
 
 def test_a_group_with_other_data_is_a_copy_of_the_same_parameters():
     # (a copy shares what the group made of each observation, and its
-    # parameters, which the data do not change; the observations it gives
-    # no data keep theirs)
+    # parameters, which the data do not change; the observations it
+    # gives no data keep theirs)
     group, _ = image_group('a', 'b', data=(True, False))
     copied = group.for_datasets({0: brightness('mJy')})
     assert copied.seen_by(0) is group.seen_by(0)
@@ -310,8 +310,8 @@ def test_likelihoods_are_one_for_all_or_by_observation_name():
 ])
 def test_likelihoods_are_checked_against_their_observations(
         names, data, given, message):
-    # (by name, each observation with data needs a name: the label of one
-    # without, its position, would change with the order)
+    # (by name, each observation with data needs a name: the label of
+    # one without, its position, would change with the order)
     with pytest.raises(ValueError, match=message):
         Likelihoods(*image_group(*names, data=data), given)
 
@@ -324,8 +324,8 @@ def test_the_errors_of_likelihoods_by_name_are_at_their_names():
 
 
 def test_likelihoods_have_parameters_of_names_of_their_own():
-    # (the parameters of a likelihood must not be those of the group: e.g.
-    # of a component of the name of the observation)
+    # (the parameters of a likelihood must not be those of the group:
+    # e.g. of a component of the name of the observation)
     from gbkfit.model import galaxy_parser
     from gbkfit.objective import LikelihoodUser
     likelihood = LikelihoodUser(lambda *args: 0.0, 'log_likelihood', ['s'])
@@ -427,10 +427,10 @@ def test_the_psf_must_be_the_beam_of_data_of_a_beam(caplog):
 
 
 def test_an_observation_is_made_for_data_where_the_data_win(caplog):
-    # (its options that data give are theirs: the grid and the unit, with
-    # a line in the log for those given; it keeps no data, its dump has
-    # neither those options nor the data, and the observation alone stays
-    # as it was)
+    # (its options that data give are theirs: the grid and the unit,
+    # with a line in the log for those given; it keeps no data, its dump
+    # has neither those options nor the data, and the observation alone
+    # stays as it was)
     observation = ObservationPixelBrightness(
         size=(4, 4), step=2, unit='Jy', name='image')
     data = brightness('mJy')
@@ -446,8 +446,8 @@ def test_an_observation_is_made_for_data_where_the_data_win(caplog):
     assert dumped['name'] == 'image'
     assert observation.data_properties() is None
     assert observation.size() == (4, 4)
-    # (made again, the copy for other data; of the observation alone, the
-    # same; neither logs, of options it has, not given)
+    # (made again, the copy for other data; of the observation alone,
+    # the same; neither logs, of options it has, not given)
     caplog.clear()
     with caplog.at_level(logging.INFO, 'gbkfit.observation.observation'):
         again = made.for_data(brightness('Jy'))
@@ -469,9 +469,9 @@ def test_an_observation_without_its_grid_needs_data():
 
 def test_the_sampling_of_data_is_copied_as_options(tmp_path):
     # (the options of an observation of its kind that data give, as a
-    # configuration: of moment maps, the grid and the orders, but not the
-    # channels of the cube, which the data complete; of regions in bins,
-    # the bins, in a file of the prefix, if given)
+    # configuration: of moment maps, the grid and the orders, but not
+    # the channels of the cube, which the data complete; of regions in
+    # bins, the bins, in a file of the prefix, if given)
     from gbkfit.dataset import DatasetRegionSpectra, RegionsBins
     from gbkfit.observation import ObservationRegionSpectra
     maps = DatasetPixelMoments(
@@ -517,8 +517,9 @@ def test_a_copy_of_data_of_another_grid_does_not_share_its_plan():
 
 
 def test_a_group_takes_no_data_that_change_its_frames():
-    # (a copy of a group shares its parameters and frames: data that move
-    # the origin of the grid of an observation need a group of their own)
+    # (a copy of a group shares its parameters and frames: data that
+    # move the origin of the grid of an observation need a group of
+    # their own)
     from gbkfit.dataset import DatasetPixelBrightness
     group, _ = image_group('image')
     moved = DatasetPixelBrightness(Data(np.ones((8, 8))), rval=(10, 20))
@@ -588,8 +589,8 @@ def seen_group(seen, names=('a', 'b'), observation=None):
 
 
 def test_an_observation_sees_what_its_group_chooses():
-    # Everything by default; or galaxies (whole) and components (alone of
-    # their galaxies), in the order of the galaxies
+    # Everything by default; or galaxies (whole) and components (alone
+    # of their galaxies), in the order of the galaxies
     assert seen_group(None).seen_by(0).components == (None, None)
     seen = seen_group(['b', 'a.bulge']).seen_by(0)
     assert seen.labels == ('a', 'b')
@@ -613,8 +614,8 @@ def test_what_an_observation_sees_is_checked(seen, message):
 
 
 def test_a_component_chosen_must_emit_what_the_observation_sees():
-    # (an image sees light in bands; a cube of lines without the continuum
-    # does not see them)
+    # (an image sees light in bands; a cube of lines without the
+    # continuum does not see them)
     cube = observation_parser.load(dict(
         type='pixel_spectra', size=[4, 4],
         spectral=dict(size=5, step=10, convention='radio')))

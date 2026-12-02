@@ -79,9 +79,9 @@ def observation_of(case, **options):
 
 
 def test_region_spectra_of_apertures_are_the_sums_of_pixel_spectra(driver):
-    # The cube of region_spectra is that of pixel_spectra, so its spectra
-    # are the sums of its pixels weighted by the overlaps of the apertures
-    # (and the area of a pixel, 1 here)
+    # The cube of region_spectra is that of pixel_spectra, so its
+    # spectra are the sums of its pixels weighted by the overlaps of the
+    # apertures (and the area of a pixel, 1 here)
     scube = evaluate(driver, SCUBE)
     aspec = evaluate(driver, aspec_of_apertures(APERTURES))
     assert aspec.shape == (51, 3)
@@ -96,8 +96,8 @@ def test_region_spectra_of_apertures_are_the_sums_of_pixel_spectra(driver):
 
 
 def test_region_spectra_of_bins_are_the_sums_of_pixel_spectra(driver):
-    # Bins on the grid of pixel_spectra: the cube of region_spectra is on
-    # their grid
+    # Bins on the grid of pixel_spectra: the cube of region_spectra is
+    # on their grid
     index = np.full((41, 32), -1)
     index[10:20, 5:15] = 0
     index[20:30, 10:25] = 1
@@ -116,9 +116,10 @@ def test_region_spectra_of_bins_are_the_sums_of_pixel_spectra(driver):
 
 
 def test_region_spectra_of_bins_sum_their_valid_pixels(driver):
-    # Bins whose pixels are valid in some channels only (e.g. of a cube of
-    # data with masked voxels): each channel of a spectrum of the model is
-    # the sum of the pixels valid there; the bins dump and load them
+    # Bins whose pixels are valid in some channels only (e.g. of a cube
+    # of data with masked voxels): each channel of a spectrum of the
+    # model is the sum of the pixels valid there; the bins dump and load
+    # them
     index = np.full((41, 32), -1)
     index[10:20, 5:15] = 0
     index[20:30, 10:25] = 1
@@ -245,8 +246,8 @@ def test_the_spectra_of_one_region_are_read_and_dumped(tmp_path):
 
 
 def test_the_correlations_of_region_spectra_are_dumped_by_name(tmp_path):
-    # The file of the correlation of the noise of the spectra (e.g. of an
-    # image PSF) is named after the dataset, next to it
+    # The file of the correlation of the noise of the spectra (e.g. of
+    # an image PSF) is named after the dataset, next to it
     from gbkfit.instrument import PSFImage
     regions = RegionsApertures([
         gbkfit.dataset.aperture_parser.load(info) for info in APERTURES])

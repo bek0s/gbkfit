@@ -27,17 +27,17 @@ class DatasetSlitSpectra(DatasetGrid):
     """
     Spectra along a long slit.
 
-    Its configuration has the options of from_files: the files of its one
-    data item (data, mask, error) and its world coordinates.
+    Its configuration has the options of from_files: the files of its
+    one data item (data, mask, error) and its world coordinates.
 
     The slit is oriented on the sky by its position angle, slit_pa: that
-    of its +x axis, the way the positions along it increase, as the PA of
-    a slit is quoted (the rotation of its grid, the position angle of +y,
-    across the slit, is 90 degrees more; see x_axis_rota).
+    of its +x axis, the way the positions along it increase, as the PA
+    of a slit is quoted (the rotation of its grid, the position angle of
+    +y, across the slit, is 90 degrees more; see x_axis_rota).
 
     Its noise can be correlated along the spectral axis (e.g. by the
-    resampling of the spectra), not along the slit (see
-    noise_correlation).
+    resampling of the spectra), not along the slit
+    (see noise_correlation).
 
     Parameters
     ----------
@@ -100,55 +100,56 @@ class DatasetSlitSpectra(DatasetGrid):
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid',
             footprint: DataFile | None = None
-    ) -> 'DatasetSlitSpectra':
+    ) -> DatasetSlitSpectra:
         """
-        Read the dataset from FITS files, with the world coordinates of the
-        file of its values unless given.
+        Read the dataset from FITS files, with the world coordinates of
+        the file of its values unless given.
 
         Parameters
         ----------
         data : str or tuple
-            The file of the values: a filename, or a filename and the HDU.
+            The file of the values: a filename, or a filename and the
+            HDU.
         mask : str or tuple, optional
             The file of the mask.
         error : str or tuple or float, optional
             The file of the errors, or one error for all the values.
         unit : str, optional
-            The unit of the values; by default, that of the header (see
-            Data.from_files).
+            The unit of the values; by default, that of the header
+            (see Data.from_files).
         beam : Mapping, optional
-            The options of their beam (see Beam); by default, that of the
-            header.
+            The options of their beam (see Beam); by default, that of
+            the header.
         step, rpix, rval : float or Sequence of float, optional
-            The world coordinates of the axes on the sky (see
-            Coords); by default, those of the header. Either rpix
-            or rval can be given, and the other comes from the header (see
-            coords_from_header).
+            The world coordinates of the axes on the sky (see Coords);
+            by default, those of the header. Either rpix or rval can be
+            given, and the other comes from the header
+            (see coords_from_header).
         slit_pa : float, optional
             The position angle of the slit (see DatasetSlitSpectra); by
             default, that of the x axis of the header (of files with an
             axis along the slit and none across it, -90: their world
             coordinates do not orient the slit on the sky).
         spectral : SpectralAxis, optional
-            The world coordinates of the spectral axis, the convention of
-            its velocities, its rest and its medium, given instead of
+            The world coordinates of the spectral axis, the convention
+            of its velocities, its rest and its medium, given instead of
             those of the header (as those of the axes on the sky; the
             medium of the header, see coords_from_header); not its size,
             which the data give.
         spectral_correlation : LSF, optional
-            The correlation of the noise along the spectral axis (see
-            Data).
+            The correlation of the noise along the spectral axis
+            (see Data).
         outliers : Mapping, optional
             Screen the data for outliers by the options size and nsigma
             (see screen_outliers), which are masked.
         mask_whole_spectra : bool, optional
             Whether every spectrum with a masked value is masked whole,
-            but for the channels masked in every spectrum (see
-            mask_whole_spectra), after the outliers.
+            but for the channels masked in every spectrum
+            (see mask_whole_spectra), after the outliers.
         error_kind : str, optional
             What the file of the errors holds: 'sigma' (standard
-            deviations), 'variance' or 'inverse_variance' (see
-            read_arrays).
+            deviations), 'variance' or 'inverse_variance'
+            (see read_arrays).
         mask_kind : str, optional
             What the file of the mask marks with values other than 0:
             'valid' (by default) or 'invalid' values (see read_arrays).
@@ -168,12 +169,13 @@ class DatasetSlitSpectra(DatasetGrid):
             unit, beam, spectral_correlation=spectral_correlation,
             velocity=references['velocity'], error_kind=error_kind,
             mask_kind=mask_kind,
-            spectral_type=references['spectral_type'],
+            spectral_kind=references['spectral_kind'],
             spectral_unit=references['spectral_unit'],
             stated=_grids.stated_options(step, rpix, rval, spectral))
         _grids.check_axes(item.shape(), cls.ndim)
         options = _grids.cube_coords(coords, step, None, spectral)
-        # (the slit along the x axis of the files, unless its angle is given)
+        # (the slit along the x axis of the files, unless its angle is
+        # given)
         rota = options.pop('rota')
         dataset = cls(
             item, **options,
@@ -216,12 +218,12 @@ class DatasetSlitSpectra(DatasetGrid):
         """Return the position angle of the slit (see the class)."""
         return self._slit_pa
 
-    def mask_whole_spectra(self) -> 'DatasetSlitSpectra':
+    def mask_whole_spectra(self) -> DatasetSlitSpectra:
         """
         Return a copy of it with the spectrum of each position along the
-        slit masked whole where it masks any of its channels, but for the
-        channels it masks at every position (see
-        Dataset.mask_whole_spectra).
+        slit masked whole where it masks any of its channels, but for
+        the channels it masks at every position
+        (see Dataset.mask_whole_spectra).
         """
         return self.with_data(dict(
             spectra=_grids.whole_spectra(self['spectra'])))

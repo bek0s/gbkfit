@@ -59,8 +59,9 @@ _lock = threading.Lock()
 
 def cached[F: Callable[..., Any]](function: F) -> F:
     """
-    Decorate a function of the geometry of a disk, of hashable arguments,
-    to keep its results in the cache (by its name and its arguments).
+    Decorate a function of the geometry of a disk, of hashable
+    arguments, to keep its results in the cache (by its name and its
+    arguments).
     """
     key = functools.partial(cachetools.keys.hashkey, function.__qualname__)
     return cachetools.cached(_cache, key=key, lock=_lock)(function)

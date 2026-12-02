@@ -1,15 +1,15 @@
 """
 The radial profiles of a disk, as its galaxy takes them for gravity: the
 azimuthal means of its traits, for the mass components that follow it
-(see mass.DiskDensity), for its pressure support (see
-traits.VPTraitMass), and its rms height, rotation and dispersions, for
-its vertical equilibrium (see traits.DispersionEquilibrium and
-traits.RHTraitEquilibrium); its rotation, for its density waves (see
-traits.VPTraitSpiral); and its rotation, speeds along each direction,
-dispersion and surface density, for the functions of its galaxy (see
-GalaxyFunctions). The azimuthal means of its traits are those of any
-component of nodal traits (see components._profiles); here, what a disk
-adds to them: its gravity and its vertical equilibrium.
+(see mass.DiskDensity), for its pressure support
+(see traits.VPTraitMass), and its rms height, rotation and dispersions,
+for its vertical equilibrium (see traits.DispersionEquilibrium and
+traits.RHTraitEquilibrium); its rotation, for its density waves
+(see traits.VPTraitSpiral); and its rotation, speeds along each
+direction, dispersion and surface density, for the functions of its
+galaxy (see GalaxyFunctions). The azimuthal means of its traits are
+those of any component of nodal traits (see components._profiles); here,
+what a disk adds to them: its gravity and its vertical equilibrium.
 """
 
 import dataclasses
@@ -79,12 +79,13 @@ def _dispersions(
 ) -> list[np.ndarray]:
     """
     Return the dispersion of a disk along each of the given directions
-    ('rad', 'tan' or 'ver'; 'iso' for an isotropic disk, see _isotropic),
-    from the values of its dispersion polar traits times their height
-    traits (values, a row for each trait, in their order): the sum of its
-    isotropic traits and those along the direction, with the dispersion of
-    its vertical equilibrium (balanced) in quadrature along the directions
-    it adds to (every one, or 'ver' only).
+    ('rad', 'tan' or 'ver'; 'iso' for an isotropic disk,
+    see _isotropic), from the values of its dispersion polar traits
+    times their height traits (values, a row for each trait, in their
+    order): the sum of its isotropic traits and those along the
+    direction, with the dispersion of its vertical equilibrium
+    (balanced) in quadrature along the directions it adds to (every one,
+    or 'ver' only).
     """
     equilibrium = disk.equilibrium()
     vertical = equilibrium is not None and equilibrium.direction() == 'ver'
@@ -98,12 +99,12 @@ def _dispersions(
 def _with_inputs(
         disk: NodalDisk,
         params: ParamValues,
-        state: 'DiskState | None' = None
+        state: DiskState | None = None
 ) -> ParamValues:
     """
     Return the values of the parameters of a disk with those that its
-    galaxy gives its traits, of the state, if given (see
-    NodalDisk.trait_inputs).
+    galaxy gives its traits, of the state, if given
+    (see NodalDisk.trait_inputs).
     """
     return disk.trait_inputs(state) | dict(params)
 
@@ -112,9 +113,9 @@ def surface_density(
         disk: NodalDisk, plan: DiskPlan, params: ParamValues, r: np.ndarray
 ) -> np.ndarray:
     """
-    Return the azimuthal mean of the surface density of a disk (the sum of
-    its density polar traits, where its selection traits keep it) at the
-    radii r (arcsec, on the disk).
+    Return the azimuthal mean of the surface density of a disk (the sum
+    of its density polar traits, where its selection traits keep it) at
+    the radii r (arcsec, on the disk).
     """
     return polar_densities(
         disk, plan, _with_inputs(disk, params),
@@ -129,8 +130,8 @@ class _VerticalProfile:
     density at the radii and the heights (density, shape (radii,
     heights)), sum_i S_i p_i(z), over its density polar traits (S_i,
     their azimuthal means where its selection traits keep it) and their
-    density height traits (pdfs, as the disk evaluates them: truncated at
-    their zmax), with their integrals over z (mass, of shape (traits,
+    density height traits (pdfs, as the disk evaluates them: truncated
+    at their zmax), with their integrals over z (mass, of shape (traits,
     radii); 0 for a pdf of less than 0.001 of its profile within zmax).
     By Gauss-Legendre quadrature on panels of geometric widths up to the
     zmax of each height trait.
@@ -147,10 +148,10 @@ class _VerticalProfile:
             plan: DiskPlan,
             params: ParamValues,
             radii: np.ndarray
-    ) -> '_VerticalProfile':
+    ) -> _VerticalProfile:
         """
-        Return the profile of a disk at the radii (see rms_heights for the
-        arguments).
+        Return the profile of a disk at the radii (see rms_heights for
+        the arguments).
 
         Raises
         ------
@@ -203,14 +204,14 @@ def rms_heights(
         radii: np.ndarray
 ) -> np.ndarray:
     """
-    Return the rms height sqrt(<z^2>) of the density of a thick disk about
-    its midplane, at radii (arcsec, on the disk), in arcsec: <z^2> = sum_i
-    S_i <z^2>_i / sum_i S_i, over its density polar traits (S_i, their
-    azimuthal means where its selection traits keep it) and their density
-    height traits (pdfs, as the disk evaluates them: truncated at their
-    zmax). 0 where it has no density. The moments by Gauss-Legendre
-    quadrature on panels of geometric widths up to the zmax of each
-    height trait.
+    Return the rms height sqrt(<z^2>) of the density of a thick disk
+    about its midplane, at radii (arcsec, on the disk), in arcsec: <z^2>
+    = sum_i S_i <z^2>_i / sum_i S_i, over its density polar traits (S_i,
+    their azimuthal means where its selection traits keep it) and their
+    density height traits (pdfs, as the disk evaluates them: truncated
+    at their zmax). 0 where it has no density. The moments by
+    Gauss-Legendre quadrature on panels of geometric widths up to the
+    zmax of each height trait.
 
     Parameters
     ----------
@@ -247,11 +248,11 @@ def jeans_dispersions(
 ) -> np.ndarray:
     """
     Return the dispersion (km/s) of the equilibrium 'galaxy' of a thick
-    disk (see traits.DispersionEquilibrium) at radii (arcsec, on the disk):
-    sigma^2 = int_0^inf z rho(z) (-F_z(R, z)) dz / int_0^inf rho(z) dz,
-    the dispersion of the column weighted by its density, with its
-    density of rms_heights (on its heights) and the vertical force F_z of
-    the mass of its galaxy. 0 where it has no density.
+    disk (see traits.DispersionEquilibrium) at radii (arcsec, on the
+    disk): sigma^2 = int_0^inf z rho(z) (-F_z(R, z)) dz / int_0^inf
+    rho(z) dz, the dispersion of the column weighted by its density,
+    with its density of rms_heights (on its heights) and the vertical
+    force F_z of the mass of its galaxy. 0 where it has no density.
 
     Parameters
     ----------
@@ -287,16 +288,16 @@ def rotation(
         plan: DiskPlan,
         params: ParamValues,
         radii: np.ndarray,
-        state: 'DiskState | None' = None
+        state: DiskState | None = None
 ) -> np.ndarray:
     """
     Return the rotation of a disk at its midplane, at radii (arcsec, on
     the disk), in km/s: the azimuthal mean of the sum of its tangential
     velocity traits (their speeds), each times its velocity height trait
-    at z = 0; 0 without them. With the pressure support of its tangential
-    traits in its state (see DiskState.pressure), the mean v corrected
-    for it, as the kernels draw it: sign(v) sqrt(max(0, v^2 + P)), P
-    linear between its subnodes (without its state, its circular
+    at z = 0; 0 without them. With the pressure support of its
+    tangential traits in its state (see DiskState.pressure), the mean v
+    corrected for it, as the kernels draw it: sign(v) sqrt(max(0, v^2 +
+    P)), P linear between its subnodes (without its state, its circular
     velocity).
 
     Parameters
@@ -310,9 +311,9 @@ def rotation(
     radii : np.ndarray
         The radii (arcsec).
     state : DiskState, optional
-        What its galaxy gives it (e.g. the rotation of its velocity trait
-        'mass', or the pressure support of its tangential traits), if
-        anything.
+        What its galaxy gives it (e.g. the rotation of its velocity
+        trait 'mass', or the pressure support of its tangential traits),
+        if anything.
     """
     v = trait_speed(
         disk, plan, _with_inputs(disk, params, state), radii, 'tan')
@@ -329,14 +330,15 @@ def speed(
         params: ParamValues,
         radii: np.ndarray,
         direction: str,
-        state: 'DiskState | None' = None
+        state: DiskState | None = None
 ) -> np.ndarray:
     """
-    Return the speed of a disk along a direction at its midplane, at radii
-    (arcsec, on the disk), in km/s: the azimuthal mean of the sum of its
-    velocity traits along it (see traits.VPT_DIRECTIONS), each times its
-    velocity height trait at z = 0; 0 without them. Along 'tan', its
-    rotation (see rotation: with the pressure support of its state).
+    Return the speed of a disk along a direction at its midplane, at
+    radii (arcsec, on the disk), in km/s: the azimuthal mean of the sum
+    of its velocity traits along it (see traits.VPT_DIRECTIONS), each
+    times its velocity height trait at z = 0; 0 without them. Along
+    'tan', its rotation (see rotation: with the pressure support of its
+    state).
 
     Parameters
     ----------
@@ -356,15 +358,15 @@ def density_waves(
         disk: NodalDisk,
         plan: DiskPlan,
         params: ParamValues,
-        state: 'DiskState'
+        state: DiskState
 ) -> ParamValues:
     """
     Return the tables of the density waves of a disk at its subnodes, by
-    the names of their parameters (see traits.Spiral): in its
-    rotation there (see rotation), with the derivative of the rotation by
-    the second-order three-point formula, and for the density of a wave,
-    in the density of the disk without its waves (the azimuthal mean of
-    the sum of its other density polar traits).
+    the names of their parameters (see traits.Spiral): in its rotation
+    there (see rotation), with the derivative of the rotation by the
+    second-order three-point formula, and for the density of a wave, in
+    the density of the disk without its waves (the azimuthal mean of the
+    sum of its other density polar traits).
 
     Parameters
     ----------
@@ -402,9 +404,9 @@ def _density_without_waves(
         disk: NodalDisk, plan: DiskPlan, params: ParamValues, r: np.ndarray
 ) -> np.ndarray:
     """
-    Return the azimuthal mean of the sum of the density polar traits of a
-    disk but its density waves, at the radii r (arcsec, on the disk), of
-    all of the disk (not only where its selection traits keep it).
+    Return the azimuthal mean of the sum of the density polar traits of
+    a disk but its density waves, at the radii r (arcsec, on the disk),
+    of all of the disk (not only where its selection traits keep it).
     """
     others = [
         not isinstance(trait, RPTraitSpiral) for trait in disk.traits('rpt')]
@@ -436,8 +438,9 @@ def dispersion(
     dispersion polar traits times its dispersion height traits at z = 0,
     with the dispersion of its vertical equilibrium in quadrature, if
     any (as pressure_support takes it); along a direction, if given
-    ('rad', 'tan' or 'ver': its isotropic traits and those along it, see
-    traits), as it must be for a disk whose dispersion is not isotropic.
+    ('rad', 'tan' or 'ver': its isotropic traits and those along it,
+    see traits), as it must be for a disk whose dispersion is not
+    isotropic.
 
     Parameters
     ----------
@@ -501,18 +504,17 @@ def pressure_support(
     """
     Return the pressure support of a disk, (R / rho) d(rho sigma^2)/dR
     ((km/s)^2), at radii (arcsec, increasing, on the disk), at its
-    midplane or at given heights above it (the radial Jeans equation, see
-    traits.PressureSupportJeans and traits.VHTraitMass), with the
+    midplane or at given heights above it (the radial Jeans equation,
+    see traits.PressureSupportJeans and traits.VHTraitMass), with the
     azimuthal means of its density rho at each height (its density polar
     traits times its density height traits, where its selection traits
     keep it; of a thin disk, its density polar traits, times its density
     at its midplane per unit surface density, if given, as the given
-    density is) and of rho
-    sigma^2, sigma its velocity dispersion at each height (its dispersion
-    polar traits times its dispersion height traits, and the dispersion
-    of its vertical equilibrium in quadrature, if any). The derivative by
-    the second-order three-point formula on the radii. NaN where it has
-    no density.
+    density is) and of rho sigma^2, sigma its velocity dispersion at
+    each height (its dispersion polar traits times its dispersion height
+    traits, and the dispersion of its vertical equilibrium in
+    quadrature, if any). The derivative by the second-order three-point
+    formula on the radii. NaN where it has no density.
 
     A disk whose dispersion is not isotropic (see traits) has the radial
     Jeans equation of its velocity ellipsoid: (R / rho) d(rho
@@ -533,19 +535,20 @@ def pressure_support(
         The radii (arcsec).
     density : np.ndarray, optional
         The density (e.g. of its fluid) to take instead of that of the
-        disk: at the radii at the midplane (in any unit), or at the radii
-        and the heights (an array of shape (len(radii), len(heights))); of
-        a thin disk, the surface density.
+        disk: at the radii at the midplane (in any unit), or at the
+        radii and the heights (an array of shape (len(radii),
+        len(heights))); of a thin disk, the surface density.
     equilibrium : np.ndarray, optional
         The dispersion of the vertical equilibrium of the disk at its
         subnodes (km/s, see traits.DispersionEquilibrium), interpolated
         linearly between them, as the disk is evaluated.
     heights : np.ndarray, optional
-        The heights (arcsec) above the midplane; by default, the midplane.
+        The heights (arcsec) above the midplane; by default, the
+        midplane.
     midplane : np.ndarray, optional
         Of a thin disk that does not draw its vertical equilibrium, its
-        density at its midplane per unit surface density at the radii (1 /
-        arcsec, see traits.RHTraitEquilibrium.midplane_density).
+        density at its midplane per unit surface density at the radii (1
+        / arcsec, see traits.RHTraitEquilibrium.midplane_density).
 
     Returns
     -------
@@ -614,8 +617,8 @@ def pressure_support(
 
 class NodalDiskDensity:
     """
-    The density of a disk for the mass components that follow it (see
-    mass.DiskDensity): the azimuthal means of its density polar
+    The density of a disk for the mass components that follow it
+    (see mass.DiskDensity): the azimuthal means of its density polar
     traits, where its selection traits keep it, and its density height
     traits, as it evaluates them with the given values of its
     parameters, in kpc. Its rings are taken flat (coplanar and
@@ -628,14 +631,15 @@ class NodalDiskDensity:
     plan : DiskPlan
         A plan of the disk, which evaluates its traits.
     params : ParamValues
-        The values of the parameters of the disk (see NodalDisk.pdescs): those
-        that the model gives it (see NodalDisk.circular_velocity_params) can be
-        left out, since its density does not depend on them.
+        The values of the parameters of the disk (see NodalDisk.pdescs):
+        those that the model gives it
+        (see NodalDisk.circular_velocity_params) can be left out, since
+        its density does not depend on them.
     kpc_per_arcsec : float
         The length of an arcsec in the disk.
     mass_per_unit : float, optional
-        The mass surface density (Msun/kpc^2) of one unit of the density,
-        if it has a physical unit (see _units.mass_per_unit).
+        The mass surface density (Msun/kpc^2) of one unit of the
+        density, if it has a physical unit (see _units.mass_per_unit).
     """
 
     def __init__(
@@ -654,10 +658,10 @@ class NodalDiskDensity:
 
     def knots(self, rstep: float | None) -> np.ndarray:
         """
-        Return the radii (kpc) of its subnodes, or of the subnodes of rings
-        of width at most rstep (arcsec, see _nodal.subring_radii), and
-        beyond the last, of its tail, to its end (see _nodal.tail_radii
-        and tail_end).
+        Return the radii (kpc) of its subnodes, or of the subnodes of
+        rings of width at most rstep (arcsec, see _nodal.subring_radii),
+        and beyond the last, of its tail, to its end
+        (see _nodal.tail_radii and tail_end).
         """
         radii = self._disk.subrnodes() if rstep is None \
             else subring_radii(self._disk.rnodes(), rstep)
@@ -685,8 +689,8 @@ class NodalDiskDensity:
         """
         Return the heights (kpc) of its table, if its thickness is the
         vertical equilibrium 'galaxy' (its one density height trait,
-        linear between them and 0 beyond the last, see
-        traits.RHTraitEquilibrium); None otherwise.
+        linear between them and 0 beyond the last,
+        see traits.RHTraitEquilibrium); None otherwise.
         """
         height = self._disk.height_equilibrium()
         if height is None or height.gravity() != 'galaxy':
@@ -695,8 +699,8 @@ class NodalDiskDensity:
 
     def height_tops(self) -> tuple[float, ...]:
         """
-        Return the height (kpc) where each density height trait ends, its
-        zmax, in the order of the terms (see height_pdfs).
+        Return the height (kpc) where each density height trait ends,
+        its zmax, in the order of the terms (see height_pdfs).
         """
         return tuple(
             trait.zmax() * self._kpc_per_arcsec
@@ -711,13 +715,13 @@ class NodalDiskDensity:
 
     def surface_densities(self, R: np.ndarray) -> np.ndarray:
         """
-        Return the azimuthal mean of each density polar trait (in the units
-        of the density) where the selection traits keep the disk, at the
-        radii R (kpc, on the disk): an array of shape (traits, len(R));
-        0 from the end of its tail on (see knots), to which it goes on
-        linearly from the knot before (a thin disk would pull infinitely at
-        a jump there; the tail is below exp(-10) of its value at the last
-        ring, see _nodal.tail_end).
+        Return the azimuthal mean of each density polar trait (in the
+        units of the density) where the selection traits keep the disk,
+        at the radii R (kpc, on the disk): an array of shape (traits,
+        len(R)); 0 from the end of its tail on (see knots), to which it
+        goes on linearly from the knot before (a thin disk would pull
+        infinitely at a jump there; the tail is below exp(-10) of its
+        value at the last ring, see _nodal.tail_end).
         """
         r = self._radii(R)
         end = tail_end(self._disk.subrnodes())
@@ -727,9 +731,10 @@ class NodalDiskDensity:
 
     def height_pdfs(self, R: np.ndarray, z: np.ndarray) -> np.ndarray:
         """
-        Return the pdf of the height (1/kpc) of each density polar trait,
-        its density height trait, at the radii R (kpc, on the disk) and the
-        heights z (kpc): an array of shape (traits, len(R), len(z)).
+        Return the pdf of the height (1/kpc) of each density polar
+        trait, its density height trait, at the radii R (kpc, on the
+        disk) and the heights z (kpc): an array of shape (traits,
+        len(R), len(z)).
         """
         pdfs = self._plan.evaluate_height_traits(
             self._params, 'rht', self._radii(R)[:, None],
@@ -754,21 +759,21 @@ class DiskProfiles(ComponentProfiles):
         self._plan = plan
 
     def rotation(
-            self, params: ParamValues, state: 'ComponentState | None',
+            self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray
     ) -> np.ndarray:
         return rotation(
             self._disk, self._plan, params, R, _disk_state(state))
 
     def speed(
-            self, params: ParamValues, state: 'ComponentState | None',
+            self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str
     ) -> np.ndarray:
         return speed(
             self._disk, self._plan, params, R, direction, _disk_state(state))
 
     def dispersion(
-            self, params: ParamValues, state: 'ComponentState | None',
+            self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str | None = None
     ) -> np.ndarray:
         state = _disk_state(state)
@@ -785,6 +790,8 @@ class DiskProfiles(ComponentProfiles):
         return self._disk.geometry_at(params, R, checked_angle(which))
 
 
-def _disk_state(state: 'ComponentState | None') -> 'DiskState | None':
-    """Return the state of a disk (see DiskStage), as its stage gives it."""
+def _disk_state(state: ComponentState | None) -> DiskState | None:
+    """
+    Return the state of a disk (see DiskStage), as its stage gives it.
+    """
     return typing.cast('DiskState | None', state)

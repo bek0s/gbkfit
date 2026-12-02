@@ -20,7 +20,7 @@ from ._functions import (
     function_radius_range)
 from ._galaxy_plan import GalaxyPlan
 from ._galaxy_stage import GalaxyStage
-from ._relations import MassLinks, followed_densities, link
+from ._links import MassLinks, followed_densities, link
 from .components._needs import check_given, galaxy_gives
 from .components.base import (
     Component, DepthAxis, FrameParams, OpacityCubes, Ringed, SceneTarget)
@@ -72,67 +72,73 @@ class Galaxy(Serializable):
     A galaxy: its components, and its mass at a distance. Its components
     are what observations see: each emits light (its light), removes
     light (its opacity) or both. Its mass pulls: its components with the
-    velocity trait 'mass' rotate in its gravity (see
-    traits.VPTraitMass), which takes its disks as concentric and flat
-    (see GalaxyStage).
+    velocity trait 'mass' rotate in its gravity
+    (see traits.VPTraitMass), which takes its disks as concentric and
+    flat (see GalaxyStage).
 
-    Its parameters are those of its components, each prefixed by its name
-    when there are several ('disk_posa', 'disk_rpt_a'), its distance
-    ('distance'), its mass ('mass_{name}_*') and its gravity
+    Its parameters are those of its components, each prefixed by its
+    name when there are several ('disk_posa', 'disk_rpt_a'), its
+    distance ('distance'), its mass ('mass_{name}_*') and its gravity
     ('gravity_*'). A name prefixes them all when there are several
     galaxies (see ObservationGroup), whose order along the line of sight
     the ObservationGroup gives (see its option depth_order). Components
-    that share a centre or an orientation tie their parameters (e.g.
-    stars_posa: disk_posa; see ParamSpace).
+    that share a centre or an orientation tie their parameters
+    (e.g. stars_posa: disk_posa; see ParamSpace).
 
     Parameters
     ----------
     components : Component or Sequence of Component, optional
         Its components; they need names when there are several. A galaxy
         of mass alone has none: observations on the sky see nothing of
-        it, and its mass is for what is measured of it (e.g. its rotation
-        curve; see ObservationProfile).
+        it, and its mass is for what is measured of it (e.g. its
+        rotation curve; see ObservationProfile).
     mass : MassComponent or Sequence of MassComponent, optional
         Its mass: the components of its mass (disks, spheroids, point
         masses, ...; a disk can follow the density of one of its disks).
     distance : Distance, optional
-        Its distance, which converts arcsec to kpc: for its mass (required
-        with mass), and for the derived values (the function
-        kpc_per_arcsec, see plan_functions; e.g. radii in kpc of a disk of
-        an arctan curve, without mass).
+        Its distance, which converts arcsec to kpc: for its mass
+        (required with mass), and for the derived values (the function
+        kpc_per_arcsec, see plan_functions; e.g. radii in kpc of a disk
+        of an arctan curve, without mass).
     gravity : Gravity, optional
-        How its mass pulls (with mass only): Newtonian by default (see
-        GravityNewton).
+        How its mass pulls (with mass only): Newtonian by default
+        (see GravityNewton).
     redshift : float, optional
-        Its one redshift: for what it emits and absorbs in its rest frame
-        (its named lines are at their rest wavelengths times 1 + redshift,
-        see Lines.factors; the dust of an image absorbs at the effective
-        wavelength of its band over 1 + redshift), for its epoch (in the
-        cosmology of its setup, see plan_stage) and for its cosmological
-        distance (see DistanceCosmological); the systemic velocity of its
-        components is the velocity offset from it (a relativistic radial
-        velocity, the same on every spectral axis; see LinePlacement).
-        With physical units, its light is dimmed by it (and by the
-        systemic velocity of each component; see _units.line_factor). 0 by
-        default; required (0 for none) when a component emits in bands
-        with a unit and has no systemic velocity, as nothing else then
-        tells how far its light is dimmed.
+        Its one redshift: for what it emits and absorbs in its rest
+        frame (its named lines are at their rest wavelengths times 1 +
+        redshift, see Lines.factors; the dust of an image absorbs at the
+        effective wavelength of its band over 1 + redshift), for its
+        epoch (in the cosmology of its setup, see plan_stage) and for
+        its cosmological distance (see DistanceCosmological); the
+        systemic velocity of its components is the velocity offset from
+        it (a relativistic radial velocity, the same on every spectral
+        axis; see LinePlacement). With physical units, its light is
+        dimmed by it (and by the systemic velocity of each component;
+        see _units.line_factor). 0 by default; required (0 for none)
+        when a component emits in bands with a unit and has no systemic
+        velocity, as nothing else then tells how far its light is
+        dimmed.
     name : str, optional
         Its name; required when there are several galaxies.
 
     Raises
     ------
     ValueError
-        If there are no components and no mass, several components without
-        names, the names or parameters conflict, the mass, the distance
-        and the components do not go together (e.g. 'mass' velocity traits
-        without mass, or a mass disk that follows no disk of the galaxy),
-        or the redshift is not above -1, or missing where it is required.
+        If there are no components and no mass, several components
+        without names, the names or parameters conflict, the mass, the
+        distance and the components do not go together (e.g. 'mass'
+        velocity traits without mass, or a mass disk that follows no
+        disk of the galaxy), or the redshift is not above -1, or missing
+        where it is required.
     """
 
     config_titles = dict(
-        components='Components', mass='Mass', distance='Distance',
-        redshift='Redshift', name='Name', gravity='Gravity')
+        components='Components',
+        mass='Mass',
+        distance='Distance',
+        redshift='Redshift',
+        name='Name',
+        gravity='Gravity')
 
     def dump(self) -> dict[str, Any]:
         info = dict(name=self._name) if self._name is not None else {}
@@ -191,8 +197,8 @@ class Galaxy(Serializable):
 
     def absorbers(self) -> tuple[int, ...]:
         """
-        Return the indices of its components whose opacity dims the light
-        of the others (see Opacity.dims_others): those that every
+        Return the indices of its components whose opacity dims the
+        light of the others (see Opacity.dims_others): those that every
         observation of it evaluates, besides those whose light it sees.
         """
         return tuple(
@@ -218,10 +224,10 @@ class Galaxy(Serializable):
             self, index: int, mapping: Mapping[str, str] | None = None
     ) -> FrameParams:
         """
-        Return the parameters that place its component of the given index
-        in a frame (see Component.frame_params), by their names among its
-        parameters, or among those of a group of galaxies (see
-        component_param_names).
+        Return the parameters that place its component of the given
+        index in a frame (see Component.frame_params), by their names
+        among its parameters, or among those of a group of galaxies
+        (see component_param_names).
         """
         names = self.component_param_names(index, mapping)
         return FrameParams(*(
@@ -239,9 +245,9 @@ class Galaxy(Serializable):
         """
         Return the option of its configuration that makes each of its
         parameters, by name, as a path of option names and list indices
-        (see Component.param_owners): e.g. ('components', 0, 'vptraits', 1),
-        ('mass', 1) or ('distance',). For those who show
-        the parameters with the options that make them (e.g. Studio).
+        (see Component.param_owners): e.g. ('components', 0, 'vptraits',
+        1), ('mass', 1) or ('distance',). For those who show the
+        parameters with the options that make them (e.g. Studio).
         """
         owners: dict[str, tuple[str | int, ...]] = dict.fromkeys(
             self.pdescs(), ())
@@ -264,7 +270,8 @@ class Galaxy(Serializable):
         Return the parameters of its components that its models can be
         linear in (see Component.linear_params), by their names in the
         galaxy, each with how, or why not: also when a mass follows the
-        light of their component, whose amplitudes then move its gravity.
+        light of their component, whose amplitudes then move its
+        gravity.
         """
         followed = self._links.followed
         params: dict[str, Additive | Orbits | str] = {}
@@ -285,12 +292,12 @@ class Galaxy(Serializable):
     def placed(self) -> tuple[int, ...]:
         """
         Return the indices of its components that are where its mass is:
-        those that its mass moves or holds up (that need it, see
-        Component.needs) or follows (see MassLinks). The gravity takes
-        them at one centre, and in one plane those that it follows, which
-        are those of its mass on the sky where it is laid out there (see
-        GalaxyStage); the mass components that follow them lie on them
-        on the sky. None without mass.
+        those that its mass moves or holds up (that need it,
+        see Component.needs) or follows (see MassLinks). The gravity
+        takes them at one centre, and in one plane those that it
+        follows, which are those of its mass on the sky where it is laid
+        out there (see GalaxyStage); the mass components that follow
+        them lie on them on the sky. None without mass.
         """
         if self._mass_model is None:
             return ()
@@ -306,9 +313,9 @@ class Galaxy(Serializable):
         each capability, None if it gives it, or else why not. What its
         mass, its distance and its gravity give (see Gravity.gives), and
         the bending of light by its mass only if it can lay out its mass
-        on the sky (see GalaxyStage): at its distance, if the rings of the
-        components of rings that its mass follows are ellipses on the sky
-        (see Ringed).
+        on the sky (see GalaxyStage): at its distance, if the rings of
+        the components of rings that its mass follows are ellipses on
+        the sky (see Ringed).
         """
         gives = galaxy_gives(
             self._mass_model, self.gravity(), self._distance is not None)
@@ -318,9 +325,9 @@ class Galaxy(Serializable):
 
     def _sky_gap(self) -> str | None:
         """
-        Return why the galaxy, of mass and a gravity that bends light as its
-        mass (see gives), cannot lay out its mass on the sky, if it cannot;
-        None if it can.
+        Return why the galaxy, of mass and a gravity that bends light as
+        its mass (see gives), cannot lay out its mass on the sky, if it
+        cannot; None if it can.
         """
         if self._distance is None:
             return "it has no distance, at which its mass lies on the sky"
@@ -336,8 +343,8 @@ class Galaxy(Serializable):
 
     def check_needs(self, needs: Iterable[Need]) -> None:
         """
-        Check that the galaxy gives what something outside it needs of it
-        (e.g. a lens of its mass, see gbkfit.lensing; see gives).
+        Check that the galaxy gives what something outside it needs of
+        it (e.g. a lens of its mass, see gbkfit.lensing; see gives).
 
         Parameters
         ----------
@@ -354,10 +361,10 @@ class Galaxy(Serializable):
     def components_use_mass(self) -> bool:
         """
         Check whether its components use its mass: whether any needs
-        anything of it (see Component.needs: e.g. 'mass' velocity traits,
-        or a vertical equilibrium). Observations of profiles of its
-        functions and derived values can use it too (see
-        ObservationProfile and ParamSpace).
+        anything of it (see Component.needs: e.g. 'mass' velocity
+        traits, or a vertical equilibrium). Observations of profiles of
+        its functions and derived values can use it too
+        (see ObservationProfile and ParamSpace).
         """
         return any(cmp.needs() for cmp in self._components)
 
@@ -375,9 +382,9 @@ class Galaxy(Serializable):
 
     def redshift_given(self) -> bool:
         """
-        Check whether its redshift is given (see redshift: 0 if not), which
-        the light of a continuum with a unit needs, when seen without a
-        systemic velocity of its own (see tracers).
+        Check whether its redshift is given (see redshift: 0 if not),
+        which the light of a continuum with a unit needs, when seen
+        without a systemic velocity of its own (see tracers).
         """
         return self._redshift is not None
 
@@ -387,12 +394,12 @@ class Galaxy(Serializable):
 
     def sky_pdescs(self) -> dict[str, ParamDesc]:
         """
-        Return the parameters of where its mass is on the sky (see
-        MassModel.place_pdescs; none without mass), by name, which it has
-        besides its own (see pdescs) where its mass is laid out on the
-        sky: those who lay it out give them (e.g. a group of a lens of its
-        mass, see ObservationGroup), and its stage reads them (see
-        plan_stage: sky_mass).
+        Return the parameters of where its mass is on the sky
+        (see MassModel.place_pdescs; none without mass), by name, which
+        it has besides its own (see pdescs) where its mass is laid out
+        on the sky: those who lay it out give them (e.g. a group of a
+        lens of its mass, see ObservationGroup), and its stage reads
+        them (see plan_stage: sky_mass).
         """
         if self._mass_model is None:
             return {}
@@ -419,27 +426,28 @@ class Galaxy(Serializable):
         """
         Plan the stage of the galaxy on a driver, in float64, evaluated
         once for all the observations of it: its mass, and what it gives
-        its components (e.g. the circular velocity of its mass at the radii
-        of the components it moves; see GalaxyStage), which its plans on
-        the grids of observations take.
+        its components (e.g. the circular velocity of its mass at the
+        radii of the components it moves; see GalaxyStage), which its
+        plans on the grids of observations take.
 
         Parameters
         ----------
         sky_origin : tuple of float, optional
             The RA and Dec (degrees) of the origin of the frame of its
-            parameters (see ObservationGroup), which its image traits need
-            (see traits.RPTraitImage).
+            parameters (see ObservationGroup), which its image traits
+            need (see traits.RPTraitImage).
         driver : Driver, optional
             The driver where its components sample their profiles (the
             rest of the stage runs on the host); the host by default.
         cosmology : Cosmology, optional
-            The cosmology of its setup: of its epoch, its redshift (e.g.
-            the overdensities that define the masses of its halos), and of
-            its cosmological distance; Planck18 by default, as of a galaxy
-            on its own (see gbkfit.cosmology.DEFAULT).
+            The cosmology of its setup: of its epoch, its redshift
+            (e.g. the overdensities that define the masses of its
+            halos), and of its cosmological distance; Planck18 by
+            default, as of a galaxy on its own
+            (see gbkfit.cosmology.DEFAULT).
         sky_mass : bool, optional
-            Whether its stage lays out its mass on the sky, for the lenses
-            of its mass (see GalaxyState.sky); not by default.
+            Whether its stage lays out its mass on the sky, for the
+            lenses of its mass (see GalaxyState.sky); not by default.
 
         Returns
         -------
@@ -449,10 +457,10 @@ class Galaxy(Serializable):
         Raises
         ------
         ValueError
-            If it has image traits, but there is no sky origin, or its mass
-            takes the cosmic baryon fraction, which the cosmology lacks; or
-            with sky_mass, if it cannot lay out its mass on the sky (see
-            GalaxyStage).
+            If it has image traits, but there is no sky origin, or its
+            mass takes the cosmic baryon fraction, which the cosmology
+            lacks; or with sky_mass, if it cannot lay out its mass on
+            the sky (see GalaxyStage).
         """
         return GalaxyStage(
             self, _or_host(driver), sky_origin, cosmology, sky_mass)
@@ -466,9 +474,9 @@ class Galaxy(Serializable):
         """
         Plan the functions of the galaxy on a driver, in float64, for
         the derived values of its parameters (see ParamSpace): the
-        circular velocity of its mass, and the rotation and dispersion of
-        its disks, at any radius (see GalaxyFunctions). They have their
-        own stage and plans, apart from those of its evaluations.
+        circular velocity of its mass, and the rotation and dispersion
+        of its disks, at any radius (see GalaxyFunctions). They have
+        their own stage and plans, apart from those of its evaluations.
 
         Parameters
         ----------
@@ -476,8 +484,8 @@ class Galaxy(Serializable):
             The RA and Dec (degrees) of the origin of the frame of its
             parameters, which its image traits need (see plan_stage).
         driver : Driver, optional
-            The driver where its components sample their profiles (see
-            plan_stage); the host by default.
+            The driver where its components sample their profiles
+            (see plan_stage); the host by default.
         cosmology : Cosmology, optional
             The cosmology of its setup (see plan_stage).
 
@@ -489,23 +497,25 @@ class Galaxy(Serializable):
         Raises
         ------
         ValueError
-            If it has image traits, but there is no sky origin, or its mass
-            takes the cosmic baryon fraction, which the cosmology lacks.
+            If it has image traits, but there is no sky origin, or its
+            mass takes the cosmic baryon fraction, which the cosmology
+            lacks.
         """
         return GalaxyFunctions(self, _or_host(driver), sky_origin, cosmology)
 
     def function_names(self) -> tuple[str, ...]:
         """
-        Return the names of the functions of the galaxy (see
-        plan_functions), without planning them.
+        Return the names of the functions of the galaxy
+        (see plan_functions), without planning them.
         """
         return function_names(self)
 
     def component_function(self, index: int, family: str) -> str | None:
         """
-        Return the name of the function of a family of profiles (e.g.
-        'rotation') of its component of the given index (see
-        plan_functions: e.g. 'rotation_gas'), or None if it has none.
+        Return the name of the function of a family of profiles
+        (e.g. 'rotation') of its component of the given index
+        (see plan_functions: e.g. 'rotation_gas'), or None if it has
+        none.
         """
         return component_function(self, index, family)
 
@@ -513,9 +523,9 @@ class Galaxy(Serializable):
             self, name: str
     ) -> tuple[float, float] | None:
         """
-        Return the range of the radii (arcsec) of the function of a disk of
-        the name (e.g. rotation_gas), from its centre on, without planning
-        it; None for its other functions, of any radius.
+        Return the range of the radii (arcsec) of the function of a disk
+        of the name (e.g. rotation_gas), from its centre on, without
+        planning it; None for its other functions, of any radius.
         """
         return function_radius_range(self, name)
 
@@ -532,20 +542,20 @@ class Galaxy(Serializable):
         Parameters
         ----------
         target : SceneTarget
-            What the scene of the observation asks of it: the driver, the
-            grids, the floating type, the lines or the band, the unit of
-            the data, which the light of its components takes (see
-            Component.plan), and the spectral smoothing of the instrument
-            (see LineResolution).
+            What the scene of the observation asks of it: the driver,
+            the grids, the floating type, the lines or the band, the
+            unit of the data, which the light of its components takes
+            (see Component.plan), and the spectral smoothing of the
+            instrument (see LineResolution).
         emitters : Sequence of int
             The indices of the components whose light is evaluated (the
             opacity of all those with opacity is).
         cubes : OpacityCubes
-            How the cubes of opacity of the observation hold its dust, and
-            the dust that dims its light (see opacity_cubes).
+            How the cubes of opacity of the observation hold its dust,
+            and the dust that dims its light (see opacity_cubes).
         depth : DepthAxis, optional
-            The axis along the line of sight; none for a galaxy evaluated
-            on the plane of the sky.
+            The axis along the line of sight; none for a galaxy
+            evaluated on the plane of the sky.
 
         Returns
         -------

@@ -33,12 +33,12 @@ __all__ = [
 # take more (the integration of a chunk lasts as long as its longest
 # orbit)
 _SAMPLES_MEMORY = 2 ** 30
-# How close a potential and the velocities of the starts must be to those
-# of the last integration times a factor (and its root) for its orbits to
-# serve, faster (see OrbitIntegrator.integrate), relative to the largest
-# of each quantity of the table: its accuracy (its derivatives along b come
-# from quadratures of the forces off the plane, linear in the mass to
-# 1e-8), far below what changes an orbit
+# How close a potential and the velocities of the starts must be to
+# those of the last integration times a factor (and its root) for its
+# orbits to serve, faster (see OrbitIntegrator.integrate), relative to
+# the largest of each quantity of the table: its accuracy (its
+# derivatives along b come from quadratures of the forces off the plane,
+# linear in the mass to 1e-8), far below what changes an orbit
 _SCALE_TOLERANCE = 1e-7
 
 
@@ -47,9 +47,9 @@ class PotentialTable:
     """
     The potential of the gravity of a galaxy in the frame of a spheroid,
     as the orbit kernels take it (see potential_table): on the radii r =
-    exp(lnr_zero + i lnr_step) (arcsec) and the angles from the plane b =
-    j pi / (2 (nb - 1)), the potential ((km/s)^2) and its derivatives along
-    ln r, b and both: an array of shape (nr, nb, 4).
+    exp(lnr_zero + i lnr_step) (arcsec) and the angles from the plane b
+    = j pi / (2 (nb - 1)), the potential ((km/s)^2) and its derivatives
+    along ln r, b and both: an array of shape (nr, nb, 4).
     """
     lnr_zero: float
     lnr_step: float
@@ -64,15 +64,16 @@ def potential_table(
         nb: int
 ) -> PotentialTable:
     """
-    Return the potential of the gravity of a galaxy as a table (see
-    PotentialTable), from its forces, on nr radii geometric between two
-    (arcsec) and nb angles from the plane (2 for spherical gravity).
+    Return the potential of the gravity of a galaxy as a table
+    (see PotentialTable), from its forces, on nr radii geometric between
+    two (arcsec) and nb angles from the plane (2 for spherical gravity).
 
-    The derivatives along ln r and b are those of the forces at the nodes,
-    that along both a cubic spline of the second along ln r. The potential
-    is their integral by cubic splines: from the last radius in the plane,
-    where it is that of a point of the force there (0 at infinity, as the
-    kernels take it beyond the table), along b, then inwards along ln r.
+    The derivatives along ln r and b are those of the forces at the
+    nodes, that along both a cubic spline of the second along ln r. The
+    potential is their integral by cubic splines: from the last radius
+    in the plane, where it is that of a point of the force there (0 at
+    infinity, as the kernels take it beyond the table), along b, then
+    inwards along ln r.
 
     Parameters
     ----------
@@ -120,12 +121,12 @@ class SkyGrid:
     """
     A grid of cells of the sky and the targets that a point in each cell
     gives its light to: the map of the sky (arcsec, of the frame of the
-    galaxy) to the cells, an array of shape (2, 3) (a
-    point (x, y) is in the cell (floor(cx), floor(cy)) of (cx, cy) = cells
-    @ (x, y, 1)), its shape (ny, nx), and shares, a sparse array of shape
-    (ny nx, ntargets): the share of each target in the light of a point in
-    cell (x, y), at row y nx + x (e.g. of the Voronoi bins of an
-    observation, after its PSF).
+    galaxy) to the cells, an array of shape (2, 3) (a point (x, y) is in
+    the cell (floor(cx), floor(cy)) of (cx, cy) = cells @ (x, y, 1)),
+    its shape (ny, nx), and shares, a sparse array of shape (ny nx,
+    ntargets): the share of each target in the light of a point in cell
+    (x, y), at row y nx + x (e.g. of the Voronoi bins of an observation,
+    after its PSF).
     """
     cells: np.ndarray
     shape: tuple[int, int]
@@ -135,19 +136,20 @@ class SkyGrid:
 @dataclasses.dataclass(frozen=True)
 class OrbitRecords:
     """
-    The records of orbits (see OrbitIntegrator.integrate), each optional:
-    the time fraction of each orbit in each cell (an array of shape
-    (norbits, ncell_r, ncell_b)); its moments in each target of the sky
-    (of shape (norbits, ntargets, order + 2): its light, and gamma h_n for
-    n in [0, order] of its velocities, see the native OrbitArgs); the
-    spectrum of the light of the orbits in each target (of shape
-    (nchannels, ntargets)); and the steps of the integration of each
-    orbit and its energy ((km/s)^2) at its start and its end (of shape
-    (n, 2)). With twins, orbit 2k + 1 of the cells and the moments is
-    orbit 2k reversed in time, both of start k. The moments of the light of
-    all the orbits in each cell (of shape (ncell_r, ncell_b, 9): the light,
-    and its sums of v_r, v_R, v_phi, v_r^2, v_theta^2, v_phi^2, v_R^2 and
-    v_z^2; see the native OrbitArgs) are optional too.
+    The records of orbits (see OrbitIntegrator.integrate), each
+    optional: the time fraction of each orbit in each cell (an array of
+    shape (norbits, ncell_r, ncell_b)); its moments in each target of
+    the sky (of shape (norbits, ntargets, order + 2): its light, and
+    gamma h_n for n in [0, order] of its velocities, see the native
+    OrbitArgs); the spectrum of the light of the orbits in each target
+    (of shape (nchannels, ntargets)); and the steps of the integration
+    of each orbit and its energy ((km/s)^2) at its start and its end (of
+    shape (n, 2)). With twins, orbit 2k + 1 of the cells and the moments
+    is orbit 2k reversed in time, both of start k. The moments of the
+    light of all the orbits in each cell (of shape (ncell_r, ncell_b,
+    9): the light, and its sums of v_r, v_R, v_phi, v_r^2, v_theta^2,
+    v_phi^2, v_R^2 and v_z^2; see the native OrbitArgs) are optional
+    too.
     """
     cells: np.ndarray | None
     moments: np.ndarray | None
@@ -161,24 +163,24 @@ class OrbitIntegrator:
     """
     The integration of orbits in the potential of a galaxy and their
     records (see the native OrbitArgs), on the device of a driver: each
-    orbit for some turns of the circular orbit of its energy, in steps of
-    DOP853 (the 8th-order Runge-Kutta method of Dormand and Prince, as
-    FORSTAND) of errors at most the given tolerance (relative to the
-    length of the position and of the velocity), at most max_steps of them
-    (taken or taken again), recorded at nsamples times, on the sky in 2
-    nphi copies (turned about the axis and mirrored about the plane), and
-    with twins reversed in time too. It records the time of each orbit in
-    cells (and, of the light of all, its moments there), and in the
-    targets of the sky its moments in their series (with an order) or the
-    spectrum of all their light (with channels), or both. It keeps the
-    samples of the orbits from their integration to their recording: 6
-    values each, at most 1 GiB (e.g. 480 MB for 10000 orbits of 2000
-    samples in float32).
+    orbit for some turns of the circular orbit of its energy, in steps
+    of DOP853 (the 8th-order Runge-Kutta method of Dormand and Prince,
+    as FORSTAND) of errors at most the given tolerance (relative to the
+    length of the position and of the velocity), at most max_steps of
+    them (taken or taken again), recorded at nsamples times, on the sky
+    in 2 nphi copies (turned about the axis and mirrored about the
+    plane), and with twins reversed in time too. It records the time of
+    each orbit in cells (and, of the light of all, its moments there),
+    and in the targets of the sky its moments in their series (with an
+    order) or the spectrum of all their light (with channels), or both.
+    It keeps the samples of the orbits from their integration to their
+    recording: 6 values each, at most 1 GiB (e.g. 480 MB for 10000
+    orbits of 2000 samples in float32).
 
     The orbits of a potential s Phi from starts of velocities sqrt(s) v
-    are those of Phi from v, faster by sqrt(s) (for the same turns): when
-    the potential and the starts are those of its last integration so
-    (e.g. a mass-to-light ratio that scales all the mass, or a new
+    are those of Phi from v, faster by sqrt(s) (for the same turns):
+    when the potential and the starts are those of its last integration
+    so (e.g. a mass-to-light ratio that scales all the mass, or a new
     geometry, s = 1), and it keeps the samples of all the orbits, it
     records those again with their velocities times sqrt(s), without
     integrating them: exact, and without the noise of chaotic orbits
@@ -208,8 +210,8 @@ class OrbitIntegrator:
     sky : sequence of SkyGrid, optional
         The grids of the sky, their targets one after the other.
     order : int, optional
-        The highest order of the Gauss-Hermite series of the targets, for
-        the moments of the orbits.
+        The highest order of the Gauss-Hermite series of the targets,
+        for the moments of the orbits.
     nchannels : int, optional
         The number of the channels of the spectra of the targets.
     cell_moments : bool, optional
@@ -220,8 +222,8 @@ class OrbitIntegrator:
     ------
     ValueError
         If the shares of a grid are not one row per cell, a sky goes
-        without moments or spectra, or the moments of the cells go without
-        cells.
+        without moments or spectra, or the moments of the cells go
+        without cells.
     """
 
     def __init__(
@@ -303,13 +305,14 @@ class OrbitIntegrator:
                 self._spectra = driver.mem_alloc_d(
                     (nchannels, ntargets), dtype)
 
-        # (the potential, the starts and the turns of the last integration,
-        # on the host, see _velocity_scale)
+        # (the potential, the starts and the turns of the last
+        # integration, on the host, see _velocity_scale)
         self._last: tuple[PotentialTable, np.ndarray, float] | None = None
         self._steps = driver.mem_alloc_d((norbits,), np.int32)
         self._energies = driver.mem_alloc_d((norbits, 2), dtype)
         # (the samples of the orbits, from their integration to their
-        # recording: of all of them, or as many as _SAMPLES_MEMORY holds)
+        # recording: of all of them, or as many as _SAMPLES_MEMORY
+        # holds)
         nchunk = _SAMPLES_MEMORY // (nsamples * 6 * self._dtype.itemsize)
         self._samples = driver.mem_alloc_d(
             (min(norbits, max(nchunk, 1)), nsamples, 6), dtype)
@@ -334,25 +337,25 @@ class OrbitIntegrator:
         table : PotentialTable
             The potential.
         starts : np.ndarray
-            The start of each orbit, an array of shape (norbits, 6): x, y,
-            z (arcsec) and vx, vy, vz (km/s), in the frame of the
+            The start of each orbit, an array of shape (norbits, 6): x,
+            y, z (arcsec) and vx, vy, vz (km/s), in the frame of the
             spheroid.
         turns : float
-            How long each orbit is integrated, in periods of the circular
-            orbit of its energy in the plane.
+            How long each orbit is integrated, in periods of the
+            circular orbit of its energy in the plane.
         geometry : tuple of float
             The position angle and the inclination of the spheroid
             (degrees).
         cell_edges : tuple of np.ndarray, optional
-            The edges of the cells, increasing (as many as its cells, with
-            cells only): radii (arcsec) and angles from the plane
+            The edges of the cells, increasing (as many as its cells,
+            with cells only): radii (arcsec) and angles from the plane
             (radians, within [0, pi / 2]).
         centres : np.ndarray, optional
             The centre of the spheroid in the sky of each grid (an array
             of shape (ngrids, 2): x, y), with a sky only.
         series : tuple of np.ndarray, optional
-            The mean and the dispersion (km/s) of the Gauss-Hermite series
-            of each target of the sky, with its moments only.
+            The mean and the dispersion (km/s) of the Gauss-Hermite
+            series of each target of the sky, with its moments only.
         light : np.ndarray, optional
             The light of each orbit (of each twin after its orbit), with
             spectra or the moments of the cells only.
@@ -447,10 +450,10 @@ class OrbitIntegrator:
         """
         Return the factor of the velocities of the orbits of its last
         integration that makes them the orbits of the given potential,
-        starts and turns, if it keeps the samples of all of them: sqrt(s),
-        if the potential is that of the last integration times s, and the
-        starts are its starts with their velocities times sqrt(s) (see
-        the class); else None (the orbits are integrated).
+        starts and turns, if it keeps the samples of all of them:
+        sqrt(s), if the potential is that of the last integration times
+        s, and the starts are its starts with their velocities times
+        sqrt(s) (see the class); else None (the orbits are integrated).
         """
         if self._last is None or len(self._samples) < self._norbits:
             return None

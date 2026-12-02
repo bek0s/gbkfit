@@ -1,6 +1,7 @@
 """
 Tests for the descriptions of configurations (gbkfit.setup.describe):
-their warnings and errors, with their paths, also of texts not saved yet.
+their warnings and errors, with their paths, also of texts not saved
+yet.
 """
 
 import pathlib
@@ -23,7 +24,8 @@ def test_the_problems_of_a_configuration_have_their_paths(tmp_path):
     filename = tmp_path / 'config.yaml'
     yaml.dump(config, filename)
     path = ['galaxies', 0, 'components', 0]
-    # (an unknown option is an error, and the description goes on past it)
+    # (an unknown option is an error, and the description goes on past
+    # it)
     (unknown, error) = describe(str(filename)).problems
     assert (unknown.severity, unknown.path) == ('error', path)
     assert "'rnode' (did you mean 'rnodes'?)" in unknown.message

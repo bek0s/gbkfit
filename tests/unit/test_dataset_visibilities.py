@@ -14,7 +14,7 @@ HI = '1420.405752 MHz'
 FREQUENCIES = 1.42e9 - np.arange(3) * 1e5
 
 
-def visibilities(frequencies=FREQUENCIES, frame='LSRK'):
+def visibilities(frequencies=FREQUENCIES, frame='lsrk'):
     rng = np.random.default_rng(1)
     shape = (len(frequencies), 4)
     error = rng.uniform(1, 2, shape)
@@ -56,7 +56,7 @@ def test_the_parts_keep_their_own_errors_and_masks_in_the_file():
 
 
 @pytest.mark.parametrize('options, error, message', [
-    (dict(frame='TOPO'), ValueError, "frame: must be one of"),
+    (dict(frame='topocentric'), ValueError, "frame: must be one of"),
     (dict(frequencies=[1.42e9, 1.4201e9, 1.4203e9]), ValueError,
      "uniform")])
 def test_the_channels_are_checked(options, error, message):
@@ -67,9 +67,9 @@ def test_the_channels_are_checked(options, error, message):
 def write_ms(
         path, uvw, data, flags, weights, frequencies, rest=None,
         antennas=None, times=None):
-    # A measurement set of one field and one spectral window (LSRK), with
-    # the cross-correlations XX and YY of the baselines: by default, each
-    # row of its own, at one time
+    # A measurement set of one field and one spectral window (LSRK),
+    # with the cross-correlations XX and YY of the baselines: by
+    # default, each row of its own, at one time
     tables = pytest.importorskip('casacore.tables')
     nrows = len(uvw)
     if antennas is None:
@@ -112,8 +112,8 @@ def write_ms(
 
 
 def test_measurement_sets_are_read_as_stokes_i():
-    # I = (XX + YY) / 2, of the error (sigma_XX^2 + sigma_YY^2)^(1/2) / 2,
-    # left out where either is flagged
+    # I = (XX + YY) / 2, of the error (sigma_XX^2 + sigma_YY^2)^(1/2) /
+    # 2, left out where either is flagged
     rng = np.random.default_rng(2)
     uvw = rng.uniform(-1e3, 1e3, (5, 3))
     data = rng.standard_normal((5, 3, 2)) + 1j * rng.standard_normal((5, 3, 2))
@@ -131,7 +131,7 @@ def test_measurement_sets_are_read_as_stokes_i():
     coverage = dataset.coverage()
     np.testing.assert_allclose(coverage.uvw(), -uvw)
     np.testing.assert_allclose(coverage.phase_centre(), (150, -30))
-    assert coverage.frame() == 'LSRK' and coverage.rest().value == 1.4204e9
+    assert coverage.frame() == 'lsrk' and coverage.rest().value == 1.4204e9
 
 
 def test_measurement_sets_need_a_rest_frequency():
@@ -148,8 +148,8 @@ def test_measurement_sets_need_a_rest_frequency():
 def test_errors_can_be_estimated_from_the_scatter_of_the_data():
     # Three baselines of Stokes I of noise 0.5, 1 and 2 in each part (of
     # weights all 1), at 100 times 10 s apart in two scans 1000 s apart,
-    # in rows out of the order of time: their errors are the dispersion of
-    # their second differences in time
+    # in rows out of the order of time: their errors are the dispersion
+    # of their second differences in time
     rng = np.random.default_rng(4)
     ntimes, nchannels = 100, 3
     order = rng.permutation(3 * ntimes)

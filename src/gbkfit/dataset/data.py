@@ -26,6 +26,7 @@ __all__ = [
     'DataColumns',
     'DataFiles',
     'Error',
+    'NoiseCorrelation',
     'dump_data'
 ]
 
@@ -37,8 +38,8 @@ Error: TypeAlias = Annotated[float, Gt(0)]
 
 class DataFiles(NamedTuple):
     """
-    The files of a data item, and their options (see Data.from_files); in
-    a configuration, a dict of them.
+    The files of a data item, and their options (see Data.from_files);
+    in a configuration, a dict of them.
 
     Parameters
     ----------
@@ -60,17 +61,21 @@ class DataFiles(NamedTuple):
         The correlation of the noise along the spectral axis.
     error_kind : str, optional
         What the file of the errors holds: 'sigma' (standard
-        deviations), 'variance' or 'inverse_variance' (see
-        read_arrays).
+        deviations), 'variance' or 'inverse_variance' (see read_arrays).
     mask_kind : str, optional
         What the file of the mask marks with values other than 0:
         'valid' (by default) or 'invalid' values (see read_arrays).
     """
 
     config_titles = dict(
-        data='Data', mask='Mask', error='Errors', unit='Unit', beam='Beam',
+        data='Data',
+        mask='Mask',
+        error='Errors',
+        unit='Unit',
+        beam='Beam',
         spatial_correlation='Spatial correlation',
-        spectral_correlation='Spectral correlation', error_kind='Error kind',
+        spectral_correlation='Spectral correlation',
+        error_kind='Error kind',
         mask_kind='Mask kind')
 
     data: DataFile
@@ -86,8 +91,8 @@ class DataFiles(NamedTuple):
 
 class DataColumns(NamedTuple):
     """
-    The columns of a data item in a table file; in a configuration, a dict
-    of them.
+    The columns of a data item in a table file; in a configuration, a
+    dict of them.
 
     Parameters
     ----------
@@ -102,7 +107,10 @@ class DataColumns(NamedTuple):
     """
 
     config_titles = dict(
-        column='Column', error='Errors', mask='Mask', unit='Unit')
+        column='Column',
+        error='Errors',
+        mask='Mask',
+        unit='Unit')
 
     column: str
     error: str | Error | None = None
@@ -135,7 +143,7 @@ class _Arrays(NamedTuple):
             data: np.ndarray,
             mask: np.ndarray | None,
             error: np.ndarray | None
-    ) -> '_Arrays':
+    ) -> _Arrays:
         """
         Return the arrays of values, their mask and errors as Data keeps
         them (see Data), or raise ValueError if they are not valid.
@@ -159,8 +167,8 @@ class _Arrays(NamedTuple):
         # with a finite, positive error
         total_mask = np.isfinite(data) & (mask != 0)
         if error is not None:
-            # (negative errors are refused only where the values count: an
-            # error map can mark the others with one, e.g. -1)
+            # (negative errors are refused only where the values count:
+            # an error map can mark the others with one, e.g. -1)
             negative = total_mask & (error < 0)
             if np.any(negative):
                 raise ValueError(
@@ -174,8 +182,23 @@ class _Arrays(NamedTuple):
         return cls(data, total_mask.astype(data.dtype), error)
 
 
-# (of Data.then: the unit of what a change makes, if it does not change it)
+# (of Data.then: the unit of what a change makes, if it does not change
+# it)
 _SAME: Any = object()
+
+
+class NoiseCorrelation(NamedTuple):
+    """
+    The correlation of the noise of a data item on the separations of
+    its values (see Dataset.noise_correlation): of two values dy and dx
+    pixels apart on the sky, spatial[ny - 1 + dy, nx - 1 + dx], and dz
+    channels apart along the spectral axis, spectral[nz - 1 + dz] (ny,
+    nx and nz the numbers of pixels and channels of the data); 1 at a
+    separation of 0, and None along the axes along which it is not
+    correlated.
+    """
+    spatial: np.ndarray | None
+    spectral: np.ndarray | None
 
 
 class Data:
@@ -186,24 +209,24 @@ class Data:
     beam, if known, and the correlation of their noise, if any.
 
     Where the values were measured (e.g. on the pixels of a grid) is
-    described by their dataset, as where the instrument looked (see
-    DatasetGrid). The values that are masked (mask 0), not finite, or
-    have an error that is not finite or is 0 (e.g. blank pixels of an
+    described by their dataset, as where the instrument looked
+    (see DatasetGrid). The values that are masked (mask 0), not finite,
+    or have an error that is not finite or is 0 (e.g. blank pixels of an
     error map) are NaN, with mask 0.
 
-    The noise of values on the sky can be correlated (e.g. by the beam of
-    a radio image, or by the resampling of the spaxels of an IFU cube),
-    and that of values along a spectral axis too (e.g. by Hanning
+    The noise of values on the sky can be correlated (e.g. by the beam
+    of a radio image, or by the resampling of the spaxels of an IFU
+    cube), and that of values along a spectral axis too (e.g. by Hanning
     smoothing): the correlation of the noise of two values at the
-    separation (dx, dy) on the sky and dz along the spectral axis is then
-    C_xy(dx, dy) C_z(dz), the shapes of the PSF spatial_correlation and
-    of the LSF spectral_correlation divided by their values at their
+    separation (dx, dy) on the sky and dz along the spectral axis is
+    then C_xy(dx, dy) C_z(dz), the shapes of the PSF spatial_correlation
+    and of the LSF spectral_correlation divided by their values at their
     centres (as the noise of mocks; see NoiseGauss). The widths of
     spectral_correlation are in km/s of the spectral axis, not of the
     light as those of the LSF of an instrument (see lsfs): the noise is
-    correlated over the channels of the axis. Their likelihood
-    takes it (see LikelihoodGauss); the kinds of data whose noise can
-    be correlated say where (see Dataset.noise_correlation).
+    correlated over the channels of the axis. Their likelihood takes it
+    (see LikelihoodGauss); the kinds of data whose noise can be
+    correlated say where (see Dataset.noise_correlation).
 
     A data item read from files (see from_files) knows its shape, unit,
     beam and correlations from their headers, and reads its values the
@@ -222,14 +245,15 @@ class Data:
         The error of each value (its standard deviation); any value
         (e.g. -1) where the values are masked or not finite.
     unit : str or astropy.units.UnitBase, optional
-        The unit of the values and the errors (see
-        gbkfit.units.parse_unit).
+        The unit of the values and the errors
+        (see gbkfit.units.parse_unit).
     beam : Beam or Mapping, optional
         Their beam, for units per beam (e.g. Jy/beam): a Beam, or its
         options bmaj, bmin and bpa.
     spatial_correlation : PSF, optional
-        The correlation of their noise on the sky (e.g. the beam: see
-        PSFGauss.from_beam); it must not vary along the spectral axis.
+        The correlation of their noise on the sky (e.g. the beam:
+        see PSFGauss.from_beam); it must not vary along the spectral
+        axis.
     spectral_correlation : LSF, optional
         The correlation of their noise along the spectral axis; it must
         not vary.
@@ -237,10 +261,10 @@ class Data:
     Raises
     ------
     ValueError
-        If the mask is not finite, an error of a value that is finite and
-        not masked is negative, the arrays are not of one shape, the unit
-        is not a unit, the widths of the beam are not positive, or a
-        correlation varies.
+        If the mask is not finite, an error of a value that is finite
+        and not masked is negative, the arrays are not of one shape, the
+        unit is not a unit, the widths of the beam are not positive, or
+        a correlation varies.
     """
 
     def __init__(
@@ -263,19 +287,20 @@ class Data:
     @classmethod
     def deferred(
             cls,
-            read: Callable[[], 'Data | tuple'],
+            read: Callable[[], Data | tuple],
             shape: Sequence[int],
             has_error: bool,
             unit: str | astropy.units.UnitBase | None = None,
             beam: Beam | Mapping[str, Any] | None = None,
             spatial_correlation: PSF | None = None,
             spectral_correlation: LSF | None = None
-    ) -> 'Data':
+    ) -> Data:
         """
-        Return a data item of a shape whose values are read the first time
-        they are used (see Data): read() returns them, as the arrays of
-        values, mask and error that Data takes (each of the mask and the
-        error can be None), or as a Data (e.g. of a change, see then).
+        Return a data item of a shape whose values are read the first
+        time they are used (see Data): read() returns them, as the
+        arrays of values, mask and error that Data takes (each of the
+        mask and the error can be None), or as a Data (e.g. of a change,
+        see then).
 
         Parameters
         ----------
@@ -284,7 +309,8 @@ class Data:
         shape : Sequence of int
             The shape of the arrays (numpy order).
         has_error : bool
-            Whether the values have errors (whether read() returns them).
+            Whether the values have errors (whether read() returns
+            them).
         unit, beam, spatial_correlation, spectral_correlation : optional
             As Data takes them.
 
@@ -348,27 +374,27 @@ class Data:
             spectral_correlation: LSF | None = None,
             velocity: str | None = None,
             error_kind: ErrorKind = 'sigma',
-            spectral_type: str | None = None,
+            spectral_kind: str | None = None,
             spectral_unit: str | None = None,
             mask_kind: MaskKind = 'valid',
             stated: Collection[str] = ()
-    ) -> tuple['Data', Coords]:
+    ) -> tuple[Data, Coords]:
         """
         Open a data item of files, with the unit and the beam of the
         header of the file of its values unless given (a unit of the
-        header that is not a unit is an error), and the correlation of its
-        noise, if any; its values are read when first used (see Data).
+        header that is not a unit is an error), and the correlation of
+        its noise, if any; its values are read when first used
+        (see Data).
 
         The values, their mask and errors are read in the orientation of
-        the model (see read_arrays), and the
-        world coordinates of the values are those of the model (see
-        coords_from_header).
+        the model (see read_arrays), and the world coordinates of the
+        values are those of the model (see coords_from_header).
 
         Parameters
         ----------
         data : str or tuple
-            The file of the values: a filename (its first HDU with data),
-            or a filename and the HDU.
+            The file of the values: a filename (its first HDU with
+            data), or a filename and the HDU.
         mask : str or tuple, optional
             The file of the mask.
         error : str or tuple or float, optional
@@ -377,22 +403,23 @@ class Data:
         rpix, rval : optional
             Passed to coords_from_header.
         spectral_axis : int, optional
-            The index (FITS order, from 0) that the spectral axis (if any)
-            must have (see coords_from_header): the data have an axis of
-            their own before it for each, of length 1 too (see
-            read_arrays).
+            The index (FITS order, from 0) that the spectral axis (if
+            any) must have (see coords_from_header): the data have an
+            axis of their own before it for each, of length 1 too
+            (see read_arrays).
         medium : str, optional
-            The medium of the wavelengths of the spectral axis and of the
-            rest, if the header does not state it (see read_arrays and
-            coords_from_header).
+            The medium of the wavelengths of the spectral axis and of
+            the rest, if the header does not state it (see read_arrays
+            and coords_from_header).
         rest : str or Quantity, optional
-            The rest of the spectral axis, which turns one of wavelengths
-            or frequencies into velocities (see model_header).
+            The rest of the spectral axis, which turns one of
+            wavelengths or frequencies into velocities
+            (see model_header).
         unit : str, optional
             The unit of the values (see Data).
         beam : Mapping, optional
-            The options of their beam (see Beam); by default, that of the
-            file of the values, if any (see read_arrays).
+            The options of their beam (see Beam); by default, that of
+            the file of the values, if any (see read_arrays).
         spatial_correlation : PSF, optional
             The correlation of their noise on the sky (see Data).
         spectral_correlation : LSF, optional
@@ -400,23 +427,23 @@ class Data:
         velocity : str, optional
             The convention of the velocities of a spectral axis that the
             headers leave ambiguous (see model_header).
-        spectral_type : str, optional
-            The type of a spectral axis whose headers give one that FITS
-            does not define, or none (see model_header).
+        spectral_kind : str, optional
+            What the values of a spectral axis are (see SpectralKind),
+            whose headers give a type that FITS does not define, or none
+            (see model_header).
         spectral_unit : str, optional
-            The unit of a spectral axis whose header gives none or one that
-            is not valid (see SpectralAxis, option unit); it is not used for
-            others.
+            The unit of a spectral axis whose header gives none or one
+            that is not valid (see SpectralAxis, option unit); it is not
+            used for others.
         error_kind : str, optional
-            What the file of the errors holds (see
-            read_arrays).
+            What the file of the errors holds (see read_arrays).
         mask_kind : str, optional
-            What the file of the mask marks with values other than 0 (see
-            read_arrays).
-        stated : Collection of str, optional
-            The options of the grid of the dataset that it states (see
-            stated_options), which the header of the values need not have
+            What the file of the mask marks with values other than 0
             (see read_arrays).
+        stated : Collection of str, optional
+            The options of the grid of the dataset that it states
+            (see stated_options), which the header of the values need
+            not have (see read_arrays).
 
         Returns
         -------
@@ -428,9 +455,9 @@ class Data:
         ------
         ValueError
             If the error is not positive, the error is one error and
-            error_kind is not 'sigma', or the headers of the files are not
-            valid (see open_arrays); of the values, as they are read (see
-            read_arrays and Data).
+            error_kind is not 'sigma', or the headers of the files are
+            not valid (see open_arrays); of the values, as they are read
+            (see read_arrays and Data).
         """
         error_file = None
         if isinstance(error, bool):
@@ -451,7 +478,7 @@ class Data:
             data, error_file, mask, error_kind=error_kind,
             mask_kind=mask_kind, unit=unit,
             rest=rest, velocity=velocity,
-            spectral_type=spectral_type, spectral_unit=spectral_unit,
+            spectral_kind=spectral_kind, spectral_unit=spectral_unit,
             medium=medium,
             spectral_axis=spectral_axis, stated=stated)
         coords = coords_from_header(
@@ -521,17 +548,17 @@ class Data:
 
     def then(
             self,
-            change: Callable[['Data'], 'Data'],
+            change: Callable[[Data], Data],
             *,
             unit: str | astropy.units.UnitBase | None = _SAME
-    ) -> 'Data':
+    ) -> Data:
         """
-        Return what a change makes of it: at once, if its values have been
-        read; else a data item whose values are made as they are first
-        used (see Data), of its values then. The change takes it with its
-        values and returns another data item of its shape, beam,
-        correlations and errors (if it has them), and of its unit unless
-        another is given.
+        Return what a change makes of it: at once, if its values have
+        been read; else a data item whose values are made as they are
+        first used (see Data), of its values then. The change takes it
+        with its values and returns another data item of its shape,
+        beam, correlations and errors (if it has them), and of its unit
+        unless another is given.
 
         Parameters
         ----------
@@ -552,11 +579,11 @@ class Data:
             self._unit if unit is _SAME else unit, self._beam,
             self._spatial_correlation, self._spectral_correlation)
 
-    def to_unit(self, unit: astropy.units.UnitBase) -> 'Data':
+    def to_unit(self, unit: astropy.units.UnitBase) -> Data:
         """
-        Return a copy in another unit of the same kind (e.g. km/s of m/s):
-        its values and errors converted, its mask, beam and correlations of
-        the noise.
+        Return a copy in another unit of the same kind (e.g. km/s of
+        m/s): its values and errors converted, its mask, beam and
+        correlations of the noise.
 
         Parameters
         ----------
@@ -587,11 +614,11 @@ class Data:
                 item.spectral_correlation())
         return self.then(converted, unit=unit)
 
-    def with_data(self, data: np.ndarray) -> 'Data':
+    def with_data(self, data: np.ndarray) -> Data:
         """
-        Return a copy with other values (e.g. those of a bootstrap), of its
-        dtype, and its mask, error, unit, beam and correlations of the
-        noise: the values it masks stay masked.
+        Return a copy with other values (e.g. those of a bootstrap), of
+        its dtype, and its mask, error, unit, beam and correlations of
+        the noise: the values it masks stay masked.
 
         Parameters
         ----------
@@ -620,11 +647,12 @@ class Data:
                 item.spectral_correlation())
         return self.then(replaced)
 
-    def masked(self, where: 'np.ndarray | Deferred') -> 'Data':
+    def masked(self, where: np.ndarray | Deferred) -> Data:
         """
-        Return a copy with its values masked where an array (of its shape,
-        or one that broadcasts to it) is 0, and as it is elsewhere (e.g.
-        outside where the instrument looked; see DatasetGrid).
+        Return a copy with its values masked where an array (of its
+        shape, or one that broadcasts to it) is 0, and as it is
+        elsewhere (e.g. outside where the instrument looked;
+        see DatasetGrid).
 
         Parameters
         ----------
@@ -654,8 +682,8 @@ class Data:
 
     def _fresh(self) -> _Arrays:
         """
-        Return its arrays as they are read now, without keeping them (see
-        _values); or those kept, once read.
+        Return its arrays as they are read now, without keeping them
+        (see _values); or those kept, once read.
         """
         if self._arrays is not None:
             return self._arrays
@@ -668,7 +696,7 @@ class Data:
                 f"header says {self._shape}")
         return arrays
 
-    def _as_read(self, arrays: _Arrays) -> 'Data':
+    def _as_read(self, arrays: _Arrays) -> Data:
         """
         Return a copy of it with arrays read for it (see _fresh), not
         checked again.
@@ -677,9 +705,9 @@ class Data:
         item._arrays, item._read = arrays, None
         return item
 
-    def __copy__(self) -> 'Data':
-        # (its values not read for it: a pickle reads them, see
-        # __getstate__)
+    def __copy__(self) -> Data:
+        # (its values not read for it: a pickle reads them,
+        # see __getstate__)
         item = Data.__new__(Data)
         item.__dict__.update(self.__dict__)
         return item
@@ -692,8 +720,8 @@ class Data:
 
 class _FileReader:
     """
-    Reads the values of a data item of files opened (see Data.from_files),
-    with one error for all of them, if given.
+    Reads the values of a data item of files opened
+    (see Data.from_files), with one error for all of them, if given.
     """
 
     def __init__(self, opened: OpenedArrays, error: float | None):
@@ -709,9 +737,9 @@ class _FileReader:
 
 class _Changed:
     """
-    Makes the values of a data item that a change makes of another (see
-    Data.then), of its values as they are read then: those of the other
-    are not kept by it, which is no longer used.
+    Makes the values of a data item that a change makes of another
+    (see Data.then), of its values as they are read then: those of the
+    other are not kept by it, which is no longer used.
     """
 
     def __init__(self, item: Data, change: Callable[[Data], Data]):

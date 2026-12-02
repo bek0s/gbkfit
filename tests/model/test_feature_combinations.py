@@ -111,7 +111,8 @@ def test_feature_combinations(driver, name, lens):
     observation = observation_parser.load(info | dict(
         instrument=instrument_parser.load(copy.deepcopy(instrument)),
         oversampling=OVERSAMPLING[name],
-        # Moments are of one line (they would mix the lines of a spectrum)
+        # Moments are of one line (they would mix the lines of a
+        # spectrum)
         tracer=dict(type='lines', lines=['ha']) if moments else None))
     group = ObservationGroup(
         [galaxy_parser.load(galaxy)], [observation], lenses, seen=[['gas']])

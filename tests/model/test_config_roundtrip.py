@@ -85,8 +85,8 @@ TRAIT_PARSERS = {
     name: getattr(traits, name)
     for name in dir(traits) if name.endswith('_parser')}
 
-# (the light and the dust of components are options of their types; see
-# test_component_types)
+# (the light and the dust of components are options of their types;
+# see test_component_types)
 OTHER_PARSERS = dict(
     psf=gbkfit.instrument.psf_parser,
     lsf=gbkfit.instrument.lsf_parser,

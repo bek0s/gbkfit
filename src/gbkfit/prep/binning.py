@@ -32,8 +32,9 @@ _log = logging.getLogger(__name__)
 
 
 # The bin accretion of Voronoi binning (Cappellari & Copin 2003): a bin
-# stops growing above this roundness, and is kept if its S/N reaches this
-# fraction of the target (the pixels of the others join the nearest bin)
+# stops growing above this roundness, and is kept if its S/N reaches
+# this fraction of the target (the pixels of the others join the nearest
+# bin)
 _VORONOI_MAX_ROUNDNESS = 0.3
 _VORONOI_KEPT_FRACTION = 0.8
 
@@ -50,10 +51,10 @@ def voronoi_bins(
     """
     Return Voronoi bins of a map of about a target signal-to-noise each
     (Cappellari & Copin 2003): the bin of each pixel, as the bins of
-    region datasets (see bin_index and the regions 'bins'). The pixels of
-    finite signal and finite positive noise are binned; the S/N of a bin
-    is the sum of the signal of its pixels over the sum of their noise in
-    quadrature (of uncorrelated noise).
+    region datasets (see bin_index and the regions 'bins'). The pixels
+    of finite signal and finite positive noise are binned; the S/N of a
+    bin is the sum of the signal of its pixels over the sum of their
+    noise in quadrature (of uncorrelated noise).
 
     Bin accretion makes the bins, from the pixel of highest S/N: a bin
     grows by the pixel nearest its centroid while that pixel is next to
@@ -61,9 +62,9 @@ def voronoi_bins(
     closer to the target; each next bin starts at the pixel nearest the
     centroid of the pixels binned so far. The pixels of the bins below
     80% of the target join the nearest bin kept. The iterations of a
-    tessellation then even out the S/N of the bins and their shapes: of a
-    weighted Voronoi tessellation ('wvt', Diehl & Statler 2006), or of a
-    centroidal one whose bins hold about the same (S/N)^2 ('cvt',
+    tessellation then even out the S/N of the bins and their shapes: of
+    a weighted Voronoi tessellation ('wvt', Diehl & Statler 2006), or of
+    a centroidal one whose bins hold about the same (S/N)^2 ('cvt',
     Cappellari & Copin 2003); None keeps the bins of the accretion.
 
     Parameters
@@ -110,7 +111,8 @@ def voronoi_bins(
         raise ValueError(
             f"no bin of the accretion reaches "
             f"{_VORONOI_KEPT_FRACTION:.0%} of the target ({target})")
-    # (np.argwhere goes through the pixels in the order of labels[valid])
+    # (np.argwhere goes through the pixels in the order of
+    # labels[valid])
     points = np.argwhere(valid).astype(float)
     labels = labels[valid]
     lost = ~kept[labels]
@@ -135,9 +137,9 @@ def _voronoi_accretion(
         target: float
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the bins of the bin accretion of voronoi_bins: the bin of each
-    pixel (from 0; -2 for the invalid pixels), and whether each bin is
-    kept.
+    Return the bins of the bin accretion of voronoi_bins: the bin of
+    each pixel (from 0; -2 for the invalid pixels), and whether each bin
+    is kept.
     """
     labels = np.where(valid, -1, -2)
     members = np.empty((np.count_nonzero(valid), 2))
@@ -155,7 +157,8 @@ def _voronoi_accretion(
         centre = members[0].copy()
         # (no pixel brings a bin at the target closer to it)
         while sn < target:
-            # (a pixel next to the bin is within r_max + 1 of its centre)
+            # (a pixel next to the bin is within r_max + 1 of its
+            # centre)
             radius = np.sqrt(np.max(
                 np.sum((members[:size] - centre) ** 2, axis=1))) + 1.5
             pixel = _nearest_free(labels, centre, radius)
@@ -191,8 +194,8 @@ def _nearest_free(
         labels: np.ndarray, point: np.ndarray, radius: float
 ) -> np.ndarray | None:
     """
-    Return the pixel without a bin yet (label -1) nearest a point, if one
-    is within a radius of it.
+    Return the pixel without a bin yet (label -1) nearest a point, if
+    one is within a radius of it.
     """
     lower = np.maximum(np.floor(point - radius).astype(int), 0)
     upper = np.minimum(
@@ -225,13 +228,13 @@ def _voronoi_tessellation(
 ) -> np.ndarray:
     """
     Return the bins of points (from 0) after the iterations of the
-    tessellation of voronoi_bins from bins, until the bins stop changing;
-    of the signal and noise squared of the points.
+    tessellation of voronoi_bins from bins, until the bins stop
+    changing; of the signal and noise squared of the points.
     """
     tiny = np.finfo(float).tiny
     # (of a centroidal tessellation of density rho, rho A^2 is about the
-    # same for every bin of area A; so with rho = (S/N)^4 per pixel, so is
-    # the (S/N)^2 of the bins, Cappellari & Copin 2003, Sect. 4)
+    # same for every bin of area A; so with rho = (S/N)^4 per pixel, so
+    # is the (S/N)^2 of the bins, Cappellari & Copin 2003, Sect. 4)
     density = (np.maximum(signal ** 4 / noise2 ** 2, tiny)
                if tessellation == 'cvt' else np.ones(len(points)))
     for iteration in range(1, _VORONOI_MAX_ITERATIONS + 1):
@@ -260,7 +263,9 @@ def _centroids(
         labels: np.ndarray,
         weights: np.ndarray | None = None
 ) -> np.ndarray:
-    """Return the centroid of the points of each label, from 0, weighted."""
+    """
+    Return the centroid of the points of each label, from 0, weighted.
+    """
     weights = np.ones(len(points)) if weights is None else weights
     return np.column_stack([
         np.bincount(labels, weights * p) for p in points.T]) / np.bincount(
@@ -271,9 +276,9 @@ def _nearest_generators(
         points: np.ndarray, generators: np.ndarray, scales: np.ndarray
 ) -> np.ndarray:
     """
-    Return the generator nearest each point in distance over the scale of
-    the generator (of a weighted Voronoi tessellation; of a Voronoi one
-    with scales of 1).
+    Return the generator nearest each point in distance over the scale
+    of the generator (of a weighted Voronoi tessellation; of a Voronoi
+    one with scales of 1).
     """
     tree = scipy.spatial.cKDTree(generators)
     which = np.empty(len(points), dtype=int)
@@ -290,8 +295,9 @@ def _nearest_generators(
         which[todo] = nearest[rows, best]
         if k == len(generators):
             break
-        # (the others are at least the kth distance away: in distance over
-        # scale, at least that over the largest scale; else, search more)
+        # (the others are at least the kth distance away: in distance
+        # over scale, at least that over the largest scale; else, search
+        # more)
         sure = scaled[rows, best] <= distances[:, -1] / scales.max()
         todo = todo[~sure]
         k *= 4
@@ -306,7 +312,8 @@ def bin_index(bins: np.ndarray) -> tuple[np.ndarray, int]:
     Parameters
     ----------
     bins : np.ndarray
-        The number of the bin of each pixel (negative or NaN for no bin).
+        The number of the bin of each pixel (negative or NaN for no
+        bin).
 
     Raises
     ------
@@ -354,8 +361,8 @@ def pixel_fluxes(
     """
     Return how the values of the pixels of data of a header and a unit
     (e.g. those of FitsArrays) become their fluxes: a factor, and the
-    unit of the fluxes. Values per pixel (e.g. of a spaxel, or per
-    pix) are fluxes (factor 1); per solid angle, they are times that of a
+    unit of the fluxes. Values per pixel (e.g. of a spaxel, or per pix)
+    are fluxes (factor 1); per solid angle, they are times that of a
     pixel; per beam (e.g. Jy/beam), times that of a pixel over that of
     the Gaussian beam of the data, pi / (4 ln 2) bmaj bmin: of their
     header, or of each channel of a cube of CASA (a factor for each of
@@ -383,8 +390,8 @@ def pixel_fluxes(
     ValueError
         If the unit is a brightness temperature (whose sums over pixels
         are not fluxes), or neither light per pixel, solid angle or beam
-        (see gbkfit.units.spatial_unit), or is per beam and the data have
-        no beam.
+        (see gbkfit.units.spatial_unit), or is per beam and the data
+        have no beam.
     """
     u = astropy.units
     if unit is None:

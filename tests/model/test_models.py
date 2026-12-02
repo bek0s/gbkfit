@@ -43,7 +43,8 @@ def mcdisk(role, seed=0, **options):
         clouds=dict(cflux=1e-3, seed=seed), **options)
 
 
-# A galaxy seen by each kind of observation, and its parameter properties
+# A galaxy seen by each kind of observation, and its parameter
+# properties
 CASES = dict(
     intensity_2d=(
         dict(
@@ -174,8 +175,9 @@ def test_model(driver, name, evaluate_cases, ndarrays_regression):
     case, properties = CASES[name]
     case = dict(case, driver=dict(type=driver.type()))
     data, extra = evaluate_cases([case], properties, MODES.get(name))
-    # The extra outputs on a grid are compared by their data, named after
-    # their ids and names (e.g. 'observation0.galaxy0.disk1.vdata')
+    # The extra outputs on a grid are compared by their data, named
+    # after their ids and names
+    # (e.g. 'observation0.galaxy0.disk1.vdata')
     outputs = {
         f'data_{key}': data_[key].data
         for data_ in data for key in data_} | {
@@ -183,11 +185,11 @@ def test_model(driver, name, evaluate_cases, ndarrays_regression):
             x.value.data if isinstance(x.value, GridData)
             else x.value
         for x in extra}
-    # Every driver is compared with the outputs of the host (written with
-    # --force-regen on the host). Thick disks on cuda and Monte Carlo
-    # disks are not bitwise reproducible, because the threads add to the
-    # outputs in a different order; their float32 sums of many terms
-    # differ by about 1e-5
+    # Every driver is compared with the outputs of the host (written
+    # with --force-regen on the host). Thick disks on cuda and Monte
+    # Carlo disks are not bitwise reproducible, because the threads add
+    # to the outputs in a different order; their float32 sums of many
+    # terms differ by about 1e-5
     tolerances = {
         key: dict(rtol=1e-4, atol=1e-6 * np.nanmax(np.abs(value)))
         for key, value in outputs.items()}
@@ -197,7 +199,8 @@ def test_model(driver, name, evaluate_cases, ndarrays_regression):
 
 @pytest.mark.parametrize('name', CASES)
 def test_galaxy_dump_and_load(driver, name, evaluate_cases):
-    # A dumped galaxy loads back to the same galaxy (as the cases load it)
+    # A dumped galaxy loads back to the same galaxy (as the cases load
+    # it)
     case, properties = CASES[name]
     case = dict(case, driver=dict(type=driver.type()))
     galaxy, _, _ = split_case(case)
@@ -223,8 +226,8 @@ THICK_DISK = dict(components=smdisk(
 def image_plan(driver, galaxy, size):
     """
     The plan of an image of a galaxy (its first component) on a grid of
-    the given size, with the depth axis of the legacy extent: that of the
-    grid.
+    the given size, with the depth axis of the legacy extent: that of
+    the grid.
     """
     rpix = tuple(n / 2 - 0.5 for n in size)
     grid = Grid(size, Coords((1, 1), rpix, (0, 0), 0), None)
@@ -247,9 +250,9 @@ def evaluate_image(driver, plan, size, params):
 def test_the_depth_axis_follows_each_grid(driver):
     # Without a configured extent, the depth axis is that of the x and y
     # axes of the grid. An edge-on thick disk is cut off by a depth axis
-    # that is too short, so a galaxy evaluated on a small grid and then on
-    # a large one must give the same as one evaluated on the large one
-    # only.
+    # that is too short, so a galaxy evaluated on a small grid and then
+    # on a large one must give the same as one evaluated on the large
+    # one only.
     params = dict(xpos=0, ypos=0, posa=0, incl=90, rpt_a=1, rpt_s=4, rht_s=3)
     galaxy = galaxy_parser.load(THICK_DISK)
     evaluate_image(driver, image_plan(driver, galaxy, (6, 6)), (6, 6), params)
@@ -264,8 +267,8 @@ def test_the_depth_axis_follows_each_grid(driver):
 
 def test_one_galaxy_serves_several_grids(driver):
     # A galaxy is a description: each plan owns the memory of its own
-    # grid, so plans of one galaxy on different grids, evaluated in turn,
-    # give what separate galaxies give
+    # grid, so plans of one galaxy on different grids, evaluated in
+    # turn, give what separate galaxies give
     params = dict(xpos=0, ypos=0, posa=30, incl=60, rpt_a=1, rpt_s=4, rht_s=1)
     shared = galaxy_parser.load(THICK_DISK)
     small = image_plan(driver, shared, (12, 12))

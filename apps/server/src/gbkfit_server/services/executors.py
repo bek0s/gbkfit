@@ -1,7 +1,7 @@
 """
-The executors of the jobs: they start the tasks of the library (see
-gbkfit.tasks) in processes of their own, on this machine (LocalExecutor)
-or elsewhere (e.g. a cluster, later).
+The executors of the jobs: they start the tasks of the library
+(see gbkfit.tasks) in processes of their own, on this machine
+(LocalExecutor) or elsewhere (e.g. a cluster, later).
 """
 
 import asyncio
@@ -30,7 +30,9 @@ class Process(Protocol):
         """Wait for it to end; return its exit status."""
 
     def interrupt(self) -> None:
-        """Interrupt it as Ctrl-C does (e.g. a fit ends with its best)."""
+        """
+        Interrupt it as Ctrl-C does (e.g. a fit ends with its best).
+        """
 
     def output(self) -> str:
         """Return the end of its output (its log)."""
@@ -51,8 +53,8 @@ class Executor(Protocol):
 
 class OutputTail:
     """
-    The last lines of a stream (e.g. the stderr of a process), read while
-    it lasts (see read).
+    The last lines of a stream (e.g. the stderr of a process), read
+    while it lasts (see read).
     """
 
     def __init__(self, nlines: int = 200):
@@ -138,8 +140,8 @@ class LocalExecutor:
         gpu = self._free_gpus.pop(0) if self._free_gpus else None
         if gpu is not None:
             env['CUDA_VISIBLE_DEVICES'] = gpu
-        # (in a session of its own: the Ctrl-C of the server's terminal is
-        # not the task's)
+        # (in a session of its own: the Ctrl-C of the server's terminal
+        # is not the task's)
         process = await asyncio.create_subprocess_exec(
             sys.executable, '-m', 'gbkfit.tasks', task, json.dumps(options),
             cwd=cwd, env=env, stdin=asyncio.subprocess.DEVNULL,

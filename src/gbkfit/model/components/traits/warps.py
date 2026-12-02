@@ -1,6 +1,6 @@
 """
-The vertical distortion polar traits (zpt): displacements of the plane of
-a disk along z (see ZPTrait).
+The vertical distortion polar traits (zpt): displacements of the plane
+of a disk along z (see ZPTrait).
 """
 
 

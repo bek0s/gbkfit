@@ -14,8 +14,9 @@ from modelutils import group_plan
 def evaluate_config(tmp_path):
     """
     Return a function that evaluates a configuration file with the eval
-    task of gbkfit (python -m gbkfit.tasks) and returns its run (see
-    gbkfit.outputs). Each configuration is evaluated in its own directory.
+    task of gbkfit (python -m gbkfit.tasks) and returns its run
+    (see gbkfit.outputs). Each configuration is evaluated in its own
+    directory.
     """
     def evaluate(config):
         workdir = tmp_path / config.stem
@@ -36,10 +37,10 @@ def evaluate_config(tmp_path):
 @pytest.fixture
 def evaluate_cases():
     """
-    Return a function that evaluates cases of the tests (see
-    split_case) through the Python API. It returns the model data of
-    every observation (on the host) and the extra outputs (e.g. the
-    velocity field of each component; see gbkfit.model.Extras).
+    Return a function that evaluates cases of the tests (see split_case)
+    through the Python API. It returns the model data of every
+    observation (on the host) and the extra outputs (e.g. the velocity
+    field of each component; see gbkfit.model.Extras).
     """
     import gbkfit.params
 

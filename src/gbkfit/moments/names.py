@@ -41,21 +41,21 @@ HERMITE = tuple(f'h{order}' for order in HERMITE_ORDERS)
 MOMENT_ITEMS = MOMENTS + HERMITE
 
 # How the moment maps are measured from the spectra of a cube: their
-# moments, the moments of a Gaussian fitted to them (its flux, centre and
-# dispersion), or a Gauss-Hermite series fitted to them (its flux, centre,
-# dispersion, h3 and h4)
+# moments, the moments of a Gaussian fitted to them (its flux, centre
+# and dispersion), or a Gauss-Hermite series fitted to them (its flux,
+# centre, dispersion, h3 and h4)
 MOMENT_METHODS = ('moments', 'gauss_fit', 'gauss_hermite')
 Method: TypeAlias = Annotated[Literal[MOMENT_METHODS], Choices(
     moments='Moments', gauss_fit='Gaussian fit',
     gauss_hermite='Gauss-Hermite fit')]
 
 # The highest order of the maps of each method, as the native kernels
-# measure them: the moments to 7, the three parameters of a Gaussian, and
-# a Gauss-Hermite series to h4
+# measure them: the moments to 7, the three parameters of a Gaussian,
+# and a Gauss-Hermite series to h4
 _MAX_ORDERS = dict(moments=7, gauss_fit=2, gauss_hermite=4)
 
-# The orders of moment maps, at least one, each of the orders of a method
-# (that of each method, see check_moment_orders)
+# The orders of moment maps, at least one, each of the orders of a
+# method (that of each method, see check_moment_orders)
 MomentOrders: TypeAlias = Annotated[
     Sequence[Annotated[int, Ge(0), Le(max(MOMENT_ORDERS))]], Len(1)]
 
@@ -138,11 +138,11 @@ def check_moment_orders(
 
 def check_moment_items(keys: Iterable[str], method: str) -> None:
     """
-    Raise ValueError if data items of moments of the given names (e.g.
-    the keys of a dataset) are not all measured by a method: the
+    Raise ValueError if data items of moments of the given names
+    (e.g. the keys of a dataset) are not all measured by a method: the
     coefficients h3 and h4 of a Gauss-Hermite series without the method
-    gauss_hermite, or central moments of the orders 3 and 4 with it (see
-    moment_item: of the same order, they are other numbers).
+    gauss_hermite, or central moments of the orders 3 and 4 with it
+    (see moment_item: of the same order, they are other numbers).
     """
     hermite = method == 'gauss_hermite'
     for key in keys:

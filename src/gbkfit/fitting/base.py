@@ -56,31 +56,31 @@ MeritChoice: TypeAlias = Annotated[
 
 class FitterInfo(NamedTuple):
     """
-    What a kind of fitter is and gives, and what it needs (see
-    Fitter.info): its fits check it (see Fitter.load_fit_params and
+    What a kind of fitter is and gives, and what it needs
+    (see Fitter.info): its fits check it (see Fitter.load_fit_params and
     Fitter.fit), and it can be asked of its class (e.g. which samplers
     give an evidence). The properties of the free elements that it reads
-    are those of the class of its options (see Fitter.fit_param_class and
-    FitParam.properties).
+    are those of the class of its options (see Fitter.fit_param_class
+    and FitParam.properties).
 
     Attributes
     ----------
     family : {'least_squares', 'optimizer', 'mcmc', 'nested', 'grid',
               'multistart'}
-        What it is: least squares (of the residuals), an optimizer of one
-        number (its merit, see FitProblem.cost), a sampler of Markov
+        What it is: least squares (of the residuals), an optimizer of
+        one number (its merit, see FitProblem.cost), a sampler of Markov
         chains, a nested sampler, a grid, or runs of an optimizer from
         many starts (see FitterMultiStart).
     gives : tuple of {'posterior', 'evidence'}
-        What it gives besides its solutions and their uncertainty (see
-        UncertaintyOptions).
+        What it gives besides its solutions and their uncertainty
+        (see UncertaintyOptions).
     needs : tuple of {'residuals'}
-        What it needs of the objective: its residuals (see
-        Objective.gives_residuals).
+        What it needs of the objective: its residuals
+        (see Objective.gives_residuals).
     batches : bool
-        Whether it evaluates points in batches, which workers evaluate at
-        once (see WorkerPool; of multistart, its starts, which they run at
-        once).
+        Whether it evaluates points in batches, which workers evaluate
+        at once (see WorkerPool; of multistart, its starts, which they
+        run at once).
     min_free : int
         The fewest free elements that it fits.
     """
@@ -96,8 +96,12 @@ class FitterInfo(NamedTuple):
 # The families of fitters (see FitterInfo.family), each with its title,
 # in the order people meet them: from the quickest to the most thorough
 FITTER_FAMILY_TITLES = dict(
-    least_squares='Least squares', optimizer='Optimizer', grid='Grid',
-    multistart='Multi-start', mcmc='MCMC', nested='Nested sampling')
+    least_squares='Least squares',
+    optimizer='Optimizer',
+    grid='Grid',
+    multistart='Multi-start',
+    mcmc='MCMC',
+    nested='Nested sampling')
 
 
 @dataclasses.dataclass
@@ -114,7 +118,8 @@ class FitRun:
     message : str
         The message of the fitter.
     samples : np.ndarray, optional
-        The free values of the posterior samples (samplers), one per row.
+        The free values of the posterior samples (samplers), one per
+        row.
     unused : np.ndarray, optional
         Which free elements each sample does not use (e.g. the rows of a
         table that DNest4 leaves out; samples by free elements, bool):
@@ -146,18 +151,19 @@ class Fitter(TypedSerializable, abc.ABC):
     data of an objective, and works out their uncertainty.
 
     Each fitter reads each free element (see ParamSpace.free_elements)
-    into its class of FitParam (see fit_param_class): e.g. initial values
-    and bounds for optimizers, and priors for samplers. Some fitters take
-    a default of their tuning of the elements (e.g. the sigma of CMA-ES),
-    for the elements without their own (see FreeElement). After its run,
-    the fitter evaluates each solution, and computes its covariance and
-    Laplace posterior (see UncertaintyOptions).
+    into its class of FitParam (see fit_param_class): e.g. initial
+    values and bounds for optimizers, and priors for samplers. Some
+    fitters take a default of their tuning of the elements (e.g. the
+    sigma of CMA-ES), for the elements without their own
+    (see FreeElement). After its run, the fitter evaluates each
+    solution, and computes its covariance and Laplace posterior
+    (see UncertaintyOptions).
 
     Optimizers of one number minimise its merit (see FitProblem.cost):
-    the chi-square, or the AICp (see Objective.aicp), the merit of models
-    whose solved values are regularised (e.g. Schwarzschild models). The
-    AICp is not a likelihood: the solutions of its fits have no
-    covariance (nor Laplace posterior).
+    the chi-square, or the AICp (see Objective.aicp), the merit of
+    models whose solved values are regularised (e.g. Schwarzschild
+    models). The AICp is not a likelihood: the solutions of its fits
+    have no covariance (nor Laplace posterior).
 
     Parameters
     ----------
@@ -169,8 +175,8 @@ class Fitter(TypedSerializable, abc.ABC):
         merit 'aicp': none).
     merit : {'chi2', 'aicp'}, optional
         What the fitter minimises: the chi-square (samplers and least
-        squares, which take the likelihood or the residuals), or the AICp
-        (optimizers that take it).
+        squares, which take the likelihood or the residuals), or the
+        AICp (optimizers that take it).
 
     Raises
     ------
@@ -184,7 +190,9 @@ class Fitter(TypedSerializable, abc.ABC):
 
     # (the titles of the options of every fitter; each adds its own)
     config_titles = dict(
-        seed='Random seed', uncertainty='Uncertainty', merit='Merit')
+        seed='Random seed',
+        uncertainty='Uncertainty',
+        merit='Merit')
 
     def __init__(
             self,
@@ -214,15 +222,16 @@ class Fitter(TypedSerializable, abc.ABC):
 
     def uncertainty(self) -> UncertaintyOptions | None:
         """
-        Return the options of the uncertainty, if given; None if each fit
-        takes its default (see fit).
+        Return the options of the uncertainty, if given; None if each
+        fit takes its default (see fit).
         """
         return self._uncertainty
 
     def with_seed(self, seed: int) -> Self:
         """
-        Return a copy of it with another seed of its random numbers (e.g.
-        the refits of a bootstrap, each of its own; see run_bootstrap).
+        Return a copy of it with another seed of its random numbers
+        (e.g. the refits of a bootstrap, each of its own;
+        see run_bootstrap).
         """
         fitter = copy.copy(self)
         fitter._seed = seed
@@ -230,8 +239,8 @@ class Fitter(TypedSerializable, abc.ABC):
 
     def without_uncertainty(self) -> Self:
         """
-        Return a copy of it that works out no uncertainty of its solutions
-        (e.g. the refits of a bootstrap, whose spread is their
+        Return a copy of it that works out no uncertainty of its
+        solutions (e.g. the refits of a bootstrap, whose spread is their
         uncertainty; see run_bootstrap).
         """
         fitter = copy.copy(self)
@@ -256,8 +265,8 @@ class Fitter(TypedSerializable, abc.ABC):
 
     def load_fit_params(self, params: ParamSpace) -> dict[str, FitParam]:
         """
-        Read the free elements into the options of the fitter (see
-        FitParam.of), with its default tuning (see _tuning).
+        Read the free elements into the options of the fitter
+        (see FitParam.of), with its default tuning (see _tuning).
 
         Parameters
         ----------
@@ -272,8 +281,9 @@ class Fitter(TypedSerializable, abc.ABC):
         Raises
         ------
         ValueError
-            If the properties of an element are invalid for the fitter, or
-            the elements are fewer than it fits (see FitterInfo.min_free).
+            If the properties of an element are invalid for the fitter,
+            or the elements are fewer than it fits
+            (see FitterInfo.min_free).
         """
         cls = self.fit_param_class()
         defaults = self._tuning()
@@ -303,16 +313,17 @@ class Fitter(TypedSerializable, abc.ABC):
             observers: Sequence[ProgressObserver] = (),
             control: StopControl | None = None,
             log: EvaluationLog | None = None,
-            pool: 'WorkerPool | None' = None
+            pool: WorkerPool | None = None
     ) -> FitResult:
         """
         Fit the data of an objective.
 
-        A fit asked to stop (see StopControl) ends with what the fitter has:
-        the best point so far (of an MCMC sampler, also its chain so far),
-        and success false, without the covariance of its solutions (nor
-        those of a fit asked to stop as it computes them). A fit with a
-        log of its evaluations can resume from it (see EvaluationLog).
+        A fit asked to stop (see StopControl) ends with what the fitter
+        has: the best point so far (of an MCMC sampler, also its chain
+        so far), and success false, without the covariance of its
+        solutions (nor those of a fit asked to stop as it computes
+        them). A fit with a log of its evaluations can resume from it
+        (see EvaluationLog).
 
         Parameters
         ----------
@@ -321,8 +332,8 @@ class Fitter(TypedSerializable, abc.ABC):
         params : ParamSpace
             The parameters of its models.
         observers : Sequence of ProgressObserver, optional
-            Who receives the progress of the fit as it runs (see
-            FitProgress).
+            Who receives the progress of the fit as it runs
+            (see FitProgress).
         control : StopControl, optional
             The control of the fit, to stop it.
         log : EvaluationLog, optional
@@ -330,10 +341,10 @@ class Fitter(TypedSerializable, abc.ABC):
             resume (with the same objective, parameters and fitter).
         pool : WorkerPool, optional
             Workers of copies of the objective (e.g. one per GPU) that
-            evaluate the batches of points of the fitter at once (e.g. the
-            members of a generation of CMA-ES, the walkers of emcee, or
-            the steps of a Jacobian); the result is that of the fit
-            without them, to the rounding of the devices.
+            evaluate the batches of points of the fitter at once
+            (e.g. the members of a generation of CMA-ES, the walkers of
+            emcee, or the steps of a Jacobian); the result is that of
+            the fit without them, to the rounding of the devices.
 
         Returns
         -------
@@ -347,17 +358,18 @@ class Fitter(TypedSerializable, abc.ABC):
             few free elements or walkers, or values of free elements
             outside the valid ranges of their parameters).
         ValueError
-            If no parameter is free, the parameter space lacks parameters
-            of the objective, or the pool is of another objective.
+            If no parameter is free, the parameter space lacks
+            parameters of the objective, or the pool is of another
+            objective.
         EvaluationError
-            If the parameters cannot be evaluated, or the model or a solve
-            fails, at the start of a least-squares fitter, or anywhere for
-            MINPACK ('lm', 'leastsq'); the other fitters, and least squares
-            past their start, take such points as ones they cannot
-            evaluate.
+            If the parameters cannot be evaluated, or the model or a
+            solve fails, at the start of a least-squares fitter, or
+            anywhere for MINPACK ('lm', 'leastsq'); the other fitters,
+            and least squares past their start, take such points as ones
+            they cannot evaluate.
         RuntimeError
-            If the fitter finds no point with a finite chi-square (or the
-            fit was stopped before).
+            If the fitter finds no point with a finite chi-square (or
+            the fit was stopped before).
         """
         fit_params = self.check(params, objective.likelihoods())
         if not fit_params:
@@ -377,13 +389,13 @@ class Fitter(TypedSerializable, abc.ABC):
             problem.close()
 
     def check(
-            self, params: ParamSpace, likelihoods: 'Likelihoods'
+            self, params: ParamSpace, likelihoods: Likelihoods
     ) -> dict[str, FitParam]:
         """
         Check that it can fit the parameters of the observations of a
         group under their likelihoods, as far as their descriptions tell
-        (without devices): the rules of the start of a fit (see fit), which
-        describe and load check too (see gbkfit.setup).
+        (without devices): the rules of the start of a fit (see fit),
+        which describe and load check too (see gbkfit.setup).
 
         Parameters
         ----------
@@ -401,13 +413,13 @@ class Fitter(TypedSerializable, abc.ABC):
         Raises
         ------
         ValueError
-            If the properties of an element or a joint
-            prior are invalid for it (see load_fit_params and
-            joint_prior_residuals), it needs residuals that an
-            observation does not give (see Likelihood.gives_residuals),
-            it may try values outside the valid ranges of the parameters,
-            the solves need another merit (see Solve.merit), or its
-            uncertainty asks for a covariance without residuals.
+            If the properties of an element or a joint prior are invalid
+            for it (see load_fit_params and joint_prior_residuals), it
+            needs residuals that an observation does not give
+            (see Likelihood.gives_residuals), it may try values outside
+            the valid ranges of the parameters, the solves need another
+            merit (see Solve.merit), or its uncertainty asks for a
+            covariance without residuals.
         """
         with config_path('params', 'properties'):
             fit_params = self.load_fit_params(params)
@@ -436,8 +448,8 @@ class Fitter(TypedSerializable, abc.ABC):
 
     def _check_merit(self, params: ParamSpace) -> None:
         """
-        Raise ValueError unless it minimises the merit that the solves of
-        the parameters need (see Solve.merit), if any.
+        Raise ValueError unless it minimises the merit that the solves
+        of the parameters need (see Solve.merit), if any.
         """
         needs = {
             name: solve.merit() for name, solve in params.solves().items()
@@ -451,14 +463,14 @@ class Fitter(TypedSerializable, abc.ABC):
 
     def _fit_uncertainty(self, gives_residuals: bool) -> UncertaintyOptions:
         """
-        Return the options of the uncertainty of a fit of an objective that
-        gives residuals or not: those given, or by default a covariance
-        (and Laplace samples; see UncertaintyOptions) if the merit is the
-        chi-square and the objective gives residuals (of which a
-        covariance is made), else none. Raise ValueError if those given
-        ask for a covariance of an objective without residuals (a user
-        likelihood of the log-likelihood), before the fit rather than after
-        it.
+        Return the options of the uncertainty of a fit of an objective
+        that gives residuals or not: those given, or by default a
+        covariance (and Laplace samples; see UncertaintyOptions) if the
+        merit is the chi-square and the objective gives residuals (of
+        which a covariance is made), else none. Raise ValueError if
+        those given ask for a covariance of an objective without
+        residuals (a user likelihood of the log-likelihood), before the
+        fit rather than after it.
         """
         if self._uncertainty is None:
             return UncertaintyOptions() \
@@ -478,7 +490,9 @@ class Fitter(TypedSerializable, abc.ABC):
             fit_params: dict[str, FitParam],
             uncertainty: UncertaintyOptions
     ) -> FitResult:
-        """Run the fitter on a problem, and make its result (see fit)."""
+        """
+        Run the fitter on a problem, and make its result (see fit).
+        """
         rng = np.random.default_rng(self._seed)
         start = time.perf_counter()
         try:
@@ -570,7 +584,7 @@ class Fitter(TypedSerializable, abc.ABC):
             self,
             problem: FitProblem,
             x: np.ndarray,
-            bounds: '_Bounds',
+            bounds: _Bounds,
             rng: np.random.Generator,
             uncertainty: UncertaintyOptions
     ) -> tuple[FitSolution, int, list[tuple[str, str]]]:
@@ -578,10 +592,10 @@ class Fitter(TypedSerializable, abc.ABC):
         Evaluate a solution and its uncertainty (of the given options);
         return it, the number of model evaluations it took, and its
         problems, as the keys of the diagnostics of the result and the
-        messages: why its uncertainty is missing ('uncertainty_errors': the parameters cannot be
-        evaluated at a step of its Jacobian, or the fit was asked to
-        stop), or its derived values ('derived_errors': an expression
-        fails there).
+        messages: why its uncertainty is missing ('uncertainty_errors':
+        the parameters cannot be evaluated at a step of its Jacobian, or
+        the fit was asked to stop), or its derived values
+        ('derived_errors': an expression fails there).
         """
         objective = problem.objective()
         params = problem.params()
@@ -603,11 +617,11 @@ class Fitter(TypedSerializable, abc.ABC):
         nresiduals = objective.nresiduals()
         nevals = 1
         # The information criteria: of values solved 'integrated', the
-        # marginal (the log-likelihood holds their Occam factor, so they do
-        # not count again); of values solved 'profiled', the conditional
-        # (they count by their m_eff, and the residuals of their prior,
-        # a penalty, are not of the likelihood; Vaida & Blanchard 2005,
-        # Hastie & Tibshirani 1990, sec. 6.8)
+        # marginal (the log-likelihood holds their Occam factor, so they
+        # do not count again); of values solved 'profiled', the
+        # conditional (they count by their m_eff, and the residuals of
+        # their prior, a penalty, are not of the likelihood; Vaida &
+        # Blanchard 2005, Hastie & Tibshirani 1990, sec. 6.8)
         deviance = -2 * merits.log_likelihood \
             - evaluation.profiled_prior_chi2
         ncounted = problem.ndim() + evaluation.profiled_nnuisance
@@ -657,7 +671,6 @@ class Fitter(TypedSerializable, abc.ABC):
             laplace=laplace), nevals, problems
 
 
-# The uncertainty options of no uncertainty
 _NO_UNCERTAINTY = UncertaintyOptions(covariance=False, laplace_samples=0)
 
 
@@ -732,10 +745,10 @@ def _posterior(
         unused: np.ndarray | None = None
 ) -> Posterior:
     """
-    Return the posterior of all elements and of the given elements of the
-    derived values (see sample_values), from samples of the free, with
-    NaN in the free elements a sample does not use (see FitRun). The
-    samples of no weight and those where the parameters cannot be
+    Return the posterior of all elements and of the given elements of
+    the derived values (see sample_values), from samples of the free,
+    with NaN in the free elements a sample does not use (see FitRun).
+    The samples of no weight and those where the parameters cannot be
     evaluated (which have no likelihood) are left out.
     """
     params = problem.params()
@@ -761,7 +774,9 @@ def _posterior(
 
 
 def _dump_params(params: ParamSpace) -> dict[str, Any] | None:
-    """Return the configuration of the parameters, if it can be dumped."""
+    """
+    Return the configuration of the parameters, if it can be dumped.
+    """
     try:
         return params.dump()
     except TypeError:

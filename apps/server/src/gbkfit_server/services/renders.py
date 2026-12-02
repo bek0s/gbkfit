@@ -70,10 +70,10 @@ __all__ = [
 ]
 
 
-# How a galaxy is seen: at the orientation of its parameters, or turned as
-# a whole so that its reference plane is face-on or edge-on (the posa and
-# incl of that plane then; the major axis of an edge-on one along x; see
-# _oriented)
+# How a galaxy is seen: at the orientation of its parameters, or turned
+# as a whole so that its reference plane is face-on or edge-on (the posa
+# and incl of that plane then; the major axis of an edge-on one along x;
+# see _oriented)
 View = Literal['sky', 'face-on', 'edge-on']
 _ORIENTATIONS = {'face-on': (0, 0), 'edge-on': (90, 90)}
 
@@ -86,9 +86,9 @@ _DISPERSION_DIRECTIONS = ('rad', 'tan', 'ver')
 _SIZE = 160
 _MOST = 512
 
-# The field of a render: this times the largest radius of the galaxy (the
-# last node of its disks and cones, or the bounding radius of the others),
-# or _FIELD arcsec without one
+# The field of a render: this times the largest radius of the galaxy
+# (the last node of its disks and cones, or the bounding radius of the
+# others), or _FIELD arcsec without one
 _MARGIN = 1.15
 _FIELD = 20.0
 
@@ -99,13 +99,13 @@ _NCHANNELS = 128
 _SIGMAS = 4
 _NO_VELOCITIES = (-300.0, 300.0)
 
-# The radii a curve is drawn at, to the largest radius, from just off the
-# centre (where some are not defined, e.g. the slope of a density)
+# The radii a curve is drawn at, to the largest radius, from just off
+# the centre (where some are not defined, e.g. the slope of a density)
 _NCURVE = 96
 
 # The reach of the curves of a galaxy of mass alone, which has no
-# components to give it a largest radius (kpc): about that of the rotation
-# curve of a galaxy
+# components to give it a largest radius (kpc): about that of the
+# rotation curve of a galaxy
 _MASS_REACH = 30.0
 
 # The kinds of the arrays of an observation kept (see ObservedArray)
@@ -123,31 +123,36 @@ _BAND = (15.87, 84.13)
 # plan (see Extras): its light, its velocity on the line of sight and in
 # the plane of the sky (x, y), and its dispersion
 _MAPS = dict(
-    light='bdata', velocity='vdata', vx='vxdata', vy='vydata',
+    light='bdata',
+    velocity='vdata',
+    vx='vxdata',
+    vy='vydata',
     dispersion='ddata')
 
 
 class _NoLight(Invalid):
-    """A galaxy that emits no light (e.g. of mass alone): nothing to map."""
+    """
+    A galaxy that emits no light (e.g. of mass alone): nothing to map.
+    """
 
 
 @dataclasses.dataclass
 class GalaxyRender:
     """
     A galaxy rendered: the size of its pixels (arcsec) and their number
-    across, its maps by name (ny, nx; 'light', 'velocity', 'vx', 'vy' and
-    'dispersion' of all its components, and '{component}/{map}' of each
-    that has the map, by its name, or its position if it has none, e.g.
-    'component0/light'; NaN where there is no light; none, of a galaxy
-    that emits no light), and its curves by name
-    ('radius', arcsec, and the functions of radii of the galaxy at them,
-    e.g. 'rotation_gas' and 'vcirc_halo'; see GalaxyFunctions; and of each
+    across, its maps by name (ny, nx; 'light', 'velocity', 'vx', 'vy'
+    and 'dispersion' of all its components, and '{component}/{map}' of
+    each that has the map, by its name, or its position if it has none,
+    e.g. 'component0/light'; NaN where there is no light; none, of a
+    galaxy that emits no light), and its curves by name ('radius',
+    arcsec, and the functions of radii of the galaxy at them, e.g.
+    'rotation_gas' and 'vcirc_halo'; see GalaxyFunctions; and of each
     disk its speeds along each direction it has traits along,
-    'speed_gas:rad', and its dispersion along each direction if it is not
-    isotropic, 'dispersion_gas:tan'), with the problems of the curves that
-    could not be drawn; and the extra outputs of the evaluation (see
-    gbkfit.model.Extras: of each, its name, ids, title, description, unit
-    and number of dimensions; see Renders.extra).
+    'speed_gas:rad', and its dispersion along each direction if it is
+    not isotropic, 'dispersion_gas:tan'), with the problems of the
+    curves that could not be drawn; and the extra outputs of the
+    evaluation (see gbkfit.model.Extras: of each, its name, ids, title,
+    description, unit and number of dimensions; see Renders.extra).
     """
     step: float
     size: int
@@ -160,11 +165,11 @@ class GalaxyRender:
 @dataclasses.dataclass
 class GalaxyVolume:
     """
-    The light of a galaxy in 3d, face-on (see Renders.volume): its values
-    (nz, ny, nx; the axis z along the axis of its reference plane, from
-    below it to above it), the size of its voxels across (step) and along
-    z (depth_step; arcsec), and the voxel of that plane along z (zero,
-    0-based; fractional).
+    The light of a galaxy in 3d, face-on (see Renders.volume): its
+    values (nz, ny, nx; the axis z along the axis of its reference
+    plane, from below it to above it), the size of its voxels across
+    (step) and along z (depth_step; arcsec), and the voxel of that plane
+    along z (zero, 0-based; fractional).
     """
     step: float
     depth_step: float
@@ -175,11 +180,12 @@ class GalaxyVolume:
 @dataclasses.dataclass
 class GalaxyExtra:
     """
-    An extra output of the evaluation of a galaxy (see Renders.extra): its
-    name, ids, title, description and unit (as the library gives them; ''
-    if none), its values (an array: e.g. a map, ny by nx, or a cube with a
-    depth axis, nz by ny by nx), and the size of its pixels across (step;
-    arcsec) and along its depth (depth_step; None without a depth axis).
+    An extra output of the evaluation of a galaxy (see Renders.extra):
+    its name, ids, title, description and unit (as the library gives
+    them; '' if none), its values (an array: e.g. a map, ny by nx, or a
+    cube with a depth axis, nz by ny by nx), and the size of its pixels
+    across (step; arcsec) and along its depth (depth_step; None without
+    a depth axis).
     """
     name: str
     ids: dict[str, str]
@@ -195,13 +201,14 @@ class GalaxyExtra:
 class ObservedArray:
     """
     An array of a galaxy observed: its kind ('model', or 'data' and
-    'error', and of a setup 'residual' and 'wresidual': the data minus the
-    model, and over the noise the fit counts, see
-    gbkfit.setup.evaluation_outputs), its item (e.g. 'spectra',
-    'brightness', 'moment1'), its values (a cube, channels by ny by nx, or
-    a map, ny by nx), their unit ('' if none is known), and the value the
-    observation gives of it (e.g. GridData, with its world coordinates; see
-    Observation.output), to write it as the observation records it.
+    'error', and of a setup 'residual' and 'wresidual': the data minus
+    the model, and over the noise the fit counts,
+    see gbkfit.setup.evaluation_outputs), its item (e.g. 'spectra',
+    'brightness', 'moment1'), its values (a cube, channels by ny by nx,
+    or a map, ny by nx), their unit ('' if none is known), and the value
+    the observation gives of it (e.g. GridData, with its world
+    coordinates; see Observation.output), to write it as the observation
+    records it.
     """
     kind: str
     item: str
@@ -213,10 +220,10 @@ class ObservedArray:
 @dataclasses.dataclass
 class Placement:
     """
-    Where a galaxy is for an observation: its centre (x, y; arcsec, as the
-    model measures positions), its position angle (degrees, as the posa of
-    the models) and its systemic velocity where its lines land on the
-    channels (km/s; see _observed_velocities), those of its first
+    Where a galaxy is for an observation: its centre (x, y; arcsec, as
+    the model measures positions), its position angle (degrees, as the
+    posa of the models) and its systemic velocity where its lines land
+    on the channels (km/s; see _observed_velocities), those of its first
     component with an orientation (its components share one), or of its
     first component (None for what it has not, e.g. no lines); and
     whether they are in the field and in the channels of the observation
@@ -232,12 +239,13 @@ class Placement:
 @dataclasses.dataclass
 class RunCurves:
     """
-    The curves of the first galaxy of a run at its best fit (see _curves:
-    'radius', and each of its functions of radii at them), with the
-    problems of those that failed; and of a run with a posterior, the band
-    of each curve (none of 'radius'): at each radius, the 16th and the
-    84th percentiles of its values at samples of the posterior (nsamples
-    of them; 0, and no bands, without a posterior).
+    The curves of the first galaxy of a run at its best fit
+    (see _curves: 'radius', and each of its functions of radii at them),
+    with the problems of those that failed; and of a run with a
+    posterior, the band of each curve (none of 'radius'): at each
+    radius, the 16th and the 84th percentiles of its values at samples
+    of the posterior (nsamples of them; 0, and no bands, without a
+    posterior).
     """
     curves: dict[str, list[float | None]]
     low: dict[str, list[float | None]]
@@ -249,12 +257,12 @@ class RunCurves:
 @dataclasses.dataclass
 class Rotation:
     """
-    The rotation of a galaxy along its major axis, as an observation sees
-    it (see _major_rotation): at positions along the axis (arcsec from its
-    centre, positive towards its position angle, its receding side), its
-    systemic velocity and its rotation projected on the line of sight,
-    v_sys + v(R) sin i (minus on the other side), where its lines land on
-    the channels (km/s; see _observed_velocities).
+    The rotation of a galaxy along its major axis, as an observation
+    sees it (see _major_rotation): at positions along the axis (arcsec
+    from its centre, positive towards its position angle, its receding
+    side), its systemic velocity and its rotation projected on the line
+    of sight, v_sys + v(R) sin i (minus on the other side), where its
+    lines land on the channels (km/s; see _observed_velocities).
     """
     positions: list[float]
     velocities: list[float]
@@ -265,9 +273,10 @@ class Merits:
     """
     The merits of a setup evaluated (see Renders.setup_observed): the
     reduced chi-square of the data of its observations with data, as a
-    fit of its free parameters counts it (see Objective.reduced_chi2), and
-    of each of its observations, in their order, its label and that of
-    its data (see Objective.observation_reduced_chi2; NaN without data).
+    fit of its free parameters counts it (see Objective.reduced_chi2),
+    and of each of its observations, in their order, its label and that
+    of its data (see Objective.observation_reduced_chi2; NaN without
+    data).
     """
     reduced_chi2: float
     observations: list[tuple[str, float]]
@@ -276,17 +285,18 @@ class Merits:
 @dataclasses.dataclass
 class Observed:
     """
-    A galaxy as an observation sees it (see Renders.observed): the type of
-    the observation (e.g. 'pixel_spectra'), its arrays (the model of each item,
-    and the data and errors of the data, if it has them), the velocities of
-    its channels (km/s; None without a spectral axis), and the warnings of
-    the library as it set them up (e.g. a PSF narrower than the pixels),
-    and its pixels on the sky: their size (x, y; arcsec) and the pixel (x,
-    y; 0-based) that the model measures positions from; and where the
-    galaxy is for it (see Placement; of a setup, its first galaxy that
-    the observation sees; None without one), and of a setup, the rotation
-    of that galaxy along its major axis (see Rotation; None if it has none)
-    and its merits (see Merits; None without data).
+    A galaxy as an observation sees it (see Renders.observed): the type
+    of the observation (e.g. 'pixel_spectra'), its arrays (the model of
+    each item, and the data and errors of the data, if it has them), the
+    velocities of its channels (km/s; None without a spectral axis), and
+    the warnings of the library as it set them up (e.g. a PSF narrower
+    than the pixels), and its pixels on the sky: their size (x, y;
+    arcsec) and the pixel (x, y; 0-based) that the model measures
+    positions from; and where the galaxy is for it (see Placement; of a
+    setup, its first galaxy that the observation sees; None without
+    one), and of a setup, the rotation of that galaxy along its major
+    axis (see Rotation; None if it has none) and its merits (see Merits;
+    None without data).
     """
     type: str
     arrays: list[ObservedArray]
@@ -327,11 +337,11 @@ class Renders:
         Render a galaxy of the options of a piece of a project, at the
         values of its parameters of the given properties (numbers, or
         lists of them for vectors; the defaults for the others), telling
-        progress the stage it reaches, if given (e.g. 'evaluating'); over
-        a field of the given width and centre (arcsec, x and y as the
-        model measures them), if given (by default, about the origin, as
-        wide as the galaxy). A galaxy that emits no light (e.g. of mass
-        alone) has its curves but no maps (see _unlit).
+        progress the stage it reaches, if given (e.g. 'evaluating');
+        over a field of the given width and centre (arcsec, x and y as
+        the model measures them), if given (by default, about the
+        origin, as wide as the galaxy). A galaxy that emits no light
+        (e.g. of mass alone) has its curves but no maps (see _unlit).
 
         Raises
         ------
@@ -395,12 +405,13 @@ class Renders:
             progress: Callable[[str], None] | None = None
     ) -> GalaxyVolume:
         """
-        Render the light of a galaxy in 3d: the brightness of each of its
-        components in each voxel of the ideal observation that renders its
-        maps (see galaxy), turned as a whole so that its reference plane is
-        face-on, z along its axis (see _turn); those without a depth axis
-        (e.g. thin disks seen only in bands) face-on in the voxels of that
-        plane. Telling progress the stage it reaches, if given.
+        Render the light of a galaxy in 3d: the brightness of each of
+        its components in each voxel of the ideal observation that
+        renders its maps (see galaxy), turned as a whole so that its
+        reference plane is face-on, z along its axis (see _turn); those
+        without a depth axis (e.g. thin disks seen only in bands)
+        face-on in the voxels of that plane. Telling progress the stage
+        it reaches, if given.
 
         Raises
         ------
@@ -499,7 +510,8 @@ class Renders:
         its ideal observations (see _stand_ins), seen as given, over a
         field of a width and centre, if given (see galaxy): return the
         galaxy, the values of its parameters, the extra outputs of the
-        evaluation, its largest radius and the size of its pixels (arcsec).
+        evaluation, its largest radius and the size of its pixels
+        (arcsec).
 
         Raises
         ------
@@ -524,7 +536,8 @@ class Renders:
             extras = Extras()
             tell('evaluating')
             plan.model_h(_oriented(galaxy, values, view), extras)
-        # A mistake of the options or the values, or of the model at them
+        # A mistake of the options or the values, or of the model at
+        # them
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
             raise Invalid(error_message(e)) from e
         return galaxy, values, extras, radius, step
@@ -540,11 +553,11 @@ class Renders:
     ) -> Cube:
         """
         Render the cube of a galaxy (as galaxy renders its maps): of its
-        components that emit lines, through an ideal cube of the pixels of
-        its maps, whose channels of velocities (km/s; of the rest of the
-        first line named, if any) hold their light: the velocities of its
-        maps, each within _SIGMAS times its dispersion, of each line, at
-        its redshift (see _cube_axis; at most _NCHANNELS
+        components that emit lines, through an ideal cube of the pixels
+        of its maps, whose channels of velocities (km/s; of the rest of
+        the first line named, if any) hold their light: the velocities
+        of its maps, each within _SIGMAS times its dispersion, of each
+        line, at its redshift (see _cube_axis; at most _NCHANNELS
         channels, of a round width); telling progress the stage it
         reaches, if given.
 
@@ -604,24 +617,25 @@ class Renders:
     ) -> Observed:
         """
         Evaluate a galaxy of the options of a piece of a project, at the
-        values of its parameters of the given properties (the defaults for
-        the others, also of the observation), through an observation of
-        the project (by name, or its options, e.g. as it is edited: the
-        pieces it names, its PSF, LSF and noise, in place), paired with a
-        dataset if given (a piece of the project by name, or its options;
-        the data win, as in a setup: their sampling replaces that of the
-        observation): its model on the grid of the observation, through its
-        instrument and line of sight, the data, if any, and where the
-        galaxy is for it (see Placement); the galaxy moved on the sky by
-        the given shift, if any (x, y; arcsec; see _shifted); telling
-        progress the stage it reaches, if given.
+        values of its parameters of the given properties (the defaults
+        for the others, also of the observation), through an observation
+        of the project (by name, or its options, e.g. as it is edited:
+        the pieces it names, its PSF, LSF and noise, in place), paired
+        with a dataset if given (a piece of the project by name, or its
+        options; the data win, as in a setup: their sampling replaces
+        that of the observation): its model on the grid of the
+        observation, through its instrument and line of sight, the data,
+        if any, and where the galaxy is for it (see Placement); the
+        galaxy moved on the sky by the given shift, if any (x, y;
+        arcsec; see _shifted); telling progress the stage it reaches, if
+        given.
 
         Raises
         ------
         Invalid
-            If the galaxy, the observation, the dataset or the values are
-            not valid, or the observation cannot see the galaxy (e.g. a
-            thick disk along a flat line of sight).
+            If the galaxy, the observation, the dataset or the values
+            are not valid, or the observation cannot see the galaxy
+            (e.g. a thick disk along a flat line of sight).
         """
         tell = progress or _quiet
         tell('setting up')
@@ -635,9 +649,9 @@ class Renders:
         if dataset is not None:
             config['datasets'] = [dataset]
         try:
-            # (the notes of the picture: not those of the observation and
-            # its data alone, which are their own problems, see
-            # Observations.describe)
+            # (the notes of the picture: not those of the observation
+            # and its data alone, which are their own problems,
+            # see Observations.describe)
             resolved = gbkfit.project.resolve(
                 config, os.path.join(root, 'observe.yaml'),
                 gbkfit.project.open(root))
@@ -670,24 +684,26 @@ class Renders:
             progress: Callable[[str], None] | None = None
     ) -> Observed:
         """
-        Evaluate a setup as a fit evaluates it (see Setup.evaluate): of the
-        given options as the file of a path (of a project, relative to the
-        workspace; e.g. as it is edited), or of the file itself without
-        them (e.g. the best fit of a run, its fit/best.yaml), at the starts
-        of its parameters (see ParamSpace.reference), its solved values
-        solved there (a file of an older version of the format, e.g. of an
-        older run, in the current one; see _current_texts): its model on
-        the grid of its observation of the given index, and of an
-        observation with data, the data, their errors and the residuals
-        ('residual', and over the noise, 'wresidual'); its merits (see
-        Merits); and where its first galaxy that the observation sees is
-        for it (see Placement), and its rotation along its major axis (see
-        Rotation); telling progress the stage it reaches, if given.
+        Evaluate a setup as a fit evaluates it (see Setup.evaluate): of
+        the given options as the file of a path (of a project, relative
+        to the workspace; e.g. as it is edited), or of the file itself
+        without them (e.g. the best fit of a run, its fit/best.yaml), at
+        the starts of its parameters (see ParamSpace.reference), its
+        solved values solved there (a file of an older version of the
+        format, e.g. of an older run, in the current one;
+        see _current_texts): its model on the grid of its observation of
+        the given index, and of an observation with data, the data,
+        their errors and the residuals ('residual', and over the noise,
+        'wresidual'); its merits (see Merits); and where its first
+        galaxy that the observation sees is for it (see Placement), and
+        its rotation along its major axis (see Rotation); telling
+        progress the stage it reaches, if given.
 
         Raises
         ------
         Invalid
-            If the setup has an error, or the observation is not one of it.
+            If the setup has an error, or the observation is not one of
+            it.
         """
         tell = progress or _quiet
         tell('setting up')
@@ -725,7 +741,8 @@ class Renders:
             seen, outputs, group.observation_label(observation), notes)
         observed.merits = merits
         if galaxies := group.seen_galaxies(observation):
-            # (its values as the observation sees them, by its own names)
+            # (its values as the observation sees them, by its own
+            # names)
             first = galaxies[0]
             moved = group.moved(observation, evaluation.values)
             values = {
@@ -746,16 +763,18 @@ class Renders:
     ) -> RunCurves:
         """
         Return the curves of the first galaxy of a run (a folder of the
-        workspace) at its best fit (its fit/best.yaml at its starts, of an
-        older version of the format in the current one; see
-        _current_texts), and their bands of its posterior, if it has one,
-        of at most the given number of its samples, evenly spread (see
-        RunCurves); telling progress the stage it reaches, if given.
+        workspace) at its best fit (its fit/best.yaml at its starts, of
+        an older version of the format in the current one;
+        see _current_texts), and their bands of its posterior, if it has
+        one, of at most the given number of its samples, evenly spread
+        (see RunCurves); telling progress the stage it reaches, if
+        given.
 
         Raises
         ------
         Invalid
-            If the run has no best fit, or its configuration has an error.
+            If the run has no best fit, or its configuration has an
+            error.
         """
         tell = progress or _quiet
         tell('setting up')
@@ -798,8 +817,8 @@ class Renders:
     ) -> tuple[Galaxy, float, float]:
         """
         Return a galaxy of the options of a piece of a project, its
-        largest radius (arcsec) and the size of the pixels of its renders
-        of size pixels across (arcsec).
+        largest radius (arcsec) and the size of the pixels of its
+        renders of size pixels across (arcsec).
 
         Raises
         ------
@@ -825,8 +844,9 @@ class Renders:
 def _driver() -> Driver:
     """
     Return the driver of the renders of this process: the first GPU, if
-    there is one that CUDA can use (renders of thick components, cubes as
-    deep as they are wide, are many times faster there), or else the host.
+    there is one that CUDA can use (renders of thick components, cubes
+    as deep as they are wide, are many times faster there), or else the
+    host.
     """
     try:
         from gbkfit.driver.drivers.cuda import DriverCuda
@@ -842,8 +862,8 @@ def _quiet(stage: str) -> None:
 
 class _noted:
     """
-    Keep the warnings that the library logs in this thread while in it, as
-    notes (e.g. of an observation, as it is set up).
+    Keep the warnings that the library logs in this thread while in it,
+    as notes (e.g. of an observation, as it is set up).
     """
 
     def __init__(self, notes: list[str]):
@@ -876,8 +896,8 @@ def _item_unit(item: str, light: Any) -> str:
 
 def _radius(galaxy: Galaxy) -> float:
     """
-    Return the largest radius of a galaxy (arcsec): of the last node of its
-    disks and cones, or the bounding radius of its other components.
+    Return the largest radius of a galaxy (arcsec): of the last node of
+    its disks and cones, or the bounding radius of its other components.
     """
     radii = [
         float(nodes[-1]) for name, nodes in galaxy.constants().items()
@@ -904,18 +924,18 @@ def _stand_ins(
         rpix: list[float] | None = None
 ) -> ObservationGroup | None:
     """
-    Return the group of the ideal observations of a galaxy, which its maps
-    come from (see _maps), of size pixels of the given step (their
-    reference pixel, where the model measures positions from, that given,
-    else the centre); None if it has no component that emits light. Each
-    component is seen by the one that shows all of it: those that emit
-    lines and move by a cube (see _lines_cube), those of still lines by an
-    image of lines, the stars that move by a cube of their velocities
-    (LOSVD), and the rest that emit in bands by an image (still, or stars
-    on orbits whose weights are solved, whose velocities a cube does not
-    see; see ObservationSky.orbit_stars). Each is evaluated along the line
-    of sight as what it sees needs (see Scene.evaluation of
-    gbkfit.model).
+    Return the group of the ideal observations of a galaxy, which its
+    maps come from (see _maps), of size pixels of the given step (their
+    reference pixel, where the model measures positions from, that
+    given, else the centre); None if it has no component that emits
+    light. Each component is seen by the one that shows all of it: those
+    that emit lines and move by a cube (see _lines_cube), those of still
+    lines by an image of lines, the stars that move by a cube of their
+    velocities (LOSVD), and the rest that emit in bands by an image
+    (still, or stars on orbits whose weights are solved, whose
+    velocities a cube does not see; see ObservationSky.orbit_stars).
+    Each is evaluated along the line of sight as what it sees needs
+    (see Scene.evaluation of gbkfit.model).
     """
     moving = _moving_lines(galaxy)
     lines = [c for c in galaxy.components() if _emits_lines(c)]
@@ -954,10 +974,10 @@ def _lines_cube(
         rpix: list[float] | None = None
 ) -> dict[str, Any]:
     """
-    Return the options of an ideal cube of the components that emit lines
-    (see _stand_ins): of the channels of the options of a spectral axis
-    given, or else of two, whose velocities its maps hold whatever its
-    channels; at the rest of the first line named, if any (in the
+    Return the options of an ideal cube of the components that emit
+    lines (see _stand_ins): of the channels of the options of a spectral
+    axis given, or else of two, whose velocities its maps hold whatever
+    its channels; at the rest of the first line named, if any (in the
     convention then of the rest; else relativistic).
     """
     spectral = dict(spectral or dict(size=2, step=100))
@@ -974,8 +994,9 @@ def _grid_of(
         rpix: list[float] | None
 ) -> dict[str, Any]:
     """
-    Return the options of an ideal observation with its grid: size pixels
-    of the given step, of the reference pixel given (else the centre).
+    Return the options of an ideal observation with its grid: size
+    pixels of the given step, of the reference pixel given (else the
+    centre).
     """
     grid = dict(size=[size, size], step=[step, step])
     if rpix is not None:
@@ -999,18 +1020,18 @@ def _moving_lines(galaxy: Galaxy) -> list[Component]:
 
 def _moving_stars(component: Component) -> bool:
     """
-    Check whether the stars of a component that emits in bands move, as a
-    cube of their velocities (LOSVD) sees them: not on orbits whose weights
-    are solved (see ObservationSky.orbit_stars).
+    Check whether the stars of a component that emits in bands move, as
+    a cube of their velocities (LOSVD) sees them: not on orbits whose
+    weights are solved (see ObservationSky.orbit_stars).
     """
     return component.moves() and orbit_weights(component) is None
 
 
 def _names(galaxy: Galaxy, components: list[Component]) -> list[str] | None:
     """
-    Return the names of components of a galaxy, as the option seen of its
-    group names them (see ObservationGroup); None for a galaxy of one
-    component, which needs no name.
+    Return the names of components of a galaxy, as the option seen of
+    its group names them (see ObservationGroup); None for a galaxy of
+    one component, which needs no name.
     """
     if len(galaxy.components()) == 1:
         return None
@@ -1019,9 +1040,9 @@ def _names(galaxy: Galaxy, components: list[Component]) -> list[str] | None:
 
 def _rest(components: list[Any]) -> str | None:
     """
-    Return the rest of the first line named by components that emit lines,
-    as an option of a spectral axis (its text, in full); None if they name
-    none.
+    Return the rest of the first line named by components that emit
+    lines, as an option of a spectral axis (its text, in full); None if
+    they name none.
     """
     for component in components:
         if lines := component.light().lines().lines():
@@ -1034,8 +1055,8 @@ def _rest(components: list[Any]) -> str | None:
 def _velocity_range(maps: Mapping[str, np.ndarray]) -> tuple[float, float]:
     """
     Return the velocities (km/s) that hold the light of the maps of a
-    galaxy (see _maps): those of each component, each within _SIGMAS times
-    its dispersion; _NO_VELOCITIES if it has none.
+    galaxy (see _maps): those of each component, each within _SIGMAS
+    times its dispersion; _NO_VELOCITIES if it has none.
     """
     lows, highs = [], []
     for name, velocity in maps.items():
@@ -1055,13 +1076,13 @@ def _velocity_range(maps: Mapping[str, np.ndarray]) -> tuple[float, float]:
 
 def _cube_axis(redshift: float, components: list[Any]) -> CubeAxis:
     """
-    Return how the velocities of a galaxy land on the spectral axis of its
-    cube (see _lines_cube), as its lines are placed (see LinePlacement
-    and Lines.factors): at the 1 + z of its redshift, in the convention of
-    the rest of the first line named by the components that emit lines
-    (optical for a wavelength, radio for a frequency); without names, one
-    line at the rest of the axis whatever the redshift, on an axis of
-    relativistic velocities.
+    Return how the velocities of a galaxy land on the spectral axis of
+    its cube (see _lines_cube), as its lines are placed
+    (see LinePlacement and Lines.factors): at the 1 + z of its redshift,
+    in the convention of the rest of the first line named by the
+    components that emit lines (optical for a wavelength, radio for a
+    frequency); without names, one line at the rest of the axis whatever
+    the redshift, on an axis of relativistic velocities.
     """
     rests = [
         lines[0].rest() for component in components
@@ -1078,9 +1099,9 @@ def _observed_velocities(
 ) -> tuple[float, float]:
     """
     Return the velocities (km/s) of the spectral axis of the cube of a
-    galaxy where the light of the given velocities of its maps lands (see
-    CubeAxis): of the Doppler factor (1 + z) D(v), in the convention of
-    the axis.
+    galaxy where the light of the given velocities of its maps lands
+    (see CubeAxis): of the Doppler factor (1 + z) D(v), in the
+    convention of the axis.
     """
     observed = _on_channels(np.asarray(velocities, dtype=float), axis)
     return float(observed[0]), float(observed[1])
@@ -1089,8 +1110,8 @@ def _observed_velocities(
 def _on_channels(velocities: np.ndarray, axis: CubeAxis) -> np.ndarray:
     """
     Return the velocities (km/s) of the spectral axis of the cube of a
-    galaxy where the light of velocities of its maps lands (see
-    _observed_velocities).
+    galaxy where the light of velocities of its maps lands
+    (see _observed_velocities).
     """
     factor = axis.shift * doppler(velocities)
     if axis.convention == 'relativistic':
@@ -1103,8 +1124,8 @@ def _on_channels(velocities: np.ndarray, axis: CubeAxis) -> np.ndarray:
 def _line_offsets(components: list[Any]) -> list[float]:
     """
     Return the velocities (km/s) of the lines that components emit
-    relative to the first line named (of its rest: optical velocities of a
-    wavelength, radio ones of a frequency): [0] if they name none.
+    relative to the first line named (of its rest: optical velocities of
+    a wavelength, radio ones of a frequency): [0] if they name none.
     """
     rests = [
         line.rest() for component in components
@@ -1124,7 +1145,9 @@ def _line_offsets(components: list[Any]) -> list[float]:
 
 
 def _round_width(width: float) -> float:
-    """Return a round width at least the one given: 1, 2 or 5 times 10^n."""
+    """
+    Return a round width at least the one given: 1, 2 or 5 times 10^n.
+    """
     power = 10 ** math.floor(math.log10(width))
     for lead in (1, 2, 5, 10):
         if lead * power >= width * (1 - 1e-9):
@@ -1139,11 +1162,11 @@ def _observed(
         notes: list[str]
 ) -> Observed:
     """
-    Return what an observation sees of an evaluation (see Renders.observed):
-    the model, data and errors of its items among the outputs (of the
-    observation of the label, if given; else all of them), the velocities
-    of its channels, the notes (with one more if the model has no light),
-    and its pixels.
+    Return what an observation sees of an evaluation
+    (see Renders.observed): the model, data and errors of its items
+    among the outputs (of the observation of the label, if given; else
+    all of them), the velocities of its channels, the notes (with one
+    more if the model has no light), and its pixels.
     """
     light = observation.data_unit()
     arrays = []
@@ -1154,8 +1177,8 @@ def _observed(
         item = output.ids.get('item')
         if output.kind in _OBSERVED_KINDS and item \
                 and isinstance(data, np.ndarray) and data.ndim in (2, 3):
-            # (the residuals over the noise have no unit; the value given
-            # holds the values kept, not a copy of its own)
+            # (the residuals over the noise have no unit; the value
+            # given holds the values kept, not a copy of its own)
             values = np.asarray(data, dtype=np.float32)
             record = output.value._replace(data=values) \
                 if isinstance(output.value, (GridData, SpectraData)) else None
@@ -1230,13 +1253,13 @@ def _major_rotation(
         galaxy: Galaxy, values: Mapping[str, Any]
 ) -> Rotation | None:
     """
-    Return the rotation of a galaxy along its major axis (see Rotation), of
-    the component that places it (see _placement: its first with an
+    Return the rotation of a galaxy along its major axis (see Rotation),
+    of the component that places it (see _placement: its first with an
     orientation), at the values of its parameters (by its own names), to
-    the largest radius of its rotation (within that of the galaxy, see
-    _radius), at the inclination of each radius
-    (of a disk that tilts, as it tilts there); None if that component does
-    not rotate, or the galaxy has no lines that move.
+    the largest radius of its rotation (within that of the galaxy,
+    see _radius), at the inclination of each radius (of a disk that
+    tilts, as it tilts there); None if that component does not rotate,
+    or the galaxy has no lines that move.
     """
     frames = [
         galaxy.component_frame_params(index)
@@ -1300,10 +1323,10 @@ def _values(
         group: ObservationGroup | Galaxy, properties: Mapping[str, Any]
 ) -> dict[str, Any]:
     """
-    Return the values of the parameters of a group (or of a galaxy alone):
-    those of the given properties (numbers or lists of them, of keys that
-    can select elements, e.g. disk_posa[0:4], and ties), and the defaults
-    of the parameters that no key names.
+    Return the values of the parameters of a group (or of a galaxy
+    alone): those of the given properties (numbers or lists of them, of
+    keys that can select elements, e.g. disk_posa[0:4], and ties), and
+    the defaults of the parameters that no key names.
 
     Raises
     ------
@@ -1329,10 +1352,10 @@ def _shifted(
         shift: tuple[float, float] | None
 ) -> dict[str, Any]:
     """
-    Return the values of the parameters of a galaxy moved on the sky by a
-    shift (x, y; arcsec), if given: the centre of each of its components
-    (of every ring, of a vector) moved by it, once for a centre that
-    several share.
+    Return the values of the parameters of a galaxy moved on the sky by
+    a shift (x, y; arcsec), if given: the centre of each of its
+    components (of every ring, of a vector) moved by it, once for a
+    centre that several share.
     """
     moved = dict(values)
     if shift is None:
@@ -1357,11 +1380,11 @@ def _default(desc: Any) -> Any:
 
 def _oriented(galaxy: Galaxy, values: dict[str, Any], view: View) -> dict:
     """
-    Return the values of a galaxy seen in a view: turned as a whole (see
-    _turn), every ring of every component with an orientation (a posa and
-    an incl) turned with it, so that warps and the angles between
-    components keep. The centres stay: its components share one (see
-    GalaxyStage).
+    Return the values of a galaxy seen in a view: turned as a whole
+    (see _turn), every ring of every component with an orientation (a
+    posa and an incl) turned with it, so that warps and the angles
+    between components keep. The centres stay: its components share one
+    (see GalaxyStage).
     """
     turn = _turn(galaxy, values, view)
     if turn is None:
@@ -1403,18 +1426,19 @@ def _turn(
     reference = _plane_frames(*(
         np.ravel(np.asarray(values[name], dtype=float))[0]
         for name in oriented[0]))
-    # (sky to plane: frame @ sky, so the frame of a plane turned is frame
-    # @ turn.T)
+    # (sky to plane: frame @ sky, so the frame of a plane turned is
+    # frame @ turn.T)
     return _plane_frames(*_ORIENTATIONS[view]).T @ reference
 
 
 def _plane_frames(posa: npt.ArrayLike, incl: npt.ArrayLike) -> np.ndarray:
     """
-    Return the rotations from the sky to the planes of the given position
-    angles and inclinations (degrees), as the kernels turn the sky
-    (gmodels.hpp, transform_posa and transform_incl): arrays of 3 by 3,
-    whose rows are the major axis of each plane (its line of nodes), its
-    minor axis and its normal, on the sky (x, y and the line of sight).
+    Return the rotations from the sky to the planes of the given
+    position angles and inclinations (degrees), as the kernels turn the
+    sky (gmodels.hpp, transform_posa and transform_incl): arrays of 3 by
+    3, whose rows are the major axis of each plane (its line of nodes),
+    its minor axis and its normal, on the sky (x, y and the line of
+    sight).
     """
     p, i = np.radians(posa), np.radians(incl)
     zero = np.zeros_like(p)
@@ -1445,10 +1469,10 @@ def _plane_angles(frames: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def _centre(galaxy: Galaxy, values: Mapping[str, Any]) -> np.ndarray:
     """
-    Return the centre of a galaxy on the sky (x, y, and 0 along the line of
-    sight; arcsec), about which it turns (see _turn): that of its first
-    component with an orientation (its components share one), or of its
-    first component.
+    Return the centre of a galaxy on the sky (x, y, and 0 along the line
+    of sight; arcsec), about which it turns (see _turn): that of its
+    first component with an orientation (its components share one), or
+    of its first component.
     """
     frames = [
         galaxy.component_frame_params(index)
@@ -1468,10 +1492,10 @@ def _turned(
 ) -> np.ndarray:
     """
     Return a cube of the sky (z, y, x, of the coordinates of its grid;
-    the model measures each axis from its reference pixel) turned about a
-    centre by a turn of the sky (see _turn), on the same grid: each voxel
-    the trilinear interpolation of the cube where the turn takes it from;
-    0 beyond it. The cube itself without a turn.
+    the model measures each axis from its reference pixel) turned about
+    a centre by a turn of the sky (see _turn), on the same grid: each
+    voxel the trilinear interpolation of the cube where the turn takes
+    it from; 0 beyond it. The cube itself without a turn.
     """
     if turn is None:
         return cube
@@ -1494,9 +1518,9 @@ def _turned(
 def _maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:
     """
     Return the maps of the components of a galaxy from the extra outputs
-    of its ideal observations, and those of all of them: their total light,
-    and their velocities and dispersion weighted by the light of those
-    that have them; NaN where there is no light.
+    of its ideal observations, and those of all of them: their total
+    light, and their velocities and dispersion weighted by the light of
+    those that have them; NaN where there is no light.
     """
     maps: dict[str, np.ndarray] = {}
     sums: dict[str, np.ndarray] = {}
@@ -1543,8 +1567,8 @@ def _maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:
 
 def _projected(value: np.ndarray, light: np.ndarray) -> np.ndarray:
     """
-    Return a map of a 3d grid (z, y, x) projected along the line of sight,
-    weighted by the light of each voxel.
+    Return a map of a 3d grid (z, y, x) projected along the line of
+    sight, weighted by the light of each voxel.
     """
     weight = np.abs(light)
     total = weight.sum(axis=0)
@@ -1565,12 +1589,13 @@ def _bands(
 ) -> tuple[dict[str, list[float | None]], dict[str, list[float | None]],
            int]:
     """
-    Return the bands of curves of a galaxy (see RunCurves: by name, their
-    16th and 84th percentiles at each radius, and the number of samples)
-    of samples of a posterior (an astropy Table of a column for each
-    element; none: no bands), at most the given number, evenly spread:
-    each the values of the free elements of the space, and of its solved
-    ones, at a row (those of the galaxy by its own names, see own).
+    Return the bands of curves of a galaxy (see RunCurves: by name,
+    their 16th and 84th percentiles at each radius, and the number of
+    samples) of samples of a posterior (an astropy Table of a column for
+    each element; none: no bands), at most the given number, evenly
+    spread: each the values of the free elements of the space, and of
+    its solved ones, at a row (those of the galaxy by its own names,
+    see own).
     """
     free = list(space.free_elements())
     if table is None or len(table) == 0 \
@@ -1607,17 +1632,17 @@ def _curves(
         functions: GalaxyFunctions | None = None
 ) -> tuple[dict[str, list[float]], list[str]]:
     """
-    Return the curves of a galaxy from just off its centre to its largest
-    radius (arcsec; None: _MASS_REACH kpc, of a galaxy of mass alone, or
-    _FIELD arcsec without a distance): 'radius', and each of its
-    functions of radii at them
-    (e.g. the rotation of a disk; those of its mass, of radii in kpc, at
-    the same radii on the sky), with the problems of those that failed: of
-    a component, its speeds along each direction it has traits along (e.g.
-    'speed_gas:rad'), and its dispersion along each direction if it is not
-    isotropic (e.g. 'dispersion_gas:tan'), and its position angle and
-    inclination ('orientation_gas:posa', 'orientation_gas:incl'); of its
-    functions planned, if given (else planned here).
+    Return the curves of a galaxy from just off its centre to its
+    largest radius (arcsec; None: _MASS_REACH kpc, of a galaxy of mass
+    alone, or _FIELD arcsec without a distance): 'radius', and each of
+    its functions of radii at them (e.g. the rotation of a disk; those
+    of its mass, of radii in kpc, at the same radii on the sky), with
+    the problems of those that failed: of a component, its speeds along
+    each direction it has traits along (e.g. 'speed_gas:rad'), and its
+    dispersion along each direction if it is not isotropic
+    (e.g. 'dispersion_gas:tan'), and its position angle and inclination
+    ('orientation_gas:posa', 'orientation_gas:incl'); of its functions
+    planned, if given (else planned here).
     """
     problems = []
     try:
@@ -1650,15 +1675,16 @@ def _curves(
                 except (ValueError, TypeError, RuntimeError) as e:
                     problems.append(f"{name}: {error_message(e)}")
                     break
-                # (of the directions it moves along, where it is defined)
+                # (of the directions it moves along, where it is
+                # defined)
                 if np.any((result != 0) & np.isfinite(result)):
                     curves[f'{name}:{direction}'] = _listed(result)
             continue
         try:
             result = np.asarray(function(at), dtype=float)
         except ValueError as e:
-            # (the dispersion of a disk that is not isotropic, along each
-            # direction)
+            # (the dispersion of a disk that is not isotropic, along
+            # each direction)
             if family != 'dispersion':
                 problems.append(f"{name}: {error_message(e)}")
                 continue
@@ -1680,28 +1706,30 @@ def _listed(values: np.ndarray) -> list[float | None]:
 
 def _extra_values(value: Any) -> np.ndarray | None:
     """
-    Return the array of an extra output (of data on a grid, or an array),
-    or None if it is not one (e.g. a table).
+    Return the array of an extra output (of data on a grid, or an
+    array), or None if it is not one (e.g. a table).
     """
     data = getattr(value, 'data', value)
     return data if isinstance(data, np.ndarray) and data.ndim >= 1 else None
 
 
 def _extra_unit(value: Any) -> str:
-    """Return the unit of an extra output as text, '' if none is known."""
+    """
+    Return the unit of an extra output as text, '' if none is known.
+    """
     unit = getattr(value, 'unit', None)
     return '' if unit is None else gbkfit.units.format_unit(unit)
 
 
 def _current_texts(filename: str) -> dict[str, str] | None:
     """
-    Return the text of a configuration file in the current version of the
-    format, by its name, if its section version is of an older one (e.g.
-    the best fit of an older run: a whole configuration, without pieces
-    of its project, as its project is migrated without it; see
-    gbkfit.migration); None if it is of the current one, has none (e.g. a
-    setup of a project, of the version of its project), or cannot be read
-    (its reading then says why).
+    Return the text of a configuration file in the current version of
+    the format, by its name, if its section version is of an older one
+    (e.g. the best fit of an older run: a whole configuration, without
+    pieces of its project, as its project is migrated without it;
+    see gbkfit.migration); None if it is of the current one, has none
+    (e.g. a setup of a project, of the version of its project), or
+    cannot be read (its reading then says why).
     """
     try:
         with open(filename) as f:

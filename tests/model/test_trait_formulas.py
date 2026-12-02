@@ -63,7 +63,9 @@ def disk_coordinates(grid_data):
 
 
 def maps(driver, evaluate_cases, rptraits, vptraits, properties):
-    """The light and the velocity maps of the disk, and its coordinates."""
+    """
+    The light and the velocity maps of the disk, and its coordinates.
+    """
     _, extra = evaluate_cases(
         [case(driver, rptraits, vptraits)], GEOMETRY | properties)
     light = extra.get('bdata', component='component0')
@@ -120,10 +122,11 @@ DENSITY = {
 
 # Known differences of the kernels from their formulas, by trait
 KNOWN = {
-    # vp_trait_iso (traits.hpp) takes the series of 1 - atan(u) / u below
-    # u = r / rt = 0.1, to u^6: its next term, u^8 / 9, is 1.7e-7 of the
-    # speed at u = 0.1, where the formula itself is exact to 1e-13 (the
-    # series pays only below about u = 0.014). Found 2026-11-28; not fixed
+    # vp_trait_iso (traits.hpp) takes the series of 1 - atan(u) / u
+    # below u = r / rt = 0.1, to u^6: its next term, u^8 / 9, is 1.7e-7
+    # of the speed at u = 0.1, where the formula itself is exact to
+    # 1e-13 (the series pays only below about u = 0.014). Found
+    # 2026-11-28; not fixed
     'iso': "the series near the centre is cut too early (1.7e-7)",
 }
 

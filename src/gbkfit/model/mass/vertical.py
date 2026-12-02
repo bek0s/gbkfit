@@ -39,9 +39,10 @@ __all__ = [
 ]
 
 
-# The pdf of a law on the sky, for lenses (see VerticalLaw.height_profile),
-# ends where its tails hold this share of its mass, found on heights this
-# far apart and to this far (in scale heights)
+# The pdf of a law on the sky, for lenses
+# (see VerticalLaw.height_profile), ends where its tails hold this share
+# of its mass, found on heights this far apart and to this far (in scale
+# heights)
 _PROFILE_TAILS = 1e-10
 _PROFILE_STEP = 0.01
 _PROFILE_EXTENT = 60
@@ -65,17 +66,17 @@ class DiskVertical(TypedSerializable, abc.ABC):
 
     def knots(self, context: MassContext) -> np.ndarray:
         """
-        Return the radii (kpc) where its shape bends (e.g. those it takes
-        the shape at, linear between them), in the context of its galaxy
-        (see MassContext); none here.
+        Return the radii (kpc) where its shape bends (e.g. those it
+        takes the shape at, linear between them), in the context of its
+        galaxy (see MassContext); none here.
         """
         return np.empty(0)
 
     def height_cuts(self, context: MassContext) -> tuple[float, ...]:
         """
         Return the heights (kpc, above the plane) where its pdf of the
-        height ends (see mass.DiskDensity.height_cuts), in the context of
-        its galaxy (see MassContext); none here (a law, or thin).
+        height ends (see mass.DiskDensity.height_cuts), in the context
+        of its galaxy (see MassContext); none here (a law, or thin).
         """
         return ()
 
@@ -83,10 +84,11 @@ class DiskVertical(TypedSerializable, abc.ABC):
         """Return its parameters, by name; none here."""
         return {}
 
-    def law(self) -> 'VerticalLaw | None':
+    def law(self) -> VerticalLaw | None:
         """
-        Return it as a vertical law, if its pdf of the height is the same
-        at every radius, of a scale height (see VerticalLaw); none here.
+        Return it as a vertical law, if its pdf of the height is the
+        same at every radius, of a scale height (see VerticalLaw); none
+        here.
         """
         return None
 
@@ -100,9 +102,9 @@ class DiskVertical(TypedSerializable, abc.ABC):
     ) -> np.ndarray:
         """
         Return the squared circular velocity ((km/s)^2) at the radii R
-        (kpc) of a disk of its vertical structure and the surface density
-        sigma (Msun/kpc^2, a function of the radius) on rings between the
-        knots (kpc): thin, or thick (see _thick_vcirc2).
+        (kpc) of a disk of its vertical structure and the surface
+        density sigma (Msun/kpc^2, a function of the radius) on rings
+        between the knots (kpc): thin, or thick (see _thick_vcirc2).
         """
         if not self.thin(context):
             return self._thick_vcirc2(knots, R, sigma, params, context)
@@ -121,9 +123,9 @@ class DiskVertical(TypedSerializable, abc.ABC):
     ) -> np.ndarray:
         """
         Return the force along an axis at the points (R, z) (kpc, of one
-        shape) of a disk of its vertical structure and the surface density
-        sigma on rings between the knots (see vcirc2): thin, or thick (see
-        _thick_force).
+        shape) of a disk of its vertical structure and the surface
+        density sigma on rings between the knots (see vcirc2): thin, or
+        thick (see _thick_force).
         """
         if not self.thin(context):
             return self._thick_force(
@@ -144,8 +146,8 @@ class DiskVertical(TypedSerializable, abc.ABC):
         Return the height potential ((km/s)^2) at the radii R and the
         heights z (kpc, see MassComponent.height_potential) of a disk of
         its vertical structure and the surface density sigma on rings
-        between the knots (see vcirc2); by default, of its vertical force
-        (see force).
+        between the knots (see vcirc2); by default, of its vertical
+        force (see force).
         """
         return height_potential(
             lambda r, h: self.force('z', knots, r, h, sigma, params, context),
@@ -160,7 +162,9 @@ class DiskVertical(TypedSerializable, abc.ABC):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        """Return vcirc2 of a disk of it where it is thick (see vcirc2)."""
+        """
+        Return vcirc2 of a disk of it where it is thick (see vcirc2).
+        """
 
     @abc.abstractmethod
     def _thick_force(
@@ -173,7 +177,9 @@ class DiskVertical(TypedSerializable, abc.ABC):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        """Return the force of a disk of it where it is thick (see force)."""
+        """
+        Return the force of a disk of it where it is thick (see force).
+        """
 
     @abc.abstractmethod
     def thin(self, context: MassContext) -> bool:
@@ -186,9 +192,10 @@ class DiskVertical(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def thin_given(self, followed: Mapping[str, FollowedDensity]) -> bool:
         """
-        Check whether the disk is thin, in a galaxy whose components that
-        the mass follows have the given densities, by name (see
-        FollowedDensity): as thin is, but known when the galaxy is made.
+        Check whether the disk is thin, in a galaxy whose components
+        that the mass follows have the given densities, by name
+        (see FollowedDensity): as thin is, but known when the galaxy is
+        made.
         """
         pass
 
@@ -231,9 +238,9 @@ class DiskVertical(TypedSerializable, abc.ABC):
             self, params: ParamValues, context: MassContext
     ) -> HeightProfile | None:
         """
-        Return the vertical structure of a disk of it laid out on the sky
-        (see sky.HeightProfile), in the context of its galaxy (see
-        MassContext); None if the disk is thin.
+        Return the vertical structure of a disk of it laid out on the
+        sky (see sky.HeightProfile), in the context of its galaxy
+        (see MassContext); None if the disk is thin.
         """
         pass
 
@@ -324,15 +331,17 @@ class VerticalLaw(DiskVertical, abc.ABC):
     @staticmethod
     @abc.abstractmethod
     def pdf(z: npt.ArrayLike, h: float) -> np.ndarray:
-        """Return the pdf p(z) at the heights z, for the scale height h."""
+        """
+        Return the pdf p(z) at the heights z, for the scale height h.
+        """
         pass
 
     @staticmethod
     @abc.abstractmethod
     def within(heights: np.ndarray, h: float) -> np.ndarray:
         """
-        Return the share of the pdf within the heights |z| < heights, for
-        the scale height h.
+        Return the share of the pdf within the heights |z| < heights,
+        for the scale height h.
         """
         pass
 
@@ -409,8 +418,8 @@ class VerticalThin(VerticalLaw):
 
 class VerticalExponential(VerticalLaw):
     """
-    The exponential law, p(z) = exp(-|z| / h) / (2 h), of the scale height
-    h. Its transform is T(k) = 1 / (1 + k h).
+    The exponential law, p(z) = exp(-|z| / h) / (2 h), of the scale
+    height h. Its transform is T(k) = 1 / (1 + k h).
     """
 
     @staticmethod
@@ -438,8 +447,9 @@ class VerticalExponential(VerticalLaw):
 class VerticalSech2(VerticalLaw):
     """
     The sech2 law, p(z) = sech^2(z / h) / (2 h), of the scale height h
-    (that of an isothermal sheet). Its transform is T(k) = (a/2) (psi(a/4
-    + 1/2) - psi(a/4)) - 1 with a = k h (psi: the digamma function).
+    (that of an isothermal sheet). Its transform is T(k) = (a/2)
+    (psi(a/4 + 1/2) - psi(a/4)) - 1 with a = k h (psi: the digamma
+    function).
     """
 
     @staticmethod
@@ -471,8 +481,8 @@ class VerticalSech2(VerticalLaw):
 
 class VerticalSech(VerticalLaw):
     """
-    The sech law, p(z) = sech(z / h) / (pi h), of the scale height h. Its
-    share within |z| < H is (2 / pi) arctan(sinh(H / h)), and its
+    The sech law, p(z) = sech(z / h) / (pi h), of the scale height h.
+    Its share within |z| < H is (2 / pi) arctan(sinh(H / h)), and its
     transform T(k) = (psi(a/4 + 3/4) - psi(a/4 + 1/4)) / pi with a = k h
     (psi: the digamma function).
     """
@@ -504,8 +514,8 @@ class VerticalSech(VerticalLaw):
 
 class VerticalGauss(VerticalLaw):
     """
-    The Gaussian law, p(z) = exp(-z^2 / (2 h^2)) / (sqrt(2 pi) h), of the
-    dispersion h. Its transform is T(k) = erfcx(k h / sqrt(2)).
+    The Gaussian law, p(z) = exp(-z^2 / (2 h^2)) / (sqrt(2 pi) h), of
+    the dispersion h. Its transform is T(k) = erfcx(k h / sqrt(2)).
     """
 
     @staticmethod
@@ -532,18 +542,18 @@ class VerticalGauss(VerticalLaw):
 
 class VerticalComponent(DiskVertical):
     """
-    The vertical structure of a component of the galaxy, which may change
-    with radius. It is that of its density height traits (thin without
-    them): at each radius, the shape of its density, sum_i S_i(R) p_i(z |
-    R) / sum_i S_i(R) (S_i and p_i: the surface density and the pdf of the
-    height of each of its terms, e.g. of each density polar trait), taken
-    at its subnodes (or at those of rings of width rstep) and linear
-    between them. Where the component has no density, the shape is that
-    of the nearest subnodes with density: interpolated linearly between
-    them on either side, and held beyond the first and the last. This is
-    an assumption (e.g. a disk may flare on beyond the last ring of the
-    component), and it only matters where the shape changes with radius
-    (a flaring component, or several terms).
+    The vertical structure of a component of the galaxy, which may
+    change with radius. It is that of its density height traits (thin
+    without them): at each radius, the shape of its density, sum_i
+    S_i(R) p_i(z | R) / sum_i S_i(R) (S_i and p_i: the surface density
+    and the pdf of the height of each of its terms, e.g. of each density
+    polar trait), taken at its subnodes (or at those of rings of width
+    rstep) and linear between them. Where the component has no density,
+    the shape is that of the nearest subnodes with density: interpolated
+    linearly between them on either side, and held beyond the first and
+    the last. This is an assumption (e.g. a disk may flare on beyond the
+    last ring of the component), and it only matters where the shape
+    changes with radius (a flaring component, or several terms).
 
     Parameters
     ----------
@@ -608,7 +618,8 @@ class VerticalComponent(DiskVertical):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # The shape at each point, from those at the two subnodes around it
+        # The shape at each point, from those at the two subnodes around
+        # it
         if self.thin(context):
             raise NotImplementedError(
                 "a thin disk has a surface density, not a density")
@@ -634,8 +645,9 @@ class VerticalComponent(DiskVertical):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # The shares of the shapes at the two subnodes around each radius
-        # (by adaptive quadrature, to 1e-10; the shapes are even in z)
+        # The shares of the shapes at the two subnodes around each
+        # radius (by adaptive quadrature, to 1e-10; the shapes are even
+        # in z)
         R, h = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(h, dtype=float))
         if self.thin(context):
@@ -746,8 +758,8 @@ class VerticalComponent(DiskVertical):
     ) -> np.ndarray:
         """
         Return the shape (1/kpc) at the radii R and the heights z (kpc),
-        in the context of its galaxy (see MassContext): an array of shape
-        (len(R), len(z)).
+        in the context of its galaxy (see MassContext): an array of
+        shape (len(R), len(z)).
 
         Raises
         ------
@@ -766,8 +778,8 @@ class VerticalComponent(DiskVertical):
             self, context: MassContext
     ) -> tuple[DiskDensity, np.ndarray, np.ndarray, np.ndarray]:
         """
-        Return the density of the component, and the subnodes at which it
-        takes the shape, those with density (kpc), with the surface
+        Return the density of the component, and the subnodes at which
+        it takes the shape, those with density (kpc), with the surface
         density of each term there (an array of shape (terms, subnodes))
         and their sum.
 
@@ -793,9 +805,9 @@ def _between(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Return the indices of the subnodes on either side of each radius R,
-    and how far between them it is (0 to 1), clipped to the first and the
-    last: a value linear between the subnodes, held beyond them, is (1 -
-    t) times that at left plus t times that at right.
+    and how far between them it is (0 to 1), clipped to the first and
+    the last: a value linear between the subnodes, held beyond them, is
+    (1 - t) times that at left plus t times that at right.
     """
     if len(knots) == 1:
         zeros = np.zeros(R.shape, dtype=int)

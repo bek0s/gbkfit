@@ -26,8 +26,8 @@ class PriorPredictive:
     ----------
     chi2 : np.ndarray
         The chi-square of the models at each draw (inf where the
-        parameters cannot be evaluated, or the model or a solve fails, as
-        a fit takes such a point: see EvaluationError).
+        parameters cannot be evaluated, or the model or a solve fails,
+        as a fit takes such a point: see EvaluationError).
     bands : list of dict of str to np.ndarray
         Of each observation with data (see Objective.observations), by
         data item: the 5th, 50th and 95th percentiles of the data the
@@ -49,19 +49,19 @@ def prior_predictive(
         seed: int | None = None
 ) -> PriorPredictive:
     """
-    Return a prior predictive check of a fit before it runs: the models at
-    ndraws values of the free elements drawn from their priors (as
-    samplers read them: see FreeElement.proper_prior), each with
-    noise of the errors of the data (none without errors), as data they
-    predict; their percentiles at each value of the data, and the share of
-    the data within them. The noise is independent and Gaussian, of the
-    errors alone: the fitted noise, the correlation and the upper limits
-    of the likelihood are not drawn. A draw where the parameters or the
-    model fail is left out (its chi-square is inf). The solved elements
-    (see Solve) are solved at each draw, as the fit solves them (the
-    models and the chi-square are of those values): the check is of the
-    priors of the free elements, which a nuisance value drawn far from
-    the data (e.g. a flux scale) must not condemn.
+    Return a prior predictive check of a fit before it runs: the models
+    at ndraws values of the free elements drawn from their priors (as
+    samplers read them: see FreeElement.proper_prior), each with noise
+    of the errors of the data (none without errors), as data they
+    predict; their percentiles at each value of the data, and the share
+    of the data within them. The noise is independent and Gaussian, of
+    the errors alone: the fitted noise, the correlation and the upper
+    limits of the likelihood are not drawn. A draw where the parameters
+    or the model fail is left out (its chi-square is inf). The solved
+    elements (see Solve) are solved at each draw, as the fit solves them
+    (the models and the chi-square are of those values): the check is of
+    the priors of the free elements, which a nuisance value drawn far
+    from the data (e.g. a flux scale) must not condemn.
 
     Parameters
     ----------
@@ -97,7 +97,8 @@ def prior_predictive(
     for k in range(ndraws):
         x = np.array([float(p.ppf(rng.uniform())) for p in priors])
         try:
-            # (the models at the solved values that the chi-square takes)
+            # (the models at the solved values that the chi-square
+            # takes)
             evaluation = objective.evaluate(params.evaluate(x))
             models = objective.model_h(params.evaluate(x, evaluation.solved))
         except EvaluationError:

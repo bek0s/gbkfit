@@ -18,9 +18,9 @@ from gbkfit.moments import HERMITE_ORDERS, MOMENT_ITEMS, MOMENT_ORDERS
 from .data import Data, DataFiles
 
 
-# How far (in pixels) the world coordinates of the maps of moments may put
-# their pixels from those of the first (as those of the errors and masks of
-# data, see read_arrays)
+# How far (in pixels) the world coordinates of the maps of moments may
+# put their pixels from those of the first (as those of the errors and
+# masks of data, see read_arrays)
 _GRID_TOLERANCE = 1e-3
 
 # The titles of the options of the moments (see MOMENT_ITEMS), of the
@@ -46,10 +46,11 @@ def moment_items(
 ) -> dict[str, Data]:
     """
     Return the data items of the central moments of the given orders
-    (moment0 to moment7) and of the given coefficients of a Gauss-Hermite
-    series (h3 and h4; see MOMENT_ITEMS), as the models give them: those of
-    the orders of 1 and above in km/s (see _in_kms), and the coefficients
-    dimensionless. Raise ValueError for other orders, or units.
+    (moment0 to moment7) and of the given coefficients of a
+    Gauss-Hermite series (h3 and h4; see MOMENT_ITEMS), as the models
+    give them: those of the orders of 1 and above in km/s (see _in_kms),
+    and the coefficients dimensionless. Raise ValueError for other
+    orders, or units.
     """
     hermite = hermite or {}
     if invalid := sorted(set(moments) - set(MOMENT_ORDERS), key=str):
@@ -71,12 +72,12 @@ def moment_items(
 def _in_kms(data: Data, order: int) -> Data:
     """
     Return the data of a moment of an order of 1 and above in km/s: the
-    mean velocity (1) and the dispersion (2) in km/s, the central moments
-    of an order k above 2 in (km/s)^k; converted from their unit (e.g.
-    m/s), if they have one, or taken to be in km/s (their file states
-    none, see read_moments). Raise ValueError if their unit is not one of
-    velocity (to the power k; a dimensionless one is of h_k of a
-    Gauss-Hermite series, an item of its own).
+    mean velocity (1) and the dispersion (2) in km/s, the central
+    moments of an order k above 2 in (km/s)^k; converted from their unit
+    (e.g. m/s), if they have one, or taken to be in km/s (their file
+    states none, see read_moments). Raise ValueError if their unit is
+    not one of velocity (to the power k; a dimensionless one is of h_k
+    of a Gauss-Hermite series, an item of its own).
     """
     unit = data.unit()
     if unit is None:
@@ -97,8 +98,8 @@ def _in_kms(data: Data, order: int) -> Data:
 def _dimensionless(data: Data, order: int) -> Data:
     """
     Return the data of the coefficient h_k of a Gauss-Hermite series,
-    dimensionless (converted from a dimensionless unit, e.g. percent), or
-    taken to be. Raise ValueError if its unit is not dimensionless.
+    dimensionless (converted from a dimensionless unit, e.g. percent),
+    or taken to be. Raise ValueError if its unit is not dimensionless.
     """
     unit = data.unit()
     if unit is None:
@@ -119,14 +120,14 @@ def read_moments(
         stated: Collection[str] = ()
 ) -> tuple[dict[str, Data], Coords]:
     """
-    Read the moments of the given names from their files (see
-    MOMENT_ITEMS and Data.from_files; stated: the options of the grid
-    stated, see stated_options), and return them with the world
+    Read the moments of the given names from their files
+    (see MOMENT_ITEMS and Data.from_files; stated: the options of the
+    grid stated, see stated_options), and return them with the world
     coordinates of the file of the first. Maps of moments must be on the
-    pixels of the first on the sky, to within _GRID_TOLERANCE (e.g. their
-    headers may round the steps differently; what else their world
-    coordinates state, e.g. the frame of velocities of a moment 1, is not
-    of the grid); moments of regions have no pixels on the sky.
+    pixels of the first on the sky, to within _GRID_TOLERANCE
+    (e.g. their headers may round the steps differently; what else their
+    world coordinates state, e.g. the frame of velocities of a moment 1,
+    is not of the grid); moments of regions have no pixels on the sky.
     """
     items, coords = {}, {}
     for name, item in files.items():
@@ -158,9 +159,9 @@ def check_on_first(
         first_coords: Coords
 ) -> None:
     """
-    Raise InputError, at the option of its data, unless a map of a moment
-    of a shape (numpy order) and world coordinates is on the pixels of the
-    first map (see read_moments).
+    Raise InputError, at the option of its data, unless a map of a
+    moment of a shape (numpy order) and world coordinates is on the
+    pixels of the first map (see read_moments).
     """
     title = MOMENT_TITLES[first].lower()
     if shape != first_shape:
@@ -180,9 +181,9 @@ def _on_the_same_pixels(
         other_coords: Coords
 ) -> bool:
     """
-    Return whether a map of a shape (numpy order) and world coordinates is
-    on the pixels of another of its shape on the sky (see
-    _GRID_TOLERANCE).
+    Return whether a map of a shape (numpy order) and world coordinates
+    is on the pixels of another of its shape on the sky
+    (see _GRID_TOLERANCE).
     """
     def sky_grid(c: Coords) -> Grid:
         return make_grid(shape[::-1], c.step, c.rpix, c.rval, c.rota)

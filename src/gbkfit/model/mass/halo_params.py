@@ -48,8 +48,8 @@ PARAMETERISATIONS = (
     'dark_fraction_concentration', 'dark_fraction_radius')
 
 # The parameterisations of a dark matter fraction, by the
-# parameterisation whose scale each sets (its mass, at the concentration;
-# its scale density, at the scale radius)
+# parameterisation whose scale each sets (its mass, at the
+# concentration; its scale density, at the scale radius)
 DARK_FRACTIONS = dict(
     dark_fraction_concentration='mass_concentration',
     dark_fraction_radius='density_radius')
@@ -177,8 +177,8 @@ def halo_scale_radius(
 ) -> float:
     """
     Return r_s (kpc) of a halo from the values of the parameters of its
-    parameterisation, and D rho_ref (see halo_scales): it does not depend
-    on the shape of its profile.
+    parameterisation, and D rho_ref (see halo_scales): it does not
+    depend on the shape of its profile.
     """
     if parameterisation == 'density_radius':
         return params['rs']

@@ -69,14 +69,14 @@ def evaluate_native(
         dispersion: bool
 ) -> None:
     """
-    Evaluate a component natively (see NativePlan.evaluate): call evaluate
-    with the keyword arguments of its native evaluation function (the
-    grid, the outputs, the device memory of its lines and the scales),
-    with the maps of its extra outputs if they are wanted (see ExtraMaps),
-    which then go to out_extra: its density, and its velocity and
-    dispersion if it has them (velocity and dispersion) and the
-    evaluation sees them: on a spectral axis, of its lines (an image,
-    without lines, sees none, see LightSetup).
+    Evaluate a component natively (see NativePlan.evaluate): call
+    evaluate with the keyword arguments of its native evaluation
+    function (the grid, the outputs, the device memory of its lines and
+    the scales), with the maps of its extra outputs if they are wanted
+    (see ExtraMaps), which then go to out_extra: its density, and its
+    velocity and dispersion if it has them (velocity and dispersion) and
+    the evaluation sees them: on a spectral axis, of its lines (an
+    image, without lines, sees none, see LightSetup).
     """
     maps = None
     if out_extra is not None:
@@ -96,8 +96,8 @@ def evaluate_native(
 class NativePlan(abc.ABC):
     """
     The evaluation of a component by native kernels on a driver and
-    dtype, which owns the memory it needs: what the plan of its component
-    needs of it (see NativeComponentPlan).
+    dtype, which owns the memory it needs: what the plan of its
+    component needs of it (see NativeComponentPlan).
     """
 
     @abc.abstractmethod
@@ -114,18 +114,19 @@ class NativePlan(abc.ABC):
             state: ComponentState | None = None
     ) -> None:
         """
-        Add the component to the outputs. grid has the grid of the native
-        evaluation functions (see NativeGrid), and outputs the arrays they
-        add to (all optional): the cubes of opacity they read ('opacity')
-        with their ratios ('opacity_ratios'), the 'image' (whose light is
-        times image_scale) or 'scube', the 3d density ('rdata', times
-        rdata_scale) and density after the opacity ('ordata'), or instead
-        of the light, the fields of the march, which they write ('fields',
-        see fields_layout). density_key names the density map in the extra
-        outputs (e.g. 'bdata' for light, 'odata' for dust; see ExtraMaps).
-        lines has the offset, scale and flux of each emission line (an
-        array of shape (nlines, 3); see the native GridArgs), if the plan
-        has lines, and state the state of the component in the evaluation
+        Add the component to the outputs. grid has the grid of the
+        native evaluation functions (see NativeGrid), and outputs the
+        arrays they add to (all optional): the cubes of opacity they
+        read ('opacity') with their ratios ('opacity_ratios'), the
+        'image' (whose light is times image_scale) or 'scube', the 3d
+        density ('rdata', times rdata_scale) and density after the
+        opacity ('ordata'), or instead of the light, the fields of the
+        march, which they write ('fields', see fields_layout).
+        density_key names the density map in the extra outputs
+        (e.g. 'bdata' for light, 'odata' for dust; see ExtraMaps). lines
+        has the offset, scale and flux of each emission line (an array
+        of shape (nlines, 3); see the native GridArgs), if the plan has
+        lines, and state the state of the component in the evaluation
         (see ComponentStage.state), if it has one.
         """
         pass
@@ -143,9 +144,10 @@ def light_pdescs(
         pdescs: dict[str, ParamDesc], light: Light | None
 ) -> dict[str, ParamDesc]:
     """
-    Return the parameters of the light of a component (the flux ratios of
-    its lines or bands, see Light), if it emits, which must have other
-    names than its parameters (pdescs). Raise ValueError if they do not.
+    Return the parameters of the light of a component (the flux ratios
+    of its lines or bands, see Light), if it emits, which must have
+    other names than its parameters (pdescs). Raise ValueError if they
+    do not.
     """
     if light is None:
         return {}
@@ -178,15 +180,15 @@ def light_setup(
 
 class NativeComponentPlan(ComponentPlan):
     """
-    The evaluation of a component made of one disk, cone or spheroid: its
-    plan (see NativePlan), which adds its light to the outputs, dimmed by
-    the opacity with the given ratios (see Component.plan), or its optical
-    depth to a cube of opacity. Its light is that of its lines (where each
-    is on the spectral axis at its systemic velocity), or in an image,
-    that of its band, of their fluxes (see LightSetup). With line
-    opacity and a unit, the fields of the opacity of each line are times
-    its scale to brightness temperature, as its coefficients are 1/S in
-    1/K.
+    The evaluation of a component made of one disk, cone or spheroid:
+    its plan (see NativePlan), which adds its light to the outputs,
+    dimmed by the opacity with the given ratios (see Component.plan), or
+    its optical depth to a cube of opacity. Its light is that of its
+    lines (where each is on the spectral axis at its systemic velocity),
+    or in an image, that of its band, of their fluxes (see LightSetup).
+    With line opacity and a unit, the fields of the opacity of each line
+    are times its scale to brightness temperature, as its coefficients
+    are 1/S in 1/K.
     """
 
     def __init__(
@@ -200,13 +202,15 @@ class NativeComponentPlan(ComponentPlan):
         self._plan = plan
         self._fluxes = light.fluxes
         self._opacity_scales = light.opacity_scales
-        # (the ratios of its rows follow the systemic velocities: their host
-        # array changes in place at each evaluation, see opacity_cubes)
+        # (the ratios of its rows follow the systemic velocities: their
+        # host array changes in place at each evaluation,
+        # see opacity_cubes)
         self._opacity_ratios_h = opacity_ratios
         self._opacity_ratios = None
         if opacity_ratios is not None:
             self._opacity_ratios = driver.mem_copy_h2d(opacity_ratios)
-        # The offset, scale and flux of each line (set at each evaluation)
+        # The offset, scale and flux of each line (set at each
+        # evaluation)
         self._lines = light.lines
         self._rows = None if self._lines is None \
             else np.zeros((len(self._lines), 3))
@@ -277,8 +281,9 @@ class NativeComponentPlan(ComponentPlan):
             state: ComponentState | None
     ) -> None:
         """
-        Add its optical depth times scale to a cube of opacity (see
-        Absorbing): the density of the component is its optical depth.
+        Add its optical depth times scale to a cube of opacity
+        (see Absorbing): the density of the component is its optical
+        depth.
         """
         self._plan.evaluate(
             params, grid, dict(rdata=odata), out_extra, 'odata',
@@ -286,9 +291,9 @@ class NativeComponentPlan(ComponentPlan):
 
     def _image_scale(self, params: ParamValues) -> float:
         """
-        Return the flux of the light of an image: the sum of the fluxes of
-        its rows (see Fluxes; of its band, or of the lines of an image of
-        lines); 1 in a spectral cube, whose lines have theirs.
+        Return the flux of the light of an image: the sum of the fluxes
+        of its rows (see Fluxes; of its band, or of the lines of an
+        image of lines); 1 in a spectral cube, whose lines have theirs.
         """
         if self._lines is not None:
             return 1.0

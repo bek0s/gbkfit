@@ -20,8 +20,8 @@ from gbkfit.params import ParamSpace
 from gbkfit.parallel import WorkersThreads
 
 # The Einstein radius of the lens, and the dispersion of the source
-# (arcsec): a Gaussian source on the axis of a singular isothermal sphere,
-# whose image is a ring
+# (arcsec): a Gaussian source on the axis of a singular isothermal
+# sphere, whose image is a ring
 THETA_E = 0.5
 SIGMA = 0.15
 
@@ -69,7 +69,9 @@ def evaluate(group, properties, driver):
 
 
 def radius() -> np.ndarray:
-    """Return the distance of each pixel of the image from its centre."""
+    """
+    Return the distance of each pixel of the image from its centre.
+    """
     x = (np.arange(SIZE) - SIZE // 2) * STEP
     return np.hypot(*np.meshgrid(x, x))
 
@@ -92,8 +94,8 @@ def test_an_einstein_ring_is_the_analytic_image(driver):
 
 
 def test_the_strengths_of_a_lens_are_scaled_for_each_source(driver):
-    # Quoted for a source further than the galaxy, the Einstein radius of
-    # the light of the galaxy is theta_e D_ls / D_s, over that of the
+    # Quoted for a source further than the galaxy, the Einstein radius
+    # of the light of the galaxy is theta_e D_ls / D_s, over that of the
     # source of the quote
     source = galaxy_parser.load(dict(
         name='arc', redshift=SOURCE_REDSHIFT,
@@ -117,8 +119,8 @@ def test_the_strengths_of_a_lens_are_scaled_for_each_source(driver):
 
 def test_the_offsets_of_an_observation_move_its_lenses_too(driver):
     # A second image of the arc whose frame is off by its offsets (10
-    # pixels) sees the lens and the arc moved by them, together: the first
-    # image moved (the grids of the source the same about it)
+    # pixels) sees the lens and the arc moved by them, together: the
+    # first image moved (the grids of the source the same about it)
     source = galaxy_parser.load(dict(
         name='arc', redshift=SOURCE_REDSHIFT,
         components=[gauss_disk('disk')]))
@@ -143,9 +145,9 @@ def test_the_offsets_of_an_observation_move_its_lenses_too(driver):
 
 def test_the_dust_of_a_lens_galaxy_dims_the_light_behind_it(driver):
     # The light of the arc behind the lens is dimmed by the whole column
-    # of the dust of the galaxy of the lens, at its redshift, as that of a
-    # galaxy behind it in its plane is (without the lens): the same share
-    # of it at each pixel, whatever the light
+    # of the dust of the galaxy of the lens, at its redshift, as that of
+    # a galaxy behind it in its plane is (without the lens): the same
+    # share of it at each pixel, whatever the light
     dust = dict(
         type='dust_thick_disk', name='dust', loose=False, tilted=False,
         rnodes=[0, 1, 2], rptraits=dict(type='exponential'),
@@ -185,9 +187,9 @@ def test_the_dust_of_a_lens_galaxy_dims_the_light_behind_it(driver):
 
 @pytest.mark.parametrize('extent', [(-1, 1, -1, 1), 'auto'])
 def test_the_grid_of_the_source_is_laid_out_once(driver, extent):
-    # A lens of free parameters bends the rays at each evaluation, onto the
-    # grid laid out at the reference values; a larger Einstein radius is a
-    # larger ring
+    # A lens of free parameters bends the rays at each evaluation, onto
+    # the grid laid out at the reference values; a larger Einstein
+    # radius is a larger ring
     source = galaxy_parser.load(dict(
         name='arc', redshift=SOURCE_REDSHIFT,
         components=[gauss_disk('disk')]))
@@ -209,8 +211,8 @@ def test_the_grid_of_the_source_is_laid_out_once(driver, extent):
 
 
 def test_a_point_behind_a_lens_is_refused(driver):
-    # (its flux would fall in one pixel of the source grid, which the rays
-    # of the image sample or miss at random)
+    # (its flux would fall in one pixel of the source grid, which the
+    # rays of the image sample or miss at random)
     source = galaxy_parser.load(dict(
         name='arc', redshift=SOURCE_REDSHIFT, components=[
             gauss_disk('disk'),
@@ -256,7 +258,7 @@ def lensed_kind(kind):
         uvw = np.random.default_rng(1).uniform(-1, 1, (60, 3)) \
             * [15e3, 15e3, 5e3]
         coverage = UVCoverage(
-            uvw, hi * (1 - velocities / C_KMS), (150.001, -30.0005), 'LSRK',
+            uvw, hi * (1 - velocities / C_KMS), (150.001, -30.0005), 'lsrk',
             f'{hi} Hz')
         return observation_parser.load(dict(
             type='visibilities', fov=[32, 28], step=1, rval=[150, -30],
@@ -330,9 +332,10 @@ def test_workers_evaluate_lensed_models_as_the_objective_does(driver):
 
 
 def test_dust_in_front_of_lensed_light_beyond_its_law_is_refused(driver):
-    # A cube at mm wavelengths that sees the dusty lens galaxy (e.g. that
-    # of ALMA in a joint fit with MUSE) is told to leave it out: its law is
-    # not extrapolated, and its dust and light are negligible there
+    # A cube at mm wavelengths that sees the dusty lens galaxy
+    # (e.g. that of ALMA in a joint fit with MUSE) is told to leave it
+    # out: its law is not extrapolated, and its dust and light are
+    # negligible there
     dust = dict(
         type='dust_thick_disk', name='dust', loose=False, tilted=False,
         rnodes=[0, 1, 2], rptraits=dict(type='exponential'),

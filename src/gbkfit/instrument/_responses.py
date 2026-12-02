@@ -45,10 +45,10 @@ NOT_DRAWN = (
     "is drawn as it is at each point of it (see at)")
 
 
-def odd_size(kernel: 'SpreadFunction', *size: float) -> tuple[int, ...]:
+def odd_size(kernel: SpreadFunction, *size: float) -> tuple[int, ...]:
     """
-    Return the size of the array of a PSF or LSF of the given size before
-    rounding: each rounded up to odd.
+    Return the size of the array of a PSF or LSF of the given size
+    before rounding: each rounded up to odd.
 
     Raise RuntimeError unless it is finite: profiles whose wings are too
     heavy (e.g. a Moffat of beta close to its limit) put WING_FLUX of
@@ -80,11 +80,11 @@ def embed(
         kernel: np.ndarray, size: Sequence[int], offset: Sequence[int]
 ) -> np.ndarray:
     """
-    Put a kernel of odd shape (numpy order), normalised to sum to 1, in an
-    array of the given size (FITS order), with its centre at size // 2 +
-    offset on each axis, as the analytic PSFs and LSFs put theirs. Like
-    theirs, a kernel larger than the array is cut to it, and normalised
-    again.
+    Put a kernel of odd shape (numpy order), normalised to sum to 1, in
+    an array of the given size (FITS order), with its centre at size //
+    2 + offset on each axis, as the analytic PSFs and LSFs put theirs.
+    Like theirs, a kernel larger than the array is cut to it, and
+    normalised again.
     """
     shape = tuple(size)[::-1]
     offset = tuple(offset)[::-1]
@@ -107,16 +107,17 @@ def resample(
         offset: Sequence[int]
 ) -> np.ndarray:
     """
-    Resample a measured PSF or LSF (an image, numpy order) to an array of
-    the given size (FITS order), of pixels step_ratio times its own along
-    each axis (FITS order): its centre at size // 2 + offset on each axis,
-    as the analytic PSFs and LSFs put theirs, with splines of order 5, and
-    normalised to sum to 1.
+    Resample a measured PSF or LSF (an image, numpy order) to an array
+    of the given size (FITS order), of pixels step_ratio times its own
+    along each axis (FITS order): its centre at size // 2 + offset on
+    each axis, as the analytic PSFs and LSFs put theirs, with splines of
+    order 5, and normalised to sum to 1.
     """
     shape = tuple(size)[::-1]
     step_ratio = tuple(step_ratio)[::-1]
     offset = tuple(offset)[::-1]
-    # The pixels of the array in those of the image, from centre to centre
+    # The pixels of the array in those of the image, from centre to
+    # centre
     pixels = np.meshgrid(*(
         (np.arange(n) - (n // 2 + o)) * r + (k / 2 - 0.5)
         for n, r, o, k in zip(shape, step_ratio, offset, image.shape)),
@@ -127,7 +128,7 @@ def resample(
 
 
 def dump_image(
-        kernel: 'SpreadFunction',
+        kernel: SpreadFunction,
         data: np.ndarray,
         name: str,
         prefix: str,
@@ -135,8 +136,9 @@ def dump_image(
         overwrite: bool
 ) -> dict[str, Any]:
     """
-    Write the data of a measured PSF or LSF to the file {prefix}{name}.fits,
-    and return its configuration: its type and the file (see dump).
+    Write the data of a measured PSF or LSF to the file
+    {prefix}{name}.fits, and return its configuration: its type and the
+    file (see dump).
     """
     filename = f'{prefix}{name}.fits'
     write_image(filename, data, overwrite=overwrite)
@@ -181,8 +183,8 @@ class Response(TypedSerializable, abc.ABC):
             The start of the names of the files of its data (e.g. an
             image), if any.
         dump_path : bool, optional
-            Whether the configuration has the paths of the files, or only
-            their names.
+            Whether the configuration has the paths of the files, or
+            only their names.
         overwrite : bool, optional
             Whether to overwrite existing files.
 
@@ -207,10 +209,10 @@ class Response(TypedSerializable, abc.ABC):
             self,
             points: u.Quantity,
             convention: VelocityConvention | None = None
-    ) -> list['Response']:
+    ) -> list[Response]:
         """
-        Return the response at points of the spectral axis: one that does
-        not vary at each.
+        Return the response at points of the spectral axis: one that
+        does not vary at each.
 
         Parameters
         ----------
@@ -229,10 +231,11 @@ class Response(TypedSerializable, abc.ABC):
         Raises
         ------
         TypeError
-            If the points are not wavelengths, frequencies or velocities.
+            If the points are not wavelengths, frequencies or
+            velocities.
         ValueError
-            If the points are not 1D, or the convention is needed but not
-            given.
+            If the points are not 1D, or the convention is needed but
+            not given.
         """
         points = as_points(points)
         if points.ndim != 1:
@@ -247,17 +250,17 @@ class Response(TypedSerializable, abc.ABC):
             self,
             points: u.Quantity,
             convention: VelocityConvention | None
-    ) -> list['Response']:
+    ) -> list[Response]:
         """
-        The response at each of the points (1D) of one that varies (see
-        at): those that vary override it.
+        The response at each of the points (1D) of one that varies
+        (see at): those that vary override it.
         """
         raise NotImplementedError(f"{type(self).__name__}._at_impl")
 
     def _check_not_varying(self) -> None:
         """
-        Raise RuntimeError if it varies along the spectral axis: then it is
-        drawn (or applied) as it is at each point of it (see at), not
+        Raise RuntimeError if it varies along the spectral axis: then it
+        is drawn (or applied) as it is at each point of it (see at), not
         itself.
         """
         if self.varies():
@@ -267,11 +270,11 @@ class Response(TypedSerializable, abc.ABC):
 class SpreadFunction(Response):
     """
     A PSF or an LSF: what they share beyond what responses do. Their
-    analytic ones can vary by tables of their options (see
-    AnalyticSpreadFunction), and their sums and convolutions vary where
-    their terms do (see SpreadFunctionTerms, and _TERMS_OPTION). Those
-    that vary are known between the points of the spectral axis they are
-    given at (see velocity_range and check_covers).
+    analytic ones can vary by tables of their options
+    (see AnalyticSpreadFunction), and their sums and convolutions vary
+    where their terms do (see SpreadFunctionTerms, and _TERMS_OPTION).
+    Those that vary are known between the points of the spectral axis
+    they are given at (see velocity_range and check_covers).
     """
 
     # The option of the terms of the sums and the convolutions of the
@@ -307,8 +310,8 @@ class SpreadFunction(Response):
         """
         Check that the PSF or the LSF is known at velocities of the
         spectral axis (e.g. of the channels of data), to a millionth of
-        their spacing (of a km/s, for one): beyond the points it is given
-        at, it would be that of the nearest point.
+        their spacing (of a km/s, for one): beyond the points it is
+        given at, it would be that of the nearest point.
 
         Parameters
         ----------
@@ -342,9 +345,9 @@ class AnalyticSpreadFunction(SpreadFunction):
 
     Configurations give its options in one of several forms (its
     config_constructors: e.g. its scale, or its FWHM), and dumps write
-    those it was given (see _given_as). Its options marked Varying can be
-    tables of their values along the spectral axis, which make one that
-    varies (see varying).
+    those it was given (see _given_as). Its options marked Varying can
+    be tables of their values along the spectral axis, which make one
+    that varies (see varying).
 
     Parameters
     ----------
@@ -361,10 +364,10 @@ class AnalyticSpreadFunction(SpreadFunction):
         """
         Load a PSF or an LSF from its configuration.
 
-        Options that can vary (see Varying) given as tables make one that
-        varies along the spectral axis (see varying): a table is a dict
-        of points, inline or from a file (see SpectralTable); a Quantity,
-        of a value and a unit, is not one.
+        Options that can vary (see Varying) given as tables make one
+        that varies along the spectral axis (see varying): a table is a
+        dict of points, inline or from a file (see SpectralTable); a
+        Quantity, of a value and a unit, is not one.
 
         Parameters
         ----------
@@ -386,7 +389,7 @@ class AnalyticSpreadFunction(SpreadFunction):
         return super().load(info)
 
     @classmethod
-    def varying(cls, **options: Any) -> 'SpreadFunctionTables':
+    def varying(cls, **options: Any) -> SpreadFunctionTables:
         """
         Make a PSF or an LSF of this class whose options vary along the
         spectral axis.
@@ -394,9 +397,9 @@ class AnalyticSpreadFunction(SpreadFunction):
         Parameters
         ----------
         **options
-            The options of a constructor of the class (see
-            config_constructor); those that vary (see the options of the
-            class marked Varying) are tables (SpectralTable).
+            The options of a constructor of the class
+            (see config_constructor); those that vary (see the options
+            of the class marked Varying) are tables (SpectralTable).
 
         Returns
         -------
@@ -416,7 +419,7 @@ class AnalyticSpreadFunction(SpreadFunction):
 
     @staticmethod
     @abc.abstractmethod
-    def _tables_class() -> type['SpreadFunctionTables']:
+    def _tables_class() -> type[SpreadFunctionTables]:
         """The class of those of its family whose options vary."""
 
     def _given_as(self, **given: Any) -> Self:
@@ -434,7 +437,8 @@ class AnalyticSpreadFunction(SpreadFunction):
     def _profile(self, x: np.ndarray, scale: float) -> np.ndarray:
         """
         Its profile at the distances x from its centre (of a PSF, the
-        elliptical radii), to any factor, for its scale (in the unit of x).
+        elliptical radii), to any factor, for its scale (in the unit of
+        x).
         """
 
     @abc.abstractmethod
@@ -517,7 +521,8 @@ class SpreadFunctionSum(SpreadFunctionTerms):
     terms : Sequence of SpreadFunction
         The terms.
     weights : Sequence of float
-        The weight of each term, positive; they are normalised to sum to 1.
+        The weight of each term, positive; they are normalised to sum to
+        1.
     desc : str
         What the sum is, in messages (e.g. 'a sum of PSFs').
     """
@@ -568,9 +573,9 @@ class SpreadFunctionConvolution(SpreadFunctionTerms):
 
 class VaryingSpreadFunction(SpreadFunction):
     """
-    A PSF or an LSF that always varies along the spectral axis (by tables
-    of its options, or images at points of it): it is drawn as it is at
-    each point (see at), not itself.
+    A PSF or an LSF that always varies along the spectral axis (by
+    tables of its options, or images at points of it): it is drawn as it
+    is at each point (see at), not itself.
     """
 
     def varies(self) -> bool:
@@ -586,26 +591,26 @@ class VaryingSpreadFunction(SpreadFunction):
 class SpreadFunctionTables(VaryingSpreadFunction):
     """
     A PSF or an LSF of an analytic class whose options vary along the
-    spectral axis, as tables of their values at points of it (see
-    SpectralTable): at each point, the one of the class of their values
-    there (see at). It is made by the varying of the class (e.g.
-    PSFMoffat.varying).
+    spectral axis, as tables of their values at points of it
+    (see SpectralTable): at each point, the one of the class of their
+    values there (see at). It is made by the varying of the class
+    (e.g. PSFMoffat.varying).
 
-    The options are those of a constructor of the class (see
-    config_constructor; e.g. the fwhm of LSFGauss.from_fwhm). Those that
-    can vary are those whose annotations are marked so (see Varying).
-    Values of an option that is a Quantity (e.g. the width of an LSF) are
-    in the unit of their table, which must have one; values of others are
-    in the unit of the annotation (see Unit; none for none), and are
-    converted to it from that of their table.
+    The options are those of a constructor of the class
+    (see config_constructor; e.g. the fwhm of LSFGauss.from_fwhm). Those
+    that can vary are those whose annotations are marked so
+    (see Varying). Values of an option that is a Quantity (e.g. the
+    width of an LSF) are in the unit of their table, which must have
+    one; values of others are in the unit of the annotation (see Unit;
+    none for none), and are converted to it from that of their table.
 
     Parameters
     ----------
     cls : type
         The class.
     options : dict
-        The options; those that vary are tables (SpectralTable), at least
-        one.
+        The options; those that vary are tables (SpectralTable), at
+        least one.
 
     Raises
     ------
@@ -639,8 +644,8 @@ class SpreadFunctionTables(VaryingSpreadFunction):
                 f"values along the spectral axis")
         types = option_types(func)
         # The options that are Quantities, whose values are in the units
-        # of their tables, and the unit of the values of the others (that
-        # of their annotations)
+        # of their tables, and the unit of the values of the others
+        # (that of their annotations)
         self._quantities = set()
         self._units = {}
         for name, table in tables.items():
@@ -675,9 +680,9 @@ class SpreadFunctionTables(VaryingSpreadFunction):
 
     def _check(self) -> None:
         """
-        Build the objects at the points of all the tables, from the values
-        of all of them there: values valid each on its own may not be
-        together (e.g. a bmin above bmaj).
+        Build the objects at the points of all the tables, from the
+        values of all of them there: values valid each on its own may
+        not be together (e.g. a bmin above bmaj).
 
         Velocities are put among wavelengths or frequencies by the
         convention of the velocities of the spectral axis, which tables
@@ -716,8 +721,8 @@ class SpreadFunctionTables(VaryingSpreadFunction):
             convention: VelocityConvention | None
     ) -> list[float] | u.Quantity:
         """
-        The values of the table of an option at points (1D): Quantities in
-        the unit of the table, or floats in the unit of the option.
+        The values of the table of an option at points (1D): Quantities
+        in the unit of the table, or floats in the unit of the option.
         """
         values = self._tables[name].at(points, convention)
         if name in self._quantities:
@@ -770,7 +775,9 @@ class SpreadFunctionImages(VaryingSpreadFunction):
 
     @abc.abstractmethod
     def _of_image(self, data: np.ndarray) -> SpreadFunction:
-        """The PSF or the LSF of one image (see PSFImage and LSFProfile)."""
+        """
+        The PSF or the LSF of one image (see PSFImage and LSFProfile).
+        """
 
     def _dump_points(self) -> dict[str, Any]:
         """The configuration of the points."""

@@ -13,7 +13,7 @@ from gbkfit.config import TypedParser, TypedSerializable
 from gbkfit.control import StopControl, Stopped
 from gbkfit.driver import Driver
 from gbkfit.objective import Objective
-from ._detail import POLL_INTERVAL, Drivers, Item, Result, Worker
+from ._workers import POLL_INTERVAL, Drivers, Worker
 
 
 __all__ = [
@@ -24,17 +24,17 @@ __all__ = [
 ]
 
 
-# Where a worker evaluates its copy of an objective: a driver for all its
-# work, or one with other drivers of some of its galaxies and
-# observations, by label (e.g. (gpu0, {'hi': gpu1}): a copy split over two
-# GPUs, for models too big for one; see ObservationGroup.plan)
+# Where a worker evaluates its copy of an objective: a driver for all
+# its work, or one with other drivers of some of its galaxies and
+# observations, by label (e.g. (gpu0, {'hi': gpu1}): a copy split over
+# two GPUs, for models too big for one; see ObservationGroup.plan)
 Placement: TypeAlias = Driver | tuple[Driver, Mapping[str, Driver]]
 
 
 class Workers(TypedSerializable, abc.ABC):
     """
-    A kind of workers that evaluate an objective at the same time, each on
-    a copy of it (see start and WorkerPool).
+    A kind of workers that evaluate an objective at the same time, each
+    on a copy of it (see start and WorkerPool).
 
     In configurations (the section 'workers'), the placements of the
     workers (the option drivers of the kinds that have it) are drivers:
@@ -42,7 +42,7 @@ class Workers(TypedSerializable, abc.ABC):
     drivers.
     """
 
-    def start(self, objective: Objective) -> 'WorkerPool':
+    def start(self, objective: Objective) -> WorkerPool:
         """
         Return workers of copies of an objective (see WorkerPool), which
         start on their first use.
@@ -60,16 +60,16 @@ class Workers(TypedSerializable, abc.ABC):
         Raises
         ------
         ValueError
-            If a placement names unknown galaxies or observations (see
-            ObservationGroup.placement).
+            If a placement names unknown galaxies or observations
+            (see ObservationGroup.placement).
         """
         return WorkerPool(objective, self)
 
     def check(self, objective: Objective) -> None:
         """
         Check the placements of the workers of an objective, as far as
-        that needs no running job: by default, by making them (see
-        placements).
+        that needs no running job: by default, by making them
+        (see placements).
 
         Raises
         ------
@@ -96,23 +96,25 @@ class Workers(TypedSerializable, abc.ABC):
             self,
             objective: Objective,
             placements: Sequence[Drivers]
-    ) -> list['Worker']:
-        """Start a worker of a copy of an objective on each placement."""
+    ) -> list[Worker]:
+        """
+        Start a worker of a copy of an objective on each placement.
+        """
 
 
 class WorkerPool:
     """
-    Workers of copies of an objective (see Workers.start), which evaluate
-    functions of it at the same time (see map). Item i of a map goes to
-    worker i mod N (of N), so that a run gives the same results each time
-    (to the rounding of the sums that kernels make in parallel), also with
-    workers on different devices.
+    Workers of copies of an objective (see Workers.start), which
+    evaluate functions of it at the same time (see map). Item i of a map
+    goes to worker i mod N (of N), so that a run gives the same results
+    each time (to the rounding of the sums that kernels make in
+    parallel), also with workers on different devices.
 
     The placements are checked when it is made, as far as that needs no
-    running job (see Workers.check); they are made, and the workers start,
-    on first use (e.g. the first batch of a fit), so that workers that are
-    not used (e.g. those of a configuration that is only evaluated or
-    checked, also outside its MPI job) take no memory.
+    running job (see Workers.check); they are made, and the workers
+    start, on first use (e.g. the first batch of a fit), so that workers
+    that are not used (e.g. those of a configuration that is only
+    evaluated or checked, also outside its MPI job) take no memory.
 
     Parameters
     ----------
@@ -124,8 +126,8 @@ class WorkerPool:
     Raises
     ------
     ValueError
-        If a placement names unknown galaxies or observations (see
-        ObservationGroup.placement).
+        If a placement names unknown galaxies or observations
+        (see ObservationGroup.placement).
     """
 
     def __init__(self, objective: Objective, workers: Workers):
@@ -143,17 +145,17 @@ class WorkerPool:
         """Return the number of workers."""
         return len(self._placed())
 
-    def map(
+    def map[Item, Result](
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
     ) -> list[Result]:
         """
         Return function(copy, item) for each item, in order: item i on
-        worker i mod N, the workers at once. It returns once every worker
-        has finished, also when one raises an exception (then it raises
-        that of the first worker that raised one). In workers of other
-        processes, the function and the items are pickled.
+        worker i mod N, the workers at once. It returns once every
+        worker has finished, also when one raises an exception (then it
+        raises that of the first worker that raised one). In workers of
+        other processes, the function and the items are pickled.
         """
         workers = self._start()
         n = len(workers)
@@ -164,7 +166,7 @@ class WorkerPool:
         chunks = [future.result() for future in futures]
         return [chunks[i % n][i // n] for i in range(len(items))]
 
-    def map_lazily(
+    def map_lazily[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             make: Callable[[int], Item],
@@ -173,21 +175,21 @@ class WorkerPool:
             control: StopControl | None = None
     ) -> list[Result]:
         """
-        Return function(copy, make(i), control_k) for i < count, in order:
-        item i is made when worker k = i mod N takes it, after item i - N,
-        so that at most N items exist at once (e.g. the data of the refits
-        of a bootstrap), and its result goes to on_result, if given, as it
-        comes. Workers of threads run one item at a time (see
-        WorkersThreads). make and on_result are called in threads of this
-        process, one per worker. It returns once every worker has
-        finished, also when one raises an exception (then it raises that
-        of the first worker that raised one).
+        Return function(copy, make(i), control_k) for i < count, in
+        order: item i is made when worker k = i mod N takes it, after
+        item i - N, so that at most N items exist at once (e.g. the data
+        of the refits of a bootstrap), and its result goes to on_result,
+        if given, as it comes. Workers of threads run one item at a time
+        (see WorkersThreads). make and on_result are called in threads
+        of this process, one per worker. It returns once every worker
+        has finished, also when one raises an exception (then it raises
+        that of the first worker that raised one).
 
-        The function takes the control of its worker (control_k; see
-        StopControl), which stops it (e.g. a sub-fit; see run_subfits) once
-        the given control is stopped: then no item is made any more, and
-        it raises Stopped once the workers have finished (the results
-        that came went to on_result).
+        The function takes the control of its worker (control_k;
+        see StopControl), which stops it (e.g. a sub-fit;
+        see run_subfits) once the given control is stopped: then no item
+        is made any more, and it raises Stopped once the workers have
+        finished (the results that came went to on_result).
         """
         workers = self._start()
         n = len(workers)
@@ -236,7 +238,7 @@ class WorkerPool:
             self._placements = self._workers.placements(self._objective)
         return self._placements
 
-    def _start(self) -> list['Worker']:
+    def _start(self) -> list[Worker]:
         """Return the workers, and start them on the first call."""
         if self._started is None:
             self._started = self._workers.launch(

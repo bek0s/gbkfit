@@ -71,9 +71,9 @@ class Solution(NamedTuple):
 class GaussianPrior(NamedTuple):
     """
     The Gaussian prior of solved values (see Solve.gaussian_prior): its
-    mean, its standard deviation (None if AICp chooses it), the range that
-    AICp chooses it from (None without), and the minimum of the values
-    (None without).
+    mean, its standard deviation (None if AICp chooses it), the range
+    that AICp chooses it from (None without), and the minimum of the
+    values (None without).
     """
     mean: float
     sigma: float | None
@@ -84,23 +84,24 @@ class GaussianPrior(NamedTuple):
 class Solve(TypedSerializable, abc.ABC):
     """
     How the values of elements of parameters that the model is linear in
-    (e.g. a scale of the flux of the model) are solved at each evaluation
-    of an objective, rather than fitted: the best values for the data
-    under their prior, from the sums of the comparison of the model with
-    the data (see Comparison.scale_sums), each alone (solve) or together,
-    where their parts of the model fall on the same data (solve_coupled).
-    Optimizers take the best values, with the residuals of their prior;
-    the log-likelihood takes the values integrated out under their prior
-    ('integrated'), or at their best values ('profiled': the profile
-    likelihood, e.g. where no exact integral exists).
+    (e.g. a scale of the flux of the model) are solved at each
+    evaluation of an objective, rather than fitted: the best values for
+    the data under their prior, from the sums of the comparison of the
+    model with the data (see Comparison.scale_sums), each alone (solve)
+    or together, where their parts of the model fall on the same data
+    (solve_coupled). Optimizers take the best values, with the residuals
+    of their prior; the log-likelihood takes the values integrated out
+    under their prior ('integrated'), or at their best values
+    ('profiled': the profile likelihood, e.g. where no exact integral
+    exists).
 
     Each solved value counts in the degrees of freedom by how much the
     data decide it, its effective number: the trace of the hat matrix of
     the values (how much each data value pulls its own fitted value), 1
-    for a value that the data decide, 0 for one that its prior decides, or
-    that is at its minimum. The residuals of its prior are not of the
-    data: they count in the chi-square, but not in the degrees of freedom
-    (see ObjectiveEvaluation.nnuisance).
+    for a value that the data decide, 0 for one that its prior decides,
+    or that is at its minimum. The residuals of its prior are not of the
+    data: they count in the chi-square, but not in the degrees of
+    freedom (see ObjectiveEvaluation.nnuisance).
 
     Solves of the same options are equal (e.g. those of copies of the
     parameters; see ParamSpace.with_values).
@@ -116,8 +117,8 @@ class Solve(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def likelihood(self) -> str:
         """
-        Return what the log-likelihood takes of the solved values (see
-        LIKELIHOODS).
+        Return what the log-likelihood takes of the solved values
+        (see LIKELIHOODS).
         """
         pass
 
@@ -135,8 +136,8 @@ class Solve(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def check_coupled(self, size: int) -> None:
         """
-        Raise ValueError unless it can solve size values together (see
-        solve_coupled).
+        Raise ValueError unless it can solve size values together
+        (see solve_coupled).
         """
         pass
 
@@ -157,58 +158,60 @@ class Solve(TypedSerializable, abc.ABC):
 
     def default(self) -> float:
         """
-        Return its value without data (e.g. of an evaluation of the model
-        alone): that of sums of 0.
+        Return its value without data (e.g. of an evaluation of the
+        model alone): that of sums of 0.
         """
         return float(self.solve(np.zeros(1), np.zeros(1)).values[0])
 
     def merit(self) -> str | None:
         """
-        Return the merit that the fits of its values must minimise (see
-        Fitter), if one; none here.
+        Return the merit that the fits of its values must minimise
+        (see Fitter), if one; none here.
         """
         return None
 
     def gaussian_prior(self) -> GaussianPrior | None:
         """
-        Return the Gaussian prior of its values, if they have one: values
-        of Gaussian priors are solved together (see solve_together); none
-        here.
+        Return the Gaussian prior of its values, if they have one:
+        values of Gaussian priors are solved together
+        (see solve_together); none here.
         """
         return None
 
 
 class SolveGauss(Solve):
     """
-    Solved values whose prior is a Gaussian of a mean (mu) and a standard
-    deviation (s), cut below a minimum (c), if any. Each value x times the
-    model, of the sums A and B of its values, adds to the chi-square
-    A x^2 - 2 B x (and a term without x) and the chi-square of its prior,
-    (x - mu)^2 / s^2. With A' = A + 1/s^2 and B' = B + mu/s^2:
+    Solved values whose prior is a Gaussian of a mean (mu) and a
+    standard deviation (s), cut below a minimum (c), if any. Each value
+    x times the model, of the sums A and B of its values, adds to the
+    chi-square A x^2 - 2 B x (and a term without x) and the chi-square
+    of its prior, (x - mu)^2 / s^2. With A' = A + 1/s^2 and B' = B +
+    mu/s^2:
 
-    - the best value is x = max(B' / A', c), and the residual of its prior
-      (x - mu) / s; its effective number A / A' (0 at the minimum);
+    - the best value is x = max(B' / A', c), and the residual of its
+      prior (x - mu) / s; its effective number A / A' (0 at the
+      minimum);
     - the log of the integral over x >= c of exp(-chi2(x) / 2) times the
       prior is -chi2 / 2 at the best value + log(Phi(z) / (s sqrt(A')
       Phi((mu - c) / s))) + (z^2 / 2 if z < 0), with z = (B' - c A') /
-      sqrt(A') and Phi the normal cdf (without a minimum, the terms of Phi
-      are 0).
+      sqrt(A') and Phi the normal cdf (without a minimum, the terms of
+      Phi are 0).
 
     A value whose values do not count in the chi-square (A = 0) is the
     mean, without a residual or a term.
 
-    Values solved together (see solve_coupled), of the sums N and b, with
-    N' = N + I/s^2 and b' = b + mu/s^2: without a minimum, the best values
-    solve N' x = b', the integral is -chi2 / 2 at them - log det(N') / 2 -
-    K log(s), and their effective number is the trace of N'^-1 N; with a
-    minimum, the best values are those of the least squares of N' and b'
-    above it (bounded variables), their effective number that trace over
-    those above it, and the integral has no exact formula (in more than
-    one value): 'profiled' only.
+    Values solved together (see solve_coupled), of the sums N and b,
+    with N' = N + I/s^2 and b' = b + mu/s^2: without a minimum, the best
+    values solve N' x = b', the integral is -chi2 / 2 at them - log
+    det(N') / 2 - K log(s), and their effective number is the trace of
+    N'^-1 N; with a minimum, the best values are those of the least
+    squares of N' and b' above it (bounded variables), their effective
+    number that trace over those above it, and the integral has no exact
+    formula (in more than one value): 'profiled' only.
 
-    The standard deviation can instead be chosen at each evaluation, in a
-    range (sigma_aicp), as the one of the least AICp = chi2 + 2 m_eff of
-    the data (Lipka & Thomas 2021; chi2 of the data alone, not of the
+    The standard deviation can instead be chosen at each evaluation, in
+    a range (sigma_aicp), as the one of the least AICp = chi2 + 2 m_eff
+    of the data (Lipka & Thomas 2021; chi2 of the data alone, not of the
     prior): the regularisation of the values that the data favour, e.g.
     of the weights of orbits at each mass. It is found by a bounded
     minimisation in ln(s), which changes smoothly with the data; the
@@ -220,8 +223,8 @@ class SolveGauss(Solve):
     mean : float
         The mean of the prior.
     sigma : float, optional
-        The standard deviation of the prior, finite and positive; or else
-        sigma_aicp.
+        The standard deviation of the prior, finite and positive; or
+        else sigma_aicp.
     min : float, optional
         The smallest value (e.g. 0 for a scale of the flux); none by
         default.
@@ -235,8 +238,8 @@ class SolveGauss(Solve):
     Raises
     ------
     ValueError
-        If not one of sigma and sigma_aicp is given, sigma_aicp is not two
-        finite positive numbers, increasing, or the likelihood is
+        If not one of sigma and sigma_aicp is given, sigma_aicp is not
+        two finite positive numbers, increasing, or the likelihood is
         'integrated' with sigma_aicp.
     """
 
@@ -299,8 +302,8 @@ class SolveGauss(Solve):
         return -math.inf if self._minimum is None else self._minimum, math.inf
 
     def default(self) -> float:
-        # (the mean, at least the minimum, at any sigma: no need to choose
-        # one by AICp)
+        # (the mean, at least the minimum, at any sigma: no need to
+        # choose one by AICp)
         return self._mean if self._minimum is None \
             else max(self._mean, self._minimum)
 
@@ -321,9 +324,9 @@ class SolveGauss(Solve):
         precision = 1 / sigma ** 2
         a_prior, b_prior = a + precision, b + mean * precision
         values = b_prior / a_prior
-        # (the effective number of each value: the share of a_prior of its
-        # data, a / a_prior; none at its minimum, which its data do not
-        # set)
+        # (the effective number of each value: the share of a_prior of
+        # its data, a / a_prior; none at its minimum, which its data do
+        # not set)
         free = np.ones(values.shape, dtype=bool)
         if minimum is not None:
             free = values > minimum
@@ -362,8 +365,8 @@ class SolveGauss(Solve):
 
     def merit(self) -> str | None:
         # (a prior chosen by the AICp at each evaluation is consistent
-        # only in a fit that minimises the AICp: with the chi-square, a fit
-        # would minimise a mix of both)
+        # only in a fit that minimises the AICp: with the chi-square, a
+        # fit would minimise a mix of both)
         return None if self._sigma_aicp is None else 'aicp'
 
     def minimum(self) -> float | None:
@@ -415,16 +418,17 @@ def solve_together(
 ) -> Solution:
     """
     Return the values of the given solves solved together, the given
-    number of each in their order, of the sums of their values (see
-    Solve.solve_coupled), each of the Gaussian prior of its solve (mean
-    mu, standard deviation s, minimum c): with N' = N + diag(1/s^2) and
-    b' = b + mu/s^2, without a minimum, the best values solve N' x = b',
-    the integral is -chi2 / 2 at them - log det(N') / 2 - sum log(s), and
-    their effective number is the trace of N'^-1 N; with a minimum, the
-    best values are those of the least squares of N' and b' above it
-    (bounded variables), their effective number that trace over those
-    above it, and they are profiled (see check_together). One value alone
-    takes the formulas of SolveGauss.
+    number of each in their order, of the sums of their values
+    (see Solve.solve_coupled), each of the Gaussian prior of its solve
+    (mean mu, standard deviation s, minimum c): with N' = N +
+    diag(1/s^2) and b' = b + mu/s^2, without a minimum, the best values
+    solve N' x = b', the integral is -chi2 / 2 at them - log det(N') / 2
+    - sum log(s), and their effective number is the trace of N'^-1 N;
+    with a minimum, the best values are those of the least squares of N'
+    and b' above it (bounded variables), their effective number that
+    trace over those above it, and they are profiled
+    (see check_together). One value alone takes the formulas of
+    SolveGauss.
 
     Raises
     ------
@@ -448,8 +452,8 @@ def _together_with(
 ) -> tuple[Solution, float]:
     """
     Return the values of solve_together at the standard deviation sigma
-    of all priors (theirs if None), and the chi-square of the data (but a
-    term without the values).
+    of all priors (theirs if None), and the chi-square of the data (but
+    a term without the values).
     """
     mean, sigma, lower = _priors(solves, sizes, sigma)
     precision = 1 / sigma ** 2
@@ -464,15 +468,15 @@ def _together_with(
             log_term = -float(np.sum(np.log(np.diag(factor[0])))) \
                 - float(np.sum(np.log(sigma)))
     else:
-        # (the least squares of R x = t, R^T R = N' and R^T t = b', whose
-        # chi-square is that of the values but a constant)
+        # (the least squares of R x = t, R^T R = N' and R^T t = b',
+        # whose chi-square is that of the values but a constant)
         upper = scipy.linalg.cholesky(normal_prior)
         target = scipy.linalg.solve_triangular(upper, rhs_prior, trans='T')
         values = scipy.optimize.lsq_linear(
             upper, target, bounds=(lower, np.inf), method='bvls').x
         free = values > lower
-    # (the effective number of the values: the trace of N'^-1 N over those
-    # above their minimum, which their data set)
+    # (the effective number of the values: the trace of N'^-1 N over
+    # those above their minimum, which their data set)
     normal_free = normal[np.ix_(free, free)]
     m_eff = float(np.trace(np.linalg.solve(
         normal_free + np.diag(precision[free]), normal_free))) \
@@ -491,21 +495,21 @@ def solve_together_rows(
 ) -> Solution:
     """
     Return the values of the given solves solved together, as
-    solve_together, of the rows of their chi-square rather than its sums:
-    of the residuals A u - t of the values u (e.g. over the errors of the
-    data), N = A^T A and b = A^T t. For many values and fewer rows (e.g.
-    the weights of the orbits of Schwarzschild models), as N is never
-    made.
+    solve_together, of the rows of their chi-square rather than its
+    sums: of the residuals A u - t of the values u (e.g. over the errors
+    of the data), N = A^T A and b = A^T t. For many values and fewer
+    rows (e.g. the weights of the orbits of Schwarzschild models), as N
+    is never made.
 
     They are solved on the dual, in one variable per row (the semismooth
     Newton method): y = t - A u, u = max(c, mu + s^2 A^T y), whose
-    Newton matrix is H = I + A_F S_F^2 A_F^T over the values F above their
-    minimum (the dual is quadratic where F holds, so a full step that
-    keeps it reaches the solution), from the solution without the minimum
-    (from the means of the priors, the minimum cuts the steps short, and
-    from the solution of similar rows it takes more of them); at the
-    standard deviations that AICp tries (see SolveGauss), each from the
-    solution at the last one (see _RowsSolver). Then the
+    Newton matrix is H = I + A_F S_F^2 A_F^T over the values F above
+    their minimum (the dual is quadratic where F holds, so a full step
+    that keeps it reaches the solution), from the solution without the
+    minimum (from the means of the priors, the minimum cuts the steps
+    short, and from the solution of similar rows it takes more of them);
+    at the standard deviations that AICp tries (see SolveGauss), each
+    from the solution at the last one (see _RowsSolver). Then the
     effective number of the values is n - tr(H^-1), and the integral of
     the likelihood (without a minimum) -log det(H) / 2: those of
     solve_together, by the identities of Woodbury and Sylvester.
@@ -522,9 +526,10 @@ def solve_together_rows(
         The vector t, of shape (n,).
     ndata : int, optional
         The number of the rows of the data, the first ones; the others
-        are of the prior (e.g. constraints): their residuals count in the
-        chi-square, but not in the effective number (that of the rows of
-        the data, sum of 1 - (H^-1)_ii over them). By default, all.
+        are of the prior (e.g. constraints): their residuals count in
+        the chi-square, but not in the effective number (that of the
+        rows of the data, sum of 1 - (H^-1)_ii over them). By default,
+        all.
 
     Returns
     -------
@@ -536,8 +541,8 @@ def solve_together_rows(
     ValueError
         If they cannot be solved together (see check_together).
     ModelEvaluationError
-        If the Newton steps do not reach the solution, or their matrix is
-        singular.
+        If the Newton steps do not reach the solution, or their matrix
+        is singular.
     """
     check_together(solves, sizes)
     return _chosen_together(
@@ -547,15 +552,15 @@ def solve_together_rows(
 class _RowsSolver:
     """
     The values of solve_together_rows at a standard deviation of the
-    priors: theirs, once, or one of all of them after another (see
-    _chosen_together). Each of the latter starts from the solution of the
-    last one: its dual y, its values above their minimum F (most stay so),
-    and their matrix A_F B_F A_F^T (B the variances of the priors at a
-    standard deviation of 1), which the standard deviation only scales.
-    The matrix of new values F comes from that of the last ones, or from
-    that of all values (kept) without the others, or anew: whichever
-    takes the fewest columns (e.g. thousands change between distant
-    standard deviations, but few values are at their minimum).
+    priors: theirs, once, or one of all of them after another
+    (see _chosen_together). Each of the latter starts from the solution
+    of the last one: its dual y, its values above their minimum F (most
+    stay so), and their matrix A_F B_F A_F^T (B the variances of the
+    priors at a standard deviation of 1), which the standard deviation
+    only scales. The matrix of new values F comes from that of the last
+    ones, or from that of all values (kept) without the others, or anew:
+    whichever takes the fewest columns (e.g. thousands change between
+    distant standard deviations, but few values are at their minimum).
     """
 
     def __init__(
@@ -574,7 +579,8 @@ class _RowsSolver:
         # The solution of the last standard deviation of all priors: its
         # dual, its free values and their matrix (None before one)
         self._last: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
-        # The matrix of all values, and its variances B (None before one)
+        # The matrix of all values, and its variances B (None before
+        # one)
         self._all: tuple[np.ndarray, np.ndarray] | None = None
 
     def solve(self, sigma: float | None) -> tuple[Solution, float]:
@@ -592,8 +598,9 @@ class _RowsSolver:
         variance = scale * base
 
         def dual(y: np.ndarray) -> tuple[float, np.ndarray]:
-            # (the dual, as a minimum, and the values of y: ||y||^2 / 2 +
-            # sum G_k((A^T y)_k) - t^T y, G_k(s) = max over u >= c_k of u s
+            # (the dual, as a minimum, and the values of y: ||y||^2 / 2
+            # + sum G_k((A^T y)_k) - t^T y, G_k(s) = max over u >= c_k
+            # of u s
             # - (u - mu_k)^2 / (2 s_k^2), convex, whose derivative is
             # u_k(s))
             slopes = rows.T @ y
@@ -622,7 +629,8 @@ class _RowsSolver:
                 factor = None
             if factor is None:
                 factor = scipy.linalg.cho_factor(identity + scale * gram)
-            # (at the solution, the gradient of the dual is 0, to rounding)
+            # (at the solution, the gradient of the dual is 0, to
+            # rounding)
             gradient = y + rows @ values - target
             if np.linalg.norm(gradient) \
                     <= 1e-12 * (1 + np.linalg.norm(target)):
@@ -654,8 +662,8 @@ class _RowsSolver:
         log_term = 0.0
         if self._solves[0].likelihood() == 'integrated':
             log_term = -float(np.sum(np.log(np.diag(factor[0]))))
-        # (the diagonal of H^-1, of the inverse of its Cholesky factor: H =
-        # U^T U, or L L^T)
+        # (the diagonal of H^-1, of the inverse of its Cholesky factor:
+        # H = U^T U, or L L^T)
         triangle, lower = factor
         trtri, = scipy.linalg.get_lapack_funcs(('trtri',), (triangle,))
         inverse, info = trtri(triangle, lower=lower)
@@ -674,8 +682,8 @@ class _RowsSolver:
 
     def _all_matrix(self, base: np.ndarray) -> np.ndarray:
         """
-        Return the matrix A B A^T of all values, of the variances B (made
-        once for them).
+        Return the matrix A B A^T of all values, of the variances B
+        (made once for them).
         """
         if self._all is None or not np.array_equal(self._all[1], base):
             self._all = (self._rows * base) @ self._rows.T, base
@@ -691,8 +699,8 @@ class _RowsSolver:
         """
         Return the matrix A_F B A_F^T of the free values F, of the
         variances B: from that of the values before the changed ones
-        changed, gram (updated in place), from that of all values without
-        the others, or anew, whichever takes the fewest columns.
+        changed, gram (updated in place), from that of all values
+        without the others, or anew, whichever takes the fewest columns.
         """
         rows = self._rows
         nchanged, nfree = int(changed.sum()), int(free.sum())
@@ -716,8 +724,8 @@ def _chosen_together(
     """
     Return the solution of values solved together, of the function of
     their solution at a standard deviation of their priors (and the
-    chi-square of their data): at theirs, or chosen by AICp in their range
-    (see SolveGauss).
+    chi-square of their data): at theirs, or chosen by AICp in their
+    range (see SolveGauss).
     """
     widths = _prior(solves[0]).sigma_aicp
     if widths is None:
@@ -756,8 +764,8 @@ def _priors(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Return the mean, the standard deviation (that given, if any) and the
-    minimum (-inf without one) of the Gaussian prior of each value of the
-    given solves, the given number of each, in their order.
+    minimum (-inf without one) of the Gaussian prior of each value of
+    the given solves, the given number of each, in their order.
     """
     priors = [_prior(solve) for solve in solves]
     mean = np.repeat([prior.mean for prior in priors], sizes)

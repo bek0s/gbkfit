@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 def start_walkers(
-        problem: 'FitProblem',
+        problem: FitProblem,
         params: Sequence[FitParamWalkers],
         nwalkers: int,
         rng: np.random.Generator
@@ -70,17 +70,17 @@ def corrected_evidence(
     several parameters (see JointPrior).
 
     A nested sampler draws its points through the priors of the elements
-    one at a time (FitProblem.prior_transform), which cannot hold a prior
-    on several elements; so that goes into its likelihood instead
-    (FitProblem.nested_log_likelihood_batch), as BayesianBBarolo adds its
-    curvature penalty. The posterior is exact, but the evidence is then
-    that of the prior pi(x) e^(-chi2/2) unnormalised: C times the
+    one at a time (FitProblem.prior_transform), which cannot hold a
+    prior on several elements; so that goes into its likelihood instead
+    (FitProblem.nested_log_likelihood_batch), as BayesianBBarolo adds
+    its curvature penalty. The posterior is exact, but the evidence is
+    then that of the prior pi(x) e^(-chi2/2) unnormalised: C times the
     evidence, with C = int pi(x) e^(-chi2/2) dx, which depends on the
     priors alone, not on the data (a strong smoothness prior over 30
     rings can make it 1e-20). C is the evidence of a run of the same
-    sampler on the priors alone (FitProblem.joint_prior_log_density_batch;
-    no models, so cheap): log Z = log Z' - log C, with the errors added in
-    quadrature.
+    sampler on the priors alone
+    (FitProblem.joint_prior_log_density_batch; no models, so cheap): log
+    Z = log Z' - log C, with the errors added in quadrature.
 
     Parameters
     ----------
@@ -102,11 +102,11 @@ def inside_bounds(
         steps: np.ndarray
 ) -> np.ndarray:
     """
-    Return values moved off their bounds by a step (to the middle, if the
-    bounds are narrower than two steps). Least-squares methods need this:
-    the map of bounded values of MINPACK (lmfit's leastsq, scipy's 'lm')
-    is flat at the bounds, and TRF's first steps from a bound are tiny,
-    so a value that starts on one does not move.
+    Return values moved off their bounds by a step (to the middle, if
+    the bounds are narrower than two steps). Least-squares methods need
+    this: the map of bounded values of MINPACK (lmfit's leastsq, scipy's
+    'lm') is flat at the bounds, and TRF's first steps from a bound are
+    tiny, so a value that starts on one does not move.
     """
     inside = np.clip(x, lower + steps, upper - steps)
     narrow = upper - lower < 2 * steps
@@ -116,25 +116,26 @@ def inside_bounds(
 
 class LeastSquaresFunctions:
     """
-    Residuals and their Jacobian by finite differences, for least-squares
-    libraries that take a Jacobian function.
+    Residuals and their Jacobian by finite differences, for
+    least-squares libraries that take a Jacobian function.
 
     Their own finite differences do not suit GBKFIT's models: scipy's
     steps are relative to |x|, and at x = 0 (a common start, e.g. of
     xpos or vsys) fall back to a step for float64 (1.5e-8), below the
     precision of float32 models, so the Jacobian column is 0 and the
-    value never moves. These steps are of the scale of each value (see
-    finite_difference_steps).
+    value never moves. These steps are of the scale of each value
+    (see finite_difference_steps).
 
     The last residuals are kept, so a forward-difference Jacobian at the
-    point evaluated last costs one evaluation per variable. The steps of a
-    Jacobian are evaluated in one batch (see FitProblem.residuals_batch).
+    point evaluated last costs one evaluation per variable. The steps of
+    a Jacobian are evaluated in one batch
+    (see FitProblem.residuals_batch).
 
     Parameters
     ----------
     func_batch : Callable
-        The residuals at several values of the variables (one per row), a
-        new array for each.
+        The residuals at several values of the variables (one per row),
+        a new array for each.
     lower, upper : np.ndarray
         The bounds of the variables.
     scales : np.ndarray
@@ -145,10 +146,10 @@ class LeastSquaresFunctions:
         The relative step (see relative_step).
     takes_bad_points : bool, optional
         Whether the library takes residuals that are not finite, at a
-        point that the objective cannot evaluate (see
-        FitProblem.residuals_batch; e.g. scipy's 'trf' and 'dogbox',
-        which shrink their step), or not (MINPACK: scipy's 'lm', lmfit's
-        'leastsq'), which is then an error.
+        point that the objective cannot evaluate
+        (see FitProblem.residuals_batch; e.g. scipy's 'trf' and
+        'dogbox', which shrink their step), or not (MINPACK: scipy's
+        'lm', lmfit's 'leastsq'), which is then an error.
     """
 
     def __init__(

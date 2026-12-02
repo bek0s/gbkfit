@@ -41,8 +41,8 @@ class Preferences:
     Parameters
     ----------
     folder : str or Path, optional
-        The folder of the file; by default that of the user (see
-        user_folder).
+        The folder of the file; by default that of the user
+        (see user_folder).
 
     Attributes
     ----------

@@ -46,22 +46,24 @@ class ObservationPixelSpectra(ObservationSky):
     size : int or Sequence of int, optional
         The number of pixels of the cube on the sky (nx, ny).
     spectral : SpectralAxis, optional
-        The spectral axis of the cube: its size, its world coordinates and
-        the convention of its velocities (see make_cube_grid).
+        The spectral axis of the cube: its size, its world coordinates
+        and the convention of its velocities (see make_cube_grid).
     step, rpix, rval : float or Sequence of float, optional
-        The world coordinates of the cube on the sky (see Coords); without
-        data, a step of 1, rval 0, and rpix the centre by default.
+        The world coordinates of the cube on the sky (see Coords);
+        without data, a step of 1, rval 0, and rpix the centre by
+        default.
     rota : float, optional
         The rotation of the cube on the sky; 0 by default without data.
     smooth_weights : bool, optional
         Whether the weights of the model are smoothed by the PSF and the
         LSF, as the model is.
     median_size : int, optional
-        The size (an odd number of pixels, at least 3) of the median filter
-        that smoothed the data on the sky, which smooths the model as well
-        (e.g. 3, of cubes smoothed before their maps were made): each
-        channel takes the median of the square of the size about each
-        pixel, with zero beyond the edges (see ModelCube); none by default.
+        The size (an odd number of pixels, at least 3) of the median
+        filter that smoothed the data on the sky, which smooths the
+        model as well (e.g. 3, of cubes smoothed before their maps were
+        made): each channel takes the median of the square of the size
+        about each pixel, with zero beyond the edges (see ModelCube);
+        none by default.
 
     Raises
     ------
@@ -93,7 +95,6 @@ class ObservationPixelSpectra(ObservationSky):
     def _options_from_data(
             cls, dataset: DatasetPixelSpectra, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (the grid of the cube)
         return grid_options(dataset.grid())
 
     def _dump_options(
@@ -184,7 +185,7 @@ class ObservationPixelSpectra(ObservationSky):
     def _check_options(self, options: SkyOptions) -> None:
         warn_unsmoothed_weights(self._smooth_weights, options.instrument)
 
-    def _plan(self, driver: Driver, drawing: SkyDrawing) -> 'PixelSpectraPlan':
+    def _plan(self, driver: Driver, drawing: SkyDrawing) -> PixelSpectraPlan:
         options = self._sky_options
         model_cube = _model_cube.ModelCube(
             self.grid(),
@@ -202,12 +203,12 @@ class ObservationPixelSpectra(ObservationSky):
 class PixelSpectraPlan(CubePlan):
 
     def has_exact_errors(self) -> bool:
-        # (but through a median filter, whose noise no formula gives: then
-        # the scatter of draws)
+        # (but through a median filter, whose noise no formula gives:
+        # then the scatter of draws)
         return self._model_cube.median_size() is None
 
     def _exact_errors(
-            self, noise: 'Noise', recorded: np.ndarray
+            self, noise: Noise, recorded: np.ndarray
     ) -> dict[str, np.ndarray] | None:
         if not self.has_exact_errors():
             return None

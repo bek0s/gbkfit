@@ -16,7 +16,9 @@ __all__ = [
 
 
 class _LogDensity(Protocol):
-    """A prior: anything with the log of its density (e.g. params.Prior)."""
+    """
+    A prior: anything with the log of its density (e.g. params.Prior).
+    """
 
     def log_pdf(self, x: npt.ArrayLike) -> np.ndarray: ...
 

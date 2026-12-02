@@ -35,9 +35,9 @@ _WCS_KEYWORDS = re.compile(
 
 # Further keywords of the axes of world coordinates, which another
 # orientation of them leaves stale: of each axis (its name, errors and
-# period), of the alternate descriptions of the world coordinates (e.g.
-# CTYPE1A), and of their distortions (SIP, and those of WCS Paper IV),
-# which the model leaves out (see _oriented_header)
+# period), of the alternate descriptions of the world coordinates
+# (e.g. CTYPE1A), and of their distortions (SIP, and those of WCS Paper
+# IV), which the model leaves out (see _oriented_header)
 _AXIS_KEYWORDS = re.compile(
     r'(CNAME|CRDER|CSYER|CPERI)\d+[A-Z]?'
     r'|(WCSAXES|(CRPIX|CRVAL|CDELT|CUNIT|CTYPE|CROTA)\d+'
@@ -64,10 +64,11 @@ _CUNIT_KEYWORDS = re.compile(r'CUNIT\d+')
 def _option_error(message: str, *path: str) -> InputError:
     """
     Return an error of a header that an option of its data fixes, at its
-    path in the options (e.g. 'spectral', 'unit'): where the data are read
-    from a configuration, its path there (see gbkfit.config.config_path,
-    which adds the path of the data before it), and where a header is
-    described, the option of the problem (see describe_fits).
+    path in the options (e.g. 'spectral', 'unit'): where the data are
+    read from a configuration, its path there
+    (see gbkfit.config.config_path, which adds the path of the data
+    before it), and where a header is described, the option of the
+    problem (see describe_fits).
     """
     return InputError(message, path)
 
@@ -81,9 +82,9 @@ def _with_wcs(
         header: astropy.io.fits.Header, wcs: astropy.wcs.WCS
 ) -> astropy.io.fits.Header:
     """
-    Return a copy of a header with the world coordinates of a WCS, and its
-    rest (if any), instead of its own (and without the other keywords of
-    its axes, see _AXIS_KEYWORDS).
+    Return a copy of a header with the world coordinates of a WCS, and
+    its rest (if any), instead of its own (and without the other
+    keywords of its axes, see _AXIS_KEYWORDS).
     """
     header = header.copy()
     for key in [
@@ -97,8 +98,8 @@ def _with_wcs(
 
 def header_shape(header: astropy.io.fits.Header) -> tuple[int, ...]:
     """
-    Return the shape of the data of a FITS header (in the order of numpy:
-    NAXISn first).
+    Return the shape of the data of a FITS header (in the order of
+    numpy: NAXISn first).
     """
     ndim = header.get('NAXIS', 0)
     return tuple(header.get(f'NAXIS{i}', 0) for i in range(ndim, 0, -1))
@@ -121,10 +122,10 @@ def data_unit(
 ) -> gbkfit.units.AnyUnit | None:
     """
     Return the unit of the values of a header: that given (the option
-    unit of a dataset), which replaces that of the header, or else that of
-    the header (BUNIT), if any. Units are read as FITS writes them (see
-    gbkfit.units.parse_unit), never their legacy spellings (e.g.
-    'JY/BEAM').
+    unit of a dataset), which replaces that of the header, or else that
+    of the header (BUNIT), if any. Units are read as FITS writes them
+    (see gbkfit.units.parse_unit), never their legacy spellings
+    (e.g. 'JY/BEAM').
 
     Raises
     ------
@@ -182,9 +183,9 @@ def shifted_header(
         header: astropy.io.fits.Header, offset: Sequence[int]
 ) -> astropy.io.fits.Header:
     """
-    Return the header of data whose first pixel is the pixel at the given
-    offset (on each numpy axis) of the data of a header: positive where
-    the data are cropped, negative where they are padded.
+    Return the header of data whose first pixel is the pixel at the
+    given offset (on each numpy axis) of the data of a header: positive
+    where the data are cropped, negative where they are padded.
     """
     if not has_wcs(header):
         return header
@@ -196,7 +197,9 @@ def shifted_header(
 def _with_shape(
         header: astropy.io.fits.Header, shape: tuple[int, ...]
 ) -> astropy.io.fits.Header:
-    """Return a copy of a header of an array of another shape (NAXISn)."""
+    """
+    Return a copy of a header of an array of another shape (NAXISn).
+    """
     header = header.copy()
     for key in [key for key in header if _NAXIS_KEYWORDS.fullmatch(key)]:
         del header[key]
@@ -208,16 +211,16 @@ def _with_shape(
 
 def parse_wcs(source: str, header: astropy.io.fits.Header) -> astropy.wcs.WCS:
     """
-    Return the world coordinates of a header, or raise InputError (of the
-    failures of wcslib, a short message, see _wcs_failure).
+    Return the world coordinates of a header, or raise InputError (of
+    the failures of wcslib, a short message, see _wcs_failure).
 
-    The unit of each axis (CUNITn) must be valid (see
-    gbkfit.units.parse_unit): astropy would correct some, e.g. 'HZ'
+    The unit of each axis (CUNITn) must be valid
+    (see gbkfit.units.parse_unit): astropy would correct some, e.g. 'HZ'
     to Hz, and no unit is corrected (that of a spectral axis is given
     instead, see model_header, which checks it first). A CUNITn that is
-    not text (e.g. the
-    number 0, of the PSF images of KMOS3D) is no unit: astropy leaves it
-    out, with a warning, as an axis without a unit.
+    not text (e.g. the number 0, of the PSF images of KMOS3D) is no
+    unit: astropy leaves it out, with a warning, as an axis without a
+    unit.
     """
     for key in filter(_CUNIT_KEYWORDS.fullmatch, header):
         value = header[key]
@@ -237,7 +240,8 @@ def parse_wcs(source: str, header: astropy.io.fits.Header) -> astropy.wcs.WCS:
 
 # The lines of wcslib that say where it failed (e.g. "ERROR 4 in
 # wcs_types() at line 3121 of file cextern/wcslib/C/wcs.c:"), and the
-# failures it says after them that have short messages (see _wcs_failure)
+# failures it says after them that have short messages
+# (see _wcs_failure)
 _WCSLIB_WHERE = re.compile(r'ERROR \d+ in \w+\(\) at line \d+ of file .*')
 _WCSLIB_FAILURES = (
     (re.compile(r'.*matrix is singular'), 'singular'),
@@ -263,11 +267,11 @@ def _wcs_failure(
         header: astropy.io.fits.Header, text: str
 ) -> tuple[str, tuple[str, ...]]:
     """
-    Return the short message of a failure of wcslib (astropy's error text)
-    to read the world coordinates of a header, in its keywords (e.g.
-    "CTYPE1 'RA---XXX' invalid"), and the path of the option that fixes
-    it, if any: of the failures it knows (see _WCSLIB_FAILURES); of
-    another, its first line that is not where wcslib failed.
+    Return the short message of a failure of wcslib (astropy's error
+    text) to read the world coordinates of a header, in its keywords
+    (e.g. "CTYPE1 'RA---XXX' invalid"), and the path of the option that
+    fixes it, if any: of the failures it knows (see _WCSLIB_FAILURES);
+    of another, its first line that is not where wcslib failed.
     """
     lines = [
         line.strip().rstrip('.') for line in text.splitlines()
@@ -283,8 +287,8 @@ def _wcs_failure_message(
         header: astropy.io.fits.Header, kind: str, groups: tuple[str, ...]
 ) -> tuple[str, tuple[str, ...]]:
     """
-    Return the short message of a known failure of wcslib (see
-    _wcs_failure) of its kind and the groups of its pattern.
+    Return the short message of a known failure of wcslib
+    (see _wcs_failure) of its kind and the groups of its pattern.
     """
     def ctype(key: str) -> str:
         return f"{key} {str(header.get(key, '')).strip()!r}"
@@ -323,10 +327,10 @@ def ignoring_wcs_fixes() -> Iterator[None]:
     makes to headers as it reads their world coordinates
     (FITSFixedWarning): astropy cannot fix a header without warning.
     """
-    # That changes the warning filters of the whole process for a moment,
-    # which can only show or hide a warning of another thread (see the
-    # type adapters of options, gbkfit.config.types, for the fix:
-    # context-aware warnings)
+    # That changes the warning filters of the whole process for a
+    # moment, which can only show or hide a warning of another thread
+    # (see the type adapters of options, gbkfit.config.types, for the
+    # fix: context-aware warnings)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', astropy.wcs.FITSFixedWarning)
         yield

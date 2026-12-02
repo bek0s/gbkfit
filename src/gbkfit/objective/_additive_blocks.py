@@ -1,9 +1,9 @@
 """
 The solves of the elements of the form Additive of an objective
-(AdditiveBlock): elements of parameters that the models are sums of parts
-in (e.g. amplitudes of the light of components; see model.Additive),
-solved together to fit the observations whose models take them (see
-GroupPlan.linear_pieces_d).
+(AdditiveBlock): elements of parameters that the models are sums of
+parts in (e.g. amplitudes of the light of components;
+see model.Additive), solved together to fit the observations whose
+models take them (see GroupPlan.linear_pieces_d).
 """
 
 from collections.abc import Mapping, Sequence
@@ -27,10 +27,10 @@ __all__ = [
 
 class _Sums(NamedTuple):
     """
-    The memory of the sums of the elements of an observation (see
-    AdditiveBlock), in float64: the rows R and the residuals r of the
-    base, on its device, and N = R R^T and R r on the host (h) and the
-    device (d).
+    The memory of the sums of the elements of an observation
+    (see AdditiveBlock), in float64: the rows R and the residuals r of
+    the base, on its device, and N = R R^T and R r on the host (h) and
+    the device (d).
     """
     rows: DeviceArray
     residuals: DeviceArray
@@ -42,18 +42,19 @@ class _Sums(NamedTuple):
 
 class AdditiveBlock(BasisBlock):
     """
-    Elements of parameters that the models are sums of parts in (see
-    model.Additive; e.g. amplitudes of the light of components), solved
-    together (see solve_together), where their parts of the model fall on
-    the same data: in one or several observations (see Objective).
+    Elements of parameters that the models are sums of parts in
+    (see model.Additive; e.g. amplitudes of the light of components),
+    solved together (see solve_together), where their parts of the model
+    fall on the same data: in one or several observations
+    (see Objective).
 
-    The plan of the group gives the models of the observations as sums of
-    parts in them (see GroupPlan.linear_pieces_d): the base, with them at 0,
-    and the piece of each. The comparison of each observation weighs the
-    pieces, the rows R (see Comparison.weighted_pieces), and gives the
-    residuals r of the base (see Comparison.evaluate): the sums over the
-    observations of N = R R^T and b = -R r are the normal equations of
-    the elements.
+    The plan of the group gives the models of the observations as sums
+    of parts in them (see GroupPlan.linear_pieces_d): the base, with
+    them at 0, and the piece of each. The comparison of each observation
+    weighs the pieces, the rows R (see Comparison.weighted_pieces), and
+    gives the residuals r of the base (see Comparison.evaluate): the
+    sums over the observations of N = R R^T and b = -R r are the normal
+    equations of the elements.
 
     Parameters
     ----------
@@ -116,9 +117,9 @@ class AdditiveBlock(BasisBlock):
     def solve(self, params: ParamValues) -> Solution:
         """
         Solve the elements from the pieces of the models of their
-        observations at the values of the parameters (see
-        GroupPlan.linear_pieces_d), and return them. It overwrites the
-        residuals of the comparisons of the observations.
+        observations at the values of the parameters
+        (see GroupPlan.linear_pieces_d), and return them. It overwrites
+        the residuals of the comparisons of the observations.
         """
         if not self._sums:
             self._prepare()

@@ -51,7 +51,7 @@ def test_cuda_drivers_are_of_the_gpus_there_are(driver):
 
 
 def test_arrays_too_large_for_the_kernels_are_refused(driver):
-    # The kernels index arrays by 32-bit integers: an array of more values
-    # is refused before it is allocated
+    # The kernels index arrays by 32-bit integers: an array of more
+    # values is refused before it is allocated
     with pytest.raises(ValueError, match="32-bit"):
         driver.mem_alloc_d((2 ** 16, 2 ** 16), np.float32)

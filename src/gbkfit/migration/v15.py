@@ -50,15 +50,15 @@ class LensesSection(Rule):
       (their grids of the source plane aside: the grids of the planes
       behind lenses are automatic); differing ones stop the migration (a
       lens is one for all the observations);
-    - a multipole is the option multipoles of the shape (SIE or EPL) that
-      its ties name (its theta_e, xpos and ypos those of the shape; its a
-      and posa become a{m} and posa{m} of the shape); one tied to no shape
-      stops the migration;
-    - every mass was the deflection of the light of the galaxies it bent,
-      quoted for them: a deflection map is quoted (quoted: true), as the
-      shapes are; it loses its option scaled and its parameter scale
-      (which scaled a map made for another source, whose redshift is to
-      be given by hand: the redshifts scale it);
+    - a multipole is the option multipoles of the shape (SIE or EPL)
+      that its ties name (its theta_e, xpos and ypos those of the shape;
+      its a and posa become a{m} and posa{m} of the shape); one tied to
+      no shape stops the migration;
+    - every mass was the deflection of the light of the galaxies it
+      bent, quoted for them: a deflection map is quoted (quoted: true),
+      as the shapes are; it loses its option scaled and its parameter
+      scale (which scaled a map made for another source, whose redshift
+      is to be given by hand: the redshifts scale it);
     - the parameters '{observation}_lens_{mass}_{p}' are those of the
       lens, 'lens_{piece}_{p}' ('lens_{p}' for one piece; the pieces
       without names are named 'mass{i}' when there are several); a joint
@@ -115,9 +115,9 @@ class LensesSection(Rule):
                 for path, note in notes]
         if all(isinstance(observation, ViewedPiece)
                for _, observation, _ in lensed):
-            # (the lens piece, which the pieces of the project give: as the
-            # setup sees it, for the rules after this one; written as its
-            # name)
+            # (the lens piece, which the pieces of the project give: as
+            # the setup sees it, for the rules after this one; written
+            # as its name)
             _insert_after(
                 config, 'galaxies', 'lenses', [ViewedPiece(_LENS, lens)])
             return changes + [Change(
@@ -134,11 +134,11 @@ def _merged_lens(
 ) -> tuple[dict[str, Any], dict[str, str], set[str],
            list[tuple[list[str | int], str]]]:
     """
-    Return the lens of the section 'lenses' that the lenses of version 14
-    of the observations of a configuration (with their paths) become, the
-    new names of their parameters, by the old ones, the old names of the
-    parameters of multipoles tied to their shapes (gone with them), and
-    the notes of the migration (paths and messages).
+    Return the lens of the section 'lenses' that the lenses of version
+    14 of the observations of a configuration (with their paths) become,
+    the new names of their parameters, by the old ones, the old names of
+    the parameters of multipoles tied to their shapes (gone with them),
+    and the notes of the migration (paths and messages).
 
     Raises
     ------
@@ -156,8 +156,8 @@ def _merged_lens(
                 f"them one by hand", path + ['foreground', 'lens'])
     names = [m.get('name') if isinstance(m, Mapping) else None
              for m in masses]
-    # (the prefixes of their parameters of version 14: their names if all
-    # have names, else 'mass{i}', none for the first)
+    # (the prefixes of their parameters of version 14: their names if
+    # all have names, else 'mass{i}', none for the first)
     old = [f'{n}_' for n in names] if all(names) else [
         f'mass{i}_' if i else '' for i in range(len(masses))]
     params = _all_properties(config)
@@ -345,7 +345,8 @@ def _renamed(
             targets.setdefault(
                 renames.get(name, name) + key[len(name):], []).append(key)
         for new, keys in targets.items():
-            # (a tie of one observation to the other is the one parameter)
+            # (a tie of one observation to the other is the one
+            # parameter)
             values = [
                 k for k in keys
                 if not (isinstance(mapping[k], str)
@@ -370,7 +371,8 @@ def _renamed(
 def _all_properties(config: Mapping[str, Any]) -> dict[str, Any]:
     """
     Return the properties of the parameters of the params sections of a
-    configuration (those of later ones last), by name without subscripts.
+    configuration (those of later ones last), by name without
+    subscripts.
     """
     properties = {}
     for _, params in items(config, 'params'):

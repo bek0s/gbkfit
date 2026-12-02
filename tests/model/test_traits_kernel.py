@@ -22,8 +22,8 @@ VALUES = dict(
     rt=2.0, vt=150.0, vr=20.0, vv=10.0, va=12.0, vo=25.0, vl=15.0, v=40.0,
     z0=0.5, rmin=1.0, rmax=8.0, n=1.5)
 
-# Each kind of trait of a disk, named after the prefix of its parameters:
-# its option and its parser
+# Each kind of trait of a disk, named after the prefix of its
+# parameters: its option and its parser
 KINDS = dict(
     rpt=('rptraits', traits.rpt_parser),
     rht=('rhtraits', traits.rht_parser),
@@ -59,12 +59,12 @@ def trait_configs(parser):
     """
     configs = []
     for type_, cls in parser.registered_classes().items():
-        # (the traits mass have no parameters: their values come from the
-        # mass of their galaxy, see test_mass; the spiral waves take the
-        # rotation of other traits, see test_flows; the images are files,
-        # whose light their galaxy makes, see test_image_light; and the
-        # vertical equilibrium of the thickness has no parameters: its
-        # galaxy derives it, see test_equilibrium)
+        # (the traits mass have no parameters: their values come from
+        # the mass of their galaxy, see test_mass; the spiral waves take
+        # the rotation of other traits, see test_flows; the images are
+        # files, whose light their galaxy makes, see test_image_light;
+        # and the vertical equilibrium of the thickness has no
+        # parameters: its galaxy derives it, see test_equilibrium)
         if cls in (
                 traits.VPTraitMass, traits.VHTraitMass,
                 traits.VPTraitSpiral, traits.RPTraitSpiral,
@@ -84,8 +84,8 @@ def trait_configs(parser):
             configs += [
                 config | dict(nodewise=False), config | dict(nodewise=True)]
         elif 'direction' in options and issubclass(cls, traits.VPTrait):
-            # (the dispersion traits isotropic, by default; see
-            # test_dispersion_directions)
+            # (the dispersion traits isotropic, by default;
+            # see test_dispersion_directions)
             configs += [
                 config | dict(direction=direction)
                 for direction in traits.VPT_DIRECTIONS]
@@ -120,8 +120,8 @@ def thick_disk(name, role, traits_):
 def traits_and_values(default_traits, tested_kind, tested_trait):
     """
     The traits of a disk, by kind, and the values of their parameters:
-    the default traits, but that of the tested kind (if any), which is the
-    tested trait (without values).
+    the default traits, but that of the tested kind (if any), which is
+    the tested trait (without values).
     """
     traits_ = {}
     values = {}
@@ -143,8 +143,8 @@ def case_and_properties(driver, kind, dust, config):
     A galaxy seen as a spectral cube on a grid: a smooth thick disk that
     emits lines ('disk'), and with dust a dusty one ('dust'). The traits
     of the given kind of the dusty disk (with dust), or else of the disk
-    that emits lines, are the given trait. Return the case, the parameter
-    properties, and the prefix of the parameters of the trait.
+    that emits lines, are the given trait. Return the case, the
+    parameter properties, and the prefix of the parameters of the trait.
     """
     disk_traits, disk_values = traits_and_values(
         LINE_DISK_TRAITS, None if dust else kind, config)
@@ -201,8 +201,8 @@ def axisymmetry_cases():
     """
     Every type of the polar traits whose azimuthal means the gravity of
     a galaxy and the rotation of a disk take (density, dispersion,
-    selection and velocity; see NodalDiskDensity and _profiles.rotation), and
-    harmonics also of order 0.
+    selection and velocity; see NodalDiskDensity and
+    _profiles.rotation), and harmonics also of order 0.
     """
     for kind in ('rpt', 'dpt', 'spt', 'vpt'):
         for config in trait_configs(KINDS[kind][1]):

@@ -22,7 +22,9 @@ def image_case(driver, observable, **component):
 
 
 def spectral_cube_case(driver, **component):
-    """A pixel_spectra observation of a galaxy with a thin smooth disk."""
+    """
+    A pixel_spectra observation of a galaxy with a thin smooth disk.
+    """
     return dict(
         driver=dict(type=driver.type()),
         observation=dict(
@@ -100,8 +102,8 @@ def test_grid_rotation(driver, evaluate_cases, disk):
 
 def test_grid_rotation_with_an_elongated_beam(driver, evaluate_cases):
     # The position angle of the PSF is on the sky too, so a grid rotated
-    # by rota sees a beam with position angle posa like an unrotated grid
-    # sees one with posa - rota
+    # by rota sees a beam with position angle posa like an unrotated
+    # grid sees one with posa - rota
     properties = dict(
         vsys=0, xpos=0, ypos=0, incl=60,
         rpt_a=1, rpt_s=4, rht_s=1, vpt_rt=2, vpt_vt=150, dpt_a=20)
@@ -147,8 +149,8 @@ def test_image_psf_matches_the_analytic_psf(driver, evaluate_cases):
 
 def edge_disk_flux(driver, evaluate_cases, rnodes, loose):
     """
-    The flux of a face-on disk of brightness 1 per arcsec^2 to its second
-    last node, and linear to 0 at its last (and so of no tail).
+    The flux of a face-on disk of brightness 1 per arcsec^2 to its
+    second last node, and linear to 0 at its last (and so of no tail).
     """
     nodes = len(rnodes)
     case = image_case(
@@ -169,10 +171,10 @@ def edge_disk_flux(driver, evaluate_cases, rnodes, loose):
 def test_rings_cover_the_radii_up_to_the_last_node(
         driver, evaluate_cases, rnodes, loose):
     # The rings of the disk (of width up to rstep = 1) cover exactly the
-    # radii up to the last node, even when they are not a whole number of
-    # rsteps: the flux is 2 pi times the integral of r times the
-    # brightness, (a^2 / 2 + a l / 2 + l^2 / 6) from a = rnodes[-2] and l
-    # = rnodes[-1] - a
+    # radii up to the last node, even when they are not a whole number
+    # of rsteps: the flux is 2 pi times the integral of r times the
+    # brightness, (a^2 / 2 + a l / 2 + l^2 / 6) from a = rnodes[-2] and
+    # l = rnodes[-1] - a
     flux = edge_disk_flux(driver, evaluate_cases, rnodes, loose)
     a, length = rnodes[-2], rnodes[-1] - rnodes[-2]
     expected = 2 * np.pi * (a * a / 2 + a * length / 2 + length ** 2 / 6)
@@ -184,8 +186,9 @@ def test_thin_disk_seen_from_below(driver, evaluate_cases, incl):
     # A thin disk is seen from below at inclinations above 90 degrees:
     # an axisymmetric one looks as it does at 180 - incl. At 90 degrees
     # (edge-on), its light is on its major axis, and not negative (in
-    # float32 the cosine of 90 degrees is negative). The edge of the disk
-    # is between pixels, which the rounding of the cosines would move.
+    # float32 the cosine of 90 degrees is negative). The edge of the
+    # disk is between pixels, which the rounding of the cosines would
+    # move.
     case = image_case(
         driver, dict(type='pixel_brightness', size=[33, 33]),
         loose=False, tilted=False, rnodes=[1.05 * i for i in range(14)])
@@ -206,9 +209,9 @@ def test_loose_disk_centres_its_rings(driver, evaluate_cases):
     # A face-on loose thin disk whose centre moves with radius, xpos =
     # 0.2 r: the ring of radius r is centred at 0.2 r, so the point at x
     # on the x axis is on the ring x / 1.2 (x > 0) or -x / 0.8 (x < 0).
-    # There, the rings are 1.2 (or 0.8) times as far apart as their radii:
-    # the light of a unit of the disk covers that much of the sky, so the
-    # brightness is that of the radius over 1.2 (or 0.8)
+    # There, the rings are 1.2 (or 0.8) times as far apart as their
+    # radii: the light of a unit of the disk covers that much of the
+    # sky, so the brightness is that of the radius over 1.2 (or 0.8)
     rnodes = list(range(0, 13))
     case = image_case(
         driver,
@@ -231,10 +234,10 @@ def test_loose_disk_centres_its_rings(driver, evaluate_cases):
 @pytest.mark.parametrize('incl', [0, 45])
 def test_a_layer_thinner_than_a_voxel_keeps_its_light(
         driver, evaluate_cases, profile, incl):
-    # A thick disk of a layer of scale 0.25 seen through depth steps of 1
-    # (the pixel size, the default): each voxel takes the mean of the
-    # profile over the heights it spans, so that the image is that of the
-    # same disk through fine steps, and face-on, its surface density
+    # A thick disk of a layer of scale 0.25 seen through depth steps of
+    # 1 (the pixel size, the default): each voxel takes the mean of the
+    # profile over the heights it spans, so that the image is that of
+    # the same disk through fine steps, and face-on, its surface density
     def image(depth):
         case = image_case(
             driver,
@@ -249,8 +252,8 @@ def test_a_layer_thinner_than_a_voxel_keeps_its_light(
             xpos=0, ypos=0, posa=30, incl=incl, rpt_a=1, rpt_s=6, rht_s=0.25))
         return data[0]['brightness'].data
     coarse, fine = image(1.0), image(0.02)
-    # (but at the cusp of the exponential at the centre, where a voxel of
-    # an inclined disk spans radii as well as heights)
+    # (but at the cusp of the exponential at the centre, where a voxel
+    # of an inclined disk spans radii as well as heights)
     bright = fine > 0.05 * fine.max()
     bright[19:22, 19:22] = False
     np.testing.assert_allclose(coarse[bright], fine[bright], rtol=1e-2)
@@ -262,8 +265,8 @@ def test_a_layer_thinner_than_a_voxel_keeps_its_light(
 
 def test_a_loose_thick_disk_centres_its_rings(driver, evaluate_cases):
     # The face-on disk of test_loose_disk_centres_its_rings, thick: its
-    # light along the line of sight is that of the thin one (its height is
-    # sampled finely: an exponential of 1 in depths of 0.05)
+    # light along the line of sight is that of the thin one (its height
+    # is sampled finely: an exponential of 1 in depths of 0.05)
     rnodes = list(range(0, 13))
     case = image_case(
         driver,
@@ -292,13 +295,13 @@ def test_a_loose_thick_disk_centres_its_rings(driver, evaluate_cases):
     ((40, 70), (60, 75))])
 def test_a_warped_disk_keeps_the_flux_of_its_rings(
         driver, evaluate_cases, posa, incl):
-    # A thin disk whose position angle and inclination change with radius
-    # (up to 40, and as they are beyond) has the flux of its rings, as one
-    # without a warp: 2 pi h^2 of an exponential disk (the light of each
-    # point is its surface density over the area of the sky that a unit of
-    # the disk covers there, which a warp changes; a disk of clouds places
-    # its rings forward, and has it too). A fold of the rings would break
-    # it; these do not fold.
+    # A thin disk whose position angle and inclination change with
+    # radius (up to 40, and as they are beyond) has the flux of its
+    # rings, as one without a warp: 2 pi h^2 of an exponential disk (the
+    # light of each point is its surface density over the area of the
+    # sky that a unit of the disk covers there, which a warp changes; a
+    # disk of clouds places its rings forward, and has it too). A fold
+    # of the rings would break it; these do not fold.
     rnodes = [float(r) for r in range(0, 62, 2)]
     case = image_case(
         driver,
@@ -340,8 +343,8 @@ def test_a_centre_that_is_not_a_number_gives_nan(driver, loose):
 
 
 def test_an_azimuth_that_is_not_finite_selects_nothing(driver):
-    # The selection by azimuth of a centre at an infinite angle selects no
-    # point (its angles are wrapped without a loop: it ends)
+    # The selection by azimuth of a centre at an infinite angle selects
+    # no point (its angles are wrapped without a loop: it ends)
     from modelutils import group_plan
     case = spectral_cube_case(driver, sptraits=dict(type='azrange'))
     params = dict(

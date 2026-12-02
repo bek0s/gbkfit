@@ -26,33 +26,34 @@ __all__ = [
 ]
 
 
-# The most threads of BLAS in the solves of the weights of orbits (see
-# OrbitBlock.solve): more lose to their overheads (an AICp solve of 20000
-# weights on 1, 4, 8 and 22 threads of a 16-core laptop: 0.84, 0.48, 0.52
-# and 2.1 s for 305 rows; 29, 12.4, 12.8 and 18.7 s for 2495)
+# The most threads of BLAS in the solves of the weights of orbits
+# (see OrbitBlock.solve): more lose to their overheads (an AICp solve of
+# 20000 weights on 1, 4, 8 and 22 threads of a 16-core laptop: 0.84,
+# 0.48, 0.52 and 2.1 s for 305 rows; 29, 12.4, 12.8 and 18.7 s for 2495)
 _BLAS_THREADS = 4
 
 
 class OrbitBlock(BasisBlock):
     """
-    The weights of the orbits of the stars of a spheroid, solved together
-    to fit the moments of the bins of the observations with data that see
-    them (see Objective), and the models of those observations that the
-    objective compares with their data (see models).
+    The weights of the orbits of the stars of a spheroid, solved
+    together to fit the moments of the bins of the observations with
+    data that see them (see Objective), and the models of those
+    observations that the objective compares with their data
+    (see models).
 
-    It records the orbits of the state of the spheroid (in the plan of the
-    group, see GroupPlan.galaxy_states) in the series of the data of the
-    bins (see OrbitRecording): the model of each moment of a bin is linear
-    in the weights f there (see OrbitSeries), base + slope (moments @ f).
-    Its comparison gives its residual c (model - data) (see
-    Comparison.pointwise_factors): the rows of the data, c slope moments,
-    and their targets, c (data - base). The constraints of the light of
-    the orbits give the rows of constraints, which count with the prior of
-    the weights (see solve_together_rows).
+    It records the orbits of the state of the spheroid (in the plan of
+    the group, see GroupPlan.galaxy_states) in the series of the data of
+    the bins (see OrbitRecording): the model of each moment of a bin is
+    linear in the weights f there (see OrbitSeries), base + slope
+    (moments @ f). Its comparison gives its residual c (model - data)
+    (see Comparison.pointwise_factors): the rows of the data, c slope
+    moments, and their targets, c (data - base). The constraints of the
+    light of the orbits give the rows of constraints, which count with
+    the prior of the weights (see solve_together_rows).
 
     The orbits are recorded again only when the parameters the recording
-    reads (see OrbitRecording.reads) or the state of the spheroid change.
-    The factors c read the parameters of the likelihoods of the
+    reads (see OrbitRecording.reads) or the state of the spheroid
+    change. The factors c read the parameters of the likelihoods of the
     observations (e.g. a fitted noise) alone: a solve keeps its solution
     while they and the recording keep theirs (see solve), e.g. while
     another observation of the group moves.
@@ -94,8 +95,8 @@ class OrbitBlock(BasisBlock):
         self._solve = solve
         self._group_plan = group_plan
         # The cache of its recordings: of the parameters the recording
-        # reads, taking the state of the spheroid (its orbits); and that of
-        # its solutions: of the parameters of the likelihoods of its
+        # reads, taking the state of the spheroid (its orbits); and that
+        # of its solutions: of the parameters of the likelihoods of its
         # observations, taking its recordings
         self._series_cache: StageCache[OrbitSeries] = StageCache(
             recording.reads(),
@@ -114,13 +115,16 @@ class OrbitBlock(BasisBlock):
         return self._elements
 
     def likelihood(self) -> str:
-        """Return what the log-likelihood takes of their values (see Solve)."""
+        """
+        Return what the log-likelihood takes of their values
+        (see Solve).
+        """
         return self._solve.likelihood()
 
     def close(self) -> None:
         """
-        Release the memory of its recording (see OrbitRecording.close) and
-        of its last solve; the next solve allocates it again.
+        Release the memory of its recording (see OrbitRecording.close)
+        and of its last solve; the next solve allocates it again.
         """
         self._recording.close()
         self._series_cache.forget()
@@ -130,9 +134,9 @@ class OrbitBlock(BasisBlock):
         """
         Solve the weights at the values of the parameters, of the orbits
         in the series of the bins (see series), with BLAS on at most
-        _BLAS_THREADS threads, and return them, with the residuals of the
-        constraints of the light before those of their prior: those of its
-        last solve if the parameters of the likelihoods of its
+        _BLAS_THREADS threads, and return them, with the residuals of
+        the constraints of the light before those of their prior: those
+        of its last solve if the parameters of the likelihoods of its
         observations and the recording are the same (see the class).
         """
         with self._group_plan.timers().measure('objective_orbits'), \
@@ -148,11 +152,11 @@ class OrbitBlock(BasisBlock):
 
     def series(self, params: ParamValues) -> OrbitSeries:
         """
-        Return the orbits in the series of the bins of its observations at
-        the values of the parameters (see OrbitRecording.record), in the
-        states of the galaxies of the plan there, with BLAS on one thread:
-        those of its last recording if the parameters the recording reads
-        and the state of the spheroid are the same.
+        Return the orbits in the series of the bins of its observations
+        at the values of the parameters (see OrbitRecording.record), in
+        the states of the galaxies of the plan there, with BLAS on one
+        thread: those of its last recording if the parameters the
+        recording reads and the state of the spheroid are the same.
         """
         plan = self._group_plan
         with plan.lock():
@@ -164,10 +168,10 @@ class OrbitBlock(BasisBlock):
 
     def models(self, params: ParamValues) -> dict[int, ModelData]:
         """
-        Return the models of its observations that the objective compares
-        with their data, by index, on their drivers: the orbits in the
-        series of their data (see series) at the weights in the parameters
-        (see OrbitRecording.model_d).
+        Return the models of its observations that the objective
+        compares with their data, by index, on their drivers: the orbits
+        in the series of their data (see series) at the weights in the
+        parameters (see OrbitRecording.model_d).
         """
         series = self.series(params)
         return {
@@ -176,8 +180,8 @@ class OrbitBlock(BasisBlock):
 
     def _solved(self, series: OrbitSeries, params: ParamView) -> Solution:
         """
-        Solve the weights (see solve), at the values of the parameters of
-        the likelihoods of its observations.
+        Solve the weights (see solve), at the values of the parameters
+        of the likelihoods of its observations.
         """
         rows, targets = [], []
         for comparison, data, i in zip(
@@ -207,10 +211,10 @@ def orbit_block(
         weights: OrbitElements
 ) -> OrbitBlock:
     """
-    Return the block of the solved weights of the orbits of the stars of a
-    spheroid of a group plan (see OrbitBlock), of the comparison of each
-    observation with data (by index): its recording in the series of the
-    data of the observations that measure them.
+    Return the block of the solved weights of the orbits of the stars of
+    a spheroid of a group plan (see OrbitBlock), of the comparison of
+    each observation with data (by index): its recording in the series
+    of the data of the observations that measure them.
     """
     observations = weights.observations
     recording = OrbitRecording(

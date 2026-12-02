@@ -2,8 +2,9 @@
 The logs of a fit, from which a stopped or killed fit resumes: of its
 model evaluations (see EvaluationLog), and of the outcomes of its
 sub-fits (see SubFitLog); and their readers, for watching a fit as it
-runs (e.g. the traces of its parameters): of its evaluations (see
-read_evaluations) and of the chain of an MCMC sampler (see read_chain).
+runs (e.g. the traces of its parameters): of its evaluations
+(see read_evaluations) and of the chain of an MCMC sampler
+(see read_chain).
 """
 
 import dataclasses
@@ -50,27 +51,29 @@ _FLUSH_INTERVAL = 1.0
 
 class EvaluationLog:
     """
-    A file of the model evaluations of a fit, written as it runs: the free
-    values of each point the fitter asks about, with its numbers (see
-    Merits). A fit that resumes from it (see resume) runs again
+    A file of the model evaluations of a fit, written as it runs: the
+    free values of each point the fitter asks about, with its numbers
+    (see Merits). A fit that resumes from it (see resume) runs again
     with the same configuration, data and seed, so that its fitter asks
     for the same points: they are answered from the log while they match
-    it exactly, then evaluated (and logged). The log keeps the fingerprint
-    of the data (see fingerprint): a fit of other data (e.g. their files
-    changed since) cannot resume from it. The result is that of the fit
-    had it not stopped; the replay costs only the fitter's own work.
+    it exactly, then evaluated (and logged). The log keeps the
+    fingerprint of the data (see fingerprint): a fit of other data
+    (e.g. their files changed since) cannot resume from it. The result
+    is that of the fit had it not stopped; the replay costs only the
+    fitter's own work.
 
     The fit problem logs the evaluations of every fitter. Those of least
-    squares, which ask for residuals, are logged without them (too many to
-    log), so that they cannot be replayed: a least-squares fit that
+    squares, which ask for residuals, are logged without them (too many
+    to log), so that they cannot be replayed: a least-squares fit that
     resumes starts again, and writes the log anew (fit from its best
     point instead, e.g. best.yaml of the fit task).
 
-    Beside it, '<name>-chain<ext>' holds the steps of the chain of an MCMC
-    sampler (see record_chain), written as it runs; a resumed fit writes
-    it again as its replay runs the chain again. '<name>-subfits.jsonl'
-    holds the outcomes of the sub-fits of a fitter (see subfits; e.g. the
-    starts of multistart), which a resumed fit takes as they are.
+    Beside it, '<name>-chain<ext>' holds the steps of the chain of an
+    MCMC sampler (see record_chain), written as it runs; a resumed fit
+    writes it again as its replay runs the chain again.
+    '<name>-subfits.jsonl' holds the outcomes of the sub-fits of a
+    fitter (see subfits; e.g. the starts of multistart), which a resumed
+    fit takes as they are.
 
     The files: a first line naming the format, a line of JSON (the names
     of the free elements and the fingerprint of the data; of a chain,
@@ -100,7 +103,7 @@ class EvaluationLog:
             '{0}-subfits.jsonl'.format(os.path.splitext(filename)[0]))
 
     @classmethod
-    def resume(cls, filename: str) -> 'EvaluationLog':
+    def resume(cls, filename: str) -> EvaluationLog:
         """
         Return the log of a fit to resume: its evaluations are replayed,
         and the new ones are appended to it.
@@ -125,18 +128,20 @@ class EvaluationLog:
         return self._filename
 
     def nreplayed(self) -> int:
-        """Return the number of evaluations answered from the log so far."""
+        """
+        Return the number of evaluations answered from the log so far.
+        """
         return self._next
 
-    def subfits(self) -> 'SubFitLog':
+    def subfits(self) -> SubFitLog:
         """Return the log of the outcomes of the sub-fits of the fit."""
         return self._subfits
 
     def begin(self, names: Sequence[str], data: str | None = None) -> None:
         """
         Open the files for a fit of the free elements of the given names
-        (see FitProblem), of the data of the given fingerprint (see
-        fingerprint), if known.
+        (see FitProblem), of the data of the given fingerprint
+        (see fingerprint), if known.
 
         Raises
         ------
@@ -168,9 +173,9 @@ class EvaluationLog:
 
     def replay(self, x: np.ndarray) -> Merits | None:
         """
-        Return the numbers of the next evaluation of the log, if it is at
-        the given free values; else None, and the replay ends (the rest of
-        the log is dropped).
+        Return the numbers of the next evaluation of the log, if it is
+        at the given free values; else None, and the replay ends (the
+        rest of the log is dropped).
         """
         if not self._replaying:
             return None
@@ -194,8 +199,8 @@ class EvaluationLog:
     def append(self, x: np.ndarray, merits: Merits) -> None:
         """
         Log an evaluation. In the log of a fit that resumes, it ends the
-        replay if it lasts (the rest of the log is dropped): that of a fit
-        that does not replay it (least squares) is written anew.
+        replay if it lasts (the rest of the log is dropped): that of a
+        fit that does not replay it (least squares) is written anew.
         """
         assert self._file is not None
         if self._replaying:
@@ -210,8 +215,8 @@ class EvaluationLog:
             log_probs: np.ndarray
     ) -> None:
         """
-        Write a step of the chain of an MCMC sampler: the position of each
-        walker (one per row) and its log-probability.
+        Write a step of the chain of an MCMC sampler: the position of
+        each walker (one per row) and its log-probability.
         """
         positions = np.asarray(positions, dtype=np.float64)
         if self._chain_file is None:
@@ -273,7 +278,8 @@ class Evaluations:
 @dataclasses.dataclass(frozen=True)
 class Chain:
     """
-    The chain of an MCMC sampler of a fit, from its log (see read_chain).
+    The chain of an MCMC sampler of a fit, from its log
+    (see read_chain).
 
     Attributes
     ----------
@@ -292,17 +298,17 @@ class Chain:
 
 def read_evaluations(filename: str, start: int = 0) -> Evaluations:
     """
-    Read the model evaluations of a fit from its log (see EvaluationLog),
-    also while the fit writes it: those from the given one on, written
-    whole.
+    Read the model evaluations of a fit from its log
+    (see EvaluationLog), also while the fit writes it: those from the
+    given one on, written whole.
 
     Parameters
     ----------
     filename : str
         The file of the log (e.g. logs/evaluations.bin of the fit task).
     start : int, optional
-        The index of the first evaluation to read (e.g. the number read so
-        far, to read only the new ones).
+        The index of the first evaluation to read (e.g. the number read
+        so far, to read only the new ones).
 
     Returns
     -------
@@ -325,9 +331,9 @@ def read_evaluations(filename: str, start: int = 0) -> Evaluations:
 
 def read_chain(filename: str, start: int = 0) -> Chain:
     """
-    Read the chain of an MCMC sampler of a fit from its log (see
-    EvaluationLog.record_chain), also while the fit writes it: its steps
-    from the given one on, written whole.
+    Read the chain of an MCMC sampler of a fit from its log
+    (see EvaluationLog.record_chain), also while the fit writes it: its
+    steps from the given one on, written whole.
 
     Parameters
     ----------
@@ -335,8 +341,8 @@ def read_chain(filename: str, start: int = 0) -> Chain:
         The file of the log (e.g. logs/evaluations-chain.bin of the fit
         task).
     start : int, optional
-        The index of the first step to read (e.g. the number read so far,
-        to read only the new ones).
+        The index of the first step to read (e.g. the number read so
+        far, to read only the new ones).
 
     Returns
     -------
@@ -346,8 +352,8 @@ def read_chain(filename: str, start: int = 0) -> Chain:
     Raises
     ------
     ValueError
-        If the file is not a log of a chain (of this version), or start is
-        negative.
+        If the file is not a log of a chain (of this version), or start
+        is negative.
     """
     header, rows, _ = _read(filename, chain=True, start=start)
     nfree = len(header['names'])
@@ -382,11 +388,11 @@ def _read(
         start: int = 0
 ) -> tuple[dict[str, Any], np.ndarray, int]:
     """
-    Return the header of a log of evaluations, or of a chain (its line of
-    JSON), its records from the given one on, written whole (one per row:
-    of an evaluation, its free values and numbers; of a step of a chain,
-    the free values and log-probability of each walker), and the size of
-    its header (bytes).
+    Return the header of a log of evaluations, or of a chain (its line
+    of JSON), its records from the given one on, written whole (one per
+    row: of an evaluation, its free values and numbers; of a step of a
+    chain, the free values and log-probability of each walker), and the
+    size of its header (bytes).
     """
     if start < 0:
         raise ValueError(f"start must not be negative; it is {start}")
@@ -413,14 +419,15 @@ def _read(
 
 class SubFitLog:
     """
-    A file of the outcomes of the sub-fits of a fit (e.g. the refits of a
-    bootstrap, or the starts of multistart; see run_subfits), each written
-    as its sub-fit finishes: a fit that resumes from it takes them as they
-    are, and runs only the others. Writes can come from several threads.
+    A file of the outcomes of the sub-fits of a fit (e.g. the refits of
+    a bootstrap, or the starts of multistart; see run_subfits), each
+    written as its sub-fit finishes: a fit that resumes from it takes
+    them as they are, and runs only the others. Writes can come from
+    several threads.
 
     The file: a line of JSON naming the format, then one per outcome,
-    {index, outcome}. A line cut short (a fit killed while writing it) is
-    ignored.
+    {index, outcome}. A line cut short (a fit killed while writing it)
+    is ignored.
 
     Parameters
     ----------
@@ -435,10 +442,10 @@ class SubFitLog:
         self._lock = threading.Lock()
 
     @classmethod
-    def resume(cls, filename: str) -> 'SubFitLog':
+    def resume(cls, filename: str) -> SubFitLog:
         """
-        Return the log of a fit to resume: its outcomes (none if the file
-        does not exist), to which the new ones are added.
+        Return the log of a fit to resume: its outcomes (none if the
+        file does not exist), to which the new ones are added.
 
         Raises
         ------
@@ -459,7 +466,9 @@ class SubFitLog:
         return dict(self._outcomes)
 
     def append(self, index: int, outcome: Mapping[str, Any]) -> None:
-        """Write the outcome of a sub-fit (a dictionary of JSON values)."""
+        """
+        Write the outcome of a sub-fit (a dictionary of JSON values).
+        """
         with self._lock:
             if self._file is None:
                 # (anew, with the outcomes of the log it resumes)

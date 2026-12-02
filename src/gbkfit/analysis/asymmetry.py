@@ -21,8 +21,8 @@ __all__ = [
 @dataclasses.dataclass(frozen=True)
 class AsymmetryMaps:
     """
-    The asymmetry of a map about the axes of a galaxy (see
-    asymmetry_maps).
+    The asymmetry of a map about the axes of a galaxy
+    (see asymmetry_maps).
 
     Attributes
     ----------
@@ -37,10 +37,10 @@ class AsymmetryMaps:
     a_rc : float
         The asymmetry A_RC of the map (Andersen & Bershady 2013, Eq. 7),
         the mean of those of its reflections about the major and the
-        minor axes: sum |(|f| - |f_r|)| / s over sum (|f| + |f_r|) / (2
-        s), of the values of the map and of its reflection f_r where both
-        are, with s = sqrt(e^2 + e_r^2) of their errors (1 without); 0 for
-        a symmetric map, 1 at most.
+        minor axes: sum |(|f| - |f_r|)| / s over sum (|f| + |f_r|) /
+        (2 s), of the values of the map and of its reflection f_r where
+        both are, with s = sqrt(e^2 + e_r^2) of their errors (1
+        without); 0 for a symmetric map, 1 at most.
     """
     major: np.ndarray
     minor: np.ndarray
@@ -68,7 +68,8 @@ def asymmetry_maps(
     Parameters
     ----------
     values : ArrayLike
-        The map (NaN where it has no value): of a regular grid, or of bins.
+        The map (NaN where it has no value): of a regular grid, or of
+        bins.
     x, y : ArrayLike
         The coordinates of its points (of the shape of values):
         their positions on the sky (arcsec, e.g.

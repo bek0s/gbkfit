@@ -26,11 +26,10 @@ __all__ = [
 ]
 
 
-# A sampler of dynesty
 _Sampler: TypeAlias = 'dynesty.NestedSampler | dynesty.DynamicNestedSampler'
 
-# The options of the samplers: the bounds of the live points, and how new
-# points are drawn in them
+# The options of the samplers: the bounds of the live points, and how
+# new points are drawn in them
 _Bound: TypeAlias = Annotated[
     Literal['multi', 'single', 'balls', 'cubes', 'none'], Choices(
         multi='Multiple ellipsoids', single='Single ellipsoid',
@@ -53,7 +52,7 @@ def _evidence(sampler: _Sampler) -> Evidence:
 def _fit_run(
         sampler: _Sampler,
         maxcall: int | None,
-        normalisation: '_Sampler | None' = None
+        normalisation: _Sampler | None = None
 ) -> FitRun:
     """
     Return what a run of a dynesty sampler gives, with its evidence
@@ -82,8 +81,8 @@ def _fit_run(
 
 class FitterDynestyStatic(Fitter):
     """
-    Static nested sampling with dynesty (Speagle 2020): a fixed number of
-    live points. It gives the posterior (weighted samples) and the
+    Static nested sampling with dynesty (Speagle 2020): a fixed number
+    of live points. It gives the posterior (weighted samples) and the
     evidence with its error; its best solution is the sample with the
     highest likelihood.
 
@@ -122,8 +121,11 @@ class FitterDynestyStatic(Fitter):
         'nested', ('posterior', 'evidence'), batches=False)
 
     config_titles = dict(
-        nlive='Live points', bound='Bounds', sample='Sampling',
-        dlogz='Evidence left to stop at', maxcall='Most evaluations',
+        nlive='Live points',
+        bound='Bounds',
+        sample='Sampling',
+        dlogz='Evidence left to stop at',
+        maxcall='Most evaluations',
         verbose='Print the progress')
 
     requires = {'dynesty': "pip install 'gbkfit[dynesty]'"}
@@ -187,9 +189,10 @@ class FitterDynestyStatic(Fitter):
             problem: FitProblem,
             log_likelihood: Callable[[np.ndarray], float],
             rng: np.random.Generator
-    ) -> 'dynesty.NestedSampler':
+    ) -> dynesty.NestedSampler:
         """
-        Run the sampler on a log-likelihood over the priors of the problem.
+        Run the sampler on a log-likelihood over the priors of the
+        problem.
         """
         import dynesty
         sampler = dynesty.NestedSampler(
@@ -208,8 +211,8 @@ class FitterDynestyDynamic(Fitter):
     added where the posterior is. After a first run, batches of live
     points are added there, until the effective sample size of the
     posterior is reached. It gives the posterior (weighted samples) and
-    the evidence with its error; its best solution is the sample with the
-    highest likelihood.
+    the evidence with its error; its best solution is the sample with
+    the highest likelihood.
 
     The free elements take a prior (or min and max for a uniform prior;
     see FitParamPrior). The likelihood is evaluated one point at a time
@@ -225,8 +228,8 @@ class FitterDynestyDynamic(Fitter):
         How new points are drawn in the bounds ('auto' chooses by the
         number of free elements).
     dlogz_init : float, optional
-        The evidence left in the live points at which the first run stops
-        (by default, dynesty's).
+        The evidence left in the live points at which the first run
+        stops (by default, dynesty's).
     n_effective : int, optional
         The effective sample size of the posterior at which sampling
         stops (by default, dynesty's).
@@ -249,9 +252,12 @@ class FitterDynestyDynamic(Fitter):
         'nested', ('posterior', 'evidence'), batches=False)
 
     config_titles = dict(
-        nlive='Live points', bound='Bounds', sample='Sampling',
+        nlive='Live points',
+        bound='Bounds',
+        sample='Sampling',
         dlogz_init='Evidence left to end the first run',
-        n_effective='Effective sample size', maxcall='Most evaluations',
+        n_effective='Effective sample size',
+        maxcall='Most evaluations',
         verbose='Print the progress')
 
     requires = {'dynesty': "pip install 'gbkfit[dynesty]'"}
@@ -318,9 +324,10 @@ class FitterDynestyDynamic(Fitter):
             problem: FitProblem,
             log_likelihood: Callable[[np.ndarray], float],
             rng: np.random.Generator
-    ) -> 'dynesty.DynamicNestedSampler':
+    ) -> dynesty.DynamicNestedSampler:
         """
-        Run the sampler on a log-likelihood over the priors of the problem.
+        Run the sampler on a log-likelihood over the priors of the
+        problem.
         """
         import dynesty
         sampler = dynesty.DynamicNestedSampler(

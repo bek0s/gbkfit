@@ -60,15 +60,15 @@ class SlitMask(TypedSerializable, abc.ABC):
         sizes : np.ndarray
             Their widths (arcsec), of shape (n, 2).
         step : Sequence of float
-            The size of the pixels of the image (arcsec), to tell the open
-            parts of the boxes that are too small to matter (below 1e-9
-            of a pixel).
+            The size of the pixels of the image (arcsec), to tell the
+            open parts of the boxes that are too small to matter (below
+            1e-9 of a pixel).
 
         Returns
         -------
         index : np.ndarray
-            The box of each open part (a box has a part for each rectangle
-            it overlaps).
+            The box of each open part (a box has a part for each
+            rectangle it overlaps).
         centres, sizes : np.ndarray
             The centres and the widths of the open parts.
         """
@@ -85,11 +85,12 @@ class SlitMask(TypedSerializable, abc.ABC):
 
 class SlitMaskShutters(SlitMask):
     """
-    A column of shutters along y (along the slit, across the dispersion),
-    each open over a rectangle of a size, one pitch from the next. The
-    bars between them block the light. The slitlets of the micro-shutter
-    array of JWST NIRSpec are such: shutters open over 0.20 x 0.46
-    arcsec, of a pitch of 0.27 x 0.53 arcsec. One shutter is a slit.
+    A column of shutters along y (along the slit, across the
+    dispersion), each open over a rectangle of a size, one pitch from
+    the next. The bars between them block the light. The slitlets of the
+    micro-shutter array of JWST NIRSpec are such: shutters open over
+    0.20 x 0.46 arcsec, of a pitch of 0.27 x 0.53 arcsec. One shutter is
+    a slit.
 
     Parameters
     ----------
@@ -97,8 +98,8 @@ class SlitMaskShutters(SlitMask):
         The open width (along x) and length (along y) of a shutter
         (arcsec).
     pitch : float, optional
-        The distance between the centres of neighbouring shutters along y
-        (arcsec); required for more than one shutter.
+        The distance between the centres of neighbouring shutters along
+        y (arcsec); required for more than one shutter.
     count : int, optional
         The number of shutters.
     centre : Sequence of float, optional
@@ -112,7 +113,9 @@ class SlitMaskShutters(SlitMask):
     """
 
     config_titles = dict(
-        size='Shutter size', pitch='Pitch', count='Shutters',
+        size='Shutter size',
+        pitch='Pitch',
+        count='Shutters',
         centre='Centre')
 
     @staticmethod

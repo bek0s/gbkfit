@@ -9,7 +9,7 @@ import pytest
 import scipy.signal
 
 import gbkfit.params
-from gbkfit.instrument import Channel, LSFGauss, PSFGauss
+from gbkfit.instrument import LSFGauss, PSFGauss, VelocityChannel
 from gbkfit.model import galaxy_parser
 from gbkfit.observation import ObservationGroup, observation_parser
 
@@ -101,8 +101,8 @@ def test_each_channel_has_its_psf(driver):
         scipy.signal.fftconvolve(
             image, PSFGauss(s).asarray((1, 1)), mode='same')
         for image, s in zip(plain, sigma)])
-    # (but within the reach of the PSF from the edges, where the light of
-    # the tail of the disk beyond the image spreads in)
+    # (but within the reach of the PSF from the edges, where the light
+    # of the tail of the disk beyond the image spreads in)
     inner = (slice(None), slice(6, -6), slice(6, -6))
     np.testing.assert_allclose(
         varying[inner], expected[inner], atol=2e-6 * np.abs(varying).max())
@@ -116,8 +116,8 @@ def test_each_channel_has_its_lsf(driver):
     plain = spectra(driver)
     expected = np.zeros((SIZE[2] + 200,) + plain.shape[1:])
     for z, s in enumerate(sigma):
-        kernel = LSFGauss(s * u.km / u.s).on(Channel()).asarray(
-            STEP[2], 201)
+        kernel = LSFGauss(s * u.km / u.s).on(
+            VelocityChannel(0.0, 10.0)).asarray(STEP[2], 201)
         expected[z:z + 201] += kernel[:, None, None] * plain[z]
     np.testing.assert_allclose(
         varying, expected[100:100 + SIZE[2]],
@@ -146,7 +146,8 @@ def test_psf_images_of_one_image_are_that_image(driver, tmp_path):
 
 def test_lsf_profiles_of_one_profile_are_that_profile(driver, tmp_path):
     import astropy.io.fits
-    profile = LSFGauss(17 * u.km / u.s).on(Channel()).asarray(4)
+    profile = LSFGauss(17 * u.km / u.s).on(
+        VelocityChannel(0.0, 10.0)).asarray(4)
     astropy.io.fits.writeto(tmp_path / 'profile.fits', profile)
     astropy.io.fits.writeto(
         tmp_path / 'profiles.fits', np.stack([profile, profile]))
@@ -161,7 +162,8 @@ def test_lsf_profiles_of_one_profile_are_that_profile(driver, tmp_path):
 
 def test_points_in_wavelength_on_axes_of_log_velocities():
     # The point of a table at the wavelength w is at the velocity of the
-    # axis of w: c ln(w / rest) on an axis of log velocities, c (w / rest
+    # axis of w: c ln(w / rest) on an axis of log velocities, c (w /
+    # rest
     # - 1) on one of optical velocities
     import astropy.units as u
     from gbkfit.instrument import varying
@@ -177,8 +179,8 @@ def test_points_in_wavelength_on_axes_of_log_velocities():
 
 @pytest.mark.parametrize('sigma', [0.4, table(0.4, 0.5)])
 def test_a_psf_narrower_than_a_pixel_is_warned_of(driver, caplog, sigma):
-    # (sampled at the centres of the pixels of the model, it smooths it too
-    # little: raise the oversampling, which then resolves it)
+    # (sampled at the centres of the pixels of the model, it smooths it
+    # too little: raise the oversampling, which then resolves it)
     psf = dict(type='gauss', sigma=sigma)
     spectra(driver, psf=psf)
     assert any('narrower than the pixels' in r.message for r in caplog.records)

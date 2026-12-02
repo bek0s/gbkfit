@@ -18,9 +18,10 @@ if TYPE_CHECKING:
 
 class FluxScaledPlan(ObservationPlan):
     """
-    The plan of an observation times a flux scale of several values (see
-    ObservationSky): its items of light are times the values, each along
-    the axis of the scale (one value at each point of the other axes).
+    The plan of an observation times a flux scale of several values
+    (see ObservationSky): its items of light are times the values, each
+    along the axis of the scale (one value at each point of the other
+    axes).
     """
 
     def __init__(
@@ -66,14 +67,14 @@ class FluxScaledPlan(ObservationPlan):
             self,
             params: ParamValues,
             state: SceneState,
-            noise: 'Noise',
+            noise: Noise,
             rng: np.random.Generator,
             ndraws: int
     ) -> tuple[list[HostModelData], dict[str, np.ndarray] | None]:
         """
         Draw mock data (see ObservationPlan.mock), of scales of 1 only:
-        the noise is drawn where the observation records the light, which
-        a scale of each spectrum does not reach.
+        the noise is drawn where the observation records the light,
+        which a scale of each spectrum does not reach.
 
         Raises
         ------

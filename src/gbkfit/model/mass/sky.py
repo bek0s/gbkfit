@@ -69,18 +69,18 @@ __all__ = [
 ]
 
 
-# The radii (kpc) of the tables of the layers (see LogTable): from 1e-6
-# kpc (a milliparsec, far inside any ray) to 1e5 kpc (where no galaxy has
-# mass left that bends light near it), 64 per decade, on which the cubic
-# interpolation of the tables is good to about 1e-7
+# The radii (kpc) of the tables of the layers (see LogTable): from
+# 1e-6 kpc (a milliparsec, far inside any ray) to 1e5 kpc (where no
+# galaxy has mass left that bends light near it), 64 per decade, on
+# which the cubic interpolation of the tables is good to about 1e-7
 _TABLE_START = math.log(1e-6)
 _TABLE_STEP = math.log(10) / 64
 _TABLE_SIZE = 11 * 64 + 1
 
-# The tail of the tables of surface densities that the layers drop: where
-# Sigma R^2, the mass per unit of ln R, is below this share of its largest
-# value (the deflection of a ray inside an elliptical shell does not see
-# it, and a ray outside one sees its mass, here negligible)
+# The tail of the tables of surface densities that the layers drop:
+# where Sigma R^2, the mass per unit of ln R, is below this share of its
+# largest value (the deflection of a ray inside an elliptical shell does
+# not see it, and a ray outside one sees its mass, here negligible)
 _TAIL = 1e-16
 
 # The values of the tables of the pdfs of the height of the terms of a
@@ -93,18 +93,18 @@ class LogTable:
     """
     A positive radial function on geometric radii (e.g. those of
     table_radii): its logarithm at the radii exp(start + k step), k from
-    0, cubic between them in ln R (4-point Lagrange, of the stencil k - 1
-    to k + 2 of the interval k, clamped to the table); below the first and
-    beyond the last, the power laws of the two first and the two last. A
-    table of several functions (e.g. of the slices of a layer) has one row
-    of values for each. The native kernels interpolate it as here (see
-    gbkfit/lensing/layers.hpp).
+    0, cubic between them in ln R (4-point Lagrange, of the stencil k -
+    1 to k + 2 of the interval k, clamped to the table); below the first
+    and beyond the last, the power laws of the two first and the two
+    last. A table of several functions (e.g. of the slices of a layer)
+    has one row of values for each. The native kernels interpolate it as
+    here (see gbkfit/lensing/layers.hpp).
 
     Attributes
     ----------
     start : float
-        The logarithm of the first radius (in its unit of length or angle;
-        kpc of the layers).
+        The logarithm of the first radius (in its unit of length or
+        angle; kpc of the layers).
     step : float
         The step of the logarithm of the radii.
     values : np.ndarray
@@ -117,8 +117,8 @@ class LogTable:
 
     def __call__(self, R: npt.ArrayLike) -> np.ndarray:
         """
-        Return the function at the radii R (positive, in its unit): of the
-        shape of R, or of a table of several, (rows,) + R.shape.
+        Return the function at the radii R (positive, in its unit): of
+        the shape of R, or of a table of several, (rows,) + R.shape.
         """
         R = np.asarray(R, dtype=float)
         n = self.values.shape[-1]
@@ -129,7 +129,8 @@ class LogTable:
                    -(t + 1) * t * (t - 2) / 2, (t + 1) * t * (t - 1) / 6)
 
         def at(k: npt.ArrayLike) -> np.ndarray:
-            # (the values, logarithms, at the indices k, of the shape of R)
+            # (the values, logarithms, at the indices k, of the shape of
+            # R)
             return np.take(self.values, np.broadcast_to(k, x.shape), axis=-1)
         cubic = sum(w * at(index + k - 1) for k, w in enumerate(weights))
         # (beyond the ends: the power laws of the two last radii)
@@ -161,8 +162,8 @@ def _log(values: np.ndarray) -> np.ndarray:
 def _same(first: object, second: object) -> bool:
     """
     Check whether two layers of a kind have the same unit shape: every
-    field equal to the last bits but scale (and those of their tables and
-    vertical structures).
+    field equal to the last bits but scale (and those of their tables
+    and vertical structures).
     """
     if type(first) is not type(second):
         return False
@@ -184,13 +185,13 @@ def _same(first: object, second: object) -> bool:
 @dataclasses.dataclass(frozen=True, eq=False)
 class HeightProfile:
     """
-    The vertical structure of a thick layer: the sum of its terms (e.g.
-    those of the density of a disk component), each a pdf of the height
-    times its share, at its knots (radii in its plane), and linear in the
-    radius between them (held beyond the first and the last knots): the
-    shape of the layer, the density of its sheet at the height h per unit
-    of its surface density Sigma(R) (see the module). One knot of a shape
-    that is the same at every radius (e.g. a law).
+    The vertical structure of a thick layer: the sum of its terms
+    (e.g. those of the density of a disk component), each a pdf of the
+    height times its share, at its knots (radii in its plane), and
+    linear in the radius between them (held beyond the first and the
+    last knots): the shape of the layer, the density of its sheet at the
+    height h per unit of its surface density Sigma(R) (see the module).
+    One knot of a shape that is the same at every radius (e.g. a law).
 
     Attributes
     ----------
@@ -199,14 +200,14 @@ class HeightProfile:
     shares : np.ndarray
         The share of each term at each knot: of shape (terms, knots).
     pdfs : np.ndarray
-        The pdf of the height (1/kpc, even in the height) of each term at
-        each knot, at _HEIGHT_TABLE heights evenly from 0 to its top (cubic
-        between them, see gbkfit/lensing/layers.hpp): of shape (terms,
-        knots, _HEIGHT_TABLE).
+        The pdf of the height (1/kpc, even in the height) of each term
+        at each knot, at _HEIGHT_TABLE heights evenly from 0 to its top
+        (cubic between them, see gbkfit/lensing/layers.hpp): of shape
+        (terms, knots, _HEIGHT_TABLE).
     tops : np.ndarray
         The height (kpc) of each term above which its pdf is 0: where it
-        ends (e.g. the zmax of a density height trait), or where its tails
-        hold no mass that matters (e.g. of a law).
+        ends (e.g. the zmax of a density height trait), or where its
+        tails hold no mass that matters (e.g. of a law).
     scales : np.ndarray
         The scale height (kpc) of each term (see layer_scale), the
         smallest of its knots.
@@ -233,8 +234,10 @@ class PointLayer:
     centre: tuple[float, float]
     scale: float
 
-    def same_shape(self, other: 'SkyLayer') -> bool:
-        """Check whether another layer has its unit shape (see _same)."""
+    def same_shape(self, other: SkyLayer) -> bool:
+        """
+        Check whether another layer has its unit shape (see _same).
+        """
         return _same(self, other)
 
 
@@ -242,8 +245,8 @@ class PointLayer:
 class RoundLayer:
     """
     A round layer: a circular surface density about its centre, given by
-    its projected mass M2D(<R) within the circles of the radii R about it:
-    scale times its table (Msun per unit scale).
+    its projected mass M2D(<R) within the circles of the radii R about
+    it: scale times its table (Msun per unit scale).
 
     Attributes
     ----------
@@ -258,8 +261,10 @@ class RoundLayer:
     scale: float
     mass: LogTable
 
-    def same_shape(self, other: 'SkyLayer') -> bool:
-        """Check whether another layer has its unit shape (see _same)."""
+    def same_shape(self, other: SkyLayer) -> bool:
+        """
+        Check whether another layer has its unit shape (see _same).
+        """
         return _same(self, other)
 
 
@@ -270,10 +275,10 @@ class EllipticalLayer:
     its plane, stretched onto the sky (see the module), scale times its
     table (Msun/kpc^2 per unit scale, in its plane); thin, or thick, of
     its vertical structure, its sheets moved by their heights along the
-    normal of its plane. The surface density of the sky of a thin layer is
-    Sigma(a / sigma1) / (sigma1 sigma2) on the ellipse of the semi-major
-    axis a (along posa) and the axis ratio sigma2 / sigma1, and 0 beyond
-    the last radius of its table.
+    normal of its plane. The surface density of the sky of a thin layer
+    is Sigma(a / sigma1) / (sigma1 sigma2) on the ellipse of the
+    semi-major axis a (along posa) and the axis ratio sigma2 / sigma1,
+    and 0 beyond the last radius of its table.
 
     Attributes
     ----------
@@ -291,8 +296,8 @@ class EllipticalLayer:
     heights : HeightProfile or None
         Its vertical structure; None, thin.
     normal : tuple of float
-        The vector of the sky (kpc per kpc of height) of the normal of its
-        plane.
+        The vector of the sky (kpc per kpc of height) of the normal of
+        its plane.
     """
     centre: tuple[float, float]
     scale: float
@@ -302,8 +307,10 @@ class EllipticalLayer:
     heights: HeightProfile | None
     normal: tuple[float, float]
 
-    def same_shape(self, other: 'SkyLayer') -> bool:
-        """Check whether another layer has its unit shape (see _same)."""
+    def same_shape(self, other: SkyLayer) -> bool:
+        """
+        Check whether another layer has its unit shape (see _same).
+        """
         return _same(self, other)
 
 
@@ -318,35 +325,38 @@ class BandLayer:
     (Msun/kpc^2 per unit scale, in its plane). The bands add up,
     overlapping or not. Thick, of their vertical structure, each its
     sheets moved by their heights along its normal: within a band, the
-    shapes at the knots below and above it times the quadratics of the two
-    rows of its coefficients (exact where the surface density is linear
-    within the band: its knots are edges of bands, see band_layer).
+    shapes at the knots below and above it times the quadratics of the
+    two rows of its coefficients (exact where the surface density is
+    linear within the band: its knots are edges of bands,
+    see band_layer).
 
     Attributes
     ----------
     scale : float
         Its scale (see the module).
     centres : np.ndarray
-        The centre of each band (kpc, see the module): of shape (bands, 2).
+        The centre of each band (kpc, see the module): of shape (bands,
+        2).
     posa : np.ndarray
         The position angle (degrees) of the major axis of each band.
     stretch : np.ndarray
         sigma1 and sigma2 of each band: of shape (bands, 2).
     edges : np.ndarray
-        R_in and R_out (kpc, in its plane) of each band: of shape (bands,
-        2).
+        R_in and R_out (kpc, in its plane) of each band: of shape
+        (bands, 2).
     density : np.ndarray
-        The coefficients c0, c1, c2 of the quadratics c0 + c1 R + c2 R^2 of
-        each band (of its surface density, in its first row; thick, of the
-        shapes at its two knots): of shape (bands, 2, 3).
+        The coefficients c0, c1, c2 of the quadratics c0 + c1 R + c2 R^2
+        of each band (of its surface density, in its first row; thick,
+        of the shapes at its two knots): of shape (bands, 2, 3).
     knots : np.ndarray
-        The indices of the knots below and above each band of the knots of
-        its vertical structure (int): of shape (bands, 2); zeros, thin.
+        The indices of the knots below and above each band of the knots
+        of its vertical structure (int): of shape (bands, 2); zeros,
+        thin.
     heights : HeightProfile or None
         Their vertical structure; None, thin.
     normals : np.ndarray
-        The vector of the sky of the normal of the plane of each band: of
-        shape (bands, 2).
+        The vector of the sky of the normal of the plane of each band:
+        of shape (bands, 2).
     """
     scale: float
     centres: np.ndarray
@@ -358,8 +368,10 @@ class BandLayer:
     heights: HeightProfile | None
     normals: np.ndarray
 
-    def same_shape(self, other: 'SkyLayer') -> bool:
-        """Check whether another layer has its unit shape (see _same)."""
+    def same_shape(self, other: SkyLayer) -> bool:
+        """
+        Check whether another layer has its unit shape (see _same).
+        """
         return _same(self, other)
 
 
@@ -369,10 +381,10 @@ SkyLayer: TypeAlias = PointLayer | RoundLayer | EllipticalLayer | BandLayer
 @dataclasses.dataclass(frozen=True, eq=False)
 class SkyMass:
     """
-    The mass of a galaxy laid out on the sky (see the module): the layers
-    of each of its mass components, by the name of the component, and the
-    length of an arcsec in the galaxy, which takes positions of the frame
-    (arcsec) to those of the layers (kpc).
+    The mass of a galaxy laid out on the sky (see the module): the
+    layers of each of its mass components, by the name of the component,
+    and the length of an arcsec in the galaxy, which takes positions of
+    the frame (arcsec) to those of the layers (kpc).
 
     Attributes
     ----------
@@ -391,8 +403,8 @@ class SkyMass:
 
 class MassPlane(NamedTuple):
     """
-    The plane of the mass of a galaxy (see MassPlace): its position angle
-    and inclination (degrees), as those of disks.
+    The plane of the mass of a galaxy (see MassPlace): its position
+    angle and inclination (degrees), as those of disks.
     """
     posa: float
     incl: float
@@ -414,8 +426,8 @@ class MassPlace(NamedTuple):
 class SpheroidAxis(NamedTuple):
     """
     Where a spheroid of a galaxy is: its centre (x, y; kpc, see the
-    module), and the position angle and inclination (degrees) of its axis,
-    None for a sphere.
+    module), and the position angle and inclination (degrees) of its
+    axis, None for a sphere.
     """
     x: float
     y: float
@@ -426,16 +438,16 @@ class SpheroidAxis(NamedTuple):
 @dataclasses.dataclass(frozen=True, eq=False)
 class RingGeometry:
     """
-    Where rings of a disk of a galaxy are, as the disk draws them, at the
-    radii asked (see RingPlacement): each ring's centre (x, y; kpc, see
-    the module), the position angle and inclination (degrees) of its
+    Where rings of a disk of a galaxy are, as the disk draws them, at
+    the radii asked (see RingPlacement): each ring's centre (x, y; kpc,
+    see the module), the position angle and inclination (degrees) of its
     plane, and its vertical distortions (those of order 0 and 1, the
-    displacement of each point of the ring along the normal of its plane:
-    lift + tilt_x x_d + tilt_y y_d, x_d along its major axis and y_d 90
-    degrees from it in its plane, as the coordinates of the plane of a
-    disk): its lift (kpc) and the slopes of its tilt (kpc per kpc). The
-    rings of a disk of distortions of higher orders are not ellipses on the
-    sky, and have no geometry here.
+    displacement of each point of the ring along the normal of its
+    plane: lift + tilt_x x_d + tilt_y y_d, x_d along its major axis and
+    y_d 90 degrees from it in its plane, as the coordinates of the plane
+    of a disk): its lift (kpc) and the slopes of its tilt (kpc per kpc).
+    The rings of a disk of distortions of higher orders are not ellipses
+    on the sky, and have no geometry here.
 
     Attributes
     ----------
@@ -495,8 +507,8 @@ class SkyPlacement:
 
     def rings(self, component: str, radii: np.ndarray) -> RingGeometry:
         """
-        Return the geometry of the rings of the disk of a component at the
-        radii (kpc; see RingPlacement).
+        Return the geometry of the rings of the disk of a component at
+        the radii (kpc; see RingPlacement).
 
         Raises
         ------
@@ -630,7 +642,7 @@ class SkyProjected(Protocol):
     def sky_layers(
             self,
             params: ParamValues,
-            context: 'MassContext',
+            context: MassContext,
             placement: SkyPlacement
     ) -> tuple[SkyLayer, ...]:
         """
@@ -670,10 +682,10 @@ class LinearBetweenKnots(Protocol):
 
     def linear_knots(self) -> np.ndarray | None:
         """
-        Return the radii (kpc) between which it is linear: from its first,
-        within which it is 0 (a hole) unless it is 0 (kpc), to its last,
-        beyond which it is 0; none if it is not linear between them (e.g.
-        a cubic between nodes).
+        Return the radii (kpc) between which it is linear: from its
+        first, within which it is 0 (a hole) unless it is 0 (kpc), to
+        its last, beyond which it is 0; none if it is not linear between
+        them (e.g. a cubic between nodes).
         """
         ...
 
@@ -729,9 +741,9 @@ def spheroid_stretch(
     Return how the projection of a spheroid is laid out on the sky:
     Sigma_sph(m') / q' on the ellipses m'^2 = x'^2 + y'^2 / q'^2 (x'
     along posa, its line of nodes; see projected_ratio), so a sheet of
-    Sigma_sph stretched by 1 and q' along and across posa, or by q' and 1
-    across and along it if q' > 1 (a prolate spheroid, longer along its
-    projected axis).
+    Sigma_sph stretched by 1 and q' along and across posa, or by q' and
+    1 across and along it if q' > 1 (a prolate spheroid, longer along
+    its projected axis).
 
     Parameters
     ----------
@@ -754,8 +766,8 @@ def spheroid_stretch(
 
 def layer_scale(z: np.ndarray, pdf: np.ndarray) -> float:
     """
-    Return the scale height of a vertical distribution: its median height
-    over ln 2 (the scale height of an exponential profile).
+    Return the scale height of a vertical distribution: its median
+    height over ln 2 (the scale height of an exponential profile).
 
     Parameters
     ----------
@@ -819,8 +831,9 @@ def round_layer(
         enclosed_mass: Callable[[np.ndarray], np.ndarray]
 ) -> RoundLayer:
     """
-    Return the round layer of a spherical mass: its projected mass within
-    circles (see _numerics.projected_mass), on the radii of the tables.
+    Return the round layer of a spherical mass: its projected mass
+    within circles (see _numerics.projected_mass), on the radii of the
+    tables.
 
     Parameters
     ----------
@@ -858,8 +871,8 @@ def elliptical_layer(
         normal: tuple[float, float] = (0.0, 0.0)
 ) -> EllipticalLayer:
     """
-    Return an elliptical layer (see EllipticalLayer), on the radii of the
-    tables up to its tail (see _TAIL).
+    Return an elliptical layer (see EllipticalLayer), on the radii of
+    the tables up to its tail (see _TAIL).
 
     Parameters
     ----------
@@ -908,10 +921,10 @@ def band_layer(
     Return the bands between consecutive radii (kpc, in their plane) and
     the knots of their vertical structure within them (so that the shape
     is linear within each band), of a surface density per unit scale
-    (Msun/kpc^2; a function of the radii R, kpc) that is a quadratic in R
-    within each band: its values at the edges and the middle of each give
-    its coefficients (exactly, for a density linear there, also times the
-    shape, linear between the knots).
+    (Msun/kpc^2; a function of the radii R, kpc) that is a quadratic in
+    R within each band: its values at the edges and the middle of each
+    give its coefficients (exactly, for a density linear there, also
+    times the shape, linear between the knots).
 
     Parameters
     ----------
@@ -948,7 +961,8 @@ def band_layer(
     if heights is None or len(heights.knots) == 1:
         parts = (at, np.zeros_like(at))
     else:
-        # (the shapes at the knots around each band, linear between them)
+        # (the shapes at the knots around each band, linear between
+        # them)
         knots = heights.knots
         below = np.clip(np.searchsorted(knots, middle, side='right') - 1,
                         0, len(knots) - 2).astype(np.int32)
@@ -1013,12 +1027,13 @@ def ring_geometry(
 ) -> Callable[[np.ndarray], tuple[
         np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
     """
-    Return the geometry of bands on the rings of the disk of a component:
-    of each, that of its ring at the middle of the band (a tilted ring of
-    the mass, as the disk is drawn between its rings to second order in
-    the change of its geometry across a band): its centre, lifted along
-    the normal of its plane, and the image of its plane on the sky, tilted
-    by its tilt, stretched along its singular vectors (see RingGeometry).
+    Return the geometry of bands on the rings of the disk of a
+    component: of each, that of its ring at the middle of the band (a
+    tilted ring of the mass, as the disk is drawn between its rings to
+    second order in the change of its geometry across a band): its
+    centre, lifted along the normal of its plane, and the image of its
+    plane on the sky, tilted by its tilt, stretched along its singular
+    vectors (see RingGeometry).
 
     Parameters
     ----------
@@ -1038,8 +1053,9 @@ def ring_geometry(
         p, i = np.radians(rings.posa), np.radians(rings.incl)
         sin_p, cos_p, sin_i, cos_i = np.sin(p), np.cos(p), np.sin(i), np.cos(i)
         normals = np.stack([sin_i * cos_p, sin_i * sin_p], axis=1)
-        # The image on the sky of the plane of each ring (x_d, y_d): that
-        # of transform_cpos_posa_incl_inverse, plus its tilt along normal
+        # The image on the sky of the plane of each ring (x_d, y_d):
+        # that of transform_cpos_posa_incl_inverse, plus its tilt along
+        # normal
         image = np.empty((len(radii), 2, 2))
         image[:, 0, 0] = -sin_p + normals[:, 0] * rings.tilt_x
         image[:, 0, 1] = -cos_i * cos_p + normals[:, 0] * rings.tilt_y

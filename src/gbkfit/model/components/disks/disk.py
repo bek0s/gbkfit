@@ -85,10 +85,10 @@ def _check_balance(
     dispersion (a thick disk's), or its thickness, from its dispersion,
     isothermal in z (which on a thin disk gives its pressure support the
     density at its midplane); the equilibrium 'rotation' takes the
-    rotation of its tangential traits; the pressure corrects the rotation
-    of its velocity trait 'mass', or without it, of its tangential traits
-    (a fitted curve of circular velocity); a fluid is what the pressure or
-    an equilibrium 'sheet' takes.
+    rotation of its tangential traits; the pressure corrects the
+    rotation of its velocity trait 'mass', or without it, of its
+    tangential traits (a fitted curve of circular velocity); a fluid is
+    what the pressure or an equilibrium 'sheet' takes.
 
     Raises
     ------
@@ -138,19 +138,21 @@ def _check_balance(
 
 class Disk(Component, abc.ABC):
     """
-    A disk of rings, whose properties are the traits of its parts (see
-    traits): the base of the thin disks (ThinDisk), whose light is in
-    their plane, and the thick ones (ThickDisk), whose density has a
+    A disk of rings, whose properties are the traits of its parts
+    (see traits): the base of the thin disks (ThinDisk), whose light is
+    in their plane, and the thick ones (ThickDisk), whose density has a
     height. Its rings are given by their radii (rnodes), where its
-    node-wise parameters are given; beyond its last ring, its density goes
-    on as an exponential of the density and its slope there (see
-    traits.RPTrait.tail_scale), and its other node-wise parameters keep
-    their values there.
+    node-wise parameters are given; beyond its last ring, its density
+    goes on as an exponential of the density and its slope there
+    (see traits.RPTrait.tail_scale), and its other node-wise parameters
+    keep their values there.
     """
 
     config_titles = dict(
-        pressure_support='Pressure support', fluid='Gas disks of the mass',
-        loose='Centre per ring', tilted='Orientation per ring',
+        pressure_support='Pressure support',
+        fluid='Gas disks of the mass',
+        loose='Centre per ring',
+        tilted='Orientation per ring',
         clouds='Clouds')
     config_references = dict(fluid='mass')
 
@@ -187,9 +189,9 @@ class Disk(Component, abc.ABC):
             clouds: Clouds | None = None,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass, which
-        # passes those of its type by name: the others are those of other
-        # disks, e.g. the clouds of a thick one)
+        # (the options are checked by the constructor of the subclass,
+        # which passes those of its type by name: the others are those
+        # of other disks, e.g. the clouds of a thick one)
         super().__init__(name=name, light=light, opacity=opacity)
         thick = self.has_height()
         rptraits, rhtraits, height = density_traits(
@@ -220,11 +222,11 @@ class Disk(Component, abc.ABC):
     @abc.abstractmethod
     def has_height() -> bool:
         """
-        Check whether its density has a height (a thick disk), which every
-        observation of it needs a depth axis to see.
+        Check whether its density has a height (a thick disk), which
+        every observation of it needs a depth axis to see.
         """
 
-    def check_psf(self, psf: 'PSF | None') -> None:
+    def check_psf(self, psf: PSF | None) -> None:
         # (the light of its image traits is blurred by their own PSFs)
         for trait in self._disk.traits('rpt'):
             if isinstance(trait, traits.RPTraitImage):
@@ -236,9 +238,9 @@ class Disk(Component, abc.ABC):
     def rings_gap(self) -> str | None:
         """
         Return why its rings are not ellipses on the sky, as a mass that
-        follows it lays them out (see Ringed), if they are not: of vertical
-        distortions of an order of 2 or more (those of the orders 0 and 1
-        move and tilt a ring, which stays an ellipse).
+        follows it lays them out (see Ringed), if they are not: of
+        vertical distortions of an order of 2 or more (those of the
+        orders 0 and 1 move and tilt a ring, which stays an ellipse).
         """
         orders = sorted({
             trait.order() for trait in self._disk.traits('zpt')
@@ -253,26 +255,28 @@ class Disk(Component, abc.ABC):
     def equilibrium(self) -> traits.DispersionEquilibrium | None:
         """
         Return the vertical equilibrium of its dispersion, if any (a
-        thick disk's: the last of its dispersion traits, see
-        traits.DispersionEquilibrium).
+        thick disk's: the last of its dispersion traits,
+        see traits.DispersionEquilibrium).
         """
         return self._disk.equilibrium()
 
     def height_equilibrium(self) -> traits.RHTraitEquilibrium | None:
         """
-        Return the vertical equilibrium of its thickness, if any (its one
-        density height trait, see traits.RHTraitEquilibrium).
+        Return the vertical equilibrium of its thickness, if any (its
+        one density height trait, see traits.RHTraitEquilibrium).
         """
         return self._disk.height_equilibrium()
 
     def pressure_support(self) -> traits.PressureSupport | None:
-        """Return its pressure support, if any (see traits.VPTraitMass)."""
+        """
+        Return its pressure support, if any (see traits.VPTraitMass).
+        """
         return self._disk.pressure_support()
 
     def fluid(self) -> tuple[str, ...]:
         """
-        Return the names of the mass disks of its fluid, if given (see
-        traits.PressureSupport and traits.BalanceGravity).
+        Return the names of the mass disks of its fluid, if given
+        (see traits.PressureSupport and traits.BalanceGravity).
         """
         return self._disk.fluid()
 
@@ -321,8 +325,9 @@ class Disk(Component, abc.ABC):
 
     def density_disk(self) -> _nodal.NodalDisk:
         """
-        Return its disk: the mass of its galaxy can follow the density of
-        the disk (see mass.SurfaceComponent and mass.VerticalComponent).
+        Return its disk: the mass of its galaxy can follow the density
+        of the disk (see mass.SurfaceComponent and
+        mass.VerticalComponent).
         """
         return self._disk
 
@@ -335,16 +340,16 @@ class Disk(Component, abc.ABC):
 
     def followed_density(self) -> FollowedDensity:
         """
-        Return what the mass can follow of its density (see Followable): a
-        disk, thick if its density has a height.
+        Return what the mass can follow of its density (see Followable):
+        a disk, thick if its density has a height.
         """
         return FollowedDensity(DiskDensity, thick=self.has_height())
 
     def balance_gravity(self) -> str | None:
         """
-        Return the gravity that its vertical equilibrium balances, of its
-        dispersion or its thickness (see traits.BalanceGravity), if it has
-        one.
+        Return the gravity that its vertical equilibrium balances, of
+        its dispersion or its thickness (see traits.BalanceGravity), if
+        it has one.
         """
         return self._disk.balance_gravity()
 
@@ -374,27 +379,28 @@ class Disk(Component, abc.ABC):
 class ThinDisk(Disk, abc.ABC):
     """
     A disk of rings whose light is in its plane: the base of the thin
-    disks of lines (LineThinDisk) and of a continuum (ContinuumThinDisk).
-    It is evaluated at every pixel of the grid (where its plane crosses
-    the line of sight of the pixel, on a grid with a depth axis), and its
-    properties are the traits of its parts (see traits). A disk whose
-    density has a height, of dust, that absorbs its lines, with vertical
-    distortions or clouds, is a thick disk (see ThickDisk).
+    disks of lines (LineThinDisk) and of a continuum
+    (ContinuumThinDisk). It is evaluated at every pixel of the grid
+    (where its plane crosses the line of sight of the pixel, on a grid
+    with a depth axis), and its properties are the traits of its parts
+    (see traits). A disk whose density has a height, of dust, that
+    absorbs its lines, with vertical distortions or clouds, is a thick
+    disk (see ThickDisk).
 
     Parameters
     ----------
     rptraits : RPTrait or Sequence of RPTrait
-        Its density polar traits: the density per unit area of its plane,
-        seen face-on (parameters 'rpt_*'): its light, of the role of its
-        type.
+        Its density polar traits: the density per unit area of its
+        plane, seen face-on (parameters 'rpt_*'): its light, of the role
+        of its type.
     rhtraits : RHTraitEquilibrium, optional
         Its vertical equilibrium, which it does not draw: the thickness
-        that gives its pressure support the density at its midplane (see
-        traits.RHTraitEquilibrium); none by default.
+        that gives its pressure support the density at its midplane
+        (see traits.RHTraitEquilibrium); none by default.
     vptraits : VPTrait or Sequence of VPTrait, optional
-        Its velocity polar traits (parameters 'vpt_*'; see
-        parts.KinematicTraits). A disk with vptraits and dptraits moves,
-        as a spectral axis needs to see its lines.
+        Its velocity polar traits (parameters 'vpt_*';
+        see parts.KinematicTraits). A disk with vptraits and dptraits
+        moves, as a spectral axis needs to see its lines.
     dptraits : DPTrait or Sequence of DPTrait, optional
         Its velocity dispersion polar traits (parameters 'dpt_*'),
         isotropic or each along a direction: once one is along a
@@ -419,12 +425,12 @@ class ThinDisk(Disk, abc.ABC):
         Whether its position angle and inclination are node-wise.
     rnodes : Nodes or Sequence of float
         The radii of its rings (arcsec), from 0: given, or evenly spaced
-        (in configurations {max, sep} or {max, len}; see Nodes), which its
-        configuration keeps. They say where its node-wise parameters
-        are given, not where it ends: beyond its last radius, its density
-        goes on as an exponential of the density and its slope there (see
-        traits.RPTrait.tail_scale), and its other node-wise parameters
-        keep their values there.
+        (in configurations {max, sep} or {max, len}; see Nodes), which
+        its configuration keeps. They say where its node-wise parameters
+        are given, not where it ends: beyond its last radius, its
+        density goes on as an exponential of the density and its slope
+        there (see traits.RPTrait.tail_scale), and its other node-wise
+        parameters keep their values there.
     rstep : float, optional
         The width of the rings it is evaluated on, at most half the
         smallest separation of its radii; by default that, or 1 if less.
@@ -446,7 +452,8 @@ class ThinDisk(Disk, abc.ABC):
 
     config_titles = dict(rhtraits='Vertical equilibrium')
     config_start = dict(
-        rnodes=dict(max=16, sep=2), rptraits=dict(type='exponential'),
+        rnodes=dict(max=16, sep=2),
+        rptraits=dict(type='exponential'),
         vptraits=dict(type='arctan', direction='tan'),
         dptraits=dict(type='uniform'))
 
@@ -458,8 +465,8 @@ class ThinDisk(Disk, abc.ABC):
 
     @classmethod
     def load(cls, info: dict[str, Any]) -> Self:
-        # The options of a thick disk are reported as such, not as unknown
-        # ones (left out in lenient mode, as unknown ones are)
+        # The options of a thick disk are reported as such, not as
+        # unknown ones (left out in lenient mode, as unknown ones are)
         if given := [name for name in _THICK_OPTIONS if name in info]:
             report_unknown(
                 "options of a thick disk (e.g. type: line_thick_disk), "
@@ -474,43 +481,43 @@ class ThinDisk(Disk, abc.ABC):
 
 class ThickDisk(Disk, abc.ABC):
     """
-    A disk of rings whose density has a height, smooth or made of clouds:
-    the base of the thick disks of lines (LineThickDisk), of a continuum
-    (ContinuumThickDisk) and of dust (DustThickDisk). It is evaluated at
-    every voxel of a grid with a depth axis (its clouds drawn at random
-    from its density; see Clouds), and its properties are the traits of
-    its parts (see traits), with the height of each density trait (its
-    density height traits).
+    A disk of rings whose density has a height, smooth or made of
+    clouds: the base of the thick disks of lines (LineThickDisk), of a
+    continuum (ContinuumThickDisk) and of dust (DustThickDisk). It is
+    evaluated at every voxel of a grid with a depth axis (its clouds
+    drawn at random from its density; see Clouds), and its properties
+    are the traits of its parts (see traits), with the height of each
+    density trait (its density height traits).
 
     Parameters
     ----------
     rptraits : RPTrait or Sequence of RPTrait
-        Its density polar traits: the density per unit area of its plane,
-        seen face-on (parameters 'rpt_*'): its light, or the optical
-        depth of dust, of the role of its type.
+        Its density polar traits: the density per unit area of its
+        plane, seen face-on (parameters 'rpt_*'): its light, or the
+        optical depth of dust, of the role of its type.
     rhtraits : RHTrait or Sequence of RHTrait
         Its density height traits, the probability density of the
         distance from its plane: one that every polar trait shares
-        (parameters 'rht_*'), or one for each polar trait, in their order
-        (parameters 'rht_*', 'rht2_*', ...); or its vertical equilibrium,
-        the one that they all share, which its galaxy derives (see
-        traits.RHTraitEquilibrium).
+        (parameters 'rht_*'), or one for each polar trait, in their
+        order (parameters 'rht_*', 'rht2_*', ...); or its vertical
+        equilibrium, the one that they all share, which its galaxy
+        derives (see traits.RHTraitEquilibrium).
     vptraits, dptraits : optional
         Its velocity and dispersion polar traits (as those of ThinDisk).
         A disk with both moves, as a spectral axis needs to see its
         lines.
     vhtraits : VHTrait or Sequence of VHTrait, optional
         Its velocity height traits, one shared or one for each velocity
-        polar trait (as rhtraits; None items or none at all: the velocity
-        does not change with the height).
+        polar trait (as rhtraits; None items or none at all: the
+        velocity does not change with the height).
     dhtraits : DHTrait or Sequence of DHTrait, optional
         Its dispersion height traits, one shared or one for each
         dispersion polar trait (as vhtraits).
     equilibrium : DispersionEquilibrium, optional
         The dispersion of its vertical equilibrium, which its galaxy
         derives and adds in quadrature to that of its dispersion traits
-        (see traits.DispersionEquilibrium): with velocity traits, it moves
-        with this dispersion alone, or with dispersion traits too.
+        (see traits.DispersionEquilibrium): with velocity traits, it
+        moves with this dispersion alone, or with dispersion traits too.
     pressure_support, fluid : optional
         As those of ThinDisk.
     zptraits : ZPTrait or Sequence of ZPTrait, optional
@@ -526,12 +533,12 @@ class ThickDisk(Disk, abc.ABC):
         Whether its position angle and inclination are node-wise.
     rnodes : Nodes or Sequence of float
         The radii of its rings (arcsec), from 0: given, or evenly spaced
-        (in configurations {max, sep} or {max, len}; see Nodes), which its
-        configuration keeps. They say where its node-wise parameters
-        are given, not where it ends: beyond its last radius, its density
-        goes on as an exponential of the density and its slope there (see
-        traits.RPTrait.tail_scale), and its other node-wise parameters
-        keep their values there.
+        (in configurations {max, sep} or {max, len}; see Nodes), which
+        its configuration keeps. They say where its node-wise parameters
+        are given, not where it ends: beyond its last radius, its
+        density goes on as an exponential of the density and its slope
+        there (see traits.RPTrait.tail_scale), and its other node-wise
+        parameters keep their values there.
     rstep : float, optional
         The width of the rings it is evaluated on, at most half the
         smallest separation of its radii; by default that, or 1 if less.
@@ -572,9 +579,9 @@ class ThickDisk(Disk, abc.ABC):
 
 class LineThinDisk(LineRole, ThinDisk):
     """
-    A flat disk of rings that emits lines (e.g. the ionised or atomic gas
-    of a disk galaxy). It moves with its velocity and dispersion traits, as
-    a spectral axis needs; still, images see it.
+    A flat disk of rings that emits lines (e.g. the ionised or atomic
+    gas of a disk galaxy). It moves with its velocity and dispersion
+    traits, as a spectral axis needs; still, images see it.
 
     See ThinDisk and LineRole.
     """
@@ -616,9 +623,10 @@ class LineThinDisk(LineRole, ThinDisk):
 
 class ContinuumThinDisk(ContinuumRole, ThinDisk):
     """
-    A flat disk of rings that emits a continuum (e.g. the stars of a disk,
-    seen in a band). Still, as images see it, or moving with its velocity
-    and dispersion traits, as the velocities of stars (losvd) see it.
+    A flat disk of rings that emits a continuum (e.g. the stars of a
+    disk, seen in a band). Still, as images see it, or moving with its
+    velocity and dispersion traits, as the velocities of stars (losvd)
+    see it.
 
     See ThinDisk and ContinuumRole.
     """
@@ -660,10 +668,11 @@ class ContinuumThinDisk(ContinuumRole, ThinDisk):
 
 class LineThickDisk(SelfAbsorbingRole, ThickDisk):
     """
-    A thick disk of rings that emits lines, and can absorb them (e.g. HI,
-    with its self-absorption). It moves with its velocity traits and a
-    dispersion (its dispersion traits, its equilibrium, or both), as a
-    spectral axis and its self-absorption need; still, images see it.
+    A thick disk of rings that emits lines, and can absorb them
+    (e.g. HI, with its self-absorption). It moves with its velocity
+    traits and a dispersion (its dispersion traits, its equilibrium, or
+    both), as a spectral axis and its self-absorption need; still,
+    images see it.
 
     See ThickDisk and SelfAbsorbingRole.
     """
@@ -717,9 +726,9 @@ class LineThickDisk(SelfAbsorbingRole, ThickDisk):
 
 class ContinuumThickDisk(ContinuumRole, ThickDisk):
     """
-    A thick disk of rings that emits a continuum (e.g. the stars of a thick
-    disk, seen in a band). Still, or moving with its velocity traits and a
-    dispersion, as the velocities of stars (losvd) see it.
+    A thick disk of rings that emits a continuum (e.g. the stars of a
+    thick disk, seen in a band). Still, or moving with its velocity
+    traits and a dispersion, as the velocities of stars (losvd) see it.
 
     See ThickDisk and ContinuumRole.
     """
@@ -770,12 +779,12 @@ class ContinuumThickDisk(ContinuumRole, ThickDisk):
 
 class DustThickDisk(DustRole, ThickDisk):
     """
-    A thick disk of rings of dust, which dims the light of every component
-    behind it and within it (e.g. a dust lane). It does not move, but for
-    the vertical equilibrium of its thickness (rhtraits of the type
-    equilibrium), which takes its dispersion (and for the gravity
-    'rotation' its velocity traits; 'sheet' takes its fluid): it then has
-    velocity and dispersion traits, but no systemic velocity.
+    A thick disk of rings of dust, which dims the light of every
+    component behind it and within it (e.g. a dust lane). It does not
+    move, but for the vertical equilibrium of its thickness (rhtraits of
+    the type equilibrium), which takes its dispersion (and for the
+    gravity 'rotation' its velocity traits; 'sheet' takes its fluid): it
+    then has velocity and dispersion traits, but no systemic velocity.
 
     See ThickDisk and DustRole.
 

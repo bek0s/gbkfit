@@ -36,12 +36,12 @@ __all__ = [
 
 
 # The traits that the cones take: the polar traits of the radius and the
-# azimuth alone (not the mixtures, maps and distortions of the plane of a
-# disk), and every height trait and velocity trait but the rotation in the
-# gravity of the galaxy (mass, of a disk) and the flows in wedges, along
-# bars and of spiral waves of a disk, around the axis ('tan') or out of
-# the apex ('out'); dispersion traits isotropic only (a cone has no
-# radial, tangential and vertical directions of a disk)
+# azimuth alone (not the mixtures, maps and distortions of the plane of
+# a disk), and every height trait and velocity trait but the rotation in
+# the gravity of the galaxy (mass, of a disk) and the flows in wedges,
+# along bars and of spiral waves of a disk, around the axis ('tan') or
+# out of the apex ('out'); dispersion traits isotropic only (a cone has
+# no radial, tangential and vertical directions of a disk)
 CONE_TRAITS = TraitTable('cone', dict(
     rpt=(
         traits.RPTraitUniform, traits.RPTraitExponential,
@@ -111,8 +111,8 @@ def make_cone(
         interp: str
 ) -> _nodal.NodalCone:
     """
-    Return the cone of a cone component, of class cone_class, made of its
-    traits (see Cone for the options). It takes the default height
+    Return the cone of a cone component, of class cone_class, made of
+    its traits (see Cone for the options). It takes the default height
     traits of its velocity and dispersion traits where it has none.
 
     Raises
@@ -163,8 +163,8 @@ def cone_plan(
         redshift: float
 ) -> NativeComponentPlan:
     """
-    Return the plan of a cone component made of the given cone (see
-    disks._build.disk_plan for the arguments).
+    Return the plan of a cone component made of the given cone
+    (see disks._build.disk_plan for the arguments).
     """
     setup = light_setup(
         light, view, spectral, emits, data_unit, redshift,

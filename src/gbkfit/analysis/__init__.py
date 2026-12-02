@@ -1,7 +1,7 @@
 """
 Analysis tools: measurements of maps that need no model of the galaxy
-(e.g. of the data, the models or the residuals of a fit), on regular maps
-or on bins: the asymmetry about the axes of a galaxy, its global
+(e.g. of the data, the models or the residuals of a fit), on regular
+maps or on bins: the asymmetry about the axes of a galaxy, its global
 kinematic position angle, kinemetry, its pattern speed, and its
 position-velocity diagrams with the rotation traced on them; the
 structure function of maps (e.g. of residuals); the information that a

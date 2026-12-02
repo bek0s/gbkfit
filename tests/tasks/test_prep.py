@@ -17,8 +17,8 @@ from gbkfit.io import read_data
 from gbkfit.tasks import prep
 
 
-# A spectral cube with a degenerate Stokes axis, as radio cubes often have:
-# RA/Dec rotated by 30 degrees, and a radio velocity axis
+# A spectral cube with a degenerate Stokes axis, as radio cubes often
+# have: RA/Dec rotated by 30 degrees, and a radio velocity axis
 SHAPE = (1, 12, 20, 24)
 HEADER = {
     'CTYPE1': 'RA---TAN', 'CRVAL1': 150.0, 'CRPIX1': 12.5,
@@ -193,9 +193,10 @@ def test_connected_components_see_the_clipping():
 
 
 def test_sigma_clipping_sees_the_kept_pixels_only():
-    # A source of values from 9.9 to 10.1 (no outliers) above a background
-    # of -1 that clip_min removes: the sigma clipping of the source alone
-    # keeps it all (with the background in its statistics, it clipped it)
+    # A source of values from 9.9 to 10.1 (no outliers) above a
+    # background of -1 that clip_min removes: the sigma clipping of the
+    # source alone keeps it all (with the background in its statistics,
+    # it clipped it)
     data = np.full((30, 30), -1, np.float32)
     data[10:20, 10:20] = np.linspace(9.9, 10.1, 100).reshape(10, 10)
     fits.writeto('image.fits', data)
@@ -225,7 +226,9 @@ def test_pixel_moments_use_the_sigma_clipping_of_each_map():
 
 
 def with_cd(header):
-    """The header with CDi_j (CDELTi times PCi_j) instead of PC and CDELT."""
+    """
+    The header with CDi_j (CDELTi times PCi_j) instead of PC and CDELT.
+    """
     out = {
         k: v for k, v in header.items() if not k.startswith(('PC', 'CDELT'))}
     for i in range(1, 5):
@@ -259,8 +262,8 @@ def test_decreasing_velocity_is_reversed(header):
 
 
 def test_a_missing_reference_pixel_of_the_sky_is_refused():
-    # (FITS would take 0, GBKFIT none; prep has no option of it: the file
-    # is corrected)
+    # (FITS would take 0, GBKFIT none; prep has no option of it: the
+    # file is corrected)
     header = {
         k: v for k, v in HEADER.items()
         if k[-1] in '12' and not k.startswith('CRPIX')}
@@ -394,8 +397,9 @@ def test_inputs_of_one_name_are_an_error():
 
 
 def test_data_in_an_extension_keep_their_world_coordinates():
-    # The data and the world coordinates come from the same HDU: here the
-    # extension after an empty primary HDU (as in MUSE and JWST cubes)
+    # The data and the world coordinates come from the same HDU: here
+    # the extension after an empty primary HDU (as in MUSE and JWST
+    # cubes)
     header = {k: v for k, v in HEADER.items() if not k.endswith('4')}
     data = np.ones(SHAPE[1:], np.float32)
     fits.HDUList([
@@ -407,9 +411,10 @@ def test_data_in_an_extension_keep_their_world_coordinates():
     np.testing.assert_allclose(coords.step, (1, 1, 10))
 
 def test_data_and_errors_can_be_hdus_of_one_file():
-    # The data and their variances, in extensions (as in MUSE cubes): the
-    # prepared errors are standard deviations, in the unit of the data;
-    # the unit of the variances (BUNIT) is checked against their kind
+    # The data and their variances, in extensions (as in MUSE cubes):
+    # the prepared errors are standard deviations, in the unit of the
+    # data; the unit of the variances (BUNIT) is checked against their
+    # kind
     header = {k: v for k, v in HEADER.items() if not k.endswith('4')}
     data = np.ones(SHAPE[1:], np.float32)
     fits.HDUList([
@@ -433,8 +438,8 @@ def test_data_and_errors_can_be_hdus_of_one_file():
 
 
 def test_the_footprint_of_the_sky_of_a_cube_is_cropped_with_it():
-    # (written as a map of the sky, with its world coordinates; a dataset
-    # of the prepared files reads it)
+    # (written as a map of the sky, with its world coordinates; a
+    # dataset of the prepared files reads it)
     from gbkfit.dataset import dataset_parser
     write_cube('cube.fits')
     footprint = np.zeros(SHAPE[2:], np.float32)
@@ -465,8 +470,9 @@ def test_velocity_axis_gets_the_rest():
 
 def test_velocity_axis_takes_another_rest_exactly():
     # A velocity axis with a rest refers to it: the same one changes
-    # nothing, and another one turns its velocities into those of the new
-    # rest, at the same frequencies (relabelling would move every line)
+    # nothing, and another one turns its velocities into those of the
+    # new rest, at the same frequencies (relabelling would move every
+    # line)
     write_cube('cube.fits', dict(HEADER, RESTFRQ=1.420405752e9))
     channels = np.arange(SHAPE[1])
 
@@ -487,8 +493,8 @@ def test_velocity_axis_takes_another_rest_exactly():
 
 
 def test_converted_axis_keeps_no_old_rest():
-    # The rest of the converted axis replaces the old rest keywords (also
-    # in their old forms), which would otherwise be read instead
+    # The rest of the converted axis replaces the old rest keywords
+    # (also in their old forms), which would otherwise be read instead
     header = dict(
         HEADER, CTYPE3='FREQ', CUNIT3='Hz', CRVAL3=1.15e11, CRPIX3=1.0,
         CDELT3=-1e6, RESTWAV=2.6e-3, RESTFREQ=1.42e9)
@@ -536,7 +542,7 @@ def test_an_axis_of_no_type_is_prepared_as_the_type_given():
     with pytest.raises(Exception, match='CTYPE3 missing'):
         prep_pixel_spectra('cube.fits')
     _, header_out = prep_pixel_spectra(
-        'cube.fits', spectral_type='VRAD', spectral_unit='km/s')
+        'cube.fits', spectral_kind='radio_velocity', spectral_unit='km/s')
     assert header_out['CTYPE3'] == 'VRAD'
     _, coords = read_data('prep_cube.fits')
     assert coords.step[2] == pytest.approx(10)
@@ -554,8 +560,8 @@ def test_spectral_axes_that_cannot_be_converted(header, message):
 
 
 def test_integer_data_are_prepared():
-    # Integer data (here with an invalid error of 0) become floats, which
-    # hold the NaN of invalid pixels
+    # Integer data (here with an invalid error of 0) become floats,
+    # which hold the NaN of invalid pixels
     header = {k: v for k, v in HEADER.items() if k[-1] in '12'}
     fits.writeto('image.fits', np.arange(480, dtype=np.int32).reshape(
         20, 24), fits.Header(header))
@@ -660,8 +666,8 @@ def test_binned_maps_keep_their_unit():
 
 
 def test_bins_of_a_plane_of_a_file_of_planes():
-    # e.g. the BINID of the MAPS of MaNGA's DAP: the bins of each step of
-    # its analysis, a plane each along the last axis
+    # e.g. the BINID of the MAPS of MaNGA's DAP: the bins of each step
+    # of its analysis, a plane each along the last axis
     sky = dict(
         CTYPE1='RA---TAN', CUNIT1='deg', CRVAL1=150.0, CRPIX1=5.0,
         CDELT1=-1 / 3600, CTYPE2='DEC--TAN', CUNIT2='deg', CRVAL2=2.0,
@@ -682,10 +688,11 @@ def test_bins_of_a_plane_of_a_file_of_planes():
 @pytest.mark.parametrize('cdelt1', [-1 / 3600, 1 / 3600])
 def test_bins_without_world_coordinates_are_on_the_pixels_of_the_file(
         cdelt1):
-    # Bins without world coordinates (as vorbin often writes them) are on
-    # the pixels of the file of the data: of a cube or a map with east to
-    # the right of north too (CDELT1 > 0), which reading mirrors, each bin
-    # takes its own pixels of the file, not those of the mirrored bin
+    # Bins without world coordinates (as vorbin often writes them) are
+    # on the pixels of the file of the data: of a cube or a map with
+    # east to the right of north too (CDELT1 > 0), which reading
+    # mirrors, each bin takes its own pixels of the file, not those of
+    # the mirrored bin
     sky = dict(
         CTYPE1='RA---TAN', CUNIT1='deg', CRVAL1=150.0, CRPIX1=5.0,
         CDELT1=cdelt1, CTYPE2='DEC--TAN', CUNIT2='deg', CRVAL2=2.0,
@@ -776,8 +783,8 @@ def test_the_moments_of_the_gauss_hermite_series_of_a_table():
 def test_psf_of_muse(tmp_path, keywords):
     import astropy.units as u
     from gbkfit.instrument import psf_parser
-    # (in the primary header of the cube, which has no array: its cube is
-    # in the HDU after it)
+    # (in the primary header of the cube, which has no array: its cube
+    # is in the HDU after it)
     path = tmp_path / 'cube.fits'
     fits.HDUList([
         fits.PrimaryHDU(header=fits.Header(keywords)),
@@ -801,14 +808,15 @@ def test_lsf_of_muse(tmp_path):
     lsf = lsf_parser.load(dict(
         type='gauss',
         fwhm=dict(file=table, points='wavelength', column='fwhm')))
-    # A FWHM of 2.48 Angstrom at 7000 Angstrom, which spans c FWHM / 7000
-    # km/s of an axis of optical velocities of a rest of 7000 Angstrom
-    from gbkfit.instrument import Channel
+    # A FWHM of 2.48 Angstrom at 7000 Angstrom, which spans c FWHM /
+    # 7000 km/s of an axis of optical velocities of a rest of
+    # 7000 Angstrom
+    from gbkfit.instrument import VelocityChannel
     gauss, = lsf.at([7000] * u.AA)
     fwhm = 5.866e-8 * 7000 ** 2 - 9.187e-4 * 7000 + 6.040
     from gbkfit.units import parse_quantity
     assert u.isclose(parse_quantity(gauss.dump()['fwhm']), fwhm * u.AA)
-    channel = Channel(0.0, None, VelocityConvention(7000 * u.AA))
+    channel = VelocityChannel(0.0, 10.0, VelocityConvention(7000 * u.AA))
     assert channel.span(gauss._scale) == pytest.approx(
         299792.458 * fwhm / 7000 / np.sqrt(8 * np.log(2)))
 
@@ -846,8 +854,8 @@ def test_beams_of_casa(tmp_path):
 
 def test_region_spectra_keep_the_spectral_axis_of_the_cube():
     # Logarithmic wavelengths (e.g. MaNGA's LOGCUBE): the wavelengths of
-    # the spectra are those of the channels of the cube, all of them (not
-    # the linear axis of the first two), and the frame is kept
+    # the spectra are those of the channels of the cube, all of them
+    # (not the linear axis of the first two), and the frame is kept
     sky = {k: v for k, v in HEADER.items() if k[-1] in '12'}
     nw = 400
     cube = sky | dict(
@@ -867,11 +875,11 @@ def test_region_spectra_keep_the_spectral_axis_of_the_cube():
 
 
 def test_region_spectra_are_the_sums_of_the_spectra_of_their_bins():
-    # Bins 7 (left), 3 (right) and none (the first column): their spectra
-    # are the sums of the fluxes of their valid pixels, with the errors
-    # added in quadrature, and the velocities of the cube; in Jy/beam, the
-    # flux of a pixel (of 1 arcsec^2) is its value over the beam (in
-    # arcsec^2), whose sums are in Jy
+    # Bins 7 (left), 3 (right) and none (the first column): their
+    # spectra are the sums of the fluxes of their valid pixels, with the
+    # errors added in quadrature, and the velocities of the cube; in
+    # Jy/beam, the flux of a pixel (of 1 arcsec^2) is its value over the
+    # beam (in arcsec^2), whose sums are in Jy
     write_cube('cube.fits', HEADER | dict(BMAJ=4 / 3600, BMIN=2 / 3600))
     per_beam = 1 / (np.pi / (4 * np.log(2)) * 4 * 2)
     cube = fits.getdata('cube.fits')[0].astype(float) * per_beam
@@ -897,7 +905,8 @@ def test_region_spectra_are_the_sums_of_the_spectra_of_their_bins():
         errors[:, 1], 0.1 * per_beam * np.sqrt(left.sum()))
     np.testing.assert_allclose(spectra[:, 0], cube[:, bins == 3].sum(axis=1))
     assert fits.getheader('prep_cube.fits')['BUNIT'] == 'Jy'
-    # (the pixels valid in each channel, which the model then sums alike)
+    # (the pixels valid in each channel, which the model then sums
+    # alike)
     valid = fits.getdata('prep_cube_valid.fits')
     assert valid.shape == cube.shape and valid[:, 2, 5].sum() == 0
     assert valid.sum() == valid.size - len(cube)
@@ -933,8 +942,9 @@ def test_the_flux_of_a_pixel(unit, factor, flux):
 def test_the_noise_of_a_cube_is_that_of_its_negative_values():
     # A blob of 1 on noise of 0.01 to 0.1 from channel to channel: the
     # error of each channel is its noise (the faint wings of the blob,
-    # which sigma clipping keeps, raised the dispersion of all the values
-    # by up to 17% on smaller channels), to its scatter (1.5% here)
+    # which sigma clipping keeps, raised the dispersion of all the
+    # values by up to 17% on smaller channels), to its scatter (1.5%
+    # here)
     from gbkfit.prep import noise_errors
     rng = np.random.default_rng(1)
     z, y, x = np.indices((6, 100, 100))
@@ -961,9 +971,9 @@ def test_the_errors_of_a_prepared_cube_can_be_its_noise():
 
 
 def test_noise_can_be_added_to_a_cube_without_it():
-    # (e.g. to a simulation: Gaussian noise of the dispersion given, which
-    # is then the errors; of a seed, the same from run to run; the errors
-    # come from one place at most)
+    # (e.g. to a simulation: Gaussian noise of the dispersion given,
+    # which is then the errors; of a seed, the same from run to run; the
+    # errors come from one place at most)
     write_cube('cube.fits')
     clean, _ = prep_pixel_spectra('cube.fits')
     noisy, _ = prep_pixel_spectra('cube.fits', add_noise=0.05, seed=1)
@@ -1012,9 +1022,9 @@ def test_the_continuum_of_spectra_is_subtracted():
 
 @pytest.mark.parametrize('tessellation', ['wvt', 'cvt'])
 def test_voronoi_bins_are_of_the_target_sn(tessellation):
-    # An exponential disk on noise, in a circle: each pixel of the circle
-    # in one bin, of connected pixels, the bins of about the target S/N
-    # (to some 10%: Cappellari & Copin 2003)
+    # An exponential disk on noise, in a circle: each pixel of the
+    # circle in one bin, of connected pixels, the bins of about the
+    # target S/N (to some 10%: Cappellari & Copin 2003)
     import gbkfit.prep
     rng = np.random.default_rng(4)
     y, x = np.indices((60, 60)) - 29.5
@@ -1037,9 +1047,9 @@ def test_voronoi_bins_are_of_the_target_sn(tessellation):
 
 
 def test_voronoi_bins_are_the_regions_of_spectra():
-    # Bins of the summed cube (of no unit: its spectra are sums), written
-    # with its spatial coordinates: the bins of region spectra, of every
-    # pixel
+    # Bins of the summed cube (of no unit: its spectra are sums),
+    # written with its spatial coordinates: the bins of region spectra,
+    # of every pixel
     import gbkfit.prep
     from gbkfit.dataset import RegionsBins
     write_cube('cube.fits', {k: v for k, v in HEADER.items() if k != 'BUNIT'})
@@ -1059,8 +1069,8 @@ def test_voronoi_bins_are_the_regions_of_spectra():
 
 
 def test_logarithmic_wavelengths_get_the_rest():
-    # A WAVE-LOG axis keeps its type and gets the rest, which the reading
-    # takes as the log velocities c ln(w / rest)
+    # A WAVE-LOG axis keeps its type and gets the rest, which the
+    # reading takes as the log velocities c ln(w / rest)
     header = {k: v for k, v in HEADER.items() if k[-1] != '4'} | dict(
         CTYPE3='WAVE-LOG', CUNIT3='m', CRVAL3=6600e-10, CRPIX3=6,
         CDELT3=1e-13)
@@ -1095,19 +1105,20 @@ def test_nirspec_msa_spectra_of_a_source_in_a_slitlet():
         shutters = slitlet.slit_mask.rectangles()
         pitch = shutters[1, 2] - shutters[0, 2]
         assert [e.weight() for e in slitlet.exposures] == [1, -0.5, -0.5]
-        # (nods of about a pitch: the source within 1% of a pitch of the same
-        # place in its shutters)
+        # (nods of about a pitch: the source within 1% of a pitch of the
+        # same place in its shutters)
         nods = np.array([e.sky_offset() for e in slitlet.exposures[1:]])
         np.testing.assert_allclose(
             np.round(nods[:, 1] / pitch), nods[:, 1] / pitch, atol=0.02)
         np.testing.assert_allclose(nods[:, 0], 0, atol=0.01)
-        # (the centre of the shutter of the source is the reference pixel)
+        # (the centre of the shutter of the source is the reference
+        # pixel)
         assert np.any(
             (shutters[:, 0] < 0) & (shutters[:, 1] > 0)
             & (shutters[:, 2] < 0) & (shutters[:, 3] > 0))
-        # Light from across the shutter lands moved along the dispersion,
-        # about a pixel of the detector for each pixel of the image: as
-        # that of other wavelengths
+        # Light from across the shutter lands moved along the
+        # dispersion, about a pixel of the detector for each pixel of
+        # the image: as that of other wavelengths
         coords = slitlet.dataset.grid().coords
         x, y = coords.rpix
         wave = 4e-6
@@ -1121,9 +1132,9 @@ def test_nirspec_msa_spectra_of_a_source_in_a_slitlet():
     reason="needs the cal and s2d files of a source of NIRSpec MSA in "
            "GBKFIT_TEST_NIRSPEC_CAL and GBKFIT_TEST_NIRSPEC_S2D")
 def test_nirspec_msa_rectified_spectra_of_a_source_in_a_slitlet():
-    # The s2d of 3 nods, each the background of the others, aligned on the
-    # sky: each nod moved back to the sky, of weight 1/3, and the others
-    # subtracted from it, of weights -1/6
+    # The s2d of 3 nods, each the background of the others, aligned on
+    # the sky: each nod moved back to the sky, of weight 1/3, and the
+    # others subtracted from it, of weights -1/6
     pytest.importorskip('stdatamodels')
     import gbkfit.prep
     spectra = gbkfit.prep.nirspec_msa_rectified(
@@ -1139,8 +1150,8 @@ def test_nirspec_msa_rectified_spectra_of_a_source_in_a_slitlet():
 
 
 def test_lsf_of_resolving_powers(tmp_path):
-    # A Gaussian of a FWHM of c / R km/s of the light, at the points of the
-    # table (of a CSV file, whose points have no unit of their own)
+    # A Gaussian of a FWHM of c / R km/s of the light, at the points of
+    # the table (of a CSV file, whose points have no unit of their own)
     import astropy.units as u
     from gbkfit.instrument import lsf_parser
     path = tmp_path / 'r.csv'
@@ -1180,7 +1191,9 @@ def test_resolving_powers_are_checked():
 
 
 def kmos3d_file(path):
-    """A cube of KMOS3D: its keywords of the resolving power and the PSF."""
+    """
+    A cube of KMOS3D: its keywords of the resolving power and the PSF.
+    """
     primary = fits.PrimaryHDU(header=fits.Header({
         'ESO K3D RES ORDER': 1, 'ESO K3D RES COEFF0': 1000.0,
         'ESO K3D RES COEFF1': 1500.0}))

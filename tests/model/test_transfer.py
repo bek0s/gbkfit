@@ -1,6 +1,7 @@
 """
-Tests for radiative transfer along the line of sight (see SceneEvaluation):
-the fields of the light of the emitters, which the march reads.
+Tests for radiative transfer along the line of sight
+(see SceneEvaluation): the fields of the light of the emitters, which
+the march reads.
 """
 
 import numpy as np
@@ -49,7 +50,9 @@ def native_grid(size):
 
 
 def component_plan(driver, component):
-    """The plan of the light of a component (of a galaxy of it alone)."""
+    """
+    The plan of the light of a component (of a galaxy of it alone).
+    """
     galaxy = galaxy_parser.load(dict(components=[component]))
     return galaxy.components()[0].plan(
         SceneTarget(
@@ -160,8 +163,8 @@ OUTFLOW = dict(
     vptraits=dict(type='uniform', direction='out'),
     dptraits=dict(type='uniform'))
 
-# A cone and a spheroid of gas, which can absorb their own lines too, and
-# their parameters
+# A cone and a spheroid of gas, which can absorb their own lines too,
+# and their parameters
 GAS_CONE = OUTFLOW | dict(name='gas')
 GAS_SPHEROID = dict(
     type='line_spheroid', name='gas', rmax=8,
@@ -314,7 +317,9 @@ def line_opacity(gas, coefficients):
 
 
 def transfer_cube(evaluate_cases, driver, components, properties):
-    """The spectral cube of components seen through radiative transfer."""
+    """
+    The spectral cube of components seen through radiative transfer.
+    """
     case = dict(
         driver=dict(type=driver.type()),
         observation=dict(
@@ -331,12 +336,13 @@ def transfer_cube(evaluate_cases, driver, components, properties):
 @pytest.mark.parametrize('kind', ['smooth', 'clouds', 'cone', 'spheroid'])
 def test_line_opacity_saturates_at_the_source_function(
         driver, evaluate_cases, force_evaluation, kind):
-    # Each voxel's optical depth at each channel is its light there over S
-    # (a uniform coefficient 1/S), so the light of each channel is S (1 -
-    # exp(-I / S)), I that without line opacity, whatever the geometry:
-    # of a thick disk, smooth or of clouds, a cone or a spheroid. (I by
-    # radiative transfer too, where the clouds of a voxel are one line, as
-    # they are with line opacity; a depth axis keeps their lines)
+    # Each voxel's optical depth at each channel is its light there over
+    # S (a uniform coefficient 1/S), so the light of each channel is S
+    # (1 - exp(-I / S)), I that without line opacity, whatever the
+    # geometry: of a thick disk, smooth or of clouds, a cone or a
+    # spheroid. (I by radiative transfer too, where the clouds of a
+    # voxel are one line, as they are with line opacity; a depth axis
+    # keeps their lines)
     force_evaluation('transfer')
     gas, properties = dict(
         smooth=(GAS, PROPERTIES),
@@ -356,7 +362,9 @@ def test_line_opacity_saturates_at_the_source_function(
 
 
 def _prefixed(params):
-    """The parameters of the component 'gas', by their names in a galaxy."""
+    """
+    The parameters of the component 'gas', by their names in a galaxy.
+    """
     return {f'gas_{name}': value for name, value in params.items()}
 
 
@@ -479,8 +487,8 @@ def test_line_opacity_errors(driver, component, message):
 @pytest.mark.parametrize('disk_type', ['smooth', 'clouds'])
 def test_slabs_give_the_same_model(driver, evaluate_cases, disk_type):
     # A thick disk with line opacity, a thin disk, a point, a cone and
-    # dust, on the depth axis at once, a plane at a time, and in slabs of
-    # 7 planes
+    # dust, on the depth axis at once, a plane at a time, and in slabs
+    # of 7 planes
     gas = line_opacity(GAS, dict(type='uniform')) | (
         dict(clouds=dict(cflux=1e-3)) if disk_type == 'clouds' else {})
     components = [
@@ -531,12 +539,12 @@ def galaxies_model(
     radiative transfer, of a kind (its type and options; a spectral cube
     by default) and the given options, front to back in the given order
     (that of the galaxies if None), and its extras (none without
-    with_extras: the evaluation of fits). The galaxies take those
-    of the properties that they have (see of_model). Its depth axis holds
-    the tails of the disks (beyond their last ring) on every line of
-    sight: on the default one, the diagonal of the grid, a group of
-    galaxies, on an axis as long as theirs together, would hold more of
-    them than its galaxies alone.
+    with_extras: the evaluation of fits). The galaxies take those of the
+    properties that they have (see of_model). Its depth axis holds the
+    tails of the disks (beyond their last ring) on every line of sight:
+    on the default one, the diagonal of the grid, a group of galaxies,
+    on an axis as long as theirs together, would hold more of them than
+    its galaxies alone.
     """
     import gbkfit.params
     from gbkfit.observation import ObservationGroup, observation_parser
@@ -566,10 +574,11 @@ def galaxy_properties(galaxy, properties):
 @pytest.mark.parametrize('dust_in_front', [True, False])
 def test_the_dust_of_a_galaxy_dims_the_galaxies_behind_it(
         driver, dust_in_front):
-    # An image of a face-on disk of stars at z = 1, and a galaxy of face-on
-    # dust at z = 0.5 of a law whose ratio is 3 - 2.5 (wavelength - 0.2):
-    # in front of the stars, the dust dims them at the wavelength of the
-    # band in its own rest frame; behind them, not at all
+    # An image of a face-on disk of stars at z = 1, and a galaxy of
+    # face-on dust at z = 0.5 of a law whose ratio is 3 - 2.5
+    # (wavelength - 0.2): in front of the stars, the dust dims them at
+    # the wavelength of the band in its own rest frame; behind them, not
+    # at all
     stars = dict(
         THIN_GAS, type='continuum_thin_disk', name='stars', vptraits=None,
         dptraits=None)
@@ -604,10 +613,11 @@ def test_the_dust_of_a_galaxy_dims_the_galaxies_behind_it(
 def test_line_opacity_continues_into_the_galaxies_behind(driver):
     # Two galaxies of gas at one place on the sky; the one in front has
     # line opacity of a uniform coefficient 1/S, so its light is S (1 -
-    # e^-t), t = I / S of its light without line opacity, and that of the
-    # one behind is dimmed by e^-t (see
-    # test_line_opacity_saturates_at_the_source_function). Swapping their
-    # order swaps the roles. (Without extras: the evaluation of fits.)
+    # e^-t), t = I / S of its light without line opacity, and that of
+    # the one behind is dimmed by e^-t
+    # (see test_line_opacity_saturates_at_the_source_function). Swapping
+    # their order swaps the roles. (Without extras: the evaluation of
+    # fits.)
     gas = line_opacity(GAS, dict(type='uniform'))
     galaxies = [dict(name=name, components=[gas]) for name in ('a', 'b')]
     properties = {}
@@ -651,10 +661,10 @@ def test_galaxies_without_opacity_add_up_in_any_order(driver):
 
 
 def test_a_group_at_one_place_is_a_galaxy_of_all(driver):
-    # Two galaxies of a group at separation 0 (gas; and dust with a point
-    # in it) are one galaxy of all their components: the dust dims the
-    # gas and the point voxel by voxel. The march of the group writes its
-    # extras under its name.
+    # Two galaxies of a group at separation 0 (gas; and dust with a
+    # point in it) are one galaxy of all their components: the dust dims
+    # the gas and the point voxel by voxel. The march of the group
+    # writes its extras under its name.
     gas = {k: v for k, v in PROPERTIES.items() if k.startswith('gas_')}
     rest = {k: v for k, v in PROPERTIES.items() if k not in gas}
     one, _ = galaxies_model(
@@ -736,8 +746,8 @@ def evaluate_transfer(evaluate_cases, case, properties):
 def test_subchannels_march_each_channel_at_finer_channels(
         driver, evaluate_cases):
     # A face-on disk of narrow lines with line opacity of a uniform
-    # coefficient 1/S (each channel is S (1 - exp(-I / S)), see
-    # test_line_opacity_saturates_at_the_source_function): with 4
+    # coefficient 1/S (each channel is S (1 - exp(-I / S)),
+    # see test_line_opacity_saturates_at_the_source_function): with 4
     # sub-channels, each channel is the mean of 4 channels 4 times
     # narrower; light without line opacity is the same with any number
     gas = line_opacity(GAS, dict(type='uniform'))
@@ -795,11 +805,11 @@ def test_subchannels_option():
 def test_a_coarse_march_of_line_opacity_warns(
         driver, evaluate_cases, caplog, incl, dispersion, subchannels,
         warnings):
-    # Optically thick lines in channels of 10 km/s. Face-on (one velocity
-    # on each line of sight), lines narrower than the channels need
-    # sub-channels; edge-on, of a rotation curve flat almost from the
-    # centre, the velocity changes along the line of sight by more than
-    # the dispersion between adjacent voxels
+    # Optically thick lines in channels of 10 km/s. Face-on (one
+    # velocity on each line of sight), lines narrower than the channels
+    # need sub-channels; edge-on, of a rotation curve flat almost from
+    # the centre, the velocity changes along the line of sight by more
+    # than the dispersion between adjacent voxels
     import logging
     properties = PROPERTIES | dict(
         gas_incl=incl, gas_dpt_a=dispersion, gas_vpt_rt=0.5)
@@ -827,7 +837,8 @@ def test_a_coarse_depth_axis_warns_about_the_light(
     # Lines narrower than the change of the velocity between adjacent
     # voxels add up as a comb (edge-on, of a rotation curve flat almost
     # from the centre), unless a finer depth axis resolves it or the
-    # instrument smooths it; face-on, each line of sight has one velocity
+    # instrument smooths it; face-on, each line of sight has one
+    # velocity
     import logging
     # (on a depth axis: gas without opacity)
     case = transfer_case(driver, [GAS])
@@ -845,9 +856,9 @@ def test_a_coarse_depth_axis_warns_about_the_light(
 
 def test_lines_of_zero_dispersion_are_left_out_of_the_checks(
         driver, evaluate_cases):
-    # No resolution resolves them: the checks of an evaluation with extras
-    # (which divide by the dispersion) leave out optically thick lines of
-    # zero dispersion
+    # No resolution resolves them: the checks of an evaluation with
+    # extras (which divide by the dispersion) leave out optically thick
+    # lines of zero dispersion
     gas = line_opacity(GAS, dict(type='uniform'))
     _, extra = evaluate_transfer(
         evaluate_cases, transfer_case(driver, [gas]),
@@ -865,9 +876,9 @@ def plan_galaxies(
     Return the galaxies of the given configurations (with names), the
     names of their parameters (each prefixed by the name of its galaxy)
     and the plan of their scene on a grid (see plan_scene): of the light
-    of the given components of each (emitters, by index), front to back in
-    their order, with light from behind it or not, of the given number of
-    sub-channels of the march.
+    of the given components of each (emitters, by index), front to back
+    in their order, with light from behind it or not, of the given
+    number of sub-channels of the march.
     """
     from gbkfit.model import DepthUnit, Scene
     from gbkfit.observation.depth import Depth, depth_axes, plan_scene
@@ -933,12 +944,12 @@ def dust_of(law):
 @pytest.mark.parametrize('law', [
     None, dict(type='table', wavelengths=[0.2, 1.0], ratios=[3.0, 1.0])])
 def test_the_transmission_of_a_scene_dims_the_light_behind_it(driver, law):
-    # An image of a galaxy of stars and dust at z = 0.5 in front of one of
-    # stars at z = 1: the light of both is that of the one in front, plus
-    # that of the one behind through the transmission of the column of the
-    # one in front, alone with light from behind; that of a law is that of
-    # grey dust at the ratio of the law at the band in the rest frame of
-    # the dust, exp(-tau(lambda / (1 + z)))
+    # An image of a galaxy of stars and dust at z = 0.5 in front of one
+    # of stars at z = 1: the light of both is that of the one in front,
+    # plus that of the one behind through the transmission of the column
+    # of the one in front, alone with light from behind; that of a law
+    # is that of grey dust at the ratio of the law at the band in the
+    # rest frame of the dust, exp(-tau(lambda / (1 + z)))
     from gbkfit.grid import make_grid
     from gbkfit.model import Band
     band = Band('r', '6166 Angstrom')
@@ -970,9 +981,9 @@ def test_the_transmission_of_a_scene_dims_the_light_behind_it(driver, law):
 
 def test_the_transmission_of_a_cube_is_at_each_channel(driver):
     # The dust of a law at z = 0.3 dims the light from behind at each
-    # channel at its wavelength in the rest frame of the dust: lambda / 1.3
-    # (a cube of optical velocities about the observed halpha of a galaxy
-    # at z = 0.3, in vacuum)
+    # channel at its wavelength in the rest frame of the dust: lambda /
+    # 1.3 (a cube of optical velocities about the observed halpha of a
+    # galaxy at z = 0.3, in vacuum)
     from gbkfit.grid import make_grid
     rest = 6564.61e-4 * 1.3
     grid = make_grid(
@@ -1039,8 +1050,9 @@ def test_the_transmission_of_line_opacity_is_at_each_subchannel(driver):
     ([STARS, DUST], True, 'transfer')])
 def test_light_from_behind_needs_the_column_of_the_opacity(
         components, behind, evaluation):
-    # A scene without opacity lets the light from behind through whole; one
-    # with opacity is marched by radiative transfer, for its whole column
+    # A scene without opacity lets the light from behind through whole;
+    # one with opacity is marched by radiative transfer, for its whole
+    # column
     from gbkfit.model import Scene
     galaxy = galaxy_parser.load(dict(components=components))
     scene = Scene(
@@ -1061,8 +1073,8 @@ def test_a_scene_without_light_from_behind_has_no_transmission(driver):
 
 
 def test_light_from_behind_needs_a_known_wavelength():
-    # Dust of a law dims the light from behind at its wavelength: an image
-    # needs its band
+    # Dust of a law dims the light from behind at its wavelength: an
+    # image needs its band
     from gbkfit.model import Scene, TransferScenePlan
     galaxy = galaxy_parser.load(dict(components=[
         STARS, dust_of(dict(type='ccm'))], redshift=0.5))

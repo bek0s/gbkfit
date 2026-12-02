@@ -24,9 +24,10 @@ __all__ = [
 ]
 
 
-# The log-likelihood UltraNest gets for points where the parameters cannot
-# be evaluated: it takes only finite values (UltraNest's documentation
-# suggests a very low one), and their posterior weight underflows to 0
+# The log-likelihood UltraNest gets for points where the parameters
+# cannot be evaluated: it takes only finite values (UltraNest's
+# documentation suggests a very low one), and their posterior weight
+# underflows to 0
 _REJECTED = -1e300
 
 
@@ -73,8 +74,8 @@ class FitterUltraNest(Fitter):
     dlogz : float, optional
         The error of the evidence at which sampling stops.
     frac_remain : float, optional
-        The largest fraction of the evidence left in the live points when
-        sampling stops.
+        The largest fraction of the evidence left in the live points
+        when sampling stops.
     min_ess : int, optional
         The fewest effective samples of the posterior.
     max_ncalls : int, optional
@@ -98,7 +99,8 @@ class FitterUltraNest(Fitter):
         min_num_live_points='Fewest live points',
         dlogz='Error of the evidence to stop at',
         frac_remain='Fraction of the evidence left',
-        min_ess='Fewest effective samples', max_ncalls='Most evaluations',
+        min_ess='Fewest effective samples',
+        max_ncalls='Most evaluations',
         verbose='Print the progress')
 
     requires = {'ultranest': "pip install 'gbkfit[ultranest]'"}
@@ -179,8 +181,8 @@ class FitterUltraNest(Fitter):
             rng: np.random.Generator
     ) -> dict[str, Any]:
         """
-        Run the sampler on a log-likelihood (of points, one per row) over
-        the priors of the problem; return its result.
+        Run the sampler on a log-likelihood (of points, one per row)
+        over the priors of the problem; return its result.
         """
         import ultranest
         def finite(xs: np.ndarray) -> np.ndarray:

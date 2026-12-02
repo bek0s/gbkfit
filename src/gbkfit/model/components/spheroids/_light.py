@@ -1,8 +1,8 @@
 """
 The light of a spheroid as the motion of its stars takes it
 (SpheroidLight): its density and the derivatives of that along R and z,
-of the terms of its profile (TermsLight) or of its profile given at nodes
-(NodewiseLight).
+of the terms of its profile (TermsLight) or of its profile given at
+nodes (NodewiseLight).
 """
 
 import abc
@@ -32,16 +32,17 @@ class SpheroidLight(abc.ABC):
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
         Return its density and the derivatives of that along R and z at
-        the points (R, z) (arcsec, broadcast: R the distance from the axis
-        of the spheroid, z the height along it), as the kernels take it.
+        the points (R, z) (arcsec, broadcast: R the distance from the
+        axis of the spheroid, z the height along it), as the kernels
+        take it.
         """
 
     @abc.abstractmethod
     def extent(self) -> float:
         """
         Return the largest spherical radius (arcsec) where it has light:
-        where it ends by design (that of a profile given at nodes, at its
-        last node); infinite where it has light at any radius.
+        where it ends by design (that of a profile given at nodes, at
+        its last node); infinite where it has light at any radius.
         """
 
 
@@ -51,14 +52,14 @@ class TermsLight(SpheroidLight):
     and its table (see LightProfile): the sum over its terms of a f(m /
     s), m^2 = R^2 + z^2 / q^2, f(u) = exp(T(ln u) - c u^p), f'(u) = f(u)
     (T'(ln u) / u - c p u^(p - 1)), T linear between the points of its
-    table, along its slope below them, and f 0 beyond them (as the kernels
-    take it).
+    table, along its slope below them, and f 0 beyond them (as the
+    kernels take it).
 
     Parameters
     ----------
     terms : np.ndarray
-        The amplitude, the scale and the axis ratio of each term, of shape
-        (nterms, 3).
+        The amplitude, the scale and the axis ratio of each term, of
+        shape (nterms, 3).
     function : tuple of float
         c and p.
     table : tuple of np.ndarray, optional
@@ -77,9 +78,10 @@ class TermsLight(SpheroidLight):
         self._table = table
 
     def extent(self) -> float:
-        # (its terms have light at any radius: the end of a table, where f
-        # is 0, is far below what any model sees, e.g. a surface density of
-        # e^-40 that of the effective radius of a Sersic profile)
+        # (its terms have light at any radius: the end of a table, where
+        # f is 0, is far below what any model sees, e.g. a surface
+        # density of e^-40 that of the effective radius of a Sersic
+        # profile)
         return math.inf
 
     def __call__(
@@ -129,10 +131,11 @@ def _table(
 
 class NodewiseLight(SpheroidLight):
     """
-    The light of a profile given at nodes (see LightNodewise): the density
-    rho(m) of the sphere of its projected density (see NodewiseSigma)
-    divided by the axis ratio q of its shape, m^2 = R^2 + z^2 / q^2 (the
-    face-on projection of rho_sph(m) / q is that of the sphere).
+    The light of a profile given at nodes (see LightNodewise): the
+    density rho(m) of the sphere of its projected density
+    (see NodewiseSigma) divided by the axis ratio q of its shape, m^2 =
+    R^2 + z^2 / q^2 (the face-on projection of rho_sph(m) / q is that of
+    the sphere).
 
     Parameters
     ----------

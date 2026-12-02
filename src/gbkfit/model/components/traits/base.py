@@ -6,7 +6,7 @@ the density polar traits), and what several kinds share.
 import abc
 import dataclasses
 from collections.abc import Sequence
-from typing import Any, TypeVar
+from typing import Any
 
 import numpy as np
 
@@ -42,15 +42,12 @@ __all__ = [
 ]
 
 
-_Option = TypeVar('_Option', bound=TraitOption)
-
-
 @dataclasses.dataclass(frozen=True)
 class GalaxyInput:
     """
-    What a trait takes from its galaxy at each evaluation (see
-    Trait.from_galaxy): the values of its parameters params (by their
-    names in the trait), which its galaxy computes rather than its
+    What a trait takes from its galaxy at each evaluation
+    (see Trait.from_galaxy): the values of its parameters params (by
+    their names in the trait), which its galaxy computes rather than its
     configuration gives (they are not parameters of its component).
     """
     params: tuple[str, ...]
@@ -60,8 +57,8 @@ class GalaxyInput:
 class RotationInput(GalaxyInput):
     """
     The circular velocity of the mass of the galaxy at the radii where
-    the parameters are sampled, corrected for the pressure of their disk,
-    if it has a pressure support (see VPTraitMass).
+    the parameters are sampled, corrected for the pressure of their
+    disk, if it has a pressure support (see VPTraitMass).
     """
 
 
@@ -132,7 +129,7 @@ class Amplitude:
             nnodes, title=self.title, desc=f"{self.desc} at each ring",
             **self._valid())
 
-    def as_other(self, pdesc: ParamDesc, other: 'Amplitude') -> ParamDesc:
+    def as_other(self, pdesc: ParamDesc, other: Amplitude) -> ParamDesc:
         """
         Return the description of an amplitude that it made (see level,
         central and rings) as other would make it, of its title and
@@ -166,11 +163,12 @@ class Trait(TypedSerializable, abc.ABC):
     (consts), and holds its options (see TraitOption).
 
     A trait can have a name, which prefixes its parameters in its
-    component after its kind, in place of its position (e.g. 'vpt_rot_vt'
-    in place of 'vpt2_vt'); unnamed traits are numbered from the second
-    (e.g. 'vpt_vt', 'vpt2_vt'), so that a trait added at the end renames
-    none. The traits of one list of a component have names all or none,
-    and two of them cannot share one; traits of other lists can.
+    component after its kind, in place of its position
+    (e.g. 'vpt_rot_vt' in place of 'vpt2_vt'); unnamed traits are
+    numbered from the second (e.g. 'vpt_vt', 'vpt2_vt'), so that a trait
+    added at the end renames none. The traits of one list of a component
+    have names all or none, and two of them cannot share one; traits of
+    other lists can.
 
     Parameters
     ----------
@@ -210,7 +208,9 @@ class Trait(TypedSerializable, abc.ABC):
         """Return its name, if any."""
         return self._name
 
-    def _option(self, kind: type[_Option]) -> _Option | None:
+    def _option[Option: TraitOption](
+            self, kind: type[Option]
+    ) -> Option | None:
         """Return its option of a kind, if it holds one."""
         return next(
             (option for option in self._options if isinstance(option, kind)),
@@ -236,8 +236,8 @@ class Trait(TypedSerializable, abc.ABC):
 
     def sampling(self) -> str:
         """
-        Return where the values of the node-wise parameters are given (its
-        option sampling, see Sampling).
+        Return where the values of the node-wise parameters are given
+        (its option sampling, see Sampling).
         """
         sampling = self._option(Sampling)
         return SAMPLING_DEFAULT if sampling is None else sampling.name
@@ -265,15 +265,16 @@ class PTrait(Trait, abc.ABC):
             subrnodes: Sequence[float]
     ) -> np.ndarray | None:
         """
-        Return the azimuths (degrees) at which the azimuthal means of the
-        gravity of its galaxy split the circles of the radii r (arcsec, an
-        array), so that the trait is smooth between two of them (see
-        _profiles): where it jumps, and around its narrow structure (e.g.
-        blobs). An array of shape (len(r), n), NaN where a circle has
-        fewer than n; None if the trait is smooth on every circle (here).
-        params has the values of its parameters, the node-wise ones at the
-        subnodes subrnodes, between which the disk interpolates them
-        linearly. Here: around its blobs, if any (see Blobs).
+        Return the azimuths (degrees) at which the azimuthal means of
+        the gravity of its galaxy split the circles of the radii r
+        (arcsec, an array), so that the trait is smooth between two of
+        them (see _profiles): where it jumps, and around its narrow
+        structure (e.g. blobs). An array of shape (len(r), n), NaN where
+        a circle has fewer than n; None if the trait is smooth on every
+        circle (here). params has the values of its parameters, the
+        node-wise ones at the subnodes subrnodes, between which the disk
+        interpolates them linearly. Here: around its blobs, if any
+        (see Blobs).
         """
         blobs = self._option(Blobs)
         return None if blobs is None else blobs.azimuthal_edges(r, params)
@@ -327,8 +328,8 @@ class RPTrait(PTrait, abc.ABC):
     @abc.abstractmethod
     def has_analytical_integral(self) -> bool:
         """
-        Check whether the Monte Carlo disk makes the clouds of the trait for
-        the whole disk at once (True), or for each ring.
+        Check whether the Monte Carlo disk makes the clouds of the trait
+        for the whole disk at once (True), or for each ring.
         """
 
     @abc.abstractmethod
@@ -337,23 +338,23 @@ class RPTrait(PTrait, abc.ABC):
     ) -> np.ndarray:
         """
         Return the flux the Monte Carlo disk shares among the clouds of
-        the trait: for the whole disk within its last subnode (one value,
-        with an analytical integral) or for each of its rings (around its
-        subnodes subrnodes but the first and the last, its edges; params
-        has the values of the node-wise parameters at all of them), and
-        last, for its tail beyond its last subnode, if it has one (see
-        has_tail). It is the integral of |B| (B is the trait) over each,
-        of the sign of its amplitude where that is one number; else the
-        kernel gives each cloud the sign of B where it draws it (e.g. a
-        harmonic).
+        the trait: for the whole disk within its last subnode (one
+        value, with an analytical integral) or for each of its rings
+        (around its subnodes subrnodes but the first and the last, its
+        edges; params has the values of the node-wise parameters at all
+        of them), and last, for its tail beyond its last subnode, if it
+        has one (see has_tail). It is the integral of |B| (B is the
+        trait) over each, of the sign of its amplitude where that is one
+        number; else the kernel gives each cloud the sign of B where it
+        draws it (e.g. a harmonic).
         """
 
     def has_tail(self) -> bool:
         """
-        Check whether it has a tail beyond the last node of its component
-        (see tail_scale): all do but those whole as they are, as the
-        kernels take them (see the native rp_trait_has_tail; e.g. the
-        mixtures of blobs and the maps). Here, True.
+        Check whether it has a tail beyond the last node of its
+        component (see tail_scale): all do but those whole as they are,
+        as the kernels take them (see the native rp_trait_has_tail; e.g.
+        the mixtures of blobs and the maps). Here, True.
         """
         return True
 
@@ -362,14 +363,16 @@ class RPTrait(PTrait, abc.ABC):
     ) -> float:
         """
         Return the scale h (arcsec) of its tail: beyond the last subnode
-        rl of its component, it is its value at rl (of its radial profile;
-        or at the radius, of its node-wise parameters at rl) times exp(-(r
-        - rl) / h). The scale follows the log-slope g = d ln|a| / dr of its
+        rl of its component, it is its value at rl (of its radial
+        profile; or at the radius, of its node-wise parameters at rl)
+        times exp(-(r
+        - rl) / h). The scale follows the log-slope g = d ln|a| / dr of
+          its
         amplitude a at rl (see _log_slope): -1 / g where it falls (exact
-        for an exponential profile), at most rl, and rl where it does not
-        (flat or rising, which does not say where it ends), as the kernels
-        take it (see the native rp_trait_tail). params has the values of
-        its node-wise parameters at the subnodes subrnodes.
+        for an exponential profile), at most rl, and rl where it does
+        not (flat or rising, which does not say where it ends), as the
+        kernels take it (see the native rp_trait_tail). params has the
+        values of its node-wise parameters at the subnodes subrnodes.
         """
         rl = float(subrnodes[-1])
         g = self._log_slope(params, subrnodes)
@@ -379,8 +382,8 @@ class RPTrait(PTrait, abc.ABC):
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
     ) -> float:
         """
-        Return the log-slope of its amplitude at the last subnode (see
-        tail_scale); 0 here (flat).
+        Return the log-slope of its amplitude at the last subnode
+        (see tail_scale); 0 here (flat).
         """
         return 0.0
 
@@ -389,8 +392,8 @@ class RPTrait(PTrait, abc.ABC):
         """
         Check whether its value is the same at every azimuth (at each
         radius): then the azimuthal means of it that the gravity of its
-        galaxy takes are its value at one azimuth (see NodalDiskDensity and
-        pressure_support).
+        galaxy takes are its value at one azimuth (see NodalDiskDensity
+        and pressure_support).
         """
 
     def amplitudes(self) -> tuple[str, ...]:
@@ -409,8 +412,8 @@ class RHTrait(HTrait, abc.ABC):
     the density above the surface (the midplane of a disk), which
     integrates to 1.
 
-    The density lies within zmax of the surface (its option zmax, see
-    Zmax), which vertical distortion traits displace: the profile is
+    The density lies within zmax of the surface (its option zmax,
+    see Zmax), which vertical distortion traits displace: the profile is
     truncated there and renormalised, so that each column keeps its
     density (none where less than 0.001 of the profile is within zmax).
     With the zmax of the vertical distortion traits, it bounds a disk
@@ -428,9 +431,9 @@ class RHTrait(HTrait, abc.ABC):
     @abc.abstractmethod
     def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
         """
-        Return the cumulative distribution of the profile, not truncated,
-        at the heights z above the midplane, for the values of its
-        parameters (s, or s and b), broadcast together.
+        Return the cumulative distribution of the profile, not
+        truncated, at the heights z above the midplane, for the values
+        of its parameters (s, or s and b), broadcast together.
         """
 
 
@@ -448,7 +451,9 @@ class VPTrait(PTrait, abc.ABC):
         return self._option(Direction).name
 
     def direction_uid(self) -> int:
-        """Return the identifier of its direction in the native kernels."""
+        """
+        Return the identifier of its direction in the native kernels.
+        """
         return VPT_DIRECTIONS[self.direction()].uid
 
     def speed(self) -> str:
@@ -463,18 +468,18 @@ class VPTrait(PTrait, abc.ABC):
         """
         Check whether its speed is the same at every azimuth (at each
         radius): then the azimuthal means of it that the vertical
-        equilibrium of its disk takes are its value at one azimuth (see
-        DispersionEquilibrium); here, a speed of the radius only.
+        equilibrium of its disk takes are its value at one azimuth
+        (see DispersionEquilibrium); here, a speed of the radius only.
         """
         return True
 
 
 class VPTraitPlanar(VPTrait, abc.ABC):
     """
-    A planar velocity polar trait: a velocity in the plane of a disk, with
-    a radial and a tangential part (see the package docstring). Its kernel
-    gives v_y, its part along the azimuth 90 degrees, which is projected
-    on the line of sight as v_y sin(incl).
+    A planar velocity polar trait: a velocity in the plane of a disk,
+    with a radial and a tangential part (see the package docstring). Its
+    kernel gives v_y, its part along the azimuth 90 degrees, which is
+    projected on the line of sight as v_y sin(incl).
     """
 
     def direction(self) -> str:
@@ -489,8 +494,8 @@ class VPTraitPlanar(VPTrait, abc.ABC):
 
 class VHTrait(HTrait, abc.ABC):
     """
-    A velocity height trait: a factor of the height, which multiplies its
-    velocity polar trait.
+    A velocity height trait: a factor of the height, which multiplies
+    its velocity polar trait.
     """
 
     def consts(self) -> tuple[float, ...]:
@@ -511,11 +516,15 @@ class DPTrait(PTrait, abc.ABC):
 
 
     def direction(self) -> str:
-        """Return the direction of its dispersion (see DPT_DIRECTIONS)."""
+        """
+        Return the direction of its dispersion (see DPT_DIRECTIONS).
+        """
         return self._option(DispersionDirection).name
 
     def direction_uid(self) -> int:
-        """Return the identifier of its direction in the native kernels."""
+        """
+        Return the identifier of its direction in the native kernels.
+        """
         return self._option(DispersionDirection).uid()
 
     @abc.abstractmethod
@@ -539,14 +548,14 @@ class DHTrait(HTrait, abc.ABC):
 
 class ZPTrait(PTrait, abc.ABC):
     """
-    A vertical distortion polar trait: a displacement of the plane of the
-    disk (its midplane) along z, within zmax of the plane of the galaxy
-    (its option zmax, see Zmax), the valid range of its amplitude a. A
-    larger one (e.g. of an interpolation of a between the rings that
-    overshoots) is limited to zmax; with extra outputs, a warning says
-    where. With the zmax of the density height traits, it bounds the disk
-    along z, so that the depth axis of an observation can hold all of it
-    (see Depth).
+    A vertical distortion polar trait: a displacement of the plane of
+    the disk (its midplane) along z, within zmax of the plane of the
+    galaxy (its option zmax, see Zmax), the valid range of its amplitude
+    a. A larger one (e.g. of an interpolation of a between the rings
+    that overshoots) is limited to zmax; with extra outputs, a warning
+    says where. With the zmax of the density height traits, it bounds
+    the disk along z, so that the depth axis of an observation can hold
+    all of it (see Depth).
     """
 
     config_titles = dict(zmax='Largest displacement')
@@ -582,17 +591,17 @@ class SPTrait(PTrait, abc.ABC):
     model, which samples its component at points, does not change while
     an edge moves between two of them, so that fits by the slopes of the
     chi-square (least squares) do not move its parameters, and give them
-    errors of 0. Fit them with a fitter that takes no slopes (e.g.
-    CMA-ES, or a sampler).
+    errors of 0. Fit them with a fitter that takes no slopes
+    (e.g. CMA-ES, or a sampler).
     """
 
     @abc.abstractmethod
     def axisymmetric(self) -> bool:
         """
         Check whether its value is the same at every azimuth (at each
-        radius): then the azimuthal means of the density it selects, which
-        the gravity of its galaxy takes, can be its value at one azimuth
-        (see NodalDiskDensity and pressure_support).
+        radius): then the azimuthal means of the density it selects,
+        which the gravity of its galaxy takes, can be its value at one
+        azimuth (see NodalDiskDensity and pressure_support).
         """
 
 
@@ -614,9 +623,9 @@ def trait_desc(cls: type[Trait]) -> str:
 def params_nw_distortion(
         nnodes: int, unit: str | None) -> dict[str, ParamDesc]:
     """
-    Return the node-wise parameters of a distortion (see
-    RPTraitNWDistortion): its amplitude a, of the given unit (None for a
-    density, whose component knows it), azimuth p and width s.
+    Return the node-wise parameters of a distortion
+    (see RPTraitNWDistortion): its amplitude a, of the given unit (None
+    for a density, whose component knows it), azimuth p and width s.
     """
     return dict(
         a=ParamVectorDesc(
@@ -638,9 +647,9 @@ def splits_nw_distortion(
 ) -> np.ndarray:
     """
     Return the azimuths (degrees) at which the azimuthal means split the
-    circles of the radii r around a distortion (see RPTraitNWDistortion):
-    around its azimuth p, by its width s, and opposite (where its
-    distance to p turns).
+    circles of the radii r around a distortion
+    (see RPTraitNWDistortion): around its azimuth p, by its width s, and
+    opposite (where its distance to p turns).
     """
     p = np.interp(r, subrnodes, params['p'])[:, None]
     s = np.interp(r, subrnodes, params['s'])[:, None]

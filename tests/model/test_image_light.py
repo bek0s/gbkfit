@@ -1,7 +1,7 @@
 """
-Tests of the light of disks from observed images (see traits.RPTraitImage):
-the face-on light that their galaxy makes from the image at the geometry
-of the disk.
+Tests of the light of disks from observed images
+(see traits.RPTraitImage): the face-on light that their galaxy makes
+from the image at the geometry of the disk.
 """
 
 import logging
@@ -68,11 +68,11 @@ def test_images_are_read_by_the_kernels_of_maps(tmp_path):
 
 @pytest.mark.parametrize('incl', [60, 30, 120])
 def test_a_thin_disk_of_an_image_is_the_image(tmp_path, incl):
-    # At its own inclination, and at any other (seen from below beyond 90
-    # degrees: its light was negative there): the light is the image
-    # (to the cells of 0.1 arcsec, finer than the pixels, at the centre of
-    # the exponential; the cells cover the image deprojected, to which the
-    # tail of the exponential goes on beyond its last ring)
+    # At its own inclination, and at any other (seen from below beyond
+    # 90 degrees: its light was negative there): the light is the image
+    # (to the cells of 0.1 arcsec, finer than the pixels, at the centre
+    # of the exponential; the cells cover the image deprojected, to
+    # which the tail of the exponential goes on beyond its last ring)
     truth = write_truth(tmp_path / 'truth.fits')
     trait = dict(
         type='image', file=str(tmp_path / 'truth.fits'), size=[260, 260],
@@ -84,8 +84,8 @@ def test_a_thin_disk_of_an_image_is_the_image(tmp_path, incl):
 
 
 def test_offsets_move_the_image(tmp_path):
-    # An image whose world coordinates put it 0.6 arcsec east of where it
-    # is: its offset of 0.6 arcsec to the west puts it back
+    # An image whose world coordinates put it 0.6 arcsec east of where
+    # it is: its offset of 0.6 arcsec to the west puts it back
     ra = 150.0 + 0.6 / 3600 / np.cos(np.radians(2.0))
     truth = write_truth(tmp_path / 'truth.fits', rval=(ra, 2.0))
     trait = dict(
@@ -99,9 +99,9 @@ def test_offsets_move_the_image(tmp_path):
 
 
 def test_the_mass_takes_the_light_of_the_image(tmp_path):
-    # The pressure support of a disk in its mass takes its density: that of
-    # its image, at its geometry, as that of the exponential disk it is
-    # (which lowers its rotation by 3 to 5 km/s, at 100 Mpc)
+    # The pressure support of a disk in its mass takes its density: that
+    # of its image, at its geometry, as that of the exponential disk it
+    # is (which lowers its rotation by 3 to 5 km/s, at 100 Mpc)
     write_truth(tmp_path / 'truth.fits')
     mass = dict(
         mass=[dict(type='halo', name='halo', profile=dict(type='nfw'))],
@@ -137,8 +137,8 @@ PROFILE = dict(
 
 def rotating_disk_of_image(path):
     """
-    A galaxy of a thin disk whose light is the image at path, rotating in
-    a point mass.
+    A galaxy of a thin disk whose light is the image at path, rotating
+    in a point mass.
     """
     trait = dict(type='image', file=str(path), size=[8, 8], step=0.2)
     galaxy = disk(trait) | dict(
@@ -159,8 +159,8 @@ def test_images_need_an_observation_on_the_sky(tmp_path):
 
 def test_profiles_of_galaxies_of_images(tmp_path):
     # With an observation on the sky, a profile of the galaxy takes its
-    # origin on the sky, as the galaxy does: the circular velocity of the
-    # point mass, sqrt(G M / r)
+    # origin on the sky, as the galaxy does: the circular velocity of
+    # the point mass, sqrt(G M / r)
     write_truth(tmp_path / 'truth.fits')
     galaxy = rotating_disk_of_image(tmp_path / 'truth.fits')
     group = ObservationGroup(
@@ -188,9 +188,9 @@ def test_images_warn_of_their_blur_and_their_cells(tmp_path, caplog):
 
 
 def test_images_off_the_model_are_warned_of(tmp_path, caplog):
-    # An image whose world coordinates put it far from the observation (2
-    # degrees east) covers none of the map of its trait: the disk has no
-    # light
+    # An image whose world coordinates put it far from the observation
+    # (2 degrees east) covers none of the map of its trait: the disk has
+    # no light
     write_truth(tmp_path / 'truth.fits', rval=(152.0, 2.0))
     trait = dict(
         type='image', file=str(tmp_path / 'truth.fits'), size=[30, 30],

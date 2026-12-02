@@ -1,0 +1,704 @@
+"""
+The light profiles of spheroids (see LightProfile and
+light_profile_parser): a Sersic profile, a sum of Gaussians (MGE), or a
+profile given at the nodes of its spheroid, which a spheroid lays out in
+its shape (see Spheroid).
+"""
+
+import abc
+import functools
+from typing import Annotated, Any
+
+from annotated_types import Ge
+
+import numpy as np
+import scipy.special
+
+from gbkfit.config import (
+    TypedParser, TypedSerializable, check_options)
+from gbkfit.params import (
+    ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues,
+    ParamVectorDesc)
+from ...mass import projected_ratio
+from ...mass._nodewise import NodewiseSigma
+from ...mass._numerics import sersic_b, sersic_density_table, sersic_tables
+from ...mass.profiles import (
+    ProfileGauss, ProfileNodewise, ProfileSersic, SpheroidProfile)
+from ...mass.shapes import ShapeFlattened, SpheroidShape
+from ._light import NodewiseLight, SpheroidLight, TermsLight
+
+
+__all__ = [
+    'LightMGE',
+    'LightNodewise',
+    'LightProfile',
+    'LightSersic',
+    'light_profile_parser'
+]
+
+
+class LightProfile(TypedSerializable, abc.ABC):
+    """
+    The light profile of a spheroid (see Spheroid): its density as a sum
+    of terms, each a function of its own spheroidal radius m, m^2 = R^2
+    + z^2 / q^2 (R the distance from the axis of the spheroid and z the
+    height along it, arcsec; q the axis ratio of the term, its height
+    over its width): an amplitude times f(m / s), of the scale s, f(u) =
+    exp(T(ln u) - c u^p), with c and p of the profile (see function) and
+    T its table (see table), or 0 without one. Seen on the sky, a term
+    projects to a term of the axis ratio q' (see projected_terms) of the
+    function exp(-c u^p): its profile is a sum of Sersic profiles.
+
+    A profile given at the nodes of its spheroid (see takes_nodes, e.g.
+    LightNodewise) has one term instead, of the scale 1, whose function
+    is the exact deprojection of its face-on surface density, a
+    polynomial between each two nodes (see pieces); seen on the sky,
+    that surface density, of the projected axis ratio.
+    """
+
+    def dump(self) -> dict[str, Any]:
+        return dict(type=self.type())
+
+    @abc.abstractmethod
+    def pdescs(self) -> dict[str, ParamDesc]:
+        """Return its parameters, by name."""
+        pass
+
+    @abc.abstractmethod
+    def amplitudes(self) -> tuple[str, ...]:
+        """
+        Return its parameters whose elements are the amplitudes of its
+        terms: its light is linear in them
+        (see Component.linear_params).
+        """
+        pass
+
+    def amplitudes_nonlinear(self) -> str | None:
+        """
+        Return why its light is not linear in its amplitudes
+        (see amplitudes), if it is not: e.g. an interpolation between
+        nodes that is not linear in the values at them. None by default.
+        """
+        return None
+
+    @abc.abstractmethod
+    def takes_shape(self) -> bool:
+        """
+        Check whether it is laid out in a shape (see Spheroid), or has
+        the axis ratios of its terms itself.
+        """
+        pass
+
+    @abc.abstractmethod
+    def nterms(self) -> int:
+        """Return the number of its terms."""
+        pass
+
+    @abc.abstractmethod
+    def ntable(self) -> int:
+        """
+        Return the number of points of the table of its function
+        (see table); 0 without one.
+        """
+        pass
+
+    @abc.abstractmethod
+    def function(self, params: ParamValues) -> tuple[float, float]:
+        """
+        Return c and p of the function of its terms at the values of its
+        parameters (see LightProfile).
+        """
+        pass
+
+    @abc.abstractmethod
+    def terms(self, params: ParamValues, q: float) -> np.ndarray:
+        """
+        Return its terms at the values of its parameters, laid out in a
+        shape of the axis ratio q (1 for a sphere; ignored by a profile
+        that does not take a shape): the amplitude (the density, in the
+        unit of the light per arcsec), the scale (arcsec) and the axis
+        ratio of each, an array of shape (nterms, 3); NaN for a term of
+        a scale or an axis ratio that is not greater than zero.
+        """
+        pass
+
+    @abc.abstractmethod
+    def projected_terms(
+            self, params: ParamValues, q: float, incl: float
+    ) -> np.ndarray:
+        """
+        Return the terms of its projection on the sky at the inclination
+        incl (degrees; see terms): the amplitude (the surface density,
+        in the unit of the light), the scale and the projected axis
+        ratio q' of each, q'^2 = cos^2(incl) + q^2 sin^2(incl), of the
+        function exp(-c u^p) (without the table).
+        """
+        pass
+
+    @abc.abstractmethod
+    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
+        """
+        Return the share of its light that the sphere of radius rmax
+        (arcsec) around its centre cuts (see Spheroid), at the values of
+        its parameters, laid out in a shape of axis ratio q (see terms):
+        that of each term beyond its spheroidal radius rmax / max(1, q).
+        """
+        pass
+
+    @abc.abstractmethod
+    def mass_terms(
+            self,
+            params: ParamValues,
+            shape: SpheroidShape | None,
+            kpc_per_arcsec: float
+    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
+        """
+        Return the terms of its density that the mass of the galaxy
+        follows (see mass.SpheroidDensity), at the values of its
+        parameters, laid out in the given shape (none for a profile that
+        takes none), in a galaxy of the given length of an arcsec (kpc):
+        the shape, the profile and the values of their parameters of
+        each, of the total mass of its light (that times kpc^2), to any
+        radius.
+        """
+        pass
+
+    def table(self, params: ParamValues) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Return the table T of its function at the values of its
+        parameters (see the native SpheroidArgs::table): T at ln u =
+        zero + i * step for the ntable points i, and the range (zero,
+        step, slope), where slope is that of T in ln u below the first
+        point.
+
+        Raises
+        ------
+        NotImplementedError
+            If it has no table (see ntable).
+        """
+        raise NotImplementedError(
+            f"the light profile '{self.type()}' has no table")
+
+    def takes_nodes(self) -> bool:
+        """
+        Check whether it is given at the nodes of its spheroid
+        (see on_nodes); not by default.
+        """
+        return False
+
+    def on_nodes(self, radii: np.ndarray, interp: str) -> LightProfile:
+        """
+        Return it on the nodes of its spheroid (see Spheroid): their
+        radii (arcsec, from 0) and the interpolation between them;
+        itself unless it is given at nodes (see takes_nodes).
+        """
+        return self
+
+    def npieces(self) -> int:
+        """
+        Return the number of the pieces of its surface density
+        (see pieces); 0 without them.
+        """
+        return 0
+
+    def pieces(self, params: ParamValues) -> np.ndarray:
+        """
+        Return the pieces of its face-on surface density at the values
+        of its parameters (see the native SpheroidArgs::pieces): of
+        each, its inner and outer radius (arcsec) and the coefficients
+        of the powers 3, 2, 1 and 0 of the radius minus the inner one,
+        one piece after the other.
+
+        Raises
+        ------
+        NotImplementedError
+            If it has none (see npieces).
+        """
+        raise NotImplementedError(
+            f"the light profile '{self.type()}' has no pieces")
+
+    def light(self, params: ParamValues, q: float) -> SpheroidLight:
+        """
+        Return its light at the values of its parameters, laid out in a
+        shape of the axis ratio q (see terms), as the motion of the
+        stars of its spheroid takes it (see SpheroidLight): that of its
+        terms, their function and its table.
+        """
+        return TermsLight(
+            self.terms(params, q), self.function(params),
+            self.table(params) if self.ntable() else None)
+
+    def projected_density(
+            self,
+            params: ParamValues,
+            q: float,
+            incl: float,
+            major: np.ndarray,
+            minor: np.ndarray
+    ) -> np.ndarray:
+        """
+        Return the surface density of its projection at the inclination
+        incl (degrees; see projected_terms), at the values of its
+        parameters, laid out in a shape of the axis ratio q, at the
+        points of the sky (major, minor) along the major and the minor
+        axis of the projection (arcsec from its centre), as its images
+        have it: the sum of the terms of the projection.
+        """
+        c, power = self.function(params)
+        density = np.zeros(np.broadcast(major, minor).shape)
+        for amplitude, scale, qp in self.projected_terms(params, q, incl):
+            m = np.sqrt(major ** 2 + (minor / qp) ** 2)
+            density += amplitude * np.exp(-c * (m / scale) ** power)
+        return density
+
+
+class LightSersic(LightProfile):
+    """
+    A Sersic profile, deprojected and laid out in a shape: seen face-on,
+    its surface brightness is a Sersic profile. It is the spherical
+    deprojection of the surface brightness ie exp(-b ((R / re)^(1/n) -
+    1)) of a sphere, of its brightness ie at the effective radius re
+    (arcsec; within which half of its light is) and the index n, with
+    b(n) exact, laid out in a shape (see Spheroid). Its density,
+    infinite at the centre for n > 1, is computed numerically
+    (see mass._numerics.sersic_density_table), for n in [0.3, 12]: f(u)
+    = exp(T(ln u) - b u^(1/n)), the table T of ln f + b u^(1/n) is
+    smooth. Its projection is exact.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'sersic'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Sersic'
+
+    def pdescs(self) -> dict[str, ParamDesc]:
+        return dict(
+            ie=ParamScalarDesc(
+                title='Effective surface brightness',
+                desc="the surface brightness at the effective radius, "
+                     "face-on", default=1),
+            re=ParamScalarDesc(
+                title='Effective radius', desc="the effective radius",
+                min=0, min_exclusive=True, unit='arcsec', default=1),
+            n=ParamScalarDesc(
+                title='Sersic index', desc="the Sersic index", min=0.3,
+                max=12, unit='', default=4))
+
+    def amplitudes(self) -> tuple[str, ...]:
+        return ('ie',)
+
+    def takes_shape(self) -> bool:
+        return True
+
+    def nterms(self) -> int:
+        return 1
+
+    def ntable(self) -> int:
+        return _SERSIC_TABLE_SIZE
+
+    def function(self, params: ParamValues) -> tuple[float, float]:
+        n = float(params['n'])
+        return sersic_b(n), 1 / n
+
+    def terms(self, params: ParamValues, q: float) -> np.ndarray:
+        # The face-on surface brightness ie at re is that of the density
+        # ie / re f(r / re), with f the deprojection of exp(-b (u^(1/n)
+        # - 1)); squashed into the axis ratio q, its density is that / q
+        re, q = np.float64(params['re']), np.float64(q)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return _checked_terms(
+                np.array([[params['ie'] / (re * q), re, q]]))
+
+    def projected_terms(
+            self, params: ParamValues, q: float, incl: float
+    ) -> np.ndarray:
+        # ie exp(-b (u^(1/n) - 1)) = ie e^b exp(-b u^(1/n)), of q' (the
+        # projection of rho_sph(m) / q is Sigma_sph(m') / q')
+        b = sersic_b(float(params['n']))
+        qp = projected_ratio(q, incl)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return _checked_terms(np.array([[
+                params['ie'] * np.exp(b) / qp, params['re'], qp]]))
+
+    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
+        tables = sersic_tables(float(params['n']))
+        scale = max(1.0, q) * np.float64(params['re'])
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return float(1 - tables.mass(rmax / scale))
+
+    def mass_terms(
+            self,
+            params: ParamValues,
+            shape: SpheroidShape | None,
+            kpc_per_arcsec: float
+    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
+        # (a Sersic profile of the mass of its light, 2 pi n re^2 ie e^b
+        # b^-2n Gamma(2n), in kpc)
+        n, re = float(params['n']), params['re']
+        b = sersic_b(n)
+        light = 2 * np.pi * n * re ** 2 * params['ie'] * np.exp(b) \
+            * b ** (-2 * n) * scipy.special.gamma(2 * n)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            log_m = np.log10(light * kpc_per_arcsec ** 2)
+        values = dict(log_m=log_m, re=re * kpc_per_arcsec, n=n) \
+            | {name: params[name] for name in shape.pdescs()}
+        return [(shape, ProfileSersic(), values)]
+
+    def table(self, params: ParamValues) -> tuple[np.ndarray, np.ndarray]:
+        return _sersic_table(float(params['n']))
+
+
+# The number of points of the tables of the Sersic profiles
+# (see mass._numerics.sersic_density_table)
+_SERSIC_TABLE_SIZE = 512
+
+
+@functools.lru_cache(maxsize=64)
+def _sersic_table(n: float) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the table of the Sersic profile of index n (see table): ln f
+    + b u^(1/n), of f its deprojection
+    (see mass._numerics.sersic_density_table).
+    """
+    log_f, (zero, step, _) = sersic_density_table(n, _SERSIC_TABLE_SIZE)
+    u = np.exp(zero + step * np.arange(len(log_f)))
+    table = log_f + sersic_b(n) * u ** (1 / n)
+    return table, np.array([zero, step, (table[1] - table[0]) / step])
+
+
+class LightMGE(LightProfile):
+    """
+    A multi-Gaussian expansion (MGE): a sum of ngauss flattened
+    Gaussians, each of its own axis ratio. Gaussian k is, seen face-on,
+    of the peak surface brightness i0[k] and the dispersion sigma[k]
+    (arcsec), with the intrinsic axis ratio q[k] (its height over its
+    width, flattened for q < 1): the density i0 / (sqrt(2 pi) sigma q)
+    exp(-m^2 / (2 sigma^2)), m^2 = R^2 + z^2 / q^2, of the total light 2
+    pi i0 sigma^2, exactly (the voxels sample it, see Spheroid: a
+    Gaussian much thinner than a voxel needs finer ones). It has its own
+    axis ratios: it takes no shape. Its parameters are vectors of ngauss
+    elements.
+
+    Parameters
+    ----------
+    ngauss : int
+        The number of its Gaussians.
+
+    Raises
+    ------
+    ValueError
+        If ngauss is not a positive integer.
+    """
+
+    config_titles = dict(ngauss='Gaussians')
+    config_start = dict(ngauss=3)
+
+    @staticmethod
+    def type() -> str:
+        return 'mge'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Multi-Gaussian expansion'
+
+    def dump(self) -> dict[str, Any]:
+        return super().dump() | dict(ngauss=self._ngauss)
+
+    def __init__(self, ngauss: Annotated[int, Ge(1)]):
+        check_options(LightMGE.__init__, locals())
+        self._ngauss = ngauss
+
+    def ngauss(self) -> int:
+        """Return the number of its Gaussians."""
+        return self._ngauss
+
+    def pdescs(self) -> dict[str, ParamDesc]:
+        n = self._ngauss
+        return dict(
+            i0=ParamVectorDesc(
+                n, title='Peak surface brightness',
+                desc="the peak surface brightness of each Gaussian, "
+                     "face-on", default=1),
+            sigma=ParamVectorDesc(
+                n, title='Width', desc="the dispersion of each Gaussian",
+                min=0, min_exclusive=True, unit='arcsec', default=1),
+            q=ParamVectorDesc(
+                n, title='Axis ratio',
+                desc="the intrinsic axis ratio of each Gaussian (height "
+                     "over width)", min=0, min_exclusive=True, unit='',
+                default=0.8))
+
+    def amplitudes(self) -> tuple[str, ...]:
+        return ('i0',)
+
+    def takes_shape(self) -> bool:
+        return False
+
+    def nterms(self) -> int:
+        return self._ngauss
+
+    def ntable(self) -> int:
+        return 0
+
+    def function(self, params: ParamValues) -> tuple[float, float]:
+        return 0.5, 2.0
+
+    def terms(self, params: ParamValues, q: float) -> np.ndarray:
+        i0, sigma, ratio = (
+            np.asarray(params[name], dtype=float)
+            for name in ('i0', 'sigma', 'q'))
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return _checked_terms(np.stack(
+                (i0 / (np.sqrt(2 * np.pi) * sigma * ratio), sigma, ratio),
+                axis=-1))
+
+    def projected_terms(
+            self, params: ParamValues, q: float, incl: float
+    ) -> np.ndarray:
+        i0, sigma, ratio = (
+            np.asarray(params[name], dtype=float)
+            for name in ('i0', 'sigma', 'q'))
+        qp = projected_ratio(ratio, incl)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return _checked_terms(
+                np.stack((i0 / qp, sigma, qp), axis=-1))
+
+    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
+        # The share of the light of a 3d Gaussian beyond x dispersions,
+        # 1 - erf(x / sqrt(2)) + sqrt(2 / pi) x exp(-x^2 / 2), of each
+        # Gaussian, weighted by its light
+        i0, sigma, ratio = (
+            np.asarray(params[name], dtype=float)
+            for name in ('i0', 'sigma', 'q'))
+        with np.errstate(divide='ignore', invalid='ignore'):
+            x = rmax / (np.maximum(1, ratio) * sigma)
+            beyond = scipy.special.erfc(x / np.sqrt(2)) \
+                + np.sqrt(2 / np.pi) * x * np.exp(-x ** 2 / 2)
+            light = i0 * sigma ** 2
+            return float(np.sum(light * beyond) / np.sum(light))
+
+    def mass_terms(
+            self,
+            params: ParamValues,
+            shape: SpheroidShape | None,
+            kpc_per_arcsec: float
+    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
+        # (a flattened spherical Gaussian of the mass of its light, 2 pi
+        # i0 sigma^2, in kpc, of each)
+        flattened, gaussian = ShapeFlattened(), ProfileGauss()
+        terms = []
+        for i0, sigma, q in zip(*(
+                np.asarray(params[name], dtype=float)
+                for name in ('i0', 'sigma', 'q'))):
+            with np.errstate(divide='ignore', invalid='ignore'):
+                log_m = np.log10(
+                    2 * np.pi * i0 * (sigma * kpc_per_arcsec) ** 2)
+            terms.append((flattened, gaussian, dict(
+                log_m=log_m, sigma=sigma * kpc_per_arcsec, q=q)))
+        return terms
+
+
+class LightNodewise(LightProfile):
+    """
+    A profile given at the nodes of its spheroid (its rnodes, see
+    Spheroid), laid out in a shape: seen face-on, its surface brightness
+    is the parameter i at each node but the last, where it is 0,
+    interpolated between them as the spheroid says (its interp: linear,
+    or a cubic, akima or pchip), and 0 beyond the last node; e.g. the
+    measured profile of a bulge, or a free one. Its density is the exact
+    spherical deprojection of that, laid out in the shape
+    (see mass._nodewise.NodewiseSigma; a logarithmic cusp at the centre,
+    where the brightness falls), and its projection is exact. A
+    brightness that rises outward too steeply has a negative density, of
+    no model: an error (ModelEvaluationError).
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'nodewise'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Nodewise'
+
+    def __init__(self):
+        check_options(LightNodewise.__init__, locals())
+        self._radii: np.ndarray | None = None
+        self._interp = 'linear'
+
+    def takes_nodes(self) -> bool:
+        return True
+
+    def on_nodes(self, radii: np.ndarray, interp: str) -> LightNodewise:
+        profile = LightNodewise()
+        profile._radii = np.asarray(radii, dtype=float)
+        profile._interp = interp
+        return profile
+
+    def pdescs(self) -> dict[str, ParamDesc]:
+        return dict(i=ParamVectorDesc(
+            len(self._placed_radii()) - 1, title='Surface brightness',
+            desc="the surface brightness at each node but the last, "
+                 "face-on", default=1))
+
+    def amplitudes(self) -> tuple[str, ...]:
+        return ('i',)
+
+    def amplitudes_nonlinear(self) -> str | None:
+        # (a cubic between the nodes is not linear in the values at
+        # them)
+        if self._interp == 'linear':
+            return None
+        return (f"its interpolation '{self._interp}' between its nodes is "
+                f"not linear in the values at them")
+
+    def takes_shape(self) -> bool:
+        return True
+
+    def nterms(self) -> int:
+        return 1
+
+    def ntable(self) -> int:
+        return 0
+
+    def npieces(self) -> int:
+        return len(self._placed_radii()) - 1
+
+    def function(self, params: ParamValues) -> tuple[float, float]:
+        # (unused: its pieces are its function)
+        return 0.0, 1.0
+
+    def terms(self, params: ParamValues, q: float) -> np.ndarray:
+        # (the density of the sphere, of its pieces, squashed into the
+        # axis ratio q: that / q)
+        q = np.float64(q)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return _checked_terms(np.array([[1 / q, 1.0, q]]))
+
+    def projected_terms(
+            self, params: ParamValues, q: float, incl: float
+    ) -> np.ndarray:
+        # (the projection of rho_sph(m) / q is Sigma_sph(m') / q')
+        qp = projected_ratio(q, incl)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return _checked_terms(np.array([[1 / qp, 1.0, qp]]))
+
+    def pieces(self, params: ParamValues) -> np.ndarray:
+        sigma = self._sigma(params)
+        nodes = sigma.nodes()
+        return np.column_stack(
+            (nodes[:-1], nodes[1:], sigma.local_pieces().T)).ravel()
+
+    def light(self, params: ParamValues, q: float) -> SpheroidLight:
+        return NodewiseLight(self._sigma(params), q)
+
+    def projected_density(
+            self,
+            params: ParamValues,
+            q: float,
+            incl: float,
+            major: np.ndarray,
+            minor: np.ndarray
+    ) -> np.ndarray:
+        amplitude, _, qp = self.projected_terms(params, q, incl)[0]
+        m = np.sqrt(major ** 2 + (minor / qp) ** 2)
+        return amplitude * self._sigma(params).surface_density(m)
+
+    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
+        sigma = self._sigma(params)
+        total = sigma.total()
+        if not total > 0:
+            return 0.0
+        return float(1 - sigma.enclosed(rmax / max(1.0, q)) / total)
+
+    def mass_terms(
+            self,
+            params: ParamValues,
+            shape: SpheroidShape | None,
+            kpc_per_arcsec: float
+    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
+        # (the nodewise profile of the mass of its light, in kpc: its
+        # surface brightness per arcsec^2, of the radii in arcsec, is
+        # the projected density per kpc^2 of the mass of the light times
+        # kpc^2, of the radii in kpc)
+        radii = self._placed_radii()
+        with np.errstate(divide='ignore', invalid='ignore'):
+            log_sigma = np.log10(np.asarray(params['i'], dtype=float))
+        values = dict(log_sigma=log_sigma) \
+            | {name: params[name] for name in shape.pdescs()}
+        return [(shape, ProfileNodewise(
+            (radii * kpc_per_arcsec).tolist(), self._interp), values)]
+
+    def _placed_radii(self) -> np.ndarray:
+        """
+        Return the radii of its nodes (arcsec), those of its spheroid.
+
+        Raises
+        ------
+        RuntimeError
+            If it is not on the nodes of a spheroid (see on_nodes).
+        """
+        if self._radii is None:
+            raise RuntimeError(
+                "a nodewise light profile is on the nodes of its spheroid: "
+                "see LightProfile.on_nodes")
+        return self._radii
+
+    def _sigma(self, params: ParamValues) -> NodewiseSigma:
+        """
+        Return its face-on surface brightness at the values of its
+        parameters, with an error where its density is negative.
+
+        Raises
+        ------
+        ModelEvaluationError
+            If its density is negative somewhere.
+        """
+        radii = self._placed_radii()
+        values = np.append(np.asarray(params['i'], dtype=float), 0.0)
+        sigma = NodewiseSigma(radii, values, self._interp)
+        # (where the brightness rises, its density can be negative:
+        # checked at the nodes and at points between them)
+        check = np.union1d(radii[1:-1], np.linspace(
+            0, radii[-1], 8 * len(radii) + 1)[1:-1])
+        with np.errstate(divide='ignore', invalid='ignore'):
+            density = sigma.density(check)
+        if np.any(density < 0):
+            raise ModelEvaluationError(
+                f"the nodewise light profile has a negative density: its "
+                f"surface brightness (i {np.round(values[:-1], 4).tolist()}) "
+                f"rises outward too steeply")
+        return sigma
+
+
+def _checked_terms(terms: np.ndarray) -> np.ndarray:
+    """
+    Return the terms of a light profile (see LightProfile.terms),
+    checked: a scale or an axis ratio that is not greater than zero
+    (e.g. of a tie, since their parameters are) gives no light.
+
+    Raises
+    ------
+    ModelEvaluationError
+        If a scale or an axis ratio is not greater than zero.
+    """
+    # (an error, not NaN light: a comparison would score a model of NaN
+    # as one without values there, a flat chi-square that can beat a
+    # real fit; a fitter takes the error as a point it cannot evaluate:
+    # audit 2026-10-31 #8)
+    invalid = ~((terms[:, 1] > 0) & (terms[:, 2] > 0))
+    if invalid.any():
+        scale, ratio = terms[invalid][0, 1:]
+        raise ModelEvaluationError(
+            f"the light of the spheroid needs scales and axis ratios above "
+            f"0; one is {scale:g} with the axis ratio {ratio:g}")
+    return terms
+
+
+light_profile_parser = TypedParser(LightProfile, [
+    LightSersic,
+    LightMGE,
+    LightNodewise], family='light_profile')

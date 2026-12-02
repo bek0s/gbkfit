@@ -84,9 +84,9 @@ def pv_diagram(
     Return the position-velocity diagram of a spectral cube along a slit
     through the centre at a position angle, on the pixels of the cube (x
     its column, y its row; the positions, the width and the step in
-    pixels): at each position along the slit, every step, the mean of the
-    spectra at width points across it, a pixel apart, each interpolated
-    linearly between the pixels (NaN beyond the cube).
+    pixels): at each position along the slit, every step, the mean of
+    the spectra at width points across it, a pixel apart, each
+    interpolated linearly between the pixels (NaN beyond the cube).
 
     Parameters
     ----------
@@ -156,19 +156,20 @@ def trace_rotation(
         dispersion: float = 0.0
 ) -> TracedRotation:
     """
-    Return the rotation of a galaxy traced on a position-velocity diagram
-    along its major axis (see pv_diagram, at the position angle of its
-    receding side), at each position:
+    Return the rotation of a galaxy traced on a position-velocity
+    diagram along its major axis (see pv_diagram, at the position angle
+    of its receding side), at each position:
 
-    - 'envelope' (Sofue 1996; Sofue & Rubin 2001): the terminal velocity,
-      the farthest from the systemic on the side of the position where
-      the intensity reaches max(eta I_max, nsigma noise), I_max the peak
-      of the spectrum (interpolated linearly between the channels); the
-      rotation (V_t - V_sys) / sin(i) - dispersion, with dispersion =
-      sqrt(sigma_ISM^2 + sigma_obs^2) of the gas and of the instrument;
+    - 'envelope' (Sofue 1996; Sofue & Rubin 2001): the terminal
+      velocity, the farthest from the systemic on the side of the
+      position where the intensity reaches max(eta I_max, nsigma noise),
+      I_max the peak of the spectrum (interpolated linearly between the
+      channels); the rotation (V_t - V_sys) / sin(i) - dispersion, with
+      dispersion = sqrt(sigma_ISM^2 + sigma_obs^2) of the gas and of the
+      instrument;
     - 'peak': the velocity of the peak of the spectrum;
-    - 'mean': the intensity-weighted mean velocity of the spectrum (of the
-      intensities above nsigma noise).
+    - 'mean': the intensity-weighted mean velocity of the spectrum (of
+      the intensities above nsigma noise).
 
     Parameters
     ----------
@@ -235,8 +236,8 @@ def _terminal_velocity(
 ) -> float:
     """
     Return the velocity farthest on the receding (or approaching) side
-    where a spectrum reaches the threshold, interpolated linearly between
-    the last channel above it and the next one beyond.
+    where a spectrum reaches the threshold, interpolated linearly
+    between the last channel above it and the next one beyond.
     """
     order = np.argsort(velocities)
     if receding:
@@ -244,8 +245,8 @@ def _terminal_velocity(
     v, s = velocities[order], np.nan_to_num(spectrum[order], nan=-np.inf)
     above = np.flatnonzero(s >= threshold)
     first = int(above[0])
-    # (without a channel outside to interpolate with: at the edge, or one
-    # not a number, which gave inf / inf)
+    # (without a channel outside to interpolate with: at the edge, or
+    # one not a number, which gave inf / inf)
     if first == 0 or not np.isfinite(s[first - 1]):
         return float(v[first])
     # (between the channel outside and the first inside)

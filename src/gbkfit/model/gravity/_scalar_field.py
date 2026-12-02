@@ -4,17 +4,19 @@ The scalar field of Hu-Sawicki f(R) gravity about an axisymmetric galaxy
 grid in the spherical radius and the latitude, and the fifth force that
 it gives.
 
-Of w = f_R / fbar_R (fbar_R < 0, the field of the background at the epoch
-of the galaxy), in physical units (Hu & Sawicki 2007; Oyaizu 2008):
+Of w = f_R / fbar_R (fbar_R < 0, the field of the background at the
+epoch of the galaxy), in physical units (Hu & Sawicki 2007; Oyaizu
+2008):
 
     laplacian(w) = -a (w^(-1/(n+1)) - 1) + b rho
 
-with a = Rbar / (3 |fbar_R|), b = 8 pi G / (3 c^2 |fbar_R|), Rbar the Ricci
-scalar of the background at the epoch and rho the density that sources
-the field. Its fifth force is (c^2 / 2) grad(f_R) = -(c^2 |fbar_R| / 2)
-grad(w). Where the field is unscreened (w ~ 1), it is a third of the
-Newtonian force within the Compton wavelength sqrt((n+1) / a); where it
-is screened (w ~ 0, where the density is high enough), it vanishes.
+with a = Rbar / (3 |fbar_R|), b = 8 pi G / (3 c^2 |fbar_R|), Rbar the
+Ricci scalar of the background at the epoch and rho the density that
+sources the field. Its fifth force is (c^2 / 2) grad(f_R) = -(c^2
+|fbar_R| / 2) grad(w). Where the field is unscreened (w ~ 1), it is a
+third of the Newtonian force within the Compton wavelength sqrt((n+1) /
+a); where it is screened (w ~ 0, where the density is high enough), it
+vanishes.
 """
 
 import logging
@@ -36,8 +38,8 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 # The field is solved on grids of these widths in ln r and numbers of
-# latitudes (see FieldGrid), coarse to fine, each from the solution of the
-# previous (its screened region in place)
+# latitudes (see FieldGrid), coarse to fine, each from the solution of
+# the previous (its screened region in place)
 _LEVELS = ((0.32, 5), (0.16, 10), (0.08, 20), (0.04, 40))
 
 # The Newton iterations of the solution on each grid: at most this many,
@@ -57,12 +59,13 @@ def solve_field(
     """
     Return the field w = f_R / fbar_R of a mass, of the constants a
     (kpc^-2) and b (kpc / Msun) of the field equation and the index n of
-    Hu-Sawicki (see the module), to the radius rmax (kpc): the grid of its
-    solution, and w at the centres of its cells and at its outer edge (at
-    the latitudes of the cells). The source of each cell is its mean
-    density, of its mass (that within the inner radius sources nothing).
-    At the outer edge, beyond the Compton wavelength, w is in equilibrium
-    with the density of the outer cells: a (w^(-1/(n+1)) - 1) = b rho.
+    Hu-Sawicki (see the module), to the radius rmax (kpc): the grid of
+    its solution, and w at the centres of its cells and at its outer
+    edge (at the latitudes of the cells). The source of each cell is its
+    mean density, of its mass (that within the inner radius sources
+    nothing). At the outer edge, beyond the Compton wavelength, w is in
+    equilibrium with the density of the outer cells: a (w^(-1/(n+1)) -
+    1) = b rho.
 
     Raises
     ------
@@ -87,12 +90,12 @@ def _solve(
         initial: np.ndarray | None
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return ln w at the centres of the cells of a grid (flat) and w at its
-    outer edge (see solve_field), by Newton iterations from an initial ln
-    w; by default, from the larger of the field in equilibrium with the
-    density of each cell, where it is screened, and that of the equation
-    linear in w - 1, where it is not: laplacian(w) = a (w - 1) / (n + 1) +
-    b rho.
+    Return ln w at the centres of the cells of a grid (flat) and w at
+    its outer edge (see solve_field), by Newton iterations from an
+    initial ln w; by default, from the larger of the field in
+    equilibrium with the density of each cell, where it is screened, and
+    that of the equation linear in w - 1, where it is not: laplacian(w)
+    = a (w - 1) / (n + 1) + b rho.
     """
     power = -1 / (n + 1)
     matrix, boundary = grid.flux_matrix()
@@ -134,8 +137,8 @@ def _interpolated(
 ) -> np.ndarray:
     """
     Return ln w at the centres of the cells of a finer grid (flat), from
-    its values at those of a grid (flat): linear in ln r and the latitude,
-    the nearest beyond its centres.
+    its values at those of a grid (flat): linear in ln r and the
+    latitude, the nearest beyond its centres.
     """
     axes = (np.log(grid.r), grid.b)
     interpolate = scipy.interpolate.RegularGridInterpolator(

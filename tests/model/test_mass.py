@@ -69,8 +69,8 @@ def nodewise_disk(nodes, vertical='thin'):
 def test_exponential_disk_is_its_potential():
     # The circular velocity of a thin disk from its potential, by the
     # Hankel transform of its surface density (Binney & Tremaine 2.165):
-    # v^2 = 2 pi G r int_0^inf S(k) k J1(k r) dk, with S(k) = sigma0 rd^2
-    # (1 + k^2 rd^2)^(-3/2) for an exponential disk
+    # v^2 = 2 pi G r int_0^inf S(k) k J1(k r) dk, with S(k) = sigma0
+    # rd^2 (1 + k^2 rd^2)^(-3/2) for an exponential disk
     log_m, rd = 10.5, 3.0
     sigma0 = 10 ** log_m / (2 * np.pi * rd ** 2)
 
@@ -119,9 +119,10 @@ def test_thick_disks_of_vanishing_thickness_are_thin(vertical):
 
 @pytest.mark.parametrize('vertical', ['thin', 'sech2', 'sech', 'gauss'])
 def test_disks_of_any_profile_are_exponential_disks(vertical):
-    # The pull of the rings of an exponential profile (up to 30 rd, where
-    # it is negligible) against the exponential disk (Freeman's closed
-    # form, or the Hankel transform when thick), at hz / rd from 1e-3
+    # The pull of the rings of an exponential profile (up to 30 rd,
+    # where it is negligible) against the exponential disk (Freeman's
+    # closed form, or the Hankel transform when thick), at hz / rd from
+    # 1e-3
     from gbkfit.model.mass import surfaces
     log_m, rd = 10, 2.0
     knots = np.linspace(0, 30 * rd, 61)
@@ -184,10 +185,10 @@ def test_nodewise_disk_is_the_integral_of_its_rings():
 
 @pytest.mark.parametrize('vertical', ['thin', 'sech2'])
 def test_disks_far_away_are_their_multipoles(vertical):
-    # In the plane, far away: v^2 = G M / R (1 + 3 (<a^2> / 4 - <z^2> / 2)
-    # / R^2 + 15 / 64 <8 z^4 - 24 a^2 z^2 + 3 a^4> / R^4), with the means
-    # over the mass (the multipoles 2 and 4; the rest is of order R^-6),
-    # to the precision of thick disks
+    # In the plane, far away: v^2 = G M / R (1 + 3 (<a^2> / 4 - <z^2> /
+    # 2) / R^2 + 15 / 64 <8 z^4 - 24 a^2 z^2 + 3 a^4> / R^4), with the
+    # means over the mass (the multipoles 2 and 4; the rest is of order
+    # R^-6), to the precision of thick disks
     hz = 0.3
     disk = nodewise_disk(NODEWISE_DISK.surface().nodes(), vertical)
     params = dict(log_sigma=NODEWISE_SIGMA, hz=hz)
@@ -248,8 +249,8 @@ def ring_vertical_force(sigma, R, z, edges):
 
 
 def test_vertical_forces_of_thin_disks_are_the_pull_of_their_rings():
-    # Off the plane, the pull of their rings: a nodewise disk with a hole
-    # (a jump at its first node), and an exponential one (from its
+    # Off the plane, the pull of their rings: a nodewise disk with a
+    # hole (a jump at its first node), and an exponential one (from its
     # tables); across the plane, the pull of an infinite sheet, 2 pi G
     # Sigma (of the mean of the two sides at a jump)
     nodewise = MassDisk('d', SurfaceNodewise([1, 3, 6, 10]), VerticalThin())
@@ -296,8 +297,8 @@ def test_vertical_forces_of_thick_disks_are_their_stacked_sheets():
 
 def test_vertical_forces_of_thick_disks_far_above_them():
     # At a point far above a thick disk, alone at its radius (no other
-    # heights between it and the plane), that of the disk made thin:
-    # the pull of its slab takes all of its column (it took 8 points over
+    # heights between it and the plane), that of the disk made thin: the
+    # pull of its slab takes all of its column (it took 8 points over
     # [0, z], and missed a disk 400 times thinner: +4778 for -2.97)
     params = dict(log_m=10, rd=3, hz=0.3)
     R, z = np.array([0.0, 10.0]), np.array([120.0, 120.0])
@@ -310,8 +311,8 @@ def test_vertical_forces_of_thick_disks_far_above_them():
 
 @pytest.mark.parametrize('vertical', [VerticalThin(), VerticalSech2()])
 def test_disks_give_their_forces_far_from_them(vertical):
-    # Beyond their tables (5 outer radii from their plane: 600 kpc for an
-    # exponential disk of rd = 3 kpc; and 1000 rd from its axis), the
+    # Beyond their tables (5 outer radii from their plane: 600 kpc for
+    # an exponential disk of rd = 3 kpc; and 1000 rd from its axis), the
     # multipole series of their mass: across the edge of the tables as
     # within them, and far away, the pull of a point of their mass
     disk = MassDisk('d', SurfaceExponential(), vertical)
@@ -328,8 +329,9 @@ def test_disks_give_their_forces_far_from_them(vertical):
 
 def ring_radial_force(sigma, R, z, edges):
     """
-    The radial force of a thin disk (see ring_vertical_force): the pull of
-    its rings, -G sigma(a) 2 a / (R D) [K(m) - E(m) (a^2 - R^2 + z^2) / ((a
+    The radial force of a thin disk (see ring_vertical_force): the pull
+    of its rings, -G sigma(a) 2 a / (R D) [K(m) - E(m) (a^2 - R^2 + z^2)
+    / ((a
     - R)^2 + z^2)] da, D^2 = (a + R)^2 + z^2, m = 4 a R / D^2.
     """
     def pull(a):
@@ -347,10 +349,10 @@ def ring_radial_force(sigma, R, z, edges):
 
 
 def test_radial_forces_of_disks_are_the_pull_of_their_rings():
-    # Off the plane, the pull of their rings: a thin nodewise disk with a
-    # hole, a thin exponential one (from its tables), and a thick one, its
-    # stacked sheets (to about 1e-3, see _disk_forces); in the plane, that
-    # of the circular velocity, which they approach
+    # Off the plane, the pull of their rings: a thin nodewise disk with
+    # a hole, a thin exponential one (from its tables), and a thick one,
+    # its stacked sheets (to about 1e-3, see _disk_forces); in the
+    # plane, that of the circular velocity, which they approach
     nodewise = MassDisk('d', SurfaceNodewise([1, 3, 6, 10]), VerticalThin())
     params = dict(log_sigma=[8, 7.5, 7])
     sigma = functools.partial(
@@ -464,10 +466,11 @@ class Layers:
 
 
 def test_the_heights_of_a_thick_disk_are_split_where_its_pdfs_end():
-    # A sech2 pdf cut at 3.75 scale heights (as a density height trait is
-    # at its zmax), the cut within a panel of the heights: on the heights
-    # split at the cut it integrates to 1, as its gravity checks; on those
-    # that are not, only to about its jump times the width of the panel
+    # A sech2 pdf cut at 3.75 scale heights (as a density height trait
+    # is at its zmax), the cut within a panel of the heights: on the
+    # heights split at the cut it integrates to 1, as its gravity
+    # checks; on those that are not, only to about its jump times the
+    # width of the panel
     outer, h, cut = 10.0, 0.16, 0.6
 
     def pdf(z):
@@ -654,9 +657,10 @@ DENSITY_200C = Overdensity('200c').density(CONTEXT)
 
 def at(profile, params):
     """
-    The profile of a halo at the values of its parameters (see
-    HaloProfile.at), of the overdensity 200c; or a profile of a spheroid,
-    as it is. Both take the values of the parameters and the context.
+    The profile of a halo at the values of its parameters
+    (see HaloProfile.at), of the overdensity 200c; or a profile of a
+    spheroid, as it is. Both take the values of the parameters and the
+    context.
     """
     if isinstance(profile, HaloProfile):
         return profile.at(params, DENSITY_200C)
@@ -686,9 +690,9 @@ SPHERES = [
 
 
 def test_cored_and_truncated_nfw_halos_change_the_nfw_halo():
-    # Of the scales of the NFW halo of their parameters: cored (Read et al.
-    # 2016), its mass times tanh(r / r_c)^n, the NFW halo without a core
-    # (n = 0); truncated, the NFW halo far within r_t
+    # Of the scales of the NFW halo of their parameters: cored (Read et
+    # al. 2016), its mass times tanh(r / r_c)^n, the NFW halo without a
+    # core (n = 0); truncated, the NFW halo far within r_t
     nfw = ProfileNFW()
     params = dict(log_m=12, c=8)
     radius = np.array([0.3, 2, 15, 80])
@@ -751,8 +755,8 @@ def test_spheres_are_their_potentials(sphere, params):
 def test_potentials_are_zero_at_infinity_or_at_the_centre(profile, params):
     # 0 at infinity: -int_r^inf G M / s^2 ds; of a mass that grows so
     # fast that this is infinite (the pseudo-isothermal halo, and a
-    # nodewise halo whose density falls less steeply than r^-2 beyond its
-    # last node), 0 at the centre: int_0^r G M / s^2 ds
+    # nodewise halo whose density falls less steeply than r^-2 beyond
+    # its last node), 0 at the centre: int_0^r G M / s^2 ds
     halo = at(profile, params)
     radius = np.array([0.1, 0.7, 3, 20, 60])
 
@@ -771,8 +775,8 @@ def test_potentials_are_zero_at_infinity_or_at_the_centre(profile, params):
 
 
 def test_nodewise_halos_are_power_laws_between_their_nodes():
-    # Its density at its nodes, a power law between them, continued within
-    # the first node and beyond the last
+    # Its density at its nodes, a power law between them, continued
+    # within the first node and beyond the last
     profile, params = SPHERES[-1]
     halo = at(profile, params)
     nodes, log_rho = profile.nodes(), np.array(params['log_rho'], float)
@@ -827,11 +831,12 @@ NODEWISE_PARAMS = dict(log_sigma=[9.5, 9.0, 8.4, 7.6])
 
 @pytest.mark.parametrize('interp', ['linear', 'pchip'])
 def test_nodewise_spheroids_are_the_deprojections_of_their_profile(interp):
-    # Projected again, its density is its surface density; its mass is the
-    # integral of its density, and in all that of its surface density; its
-    # potential pulls with G M(<r) / r^2, and is -G M / r beyond its nodes;
-    # linear between the nodes, or a cubic (pchip: an Akima spline rises
-    # between these steeply falling values, of a negative density)
+    # Projected again, its density is its surface density; its mass is
+    # the integral of its density, and in all that of its surface
+    # density; its potential pulls with G M(<r) / r^2, and is -G M / r
+    # beyond its nodes; linear between the nodes, or a cubic (pchip: an
+    # Akima spline rises between these steeply falling values, of a
+    # negative density)
     profile = ProfileNodewise(NODEWISE_NODES, interp)
     params = NODEWISE_PARAMS
 
@@ -866,8 +871,8 @@ def test_nodewise_spheroids_are_the_deprojections_of_their_profile(interp):
 
 
 def test_nodewise_spheroids_of_a_sampled_sersic_are_the_sersic():
-    # Of its projected density at 400 nodes (to 20 re), the Sersic spheroid
-    # (to the linear sampling), spherical and flattened
+    # Of its projected density at 400 nodes (to 20 re), the Sersic
+    # spheroid (to the linear sampling), spherical and flattened
     sersic = dict(log_m=10.5, re=1.5, n=2.0)
     nodes = np.concatenate(([0], np.geomspace(1e-3, 30, 400)))
     params = dict(log_sigma=np.log10(
@@ -912,9 +917,9 @@ def test_flattened_spheroids_of_axis_ratio_1_are_spheres():
 
 def test_flattened_spheroids_are_their_potential_integrals():
     # The circular velocity of a homoeoid density rho(m) / q (Binney &
-    # Tremaine 2.88): v^2 = 2 pi G R^2 int_0^inf rho(R / sqrt(1 + u)) du /
-    # ((1 + u)^2 sqrt(q^2 + u)), against the integral over m, oblate and
-    # prolate
+    # Tremaine 2.88): v^2 = 2 pi G R^2 int_0^inf rho(R / sqrt(1 + u)) du
+    # / ((1 + u)^2 sqrt(q^2 + u)), against the integral over m, oblate
+    # and prolate
     profile, params = SPHERES[1]
     density = at(profile, params)
     radius = np.array([0.5, 4, 30])
@@ -937,7 +942,8 @@ def test_flattened_spheroids_give_their_forces_anywhere(q):
     # Off their plane, those of a homoeoid density rho(m) / q (Binney &
     # Tremaine 2.140): F_R = -2 pi G R int rho du / ((1 + u)^2 (q^2 +
     # u)^(1/2)) and F_z = -2 pi G z int rho du / ((1 + u) (q^2 +
-    # u)^(3/2)), m^2 = R^2 / (1 + u) + z^2 / (q^2 + u); a sphere at q = 1
+    # u)^(3/2)), m^2 = R^2 / (1 + u) + z^2 / (q^2 + u); a sphere at q =
+    # 1
     profile, params = SPHERES[1]
     density = at(profile, params)
     flat = spheroid(profile, ShapeFlattened())
@@ -964,8 +970,8 @@ def test_flattened_spheroids_give_their_forces_anywhere(q):
 
 
 def test_contracted_halos_pull_toward_their_centre():
-    # Spherical shells: -v^2(r) / r^2 toward the centre, of the contracted
-    # circular velocity at the spherical radius r
+    # Spherical shells: -v^2(r) / r^2 toward the centre, of the
+    # contracted circular velocity at the spherical radius r
     model = mass_model(
         BARYONS + [responding_halo(contraction=dict(type='blumenthal86'))])
     halo = model.component('halo')
@@ -987,11 +993,11 @@ def test_contracted_halos_pull_toward_their_centre():
          profile=dict(type='pseudo_isothermal'))])
 def test_responding_halos_have_their_density_and_potential(responses):
     # Of their mass within spheres: their density, dM/dr / (4 pi r^2),
-    # whose integral is their mass (to the precision of the spline of the
-    # mass of an SIDM core, some 1e-5); their potential, whose gradient is
-    # v^2 / r (to some 3e-6 of SIDM, of the edge of its core on the grid
-    # of the integral), and that far out of the halo before (0 at
-    # infinity, or at the centre for the pseudo-isothermal halo)
+    # whose integral is their mass (to the precision of the spline of
+    # the mass of an SIDM core, some 1e-5); their potential, whose
+    # gradient is v^2 / r (to some 3e-6 of SIDM, of the edge of its core
+    # on the grid of the integral), and that far out of the halo before
+    # (0 at infinity, or at the centre for the pseudo-isothermal halo)
     model = mass_model(BARYONS + [responding_halo(**responses)])
     halo = model.component('halo')
     values = BARYON_VALUES | {
@@ -1028,8 +1034,8 @@ def test_responding_halos_have_their_density_and_potential(responses):
 
 def test_flat_sersic_spheroids_are_thin_disks():
     # Squashed to a sheet, a Sersic spheroid of index 1 is the thin
-    # exponential disk of its mass and of the scale length re / b(1): seen
-    # face-on, it is its profile at any axis ratio
+    # exponential disk of its mass and of the scale length re / b(1):
+    # seen face-on, it is its profile at any axis ratio
     from gbkfit.model.mass import _numerics
     params = dict(log_m=10, re=3, n=1)
     flat = MassSpheroid('b', ProfileSersic(), ShapeFlattened())
@@ -1133,14 +1139,14 @@ def test_contracted_halos_keep_the_dark_matter_of_their_shells():
 
 @pytest.mark.parametrize('a0, w', [(0.85, 0.8), (1.6, 0.7)])
 def test_gnedin_and_cautun_contractions(a0, w):
-    # Gnedin et al. (2004): within R = r_bar, the dark matter the halo had
-    # within r_bar' of the shell r', with r' M(r_bar') / (1 - f_b) = r
-    # (M(r_bar') + M_b(R)), r_bar = a0 r_vir (r / r_vir)^w (by default 0.85
-    # and 0.8), of the virial radius of their calibration (180 times the
-    # mean matter density), for any parameterisation, against r' found by
-    # root finding; by default, it contracts the halo less than Blumenthal
-    # et al. Cautun et al. (2020): its formula, of the baryon fraction of
-    # the context
+    # Gnedin et al. (2004): within R = r_bar, the dark matter the halo
+    # had within r_bar' of the shell r', with r' M(r_bar') / (1 - f_b) =
+    # r (M(r_bar') + M_b(R)), r_bar = a0 r_vir (r / r_vir)^w (by default
+    # 0.85 and 0.8), of the virial radius of their calibration (180
+    # times the mean matter density), for any parameterisation, against
+    # r' found by root finding; by default, it contracts the halo less
+    # than Blumenthal et al. Cautun et al. (2020): its formula, of the
+    # baryon fraction of the context
     params = BARYON_VALUES | dict(
         mass_halo_log_m=12, mass_halo_c=5, mass_halo_a0=a0, mass_halo_w=w)
     radius = np.array([0.5, 2, 5, 20])
@@ -1218,7 +1224,8 @@ def test_dark_fractions_set_the_scale_of_the_halo(
     parts = model.vcirc2_components(np.array([5.0]), params, CONTEXT)
     v2, baryon_v2 = parts['halo'][0], parts['stars'][0] + parts['bulge'][0]
     assert v2 / (v2 + baryon_v2) == pytest.approx(0.3, rel=1e-10)
-    # (where no halo gives it, no model: a point fitters cannot evaluate)
+    # (where no halo gives it, no model: a point fitters cannot
+    # evaluate)
     for fdm in (0.0, 1.0):
         with pytest.raises(ModelEvaluationError, match=r"within \(0, 1\)"):
             model.vcirc2(
@@ -1226,8 +1233,8 @@ def test_dark_fractions_set_the_scale_of_the_halo(
 
 
 def test_responding_halos_are_checked(tmp_path):
-    # (of baryons that give their masses within spheres: not those of user
-    # components without a function of it, nor tables)
+    # (of baryons that give their masses within spheres: not those of
+    # user components without a function of it, nor tables)
     (tmp_path / 'curve.py').write_text(
         "def vcirc2(R, params):\n    return 100 * R\n")
     with pytest.raises(ValueError, match=r"\['mine'\] do not give them"):
@@ -1287,8 +1294,8 @@ def test_sidm_cores(with_baryons):
     # scattering in the age, (4 / sqrt(pi)) rho v sigma_m age = 1 (rho
     # and the Jeans velocity dispersion v of the halo before, in the
     # potential of the halo and of the baryons); within, the isothermal
-    # Jeans-Poisson equation (solved here by solve_ivp), of the density and
-    # the mass of the halo before at r1; outside, the halo before
+    # Jeans-Poisson equation (solved here by solve_ivp), of the density
+    # and the mass of the halo before at r1; outside, the halo before
     baryons = [BARYONS[0]] if with_baryons else []
     halo = dict(type='halo', name='halo', profile=dict(type='nfw'),
                 baryons=['stars'] if with_baryons else [], sidm=True)
@@ -1398,8 +1405,8 @@ def test_halos_have_their_mass_and_concentration(halo_class, overdensity):
 
 
 def test_dekel_zhao_has_the_slopes_of_its_shape():
-    # Its logarithmic slope is (a + 3.5 x^(1/2)) / (1 + x^(1/2)): a at the
-    # centre, -3.5 far out, and -2 at ((2 - a) / 1.5)^2 r_s
+    # Its logarithmic slope is (a + 3.5 x^(1/2)) / (1 + x^(1/2)): a at
+    # the centre, -3.5 far out, and -2 at ((2 - a) / 1.5)^2 r_s
     params = dict(log_rho=7, rs=5, gamma=0.7)
     halo = at(ProfileDekelZhao('density_radius'), params)
     x = np.array([1e-6, 0.3, ((2 - 0.7) / 1.5) ** 2, 4, 1e6])
@@ -1437,9 +1444,9 @@ def test_halo_options_are_checked():
 
 def sphere_integral(density, radius, epsrel=1e-10):
     """
-    The integral of a density(R, z) over the sphere of a radius about the
-    centre (in spherical coordinates, and even in z): 4 pi int_0^radius s^2
-    int_0^1 density(s sqrt(1 - mu^2), s mu) dmu ds.
+    The integral of a density(R, z) over the sphere of a radius about
+    the centre (in spherical coordinates, and even in z): 4 pi
+    int_0^radius s^2 int_0^1 density(s sqrt(1 - mu^2), s mu) dmu ds.
     """
     def shell(mu, s):
         return s ** 2 * float(density(s * np.sqrt(1 - mu ** 2), s * mu))
@@ -1490,10 +1497,10 @@ def test_nodewise_disks_enclose_their_mass_of_every_radius(vertical):
 
 
 def test_disks_as_thick_as_a_component_enclose_their_density():
-    # Of two flaring layers: the integral of its density over the sphere,
-    # 2 pi int R int_-h^h rho dz dR (h = sqrt(r^2 - R^2)), with R = r
-    # sin(phi), by Gauss-Legendre rules between its subnodes, where its
-    # shape bends
+    # Of two flaring layers: the integral of its density over the
+    # sphere, 2 pi int R int_-h^h rho dz dR (h = sqrt(r^2 - R^2)), with
+    # R = r sin(phi), by Gauss-Legendre rules between its subnodes,
+    # where its shape bends
     context = MassContext(1, 1, 0, 0, dict(hi=Layers(flare=1)))
     vertical = VerticalComponent('hi')
     disk = MassDisk('d', SurfaceExponential(), vertical)
@@ -1611,8 +1618,8 @@ def test_mass_model_adds_its_components():
 
 def test_distances_give_the_length_of_an_arcsec():
     # At 10 Mpc, an arcsec is 48.48 pc; cosmological, at the angular
-    # diameter distance of the redshift of the galaxy in the cosmology; a
-    # distance sets no redshift
+    # diameter distance of the redshift of the galaxy in the cosmology;
+    # a distance sets no redshift
     parameter = DistanceParameter()
     assert list(parameter.pdescs()) == ['distance']
     planck = gbkfit.cosmology.DEFAULT
@@ -1691,9 +1698,9 @@ DISK_PROPERTIES = dict(
 # The options of a thin disk whose thickness its own gravity sets: its
 # vertical equilibrium 'sheet', which it does not draw, gives its jeans
 # pressure support the density at its midplane, S / (2 z0), of its
-# surface density S (that of its fluid, if it has one) and z0 = sigma^2 /
-# (pi G Sigma), Sigma that of its fluid (or of the mass disks that follow
-# it): rho ~ S^2 / sigma^2, where Sigma ~ S
+# surface density S (that of its fluid, if it has one) and z0 = sigma^2
+# / (pi G Sigma), Sigma that of its fluid (or of the mass disks that
+# follow it): rho ~ S^2 / sigma^2, where Sigma ~ S
 SHEET = dict(
     type='line_thin_disk',
     rhtraits=dict(type='equilibrium', gravity='sheet'),
@@ -1701,9 +1708,9 @@ SHEET = dict(
 
 
 def test_the_mass_of_a_galaxy_is_of_its_epoch():
-    # The critical density that defines its halos is that of its redshift
-    # (5.5 times that of today at z = 1.5), in its cosmology (Planck18
-    # by default)
+    # The critical density that defines its halos is that of its
+    # redshift (5.5 times that of today at z = 1.5), in its cosmology
+    # (Planck18 by default)
     galaxy = galaxy_parser.load(dict(
         components=[DISK | dict(
             type='line_thin_disk', vptraits=dict(type='mass'),
@@ -1770,7 +1777,8 @@ def mass_model(mass):
 
 def evaluate(driver, galaxy, properties):
     """
-    Evaluate a spectral cube of a galaxy (on a depth axis if it is thick).
+    Evaluate a spectral cube of a galaxy (on a depth axis if it is
+    thick).
     """
     from gbkfit.observation import (
         ObservationGroup, ObservationPixelSpectra)
@@ -1789,11 +1797,12 @@ def evaluate(driver, galaxy, properties):
     ('thick', 'clouds')])
 def test_mass_trait_is_the_circular_velocity_at_the_subnodes(
         driver, thickness, disk_type):
-    # A disk with the trait 'mass' is the disk whose node-wise tangential
-    # velocity at its subnodes is the circular velocity of the mass of its
-    # galaxy, at the radii of the subnodes in kpc (a disk of no light that
-    # matters beyond its last ring, where the one given at the subnodes
-    # keeps its last value, and the one of the mass goes on)
+    # A disk with the trait 'mass' is the disk whose node-wise
+    # tangential velocity at its subnodes is the circular velocity of
+    # the mass of its galaxy, at the radii of the subnodes in kpc (a
+    # disk of no light that matters beyond its last ring, where the one
+    # given at the subnodes keeps its last value, and the one of the
+    # mass goes on)
     thick = thickness == 'thick'
     massive = disk_galaxy(
         disk_type, dict(type='mass'), MASS, DISTANCE, thick=thick)
@@ -1819,8 +1828,8 @@ def test_mass_trait_is_the_circular_velocity_at_the_subnodes(
 def test_mass_trait_parameters_and_round_trip():
     galaxy = disk_galaxy(
         'smooth', dict(type='mass'), MASS, DISTANCE, thick=True)
-    # The trait has no parameters: those of the distance and the mass are
-    # the galaxy's
+    # The trait has no parameters: those of the distance and the mass
+    # are the galaxy's
     assert not any(name.startswith('vpt') for name in galaxy.pdescs())
     assert set(MASS_PROPERTIES) <= set(galaxy.pdescs())
     dumped = galaxy_parser.dump(galaxy)
@@ -1833,8 +1842,8 @@ def test_mass_trait_parameters_and_round_trip():
 def test_a_distance_is_needed_where_arcsec_meet_kpc():
     # By the components that move in the mass, the mass that follows a
     # component, and the tables of radii in angles or measured at a
-    # distance; not by mass alone, of radii in kpc, nor by components that
-    # the mass does not move
+    # distance; not by mass alone, of radii in kpc, nor by components
+    # that the mass does not move
     message = "it has no distance"
     with pytest.raises(ValueError, match="'traced' follows the densities"):
         galaxy_parser.load(dict(
@@ -1864,8 +1873,8 @@ def test_a_distance_is_needed_where_arcsec_meet_kpc():
 
 
 def test_mass_trait_mass_and_distance():
-    # (mass that no component uses is for profiles or derived values: see
-    # ObservationGroup, which warns of it unused)
+    # (mass that no component uses is for profiles or derived values:
+    # see ObservationGroup, which warns of it unused)
     with pytest.raises(ValueError, match="need the mass of their galaxy"):
         disk_galaxy('smooth', dict(type='mass'))
     assert not disk_galaxy(
@@ -1874,8 +1883,8 @@ def test_mass_trait_mass_and_distance():
     with pytest.raises(ValueError, match="moves in the mass of its galaxy"):
         disk_galaxy('smooth', dict(type='mass'), MASS)
     # (a distance without mass gives the length of an arcsec to the
-    # derived values, e.g. of an arctan disk at z ~ 1.5: audit 2026-10-31
-    # #49)
+    # derived values, e.g. of an arctan disk at z ~ 1.5: audit
+    # 2026-10-31 #49)
     galaxy = disk_galaxy(
         'smooth', dict(type='arctan', direction='tan'), distance=DISTANCE)
     functions = galaxy.plan_functions((0.0, 0.0)).bind(dict(distance=10))
@@ -1901,11 +1910,12 @@ KPC_PER_ARCSEC = 10 * KPC_PER_ARCSEC_MPC
 
 
 def test_disk_densities_are_azimuthal_means(driver):
-    # The surface density of each density polar trait at the subnodes: an
-    # exponential; a harmonic (mean 0); a circular blob, whose mean is a
-    # exp(-(R - r)^2 / (2 s^2)) i0e(R r / s^2), narrow enough to need
-    # more azimuths; none outside the ring that the disk selects. The
-    # circular velocity that the disk takes from its galaxy is not needed
+    # The surface density of each density polar trait at the subnodes:
+    # an exponential; a harmonic (mean 0); a circular blob, whose mean
+    # is a exp(-(R - r)^2 / (2 s^2)) i0e(R r / s^2), narrow enough to
+    # need more azimuths; none outside the ring that the disk selects.
+    # The circular velocity that the disk takes from its galaxy is not
+    # needed
     from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
@@ -1939,9 +1949,10 @@ def test_disk_densities_are_azimuthal_means(driver):
 
 
 def test_disk_densities_are_exact_at_jumps(driver):
-    # A map, and a selection of 93 degrees of azimuth (which the trapezoid
-    # rule took as 66 / 256 of a turn): the means of the exponential and
-    # of the map where it is selected, against 2^21 azimuths per circle
+    # A map, and a selection of 93 degrees of azimuth (which the
+    # trapezoid rule took as 66 / 256 of a turn): the means of the
+    # exponential and of the map where it is selected, against 2^21
+    # azimuths per circle
     from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
@@ -1983,12 +1994,13 @@ def test_disk_densities_are_exact_at_jumps(driver):
 
 
 def test_disk_densities_see_small_blobs(driver):
-    # Structure far narrower than the spacing of 4096 azimuths, which the
-    # trapezoid rule could miss: a round Gaussian blob of 0.01 arcsec at
-    # r = 15, whose mean is a exp(-(R - r)^2 / (2 s^2)) i0e(R r / s^2); a
-    # round cuspy blob (a generalised Gaussian of shape 0.5) at r = 10,
-    # by quadrature split at its cusp; and a distortion of width 0.01 along
-    # the rings, whose mean is a s erf(pi R / (s sqrt(2))) / (R sqrt(2 pi))
+    # Structure far narrower than the spacing of 4096 azimuths, which
+    # the trapezoid rule could miss: a round Gaussian blob of
+    # 0.01 arcsec at r = 15, whose mean is a exp(-(R - r)^2 / (2 s^2))
+    # i0e(R r / s^2); a round cuspy blob (a generalised Gaussian of
+    # shape 0.5) at r = 10, by quadrature split at its cusp; and a
+    # distortion of width 0.01 along the rings, whose mean is a s erf(pi
+    # R / (s sqrt(2))) / (R sqrt(2 pi))
     from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
@@ -2116,11 +2128,11 @@ def test_disks_follow_components_of_their_galaxy():
 
 
 def test_disk_follows_a_component_without_light():
-    # The mass of a disk can follow a component whose light no observation
-    # sees, here dust: thin, its gravity is that of the nodewise disk of
-    # the surface density of the dust (as in test_disk_of_a_component_is_
-    # the_nodewise_disk_of_its_density), at the subnodes of the disk it
-    # moves
+    # The mass of a disk can follow a component whose light no
+    # observation sees, here dust: thin, its gravity is that of the
+    # nodewise disk of the surface density of the dust (as in
+    # test_disk_of_a_component_is_ the_nodewise_disk_of_its_density), at
+    # the subnodes of the disk it moves
     from gbkfit.model.components._nodal import subring_radii
     rnodes = list(range(0, 21, 2))
     opacity = np.append(np.linspace(1, 0.2, 10), 0)
@@ -2163,8 +2175,9 @@ def test_disk_follows_a_component_without_light():
 
 def test_pressure_support_is_the_jeans_equation(driver):
     # An exponential density (scale 4) and dispersion (scale 10) of a
-    # thin disk: (R / rho) d(rho sigma^2)/dR = -sigma^2 R (1 / 4 + 2 / 10),
-    # to the precision of the three-point derivative on the subnodes
+    # thin disk: (R / rho) d(rho sigma^2)/dR = -sigma^2 R (1 / 4 + 2 /
+    # 10), to the precision of the three-point derivative on the
+    # subnodes
     from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import pressure_support
@@ -2192,14 +2205,15 @@ def test_pressure_support_is_the_jeans_equation(driver):
     (dict(type='exponential'), lambda r: np.exp(-r / 4)),
     (dict(type='ggauss'), lambda r: np.exp(-(r / 4) ** 1.5))])
 def test_pressure_support_of_self_gravitating_disks(driver, ptrait, surface):
-    # Of a thin disk in the equilibrium 'sheet' of its own surface density
-    # S (Sigma = upsilon S, of a mass disk that follows it, of any
-    # upsilon), R d(S^2)/dR sigma^2 / S^2, with the three-point derivative
-    # on the subnodes, as the disk takes it: its limit 2 sigma^2 dln S /
-    # dln R is, of an exponential S (scale 4), -2 sigma^2 R / 4 (DysmalPy's
-    # type 1, -3.36 sigma^2 R / R_e with R_e = 1.678 x 4), and of a Sersic
-    # one (a ggauss of shape 1.5 = 1 / n), -2 sigma^2 1.5 (R / 4)^1.5 (type
-    # 2), here of a dispersion of scale 10
+    # Of a thin disk in the equilibrium 'sheet' of its own surface
+    # density S (Sigma = upsilon S, of a mass disk that follows it, of
+    # any upsilon), R d(S^2)/dR sigma^2 / S^2, with the three-point
+    # derivative on the subnodes, as the disk takes it: its limit 2
+    # sigma^2 dln S / dln R is, of an exponential S (scale 4), -2
+    # sigma^2 R / 4 (DysmalPy's type 1, -3.36 sigma^2 R / R_e with R_e =
+    # 1.678 x 4), and of a Sersic one (a ggauss of shape 1.5 = 1 / n),
+    # -2 sigma^2 1.5 (R / 4)^1.5 (type 2), here of a dispersion of scale
+    # 10
     from gbkfit.model import LineThinDisk
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import pressure_support
@@ -2236,16 +2250,16 @@ def test_pressure_support_of_self_gravitating_disks(driver, ptrait, surface):
 @pytest.mark.parametrize('thickness', ['thin', 'thick'])
 def test_mass_trait_with_pressure_support(driver, thickness):
     # The trait 'mass' with pressure support is the node-wise velocity
-    # sqrt(v_c^2 + (R / rho) d(rho sigma^2)/dR) at the subnodes, with the
-    # derivative by the three-point formula: thin, rho is the surface
-    # density; thick and flaring (sech2, node-wise scale height s), rho is
-    # the surface density / (2 s)
+    # sqrt(v_c^2 + (R / rho) d(rho sigma^2)/dR) at the subnodes, with
+    # the derivative by the three-point formula: thin, rho is the
+    # surface density; thick and flaring (sech2, node-wise scale height
+    # s), rho is the surface density / (2 s)
     from gbkfit.model.components._nodal import subring_radii
     rnodes = list(range(0, 21, 2))
     flaring = np.linspace(0.5, 2, 11)
     disk = with_traits(DISK, dptraits=dict(type='exponential'))
-    # (a disk of no light that matters beyond its last ring, where the one
-    # given at the subnodes keeps its last value)
+    # (a disk of no light that matters beyond its last ring, where the
+    # one given at the subnodes keeps its last value)
     properties = DISK_PROPERTIES | dict(rpt_s=1.2, dpt_a=30, dpt_s=10)
     subrnodes = np.array(subring_radii(rnodes, DISK['rstep']))
     density = np.exp(-subrnodes / 1.2)
@@ -2283,11 +2297,11 @@ def test_mass_trait_with_pressure_support(driver, thickness):
 def test_pressure_support_corrects_fitted_tangential_traits(
         driver, thickness, disk_type):
     # Without the trait 'mass', the pressure support corrects the sum of
-    # the tangential traits, a fitted circular velocity v_c, at each point
-    # (no mass needed): sign(v_c) sqrt(v_c^2 + P), P = (R / rho) d(rho
-    # sigma^2)/dR at the subnodes, linear between them; as the disk whose
-    # node-wise speed at its subnodes is the corrected one, up to the
-    # interpolation between them (small for a flat curve)
+    # the tangential traits, a fitted circular velocity v_c, at each
+    # point (no mass needed): sign(v_c) sqrt(v_c^2 + P), P = (R / rho)
+    # d(rho sigma^2)/dR at the subnodes, linear between them; as the
+    # disk whose node-wise speed at its subnodes is the corrected one,
+    # up to the interpolation between them (small for a flat curve)
     from gbkfit.model.components._nodal import subring_radii
     thick = thickness == 'thick'
     subrnodes = np.array(subring_radii(DISK['rnodes'], DISK['rstep']))
@@ -2345,8 +2359,8 @@ def test_a_fluid_needs_the_mass():
 
 
 def test_pressure_support_option():
-    # An option of the disk, with the fluid whose densities it takes; the
-    # velocity trait 'mass' takes none
+    # An option of the disk, with the fluid whose densities it takes;
+    # the velocity trait 'mass' takes none
     from gbkfit.model import LineThinDisk
     from gbkfit.model.components import traits
     disk = DISK | dict(vptraits=dict(type='mass'))
@@ -2408,9 +2422,10 @@ def test_pressure_support_takes_the_density_of_a_mass_component(sheet):
 def test_pressure_support_adds_the_densities_of_mass_components(thick):
     # Two thick exponential gas disks of one thickness (e.g. the atomic
     # and the molecular gas), of the scale lengths 2 and 1 kpc: the
-    # 'jeans' pressure of the sum of their densities at their midplane (of
-    # a thick disk), or of their surface densities (of a thin one), alike
-    # ~ M_hi / rd_hi^2 exp(-R / rd_hi) + M_h2 / rd_h2^2 exp(-R / rd_h2)
+    # 'jeans' pressure of the sum of their densities at their midplane
+    # (of a thick disk), or of their surface densities (of a thin one),
+    # alike ~ M_hi / rd_hi^2 exp(-R / rd_hi) + M_h2 / rd_h2^2 exp(-R /
+    # rd_h2)
     mass = [
         dict(type='disk', name=name, surface=dict(type='exponential'),
              vertical=dict(type='sech2')) for name in ('hi', 'h2')] + [
@@ -2436,10 +2451,11 @@ def test_pressure_support_adds_the_densities_of_mass_components(thick):
 @pytest.mark.parametrize('sheet', [False, True])
 def test_pressure_support_takes_the_density_of_a_mass_disk_of_its_disk(
         sheet):
-    # A mass disk that follows the disk (its surface density and vertical
-    # structure) has its density at its subnodes, upsilon times it, which
-    # the pressure does not see: the support of the density of the disk,
-    # thick, or thin in the equilibrium 'sheet' (of the mass disk)
+    # A mass disk that follows the disk (its surface density and
+    # vertical structure) has its density at its subnodes, upsilon times
+    # it, which the pressure does not see: the support of the density of
+    # the disk, thick, or thin in the equilibrium 'sheet' (of the mass
+    # disk)
     disk = with_traits(DISK, vptraits=dict(type='mass')) | (
         SHEET if sheet else dict(
             type='line_thick_disk', rhtraits=dict(type='sech2', zmax=8),
@@ -2470,9 +2486,9 @@ def test_pressure_density_is_a_mass_component_that_gives_it():
             pressure_support=dict(type='jeans'), fluid=fluid)
     with pytest.raises(ValueError, match="'dust' is no mass component"):
         galaxy('dust')
-    # (a thin mass disk has no density at its midplane, which the pressure
-    # of a thick disk takes: refused at load, not at the first evaluation
-    # of a fit, audit 2026-10-31 #30a)
+    # (a thin mass disk has no density at its midplane, which the
+    # pressure of a thick disk takes: refused at load, not at the first
+    # evaluation of a fit, audit 2026-10-31 #30a)
     with pytest.raises(
             ValueError, match="takes the density of the mass component "
             "'stars', which does not give its density"):
@@ -2484,8 +2500,8 @@ def rotation_at_heights(mass, params, **options):
     The galaxy of a thick disk (DISK, of sech2 height traits to zmax 8,
     unless the options give others) of the velocity polar and height
     traits 'mass' and the given options (e.g. its pressure support), and
-    of the given mass, and what its gravity gives the disk (its state) at
-    the values params of its parameters.
+    of the given mass, and what its gravity gives the disk (its state)
+    at the values params of its parameters.
     """
     disk = with_traits(
         DISK, vptraits=dict(type='mass'),
@@ -2501,9 +2517,10 @@ def rotation_at_heights(mass, params, **options):
     ('halo', "names mass disks; 'halo' is a halo"),
     ('bulge', "names mass disks; 'bulge' is a spheroid")])
 def test_the_fluid_is_of_mass_disks(fluid, message):
-    # (the fluid whose surface density the pressure takes is gas: a halo,
-    # e.g. an NFW one without a surface density, or a spheroid is refused
-    # at load, not at the first evaluation of a fit: audit 2026-10-31 #30a)
+    # (the fluid whose surface density the pressure takes is gas: a
+    # halo, e.g. an NFW one without a surface density, or a spheroid is
+    # refused at load, not at the first evaluation of a fit: audit
+    # 2026-10-31 #30a)
     disk = with_traits(
         DISK, vptraits=dict(type='mass'),
         pressure_support=dict(type='jeans'), fluid=fluid) | dict(name='gas')
@@ -2533,12 +2550,12 @@ def test_the_table_of_rotation_at_heights_stays_within_the_density():
 def test_rotation_at_each_height_of_a_point_mass(driver):
     # v(R, z)^2 = G M R^2 / r^3, plus the jeans pressure support of the
     # disk, of a constant height profile and a uniform dispersion: R
-    # d(rho sigma^2)/dR / rho at every height, of the exponential surface
-    # density (by the three-point derivative on the subnodes, as the disk
-    # takes it); v = 0 where v^2 < 0 (the pressure exceeds the gravity),
-    # at the midplane and at the heights; the factors v(R, z) / v(R, 0) at
-    # the subnodes and the 33 heights of the table (1 where v(R, 0) = 0),
-    # which the disk interpolates linearly
+    # d(rho sigma^2)/dR / rho at every height, of the exponential
+    # surface density (by the three-point derivative on the subnodes, as
+    # the disk takes it); v = 0 where v^2 < 0 (the pressure exceeds the
+    # gravity), at the midplane and at the heights; the factors v(R, z)
+    # / v(R, 0) at the subnodes and the 33 heights of the table (1 where
+    # v(R, 0) = 0), which the disk interpolates linearly
     from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     params = DISK_PROPERTIES | dict(
         rht_s=1, dpt_a=100, distance=10, mass_bh_log_m=10)
@@ -2582,14 +2599,15 @@ def test_rotation_at_each_height_of_a_point_mass(driver):
 
 
 def test_self_gravitating_rotation_at_each_height():
-    # In the isothermal sheet that the disk draws (its equilibrium 'sheet')
-    # of its surface density S (an exponential of the scale length 1 kpc,
-    # that of a thin mass disk that follows it, upsilon S: of a vertical
-    # structure of its own, as no mass yet takes the thickness its gravity
-    # sets) and a uniform dispersion sigma, rho sigma^2 ~ S^2 sech^2(z /
-    # z0), z0 = sigma^2 / (pi G S): R d(rho sigma^2)/dR / rho = sigma^2 R
-    # (-2 + 2 u tanh(u)), u = z / z0, R in kpc, to the precision of the
-    # three-point derivative on the subnodes
+    # In the isothermal sheet that the disk draws (its equilibrium
+    # 'sheet') of its surface density S (an exponential of the scale
+    # length 1 kpc, that of a thin mass disk that follows it, upsilon S:
+    # of a vertical structure of its own, as no mass yet takes the
+    # thickness its gravity sets) and a uniform dispersion sigma, rho
+    # sigma^2 ~ S^2 sech^2(z / z0), z0 = sigma^2 / (pi G S): R d(rho
+    # sigma^2)/dR / rho = sigma^2 R (-2 + 2 u tanh(u)), u = z / z0, R in
+    # kpc, to the precision of the three-point derivative on the
+    # subnodes
     params = {f'gas_{key}': value
               for key, value in DISK_PROPERTIES.items()} | dict(
         gas_rpt_s=1 / KPC_PER_ARCSEC, distance=10,
@@ -2665,8 +2683,8 @@ def test_one_mass_trait_per_disk():
 
 def test_observations_of_a_galaxy_share_its_gravity(driver, monkeypatch):
     # The gravity of a galaxy is evaluated once, on its driver, for all
-    # the observations of it, whatever their drivers and dtypes: here one
-    # on the host and one on the driver of the galaxy
+    # the observations of it, whatever their drivers and dtypes: here
+    # one on the host and one on the driver of the galaxy
     from gbkfit.driver.drivers.host import DriverHost
     from gbkfit.model._galaxy_stage import GalaxyStage
     from gbkfit.observation import (
@@ -2728,9 +2746,9 @@ def test_the_components_of_the_mass_have_one_centre(stars_xpos):
 
 @pytest.mark.parametrize('tilt, warns', [(10, False), (30, True)])
 def test_the_gravity_warns_of_a_disk_far_from_flat(caplog, tilt, warns):
-    # The gravity takes a warped disk flat: a tilt of 10 degrees across its
-    # rings changes its circular velocity by about 0.2%, one of 30 by
-    # about 1.5%, and a warning says so (with extras)
+    # The gravity takes a warped disk flat: a tilt of 10 degrees across
+    # its rings changes its circular velocity by about 0.2%, one of 30
+    # by about 1.5%, and a warning says so (with extras)
     disk = with_traits(DISK, vptraits=dict(type='mass')) | dict(
         tilted=True)
     galaxy = galaxy_parser.load(dict(
@@ -2747,8 +2765,8 @@ def test_the_gravity_warns_of_a_disk_far_from_flat(caplog, tilt, warns):
 def test_the_gravity_writes_the_rotation_it_gives():
     # With extras, a table of the radii of the rotation it gives a disk,
     # the circular velocity of each mass component and of all (signed;
-    # in Newtonian gravity, vnewton and vcirc are the same), the pressure
-    # support, and the rotation: sqrt(vcirc^2 + pressure)
+    # in Newtonian gravity, vnewton and vcirc are the same), the
+    # pressure support, and the rotation: sqrt(vcirc^2 + pressure)
     from gbkfit.model.components._nodal import tail_radii
     galaxy = disk_galaxy(
         'smooth', dict(type='mass'), MASS, DISTANCE,
@@ -2772,8 +2790,9 @@ def test_the_gravity_writes_the_rotation_it_gives():
         np.sign(table['vcirc']) * table['vcirc'] ** 2, vcirc2, rtol=1e-12)
     np.testing.assert_array_equal(table['vnewton'], table['vcirc'])
     np.testing.assert_allclose(table['vrot'], states[0].rotation['vpt_vt'])
-    # (0 where the pressure exceeds the gravity: far in the tail, where the
-    # density falls and the dispersion keeps its value at the last ring)
+    # (0 where the pressure exceeds the gravity: far in the tail, where
+    # the density falls and the dispersion keeps its value at the last
+    # ring)
     np.testing.assert_allclose(
         table['vrot'] ** 2, np.maximum(vcirc2 + table['pressure'], 0),
         rtol=1e-9)
@@ -2781,10 +2800,10 @@ def test_the_gravity_writes_the_rotation_it_gives():
 
 @pytest.mark.parametrize('vertical', [None, 'thin', 'sech2'])
 def test_cell_masses_add_up(vertical):
-    # The masses of the cells between spheres and latitudes add up to the
-    # mass between the inner and the outer sphere: of a halo (of its
-    # enclosed mass), and of a thin disk (in the cells next to its plane)
-    # or a thick one (of its density)
+    # The masses of the cells between spheres and latitudes add up to
+    # the mass between the inner and the outer sphere: of a halo (of its
+    # enclosed mass), and of a thin disk (in the cells next to its
+    # plane) or a thick one (of its density)
     if vertical is None:
         component = dict(type='halo', name='c', profile=dict(
             type='nfw', parameterisation='density_radius'))

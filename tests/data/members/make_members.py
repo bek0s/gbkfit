@@ -6,10 +6,11 @@ member of one family of the catalogue (see gbkfit.catalogue; e.g. the
 PSF moffat, or the halo profile burkert), in a base that is the same for
 every member of its family: a small galaxy and observation (see SLOTS),
 the member as it starts in a new configuration (see start_config), the
-parameters at the typical values of their descriptions (see
-default_values), and nothing else. Its reference values are summaries of
-its model on the host (see make_golden.summary): a change of the code
-that changes the model of a member fails that member's case alone.
+parameters at the typical values of their descriptions
+(see default_values), and nothing else. Its reference values are
+summaries of its model on the host (see make_golden.summary): a change
+of the code that changes the model of a member fails that member's case
+alone.
 
 The golden cases (tests/data/golden) check combinations end to end, with
 data and an objective; these check the members one by one. Together they
@@ -29,8 +30,8 @@ Usage:
 'values' writes the reference values of the cases of the families (all
 by default) with the current code: for new cases, or after a change that
 changes models on purpose, which its commit says. They are those of the
-host, but for the cases that keep their own for each driver (see
-Case.per_driver). 'list' prints the cases.
+host, but for the cases that keep their own for each driver
+(see Case.per_driver). 'list' prints the cases.
 """
 
 import argparse
@@ -97,7 +98,8 @@ class Case:
         return f'{self.family}.{self.member}'
 
 
-# --- The bases -------------------------------------------------------------
+# --- The bases
+# -------------------------------------------------------------
 
 # The nodes of the disks of the bases: few, for small cases
 _RNODES = dict(max=10, sep=2)
@@ -109,9 +111,10 @@ _CUBE = dict(
 _IMAGE = dict(type='pixel_brightness', size=[20, 20], step=[1, 1])
 
 # Values of the parameters of the bases over their typical ones, which
-# are of a disk of about a pixel (a scale length of 1 arcsec and a height
-# of 0.2), whose shapes would hardly show: by the end of their names
-# (those of named components are prefixed), each where a case has it
+# are of a disk of about a pixel (a scale length of 1 arcsec and a
+# height of 0.2), whose shapes would hardly show: by the end of their
+# names (those of named components are prefixed), each where a case has
+# it
 _BASE_PARAMS = {'rpt_s': 4.0, 'rht_s': 1.0, 'vpt_rt': 3.0, 'dpt_s': 4.0}
 
 # The distance of the galaxies of the bases that have a mass (Mpc): the
@@ -133,7 +136,9 @@ def start(family: str, member: str) -> dict[str, Any]:
 
 
 def _component(member: str, **options: Any) -> dict[str, Any]:
-    """A component as it starts, with the nodes of the bases, and options."""
+    """
+    A component as it starts, with the nodes of the bases, and options.
+    """
     info = start('component', member)
     if 'rnodes' in info:
         info['rnodes'] = dict(_RNODES)
@@ -150,8 +155,8 @@ def _seen(
         **galaxy: Any
 ) -> dict[str, Any]:
     """
-    A galaxy of components seen by one observation; at a distance that is
-    a parameter, if it has a mass (whose lengths are in kpc).
+    A galaxy of components seen by one observation; at a distance that
+    is a parameter, if it has a mass (whose lengths are in kpc).
     """
     if 'mass' in galaxy and 'distance' not in galaxy:
         galaxy |= dict(distance=dict(type='parameter'))
@@ -165,10 +170,13 @@ def _with_instrument(observation: dict, **parts: Any) -> dict[str, Any]:
     return copy.deepcopy(observation) | dict(instrument=parts)
 
 
-# --- The slots of the families ---------------------------------------------
+# --- The slots of the families
+# ---------------------------------------------
 
 def _trait_slot(option: str) -> Callable[[dict], dict]:
-    """The slot of a family of traits: the option of the disk of lines."""
+    """
+    The slot of a family of traits: the option of the disk of lines.
+    """
     def slot(info: dict) -> dict:
         return _seen([_line_disk(**{option: [info]})], _CUBE)
     return slot
@@ -257,7 +265,9 @@ def _with_density_base(info: dict) -> dict:
 
 
 def _write_psf_image(root: pathlib.Path) -> None:
-    """Write psf.fits: a round Gaussian of 1.5 arcsec, on 9 x 9 pixels."""
+    """
+    Write psf.fits: a round Gaussian of 1.5 arcsec, on 9 x 9 pixels.
+    """
     from astropy.io import fits
     x = np.arange(-4, 5)
     image = np.exp(-0.5 * (x[:, None] ** 2 + x[None, :] ** 2) / 1.5 ** 2)
@@ -292,8 +302,9 @@ def _write_beam_image(root: pathlib.Path) -> None:
 
 def _write_particles(root: pathlib.Path) -> None:
     """
-    Write particles.npz: 300 particles of an exponential disk of scale 2
-    arcsec, rotating at 150 km/s (2 / pi) atan(R / 1.5), of fluxes 0.05.
+    Write particles.npz: 300 particles of an exponential disk of scale
+    2 arcsec, rotating at 150 km/s (2 / pi) atan(R / 1.5), of fluxes
+    0.05.
     """
     rng = np.random.default_rng(3)
     radius = rng.gamma(2, 2.0, 300)
@@ -444,7 +455,8 @@ PARAMS: dict[str, dict[str, Any]] = {
     **{f'gravity.{member}': {'mass_disk_log_m': 9.0}
        for member in ('newton', 'mond')},
     'gravity.hu_sawicki': {'mass_disk_log_m': 9.0, 'gravity_log_fr0': -5.0},
-    # (alpha in kpc^2: of order rd hz / 10, a tenth of the speed squared)
+    # (alpha in kpc^2: of order rd hz / 10, a tenth of the speed
+    # squared)
     'gravity.palatini': {'mass_disk_log_m': 9.0, 'gravity_alpha': 0.1},
     # (a thick disk smaller than the gas, whose rotation then shows its
     # vertical law)
@@ -564,14 +576,15 @@ def cases() -> dict[str, Case]:
     return found
 
 
-# --- The reference values --------------------------------------------------
+# --- The reference values
+# --------------------------------------------------
 
 def values(case: Case, driver: str) -> dict[str, Any]:
     """
     Return the values of a case on a driver: a summary of each part of
-    each item of the model of each observation (see make_golden.summary),
-    at the typical values of the parameters (see default_values) but
-    those of the case.
+    each item of the model of each observation
+    (see make_golden.summary), at the typical values of the parameters
+    (see default_values) but those of the case.
 
     Raises
     ------

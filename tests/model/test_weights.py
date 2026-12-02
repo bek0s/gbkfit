@@ -46,9 +46,9 @@ PROPERTIES = dict(
 
 
 def test_weights_follow_the_plane_of_the_disk(driver):
-    # Weights |cos(theta)| of the azimuth in the plane of the disk: those of
-    # the line-of-sight velocity of a flat rotation curve, v sin(incl)
-    # |cos(theta)|, as the disk kernels make it
+    # Weights |cos(theta)| of the azimuth in the plane of the disk:
+    # those of the line-of-sight velocity of a flat rotation curve,
+    # v sin(incl) |cos(theta)|, as the disk kernels make it
     import gbkfit.params
     plan = config_group_plan(config(
         driver,
@@ -73,9 +73,9 @@ def test_weights_follow_the_plane_of_the_disk(driver):
 
 def test_weights_are_worked_out_again_only_as_the_disk_turns(
         driver, monkeypatch):
-    # Not for each evaluation (audit 2026-11-11): only when the values of
-    # the parameters of the plane of the disk change; and smoothed with
-    # the model, they are the same at each evaluation
+    # Not for each evaluation (audit 2026-11-11): only when the values
+    # of the parameters of the plane of the disk change; and smoothed
+    # with the model, they are the same at each evaluation
     import gbkfit.params
     from gbkfit.observation import Weights
     calls = []
@@ -106,9 +106,9 @@ def test_weights_are_worked_out_again_only_as_the_disk_turns(
 
 
 def test_a_warp_across_north_is_weighted_at_the_mean_direction():
-    # Of nodes at 350 to 20 degrees: in the plane of a flat disk at their
-    # circular mean, about 5 (it was at their arithmetic mean, 95, which
-    # swaps the major and the minor axis: audit 2026-11-11 d)
+    # Of nodes at 350 to 20 degrees: in the plane of a flat disk at
+    # their circular mean, about 5 (it was at their arithmetic mean, 95,
+    # which swaps the major and the minor axis: audit 2026-11-11 d)
     from gbkfit.driver.drivers.host import DriverHost
     from gbkfit.grid import make_grid
     from gbkfit.observation import Weights
@@ -134,10 +134,10 @@ def test_a_warp_across_north_is_weighted_at_the_mean_direction():
 @pytest.mark.parametrize('incl', [40, 70])
 def test_weights_are_normalised_over_the_values_compared(driver, incl):
     # Data one error below the model, half of them masked: each residual
-    # is 1 before the weights, so the chi-square is the sum of the squares
-    # of the weights over the unmasked values, which the comparison makes
-    # their number at any inclination (unnormalised, it would fall as the
-    # disk turns its pixels towards the minor axis)
+    # is 1 before the weights, so the chi-square is the sum of the
+    # squares of the weights over the unmasked values, which the
+    # comparison makes their number at any inclination (unnormalised, it
+    # would fall as the disk turns its pixels towards the minor axis)
     import gbkfit.params
     from gbkfit.dataset import Data, DatasetPixelSpectra
     from gbkfit.model import galaxy_parser

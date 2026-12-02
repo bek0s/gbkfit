@@ -31,7 +31,7 @@ __all__ = [
 
 
 # The parsers of the families, by name (see register_family)
-_PARSERS: dict[str, 'TypedParser'] = {}
+_PARSERS: dict[str, TypedParser] = {}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -55,15 +55,18 @@ class Member:
     missing: Mapping[str, str]
 
     def available(self) -> bool:
-        """Check whether it can be made: the modules it needs are installed."""
+        """
+        Check whether it can be made: the modules it needs are
+        installed.
+        """
         return not self.missing
 
 
 @dataclasses.dataclass(frozen=True)
 class Family:
     """
-    A family: a base class whose configurations choose one of its members
-    by its type.
+    A family: a base class whose configurations choose one of its
+    members by its type.
 
     Parameters
     ----------
@@ -76,7 +79,7 @@ class Family:
     """
 
     name: str
-    parser: 'TypedParser'
+    parser: TypedParser
     members: tuple[Member, ...]
 
     def base(self) -> type[TypedSerializable]:
@@ -84,7 +87,7 @@ class Family:
         return self.parser.cls()
 
 
-def register_family(name: str, parser: 'TypedParser') -> None:
+def register_family(name: str, parser: TypedParser) -> None:
     """
     Register the parser of a family (see TypedParser, which registers
     those that name their family).
@@ -118,8 +121,8 @@ def families() -> dict[str, Family]:
 
 def family_of(base: type) -> Family | None:
     """
-    Return the family of a base class (e.g. that of PSF, for an option of
-    the type PSF), or None if it is the base of none.
+    Return the family of a base class (e.g. that of PSF, for an option
+    of the type PSF), or None if it is the base of none.
 
     Parameters
     ----------
@@ -139,9 +142,10 @@ def family_of(base: type) -> Family | None:
 
 def member_of(cls: type) -> tuple[Family, Member] | None:
     """
-    Return the family of a member class, and the class as its member (e.g.
-    for an option of the type of some members of a family, as the tracers
-    of a kind of observation), or None if it is the member of none.
+    Return the family of a member class, and the class as its member
+    (e.g. for an option of the type of some members of a family, as the
+    tracers of a kind of observation), or None if it is the member of
+    none.
 
     Parameters
     ----------
@@ -160,7 +164,7 @@ def member_of(cls: type) -> tuple[Family, Member] | None:
     return None
 
 
-def _family(name: str, parser: 'TypedParser') -> Family:
+def _family(name: str, parser: TypedParser) -> Family:
     """Return a family, of its name and parser."""
     members = tuple(
         Member(type_, cls, missing_modules(cls))

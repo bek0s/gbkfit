@@ -153,8 +153,8 @@ def test_one_galaxy_observed_on_grids_with_different_steps(driver, kind):
 def test_incompatible_observations_are_rejected_before_evaluation(
         observable, type_):
     # An image sees the components that emit in a band, and the others
-    # (spectral cubes) those that emit lines; the plan of the group of an
-    # observation that sees none is rejected before any evaluation
+    # (spectral cubes) those that emit lines; the plan of the group of
+    # an observation that sees none is rejected before any evaluation
     component = dict(
         type=type_, loose=False, tilted=False, rnodes=[0, 1, 2],
         rptraits=dict(type='exponential'))
@@ -169,11 +169,11 @@ def test_incompatible_observations_are_rejected_before_evaluation(
 
 
 def test_a_velocity_that_is_not_a_number_makes_spectra_nan(driver):
-    # A NaN velocity (here of a rotation curve whose parameters are out of
-    # their range: a negative power of a negative number within -rt) makes
-    # the spectra NaN, so that it is seen, instead of picking channels
-    # out of the cube (values given to the plan as they are: a ParamSpace
-    # refuses those out of their valid ranges)
+    # A NaN velocity (here of a rotation curve whose parameters are out
+    # of their range: a negative power of a negative number within -rt)
+    # makes the spectra NaN, so that it is seen, instead of picking
+    # channels out of the cube (values given to the plan as they are: a
+    # ParamSpace refuses those out of their valid ranges)
     plan = group_plan([dict(
         driver=dict(type=driver.type()),
         observation=dict(
@@ -193,9 +193,9 @@ def test_a_velocity_that_is_not_a_number_makes_spectra_nan(driver):
 
 def test_cuda_smooth_disk_of_more_voxels_than_an_int_holds(driver):
     # The voxels of a smooth disk need not be in memory: a grid with a
-    # depth axis can have more than an int holds (here 64 x 64 x 528384),
-    # which must give the image of the same depth in fewer voxels (it gave
-    # zeros)
+    # depth axis can have more than an int holds (here 64 x 64 x
+    # 528384), which must give the image of the same depth in fewer
+    # voxels (it gave zeros)
     if driver.type() != 'cuda':
         pytest.skip("the host takes minutes for so many voxels")
 
@@ -243,9 +243,9 @@ def two_observations(driver, noise=None):
 
 def counted(plan):
     """
-    Return the counts of the evaluations of the models of the observations
-    of a plan of two_observations (the stage of its galaxy has no parts:
-    its disk takes nothing from it).
+    Return the counts of the evaluations of the models of the
+    observations of a plan of two_observations (the stage of its galaxy
+    has no parts: its disk takes nothing from it).
     """
     counts = dict(a=0, b=0)
 
@@ -270,8 +270,8 @@ def spectra(models):
 
 
 def test_evaluations_skip_what_reads_no_changed_parameter(driver):
-    # The offset of the frame of b moves b only: a is not evaluated again,
-    # and the models are those of a new plan
+    # The offset of the frame of b moves b only: a is not evaluated
+    # again, and the models are those of a new plan
     plan = two_observations(driver)
     counts = counted(plan)
     before = spectra(plan.model_h(TWO_PARAMS))
@@ -295,8 +295,9 @@ def test_evaluations_skip_what_reads_no_changed_parameter(driver):
 
 
 def test_mocks_and_plans_with_other_data_evaluate_again(driver):
-    # Mocks write their draws over the models; plans with other data share
-    # the models (of data of the same unit), and the last evaluations
+    # Mocks write their draws over the models; plans with other data
+    # share the models (of data of the same unit), and the last
+    # evaluations
     from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
     noise = NoiseGauss(rms=1.0)
     [mocks] = draw_mocks(

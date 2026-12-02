@@ -58,8 +58,8 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 
-# The values of parameters, by name: a float for a scalar, an array for a
-# vector
+# The values of parameters, by name: a float for a scalar, an array for
+# a vector
 ParamValues: TypeAlias = dict[str, float | np.ndarray]
 
 # A function that sets the parameters whose property is None, in the
@@ -127,11 +127,11 @@ class _FunctionFile(NamedTuple):
 
 class ParamSpaceConfig(NamedTuple):
     """
-    The configuration of parameters, as ParamSpace.load reads it (e.g.
-    the section 'params' of setups): the schema of its options (see
-    gbkfit.schema). Its fields are the parameters of from_properties
-    that configurations give (all but pdescs, constants and
-    function_names), in their forms in configurations.
+    The configuration of parameters, as ParamSpace.load reads it
+    (e.g. the section 'params' of setups): the schema of its options
+    (see gbkfit.schema). Its fields are the parameters of
+    from_properties that configurations give (all but pdescs, constants
+    and function_names), in their forms in configurations.
 
     Parameters
     ----------
@@ -154,12 +154,14 @@ class ParamSpaceConfig(NamedTuple):
     transforms: _FunctionFile | None = None
     # (by its path, which the schema resolves: joint_priors imports this
     # module)
-    priors: 'Sequence[gbkfit.params.joint_priors.JointPrior] | None' = None
+    priors: Sequence[gbkfit.params.joint_priors.JointPrior] | None = None
     derived: Mapping[str, str | Mapping[str, str]] | None = None
 
 
 def _load_transforms(info: dict[str, Any]) -> Transforms:
-    """Load a transforms function from its file: info is {file, func}."""
+    """
+    Load a transforms function from its file: info is {file, func}.
+    """
     opts = parse_options(info, _FunctionFile._fields)
     return funcutils.load_function_from_file(
         resolve_path(opts['file']), opts['func'])
@@ -171,8 +173,8 @@ def _dump_transforms(transforms: Transforms) -> dict[str, str]:
     defined at the top level of a file, from which it loads again. Raise
     TypeError for another function, which has no configuration.
     """
-    # The function itself, of the wrapper of a function of a file (see
-    # load_function_from_file)
+    # The function itself, of the wrapper of a function of a file
+    # (see load_function_from_file)
     transforms = inspect.unwrap(transforms)
     code = getattr(transforms, '__code__', None)
     name = getattr(transforms, '__name__', None)
@@ -186,71 +188,72 @@ def _dump_transforms(transforms: Transforms) -> dict[str, str]:
 
 class ParamSpace(Serializable):
     """
-    The parameters of a model evaluation or a fit: what sets each element
-    of each parameter, and their evaluation.
+    The parameters of a model evaluation or a fit: what sets each
+    element of each parameter, and their evaluation.
 
-    Each parameter, or some of its elements, is set by an element (see
-    elements):
+    Each parameter, or some of its elements, is set by an element
+    (see elements):
 
     - a number: the elements are fixed to it
     - Tied: an expression of other parameters and constants, which ties
       the elements to it (e.g. Tied('vmax * 0.9'))
-    - FreeElement: the elements are free, with their properties, the same
-      for every fitter (e.g. FreeElement(value=1, min=0, max=2))
-    - Solved: the elements are solved at each evaluation of an objective,
-      from the data, by a solve (see Solve), in the valid range of the
-      parameter; only parameters that the model is linear in can be (the
-      objective says which)
+    - FreeElement: the elements are free, with their properties, the
+      same for every fitter (e.g. FreeElement(value=1, min=0, max=2))
+    - Solved: the elements are solved at each evaluation of an
+      objective, from the data, by a solve (see Solve), in the valid
+      range of the parameter; only parameters that the model is linear
+      in can be (the objective says which)
     - Transformed: the transforms function sets the elements
     - a list of these: one for each element
 
     Configurations give them as properties instead (see from_properties
-    and parse_properties): a number, an expression ('vmax * 0.9'), a dict
-    of the options of a free element ({'value': 1, 'min': 0, 'max': 2},
-    whose attributes whose names start with '*' are lists spread over the
-    elements, e.g. {'*value': [1, 2, 3], 'min': 0}), a dict of 'solve'
-    alone ({'solve': {'type': 'gauss', 'mean': 1, 'sigma': 0.5}}),
-    None, or a list of these.
+    and parse_properties): a number, an expression ('vmax * 0.9'), a
+    dict of the options of a free element ({'value': 1, 'min': 0, 'max':
+    2}, whose attributes whose names start with '*' are lists spread
+    over the elements, e.g. {'*value': [1, 2, 3], 'min': 0}), a dict of
+    'solve' alone ({'solve': {'type': 'gauss', 'mean': 1, 'sigma':
+    0.5}}), None, or a list of these.
 
-    The keys are the names of the parameters, with a subscript of integer
-    constants to select elements of a vector (e.g. 'v[0]', 'v[-1]',
-    'v[1:4]', 'v[::2]', 'v[[0, 2, 5]]').
+    The keys are the names of the parameters, with a subscript of
+    integer constants to select elements of a vector (e.g. 'v[0]',
+    'v[-1]', 'v[1:4]', 'v[::2]', 'v[[0, 2, 5]]').
 
     Expressions can use numbers, the values of parameters and their
-    elements, constants, arithmetic, comparisons, conditional expressions
-    (a if c else b), a few builtins (abs, min, max, round, sum, len), of
-    numpy (np, np.linalg) its ufuncs, numbers, scalar types and its
-    functions on arrays (e.g. np.sin, np.pi, np.sum), and the scaling
-    relations of gbkfit.relations (e.g. relations.log_mhalo_moster13).
-    An expression that reads a parameter with a mode reads its decoded
-    values. Expressions and a transforms function are mutually exclusive.
-    No expression can read a parameter with solved elements, which have
-    no values before the objective solves them (their priors are in their
-    solves), and a parameter with a mode has none.
+    elements, constants, arithmetic, comparisons, conditional
+    expressions (a if c else b), a few builtins (abs, min, max, round,
+    sum, len), of numpy (np, np.linalg) its ufuncs, numbers, scalar
+    types and its functions on arrays (e.g. np.sin, np.pi, np.sum), and
+    the scaling relations of gbkfit.relations
+    (e.g. relations.log_mhalo_moster13). An expression that reads a
+    parameter with a mode reads its decoded values. Expressions and a
+    transforms function are mutually exclusive. No expression can read a
+    parameter with solved elements, which have no values before the
+    objective solves them (their priors are in their solves), and a
+    parameter with a mode has none.
 
     Derived values are quantities that the models compute from the
     parameters, which no expression of them can (e.g. the circular
     velocity of a mass model at 2.2 disk scale lengths): expressions, by
-    name, that can also use the functions of the models (e.g.
-    'vcirc(2.2 * mass_stars_rd)'; see ParamFunctions), and the derived
-    values before them. The parameters know the names of the functions;
-    the functions themselves (which run parts of the models on a driver,
+    name, that can also use the functions of the models (e.g. 'vcirc(2.2
+    * mass_stars_rd)'; see ParamFunctions), and the derived values
+    before them. The parameters know the names of the functions; the
+    functions themselves (which run parts of the models on a driver,
     see GroupPlan.functions) are given where the derived values are
-    evaluated. They are evaluated after the parameters (see
-    derived_values), so the elements cannot read them; the priors on
-    several parameters can (see expression), and the fitters report them
-    (see FitSolution).
+    evaluated. They are evaluated after the parameters
+    (see derived_values), so the elements cannot read them; the priors
+    on several parameters can (see expression), and the fitters report
+    them (see FitSolution).
 
     Parameters
     ----------
     pdescs : Mapping
         The descriptions of the parameters, by name.
     elements : Mapping
-        What sets the elements of the parameters, by key: one element for
-        all those of the key, or a list of one for each.
+        What sets the elements of the parameters, by key: one element
+        for all those of the key, or a list of one for each.
     transforms : Transforms, optional
-        A function that sets the Transformed elements. It gets the values
-        of all parameters (ParamValues), and sets these.
+        A function that sets the Transformed elements. It gets the
+        values of all parameters (ParamValues), and sets these.
     constants : Mapping, optional
         Values that expressions can use (e.g. the radial nodes of the
         disks, from the constants() of the models), by name.
@@ -259,11 +262,11 @@ class ParamSpace(Serializable):
         coded values (e.g. offsets), which the mode decodes into their
         values (see ParamMode).
     priors : Sequence of JointPrior, optional
-        The priors on several parameters at once, which the fitters add to
-        those of the free elements.
+        The priors on several parameters at once, which the fitters add
+        to those of the free elements.
     derived : Mapping of str to str or DerivedValue, optional
-        The derived values, by name, in order: the expression of each, or
-        its expression and the unit of its values.
+        The derived values, by name, in order: the expression of each,
+        or its expression and the unit of its values.
     function_names : Collection of str, optional
         The names of the functions of the models that the derived values
         can use (e.g. ObservationGroup.function_names).
@@ -282,7 +285,7 @@ class ParamSpace(Serializable):
             pdescs: Mapping[str, ParamDesc],
             constants: Mapping[str, npt.ArrayLike] | None = None,
             function_names: Collection[str] = ()
-    ) -> 'ParamSpace':
+    ) -> ParamSpace:
         """
         Load the parameters from their configuration: their properties,
         modes, transforms function ({file, func}), priors and derived
@@ -313,7 +316,8 @@ class ParamSpace(Serializable):
         """
         info = dict(info)
         # The properties are not checked against their annotation, whose
-        # message would be unreadable: their parsing explains each problem
+        # message would be unreadable: their parsing explains each
+        # problem
         properties = info.pop('properties', None)
         if not isinstance(properties, Mapping):
             raise ConfigError(
@@ -344,11 +348,12 @@ class ParamSpace(Serializable):
             priors: Sequence[Mapping[str, Any]] | None = None,
             derived: Mapping[str, Any] | None = None,
             function_names: Collection[str] = ()
-    ) -> 'ParamSpace':
+    ) -> ParamSpace:
         """
-        Make the parameters of the properties of a configuration (see the
-        class, and parse_properties): the language of configurations,
-        whose mistakes are mistakes of the configuration.
+        Make the parameters of the properties of a configuration
+        (see the class, and parse_properties): the language of
+        configurations, whose mistakes are mistakes of the
+        configuration.
 
         Parameters
         ----------
@@ -359,11 +364,12 @@ class ParamSpace(Serializable):
         transforms, constants, modes, function_names
             As those of the class.
         priors : Sequence of dict, optional
-            The configurations of the priors on several parameters (e.g.
-            {'type': 'gauss', 'expr': 'vt * 0.9', ...}; see JointPrior).
+            The configurations of the priors on several parameters
+            (e.g. {'type': 'gauss', 'expr': 'vt * 0.9', ...};
+            see JointPrior).
         derived : Mapping, optional
-            The derived values, by name, in order: the expression of each,
-            or {expr: ..., unit: ...}.
+            The derived values, by name, in order: the expression of
+            each, or {expr: ..., unit: ...}.
 
         Returns
         -------
@@ -374,14 +380,14 @@ class ParamSpace(Serializable):
         ------
         ConfigError
             If the properties, priors or derived values are invalid, or
-            the parameters are (as those of the class; one error lists all
-            the problems).
+            the parameters are (as those of the class; one error lists
+            all the problems).
         """
         # Imported here: joint_priors imports this module
         from gbkfit.params.joint_priors import joint_prior_parser
         elements, problems = parse_properties(properties, pdescs)
-        # With those of the names, which make keys invalid (e.g. that of a
-        # parameter named after a keyword)
+        # With those of the names, which make keys invalid (e.g. that of
+        # a parameter named after a keyword)
         if problems := _name_problems(
                 pdescs, constants or {}, function_names) + problems:
             raise ConfigError(problems_text(problems))
@@ -423,7 +429,7 @@ class ParamSpace(Serializable):
             transforms: Transforms | None = None,
             constants: Mapping[str, npt.ArrayLike] | None = None,
             modes: Mapping[str, ParamMode] | None = None,
-            priors: Sequence['JointPrior'] | None = None,
+            priors: Sequence[JointPrior] | None = None,
             derived: Mapping[str, str | DerivedValue] | None = None,
             function_names: Collection[str] = ()
     ):
@@ -439,14 +445,15 @@ class ParamSpace(Serializable):
             transforms: Transforms | None,
             constants: Mapping[str, npt.ArrayLike] | None,
             modes: Mapping[str, ParamMode] | None,
-            priors: Sequence['JointPrior'] | None,
+            priors: Sequence[JointPrior] | None,
             derived: Mapping[str, str | DerivedValue] | None,
             function_names: Collection[str]
     ) -> list[str]:
         """
-        Set up the parameters (see the class), and return their problems:
-        the constructor raises ValueError for them, and from_properties,
-        whose arguments are of a configuration, ConfigError.
+        Set up the parameters (see the class), and return their
+        problems: the constructor raises ValueError for them, and
+        from_properties, whose arguments are of a configuration,
+        ConfigError.
 
         Raises
         ------
@@ -490,8 +497,8 @@ class ParamSpace(Serializable):
             for name, pdesc in self._pdescs.items()
             for index in (
                 [None] if pdesc.is_scalar() else range(pdesc.size()))]
-        # What sets each element, and the fixed values, the free elements,
-        # the solves of the solved ones, and the expressions
+        # What sets each element, and the fixed values, the free
+        # elements, the solves of the solved ones, and the expressions
         self._kinds: dict[_Element, ParamKind] = {}
         self._fixed: dict[_Element, float] = {}
         self._free: dict[_Element, FreeElement] = {}
@@ -518,8 +525,8 @@ class ParamSpace(Serializable):
 
     def elements(self) -> dict[str, Element | list[Element]]:
         """
-        Return what sets the elements of the parameters, by key, as given
-        (see the class).
+        Return what sets the elements of the parameters, by key, as
+        given (see the class).
         """
         return dict(self._given)
 
@@ -533,11 +540,11 @@ class ParamSpace(Serializable):
 
     def own_settings(self) -> set[str]:
         """
-        Return the elements of vectors set apart from the other elements of
-        their vector, by element name: by a key with a subscript (e.g.
-        'v[0]'), or by a list of one element for each, but a list of free
-        elements that differ only in their starting values (e.g. that of
-        '*value' in a configuration, not '*min').
+        Return the elements of vectors set apart from the other elements
+        of their vector, by element name: by a key with a subscript
+        (e.g. 'v[0]'), or by a list of one element for each, but a list
+        of free elements that differ only in their starting values
+        (e.g. that of '*value' in a configuration, not '*min').
         """
         own = set()
         for key, value in self._given.items():
@@ -549,7 +556,7 @@ class ParamSpace(Serializable):
                 own.update(element_names(parsed.name, parsed.indices))
         return own
 
-    def priors(self) -> list['JointPrior']:
+    def priors(self) -> list[JointPrior]:
         """Return the priors on several parameters."""
         return list(self._priors)
 
@@ -559,9 +566,9 @@ class ParamSpace(Serializable):
 
     def unit(self, name: str) -> ParamUnit | None:
         """
-        Return the unit of the values of a parameter or a derived value by
-        name, or of an element (e.g. 'vpt_vt[3]'), if it has one (see
-        ParamDesc.unit).
+        Return the unit of the values of a parameter or a derived value
+        by name, or of an element (e.g. 'vpt_vt[3]'), if it has one
+        (see ParamDesc.unit).
         """
         name = name.split('[', 1)[0]
         if name in self._derived_units:
@@ -583,11 +590,11 @@ class ParamSpace(Serializable):
     ) -> Callable[[ParamValues], np.ndarray]:
         """
         Return a function of the values of the parameters (see evaluate)
-        that evaluates an expression of them, of the constants and of the
-        derived values, as those of the properties (e.g. 'np.diff(posa)',
-        'vt[4] * 0.9', 'v22 / 200'), into an array of floats. The derived
-        values it reads are evaluated with it, with the given functions of
-        the models (see derived_values).
+        that evaluates an expression of them, of the constants and of
+        the derived values, as those of the properties
+        (e.g. 'np.diff(posa)', 'vt[4] * 0.9', 'v22 / 200'), into an
+        array of floats. The derived values it reads are evaluated with
+        it, with the given functions of the models (see derived_values).
 
         Raises
         ------
@@ -650,10 +657,10 @@ class ParamSpace(Serializable):
 
     def periods(self) -> dict[str, float]:
         """
-        Return the period of each element whose values repeat (see
-        ParamDesc.period; e.g. 360 for an azimuth in degrees), by element
-        name: of all but those of the parameters with a mode, whose values
-        are coded.
+        Return the period of each element whose values repeat
+        (see ParamDesc.period; e.g. 360 for an azimuth in degrees), by
+        element name: of all but those of the parameters with a mode,
+        whose values are coded.
         """
         return {
             element: period for element in self.kinds()
@@ -662,9 +669,9 @@ class ParamSpace(Serializable):
 
     def free_valid_ranges(self) -> dict[str, ValidRange]:
         """
-        Return the valid range of each free element whose value is that of
-        its parameter (see ParamDesc), by element name: of all but those
-        of the parameters with a mode, whose values are coded.
+        Return the valid range of each free element whose value is that
+        of its parameter (see ParamDesc), by element name: of all but
+        those of the parameters with a mode, whose values are coded.
         """
         return {
             element_name(name, index): self._pdescs[name].valid_range()
@@ -686,24 +693,24 @@ class ParamSpace(Serializable):
             order of free_properties. By default, their 'value' property
             (e.g. the initial value of a fit).
         solved : Mapping, optional
-            The values of the solved elements, by element name (e.g. those
-            of ObjectiveEvaluation.solved); those without one have their
-            value without data (see Solve.default).
+            The values of the solved elements, by element name
+            (e.g. those of ObjectiveEvaluation.solved); those without
+            one have their value without data (see Solve.default).
 
         Returns
         -------
         ParamValues
-            The values of all parameters, by name (new arrays each time).
-            The values of a parameter with a mode are decoded.
+            The values of all parameters, by name (new arrays each
+            time). The values of a parameter with a mode are decoded.
 
         Raises
         ------
         ValueError
-            If the values of the free elements are missing or unknown, or
-            values are given for elements that are not solved.
+            If the values of the free elements are missing or unknown,
+            or values are given for elements that are not solved.
         ParamEvaluationError
-            If an expression or the transforms function fails, or a value
-            is not finite or outside its valid range.
+            If an expression or the transforms function fails, or a
+            value is not finite or outside its valid range.
         """
         buffer = self._template.copy()
         buffer[self._free_flat] = self._free_values(free)
@@ -729,12 +736,12 @@ class ParamSpace(Serializable):
 
     def reference(self) -> ParamValues:
         """
-        Evaluate the parameters at a reference point: each free element at
-        its 'value' (the start of a fit), or else at the median of its
-        proper prior (see FreeElement.proper_prior), as samplers, which
-        need no 'value', give them. Things that are laid out once for all
-        evaluations are laid out there (e.g. the source grids of a
-        gravitational lens).
+        Evaluate the parameters at a reference point: each free element
+        at its 'value' (the start of a fit), or else at the median of
+        its proper prior (see FreeElement.proper_prior), as samplers,
+        which need no 'value', give them. Things that are laid out once
+        for all evaluations are laid out there (e.g. the source grids of
+        a gravitational lens).
 
         Returns
         -------
@@ -752,9 +759,9 @@ class ParamSpace(Serializable):
 
     def free_reference(self) -> dict[str, float]:
         """
-        Return the values of the free elements at the reference point (see
-        reference), by element name, in the order in which evaluate takes
-        them.
+        Return the values of the free elements at the reference point
+        (see reference), by element name, in the order in which evaluate
+        takes them.
 
         Raises
         ------
@@ -781,26 +788,26 @@ class ParamSpace(Serializable):
             names: Collection[str] | None = None
     ) -> ParamValues:
         """
-        Evaluate the derived values (see the class), with the functions of
-        the models at the values of the parameters.
+        Evaluate the derived values (see the class), with the functions
+        of the models at the values of the parameters.
 
         Parameters
         ----------
         values : ParamValues
             The values of the parameters (see evaluate).
         functions : ParamFunctions, optional
-            The functions of the models (e.g. GroupPlan.functions), which
-            the derived values that call them need.
+            The functions of the models (e.g. GroupPlan.functions),
+            which the derived values that call them need.
         names : Collection of str, optional
-            The derived values wanted (they are evaluated with those they
-            read); all by default.
+            The derived values wanted (they are evaluated with those
+            they read); all by default.
 
         Returns
         -------
         ParamValues
             The derived values, by name, in their order: a float for a
-            number, an array otherwise (NaN where the models give it, e.g.
-            the rotation of a disk where it has no circular orbit).
+            number, an array otherwise (NaN where the models give it,
+            e.g. the rotation of a disk where it has no circular orbit).
 
         Raises
         ------
@@ -808,8 +815,8 @@ class ParamSpace(Serializable):
             If a derived value calls a function of the models, and they
             are not given.
         ParamEvaluationError
-            If an expression fails (e.g. a function of the models at radii
-            outside its disk).
+            If an expression fails (e.g. a function of the models at
+            radii outside its disk).
         """
         needed = self._needed_derived(names)
         namespace: dict[str, Any] = self._constants | dict(values)
@@ -843,10 +850,10 @@ class ParamSpace(Serializable):
             functions: ParamFunctions | None = None
     ) -> dict[str, float]:
         """
-        Return the value of each element of each derived value (see
-        derived_values, with the given functions of the models), by
-        element name (e.g. 'v22', 'vs[1]'; the elements of an array in its
-        flat order).
+        Return the value of each element of each derived value
+        (see derived_values, with the given functions of the models), by
+        element name (e.g. 'v22', 'vs[1]'; the elements of an array in
+        its flat order).
 
         Raises
         ------
@@ -891,8 +898,8 @@ class ParamSpace(Serializable):
             functions: ParamFunctions | None
     ) -> ParamValues:
         """
-        Return the derived values that an expression reads (see
-        expression), by name.
+        Return the derived values that an expression reads
+        (see expression), by name.
 
         Raises
         ------
@@ -908,20 +915,21 @@ class ParamSpace(Serializable):
                 f"finite: {', '.join(bad)}")
         return derived
 
-    def with_values(self, values: Mapping[str, float]) -> 'ParamSpace':
+    def with_values(self, values: Mapping[str, float]) -> ParamSpace:
         """
         Return a copy of the parameters whose free elements start at the
-        given values (their 'value' properties): e.g. the elements of the
-        solution of a fit (FitSolution.elements), to start another fit
-        there, with another fitter or with other parameters free or tied.
+        given values (their 'value' properties): e.g. the elements of
+        the solution of a fit (FitSolution.elements), to start another
+        fit there, with another fitter or with other parameters free or
+        tied.
 
         Parameters
         ----------
         values : Mapping
             The values of elements, by element name (e.g. 'a', 'v[3]').
-            Those of a parameter with a mode are its decoded values, all of
-            them. Values of elements that are not free here are ignored,
-            and free elements without a value keep theirs.
+            Those of a parameter with a mode are its decoded values, all
+            of them. Values of elements that are not free here are
+            ignored, and free elements without a value keep theirs.
 
         Returns
         -------
@@ -931,9 +939,9 @@ class ParamSpace(Serializable):
         Raises
         ------
         ValueError
-            If some but not all the values of a parameter with a mode are
-            given, or a key of several free elements gets values for some
-            of them only, and the others have none.
+            If some but not all the values of a parameter with a mode
+            are given, or a key of several free elements gets values for
+            some of them only, and the others have none.
         """
         starts = self._start_values(values)
         elements = {
@@ -969,8 +977,9 @@ class ParamSpace(Serializable):
             self, values: Mapping[str, float]
     ) -> dict[_Element, float]:
         """
-        Return the start values of the free elements that the given values
-        (by element name) have, coded for the parameters with a mode.
+        Return the start values of the free elements that the given
+        values (by element name) have, coded for the parameters with a
+        mode.
         """
         starts = {}
         for element in self._free:
@@ -1000,9 +1009,9 @@ class ParamSpace(Serializable):
             starts: dict[_Element, float]
     ) -> Element | list[Element]:
         """
-        Return what sets the elements of a key with the free ones starting
-        at the start values: one free element for each, for a key of
-        several elements with start values.
+        Return what sets the elements of a key with the free ones
+        starting at the start values: one free element for each, for a
+        key of several elements with start values.
         """
         if is_list(value):
             return [
@@ -1071,8 +1080,8 @@ class ParamSpace(Serializable):
             key: Key, value: Element | Sequence[Element]
     ) -> list[tuple[np.ndarray | None, Element]]:
         """
-        Split what sets the elements of a key into pairs of the indices of
-        elements (None for a scalar) and one element.
+        Split what sets the elements of a key into pairs of the indices
+        of elements (None for a scalar) and one element.
         """
         if not is_list(value):
             return [(key.indices, value)]
@@ -1089,7 +1098,9 @@ class ParamSpace(Serializable):
     def _elements_of(
             name: str, indices: np.ndarray | None
     ) -> list[_Element]:
-        """Return the given elements of a parameter (all if a scalar)."""
+        """
+        Return the given elements of a parameter (all if a scalar).
+        """
         if indices is None:
             return [(name, None)]
         return [(name, int(i)) for i in indices]
@@ -1136,8 +1147,8 @@ class ParamSpace(Serializable):
         """
         Compile the expressions of the derived values, each of which can
         read the parameters, the constants, the functions of the models
-        and the derived values before it, and return the problems: invalid
-        names or expressions.
+        and the derived values before it, and return the problems:
+        invalid names or expressions.
         """
         errors = []
         self._derived: dict[str, str] = {}
@@ -1204,9 +1215,9 @@ class ParamSpace(Serializable):
 
     def _check_modes(self) -> list[str]:
         """
-        Return the problems of the modes: of unknown or scalar parameters,
-        of parameters they do not suit, or of elements that the transforms
-        function sets.
+        Return the problems of the modes: of unknown or scalar
+        parameters, of parameters they do not suit, or of elements that
+        the transforms function sets.
         """
         errors = []
         for name, mode in self._modes.items():
@@ -1232,9 +1243,9 @@ class ParamSpace(Serializable):
     def _check_solves(self) -> list[str]:
         """
         Return the problems of the solved elements: those of parameters
-        with a mode, those whose solves give values outside the valid range
-        of their parameter, and expressions (of properties or derived
-        values) that read their parameters.
+        with a mode, those whose solves give values outside the valid
+        range of their parameter, and expressions (of properties or
+        derived values) that read their parameters.
         """
         errors = []
         names = self._solved_names()
@@ -1282,8 +1293,8 @@ class ParamSpace(Serializable):
     def _check_fixed_ranges(self) -> list[str]:
         """
         Return the fixed values outside the valid ranges of their
-        parameters. Those of parameters with a mode are coded, so they are
-        checked when evaluated.
+        parameters. Those of parameters with a mode are coded, so they
+        are checked when evaluated.
         """
         return [
             f"'{element_name(*e)}' is {value}, outside its valid range "
@@ -1340,9 +1351,9 @@ class ParamSpace(Serializable):
 
     def _lay_out_buffer(self) -> None:
         """
-        Lay out the values of all elements in one buffer, in the order of
-        the elements: the position of each element and parameter in it,
-        and its values before each evaluation (those of the fixed
+        Lay out the values of all elements in one buffer, in the order
+        of the elements: the position of each element and parameter in
+        it, and its values before each evaluation (those of the fixed
         elements, and nan for the others).
         """
         self._flat = {e: i for i, e in enumerate(self._elements)}

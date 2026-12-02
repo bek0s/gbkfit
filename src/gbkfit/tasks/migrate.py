@@ -1,7 +1,7 @@
 """
 The migrate task: rewrite a configuration file, or the pieces and setups
-of a project, in the current format of configurations (see
-gbkfit.migration), and log the changes.
+of a project, in the current format of configurations
+(see gbkfit.migration), and log the changes.
 """
 
 import logging
@@ -31,8 +31,8 @@ def migrate(
     Parameters
     ----------
     path : str
-        The configuration file (YAML or JSON), or the folder of a project
-        (rewritten in place).
+        The configuration file (YAML or JSON), or the folder of a
+        project (rewritten in place).
     output : str, optional
         The file to write a configuration file to; by default the file
         itself, if it changes. Not for a project.

@@ -60,8 +60,8 @@ def pointwise_log_likelihoods(
 ) -> np.ndarray:
     """
     Return the log-likelihood of each data point under each posterior
-    sample (samples, points; see Objective.pointwise_log_likelihood): one
-    evaluation of the models per sample.
+    sample (samples, points; see Objective.pointwise_log_likelihood):
+    one evaluation of the models per sample.
 
     Parameters
     ----------
@@ -118,14 +118,14 @@ def loo(
 ) -> PredictiveScore:
     """
     Return the PSIS-LOO estimate of the expected log predictive density
-    of a fit (Vehtari, Gelman & Gabry 2017): of each point, its likelihood
-    averaged over the samples with the importance ratios that leave it
-    out, 1 / p(y_i | theta), whose largest values (the larger of 20% and
-    3 sqrt(S) of the S samples) are replaced by the order statistics of
-    the generalised Pareto distribution fitted to them (Zhang & Stephens
-    2009, with the weak prior of Vehtari et al.), none above the largest
-    ratio. The shape k of each fit tells how reliable the estimate of the
-    point is (below 0.7).
+    of a fit (Vehtari, Gelman & Gabry 2017): of each point, its
+    likelihood averaged over the samples with the importance ratios that
+    leave it out, 1 / p(y_i | theta), whose largest values (the larger
+    of 20% and 3 sqrt(S) of the S samples) are replaced by the order
+    statistics of the generalised Pareto distribution fitted to them
+    (Zhang & Stephens 2009, with the weak prior of Vehtari et al.), none
+    above the largest ratio. The shape k of each fit tells how reliable
+    the estimate of the point is (below 0.7).
 
     Parameters
     ----------
@@ -154,9 +154,9 @@ def loo(
 
 def compare(a: PredictiveScore, b: PredictiveScore) -> tuple[float, float]:
     """
-    Return the difference of the elpd of two fits of the same data points
-    (a - b; positive: a predicts better), and its standard error, from
-    the differences of their points.
+    Return the difference of the elpd of two fits of the same data
+    points (a - b; positive: a predicts better), and its standard error,
+    from the differences of their points.
 
     Raises
     ------

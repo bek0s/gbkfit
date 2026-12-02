@@ -12,8 +12,8 @@ import pytest
 from modelutils import group_plan
 
 
-# A galaxy of a point that emits in a band (seen by images), and one of a
-# point that emits a line (seen by spectral cubes)
+# A galaxy of a point that emits in a band (seen by images), and one of
+# a point that emits a line (seen by spectral cubes)
 BAND_POINT = dict(components=[dict(type='continuum_point')])
 LINE_POINT = dict(components=[dict(
     type='line_point', kinematics=dict(type='gauss'))])
@@ -35,10 +35,10 @@ PIXEL_AREA = 0.25
 
 @pytest.mark.parametrize('evaluation', ['plane', 'depth'])
 def test_point_in_an_image(driver, force_evaluation, evaluation):
-    # At the centre of a pixel (pixel (5, 6) is at (0.25, 1.25)), all its
-    # flux is in that pixel; between pixels, it is shared bilinearly. On a
-    # depth axis (e.g. beside a thick component), a point is a layer at
-    # its depth, as on the plane of the sky
+    # At the centre of a pixel (pixel (5, 6) is at (0.25, 1.25)), all
+    # its flux is in that pixel; between pixels, it is shared
+    # bilinearly. On a depth axis (e.g. beside a thick component), a
+    # point is a layer at its depth, as on the plane of the sky
     force_evaluation(evaluation)
     image = dict(type='pixel_brightness', size=[10, 8], step=[0.5, 0.5])
     centred = evaluate(
@@ -75,7 +75,9 @@ def test_point_flux_does_not_depend_on_oversampling(driver, n):
 
 
 def mean_and_variance(values, positions):
-    """The mean and variance of the positions, weighted by the values."""
+    """
+    The mean and variance of the positions, weighted by the values.
+    """
     mean = np.sum(values * positions) / np.sum(values)
     return mean, np.sum(values * (positions - mean) ** 2) / np.sum(values)
 
@@ -83,7 +85,8 @@ def mean_and_variance(values, positions):
 @pytest.mark.parametrize('n', [1, 2, 3])
 def test_point_with_a_psf_does_not_depend_on_oversampling(driver, n):
     # The psf is drawn on the oversampled grid at its pixel size: the
-    # image of a point is the psf (variance sigma^2), at any oversampling
+    # image of a point is the psf (variance sigma^2), at any
+    # oversampling
     image = dict(type='pixel_brightness', size=[32, 32], step=[0.5, 0.5],
                  oversampling=[n, n], psf=dict(type='gauss', sigma=2.0))
     result = evaluate(
@@ -116,8 +119,8 @@ def test_point_with_an_lsf_does_not_depend_on_oversampling(driver, n):
 @pytest.mark.parametrize('evaluation', ['plane', 'depth'])
 def test_point_in_a_cube(driver, force_evaluation, evaluation):
     # The spectrum of the point is a Gaussian of its flux, velocity and
-    # dispersion (the mean of the line over each channel), on the plane of
-    # the sky and on a depth axis
+    # dispersion (the mean of the line over each channel), on the plane
+    # of the sky and on a depth axis
     force_evaluation(evaluation)
     scube = dict(
         type='pixel_spectra', size=[10, 8], step=[0.5, 0.5],

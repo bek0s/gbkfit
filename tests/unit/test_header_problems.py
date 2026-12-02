@@ -85,8 +85,8 @@ def test_a_step_stated_is_no_error(tmp_path):
 
 def test_a_reference_stated_alone_needs_the_other_of_a_header_without_one(
         tmp_path):
-    # (the one stated alone takes the other from the header, which cannot
-    # without both)
+    # (the one stated alone takes the other from the header, which
+    # cannot without both)
     path = write(tmp_path / 'cube.fits', without(SKY | SPECTRAL, 'CRPIX1'))
     assert problems(path, stated={'rpix'}) == [(['rval'], 'CRPIX1 missing')]
     assert problems(path, stated={'rval'}) == [(['rpix'], 'CRPIX1 missing')]
@@ -132,8 +132,8 @@ def test_axes_of_length_1_are_not_looked_at(tmp_path):
 
 def test_every_independent_problem_is_found_together(tmp_path):
     # Velocities of no convention (VELO-HEL without VELREF), a rest that
-    # is not one, a skewed grid on the sky, and a BUNIT that is not a unit:
-    # the convention does not hide the others
+    # is not one, a skewed grid on the sky, and a BUNIT that is not a
+    # unit: the convention does not hide the others
     header = SKY | SPECTRAL | dict(
         CTYPE3='VELO-HEL', PC1_2=0.5, BUNIT='JY/BEAM')
     path = write(tmp_path / 'cube.fits', header)

@@ -1,8 +1,8 @@
 """
 The rules of version 13 of the format (2026-11-16 on), which rewrite
-configurations of version 12: the light of stars is light in bands, and a
-spectral observation sees the velocities of the continuum by its option
-continuum.
+configurations of version 12: the light of stars is light in bands, and
+a spectral observation sees the velocities of the continuum by its
+option continuum.
 """
 
 from collections.abc import MutableMapping

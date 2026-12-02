@@ -35,9 +35,9 @@ class GalaxyParams:
     The parameters of a galaxy: the prefix of the parameters and the
     constants of each component (its name and '_', or none for one
     component without a name), the names of the parameters of each
-    component among those of the galaxy, by its own names (mappings), and
-    all the parameters of the galaxy, by name: those of its components,
-    its distance, its mass and its gravity (pdescs).
+    component among those of the galaxy, by its own names (mappings),
+    and all the parameters of the galaxy, by name: those of its
+    components, its distance, its mass and its gravity (pdescs).
     """
     prefixes: tuple[str, ...]
     mappings: tuple[dict[str, str], ...]
@@ -60,7 +60,9 @@ class MassLinks:
 
     @property
     def followed(self) -> frozenset[str]:
-        """The names of the components whose densities the mass follows."""
+        """
+        The names of the components whose densities the mass follows.
+        """
         return frozenset(self.followers)
 
     def of(self, component: Component) -> ComponentLinks:
@@ -111,14 +113,15 @@ def link(
             "a galaxy needs at least one component, or mass", ['components'])
     _units.check_line_units_agree(components)
     prefixes = _component_prefixes(components)
-    # Every component has its own geometric parameters (e.g. disk_posa): the
-    # galaxy shares none of them between components. Components that share
-    # an orientation tie their parameters in the parameter space instead
-    # (e.g. stars_posa: disk_posa), which does the same with one mechanism.
-    # Shared geometries (2026-10-25 to 2026-11-04) did only that, by merging
-    # names here, at the cost of a geometry option on every component, named
-    # geometries, and rings that moved to the geometry when it was warped. A
-    # better form of them, if one is found, would again only map names here.
+    # Every component has its own geometric parameters (e.g. disk_posa):
+    # the galaxy shares none of them between components. Components that
+    # share an orientation tie their parameters in the parameter space
+    # instead (e.g. stars_posa: disk_posa), which does the same with one
+    # mechanism. Shared geometries (2026-10-25 to 2026-11-04) did only
+    # that, by merging names here, at the cost of a geometry option on
+    # every component, named geometries, and rings that moved to the
+    # geometry when it was warped. A better form of them, if one is
+    # found, would again only map names here.
     params, mappings = iterutils.merge_with_prefixes(
         [cmp.pdescs() for cmp in components], list(prefixes))
     pdescs, links = _with_mass(
@@ -134,21 +137,20 @@ def _with_mass(
         gravity: Gravity | None
 ) -> tuple[dict[str, ParamDesc], MassLinks]:
     """
-    Return the parameters of the components of a galaxy, and those of its
-    distance, its mass and its gravity (if any; Newtonian by default), with
-    the mass per unit of the density of a component (see
-    MassModel.mass_ratios) in the unit that the light of the component
-    gives it (see _units.mass_ratio_unit); and the links of its components
-    and its mass (see MassLinks). The errors of a component or a mass
-    component are of its path in the configuration.
+    Return the parameters of the components of a galaxy, and those of
+    its distance, its mass and its gravity (if any; Newtonian by
+    default), with the mass per unit of the density of a component
+    (see MassModel.mass_ratios) in the unit that the light of the
+    component gives it (see _units.mass_ratio_unit); and the links of
+    its components and its mass (see MassLinks). The errors of a
+    component or a mass component are of its path in the configuration.
     Raise ValueError if the gravity is given without mass (its only
-    user), a component needs what the galaxy does not give (see
-    Component.needs: e.g. the mass, or the distance, see
-    _distance_needs), a mass
-    component follows a component whose density it cannot follow (see
-    Followable), the gravity does not take the mass model (see
-    Gravity.check_mass_model) or does not give the shares of a dark
-    fraction, or the names of the parameters repeat.
+    user), a component needs what the galaxy does not give
+    (see Component.needs: e.g. the mass, or the distance,
+    see _distance_needs), a mass component follows a component whose
+    density it cannot follow (see Followable), the gravity does not take
+    the mass model (see Gravity.check_mass_model) or does not give the
+    shares of a dark fraction, or the names of the parameters repeat.
     """
     if gravity is not None and mass_model is None:
         raise ValueError(
@@ -158,7 +160,8 @@ def _with_mass(
     if mass_model is None:
         _check_needs(components, MassLinks(), mass_model, gravity)
         # (a distance without mass gives the length of an arcsec to the
-        # derived values, e.g. radii in kpc of a disk of an arctan curve)
+        # derived values, e.g. radii in kpc of a disk of an arctan
+        # curve)
         return (params if distance is None
                 else _with_params(params, distance.pdescs())), MassLinks()
     check_needs(
@@ -227,8 +230,7 @@ def _distance_needs(
     Return what needs the distance of a galaxy of the components and the
     mass model (see Capability.DISTANCE): the components that take its
     mass (see Component.uses_mass), whose radii in arcsec meet its kpc,
-    and the mass components that need it (see
-    MassComponent.needs).
+    and the mass components that need it (see MassComponent.needs).
     """
     needs = [
         Need(Capability.DISTANCE, (
@@ -247,9 +249,9 @@ def _with_params(
         params: dict[str, ParamDesc], taken: dict[str, ParamDesc]
 ) -> dict[str, ParamDesc]:
     """
-    Return the parameters of the components of a galaxy with those of its
-    distance, its mass and its gravity (taken), or raise ValueError if
-    their names repeat.
+    Return the parameters of the components of a galaxy with those of
+    its distance, its mass and its gravity (taken), or raise ValueError
+    if their names repeat.
     """
     if repeated := sorted(params.keys() & taken.keys()):
         raise ValueError(

@@ -37,7 +37,9 @@ class Key:
 
 
 def element_name(name: str, index: int | None = None) -> str:
-    """Return the name of an element of a parameter, e.g. 'a' or 'v[3]'."""
+    """
+    Return the name of an element of a parameter, e.g. 'a' or 'v[3]'.
+    """
     return name if index is None else f'{name}[{index}]'
 
 
@@ -55,8 +57,9 @@ def with_elements(
 ) -> dict[str, float | np.ndarray]:
     """
     Return the values of parameters with the given elements (each the
-    name of its parameter and its index, None for a scalar) at new values
-    (one for all, or one for each); copies of the vectors it changes.
+    name of its parameter and its index, None for a scalar) at new
+    values (one for all, or one for each); copies of the vectors it
+    changes.
     """
     result = dict(values)
     new = np.broadcast_to(np.asarray(new, dtype=float), len(elements))
@@ -101,9 +104,9 @@ def subscript_value(node: ast.expr) -> int | slice | list[int] | None:
 
 def parse_subscript(node: ast.expr, size: int) -> tuple[np.ndarray, bool]:
     """
-    Return the indices of the elements of a vector of the given size that
-    a subscript (an ast node) selects, and whether it selects a single
-    element with an index.
+    Return the indices of the elements of a vector of the given size
+    that a subscript (an ast node) selects, and whether it selects a
+    single element with an index.
 
     Raises InvalidKeyError if the subscript is not one of integer
     constants, or is out of range.

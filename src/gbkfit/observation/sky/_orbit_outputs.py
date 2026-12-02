@@ -1,6 +1,6 @@
 """
-The extra outputs of the moments of stars on orbits (see
-_orbit_moments.OrbitMomentsPlan): the moments of their light and
+The extra outputs of the moments of stars on orbits
+(see _orbit_moments.OrbitMomentsPlan): the moments of their light and
 velocities in the cells of their spheroid and of each orbit (the cube of
 their light in the pixels of the grid of the bins is made by
 _orbit_sky.PixelCube).
@@ -60,14 +60,15 @@ def cell_tables(
 ) -> tuple[Table, Table]:
     """
     Return the tables of the moments of the light of the orbits of a
-    library in its cells and in its spherical shells (see CELLS_DESCRIPTION
-    and PROFILE_DESCRIPTION), of their sums in each cell (an array of shape
-    (ncell_r, ncell_b, 9), see OrbitRecords.cell_moments).
+    library in its cells and in its spherical shells
+    (see CELLS_DESCRIPTION and PROFILE_DESCRIPTION), of their sums in
+    each cell (an array of shape (ncell_r, ncell_b, 9),
+    see OrbitRecords.cell_moments).
     """
     radii, angles = state.cell_edges
     k = state.kpc_per_arcsec
-    # (the volume of each cell, both sides of the plane: 4 pi / 3 (r_1^3 -
-    # r_0^3) (sin b_1 - sin b_0))
+    # (the volume of each cell, both sides of the plane: 4 pi / 3 (r_1^3
+    # - r_0^3) (sin b_1 - sin b_0))
     volume = 4 * np.pi / 3 * np.outer(
         np.diff(radii ** 3), np.diff(np.sin(angles)))
     r0, b0 = np.meshgrid(radii[:-1], angles[:-1], indexing='ij')
@@ -95,8 +96,8 @@ def cell_tables(
 def _add_moments(table: Table, sums: np.ndarray, volume: np.ndarray) -> None:
     """
     Add the moments of the light of orbits to a table, of their sums in
-    each row (an array of shape (nrows, 9), see OrbitRecords.cell_moments)
-    and the volume of each (arcsec^3).
+    each row (an array of shape (nrows, 9),
+    see OrbitRecords.cell_moments) and the volume of each (arcsec^3).
     """
     light = sums[:, 0]
     with np.errstate(divide='ignore', invalid='ignore'):
@@ -127,17 +128,18 @@ def orbit_table(
         energies: np.ndarray
 ) -> Table:
     """
-    Return the table of the orbits of a library (see ORBITS_DESCRIPTION),
-    of the weights and the light of each orbit and its twin (2k and 2k +
-    1), and the energy of each orbit at its start ((km/s)^2; see
-    OrbitRecords.energies).
+    Return the table of the orbits of a library
+    (see ORBITS_DESCRIPTION), of the weights and the light of each orbit
+    and its twin (2k and 2k + 1), and the energy of each orbit at its
+    start ((km/s)^2; see OrbitRecords.energies).
     """
     starts = state.starts
     k = state.kpc_per_arcsec
     lz = starts[:, 0] * starts[:, 4] - starts[:, 1] * starts[:, 3]
-    # (the circular orbit of each energy in the plane: of the radius where
-    # Phi + v_c^2 / 2 is the energy, v_c^2 = dPhi / d(ln r); linear in the
-    # energy between the radii of the table, those of its ends beyond)
+    # (the circular orbit of each energy in the plane: of the radius
+    # where Phi + v_c^2 / 2 is the energy, v_c^2 = dPhi / d(ln r);
+    # linear in the energy between the radii of the table, those of its
+    # ends beyond)
     table = state.potential
     plane = table.values[:, 0]
     lnr = table.lnr_zero + table.lnr_step * np.arange(len(plane))

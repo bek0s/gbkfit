@@ -58,11 +58,11 @@ _GAUSS_LEGENDRE_3 = (
 
 
 # The responses of the pixels of an image to light along an axis, by the
-# distance u from their centres (pixels): of the pixels of the detector, a
-# box of a pixel; of pixels resampled from them by drizzle (of a square
-# kernel of a pixel), the box spread by a pixel more, a triangle. Each has
-# the places of its kinks and its integral from -inf to u, piecewise of
-# that degree in u
+# distance u from their centres (pixels): of the pixels of the detector,
+# a box of a pixel; of pixels resampled from them by drizzle (of a
+# square kernel of a pixel), the box spread by a pixel more, a triangle.
+# Each has the places of its kinks and its integral from -inf to u,
+# piecewise of that degree in u
 _PIXEL_RESPONSES = dict(
     box=((-0.5, 0.5), 1, lambda u: np.clip(u + 0.5, 0.0, 1.0)),
     triangle=((-1.0, 0.0, 1.0), 2, lambda u: np.where(
@@ -74,9 +74,9 @@ def _overlap(
         s: np.ndarray, width: np.ndarray, response: str
 ) -> np.ndarray:
     """
-    Return the light that a pixel of a response takes from an interval of
-    light of a width, whose centre is s from its own (the integral of the
-    response over the interval).
+    Return the light that a pixel of a response takes from an interval
+    of light of a width, whose centre is s from its own (the integral of
+    the response over the interval).
     """
     integral = _PIXEL_RESPONSES[response][2]
     return integral(s + width / 2) - integral(s - width / 2)
@@ -89,24 +89,24 @@ def pixel_footprint(
         response: str = 'box'
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return where the light of a box (a pixel, or a part of it) lands when
-    it is moved uniformly along a straight segment: the light of the box
-    centred at 0, spread evenly over the copies of the box centred on the
-    segment from start to end (in pixels), in each pixel (p, q) of the
-    grid.
+    Return where the light of a box (a pixel, or a part of it) lands
+    when it is moved uniformly along a straight segment: the light of
+    the box centred at 0, spread evenly over the copies of the box
+    centred on the segment from start to end (in pixels), in each pixel
+    (p, q) of the grid.
 
-    The fraction in a pixel is the mean over the segment of the overlap of
-    the moved box with it, over the area of the box: the integral over t
-    in [0, 1] of o_x(p - x(t)) o_y(q - y(t)) / (w_x w_y), where (x, y)
-    moves from start to end and o_x(s) is the integral of the response of
-    the pixel along x over an interval of the width w_x of the box, s from
-    its centre (likewise o_y): of a box of a pixel (the pixels of the
-    detector), or of a triangle of two (pixels resampled from those of the
-    detector by drizzle, of a square kernel of a pixel). Between the
-    values of t where either factor has a kink, the product is a
-    polynomial (a quadratic, or a quartic), so Simpson's rule (or that of
-    Gauss and Legendre of 3 nodes) on each such interval is exact. The
-    fractions add up to 1.
+    The fraction in a pixel is the mean over the segment of the overlap
+    of the moved box with it, over the area of the box: the integral
+    over t in [0, 1] of o_x(p - x(t)) o_y(q - y(t)) / (w_x w_y), where
+    (x, y) moves from start to end and o_x(s) is the integral of the
+    response of the pixel along x over an interval of the width w_x of
+    the box, s from its centre (likewise o_y): of a box of a pixel (the
+    pixels of the detector), or of a triangle of two (pixels resampled
+    from those of the detector by drizzle, of a square kernel of a
+    pixel). Between the values of t where either factor has a kink, the
+    product is a polynomial (a quadratic, or a quartic), so Simpson's
+    rule (or that of Gauss and Legendre of 3 nodes) on each such
+    interval is exact. The fractions add up to 1.
 
     Parameters
     ----------
@@ -135,11 +135,11 @@ def pixel_footprints(
         response: str = 'box'
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return the footprints of boxes moved along segments (see
-    pixel_footprint), from starts to ends (of shape (n, 2), pixels), of
-    the given sizes (of shape (n, 2); pixels by default), on pixels of a
-    response: the segment of each fraction, its pixel (p, q) and the
-    fraction (none, of no segments).
+    Return the footprints of boxes moved along segments
+    (see pixel_footprint), from starts to ends (of shape (n, 2),
+    pixels), of the given sizes (of shape (n, 2); pixels by default), on
+    pixels of a response: the segment of each fraction, its pixel (p, q)
+    and the fraction (none, of no segments).
 
     Parameters
     ----------
@@ -185,9 +185,9 @@ def _footprints(
         first: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return the footprints of a chunk of boxes and segments on pixels of a
-    response (see pixel_footprints), the first of which is of the index
-    first.
+    Return the footprints of a chunk of boxes and segments on pixels of
+    a response (see pixel_footprints), the first of which is of the
+    index first.
     """
     knots, degree, _ = _PIXEL_RESPONSES[response]
     ax, ay = starts[:, 0:1], starts[:, 1:2]
@@ -201,8 +201,8 @@ def _footprints(
     ox, oy = (o.ravel() for o in np.meshgrid(
         np.arange(span[0]), np.arange(span[1])))
     p, q = corner[:, 0:1] + ox, corner[:, 1:2] + oy
-    # (the kinks: p - x(t) or q - y(t) at a knot of the response, less or
-    # plus w / 2)
+    # (the kinks: p - x(t) or q - y(t) at a knot of the response, less
+    # or plus w / 2)
     breaks = [np.zeros_like(p), np.ones_like(p)]
     for pixel, origin, length, width in (
             (p, ax, lx, wx), (q, ay, ly, wy)):
@@ -241,8 +241,9 @@ def _footprints(
 
 def _unique_rows(rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the distinct rows of an array and the index of the distinct row
-    of each row (as np.unique with axis=0, by a faster lexical sort).
+    Return the distinct rows of an array and the index of the distinct
+    row of each row (as np.unique with axis=0, by a faster lexical
+    sort).
     """
     order = np.lexsort(rows.T[::-1])
     ordered = rows[order]
@@ -259,20 +260,20 @@ _Offset: TypeAlias = Annotated[Sequence[float], Len(2, 2), Unit('arcsec')]
 
 class Exposure(Serializable):
     """
-    An exposure combined into the image of slitless spectra (see
-    ObservationSlitlessSpectra): of the sky at an offset from the
+    An exposure combined into the image of slitless spectra
+    (see ObservationSlitlessSpectra): of the sky at an offset from the
     instrument (e.g. after a nod of the telescope), with its image moved
     by an offset (e.g. back by the nod, when the reduction aligns the
     exposures on the sky) and weighted. Spectra whose background is
-    subtracted with the exposures of the other nods (e.g. A - (B + C) / 2)
-    are the exposures of the nods of weights 1, -1/2 and -1/2.
+    subtracted with the exposures of the other nods (e.g. A - (B + C) /
+    2) are the exposures of the nods of weights 1, -1/2 and -1/2.
 
     Parameters
     ----------
     sky_offset : Sequence of float, optional
-        The offset of the sky (x, y; arcsec along the axes of the image):
-        the light of each place of the sky passes the slit mask and lands
-        on the detector as that of the place plus the offset.
+        The offset of the sky (x, y; arcsec along the axes of the
+        image): the light of each place of the sky passes the slit mask
+        and lands on the detector as that of the place plus the offset.
     image_offset : Sequence of float, optional
         The offset of its image (x, y; arcsec).
     weight : float, optional
@@ -285,7 +286,9 @@ class Exposure(Serializable):
     """
 
     config_titles = dict(
-        sky_offset='Sky offset', image_offset='Image offset', weight='Weight')
+        sky_offset='Sky offset',
+        image_offset='Image offset',
+        weight='Weight')
 
     def dump(self) -> dict[str, Any]:
         return dict(
@@ -321,57 +324,57 @@ exposure_parser = BasicParser(Exposure)
 
 class ObservationSlitlessSpectra(ObservationSky):
     """
-    Slitless spectra: the image of a grism (or prism) exposure, where the
-    light of each wavelength lands away from its place on the sky. The
-    light of each wavelength of an emission line lands on the detector
-    moved by the trace of the disperser (e.g. in the wide-field slitless
-    spectroscopy of JWST NIRCam or NIRISS).
+    Slitless spectra: the image of a grism (or prism) exposure, where
+    the light of each wavelength lands away from its place on the sky.
+    The light of each wavelength of an emission line lands on the
+    detector moved by the trace of the disperser (e.g. in the wide-field
+    slitless spectroscopy of JWST NIRCam or NIRISS).
 
     The model is a spectral cube of the sky around the image, seen
     through the instrument (its PSF, which can vary with wavelength), of
-    the channels of its spectral axis (km/s, whose wavelengths are rest (1
-    + v / c), or rest exp(v / c) of log velocities). Each of its pixels and
-    channels lands on the detector moved by the trace (dx, dy) of the
-    wavelengths of the channel: its light is spread evenly from the
-    position of the start of the channel to that of its end (see
-    pixel_footprint). The image is the light (integrated over velocity,
-    as moment 0) that lands on each pixel.
+    the channels of its spectral axis (km/s, whose wavelengths are rest
+    (1 + v / c), or rest exp(v / c) of log velocities). Each of its
+    pixels and channels lands on the detector moved by the trace (dx,
+    dy) of the wavelengths of the channel: its light is spread evenly
+    from the position of the start of the channel to that of its end
+    (see pixel_footprint). The image is the light (integrated over
+    velocity, as moment 0) that lands on each pixel.
 
     The grid of the image is that of the detector, with the world
     coordinates of the undispersed light (see DatasetSlitlessSpectra);
     the cube of the model covers the sky whose light of the channels can
-    land on the image (the reach of the trace at the corners of the image,
-    then at those of that sky: the trace changes slowly across the
-    detector). The trace (see Trace) gives the offsets of each wavelength
-    (in vacuum: of a rest wavelength in air, the channels are taken at
-    their wavelengths in vacuum) from the place of its undispersed light:
-    the same at every place (see TracePolynomial), or varying across the
-    detector (see TraceGrismConf). The spectral axis covers the lines; the
-    continuum is not modelled.
+    land on the image (the reach of the trace at the corners of the
+    image, then at those of that sky: the trace changes slowly across
+    the detector). The trace (see Trace) gives the offsets of each
+    wavelength (in vacuum: of a rest wavelength in air, the channels are
+    taken at their wavelengths in vacuum) from the place of its
+    undispersed light: the same at every place (see TracePolynomial), or
+    varying across the detector (see TraceGrismConf). The spectral axis
+    covers the lines; the continuum is not modelled.
 
     A slit mask in front of the disperser (e.g. the shutters of JWST
     NIRSpec; see SlitMask) lets only the light of its open parts
-    through: the light of each pixel of the sky, seen through the PSF, is
-    clipped to them, and the open parts are dispersed by the trace where
-    they are. The light from across a shutter thus lands on the detector
-    moved along the dispersion, as that of other wavelengths. The
-    spectrograph after the slit mask then blurs the spectra by its own LSF
-    (the instrument's, with a slit mask), along the trace.
+    through: the light of each pixel of the sky, seen through the PSF,
+    is clipped to them, and the open parts are dispersed by the trace
+    where they are. The light from across a shutter thus lands on the
+    detector moved along the dispersion, as that of other wavelengths.
+    The spectrograph after the slit mask then blurs the spectra by its
+    own LSF (the instrument's, with a slit mask), along the trace.
 
     The light within each pixel of the sky is spread evenly over it; the
-    sky can be sampled by sky_sampling pixels for each pixel of the image
-    along each axis, to place the light within a pixel (e.g. across
-    shutters of a few pixels). Where the trace moves the light by about a
-    pixel or more across a line, this matters: of a disk of a few pixels
-    moved a pixel by each 30 km/s, the image of whole pixels errs by 6% of
-    its peak, of 3 pixels each way by 0.7%. The image can combine several
-    exposures, of the sky at offsets (e.g. nods), with weights (e.g. to
-    subtract the background as the reduction did; see Exposure). An image
-    resampled from the detector by drizzle, of a square kernel of a pixel
-    (e.g. rectified spectra), takes the light of each pixel of the
-    detector by overlap: its light lands spread by a pixel more (see
-    pixel_footprint), of the pixels of the detector taken of the size of
-    its own.
+    sky can be sampled by sky_sampling pixels for each pixel of the
+    image along each axis, to place the light within a pixel
+    (e.g. across shutters of a few pixels). Where the trace moves the
+    light by about a pixel or more across a line, this matters: of a
+    disk of a few pixels moved a pixel by each 30 km/s, the image of
+    whole pixels errs by 6% of its peak, of 3 pixels each way by 0.7%.
+    The image can combine several exposures, of the sky at offsets
+    (e.g. nods), with weights (e.g. to subtract the background as the
+    reduction did; see Exposure). An image resampled from the detector
+    by drizzle, of a square kernel of a pixel (e.g. rectified spectra),
+    takes the light of each pixel of the detector by overlap: its light
+    lands spread by a pixel more (see pixel_footprint), of the pixels of
+    the detector taken of the size of its own.
 
     Its options are those below, then those of every observation on the
     sky (see ObservationSky). Data it is made for give those of its grid
@@ -402,17 +405,18 @@ class ObservationSlitlessSpectra(ObservationSky):
         The exposures combined into the image; one, of the sky as it is,
         by default.
     sky_sampling : int, optional
-        The pixels of the sky for each pixel of the image, along each axis.
+        The pixels of the sky for each pixel of the image, along each
+        axis.
     resampled : bool, optional
         Whether the image was resampled from the detector by drizzle.
 
     Raises
     ------
     ValueError
-        If the spectral axis has no step or no rest wavelength, there are
-        no exposures, sky_sampling is not an integer of at least 1, or an
-        option of every observation on the sky is not valid (see
-        ObservationSky).
+        If the spectral axis has no step or no rest wavelength, there
+        are no exposures, sky_sampling is not an integer of at least 1,
+        or an option of every observation on the sky is not valid
+        (see ObservationSky).
     """
 
     dataset_class = DatasetSlitlessSpectra
@@ -425,8 +429,11 @@ class ObservationSlitlessSpectra(ObservationSky):
     spectral_axis = None
 
     config_titles = dict(
-        trace='Trace', slit_mask='Slit mask', exposures='Exposures',
-        sky_sampling='Sky sampling', resampled='Resampled by drizzle')
+        trace='Trace',
+        slit_mask='Slit mask',
+        exposures='Exposures',
+        sky_sampling='Sky sampling',
+        resampled='Resampled by drizzle')
 
     @staticmethod
     def type() -> str:
@@ -440,7 +447,6 @@ class ObservationSlitlessSpectra(ObservationSky):
     def _options_from_data(
             cls, dataset: DatasetSlitlessSpectra, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (the grid of the image)
         return grid_options(dataset.grid())
 
     def _dump_options(
@@ -540,8 +546,8 @@ class ObservationSlitlessSpectra(ObservationSky):
         return self._resampled
 
     def _measured_pixels(self) -> np.ndarray:
-        # (the light of every pixel of the sky it sees is dispersed across
-        # the image, see _plan)
+        # (the light of every pixel of the sky it sees is dispersed
+        # across the image, see _plan)
         _, size = self._sky(self._channel_edges())
         k = self._sky_sampling
         return np.ones((size[1] * k, size[0] * k), dtype=bool)
@@ -553,9 +559,9 @@ class ObservationSlitlessSpectra(ObservationSky):
         return ('spectra',)
 
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
-        # (each line of the image along the dispersion, that over which the
-        # trace moves the most across the channels at the centre of the
-        # image: x, the last axis of the image, or y)
+        # (each line of the image along the dispersion, that over which
+        # the trace moves the most across the channels at the centre of
+        # the image: x, the last axis of the image, or y)
         edges = self._channel_edges()[[0, -1], [0, 1]]
         centre = (np.array(self.size()) - 1) / 2
         dx, dy = self._trace.offsets(edges, *centre)
@@ -577,13 +583,15 @@ class ObservationSlitlessSpectra(ObservationSky):
             units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
-        # (the light of a pixel is integrated over the lines, as moment 0)
+        # (the light of a pixel is integrated over the lines, as moment
+        # 0)
         return data_unit(
             units, 'spectra', abs(self.step()[0] * self.step()[1]), True,
             light)
 
     def linear_in_light(self) -> bool:
-        # (its dispersed spectra of the light, through its instrument: linear)
+        # (its dispersed spectra of the light, through its instrument:
+        # linear)
         return True
 
     def model_can_have_missing_values(self) -> bool:
@@ -610,14 +618,14 @@ class ObservationSlitlessSpectra(ObservationSky):
 
     def _plan(
             self, driver: Driver, drawing: SkyDrawing
-    ) -> 'SlitlessSpectraPlan':
+    ) -> SlitlessSpectraPlan:
         options = self._sky_options
         edges = self._channel_edges()
         offset, size = self._sky(edges)
         rpix, k = self.rpix(), self._sky_sampling
         pixels, _ = self.model_sky_sampling()
-        # (the centre of sub-pixel i of the sky is at offset - 1/2 + (i +
-        # 1/2) / k pixels of the image)
+        # (the centre of sub-pixel i of the sky is at offset - 1/2 + (i
+        # + 1/2) / k pixels of the image)
         model_cube = _model_cube.ModelCube(
             make_cube_grid(
                 (size[0] * k, size[1] * k), pixels,
@@ -637,10 +645,10 @@ class ObservationSlitlessSpectra(ObservationSky):
 
     def _channel_edges(self) -> np.ndarray:
         """
-        Return the wavelengths (m, in vacuum, as the traces take them) of
-        the edges of each channel of the model (one row each) at their
-        velocities: rest (1 + v / c) of optical velocities, rest exp(v /
-        c) of log ones, of the rest wavelength in vacuum.
+        Return the wavelengths (m, in vacuum, as the traces take them)
+        of the edges of each channel of the model (one row each) at
+        their velocities: rest (1 + v / c) of optical velocities, rest
+        exp(v / c) of log ones, of the rest wavelength in vacuum.
         """
         spectral = self._spectral
         step, rest = spectral.step(), spectral.rest().value
@@ -657,18 +665,20 @@ class ObservationSlitlessSpectra(ObservationSky):
         return rest * (1 + velocities / C_KMS)
 
     def _pixels(self, offset: Sequence[float]) -> np.ndarray:
-        """Return an offset (arcsec along the axes of the image) in pixels."""
+        """
+        Return an offset (arcsec along the axes of the image) in pixels.
+        """
         return np.asarray(offset, dtype=float) / np.asarray(self.step())
 
     def _sky(
             self, edges: np.ndarray
     ) -> tuple[tuple[int, int], tuple[int, int]]:
         """
-        Return the sky of the cube, the pixels whose light of some channel
-        (of the edges of its wavelengths) can land on the image in some
-        exposure, through the slit mask if any: its offset from the image
-        (pixels) and its size, and a pixel more each way (of the
-        footprints of the pixels; two of resampled pixels).
+        Return the sky of the cube, the pixels whose light of some
+        channel (of the edges of its wavelengths) can land on the image
+        in some exposure, through the slit mask if any: its offset from
+        the image (pixels) and its size, and a pixel more each way (of
+        the footprints of the pixels; two of resampled pixels).
         """
         los, his = [], []
         for exposure in self._exposures:
@@ -698,11 +708,11 @@ class ObservationSlitlessSpectra(ObservationSky):
             self, edges: np.ndarray, image_offset: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return the box (its lower and upper corners, pixels) of the places
-        on the detector whose light of some channel can land on the image
-        moved by image_offset (pixels): of the reach of the trace at the
-        corners and the edges of the image, then of that box (the trace
-        changes slowly across the detector).
+        Return the box (its lower and upper corners, pixels) of the
+        places on the detector whose light of some channel can land on
+        the image moved by image_offset (pixels): of the reach of the
+        trace at the corners and the edges of the image, then of that
+        box (the trace changes slowly across the detector).
         """
         width, height = self.size()
         lo = -image_offset
@@ -723,25 +733,26 @@ class ObservationSlitlessSpectra(ObservationSky):
             offset: tuple[int, int]
     ) -> scipy.sparse.csr_array:
         """
-        Return the matrix that disperses the cube of the model (flattened,
-        of shape (nz, ny, nx), of sky_sampling pixels for each pixel of the
-        sky of the given size, offset from the image) into the image
-        (flattened). For each exposure, the footprint (see
-        pixel_footprints) of each pixel of the cube (of each of its parts
-        open in the slit mask, if any) at its place in the exposure, moved
-        by the trace there from the start of each channel (of the edges of
-        its wavelengths) to its end, and by the offset of the image of the
-        exposure; times the weight of the exposure, the area of the part
-        (pixels of the image: each pixel of the cube holds the light of a
-        pixel of the image over its area) and the width of the channel
-        (km/s), so that the image is the light integrated over velocity.
+        Return the matrix that disperses the cube of the model
+        (flattened, of shape (nz, ny, nx), of sky_sampling pixels for
+        each pixel of the sky of the given size, offset from the image)
+        into the image (flattened). For each exposure, the footprint
+        (see pixel_footprints) of each pixel of the cube (of each of its
+        parts open in the slit mask, if any) at its place in the
+        exposure, moved by the trace there from the start of each
+        channel (of the edges of its wavelengths) to its end, and by the
+        offset of the image of the exposure; times the weight of the
+        exposure, the area of the part (pixels of the image: each pixel
+        of the cube holds the light of a pixel of the image over its
+        area) and the width of the channel (km/s), so that the image is
+        the light integrated over velocity.
         """
         k = self._sky_sampling
         nx, ny = size[0] * k, size[1] * k
-        # (the pixel of the image of each pixel of the cube, and the centre
-        # of the latter from that of the former, both in pixels of the
-        # image: the footprints of the same centres and segments are the
-        # same in every pixel)
+        # (the pixel of the image of each pixel of the cube, and the
+        # centre of the latter from that of the former, both in pixels
+        # of the image: the footprints of the same centres and segments
+        # are the same in every pixel)
         j, i = (a.ravel() for a in np.mgrid[:ny, :nx])
         base = np.column_stack([offset[0] + i // k, offset[1] + j // k])
         centres = np.column_stack(
@@ -753,8 +764,9 @@ class ObservationSlitlessSpectra(ObservationSky):
             index, parts, part_sizes = self._open_parts(
                 base, centres + self._pixels(exposure.sky_offset()), sizes)
             if not len(index):
-                # (no part of the sky of the cube is open in this exposure,
-                # whose light cannot land on the image; see _sky)
+                # (no part of the sky of the cube is open in this
+                # exposure, whose light cannot land on the image;
+                # see _sky)
                 continue
             matrix = matrix + self._footprints_matrix(
                 edges, nx * ny, base[index], index, parts, part_sizes,
@@ -766,9 +778,9 @@ class ObservationSlitlessSpectra(ObservationSky):
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
         Return the parts of boxes (of the pixels base, the centres from
-        them and the sizes, in pixels of the image) open in the slit mask:
-        the box of each part, its centre (from its pixel) and its sizes;
-        the whole boxes without a slit mask.
+        them and the sizes, in pixels of the image) open in the slit
+        mask: the box of each part, its centre (from its pixel) and its
+        sizes; the whole boxes without a slit mask.
         """
         if self._slit_mask is None:
             return np.arange(len(base)), centres, sizes
@@ -789,16 +801,16 @@ class ObservationSlitlessSpectra(ObservationSky):
             weight: float
     ) -> scipy.sparse.coo_array:
         """
-        Return the matrix of the footprints of boxes of the cube (see
-        _dispersion): of the pixels base (of the image), the centres from
-        them and the sizes (pixels of the image), of the pixels index of
-        the cube (of npixels per channel), with the image moved by
-        image_offset (pixels) and weighted.
+        Return the matrix of the footprints of boxes of the cube
+        (see _dispersion): of the pixels base (of the image), the
+        centres from them and the sizes (pixels of the image), of the
+        pixels index of the cube (of npixels per channel), with the
+        image moved by image_offset (pixels) and weighted.
         """
         width, height = self.size()
         nboxes = len(index)
-        # (the segment of each box and channel from its pixel, of the trace
-        # at its place, and its sizes)
+        # (the segment of each box and channel from its pixel, of the
+        # trace at its place, and its sizes)
         dx, dy = self._trace.offsets(edges[:, :, None], *(base + centres).T)
         x0 = centres[:, 0] + image_offset[0]
         y0 = centres[:, 1] + image_offset[1]
@@ -832,11 +844,11 @@ class ObservationSlitlessSpectra(ObservationSky):
 
 class SlitlessSpectraPlan(CubePlan):
     """
-    The evaluation of ObservationSlitlessSpectra: the cube of the sky (see
-    CubePlan), then its dispersion into the image of the grid of the
-    detector, the sums of its voxels with the weights of a sparse matrix
-    (see SparseSumsPlan). The detector records the image, so the noise of
-    its mock data goes in there.
+    The evaluation of ObservationSlitlessSpectra: the cube of the sky
+    (see CubePlan), then its dispersion into the image of the grid of
+    the detector, the sums of its voxels with the weights of a sparse
+    matrix (see SparseSumsPlan). The detector records the image, so the
+    noise of its mock data goes in there.
     """
 
     def __init__(
@@ -862,7 +874,7 @@ class SlitlessSpectraPlan(CubePlan):
         return True
 
     def _exact_errors(
-            self, noise: 'Noise', recorded: np.ndarray
+            self, noise: Noise, recorded: np.ndarray
     ) -> dict[str, np.ndarray]:
         # (the noise is in the image of the recorded cube)
         return dict(spectra=noise.sigma(self._grid, self._image_of(recorded)))
@@ -875,7 +887,7 @@ class SlitlessSpectraPlan(CubePlan):
     def _mock_once(
             self,
             recorded: np.ndarray,
-            noise: 'Noise',
+            noise: Noise,
             rng: np.random.Generator
     ) -> HostModelData:
         image = self._image_of(recorded)

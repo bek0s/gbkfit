@@ -18,14 +18,14 @@ __all__ = [
 
 class SpheroidDispersionOnSpheres(Rule):
     """
-    The dispersion of a spheroid of traits is on spheres (2026-11-26): its
-    dispersion traits are of the spherical radius, with a velocity
-    ellipsoid aligned with spheres (along the radius, the azimuth and the
-    polar angle: the radial, tangential and vertical directions of the
-    cylinder at the midplane, where it is as it was), and it takes no
-    height traits for them (dhtraits), which are removed: a change of the
-    dispersion with height is that of the spherical radius now, by hand
-    where they were not of the factor one.
+    The dispersion of a spheroid of traits is on spheres (2026-11-26):
+    its dispersion traits are of the spherical radius, with a velocity
+    ellipsoid aligned with spheres (along the radius, the azimuth and
+    the polar angle: the radial, tangential and vertical directions of
+    the cylinder at the midplane, where it is as it was), and it takes
+    no height traits for them (dhtraits), which are removed: a change of
+    the dispersion with height is that of the spherical radius now, by
+    hand where they were not of the factor one.
     """
 
     @staticmethod

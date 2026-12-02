@@ -1,8 +1,9 @@
 """
-The checks of the options of an observation on the sky (see
-ObservationSky): its offsets, its flux scale, the unit of its model
-without data, the sampling of its PSF by the pixels of its model, and
-the beams of its data against its PSF.
+The checks of the options of an observation on the sky
+(see ObservationSky): the convention of the velocities of its model, its
+offsets, its flux scale, the unit of its model without data, the
+sampling of its PSF by the pixels of its model, and the beams of its
+data against its PSF.
 """
 
 import math
@@ -15,7 +16,7 @@ import numpy as np
 import gbkfit.units
 from gbkfit.config import config_path, make_typed_desc, warn
 from gbkfit.dataset import Dataset
-from gbkfit.grid import VelocityConvention
+from gbkfit.grid import SpectralAxis, VelocityConvention
 from gbkfit.instrument import PSF, Instrument
 from gbkfit.io import Beam
 from gbkfit.model import LightUnit
@@ -24,16 +25,17 @@ if TYPE_CHECKING:
     from .base import ObservationSky
 
 
-# The spread (rms along x or y, in pixels of the model) below which a PSF
-# sampled at the centres of the pixels of the model is too narrow for
-# them: it then smooths the model too little (e.g. a Gaussian of 0.4
-# pixel acts as one of 0.28, with 92% of a point in its pixel for 79%)
+# The spread (rms along x or y, in pixels of the model) below which a
+# PSF sampled at the centres of the pixels of the model is too narrow
+# for them: it then smooths the model too little (e.g. a Gaussian of
+# 0.4 pixel acts as one of 0.28, with 92% of a point in its pixel for
+# 79%)
 _MIN_PSF_SPREAD = 0.55
 
 
 def light_unit(
         unit: str,
-        observation: 'ObservationSky',
+        observation: ObservationSky,
         instrument: Instrument
 ) -> tuple[LightUnit, Beam | None]:
     """
@@ -69,21 +71,22 @@ def light_unit(
     return LightUnit(unit, beam.area(), velocities), beam
 
 
-def check_psf_sampling(observation: 'ObservationSky', psf: PSF | None) -> None:
+def check_psf_sampling(observation: ObservationSky, psf: PSF | None) -> None:
     """
     Warn, at the option oversampling (see warn), if the PSF of an
     observation (of each channel, for a PSF that varies), sampled at the
-    centres of the pixels of its model (see
-    ObservationSky.model_sky_sampling), is narrower than _MIN_PSF_SPREAD
-    pixel along x or y: it then smooths the model too little. The warning
-    gives the oversampling that resolves it: its entries on the sky (see
-    ObservationSky.sky_oversampling) raised by the least factor that does.
+    centres of the pixels of its model
+    (see ObservationSky.model_sky_sampling), is narrower than
+    _MIN_PSF_SPREAD pixel along x or y: it then smooths the model too
+    little. The warning gives the oversampling that resolves it: its
+    entries on the sky (see ObservationSky.sky_oversampling) raised by
+    the least factor that does.
 
     Raises
     ------
     ValueError
-        If the PSF varies along the spectral axis of an observation without
-        one.
+        If the PSF varies along the spectral axis of an observation
+        without one.
     """
     if psf is None:
         return
@@ -144,7 +147,7 @@ def _least_factor(passes: Callable[[int], bool]) -> int:
 
 
 def _channels(
-        observation: 'ObservationSky'
+        observation: ObservationSky
 ) -> tuple[astropy.units.Quantity, VelocityConvention]:
     """
     Return the velocities of the channels of the spectral axis of an
@@ -166,6 +169,23 @@ def _channels(
         * astropy.units.km / astropy.units.s
     return velocities, VelocityConvention(
         spectral.rest(), spectral.medium(), spectral.convention())
+
+
+def check_convention(spectral: SpectralAxis) -> None:
+    """
+    Raise ValueError unless the convention of the velocities of the
+    spectral axis of the model of an observation is known: given, or
+    that of its rest. No convention is right for all data (radio for HI,
+    optical for lines of ionised gas, log for the stars of pPXF; at
+    5000 km/s their rotations differ by 1.6%), so the model must say
+    which.
+    """
+    if spectral.convention() is None and spectral.rest() is None:
+        raise ValueError(
+            "the velocities of a spectral axis need their convention: give "
+            "its convention ('radio' for HI, 'optical' for lines of ionised "
+            "gas, 'log' for the stars of pPXF, or 'relativistic'), or its "
+            "rest")
 
 
 def check_offsets(
@@ -194,12 +214,13 @@ def check_offsets(
 
 def check_flux_scale(
         flux_scale: str | None,
-        observation: 'ObservationSky',
+        observation: ObservationSky,
         name: str | None
 ) -> None:
     """
-    Raise ValueError unless a flux scale is one of an observation (see
-    ObservationSky.flux_scale_kinds), and the observation has a name.
+    Raise ValueError unless a flux scale is one of an observation
+    (see ObservationSky.flux_scale_kinds), and the observation has a
+    name.
     """
     if flux_scale is None:
         return
@@ -225,15 +246,15 @@ def has_correlated_noise(dataset: Dataset) -> bool:
 def check_beams(
         beams: Mapping[str, Beam | None],
         instrument: Instrument,
-        observation: 'ObservationSky'
+        observation: ObservationSky
 ) -> None:
     """
-    Warn (see warn) if an item of the data has a beam (beams: that of each
-    item, by name, or None), and the PSF of the instrument is not that
-    beam: the data, of a radio interferometer, are smoothed by their beam,
-    a Gaussian, and their light per beam is per it, but the PSF smooths
-    the model otherwise. A cube of a beam for each channel is checked
-    against the PSF at the point of each (see PSF.at).
+    Warn (see warn) if an item of the data has a beam (beams: that of
+    each item, by name, or None), and the PSF of the instrument is not
+    that beam: the data, of a radio interferometer, are smoothed by
+    their beam, a Gaussian, and their light per beam is per it, but the
+    PSF smooths the model otherwise. A cube of a beam for each channel
+    is checked against the PSF at the point of each (see PSF.at).
     """
     psf = instrument.psf()
     for key, beam in beams.items():
@@ -263,8 +284,8 @@ def check_beams(
                     beam.spectral,
                     VelocityConvention.of(observation.grid().coords))
             except ValueError:
-                # (points of the PSF that the spectral axis cannot place;
-                # the model says so)
+                # (points of the PSF that the spectral axis cannot
+                # place; the model says so)
                 continue
         differ = [
             i for i, (x, y) in enumerate(zip(psfs, beams))

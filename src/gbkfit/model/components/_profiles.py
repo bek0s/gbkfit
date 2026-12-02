@@ -49,8 +49,8 @@ __all__ = [
 ]
 
 
-# The families of the profiles of the motion of a component (see
-# ComponentProfiles); the others are 'density' and 'orientation'
+# The families of the profiles of the motion of a component
+# (see ComponentProfiles); the others are 'density' and 'orientation'
 MOTION_FAMILIES = ('rotation', 'speed', 'dispersion')
 
 # The angles of the orientation of a component (see ComponentProfiles)
@@ -79,16 +79,18 @@ class NodalTraited(Protocol):
     """
 
     def traits(self, kind: str) -> tuple[Trait, ...]:
-        """Return its traits of one kind (see the kinds of its traits)."""
+        """
+        Return its traits of one kind (see the kinds of its traits).
+        """
         ...
 
     def trait_values(
             self, kind: str, params: ParamValues
     ) -> tuple[dict[str, np.ndarray], ...]:
         """
-        Return the values of the parameters of each trait of one kind, by
-        their names in the trait, from the values of its parameters: the
-        node-wise ones at its subnodes.
+        Return the values of the parameters of each trait of one kind,
+        by their names in the trait, from the values of its parameters:
+        the node-wise ones at its subnodes.
         """
         ...
 
@@ -134,16 +136,16 @@ def azimuthal_mean(
 ) -> np.ndarray:
     """
     Return the mean over the azimuth of values(theta), an array of shape
-    (rows, radii, len(theta)) at the azimuths theta (degrees; an array of
-    shape (radii, n) with edges), as an array of shape (rows, radii). If
-    axisymmetric (the values are the same at every azimuth), their values
-    at one azimuth, exactly. With edges, the azimuths (degrees) at which
-    to split the circles (see _azimuthal_mean_pieces). Otherwise by the
-    trapezoid rule, exact for harmonics of orders below the number of
-    azimuths, to _AZIMUTHAL_TOLERANCE of the largest absolute value of
-    each row: structure narrower than the spacing of the azimuths (2 pi R
-    / 128 at least) can go unseen by two successive numbers of azimuths,
-    and be missed.
+    (rows, radii, len(theta)) at the azimuths theta (degrees; an array
+    of shape (radii, n) with edges), as an array of shape (rows, radii).
+    If axisymmetric (the values are the same at every azimuth), their
+    values at one azimuth, exactly. With edges, the azimuths (degrees)
+    at which to split the circles (see _azimuthal_mean_pieces).
+    Otherwise by the trapezoid rule, exact for harmonics of orders below
+    the number of azimuths, to _AZIMUTHAL_TOLERANCE of the largest
+    absolute value of each row: structure narrower than the spacing of
+    the azimuths (2 pi R / 128 at least) can go unseen by two successive
+    numbers of azimuths, and be missed.
 
     Raises
     ------
@@ -179,24 +181,24 @@ def _azimuthal_mean_pieces(
         values: Callable[[np.ndarray], np.ndarray], edges: np.ndarray
 ) -> np.ndarray:
     """
-    Return the mean over the azimuth of values(theta) (see
-    azimuthal_mean), which are smooth between the azimuths edges
-    (degrees, an array of shape (radii, n), NaN where a radius has fewer;
-    see traits.PTrait.azimuthal_edges): by Gauss-Legendre quadrature on
-    each piece between two of them (exact for polynomials of degree below
-    twice its number of points), of _NPOINTS_MIN points, doubled until two
-    means agree to _AZIMUTHAL_TOLERANCE of the largest mean absolute value
-    of each row (its light, also for narrow structure, whose peak is far
-    above its mean).
+    Return the mean over the azimuth of values(theta)
+    (see azimuthal_mean), which are smooth between the azimuths edges
+    (degrees, an array of shape (radii, n), NaN where a radius has
+    fewer; see traits.PTrait.azimuthal_edges): by Gauss-Legendre
+    quadrature on each piece between two of them (exact for polynomials
+    of degree below twice its number of points), of _NPOINTS_MIN points,
+    doubled until two means agree to _AZIMUTHAL_TOLERANCE of the largest
+    mean absolute value of each row (its light, also for narrow
+    structure, whose peak is far above its mean).
 
     Raises
     ------
     ValueError
         If the mean does not converge on _NPOINTS_MAX points per piece.
     """
-    # The pieces of each circle, from its first edge to the same one a turn
-    # later (from 0 to 360 without edges), and pieces of no length for the
-    # missing edges of a radius
+    # The pieces of each circle, from its first edge to the same one a
+    # turn later (from 0 to 360 without edges), and pieces of no length
+    # for the missing edges of a radius
     edges = np.sort(np.mod(edges, 360), axis=-1)
     first = np.where(np.isnan(edges[:, :1]), 0, edges[:, :1])
     bounds = np.sort(np.concatenate(
@@ -205,10 +207,10 @@ def _azimuthal_mean_pieces(
     lo, hi = bounds[:, :-1, None], bounds[:, 1:, None]
 
     # TODO: speed. The values at every point are copied from the device
-    # and summed here (most of the time: e.g. 14 ms on CUDA for ten blobs
-    # on 200 circles, against 7 ms with the trapezoid rule); a kernel that
-    # evaluates the traits and sums them with the weights on the device
-    # would return only the means
+    # and summed here (most of the time: e.g. 14 ms on CUDA for ten
+    # blobs on 200 circles, against 7 ms with the trapezoid rule); a
+    # kernel that evaluates the traits and sums them with the weights on
+    # the device would return only the means
     def means(npoints: int) -> tuple[np.ndarray, np.ndarray]:
         # The mean, and the largest mean absolute value of each row
         x, w = np.polynomial.legendre.leggauss(npoints)
@@ -240,9 +242,10 @@ def azimuthal_edges(
 ) -> np.ndarray | None:
     """
     Return the azimuths (degrees) at which the polar traits of the given
-    kinds of a NodalTraited split the circles of the radii r (arcsec), all
-    together: an array of shape (len(r), n), NaN where a circle has fewer;
-    None if all of them are smooth (see traits.PTrait.azimuthal_edges).
+    kinds of a NodalTraited split the circles of the radii r (arcsec),
+    all together: an array of shape (len(r), n), NaN where a circle has
+    fewer; None if all of them are smooth
+    (see traits.PTrait.azimuthal_edges).
     """
     edges = [
         trait_edges
@@ -273,8 +276,9 @@ def selected(
         r: np.ndarray, theta: np.ndarray
 ) -> np.ndarray:
     """
-    Return whether the selection traits of a NodalTraited keep each point
-    (r, theta) of it (all if it has none), as an array of their shape.
+    Return whether the selection traits of a NodalTraited keep each
+    point (r, theta) of it (all if it has none), as an array of their
+    shape.
     """
     if not traited.traits('spt'):
         return np.ones(np.broadcast_shapes(r.shape, theta.shape), dtype=bool)
@@ -288,9 +292,9 @@ def at_midplane(
 ) -> np.ndarray:
     """
     Return the height traits of one kind of a NodalTraited at z = 0 and
-    the radii r (arcsec, an array of shape (radii, 1)), which multiply the
-    polar traits they pair with: an array of shape (traits, radii, 1),
-    ones without them.
+    the radii r (arcsec, an array of shape (radii, 1)), which multiply
+    the polar traits they pair with: an array of shape (traits, radii,
+    1), ones without them.
     """
     if not traited.traits(kind):
         return np.ones((1, len(r), 1))
@@ -302,8 +306,8 @@ def at_heights(
         kind: str, r: np.ndarray, z: np.ndarray
 ) -> np.ndarray:
     """
-    Return the height traits of one kind of a NodalTraited at the radii r
-    (arcsec, an array of shape (radii, 1)) and the heights z (arcsec),
+    Return the height traits of one kind of a NodalTraited at the radii
+    r (arcsec, an array of shape (radii, 1)) and the heights z (arcsec),
     which multiply the polar traits they pair with: an array of shape
     (traits, len(z), radii, 1), ones without them.
     """
@@ -344,8 +348,8 @@ def trait_speed(
     """
     Return the azimuthal mean of the sum of the velocity traits of a
     NodalTraited along a direction, each times its velocity height trait
-    at z = 0, at the radii (arcsec), of the values of its parameters (with
-    those its galaxy gives its traits, if any); 0 without them.
+    at z = 0, at the radii (arcsec), of the values of its parameters
+    (with those its galaxy gives its traits, if any); 0 without them.
     """
     r = np.asarray(radii, dtype=float)[:, None]
     along = [
@@ -372,10 +376,10 @@ def trait_density(
         r: npt.ArrayLike
 ) -> np.ndarray:
     """
-    Return the azimuthal mean of the sum of the density polar traits of a
-    NodalTraited where its selection traits keep it (its density per unit
-    area: of the plane of a disk, of the mid-surface of the walls of a
-    cone), at the radii r (arcsec).
+    Return the azimuthal mean of the sum of the density polar traits of
+    a NodalTraited where its selection traits keep it (its density per
+    unit area: of the plane of a disk, of the mid-surface of the walls
+    of a cone), at the radii r (arcsec).
     """
     return polar_densities(
         traited, plan, params, np.asarray(r, dtype=float)).sum(axis=0)
@@ -396,10 +400,10 @@ def directional_sums(
         directions: Sequence[str]
 ) -> list[np.ndarray]:
     """
-    Return the sums of the dispersion traits of a NodalTraited along each
-    of the given directions ('rad', 'tan' or 'ver'; or the default,
-    isotropic), from their values (a row for each trait, in their order):
-    those of its isotropic traits and those along the direction.
+    Return the sums of the dispersion traits of a NodalTraited along
+    each of the given directions ('rad', 'tan' or 'ver'; or the default,
+    isotropic), from their values (a row for each trait, in their
+    order): those of its isotropic traits and those along the direction.
     """
     result = []
     for direction in directions:
@@ -415,12 +419,12 @@ def trait_dispersion(
         radii: npt.ArrayLike, direction: str | None = None
 ) -> np.ndarray:
     """
-    Return the velocity dispersion of the traits of a NodalTraited at its
-    midplane (km/s), at the radii (arcsec): the azimuthal mean of the
-    absolute sum of its dispersion polar traits, each times its height
-    trait there; along a direction, if given ('rad', 'tan' or 'ver': its
-    isotropic traits and those along it), as it must be if they are not
-    all isotropic; 0 without them.
+    Return the velocity dispersion of the traits of a NodalTraited at
+    its midplane (km/s), at the radii (arcsec): the azimuthal mean of
+    the absolute sum of its dispersion polar traits, each times its
+    height trait there; along a direction, if given ('rad', 'tan' or
+    'ver': its isotropic traits and those along it), as it must be if
+    they are not all isotropic; 0 without them.
 
     Raises
     ------
@@ -456,38 +460,38 @@ class ComponentProfiles(abc.ABC):
     """
     The radial profiles of a component (see Component.profiles), at the
     values of its parameters (by its own names) and with what its galaxy
-    gives it (its state), at the radii R (arcsec, from its centre, in the
-    frame of its traits):
+    gives it (its state), at the radii R (arcsec, from its centre, in
+    the frame of its traits):
 
     - rotation(R): its rotation at its midplane (km/s): its speed around
       its axis
     - speed(R, direction): its speed along a direction at its midplane
       (km/s; see traits.VPT_DIRECTIONS)
     - dispersion(R, direction=None): its velocity dispersion at its
-      midplane (km/s), along a direction ('rad', 'tan' or 'ver') if it is
-      not isotropic
+      midplane (km/s), along a direction ('rad', 'tan' or 'ver') if it
+      is not isotropic
     - density(R): its density seen face-on, in the unit of its density
     - orientation(R, which): its position angle or its inclination
       (which: 'posa' or 'incl'; degrees)
 
-    Those of the families of its component only (see
-    Component.profile_families).
+    Those of the families of its component only
+    (see Component.profile_families).
     """
 
     def rotation(
-            self, params: ParamValues, state: 'ComponentState | None',
+            self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray
     ) -> np.ndarray:
         return self.speed(params, state, R, 'tan')
 
     def speed(
-            self, params: ParamValues, state: 'ComponentState | None',
+            self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str
     ) -> np.ndarray:
         raise NotImplementedError
 
     def dispersion(
-            self, params: ParamValues, state: 'ComponentState | None',
+            self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str | None = None
     ) -> np.ndarray:
         raise NotImplementedError
@@ -505,10 +509,10 @@ class ComponentProfiles(abc.ABC):
 
 class TraitProfiles(ComponentProfiles):
     """
-    The profiles of a component of nodal traits (see NodalTraited), those
-    of its traits along the radius, from its plan: e.g. of a cone, along
-    the distance from its apex, at the mid-surface of its walls, its
-    density per unit area of the mid-surface.
+    The profiles of a component of nodal traits (see NodalTraited),
+    those of its traits along the radius, from its plan: e.g. of a cone,
+    along the distance from its apex, at the mid-surface of its walls,
+    its density per unit area of the mid-surface.
     """
 
     def __init__(self, traited: NodalTraited, plan: TraitsPlan):
@@ -516,13 +520,13 @@ class TraitProfiles(ComponentProfiles):
         self._plan = plan
 
     def speed(
-            self, params: ParamValues, state: 'ComponentState | None',
+            self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str
     ) -> np.ndarray:
         return trait_speed(self._traited, self._plan, params, R, direction)
 
     def dispersion(
-            self, params: ParamValues, state: 'ComponentState | None',
+            self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str | None = None
     ) -> np.ndarray:
         return trait_dispersion(
@@ -548,7 +552,8 @@ def traited_families(
 
 def checked_angle(which: str) -> str:
     """
-    Return an angle of the orientation of a component ('posa' or 'incl').
+    Return an angle of the orientation of a component ('posa' or
+    'incl').
 
     Raises
     ------

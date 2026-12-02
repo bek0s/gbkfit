@@ -89,8 +89,8 @@ def dump_data_file(file: DataFile) -> str | dict[str, Any]:
     """
     Return the configuration of a file of an array (see DataFile), as
     parse_data_file reads it: its filename, or a dict with the filename
-    and the HDU of a FITS file or the path of the array in the tree of an
-    ASDF file.
+    and the HDU of a FITS file or the path of the array in the tree of
+    an ASDF file.
     """
     filename, key = split_data_file(file)
     if key is None:

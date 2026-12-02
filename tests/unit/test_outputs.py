@@ -57,8 +57,8 @@ def test_products_are_found_by_kind_and_ids_and_read_back():
 
 
 def test_values_are_written_as_fits_as_a_run_writes_them(tmp_path):
-    # (data on a grid with their coordinates and unit, an array in the unit
-    # given, with the provenance of a product; nothing else)
+    # (data on a grid with their coordinates and unit, an array in the
+    # unit given, with the provenance of a product; nothing else)
     filename = str(tmp_path / 'vlos.fits')
     outputs.write_fits(
         filename, GridData(np.ones((20, 24)), COORDS, None, u.km / u.s),

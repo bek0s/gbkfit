@@ -1,8 +1,8 @@
 """
-The comparisons of the projects of a workspace (pieces of the Studio, see
-Workspace): the results of fits of one dataset side by side. What a
-comparison of a dataset can compare: the runs of fits of the project that
-fitted it, each with the observation that it was paired with.
+The comparisons of the projects of a workspace (pieces of the Studio,
+see Workspace): the results of fits of one dataset side by side. What a
+comparison of a dataset can compare: the runs of fits of the project
+that fitted it, each with the observation that it was paired with.
 """
 
 import dataclasses
@@ -22,10 +22,11 @@ __all__ = [
 @dataclasses.dataclass
 class FittedRun:
     """
-    A run of a fit of a project that fitted a dataset: its folder (relative
-    to the workspace), its setup and its number, the index of its
-    observation paired with the dataset, how many datasets it fitted (more
-    than one: a joint fit), its status, and when it was made (ISO 8601).
+    A run of a fit of a project that fitted a dataset: its folder
+    (relative to the workspace), its setup and its number, the index of
+    its observation paired with the dataset, how many datasets it fitted
+    (more than one: a joint fit), its status, and when it was made (ISO
+    8601).
     """
     run: str
     setup: str
@@ -53,7 +54,8 @@ class Comparisons:
         """
         Return the runs of fits of a project that fitted a dataset of it
         (by name; as the sources of each run say, see gbkfit.project.
-        Resolved), newest first; one for each observation paired with it.
+        Resolved), newest first; one for each observation paired with
+        it.
         """
         root = self._workspace.path(project)
         wanted = os.path.join('datasets', f'{dataset}.yaml')
@@ -82,9 +84,10 @@ class Comparisons:
 
 def _setup_runs(root: str) -> list[tuple[str, list[tuple[int, str]]]]:
     """
-    Return the numbered runs of each setup of the runs folder of a project
-    (runs/<setup>/<n>; a setup of a folder, e.g. 'ngc2403/warp'): by the
-    name of the setup, each run by its number and its folder.
+    Return the numbered runs of each setup of the runs folder of a
+    project (runs/<setup>/<n>; a setup of a folder, e.g.
+    'ngc2403/warp'): by the name of the setup, each run by its number
+    and its folder.
     """
     found: dict[str, list[tuple[int, str]]] = {}
     for directory, folders, _ in os.walk(root):

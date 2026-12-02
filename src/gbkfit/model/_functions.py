@@ -33,14 +33,14 @@ __all__ = [
 ]
 
 
-# The step in ln r of the differences of the density slopes (see
-# _density_slope): their error, about 1e-6, and that of masses of
+# The step in ln r of the differences of the density slopes
+# (see _density_slope): their error, about 1e-6, and that of masses of
 # quadratures (to about 1e-10) amplified by 1 / step^2
 _SLOPE_STEP = 1e-3
 
-# The functions of radii by family (see GalaxyFunctions.family): the units
-# of their values and of their radii, and whether the family has one for
-# each mass component or disk ('vcirc_halo')
+# The functions of radii by family (see GalaxyFunctions.family): the
+# units of their values and of their radii, and whether the family has
+# one for each mass component or disk ('vcirc_halo')
 _RADIAL_FAMILIES = dict(
     vcirc=(u.km / u.s, u.kpc, True),
     vnewton=(u.km / u.s, u.kpc, False),
@@ -77,14 +77,14 @@ class GalaxyFunctions:
     - mass(r): its mass (Msun) within the spheres of the radii r (kpc)
       about its centre, in any gravity (see MassModel.enclosed_mass), if
       every mass component gives it
-    - mass_{name}(r): that of its mass component of the name, if it gives
-      it (a user component without a function of it does not; see
-      MassUser)
-    - slope(r): the logarithmic slope d ln rho / d ln r of the spherically
-      averaged density of its mass, rho(r) = (dM / dr) / (4 pi r^2), at
-      the radii r > 0 (kpc), from its enclosed mass M (see mass): of a
-      spherical mass (e.g. a halo), that of its density; NaN where it has
-      none (e.g. about a point mass alone)
+    - mass_{name}(r): that of its mass component of the name, if it
+      gives it (a user component without a function of it does not;
+      see MassUser)
+    - slope(r): the logarithmic slope d ln rho / d ln r of the
+      spherically averaged density of its mass, rho(r) = (dM / dr) / (4
+      pi r^2), at the radii r > 0 (kpc), from its enclosed mass M
+      (see mass): of a spherical mass (e.g. a halo), that of its
+      density; NaN where it has none (e.g. about a point mass alone)
     - slope_{name}(r): that of its mass component of the name, if it
       gives its enclosed mass
     - kpc_per_arcsec: the length of an arcsec in it (kpc), if it has a
@@ -94,35 +94,35 @@ class GalaxyFunctions:
       z and the relativistic Doppler factor D (see LinePlacement)
 
     For each of its components with profiles (see ComponentProfiles),
-    named after it ('rotation_gas'; 'rotation' for one without a name), at
-    the radii R (arcsec, from its centre on: of a disk, on the disk; of a
-    cone, from its apex, on the mid-surface of its walls; of a spheroid,
-    from its axis, at its midplane):
+    named after it ('rotation_gas'; 'rotation' for one without a name),
+    at the radii R (arcsec, from its centre on: of a disk, on the disk;
+    of a cone, from its apex, on the mid-surface of its walls; of a
+    spheroid, from its axis, at its midplane):
 
     - rotation_{component}(R): its rotation (km/s); of a disk, as its
       gravity moves it: the azimuthal mean of its tangential velocity
       traits (with the circular velocity of the mass, and its pressure
       support, that its gravity gives them; see rotation)
-    - speed_{component}(R, direction): its speed along a direction (km/s):
-      the azimuthal mean of its velocity traits along it ('rad', 'ver',
-      'away', 'out' or 'los', see traits); along 'tan', its rotation (see
-      speed)
+    - speed_{component}(R, direction): its speed along a direction
+      (km/s): the azimuthal mean of its velocity traits along it ('rad',
+      'ver', 'away', 'out' or 'los', see traits); along 'tan', its
+      rotation (see speed)
     - dispersion_{component}(R): its velocity dispersion (km/s): the
       azimuthal mean of its dispersion traits (of a disk, with the
-      dispersion of its vertical equilibrium in quadrature; see
-      dispersion); dispersion_{component}(R, direction), along a
+      dispersion of its vertical equilibrium in quadrature;
+      see dispersion); dispersion_{component}(R, direction), along a
       direction, 'rad', 'tan' or 'ver' (see traits), as one whose
       dispersion is not isotropic needs
     - density_{component}(R): its density, in the unit of its density
       (e.g. its light): of a disk, its surface density seen face-on (the
       azimuthal mean of its density traits where its selection traits
-      keep it; see surface_density); of a cone, the same per unit area of
-      the mid-surface of its walls; of a spheroid, its surface density
-      seen face-on
+      keep it; see surface_density); of a cone, the same per unit area
+      of the mid-surface of its walls; of a spheroid, its surface
+      density seen face-on
     - orientation_{component}(R, which): its position angle or its
       inclination (which: 'posa' or 'incl'; degrees): of a disk that
-      tilts, as it is evaluated (see NodalDisk.geometry_at); else its one
-      value
+      tilts, as it is evaluated (see NodalDisk.geometry_at); else its
+      one value
 
     A disk or a cone has its density and its orientation, and those of
     its motion if it has velocity or dispersion traits (of them). A
@@ -135,10 +135,11 @@ class GalaxyFunctions:
     The functions take numbers or arrays of radii, and return arrays of
     their shape. They are of the mass of the galaxy and of what it gives
     its components (see GalaxyState): of a state that they are given, or
-    of their own stage of the galaxy (see bind). They have their own stage
-    and plans of the components, on the given driver and in float64, apart
-    from those of the evaluations of the galaxy (which may run at the same
-    time, e.g. in workers of threads; see WorkersThreads).
+    of their own stage of the galaxy (see bind). They have their own
+    stage and plans of the components, on the given driver and in
+    float64, apart from those of the evaluations of the galaxy (which
+    may run at the same time, e.g. in workers of threads;
+    see WorkersThreads).
 
     Parameters
     ----------
@@ -148,15 +149,15 @@ class GalaxyFunctions:
         The driver where the components sample their profiles.
     sky_origin : tuple of float, optional
         The RA and Dec (degrees) of the origin of the frame of the
-        parameters of the galaxy, which its image traits need (see
-        GalaxyStage).
+        parameters of the galaxy, which its image traits need
+        (see GalaxyStage).
     cosmology : Cosmology, optional
         The cosmology of the galaxy (see GalaxyStage).
     """
 
     def __init__(
             self,
-            galaxy: 'Galaxy',
+            galaxy: Galaxy,
             driver: Driver,
             sky_origin: tuple[float, float] | None = None,
             cosmology: Cosmology | None = None
@@ -193,9 +194,9 @@ class GalaxyFunctions:
     @staticmethod
     def second_argument(name: str) -> str | None:
         """
-        Return the name of the second argument of the function of radii of
-        a name (e.g. 'direction' of speed_disk(R, direction)), or None if
-        it takes the radii only.
+        Return the name of the second argument of the function of radii
+        of a name (e.g. 'direction' of speed_disk(R, direction)), or
+        None if it takes the radii only.
         """
         return _SECOND_ARGUMENTS.get(GalaxyFunctions.family(name))
 
@@ -203,8 +204,8 @@ class GalaxyFunctions:
     def of_mass(name: str) -> bool:
         """
         Check whether the function of radii of a name is of the mass of
-        the galaxy (its circular velocity, enclosed mass or density slope,
-        not the rotation or the dispersion of a disk).
+        the galaxy (its circular velocity, enclosed mass or density
+        slope, not the rotation or the dispersion of a disk).
         """
         return GalaxyFunctions.family(name) in _MASS_FAMILIES
 
@@ -213,9 +214,9 @@ class GalaxyFunctions:
             name: str
     ) -> tuple[u.UnitBase, u.UnitBase] | None:
         """
-        Return the units of the values and of the radii of the function of
-        radii of a name (see family; e.g. km/s and kpc of vcirc), or None
-        if no function of radii has the name.
+        Return the units of the values and of the radii of the function
+        of radii of a name (see family; e.g. km/s and kpc of vcirc), or
+        None if no function of radii has the name.
         """
         family = GalaxyFunctions.family(name)
         return None if family is None else _RADIAL_FAMILIES[family][:2]
@@ -239,11 +240,11 @@ class GalaxyFunctions:
         params : ParamValues
             The values of the parameters of the galaxy.
         state : GalaxyState, optional
-            The galaxy at the values, if evaluated (e.g. by its observation
-            group): the functions take its mass and what it gives the
-            components. By default, its own stage evaluates the mass here,
-            and what the galaxy gives a disk once, when a function of the
-            disk first needs it (see GalaxyStage.state).
+            The galaxy at the values, if evaluated (e.g. by its
+            observation group): the functions take its mass and what it
+            gives the components. By default, its own stage evaluates
+            the mass here, and what the galaxy gives a disk once, when a
+            function of the disk first needs it (see GalaxyStage.state).
 
         Returns
         -------
@@ -308,10 +309,10 @@ class GalaxyFunctions:
             R: npt.ArrayLike
     ) -> np.ndarray:
         """
-        Return the rotation (km/s) of the component of the given index at
-        the radii R (arcsec), at the values of the parameters of the galaxy
-        and with what its galaxy gives it (its state, by the index of its
-        component; see ComponentProfiles).
+        Return the rotation (km/s) of the component of the given index
+        at the radii R (arcsec), at the values of the parameters of the
+        galaxy and with what its galaxy gives it (its state, by the
+        index of its component; see ComponentProfiles).
         """
         radii = self._radii(index, R, 'rotation')
         return self._profiles[index].rotation(
@@ -327,8 +328,8 @@ class GalaxyFunctions:
             direction: str
     ) -> np.ndarray:
         """
-        Return the speed (km/s) along a direction of the component of the
-        given index at the radii R (arcsec), as _rotation.
+        Return the speed (km/s) along a direction of the component of
+        the given index at the radii R (arcsec), as _rotation.
         """
         radii = self._radii(index, R, 'speed')
         return self._profiles[index].speed(
@@ -344,8 +345,9 @@ class GalaxyFunctions:
             direction: str | None = None
     ) -> np.ndarray:
         """
-        Return the dispersion (km/s) of the component of the given index at
-        the radii R (arcsec), along the direction if given, as _rotation.
+        Return the dispersion (km/s) of the component of the given index
+        at the radii R (arcsec), along the direction if given, as
+        _rotation.
         """
         radii = self._radii(index, R, 'dispersion')
         return self._profiles[index].dispersion(
@@ -361,8 +363,8 @@ class GalaxyFunctions:
     ) -> np.ndarray:
         """
         Return the density of the component of the given index seen
-        face-on at the radii R (arcsec), at the values of the parameters of
-        the galaxy (it takes nothing from its galaxy).
+        face-on at the radii R (arcsec), at the values of the parameters
+        of the galaxy (it takes nothing from its galaxy).
         """
         radii = self._radii(index, R, 'density')
         return self._profiles[index].density(
@@ -379,8 +381,8 @@ class GalaxyFunctions:
     ) -> np.ndarray:
         """
         Return the position angle or the inclination (which: 'posa' or
-        'incl'; degrees) of the component of the given index at the radii R
-        (arcsec), at the values of the parameters of the galaxy.
+        'incl'; degrees) of the component of the given index at the
+        radii R (arcsec), at the values of the parameters of the galaxy.
         """
         radii = self._radii(index, R, 'orientation')
         return self._profiles[index].orientation(
@@ -389,8 +391,8 @@ class GalaxyFunctions:
 
     def _own_params(self, index: int, params: ParamValues) -> ParamValues:
         """
-        Return the values of the parameters of the component of the given
-        index (by its own names).
+        Return the values of the parameters of the component of the
+        given index (by its own names).
         """
         component = self._galaxy.components()[index]
         mapping = self._galaxy.component_param_names(index)
@@ -399,13 +401,13 @@ class GalaxyFunctions:
     def _radii(self, index: int, R: npt.ArrayLike, what: str) -> np.ndarray:
         """
         Return the radii R (arcsec) of a function of a profile of the
-        component of the given index, as an array of floats (see
-        checked_radii).
+        component of the given index, as an array of floats
+        (see checked_radii).
         """
         return checked_radii(f'{what}{self._suffixes[index]}', R)
 
 
-def function_names(galaxy: 'Galaxy') -> tuple[str, ...]:
+def function_names(galaxy: Galaxy) -> tuple[str, ...]:
     """
     Return the names of the functions of a galaxy (see GalaxyFunctions),
     without planning them.
@@ -436,12 +438,12 @@ def function_names(galaxy: 'Galaxy') -> tuple[str, ...]:
 
 
 def component_function(
-        galaxy: 'Galaxy', index: int, family: str
+        galaxy: Galaxy, index: int, family: str
 ) -> str | None:
     """
-    Return the name of the function of a family of profiles (e.g.
-    'rotation') of the component of the given index of a galaxy (see
-    GalaxyFunctions: e.g. 'rotation_gas'), or None if it has none.
+    Return the name of the function of a family of profiles
+    (e.g. 'rotation') of the component of the given index of a galaxy
+    (see GalaxyFunctions: e.g. 'rotation_gas'), or None if it has none.
     """
     suffix = _profile_suffixes(galaxy).get(index)
     if suffix is None \
@@ -451,11 +453,11 @@ def component_function(
 
 
 def function_radius_range(
-        galaxy: 'Galaxy', name: str
+        galaxy: Galaxy, name: str
 ) -> tuple[float, float] | None:
     """
-    Return the range of the radii (arcsec) of the function of a profile of
-    a component of the name (e.g. rotation_gas) of a galaxy, without
+    Return the range of the radii (arcsec) of the function of a profile
+    of a component of the name (e.g. rotation_gas) of a galaxy, without
     planning it (see Component.profile_families); None for its other
     functions, of any radius.
     """
@@ -469,8 +471,8 @@ def function_radius_range(
 
 def _redshift_at(redshift: float, v: npt.ArrayLike) -> np.ndarray:
     """
-    Return the redshift of a galaxy of the given redshift at the systemic
-    velocities v (km/s; see GalaxyFunctions).
+    Return the redshift of a galaxy of the given redshift at the
+    systemic velocities v (km/s; see GalaxyFunctions).
     """
     return (1 + redshift) * doppler(np.asarray(v, dtype=float)) - 1
 
@@ -481,8 +483,9 @@ def _vcirc(
         R: npt.ArrayLike
 ) -> np.ndarray:
     """
-    Return a circular velocity (km/s, signed) of the function of the given
-    name, from its square (vcirc2, of radii in kpc), at the radii R (kpc).
+    Return a circular velocity (km/s, signed) of the function of the
+    given name, from its square (vcirc2, of radii in kpc), at the radii
+    R (kpc).
 
     Raises
     ------
@@ -502,8 +505,8 @@ def _component_vcirc2(
         mass: GalaxyMass, name: str, R: np.ndarray
 ) -> np.ndarray:
     """
-    Return the Newtonian square of the circular velocity ((km/s)^2) of the
-    mass component of the given name of the mass of a galaxy, at the
+    Return the Newtonian square of the circular velocity ((km/s)^2) of
+    the mass component of the given name of the mass of a galaxy, at the
     radii R (kpc).
     """
     return mass.model.vcirc2_components(R, mass.params, mass.context)[name]
@@ -535,8 +538,8 @@ def _component_enclosed_mass(
         mass: GalaxyMass, name: str, r: np.ndarray
 ) -> np.ndarray:
     """
-    Return the mass (Msun) of the mass component of the given name of the
-    mass of a galaxy within the spheres of the radii r (kpc), in its
+    Return the mass (Msun) of the mass component of the given name of
+    the mass of a galaxy within the spheres of the radii r (kpc), in its
     context (e.g. a contracted halo, with the baryons it responds to).
     """
     return mass.model.enclosed_mass_components(
@@ -549,12 +552,12 @@ def _density_slope(
         r: npt.ArrayLike
 ) -> np.ndarray:
     """
-    Return the logarithmic slope of a spherically averaged density (see
-    GalaxyFunctions), of the enclosed masses of the function of the given
-    name (of radii in kpc), at the radii r (kpc): with L(s) = ln M(e^s),
-    rho = M L' / (4 pi r^3), so d ln rho / d ln r = L' + L'' / L' - 3, by
-    central differences of the step _SLOPE_STEP in s; NaN where L' is not
-    positive (no density).
+    Return the logarithmic slope of a spherically averaged density
+    (see GalaxyFunctions), of the enclosed masses of the function of the
+    given name (of radii in kpc), at the radii r (kpc): with L(s) = ln
+    M(e^s), rho = M L' / (4 pi r^3), so d ln rho / d ln r = L' + L'' /
+    L' - 3, by central differences of the step _SLOPE_STEP in s; NaN
+    where L' is not positive (no density).
 
     Raises
     ------
@@ -575,11 +578,11 @@ def _density_slope(
     return slope.reshape(radii.shape)
 
 
-def _profile_suffixes(galaxy: 'Galaxy') -> dict[int, str]:
+def _profile_suffixes(galaxy: Galaxy) -> dict[int, str]:
     """
-    Return the components of a galaxy with profiles (see
-    Component.profile_families), by their index: the suffixes of their
-    functions (see GalaxyFunctions).
+    Return the components of a galaxy with profiles
+    (see Component.profile_families), by their index: the suffixes of
+    their functions (see GalaxyFunctions).
     """
     return {
         i: '' if cmp.name() is None else f'_{cmp.name()}'
@@ -589,8 +592,8 @@ def _profile_suffixes(galaxy: 'Galaxy') -> dict[int, str]:
 
 def checked_radii(name: str, R: npt.ArrayLike) -> np.ndarray:
     """
-    Return the radii R (arcsec) of the profile function of the given name,
-    as an array of floats.
+    Return the radii R (arcsec) of the profile function of the given
+    name, as an array of floats.
 
     Raises
     ------

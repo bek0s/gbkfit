@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 from gbkfit.grid import (
-    CONVENTIONS, Grid, VelocityConvention, check_overlap, make_convention,
-    make_grid, make_rest, pixels_on, x_axis_pa, x_axis_rota)
+    DopplerConvention, Grid, VelocityConvention, check_overlap,
+    make_convention, make_grid, make_rest, pixels_on, x_axis_pa, x_axis_rota)
 from gbkfit.io import coords_from_header, read_data, write_data
 
 
@@ -28,8 +28,8 @@ def celestial_wcs(crval, crpix, rota):
 
 
 def test_grids_are_placed_by_their_sky_positions():
-    # Two grids of different reference positions and rotations: the pixel
-    # on the second of each pixel of the first is that of astropy
+    # Two grids of different reference positions and rotations: the
+    # pixel on the second of each pixel of the first is that of astropy
     wcs_a = celestial_wcs([150.0, 50.0], [20, 15], 30)
     wcs_b = celestial_wcs([150.004, 50.002], [5, 8], -10)
     grid_a = Grid(
@@ -45,11 +45,11 @@ def test_grids_are_placed_by_their_sky_positions():
 @pytest.mark.parametrize('position_angle', [-90, 0, 30, 135])
 def test_the_x_axis_of_a_grid_is_90_degrees_from_its_rotation(
         position_angle):
-    # The rotation of a grid (rota) is the position angle of its +y axis;
-    # its +x axis (e.g. along a slit, whose position angle is quoted) is
-    # 90 degrees clockwise of it, on the sky of north up and east to the
-    # left: astropy finds the position angle of +x of the WCS of the
-    # rotation of x_axis_rota
+    # The rotation of a grid (rota) is the position angle of its +y
+    # axis; its +x axis (e.g. along a slit, whose position angle is
+    # quoted) is 90 degrees clockwise of it, on the sky of north up and
+    # east to the left: astropy finds the position angle of +x of the
+    # WCS of the rotation of x_axis_rota
     rota = x_axis_rota(position_angle)
     wcs = celestial_wcs([150.0, 50.0], [1, 1], rota)
     coords = coords_from_header('a', wcs.to_header())
@@ -90,7 +90,7 @@ def test_velocity_conventions_follow_the_rest():
     assert make_convention('log', wave) == 'log'
     assert make_convention(None, freq) == 'radio'
     assert make_convention(None, None) is None
-    for convention in CONVENTIONS:
+    for convention in DopplerConvention:
         assert make_convention(convention, None) == convention
     for convention, rest in (
             ('radio', wave), ('log', freq), ('fast', None)):
@@ -103,8 +103,8 @@ def test_velocity_conventions_follow_the_rest():
     (None, None), (None, 'optical'), (None, 'log'), (None, 'radio')])
 def test_velocity_conventions_place_light(rest, convention):
     # Each convention turns velocities into the 1 + z of their light and
-    # back, and a km/s of motion (which changes 1 + z by D / c) moves the
-    # light by its stretch in velocity of the axis
+    # back, and a km/s of motion (which changes 1 + z by D / c) moves
+    # the light by its stretch in velocity of the axis
     c = 299792.458
     rest = None if rest is None else make_rest(rest)
     velocities = VelocityConvention(rest, None, convention)
@@ -117,8 +117,8 @@ def test_velocity_conventions_place_light(rest, convention):
 
 def test_log_velocities_are_of_logarithmic_wavelengths():
     # On an axis uniform in ln w, the light of the velocity v is at the
-    # wavelength rest exp(v / c), in its frequencies and in the equivalency
-    # of the points of tables (e.g. of a varying LSF) too
+    # wavelength rest exp(v / c), in its frequencies and in the
+    # equivalency of the points of tables (e.g. of a varying LSF) too
     c = 299792.458
     rest = make_rest('6564.61 Angstrom')
     velocities = VelocityConvention(rest, None, 'log')
@@ -132,9 +132,9 @@ def test_log_velocities_are_of_logarithmic_wavelengths():
 
 
 def test_logarithmic_wavelengths_are_log_velocities(tmp_path):
-    # An axis of WAVE-LOG, w = S exp(x / S), is linear in c ln(w / rest):
-    # of step c CDELT / S and value c ln(S / rest) at the reference pixel;
-    # written back as it was
+    # An axis of WAVE-LOG, w = S exp(x / S), is linear in c ln(w /
+    # rest): of step c CDELT / S and value c ln(S / rest) at the
+    # reference pixel; written back as it was
     c = 299792.458
     rest, crval, cdelt = 6564.61e-10, 6600e-10, 0.8e-10 * 6600 / 6564.61
     header = fits.Header(dict(

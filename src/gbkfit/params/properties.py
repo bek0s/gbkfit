@@ -42,13 +42,17 @@ Property: TypeAlias = (
 
 
 def is_list(value: Any) -> bool:
-    """Check whether a property or an element is a list, one per element."""
+    """
+    Check whether a property or an element is a list, one per element.
+    """
     return isinstance(value, (list, tuple)) or (
         isinstance(value, np.ndarray) and value.ndim == 1)
 
 
 def problems_text(problems: Sequence[str]) -> str:
-    """Return the problems of the parameters as the message of an error."""
+    """
+    Return the problems of the parameters as the message of an error.
+    """
     return "invalid parameter properties:\n- " + "\n- ".join(problems)
 
 
@@ -58,13 +62,13 @@ def parse_properties(
 ) -> tuple[dict[str, Element | list[Element]], list[str]]:
     """
     Parse the properties of the parameters of a configuration into what
-    sets their elements, by key (see ParamSpace): a number fixes them, an
-    expression ties them (Tied), a dict frees them (FreeElement; its
+    sets their elements, by key (see ParamSpace): a number fixes them,
+    an expression ties them (Tied), a dict frees them (FreeElement; its
     attributes whose names start with '*' are lists spread over the
     elements), a dict of 'solve' alone solves them (Solved), None leaves
     them to the transforms function (Transformed), and a list has one of
-    these for each element. Properties of unknown parameters are reported
-    (see report_unknown) and left out.
+    these for each element. Properties of unknown parameters are
+    reported (see report_unknown) and left out.
 
     Parameters
     ----------
@@ -138,7 +142,9 @@ def _parse_property(key: Key, value: Any) -> Element | list[Element]:
 
 
 def _parse_one(value: Any) -> Element:
-    """Return what a property sets an element (or all those of a key) to."""
+    """
+    Return what a property sets an element (or all those of a key) to.
+    """
     if isinstance(value, bool):
         raise _Problem(f"{value} is not a number")
     if isinstance(value, numbers.Real):
@@ -182,7 +188,8 @@ def dump_elements(elements: Elements) -> dict[str, Property]:
     Return the properties of a configuration that set the elements of
     the parameters as given (see parse_properties): a list of free
     elements of the same options as one dict, of the options that they
-    share and of those that they do not spread over them (e.g. '*value').
+    share and of those that they do not spread over them
+    (e.g. '*value').
     """
     return {key: _dump_property(value) for key, value in elements.items()}
 
@@ -224,8 +231,8 @@ def parse_derived(
         derived: Mapping[str, Any]
 ) -> dict[str, str | DerivedValue]:
     """
-    Parse the derived values of a configuration (see ParamSpace): each an
-    expression, or {expr, unit}.
+    Parse the derived values of a configuration (see ParamSpace): each
+    an expression, or {expr, unit}.
 
     Raises
     ------
@@ -320,10 +327,10 @@ def prefixed_params(params: Mapping[str, Any], prefix: str) -> dict[str, Any]:
     its prefix (e.g. 'deflector_': deflector_gas_vsys): every name of it
     prefixed, the keys of its properties, modes and derived values and
     the names in its expressions, but those that expressions reserve
-    (np, relations and the builtins they call; see renamed_params). Every
-    name of an item in a group is its own prefixed (see
-    ObservationGroup), so that the params of an item are the same in
-    every group (see merge_layers).
+    (np, relations and the builtins they call; see renamed_params).
+    Every name of an item in a group is its own prefixed
+    (see ObservationGroup), so that the params of an item are the same
+    in every group (see merge_layers).
 
     Parameters
     ----------
@@ -389,8 +396,9 @@ def _expressions(params: Mapping[str, Any]) -> list[str]:
 
 def _names_of(expression: str) -> set[str]:
     """
-    Return the names in an expression (not the attributes, e.g. the sin of
-    np.sin); none of one that does not parse, for its parsing to report.
+    Return the names in an expression (not the attributes, e.g. the sin
+    of np.sin); none of one that does not parse, for its parsing to
+    report.
     """
     try:
         tree = ast.parse(expression, mode='eval')
@@ -403,8 +411,8 @@ def _renamed_keys(
         mapping: Mapping[str, Any], names: Mapping[str, str], option: str
 ) -> dict[str, Any]:
     """
-    Return a mapping by the keys of parameters (or of their elements, e.g.
-    posa[1:]) with the names renamed, in its order.
+    Return a mapping by the keys of parameters (or of their elements,
+    e.g. posa[1:]) with the names renamed, in its order.
     """
     result = {}
     for key, value in mapping.items():
@@ -433,8 +441,8 @@ def _renamed_options(
         value: Any, names: Mapping[str, str], options: Sequence[str]
 ) -> Any:
     """
-    Return an expression (a string), or a mapping with the expressions of
-    the given options, with the names renamed.
+    Return an expression (a string), or a mapping with the expressions
+    of the given options, with the names renamed.
     """
     if isinstance(value, str):
         return renamed_expression(value, names)

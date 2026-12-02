@@ -1,10 +1,10 @@
 """
 Spheroids: dark matter halos (Halo), of a profile (see halos) laid out
 in a shape (see shapes), which can respond to the gravity of their
-baryons (see responses) or be given by their dark matter fraction (see
-halo_params); spheroids of luminous mass, measured or free
-(MassSpheroid); and the mass that follows the light of a spheroid of
-the galaxy (TracedSpheroid).
+baryons (see responses) or be given by their dark matter fraction
+(see halo_params); spheroids of luminous mass, measured or free
+(MassSpheroid); and the mass that follows the light of a spheroid of the
+galaxy (TracedSpheroid).
 """
 
 import abc
@@ -56,9 +56,9 @@ spheroid_profile_parser = TypedParser(SpheroidProfile, [
 _DENSITY_STEP = 1e-4
 _DENSITY_CENTRE = 1e-6
 
-# The potential of a halo that responds to its baryons: the difference of
-# its squared circular velocity from that of the halo before, integrated
-# in ln r on this grid (kpc), by Simpson's rule
+# The potential of a halo that responds to its baryons: the difference
+# of its squared circular velocity from that of the halo before,
+# integrated in ln r on this grid (kpc), by Simpson's rule
 _POTENTIAL_RADII = np.geomspace(1e-4, 1e6, 1001)
 
 # The dark fraction of a halo: the bracket of the scale it sets (log10
@@ -73,12 +73,13 @@ class _ShapedMass(MassComponent, abc.ABC):
     """
     A spheroid of a spherical profile laid out in a shape (a sphere, or
     flattened; see shapes): its density, circular velocity, forces and
-    potential are those of the profile in the shape (see _profile_at). On
-    the sky, for lenses (see sky.SkyProjected): a sphere, a round layer of
-    the projection of its mass within spheres (see
-    _numerics.projected_mass; after its responses, for a halo); flattened,
-    the projection of its profile (see sky.spheroid_stretch) in the plane
-    of the mass at its centre, its axis along the normal of the plane.
+    potential are those of the profile in the shape (see _profile_at).
+    On the sky, for lenses (see sky.SkyProjected): a sphere, a round
+    layer of the projection of its mass within spheres
+    (see _numerics.projected_mass; after its responses, for a halo);
+    flattened, the projection of its profile (see sky.spheroid_stretch)
+    in the plane of the mass at its centre, its axis along the normal of
+    the plane.
 
     Parameters
     ----------
@@ -106,8 +107,8 @@ class _ShapedMass(MassComponent, abc.ABC):
             self, params: ParamValues, context: MassContext
     ) -> SphericalProfile:
         """
-        Return its profile, which its shape lays out at the values of its
-        parameters (see MassComponent.vcirc2 for the arguments).
+        Return its profile, which its shape lays out at the values of
+        its parameters (see MassComponent.vcirc2 for the arguments).
         """
         pass
 
@@ -180,9 +181,10 @@ class _ShapedMass(MassComponent, abc.ABC):
             context: MassContext,
             placement: SkyPlacement
     ) -> tuple[SkyLayer, ...]:
-        # A sphere, of the projection of its mass within spheres; flattened,
-        # of the projection of its profile (see sky.spheroid_stretch), in
-        # the plane of the mass, its axis along the normal of the plane
+        # A sphere, of the projection of its mass within spheres;
+        # flattened, of the projection of its profile
+        # (see sky.spheroid_stretch), in the plane of the mass, its axis
+        # along the normal of the plane
         scale, unit = self._sky_scale(params)
         centre = placement.centre()
         if self._shape.spherical():
@@ -213,9 +215,9 @@ class _ShapedMass(MassComponent, abc.ABC):
     ) -> SkyLayer:
         """
         Return its layer on the sky, flattened: the projection of its
-        profile at the values of the parameters of its unit shape (see
-        _sky_scale), stretched (see sky.spheroid_stretch), about a centre
-        (kpc).
+        profile at the values of the parameters of its unit shape
+        (see _sky_scale), stretched (see sky.spheroid_stretch), about a
+        centre (kpc).
         """
         pass
 
@@ -225,9 +227,9 @@ class MassSpheroid(_ShapedMass):
     A spheroid of luminous mass (e.g. a bulge, from its photometry, or
     free): a profile (see profiles; Sersic, or nodewise) laid out in a
     shape (a sphere, or flattened; see shapes). Its density, circular
-    velocity, forces and potential are those of the profile in the shape,
-    and its parameters those of both. (The mass that follows the light
-    of a spheroid of the galaxy is a TracedSpheroid.)
+    velocity, forces and potential are those of the profile in the
+    shape, and its parameters those of both. (The mass that follows the
+    light of a spheroid of the galaxy is a TracedSpheroid.)
 
     Parameters
     ----------
@@ -295,7 +297,8 @@ class MassSpheroid(_ShapedMass):
         return self._profile
 
     def _sky_scale(self, params: ParamValues) -> tuple[float, ParamValues]:
-        # (the mass of its profile, if it has one, which scales it alone)
+        # (the mass of its profile, if it has one, which scales it
+        # alone)
         if 'log_m' not in self._profile.pdescs():
             return 1.0, params
         return 10.0 ** params['log_m'], dict(params) | dict(log_m=0.0)
@@ -310,8 +313,8 @@ class MassSpheroid(_ShapedMass):
             context: MassContext
     ) -> SkyLayer:
         # (bands, exactly, of a profile linear between knots; else
-        # elliptical, of its projected density, or of its density, by the
-        # Abel integral)
+        # elliptical, of its projected density, or of its density, by
+        # the Abel integral)
         profile = self._profile
 
         def sigma(R: np.ndarray) -> np.ndarray:
@@ -330,21 +333,22 @@ class MassSpheroid(_ShapedMass):
 class Halo(_ShapedMass):
     """
     A dark matter halo: a profile (see halos), of the overdensity that
-    defines its mass M_D, radius r_D and concentration c = r_D / r_s (see
-    halo_params), laid out in a shape (a sphere, or flattened; see
-    shapes). Its density, circular velocity, forces and potential are
-    those of the profile in the shape, and its parameters those of both.
+    defines its mass M_D, radius r_D and concentration c = r_D / r_s
+    (see halo_params), laid out in a shape (a sphere, or flattened;
+    see shapes). Its density, circular velocity, forces and potential
+    are those of the profile in the shape, and its parameters those of
+    both.
 
     A spherical halo can respond to the gravity of baryons, mass
-    components of its model that give their masses within spheres (see
-    MassComponent.responds_to and gives_enclosed_mass):
+    components of its model that give their masses within spheres
+    (see MassComponent.responds_to and gives_enclosed_mass):
 
     - it contracts (see responses.Contraction), with the parameters of
       its contraction;
-    - it is of self-interacting dark matter (sidm), of an isothermal core
-      (see responses.sidm_vcirc2) after its contraction if it has one,
-      with the parameters sigma_m and age; its baryons shape the core,
-      but it needs none.
+    - it is of self-interacting dark matter (sidm), of an isothermal
+      core (see responses.sidm_vcirc2) after its contraction if it has
+      one, with the parameters sigma_m and age; its baryons shape the
+      core, but it needs none.
 
     Responding, its forces are those of its spherical shells, -v^2(r) /
     r^2 toward the centre (r the spherical radius), as is its mass in
@@ -353,12 +357,12 @@ class Halo(_ShapedMass):
     the centre, that at 1e-6 kpc); its potential is that of the halo
     before plus the integral of the difference of v^2 / r from it (in ln
     r, between 1e-4 and 1e6 kpc; from infinity, or from the centre if
-    the potential of the halo is given from there, see
-    halos.SphericalHalo.zero_at_infinity).
+    the potential of the halo is given from there,
+    see halos.SphericalHalo.zero_at_infinity).
 
-    Of a parameterisation of a dark matter fraction (see halo_params), it
-    is solved for the scale that the fraction sets: fdm = v^2 / (v^2 +
-    v_b^2) at rfdm, of its squared circular velocity v^2 (after its
+    Of a parameterisation of a dark matter fraction (see halo_params),
+    it is solved for the scale that the fraction sets: fdm = v^2 / (v^2
+    + v_b^2) at rfdm, of its squared circular velocity v^2 (after its
     responses) and that of its baryons v_b^2, which the gravity of its
     galaxy must give (see Gravity.gives). Its mass M_D at its
     concentration (dark_fraction_concentration), by Brent's method in
@@ -378,8 +382,8 @@ class Halo(_ShapedMass):
     shape : SpheroidShape, optional
         Its shape; by default, a sphere.
     baryons : Sequence of str, optional
-        The names of the mass components of its model that it responds to
-        (that it contracts in, or that shape its SIDM core) or whose
+        The names of the mass components of its model that it responds
+        to (that it contracts in, or that shape its SIDM core) or whose
         share sets its scale (of a dark fraction).
     contraction : Contraction, optional
         Its contraction by the baryons; none by default.
@@ -397,8 +401,10 @@ class Halo(_ShapedMass):
     """
 
     config_titles = dict(
-        overdensity='Overdensity', baryons='Baryons',
-        contraction='Contraction', sidm='Self-interacting')
+        overdensity='Overdensity',
+        baryons='Baryons',
+        contraction='Contraction',
+        sidm='Self-interacting')
     config_references = dict(baryons='mass')
     config_start = dict(profile=dict(type='nfw'))
 
@@ -572,7 +578,8 @@ class Halo(_ShapedMass):
     ) -> np.ndarray:
         if not self._responds():
             return super().cell_masses(r_edges, b_edges, params, context)
-        # (spherical: of its enclosed mass, as MassSpherical.cell_masses)
+        # (spherical: of its enclosed mass, as
+        # MassSpherical.cell_masses)
         return np.outer(
             np.diff(self.enclosed_mass(r_edges, params, context)),
             np.diff(np.sin(b_edges)))
@@ -645,8 +652,8 @@ class Halo(_ShapedMass):
             unit: ParamValues,
             context: MassContext
     ) -> SkyLayer:
-        # (of the Abel integral of its density; a flattened halo does not
-        # respond, see the class)
+        # (of the Abel integral of its density; a flattened halo does
+        # not respond, see the class)
         halo = self._profile_at(unit, context)
         return elliptical_layer(
             centre, scale, posa, stretch,
@@ -770,11 +777,12 @@ def _bracket(
 class TracedSpheroid(MassComponent):
     """
     The mass that traces the light of a spheroid of the galaxy, times a
-    mass-to-light ratio. It follows it to any radius (see
-    components.Spheroid; rmax only bounds how far its light is drawn):
-    upsilon times the light of each term of its profile, its density,
-    circular velocity, forces and potential those of the term (see
-    SpheroidDensity; exactly, or as the shapes give them, see shapes).
+    mass-to-light ratio. It follows it to any radius
+    (see components.Spheroid; rmax only bounds how far its light is
+    drawn): upsilon times the light of each term of its profile, its
+    density, circular velocity, forces and potential those of the term
+    (see SpheroidDensity; exactly, or as the shapes give them,
+    see shapes).
 
     upsilon is the mass per unit of its light, as of the mass disks that
     follow disks (see surfaces.SurfaceComponent): without a unit of its
@@ -826,7 +834,7 @@ class TracedSpheroid(MassComponent):
         return (self._component,)
 
     @classmethod
-    def followed_kind(cls) -> 'type[SpheroidDensity]':
+    def followed_kind(cls) -> type[SpheroidDensity]:
         return SpheroidDensity
 
     def pdescs(self) -> dict[str, ParamDesc]:
@@ -881,8 +889,8 @@ class TracedSpheroid(MassComponent):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (that of the profile of each term, whatever its shape, see
-        # MassSpheroid.surface_density)
+        # (that of the profile of each term, whatever its shape,
+        # see MassSpheroid.surface_density)
         return self._sum(
             lambda shape, profile, values: profile.surface_density(
                 R, values, context), params, context)
@@ -925,10 +933,10 @@ class TracedSpheroid(MassComponent):
             context: MassContext,
             placement: SkyPlacement
     ) -> tuple[SkyLayer, ...]:
-        # Each term about the centre of the spheroid it traces: a sphere, of
-        # the projection of its mass within spheres; flattened, of its
-        # projected profile (see sky.spheroid_stretch), along the axis of
-        # the spheroid
+        # Each term about the centre of the spheroid it traces: a
+        # sphere, of the projection of its mass within spheres;
+        # flattened, of its projected profile
+        # (see sky.spheroid_stretch), along the axis of the spheroid
         axis = placement.axis(self._component)
         scale = self._upsilon(params, context)
         return tuple(
@@ -945,8 +953,8 @@ class TracedSpheroid(MassComponent):
             context: MassContext
     ) -> SkyLayer:
         """
-        Return the layer on the sky of a term of the spheroid it traces (see
-        sky_layers), of its axis and the scale of its layers.
+        Return the layer on the sky of a term of the spheroid it traces
+        (see sky_layers), of its axis and the scale of its layers.
 
         Raises
         ------
@@ -972,7 +980,9 @@ class TracedSpheroid(MassComponent):
 
     def _terms(self, context: MassContext) -> tuple[tuple[
             SpheroidShape, SpheroidProfile, ParamValues], ...]:
-        """Return the terms of the density of the spheroid it follows."""
+        """
+        Return the terms of the density of the spheroid it follows.
+        """
         density = context.density(self._component)
         if not isinstance(density, SpheroidDensity):
             raise ValueError(
@@ -982,9 +992,9 @@ class TracedSpheroid(MassComponent):
 
     def _upsilon(self, params: ParamValues, context: MassContext) -> float:
         """
-        Return the mass of one unit of the mass of the light of its terms
-        (see SpheroidDensity): upsilon, times the mass of a unit of the
-        density if it has a physical unit.
+        Return the mass of one unit of the mass of the light of its
+        terms (see SpheroidDensity): upsilon, times the mass of a unit
+        of the density if it has a physical unit.
         """
         upsilon = params['upsilon']
         mass = context.density(self._component).mass_per_unit()
@@ -998,8 +1008,8 @@ class TracedSpheroid(MassComponent):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return the sum over its terms of what of_term gives of each, times
-        upsilon (see _upsilon).
+        Return the sum over its terms of what of_term gives of each,
+        times upsilon (see _upsilon).
         """
         return self._upsilon(params, context) * sum(
             of_term(shape, profile, values)

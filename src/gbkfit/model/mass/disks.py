@@ -30,9 +30,9 @@ __all__ = [
 
 
 # The composite Gauss-Legendre quadratures of the enclosed masses of
-# disks: the nodes of each panel, the largest widths of the panels in ln R
-# (and in ln theta, see MassDisk.enclosed_mass), and the smallest of their
-# edges but 0, relative to the largest one
+# disks: the nodes of each panel, the largest widths of the panels in ln
+# R (and in ln theta, see MassDisk.enclosed_mass), and the smallest of
+# their edges but 0, relative to the largest one
 _ENCLOSED_NODES = 8
 _ENCLOSED_PANEL = 0.2
 _ENCLOSED_SMALLEST = 1e-8
@@ -41,8 +41,8 @@ _ENCLOSED_SMALLEST = 1e-8
 def _panel_edges(top: float, cuts: np.ndarray) -> np.ndarray:
     """
     Return the edges of the panels of a composite quadrature from 0 to
-    top: 0, then at most _ENCLOSED_PANEL apart in ln from _ENCLOSED_SMALLEST
-    times top, and the given cuts.
+    top: 0, then at most _ENCLOSED_PANEL apart in ln from
+    _ENCLOSED_SMALLEST times top, and the given cuts.
     """
     start = np.log(_ENCLOSED_SMALLEST * top)
     count = int(np.ceil((np.log(top) - start) / _ENCLOSED_PANEL))
@@ -52,10 +52,10 @@ def _panel_edges(top: float, cuts: np.ndarray) -> np.ndarray:
 
 def _panel_nodes(edges: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the nodes and the weights of the Gauss-Legendre quadratures of
-    the panels between the edges (along the last axis; e.g. one row for
-    each of several quadratures), flat over the panels of each: of shape
-    (..., panels * _ENCLOSED_NODES).
+    Return the nodes and the weights of the Gauss-Legendre quadratures
+    of the panels between the edges (along the last axis; e.g. one row
+    for each of several quadratures), flat over the panels of each: of
+    shape (..., panels * _ENCLOSED_NODES).
     """
     nodes, weights = np.polynomial.legendre.leggauss(_ENCLOSED_NODES)
     middle = (edges[..., 1:] + edges[..., :-1]) / 2
@@ -70,11 +70,11 @@ class MassDisk(MassComponent):
     An axisymmetric disk of a surface density and a vertical structure,
     each chosen on its own. Its surface density is a law, e.g. an
     exponential (see surfaces), and its vertical structure a law, e.g.
-    sech2, or the layer of a disk component of the galaxy (see vertical).
-    A disk that traces the density of a component is a TracedDisk. Its
-    forces are given anywhere: in its plane, the radial force of its
-    circular velocity; off it, the pull of its rings (see
-    DiskSurface.force).
+    sech2, or the layer of a disk component of the galaxy
+    (see vertical). A disk that traces the density of a component is a
+    TracedDisk. Its forces are given anywhere: in its plane, the radial
+    force of its circular velocity; off it, the pull of its rings
+    (see DiskSurface.force).
 
     On the sky, for lenses (see sky.SkyProjected): a disk of the surface
     density of a component lies on the rings of the component, as bands
@@ -83,17 +83,18 @@ class MassDisk(MassComponent):
     geometry of each band, that of its middle); a disk of a law lies in
     the plane of the mass at its centre, as bands (nodewise) or an
     elliptical layer (on tables, to about 1e-7). A thick disk is its
-    surface density times the shape of its vertical structure (see
-    sky.HeightProfile), which lensing integrates over the height at each
-    ray, to any inclination, exactly edge-on too (see gbkfit.lensing): to
-    1e-5 of the largest deflection (0.02 mas of an exponential disk of
-    5e10 Msun at z 0.35), or about 5e-5 of a shape that changes with
-    radius laid out as an elliptical layer (a disk of a law in the layer
-    of a component: the quadrature of its sheets does not resolve the
-    bends of its shape at the knots). A thick disk takes some 0.5 s
-    (elliptical) and 1.1 to 1.6 s (50 bands) for 1e5 rays on the host,
-    against 20 and 35 ms thin; 0.3 s and 0.9 s on a laptop GPU of a low
-    float64 rate (rays in the order of a grid; scattered, 2 s of bands).
+    surface density times the shape of its vertical structure
+    (see sky.HeightProfile), which lensing integrates over the height at
+    each ray, to any inclination, exactly edge-on too
+    (see gbkfit.lensing): to 1e-5 of the largest deflection (0.02 mas of
+    an exponential disk of 5e10 Msun at z 0.35), or about 5e-5 of a
+    shape that changes with radius laid out as an elliptical layer (a
+    disk of a law in the layer of a component: the quadrature of its
+    sheets does not resolve the bends of its shape at the knots). A
+    thick disk takes some 0.5 s (elliptical) and 1.1 to 1.6 s (50 bands)
+    for 1e5 rays on the host, against 20 and 35 ms thin; 0.3 s and 0.9 s
+    on a laptop GPU of a low float64 rate (rays in the order of a grid;
+    scattered, 2 s of bands).
 
     Parameters
     ----------
@@ -111,9 +112,11 @@ class MassDisk(MassComponent):
     """
 
     config_titles = dict(
-        surface='Surface density', vertical='Vertical structure')
+        surface='Surface density',
+        vertical='Vertical structure')
     config_start = dict(
-        surface=dict(type='exponential'), vertical=dict(type='thin'))
+        surface=dict(type='exponential'),
+        vertical=dict(type='thin'))
 
     @staticmethod
     def type() -> str:
@@ -136,7 +139,9 @@ class MassDisk(MassComponent):
     def _init(
             self, name: str, surface: DiskSurface, vertical: DiskVertical
     ) -> None:
-        """Make the disk (for the constructors, which check the options)."""
+        """
+        Make the disk (for the constructors, which check the options).
+        """
         super().__init__(name)
         self._surface = surface
         self._vertical = vertical
@@ -161,7 +166,7 @@ class MassDisk(MassComponent):
         return self._vertical.followed_component()
 
     @classmethod
-    def followed_kind(cls) -> 'type[DiskDensity]':
+    def followed_kind(cls) -> type[DiskDensity]:
         return DiskDensity
 
     def pdescs(self) -> dict[str, ParamDesc]:
@@ -212,8 +217,9 @@ class MassDisk(MassComponent):
     ) -> np.ndarray:
         if not self._vertical.thin(context):
             return super().cell_masses(r_edges, b_edges, params, context)
-        # (thin: all the mass in the plane, in the cells next to it: that
-        # of the rings between the radii, by 4-point Gauss-Legendre in R)
+        # (thin: all the mass in the plane, in the cells next to it:
+        # that of the rings between the radii, by 4-point Gauss-Legendre
+        # in R)
         r_edges = np.asarray(r_edges, dtype=float)
         nodes, weights = np.polynomial.legendre.leggauss(4)
         middle, half = (r_edges[1:] + r_edges[:-1]) / 2, np.diff(r_edges) / 2
@@ -236,17 +242,17 @@ class MassDisk(MassComponent):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # By composite Gauss-Legendre quadrature, of all the radii at once:
-        # of a thin disk, the mass within the cylinder of each radius, 2 pi
-        # int_0^r Sigma(R) R dR, summed over panels between the radii, at
-        # most _ENCLOSED_PANEL wide in ln R and cut at the knots of the
-        # surface density (exact to rounding); of a thick one, 2 pi int_0^r
-        # Sigma(R) s(R, sqrt(r^2 - R^2)) R dR (s the share of the mass at R
-        # within the height of the sphere there, see
-        # DiskVertical.share_within) in theta, R = r sin(theta), where it
-        # is smooth, of panels at most _ENCLOSED_PANEL wide in ln theta and
-        # ln (pi/2 - theta), cut at the knots of the surface density and
-        # of the vertical structure (to about 1e-12)
+        # By composite Gauss-Legendre quadrature, of all the radii at
+        # once: of a thin disk, the mass within the cylinder of each
+        # radius, 2 pi int_0^r Sigma(R) R dR, summed over panels between
+        # the radii, at most _ENCLOSED_PANEL wide in ln R and cut at the
+        # knots of the surface density (exact to rounding); of a thick
+        # one, 2 pi int_0^r Sigma(R) s(R, sqrt(r^2 - R^2)) R dR (s the
+        # share of the mass at R within the height of the sphere there,
+        # see DiskVertical.share_within) in theta, R = r sin(theta),
+        # where it is smooth, of panels at most _ENCLOSED_PANEL wide in
+        # ln theta and ln (pi/2 - theta), cut at the knots of the
+        # surface density and of the vertical structure (to about 1e-12)
         r = np.asarray(r, dtype=float)
         radii = r.ravel()
         inside = radii > 0
@@ -301,8 +307,8 @@ class MassDisk(MassComponent):
             params: ParamValues,
             context: MassContext
     ) -> tuple[np.ndarray, np.ndarray]:
-        # (the radial force in its plane by its circular velocity, exactly
-        # as it rotates there; off it, by the pull of its rings)
+        # (the radial force in its plane by its circular velocity,
+        # exactly as it rotates there; off it, by the pull of its rings)
         R, z = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(z, dtype=float))
         force_R, force_z = np.empty_like(R), np.zeros_like(R)
@@ -339,7 +345,8 @@ class MassDisk(MassComponent):
             R, z, self._vertical, params, context)
 
     def takes_mass_centre(self) -> bool:
-        # (a disk of the surface density of a component lies on its rings)
+        # (a disk of the surface density of a component lies on its
+        # rings)
         return self._surface.followed_component() is None
 
     def takes_mass_plane(self) -> bool:
@@ -352,12 +359,13 @@ class MassDisk(MassComponent):
             placement: SkyPlacement
     ) -> tuple[SkyLayer, ...]:
         # Of the surface density of a component: bands on its rings,
-        # between its subnodes (and those of the layer of another component
-        # it is in), each tilted, lifted and moved as the component draws
-        # its ring there (exactly, but for the geometry of each band, that
-        # of its middle). Of a law: in the plane of the mass at its centre,
-        # bands (of one linear between nodes, exactly) or elliptical (of a
-        # smooth one, on tables). Thick, of its vertical structure
+        # between its subnodes (and those of the layer of another
+        # component it is in), each tilted, lifted and moved as the
+        # component draws its ring there (exactly, but for the geometry
+        # of each band, that of its middle). Of a law: in the plane of
+        # the mass at its centre, bands (of one linear between nodes,
+        # exactly) or elliptical (of a smooth one, on tables). Thick, of
+        # its vertical structure
         surface = self._surface
         component = surface.followed_component()
         if component is not None:
@@ -390,13 +398,14 @@ class MassDisk(MassComponent):
             placement: SkyPlacement
     ) -> SkyLayer:
         """
-        Return its bands on the rings of the component whose surface density
-        it follows (see sky_layers): of its density per unit upsilon, at
-        the subnodes of the component and linear between them; in its own
-        layer, of each term of the component, its surface density times
-        the pdf of its height, so linear between the subnodes at each
-        height (as TracedDisk.density): the shape of the unnormalised sum
-        of the terms at each subnode, of a surface density of 1.
+        Return its bands on the rings of the component whose surface
+        density it follows (see sky_layers): of its density per unit
+        upsilon, at the subnodes of the component and linear between
+        them; in its own layer, of each term of the component, its
+        surface density times the pdf of its height, so linear between
+        the subnodes at each height (as TracedDisk.density): the shape
+        of the unnormalised sum of the terms at each subnode, of a
+        surface density of 1.
         """
         surface = self._surface
         density = context.density(component)
@@ -425,16 +434,17 @@ class TracedDisk(MassDisk):
     """
     A disk whose mass traces a disk component of the galaxy: the density
     of the component (e.g. of its light, or the optical depth of its
-    dust) times a mass per unit of it, upsilon (see
-    surfaces.SurfaceComponent). Its vertical structure is the layer of the
-    component (each term of the pdf of its height; razor-thin for a thin
-    disk), unless another is given: a law (e.g. sech2, of the scale height
-    hz) or the layer of another disk component (e.g. molecular gas from a
-    CO surface density, in the layer of the HI). In its own layer, its
-    density is the sum over the terms of the component of their surface
-    density times the pdf of their height, at the subnodes, and linear in
-    R between them, as its gravity takes it (so that its density, its
-    mass and its forces are those of one disk).
+    dust) times a mass per unit of it, upsilon
+    (see surfaces.SurfaceComponent). Its vertical structure is the layer
+    of the component (each term of the pdf of its height; razor-thin for
+    a thin disk), unless another is given: a law (e.g. sech2, of the
+    scale height hz) or the layer of another disk component
+    (e.g. molecular gas from a CO surface density, in the layer of the
+    HI). In its own layer, its density is the sum over the terms of the
+    component of their surface density times the pdf of their height, at
+    the subnodes, and linear in R between them, as its gravity takes it
+    (so that its density, its mass and its forces are those of one
+    disk).
 
     Parameters
     ----------
@@ -534,8 +544,8 @@ class TracedDisk(MassDisk):
     ) -> np.ndarray:
         if not self._own_layer:
             return super()._column_within(R, h, params, context)
-        # (that of its density: of each subnode by adaptive quadrature, to
-        # 1e-10, and linear between them; the pdfs are even in z)
+        # (that of its density: of each subnode by adaptive quadrature,
+        # to 1e-10, and linear between them; the pdfs are even in z)
         density, knots, sigmas, upsilon = self._knots(params, context)
 
         def at(k: int, heights: np.ndarray) -> np.ndarray:
@@ -576,9 +586,9 @@ def _linear_between(
         at: Callable[[int, np.ndarray], np.ndarray]
 ) -> np.ndarray:
     """
-    Return a quantity at the radii R, linear in R between the knots and 0
-    beyond the first and the last: at(k, points) gives it at the knot k
-    for the given points (e.g. heights) of the radii near it.
+    Return a quantity at the radii R, linear in R between the knots and
+    0 beyond the first and the last: at(k, points) gives it at the knot
+    k for the given points (e.g. heights) of the radii near it.
     """
     out = np.zeros(R.shape)
     inside = (R >= knots[0]) & (R <= knots[-1])

@@ -20,22 +20,22 @@ __all__ = [
 ]
 
 
-# The velocity separation (km/s) within which galaxies and lenses share a
-# plane: within a group or a cluster, their differences of redshift are
-# their peculiar velocities (up to some 3 times a dispersion of 1000
-# km/s), not their distances
+# The velocity separation (km/s) within which galaxies and lenses share
+# a plane: within a group or a cluster, their differences of redshift
+# are their peculiar velocities (up to some 3 times a dispersion of
+# 1000 km/s), not their distances
 PLANE_LINKING_VELOCITY = 3000.0
 
 
 class Plane(NamedTuple):
     """
-    A plane of the light of a lensed sky (see plane_layout): galaxies and
-    lenses at one distance, by their indices (in the order they were
+    A plane of the light of a lensed sky (see plane_layout): galaxies
+    and lenses at one distance, by their indices (in the order they were
     given), and the redshift of that distance.
 
     The lenses of a plane do not bend the light of its galaxies; they
-    bend that of the planes behind it, their deflections added (see
-    Tracer).
+    bend that of the planes behind it, their deflections added
+    (see Tracer).
     """
     redshift: float
     galaxies: tuple[int, ...]
@@ -69,27 +69,27 @@ def plane_layout(
     Return the planes of galaxies and lenses, near to far.
 
     The galaxies and the lenses are sorted by redshift, and neighbours
-    within PLANE_LINKING_VELOCITY of each other share a plane (friends of
-    friends: a plane can span more, through members between). The
-    galaxies of a group of the depth order (that pass through each other)
-    must share one: the redshifts place them.
+    within PLANE_LINKING_VELOCITY of each other share a plane (friends
+    of friends: a plane can span more, through members between). The
+    galaxies of a group of the depth order (that pass through each
+    other) must share one: the redshifts place them.
 
-    The distance of a plane is the mean redshift of its lenses, or of its
-    galaxies if it has no lens: that of its lenses, which their strengths
-    are quoted at (see Lens), and one for all, so that the light of the
-    plane meets them all at once.
+    The distance of a plane is the mean redshift of its lenses, or of
+    its galaxies if it has no lens: that of its lenses, which their
+    strengths are quoted at (see Lens), and one for all, so that the
+    light of the plane meets them all at once.
 
     Parameters
     ----------
     galaxies : Sequence of tuple
-        The name (None for a galaxy without one) and the redshift of each
-        galaxy.
+        The name (None for a galaxy without one) and the redshift of
+        each galaxy.
     lenses : Sequence of tuple
         The name and the redshift of each lens.
     depth_order : Sequence of Sequence of str, optional
-        The order of galaxies along the line of sight, front to back (see
-        ObservationGroup): the names of the galaxies of each of its items,
-        one for a galaxy alone or several for a group of them.
+        The order of galaxies along the line of sight, front to back
+        (see ObservationGroup): the names of the galaxies of each of its
+        items, one for a galaxy alone or several for a group of them.
 
     Returns
     -------
@@ -99,10 +99,10 @@ def plane_layout(
     Raises
     ------
     ValueError
-        If there are no lenses, a galaxy has no redshift, the depth order
-        names unknown galaxies or repeats them, has a group of galaxies of
-        several planes, or puts a galaxy in front of one that a plane
-        nearer than its own holds.
+        If there are no lenses, a galaxy has no redshift, the depth
+        order names unknown galaxies or repeats them, has a group of
+        galaxies of several planes, or puts a galaxy in front of one
+        that a plane nearer than its own holds.
     """
     if not lenses:
         raise ValueError("planes are those of lenses; there are none")
@@ -122,8 +122,8 @@ def plane_layout(
             f"galaxies are {names}")
     if len(set(listed)) != len(listed):
         raise ValueError(f"the depth order repeats galaxies: {listed}")
-    # The members, galaxies then lenses, by redshift: ('galaxy' or 'lens',
-    # their index, their redshift)
+    # The members, galaxies then lenses, by redshift: ('galaxy' or
+    # 'lens', their index, their redshift)
     members = [('galaxy', i, z) for i, (_, z) in enumerate(galaxies)] \
         + [('lens', i, z) for i, (_, z) in enumerate(lenses)]
     members.sort(key=lambda member: member[2])

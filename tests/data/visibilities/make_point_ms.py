@@ -1,12 +1,12 @@
 """
 Make point.ms, the measurement set of the tests of the conventions of
 visibilities against CASA (tests/unit/test_casa_visibilities.py): CASA's
-prediction of the visibilities of a point of 1 Jy, 20 arcsec east and 15
-arcsec north of the phase centre (on its tangent plane), by an array of 5
-ALMA antennas over 2 hours, in 4 channels from 230 GHz (LSRK), in XX and
-YY; no primary beam and no noise. (CASA 6.7.3.21: the Linux wheels of
-6.7.6.14, manylinux_2_28, do not load against the OpenSSL of Ubuntu
-24.04.)
+prediction of the visibilities of a point of 1 Jy, 20 arcsec east and
+15 arcsec north of the phase centre (on its tangent plane), by an array
+of 5 ALMA antennas over 2 hours, in 4 channels from 230 GHz (LSRK), in
+XX and YY; no primary beam and no noise. (CASA 6.7.3.21: the Linux
+wheels of 6.7.6.14, manylinux_2_28, do not load against the OpenSSL of
+Ubuntu 24.04.)
 
 Run it with modular CASA (casatools and casatasks; not a dependency of
 gbkfit), in this directory: python make_point_ms.py
@@ -25,8 +25,8 @@ OFFSET = (20.0, 15.0)
 
 def tangent_to_sky(east, north, centre):
     """
-    Return the RA and Dec (radians) of offsets east and north (arcsec) on
-    the tangent plane (TAN) of a centre (degrees).
+    Return the RA and Dec (radians) of offsets east and north (arcsec)
+    on the tangent plane (TAN) of a centre (degrees).
     """
     east, north = (math.radians(x / 3600) for x in (east, north))
     ra0, dec0 = (math.radians(x) for x in centre)
@@ -77,7 +77,8 @@ def main():
     sm.predict(complist='point.cl')
     sm.close()
     shutil.rmtree('point.cl')
-    # (the predicted visibilities are in DATA; the copies are not needed)
+    # (the predicted visibilities are in DATA; the copies are not
+    # needed)
     tb = casatools.table()
     tb.open('point.ms', nomodify=False)
     tb.removecols(['MODEL_DATA', 'CORRECTED_DATA'])

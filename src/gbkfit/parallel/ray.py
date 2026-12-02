@@ -12,8 +12,7 @@ from annotated_types import Ge, Gt
 from gbkfit.config import check_options
 from gbkfit.control import StopControl
 from gbkfit.objective import Objective
-from ._detail import (
-    ActorCopy, Drivers, Item, Result, Worker, copy_parts, own_placement)
+from ._workers import ActorCopy, Drivers, Worker, copy_parts, own_placement
 from .pool import Workers
 
 
@@ -26,30 +25,31 @@ class WorkersRay(Workers):
     """
     Workers in actors of a Ray cluster, each on CPUs and GPUs of the
     cluster with its copy of the objective. There are a number of them;
-    the objective goes to each pickled (see Objective). Ray gives an actor
-    its GPUs: the CUDA drivers of its copy of device 0 are on the first.
-    Like processes (see WorkersProcesses), they evaluate at the same time
-    the parts of the models that run in Python, and run stoppable
-    functions at once (e.g. sub-fits), on the machines of the cluster.
+    the objective goes to each pickled (see Objective). Ray gives an
+    actor its GPUs: the CUDA drivers of its copy of device 0 are on the
+    first. Like processes (see WorkersProcesses), they evaluate at the
+    same time the parts of the models that run in Python, and run
+    stoppable functions at once (e.g. sub-fits), on the machines of the
+    cluster.
 
-    The cluster is that of Ray in this process, if it has one (see
-    ray.init), or else that of the address.
+    The cluster is that of Ray in this process, if it has one
+    (see ray.init), or else that of the address.
 
     Parameters
     ----------
     count : int
         The number of workers.
     address : str, optional
-        The address of the cluster (see ray.init); by default, that of the
-        environment variable RAY_ADDRESS, or else a cluster of this
+        The address of the cluster (see ray.init); by default, that of
+        the environment variable RAY_ADDRESS, or else a cluster of this
         machine, started for them.
     cpus : float, optional
         The CPUs of each worker.
     gpus : float, optional
         The GPUs of each worker (none by default).
     threads : int, optional
-        The threads of the host of each worker (of the kernels of the host
-        driver, and of BLAS); by default, its CPUs (at least 1).
+        The threads of the host of each worker (of the kernels of the
+        host driver, and of BLAS); by default, its CPUs (at least 1).
     """
 
     requires = {'ray': "pip install 'gbkfit[ray]'"}
@@ -112,14 +112,14 @@ class _RayWorker(Worker):
     def __init__(self, actor: Any):
         self._actor = actor
 
-    def submit(
+    def submit[Item, Result](
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
     ) -> concurrent.futures.Future:
         return self._actor.run.remote(function, items).future()
 
-    def submit_controlled(
+    def submit_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item

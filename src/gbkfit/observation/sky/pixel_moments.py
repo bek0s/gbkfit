@@ -36,14 +36,15 @@ __all__ = [
 
 class ObservationPixelMoments(ObservationSky):
     """
-    Moments of the spectra on a grid of pixels: moment maps of a spectral
-    cube of the model, seen through the instrument. The maps are of some
-    orders (0 to 7), as the data items moment0 to moment7, but h3 and h4
-    of the method gauss_hermite (see gbkfit.moments.moment_item).
+    Moments of the spectra on a grid of pixels: moment maps of a
+    spectral cube of the model, seen through the instrument. The maps
+    are of some orders (0 to 7), as the data items moment0 to moment7,
+    but h3 and h4 of the method gauss_hermite
+    (see gbkfit.moments.moment_item).
 
     The moments are measured from a spectral cube with the spatial axes
-    of the maps, and a spectral axis (spectral; see _moments.spectral_axis
-    for its defaults).
+    of the maps, and a spectral axis (spectral;
+    see _moments.spectral_axis for its defaults).
 
     Its options are those below, then those of every observation on the
     sky (see ObservationSky). Data it is made for give those of its grid
@@ -53,12 +54,12 @@ class ObservationPixelMoments(ObservationSky):
     Parameters
     ----------
     spectral : SpectralAxis
-        The spectral axis of the cube the maps are measured from (see
-        SpectralAxis), and the convention of the velocities of
-        the maps, as the data were measured, which is required (or its
-        rest; see check_convention): none is right for all data
-        (e.g. radio for HI, optical for lines of ionised gas, log for the
-        stars of pPXF). By default, its channels are of 1 km/s and span
+        The spectral axis of the cube the maps are measured from
+        (see SpectralAxis), and the convention of the velocities of the
+        maps, as the data were measured, which is required (or its rest;
+        see check_convention): none is right for all data (e.g. radio
+        for HI, optical for lines of ionised gas, log for the stars of
+        pPXF). By default, its channels are of 1 km/s and span
         1000 km/s, centred on 0; with data, its size and rval cover the
         velocities of the data: the range of moment 1, and three times
         the largest dispersion (moment 2, but at least 100 km/s) on each
@@ -71,38 +72,39 @@ class ObservationPixelMoments(ObservationSky):
     rota : float, optional
         The rotation of the maps on the sky; 0 by default without data.
     flux_floor : float, optional
-        The spectra of the model whose moment 0 is not above this fraction
-        of the largest of the maps (in absolute value) have no moments
-        (they are masked): 1e-6 by default, from 0 to below 1. It keeps
-        out spectra of hardly any flux, whose moments are noise (e.g. of
-        the rounding of convolutions); what the data lack is for their
-        mask and their likelihood (e.g. upper limits).
+        The spectra of the model whose moment 0 is not above this
+        fraction of the largest of the maps (in absolute value) have no
+        moments (they are masked): 1e-6 by default, from 0 to below 1.
+        It keeps out spectra of hardly any flux, whose moments are noise
+        (e.g. of the rounding of convolutions); what the data lack is
+        for their mask and their likelihood (e.g. upper limits).
     orders : Sequence of int, optional
         The orders of the moments; 0, 1 and 2 by default without data.
     method : str, optional
         How the maps are measured from the spectra, as the maps of the
         data were: 'moments'; 'gauss_fit' (the flux, centre and
         dispersion of a Gaussian fitted to each, for the orders 0 to 2);
-        or 'gauss_hermite' (of a Gauss-Hermite series fitted to each, for
-        the orders 0 to 4: its flux, centre, dispersion, h3 and h4, with
-        the polynomials of van der Marel & Franx 1993, as pPXF).
+        or 'gauss_hermite' (of a Gauss-Hermite series fitted to each,
+        for the orders 0 to 4: its flux, centre, dispersion, h3 and h4,
+        with the polynomials of van der Marel & Franx 1993, as pPXF).
     median_size : int, optional
-        The size (an odd number of pixels, at least 3) of the median filter
-        that smoothed the cube on the sky before the maps of the data were
-        measured, which smooths the spectra of the model as well (e.g. 3,
-        of cubes of KMOS3D): each channel takes the median of the square of
-        the size about each pixel, with zero beyond the edges (see ModelCube).
-        The median of a sum is not the sum of the medians: the channels of
-        the model (the step of spectral) are then those of that cube. None
-        by default.
+        The size (an odd number of pixels, at least 3) of the median
+        filter that smoothed the cube on the sky before the maps of the
+        data were measured, which smooths the spectra of the model as
+        well (e.g. 3, of cubes of KMOS3D): each channel takes the median
+        of the square of the size about each pixel, with zero beyond the
+        edges (see ModelCube). The median of a sum is not the sum of the
+        medians: the channels of the model (the step of spectral) are
+        then those of that cube. None by default.
 
     Raises
     ------
     ValueError
-        If the orders are not valid for the method, flux_floor is not from
-        0 to below 1, the convention of the velocities is not known,
-        median_size is not an odd number of at least 3, or an option of
-        every observation on the sky is not valid (see ObservationSky).
+        If the orders are not valid for the method, flux_floor is not
+        from 0 to below 1, the convention of the velocities is not
+        known, median_size is not an odd number of at least 3, or an
+        option of every observation on the sky is not valid
+        (see ObservationSky).
     """
 
     dataset_class = DatasetPixelMoments
@@ -137,7 +139,8 @@ class ObservationPixelMoments(ObservationSky):
     ) -> dict[str, Any]:
         # (the grid and the orders of the maps, and the spectral axis of
         # the cube, if given, which covers the velocities of the data
-        # unless its size and rval are given, see _moments.spectral_axis)
+        # unless its size and rval are given,
+        # see _moments.spectral_axis)
         return grid_options(dataset.grid()) \
             | dict(orders=dataset.orders()) \
             | _moments.covered(options.get('spectral'), dataset)
@@ -232,15 +235,15 @@ class ObservationPixelMoments(ObservationSky):
 
     def flux_floor(self) -> float:
         """
-        Return the fraction of the largest moment 0 of the model that the
-        moment 0 of a spectrum must be above to have moments.
+        Return the fraction of the largest moment 0 of the model that
+        the moment 0 of a spectrum must be above to have moments.
         """
         return self._flux_floor
 
     def method(self) -> str:
         """
-        Return how the moments are measured (see
-        gbkfit.moments.MOMENT_METHODS).
+        Return how the moments are measured
+        (see gbkfit.moments.MOMENT_METHODS).
         """
         return self._method
 
@@ -265,7 +268,7 @@ class ObservationPixelMoments(ObservationSky):
         check_moment_items(dataset, self._method)
         super().check_dataset(dataset)
 
-    def _plan(self, driver: Driver, drawing: SkyDrawing) -> 'PixelMomentsPlan':
+    def _plan(self, driver: Driver, drawing: SkyDrawing) -> PixelMomentsPlan:
         options = self._sky_options
         model_cube = _moments.spectra_model_cube(
             self, options, self._median_size)
@@ -288,8 +291,8 @@ class PixelMomentsPlan(CubePlan):
             moments.method(), options.dtype)
 
     def _measure(self, draw: bool = False) -> ModelData:
-        # The moment maps, with the mask and the weight map they share: of
-        # the model, or of a mock draw (data, see _measure_draw)
+        # The moment maps, with the mask and the weight map they share:
+        # of the model, or of a mock draw (data, see _measure_draw)
         plan = self._model_cube_plan
         grid = self._model_cube.grid()
         measure = self._moments.measure if draw else self._moments.evaluate

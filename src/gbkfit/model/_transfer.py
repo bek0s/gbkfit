@@ -1,7 +1,7 @@
 """
 The evaluation of the components of a galaxy by radiative transfer along
-each line of sight (TransferPlan), for the scenes that need it (see
-SceneEvaluation).
+each line of sight (TransferPlan), for the scenes that need it
+(see SceneEvaluation).
 """
 
 import logging
@@ -76,17 +76,18 @@ class LineResolution(NamedTuple):
     How finely the evaluation of a galaxy on the grid of an observation
     resolves its lines (see GalaxyPlan.evaluate and
     TransferPlan.evaluate). With line opacity, where the lines are not
-    optically thin, the largest ratio of the width of the channels of the
-    march (the sub-channels) to the dispersion of a line (spectral), and
-    of the change of the velocity between adjacent voxels along a line of
-    sight to their dispersion (depth): the march averages the optical
-    depth of a voxel over a channel, and over a voxel (0 without line
-    opacity). And for its light, the ratio of that change of the velocity
-    to the width of the lines with the smoothing of the instrument, where
-    the light is bright (light; see ComponentPlans.light_resolution): the
-    lines of the voxels add up as a comb that the instrument smooths. All
-    are discretisations of the model; lines of zero width, which no
-    resolution resolves, are left out.
+    optically thin, the largest ratio of the width of the channels of
+    the march (the sub-channels) to the dispersion of a line (spectral),
+    and of the change of the velocity between adjacent voxels along a
+    line of sight to their dispersion (depth): the march averages the
+    optical depth of a voxel over a channel, and over a voxel (0 without
+    line opacity). And for its light, the ratio of that change of the
+    velocity to the width of the lines with the smoothing of the
+    instrument, where the light is bright (light;
+    see ComponentPlans.light_resolution): the lines of the voxels add up
+    as a comb that the instrument smooths. All are discretisations of
+    the model; lines of zero width, which no resolution resolves, are
+    left out.
     """
     spectral: float
     depth: float
@@ -100,11 +101,12 @@ def warn_resolution(
         depth_step: float
 ) -> None:
     """
-    Log a warning for each way in which an evaluation, of channels of the
-    given width and number of sub-channels and voxels of the given depth
-    (arcsec), resolves the lines too coarsely (see LineResolution), with
-    the setting that resolves it: for the light, unless the depth of line
-    opacity has its warning (which is stricter).
+    Log a warning for each way in which an evaluation, of channels of
+    the given width and number of sub-channels and voxels of the given
+    depth (arcsec), resolves the lines too coarsely
+    (see LineResolution), with the setting that resolves it: for the
+    light, unless the depth of line opacity has its warning (which is
+    stricter).
     """
     if resolution.spectral > _MAX_SPECTRAL_RATIO:
         needed = math.ceil(
@@ -140,11 +142,12 @@ def warn_resolution(
 class TransferMember(NamedTuple):
     """
     A galaxy that a march evaluates (see TransferPlan): the galaxy, the
-    indices of its components whose light is evaluated (its emitters), how
-    the cubes of opacity hold its dust (see opacity_cubes), and its own
-    depth axis, which holds it, centred on its plane (see Depth.axis).
+    indices of its components whose light is evaluated (its emitters),
+    how the cubes of opacity hold its dust (see opacity_cubes), and its
+    own depth axis, which holds it, centred on its plane
+    (see Depth.axis).
     """
-    galaxy: 'Galaxy'
+    galaxy: Galaxy
     emitters: tuple[int, ...]
     cubes: OpacityCubes
     depth: DepthAxis
@@ -163,37 +166,38 @@ def check_emitters(count: int) -> None:
 
 class TransferPlan:
     """
-    The evaluation of the components of one galaxy or more on the grid of
-    an observation by radiative transfer along each line of sight: the
-    absorbers write the optical depth of each voxel to the cubes of
-    opacity, the emitters write the fields of their light (see
-    ComponentPlan.evaluate_fields), and a march along each line of sight,
-    front to back, adds the light of each channel that reaches the viewer
-    to the image or the spectral cube. The march starts from the opacity
-    in front of the galaxies, that of the galaxies in front of them, and
-    adds their own, for the galaxies behind them (see evaluate).
+    The evaluation of the components of one galaxy or more on the grid
+    of an observation by radiative transfer along each line of sight:
+    the absorbers write the optical depth of each voxel to the cubes of
+    opacity, the emitters write the fields of their light
+    (see ComponentPlan.evaluate_fields), and a march along each line of
+    sight, front to back, adds the light of each channel that reaches
+    the viewer to the image or the spectral cube. The march starts from
+    the opacity in front of the galaxies, that of the galaxies in front
+    of them, and adds their own, for the galaxies behind them
+    (see evaluate).
 
-    One galaxy is evaluated on its own depth axis. Several (that can pass
-    through each other, e.g. a merger) are evaluated together, each at its
-    position along the line of sight (see evaluate), on one depth axis as
-    long as theirs together, so that the opacity of each dims the light of
-    the others voxel by voxel. The stretch between the depth axes of
-    galaxies that do not overlap is left out: it is empty, so the march
-    gives the same light without it. It is left out in whole voxels, and
-    the voxels keep the depths they have on the axis of the first galaxy:
-    they sample each galaxy as they do apart.
+    One galaxy is evaluated on its own depth axis. Several (that can
+    pass through each other, e.g. a merger) are evaluated together, each
+    at its position along the line of sight (see evaluate), on one depth
+    axis as long as theirs together, so that the opacity of each dims
+    the light of the others voxel by voxel. The stretch between the
+    depth axes of galaxies that do not overlap is left out: it is empty,
+    so the march gives the same light without it. It is left out in
+    whole voxels, and the voxels keep the depths they have on the axis
+    of the first galaxy: they sample each galaxy as they do apart.
 
     It evaluates the depth axis in slabs of planes, one after the other,
-    to bound its memory: the absorbers and the volumes (e.g. thick disks)
-    on the planes of each slab (the clouds of a Monte Carlo disk are drawn
-    again for each, the same ones), the layers (e.g. thin disks, points)
-    once. The parameters are the galaxies (members, see TransferMember),
-    what the scene asks of them all (target, see SceneTarget: of its
-    spectral smoothing, see ComponentPlans.light_resolution), the number
-    of planes of a slab (slab; all if None), and the number of
-    sub-channels of each channel that the march transfers the light of
-    the channel at, if it carries line opacity (subchannels; the light of
-    the channel is their mean).
+    to bound its memory: the absorbers and the volumes (e.g. thick
+    disks) on the planes of each slab (the clouds of a Monte Carlo disk
+    are drawn again for each, the same ones), the layers (e.g. thin
+    disks, points) once. The parameters are the galaxies (members,
+    see TransferMember), what the scene asks of them all (target,
+    see SceneTarget: of its spectral smoothing,
+    see ComponentPlans.light_resolution), the number of planes of a slab
+    (slab; all if None), and the number of sub-channels of each channel
+    that the march transfers the light of the channel at, if it carries
+    line opacity (subchannels; the light of the channel is their mean).
 
     Raises
     ------
@@ -243,9 +247,10 @@ class TransferPlan:
         self._keys = tuple(
             (m, i) for m, plans in enumerate(self._plans)
             for i in plans.emitters)
-        # The lines of each emitter, in one buffer (which is copied to the
-        # device once per evaluation): one row for each of its wavelengths
-        # (those of its lines, or its band, at the redshift of its galaxy)
+        # The lines of each emitter, in one buffer (which is copied to
+        # the device once per evaluation): one row for each of its
+        # wavelengths (those of its lines, or its band, at the redshift
+        # of its galaxy)
         nrows = [
             len(target.view.wavelengths(
                 self._component(key).light(),
@@ -256,19 +261,20 @@ class TransferPlan:
             key: slice(end - n, end)
             for key, n, end in zip(self._keys, nrows, ends)}
         self._lines = driver.mem_alloc_s((sum(nrows), 3), dtype)
-        # The fields of each emitter: of the whole grid for a layer, of the
-        # planes of a slab for a volume (flat, so that the fields of the
-        # last slab, which can have fewer planes, are its first values)
+        # The fields of each emitter: of the whole grid for a layer, of
+        # the planes of a slab for a volume (flat, so that the fields of
+        # the last slab, which can have fewer planes, are its first
+        # values)
         self._layouts = {
             key: self._plan(key).fields_layout() for key in self._keys}
         self._fields = {
             key: driver.mem_alloc_d(math.prod(layout.shape(
                 native_grid if layout.layer else slab_grid)), dtype)
             for key, layout in self._layouts.items()}
-        # The ratios of the cubes of opacity of the rows of each emitter:
-        # their host arrays, which change in place at each evaluation (they
-        # follow the systemic velocities, see opacity_cubes), and their
-        # copies on the device
+        # The ratios of the cubes of opacity of the rows of each
+        # emitter: their host arrays, which change in place at each
+        # evaluation (they follow the systemic velocities,
+        # see opacity_cubes), and their copies on the device
         self._ratios = {}
         self._ratios_h = {}
         for m, i in self._keys:
@@ -319,17 +325,17 @@ class TransferPlan:
         Add the light of the emitters that reaches the viewer to the
         output array, the 'image' or the 'scube' in outputs, with the
         parameters of each galaxy (params) and what it gives its
-        components, their states (states, see GalaxyStage.evaluate), at the
-        given
-        positions along the line of sight (arcsec, away from the viewer,
-        from any origin; all at one if None), dimmed by the opacity in
-        front of the galaxies and their own, and add their own to that in
-        front: the optical depth of the dust in front at each spaxel, in
-        each cube of opacity (opacity_front, of shape (ncubes, ny, nx);
-        required with dust of their own, None without dust in front or in
-        them), and that of the lines at each sub-channel of each spaxel
-        (tau, of shape (nchannels * subchannels, ny, nx); required with
-        line opacity, None without line opacity in front or in them).
+        components, their states (states, see GalaxyStage.evaluate), at
+        the given positions along the line of sight (arcsec, away from
+        the viewer, from any origin; all at one if None), dimmed by the
+        opacity in front of the galaxies and their own, and add their
+        own to that in front: the optical depth of the dust in front at
+        each spaxel, in each cube of opacity (opacity_front, of shape
+        (ncubes, ny, nx); required with dust of their own, None without
+        dust in front or in them), and that of the lines at each
+        sub-channel of each spaxel (tau, of shape (nchannels *
+        subchannels, ny, nx); required with line opacity, None without
+        line opacity in front or in them).
 
         The extra outputs of the components of each galaxy go to its
         item of out_extra, with the totals of each galaxy over several
@@ -342,9 +348,9 @@ class TransferPlan:
         optical depth of their lines at each channel (the mean of its
         sub-channels).
 
-        With extras, a warning says where zmax shapes a disk (see
-        ComponentPlans.warn_truncation), and it returns how finely it
-        resolves the lines (see LineResolution); None otherwise.
+        With extras, a warning says where zmax shapes a disk
+        (see ComponentPlans.warn_truncation), and it returns how finely
+        it resolves the lines (see LineResolution); None otherwise.
         """
         driver = self._driver
         grids = self._grids(positions)
@@ -356,7 +362,8 @@ class TransferPlan:
             extras = [{} for _ in self._plans]
             for plans, galaxy_values in zip(self._plans, values):
                 plans.warn_truncation(galaxy_values)
-        # (those of the volumes and the absorbers of each slab, by galaxy)
+        # (those of the volumes and the absorbers of each slab, by
+        # galaxy)
         slab_extras = []
 
         # The lines of the emitters, and the fields of the layers
@@ -376,8 +383,8 @@ class TransferPlan:
         out = outputs['image'] if image else outputs['scube']
         dust = opacity_front is not None
         subchannels = self._subchannels if tau is not None else 1
-        # With extras, the light without opacity, and the optical depth of
-        # the lines in front of the galaxies
+        # With extras, the light without opacity, and the optical depth
+        # of the lines in front of the galaxies
         unabsorbed = None
         tau_front = None
         resolution = None
@@ -463,9 +470,9 @@ class TransferPlan:
 
     def _grids(self, positions: Sequence[float] | None) -> list[NativeGrid]:
         """
-        Return the native grid of each galaxy at the given positions (see
-        evaluate): the grid of its depth axis, in the frame of the galaxy
-        (that is, centred on its plane; see _placement).
+        Return the native grid of each galaxy at the given positions
+        (see evaluate): the grid of its depth axis, in the frame of the
+        galaxy (that is, centred on its plane; see _placement).
         """
         grid = self._plans[0].native_grid
         if len(self._members) == 1:
@@ -492,9 +499,9 @@ class TransferPlan:
             out: DeviceArray
     ) -> None:
         """
-        March through the planes of a slab, adding the light of the given
-        native emitters to the image or the spectral cube out (see the
-        native GModel.transfer_march).
+        March through the planes of a slab, adding the light of the
+        given native emitters to the image or the spectral cube out
+        (see the native GModel.transfer_march).
         """
         grid = self._plans[0].native_grid
         self._gmodel.transfer_march(
@@ -514,11 +521,11 @@ class TransferPlan:
             extras: list[dict[int, dict[str, Any]]] | None
     ) -> None:
         """
-        Write the fields of the emitter of the given key (the index of its
-        galaxy and its own) on the grid (the whole grid of a layer, or a
-        slab of a volume), with its values and state (if any) in those of
-        its galaxy; with extras, its extra outputs go to the item of its
-        galaxy, by its index.
+        Write the fields of the emitter of the given key (the index of
+        its galaxy and its own) on the grid (the whole grid of a layer,
+        or a slab of a volume), with its values and state (if any) in
+        those of its galaxy; with extras, its extra outputs go to the
+        item of its galaxy, by its index.
         """
         m, i = key
         extra = {} if extras is not None else None
@@ -534,8 +541,8 @@ class TransferPlan:
     ) -> list[Any]:
         """
         Return the native emitters of the march of a slab of the given
-        number of planes: their fields, lines and, with dust, ratios; with
-        line_opacity, those with line opacity have it.
+        number of planes: their fields, lines and, with dust, ratios;
+        with line_opacity, those with line opacity have it.
         """
         native_grid = self._plans[0].native_grid
         slab_grid = _slab_grid(native_grid, 0, size)
@@ -553,12 +560,12 @@ class TransferPlan:
                 opacity_ratios=self._ratios[key] if dust else None))
         return emitters
 
-    def _plan(self, key: tuple[int, int]) -> 'ComponentPlan':
+    def _plan(self, key: tuple[int, int]) -> ComponentPlan:
         """Return the plan of the component of the given key."""
         m, i = key
         return self._plans[m].plans[i]
 
-    def _component(self, key: tuple[int, int]) -> 'Component':
+    def _component(self, key: tuple[int, int]) -> Component:
         """Return the component of the given key."""
         m, i = key
         return self._members[m].galaxy.components()[i]
@@ -574,8 +581,8 @@ def _placement(
     position of its first voxel, and that of each galaxy. The stretches
     between the axes of galaxies that do not overlap are left out, in
     whole voxels, and the voxels have the depths that they have on the
-    axis of the first galaxy (so they sample each galaxy as they do on its
-    own axis, up to the separations of the galaxies).
+    axis of the first galaxy (so they sample each galaxy as they do on
+    its own axis, up to the separations of the galaxies).
     """
     step = axes[0].step
     placed = [float(position) for position in positions]
@@ -607,10 +614,10 @@ def _placement(
 
 class _ResolutionTracker:
     """
-    The resolution of the line opacity of a march at each spaxel (see
-    LineResolution), of the voxels of the volumes with line opacity, slab
-    by slab, for a width of the channels of the march and the shape (ny,
-    nx) of the spaxels.
+    The resolution of the line opacity of a march at each spaxel
+    (see LineResolution), of the voxels of the volumes with line
+    opacity, slab by slab, for a width of the channels of the march and
+    the shape (ny, nx) of the spaxels.
     """
 
     def __init__(self, channel: float, shape: tuple[int, int]):
@@ -623,8 +630,8 @@ class _ResolutionTracker:
     def add(self, index: int, fields: np.ndarray, scales: np.ndarray) -> None:
         """
         Add the voxels of a slab of the volume of the given index: its
-        fields (see FieldsLayout; with line opacity) and the scale of each
-        of its lines (see ComponentPlan.line_values).
+        fields (see FieldsLayout; with line opacity) and the scale of
+        each of its lines (see ComponentPlan.line_values).
         """
         j, v, s = fields[:3]
         on = (j != 0) & (s > 0) & (fields[3:3 + len(scales)] != 0).any(axis=0)
@@ -666,5 +673,7 @@ def _slab_grid(grid: NativeGrid, z0: int, size: int) -> NativeGrid:
 
 
 def _view(data: DeviceArray, shape: tuple[int, ...]) -> DeviceArray:
-    """Return the first values of a flat array, as an array of a shape."""
+    """
+    Return the first values of a flat array, as an array of a shape.
+    """
     return data[:math.prod(shape)].reshape(shape)

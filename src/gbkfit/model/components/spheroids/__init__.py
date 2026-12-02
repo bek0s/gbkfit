@@ -1,3 +1,4 @@
+from .light_profiles import *
 from .spheroid import *
 from ._orbits import (
     OrbitIntegrator, OrbitRecords, PotentialTable, SkyGrid, potential_at,

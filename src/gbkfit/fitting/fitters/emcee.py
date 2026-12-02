@@ -41,10 +41,10 @@ class FitParamEmcee(FitParamWalkers):
 
 class FitterEmcee(Fitter):
     """
-    MCMC sampling with emcee (Foreman-Mackey et al. 2013): an ensemble of
-    walkers, moved by differential evolution (default) or by stretches.
-    It gives the posterior (the chain after the burn-in); its best
-    solution is the point with the highest likelihood it evaluated.
+    MCMC sampling with emcee (Foreman-Mackey et al. 2013): an ensemble
+    of walkers, moved by differential evolution (default) or by
+    stretches. It gives the posterior (the chain after the burn-in); its
+    best solution is the point with the highest likelihood it evaluated.
 
     The free elements take a prior, and optionally where the walkers
     start (see FitParamEmcee). The walkers are evaluated in batches.
@@ -62,14 +62,14 @@ class FitterEmcee(Fitter):
         Keep every thin-th step of the chain.
     moves : {'de', 'stretch'}, optional
         The moves: 'de' is differential evolution (ter Braak 2006), and
-        'stretch' the affine-invariant stretch move (slower to mix). (Not
-        emcee's DESnookerMove: in emcee 3.1.6 its step is not along a unit
-        vector, and it samples correlated posteriors too narrowly, by 12%
-        on a 10-parameter fit.)
+        'stretch' the affine-invariant stretch move (slower to mix).
+        (Not emcee's DESnookerMove: in emcee 3.1.6 its step is not along
+        a unit vector, and it samples correlated posteriors too
+        narrowly, by 12% on a 10-parameter fit.)
     width : float, optional
         The width of the box of the starts of the walkers around the
-        values of the free elements without their own (see
-        FitParamWalkers).
+        values of the free elements without their own
+        (see FitParamWalkers).
     seed : int, optional
         The seed of the random numbers.
     uncertainty : UncertaintyOptions, optional
@@ -86,8 +86,12 @@ class FitterEmcee(Fitter):
     info = FitterInfo('mcmc', ('posterior',))
 
     config_titles = dict(
-        nwalkers='Walkers', nsteps='Steps', burnin='Burn-in', thin='Thinning',
-        moves='Moves', width='Width of the starts')
+        nwalkers='Walkers',
+        nsteps='Steps',
+        burnin='Burn-in',
+        thin='Thinning',
+        moves='Moves',
+        width='Width of the starts')
 
     requires = {'emcee': "pip install 'gbkfit[emcee]'"}
 
@@ -166,9 +170,9 @@ class FitterEmcee(Fitter):
             vectorize=True)
         sampler.random_state = np.random.RandomState(
             int(rng.integers(2 ** 31))).get_state()
-        # Each step of the chain goes to the log of the fit as it runs, and
-        # counts in its progress; a fit asked to stop keeps the chain so far
-        # (half of it burn-in, if shorter than the burn-in)
+        # Each step of the chain goes to the log of the fit as it runs,
+        # and counts in its progress; a fit asked to stop keeps the
+        # chain so far (half of it burn-in, if shorter than the burn-in)
         stopped = False
         problem.set_done(0, self._nsteps, 'steps')
         try:
@@ -217,7 +221,7 @@ class FitterEmcee(Fitter):
             params: list[FitParamEmcee],
             nwalkers: int,
             rng: np.random.Generator
-    ) -> 'emcee.State':
+    ) -> emcee.State:
         """
         Return the starting points of the walkers and their posterior
         densities, all finite (see start_walkers).

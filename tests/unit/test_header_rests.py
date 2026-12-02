@@ -47,7 +47,8 @@ def freq_cube(**keywords):
 
 
 def test_the_rest_frequency_of_the_header_makes_velocities(tmp_path):
-    # (radio velocities c (1 - f / f0), increasing: the axis is reversed)
+    # (radio velocities c (1 - f / f0), increasing: the axis is
+    # reversed)
     path = write_cube(tmp_path / 'cube.fits', freq_cube(RESTFRQ=HI))
     coords = read_data(path)[1]
     assert coords.convention == 'radio'
@@ -70,8 +71,9 @@ def test_a_stated_rest_wins_over_that_of_the_header(tmp_path):
 
 
 def test_a_rest_wavelength_of_the_header_is_in_vacuum(tmp_path):
-    # An axis of wavelengths in air whose first channel is Halpha in air,
-    # and whose header has Halpha in vacuum (RESTWAV, as FITS defines it)
+    # An axis of wavelengths in air whose first channel is Halpha in
+    # air, and whose header has Halpha in vacuum (RESTWAV, as FITS
+    # defines it)
     halpha_vacuum = 6564.61e-10
     halpha_air = halpha_vacuum / air_refractive_index(halpha_vacuum)
     path = write_cube(tmp_path / 'cube.fits', SKY | dict(
@@ -143,8 +145,8 @@ def test_a_felo_axis_without_a_rest_takes_the_stated_one(tmp_path):
 
 @pytest.mark.skipif(not os.path.exists(THINGS), reason="no THINGS cube")
 def test_the_header_of_a_things_cube():
-    # A cube of frequencies with its rest (RESTFREQ), and the same channels
-    # written as FELO-HEL: the same radio velocities
+    # A cube of frequencies with its rest (RESTFREQ), and the same
+    # channels written as FELO-HEL: the same radio velocities
     header = fits.getheader(THINGS)
     coords = header_coords(header)
     assert coords.convention == 'radio'

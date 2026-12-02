@@ -174,10 +174,10 @@ GALAXY_PARAMS = dict(
 
 
 def test_the_components_of_a_lens_are_at_its_mass_and_in_its_plane():
-    # The components that the mass of a lens galaxy moves or follows are at
-    # the centre of its mass on the sky (mass_xpos, mass_ypos), and those
-    # that it follows in one plane (the disk and the axis of the bulge):
-    # else an evaluation fails, naming the tie
+    # The components that the mass of a lens galaxy moves or follows are
+    # at the centre of its mass on the sky (mass_xpos, mass_ypos), and
+    # those that it follows in one plane (the disk and the axis of the
+    # bulge): else an evaluation fails, naming the tie
     from gbkfit.params import ModelEvaluationError
     galaxy = deflector([STARS, BULGE], GALAXY_MASS)
     stage = galaxy.plan_stage(sky_mass=True)
@@ -197,7 +197,8 @@ def test_the_components_of_a_lens_are_at_its_mass_and_in_its_plane():
 def galaxy_group():
     """
     The galaxy of stars (see GALAXY_MASS) in front of the arc, a lens of
-    its mass and a shear, an image of both and an image of the arc alone.
+    its mass and a shear, an image of both and an image of the arc
+    alone.
     """
     lens = Lens(
         'lens', LENS_Z, [LensGalaxyMass('deflector'), LensShear()],
@@ -214,8 +215,9 @@ def galaxy_values(group):
 
 
 def test_the_rays_of_a_galaxy_of_stars_and_a_halo(driver):
-    # The rays of the arc in the image of it alone are bent by the mass of
-    # the deflector laid out on the sky (with the shear): theta - f alpha
+    # The rays of the arc in the image of it alone are bent by the mass
+    # of the deflector laid out on the sky (with the shear): theta - f
+    # alpha
     group = galaxy_group()
     values = galaxy_values(group)
     plan = group.plan(driver, reference=values)
@@ -248,11 +250,11 @@ def test_the_rays_of_a_galaxy_of_stars_and_a_halo(driver):
 
 def test_deflections_are_kept_layer_by_layer(monkeypatch):
     # The layers of the mass of the deflector are deflected again only
-    # where their unit shapes change: not for a step in a lens parameter,
-    # in the light of the arc (a fixed mass is deflected once), or in a
-    # mass-to-light ratio (which scales its layer), but for its halo or
-    # the orientation of its stars and its bulge (tied: its mass lies in
-    # one plane)
+    # where their unit shapes change: not for a step in a lens
+    # parameter, in the light of the arc (a fixed mass is deflected
+    # once), or in a mass-to-light ratio (which scales its layer), but
+    # for its halo or the orientation of its stars and its bulge (tied:
+    # its mass lies in one plane)
     calls = []
     unit_deflection = mass_deflections.unit_deflection
 
@@ -292,8 +294,8 @@ def test_deflections_are_kept_layer_by_layer(monkeypatch):
         plan.model_h(values)
 
 
-# A deflector of a gas disk that its mass follows and moves, and a disk of
-# stars that its mass moves alone, with an NFW halo
+# A deflector of a gas disk that its mass follows and moves, and a disk
+# of stars that its mass moves alone, with an NFW halo
 GAS_DISK = GAS | dict(name='gasdisk')
 
 STARS_DISK = GAS | dict(name='stars')
@@ -312,9 +314,9 @@ def test_steps_that_move_no_mass_render_no_lensed_observation(monkeypatch):
     # A step in the systemic velocity or the dispersion of the disk that
     # the mass follows builds the mass again, and lays it out on the sky
     # again, but as it was: the observation of the arc alone is not
-    # evaluated again, and no layer is deflected again; nor for a step in
-    # the orientation of the disk that the mass only moves (no part of the
-    # mass lies in its plane). A step in the mass is.
+    # evaluated again, and no layer is deflected again; nor for a step
+    # in the orientation of the disk that the mass only moves (no part
+    # of the mass lies in its plane). A step in the mass is.
     calls = []
     unit_deflection = mass_deflections.unit_deflection
 
@@ -353,8 +355,8 @@ def test_a_step_evaluates_again_only_the_parts_it_moves():
     # The mass on the sky takes the mass, not its field: a step in the
     # gravity lays out neither the mass nor its sky again; one in the
     # orientation or the dispersion of the gas, which the mass moves but
-    # does not follow, none of them; one in the halo all three; one in the
-    # centre of the mass (and of the gas, tied to it) its sky alone
+    # does not follow, none of them; one in the halo all three; one in
+    # the centre of the mass (and of the gas, tied to it) its sky alone
     galaxy = deflector(gravity=dict(type='hu_sawicki'))
     stage = galaxy.plan_stage(sky_mass=True)
     values = galaxy_values_of(galaxy, GAS_PARAMS | HALO_PARAMS | dict(
@@ -381,8 +383,9 @@ def test_a_step_evaluates_again_only_the_parts_it_moves():
     assert {part for part, version in versions.items()
             if caches[part].version() != version} == {'sky'}
     assert moved.sky is not first.sky
-    # A disk of mass in the plane of the mass, its own: a step in it moves
-    # the disk on the sky, one in the orientation of the gas does not
+    # A disk of mass in the plane of the mass, its own: a step in it
+    # moves the disk on the sky, one in the orientation of the gas does
+    # not
     galaxy = deflector(mass=[HALO, dict(
         type='disk', name='disk', surface=dict(type='exponential'),
         vertical=dict(type='thin'))])
@@ -433,9 +436,11 @@ def ring_placement(stage, values, kpc_per_arcsec):
 
 
 def test_the_rings_of_a_warped_disk_as_it_draws_them():
-    # At its nodes, its rings have the geometry of the nodes, the lift of
-    # its distortion of order 0 and the tilt of that of order 1, a cos(theta
-    # - p) = tilt_x x + tilt_y y in its plane (a / R cos p, a / R sin p);
+    # At its nodes, its rings have the geometry of the nodes, the lift
+    # of its distortion of order 0 and the tilt of that of order 1, a
+    # cos(theta
+    # - p) = tilt_x x + tilt_y y in its plane (a / R cos p, a / R sin
+    #   p);
     # between them, those of their interpolations (here linear)
     galaxy = galaxy_parser.load(dict(
         name='deflector', redshift=LENS_Z, components=[WARPED],
@@ -526,9 +531,9 @@ def test_the_bands_of_a_warped_disk_are_where_it_draws_its_rings():
 
 def test_distortions_of_order_two_place_no_mass():
     # The rings of a disk of a distortion of order 2 are not ellipses on
-    # the sky: a galaxy whose mass follows them cannot lens (refused with
-    # the group, as gbkfit.describe sees it); one whose mass only moves the
-    # disk can
+    # the sky: a galaxy whose mass follows them cannot lens (refused
+    # with the group, as gbkfit.describe sees it); one whose mass only
+    # moves the disk can
     bowl = WARPED | dict(zptraits=[
         dict(type='nw_uniform', zmax=2),
         dict(type='nw_harmonic', order=2, zmax=2)])

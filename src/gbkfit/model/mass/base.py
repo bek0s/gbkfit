@@ -48,9 +48,9 @@ def forces_in_plane(
         label: str
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the forces per unit mass ((km/s)^2/kpc) in the plane of a mass
-    (labelled label in errors), -vcirc2(R) / R and 0, at the points (R,
-    z), broadcast together.
+    Return the forces per unit mass ((km/s)^2/kpc) in the plane of a
+    mass (labelled label in errors), -vcirc2(R) / R and 0, at the points
+    (R, z), broadcast together.
 
     Raises
     ------
@@ -70,10 +70,10 @@ def forces_in_plane(
 def height_integral(z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the heights at which a height potential takes its vertical
-    force (see height_potential), _HEIGHT_STEPS between two of the heights
-    z (increasing from 0), and the matrix of the trapezoid rule that
-    takes it to the potential at z: Phi(z) - Phi(0) = -int_0^z F_z dz' =
-    matrix @ F_z (an array of shape (len(z), len(fine))).
+    force (see height_potential), _HEIGHT_STEPS between two of the
+    heights z (increasing from 0), and the matrix of the trapezoid rule
+    that takes it to the potential at z: Phi(z) - Phi(0) = -int_0^z F_z
+    dz' = matrix @ F_z (an array of shape (len(z), len(fine))).
     """
     steps = np.arange(_HEIGHT_STEPS * (len(z) - 1) + 1) / _HEIGHT_STEPS
     fine = np.interp(steps, np.arange(len(z)), z)
@@ -89,8 +89,8 @@ def height_potential(
 ) -> np.ndarray:
     """
     Return the height potential Phi(R, z) - Phi(R, 0) ((km/s)^2) at the
-    radii R and the heights z (kpc, increasing from 0) of a vertical force
-    ((km/s)^2/kpc, a function of R and z of two arrays broadcast
+    radii R and the heights z (kpc, increasing from 0) of a vertical
+    force ((km/s)^2/kpc, a function of R and z of two arrays broadcast
     together): -int_0^z F_z dz', by the trapezoid rule on heights
     _HEIGHT_STEPS times finer (see height_integral); an array of shape
     (len(R), len(z)).
@@ -119,8 +119,8 @@ class ComponentDensity(Protocol):
 
 class DiskDensity(ComponentDensity, Protocol):
     """
-    The density of a disk of a galaxy, which mass disks follow (see
-    surfaces.SurfaceComponent and vertical.VerticalComponent): its
+    The density of a disk of a galaxy, which mass disks follow
+    (see surfaces.SurfaceComponent and vertical.VerticalComponent): its
     azimuthal mean, a sum of terms (e.g. one for each density polar
     trait), each a surface density times the pdf of the height, from the
     centre of the component, with its tail (see knots); in kpc.
@@ -130,9 +130,9 @@ class DiskDensity(ComponentDensity, Protocol):
         """
         Return the radii (kpc) of the rings of the component, from its
         centre on: those it is evaluated on, or rings of width at most
-        rstep (in the units of its rings, e.g. arcsec), and beyond, those
-        of its tail, to where it holds no mass that matters (see
-        _nodal.tail_radii; its density is 0 beyond).
+        rstep (in the units of its rings, e.g. arcsec), and beyond,
+        those of its tail, to where it holds no mass that matters
+        (see _nodal.tail_radii; its density is 0 beyond).
         """
         ...
 
@@ -150,8 +150,8 @@ class DiskDensity(ComponentDensity, Protocol):
     def height_pdfs(self, R: np.ndarray, z: np.ndarray) -> np.ndarray:
         """
         Return the pdf of the height (1/kpc) of each term at the radii R
-        (kpc, between its edges) and the heights z (kpc): an array of shape
-        (terms, len(R), len(z)).
+        (kpc, between its edges) and the heights z (kpc): an array of
+        shape (terms, len(R), len(z)).
         """
         ...
 
@@ -159,19 +159,20 @@ class DiskDensity(ComponentDensity, Protocol):
         """
         Return the heights (kpc, above its plane) where the pdfs of the
         height of its terms end (e.g. the zmax of its density height
-        traits, beyond which they are 0, and the heights of a table, see
-        height_nodes), at which the quadratures over the heights of its
-        gravity split their panels.
+        traits, beyond which they are 0, and the heights of a table,
+        see height_nodes), at which the quadratures over the heights of
+        its gravity split their panels.
         """
         ...
 
     def height_nodes(self) -> np.ndarray | None:
         """
         Return the heights (kpc, above its plane, increasing from 0)
-        between which the pdfs of the height of all its terms are linear,
-        and beyond the last 0 (a table, e.g. of the vertical equilibrium
-        'galaxy'), which its gravity takes as a linear map of the pdfs
-        there (see _disk_forces.TabulatedPotential); None if they are not.
+        between which the pdfs of the height of all its terms are
+        linear, and beyond the last 0 (a table, e.g. of the vertical
+        equilibrium 'galaxy'), which its gravity takes as a linear map
+        of the pdfs there (see _disk_forces.TabulatedPotential); None if
+        they are not.
         """
         ...
 
@@ -195,16 +196,17 @@ class SpheroidDensity:
     Parameters
     ----------
     terms : Sequence of tuple
-        Its terms: the shape (SpheroidShape), the profile (SpheroidProfile)
-        and the values of the parameters of both of each.
+        Its terms: the shape (SpheroidShape), the profile
+        (SpheroidProfile) and the values of the parameters of both of
+        each.
     mass_per_unit : float, optional
-        The mass surface density (Msun/kpc^2) of one unit of the density;
-        none without a physical unit.
+        The mass surface density (Msun/kpc^2) of one unit of the
+        density; none without a physical unit.
     """
 
     def __init__(
             self,
-            terms: Sequence[tuple['SpheroidShape', 'SpheroidProfile',
+            terms: Sequence[tuple[SpheroidShape, SpheroidProfile,
                                   ParamValues]],
             mass_per_unit: float | None
     ):
@@ -212,7 +214,7 @@ class SpheroidDensity:
         self._mass_per_unit = mass_per_unit
 
     def terms(self) -> tuple[tuple[
-            'SpheroidShape', 'SpheroidProfile', ParamValues], ...]:
+            SpheroidShape, SpheroidProfile, ParamValues], ...]:
         """Return its terms."""
         return self._terms
 
@@ -224,10 +226,10 @@ class SpheroidDensity:
 class FollowedDensity:
     """
     What the mass of a galaxy can follow of the density of one of its
-    components, known when the galaxy is made (see
-    components.Followable): its kind (e.g. DiskDensity, see
-    MassComponent.followed_kind), and whether it has a height (thick: of a
-    thick disk, see DiskDensity.thick; or of a spheroid).
+    components, known when the galaxy is made
+    (see components.Followable): its kind (e.g. DiskDensity,
+    see MassComponent.followed_kind), and whether it has a height
+    (thick: of a thick disk, see DiskDensity.thick; or of a spheroid).
     """
     kind: type[ComponentDensity]
     thick: bool
@@ -246,11 +248,11 @@ class MassContext:
     components that they respond to (see MassComponent.responds_to), as
     functions of the radius (kpc), by their names, and their masses
     within spheres (Msun) of the radii (kpc), of those that give them
-    (see MassComponent.enclosed_mass); the cosmic baryon fraction Omega_b
-    / Omega_m, if its cosmology has Omega_b (for the contractions of
-    halos that take it); and the length of an arcsec in the galaxy
-    (kpc), if it has a distance (for tables measured at a distance, see
-    MassTable).
+    (see MassComponent.enclosed_mass); the cosmic baryon fraction
+    Omega_b / Omega_m, if its cosmology has Omega_b (for the
+    contractions of halos that take it); and the length of an arcsec in
+    the galaxy (kpc), if it has a distance (for tables measured at a
+    distance, see MassTable).
     """
     critical_density: float
     omega_m: float
@@ -267,8 +269,8 @@ class MassContext:
 
     def density(self, component: str) -> ComponentDensity:
         """
-        Return the density of a component that mass components follow, by
-        the name of the component.
+        Return the density of a component that mass components follow,
+        by the name of the component.
 
         Raises
         ------
@@ -334,10 +336,10 @@ class MassComponent(TypedSerializable, abc.ABC):
 
     def needs(self) -> tuple[Need, ...]:
         """
-        Return what it needs from its galaxy (see Need), which the galaxy
-        checks when it is made: here, its distance (the length of an arcsec
-        in it) if it follows the densities of components (of their radii
-        in arcsec).
+        Return what it needs from its galaxy (see Need), which the
+        galaxy checks when it is made: here, its distance (the length of
+        an arcsec in it) if it follows the densities of components (of
+        their radii in arcsec).
         """
         if followed := self.followed_components():
             return (self._distance_need(
@@ -353,8 +355,8 @@ class MassComponent(TypedSerializable, abc.ABC):
     @classmethod
     def followed_kind(cls) -> type[ComponentDensity] | None:
         """
-        Return the kind of the densities that it follows (e.g.
-        DiskDensity), if it can follow any; none here.
+        Return the kind of the densities that it follows
+        (e.g. DiskDensity), if it can follow any; none here.
         """
         return None
 
@@ -373,9 +375,10 @@ class MassComponent(TypedSerializable, abc.ABC):
 
     def takes_enclosed_masses(self) -> bool:
         """
-        Check whether it takes the masses within spheres of the components
-        it responds to (e.g. a halo contracted by them), which they must
-        give (see gives_enclosed_mass); here, it does not.
+        Check whether it takes the masses within spheres of the
+        components it responds to (e.g. a halo contracted by them),
+        which they must give (see gives_enclosed_mass); here, it does
+        not.
         """
         return False
 
@@ -387,10 +390,10 @@ class MassComponent(TypedSerializable, abc.ABC):
     def mass_ratios(self) -> dict[str, str]:
         """
         Return its parameters that are its mass per unit of the density
-        of a component of its galaxy that it follows (e.g. upsilon), each
-        with the name of the component: their unit depends on that of the
-        density, which its galaxy knows and sets (their descriptions have
-        none); none here.
+        of a component of its galaxy that it follows (e.g. upsilon),
+        each with the name of the component: their unit depends on that
+        of the density, which its galaxy knows and sets (their
+        descriptions have none); none here.
         """
         return {}
 
@@ -402,9 +405,9 @@ class MassComponent(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return the square of its circular velocity in its plane, R dPhi/dR
-        at z = 0: signed (negative where it pushes outwards, e.g. inside
-        a ring).
+        Return the square of its circular velocity in its plane, R
+        dPhi/dR at z = 0: signed (negative where it pushes outwards,
+        e.g. inside a ring).
 
         Parameters
         ----------
@@ -413,8 +416,8 @@ class MassComponent(TypedSerializable, abc.ABC):
         params : dict
             The values of its parameters, by their names in pdescs.
         context : MassContext
-            The epoch of the galaxy, and the densities it follows (see
-            MassContext).
+            The epoch of the galaxy, and the densities it follows
+            (see MassContext).
 
         Returns
         -------
@@ -461,8 +464,8 @@ class MassComponent(TypedSerializable, abc.ABC):
         Raises
         ------
         NotImplementedError
-            If the component does not give its density (see
-            gives_density).
+            If the component does not give its density
+            (see gives_density).
         """
         raise NotImplementedError(
             f"the mass component '{self.type()}' does not give its density")
@@ -470,8 +473,8 @@ class MassComponent(TypedSerializable, abc.ABC):
     def gives_density(self, followed: Mapping[str, FollowedDensity]) -> bool:
         """
         Check whether it gives its density, in a galaxy whose components
-        that the mass follows have the given densities, by name (see
-        FollowedDensity); here, it does not.
+        that the mass follows have the given densities, by name
+        (see FollowedDensity); here, it does not.
         """
         return False
 
@@ -486,10 +489,10 @@ class MassComponent(TypedSerializable, abc.ABC):
         Return its mass (Msun) in each cell between the spheres of the
         radii r_edges (kpc) and the latitudes b_edges (radians, from its
         plane), at both sides of the plane, of shape (len(r_edges) - 1,
-        len(b_edges) - 1) (see vcirc2 for the other arguments). By default,
-        of its density at 2 x 2 points of each cell at either side, by
-        Gauss-Legendre quadrature in r^3 and sin(b), in which the volume is
-        uniform.
+        len(b_edges) - 1) (see vcirc2 for the other arguments). By
+        default, of its density at 2 x 2 points of each cell at either
+        side, by Gauss-Legendre quadrature in r^3 and sin(b), in which
+        the volume is uniform.
 
         Raises
         ------
@@ -519,7 +522,8 @@ class MassComponent(TypedSerializable, abc.ABC):
         """
         Check whether it gives its mass in cells (see cell_masses), in a
         galaxy whose components that the mass follows have the given
-        densities (see gives_density); by default, if it gives its density.
+        densities (see gives_density); by default, if it gives its
+        density.
         """
         return self.gives_density(followed)
 
@@ -530,8 +534,8 @@ class MassComponent(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return its surface density (Msun/kpc^2), seen face-on, at the radii
-        R (see vcirc2 for the other arguments).
+        Return its surface density (Msun/kpc^2), seen face-on, at the
+        radii R (see vcirc2 for the other arguments).
 
         Raises
         ------
@@ -544,8 +548,8 @@ class MassComponent(TypedSerializable, abc.ABC):
 
     def gives_surface_density(self) -> bool:
         """
-        Check whether it gives its surface density (see surface_density);
-        here, it does not.
+        Check whether it gives its surface density
+        (see surface_density); here, it does not.
         """
         return False
 
@@ -582,9 +586,9 @@ class MassComponent(TypedSerializable, abc.ABC):
     def takes_baryon_fraction(self) -> bool:
         """
         Check whether it takes the cosmic baryon fraction of its context
-        (e.g. a halo of the contraction cautun20), which the cosmology of
-        its galaxy must give (see MassModel.check_cosmology); here, it
-        does not.
+        (e.g. a halo of the contraction cautun20), which the cosmology
+        of its galaxy must give (see MassModel.check_cosmology); here,
+        it does not.
         """
         return False
 
@@ -596,9 +600,10 @@ class MassComponent(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return its vertical force per unit mass ((km/s)^2/kpc), -dPhi/dz,
-        at the points (R, z), broadcast together (see vcirc2 for the other
-        arguments): by default, that of its forces (see forces).
+        Return its vertical force per unit mass ((km/s)^2/kpc),
+        -dPhi/dz, at the points (R, z), broadcast together (see vcirc2
+        for the other arguments): by default, that of its forces
+        (see forces).
 
         Raises
         ------
@@ -618,14 +623,14 @@ class MassComponent(TypedSerializable, abc.ABC):
         """
         Return its height potential Phi(R, z) - Phi(R, 0) ((km/s)^2) at
         the radii R and the heights z (kpc, increasing from 0): an array
-        of shape (len(R), len(z)) (see vcirc2 for the other arguments); by
-        default, of its vertical force (see height_potential).
+        of shape (len(R), len(z)) (see vcirc2 for the other arguments);
+        by default, of its vertical force (see height_potential).
 
         Raises
         ------
         NotImplementedError
-            If the component does not give its forces off its plane (see
-            gives_forces).
+            If the component does not give its forces off its plane
+            (see gives_forces).
         """
         return height_potential(
             lambda r, h: self.vertical_force(r, h, params, context), R, z)
@@ -682,8 +687,8 @@ class MassSpherical(MassComponent, abc.ABC):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (of its enclosed mass: the share of a shell between the latitudes
-        # b1 < |b| < b2 is sin(b2) - sin(b1))
+        # (of its enclosed mass: the share of a shell between the
+        # latitudes b1 < |b| < b2 is sin(b2) - sin(b1))
         return np.outer(
             np.diff(self.enclosed_mass(r_edges, params, context)),
             np.diff(np.sin(b_edges)))

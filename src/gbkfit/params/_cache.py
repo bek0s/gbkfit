@@ -5,7 +5,7 @@ gives again while those values and the stages it takes do not change.
 """
 
 from collections.abc import Callable, Iterable
-from typing import Any, Generic, NoReturn, TypeVar
+from typing import Any, NoReturn
 
 import numpy as np
 
@@ -18,15 +18,12 @@ __all__ = [
 ]
 
 
-_Output = TypeVar('_Output')
-
-
 class ParamView(dict[str, float | np.ndarray]):
     """
-    The values of the parameters that a stage of evaluations reads (see
-    StageCache), by name: those alone, so that a stage that reads another
-    fails, with a KeyError that names it, rather than gives an output
-    that a change of it does not change.
+    The values of the parameters that a stage of evaluations reads
+    (see StageCache), by name: those alone, so that a stage that reads
+    another fails, with a KeyError that names it, rather than gives an
+    output that a change of it does not change.
     """
 
     def __missing__(self, name: str) -> NoReturn:
@@ -35,26 +32,26 @@ class ParamView(dict[str, float | np.ndarray]):
             f"declare it")
 
 
-class StageCache(Generic[_Output]):
+class StageCache[Output]:
     """
-    The last output of a stage of evaluations (e.g. the mass of a galaxy,
-    or the model of an observation): the values of the parameters that it
-    reads, the versions of the caches of the stages that it takes (whose
-    outputs it takes), its output and its version. The stage is evaluated
-    again only when one of those values or versions changes (see
-    evaluate), and on the values of the parameters it reads alone (see
-    ParamView); each output it keeps is a new version, which the stages
-    that take it see.
+    The last output of a stage of evaluations (e.g. the mass of a
+    galaxy, or the model of an observation): the values of the
+    parameters that it reads, the versions of the caches of the stages
+    that it takes (whose outputs it takes), its output and its version.
+    The stage is evaluated again only when one of those values or
+    versions changes (see evaluate), and on the values of the parameters
+    it reads alone (see ParamView); each output it keeps is a new
+    version, which the stages that take it see.
 
     Two values are the same when equal, element by element for arrays;
     NaN is never the same as itself.
 
-    A stage whose output can come out the same when what it reads changes
-    (e.g. one of a mass laid out on the sky, which a step in the rotation
-    of a disk that the mass follows leaves as it was) can say how its
-    outputs compare (same): an output evaluated again that is the same as
-    the last is not kept, and its version stays, so that the stages that
-    take it are not evaluated again.
+    A stage whose output can come out the same when what it reads
+    changes (e.g. one of a mass laid out on the sky, which a step in the
+    rotation of a disk that the mass follows leaves as it was) can say
+    how its outputs compare (same): an output evaluated again that is
+    the same as the last is not kept, and its version stays, so that the
+    stages that take it are not evaluated again.
 
     Parameters
     ----------
@@ -70,8 +67,8 @@ class StageCache(Generic[_Output]):
     def __init__(
             self,
             reads: Iterable[str],
-            takes: Iterable['StageCache[Any]'] = (),
-            same: Callable[[_Output, _Output], bool] | None = None
+            takes: Iterable[StageCache[Any]] = (),
+            same: Callable[[Output, Output], bool] | None = None
     ):
         self._reads = tuple(reads)
         self._takes = tuple(takes)
@@ -79,14 +76,14 @@ class StageCache(Generic[_Output]):
         self._version = 0
         # The values that the stage read, the versions of the stages it
         # took and its output, at its last evaluation
-        self._kept: tuple[ParamValues, tuple[int, ...], _Output] | None = \
+        self._kept: tuple[ParamValues, tuple[int, ...], Output] | None = \
             None
 
     def reads(self) -> tuple[str, ...]:
         """Return the names of the parameters that its stage reads."""
         return self._reads
 
-    def takes(self) -> tuple['StageCache[Any]', ...]:
+    def takes(self) -> tuple[StageCache[Any], ...]:
         """Return the caches of the stages that its stage takes."""
         return self._takes
 
@@ -100,8 +97,8 @@ class StageCache(Generic[_Output]):
     def evaluate(
             self,
             params: ParamValues,
-            stage: Callable[[ParamView], _Output]
-    ) -> _Output:
+            stage: Callable[[ParamView], Output]
+    ) -> Output:
         """
         Return the output of the stage at the values of the parameters:
         that of its last evaluation if the values of the parameters it
@@ -131,15 +128,15 @@ class StageCache(Generic[_Output]):
     def refresh(
             self,
             params: ParamValues,
-            stage: Callable[[ParamView], _Output]
-    ) -> _Output:
+            stage: Callable[[ParamView], Output]
+    ) -> Output:
         """
-        Evaluate the stage at the values of the parameters it reads, keep
-        its output, as a new version, with copies of those values, and
-        return it: e.g. with extra outputs, which the stage gives only when
-        evaluated. An output that is the same as the last (see the class:
-        same) is not kept: the last is returned, of its version, with the
-        new values.
+        Evaluate the stage at the values of the parameters it reads,
+        keep its output, as a new version, with copies of those values,
+        and return it: e.g. with extra outputs, which the stage gives
+        only when evaluated. An output that is the same as the last
+        (see the class: same) is not kept: the last is returned, of its
+        version, with the new values.
 
         Parameters
         ----------
@@ -168,8 +165,8 @@ class StageCache(Generic[_Output]):
 
     def view(self, params: ParamValues) -> ParamView:
         """
-        Return the values of the parameters that its stage reads, of those
-        of the parameters (see ParamView).
+        Return the values of the parameters that its stage reads, of
+        those of the parameters (see ParamView).
         """
         return ParamView((name, params[name]) for name in self._reads)
 

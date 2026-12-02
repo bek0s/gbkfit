@@ -1,6 +1,7 @@
 """
-The base of the observations of data in regions of the sky (see
-ObservationRegions), its plan, and the grids and weights of regions.
+The base of the observations of data in regions of the sky
+(see ObservationRegions), its plan, and the grids and weights of
+regions.
 """
 
 from typing import Any
@@ -65,11 +66,11 @@ def flux_weights(
         regions: Regions, grid: Grid
 ) -> scipy.sparse.csr_array:
     """
-    Return the weights of the pixels of a spatial grid in regions (see
-    Regions.weights) times the area of a pixel (arcsec^2): the area of
-    each pixel inside each region. The sums of the surface brightness of
-    the model with them are the fluxes of the regions, whatever the size
-    of the pixels of the grid.
+    Return the weights of the pixels of a spatial grid in regions
+    (see Regions.weights) times the area of a pixel (arcsec^2): the area
+    of each pixel inside each region. The sums of the surface brightness
+    of the model with them are the fluxes of the regions, whatever the
+    size of the pixels of the grid.
     """
     step_x, step_y = grid.coords.step[:2]
     return regions.weights(grid) * abs(step_x * step_y)
@@ -77,26 +78,26 @@ def flux_weights(
 
 class ObservationRegions(ObservationSky):
     """
-    The base of the observations of data in regions of the sky (e.g.
-    fibres, apertures or bins; see Regions): sums of the cube of the
-    model, seen through the instrument, over the pixels of each region,
-    times the area of each (see flux_weights), so that its data are
-    fluxes (see flux_data_unit).
+    The base of the observations of data in regions of the sky
+    (e.g. fibres, apertures or bins; see Regions): sums of the cube of
+    the model, seen through the instrument, over the pixels of each
+    region, times the area of each (see flux_weights), so that its data
+    are fluxes (see flux_data_unit).
 
     The spatial axes of the cube are those of the regions if they are on
     a grid (bins), or given (apertures; see spatial_grid_of_regions): of
     its options, regions and the spatial grid of the cube (size, step,
-    rpix, rval, rota), for regions on the sky; size is then required, and
-    regions on a grid give it, when it must not be given. Data it is made
-    for give its regions, which its configuration without data has in a
-    file (see _dump_kind). It does not support pixel weights yet.
+    rpix, rval, rota), for regions on the sky; size is then required,
+    and regions on a grid give it, when it must not be given. Data it is
+    made for give its regions, which its configuration without data has
+    in a file (see _dump_kind). It does not support pixel weights yet.
     """
 
     config_titles = dict(regions='Regions')
 
     # (data give its regions; regions on the sky need the size of the
-    # grid of the cube, which regions on a grid give, see
-    # spatial_grid_of_regions)
+    # grid of the cube, which regions on a grid give,
+    # see spatial_grid_of_regions)
     required_without_data = ('regions',)
     defaults_without_data = {}
 
@@ -111,15 +112,15 @@ class ObservationRegions(ObservationSky):
             spectral: SpectralAxis | None = None
     ) -> Grid:
         """
-        Set its regions, and return the grid of its cube: its spatial grid
-        (see spatial_grid_of_regions) and the spectral axis of a kind with
-        one (see ObservationSky._make_grid).
+        Set its regions, and return the grid of its cube: its spatial
+        grid (see spatial_grid_of_regions) and the spectral axis of a
+        kind with one (see ObservationSky._make_grid).
 
         Raises
         ------
         ValueError
-            If the spatial grid is given for regions on a grid, or not for
-            regions on the sky, or apertures are not inside it.
+            If the spatial grid is given for regions on a grid, or not
+            for regions on the sky, or apertures are not inside it.
         """
         spatial = spatial_grid_of_regions(
             regions, size, step, rpix, rval, rota)
@@ -135,9 +136,10 @@ class ObservationRegions(ObservationSky):
     def _dump_kind(
             self, prefix: str, dump_path: bool, overwrite: bool
     ) -> dict[str, Any]:
-        # The dump of the regions writes a file: only without data, which
-        # give them (the other options that the data give are left out of
-        # the dump after it is made, see without_options_from_data)
+        # The dump of the regions writes a file: only without data,
+        # which give them (the other options that the data give are left
+        # out of the dump after it is made,
+        # see without_options_from_data)
         info = {}
         if self._data_properties is None:
             info.update(regions=regions_parser.dump(
@@ -181,12 +183,12 @@ class ObservationRegions(ObservationSky):
 
 class RegionsPlan(CubePlan):
     """
-    The evaluation of an observation of data in regions (see
-    ObservationRegions): its cube (see CubePlan; without pixel weights,
-    which ObservationRegions._check_options refuses), and the
-    sums of its pixels in each region, with their flux weights (see
-    flux_weights), in each of its channels: the spectra of the regions
-    (see _sum_regions).
+    The evaluation of an observation of data in regions
+    (see ObservationRegions): its cube (see CubePlan; without pixel
+    weights, which ObservationRegions._check_options refuses), and the
+    sums of its pixels in each region, with their flux weights
+    (see flux_weights), in each of its channels: the spectra of the
+    regions (see _sum_regions).
     """
 
     def __init__(
@@ -205,9 +207,9 @@ class RegionsPlan(CubePlan):
 
     def _sum_regions(self, cube: DeviceArray) -> DeviceArray:
         """
-        Return the spectra of the regions (nchannels, nregions) of a cube
-        of the grid of the low-resolution cube: the sums of its pixels in
-        each region (with their flux weights) in each channel.
+        Return the spectra of the regions (nchannels, nregions) of a
+        cube of the grid of the low-resolution cube: the sums of its
+        pixels in each region (with their flux weights) in each channel.
         """
         self._sums.evaluate(cube, self._spectra)
         return self._spectra

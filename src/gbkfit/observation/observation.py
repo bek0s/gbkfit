@@ -49,9 +49,9 @@ _log = logging.getLogger(__name__)
 
 class DataProperties(NamedTuple):
     """
-    What data say about how they were measured, which an observation made
-    for them keeps (see Observation.from_data): never their values, which
-    stay in the data.
+    What data say about how they were measured, which an observation
+    made for them keeps (see Observation.from_data): never their values,
+    which stay in the data.
 
     Attributes
     ----------
@@ -64,12 +64,13 @@ class DataProperties(NamedTuple):
     correlated_noise : bool
         Whether the noise of a data item is correlated (see Data).
     measured : Deferred, optional
-        The pixels where the data have a value that counts (see
-        DatasetGrid.counted_pixels), read when first used; None for data
-        not on pixels (e.g. regions, or visibilities).
+        The pixels where the data have a value that counts
+        (see DatasetGrid.counted_pixels), read when first used; None for
+        data not on pixels (e.g. regions, or visibilities).
     footprint : Deferred, optional
-        Where the instrument looked (see DatasetGrid.deferred_footprint),
-        read when first used; None for data without one.
+        Where the instrument looked
+        (see DatasetGrid.deferred_footprint), read when first used; None
+        for data without one.
     """
     options: tuple[str, ...]
     units: dict[str, tuple[astropy.units.UnitBase | None, Beam | None]]
@@ -77,12 +78,12 @@ class DataProperties(NamedTuple):
     measured: Deferred | None
     footprint: Deferred | None
 
-    def same(self, other: 'DataProperties') -> bool:
+    def same(self, other: DataProperties) -> bool:
         """
         Check whether other data say the same of how they were measured
-        (arrays, e.g. the beams of each channel, compared by value; those
-        read when first used are read only if they are not the same, of
-        the same data, see _same_values).
+        (arrays, e.g. the beams of each channel, compared by value;
+        those read when first used are read only if they are not the
+        same, of the same data, see _same_values).
         """
         return (
             self.options == other.options
@@ -114,20 +115,21 @@ def _same_values(a: Any, b: Any) -> bool:
 
 class SeenPlane(NamedTuple):
     """
-    A plane of the galaxies an observation sees (see SeenGalaxies), drawn
-    as one scene (see Scene): its galaxies, by their positions among those
-    the observation sees, their order along the line of sight, front to
-    back (in units of their positions among those of the plane, see
-    DepthUnit; None if not given), and the plane of the tracer of the
-    group whose rays draw them (see Tracer), or None for the image plane.
+    A plane of the galaxies an observation sees (see SeenGalaxies),
+    drawn as one scene (see Scene): its galaxies, by their positions
+    among those the observation sees, their order along the line of
+    sight, front to back (in units of their positions among those of the
+    plane, see DepthUnit; None if not given), and the plane of the
+    tracer of the group whose rays draw them (see Tracer), or None for
+    the image plane.
 
-    Without lenses, an observation sees one plane, of all the galaxies it
-    sees, in the depth order of the group. With lenses, the planes of the
-    tracer up to the first with lenses are one, the image plane, whose
-    light no lens bends: their galaxies by redshift, those of each in the
-    depth order. Each plane of the tracer behind it is a plane of its
-    own, whose light the lenses in front bend (see Tracer.lensed). The
-    planes without galaxies seen are left out.
+    Without lenses, an observation sees one plane, of all the galaxies
+    it sees, in the depth order of the group. With lenses, the planes of
+    the tracer up to the first with lenses are one, the image plane,
+    whose light no lens bends: their galaxies by redshift, those of each
+    in the depth order. Each plane of the tracer behind it is a plane of
+    its own, whose light the lenses in front bend (see Tracer.lensed).
+    The planes without galaxies seen are left out.
     """
     galaxies: tuple[int, ...]
     order: tuple[DepthUnit, ...] | None
@@ -140,14 +142,15 @@ class SeenGalaxies(NamedTuple):
     option seen): the galaxies, the components of each that it sees, by
     their indices (None for all whose light it sees), the mapping of the
     parameters of each to those of the observation group, their labels
-    (the id 'galaxy' of their extra outputs), their planes, near to far (see SeenPlane), the RA and Dec
-    (degrees) of the origin of the frame of their parameters (that of the
-    first observation on the sky; None without one), their cosmology (see
-    ObservationGroup), the paths of the light of the planes of the group
-    through its lenses, if it has any (see Tracer), the mapping of the
-    parameters of each lens of the tracer to those of the group, and how
-    the observation moves what it sees into its frame (see FrameShift):
-    the rays of its pixels meet the lenses moved as the galaxies.
+    (the id 'galaxy' of their extra outputs), their planes, near to far
+    (see SeenPlane), the RA and Dec (degrees) of the origin of the frame
+    of their parameters (that of the first observation on the sky; None
+    without one), their cosmology (see ObservationGroup), the paths of
+    the light of the planes of the group through its lenses, if it has
+    any (see Tracer), the mapping of the parameters of each lens of the
+    tracer to those of the group, and how the observation moves what it
+    sees into its frame (see FrameShift): the rays of its pixels meet
+    the lenses moved as the galaxies.
     """
     galaxies: tuple[Galaxy, ...]
     components: tuple[tuple[int, ...] | None, ...]
@@ -158,32 +161,33 @@ class SeenGalaxies(NamedTuple):
     cosmology: Cosmology
     tracer: Tracer | None
     lens_mappings: tuple[dict[str, str], ...]
-    shift: 'FrameShift'
+    shift: FrameShift
 
     def lensed(self) -> bool:
-        """Check whether the light of a plane it sees is bent by a lens."""
+        """
+        Check whether the light of a plane it sees is bent by a lens.
+        """
         return any(plane.traced is not None for plane in self.planes)
 
 
 class SkyFrame(NamedTuple):
     """
-    The frame of the model of an observation on the sky (see
-    Observation.sky_frame), in which it sees the galaxies (see
-    ObservationGroup).
+    The frame of the model of an observation on the sky
+    (see Observation.sky_frame), in which it sees the galaxies
+    (see ObservationGroup).
 
     Attributes
     ----------
     origin : tuple of float
-        The RA and Dec (degrees) of its origin, from which the centres of
-        what the observation sees are measured (e.g. the reference pixel
-        of the grid of its data, see ObservationSky.sky_rval).
+        The RA and Dec (degrees) of its origin, from which the centres
+        of what the observation sees are measured (e.g. the reference
+        pixel of the grid of its data, see ObservationSky.sky_rval).
     offsets : tuple of (str or None)
         The names of the parameters of the offsets of the frame, of x, y
-        and the velocity (see ObservationSky): None for those it does not
-        fit.
+        and the velocity (see ObservationSky): None for those it does
+        not fit.
     velocity_frame : str or None
-        The frame of rest of its velocities (FITS SPECSYS, see FRAMES), if
-        known.
+        The rest frame of its velocities (see RestFrame), if known.
     """
     origin: tuple[float, float]
     offsets: tuple[str | None, str | None, str | None]
@@ -192,29 +196,31 @@ class SkyFrame(NamedTuple):
 
 class Observation(TypedSerializable, abc.ABC):
     """
-    How the model of galaxies gives data of one kind (the data model): what
-    the plan of an observation group evaluates (see ObservationGroup.plan).
-    Its kind says where the data are measured and how the model gives them
-    (e.g. on the sky, through an instrument; see ObservationSky). Its
-    configuration has no data: an observation alone renders its model (e.g.
-    to draw mock data of it, see draw_mocks).
+    How the model of galaxies gives data of one kind (the data model):
+    what the plan of an observation group evaluates
+    (see ObservationGroup.plan). Its kind says where the data are
+    measured and how the model gives them (e.g. on the sky, through an
+    instrument; see ObservationSky). Its configuration has no data: an
+    observation alone renders its model (e.g. to draw mock data of it,
+    see draw_mocks).
 
-    Made for a dataset of its kind (see from_data, for_data and load), it
-    is measured as those data were, and never holds them: the likelihoods
-    of its group hold the data of each observation (in configurations,
-    the section 'datasets' of a setup, one dataset for each observation,
-    in their order), and an objective compares its model with them (see
-    Likelihoods and Objective). The data win: the options that they give
-    (see options_from_data; e.g. the grid of the model) are theirs, and
-    those given are used only without data (they are left out, with a
-    line in the log); it keeps what else they say of how they were
-    measured (see DataProperties; e.g. the unit of each item, and the
-    pixels with data), and the data are checked against its other options
-    (e.g. the data items, and the correlation of their noise).
+    Made for a dataset of its kind (see from_data, for_data and load),
+    it is measured as those data were, and never holds them: the
+    likelihoods of its group hold the data of each observation (in
+    configurations, the section 'datasets' of a setup, one dataset for
+    each observation, in their order), and an objective compares its
+    model with them (see Likelihoods and Objective). The data win: the
+    options that they give (see options_from_data; e.g. the grid of the
+    model) are theirs, and those given are used only without data (they
+    are left out, with a line in the log); it keeps what else they say
+    of how they were measured (see DataProperties; e.g. the unit of each
+    item, and the pixels with data), and the data are checked against
+    its other options (e.g. the data items, and the correlation of their
+    noise).
 
     Its data are named items of one shape (see keys). Its kind can have
-    parameters of its own, named after it (see pdescs), e.g. a flux scale
-    of its model (see flux_scale).
+    parameters of its own, named after it (see pdescs), e.g. a flux
+    scale of its model (see flux_scale).
 
     Parameters
     ----------
@@ -229,13 +235,13 @@ class Observation(TypedSerializable, abc.ABC):
         Its name, which is the id of its extra outputs instead of its
         position (see ObservationGroup.observation_label), starts the
         names of its parameters, and keys the options of setups given by
-        observation (e.g. its dataset and its likelihood, see
-        Likelihoods).
+        observation (e.g. its dataset and its likelihood,
+        see Likelihoods).
     model_can_have_missing_values : bool, optional
         Whether its model can have missing values (NaN) where the data
-        have some (e.g. the velocity of a spectrum below its flux_floor):
-        its likelihood then needs a residual for them (see
-        LikelihoodGauss). False by default.
+        have some (e.g. the velocity of a spectrum below its
+        flux_floor): its likelihood then needs a residual for them
+        (see LikelihoodGauss). False by default.
 
     Raises
     ------
@@ -253,10 +259,10 @@ class Observation(TypedSerializable, abc.ABC):
             cls, info: dict[str, Any], dataset: Dataset | None = None
     ) -> Self:
         """
-        Load an observation from its configuration, made for a dataset if
-        given (see the class and from_data): the options that the data
-        give are then theirs, and those its configuration needs without
-        data (e.g. the grid of its model) can be left out.
+        Load an observation from its configuration, made for a dataset
+        if given (see the class and from_data): the options that the
+        data give are then theirs, and those its configuration needs
+        without data (e.g. the grid of its model) can be left out.
 
         Parameters
         ----------
@@ -276,8 +282,8 @@ class Observation(TypedSerializable, abc.ABC):
         ConfigError
             If the configuration has an error.
         ValueError, TypeError
-            If an object it makes refuses its options, or the data are not
-            of it (see from_data).
+            If an object it makes refuses its options, or the data are
+            not of it (see from_data).
         """
         if dataset is None:
             return super().load(info)
@@ -295,8 +301,8 @@ class Observation(TypedSerializable, abc.ABC):
         keys = tuple(keys)
         check_name(name)
         self._keys = keys
-        # (what the data it is made for say of how they were measured, if
-        # any: see from_data)
+        # (what the data it is made for say of how they were measured,
+        # if any: see from_data)
         self._data_properties: DataProperties | None = None
         self._noise = noise
         self._name = name
@@ -307,8 +313,8 @@ class Observation(TypedSerializable, abc.ABC):
     def options_from_data(cls, dataset: Dataset) -> tuple[str, ...]:
         """
         Return the options of an observation of its kind that a dataset
-        gives (e.g. the grid of its model): those of the data, when it is
-        made for them (see the class).
+        gives (e.g. the grid of its model): those of the data, when it
+        is made for them (see the class).
 
         Parameters
         ----------
@@ -328,10 +334,10 @@ class Observation(TypedSerializable, abc.ABC):
     ) -> dict[str, Any]:
         """
         Return the values of the options of an observation of its kind
-        that a dataset gives (see options_from_data), and of those of its
-        options that the data complete (e.g. the spectral axis of moment
-        maps, which covers the velocities of the data), as arguments of
-        its constructor.
+        that a dataset gives (see options_from_data), and of those of
+        its options that the data complete (e.g. the spectral axis of
+        moment maps, which covers the velocities of the data), as
+        arguments of its constructor.
 
         Parameters
         ----------
@@ -359,20 +365,21 @@ class Observation(TypedSerializable, abc.ABC):
         Return the options of an observation of its kind that a dataset
         gives (see options_from_data) as a configuration, as far as the
         data alone give them (not those they complete): e.g. to copy the
-        sampling of data into an observation that renders without them, as
-        those data were measured.
+        sampling of data into an observation that renders without them,
+        as those data were measured.
 
         Parameters
         ----------
         dataset : Dataset
             The data.
         prefix : str, optional
-            The start of the names of the files of the options that are in
-            files (e.g. regions in bins; see dump), which are written; by
-            default, those options are left out (nothing is written).
+            The start of the names of the files of the options that are
+            in files (e.g. regions in bins; see dump), which are
+            written; by default, those options are left out (nothing is
+            written).
         dump_path : bool, optional
-            Whether the configuration has the paths of the files, or only
-            their names.
+            Whether the configuration has the paths of the files, or
+            only their names.
         overwrite : bool, optional
             Whether to overwrite existing files.
 
@@ -390,9 +397,9 @@ class Observation(TypedSerializable, abc.ABC):
     @classmethod
     def check_dataset_class(cls, dataset: Dataset) -> None:
         """
-        Check that a dataset is of the dataset class of its kind (see
-        dataset_class), which an observation of its kind can be made for
-        (see from_data).
+        Check that a dataset is of the dataset class of its kind
+        (see dataset_class), which an observation of its kind can be
+        made for (see from_data).
 
         Parameters
         ----------
@@ -412,14 +419,14 @@ class Observation(TypedSerializable, abc.ABC):
     @classmethod
     def from_data(cls, dataset: Dataset, /, **options: Any) -> Self:
         """
-        Make an observation of its kind of the given options for a dataset
-        (see the class; in configurations, see load): the options that the
-        data give are theirs, and those given are left out, with a line in
-        the log; those needed without data (e.g. the grid of its model) can
-        be left out. It keeps what the data say of how they were measured
-        (see DataProperties), not the data. E.g. one observation fitted to
-        the data of many galaxies, each with its own grid, is made of its
-        options for each dataset.
+        Make an observation of its kind of the given options for a
+        dataset (see the class; in configurations, see load): the
+        options that the data give are theirs, and those given are left
+        out, with a line in the log; those needed without data (e.g. the
+        grid of its model) can be left out. It keeps what the data say
+        of how they were measured (see DataProperties), not the data.
+        E.g. one observation fitted to the data of many galaxies, each
+        with its own grid, is made of its options for each dataset.
 
         Parameters
         ----------
@@ -438,8 +445,8 @@ class Observation(TypedSerializable, abc.ABC):
         InputError
             If the data are not of the dataset class of its kind.
         ValueError, TypeError
-            If the observation refuses its options, or the data are not of
-            it (see check_dataset).
+            If the observation refuses its options, or the data are not
+            of it (see check_dataset).
 
         Examples
         --------
@@ -465,13 +472,14 @@ class Observation(TypedSerializable, abc.ABC):
 
     def for_data(self, dataset: Dataset) -> Self:
         """
-        Return it made for other data (see from_data): the options that the
-        data give are theirs (e.g. the grid of its model), and the others
-        are those it has. Of those, the ones that took values from the data
-        it was made for (e.g. the channels of the cube of moment maps,
-        which cover the velocities of the data) keep them: made for data
-        of its own options (e.g. mock data drawn on its grid, see
-        draw_mocks, or those of a bootstrap), it is the same observation.
+        Return it made for other data (see from_data): the options that
+        the data give are theirs (e.g. the grid of its model), and the
+        others are those it has. Of those, the ones that took values
+        from the data it was made for (e.g. the channels of the cube of
+        moment maps, which cover the velocities of the data) keep them:
+        made for data of its own options (e.g. mock data drawn on its
+        grid, see draw_mocks, or those of a bootstrap), it is the same
+        observation.
 
         Parameters
         ----------
@@ -497,12 +505,12 @@ class Observation(TypedSerializable, abc.ABC):
 
     def check_dataset(self, dataset: Dataset) -> None:
         """
-        Check that a dataset holds data of this observation: here, of the
-        dataset class of its kind, whose noise of each data item is
-        correlated as its kind of data can have it (see
-        Dataset.noise_correlation); kinds check more (e.g. ObservationSky:
-        its data items, where they were measured, and their beams against
-        its PSF).
+        Check that a dataset holds data of this observation: here, of
+        the dataset class of its kind, whose noise of each data item is
+        correlated as its kind of data can have it
+        (see Dataset.noise_correlation); kinds check more
+        (e.g. ObservationSky: its data items, where they were measured,
+        and their beams against its PSF).
 
         Parameters
         ----------
@@ -522,10 +530,10 @@ class Observation(TypedSerializable, abc.ABC):
 
     def _data_properties_of(self, dataset: Dataset) -> DataProperties:
         """
-        Return what a dataset of it says of how it was measured (see
-        DataProperties): here, the options of it that the data give, and
-        the unit and the beam of each item; kinds of data on the sky add
-        the rest (see ObservationSky).
+        Return what a dataset of it says of how it was measured
+        (see DataProperties): here, the options of it that the data
+        give, and the unit and the beam of each item; kinds of data on
+        the sky add the rest (see ObservationSky).
         """
         return DataProperties(
             options=self.options_from_data(dataset),
@@ -543,10 +551,11 @@ class Observation(TypedSerializable, abc.ABC):
 
     def compared_data(self, dataset: Dataset) -> Dataset:
         """
-        Return a dataset as its model is compared with it (see
-        Likelihoods): the data of this observation, measured as those it
-        was made for (see from_data); here, as they are, and kinds that
-        compare data in other units convert them (e.g. ObservationProfile).
+        Return a dataset as its model is compared with it
+        (see Likelihoods): the data of this observation, measured as
+        those it was made for (see from_data); here, as they are, and
+        kinds that compare data in other units convert them
+        (e.g. ObservationProfile).
 
         Parameters
         ----------
@@ -563,8 +572,9 @@ class Observation(TypedSerializable, abc.ABC):
         InputError
             If they are not of the dataset class of its kind.
         ValueError
-            If they are not data of it (see check_dataset), it was not made
-            for data, or made for data measured otherwise (see for_data).
+            If they are not data of it (see check_dataset), it was not
+            made for data, or made for data measured otherwise
+            (see for_data).
         """
         self.check_dataset(dataset)
         desc = make_typed_desc(self.__class__, 'observation')
@@ -592,8 +602,8 @@ class Observation(TypedSerializable, abc.ABC):
 
     def data_properties(self) -> DataProperties | None:
         """
-        Return what the data it is made for say of how they were measured,
-        if it is made for data (see from_data).
+        Return what the data it is made for say of how they were
+        measured, if it is made for data (see from_data).
         """
         return self._data_properties
 
@@ -605,16 +615,16 @@ class Observation(TypedSerializable, abc.ABC):
 
     def pdescs(self) -> dict[str, ParamDesc]:
         """
-        Return its parameters, named after it: none here; kinds add their
-        own (e.g. its flux scale, see ObservationSky).
+        Return its parameters, named after it: none here; kinds add
+        their own (e.g. its flux scale, see ObservationSky).
         """
         return {}
 
     def sky_frame(self) -> SkyFrame | None:
         """
         Return the frame of its model on the sky, in which it sees the
-        galaxies (see SkyFrame and ObservationGroup); here, None: its data
-        are not on the sky.
+        galaxies (see SkyFrame and ObservationGroup); here, None: its
+        data are not on the sky.
         """
         return None
 
@@ -633,8 +643,8 @@ class Observation(TypedSerializable, abc.ABC):
     def model_can_have_missing_values(self) -> bool:
         """
         Check whether its model can have missing values (NaN) where the
-        data have some: the likelihood then needs a residual for them (see
-        LikelihoodGauss).
+        data have some: the likelihood then needs a residual for them
+        (see LikelihoodGauss).
         """
         return self._model_can_have_missing_values
 
@@ -648,8 +658,8 @@ class Observation(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def make_dataset(self, items: Mapping[str, Data]) -> Dataset:
         """
-        Make the dataset of data items measured as this observation (e.g.
-        mock data), where its model is.
+        Make the dataset of data items measured as this observation
+        (e.g. mock data), where its model is.
 
         Parameters
         ----------
@@ -678,8 +688,8 @@ class Observation(TypedSerializable, abc.ABC):
         have (e.g. mock data; see draw_mocks).
 
         Here, those of the data it is made for, if any (None for those
-        they lack; see DataProperties), and none without data; kinds whose
-        model has a unit without data add it (see ObservationSky).
+        they lack; see DataProperties), and none without data; kinds
+        whose model has a unit without data add it (see ObservationSky).
 
         Parameters
         ----------
@@ -699,17 +709,18 @@ class Observation(TypedSerializable, abc.ABC):
     def dtype(self) -> np.dtype:
         """Return the floating type of its model."""
 
-    def same_plan(self, other: 'Observation', seen: SeenGalaxies) -> bool:
+    def same_plan(self, other: Observation, seen: SeenGalaxies) -> bool:
         """
         Check whether its plan is also that of another observation, the
-        same one made for other data (see for_data), which can then share
-        it (see GroupPlan.for_datasets): whether all that its plan of the
-        galaxies it sees takes from its data is the same in the other.
+        same one made for other data (see for_data), which can then
+        share it (see GroupPlan.for_datasets): whether all that its plan
+        of the galaxies it sees takes from its data is the same in the
+        other.
 
         Here, the unit of their light (see data_unit) and the floating
         type of their models, which the data can choose (see dtype);
-        kinds whose plans take more from their data compare that too (see
-        ObservationProfile, and ObservationSky).
+        kinds whose plans take more from their data compare that too
+        (see ObservationProfile, and ObservationSky).
 
         Parameters
         ----------
@@ -729,21 +740,22 @@ class Observation(TypedSerializable, abc.ABC):
     def linear_params(self, seen: SeenGalaxies) -> dict[str, Linearity]:
         """
         Return the parameters that its model can be linear in, by their
-        names in its observation group, each with how, or why not (see
-        Linearity): those of the galaxies it sees (see
-        Galaxy.linear_params) that its model takes, also why not when it
-        is not linear in the light (see ObservationSky.linear_in_light),
-        and its flux scale, if any; none here, where it sees no light.
+        names in its observation group, each with how, or why not
+        (see Linearity): those of the galaxies it sees
+        (see Galaxy.linear_params) that its model takes, also why not
+        when it is not linear in the light
+        (see ObservationSky.linear_in_light), and its flux scale, if
+        any; none here, where it sees no light.
         """
         return {}
 
     @abc.abstractmethod
     def check(self, seen: SeenGalaxies) -> None:
         """
-        Check that it can see the galaxies it sees, without a driver (see
-        ObservationGroup, which calls this for each observation): every
-        rule of its configuration about what it sees is raised here, before
-        any plan, which then fails only for resources.
+        Check that it can see the galaxies it sees, without a driver
+        (see ObservationGroup, which calls this for each observation):
+        every rule of its configuration about what it sees is raised
+        here, before any plan, which then fails only for resources.
 
         Parameters
         ----------
@@ -774,11 +786,11 @@ class Observation(TypedSerializable, abc.ABC):
             The galaxies it sees.
         reference : Reference, optional
             The values of the parameters of the group at which what is
-            laid out once for all evaluations is laid out (see
-            ParamSpace.reference; e.g. the grids of the planes whose light
-            a lens bends), with the masses on the sky there of the
-            galaxies whose masses lenses are; required when it sees such
-            planes.
+            laid out once for all evaluations is laid out
+            (see ParamSpace.reference; e.g. the grids of the planes
+            whose light a lens bends), with the masses on the sky there
+            of the galaxies whose masses lenses are; required when it
+            sees such planes.
 
         Returns
         -------
@@ -798,16 +810,16 @@ class Observation(TypedSerializable, abc.ABC):
             unit: astropy.units.UnitBase | None = None
     ) -> GridData | SpectraData | Table | np.ndarray:
         """
-        Return an array of the form of its data as an output (e.g. on the
-        grid of its data, with their world coordinates).
+        Return an array of the form of its data as an output (e.g. on
+        the grid of its data, with their world coordinates).
 
         Parameters
         ----------
         data : np.ndarray
             The array: the model, its mask or weights, or a residual.
         unit : astropy.units.UnitBase, optional
-            The unit of its values, if known (e.g. that of the data, and of
-            the model, which is in it), which the output takes.
+            The unit of its values, if known (e.g. that of the data, and
+            of the model, which is in it), which the output takes.
 
         Returns
         -------
@@ -824,8 +836,9 @@ class Observation(TypedSerializable, abc.ABC):
     ) -> dict[str, GridData]:
         """
         Return images of values of its data items, as outputs (e.g. the
-        dirty images of visibilities; see ObservationVisibilities.images),
-        made on a driver; here, none.
+        dirty images of visibilities;
+        see ObservationVisibilities.images), made on a driver; here,
+        none.
 
         Parameters
         ----------
@@ -836,8 +849,8 @@ class Observation(TypedSerializable, abc.ABC):
             model, or of the data minus the model), NaN where they have
             none.
         weights : Mapping, optional
-            The weights of the values of each data item (e.g. 1 / error^2);
-            all 1 if None.
+            The weights of the values of each data item (e.g. 1 /
+            error^2); all 1 if None.
         units : Mapping, optional
             The unit of the values of each data item, if known.
 
@@ -898,12 +911,12 @@ def needed_without_data(names: Sequence[str]) -> None:
 
 def _same_unit(a: DataUnit | None, b: DataUnit | None) -> bool:
     """
-    Return whether two units of the light of data are the same for a plan
-    (see DataUnit, whose beams can be arrays, one for each spectral
+    Return whether two units of the light of data are the same for a
+    plan (see DataUnit, whose beams can be arrays, one for each spectral
     point). Data without a unit of their light are as no data: the light
     of the components is taken as it is (and their components have no
-    unit, which the check of an observation makes sure of; see
-    check_data_unit), e.g. mock data of an observation without data.
+    unit, which the check of an observation makes sure of;
+    see check_data_unit), e.g. mock data of an observation without data.
     """
     a, b = (None if x is None or x.unit is None else x for x in (a, b))
     if a is None or b is None:

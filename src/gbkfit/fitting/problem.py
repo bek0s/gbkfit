@@ -8,7 +8,7 @@ import math
 import time
 import typing
 from collections.abc import Callable, Iterator, Sequence
-from typing import TYPE_CHECKING, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
 import numpy.typing as npt
@@ -38,17 +38,16 @@ __all__ = [
 ]
 
 
-_T = TypeVar('_T')
-
-# What optimizers may minimise (see FitProblem.cost): the fields of Merits
+# What optimizers may minimise (see FitProblem.cost): the fields of
+# Merits
 MERITS = ('chi2', 'aicp')
 
 class FitCounts(NamedTuple):
     """
-    The model evaluations of a fit problem (see FitProblem.counts): their
-    numbers (see FitProblem.nevals, nan_nevals and failed_nevals), and the
-    best point and its chi-square (see FitProblem.best), if any; of a
-    sub-fit, those that its fit adds to its own (see add_counts).
+    The model evaluations of a fit problem (see FitProblem.counts):
+    their numbers (see FitProblem.nevals, nan_nevals and failed_nevals),
+    and the best point and its chi-square (see FitProblem.best), if any;
+    of a sub-fit, those that its fit adds to its own (see add_counts).
     """
     nevals: int
     nan_nevals: int
@@ -68,26 +67,26 @@ class FitProblem:
     best point seen.
 
     Values for which the parameters cannot be evaluated (e.g. outside
-    their valid range; see ParamEvaluationError) give a chi-square of inf
-    and a log-likelihood of -inf; residuals raises the error. So do the
-    values for which the priors on several parameters cannot be (e.g.
-    where a derived value that they read is not finite; see
-    ParamSpace.expression): a cost of inf, a log-prior and what nested
-    samplers integrate of -inf.
+    their valid range; see ParamEvaluationError) give a chi-square of
+    inf and a log-likelihood of -inf; residuals raises the error. So do
+    the values for which the priors on several parameters cannot be
+    (e.g. where a derived value that they read is not finite;
+    see ParamSpace.expression): a cost of inf, a log-prior and what
+    nested samplers integrate of -inf.
 
-    Optimizers minimise its merit (see cost): the chi-square, or the AICp
-    (see Objective.aicp; e.g. of models whose solved values are
+    Optimizers minimise its merit (see cost): the chi-square, or the
+    AICp (see Objective.aicp; e.g. of models whose solved values are
     regularised). Free elements may have priors: samplers need one for
     each, optimizers take any (then they minimise the merit plus the
     chi-square of the priors, see cost, and the residuals include those
     of the priors). The parameters may also have priors on several of
-    them at once (see ParamSpace and JointPrior), which add to the priors
-    of the elements the same way.
+    them at once (see ParamSpace and JointPrior), which add to the
+    priors of the elements the same way.
 
-    The batch functions take several points (one per row). With a pool of
-    workers (see WorkerPool), they evaluate them at once, on copies of the
-    objective; the problem counts, keeps, logs and reports them in their
-    order, as without one.
+    The batch functions take several points (one per row). With a pool
+    of workers (see WorkerPool), they evaluate them at once, on copies
+    of the objective; the problem counts, keeps, logs and reports them
+    in their order, as without one.
 
     The problem reports the progress of the fit to the given observers
     (see FitProgress): at most every interval seconds as it evaluates or
@@ -95,20 +94,20 @@ class FitProblem:
     changes (see set_stage), and at the end (see finish).
     An observer that raises is logged and dropped: the fit goes on.
 
-    A model evaluation whose chi-square or log-likelihood is not a number
-    (e.g. of a model that is NaN where the data have values) counts as
-    one whose parameters cannot be evaluated (inf and -inf); residuals
-    with NaN go to the fitter as they are (least-squares libraries reject
-    or refuse them). Both are counted (see nan_nevals), and the first is
-    logged.
+    A model evaluation whose chi-square or log-likelihood is not a
+    number (e.g. of a model that is NaN where the data have values)
+    counts as one whose parameters cannot be evaluated (inf and -inf);
+    residuals with NaN go to the fitter as they are (least-squares
+    libraries reject or refuse them). Both are counted (see nan_nevals),
+    and the first is logged.
 
     Every model evaluation raises Stopped once the control (if any) is
     stopped: those of a batch before it count, without a pool (with one,
     a batch raises it before and after the workers evaluate it, and none
     of the batch count). The numbers of each evaluation (see Merits; of
     residuals too, but not the residuals) go to the log (if any), and
-    those of a fit that resumes come from it while it lasts (see
-    EvaluationLog).
+    those of a fit that resumes come from it while it lasts
+    (see EvaluationLog).
 
     Parameters
     ----------
@@ -126,10 +125,11 @@ class FitProblem:
     control : StopControl, optional
         The control of the fit, to stop it.
     log : EvaluationLog, optional
-        The log of the evaluations (of a fit that resumes, or a new one).
+        The log of the evaluations (of a fit that resumes, or a new
+        one).
     pool : WorkerPool, optional
-        Workers of copies of the objective, which evaluate the batches at
-        once.
+        Workers of copies of the objective, which evaluate the batches
+        at once.
     merit : {'chi2', 'aicp'}, optional
         What optimizers minimise (see cost).
 
@@ -137,10 +137,10 @@ class FitProblem:
     ------
     ValueError
         If the parameter space lacks parameters of the objective, the
-        objective does not solve its solved elements (see
-        Objective.solves), nothing is free, the number of priors is
-        wrong, the log is of a fit of other free elements, the pool is of
-        another objective, or the merit is unknown.
+        objective does not solve its solved elements
+        (see Objective.solves), nothing is free, the number of priors is
+        wrong, the log is of a fit of other free elements, the pool is
+        of another objective, or the merit is unknown.
     ValueError
         If a prior on several parameters is invalid.
     """
@@ -154,7 +154,7 @@ class FitProblem:
             interval: float = 2.0,
             control: StopControl | None = None,
             log: EvaluationLog | None = None,
-            pool: 'WorkerPool | None' = None,
+            pool: WorkerPool | None = None,
             merit: str = 'chi2'
     ):
         if missing := set(objective.pdescs()) - set(params.pdescs()):
@@ -186,8 +186,8 @@ class FitProblem:
             self._priors = None
         self._joint = joint_prior_residuals(
             params, objective.group_plan().functions())
-        # (what the cost of optimizers is: the chi-square, or else a cost
-        # of its own, see cost)
+        # (what the cost of optimizers is: the chi-square, or else a
+        # cost of its own, see cost)
         self._cost_merit = 'chi2' if merit == 'chi2' \
             and self._priors is None and not self._joint else 'cost'
         # (what the chi-squares recorded are, see FitProgress.merit)
@@ -198,16 +198,16 @@ class FitProblem:
         self._nevals = 0
         self._nan_nevals = 0
         self._failed_nevals = 0
-        # (the number of residuals, once a point was evaluated: see
-        # residuals_batch)
+        # (the number of residuals, once a point was evaluated:
+        # see residuals_batch)
         self._nresiduals: int | None = None
         self._best_x: np.ndarray | None = None
         self._best_chi2 = math.inf
         self._observers = tuple(observers)
         self._interval = interval
         self._stage = 'fit'
-        # (how far the fitter is, of one of a fixed length: done, total and
-        # unit; see set_done)
+        # (how far the fitter is, of one of a fixed length: done, total
+        # and unit; see set_done)
         self._done: tuple[int, int, str] | None = None
         self._start = time.perf_counter()
         self._last_chi2 = math.inf
@@ -267,8 +267,8 @@ class FitProblem:
 
     def failed_nevals(self) -> int:
         """
-        Return the number of evaluations so far where the parameters, the
-        model or a solve failed (see EvaluationError).
+        Return the number of evaluations so far where the parameters,
+        the model or a solve failed (see EvaluationError).
         """
         return self._failed_nevals
 
@@ -284,7 +284,8 @@ class FitProblem:
     def counts(self) -> FitCounts:
         """
         Return the numbers of its model evaluations so far, and its best
-        point (in JSON values: e.g. for the log of the sub-fits of a fit).
+        point (in JSON values: e.g. for the log of the sub-fits of a
+        fit).
         """
         best = None if self._best_x is None \
             else (self._best_x.tolist(), float(self._best_chi2))
@@ -293,9 +294,9 @@ class FitProblem:
 
     def add_counts(self, counts: FitCounts) -> None:
         """
-        Add the model evaluations of a sub-fit of the fit (e.g. a start of
-        multistart, run on its own problem; see run_subfits) to its own
-        (reported with the next report; see set_done).
+        Add the model evaluations of a sub-fit of the fit (e.g. a start
+        of multistart, run on its own problem; see run_subfits) to its
+        own (reported with the next report; see set_done).
         """
         self._nevals += counts.nevals
         self._nan_nevals += counts.nan_nevals
@@ -307,7 +308,7 @@ class FitProblem:
                 self._best_chi2 = chi2
                 self._best_x = np.array(x, dtype=float)
 
-    def pool(self) -> 'WorkerPool | None':
+    def pool(self) -> WorkerPool | None:
         """Return the workers of copies of the objective, if any."""
         return self._pool
 
@@ -317,16 +318,16 @@ class FitProblem:
 
     def subfit_log(self) -> SubFitLog | None:
         """
-        Return the log of the outcomes of the sub-fits of the fit (see
-        EvaluationLog.subfits), if it has a log.
+        Return the log of the outcomes of the sub-fits of the fit
+        (see EvaluationLog.subfits), if it has a log.
         """
         return None if self._log is None else self._log.subfits()
 
     def derived_elements(self, values: ParamValues) -> dict[str, float]:
         """
         Return the value of each element of each derived value at the
-        values of the parameters, with the functions of the models of the
-        objective (see ParamSpace.derived_elements).
+        values of the parameters, with the functions of the models of
+        the objective (see ParamSpace.derived_elements).
 
         Raises
         ------
@@ -367,17 +368,17 @@ class FitProblem:
     def residuals_batch(self, xs: npt.ArrayLike) -> list[np.ndarray]:
         """
         Return the residuals at each point (one per row; see residuals):
-        infinities at a point where the parameters cannot be evaluated or
-        the model or a solve fails (counted as by the other fitters, see
-        failed_nevals), so that least squares take it as a bad step (e.g.
-        scipy's trust region shrinks), once they had a point they could
-        evaluate (the start).
+        infinities at a point where the parameters cannot be evaluated
+        or the model or a solve fails (counted as by the other fitters,
+        see failed_nevals), so that least squares take it as a bad step
+        (e.g. scipy's trust region shrinks), once they had a point they
+        could evaluate (the start).
 
         Raises
         ------
         EvaluationError
-            If the parameters, the model or a solve fail at a point before
-            any point was evaluated.
+            If the parameters, the model or a solve fail at a point
+            before any point was evaluated.
         """
         xs = _points(xs)
         values = []
@@ -417,10 +418,10 @@ class FitProblem:
             self, x: np.ndarray, failure: EvaluationError
     ) -> np.ndarray:
         """
-        Return the residuals of a point that cannot be evaluated (see
-        residuals_batch): infinities, of the number of those of the points
-        evaluated before, counted and logged as by the other fitters (see
-        _merits); or raise the failure if there were none.
+        Return the residuals of a point that cannot be evaluated
+        (see residuals_batch): infinities, of the number of those of the
+        points evaluated before, counted and logged as by the other
+        fitters (see _merits); or raise the failure if there were none.
         """
         if self._nresiduals is None:
             raise failure
@@ -435,25 +436,26 @@ class FitProblem:
 
     def cost(self, x: npt.ArrayLike) -> float:
         """
-        Return what optimizers minimise at the given free values: the merit
-        (see Merits: the chi-square, or the AICp) plus the chi-square of
-        the priors (see Prior.chi2; with the chi-square, -2 log of the
-        posterior, up to a constant), or the merit without priors.
+        Return what optimizers minimise at the given free values: the
+        merit (see Merits: the chi-square, or the AICp) plus the
+        chi-square of the priors (see Prior.chi2; with the chi-square,
+        -2 log of the posterior, up to a constant), or the merit without
+        priors.
         """
         return float(self.cost_batch(np.atleast_2d(x))[0])
 
     def prior_chi2(self, x: npt.ArrayLike) -> float:
         """
-        Return the chi-square of the priors at the given free values (see
-        Prior.chi2), with that of the priors on several parameters (the
-        sum of the squares of their residuals; see JointPrior); 0 without
-        priors.
+        Return the chi-square of the priors at the given free values
+        (see Prior.chi2), with that of the priors on several parameters
+        (the sum of the squares of their residuals; see JointPrior); 0
+        without priors.
 
         Raises
         ------
         ParamEvaluationError
-            If there are priors on several parameters, and the parameters
-            cannot be evaluated there.
+            If there are priors on several parameters, and the
+            parameters cannot be evaluated there.
         """
         joint = self._joint_residuals(x)
         return float(sum(
@@ -475,8 +477,8 @@ class FitProblem:
         Raises
         ------
         ParamEvaluationError
-            If there are priors on several parameters, and the parameters
-            cannot be evaluated there.
+            If there are priors on several parameters, and the
+            parameters cannot be evaluated there.
         """
         return np.concatenate([np.array([
             prior.residual(value) for prior, value in self._given_priors(x)
@@ -485,16 +487,17 @@ class FitProblem:
 
     def log_likelihood(self, x: npt.ArrayLike) -> float:
         """
-        Return the log-likelihood at the given free values (see
-        Objective.log_likelihood).
+        Return the log-likelihood at the given free values
+        (see Objective.log_likelihood).
         """
         return float(self.log_likelihood_batch(np.atleast_2d(x))[0])
 
     def log_prior(self, x: npt.ArrayLike) -> float:
         """
-        Return the log of the prior density at the given free values: with
-        priors on several parameters, up to a constant (their -chi2 / 2;
-        see JointPrior); -inf where the parameters cannot be evaluated.
+        Return the log of the prior density at the given free values:
+        with priors on several parameters, up to a constant (their -chi2
+        / 2; see JointPrior); -inf where the parameters cannot be
+        evaluated.
 
         Raises
         ------
@@ -516,9 +519,9 @@ class FitProblem:
 
     def log_posterior(self, x: npt.ArrayLike) -> float:
         """
-        Return the log of the posterior density (up to a constant) at the
-        given free values. Points outside the support of the priors are
-        not evaluated.
+        Return the log of the posterior density (up to a constant) at
+        the given free values. Points outside the support of the priors
+        are not evaluated.
 
         Raises
         ------
@@ -594,8 +597,8 @@ class FitProblem:
 
     def log_posterior_batch(self, xs: npt.ArrayLike) -> np.ndarray:
         """
-        Return the log-posterior of each point (one per row; see
-        log_posterior).
+        Return the log-posterior of each point (one per row;
+        see log_posterior).
         """
         self._check_stop()
         xs = _points(xs)
@@ -608,16 +611,16 @@ class FitProblem:
 
     def has_joint_priors(self) -> bool:
         """
-        Return whether the parameters have priors on several of them (see
-        JointPrior).
+        Return whether the parameters have priors on several of them
+        (see JointPrior).
         """
         return bool(self._joint)
 
     def nested_log_likelihood(self, x: npt.ArrayLike) -> float:
         """
         Return what nested samplers integrate over the priors of the
-        elements at the given free values (see
-        nested_log_likelihood_batch).
+        elements at the given free values
+        (see nested_log_likelihood_batch).
         """
         return float(self.nested_log_likelihood_batch(np.atleast_2d(x))[0])
 
@@ -626,11 +629,12 @@ class FitProblem:
         Return what nested samplers integrate over the priors of the
         elements (see prior_transform) at each point (one per row): the
         log-likelihood (see log_likelihood_batch), plus the log of the
-        priors on several parameters, -chi2 / 2 (see JointPrior), which a
-        prior transform cannot draw from (it draws each element alone).
+        priors on several parameters, -chi2 / 2 (see JointPrior), which
+        a prior transform cannot draw from (it draws each element
+        alone).
 
-        Their evidence is then that of these priors unnormalised, C times
-        the evidence: see joint_prior_log_density_batch and
+        Their evidence is then that of these priors unnormalised, C
+        times the evidence: see joint_prior_log_density_batch and
         fitters._detail.corrected_evidence.
         """
         xs = _points(xs)
@@ -654,15 +658,15 @@ class FitProblem:
             xs: npt.ArrayLike
     ) -> np.ndarray:
         """
-        Return the log of the priors on several parameters, -chi2 / 2 (see
-        JointPrior), at each point (one per row; -inf where the parameters
-        or the priors cannot be evaluated), without the models of the
-        observations (with the functions of the models that the derived
-        values they read take, see ParamSpace.derived_values): nested
-        samplers integrate it over the priors of the elements, which gives
-        the normalisation that their evidence lacks (see
-        nested_log_likelihood_batch). It does not count, keep or log the
-        points.
+        Return the log of the priors on several parameters, -chi2 / 2
+        (see JointPrior), at each point (one per row; -inf where the
+        parameters or the priors cannot be evaluated), without the
+        models of the observations (with the functions of the models
+        that the derived values they read take,
+        see ParamSpace.derived_values): nested samplers integrate it
+        over the priors of the elements, which gives the normalisation
+        that their evidence lacks (see nested_log_likelihood_batch). It
+        does not count, keep or log the points.
         """
         log_density = []
         for x in _points(xs):
@@ -675,18 +679,18 @@ class FitProblem:
             log_density.append(-0.5 * float(joint @ joint))
         return np.array(log_density)
 
-    def map_objective(
+    def map_objective[T](
             self,
-            function: Callable[[Objective, ParamValues], _T],
+            function: Callable[[Objective, ParamValues], T],
             values: Sequence[ParamValues]
-    ) -> Iterator[_T]:
+    ) -> Iterator[T]:
         """
         Yield function(objective, v) for each of the given parameter
-        values v (see evaluate), in order: with a pool, on its workers at
-        once (see WorkerPool; the function and the values are pickled for
-        those of other processes); else on the objective, one after the
-        other as they are taken. It does not count, keep or
-        log the evaluations (the other functions do).
+        values v (see evaluate), in order: with a pool, on its workers
+        at once (see WorkerPool; the function and the values are pickled
+        for those of other processes); else on the objective, one after
+        the other as they are taken. It does not count, keep or log the
+        evaluations (the other functions do).
 
         Raises
         ------
@@ -756,15 +760,15 @@ class FitProblem:
         if self._control is not None and self._control.stopped():
             raise Stopped("the fit was asked to stop")
 
-    def _stoppable(
+    def _stoppable[T](
             self,
-            function: Callable[[Objective, ParamValues], _T]
-    ) -> Callable[[Objective, ParamValues], _T]:
+            function: Callable[[Objective, ParamValues], T]
+    ) -> Callable[[Objective, ParamValues], T]:
         """
         Return the function of an evaluation, which raises Stopped first
         if the fit was asked to stop.
         """
-        def stoppable(objective: Objective, values: ParamValues) -> _T:
+        def stoppable(objective: Objective, values: ParamValues) -> T:
             self._check_stop()
             return function(objective, values)
         return stoppable
@@ -775,10 +779,10 @@ class FitProblem:
     ) -> Iterator[tuple[np.ndarray, Merits | None]]:
         """
         Yield each point (one per row) with its numbers (see Merits), or
-        None where the parameters cannot be evaluated, the model or a solve
-        fails (counted; see failed_nevals), or the numbers are not
-        numbers: from the log while a fit that resumes replays it,
-        else from the objective (see map_objective), and logged (None as
+        None where the parameters cannot be evaluated, the model or a
+        solve fails (counted; see failed_nevals), or the numbers are not
+        numbers: from the log while a fit that resumes replays it, else
+        from the objective (see map_objective), and logged (None as
         infinities, numbers that are not as they are).
 
         Raises
@@ -786,8 +790,8 @@ class FitProblem:
         Stopped
             If the fit was asked to stop.
         """
-        # (the log replays the first points of a batch at most: its replay
-        # ends at the first point it does not have)
+        # (the log replays the first points of a batch at most: its
+        # replay ends at the first point it does not have)
         new = []
         for x in xs:
             logged = None if self._log is None else self._log.replay(x)
@@ -813,9 +817,9 @@ class FitProblem:
 
     def _evaluated(self, x: np.ndarray, merits: Merits) -> Merits | None:
         """
-        Return the numbers of a point, or None for those of a point whose
-        parameters could not be evaluated (infinities), or that are not
-        numbers (counted).
+        Return the numbers of a point, or None for those of a point
+        whose parameters could not be evaluated (infinities), or that
+        are not numbers (counted).
         """
         if any(math.isnan(number) for number in merits):
             self._count_nan(x)
@@ -824,8 +828,8 @@ class FitProblem:
 
     def _count_nan(self, x: np.ndarray) -> None:
         """
-        Count a model evaluation whose chi-square is not a number, and log
-        the first.
+        Count a model evaluation whose chi-square is not a number, and
+        log the first.
         """
         if not self._nan_nevals:
             _log.warning(
@@ -837,9 +841,9 @@ class FitProblem:
 
     def _count_failed(self, x: np.ndarray, failure: EvaluationError) -> None:
         """
-        Count an evaluation where the parameters (e.g. a tie, a transform or
-        a joint prior), the model or a solve failed, and log the first,
-        with its message (which says what is wrong).
+        Count an evaluation where the parameters (e.g. a tie, a
+        transform or a joint prior), the model or a solve failed, and
+        log the first, with its message (which says what is wrong).
         """
         if not self._failed_nevals:
             _log.warning(
@@ -851,8 +855,9 @@ class FitProblem:
 
     def set_stage(self, stage: str) -> None:
         """
-        Set what the fit is doing (see FitProgress.stage), and report it;
-        how far the fitter was is not of the new stage (see set_done).
+        Set what the fit is doing (see FitProgress.stage), and report
+        it; how far the fitter was is not of the new stage
+        (see set_done).
         """
         self._stage = stage
         self._done = None
@@ -860,11 +865,11 @@ class FitProblem:
 
     def set_done(self, done: int, total: int, unit: str) -> None:
         """
-        Set how far a fitter of a fixed length is (see FitProgress.done):
-        done of total, in its unit (e.g. 'steps'); reported now if the
-        interval has passed (e.g. of a fitter whose evaluations its
-        workers count, as multistart's starts) or the fitter is done,
-        else with the next report.
+        Set how far a fitter of a fixed length is
+        (see FitProgress.done): done of total, in its unit
+        (e.g. 'steps'); reported now if the interval has passed (e.g. of
+        a fitter whose evaluations its workers count, as multistart's
+        starts) or the fitter is done, else with the next report.
         """
         self._done = (done, total, unit)
         if self._observers and (
@@ -878,9 +883,9 @@ class FitProblem:
 
     def _record(self, x: npt.ArrayLike, chi2: float, merit: str) -> None:
         """
-        Count an evaluation of the chi-square, or of the cost, of the given
-        merit (see FitProgress.merit), keep the point if it is the best,
-        and report the progress if the interval has passed.
+        Count an evaluation of the chi-square, or of the cost, of the
+        given merit (see FitProgress.merit), keep the point if it is the
+        best, and report the progress if the interval has passed.
         """
         self._nevals += 1
         self._recorded = merit
@@ -921,9 +926,10 @@ def _merits_or_failure(
         objective: Objective, values: ParamValues
 ) -> Merits | ModelEvaluationError:
     """
-    Return the merits of an objective at the values of the parameters, or
-    the failure of its model or a solve there (see ModelEvaluationError),
-    which a point of a batch must not raise for the others.
+    Return the merits of an objective at the values of the parameters,
+    or the failure of its model or a solve there
+    (see ModelEvaluationError), which a point of a batch must not raise
+    for the others.
     """
     try:
         return objective.merits(values)
@@ -936,8 +942,8 @@ def _residuals_or_failure(
 ) -> tuple[np.ndarray, Merits] | ModelEvaluationError:
     """
     Return the residuals and merits of an objective at the values of the
-    parameters, or the failure of its model or a solve there (see
-    _merits_or_failure).
+    parameters, or the failure of its model or a solve there
+    (see _merits_or_failure).
     """
     try:
         return objective.residuals_and_merits(values)

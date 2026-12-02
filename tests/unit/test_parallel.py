@@ -25,7 +25,7 @@ from gbkfit.fitting import (
     run_bootstrap)
 from gbkfit.params import ParamSpace
 from gbkfit.parallel import Workers, WorkersDask, WorkersRay
-from gbkfit.parallel._detail import copy_parts, own_placement
+from gbkfit.parallel._workers import copy_parts, own_placement
 from gbkfit.parallel.mpi import _serve_mpi
 
 from test_fitting import bounded_properties, mock_objective, run_until_stopped
@@ -142,8 +142,9 @@ def test_a_wrong_command_of_the_launcher_ends_its_job():
 
 class FakeComm:
     """
-    The communicator of a rank of workers of MPI, with the messages of the
-    first rank given at once; its replies are pickled, as MPI sends them.
+    The communicator of a rank of workers of MPI, with the messages of
+    the first rank given at once; its replies are pickled, as MPI sends
+    them.
     """
 
     def __init__(self, messages):
@@ -185,7 +186,8 @@ def test_a_rank_whose_copy_failed_answers_the_calls_of_its_pool():
 
 
 def test_a_rank_keeps_the_messages_that_come_as_a_function_runs():
-    # A message of another pool that came before the stop used to be lost
+    # A message of another pool that came before the stop used to be
+    # lost
     objective = mock_objective(DriverHost())
     comm = FakeComm([
         start_message(0, objective), start_message(1, objective),

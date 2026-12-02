@@ -1,7 +1,7 @@
 """
-The light of the image traits of a disk (ImageMaps): the face-on light of
-each, which the stage of its galaxy makes from its image at the geometry
-of the disk at each evaluation (see traits.RPTraitImage).
+The light of the image traits of a disk (ImageMaps): the face-on light
+of each, which the stage of its galaxy makes from its image at the
+geometry of the disk at each evaluation (see traits.RPTraitImage).
 """
 
 from typing import TYPE_CHECKING, NamedTuple
@@ -42,15 +42,15 @@ class _ImageTrait(NamedTuple):
 
 class ImageMaps:
     """
-    The face-on light of the image traits of a disk (see
-    traits.RPTraitImage), from the values of its parameters, in the frame
-    of the parameters of its galaxy, whose origin on the sky is at the
-    given RA and Dec: that of the first observation on the sky (see
-    ObservationGroup). A warped disk takes the image at the geometry of
-    each cell's radius, its geometry interpolated (with the interpolation
-    of the disk) between its first node and its last. The stage of the
-    galaxy makes them at each evaluation, for all that reads the values of
-    the disk (see DiskStage).
+    The face-on light of the image traits of a disk
+    (see traits.RPTraitImage), from the values of its parameters, in the
+    frame of the parameters of its galaxy, whose origin on the sky is at
+    the given RA and Dec: that of the first observation on the sky
+    (see ObservationGroup). A warped disk takes the image at the
+    geometry of each cell's radius, its geometry interpolated (with the
+    interpolation of the disk) between its first node and its last. The
+    stage of the galaxy makes them at each evaluation, for all that
+    reads the values of the disk (see DiskStage).
 
     Parameters
     ----------
@@ -64,13 +64,13 @@ class ImageMaps:
     Raises
     ------
     ValueError
-        If there is no sky origin, or the image of a trait does not cover
-        the disk (see RPTraitImage.check_coverage).
+        If there is no sky origin, or the image of a trait does not
+        cover the disk (see RPTraitImage.check_coverage).
     """
 
     def __init__(
             self,
-            disk: 'NodalDisk',
+            disk: NodalDisk,
             label: str,
             sky_origin: tuple[float, float] | None
     ):
@@ -113,9 +113,9 @@ class ImageMaps:
 
     def warn_inclination(self, params: ParamValues) -> None:
         """
-        Warn (see warn) if the inclination of the disk (by the
-        values of its parameters) is above _EDGE_ON_WARNING: near edge-on,
-        the image says little of the face-on light, which the deprojection
+        Warn (see warn) if the inclination of the disk (by the values of
+        its parameters) is above _EDGE_ON_WARNING: near edge-on, the
+        image says little of the face-on light, which the deprojection
         stretches by 1 / cos(incl) along the minor axis.
         """
         # (the nearest to edge-on, from either side)
@@ -131,13 +131,14 @@ class ImageMaps:
 
 
 def _geometry(
-        disk: 'NodalDisk', params: ParamValues, radii: np.ndarray
+        disk: NodalDisk, params: ParamValues, radii: np.ndarray
 ) -> tuple[np.ndarray | float, ...]:
     """
-    Return the centre (xpos, ypos), the position angle and the inclination
-    of a disk at the given radii (in its plane, arcsec), from the values of
-    its parameters: their values, or those at its nodes interpolated with
-    its interpolation, at the radii within its first node and its last.
+    Return the centre (xpos, ypos), the position angle and the
+    inclination of a disk at the given radii (in its plane, arcsec),
+    from the values of its parameters: their values, or those at its
+    nodes interpolated with its interpolation, at the radii within its
+    first node and its last.
     """
     frame = disk.frame_params()
     rnodes = np.asarray(disk.rnodes())

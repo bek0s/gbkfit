@@ -26,9 +26,10 @@ _LOG_FORMAT = (
 
 def run_dir(output_dir: str | None, config: ConfigFile) -> str:
     """
-    Return the directory of the run of a configuration: the one given, or
-    by default the next run of its setup in its project (runs/<setup>/<n>;
-    see gbkfit.project.Project.next_run_path), or else 'output'.
+    Return the directory of the run of a configuration: the one given,
+    or by default the next run of its setup in its project
+    (runs/<setup>/<n>; see gbkfit.project.Project.next_run_path), or
+    else 'output'.
     """
     if output_dir is not None:
         return output_dir
@@ -40,8 +41,8 @@ def run_dir(output_dir: str | None, config: ConfigFile) -> str:
 def write_setup(run: gbkfit.outputs.RunWriter, config: ConfigFile) -> None:
     """
     Write the sources of a configuration in a project as a product of a
-    run (setup.json, kind 'setup'; see gbkfit.project.Resolved), with the
-    folder of the project relative to the run ('project').
+    run (setup.json, kind 'setup'; see gbkfit.project.Resolved), with
+    the folder of the project relative to the run ('project').
     """
     if config.project is None:
         return
@@ -54,10 +55,10 @@ def write_setup(run: gbkfit.outputs.RunWriter, config: ConfigFile) -> None:
 @contextlib.contextmanager
 def run_log(run: gbkfit.outputs.RunWriter) -> Generator[None]:
     """
-    While the block runs, copy the log of GBKFIT (the logger 'gbkfit', at
-    its level) to the log of a run (logs/gbkfit.log, kind 'log'; appended
-    to, e.g. when a fit resumes), with the time, the process, the thread
-    and the place of each message.
+    While the block runs, copy the log of GBKFIT (the logger 'gbkfit',
+    at its level) to the log of a run (logs/gbkfit.log, kind 'log';
+    appended to, e.g. when a fit resumes), with the time, the process,
+    the thread and the place of each message.
     """
     handler = logging.FileHandler(run.filename(_LOG))
     handler.setFormatter(logging.Formatter(_LOG_FORMAT, style='{'))

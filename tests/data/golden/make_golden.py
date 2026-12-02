@@ -71,8 +71,9 @@ TOLERANCES = {
 # The seed of the weights of the checksums of arrays (see summary)
 _CHECKSUM_SEED = 20261024
 
-# The names of the arrays of an item of model data (see ModelItem) in the
-# golden values, which keep those of the dicts that the items once were
+# The names of the arrays of an item of model data (see ModelItem) in
+# the golden values, which keep those of the dicts that the items once
+# were
 _PARTS = dict(data='d', mask='m', weights='w')
 
 
@@ -103,14 +104,14 @@ class Case:
         there, see gbkfit.observation.noise_parser; its configuration
         fits them without it).
     likelihoods : list of dict or None, optional
-        The likelihood of each observation (none: the default), which its
-        configuration gives in its section 'likelihoods' (see
-        likelihoods_section).
+        The likelihood of each observation (none: the default), which
+        its configuration gives in its section 'likelihoods'
+        (see likelihoods_section).
     datasets : list of dict or None, optional
-        The dataset that each observation is paired with to make its mock
-        data (none: none), which give it the options that data give (e.g.
-        the radii of a profile); its configuration pairs it with its mock
-        data instead.
+        The dataset that each observation is paired with to make its
+        mock data (none: none), which give it the options that data give
+        (e.g. the radii of a profile); its configuration pairs it with
+        its mock data instead.
     data_options : list of dict, optional
         Options added to the data of each observation in its
         configuration (e.g. the correlation of its noise).
@@ -124,8 +125,8 @@ class Case:
     seed : int, optional
         The seed of the noise.
     nsamples : int, optional
-        The number of draws of the errors of measured data (see
-        ObservationGroup.mock).
+        The number of draws of the errors of measured data
+        (see ObservationGroup.mock).
     mock_galaxies : list of dict, optional
         The galaxies of its mock data, if not those of its configuration
         (e.g. Jeans models of the stars of Schwarzschild models, whose
@@ -157,7 +158,8 @@ class Case:
     per_dtype: str | None = None
 
 
-# --- The recipes ----------------------------------------------------------
+# --- The recipes
+# ----------------------------------------------------------
 
 # The modules of the recipes of the cases, by kind: each has CASES, the
 # options of each Case
@@ -181,12 +183,13 @@ def recipes() -> dict[str, Case]:
     return cases
 
 
-# --- Making the data -------------------------------------------------------
+# --- Making the data
+# -------------------------------------------------------
 
-def _load(config: dict[str, Any], root: pathlib.Path, driver: str) -> 'Setup':
+def _load(config: dict[str, Any], root: pathlib.Path, driver: str) -> Setup:
     """
-    Set up a configuration whose relative paths are relative to root, on a
-    driver (see gbkfit.load).
+    Set up a configuration whose relative paths are relative to root, on
+    a driver (see gbkfit.load).
     """
     import gbkfit
     from gbkfit.config import FORMAT_VERSION
@@ -196,7 +199,9 @@ def _load(config: dict[str, Any], root: pathlib.Path, driver: str) -> 'Setup':
 
 
 def _rebased(info: Any, prefix: str) -> Any:
-    """Return options with the strings that start with prefix without it."""
+    """
+    Return options with the strings that start with prefix without it.
+    """
     if isinstance(info, str):
         return info.removeprefix(prefix)
     if isinstance(info, list):
@@ -247,10 +252,11 @@ def likelihoods_section(
         labels: list[str]
 ) -> dict[str, Any]:
     """
-    Return the section 'likelihoods' of a configuration of the likelihood
-    of each of its observations (configurations, as dumped): one for all
-    if they are the same, or else by observation name, of the observations
-    named by their labels if they have no names (in place).
+    Return the section 'likelihoods' of a configuration of the
+    likelihood of each of its observations (configurations, as dumped):
+    one for all if they are the same, or else by observation name, of
+    the observations named by their labels if they have no names (in
+    place).
     """
     if all(likelihood == likelihoods[0] for likelihood in likelihoods):
         return likelihoods[0]
@@ -270,9 +276,9 @@ def likelihoods_section(
 def make_data(case: Case, folder: pathlib.Path) -> None:
     """
     Write the configuration and the data of a case into its folder: mock
-    data of the model at its true values (see Case.mock_galaxies), of the
-    noise of each observation (see Case.noises), and its parameters at
-    its trial values.
+    data of the model at its true values (see Case.mock_galaxies), of
+    the noise of each observation (see Case.noises), and its parameters
+    at its trial values.
     """
     from gbkfit.dataset import dataset_parser
     from gbkfit.objective import LikelihoodGauss, likelihood_parser
@@ -287,8 +293,8 @@ def make_data(case: Case, folder: pathlib.Path) -> None:
         case.prepare(folder)
     sections = dict(galaxies=case.galaxies) | case.sections
     # (the labels of the observations, which name those without names
-    # where their options are by name, e.g. their likelihoods; see
-    # likelihoods_section)
+    # where their options are by name, e.g. their likelihoods;
+    # see likelihoods_section)
     labels = [
         observation.get('name', f'observation{i}')
         for i, observation in enumerate(case.observations)]
@@ -374,16 +380,17 @@ def _write_config(
             config, f, sort_keys=False, default_flow_style=None, width=78)
 
 
-# --- The golden values ---------------------------------------------------
+# --- The golden values
+# ---------------------------------------------------
 
 def summary(array: Any) -> dict[str, Any]:
     """
     Return a summary of an array that changes when any of its values
     does: its size, its number of finite values, the sum, the sum of the
     absolute values and the sum of the squares of its finite values, and
-    the checksum: the sum of its finite values times fixed random weights
-    in [0.5, 1.5], and the scale of that sum (that of the absolute
-    values), which sets its tolerance (see compare).
+    the checksum: the sum of its finite values times fixed random
+    weights in [0.5, 1.5], and the scale of that sum (that of the
+    absolute values), which sets its tolerance (see compare).
     """
     values = np.asarray(array, dtype=np.float64).ravel()
     finite = np.isfinite(values)
@@ -402,14 +409,13 @@ def golden_values(
         folder: pathlib.Path, driver: str, dtype: str | None = None
 ) -> dict[str, Any]:
     """
-    Return the golden values of a case on a driver, of the floating type of
-    its observations on the sky, or else of the given one: for each
-    observation,
-    a summary of each part of each item of its model (data, mask,
-    weights), with the values that the objective solves, if any (the
-    model of a fit); of the objective, the chi-square, the
-    log-likelihood, the noise chi-square, the counts, and summaries of the
-    residuals and of the solved values, if any; the summaries of the
+    Return the golden values of a case on a driver, of the floating type
+    of its observations on the sky, or else of the given one: for each
+    observation, a summary of each part of each item of its model (data,
+    mask, weights), with the values that the objective solves, if any
+    (the model of a fit); of the objective, the chi-square, the
+    log-likelihood, the noise chi-square, the counts, and summaries of
+    the residuals and of the solved values, if any; the summaries of the
     derived values; and the chi-square of the priors on several
     parameters, if any.
     """
@@ -463,8 +469,8 @@ def golden_values(
 def tolerance(folder: pathlib.Path, driver: str) -> float:
     """
     Return the relative tolerance of the golden values of a case on a
-    driver: that of the least precise dtype of its observations (those on
-    the sky are float32 by default; profiles are float64).
+    driver: that of the least precise dtype of its observations (those
+    on the sky are float32 by default; profiles are float64).
     """
     with open(folder / 'config.yaml') as f:
         config = yaml.safe_load(f)
@@ -482,7 +488,9 @@ def _compare_summary(
         actual: Mapping[str, Any], golden: Mapping[str, Any],
         rtol: float, path: str
 ) -> list[str]:
-    """Return the differences of two summaries (see summary) beyond rtol."""
+    """
+    Return the differences of two summaries (see summary) beyond rtol.
+    """
     problems = [
         f"{path}.{key}: {actual[key]} != {golden[key]}"
         for key in ('size', 'finite') if actual[key] != golden[key]]
@@ -504,8 +512,9 @@ def compare(
 ) -> list[str]:
     """
     Return the differences between computed and stored golden values
-    beyond the relative tolerance rtol: counts and sizes exactly, numbers
-    relative to themselves, sums relative to their scales (see summary).
+    beyond the relative tolerance rtol: counts and sizes exactly,
+    numbers relative to themselves, sums relative to their scales
+    (see summary).
     """
     if _is_summary(golden):
         if not _is_summary(actual):

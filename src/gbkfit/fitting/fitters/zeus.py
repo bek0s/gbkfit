@@ -57,13 +57,14 @@ def _seeded_globals(seed: int) -> Generator[None]:
 
 class FitterZeus(Fitter):
     """
-    MCMC sampling with zeus (Karamanis & Beutler 2021; Karamanis, Beutler
-    & Peacock 2021): an ensemble slice sampler. Each walker moves along a
-    direction drawn from the other walkers, by slice sampling along it,
-    whose scale zeus tunes as it runs: there is no step size to choose,
-    and every step moves, at a few evaluations of each walker. It gives
-    the posterior (the chain after the burn-in); its best solution is the
-    point with the highest likelihood it evaluated.
+    MCMC sampling with zeus (Karamanis & Beutler 2021; Karamanis,
+    Beutler & Peacock 2021): an ensemble slice sampler. Each walker
+    moves along a direction drawn from the other walkers, by slice
+    sampling along it, whose scale zeus tunes as it runs: there is no
+    step size to choose, and every step moves, at a few evaluations of
+    each walker. It gives the posterior (the chain after the burn-in);
+    its best solution is the point with the highest likelihood it
+    evaluated.
 
     The free elements take a prior, and optionally where the walkers
     start (see FitParamZeus). The walkers are evaluated in batches.
@@ -83,16 +84,16 @@ class FitterZeus(Fitter):
         The directions of the walkers: 'differential' (the default), the
         differences of pairs of the other walkers; or 'global', for
         posteriors of several modes, the differences between the
-        components of a Gaussian mixture of the other walkers, which jump
-        between modes (after the burn-in, which takes 'differential', as
-        zeus advises).
+        components of a Gaussian mixture of the other walkers, which
+        jump between modes (after the burn-in, which takes
+        'differential', as zeus advises).
     light_mode : bool, optional
         Do not widen the slices after zeus has tuned their scale: fewer
         evaluations, for posteriors that are nearly Gaussian.
     width : float, optional
         The width of the box of the starts of the walkers around the
-        values of the free elements without their own (see
-        FitParamWalkers).
+        values of the free elements without their own
+        (see FitParamWalkers).
     seed : int, optional
         The seed of the random numbers (zeus draws the global ones of
         NumPy and of the module random, which it seeds for the run, and
@@ -105,15 +106,20 @@ class FitterZeus(Fitter):
     ValueError
         If nwalkers is not even and positive, nsteps or thin is not
         positive, burnin is not in [0, nsteps), thin keeps no step after
-        the burn-in, the moves are 'global' without a burn-in, or width is
-        not finite and positive.
+        the burn-in, the moves are 'global' without a burn-in, or width
+        is not finite and positive.
     """
 
     info = FitterInfo('mcmc', ('posterior',))
 
     config_titles = dict(
-        nwalkers='Walkers', nsteps='Steps', burnin='Burn-in', thin='Thinning',
-        moves='Moves', light_mode='Light mode', width='Width of the starts')
+        nwalkers='Walkers',
+        nsteps='Steps',
+        burnin='Burn-in',
+        thin='Thinning',
+        moves='Moves',
+        light_mode='Light mode',
+        width='Width of the starts')
 
     requires = {'zeus': "pip install 'gbkfit[zeus]'"}
 
@@ -187,7 +193,8 @@ class FitterZeus(Fitter):
     def _stages(self) -> list[tuple[Any, int]]:
         """
         Return the moves of the run and their steps: the differential
-        move for all of them, or for the burn-in and then the global move.
+        move for all of them, or for the burn-in and then the global
+        move.
         """
         import zeus
         if self._moves == 'differential':
@@ -210,10 +217,11 @@ class FitterZeus(Fitter):
                 f"zeus needs at least {2 * ndim} walkers (twice the free "
                 f"elements); nwalkers is {nwalkers}")
         coords, log_prob = start_walkers(problem, params, nwalkers, rng)
-        # Each step of the chain goes to the log of the fit as it runs, and
-        # counts in its progress (the steps of every stage); a fit asked to
-        # stop keeps the chain so far (half of it burn-in, if shorter than
-        # the burn-in). The chain is that of the last stage.
+        # Each step of the chain goes to the log of the fit as it runs,
+        # and counts in its progress (the steps of every stage); a fit
+        # asked to stop keeps the chain so far (half of it burn-in, if
+        # shorter than the burn-in). The chain is that of the last
+        # stage.
         stopped = False
         nsteps = ncall = 0
         problem.set_done(0, self._nsteps, 'steps')

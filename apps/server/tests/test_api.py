@@ -229,9 +229,9 @@ def test_pieces_are_renamed_with_their_names_and_deleted(client):
 
 
 def test_a_project_gives_the_links_of_its_pieces(client):
-    # (each piece or setup that names a piece, and whether that is missing:
-    # the setup names its galaxy, observation and params; once a piece is
-    # deleted, its name stays, missing)
+    # (each piece or setup that names a piece, and whether that is
+    # missing: the setup names its galaxy, observation and params; once
+    # a piece is deleted, its name stays, missing)
     def link(folder, name, missing=False):
         return dict(
             source=dict(folder='setups', name='disk'),
@@ -247,8 +247,8 @@ def test_a_project_gives_the_links_of_its_pieces(client):
 def test_a_dataset_paired_in_a_setup_is_linked_and_follows_its_name(
         client, root, setup):
     # (a setup pairs its observations with datasets of the project by
-    # position, in its section datasets: the setup names them, and follows
-    # them as they are renamed)
+    # position, in its section datasets: the setup names them, and
+    # follows them as they are renamed)
     write_data(root)
     content = client.get(f'/api/v1/pieces/{setup}').json()
     client.put(f'/api/v1/pieces/{setup}', json=content | dict(
@@ -268,8 +268,8 @@ def test_a_dataset_paired_in_a_setup_is_linked_and_follows_its_name(
 def test_comparisons_are_pieces_of_the_studio_that_follow_their_names(
         client, root):
     # (the library does not know them: the workspace writes them; one
-    # names its dataset, and follows it as it is renamed, and the runs it
-    # compares)
+    # names its dataset, and follows it as it is renamed, and the runs
+    # it compares)
     write_data(root)
     content = dict(datasets=['map'], runs=['runs/disk/1'])
     path = client.post('/api/v1/pieces', json=dict(
@@ -325,8 +325,8 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
 
 
 def test_a_setup_says_whether_its_recipe_changed_since_a_run(client, setup):
-    # (not as it ran; then a piece it names changes: it has; a run that is
-    # not one cannot say)
+    # (not as it ran; then a piece it names changes: it has; a run that
+    # is not one cannot say)
     job = client.post('/api/v1/jobs', json=dict(task='eval', options=dict(
         mode='model', config=setup, profile_iters=0))).json()
     for _ in range(600):
@@ -350,8 +350,8 @@ def test_a_setup_says_whether_its_recipe_changed_since_a_run(client, setup):
 
 def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
         client, root, setup):
-    # (the data win: the grid of the data of 6 x 5 pixels of 1 arcsec; an
-    # image, without channels)
+    # (the data win: the grid of the data of 6 x 5 pixels of 1 arcsec;
+    # an image, without channels)
     write_data(root)
     content = client.get(f'/api/v1/pieces/{setup}').json()
     content['datasets'] = ['map']
@@ -363,8 +363,8 @@ def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
 
 
 def test_a_dataset_is_drawn_small(client, root):
-    # (an image of 6 x 5 pixels of ones: drawn whole within 8 pixels, and
-    # in 3 x 3 within 4, each pixel the mean of those it covers)
+    # (an image of 6 x 5 pixels of ones: drawn whole within 8 pixels,
+    # and in 3 x 3 within 4, each pixel the mean of those it covers)
     write_data(root)
     picture = client.post('/api/v1/datasets/picture', json=dict(
         project='study', dataset='map', size=8)).json()
@@ -378,9 +378,9 @@ def test_a_dataset_is_drawn_small(client, root):
 
 
 def test_the_runs_that_fitted_a_dataset_are_found(client, root):
-    # (as their sources say: a run of a fit of each of two setups, one of
-    # them joint, the dataset at its second observation; an eval run is
-    # not a fit)
+    # (as their sources say: a run of a fit of each of two setups, one
+    # of them joint, the dataset at its second observation; an eval run
+    # is not a fit)
     import gbkfit.outputs
 
     def run(path, task, datasets):
@@ -411,8 +411,8 @@ def test_a_setup_is_observed_at_its_starts(client, setup):
 
 
 def test_a_setup_is_observed_with_the_data_it_pairs(client, root, setup):
-    # (the data win: their grid replaces that of the observation, and they
-    # come with the model)
+    # (the data win: their grid replaces that of the observation, and
+    # they come with the model)
     write_data(root)
     content = client.get(f'/api/v1/pieces/{setup}').json()
     content['datasets'] = ['map']
@@ -431,9 +431,9 @@ def test_a_setup_is_observed_with_the_data_it_pairs(client, root, setup):
 
 def test_a_setup_with_data_is_observed_as_a_fit_evaluates_it(
         client, root, setup):
-    # (its residuals over the noise come with the data, its merits of all
-    # its observations with data and of each, and where its galaxy is,
-    # with its position angle)
+    # (its residuals over the noise come with the data, its merits of
+    # all its observations with data and of each, and where its galaxy
+    # is, with its position angle)
     write_data(root)
     content = client.get(f'/api/v1/pieces/{setup}').json()
     content['datasets'] = ['map']
@@ -454,8 +454,8 @@ def test_a_setup_with_data_is_observed_as_a_fit_evaluates_it(
 
 def test_a_setup_of_a_cube_gives_its_rotation_and_its_model_as_fits(
         client, root, setup):
-    # (a disk of lines rotating at 100 km/s, seen at 30 degrees through a
-    # cube: its rotation along its major axis, positive towards its
+    # (a disk of lines rotating at 100 km/s, seen at 30 degrees through
+    # a cube: its rotation along its major axis, positive towards its
     # position angle, lands on the channels at 0 +/- about 50 km/s far
     # out; its model is written as the observation records it, a cube
     # with its world coordinates)
@@ -540,8 +540,8 @@ def test_a_setup_is_observed_as_its_file_has_it(client, setup):
 
 
 def test_an_older_file_is_observed_in_the_current_format(client, root, setup):
-    # (e.g. the best fit of an older run, of a version before the project:
-    # a whole configuration, migrated as it is read)
+    # (e.g. the best fit of an older run, of a version before the
+    # project: a whole configuration, migrated as it is read)
     job = client.post('/api/v1/jobs', json=dict(task='eval', options=dict(
         mode='model', config=setup, profile_iters=0))).json()
     for _ in range(600):
@@ -694,8 +694,8 @@ def test_each_type_of_component_is_given_with_its_parts(client):
     dust = types['dust_cone']
     assert (dust['role'], dust['role_title'], dust['shape'],
             dust['shape_title']) == ('dust', 'Dust', 'cone', 'Cone')
-    # (in the order people read them, with the heights of its traits, and
-    # the options of its role in their places)
+    # (in the order people read them, with the heights of its traits,
+    # and the options of its role in their places)
     parts = [
         (part['option'], part['heights'])
         for part in types['line_thick_disk']['parts']]
@@ -716,10 +716,10 @@ def test_the_traits_each_type_of_component_takes_are_given(client):
     # (a cone takes only some density traits, and flows out or around)
     assert 'spiral' in takes['line_thin_disk']['traits']['rpt']
     assert 'spiral' not in takes['line_cone']['traits']['rpt']
-    # (a thin disk has no heights but the vertical equilibrium that it does
-    # not draw, warps out of its plane, or speeds away from it; a thick one
-    # has them; the equilibrium of the dispersion is no trait, but the
-    # option equilibrium of a thick disk)
+    # (a thin disk has no heights but the vertical equilibrium that it
+    # does not draw, warps out of its plane, or speeds away from it; a
+    # thick one has them; the equilibrium of the dispersion is no trait,
+    # but the option equilibrium of a thick disk)
     assert takes['line_thin_disk']['traits']['rht'] == ['equilibrium']
     assert 'equilibrium' in takes['line_thick_disk']['traits']['rht']
     assert 'equilibrium' not in takes['line_thick_disk']['traits']['dpt']
@@ -787,8 +787,8 @@ def test_a_problem_in_a_part_of_a_galaxy_keeps_the_parameters_of_the_others(
         project='study', galaxy=galaxy)).json()
     assert whole['problems'] == []
     # A part of the mass that follows no component: the galaxy is not
-    # made, but its other parts are, each on its own, with the same names
-    # and the paths of their options in the whole galaxy
+    # made, but its other parts are, each on its own, with the same
+    # names and the paths of their options in the whole galaxy
     broken = dict(galaxy, mass=[galaxy['mass'][0], dict(
         galaxy['mass'][1], component='nowhere')])
     info = client.post('/api/v1/parameters', json=dict(
@@ -796,7 +796,8 @@ def test_a_problem_in_a_part_of_a_galaxy_keeps_the_parameters_of_the_others(
     assert [p['path'][:2] for p in info['problems']] == [['mass', 1]]
     assert info['parameters'] == [
         p for p in whole['parameters'] if p['owner'] != ['mass', 1]]
-    # A component with a problem: the other one, the distance and the halo
+    # A component with a problem: the other one, the distance and the
+    # halo
     bad = dict(disk, name='stars', rnodes=[1, 2, 4])
     info = client.post('/api/v1/parameters', json=dict(
         project='study', galaxy=dict(galaxy, components=[
@@ -900,8 +901,9 @@ def test_the_files_of_a_dataset_are_checked_together(client, root):
 
 
 def test_an_observation_is_described_alone_without_data(client):
-    # (with the pieces it names, of the project: its problems at the paths
-    # of its own options; it has no dataset, and gives its own sampling)
+    # (with the pieces it names, of the project: its problems at the
+    # paths of its own options; it has no dataset, and gives its own
+    # sampling)
     def problems(observation):
         return client.post('/api/v1/observations/describe', json=dict(
             project='study', observation=observation)).json()
@@ -996,17 +998,17 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
     (array,) = client.get(
         '/api/v1/describe/study/data/califa.fits', params=rest).json()
     assert array['problems'] == [dict(
-        severity='error', path=['spectral', 'type'],
+        severity='error', path=['spectral', 'kind'],
         message="CTYPE3 'WAVELENGTH' not FITS")]
     (array,) = client.get(
         '/api/v1/describe/study/data/califa.fits',
-        params=rest | dict(spectral_type='AWAV')).json()
+        params=rest | dict(spectral_kind='air_wavelength')).json()
     assert array['problems'] == []
     assert abs(array['step'][2]) == pytest.approx(
         299792.458 * 1.25 / 6562.8, rel=1e-3)
     assert client.get(
         '/api/v1/describe/study/data/califa.fits',
-        params=dict(spectral_type='WAVELENGTH')).status_code == 422
+        params=dict(spectral_kind='WAVELENGTH')).status_code == 422
     # (the rest of a header, as a radio cube of velocities states it)
     radio = fits.Header(dict(
         CTYPE1='RA---SIN', CDELT1=-2 / 3600, CUNIT1='deg',
@@ -1021,8 +1023,8 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
 
 
 def test_the_header_of_an_hdu_by_its_index_or_name(client, root):
-    # (by default, the first with data: here the extension after an empty
-    # primary HDU)
+    # (by default, the first with data: here the extension after an
+    # empty primary HDU)
     fits.HDUList([
         fits.PrimaryHDU(), fits.ImageHDU(
             np.zeros((2, 2), np.float32), fits.Header(dict(BUNIT='K')),
@@ -1197,8 +1199,8 @@ def test_files_of_data_are_imported_and_uploaded_into_a_project(client, root):
     assert imported('survey/cube.fits') == 'study/data/cube.fits'
     assert pathlib.Path(root, 'study/data/cube.fits').read_bytes() \
         == (survey / 'cube.fits').read_bytes()
-    # (the same file again is the copy it has; another of its name gets a
-    # number, and a file of the project stays where it is)
+    # (the same file again is the copy it has; another of its name gets
+    # a number, and a file of the project stays where it is)
     assert imported('survey/cube.fits') == 'study/data/cube.fits'
     assert imported('survey/other/cube.fits') == 'study/data/cube-2.fits'
     assert imported('study/data/cube-2.fits') == 'study/data/cube-2.fits'
@@ -1273,10 +1275,10 @@ def test_cubes_are_viewed_by_channel_spectrum_and_moments(client, root):
 
 def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
         client, root):
-    # A line in the second channel of a cube of frequencies that rise along
-    # the file: seen in GHz as they are; of a rest, in velocities, its
-    # channels reversed to increase (as a dataset of it has them), in every
-    # view alike
+    # A line in the second channel of a cube of frequencies that rise
+    # along the file: seen in GHz as they are; of a rest, in velocities,
+    # its channels reversed to increase (as a dataset of it has them),
+    # in every view alike
     rest = 1420.405752e6
     values = np.zeros((5, 3, 4), np.float32)
     values[1] = 1
@@ -1322,23 +1324,25 @@ def test_every_view_of_a_cube_reads_its_spectral_axis_as_given(
         path, params=dict(hdu=0, spectral_unit='Angstrom'))
     assert response.status_code == 400
     assert response.json()['detail'] == "CUNIT3 'Angstrom' not of VRAD"
-    # A cube without CTYPE3: described as one whose type must be given; seen
-    # in channels alone until it is, then as of the type and unit given
+    # A cube without CTYPE3: described as one whose type must be given;
+    # seen in channels alone until it is, then as of the type and unit
+    # given
     del header['CTYPE3']
     fits.writeto(pathlib.Path(root, 'study/data/untyped.fits'), values, header)
     (array,) = client.get(
         '/api/v1/describe/study/data/untyped.fits').json()
     assert array['problems'][0] == dict(
-        severity='error', path=['spectral', 'type'], message='CTYPE3 missing')
+        severity='error', path=['spectral', 'kind'], message='CTYPE3 missing')
     path = '/api/v1/views/spectrum/study/data/untyped.fits'
     assert client.get(path, params=dict(hdu=0)).json()['spectral'] is None
     assert client.get(path, params=dict(
-        hdu=0, spectral_type='VRAD', spectral_unit='km/s'
+        hdu=0, spectral_kind='radio_velocity', spectral_unit='km/s'
     )).json()['spectral'] == pytest.approx([0, 10, 20, 30, 40])
 
 
 def test_a_map_is_viewed_as_a_cube_of_one_channel(client, root):
-    # (a moment map, with an axis of length 1, as other codes write them)
+    # (a moment map, with an axis of length 1, as other codes write
+    # them)
     values = np.arange(12, dtype=np.float32).reshape(1, 3, 4)
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
@@ -1354,8 +1358,8 @@ def test_a_map_is_viewed_as_a_cube_of_one_channel(client, root):
 
 
 def test_the_moments_of_a_cube_are_of_the_mask_of_its_signal(client, root):
-    # Noise of 1, and a line of 20 at 50 km/s in the spectra of a block of
-    # 4 x 4 pixels, in 11 channels of 10 km/s (from 0)
+    # Noise of 1, and a line of 20 at 50 km/s in the spectra of a block
+    # of 4 x 4 pixels, in 11 channels of 10 km/s (from 0)
     values = np.random.default_rng(1).normal(0, 1, (11, 12, 12))
     values[4:7, 4:8, 4:8] += 20
     header = fits.Header(dict(
@@ -1379,9 +1383,9 @@ def test_the_moments_of_a_cube_are_of_the_mask_of_its_signal(client, root):
 
 def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
     # Data: noise of 1, and a line of 20 at 50 km/s in the spectra of a
-    # block of 4 x 4 pixels, in 11 channels of 10 km/s (from 0); a model:
-    # the line alone, and light off the block where the data have none;
-    # errors of 1
+    # block of 4 x 4 pixels, in 11 channels of 10 km/s (from 0); a
+    # model: the line alone, and light off the block where the data have
+    # none; errors of 1
     values = np.random.default_rng(1).normal(0, 1, (11, 12, 12))
     values[4:7, 4:8, 4:8] += 20
     model = np.zeros((11, 12, 12))
@@ -1425,9 +1429,9 @@ def test_a_model_is_measured_alike_and_profiled_with_its_data(client, root):
     ('FREQ', 1e5, '1420.405752 MHz'), ('FREQ', -1e5, '1420.405752 MHz')])
 def test_the_moments_of_a_cube_of_wavelengths_are_of_a_rest(
         client, root, ctype, cdelt, rest):
-    # A line in one channel of a cube of wavelengths or frequencies about
-    # its rest, increasing or decreasing: its velocity, of the rest (as a
-    # dataset of it reads it), wherever its channels go
+    # A line in one channel of a cube of wavelengths or frequencies
+    # about its rest, increasing or decreasing: its velocity, of the
+    # rest (as a dataset of it reads it), wherever its channels go
     unit = 'Angstrom' if ctype == 'AWAV' else 'Hz'
     centre = 6562.8 if ctype == 'AWAV' else 1420.405752e6
     values = np.zeros((9, 3, 3), np.float32)
@@ -1623,9 +1627,9 @@ RENDERED = dict(components=[
 
 
 def test_a_render_takes_keys_that_select_elements(client):
-    # A warp whose inner rings are tied to another disk (keys with slices
-    # and ties, as in parameter files), the elements of a vector each
-    # given once
+    # A warp whose inner rings are tied to another disk (keys with
+    # slices and ties, as in parameter files), the elements of a vector
+    # each given once
     warped = copy.deepcopy(RENDERED)
     warped['components'][0]['tilted'] = True
     _, sliced = render(client, warped, properties={
@@ -1777,8 +1781,9 @@ def test_a_galaxy_is_rendered_face_on_and_edge_on(client):
 
 def test_a_warped_disk_keeps_its_warp_face_on_and_edge_on(client):
     # The galaxy turns as a whole, by its inner ring: its outer rings,
-    # tilted from it, stay tilted (light edge-on, motion along the line of
-    # sight face-on), and its volume is that of the sky turned face-on
+    # tilted from it, stay tilted (light edge-on, motion along the line
+    # of sight face-on), and its volume is that of the sky turned
+    # face-on
     warped = copy.deepcopy(RENDERED)
     warped['components'][0]['tilted'] = True
     properties = dict(
@@ -1815,9 +1820,9 @@ def test_a_galaxy_is_observed_by_an_observation_of_its_project(client):
 
 
 def test_a_galaxy_is_observed_through_options_and_placed(client):
-    # (an observation of options, as it is edited, not saved: a cube whose
-    # reference pixel is off the image, so that its field is away from
-    # the origin of the model)
+    # (an observation of options, as it is edited, not saved: a cube
+    # whose reference pixel is off the image, so that its field is away
+    # from the origin of the model)
     cube = dict(
         type='pixel_spectra', size=[20, 10], step=2, rpix=[-10, 30],
         spectral=dict(size=30, step=10, rval=300, convention='radio'))
@@ -1892,8 +1897,8 @@ def test_a_dataset_gives_an_observation_its_sampling_and_beam(client, root):
 
 
 def test_a_galaxy_is_rendered_over_a_field_given(client):
-    # (a field 40 arcsec wide about (100, 0): the disk at the origin is out
-    # of it, and one at (100, 0) is in the middle)
+    # (a field 40 arcsec wide about (100, 0): the disk at the origin is
+    # out of it, and one at (100, 0) is in the middle)
     header, maps = render(
         client, RENDERED, size=32, field=40, centre=[100, 0])
     assert header['step'] == pytest.approx(40 / 32)
@@ -1907,8 +1912,9 @@ def test_a_galaxy_is_rendered_over_a_field_given(client):
 
 
 def test_a_galaxy_is_observed_paired_with_a_dataset(client, root):
-    # (a dataset of the project by name, or in place: the data win, their
-    # grid replacing that of the observation, and they come with the model)
+    # (a dataset of the project by name, or in place: the data win,
+    # their grid replacing that of the observation, and they come with
+    # the model)
     write_data(root)
     galaxy = client.get('/api/v1/pieces/study/galaxies/disk.yaml').json()
     for dataset in ('map', dict(
@@ -1934,8 +1940,8 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
     nx, ny, nchannels = info['shape']
     assert (nx, ny) == (48, 48) and 2 < nchannels <= 128
     assert info['unit'] == 'km/s'
-    # Its channels hold the light of the gas: none at their ends, and its
-    # total spectrum of two horns about 0
+    # Its channels hold the light of the gas: none at their ends, and
+    # its total spectrum of two horns about 0
     spectrum = client.get(
         f"/api/v1/views/spectrum/{info['path']}", params=dict(hdu=0)).json()
     values = np.array(spectrum['values'])
@@ -1956,9 +1962,9 @@ def test_the_cube_of_a_galaxy_is_rendered_and_viewed(client):
     response = client.get(
         f"/api/v1/views/moments/{info['path']}", params=dict(hdu=0, snr=0))
     assert response.status_code == 200
-    # Its position-velocity diagram along its major axis: the light of the
-    # receding side (towards its position angle) at positive velocities,
-    # that of the other at negative ones
+    # Its position-velocity diagram along its major axis: the light of
+    # the receding side (towards its position angle) at positive
+    # velocities, that of the other at negative ones
     response = client.get(
         f"/api/v1/views/pv/{info['path']}", params=dict(hdu=0, pa=0))
     assert response.status_code == 200, response.text
@@ -2048,8 +2054,8 @@ LENS_PROPERTIES = dict(
 
 
 def test_the_parameters_of_a_lens_are_described(client):
-    # (by the names of the lens: of each piece, by its name; each with its
-    # piece; a lens with a problem has none)
+    # (by the names of the lens: of each piece, by its name; each with
+    # its piece; a lens with a problem has none)
     info = client.post('/api/v1/lenses/describe', json=dict(
         project='study', lens=LENS)).json()
     owners = {p['name']: (p['owner'], p['key']) for p in info['parameters']}
@@ -2104,7 +2110,8 @@ def test_a_lens_is_drawn_without_its_hidden_pieces(client):
 def test_a_lens_is_drawn_for_one_source(client):
     # (that of the lens, each piece scaled to it from its own: an SIE
     # quoted for a farther source makes a smaller ring for the nearer
-    # source of the lens; of the first quoted piece, if the lens has none)
+    # source of the lens; of the first quoted piece, if the lens has
+    # none)
     def ring(lens):
         view = client.post('/api/v1/views/lens', json=dict(
             project='study', lens=lens, properties=LENS_PROPERTIES,
@@ -2121,9 +2128,10 @@ def test_a_lens_is_drawn_for_one_source(client):
 
 
 def test_a_lens_shows_its_critical_curves_and_caustics(client):
-    # (of a singular isothermal sphere: the Einstein ring, of the Einstein
-    # radius, whose caustic is a point at its centre; the field of the view
-    # fitted to it: 2.5 Einstein radii, rounded up to 8 arcsec across)
+    # (of a singular isothermal sphere: the Einstein ring, of the
+    # Einstein radius, whose caustic is a point at its centre; the field
+    # of the view fitted to it: 2.5 Einstein radii, rounded up to
+    # 8 arcsec across)
     view = client.post('/api/v1/views/lens', json=dict(
         project='study', lens=LENS, properties=LENS_PROPERTIES,
         size=96)).json()

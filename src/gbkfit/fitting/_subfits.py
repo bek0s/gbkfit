@@ -6,7 +6,7 @@ after the other, stopped, logged and resumed alike (see run_subfits).
 
 import threading
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar
+from typing import TYPE_CHECKING, Any, TypeAlias
 
 from gbkfit.control import StopControl, Stopped
 from gbkfit.fitting.evaluation_log import SubFitLog
@@ -22,18 +22,16 @@ __all__ = [
 ]
 
 
-_Task = TypeVar('_Task')
-
 # The outcome of a sub-fit: a dictionary of JSON values (see SubFitLog)
 Outcome: TypeAlias = dict[str, Any]
 
 
-def run_subfits(
+def run_subfits[Task](
         objective: Objective,
-        function: Callable[[Objective, _Task, StopControl], Outcome],
-        make: Callable[[int], _Task],
+        function: Callable[[Objective, Task, StopControl], Outcome],
+        make: Callable[[int], Task],
         count: int,
-        pool: 'WorkerPool | None' = None,
+        pool: WorkerPool | None = None,
         control: StopControl | None = None,
         log: SubFitLog | None = None,
         on_outcome: Callable[[int, Outcome, bool], None] | None = None
@@ -47,8 +45,8 @@ def run_subfits(
     taken from it; the others run on the workers at once, each on its
     copy of the objective (see WorkerPool.map_lazily), or else one after
     the other on the objective, and are logged as each finishes. Each
-    outcome goes to on_outcome, with whether it came from the log, one at
-    a time, as it comes.
+    outcome goes to on_outcome, with whether it came from the log, one
+    at a time, as it comes.
 
     A sub-fit takes a control that stops it once the given control is
     stopped (see StopControl): then no sub-fit starts any more, and it
@@ -72,8 +70,8 @@ def run_subfits(
     log : SubFitLog, optional
         The log of the outcomes.
     on_outcome : Callable, optional
-        What takes each outcome: of its index, the outcome, and whether it
-        came from the log.
+        What takes each outcome: of its index, the outcome, and whether
+        it came from the log.
 
     Returns
     -------

@@ -1,8 +1,8 @@
 """
 The solves of the flux scales of an objective (ScaleBlock): elements of
 the flux scale of an observation (see ObservationSky), which multiplies
-its model per item, spectrum or row (see FluxScale): the model at scale 1
-is their piece, and the sums of its comparison solve each alone.
+its model per item, spectrum or row (see FluxScale): the model at scale
+1 is their piece, and the sums of its comparison solve each alone.
 """
 
 from collections.abc import Mapping, Sequence
@@ -24,11 +24,11 @@ __all__ = [
 
 class ScaleBlock(Block):
     """
-    Elements of the flux scale of an observation solved by one solve (see
-    Objective): each scales the model of its observation where the scale
-    has it (see FluxScale), so that the model at scale 1 is its piece, and
-    each is solved alone (see Solve.solve) from the sums of the comparison
-    of the observation (see Comparison.scale_sums).
+    Elements of the flux scale of an observation solved by one solve
+    (see Objective): each scales the model of its observation where the
+    scale has it (see FluxScale), so that the model at scale 1 is its
+    piece, and each is solved alone (see Solve.solve) from the sums of
+    the comparison of the observation (see Comparison.scale_sums).
 
     Parameters
     ----------
@@ -72,14 +72,17 @@ class ScaleBlock(Block):
         return self._elements
 
     def likelihood(self) -> str:
-        """Return what the log-likelihood takes of their values (see Solve)."""
+        """
+        Return what the log-likelihood takes of their values
+        (see Solve).
+        """
         return self._solve.likelihood()
 
     def neutral(self, params: ParamValues) -> ParamValues:
         """
-        Return the values of the parameters with the elements at 1, where
-        the model of the observation is their piece (copies of those it
-        changes).
+        Return the values of the parameters with the elements at 1,
+        where the model of the observation is their piece (copies of
+        those it changes).
         """
         values = dict(params)
         if self._indices is None:
@@ -92,8 +95,8 @@ class ScaleBlock(Block):
     def solve(self, model: ModelData, params: ParamValues) -> Solution:
         """
         Solve the elements from the sums of the comparison of their
-        observation (see Comparison.scale_sums), of its model at scale 1,
-        and return them.
+        observation (see Comparison.scale_sums), of its model at scale
+        1, and return them.
         """
         total_a = total_b = 0.0
         axis = self._scale.axis
@@ -119,10 +122,11 @@ class ScaleBlock(Block):
 
 class FluxScales:
     """
-    The solved flux scales of the observations of a group plan (see
-    ScaleBlock), solved after their models: the models are evaluated with
-    them at 1 (see neutral), their blocks solve them from the models, and
-    the comparisons compare the models times them (see solve).
+    The solved flux scales of the observations of a group plan
+    (see ScaleBlock), solved after their models: the models are
+    evaluated with them at 1 (see neutral), their blocks solve them from
+    the models, and the comparisons compare the models times them
+    (see solve).
 
     Parameters
     ----------
@@ -147,8 +151,8 @@ class FluxScales:
         self._blocks = tuple(blocks)
         self._observations = tuple(sorted(
             {block.observation() for block in blocks}))
-        # The scales of each observation with solved ones, on the host (h)
-        # and the device (d), by index (see prepare)
+        # The scales of each observation with solved ones, on the host
+        # (h) and the device (d), by index (see prepare)
         self._h_scales: dict[int, np.ndarray] = {}
         self._d_scales: dict[int, DeviceArray] = {}
 

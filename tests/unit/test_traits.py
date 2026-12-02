@@ -15,13 +15,13 @@ from gbkfit.model.components.traits import shapes
 def kernel_consts_cases():
     """
     Each type of trait, options for it, and the constants the kernels
-    read from it (traits.hpp): the truncation and the node-wise switch of
-    the density heights, the node-wise switch of the other
-    heights, the largest displacement of the vertical distortions (and
-    the order of a harmonic one), the number of blobs of mixtures, the
-    order of harmonics, and the grid of a map. The other traits have
-    none. The velocity traits (but mass) are given a direction, which the
-    kernels read apart from the constants (vpt_directions).
+    read from it (traits.hpp): the truncation and the node-wise switch
+    of the density heights, the node-wise switch of the other heights,
+    the largest displacement of the vertical distortions (and the order
+    of a harmonic one), the number of blobs of mixtures, the order of
+    harmonics, and the grid of a map. The other traits have none. The
+    velocity traits (but mass) are given a direction, which the kernels
+    read apart from the constants (vpt_directions).
     """
     parsers = dict(
         rpt=traits.rpt_parser, rht=traits.rht_parser,
@@ -30,8 +30,8 @@ def kernel_consts_cases():
         zpt=traits.zpt_parser, spt=traits.spt_parser)
     for kind, parser in parsers.items():
         for type_, cls in parser.registered_classes().items():
-            # (an image is a file; its constants are those of the map, see
-            # test_image_light)
+            # (an image is a file; its constants are those of the map,
+            # see test_image_light)
             if cls is traits.RPTraitImage:
                 continue
             if kind == 'rht' and type_ == 'equilibrium':
@@ -75,8 +75,8 @@ PARSERS = dict(
     zpt=traits.zpt_parser, spt=traits.spt_parser)
 
 # The families whose kernels take the shapes (polar) or the factors
-# (height) that they share in the default case of their switch (see
-# traits.hpp), by the suffix of the classes of those in shapes
+# (height) that they share in the default case of their switch
+# (see traits.hpp), by the suffix of the classes of those in shapes
 SHARING = dict(rpt='Shape', vpt='Shape', dpt='Shape', zpt='Shape',
                vht='Factor', dht='Factor')
 
@@ -84,9 +84,9 @@ SHARING = dict(rpt='Shape', vpt='Shape', dpt='Shape', zpt='Shape',
 def kernel_classes(kind):
     """
     The types of traits of a family that the kernels evaluate as their
-    own, by type: all but the vertical equilibrium of the thickness, which
-    the kernels draw as the profile of its gravity (see
-    test_the_equilibrium_is_drawn_as_its_profile).
+    own, by type: all but the vertical equilibrium of the thickness,
+    which the kernels draw as the profile of its gravity
+    (see test_the_equilibrium_is_drawn_as_its_profile).
     """
     return {
         type_: cls for type_, cls in PARSERS[kind].registered_classes().items()
@@ -136,8 +136,8 @@ def test_harmonic_orders_are_integers():
         traits.RPTraitNWHarmonic(order=1.5)
 
 
-# The subnodes of a disk of clouds: its edges 0 and 6, and the middles of
-# its three rings, of half width 0.75 (see density._rings)
+# The subnodes of a disk of clouds: its edges 0 and 6, and the middles
+# of its three rings, of half width 0.75 (see density._rings)
 SUBRNODES = np.array([0, 0.75, 2.25, 3.75, 5.25, 6])
 
 
@@ -162,8 +162,8 @@ def ring_integrals(azimuthal, knots=(), tail=None):
 
 def tail_scale(log_slope):
     """
-    The scale of the tail of a density of the given log-slope at the last
-    subnode rl: -1 / log_slope where it falls, at most rl, else rl.
+    The scale of the tail of a density of the given log-slope at the
+    last subnode rl: -1 / log_slope where it falls, at most rl, else rl.
     """
     rl = SUBRNODES[-1]
     return min(-1 / log_slope, rl) if log_slope < 0 else rl
@@ -205,8 +205,8 @@ def test_the_rings_of_clouds_have_the_flux_of_the_profile_over_them(
 
 
 def test_the_rings_of_clouds_of_node_wise_traits_have_their_flux():
-    # (of |the trait|: the clouds take its sign, which a changes in a ring;
-    # |cos(2 (t - p))| integrates to 4 over a turn, whatever p)
+    # (of |the trait|: the clouds take its sign, which a changes in a
+    # ring; |cos(2 (t - p))| integrates to 4 over a turn, whatever p)
     a = np.array([1, 0.5, -0.5, 0.2, 1, 0.3])
     p = np.array([0, 10, 20, 30, 40, 50])
     s = np.array([0.5, 1, 1.5, 0.5, 2, 1])
@@ -215,8 +215,8 @@ def test_the_rings_of_clouds_of_node_wise_traits_have_their_flux():
     def at(values, r):
         return np.interp(r, SUBRNODES, values)
 
-    # (beyond the last subnode: a times its tail, of the log-slope of its
-    # last interval)
+    # (beyond the last subnode: a times its tail, of the log-slope of
+    # its last interval)
     scale = tail_scale(
         (a[-1] - a[-2]) / ((SUBRNODES[-1] - SUBRNODES[-2]) * a[-1]))
 

@@ -1,6 +1,7 @@
 """
-The plain values of configurations (see plain_values): those of YAML read
-in round trip, or of Python, as dicts, lists and the values of Python.
+The plain values of configurations (see plain_values): those of YAML
+read in round trip, or of Python, as dicts, lists and the values of
+Python.
 """
 
 from collections.abc import Mapping

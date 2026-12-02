@@ -20,7 +20,7 @@ from gbkfit.config import FORMAT_VERSION, ConfigError
 import gbkfit.project
 from . import (
     v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16,
-    v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28)
+    v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29)
 from .rules import (
     Change, PiecesView, Rule, ViewedPiece, insert_first, like)
 
@@ -45,10 +45,10 @@ _VIEWED = ('galaxies', 'observations')
 
 # The sections of setups whose pieces that they name the rules see in
 # them, as they were: those of _VIEWED, and the lenses (rules that add
-# parameters of the galaxies whose masses lenses are take them; see
-# _setup_view). Rules add pieces of lenses (e.g. those of the foregrounds
-# of observations, version 15), which the copies of those inline would
-# hide among the pieces of the project
+# parameters of the galaxies whose masses lenses are take them;
+# see _setup_view). Rules add pieces of lenses (e.g. those of the
+# foregrounds of observations, version 15), which the copies of those
+# inline would hide among the pieces of the project
 _NAMED = (*_VIEWED, 'lenses')
 
 
@@ -64,9 +64,9 @@ _Representer.add_representer(
 
 def _yaml() -> ruamel.yaml.YAML:
     """
-    Return a new YAML of round trips, keeping comments: a flow collection
-    is rewritten on one line, as ruamel breaks lines between keys and
-    their values, and null stays null.
+    Return a new YAML of round trips, keeping comments: a flow
+    collection is rewritten on one line, as ruamel breaks lines between
+    keys and their values, and null stays null.
     """
     yaml = ruamel.yaml.YAML()
     yaml.Representer = _Representer
@@ -82,7 +82,7 @@ RULES: tuple[Rule, ...] = (
     *v14.RULES, *v15.RULES, *v16.RULES, *v17.RULES, *v18.RULES,
     *v19.RULES, *v20.RULES, *v21.RULES, *v22.RULES, *v23.RULES,
     *v24.RULES, *v25.RULES, *v26.RULES, *v27.RULES,
-    *v28.RULES)
+    *v28.RULES, *v29.RULES)
 
 
 def migrate(
@@ -110,8 +110,8 @@ def migrate(
     Raises
     ------
     ConfigError
-        If its version is not given, is not one of the format, or is newer
-        than the current one, or from_version is not its version.
+        If its version is not given, is not one of the format, or is
+        newer than the current one, or from_version is not its version.
     """
     version = _version(config.get('version'), from_version)
     if version == FORMAT_VERSION:
@@ -125,9 +125,9 @@ def migrate_file(
         path: str, output: str | None = None, from_version: int | None = None
 ) -> list[Change]:
     """
-    Rewrite a configuration file (YAML or JSON) of an older version of the
-    format in the current one, keeping the comments of YAML (see
-    migrate).
+    Rewrite a configuration file (YAML or JSON) of an older version of
+    the format in the current one, keeping the comments of YAML
+    (see migrate).
 
     Parameters
     ----------
@@ -136,8 +136,8 @@ def migrate_file(
     output : str, optional
         The file to write; by default the file itself, if it changes.
     from_version : int, optional
-        The version of its format, if it has no section 'version' (see
-        migrate).
+        The version of its format, if it has no section 'version'
+        (see migrate).
 
     Returns
     -------
@@ -162,16 +162,16 @@ def migrate_file(
 
 def migrate_project(path: str) -> dict[str, list[Change]]:
     """
-    Rewrite the pieces and the setups of a project of an older version of
-    the format in the current one, in place, and mark it of the current
-    version (see gbkfit.config.FORMAT_VERSION).
+    Rewrite the pieces and the setups of a project of an older version
+    of the format in the current one, in place, and mark it of the
+    current version (see gbkfit.config.FORMAT_VERSION).
 
     The pieces are migrated together, as one configuration with all of
     them (so that a rule can change a piece of observations and one of
     parameters, as one; see PiecesView); each setup is migrated alone,
-    with copies of the galaxy and observation pieces it names. The pieces
-    that rules add to the pieces of a section (e.g. the lens that the
-    lenses of observation pieces become) are new pieces, in files of
+    with copies of the galaxy and observation pieces it names. The
+    pieces that rules add to the pieces of a section (e.g. the lens that
+    the lenses of observation pieces become) are new pieces, in files of
     their names (their option name). The marker of the project gives
     their version; they have no section 'version'. Nothing is written
     until all are rewritten: a rule that refuses a setup leaves the
@@ -186,8 +186,8 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
     -------
     dict of str to list of Change
         The changes of each file that changed (by its path in the folder
-        of the project), with their paths in the piece or the setup; none
-        for a project of the current version.
+        of the project), with their paths in the piece or the setup;
+        none for a project of the current version.
 
     Raises
     ------
@@ -214,10 +214,10 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
         for name in project.names('setups')]
     setups = [_read(file) for file in setup_files]
     # The galaxy, observation and lens pieces as they were, by name, for
-    # the setups that name them; and the galaxies and observations inline
-    # in the setups, whose parameters the params pieces can have (rules
-    # that rename or add parameters take the galaxies, the observations
-    # and the lenses they are with: see _setup_view)
+    # the setups that name them; and the galaxies and observations
+    # inline in the setups, whose parameters the params pieces can have
+    # (rules that rename or add parameters take the galaxies, the
+    # observations and the lenses they are with: see _setup_view)
     originals = {
         section: dict(zip(
             project.names(gbkfit.project.piece_folder(section)),
@@ -290,14 +290,14 @@ def _setup_view(
 ) -> tuple[dict[str, Any], dict[str, set[int]]]:
     """
     Return a view of a setup with its galaxies, observations and lenses
-    that name pieces (by name, or under a name of the setup: {name: <name>,
-    use: <piece>}, see gbkfit.project.resolve) replaced by copies of the
-    pieces as they were (originals, by section and name; see ViewedPiece;
-    of those under a name of the setup, with that name), so that the
-    rules that take what the setup takes of them know them (e.g. those
-    that rename parameters; the rest is the setup itself, rewritten in
-    place), and the positions of those items, by section (whose changes
-    are those of the pieces, not of the setup).
+    that name pieces (by name, or under a name of the setup: {name:
+    <name>, use: <piece>}, see gbkfit.project.resolve) replaced by
+    copies of the pieces as they were (originals, by section and name;
+    see ViewedPiece; of those under a name of the setup, with that
+    name), so that the rules that take what the setup takes of them know
+    them (e.g. those that rename parameters; the rest is the setup
+    itself, rewritten in place), and the positions of those items, by
+    section (whose changes are those of the pieces, not of the setup).
     """
     named = {
         section: {
@@ -329,9 +329,9 @@ def _viewed(
         item: str | Mapping[str, Any], originals: Mapping[str, Any]
 ) -> ViewedPiece:
     """
-    Return a copy of the piece that an item of a section of a setup names
-    as the setup sees it (see _setup_view): under the name that the setup
-    gives it, if it gives one.
+    Return a copy of the piece that an item of a section of a setup
+    names as the setup sees it (see _setup_view): under the name that
+    the setup gives it, if it gives one.
     """
     piece = _used_piece(item)
     content = copy.deepcopy(originals[piece])
@@ -346,8 +346,8 @@ def _write_back(
         named: Mapping[str, set[int]]
 ) -> None:
     """
-    Take into a setup, in place, what the rules rewrote in its view (see
-    _setup_view): its options, and the items of its galaxies and
+    Take into a setup, in place, what the rules rewrote in its view
+    (see _setup_view): its options, and the items of its galaxies and
     observations but those that name pieces.
     """
     for key in [k for k in setup if k not in view]:
@@ -355,8 +355,9 @@ def _write_back(
     for position, (key, value) in enumerate(view.items()):
         if key in named:
             continue
-        # (a piece that the rules named, as the setup sees it, by its name:
-        # see ViewedPiece; other lists stay as they are, of their style)
+        # (a piece that the rules named, as the setup sees it, by its
+        # name: see ViewedPiece; other lists stay as they are, of their
+        # style)
         if isinstance(value, list) and any(
                 isinstance(item, ViewedPiece) for item in value):
             value = like(value, [
@@ -408,8 +409,8 @@ def _rewrite(
         config: MutableMapping[str, Any], version: int
 ) -> list[Change]:
     """
-    Rewrite a configuration of a version in the current one, in place, by
-    the rules of the versions after it.
+    Rewrite a configuration of a version in the current one, in place,
+    by the rules of the versions after it.
     """
     return [
         change for rule in RULES if rule.version() > version
@@ -429,7 +430,9 @@ def _read(path: str) -> Any:
 
 
 def _write(path: str, config: Any) -> None:
-    """Write a configuration file: JSON if it ends with .json, else YAML."""
+    """
+    Write a configuration file: JSON if it ends with .json, else YAML.
+    """
     with _replacing(path) as f:
         if path.endswith('.json'):
             json.dump(config, f, indent=2)
@@ -456,8 +459,8 @@ def _replacing(path: str) -> Generator[TextIO]:
     folder, name = os.path.split(os.path.abspath(path))
     # (a new file of its own name, with the permissions of a new file:
     # os.open applies the umask of the process to them, which cannot be
-    # read without setting it for every thread; a file replaced keeps its
-    # own, below)
+    # read without setting it for every thread; a file replaced keeps
+    # its own, below)
     temp = os.path.join(folder, f'.{name}.{secrets.token_hex(8)}')
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     try:

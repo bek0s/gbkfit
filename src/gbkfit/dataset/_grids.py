@@ -19,15 +19,15 @@ from gbkfit.config import (
 from gbkfit.grid import (
     Coords, Grid, SpectralAxis, grid_options, make_cube_grid, make_grid,
     per_axis, rest_of_convention)
-from gbkfit.instrument import LSF, Channel
+from gbkfit.instrument import LSF, VelocityChannel
 from gbkfit.io import (
     check_companion, check_footprint, header_shape, model_header,
     model_shape, open_footprint, read_header, write_data)
 from .deferred import Deferred
-from .data import DataFiles, dump_data, item_filenames
+from .data import DataFiles, NoiseCorrelation, dump_data, item_filenames
 
 if TYPE_CHECKING:
-    from .base import Dataset, DatasetGrid, NoiseCorrelation
+    from .base import Dataset, DatasetGrid
     from .data import Data
 
 
@@ -56,10 +56,10 @@ def stated_options(
 ) -> frozenset[str]:
     """
     Return the names of the options of the grid of a dataset that it
-    states, of the axes on the sky (step, rpix, rval) and of its spectral
-    axis ('spectral.step', 'spectral.rpix', 'spectral.rval'): the steps
-    and references that the headers of its files need not have (see
-    reference_errors).
+    states, of the axes on the sky (step, rpix, rval) and of its
+    spectral axis ('spectral.step', 'spectral.rpix', 'spectral.rval'):
+    the steps and references that the headers of its files need not have
+    (see reference_errors).
     """
     spectral = spectral or SpectralAxis()
     sky = dict(step=step, rpix=rpix, rval=rval)
@@ -79,15 +79,14 @@ def file_references(
 ) -> dict[str, Any]:
     """
     Return the options of the reading of the files of a dataset of
-    nspatial axes on the sky and a spectral axis after them (see
-    Data.from_files): the reference pixels and values given, for each
-    axis (None where not given), and the rest, the medium and the
-    convention of the spectral axis (velocity: how an ambiguous header is
-    read, see model_header), its type (spectral_type: how an axis whose
-    header gives a type FITS does not define, or none, is read, see
-    model_header),
-    and its unit (spectral_unit: of an axis whose header gives none, or
-    one that is not valid).
+    nspatial axes on the sky and a spectral axis after them
+    (see Data.from_files): the reference pixels and values given, for
+    each axis (None where not given), and the rest, the medium and the
+    convention of the spectral axis (velocity: how an ambiguous header
+    is read, see model_header), its type (spectral_kind: how an axis
+    whose header gives a type FITS does not define, or none, is read,
+    see model_header), and its unit (spectral_unit: of an axis whose
+    header gives none, or one that is not valid).
 
     Raises
     ------
@@ -114,7 +113,7 @@ def file_references(
         rpix=with_spectral('rpix', rpix, spectral.rpix()),
         rval=with_spectral('rval', rval, spectral.rval()),
         rest=spectral.rest(), medium=spectral.medium(),
-        velocity=spectral.convention(), spectral_type=spectral.type(),
+        velocity=spectral.convention(), spectral_kind=spectral.kind(),
         spectral_unit=spectral.unit())
 
 
@@ -137,7 +136,7 @@ def read_footprint(
     opened = open_footprint(
         file, data, rest=references.get('rest'),
         velocity=references.get('velocity'),
-        spectral_type=references.get('spectral_type'),
+        spectral_kind=references.get('spectral_kind'),
         spectral_unit=references.get('spectral_unit'),
         medium=references.get('medium'), spectral_axis=spectral_axis)
     return Deferred(opened.shape(), opened.read)
@@ -146,8 +145,8 @@ def read_footprint(
 def check_axes(shape: tuple[int, ...], ndim: int) -> None:
     """
     Raise InputError, at the option of the data, unless data of a shape
-    (in the orientation of the model) have the number of axes of the type
-    of their dataset.
+    (in the orientation of the model) have the number of axes of the
+    type of their dataset.
     """
     if len(shape) != ndim:
         raise InputError(
@@ -164,9 +163,9 @@ def item_file_problems(
     Return the problems of the files of a data item, from their headers
     alone (see Dataset.file_problems), at the paths of its options: that
     its data have the axes of the type of its dataset (see check_axes),
-    and that its errors and mask are on their pixels (see
-    check_companion; read: how they are read, see read_arrays); and the
-    header of its data in the orientation of the model.
+    and that its errors and mask are on their pixels
+    (see check_companion; read: how they are read, see read_arrays); and
+    the header of its data in the orientation of the model.
 
     Data whose file cannot be read, or whose world coordinates are
     invalid, have none, and no header, and a file of errors or of a mask
@@ -220,9 +219,9 @@ def problems_of(
         check: Callable[..., None], *args: Any, **kwargs: Any
 ) -> list[ConfigProblem]:
     """
-    Return the problems of a check of files (see item_file_problems): the
-    error it raises, at its path, unless a file cannot be read (of the file
-    itself); none if it passes.
+    Return the problems of a check of files (see item_file_problems):
+    the error it raises, at its path, unless a file cannot be read (of
+    the file itself); none if it passes.
     """
     try:
         check(*args, **kwargs)
@@ -244,17 +243,17 @@ def cube_coords(
 ) -> dict[str, Any]:
     """
     Return the world coordinates of the grid of a dataset of axes on the
-    sky and a spectral axis after them (see cube_grid), from those of its
-    files, with the steps, rota, and the convention and the frame of its
-    velocities, if given, instead (see file_references for the others).
-    A convention or a frame given for files that state another (e.g.
-    optical for VRAD, radio velocities) relabels their velocities,
+    sky and a spectral axis after them (see cube_grid), from those of
+    its files, with the steps, rota, and the convention and the frame of
+    its velocities, if given, instead (see file_references for the
+    others). A convention or a frame given for files that state another
+    (e.g. optical for VRAD, radio velocities) relabels their velocities,
     without converting them: for a header that states the wrong one; a
-    warning says so (see warn), as a convention copied by
-    mistake puts the lines off (by 3.4% at 5000 km/s), and a frame the
-    velocities (by up to some 30 km/s). The rest of the files is then
-    that of the same line for the convention given (see
-    rest_of_convention; e.g. the wavelength of a rest frequency).
+    warning says so (see warn), as a convention copied by mistake puts
+    the lines off (by 3.4% at 5000 km/s), and a frame the velocities (by
+    up to some 30 km/s). The rest of the files is then that of the same
+    line for the convention given (see rest_of_convention; e.g. the
+    wavelength of a rest frequency).
     """
     spectral = spectral or SpectralAxis()
     given, stated = spectral.convention(), coords.convention
@@ -287,7 +286,7 @@ def cube_coords(
 
 
 def dataset_grid(
-        dataset: 'Dataset',
+        dataset: Dataset,
         step: float | Sequence[float] | None,
         rpix: float | Sequence[float] | None,
         rval: float | Sequence[float] | None,
@@ -301,7 +300,7 @@ def dataset_grid(
 
 
 def cube_grid(
-        dataset: 'Dataset',
+        dataset: Dataset,
         step: float | Sequence[float] | None,
         rpix: float | Sequence[float] | None,
         rval: float | Sequence[float] | None,
@@ -317,8 +316,8 @@ def cube_grid(
     Raises
     ------
     ValueError
-        If the spectral axis has another number of channels, or the grid is
-        not valid.
+        If the spectral axis has another number of channels, or the grid
+        is not valid.
     """
     shape = dataset.shape()[::-1]
     spectral = spectral or SpectralAxis()
@@ -332,18 +331,18 @@ def cube_grid(
 
 
 def dump_grid_dataset(
-        dataset: 'DatasetGrid',
+        dataset: DatasetGrid,
         prefix: str = '',
         dump_path: bool = True,
         overwrite: bool = False
 ) -> dict[str, Any]:
     """
-    Return the configuration of a dataset whose data items are on a grid:
-    the world coordinates of the grid (and of its spectral axis, if any,
-    but its convention, which the headers of the files give), the items,
-    written to FITS files named after the prefix and their names (with
-    their world coordinates), and its footprint, if any, written so too
-    (of the sky of a cube, without its spectral axis).
+    Return the configuration of a dataset whose data items are on a
+    grid: the world coordinates of the grid (and of its spectral axis,
+    if any, but its convention, which the headers of the files give),
+    the items, written to FITS files named after the prefix and their
+    names (with their world coordinates), and its footprint, if any,
+    written so too (of the sky of a cube, without its spectral axis).
     """
     grid = dataset.grid()
     info = dict(type=dataset.type(), **grid_options(grid, sizes=False))
@@ -384,18 +383,17 @@ def flatten_single_item(
 
 
 def grid_noise_correlation(
-        dataset: 'DatasetGrid', key: str
-) -> 'NoiseCorrelation | None':
+        dataset: DatasetGrid, key: str
+) -> NoiseCorrelation | None:
     """
     Return the correlation of the noise of a data item of a dataset on a
     grid of the sky (see Dataset.noise_correlation): the shapes of its
     correlations on the pixels and the channels of the grid, out to the
     largest separations of the data, divided by their values at their
     centres (the data have a spectral axis if they have a spectral
-    correlation, see Dataset). Raise ValueError if a shape is not largest
-    at its centre.
+    correlation, see Dataset). Raise ValueError if a shape is not
+    largest at its centre.
     """
-    from .base import NoiseCorrelation
     item = dataset[key]
     spatial, spectral = item.spatial_correlation(), item.spectral_correlation()
     if spatial is None and spectral is None:
@@ -412,18 +410,17 @@ def grid_noise_correlation(
 
 
 def spectra_noise_correlation(
-        dataset: 'Dataset', key: str, grid: Grid
-) -> 'NoiseCorrelation | None':
+        dataset: Dataset, key: str, grid: Grid
+) -> NoiseCorrelation | None:
     """
     Return the correlation of the noise of a data item of spectra at
     positions that are not pixels of the sky (along a slit, or regions;
     see Dataset.noise_correlation), on the channels of the spectral axis
-    of a grid: along it alone. Raise ValueError if the item has a spatial
-    correlation, which the positions cannot have (a slit has no pixels
-    across it, and regions are of any shape), or the shape is not
+    of a grid: along it alone. Raise ValueError if the item has a
+    spatial correlation, which the positions cannot have (a slit has no
+    pixels across it, and regions are of any shape), or the shape is not
     largest at its centre.
     """
-    from .base import NoiseCorrelation
     item = dataset[key]
     if item.spatial_correlation() is not None:
         raise ValueError(
@@ -438,11 +435,11 @@ def spectra_noise_correlation(
 def _spectral_shape(key: str, spectral: LSF, grid: Grid) -> np.ndarray:
     """
     Return the shape of the spectral correlation of the noise of data
-    item key on the channels of the spectral axis of a grid (see
-    grid_noise_correlation).
+    item key on the channels of the spectral axis of a grid
+    (see grid_noise_correlation).
     """
     # (drawn at the middle channel, of the widths of the light there)
-    channel = Channel.middle(grid)
+    channel = VelocityChannel.middle(grid)
     try:
         shape = spectral.asarray(
             channel.width, channel, 2 * grid.size[grid.spectral_axis] - 1)
@@ -453,12 +450,12 @@ def _spectral_shape(key: str, spectral: LSF, grid: Grid) -> np.ndarray:
     return _centred(shape, key)
 
 
-def whole_spectra(item: 'Data') -> np.ndarray:
+def whole_spectra(item: Data) -> np.ndarray:
     """
     Return the values of a data item of spectra (its channels the first
-    axis) with each spectrum masked whole (NaN) where it masks any of its
-    channels, but for the channels it masks in every spectrum (see
-    Dataset.mask_whole_spectra).
+    axis) with each spectrum masked whole (NaN) where it masks any of
+    its channels, but for the channels it masks in every spectrum
+    (see Dataset.mask_whole_spectra).
     """
     kept = item.mask() != 0
     channels = np.any(kept.reshape(kept.shape[0], -1), axis=1)

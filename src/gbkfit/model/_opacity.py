@@ -1,12 +1,12 @@
 """
 The dust of the galaxies of a scene, in the cubes of opacity of its
-observation (opacity_cubes): how the cubes hold the optical depth of each
-absorber, and the ratios of the optical depths of the cubes at the
+observation (opacity_cubes): how the cubes hold the optical depth of
+each absorber, and the ratios of the optical depths of the cubes at the
 wavelengths of the light of each emitter, and of the light from behind
-the scene (e.g. that of the planes behind a lens plane), in the frames of
-the dust and the light (each at 1 + z times D(vsys) of its galaxy and its
-component; the light from behind as observed), which follow the systemic
-velocities at each evaluation (see _DustModel).
+the scene (e.g. that of the planes behind a lens plane), in the frames
+of the dust and the light (each at 1 + z times D(vsys) of its galaxy and
+its component; the light from behind as observed), which follow the
+systemic velocities at each evaluation (see _DustModel).
 """
 
 import collections
@@ -32,8 +32,8 @@ __all__ = [
 ]
 
 
-# The most cubes of opacity that the native kernels read (OPACITY_NUM_MAX
-# in constants.hpp)
+# The most cubes of opacity that the native kernels read
+# (OPACITY_NUM_MAX in constants.hpp)
 _MAX_OPACITY_CUBES = 4
 
 
@@ -42,9 +42,9 @@ class _Frame(NamedTuple):
     The frame of the light or the dust of a component, at 1 + z times
     D(vsys) (see Lines.factors): the redshift of its galaxy, and its
     systemic velocity, a parameter (by the index of its galaxy in the
-    scene and its name in the parameters of the galaxy; None for none, at
-    rest in its galaxy: dust, or the band of an image, whose wavelength is
-    that observed).
+    scene and its name in the parameters of the galaxy; None for none,
+    at rest in its galaxy: dust, or the band of an image, whose
+    wavelength is that observed).
     """
     redshift: float
     vsys: tuple[int, str] | None
@@ -58,8 +58,8 @@ class _Frame(NamedTuple):
 class _Light(NamedTuple):
     """
     Light of rows of rest wavelengths (um; NaN where not known) emitted
-    in one frame: e.g. the lines of a component, or the light from behind
-    a scene (in the frame of the observer, see _OBSERVED).
+    in one frame: e.g. the lines of a component, or the light from
+    behind a scene (in the frame of the observer, see _OBSERVED).
     """
     wavelengths: np.ndarray
     frame: _Frame
@@ -67,7 +67,7 @@ class _Light(NamedTuple):
     @classmethod
     def of(
             cls, wavelengths: Sequence[float | None], frame: _Frame
-    ) -> '_Light':
+    ) -> _Light:
         """Return the light of rest wavelengths (None if not known)."""
         return cls(np.array(
             [np.nan if w is None else w for w in wavelengths], dtype=float),
@@ -123,16 +123,17 @@ _OBSERVED = _Frame(0.0, None)
 
 class _DustModel:
     """
-    The dust of a scene, in the cubes of opacity of its observation (see
-    opacity_cubes): their layout, fixed when it is planned (the kind of
-    dust of each cube, and the cube of each absorber), and the numbers of
-    each evaluation, of the systemic velocities of the components (see
-    update), in the arrays that it gives the plans and updates in place:
-    the factor of the optical depth at V that each absorber deposits, for
-    each emitter, the ratios of the optical depths of the cubes to theirs
-    at the wavelength of each of its rows of light, and the same for the
-    rows of the light from behind the scene (behind; None without it).
-    The light from behind is the last of the rows of light.
+    The dust of a scene, in the cubes of opacity of its observation
+    (see opacity_cubes): their layout, fixed when it is planned (the
+    kind of dust of each cube, and the cube of each absorber), and the
+    numbers of each evaluation, of the systemic velocities of the
+    components (see update), in the arrays that it gives the plans and
+    updates in place: the factor of the optical depth at V that each
+    absorber deposits, for each emitter, the ratios of the optical
+    depths of the cubes to theirs at the wavelength of each of its rows
+    of light, and the same for the rows of the light from behind the
+    scene (behind; None without it). The light from behind is the last
+    of the rows of light.
     """
 
     def __init__(
@@ -159,8 +160,8 @@ class _DustModel:
 
     def update(self, params: Sequence[ParamValues]) -> None:
         """
-        Update its numbers, in place, for the values of the parameters of
-        the galaxies of the scene (by their index): of their systemic
+        Update its numbers, in place, for the values of the parameters
+        of the galaxies of the scene (by their index): of their systemic
         velocities (the mean of their values at the nodes, if node-wise,
         as the lines take them; see systemic_velocity). Its numbers are
         those of the velocities alone, so the same velocities leave them
@@ -197,7 +198,7 @@ class _DustModel:
 
 
 def opacity_cubes(
-        galaxies: Sequence['Galaxy'],
+        galaxies: Sequence[Galaxy],
         emitters: Sequence[Sequence[int]],
         view: View,
         dtype: np.dtype,
@@ -207,23 +208,24 @@ def opacity_cubes(
     Return how the plan of each of the given galaxies holds, in cubes of
     opacity, the dust of all of them, which dims the light of the given
     emitters of each (by index): of each of their lines of the given
-    names (all if None), or in the given band of an image (if known); and
-    the light from behind them, if any, of the given observed wavelengths
-    (behind: um, in vacuum; None where not known), one for each row of it
-    (e.g. each channel of a cube, or each sub-channel of the march of
-    radiative transfer, or the band of an image; see
-    TransferScenePlan.transmission). The components with dust are the
-    absorbers. The dust of each is that of its extinction law in its
-    frame, at 1 + z times D(vsys) of its galaxy and its systemic velocity
-    (see _Frame), which dims light at the wavelength of that light in its
-    frame: of a line, emitted at its rest wavelength in the frame of its
-    component; of the band of an image, at the wavelength of the band; of
-    the light from behind, at its observed wavelength. The layout of the
-    cubes is fixed here (see _layout); their numbers follow the systemic
-    velocities, a parameter, at each evaluation (see _DustModel.update,
-    which every OpacityCubes of the galaxies shares as its model). The
-    ratios of the cubes at the rows of the light from behind are those of
-    the model (its array behind, of shape (nrows, ncubes)).
+    names (all if None), or in the given band of an image (if known);
+    and the light from behind them, if any, of the given observed
+    wavelengths (behind: um, in vacuum; None where not known), one for
+    each row of it (e.g. each channel of a cube, or each sub-channel of
+    the march of radiative transfer, or the band of an image;
+    see TransferScenePlan.transmission). The components with dust are
+    the absorbers. The dust of each is that of its extinction law in its
+    frame, at 1 + z times D(vsys) of its galaxy and its systemic
+    velocity (see _Frame), which dims light at the wavelength of that
+    light in its frame: of a line, emitted at its rest wavelength in the
+    frame of its component; of the band of an image, at the wavelength
+    of the band; of the light from behind, at its observed wavelength.
+    The layout of the cubes is fixed here (see _layout); their numbers
+    follow the systemic velocities, a parameter, at each evaluation
+    (see _DustModel.update, which every OpacityCubes of the galaxies
+    shares as its model). The ratios of the cubes at the rows of the
+    light from behind are those of the model (its array behind, of shape
+    (nrows, ncubes)).
 
     Raises
     ------
@@ -263,12 +265,12 @@ def opacity_cubes(
             zip(absorbers, emitters))]
 
 
-def check_behind(galaxies: Sequence['Galaxy'], view: View) -> None:
+def check_behind(galaxies: Sequence[Galaxy], view: View) -> None:
     """
     Check, without the grid of an observation, that the dust of galaxies
     can dim the light from behind them, as seen in a view: of a known
-    wavelength, for dust of an extinction law (an image needs its band; a
-    spectral axis gives the wavelengths of its channels, if it has a
+    wavelength, for dust of an extinction law (an image needs its band;
+    a spectral axis gives the wavelengths of its channels, if it has a
     rest, which only its grid tells), and in at most _MAX_OPACITY_CUBES
     kinds in a spectral cube, whose light from behind is of many
     wavelengths (see _layout).
@@ -293,24 +295,26 @@ def check_behind(galaxies: Sequence['Galaxy'], view: View) -> None:
 
 
 def _scene_dust(
-        galaxies: Sequence['Galaxy'], absorbers: Sequence[Sequence[int]]
+        galaxies: Sequence[Galaxy], absorbers: Sequence[Sequence[int]]
 ) -> list[_Dust]:
     """
     Return the dust of each absorber (by index) of the galaxies of a
-    scene, in their order: its extinction law in its frame, or grey dust.
+    scene, in their order: its extinction law in its frame, or grey
+    dust.
     """
     dust = []
     for g, (galaxy, galaxy_absorbers) in enumerate(zip(galaxies, absorbers)):
         for i in galaxy_absorbers:
             law = galaxy.components()[i].opacity().law()
-            # (dust is at rest in its galaxy: it has no systemic velocity)
+            # (dust is at rest in its galaxy: it has no systemic
+            # velocity)
             dust.append(_GREY if law is None else _Dust(
                 law, _Frame(galaxy.redshift(), None)))
     return dust
 
 
 def _component_frame(
-        galaxy: 'Galaxy', g: int, i: int, moves: bool
+        galaxy: Galaxy, g: int, i: int, moves: bool
 ) -> _Frame:
     """
     Return the frame of the component of index i of a galaxy, of index g
@@ -339,22 +343,22 @@ def _layout(
 ) -> tuple[tuple[_Dust, ...], tuple[int, ...], bool]:
     """
     Return how the optical depth of absorbers of the given kinds of dust
-    is held for an observation of the given light (see _Light):
-    the kind of dust of each cube of opacity, the cube of each absorber,
-    and whether the cube is one of grey dust at the one wavelength of the
-    light. With one kind, one cube of the optical depth at V; with several
-    kinds and light of one observed wavelength at every evaluation (see
-    _one_wavelength), one cube of the optical depth at that wavelength (of
-    grey dust); with several kinds and wavelengths, one cube of the
-    optical depth at V of each kind. A kind is a law in a frame: a law
-    counts once for each redshift of the galaxies of the dust that has it
-    (dust is at rest in its galaxy).
+    is held for an observation of the given light (see _Light): the kind
+    of dust of each cube of opacity, the cube of each absorber, and
+    whether the cube is one of grey dust at the one wavelength of the
+    light. With one kind, one cube of the optical depth at V; with
+    several kinds and light of one observed wavelength at every
+    evaluation (see _one_wavelength), one cube of the optical depth at
+    that wavelength (of grey dust); with several kinds and wavelengths,
+    one cube of the optical depth at V of each kind. A kind is a law in
+    a frame: a law counts once for each redshift of the galaxies of the
+    dust that has it (dust is at rest in its galaxy).
 
     Raises
     ------
     ValueError
-        If with several wavelengths there are more kinds of dust than the
-        kernels take.
+        If with several wavelengths there are more kinds of dust than
+        the kernels take.
     """
     distinct = tuple(dict.fromkeys(dust))
     if len(distinct) == 1:
@@ -368,11 +372,11 @@ def _layout(
 
 def _one_wavelength(light: Sequence[_Light]) -> bool:
     """
-    Check whether all the rows of light are observed at one wavelength at
-    every evaluation: in frames of one systemic velocity (or none), at one
-    wavelength (to the precision of their arithmetic: the rest wavelength
-    of a band, times 1 + the redshift, is its wavelength only to
-    rounding), or none known; not without rows.
+    Check whether all the rows of light are observed at one wavelength
+    at every evaluation: in frames of one systemic velocity (or none),
+    at one wavelength (to the precision of their arithmetic: the rest
+    wavelength of a band, times 1 + the redshift, is its wavelength only
+    to rounding), or none known; not without rows.
     """
     groups = [rows for rows in light if len(rows.wavelengths)]
     if not groups:

@@ -1,9 +1,9 @@
 """
 The scenes of an observation on the sky (see ObservationSky): the
-components whose light it sees, of the galaxies it sees (see
-SeenGalaxies), drawn in a scene for each of their planes (make_scenes;
-see gbkfit.model.Scene), which decide how each is evaluated along the
-line of sight.
+components whose light it sees, of the galaxies it sees
+(see SeenGalaxies), drawn in a scene for each of their planes
+(make_scenes; see gbkfit.model.Scene), which decide how each is
+evaluated along the line of sight.
 """
 
 from collections.abc import Sequence
@@ -24,10 +24,10 @@ __all__ = [
 
 class SeenScenes(NamedTuple):
     """
-    What an observation on the sky sees of the galaxies it sees (see
-    make_scenes): the galaxies, the planes it draws, near to far (see
-    SeenPlane), the scene of each, and the indices of the components of
-    each galaxy whose light it sees.
+    What an observation on the sky sees of the galaxies it sees
+    (see make_scenes): the galaxies, the planes it draws, near to far
+    (see SeenPlane), the scene of each, and the indices of the
+    components of each galaxy whose light it sees.
     """
     seen: SeenGalaxies
     planes: tuple[SeenPlane, ...]
@@ -36,8 +36,8 @@ class SeenScenes(NamedTuple):
 
     def lensed(self) -> bool:
         """
-        Check whether a lens bends the light of a plane it draws: it then
-        draws several.
+        Check whether a lens bends the light of a plane it draws: it
+        then draws several.
         """
         return any(plane.traced is not None for plane in self.planes)
 
@@ -70,8 +70,8 @@ class SeenScenes(NamedTuple):
 
     def components(self) -> list[tuple[int, int, Component]]:
         """
-        Return the components whose light it sees, each with the index of
-        its galaxy (among those it sees) and its own index.
+        Return the components whose light it sees, each with the index
+        of its galaxy (among those it sees) and its own index.
         """
         return [
             (g, i, self.seen.galaxies[g].components()[i])
@@ -79,10 +79,10 @@ class SeenScenes(NamedTuple):
 
     def orbit_emitters(self) -> tuple[tuple[int, int], ...]:
         """
-        Return the components whose light it sees and whose stars move on
-        orbits whose weights are solved (see Scene.orbit_emitters), each
-        as the index of its galaxy (among those it sees) and its own
-        index.
+        Return the components whose light it sees and whose stars move
+        on orbits whose weights are solved (see Scene.orbit_emitters),
+        each as the index of its galaxy (among those it sees) and its
+        own index.
         """
         return tuple(
             (plane.galaxies[g], i)
@@ -96,10 +96,10 @@ def make_scenes(
         data_unit: DataUnit | None = None
 ) -> SeenScenes:
     """
-    Return the scenes of an observation of the galaxies it sees (see
-    SeenScenes): a scene of the galaxies of each of their planes (see
-    Scene and SeenPlane), of what it sees (see View: its tracer, on a
-    spectral axis or in an image; see ObservationSky.view), and of the
+    Return the scenes of an observation of the galaxies it sees
+    (see SeenScenes): a scene of the galaxies of each of their planes
+    (see Scene and SeenPlane), of what it sees (see View: its tracer, on
+    a spectral axis or in an image; see ObservationSky.view), and of the
     unit of its data, if any (see ObservationSky.data_unit). It sees the
     light of the components of each galaxy that the group chose for it
     (see SeenGalaxies), or of all those whose light its tracer traces
@@ -115,19 +115,19 @@ def make_scenes(
     ValueError
         If a chosen component does not emit what it sees, a component of
         what it sees would be seen only in part (see Tracer.sees), it
-        sees nothing, its tracer cannot see what it sees (see
-        Tracer.check; e.g. a line that none of the components it sees
-        has), it sees a continuum with a unit of a galaxy whose redshift
-        is not known (see _check_redshifts), it sees none of the light of
-        galaxies behind a lens (nor of any behind them) and no other plane
-        behind a lens, it sees several
-        galaxies with opacity in a plane (which radiative transfer marches
-        one after the other, see Scene.evaluation) that the order of the
-        galaxies along the line of sight does not all place (see
-        ObservationGroup: depth_order), or without data of light, it sees
-        components of different units (its model is then in the unit of
-        its components), or with data without a unit, a component whose
-        light has one (see check_data_unit).
+        sees nothing, its tracer cannot see what it sees
+        (see Tracer.check; e.g. a line that none of the components it
+        sees has), it sees a continuum with a unit of a galaxy whose
+        redshift is not known (see _check_redshifts), it sees none of
+        the light of galaxies behind a lens (nor of any behind them) and
+        no other plane behind a lens, it sees several galaxies with
+        opacity in a plane (which radiative transfer marches one after
+        the other, see Scene.evaluation) that the order of the galaxies
+        along the line of sight does not all place
+        (see ObservationGroup: depth_order), or without data of light,
+        it sees components of different units (its model is then in the
+        unit of its components), or with data without a unit, a
+        component whose light has one (see check_data_unit).
     """
     galaxies = seen.galaxies
     tracer = view.tracer
@@ -148,8 +148,8 @@ def make_scenes(
     if data_unit is None:
         _check_one_unit(galaxies, emitters)
     # (here, before any plan: the copies of an observation with other
-    # data, which can share its plan, are checked again, see
-    # Observation.same_plan)
+    # data, which can share its plan, are checked again,
+    # see Observation.same_plan)
     for galaxy, galaxy_emitters in zip(galaxies, emitters):
         for i in galaxy_emitters:
             component = galaxy.components()[i]
@@ -198,10 +198,10 @@ def _check_order(
         galaxies: Sequence[Galaxy], order: Sequence[DepthUnit] | None
 ) -> None:
     """
-    Raise ValueError unless the order of the galaxies of a plane along the
-    line of sight (in units, see ObservationGroup: depth_order) places
-    every one of them: radiative transfer marches galaxies with opacity
-    one after the other, front to back.
+    Raise ValueError unless the order of the galaxies of a plane along
+    the line of sight (in units, see ObservationGroup: depth_order)
+    places every one of them: radiative transfer marches galaxies with
+    opacity one after the other, front to back.
     """
     ordered = {g for unit in order or () for g in unit.galaxies}
     if missing := [
@@ -228,8 +228,8 @@ def _select_emitters(
     """
     Return the indices of the components of each galaxy seen whose light
     is seen: those that the group chose (see SeenGalaxies), or all those
-    whose light the tracer of the view traces (see Tracer.sees), in their
-    order. kind describes the observation in messages.
+    whose light the tracer of the view traces (see Tracer.sees), in
+    their order. kind describes the observation in messages.
     """
     def sees(galaxy: Galaxy, i: int) -> bool:
         cmp = galaxy.components()[i]
@@ -264,11 +264,11 @@ def _check_redshifts(
 ) -> None:
     """
     Raise ValueError if the tracer of the view sees the continuum of a
-    component dimmed by the redshift of its galaxy (see
-    Tracer.dims_by_redshift; its light in a unit, as the galaxy emits it),
-    and neither the galaxy gives its redshift nor the component has a
-    systemic velocity: the redshift is then not known (see
-    _units.BandFactors).
+    component dimmed by the redshift of its galaxy
+    (see Tracer.dims_by_redshift; its light in a unit, as the galaxy
+    emits it), and neither the galaxy gives its redshift nor the
+    component has a systemic velocity: the redshift is then not known
+    (see _units.BandFactors).
     """
     if not view.tracer.dims_by_redshift():
         return

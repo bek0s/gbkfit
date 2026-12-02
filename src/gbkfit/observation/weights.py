@@ -89,15 +89,16 @@ class WeightAzimuthPower(WeightTrait):
         self._axis = axis
 
     def weight(self, theta: np.ndarray) -> np.ndarray:
-        # (the cosine is 0 on the minor axis, the sine on the major axis)
+        # (the cosine is 0 on the minor axis, the sine on the major
+        # axis)
         along = np.cos(theta) if self._axis == 'minor' else np.sin(theta)
         return np.abs(along) ** self._power
 
 
 class WeightAzimuthRange(WeightTrait):
     """
-    A weight within an angle of an axis of the disk (on both sides of the
-    centre), and 1 elsewhere: e.g. none near the minor axis.
+    A weight within an angle of an axis of the disk (on both sides of
+    the centre), and 1 elsewhere: e.g. none near the minor axis.
 
     Parameters
     ----------
@@ -153,18 +154,18 @@ class Weights(Serializable):
     functions of the azimuth of each pixel in the plane of a disk of a
     galaxy that the observation sees. The pixels are deprojected through
     the geometry of the disk with its current parameters, so free angles
-    are followed; a warped disk is deprojected at its mean plane (the mean
-    of its node-wise parameters). The comparison of the data normalises
-    them to a mean square of 1 over the values it compares, so that only
-    their shape counts: a fit cannot lower its chi-square by turning the
-    disk so that the data fall where the weights are low (see
-    ComparisonGauss).
+    are followed; a warped disk is deprojected at its mean plane (the
+    mean of its node-wise parameters). The comparison of the data
+    normalises them to a mean square of 1 over the values it compares,
+    so that only their shape counts: a fit cannot lower its chi-square
+    by turning the disk so that the data fall where the weights are low
+    (see ComparisonGauss).
 
     Parameters
     ----------
     component : str
-        The name of the disk ('galaxy.component' when the observation sees
-        several galaxies).
+        The name of the disk ('galaxy.component' when the observation
+        sees several galaxies).
     traits : WeightTrait or Sequence of WeightTrait
         The weight functions.
 
@@ -209,10 +210,10 @@ class Weights(Serializable):
             y: np.ndarray
     ) -> np.ndarray:
         """
-        Return the weight of points on the sky (arcsec, in the frame of the
-        model; see sky_positions), in the plane of a disk of the given
-        geometry (xpos, ypos, posa and incl), as the disk kernels place
-        them.
+        Return the weight of points on the sky (arcsec, in the frame of
+        the model; see sky_positions), in the plane of a disk of the
+        given geometry (xpos, ypos, posa and incl), as the disk kernels
+        place them.
 
         Parameters
         ----------
@@ -245,14 +246,15 @@ weights_parser = BasicParser(Weights)
 
 class WeightsPlan:
     """
-    The evaluation of the weights of an observation on the spatial grid of
-    its model: into a weight cube, the same in every channel, with the
-    parameters of the geometry of the disk (their names in the parameters
-    of the observation group, by their names in the disk). The plane of a
-    disk whose geometry varies with radius (a warp) is that of the mean of
-    its nodes: the circular mean of their position angles. The weights are
-    worked out again only for evaluations at which the values of those
-    parameters change (e.g. not in a fit of a rotation curve alone).
+    The evaluation of the weights of an observation on the spatial grid
+    of its model: into a weight cube, the same in every channel, with
+    the parameters of the geometry of the disk (their names in the
+    parameters of the observation group, by their names in the disk).
+    The plane of a disk whose geometry varies with radius (a warp) is
+    that of the mean of its nodes: the circular mean of their position
+    angles. The weights are worked out again only for evaluations at
+    which the values of those parameters change (e.g. not in a fit of a
+    rotation curve alone).
     """
 
     def __init__(
@@ -288,8 +290,8 @@ class WeightsPlan:
             name: params[full] for name, full in self._geometry.items()}
         geometry = {
             name: float(np.mean(value)) for name, value in values.items()}
-        # (the mean of the position angles of the nodes of a warp is that
-        # of their directions: 0 of 350 and 10 degrees, not 180)
+        # (the mean of the position angles of the nodes of a warp is
+        # that of their directions: 0 of 350 and 10 degrees, not 180)
         geometry['posa'] = float(
             scipy.stats.circmean(values['posa'], high=360))
         weight = self._weights.weight(geometry, self._x, self._y)
@@ -298,7 +300,7 @@ class WeightsPlan:
 
 def plan_weights(
         weights: Weights,
-        seen: 'SeenGalaxies',
+        seen: SeenGalaxies,
         grid: Grid,
         driver: Driver,
         dtype: np.dtype
@@ -312,11 +314,12 @@ def plan_weights(
 
 
 def weights_geometry(
-        weights: Weights, seen: 'SeenGalaxies'
+        weights: Weights, seen: SeenGalaxies
 ) -> dict[str, str]:
     """
-    Return the parameters of the plane of the disk of pixel weights among
-    the galaxies an observation sees, by role (xpos, ypos, posa, incl).
+    Return the parameters of the plane of the disk of pixel weights
+    among the galaxies an observation sees, by role (xpos, ypos, posa,
+    incl).
 
     Raises
     ------

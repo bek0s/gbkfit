@@ -50,7 +50,8 @@ class LinearPieces(NamedTuple):
         The model with the elements at 0.
     pieces : dict
         The pieces of each data item, by key: an array of the piece of
-        each element along its first axis, each of the shape of the item.
+        each element along its first axis, each of the shape of the
+        item.
     """
     base: ModelData
     pieces: dict[str, DeviceArray]
@@ -58,53 +59,54 @@ class LinearPieces(NamedTuple):
 
 class GroupPlan:
     """
-    A group of galaxies and observations planned on devices (see
-    ObservationGroup.plan): the stage of each galaxy and the plan of each
-    observation, each on its driver, which own the memory of the models.
-    It evaluates the models of the observations (see model_d), and lends
-    the plans of the observations to draw their mock data (see
-    borrow_plans and draw_mocks).
+    A group of galaxies and observations planned on devices
+    (see ObservationGroup.plan): the stage of each galaxy and the plan
+    of each observation, each on its driver, which own the memory of the
+    models. It evaluates the models of the observations (see model_d),
+    and lends the plans of the observations to draw their mock data
+    (see borrow_plans and draw_mocks).
 
-    Its evaluations write the memory of its plans, under its lock (see
-    lock): threads that evaluate it at the same time wait for each other.
-    What it returns on the host is the caller's, new arrays (its methods
-    that end in _h, see model_h); its memory on the devices it lends (its
-    methods that end in _d, see model_d and linear_pieces_d), until its
-    next evaluation, to be read under its lock.
-    Plans of the group on other drivers have their own memory and lock
+    Its evaluations write the memory of its plans, under its lock
+    (see lock): threads that evaluate it at the same time wait for each
+    other. What it returns on the host is the caller's, new arrays (its
+    methods that end in _h, see model_h); its memory on the devices it
+    lends (its methods that end in _d, see model_d and linear_pieces_d),
+    until its next evaluation, to be read under its lock. Plans of the
+    group on other drivers have their own memory and lock
     (see ObservationGroup.plan); plans of it for other data share them
     (see for_datasets).
 
     It holds no data: the model of each observation is that of its plan
-    (e.g. of stars on orbits, the moments of their spectra; see
-    OrbitMomentsPlan), whatever data an objective compares it with (see
-    objective.Objective).
+    (e.g. of stars on orbits, the moments of their spectra;
+    see OrbitMomentsPlan), whatever data an objective compares it with
+    (see objective.Objective).
 
-    The models of observations are sums of parts in elements of the
-    form Additive (e.g. amplitudes of the light; see
-    ObservationGroup.linear_params): it gives them as pieces (see
-    linear_pieces_d), from which an objective solves them (see
-    objective.Objective).
+    The models of observations are sums of parts in elements of the form
+    Additive (e.g. amplitudes of the light;
+    see ObservationGroup.linear_params): it gives them as pieces
+    (see linear_pieces_d), from which an objective solves them
+    (see objective.Objective).
 
     An evaluation skips each part of the stage of a galaxy, or the model
     of an observation, when the parameters it reads have exactly the
-    values of its last evaluation, and the parts it takes are those of it
-    (see model_d and stage_caches): e.g. a fitter that moves the noise of
-    an observation, or the offset of its frame, evaluates no other model
-    again, and one that moves the position angle of a spheroid of Jeans
-    kinematics only the models of its observations. The stage of a galaxy
-    whose mass is a piece of a lens lays out its mass on the sky (see
-    GalaxyState.sky), which the model of each observation whose light
-    that lens bends takes (see ObservationGroup.bending_masses), whether
-    it sees the galaxy or not.
+    values of its last evaluation, and the parts it takes are those of
+    it (see model_d and stage_caches): e.g. a fitter that moves the
+    noise of an observation, or the offset of its frame, evaluates no
+    other model again, and one that moves the position angle of a
+    spheroid of Jeans kinematics only the models of its observations.
+    The stage of a galaxy whose mass is a piece of a lens lays out its
+    mass on the sky (see GalaxyState.sky), which the model of each
+    observation whose light that lens bends takes
+    (see ObservationGroup.bending_masses), whether it sees the galaxy or
+    not.
 
     The observations on one driver evaluate their models one after the
     other; those on different drivers (e.g. one on each GPU, for models
-    too big for one) at the same time, each driver in a thread of its own,
-    after the stages of the galaxies.
+    too big for one) at the same time, each driver in a thread of its
+    own, after the stages of the galaxies.
 
-    A copy of it (e.g. pickled for another process) is a plan of its group
-    on drivers like its own, with memory of its own.
+    A copy of it (e.g. pickled for another process) is a plan of its
+    group on drivers like its own, with memory of its own.
 
     Parameters
     ----------
@@ -116,26 +118,26 @@ class GroupPlan:
         The driver of each observation (see Observation.plan).
     reference : ParamValues, optional
         The values of the parameters at which the plans of the
-        observations lay out what they lay out once (see
-        ParamSpace.reference; the grids of the planes behind lenses),
-        which need them, with the masses on the sky there of the galaxies
-        whose masses pieces of lenses are (see Reference); its copies keep
-        them.
+        observations lay out what they lay out once
+        (see ParamSpace.reference; the grids of the planes behind
+        lenses), which need them, with the masses on the sky there of
+        the galaxies whose masses pieces of lenses are (see Reference);
+        its copies keep them.
 
     Raises
     ------
     ValueError
         If there is not one driver per galaxy and one per observation.
     ValueError
-        If what an observation sees does not go with it (see
-        Observation.plan), a galaxy cannot plan its stage (see
-        Galaxy.plan_stage), or the mass of a galaxy cannot be laid out on
-        the sky at the reference values.
+        If what an observation sees does not go with it
+        (see Observation.plan), a galaxy cannot plan its stage
+        (see Galaxy.plan_stage), or the mass of a galaxy cannot be laid
+        out on the sky at the reference values.
     """
 
     def __init__(
             self,
-            group: 'ObservationGroup',
+            group: ObservationGroup,
             galaxy_drivers: Sequence[Driver],
             observation_drivers: Sequence[Driver],
             reference: ParamValues | None = None
@@ -178,8 +180,8 @@ class GroupPlan:
         # The cache of the model of each observation (see model_d)
         self._model_caches = tuple(
             self._model_cache(i) for i in range(len(observations)))
-        # The observations on each driver, and the threads of the drivers
-        # when there are several (see model_d)
+        # The observations on each driver, and the threads of the
+        # drivers when there are several (see model_d)
         on_driver: dict[int, list[int]] = {}
         for i, driver in enumerate(self._observation_drivers):
             on_driver.setdefault(id(driver), []).append(i)
@@ -191,16 +193,16 @@ class GroupPlan:
 
     def _reference_of(self, values: ParamValues) -> Reference:
         """
-        Return the reference of the plans of the observations at the given
-        values of the parameters: with the mass on the sky of each galaxy
-        whose mass a piece of a lens is, by name (see
-        GalaxyStage.sky_mass).
+        Return the reference of the plans of the observations at the
+        given values of the parameters: with the mass on the sky of each
+        galaxy whose mass a piece of a lens is, by name
+        (see GalaxyStage.sky_mass).
 
         Raises
         ------
         ValueError
-            If the mass of such a galaxy cannot be laid out on the sky at
-            the values.
+            If the mass of such a galaxy cannot be laid out on the sky
+            at the values.
         """
         group = self._group
         masses = {}
@@ -222,8 +224,8 @@ class GroupPlan:
 
     def _init_evaluations(self) -> None:
         """
-        Make what its evaluations write: the model data of each observation
-        on its device, and the times of the steps.
+        Make what its evaluations write: the model data of each
+        observation on its device, and the times of the steps.
         """
         observations = self._group.observations()
         self._d_model_data: list[ModelData] = [dict() for _ in observations]
@@ -236,11 +238,11 @@ class GroupPlan:
 
     def _model_cache(self, index: int) -> StageCache[ModelData]:
         """
-        Return a cache of the model of the observation of the given index
-        (see model_d): of those of its parameters that its model reads
-        (see ObservationGroup.model_params), taking the masses on the sky
-        of the galaxies whose masses bend its light (see
-        ObservationGroup.bending_masses).
+        Return a cache of the model of the observation of the given
+        index (see model_d): of those of its parameters that its model
+        reads (see ObservationGroup.model_params), taking the masses on
+        the sky of the galaxies whose masses bend its light
+        (see ObservationGroup.bending_masses).
         """
         group = self._group
         return StageCache(group.model_params(index), (
@@ -258,7 +260,7 @@ class GroupPlan:
         copied.__dict__.update(self.__dict__)
         return copied
 
-    def group(self) -> 'ObservationGroup':
+    def group(self) -> ObservationGroup:
         """Return the group."""
         return self._group
 
@@ -273,8 +275,8 @@ class GroupPlan:
     def reference(self) -> ParamValues | None:
         """
         Return the values of the parameters at which the plans of the
-        observations lay out what they lay out once, if given (see
-        ObservationGroup.plan).
+        observations lay out what they lay out once, if given
+        (see ObservationGroup.plan).
         """
         return self._reference
 
@@ -285,31 +287,31 @@ class GroupPlan:
     def lock(self) -> threading.RLock:
         """
         Return the lock of the memory of its plans, which its plans with
-        other data share (see for_datasets). Its evaluations hold it; who
-        reads the model data on the devices (see model_d) holds it until
-        done with them (e.g. an objective, from the evaluation of the
-        models to their residuals), as the next evaluation of a plan that
-        shares them overwrites them.
+        other data share (see for_datasets). Its evaluations hold it;
+        who reads the model data on the devices (see model_d) holds it
+        until done with them (e.g. an objective, from the evaluation of
+        the models to their residuals), as the next evaluation of a plan
+        that shares them overwrites them.
         """
         return self._lock
 
     def for_datasets(self, datasets: Mapping[int, Dataset]) -> Self:
         """
-        Return a plan of the group with some of its observations made for
-        other data (see ObservationGroup.for_datasets), on the same
+        Return a plan of the group with some of its observations made
+        for other data (see ObservationGroup.for_datasets), on the same
         drivers.
 
         The plans of the observations take little from their data (their
         unit and the floating type of their models, which the data can
-        choose, the options of their kinds that the data give, e.g. a grid,
-        or the radii of a profile; see Observation.same_plan): the copy
-        shares the plans that are also those of its observations (e.g. all
-        of them, in a bootstrap), and with them
-        the memory of their models, on their devices, and its lock (see
-        lock): evaluated at the same time (e.g. in two threads), they wait
-        for each other (plans on other drivers do not, see
-        ObservationGroup.plan). They share their last evaluations too (see
-        model_d).
+        choose, the options of their kinds that the data give, e.g. a
+        grid, or the radii of a profile; see Observation.same_plan): the
+        copy shares the plans that are also those of its observations
+        (e.g. all of them, in a bootstrap), and with them the memory of
+        their models, on their devices, and its lock (see lock):
+        evaluated at the same time (e.g. in two threads), they wait for
+        each other (plans on other drivers do not,
+        see ObservationGroup.plan). They share their last evaluations
+        too (see model_d).
 
         Parameters
         ----------
@@ -367,11 +369,11 @@ class GroupPlan:
             out_extra: Extras | None
     ) -> list[GalaxyState]:
         """
-        Evaluate the stage of each galaxy: its mass, and what it gives its
-        components (see GalaxyStage.evaluate), each part of it that of its
-        last evaluation if what it reads is the same; its extra outputs go
-        to out_extra, if given, with the label of the galaxy as the id
-        'galaxy'.
+        Evaluate the stage of each galaxy: its mass, and what it gives
+        its components (see GalaxyStage.evaluate), each part of it that
+        of its last evaluation if what it reads is the same; its extra
+        outputs go to out_extra, if given, with the label of the galaxy
+        as the id 'galaxy'.
         """
         group = self._group
         return [
@@ -384,12 +386,12 @@ class GroupPlan:
 
     def galaxy_states(self, params: ParamValues) -> list[GalaxyState]:
         """
-        Return the state of each galaxy in an evaluation (see
-        GalaxyStage.evaluate), as model_d evaluates it, with BLAS on one
-        thread (the parts it keeps are those model_d takes, to the last
-        bit: e.g. the orbits of a spheroid, chaotic, change with the
-        rounding of its potential): each part of it that of its last
-        evaluation if what it reads is the same.
+        Return the state of each galaxy in an evaluation
+        (see GalaxyStage.evaluate), as model_d evaluates it, with BLAS
+        on one thread (the parts it keeps are those model_d takes, to
+        the last bit: e.g. the orbits of a spheroid, chaotic, change
+        with the rounding of its potential): each part of it that of its
+        last evaluation if what it reads is the same.
         """
         with self._lock, threadutils.single_threaded_blas():
             return self._galaxy_states(params, None)
@@ -398,11 +400,11 @@ class GroupPlan:
             self, index: int, states: Sequence[GalaxyState]
     ) -> SceneState:
         """
-        Return what the observation of the given index sees in the states
-        of the galaxies (see galaxy_states), which its plan takes (see
-        ObservationPlan.evaluate): the states of the galaxies it sees, and
-        the mass on the sky of each galaxy whose mass bends their light,
-        by name (see ObservationGroup.bending_masses).
+        Return what the observation of the given index sees in the
+        states of the galaxies (see galaxy_states), which its plan takes
+        (see ObservationPlan.evaluate): the states of the galaxies it
+        sees, and the mass on the sky of each galaxy whose mass bends
+        their light, by name (see ObservationGroup.bending_masses).
 
         Parameters
         ----------
@@ -424,11 +426,11 @@ class GroupPlan:
 
     def stage_caches(self) -> dict[str, StageCache[Any]]:
         """
-        Return the caches of the stages of its evaluations (see model_d),
-        by label: those of the parts of the stage of each galaxy (see
-        GalaxyStage.caches), as 'galaxy.{galaxy}.{part}', which read the
-        parameters of the galaxy by its own names (see
-        ObservationGroup.mappings); and those of the model of each
+        Return the caches of the stages of its evaluations
+        (see model_d), by label: those of the parts of the stage of each
+        galaxy (see GalaxyStage.caches), as 'galaxy.{galaxy}.{part}',
+        which read the parameters of the galaxy by its own names
+        (see ObservationGroup.mappings); and those of the model of each
         observation, as 'observation.{observation}', which read those of
         the group. Each has the names of the parameters it reads, the
         caches it takes and its version (see StageCache).
@@ -446,7 +448,7 @@ class GroupPlan:
 
     def state_cache(
             self, galaxy: int, component: int
-    ) -> StageCache['ComponentState | None']:
+    ) -> StageCache[ComponentState | None]:
         """
         Return the cache of the state of a component in the stage of its
         galaxy (see GalaxyStage.state_cache), by the index of its galaxy
@@ -495,19 +497,19 @@ class GroupPlan:
             observations: Sequence[int] | None = None
     ) -> list[ModelData]:
         """
-        Evaluate the model data of the observations (all, or those given),
-        on their drivers, with BLAS on one thread (see
-        threadutils.single_threaded_blas).
+        Evaluate the model data of the observations (all, or those
+        given), on their drivers, with BLAS on one thread
+        (see threadutils.single_threaded_blas).
 
-        Without extra outputs, an observation whose parameters (see
-        ObservationGroup.model_params) have exactly the values of its last
-        evaluation (by this plan, or by one with other data that shares
-        its plans, see for_datasets) keeps the model data of that
-        evaluation, which nothing else writes; so does each part of the
-        stage of a galaxy (see GalaxyStage) whose parameters, and the parts
-        it takes, are those of its last evaluation (with extra outputs too,
-        but the states of the components). NaN is never the value of the
-        last evaluation (see StageCache).
+        Without extra outputs, an observation whose parameters
+        (see ObservationGroup.model_params) have exactly the values of
+        its last evaluation (by this plan, or by one with other data
+        that shares its plans, see for_datasets) keeps the model data of
+        that evaluation, which nothing else writes; so does each part of
+        the stage of a galaxy (see GalaxyStage) whose parameters, and
+        the parts it takes, are those of its last evaluation (with extra
+        outputs too, but the states of the components). NaN is never the
+        value of the last evaluation (see StageCache).
 
         After the stages of the galaxies (on their drivers), the
         observations on each driver are
@@ -522,10 +524,10 @@ class GroupPlan:
             The parameters of the group (see ObservationGroup.pdescs).
         out_extra : Extras, optional
             Where the extra outputs go, if wanted: those of each
-            observation with its label as the id 'observation' (see
-            ObservationGroup.observation_label), and those of the stage of
-            each galaxy (e.g. its rotation tables, see GalaxyStage.evaluate)
-            with its label as the id 'galaxy'.
+            observation with its label as the id 'observation'
+            (see ObservationGroup.observation_label), and those of the
+            stage of each galaxy (e.g. its rotation tables,
+            see GalaxyStage.evaluate) with its label as the id 'galaxy'.
         observations : Sequence of int, optional
             The observations to evaluate, by index (e.g. those that an
             objective compares); all by default.
@@ -534,9 +536,9 @@ class GroupPlan:
         -------
         list of ModelData
             The model data of each observation, on its driver (of those
-            not evaluated, as they were); they are overwritten by the next
-            evaluation (of it, or of a plan that shares its memory: hold
-            its lock while reading them, see lock).
+            not evaluated, as they were); they are overwritten by the
+            next evaluation (of it, or of a plan that shares its memory:
+            hold its lock while reading them, see lock).
         """
         with (self._lock, self._timers.measure('model_eval'),
               threadutils.single_threaded_blas()):
@@ -554,13 +556,14 @@ class GroupPlan:
             observations: Sequence[int]
     ) -> dict[int, LinearPieces]:
         """
-        Evaluate the models of the given observations as sums of parts in
-        elements of the parameters of the form Additive (see
-        ObservationGroup.linear_params): the base, with the elements at 0,
-        and the piece of each, the model with it at 1 alone less the base
-        (see LinearPieces). With K elements, the models of these
-        observations (not those of the others) are evaluated K + 1 times,
-        as model_d evaluates them, with BLAS on one thread.
+        Evaluate the models of the given observations as sums of parts
+        in elements of the parameters of the form Additive
+        (see ObservationGroup.linear_params): the base, with the
+        elements at 0, and the piece of each, the model with it at 1
+        alone less the base (see LinearPieces). With K elements, the
+        models of these observations (not those of the others) are
+        evaluated K + 1 times, as model_d evaluates them, with BLAS on
+        one thread.
 
         Parameters
         ----------
@@ -575,9 +578,9 @@ class GroupPlan:
         Returns
         -------
         dict
-            The pieces of the model of each observation, by index, on its
-            driver; they are overwritten by the next call (hold the lock
-            while reading them, see lock).
+            The pieces of the model of each observation, by index, on
+            its driver; they are overwritten by the next call (hold the
+            lock while reading them, see lock).
         """
         base = with_elements(params, elements, 0.0)
         with (self._lock, self._timers.measure('model_pieces'),
@@ -596,8 +599,9 @@ class GroupPlan:
 
     def _keep_base(self, index: int, size: int) -> None:
         """
-        Copy the model of the observation of the given index to the base of
-        its pieces (see linear_pieces_d), for the given number of pieces.
+        Copy the model of the observation of the given index to the base
+        of its pieces (see linear_pieces_d), for the given number of
+        pieces.
         """
         driver = self._observation_drivers[index]
         model = self._d_model_data[index]
@@ -606,15 +610,16 @@ class GroupPlan:
             pieces = _alloc_pieces(driver, model, size)
             self._pieces[index] = pieces
         for key, item in model.items():
-            # (each array of the item: the values, the mask and the weights)
+            # (each array of the item: the values, the mask and the
+            # weights)
             for array, base in zip(item, pieces.base[key]):
                 if array is not None:
                     driver.mem_copy_d2d(array, base)
 
     def _keep_piece(self, index: int, k: int) -> None:
         """
-        Make the model of the observation of the given index less the base
-        its piece k (see linear_pieces_d).
+        Make the model of the observation of the given index less the
+        base its piece k (see linear_pieces_d).
         """
         driver = self._observation_drivers[index]
         pieces = self._pieces[index]
@@ -630,10 +635,10 @@ class GroupPlan:
             out_extra: Extras | None
     ) -> None:
         """
-        Evaluate the models of the observations of the given indices (see
-        model_d): those on each driver one after the other, and those on
-        different drivers at the same time, if any (see
-        _evaluate_models_at_once).
+        Evaluate the models of the observations of the given indices
+        (see model_d): those on each driver one after the other, and
+        those on different drivers at the same time, if any
+        (see _evaluate_models_at_once).
         """
         if self._executor is None:
             for i in indices:
@@ -718,8 +723,8 @@ class GroupPlan:
         Returns
         -------
         list of HostModelData
-            The model data of each observation, in new arrays on the host
-            (see models_to_host).
+            The model data of each observation, in new arrays on the
+            host (see models_to_host).
         """
         with self._lock:
             models = self.model_d(params, out_extra)
@@ -732,9 +737,9 @@ def models_to_host(
 ) -> list[HostModelData]:
     """
     Return copies on the host, in new arrays, of the model data of
-    observations on their drivers (e.g. those of GroupPlan.model_d, which
-    the next evaluation overwrites): each array of each item (its values,
-    its mask and its weights).
+    observations on their drivers (e.g. those of GroupPlan.model_d,
+    which the next evaluation overwrites): each array of each item (its
+    values, its mask and its weights).
     """
     return [
         {key: ModelItem._make(
@@ -748,10 +753,10 @@ def _alloc_pieces(
         driver: Driver, model: ModelData, size: int
 ) -> LinearPieces:
     """
-    Allocate the pieces of a model of the given number of pieces (see
-    GroupPlan.linear_pieces_d), on its driver: the base of each array of
-    the model (its values, its mask and its weights), and the pieces of
-    its values.
+    Allocate the pieces of a model of the given number of pieces
+    (see GroupPlan.linear_pieces_d), on its driver: the base of each
+    array of the model (its values, its mask and its weights), and the
+    pieces of its values.
     """
     return LinearPieces(
         {key: ModelItem._make(
@@ -775,7 +780,7 @@ class _GroupFunctions(ParamFunctions):
     first binding.
     """
 
-    def __init__(self, group: 'ObservationGroup', drivers: Sequence[Driver]):
+    def __init__(self, group: ObservationGroup, drivers: Sequence[Driver]):
         self._group = group
         self._drivers = tuple(drivers)
         self._functions: tuple[GalaxyFunctions, ...] | None = None
@@ -803,18 +808,18 @@ class _GroupFunctions(ParamFunctions):
 
 
 def place_drivers(
-        group: 'ObservationGroup',
+        group: ObservationGroup,
         driver: Driver | None = None,
         placement: Mapping[str, Driver] | None = None
 ) -> tuple[tuple[Driver, ...], tuple[Driver, ...]]:
     """
     Return the driver of each galaxy and of each observation of a group
     (see ObservationGroup.plan): that of its label in the placement, or
-    else the given one. A galaxy that follows its observations (one without
-    mass, see ObservationGroup.follows_observations) and that the placement
-    leaves out has the driver of the observations that see it, if they
-    share one: its stage is for them alone, and on another driver it would
-    be copied to theirs at every evaluation.
+    else the given one. A galaxy that follows its observations (one
+    without mass, see ObservationGroup.follows_observations) and that
+    the placement leaves out has the driver of the observations that see
+    it, if they share one: its stage is for them alone, and on another
+    driver it would be copied to theirs at every evaluation.
 
     Parameters
     ----------

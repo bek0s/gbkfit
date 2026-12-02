@@ -32,23 +32,24 @@ __all__ = [
 
 class MockOptions(Serializable):
     """
-    The options of mock data of the observations of a group (see
-    draw_mocks): how many, and their random numbers. The noise of the
-    mock data of each observation is its own (see Observation: its option
-    noise; by default, that of the errors of its data). Fits of the mock
-    data compare them with the models under the likelihoods of the setup
-    (see Likelihoods), which a setup of mock data can give for them.
+    The options of mock data of the observations of a group
+    (see draw_mocks): how many, and their random numbers. The noise of
+    the mock data of each observation is its own (see Observation: its
+    option noise; by default, that of the errors of its data). Fits of
+    the mock data compare them with the models under the likelihoods of
+    the setup (see Likelihoods), which a setup of mock data can give for
+    them.
 
     Parameters
     ----------
     nmocks : int, optional
         The number of mock datasets of each observation.
     nsamples : int, optional
-        The number of draws of the errors of measured data (e.g.
-        moments; see draw_mocks).
+        The number of draws of the errors of measured data
+        (e.g. moments; see draw_mocks).
     seed : int, optional
-        The seed of the random numbers; the same seed gives the same mock
-        data. By default, the mock data differ from run to run.
+        The seed of the random numbers; the same seed gives the same
+        mock data. By default, the mock data differ from run to run.
 
     Raises
     ------
@@ -107,12 +108,12 @@ def noise_of(
         observation: Observation, dataset: Dataset | None, exact: bool
 ) -> Noise:
     """
-    Return the noise of the mock data of an observation (see draw_mocks):
-    its own (its option noise); without one, Gaussian noise of the errors
-    of its data (dataset, if any), with their correlations, if its data
-    are what its instrument records plus the noise (exact errors, see
-    ObservationPlan.has_exact_errors; e.g. spectra, an image), in one
-    item, with errors.
+    Return the noise of the mock data of an observation
+    (see draw_mocks): its own (its option noise); without one, Gaussian
+    noise of the errors of its data (dataset, if any), with their
+    correlations, if its data are what its instrument records plus the
+    noise (exact errors, see ObservationPlan.has_exact_errors; e.g.
+    spectra, an image), in one item, with errors.
 
     Raises
     ------
@@ -145,7 +146,7 @@ def noise_of(
 
 
 def draw_mocks(
-        plan: 'GroupPlan',
+        plan: GroupPlan,
         params: ParamValues,
         options: MockOptions,
         datasets: Sequence[Dataset | None] | None = None
@@ -155,19 +156,19 @@ def draw_mocks(
     their model data measured from what their instruments record of the
     model plus noise (see ObservationPlan.mock), with their errors.
 
-    The data that are what the instrument records plus the noise (e.g.
-    spectra) have its dispersion as their errors, and declare its
-    correlation; those measured from them (e.g. moments) the scatter
-    of their values over nsamples other draws (the standard deviation,
-    of the values that are finite in at least two draws; the others
-    are missing). The mock data have the unit and the beam of the
-    model of their observation (see Observation.model_unit): those of
-    the data it is made for, if any, or else those its options give it
-    (e.g. the unit of ObservationSky). Those of observations of stars
-    on orbits are the moments of the spectra of the orbits (see
-    OrbitMomentsPlan), what their instruments record, not the model
-    an objective compares with their data (the orbits in the series of
-    the data, see objective.OrbitBlock).
+    The data that are what the instrument records plus the noise
+    (e.g. spectra) have its dispersion as their errors, and declare its
+    correlation; those measured from them (e.g. moments) the scatter of
+    their values over nsamples other draws (the standard deviation, of
+    the values that are finite in at least two draws; the others are
+    missing). The mock data have the unit and the beam of the model of
+    their observation (see Observation.model_unit): those of the data it
+    is made for, if any, or else those its options give it (e.g. the
+    unit of ObservationSky). Those of observations of stars on orbits
+    are the moments of the spectra of the orbits (see OrbitMomentsPlan),
+    what their instruments record, not the model an objective compares
+    with their data (the orbits in the series of the data,
+    see objective.OrbitBlock).
 
     The noise of each observation is its own, or of the errors of its
     data, if given (see noise_of). The draws
@@ -185,8 +186,8 @@ def draw_mocks(
         errors of measured data, and the seed of the random numbers.
     datasets : Sequence, optional
         The data of each observation, in their order, None for one
-        without (see Likelihoods.datasets), whose errors are the noise of
-        the observations without their own (see noise_of); none by
+        without (see Likelihoods.datasets), whose errors are the noise
+        of the observations without their own (see noise_of); none by
         default.
 
     Returns
@@ -199,11 +200,11 @@ def draw_mocks(
     Raises
     ------
     ValueError
-        If an observation has no noise and its data cannot give one (see
-        noise_of), or a noise does not suit the data of its
-        observation (see Noise.draw) or is correlated on the sky by a PSF
-        that varies along the spectral axis, which the errors of data
-        cannot take (see Data).
+        If an observation has no noise and its data cannot give one
+        (see noise_of), or a noise does not suit the data of its
+        observation (see Noise.draw) or is correlated on the sky by a
+        PSF that varies along the spectral axis, which the errors of
+        data cannot take (see Data).
     """
     observations = plan.group().observations()
     if datasets is None:
@@ -219,7 +220,7 @@ def draw_mocks(
 
 
 def _draw(
-        plan: 'GroupPlan',
+        plan: GroupPlan,
         observation_plan: ObservationPlan,
         index: int,
         dataset: Dataset | None,
@@ -269,15 +270,15 @@ def _data_options(
     ------
     ValueError
         If their noise is correlated by the instrument of an observation
-        that has none (whose data are not on the sky, e.g. a profile), or
-        the spatial correlation of their noise varies along the spectral
-        axis (e.g. the PSF of the instrument), which their errors cannot
-        take (see Data).
+        that has none (whose data are not on the sky, e.g. a profile),
+        or the spatial correlation of their noise varies along the
+        spectral axis (e.g. the PSF of the instrument), which their
+        errors cannot take (see Data).
     """
     spatial, spectral = noise.correlations() if exact else (None, None)
     if spatial == INSTRUMENT:
-        # (only observations on the sky have an instrument, and draw noise
-        # correlated by it; see Noise.draw)
+        # (only observations on the sky have an instrument, and draw
+        # noise correlated by it; see Noise.draw)
         if not isinstance(observation, ObservationSky):
             raise ValueError(
                 f"the spatial correlation of the noise is '{INSTRUMENT}', "

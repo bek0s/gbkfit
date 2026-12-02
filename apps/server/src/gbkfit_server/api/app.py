@@ -58,8 +58,8 @@ def create_app(
     Parameters
     ----------
     server : Server or None
-        The server (None for an app that only gives its schema; see
-        openapi).
+        The server (None for an app that only gives its schema;
+        see openapi).
     token : str
         The token.
     pages : Mapping of str to str, optional
@@ -69,9 +69,9 @@ def create_app(
     Returns
     -------
     FastAPI
-        The app; it clears the previews of prep left by another server as
-        it starts (see Jobs.clear_previews), and closes the server as it
-        shuts down.
+        The app; it clears the previews of prep left by another server
+        as it starts (see Jobs.clear_previews), and closes the server as
+        it shuts down.
     """
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
@@ -91,8 +91,8 @@ def create_app(
     @app.get('/api')
     def info() -> ServerInfo:
         """
-        Return the name and version of the server, its API, and the pages
-        it serves.
+        Return the name and version of the server, its API, and the
+        pages it serves.
         """
         return ServerInfo(
             name='gbkfit-server', version=version('gbkfit-server'), api=API,

@@ -63,8 +63,9 @@ def _scale(minimum: float, maximum: float, width: float) -> float:
 class FitParam(abc.ABC):
     """The options of a free element for a fitter."""
 
-    # The properties of the free elements that it reads (see FreeElement):
-    # each fitter reads those of its class, and ignores the others
+    # The properties of the free elements that it reads
+    # (see FreeElement): each fitter reads those of its class, and
+    # ignores the others
     properties: ClassVar[tuple[str, ...]] = ()
 
     @classmethod
@@ -106,8 +107,8 @@ class FitParam(abc.ABC):
         """
         Return the typical scale of the value, the floor of the steps of
         finite differences (see finite_difference_steps): the smallest
-        magnitude the value can take, if its bounds exclude 0, or else 1%
-        of the width of the bounds (1 if unbounded).
+        magnitude the value can take, if its bounds exclude 0, or else
+        1% of the width of the bounds (1 if unbounded).
         """
         return _scale(
             self.minimum(), self.maximum(), self.maximum() - self.minimum())
@@ -120,20 +121,20 @@ FitParamClass: TypeAlias = type[FitParam]
 
 class FitParamBounded(FitParam):
     """
-    The options of a free element for an optimizer: its initial value, its
-    bounds, and optionally a prior (then the optimizer finds the maximum a
-    posteriori: see FitProblem.cost). The options of each optimizer are of
-    this class, or of a subclass with more options (e.g. FitParamCMAES),
-    so that a fitter of several starts can run any optimizer (see
-    with_value and FitterMultiStart).
+    The options of a free element for an optimizer: its initial value,
+    its bounds, and optionally a prior (then the optimizer finds the
+    maximum a posteriori: see FitProblem.cost). The options of each
+    optimizer are of this class, or of a subclass with more options
+    (e.g. FitParamCMAES), so that a fitter of several starts can run any
+    optimizer (see with_value and FitterMultiStart).
 
     Parameters
     ----------
     value : float
         The initial value.
     minimum, maximum : float, optional
-        The bounds (config: min, max; by default none). With a prior, the
-        optimizer tries values in both the bounds and its support.
+        The bounds (config: min, max; by default none). With a prior,
+        the optimizer tries values in both the bounds and its support.
     prior : Prior, optional
         The prior.
 
@@ -206,9 +207,9 @@ class FitParamBounded(FitParam):
 
 class FitParamLeastSquares(FitParamBounded):
     """
-    The options of a free element for a least-squares optimizer (see
-    FitParamBounded): a prior must have a residual (see Prior.residual;
-    e.g. Gaussian or uniform, not log-uniform).
+    The options of a free element for a least-squares optimizer
+    (see FitParamBounded): a prior must have a residual
+    (see Prior.residual; e.g. Gaussian or uniform, not log-uniform).
 
     Raises
     ------

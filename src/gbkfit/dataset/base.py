@@ -8,7 +8,7 @@ import abc
 import copy
 import logging
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from typing import Any, NamedTuple, Self
+from typing import Any, Self
 
 import numpy as np
 
@@ -19,13 +19,12 @@ from gbkfit.grid import Grid, SpectralAxis
 from gbkfit.utils import iterutils
 from . import _grids, _outliers, _resampling
 from .deferred import Deferred
-from .data import Data, DataFiles
+from .data import Data, DataFiles, NoiseCorrelation
 
 
 __all__ = [
     'Dataset',
     'DatasetGrid',
-    'NoiseCorrelation',
     'check_files',
     'dataset_parser'
 ]
@@ -34,24 +33,11 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 
-class NoiseCorrelation(NamedTuple):
-    """
-    The correlation of the noise of a data item on the separations of its
-    values (see Dataset.noise_correlation): of two values dy and dx pixels
-    apart on the sky, spatial[ny - 1 + dy, nx - 1 + dx], and dz channels
-    apart along the spectral axis, spectral[nz - 1 + dz] (ny, nx and nz
-    the numbers of pixels and channels of the data); 1 at a separation of
-    0, and None along the axes along which it is not correlated.
-    """
-    spatial: np.ndarray | None
-    spectral: np.ndarray | None
-
-
 class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
     """
     Named data items (see Data) of one shape, and where they were
-    measured, which each kind of dataset describes (e.g. the grid of their
-    pixels).
+    measured, which each kind of dataset describes (e.g. the grid of
+    their pixels).
 
     A dataset is a read-only mapping of the names of its items to the
     items. A subclass declares the number of axes of its items (ndim),
@@ -82,10 +68,10 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
     # (None: not cut along its axes; see check_blocks)
     block_axes: tuple[str, ...] | None = None
 
-    # The titles of the options of several kinds: those of the files of a
-    # data item (see DataFiles), of the kinds of one item, of where the
-    # instrument looked (see DatasetGrid), and those of the reading and
-    # cleaning of the data
+    # The titles of the options of several kinds: those of the files of
+    # a data item (see DataFiles), of the kinds of one item, of where
+    # the instrument looked (see DatasetGrid), and those of the reading
+    # and cleaning of the data
     config_titles = DataFiles.config_titles | dict(
         file='File', format='Format', regions='Regions',
         footprint='Footprint', spectral='Spectral axis',
@@ -120,12 +106,12 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
     def file_problems(
             cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
         """
-        Return the problems of how the files of a dataset of the type fit
-        together, from their headers alone, before their data are read
-        (see check_files), each at the path of its option: of the options
-        of its constructor of a configuration, as parsed (see
-        config_constructors). A type whose files are checked only as they
-        are read has none, as here.
+        Return the problems of how the files of a dataset of the type
+        fit together, from their headers alone, before their data are
+        read (see check_files), each at the path of its option: of the
+        options of its constructor of a configuration, as parsed
+        (see config_constructors). A type whose files are checked only
+        as they are read has none, as here.
 
         Parameters
         ----------
@@ -145,15 +131,16 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
             overwrite: bool = False
     ) -> dict[str, Any]:
         """
-        Dump the dataset to its configuration, writing its arrays to files.
+        Dump the dataset to its configuration, writing its arrays to
+        files.
 
         Parameters
         ----------
         prefix : str, optional
             The start of the names of the files.
         dump_path : bool, optional
-            Whether the configuration has the paths of the files, or only
-            their names.
+            Whether the configuration has the paths of the files, or
+            only their names.
         overwrite : bool, optional
             Whether to overwrite existing files.
 
@@ -200,8 +187,8 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
 
     def with_data(self, data: Mapping[str, np.ndarray]) -> Self:
         """
-        Return a copy with other values of its data items (e.g. those of a
-        bootstrap; see Data.with_data), where they were measured.
+        Return a copy with other values of its data items (e.g. those of
+        a bootstrap; see Data.with_data), where they were measured.
 
         Parameters
         ----------
@@ -234,11 +221,12 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
             what: str | None = None
     ) -> Self:
         """
-        Return a copy with other values of its data items, each made of an
-        item with its values, its mask and errors kept (see
-        Data.with_data): at once if its values have been read, else as
-        they are first used (see Data.then). The values that each loses
-        are logged, if what it is is given (e.g. 'outliers masked').
+        Return a copy with other values of its data items, each made of
+        an item with its values, its mask and errors kept
+        (see Data.with_data): at once if its values have been read, else
+        as they are first used (see Data.then). The values that each
+        loses are logged, if what it is is given
+        (e.g. 'outliers masked').
 
         Parameters
         ----------
@@ -270,24 +258,24 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         """
         Return a copy of it with the outliers of its data items masked:
         the values x further from the median m of their neighbours than
-        nsigma times a robust scatter s, |x - m| > nsigma s. The scatter is
-        the larger of that of the neighbours, 1.4826 times the median of
-        their absolute deviations from m (as the standard deviation of
-        Gaussian noise), which keeps the values where the data vary fast,
-        and that of the item, 1.4826 times the median of |x - m| over its
-        values, which keeps those whose few neighbours agree by chance.
-        The neighbours are those with values, the value itself not among
-        them; a value with fewer than 3 is kept. Each item is screened by
-        itself. The kinds of data that offer it say what the neighbours of
-        a value are (e.g. the other pixels of a window about it); the
-        others raise ValueError.
+        nsigma times a robust scatter s, |x - m| > nsigma s. The scatter
+        is the larger of that of the neighbours, 1.4826 times the median
+        of their absolute deviations from m (as the standard deviation
+        of Gaussian noise), which keeps the values where the data vary
+        fast, and that of the item, 1.4826 times the median of |x - m|
+        over its values, which keeps those whose few neighbours agree by
+        chance. The neighbours are those with values, the value itself
+        not among them; a value with fewer than 3 is kept. Each item is
+        screened by itself. The kinds of data that offer it say what the
+        neighbours of a value are (e.g. the other pixels of a window
+        about it); the others raise ValueError.
 
-        It is for values that no sky can give: e.g. failed fits of moment
-        maps, hot pixels, cosmic rays, spikes of interference. Of data
-        seen through a PSF, a window no wider than the beam keeps what is
-        real (e.g. compact clumps), which spans the window; on a smooth
-        gradient (e.g. the rotation in a velocity map), m is the value
-        itself, and s grows with the gradient.
+        It is for values that no sky can give: e.g. failed fits of
+        moment maps, hot pixels, cosmic rays, spikes of interference. Of
+        data seen through a PSF, a window no wider than the beam keeps
+        what is real (e.g. compact clumps), which spans the window; on a
+        smooth gradient (e.g. the rotation in a velocity map), m is the
+        value itself, and s grows with the gradient.
 
         Parameters
         ----------
@@ -305,8 +293,8 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         Raises
         ------
         ValueError
-            If the kind of data does not offer it, the size is not of its
-            neighbourhoods, or nsigma is not positive.
+            If the kind of data does not offer it, the size is not of
+            its neighbourhoods, or nsigma is not positive.
         """
         raise ValueError(
             f"the data of {self.type()} cannot be screened for outliers")
@@ -315,8 +303,8 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         """
         Raise ValueError unless its data can be redrawn in blocks of a
         size (see resample_blocks): a positive integer for each of the
-        axes of its blocks (block_axes). The kinds of data whose blocks are
-        not along their axes say what they are (e.g. cells of the uv
+        axes of its blocks (block_axes). The kinds of data whose blocks
+        are not along their axes say what they are (e.g. cells of the uv
         plane); those without blocks raise it.
         """
         _resampling.block_size(size, self._required_block_axes())
@@ -329,23 +317,24 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
     ) -> dict[str, np.ndarray]:
         """
         Return residuals of its data redrawn in blocks, for a bootstrap:
-        cut into blocks of a size, each of which takes the residuals of a
-        block drawn at random (with replacement) from the blocks with
+        cut into blocks of a size, each of which takes the residuals of
+        a block drawn at random (with replacement) from the blocks with
         residuals in all of their values, in every item. The items share
         the draws, so that the correlations of their residuals remain.
         The blocks are along its axes (block_axes), unless the kind of
-        data says otherwise (e.g. cells of the uv plane; see
-        check_blocks); the kinds of data without blocks raise ValueError.
+        data says otherwise (e.g. cells of the uv plane;
+        see check_blocks); the kinds of data without blocks raise
+        ValueError.
 
         Parameters
         ----------
         residuals : Mapping
-            The residuals of each data item, of its shape: NaN where there
-            are none (e.g. masked values, or values missing from the
-            model).
+            The residuals of each data item, of its shape: NaN where
+            there are none (e.g. masked values, or values missing from
+            the model).
         size : Sequence of float
-            The size of the blocks (e.g. in pixels, along each axis of an
-            image).
+            The size of the blocks (e.g. in pixels, along each axis of
+            an image).
         rng : np.random.Generator
             The random numbers.
 
@@ -358,8 +347,9 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         Raises
         ------
         ValueError
-            If the kind of data does not offer it, the size is not one of
-            its blocks, or no block has residuals in all of its values.
+            If the kind of data does not offer it, the size is not one
+            of its blocks, or no block has residuals in all of its
+            values.
         """
         return _resampling.resample_blocks(
             residuals, size, self._required_block_axes(), rng)
@@ -378,9 +368,10 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
     def noise_correlation(self, key: str) -> NoiseCorrelation | None:
         """
         Return the correlation of the noise of a data item on the
-        separations of its values (see Data), or None if it has none. The
-        kinds of data whose noise can be correlated say where (e.g. on the
-        sky, for the pixels of an image); the others raise ValueError.
+        separations of its values (see Data), or None if it has none.
+        The kinds of data whose noise can be correlated say where
+        (e.g. on the sky, for the pixels of an image); the others raise
+        ValueError.
 
         Parameters
         ----------
@@ -407,8 +398,8 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
     def footprint_of(self, key: str) -> np.ndarray | None:
         """
         Return where the instrument looked (1 inside, 0 outside) on the
-        values of a data item, as its dataset says (see DatasetGrid); None
-        if it says nothing (everywhere).
+        values of a data item, as its dataset says (see DatasetGrid);
+        None if it says nothing (everywhere).
 
         Parameters
         ----------
@@ -426,8 +417,8 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         """
         Return a copy of it with each spectrum of its data items masked
         whole where they mask any of its values (the union of the masks
-        of the channels), as correlated noise needs (see
-        LikelihoodGauss). The channels they mask in every spectrum
+        of the channels), as correlated noise needs
+        (see LikelihoodGauss). The channels they mask in every spectrum
         (e.g. a plane blank everywhere) are left out of the union: they
         stay masked, and mask no spectrum. The kinds of data of spectra
         offer it (of pixels, along a slit, or of regions); the others
@@ -462,11 +453,11 @@ class DatasetGrid(Dataset):
     Its footprint says where the instrument looked (e.g. the field of an
     IFU, whose corners are blank but were never observed): 0 outside,
     where the values of its items are masked too, and any other value
-    inside (e.g. the number of fibres on each pixel, as CALIFA gives it),
-    kept as 1; of the shape of
-    its items, or, of a cube (two axes on the sky and a spectral axis), of
-    its sky alone, for every channel. Of the masked values, those inside
-    are non-detections, which an upper limit of their likelihood takes
+    inside (e.g. the number of fibres on each pixel, as CALIFA gives
+    it), kept as 1; of the shape of its items, or, of a cube (two axes
+    on the sky and a spectral axis), of its sky alone, for every
+    channel. Of the masked values, those inside are non-detections,
+    which an upper limit of their likelihood takes
     (see LikelihoodGauss), and those outside say nothing; without a
     footprint, every masked value is inside.
 
@@ -480,9 +471,9 @@ class DatasetGrid(Dataset):
     rota : float, optional
         The rotation of the grid on the sky (see Coords).
     spectral : SpectralAxis, optional
-        The spectral axis of the kinds of data with one (see
-        make_cube_grid): its world coordinates, the convention of its
-        velocities, its rest and its medium; the data give its size.
+        The spectral axis of the kinds of data with one
+        (see make_cube_grid): its world coordinates, the convention of
+        its velocities, its rest and its medium; the data give its size.
     footprint : ndarray or Deferred, optional
         Where the instrument looked (0 outside); by default, everywhere.
         One read when first used (e.g. of a file opened from its header)
@@ -493,13 +484,15 @@ class DatasetGrid(Dataset):
     ValueError
         If the items are not valid (see Dataset), the spectral axis has
         another number of channels, the grid is not valid, or the
-        footprint is not of the shape of the items or of their sky, or is
-        not finite.
+        footprint is not of the shape of the items or of their sky, or
+        is not finite.
     """
 
     config_titles = dict(
-        step='Pixel size', rpix='Reference pixel',
-        rval='Reference position', rota='Rotation')
+        step='Pixel size',
+        rpix='Reference pixel',
+        rval='Reference position',
+        rota='Rotation')
 
     # The axes of the grid (see Dataset), along which are both its
     # windows and its blocks
@@ -531,8 +524,8 @@ class DatasetGrid(Dataset):
         self._counted: Deferred | None = None
 
     def __copy__(self) -> Self:
-        # (copies are made to change the values of the items, see
-        # with_data: the pixels they count are made again)
+        # (copies are made to change the values of the items,
+        # see with_data: the pixels they count are made again)
         copied = object.__new__(type(self))
         copied.__dict__.update(self.__dict__)
         copied._counted = None
@@ -542,9 +535,9 @@ class DatasetGrid(Dataset):
             self, footprint: np.ndarray | Deferred) -> Deferred:
         """
         Return a footprint as floats, 1 inside (where it is not 0) and 0
-        outside, or raise ValueError if it is not of the shape of the items
-        or of their sky (see DatasetGrid), or is not finite (one read when
-        first used, as it is read).
+        outside, or raise ValueError if it is not of the shape of the
+        items or of their sky (see DatasetGrid), or is not finite (one
+        read when first used, as it is read).
         """
         shape = self.shape()
         shapes = [shape]
@@ -563,8 +556,8 @@ class DatasetGrid(Dataset):
 
     def grid(self) -> Grid:
         """
-        Return the grid of the values of its items (e.g. of the pixels of
-        an image).
+        Return the grid of the values of its items (e.g. of the pixels
+        of an image).
 
         Returns
         -------
@@ -576,7 +569,8 @@ class DatasetGrid(Dataset):
     def footprint(self) -> np.ndarray | None:
         """
         Return where the instrument looked (1 inside, 0 outside), if
-        given: of the shape of the items, or of their sky, of their dtype.
+        given: of the shape of the items, or of their sky, of their
+        dtype.
         """
         if self._footprint is None:
             return None
@@ -584,20 +578,20 @@ class DatasetGrid(Dataset):
 
     def deferred_footprint(self) -> Deferred | None:
         """
-        Return where the instrument looked (1 inside, 0 outside, see
-        footprint), if given, read when first used (see Deferred): the
-        same for each call, and for its copies of other values (see
-        with_data).
+        Return where the instrument looked (1 inside, 0 outside,
+        see footprint), if given, read when first used (see Deferred):
+        the same for each call, and for its copies of other values
+        (see with_data).
         """
         return self._footprint
 
     def counted_pixels(self) -> Deferred:
         """
-        Return the pixels of its sky where an item has a value that counts
-        (see Data.mask), in any channel, read when first used (see
-        Deferred), the same for each call: an array of bool of the shape
-        of its items, or of their sky after their channels, of a kind of
-        data with a spectral axis.
+        Return the pixels of its sky where an item has a value that
+        counts (see Data.mask), in any channel, read when first used
+        (see Deferred), the same for each call: an array of bool of the
+        shape of its items, or of their sky after their channels, of a
+        kind of data with a spectral axis.
         """
         if self._counted is None:
             shape = self.shape()
@@ -621,8 +615,8 @@ class DatasetGrid(Dataset):
         """
         Return a copy of it with the outliers of its data items masked
         (see Dataset.screen_outliers): of the other values of a window
-        about each, of the size given along each of its axes (block_axes;
-        e.g. pixels along x and y of an image).
+        about each, of the size given along each of its axes
+        (block_axes; e.g. pixels along x and y of an image).
         """
         return _outliers.screen_grid(self, size, self.block_axes, nsigma)
 
@@ -634,10 +628,11 @@ def cleaned(
 ) -> Dataset:
     """
     Return a dataset with its outliers masked, if given the options size
-    and nsigma (see Dataset.screen_outliers), and then every spectrum with
-    a masked value masked whole, but for the channels masked in every
-    spectrum, if asked (see Dataset.mask_whole_spectra); each logs how many
-    values each item loses, as its values are made (see with_values).
+    and nsigma (see Dataset.screen_outliers), and then every spectrum
+    with a masked value masked whole, but for the channels masked in
+    every spectrum, if asked (see Dataset.mask_whole_spectra); each logs
+    how many values each item loses, as its values are made
+    (see with_values).
     """
     if outliers is not None:
         with config_path('outliers'):
@@ -686,12 +681,12 @@ dataset_parser = DatasetTypedParser()
 def check_files(config: Mapping[str, Any]) -> tuple[ConfigProblem, ...]:
     """
     Return the problems of how the files of a dataset fit together, from
-    their headers alone, before their data are read (e.g. as it is edited;
-    see Dataset.file_problems): of a dataset on a grid of pixels, that the
-    data of its items have the axes of its type and are on one grid, and
-    that the errors, the mask and the footprint are on the pixels of the
-    data, as they are read. Its relative paths are of the directory of
-    the configuration (see paths_relative_to).
+    their headers alone, before their data are read (e.g. as it is
+    edited; see Dataset.file_problems): of a dataset on a grid of
+    pixels, that the data of its items have the axes of its type and are
+    on one grid, and that the errors, the mask and the footprint are on
+    the pixels of the data, as they are read. Its relative paths are of
+    the directory of the configuration (see paths_relative_to).
 
     A file that cannot be read, or data whose header cannot be read in
     the orientation of the model, are problems of the files themselves

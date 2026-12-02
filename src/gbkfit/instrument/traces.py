@@ -39,17 +39,17 @@ _Coefficients: TypeAlias = Annotated[Sequence[float], Len(1), Unit('pixel')]
 _Origin: TypeAlias = Annotated[Sequence[float], Len(2, 2), Unit('pixel')]
 
 
-# The Newton iterations of the parameter t of a wavelength of a GRISMCONF
-# trace: at most this many, to this tolerance
+# The Newton iterations of the parameter t of a wavelength of a
+# GRISMCONF trace: at most this many, to this tolerance
 _NEWTON_ITERATIONS = 50
 _NEWTON_TOLERANCE = 1e-12
 
 
 class Trace(TypedSerializable, abc.ABC):
     """
-    The trace of a disperser: the offsets (dx, dy; pixels of the detector)
-    of the light of each wavelength (in vacuum) from the place of its
-    undispersed light.
+    The trace of a disperser: the offsets (dx, dy; pixels of the
+    detector) of the light of each wavelength (in vacuum) from the place
+    of its undispersed light.
     """
 
     @abc.abstractmethod
@@ -61,8 +61,8 @@ class Trace(TypedSerializable, abc.ABC):
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Return the offsets (dx, dy; pixels) of the wavelengths (m, in
-        vacuum) at the places (x, y) of their undispersed light (pixels of
-        the image, from its first pixel), broadcast together.
+        vacuum) at the places (x, y) of their undispersed light (pixels
+        of the image, from its first pixel), broadcast together.
 
         Parameters
         ----------
@@ -104,7 +104,8 @@ class TracePolynomial(Trace):
     """
 
     config_titles = dict(
-        wave='Reference wavelength', dx='Coefficients along x',
+        wave='Reference wavelength',
+        dx='Coefficients along x',
         dy='Coefficients along y')
 
     @staticmethod
@@ -150,20 +151,22 @@ class TracePolynomial(Trace):
 class TraceGrismConf(Trace):
     """
     A trace of the GRISMCONF form of JWST, which varies across the
-    detector: the wavelength and the offsets as polynomials of a parameter
-    t.
+    detector: the wavelength and the offsets as polynomials of a
+    parameter t.
 
     The form is that of Pirzkal & Ryan 2016 (of the configurations of
     NIRCam and NIRISS, and of the JWST pipeline): with the wavelength in
     um,
 
-        w(t) = sum_k L_k t^k,  dx(t) = sum_k X_k t^k,  dy(t) = sum_k Y_k t^k
+        w(t) = sum_k L_k t^k,
+        dx(t) = sum_k X_k t^k,
+        dy(t) = sum_k Y_k t^k
 
-    each coefficient a polynomial of the place (x0, y0) of the undispersed
-    light on the detector (pixels), of the coefficients in the order of
-    GRISMCONF: 1, x0, y0, x0^2, x0 y0, y0^2, x0^3, ... The t of a
-    wavelength solves w(t) = w (by Newton iterations from t = 0.5, to
-    1e-12); the wavelengths are in vacuum.
+    each coefficient a polynomial of the place (x0, y0) of the
+    undispersed light on the detector (pixels), of the coefficients in
+    the order of GRISMCONF: 1, x0, y0, x0^2, x0 y0, y0^2, x0^3, ... The
+    t of a wavelength solves w(t) = w (by Newton iterations from t =
+    0.5, to 1e-12); the wavelengths are in vacuum.
 
     Its configuration has the coefficients, or a GRISMCONF file and the
     order (file and order, and origin; see from_file).
@@ -171,8 +174,8 @@ class TraceGrismConf(Trace):
     Parameters
     ----------
     displ, dispx, dispy : Sequence of Sequence of float
-        The coefficients L_k, X_k and Y_k, by power of t (each a sequence
-        of the coefficients of its polynomial of the place).
+        The coefficients L_k, X_k and Y_k, by power of t (each a
+        sequence of the coefficients of its polynomial of the place).
     origin : Sequence of float, optional
         The place on the detector (x0, y0; pixels) of the first pixel of
         the image (e.g. of a cutout); (0, 0) by default.
@@ -185,9 +188,12 @@ class TraceGrismConf(Trace):
     """
 
     config_titles = dict(
-        displ='DISPL coefficients', dispx='DISPX coefficients',
-        dispy='DISPY coefficients', origin='Detector origin',
-        file='File', order='Diffraction order')
+        displ='DISPL coefficients',
+        dispx='DISPX coefficients',
+        dispy='DISPY coefficients',
+        origin='Detector origin',
+        file='File',
+        order='Diffraction order')
 
     config_constructors = ('__init__', 'from_file')
 
@@ -205,12 +211,13 @@ class TraceGrismConf(Trace):
             file: FilePath,
             order: str | int = '+1',
             origin: _Origin = (0, 0)
-    ) -> 'TraceGrismConf':
+    ) -> TraceGrismConf:
         """
-        Read the trace of an order of a GRISMCONF file (e.g. those of the
-        grisms of JWST NIRCam and NIRISS): its keys DISPL_{order}_{n},
-        DISPX_{order}_{n} and DISPY_{order}_{n}, the coefficients of the
-        polynomials of the place for t^n (wavelengths in micron).
+        Read the trace of an order of a GRISMCONF file (e.g. those of
+        the grisms of JWST NIRCam and NIRISS): its keys
+        DISPL_{order}_{n}, DISPX_{order}_{n} and DISPY_{order}_{n}, the
+        coefficients of the polynomials of the place for t^n
+        (wavelengths in micron).
 
         Parameters
         ----------
@@ -331,7 +338,8 @@ class TraceGrismConf(Trace):
 def _field_degree(ncoefficients: int, name: str) -> int:
     """
     Return the degree n of a polynomial of the place of ncoefficients =
-    (n + 1)(n + 2) / 2 (of a polynomial named name), or raise ValueError.
+    (n + 1)(n + 2) / 2 (of a polynomial named name), or raise
+    ValueError.
     """
     degree = int(round((np.sqrt(8 * ncoefficients + 1) - 3) / 2))
     if (degree + 1) * (degree + 2) // 2 != ncoefficients:
@@ -348,9 +356,9 @@ def _field_polynomials(
         derivative: bool = False
 ) -> np.ndarray:
     """
-    Return the coefficients of a polynomial of t at the places (x, y): the
-    values of its polynomials of the place (one per power of t, first
-    axis); of its derivative in t, if asked.
+    Return the coefficients of a polynomial of t at the places (x, y):
+    the values of its polynomials of the place (one per power of t,
+    first axis); of its derivative in t, if asked.
     """
     values = []
     for coefficients in terms:
@@ -370,10 +378,10 @@ def _field_polynomials(
 class TraceTable(Trace):
     """
     A trace tabulated at the nodes of a grid of wavelengths and places,
-    interpolated between them by cubic splines along each axis. The table
-    can be sampled from the model of an instrument (e.g. by
-    prep.nirspec_msa_spectra). Places beyond the grid take the offsets of its
-    nearest edge; wavelengths beyond it are refused.
+    interpolated between them by cubic splines along each axis. The
+    table can be sampled from the model of an instrument (e.g. by
+    prep.nirspec_msa_spectra). Places beyond the grid take the offsets
+    of its nearest edge; wavelengths beyond it are refused.
 
     Its configuration is a FITS file of it (see from_file and write).
 
@@ -417,9 +425,10 @@ class TraceTable(Trace):
             file=filename if dump_path else os.path.basename(filename))
 
     @classmethod
-    def from_file(cls, file: FilePath) -> 'TraceTable':
+    def from_file(cls, file: FilePath) -> TraceTable:
         """
-        Read a trace from a FITS file of its nodes and offsets (see write).
+        Read a trace from a FITS file of its nodes and offsets
+        (see write).
 
         Parameters
         ----------
@@ -517,10 +526,10 @@ def _cubic_spline(
         nodes: Sequence[np.ndarray], values: np.ndarray
 ) -> scipy.interpolate.NdBSpline:
     """
-    Return the cubic spline (not-a-knot) through values at the nodes of a
-    grid: a product of splines along each axis, whose coefficients are
-    those of the interpolation along each axis in turn (exact, unlike the
-    iterative solve of scipy's RegularGridInterpolator).
+    Return the cubic spline (not-a-knot) through values at the nodes of
+    a grid: a product of splines along each axis, whose coefficients are
+    those of the interpolation along each axis in turn (exact, unlike
+    the iterative solve of scipy's RegularGridInterpolator).
     """
     coefficients, knots = values, []
     for axis, axis_nodes in enumerate(nodes):

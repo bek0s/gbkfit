@@ -1,12 +1,13 @@
 """
-The spectral solver of the Jeans equations of a spheroid with its velocity
-ellipsoid aligned with spheres (JAM 9: Cappellari 2026, MNRAS 549,
-stag420, hereafter C26; as JamPy 9.1, jam_axi_intr): <v_r^2> by Chebyshev
-collocation in ln r and the polar angle (see spectral_moments), from what
-the light and the gravity alone set of it (SpectralForces). For light that
-goes on at every radius, whose slope changes smoothly (e.g. a Sersic
-profile, a sum of Gaussians): one of bumps or cusps, or that ends, gives
-it tables that zigzag (see _jeans_march).
+The spectral solver of the Jeans equations of a spheroid with its
+velocity ellipsoid aligned with spheres (JAM 9: Cappellari 2026, MNRAS
+549, stag420, hereafter C26; as JamPy 9.1, jam_axi_intr): <v_r^2> by
+Chebyshev collocation in ln r and the polar angle
+(see spectral_moments), from what the light and the gravity alone set of
+it (SpectralForces). For light that goes on at every radius, whose slope
+changes smoothly (e.g. a Sersic profile, a sum of Gaussians): one of
+bumps or cusps, or that ends, gives it tables that zigzag
+(see _jeans_march).
 """
 
 import dataclasses
@@ -31,12 +32,12 @@ __all__ = [
 
 
 # The collocation grid (see spectral_forces): Chebyshev points of the
-# second kind, _NRAD in ln r from r_out / _SPAN to r_out and _NANG in the
-# polar angle from 0 to pi / 2 (C26 Sec 3.2; the grid of JamPy, nrad =
-# nang log10(r_out / r_in)); r_out, the largest radius within rmax where
-# the light is above _FAINTEST of its brightest (far from the underflow of
-# floats); and the tables (see SPHERICAL_TABLE_SHAPE), their radii
-# geometric over the same range
+# second kind, _NRAD in ln r from r_out / _SPAN to r_out and _NANG in
+# the polar angle from 0 to pi / 2 (C26 Sec 3.2; the grid of JamPy, nrad
+# = nang log10(r_out / r_in)); r_out, the largest radius within rmax
+# where the light is above _FAINTEST of its brightest (far from the
+# underflow of floats); and the tables (see SPHERICAL_TABLE_SHAPE),
+# their radii geometric over the same range
 _NRAD = 30
 _NANG = 10
 _SPAN = 1e4
@@ -61,8 +62,8 @@ def _chebyshev(n: int) -> tuple[np.ndarray, np.ndarray]:
 def _barycentric(n: int, npoints: int) -> np.ndarray:
     """
     Return the matrix of the barycentric interpolation (C26 eq 27) from
-    the n Chebyshev points of the second kind (see _chebyshev) to npoints
-    points evenly spaced over the same interval [-1, 1].
+    the n Chebyshev points of the second kind (see _chebyshev) to
+    npoints points evenly spaced over the same interval [-1, 1].
     """
     x, _ = _chebyshev(n)
     w = (-1.0) ** np.arange(n)
@@ -83,15 +84,15 @@ class SpectralForces:
     """
     What the light of a spheroid and the gravity of its galaxy alone set
     of its spherical Jeans tables in one evaluation, for the spectral
-    solver (see spectral_forces), the groundwork of the tables, which its
-    anisotropy and rotation then make (see spectral_moments): on the
-    collocation grid of ln r (from lnr_min to lnr_max) and the polar angle
-    theta, arrays of shape (nrad, nang): r (arcsec), theta, the slopes of
-    ln(nu) of the light along ln r and theta, r dPhi/dz and dPhi/dln r
-    ((km/s)^2), and at the outer radius, of each angle, the parts of the
-    slope mu of <v_r^2> there (C26 eq 21) but the anisotropy: delta, gamma
-    and gamma'; and on the tables, their radii and angles and the density
-    nu of the light.
+    solver (see spectral_forces), the groundwork of the tables, which
+    its anisotropy and rotation then make (see spectral_moments): on the
+    collocation grid of ln r (from lnr_min to lnr_max) and the polar
+    angle theta, arrays of shape (nrad, nang): r (arcsec), theta, the
+    slopes of ln(nu) of the light along ln r and theta, r dPhi/dz and
+    dPhi/dln r ((km/s)^2), and at the outer radius, of each angle, the
+    parts of the slope mu of <v_r^2> there (C26 eq 21) but the
+    anisotropy: delta, gamma and gamma'; and on the tables, their radii
+    and angles and the density nu of the light.
     """
     lnr_min: float
     lnr_max: float
@@ -114,8 +115,8 @@ def _visible_radius(light: SpheroidLight, rmax: float) -> float:
     Return the largest radius (arcsec) up to rmax where the light of a
     spheroid is above _FAINTEST of its brightest point at some polar
     angle: beyond (e.g. of a Gaussian profile far within a large rmax),
-    its density can be 0 in floats, which the logarithm of the density of
-    the collocation cannot take.
+    its density can be 0 in floats, which the logarithm of the density
+    of the collocation cannot take.
     """
     r = np.geomspace(rmax / _SPAN, rmax, 256)[:, None]
     theta = np.linspace(0, np.pi / 2, 5)
@@ -132,12 +133,12 @@ def spectral_forces(
 ) -> SpectralForces:
     """
     Return the groundwork of the spectral solver of the spherical Jeans
-    tables of a spheroid (see SpectralForces): of its light (that goes on
-    at every radius), its rmax (arcsec), in the gravity of its galaxy
+    tables of a spheroid (see SpectralForces): of its light (that goes
+    on at every radius), its rmax (arcsec), in the gravity of its galaxy
     (field), in a galaxy of the given length of an arcsec (kpc). The
-    slopes of ln(nu) are those of the differentiation matrices of the grid
-    (as JamPy by default, C26 Sec 4: smooth, where the derivatives of the
-    light have steps, e.g. of the table of a Sersic profile).
+    slopes of ln(nu) are those of the differentiation matrices of the
+    grid (as JamPy by default, C26 Sec 4: smooth, where the derivatives
+    of the light have steps, e.g. of the table of a Sersic profile).
     """
     xi, d_xi = _chebyshev(_NRAD)
     eta, d_eta = _chebyshev(_NANG)
@@ -178,9 +179,9 @@ def solve_radial(
         forces: SpectralForces, beta: np.ndarray, dbeta_dtheta: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return <v_r^2> and <v_phi^2> ((km/s)^2) on the collocation grid of the
-    groundwork of a spheroid (see SpectralForces), of the anisotropy beta
-    and its derivative along theta there: the solution of C26 eq 8,
+    Return <v_r^2> and <v_phi^2> ((km/s)^2) on the collocation grid of
+    the groundwork of a spheroid (see SpectralForces), of the anisotropy
+    beta and its derivative along theta there: the solution of C26 eq 8,
     -cos(theta) d<v_r^2>/dln r + (1 - beta) sin(theta) d<v_r^2>/dtheta +
     C <v_r^2> = r dPhi/dz, C = sin(theta) [(1 - beta) dln(nu)/dtheta -
     dbeta/dtheta] - cos(theta) [dln(nu)/dln r + 2 beta], by Chebyshev
@@ -228,13 +229,13 @@ def spectral_moments(
         table_beta: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return the density nu of the light, beta, <v_r^2> and <v_phi^2> on the
-    points of the tables of the groundwork of the spectral solver of the
-    spherical Jeans tables of a spheroid (see SpectralForces), of beta and
-    its derivative along theta at fixed r on its collocation grid, and
-    beta on its tables: <v_r^2> and <v_phi^2> solved (see solve_radial),
-    then on the tables by the barycentric interpolation of the grid (C26
-    Sec 3.6).
+    Return the density nu of the light, beta, <v_r^2> and <v_phi^2> on
+    the points of the tables of the groundwork of the spectral solver of
+    the spherical Jeans tables of a spheroid (see SpectralForces), of
+    beta and its derivative along theta at fixed r on its collocation
+    grid, and beta on its tables: <v_r^2> and <v_phi^2> solved
+    (see solve_radial), then on the tables by the barycentric
+    interpolation of the grid (C26 Sec 3.6).
     """
     vr2, vphi2 = solve_radial(forces, beta, dbeta)
     rows = _barycentric(_NRAD, _TABLE_NR)

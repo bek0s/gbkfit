@@ -9,7 +9,7 @@ import abc
 import numbers
 import types
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar, Union
+from typing import TYPE_CHECKING, Any, TypeAlias, Union
 
 import numpy as np
 import numpy.typing as npt
@@ -22,7 +22,6 @@ if TYPE_CHECKING:
 
 
 # (a driver, or what stands for it, see driver_by_name)
-_T = TypeVar('_T')
 
 __all__ = [
     'MAX_ARRAY_SIZE',
@@ -42,7 +41,6 @@ __all__ = [
 # a CuPy array for the cuda driver
 DeviceArray: TypeAlias = Union[np.ndarray, 'cupy.ndarray']
 
-# The shape of an array
 Shape: TypeAlias = int | tuple[int, ...]
 
 # The most values of an array of the native kernels, which index them by
@@ -77,10 +75,10 @@ def check_array_size(shape: Shape) -> None:
 
 class FFTConvolution(abc.ABC):
     """
-    The convolution of the cubes of a shape by a kernel, in place, by FFTs
-    on a driver (see DriverFFT.convolution). It keeps the spectrum of the
-    kernel, made once (not the kernel), and a buffer for the spectra of
-    the cubes.
+    The convolution of the cubes of a shape by a kernel, in place, by
+    FFTs on a driver (see DriverFFT.convolution). It keeps the spectrum
+    of the kernel, made once (not the kernel), and a buffer for the
+    spectra of the cubes.
     """
 
     @abc.abstractmethod
@@ -91,22 +89,23 @@ class FFTConvolution(abc.ABC):
 class DriverFFT(abc.ABC):
     """
     The FFT of a driver, for the convolutions of the cubes of the models
-    (see ModelCube): the shapes of the arrays of the convolutions, and the
-    convolutions.
+    (see ModelCube): the shapes of the arrays of the convolutions, and
+    the convolutions.
 
     Parameters
     ----------
     fft_shape_threshold : int
-        The size up to which an axis of a convolution is padded to a power
-        of 2; larger axes are padded to a multiple of it.
+        The size up to which an axis of a convolution is padded to a
+        power of 2; larger axes are padded to a multiple of it.
 
     Attributes
     ----------
     separable : bool
-        Whether a PSF and an LSF that do not vary along the spectral axis
-        are convolved as those that do, by 2D FFTs of each channel and
-        sums along it, rather than by one 3D FFT of their product: the
-        same convolution, faster on some drivers (see ModelCubePlan).
+        Whether a PSF and an LSF that do not vary along the spectral
+        axis are convolved as those that do, by 2D FFTs of each channel
+        and sums along it, rather than by one 3D FFT of their product:
+        the same convolution, faster on some drivers
+        (see ModelCubePlan).
     """
 
     separable: bool = False
@@ -117,9 +116,9 @@ class DriverFFT(abc.ABC):
             axes: tuple[int, ...] | None = None
     ) -> np.ndarray:
         """
-        Roll the centre of a kernel (at shape // 2, or one pixel before for
-        an even shape) to the first pixel, along the given axes (all by
-        default).
+        Roll the centre of a kernel (at shape // 2, or one pixel before
+        for an even shape) to the first pixel, along the given axes (all
+        by default).
         """
         axes = tuple(range(data.ndim)) if axes is None else tuple(axes)
         shift = [data.shape[axis] // 2 + 1 for axis in axes]
@@ -130,9 +129,9 @@ class DriverFFT(abc.ABC):
 
     def fft_optimal_shape(self, shape: tuple[int, ...]) -> np.ndarray:
         """
-        Return the shape to pad an array to, for fast transforms: each axis
-        rounded up to a power of 2, or to a multiple of the threshold if
-        larger.
+        Return the shape to pad an array to, for fast transforms: each
+        axis rounded up to a power of 2, or to a multiple of the
+        threshold if larger.
         """
         threshold = self._fft_shape_threshold
         new_shape = []
@@ -150,8 +149,8 @@ class DriverFFT(abc.ABC):
     ) -> tuple[tuple[int, ...], tuple[int, ...]]:
         """
         Return the shape of the arrays of the convolution of two arrays
-        (without wrap-around, and fast to transform), and the margin of the
-        first one in it.
+        (without wrap-around, and fast to transform), and the margin of
+        the first one in it.
         """
         shape = np.array(data1_shape) + np.array(data2_shape) - 1
         shape = self.fft_optimal_shape(shape)
@@ -167,8 +166,8 @@ class DriverFFT(abc.ABC):
     ) -> FFTConvolution:
         """
         Return the convolution of the cubes of a shape (z, y, x) by a
-        kernel: of the whole cubes, or of each channel (the first axis) by
-        its image. The transforms are of the floating type of the FFT
+        kernel: of the whole cubes, or of each channel (the first axis)
+        by its image. The transforms are of the floating type of the FFT
         (dtype()), the cubes of that or a less precise one (e.g. float32
         cubes, with float64 transforms that do not spread the rounding
         of float32 ones over the cubes).
@@ -177,23 +176,25 @@ class DriverFFT(abc.ABC):
         ----------
         kernel : numpy.ndarray
             The kernel, on the host, of the floating type of the FFT and
-            with its centre at the first pixel (see fft_convolution_shift):
-            a cube of the shape for axes (0, 1, 2); for axes (1, 2), an
-            image for each channel, or one for all (of shape (1, y, x)).
+            with its centre at the first pixel
+            (see fft_convolution_shift): a cube of the shape for axes
+            (0, 1, 2); for axes (1, 2), an image for each channel, or
+            one for all (of shape (1, y, x)).
         shape : tuple of int
             The shape of the cubes.
         axes : tuple of int, optional
-            The axes of the convolution: (0, 1, 2) (by default), or (1, 2).
+            The axes of the convolution: (0, 1, 2) (by default), or (1,
+            2).
         dtype : dtype, optional
             The floating type of the cubes: that of the FFT by default.
 
         Raises
         ------
         ValueError
-            If the axes are not one of those, the kernel does not have the
-            shape or the floating type of the FFT, or the cubes are more
-            precise than the FFT or not of a floating type of the native
-            modules.
+            If the axes are not one of those, the kernel does not have
+            the shape or the floating type of the FFT, or the cubes are
+            more precise than the FFT or not of a floating type of the
+            native modules.
         """
         shape = tuple(int(n) for n in shape)
         axes = tuple(axes)
@@ -232,14 +233,16 @@ class DriverFFT(abc.ABC):
             axes: tuple[int, ...],
             dtype: np.dtype
     ) -> FFTConvolution:
-        """Return the convolution (see convolution), of checked arguments."""
+        """
+        Return the convolution (see convolution), of checked arguments.
+        """
 
 
 class NUFFT(abc.ABC):
     """
-    A non-uniform discrete Fourier transform by a NUFFT on a driver (see
-    DriverNUFFT), made for its points: applied to any data at them, and
-    moved to other points (set_points) faster than another is made.
+    A non-uniform discrete Fourier transform by a NUFFT on a driver
+    (see DriverNUFFT), made for its points: applied to any data at them,
+    and moved to other points (set_points) faster than another is made.
 
     Parameters
     ----------
@@ -267,8 +270,8 @@ class NUFFT(abc.ABC):
             frequencies: np.ndarray | None = None
     ) -> None:
         """
-        Move the transform to other points, and other frequencies for type
-        3 (see DriverNUFFT), of as many dimensions.
+        Move the transform to other points, and other frequencies for
+        type 3 (see DriverNUFFT), of as many dimensions.
 
         Parameters
         ----------
@@ -280,9 +283,9 @@ class NUFFT(abc.ABC):
         Raises
         ------
         ValueError
-            If the points or the frequencies are not of the dimensions of
-            the transform, or frequencies are given to a transform of type
-            1 or 2, or not to one of type 3.
+            If the points or the frequencies are not of the dimensions
+            of the transform, or frequencies are given to a transform of
+            type 1 or 2, or not to one of type 3.
         """
         if (frequencies is None) != (self._type != 3):
             raise ValueError(
@@ -313,24 +316,24 @@ class NUFFT(abc.ABC):
 
 class DriverNUFFT(abc.ABC):
     """
-    The non-uniform FFTs of a driver (FINUFFT): sums of complex values c_j
-    at points x_j (of 1 to 3 dimensions),
+    The non-uniform FFTs of a driver (FINUFFT): sums of complex values
+    c_j at points x_j (of 1 to 3 dimensions),
 
         f_k = sum_j c_j exp(sign 2 pi i x_j . s_k),
 
     at frequencies s_k (type 3; e.g. the visibilities of a sky model) or
-    at the integer frequencies of the modes of an array (type 1), and the
-    sums of such modes at points (type 2), to a relative tolerance eps
-    (the 2-norm of the error of the result over that of the result).
-    Their points are fixed when they are made, after which each transform
-    is fast.
+    at the integer frequencies of the modes of an array (type 1), and
+    the sums of such modes at points (type 2), to a relative tolerance
+    eps (the 2-norm of the error of the result over that of the result).
+    Their points are fixed when they are made, after which each
+    transform is fast.
 
     They are of float64, of complex128 arrays: float32 rounds phases of
-    hundreds of radians to more than the tolerance (e.g. errors of 4e-5 in
-    the visibilities of 256 x 256 pixels sampling 8 km baselines at 21 cm,
-    measured 2026-10-18). Not supported yet: float32 NUFFTs, as an opt-in
-    approximation (about twice as fast on a GPU; cuFINUFFT 2.5.1 then needs
-    upsampfac=2 for type 3 to reach its tolerance).
+    hundreds of radians to more than the tolerance (e.g. errors of 4e-5
+    in the visibilities of 256 x 256 pixels sampling 8 km baselines at
+    21 cm, measured 2026-10-18). Not supported yet: float32 NUFFTs, as
+    an opt-in approximation (about twice as fast on a GPU; cuFINUFFT
+    2.5.1 then needs upsampfac=2 for type 3 to reach its tolerance).
     """
 
     # TODO: float32 NUFFTs, as an opt-in approximation (cuFINUFFT 2.5.1
@@ -354,22 +357,23 @@ class DriverNUFFT(abc.ABC):
         points : numpy.ndarray
             The points x_j, of shape (n, d), on the host.
         frequencies : numpy.ndarray
-            The frequencies s_k, in cycles per unit of the points, of shape
-            (m, d), on the host.
+            The frequencies s_k, in cycles per unit of the points, of
+            shape (m, d), on the host.
         sign : {-1, 1}
             The sign of the exponent.
         eps : float
             The relative tolerance.
         ntransforms : int, optional
-            The number of sets of values of each transform: its input is of
-            shape (ntransforms, n), and its output (ntransforms, m).
+            The number of sets of values of each transform: its input is
+            of shape (ntransforms, n), and its output (ntransforms, m).
 
         Raises
         ------
         ValueError
-            If the points or the frequencies are not of 1 to 3 dimensions,
-            or not of the same, the sign is not -1 or 1, the tolerance not
-            positive, or the number of sets not a positive integer.
+            If the points or the frequencies are not of 1 to 3
+            dimensions, or not of the same, the sign is not -1 or 1, the
+            tolerance not positive, or the number of sets not a positive
+            integer.
         """
         points = _nufft_columns(points, 'points', 2 * np.pi)
         frequencies = _nufft_columns(frequencies, 'frequencies', 1)
@@ -389,10 +393,11 @@ class DriverNUFFT(abc.ABC):
             ntransforms: int = 1
     ) -> NUFFT:
         """
-        Return the NUFFT from points to the modes of an array (type 1): of
-        the index q of the array f of a shape,
+        Return the NUFFT from points to the modes of an array (type 1):
+        of the index q of the array f of a shape,
 
-            f[q] = sum_j c_j exp(sign 2 pi i x_j . k),  k = q - shape // 2
+            f[q] = sum_j c_j exp(sign 2 pi i x_j . k),
+            k = q - shape // 2
 
         (e.g. the dirty image of visibilities, at x_j their baselines in
         cycles per pixel).
@@ -409,15 +414,16 @@ class DriverNUFFT(abc.ABC):
         eps : float
             The relative tolerance.
         ntransforms : int, optional
-            The number of sets of values of each transform: its input is of
-            shape (ntransforms, n), and its output (ntransforms, *shape).
+            The number of sets of values of each transform: its input is
+            of shape (ntransforms, n), and its output (ntransforms,
+            *shape).
 
         Raises
         ------
         ValueError
-            If the points are not of 1 to 3 dimensions, or not of those of
-            the array, the sign is not -1 or 1, the tolerance not positive,
-            or the number of sets not a positive integer.
+            If the points are not of 1 to 3 dimensions, or not of those
+            of the array, the sign is not -1 or 1, the tolerance not
+            positive, or the number of sets not a positive integer.
         """
         points, shape = _array_points(points, shape)
         _check_nufft_options(sign, eps, ntransforms)
@@ -435,11 +441,12 @@ class DriverNUFFT(abc.ABC):
         Return the NUFFT from the modes of arrays to points (type 2, the
         adjoint of type 1): of the index q of an array f of a shape,
 
-            c_j = sum_q f[q] exp(sign 2 pi i x_j . k),  k = q - shape // 2
+            c_j = sum_q f[q] exp(sign 2 pi i x_j . k),
+            k = q - shape // 2
 
-        (e.g. the visibilities of an image whose pixels are uniform in the
-        direction cosines, at x_j their baselines in cycles per pixel), of
-        several arrays at once.
+        (e.g. the visibilities of an image whose pixels are uniform in
+        the direction cosines, at x_j their baselines in cycles per
+        pixel), of several arrays at once.
 
         Parameters
         ----------
@@ -453,14 +460,15 @@ class DriverNUFFT(abc.ABC):
         eps : float
             The relative tolerance.
         ntransforms : int, optional
-            The number of arrays of each transform: its input is of shape
-            (ntransforms, *shape), and its output (ntransforms, n).
+            The number of arrays of each transform: its input is of
+            shape (ntransforms, *shape), and its output (ntransforms,
+            n).
 
         Raises
         ------
         ValueError
-            If the points are not of 1 to 3 dimensions, or not of those of
-            the arrays, the sign is not -1 or 1, the tolerance not
+            If the points are not of 1 to 3 dimensions, or not of those
+            of the arrays, the sign is not -1 or 1, the tolerance not
             positive, or the number of arrays not a positive integer.
         """
         points, shape = _array_points(points, shape)
@@ -516,8 +524,8 @@ def _nufft_columns(
         scale: float
 ) -> tuple[np.ndarray, ...]:
     """
-    Return the columns of the points of a NUFFT, of shape (n, d), times a
-    scale, as contiguous float64 arrays.
+    Return the columns of the points of a NUFFT, of shape (n, d), times
+    a scale, as contiguous float64 arrays.
     """
     points = np.asarray(points)
     if points.ndim != 2 or not 1 <= points.shape[1] <= 3:
@@ -534,8 +542,8 @@ def _array_points(
         shape: tuple[int, ...]
 ) -> tuple[tuple[np.ndarray, ...], tuple[int, ...]]:
     """
-    Return the columns of the points of a NUFFT of the modes of arrays (see
-    _nufft_columns), times 2 pi, and the shape of the arrays.
+    Return the columns of the points of a NUFFT of the modes of arrays
+    (see _nufft_columns), times 2 pi, and the shape of the arrays.
     """
     points = _nufft_columns(points, 'points', 2 * np.pi)
     shape = tuple(int(n) for n in shape)
@@ -562,17 +570,17 @@ def _check_nufft_options(sign: int, eps: float, ntransforms: int) -> None:
 
 class Driver(TypedSerializable, abc.ABC):
     """
-    A device on which models are evaluated: its memory, its native module
-    (the C++ or CUDA kernels, in float32 and float64) and its FFT. All its
-    work (its memory, transfers and FFTs, and the kernels of its native
-    module on its arrays) runs on its device, whatever the thread that
-    asks for it, so that the drivers of several devices work in one
-    process, and in several threads at once.
+    A device on which models are evaluated: its memory, its native
+    module (the C++ or CUDA kernels, in float32 and float64) and its
+    FFT. All its work (its memory, transfers and FFTs, and the kernels
+    of its native module on its arrays) runs on its device, whatever the
+    thread that asks for it, so that the drivers of several devices work
+    in one process, and in several threads at once.
 
-    Arrays on the device are DeviceArrays; the host side of a transfer is
-    a numpy array: a buffer of mem_alloc_h or mem_alloc_s for transfers
-    that repeat (in pinned memory for the cuda driver), or a new array of
-    a copy (see mem_copy_d2h).
+    Arrays on the device are DeviceArrays; the host side of a transfer
+    is a numpy array: a buffer of mem_alloc_h or mem_alloc_s for
+    transfers that repeat (in pinned memory for the cuda driver), or a
+    new array of a copy (see mem_copy_d2h).
     """
 
     def dump(self) -> dict[str, Any]:
@@ -590,9 +598,9 @@ class Driver(TypedSerializable, abc.ABC):
             dtype: npt.DTypeLike
     ) -> tuple[np.ndarray, DeviceArray]:
         """
-        Allocate a "shared" array: a host array and a device array of the
-        same shape, for data that go between them. With managed memory
-        (and on the host driver) they are one array.
+        Allocate a "shared" array: a host array and a device array of
+        the same shape, for data that go between them. With managed
+        memory (and on the host driver) they are one array.
         """
 
     @abc.abstractmethod
@@ -610,8 +618,8 @@ class Driver(TypedSerializable, abc.ABC):
             d_dst: DeviceArray | None = None
     ) -> DeviceArray:
         """
-        Copy a host array to the device (into d_dst, or a new array), and
-        return the device array.
+        Copy a host array to the device (into d_dst, or a new array),
+        and return the device array.
         """
 
     @abc.abstractmethod
@@ -621,9 +629,10 @@ class Driver(TypedSerializable, abc.ABC):
             h_dst: np.ndarray | None = None
     ) -> np.ndarray:
         """
-        Copy a device array to the host (into h_dst, or a new array), and
-        return the host array. A new array is ordinary host memory, freed
-        with it; copies that repeat go into a buffer of mem_alloc_h.
+        Copy a device array to the host (into h_dst, or a new array),
+        and return the host array. A new array is ordinary host memory,
+        freed with it; copies that repeat go into a buffer of
+        mem_alloc_h.
         """
 
     @abc.abstractmethod
@@ -633,8 +642,9 @@ class Driver(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def mem_copy_d2d(self, d_src: DeviceArray, d_dst: DeviceArray) -> None:
         """
-        Copy a device array into another of its shape, in the type of the
-        other (e.g. the real parts of complex128 values into float32).
+        Copy a device array into another of its shape, in the type of
+        the other (e.g. the real parts of complex128 values into
+        float32).
         """
 
     @abc.abstractmethod
@@ -672,10 +682,10 @@ class Driver(TypedSerializable, abc.ABC):
             out: DeviceArray
     ) -> None:
         """
-        Write the moving median of x to out (another array of its shape):
-        of each value, the median of the values of a window of the given
-        size along each axis about it (centred, for odd sizes), with zero
-        beyond the edges.
+        Write the moving median of x to out (another array of its
+        shape): of each value, the median of the values of a window of
+        the given size along each axis about it (centred, for odd
+        sizes), with zero beyond the edges.
         """
 
     @abc.abstractmethod
@@ -695,8 +705,8 @@ class Driver(TypedSerializable, abc.ABC):
             out: DeviceArray | None = None
     ) -> DeviceArray:
         """
-        Return the values of a device array at indices along its last axis,
-        x[..., indices] (into out, if given).
+        Return the values of a device array at indices along its last
+        axis, x[..., indices] (into out, if given).
         """
 
     @abc.abstractmethod
@@ -707,8 +717,8 @@ class Driver(TypedSerializable, abc.ABC):
             out: DeviceArray
     ) -> None:
         """
-        Write the values of a device array to indices along the last axis
-        of another, out[..., indices] = x.
+        Write the values of a device array to indices along the last
+        axis of another, out[..., indices] = x.
         """
 
     @abc.abstractmethod
@@ -717,14 +727,14 @@ class Driver(TypedSerializable, abc.ABC):
 
     def native_class(self, name: str, dtype: npt.DTypeLike) -> type:
         """
-        Return a class of the native module, for a floating type (e.g.
-        'GModel' for float32 is the class GModelf32).
+        Return a class of the native module, for a floating type
+        (e.g. 'GModel' for float32 is the class GModelf32).
 
         Raises
         ------
         RuntimeError
-            If the native module has no classes for the type (see dtypes;
-            observations check their types when loaded).
+            If the native module has no classes for the type
+            (see dtypes; observations check their types when loaded).
         """
         dtype = np.dtype(dtype)
         if dtype not in _NATIVE_CLASS_SUFFIXES:
@@ -755,11 +765,11 @@ class Driver(TypedSerializable, abc.ABC):
 driver_parser = TypedParser(Driver, family='driver')
 
 
-def driver_by_name(
+def driver_by_name[T](
         name: object,
-        drivers: Mapping[str | None, _T],
+        drivers: Mapping[str | None, T],
         owner: str
-) -> _T | None:
+) -> T | None:
     """
     Return the driver of the given name among the drivers of a
     configuration, which it declares at its top level (the one unnamed
@@ -784,8 +794,8 @@ def driver_by_name(
     Raises
     ------
     ConfigError
-        If the name is not one of the drivers, or is left out while there
-        are several drivers.
+        If the name is not one of the drivers, or is left out while
+        there are several drivers.
     """
     names = [n for n in drivers if n is not None]
     if name is None:

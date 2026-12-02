@@ -51,8 +51,8 @@ def weighted_quantiles(
     Returns
     -------
     np.ndarray
-        The quantiles of each column: shape (len(q), ncolumns); nan for a
-        column without values.
+        The quantiles of each column: shape (len(q), ncolumns); nan for
+        a column without values.
     """
     q = np.atleast_1d(np.asarray(q, dtype=float))
     samples = np.asarray(samples, dtype=float)
@@ -147,19 +147,20 @@ class Covariance:
         (see rank).
     std : dict
         The standard error of each free element: infinite for those in
-        the directions that the data do not constrain (see unconstrained).
+        the directions that the data do not constrain
+        (see unconstrained).
     element_std : dict
         The standard error of every element (propagated to the tied
-        elements; 0 for the fixed ones, infinite for those that change in
-        the directions that the data do not constrain).
+        elements; 0 for the fixed ones, infinite for those that change
+        in the directions that the data do not constrain).
     derived_std : dict
-        The standard error of each element of the derived values (see
-        FitSolution.derived), propagated as those of the tied elements
-        (the delta method; infinite as theirs); NaN where they cannot be
-        evaluated at a step.
+        The standard error of each element of the derived values
+        (see FitSolution.derived), propagated as those of the tied
+        elements (the delta method; infinite as theirs); NaN where they
+        cannot be evaluated at a step.
     rank : int
-        The rank of the Jacobian. Below the number of free elements, some
-        directions are not constrained (see unconstrained).
+        The rank of the Jacobian. Below the number of free elements,
+        some directions are not constrained (see unconstrained).
     unconstrained : tuple of str
         The free elements in the directions that the data do not
         constrain (more than a tenth of a unit vector of such a
@@ -196,8 +197,8 @@ class Covariance:
 
     def table(self) -> Table:
         """
-        Return the matrix as a table: a row of each free element, named in
-        the column 'name', and a column of each.
+        Return the matrix as a table: a row of each free element, named
+        in the column 'name', and a column of each.
         """
         return Table(
             [list(self.names), *self.matrix.T], names=['name', *self.names])
@@ -221,8 +222,8 @@ class Posterior:
         The weight of each sample (nested samplers), or None for equal
         weights.
     approximate : bool
-        Whether it is the Gaussian (Laplace) approximation at a solution,
-        from its covariance.
+        Whether it is the Gaussian (Laplace) approximation at a
+        solution, from its covariance.
     periods : dict
         The period of each periodic element (e.g. 360 for an azimuth in
         degrees; see ParamSpace.period), by name.
@@ -278,9 +279,10 @@ class Posterior:
 @dataclasses.dataclass(frozen=True)
 class Bootstrap:
     """
-    The bootstrap of a solution (see run_bootstrap): the best fits of refits
-    of data made of its model plus its residuals redrawn, which scatter
-    as the best fit does over data with other noise of the same kind.
+    The bootstrap of a solution (see run_bootstrap): the best fits of
+    refits of data made of its model plus its residuals redrawn, which
+    scatter as the best fit does over data with other noise of the same
+    kind.
 
     Attributes
     ----------
@@ -291,9 +293,9 @@ class Bootstrap:
     samples : np.ndarray
         The best fit of each refit that found one, one per row.
     converged : np.ndarray
-        Whether the fitter of each of those refits reports success (bool,
-        one per row); those it does not (e.g. stopped by its budget of
-        evaluations) are kept, see run_bootstrap.
+        Whether the fitter of each of those refits reports success
+        (bool, one per row); those it does not (e.g. stopped by its
+        budget of evaluations) are kept, see run_bootstrap.
     failures : tuple of str
         Why each of the other refits failed.
     options : dict
@@ -310,10 +312,11 @@ class Bootstrap:
 
     def std(self) -> dict[str, float]:
         """
-        Return the standard deviation of each element over the refits that
-        have it (e.g. not a derived value that cannot be evaluated in
-        one), NaN with fewer than two: of the periodic ones, on the circle
-        (see periodic_std; refits at 1 and 359 degrees are 2 apart).
+        Return the standard deviation of each element over the refits
+        that have it (e.g. not a derived value that cannot be evaluated
+        in one), NaN with fewer than two: of the periodic ones, on the
+        circle (see periodic_std; refits at 1 and 359 degrees are 2
+        apart).
         """
         def std(name: str, values: np.ndarray) -> float:
             values = values[~np.isnan(values)]
@@ -328,9 +331,9 @@ class Bootstrap:
 
     def summary(self) -> dict[str, tuple[float, float, float]]:
         """
-        Return the 16th, 50th and 84th percentiles of each element over the
-        refits (the median and a 68% interval): of the periodic ones, on
-        the circle (see periodic_quantiles).
+        Return the 16th, 50th and 84th percentiles of each element over
+        the refits (the median and a 68% interval): of the periodic
+        ones, on the circle (see periodic_quantiles).
         """
         q = [0.16, 0.5, 0.84]
         values = weighted_quantiles(self.samples, q)
@@ -374,8 +377,8 @@ class Evidence:
     Attributes
     ----------
     log_z : float
-        Its logarithm (of the likelihood without its normalisation; see
-        Objective.log_likelihood).
+        Its logarithm (of the likelihood without its normalisation;
+        see Objective.log_likelihood).
     log_z_error : float or None
         The error of log_z, if the sampler gives one.
     """
@@ -398,9 +401,10 @@ class FitSolution:
     elements : dict
         The value of every element.
     derived : dict
-        The value of each element of each derived value (see
-        ParamSpace.derived_elements); none if they cannot be evaluated
-        there (see the diagnostics 'derived_errors' of FitResult).
+        The value of each element of each derived value
+        (see ParamSpace.derived_elements); none if they cannot be
+        evaluated there (see the diagnostics 'derived_errors' of
+        FitResult).
     chi2 : float
         The chi-square.
     nresiduals : int
@@ -410,48 +414,51 @@ class FitSolution:
         effective number of the nuisance parameters that the objective
         solves (see ObjectiveEvaluation.nnuisance).
     dof : float
-        The degrees of freedom: the number of independent residuals (see
-        Objective.nindependent; nresiduals, but fewer for correlated
-        noise), but those of censored values (see
-        Objective.censored_chi2), less nfitted.
+        The degrees of freedom: the number of independent residuals
+        (see Objective.nindependent; nresiduals, but fewer for
+        correlated noise), but those of censored values
+        (see Objective.censored_chi2), less nfitted.
     reduced_chi2 : float
         The chi-square of the data alone (without the residuals of the
-        priors of solved values, the noise residuals of a fitted noise and
-        the residuals of censored values) over dof (nan if dof <= 0).
+        priors of solved values, the noise residuals of a fitted noise
+        and the residuals of censored values) over dof (nan if dof <=
+        0).
     log_likelihood : float
         The log-likelihood (-chi2 / 2, unless the objective has nuisance
         parameters; see Objective.log_likelihood).
     log_prior : float or None
         The log of the prior density, if the fit has priors.
     aic : float
-        The Akaike information criterion, -2 ln L + 2 k, of a likelihood L
-        and a number k of fitted quantities: the lower, the better a
+        The Akaike information criterion, -2 ln L + 2 k, of a likelihood
+        L and a number k of fitted quantities: the lower, the better a
         model, of several fitted to the same data. k counts the free
         elements. Values solved 'integrated' (see Solve.likelihood) are
         integrated out of L under their prior (the log-likelihood), and
-        not counted in k: the marginal AIC. Values solved 'profiled' count
-        in k by their effective number (see nfitted), and L leaves out the
-        residuals of their prior: the conditional AIC (see aicp).
+        not counted in k: the marginal AIC. Values solved 'profiled'
+        count in k by their effective number (see nfitted), and L leaves
+        out the residuals of their prior: the conditional AIC
+        (see aicp).
     bic : float
-        The Bayesian information criterion, -2 ln L + k ln n, of the L and
-        k of aic and the number n of independent values (see
-        Objective.nindependent: of correlated noise, e.g. the pixels
-        within a beam, fewer than the residuals), as the dof takes them.
+        The Bayesian information criterion, -2 ln L + k ln n, of the L
+        and k of aic and the number n of independent values
+        (see Objective.nindependent: of correlated noise, e.g. the
+        pixels within a beam, fewer than the residuals), as the dof
+        takes them.
     aicp : float
-        The AICp (Lipka & Thomas 2021): the chi-square of the data (see
-        Objective.aicp) plus twice the number of fitted quantities (see
-        nfitted): the lower, the better a model, of several fitted to the
-        same data, whose solved values are regularised by their priors
-        (e.g. Schwarzschild models). Without solved values, it is the
-        chi-square plus twice the number of the free elements.
+        The AICp (Lipka & Thomas 2021): the chi-square of the data
+        (see Objective.aicp) plus twice the number of fitted quantities
+        (see nfitted): the lower, the better a model, of several fitted
+        to the same data, whose solved values are regularised by their
+        priors (e.g. Schwarzschild models). Without solved values, it is
+        the chi-square plus twice the number of the free elements.
     covariance : Covariance or None
         The covariance, or None if disabled, if the parameters cannot be
         evaluated at a step of its Jacobian, or if the fit was asked to
         stop (see the diagnostics 'uncertainty_errors' of FitResult).
     laplace : Posterior or None
         The Gaussian approximation of the posterior from the covariance
-        (approximate), or None if disabled, there is no covariance, or it
-        has directions that the data do not constrain (see the
+        (approximate), or None if disabled, there is no covariance, or
+        it has directions that the data do not constrain (see the
         diagnostics 'uncertainty_errors' of FitResult).
     """
     free: dict[str, float]
@@ -482,8 +489,8 @@ class FitResult:
     fitter : dict
         The configuration of the fitter (with its seed).
     params : dict or None
-        The configuration of the parameters (None if it cannot be dumped,
-        e.g. a transforms function not defined in a file).
+        The configuration of the parameters (None if it cannot be
+        dumped, e.g. a transforms function not defined in a file).
     versions : dict
         The versions of gbkfit, numpy, scipy and the libraries of the
         fitter.
@@ -502,14 +509,14 @@ class FitResult:
     message : str
         The message of the fitter.
     diagnostics : dict
-        Numbers that tell how well the fitter worked (e.g. the acceptance
-        fraction of an MCMC sampler).
+        Numbers that tell how well the fitter worked (e.g. the
+        acceptance fraction of an MCMC sampler).
     bootstrap : Bootstrap or None
         The bootstrap of the best solution, if run (see run_bootstrap).
     units : dict
         The units of the values of the parameters and the derived values
-        that have one, by name (astropy unit strings; see
-        ParamSpace.unit).
+        that have one, by name (astropy unit strings;
+        see ParamSpace.unit).
     periods : dict
         The period of each periodic element (see ParamSpace.periods), by
         name.
@@ -534,13 +541,13 @@ class FitResult:
     raw: object = dataclasses.field(default=None, repr=False)
 
     @classmethod
-    def read(cls, run: Run, folder: str = 'fit') -> 'FitResult':
+    def read(cls, run: Run, folder: str = 'fit') -> FitResult:
         """
         Read a result from the products of a run (see write).
 
-        The numbers that are not finite, which result.json gives as null,
-        are NaN, but the standard errors of the covariance (std and
-        element_std), which are infinite. The result object of the
+        The numbers that are not finite, which result.json gives as
+        null, are NaN, but the standard errors of the covariance (std
+        and element_std), which are infinite. The result object of the
         fitter's library (raw) is not read.
 
         Parameters
@@ -595,8 +602,8 @@ class FitResult:
     def summary(self) -> str:
         """
         Return a summary for humans: the best fit and its errors, of the
-        free elements and the derived values (with those of the bootstrap,
-        if run).
+        free elements and the derived values (with those of the
+        bootstrap, if run).
         """
         best = self.best()
         lines = [
@@ -638,8 +645,8 @@ class FitResult:
 
     def _unit(self, name: str) -> str:
         """
-        Return the unit of an element or a derived value by name (e.g.
-        'vpt_vt[3]'), or '' if it has none.
+        Return the unit of an element or a derived value by name
+        (e.g. 'vpt_vt[3]'), or '' if it has none.
         """
         return self.units.get(name.split('[', 1)[0], '')
 
@@ -668,12 +675,13 @@ class FitResult:
         folder: its summary (result.json, kind 'fit_result'; see info),
         the covariance matrix and the Laplace samples of each solution i
         (solutions/<i>/covariance.ecsv and laplace.ecsv, kinds
-        'covariance' and 'laplace', id 'solution'), the posterior samples,
-        with their weights if any (posterior.ecsv, 'posterior'), and the
-        samples of the bootstrap, if run (bootstrap.ecsv, 'bootstrap').
-        The tables have a column of each element (see Posterior.table,
-        Covariance.table and Bootstrap.table); those of samples have its
-        unit, if any (see units).
+        'covariance' and 'laplace', id 'solution'), the posterior
+        samples, with their weights if any (posterior.ecsv,
+        'posterior'), and the samples of the bootstrap, if run
+        (bootstrap.ecsv, 'bootstrap'). The tables have a column of each
+        element (see Posterior.table, Covariance.table and
+        Bootstrap.table); those of samples have its unit, if any
+        (see units).
 
         Parameters
         ----------
@@ -711,7 +719,9 @@ class FitResult:
 
 
 def _samples_table(names: Sequence[str], samples: np.ndarray) -> Table:
-    """Return samples (one per row) as a table, a column of each name."""
+    """
+    Return samples (one per row) as a table, a column of each name.
+    """
     return Table(list(np.asarray(samples).T), names=list(names))
 
 
@@ -835,8 +845,8 @@ def _covariance(table: Table, info: dict[str, Any]) -> Covariance:
 
 def _samples(table: Table, *others: str) -> tuple[tuple[str, ...], np.ndarray]:
     """
-    Return the names and the samples of a table of samples (see
-    _samples_table), without its other columns.
+    Return the names and the samples of a table of samples
+    (see _samples_table), without its other columns.
     """
     names = tuple(name for name in table.colnames if name not in others)
     return names, np.column_stack([np.asarray(table[n]) for n in names])
@@ -856,8 +866,8 @@ def _bootstrap(
         table: Table, info: dict[str, Any], periods: dict[str, float]
 ) -> Bootstrap:
     """
-    Return a bootstrap of its table (see Bootstrap.table) and its summary
-    in result.json.
+    Return a bootstrap of its table (see Bootstrap.table) and its
+    summary in result.json.
     """
     names, samples = _samples(table, 'converged')
     return Bootstrap(

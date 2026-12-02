@@ -31,9 +31,10 @@ __all__ = [
 ]
 
 
-# The kinds of traits of a cone: density (r), velocity (v) and dispersion
-# (d) polar (p) and height (h) traits, selection (s) polar traits, and the
-# polar traits of the coefficients of its line opacity (o)
+# The kinds of traits of a cone: density (r), velocity (v) and
+# dispersion (d) polar (p) and height (h) traits, selection (s) polar
+# traits, and the polar traits of the coefficients of its line opacity
+# (o)
 TRAIT_KINDS = ('rpt', 'rht', 'vpt', 'vht', 'dpt', 'dht', 'spt', 'opt')
 
 # The sides that a cone can have: both, or the positive one (along the
@@ -53,12 +54,12 @@ GEOMETRY_PDESCS = {
 
 class NodalCone(NodalComponent):
     """
-    A cone: its sides, its radial nodes (shells, spheres around its apex)
-    and its traits (see traits), whose parameters are those of its traits
-    and of its geometry: its apex (xpos, ypos), its axis, the spin axis of
-    a disk of position angle posa and inclination incl, the angle of the
-    mid-surface of its walls from the axis (wall), and with velocity
-    traits, its systemic velocity (vsys).
+    A cone: its sides, its radial nodes (shells, spheres around its
+    apex) and its traits (see traits), whose parameters are those of its
+    traits and of its geometry: its apex (xpos, ypos), its axis, the
+    spin axis of a disk of position angle posa and inclination incl, the
+    angle of the mid-surface of its walls from the axis (wall), and with
+    velocity traits, its systemic velocity (vsys).
     """
 
     def __init__(
@@ -74,7 +75,8 @@ class NodalCone(NodalComponent):
             places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
         """
-        sides is one of SIDES; the others are as those of NodalComponent.
+        sides is one of SIDES; the others are as those of
+        NodalComponent.
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
@@ -106,9 +108,9 @@ class NodalCone(NodalComponent):
         """
         Plan the evaluation of the cone on the given driver and dtype,
         which owns the memory it needs. nlines is the number of light
-        lines it adds to spectral cubes (0 without them), and opacity_rows
-        the row of the line of each trait of line opacity among them (-1
-        for a line it does not evaluate; see LightSetup).
+        lines it adds to spectral cubes (0 without them), and
+        opacity_rows the row of the line of each trait of line opacity
+        among them (-1 for a line it does not evaluate; see LightSetup).
         """
         pass
 
@@ -122,15 +124,16 @@ class SmoothCone(NodalCone):
             nlines: int,
             dtype: np.dtype,
             opacity_rows: Sequence[int] | None = None
-    ) -> 'SmoothConePlan':
+    ) -> SmoothConePlan:
         return SmoothConePlan(self, driver, nlines, dtype, opacity_rows)
 
 
 class SmoothConePlan(NativePlan):
     """
     The evaluation of a SmoothCone on a driver and dtype: the native
-    description of the cone, and its parameter values (geometry and traits,
-    and the values of its emission lines) in one buffer (see ParamBuffer).
+    description of the cone, and its parameter values (geometry and
+    traits, and the values of its emission lines) in one buffer
+    (see ParamBuffer).
     """
 
     def __init__(
@@ -145,8 +148,9 @@ class SmoothConePlan(NativePlan):
         buffer = ParamBuffer(driver, dtype, sizes)
 
         # Describe the cone to the native module: its sides, its
-        # (sub)nodes, the device memory of its geometric parameters and its
-        # traits, and the row of the line of each trait of line opacity
+        # (sub)nodes, the device memory of its geometric parameters and
+        # its traits, and the row of the line of each trait of line
+        # opacity
         if opacity_rows is None:
             opacity_rows = [-1] * len(cone.traits('opt'))
         self._native_cone = driver.native_class('Cone', dtype)(
@@ -205,10 +209,11 @@ class SmoothConePlan(NativePlan):
         """
         Evaluate each polar trait of one kind ('rpt', 'vpt', 'dpt' or
         'spt') at points of the mid-surface of the walls of the cone, as
-        the cone is evaluated: r the distance (arcsec) from its apex, and
-        theta the azimuth (degrees) around its axis; the velocity traits
-        give their speeds, each along its direction. A row for each trait,
-        of the shape of the points (see profiles.TraitsPlan).
+        the cone is evaluated: r the distance (arcsec) from its apex,
+        and theta the azimuth (degrees) around its axis; the velocity
+        traits give their speeds, each along its direction. A row for
+        each trait, of the shape of the points
+        (see profiles.TraitsPlan).
         """
         r, theta = np.broadcast_arrays(r, theta)
         return self._evaluate_traits(
@@ -223,11 +228,11 @@ class SmoothConePlan(NativePlan):
             z: npt.ArrayLike
     ) -> np.ndarray:
         """
-        Evaluate each height trait of one kind ('rht', 'vht' or 'dht') at
-        points of the cone, as the cone is evaluated: r the distance
+        Evaluate each height trait of one kind ('rht', 'vht' or 'dht')
+        at points of the cone, as the cone is evaluated: r the distance
         (arcsec) from its apex, and z the distance (arcsec) from the
-        mid-surface of its walls. A row for each trait, of the shape of the
-        points.
+        mid-surface of its walls. A row for each trait, of the shape of
+        the points.
         """
         r, z = np.broadcast_arrays(r, z)
         return self._evaluate_traits(
@@ -258,10 +263,10 @@ class SmoothConePlan(NativePlan):
             self, params: ParamValues, lines: np.ndarray | None
     ) -> None:
         """
-        Write the parameter values into the host memory, with the node-wise
-        parameters at the subnodes (interpolated if given at the nodes),
-        and the values of the lines if given, and copy them to the device
-        at once.
+        Write the parameter values into the host memory, with the
+        node-wise parameters at the subnodes (interpolated if given at
+        the nodes), and the values of the lines if given, and copy them
+        to the device at once.
         """
         buffer = self._buffer
         params = dict(params)

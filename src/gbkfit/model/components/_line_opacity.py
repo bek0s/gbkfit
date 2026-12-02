@@ -1,8 +1,8 @@
 """
 The line opacity of components (LineOpacity): the opacity of a component
-at its own lines (self-absorption), of coefficients that are traits of the
-component (of a thick disk, a cone or a spheroid), and their traits as the
-component holds them (line_opacity_traits).
+at its own lines (self-absorption), of coefficients that are traits of
+the component (of a thick disk, a cone or a spheroid), and their traits
+as the component holds them (line_opacity_traits).
 """
 
 from collections.abc import Mapping, Sequence
@@ -24,32 +24,30 @@ __all__ = [
 
 class LineOpacity(Opacity, Serializable):
     """
-    The opacity of a component at its own lines (self-absorption, e.g. of
-    HI; the option self_absorption of the types that take it, see
-    SelfAbsorbingRole), of a coefficient 1/S of each line (S the source
-    function). At
-    each of its lines, it is its light there times the coefficient, so
-    that the light j of a voxel has the optical depth j/S, with the shape
-    of its line. Seen by radiative transfer, which it makes the
-    observations that see the component use (see Scene.evaluation); the
-    component must have depth (a thick disk, a cone or a spheroid) and
-    emit lines.
+    The opacity of a component at its own lines (self-absorption, e.g.
+    of HI; the option self_absorption of the types that take it,
+    see SelfAbsorbingRole), of a coefficient 1/S of each line (S the
+    source function). At each of its lines, it is its light there times
+    the coefficient, so that the light j of a voxel has the optical
+    depth j/S, with the shape of its line. Seen by radiative transfer,
+    which it makes the observations that see the component use
+    (see Scene.evaluation); the component must have depth (a thick disk,
+    a cone or a spheroid) and emit lines.
 
     With a unit of its light (see LineLight), S is the brightness
-    (radiation) temperature of the source function, J(T_ex) =
-    (h nu / k) / (exp(h nu / k T_ex) - 1), in K, whatever the unit of the
-    data, in the rest frame of the gas (nu its rest frequency): the
-    coefficients are 1/S in 1/K (and j is the light of the voxel as
-    brightness temperature as the galaxy emits it, at the frequency of
-    the line at the systemic velocity of the component; see
-    _units.OpacityScales), and the data see the light saturate at S / (1
-    + z). Without a unit, S is in the units of the model, those of the
-    data.
+    (radiation) temperature of the source function, J(T_ex) = (h nu / k)
+    / (exp(h nu / k T_ex) - 1), in K, whatever the unit of the data, in
+    the rest frame of the gas (nu its rest frequency): the coefficients
+    are 1/S in 1/K (and j is the light of the voxel as brightness
+    temperature as the galaxy emits it, at the frequency of the line at
+    the systemic velocity of the component; see _units.OpacityScales),
+    and the data see the light saturate at S / (1 + z). Without a unit,
+    S is in the units of the model, those of the data.
 
     S is J(T_ex), not the excitation temperature T_ex: they differ where
     h nu / k is not small next to T_ex. For HI (h nu / k = 0.068 K) J is
-    T_ex (the spin temperature) to 0.03% at 100 K; for CO 3-2 (h nu / k =
-    16.6 K), J(10 K) = 3.9 K. To fit T_ex, give it a parameter of the
+    T_ex (the spin temperature) to 0.03% at 100 K; for CO 3-2 (h nu / k
+    = 16.6 K), J(10 K) = 3.9 K. To fit T_ex, give it a parameter of the
     user (pdescs) and the coefficient the expression of 1/J, e.g. for CO
     3-2: '(np.exp(16.6 / tex) - 1) / 16.6'. (The background, e.g. the
     CMB, is left out: the light here saturates at S, whereas the light
@@ -59,15 +57,16 @@ class LineOpacity(Opacity, Serializable):
 
     Parameters
     ----------
-    coefficients : RPTrait, Sequence of RPTrait, or Mapping of str to them
+    coefficients : RPTrait, or Sequence or Mapping (by str) of RPTrait
         The coefficient of each line: density polar traits, which add up
         (so it can vary in the component: in a disk, of its radius and
-        azimuth in its plane; in a cone, of the distance from its apex and
-        the azimuth; in a spheroid, of the spherical radius and the
+        azimuth in its plane; in a cone, of the distance from its apex
+        and the azimuth; in a spheroid, of the spherical radius and the
         azimuth). For a light of one line without a name, its traits
         (parameters 'op_*', 'op2_*', ...); for named lines, a mapping of
-        each line to its traits (parameters 'op_{line}_*', 'op2_{line}_*',
-        ...). Every line needs one (0 for a line that does not absorb).
+        each line to its traits (parameters 'op_{line}_*',
+        'op2_{line}_*', ...). Every line needs one (0 for a line that
+        does not absorb).
 
     Raises
     ------
@@ -89,7 +88,6 @@ class LineOpacity(Opacity, Serializable):
         return dict(coefficients=dumped)
 
     def role_options(self) -> dict[str, Any]:
-        # (the option self_absorption of its component)
         return dict(self_absorption=self.dump())
 
     def __init__(
@@ -135,14 +133,14 @@ def line_opacity_traits(
         tuple[tuple[str | int, ...], ...]]:
     """
     Return the coefficient traits of the line opacity of a component (a
-    thick disk, a cone or a spheroid) of the given light, if any (see
-    LineOpacity), the prefix of the parameters of each (e.g.
-    'op_' for one line without a name, 'op2_halpha_' for the second trait
-    of the line halpha), its line (its index among the lines of the
-    light), and its place in the configuration of the component (see
-    Component.param_owners): ('self_absorption', 'coefficients', i) of one
-    line without a name, ('self_absorption', 'coefficients', line, i) of
-    named lines, i its index among the traits of its line.
+    thick disk, a cone or a spheroid) of the given light, if any
+    (see LineOpacity), the prefix of the parameters of each (e.g. 'op_'
+    for one line without a name, 'op2_halpha_' for the second trait of
+    the line halpha), its line (its index among the lines of the light),
+    and its place in the configuration of the component
+    (see Component.param_owners): ('self_absorption', 'coefficients', i)
+    of one line without a name, ('self_absorption', 'coefficients',
+    line, i) of named lines, i its index among the traits of its line.
 
     Raises
     ------

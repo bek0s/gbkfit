@@ -3,14 +3,14 @@ Grids of pixels with world coordinates, and data on them.
 
 The axes of a grid are in FITS order: x, y and, for spectral cubes, the
 velocity. The model measures the positions on the sky in arcsec from the
-reference pixel of its grid (see sky_positions); other grids (e.g. that of
-the image of a primary beam) are placed by their RA and Dec (see
-pixels_on).
+reference pixel of its grid (see sky_positions); other grids (e.g. that
+of the image of a primary beam) are placed by their RA and Dec
+(see pixels_on).
 """
 
 import numbers
 from collections.abc import Sequence
-from typing import Any, NamedTuple, TypeVar
+from typing import Any, NamedTuple
 
 import astropy.units
 import numpy as np
@@ -41,9 +41,6 @@ __all__ = [
 ]
 
 
-_T = TypeVar('_T')
-
-
 class Coords(NamedTuple):
     """
     The world coordinates of the pixels of data, in the units of the
@@ -54,12 +51,13 @@ class Coords(NamedTuple):
     Attributes
     ----------
     step : tuple of float
-        The size of the pixels: arcsec (x and y) and km/s (the velocity).
+        The size of the pixels: arcsec (x and y) and km/s (the
+        velocity).
     rpix : tuple of float
         The reference pixel (0-based).
     rval : tuple of float
-        The world position at rpix: RA and Dec (degrees) and the velocity
-        (km/s). The model measures the x and y axes from rpix.
+        The world position at rpix: RA and Dec (degrees) and the
+        velocity (km/s). The model measures the x and y axes from rpix.
     rota : float
         The rotation of the pixel grid on the sky: the position angle
         (degrees, north through east) of the +y axis.
@@ -71,14 +69,14 @@ class Coords(NamedTuple):
         rest: 'vacuum' or 'air' (see make_medium); None without a rest
         wavelength.
     convention : str or None
-        The convention of the velocities of the spectral axis (see
-        make_convention): 'optical' (VOPT), 'log' (WAVE-LOG), 'radio'
-        (VRAD) or 'relativistic' (VELO); None: the default of the rest
-        (optical of a rest wavelength, radio of a rest frequency, or
-        relativistic without a rest).
+        The convention of the velocities of the spectral axis
+        (see make_convention): 'optical' (VOPT), 'log' (WAVE-LOG),
+        'radio' (VRAD) or 'relativistic' (VELO); None: the default of
+        the rest (optical of a rest wavelength, radio of a rest
+        frequency, or relativistic without a rest).
     frame : str or None
-        The frame of rest of the velocities (FITS SPECSYS, see FRAMES; e.g.
-        'BARYCENT' or 'LSRK'), if known.
+        The rest frame of the velocities (see RestFrame; e.g.
+        'barycentric' or 'lsrk'), if known.
     """
     step: tuple[float, ...]
     rpix: tuple[float, ...]
@@ -89,7 +87,7 @@ class Coords(NamedTuple):
     convention: str | None = None
     frame: str | None = None
 
-    def axes(self, *indices: int) -> 'Coords':
+    def axes(self, *indices: int) -> Coords:
         """
         Return the world coordinates of some of the axes.
 
@@ -101,8 +99,8 @@ class Coords(NamedTuple):
         Returns
         -------
         Coords
-            The world coordinates of the axes, with the same rota, rest and
-            medium.
+            The world coordinates of the axes, with the same rota, rest
+            and medium.
         """
         def pick(values: tuple[float, ...]) -> tuple[float, ...]:
             return tuple(values[i] for i in indices)
@@ -135,8 +133,8 @@ class Grid(NamedTuple):
         -------
         tuple of float
             The positions, in model units: the x and y axes are measured
-            from the reference pixel, and the spectral axis from its world
-            value there.
+            from the reference pixel, and the spectral axis from its
+            world value there.
         """
         step, rpix, rval = self.coords.step, self.coords.rpix, self.coords.rval
         return tuple(
@@ -144,7 +142,7 @@ class Grid(NamedTuple):
             - rpix[axis] * step[axis]
             for axis in range(len(self.size)))
 
-    def spatial(self) -> 'Grid':
+    def spatial(self) -> Grid:
         """
         Return the grid of the x and y axes.
 
@@ -158,7 +156,7 @@ class Grid(NamedTuple):
             self.coords.axes(0, 1)._replace(
                 rest=None, medium=None, convention=None), None)
 
-    def spectral(self) -> 'Grid':
+    def spectral(self) -> Grid:
         """
         Return the grid of the spectral axis.
 
@@ -172,14 +170,14 @@ class Grid(NamedTuple):
             (self.size[axis],), self.coords.axes(axis)._replace(rota=0), 0)
 
 
-def per_axis(
+def per_axis[T](
         option: str,
-        value: _T | Sequence[_T],
+        value: T | Sequence[T],
         naxes: int
-) -> tuple[_T, ...]:
+) -> tuple[T, ...]:
     """
-    Return the values of an option of a grid with a value per axis (e.g.
-    size, step), given one value for all axes, or one for each.
+    Return the values of an option of a grid with a value per axis
+    (e.g. size, step), given one value for all axes, or one for each.
 
     Parameters
     ----------
@@ -198,8 +196,8 @@ def per_axis(
     Raises
     ------
     InputError
-        If the option has neither one value nor one for each axis (at the
-        option).
+        If the option has neither one value nor one for each axis (at
+        the option).
     """
     if np.ndim(value) == 0:
         return (value,) * naxes
@@ -231,8 +229,8 @@ def make_grid(
         The number of pixels of each axis, in FITS order.
     step, rpix, rval : float or Sequence of float, optional
         The world coordinates (see Coords): a value for all axes, or one
-        for each. By default, step 1, the reference pixel at the centre and
-        reference value 0.
+        for each. By default, step 1, the reference pixel at the centre
+        and reference value 0.
     rota : float, optional
         The rotation of the grid on the sky (see Coords); by default 0.
     spectral_axis : int, optional
@@ -240,11 +238,11 @@ def make_grid(
     rest : str or Quantity, optional
         The rest of the spectral axis (see make_rest).
     medium : str, optional
-        The medium of the wavelengths of a rest wavelength (see
-        make_medium).
+        The medium of the wavelengths of a rest wavelength
+        (see make_medium).
     convention : str, optional
-        The convention of the velocities of the rest (see
-        make_convention).
+        The convention of the velocities of the rest
+        (see make_convention).
     frame : str, optional
         The frame of rest of the velocities (see Coords).
 
@@ -301,7 +299,7 @@ def make_cube_grid(
         rpix: float | Sequence[float] | None,
         rval: float | Sequence[float] | None,
         rota: float | None,
-        spectral: 'SpectralAxis | None'
+        spectral: SpectralAxis | None
 ) -> Grid:
     """
     Make a grid of axes on the sky (as make_grid) and a spectral axis
@@ -360,8 +358,9 @@ def grid_options(grid: Grid, sizes: bool = True) -> dict[str, Any]:
     grid : Grid
         The grid.
     sizes : bool, optional
-        Whether the options have the numbers of pixels of its axes (size,
-        and that of the spectral axis): not for data, which give them.
+        Whether the options have the numbers of pixels of its axes
+        (size, and that of the spectral axis): not for data, which give
+        them.
 
     Returns
     -------
@@ -393,9 +392,10 @@ def sky_positions(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the positions on the sky of the pixels of a grid.
 
-    The positions are in the frame of the model: arcsec from the reference
-    pixel, with x and y like xpos and ypos (+y to the north, +x to the
-    west), so the pixel grid is rotated in it by rota (see Coords).
+    The positions are in the frame of the model: arcsec from the
+    reference pixel, with x and y like xpos and ypos (+y to the north,
+    +x to the west), so the pixel grid is rotated in it by rota
+    (see Coords).
 
     Parameters
     ----------
@@ -405,7 +405,8 @@ def sky_positions(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
     Returns
     -------
     tuple of ndarray
-        The x and y of the centres of the pixels, each of shape (ny, nx).
+        The x and y of the centres of the pixels, each of shape (ny,
+        nx).
     """
     size_x, size_y = grid.size[:2]
     zero_x, zero_y = grid.zero()[:2]
@@ -422,8 +423,8 @@ def sky_to_pixel(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the map from the sky to the pixels of a grid.
 
-    The map is the inverse of sky_positions: pixel = matrix @ sky + offset,
-    with the sky in the frame of the model.
+    The map is the inverse of sky_positions: pixel = matrix @ sky +
+    offset, with the sky in the frame of the model.
 
     Parameters
     ----------
@@ -445,12 +446,12 @@ def sky_to_pixel(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
 
 def x_axis_rota(position_angle: float) -> float:
     """
-    Return the rotation (rota, the position angle of its +y axis; see
-    Coords) of a grid whose +x axis is at the given position angle
+    Return the rotation (rota, the position angle of its +y axis;
+    see Coords) of a grid whose +x axis is at the given position angle
     (degrees, north through east; e.g. a slit along x, whose position
-    angle is quoted so): 90 degrees more, as +x is 90 degrees clockwise of
-    +y on a sky of north up and east to the left (west, of a grid of rota
-    0; see sky_positions).
+    angle is quoted so): 90 degrees more, as +x is 90 degrees clockwise
+    of +y on a sky of north up and east to the left (west, of a grid of
+    rota 0; see sky_positions).
     """
     return position_angle + 90
 
@@ -498,25 +499,26 @@ def _from_sky(
 
 def pixels_on(grid: Grid, other: Grid) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the pixel coordinates, on another grid, of the pixels of a grid,
-    by their RA and Dec.
+    Return the pixel coordinates, on another grid, of the pixels of a
+    grid, by their RA and Dec.
 
-    The positions on the sky of both grids are gnomonic (TAN) projections
-    around their reference pixels.
+    The positions on the sky of both grids are gnomonic (TAN)
+    projections around their reference pixels.
 
     Parameters
     ----------
     grid : Grid
-        The grid whose pixels are placed; only its x and y axes are used.
+        The grid whose pixels are placed; only its x and y axes are
+        used.
     other : Grid
-        The grid of the pixel coordinates (e.g. that of an image to sample
-        at the pixels of grid); only its x and y axes are used.
+        The grid of the pixel coordinates (e.g. that of an image to
+        sample at the pixels of grid); only its x and y axes are used.
 
     Returns
     -------
     tuple of ndarray
-        The x and y pixel coordinates (0-based) on other of the centres of
-        the pixels of grid, each of shape (ny, nx) of grid.
+        The x and y pixel coordinates (0-based) on other of the centres
+        of the pixels of grid, each of shape (ny, nx) of grid.
     """
     return frame_to_pixels(*sky_positions(grid), grid.coords.rval, other)
 
@@ -528,27 +530,28 @@ def frame_to_pixels(
         other: Grid
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the pixel coordinates, on a grid, of positions in the frame of
-    a reference RA and Dec, by their RA and Dec.
+    Return the pixel coordinates, on a grid, of positions in the frame
+    of a reference RA and Dec, by their RA and Dec.
 
-    The frame and the positions on the sky of the grid are gnomonic (TAN)
-    projections around their references.
+    The frame and the positions on the sky of the grid are gnomonic
+    (TAN) projections around their references.
 
     Parameters
     ----------
     x, y : np.ndarray
-        The positions (arcsec from the reference, +x to the west and +y to
-        the north, as xpos and ypos; see sky_positions).
+        The positions (arcsec from the reference, +x to the west and +y
+        to the north, as xpos and ypos; see sky_positions).
     rval : Sequence of float
         The RA and Dec (degrees) of the reference of the frame.
     other : Grid
-        The grid of the pixel coordinates; only its x and y axes are used.
+        The grid of the pixel coordinates; only its x and y axes are
+        used.
 
     Returns
     -------
     tuple of ndarray
-        The x and y pixel coordinates (0-based) on other of the positions,
-        of their shape.
+        The x and y pixel coordinates (0-based) on other of the
+        positions, of their shape.
     """
     ra, dec = _to_sky(x, y, rval)
     x, y = _from_sky(ra, dec, other.coords.rval)
@@ -559,7 +562,8 @@ def frame_to_pixels(
 
 def check_overlap(grid: Grid, other: Grid, desc: str) -> None:
     """
-    Check that another grid covers some of the pixels of a grid on the sky.
+    Check that another grid covers some of the pixels of a grid on the
+    sky.
 
     Parameters
     ----------
@@ -619,8 +623,8 @@ class SpectraData(NamedTuple):
     Attributes
     ----------
     data : ndarray
-        The spectra, of shape (nchannels, nregions): in FITS, the regions
-        along x and the velocity along y.
+        The spectra, of shape (nchannels, nregions): in FITS, the
+        regions along x and the velocity along y.
     coords : Coords
         The world coordinates of the spectral axis (one axis).
     unit : AnyUnit or None

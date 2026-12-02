@@ -28,8 +28,9 @@ class Tracer:
     """
     The paths of the light of planes (see plane_layout) to the observer:
     the ray of each point of the image crosses each plane at a point,
-    where the lenses of the plane bend it towards the observer (Schneider,
-    Ehlers & Falco 1992, eq. 9.7: multi-plane lensing, recursive):
+    where the lenses of the plane bend it towards the observer
+    (Schneider, Ehlers & Falco 1992, eq. 9.7: multi-plane lensing,
+    recursive):
 
         theta_q = theta_1 - sum_{p < q} f_pq alpha_p(theta_p),
         f_pq = D_pq / D_q,
@@ -58,8 +59,8 @@ class Tracer:
     ------
     ValueError
         If the planes are not near to far, do not hold each lens once,
-        or a lens quotes a piece for a source in front of its plane (see
-        Lens.quoted_factors).
+        or a lens quotes a piece for a source in front of its plane
+        (see Lens.quoted_factors).
     """
 
     def __init__(
@@ -121,8 +122,8 @@ class Tracer:
 
     def factor(self, near: int, far: int) -> float:
         """
-        Return the factor D_pq / D_q of the deflection of the lenses of a
-        plane p (near) on the rays of a plane q behind it (far).
+        Return the factor D_pq / D_q of the deflection of the lenses of
+        a plane p (near) on the rays of a plane q behind it (far).
 
         Parameters
         ----------
@@ -147,7 +148,7 @@ class Tracer:
             plane: int,
             points: SkyPoints,
             values: Sequence[Mapping[str, float]],
-            driver: 'Driver',
+            driver: Driver,
             galaxies: Mapping[str, GalaxyBending] | None = None
     ) -> tuple[np.ndarray, np.ndarray]:
         """
@@ -165,12 +166,12 @@ class Tracer:
             The values of the parameters of each lens, by its own names
             (see Lens.pdescs).
         driver : Driver
-            The driver whose native kernels compute the deflections of the
-            pieces that have any (see Lens.deflection).
+            The driver whose native kernels compute the deflections of
+            the pieces that have any (see Lens.deflection).
         galaxies : Mapping of str to GalaxyBending, optional
-            The bending of the light by the mass of each galaxy whose mass
-            the pieces of the lenses are (see Lens.galaxies), by name; none
-            by default.
+            The bending of the light by the mass of each galaxy whose
+            mass the pieces of the lenses are (see Lens.galaxies), by
+            name; none by default.
 
         Returns
         -------
@@ -235,13 +236,13 @@ class Tracer:
             self,
             points: SkyPoints,
             values: Sequence[Mapping[str, float]],
-            driver: 'Driver',
+            driver: Driver,
             upto: int | None = None,
             galaxies: Mapping[str, GalaxyBending] | None = None
     ) -> tuple[SkyPoints, ...]:
         """
-        Return the points where the rays of points of the image cross each
-        plane, near to far, up to a plane (see the class).
+        Return the points where the rays of points of the image cross
+        each plane, near to far, up to a plane (see the class).
 
         Parameters
         ----------
@@ -251,19 +252,20 @@ class Tracer:
             The values of the parameters of each lens, by its own names
             (see Lens.pdescs).
         driver : Driver
-            The driver whose native kernels compute the deflections (see
-            deflection).
+            The driver whose native kernels compute the deflections
+            (see deflection).
         upto : int, optional
             The farthest plane (by index); the last by default.
         galaxies : Mapping of str to GalaxyBending, optional
-            The bending of the light by the mass of each galaxy whose mass
-            the pieces of the lenses are (see deflection); none by
+            The bending of the light by the mass of each galaxy whose
+            mass the pieces of the lenses are (see deflection); none by
             default.
 
         Returns
         -------
         tuple of SkyPoints
-            The points of the rays on each plane, from the first to upto.
+            The points of the rays on each plane, from the first to
+            upto.
 
         Raises
         ------
@@ -288,7 +290,7 @@ class Tracer:
             points: SkyPoints,
             values: Sequence[Mapping[str, float]],
             step: float,
-            driver: 'Driver',
+            driver: Driver,
             galaxies: Mapping[str, GalaxyBending] | None = None
     ) -> np.ndarray:
         """
@@ -309,19 +311,19 @@ class Tracer:
             The step of the differences (arcsec), on either side of each
             point: e.g. half a pixel of the image.
         driver : Driver
-            The driver whose native kernels compute the deflections (see
-            deflection).
+            The driver whose native kernels compute the deflections
+            (see deflection).
         galaxies : Mapping of str to GalaxyBending, optional
-            The bending of the light by the mass of each galaxy whose mass
-            the pieces of the lenses are (see deflection); none by
+            The bending of the light by the mass of each galaxy whose
+            mass the pieces of the lenses are (see deflection); none by
             default.
 
         Returns
         -------
         np.ndarray
             The Jacobian at each point, of the shape of the points and
-            (2, 2): d x_q / d x and d x_q / d y in its first row, those of
-            y_q in its second.
+            (2, 2): d x_q / d x and d x_q / d y in its first row, those
+            of y_q in its second.
 
         Raises
         ------
@@ -343,10 +345,11 @@ class Tracer:
 
 def stretch(jacobian: np.ndarray) -> np.ndarray:
     """
-    Return how much the image stretches the plane of a Jacobian (see
-    Tracer.jacobian) at each point, along the direction it stretches most:
-    1 over the smallest singular value of the Jacobian (the Jacobian of
-    several planes is not symmetric); infinite on a critical curve.
+    Return how much the image stretches the plane of a Jacobian
+    (see Tracer.jacobian) at each point, along the direction it
+    stretches most: 1 over the smallest singular value of the Jacobian
+    (the Jacobian of several planes is not symmetric); infinite on a
+    critical curve.
 
     Parameters
     ----------

@@ -24,14 +24,16 @@ _MIN_NEIGHBOURS = 3
 # The most values of the windows of a grid copied at once
 _CHUNK = 2 ** 22
 
-# What the screening of outliers and the masking of whole spectra are, in
-# the log of the values they mask (see Dataset.with_values)
+# What the screening of outliers and the masking of whole spectra are,
+# in the log of the values they mask (see Dataset.with_values)
 OUTLIERS_MASKED = "outliers masked in the data"
 WHOLE_SPECTRA_MASKED = "values masked with whole spectra"
 
 
 def check_nsigma(nsigma: float) -> float:
-    """Return nsigma; raise ValueError unless it is a positive number."""
+    """
+    Return nsigma; raise ValueError unless it is a positive number.
+    """
     if not (isinstance(nsigma, numbers.Real) and not isinstance(nsigma, bool)
             and nsigma > 0):
         raise ValueError(
@@ -65,12 +67,12 @@ def outliers(
 ) -> np.ndarray:
     """
     Return where values are outliers of their neighbours, of their
-    median, robust scatter and number (see neighbour_stats): further from
-    the median than nsigma times the larger of their scatter and that of
-    all the values, 1.4826 times the median of |x - m|. (The neighbours
-    of a value are few, and their scatter, by itself, too often small by
-    chance.) A value with fewer than _MIN_NEIGHBOURS neighbours is not
-    one.
+    median, robust scatter and number (see neighbour_stats): further
+    from the median than nsigma times the larger of their scatter and
+    that of all the values, 1.4826 times the median of |x - m|. (The
+    neighbours of a value are few, and their scatter, by itself, too
+    often small by chance.) A value with fewer than _MIN_NEIGHBOURS
+    neighbours is not one.
     """
     judged = (count >= _MIN_NEIGHBOURS) & np.isfinite(values)
     if not judged.any():
@@ -84,8 +86,8 @@ def window_size(
         size: Sequence[float], axes: Sequence[str]
 ) -> tuple[int, ...]:
     """
-    Return the size of windows of the options, along the axes of the data
-    (FITS order, e.g. x, y and the channels), in numpy order. Raise
+    Return the size of windows of the options, along the axes of the
+    data (FITS order, e.g. x, y and the channels), in numpy order. Raise
     ValueError unless it is an odd positive integer for each axis (so
     that a window has a centre).
     """
@@ -116,7 +118,8 @@ def grid_outliers(
     nslab = int(np.prod(values.shape[1:]))
     median, scatter = np.empty(values.size), np.empty(values.size)
     count = np.empty(values.size, dtype=int)
-    # (in slabs along the first axis, to bound the copies of the windows)
+    # (in slabs along the first axis, to bound the copies of the
+    # windows)
     step = max(1, _CHUNK // (nwindow * nslab))
     for start in range(0, len(values), step):
         neighbours = np.delete(
@@ -160,10 +163,10 @@ def region_outliers(
         nsigma: float
 ) -> np.ndarray:
     """
-    Return where the values of regions (nchannels, nregions) are outliers
-    of their neighbours (see outliers): the values of the region and of
-    its nearest regions, by their centres (nregions, 2), in a window of
-    channels centred on the value, but itself.
+    Return where the values of regions (nchannels, nregions) are
+    outliers of their neighbours (see outliers): the values of the
+    region and of its nearest regions, by their centres (nregions, 2),
+    in a window of channels centred on the value, but itself.
     """
     nchannels, nregions = values.shape
     # Each region and its nearest regions, itself first
@@ -192,15 +195,15 @@ def region_outliers(
 
 
 def screen_grid(
-        dataset: 'Dataset',
+        dataset: Dataset,
         size: Sequence[float],
         axes: Sequence[str],
         nsigma: float
-) -> 'Dataset':
+) -> Dataset:
     """
     Return a copy of a dataset of items on a grid with the outliers of
-    each item masked, in windows of a size along its axes (see
-    window_size and Dataset.screen_outliers).
+    each item masked, in windows of a size along its axes
+    (see window_size and Dataset.screen_outliers).
     """
     window = window_size(size, axes)
     nsigma = check_nsigma(nsigma)

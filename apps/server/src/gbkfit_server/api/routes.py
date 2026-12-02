@@ -1,9 +1,9 @@
 """
-The routes of the API (version 1): thin, over the services of the server.
-Paths are relative to its workspace. Arrays and the results of sessions
-are frames (see gbkfit_server.services.frames). The routes of the files
-run in threads (they block); those of the jobs, events and sessions in
-the event loop of their services.
+The routes of the API (version 1): thin, over the services of the
+server. Paths are relative to its workspace. Arrays and the results of
+sessions are frames (see gbkfit_server.services.frames). The routes of
+the files run in threads (they block); those of the jobs, events and
+sessions in the event loop of their services.
 """
 
 import asyncio
@@ -22,7 +22,7 @@ from starlette.requests import HTTPConnection
 import gbkfit
 import gbkfit.model
 import gbkfit.project
-from gbkfit.grid import SPECTRAL_TYPES, air_refractive_index
+from gbkfit.grid import SpectralKind, air_refractive_index
 
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Failed, Invalid, NotFound
@@ -71,23 +71,23 @@ ServerDep = Annotated[Server, Depends(_server)]
 def _reading(
         rest: str | None = None,
         velocity: Literal['radio', 'optical'] | None = None,
-        spectral_type: Literal[SPECTRAL_TYPES] | None = None,
+        spectral_kind: SpectralKind | None = None,
         spectral_unit: str | None = None,
         unit: str | None = None
 ) -> Reading:
     """
-    Return how the spectral axis of a cube of a file is read, as a dataset
-    of it reads it (see Reading), of the query: rest, the rest of a line
-    (e.g. '6562.8 Angstrom'), which makes wavelengths or frequencies
-    velocities; velocity, the convention of velocities that its header
-    leaves ambiguous; spectral_type, what an axis whose header gives a
-    type FITS does not define, or none, is (e.g. 'AWAV'); spectral_unit,
-    the unit of an axis whose header gives none, or one that is not valid
-    (e.g. 'km/s'); and unit, the unit of the values, which replaces that
-    of the header (e.g. 'Jy/beam' for a BUNIT 'JY/BEAM', which is not a
-    unit).
+    Return how the spectral axis of a cube of a file is read, as a
+    dataset of it reads it (see Reading), of the query: rest, the rest
+    of a line (e.g. '6562.8 Angstrom'), which makes wavelengths or
+    frequencies velocities; velocity, the convention of velocities that
+    its header leaves ambiguous; spectral_kind, what the values of an
+    axis whose header gives a type FITS does not define, or none, are
+    (e.g. 'air_wavelength'); spectral_unit, the unit of an axis whose
+    header gives none, or one that is not valid (e.g. 'km/s'); and unit,
+    the unit of the values, which replaces that of the header
+    (e.g. 'Jy/beam' for a BUNIT 'JY/BEAM', which is not a unit).
     """
-    return Reading(rest, velocity, spectral_type, spectral_unit, unit)
+    return Reading(rest, velocity, spectral_kind, spectral_unit, unit)
 
 
 ReadingDep = Annotated[Reading, Depends(_reading)]
@@ -145,8 +145,8 @@ def rename_project(
 @router.delete('/projects/{path:path}', status_code=status.HTTP_204_NO_CONTENT)
 def delete_project(server: ServerDep, path: str) -> None:
     """
-    Delete a project and all its files (its data and runs too); not while
-    jobs of it are queued or running.
+    Delete a project and all its files (its data and runs too); not
+    while jobs of it are queued or running.
     """
     _idle(server, path)
     server.workspace.delete_project(path)
@@ -193,7 +193,10 @@ def delete_piece(server: ServerDep, path: str) -> None:
 
 @router.get('/references/{path:path}')
 def references(server: ServerDep, path: str) -> list[PieceReference]:
-    """Return the pieces and setups of a project that name one of its pieces."""
+    """
+    Return the pieces and setups of a project that name one of its
+    pieces.
+    """
     return [
         PieceReference.model_validate(reference)
         for reference in server.workspace.references(path)]
@@ -201,7 +204,9 @@ def references(server: ServerDep, path: str) -> list[PieceReference]:
 
 @router.get('/folders/{path:path}')
 def folder(server: ServerDep, path: str) -> FolderInfo:
-    """Return a folder: its folders and its files ('.': the workspace)."""
+    """
+    Return a folder: its folders and its files ('.': the workspace).
+    """
     return FolderInfo.model_validate(
         server.workspace.folder(path), from_attributes=True)
 
@@ -214,14 +219,15 @@ def describe(
     """
     Describe a file of data from its headers, without reading its data:
     each of its arrays (see ArrayInfo), and what a dataset of it refuses
-    or needs given, its spectral axis and its unit read so (see _reading);
-    stated, the options of the grid that the dataset states (e.g. 'step',
-    'rpix' or 'spectral.rval'), which its headers need not have.
+    or needs given, its spectral axis and its unit read so
+    (see _reading); stated, the options of the grid that the dataset
+    states (e.g. 'step', 'rpix' or 'spectral.rval'), which its headers
+    need not have.
     """
     return [
         ArrayInfo.model_validate(array)
         for array in server.workspace.describe(
-            path, reading.velocity, reading.rest, reading.spectral_type,
+            path, reading.velocity, reading.rest, reading.spectral_kind,
             reading.spectral_unit, reading.unit, stated or ())]
 
 
@@ -229,9 +235,9 @@ def describe(
 def check_dataset(server: ServerDep, request: DatasetRequest) -> list[Problem]:
     """
     Check how the files of a dataset of the options of a piece of a
-    project fit together, from their headers alone, without reading their
-    data (e.g. errors of another shape than their data): its problems,
-    each at the path of its option (see gbkfit's check_files).
+    project fit together, from their headers alone, without reading
+    their data (e.g. errors of another shape than their data): its
+    problems, each at the path of its option (see gbkfit's check_files).
     """
     return [
         Problem.model_validate(problem)
@@ -244,8 +250,9 @@ def fitted_runs(
         server: ServerDep, project: str, dataset: str) -> list[FittedRunInfo]:
     """
     Return the runs of fits of a project that fitted a dataset of it (by
-    name), newest first, each with the observation paired with it (see
-    Comparisons.fitted): what a comparison of the dataset can compare.
+    name), newest first, each with the observation paired with it
+    (see Comparisons.fitted): what a comparison of the dataset can
+    compare.
     """
     return [
         FittedRunInfo.model_validate(run, from_attributes=True)
@@ -258,8 +265,8 @@ def dataset_picture(
 ) -> DatasetPictureInfo:
     """
     Draw a dataset of a project small (see Datasets.picture): of a cube,
-    its light summed over its channels; of maps, its velocities, if it has
-    them, else its first map.
+    its light summed over its channels; of maps, its velocities, if it
+    has them, else its first map.
     """
     return DatasetPictureInfo.model_validate(
         server.datasets.picture(
@@ -283,8 +290,8 @@ def header(
 @router.post('/piece-text', response_class=PlainTextResponse)
 def piece_text(request: PieceContent) -> str:
     """
-    Return the text of a piece of its options (e.g. of a dataset, to copy
-    it), as a project writes it: YAML in block style.
+    Return the text of a piece of its options (e.g. of a dataset, to
+    copy it), as a project writes it: YAML in block style.
     """
     return gbkfit.project.piece_text(request.content)
 
@@ -301,8 +308,8 @@ def view_channel(
 ) -> Response:
     """
     Return a channel of a cube (an array of a file of data, in the
-    orientation of the model, its spectral axis read so, see _reading) as
-    a frame of one array (ny, nx), with the number of channels of the
+    orientation of the model, its spectral axis read so, see _reading)
+    as a frame of one array (ny, nx), with the number of channels of the
     cube, the coordinate of the channel along the spectral axis and its
     unit (null if unknown; see SpectrumView), the range of the values of
     the cube for colours, and the least and the greatest of its values
@@ -329,10 +336,10 @@ def view_spectrum(
         x1: int | None = None, y0: int | None = None, y1: int | None = None
 ) -> SpectrumView:
     """
-    Return the spectrum of a pixel (x, y) of a cube, or its total spectrum
-    (the sum of its pixels in each channel): of all of them, or of a region
-    (x0 to x1, y0 to y1, inclusive); its spectral axis read so (see
-    _reading).
+    Return the spectrum of a pixel (x, y) of a cube, or its total
+    spectrum (the sum of its pixels in each channel): of all of them, or
+    of a region (x0 to x1, y0 to y1, inclusive); its spectral axis read
+    so (see _reading).
     """
     region = None if None in (x0, x1, y0, y1) else (x0, x1, y0, y1)
     values = server.views.spectrum(path, hdu, x, y, region, reading)
@@ -356,11 +363,11 @@ def view_moments(
     defined) as a frame of arrays (ny, nx), named so, of the voxels of
     the mask of its signal grown from seeds of signal-to-noise ratio snr
     (0: of all of them), or of that of the cube at the path mask, if
-    given (e.g. of the data, the moments of a model measured alike; see
-    Views.moments): measured as moments, its flux, velocity, dispersion,
-    skewness and kurtosis; or of a Gauss-Hermite series fitted to each
-    spectrum, its h3 and h4. Its spectral axis is read so (see _reading):
-    its channels must be velocities.
+    given (e.g. of the data, the moments of a model measured alike;
+    see Views.moments): measured as moments, its flux, velocity,
+    dispersion, skewness and kurtosis; or of a Gauss-Hermite series
+    fitted to each spectrum, its h3 and h4. Its spectral axis is read so
+    (see _reading): its channels must be velocities.
     """
     maps = server.views.moments(path, hdu, snr, method, reading, mask)
     arrays = [(dict(name=name), data) for name, data in maps.items()]
@@ -377,10 +384,11 @@ def view_profiles(
     """
     Return the global profiles of the data of an observation and its
     model, and the error of that of the data, if given: cubes of one
-    shape, each at its path (its array 0, e.g. of /views/setup-observed),
-    summed over the pixels of the footprint of the signal of the data
-    (its mask grown from seeds of signal-to-noise ratio snr, in any
-    channel; see Views.profiles), with the coordinates of the channels.
+    shape, each at its path (its array 0, e.g. of
+    /views/setup-observed), summed over the pixels of the footprint of
+    the signal of the data (its mask grown from seeds of signal-to-noise
+    ratio snr, in any channel; see Views.profiles), with the coordinates
+    of the channels.
     """
     profiles = server.views.profiles(data, model, error, snr)
     return ProfilesView(
@@ -405,9 +413,9 @@ def view_fits(
 ) -> Response:
     """
     Return a cube kept of an array of an observation (e.g. the model of
-    /views/setup-observed) as a FITS file, as the observation records it,
-    with its world coordinates, and the provenance of a product of the
-    kind (see Views.fits).
+    /views/setup-observed) as a FITS file, as the observation records
+    it, with its world coordinates, and the provenance of a product of
+    the kind (see Views.fits).
     """
     return Response(
         server.views.fits(path, kind), media_type='application/fits')
@@ -423,13 +431,13 @@ def view_pv(
     """
     Return the position-velocity diagram of a cube along a slit through
     the pixel (x, y; by default its centre) at the position angle pa
-    (degrees, as the posa of the models), of the width (pixels; see
-    Views.pv): a frame of one array, 'pv' (channels, positions; NaN where
-    the slit has no pixel), whose header has the positions (pixels from
-    the centre, positive towards pa), the coordinates of the channels and
-    their unit (none without them), and the size of the pixels of the
-    cube (arcsec; none if not known); its spectral axis read so (see
-    _reading).
+    (degrees, as the posa of the models), of the width (pixels;
+    see Views.pv): a frame of one array, 'pv' (channels, positions; NaN
+    where the slit has no pixel), whose header has the positions (pixels
+    from the centre, positive towards pa), the coordinates of the
+    channels and their unit (none without them), and the size of the
+    pixels of the cube (arcsec; none if not known); its spectral axis
+    read so (see _reading).
     """
     centre = None if x is None or y is None else (x, y)
     diagram = server.views.pv(path, hdu, pa, centre, width, reading)
@@ -477,7 +485,8 @@ def view_lsf(server: ServerDep, request: LSFRequest) -> LSFViewInfo:
 def galaxy_parameters(server: ServerDep, request: GalaxyRequest) -> GalaxyInfo:
     """
     Describe a galaxy of the options of a piece of a project, as the
-    library does without devices: the parameters it has, and its problems.
+    library does without devices: the parameters it has, and its
+    problems.
     """
     return GalaxyInfo.model_validate(
         server.galaxies.describe(request.project, request.galaxy),
@@ -487,8 +496,8 @@ def galaxy_parameters(server: ServerDep, request: GalaxyRequest) -> GalaxyInfo:
 @router.post('/lenses/describe')
 def lens_parameters(server: ServerDep, request: LensRequest) -> LensInfo:
     """
-    Describe a lens of the options of a piece of a project: its parameters
-    (by the names of the lens) and its problems.
+    Describe a lens of the options of a piece of a project: its
+    parameters (by the names of the lens) and its problems.
     """
     return LensInfo.model_validate(
         server.lenses.describe(request.project, request.lens),
@@ -499,11 +508,11 @@ def lens_parameters(server: ServerDep, request: LensRequest) -> LensInfo:
 def observation_problems(
         server: ServerDep, request: ObservationRequest) -> list[Problem]:
     """
-    Describe an observation of the options of a piece of a project alone,
-    without data, as the library does: its problems, each at the path of
-    its option (see gbkfit's describe_observation). Those of the data it
-    is paired with are of the setups that pair them (see
-    /setups/describe).
+    Describe an observation of the options of a piece of a project
+    alone, without data, as the library does: its problems, each at the
+    path of its option (see gbkfit's describe_observation). Those of the
+    data it is paired with are of the setups that pair them
+    (see /setups/describe).
     """
     return [
         Problem.model_validate(problem)
@@ -530,10 +539,10 @@ def observation_sampling(
 def observation_of_dataset(
         server: ServerDep, request: DatasetGivesRequest) -> DatasetGivesInfo:
     """
-    Return what a dataset gives an observation of a type, to copy into it
-    (e.g. a mock observation like those data, without them): the options
-    of its sampling and the Gaussian of its beam (see
-    Observations.of_dataset).
+    Return what a dataset gives an observation of a type, to copy into
+    it (e.g. a mock observation like those data, without them): the
+    options of its sampling and the Gaussian of its beam
+    (see Observations.of_dataset).
     """
     return DatasetGivesInfo.model_validate(
         server.observations.of_dataset(
@@ -544,9 +553,9 @@ def observation_of_dataset(
 @router.post('/observations/parts/describe')
 def part_problems(server: ServerDep, request: PartRequest) -> list[Problem]:
     """
-    Describe a part that observations share (a PSF, an LSF or a noise) of
-    the options of a piece of a project: its problems, each at the path of
-    its option.
+    Describe a part that observations share (a PSF, an LSF or a noise)
+    of the options of a piece of a project: its problems, each at the
+    path of its option.
     """
     return [
         Problem.model_validate(problem)
@@ -559,8 +568,8 @@ def fitter_kinds(server: ServerDep) -> list[FitterKindInfo]:
     """
     Return the kinds of fitters of the library, as each declares itself
     (see the library's FitterInfo): what it is and gives, what it needs,
-    whether it evaluates points in batches, and what the free elements of
-    its fits take.
+    whether it evaluates points in batches, and what the free elements
+    of its fits take.
     """
     return [
         FitterKindInfo.model_validate(kind, from_attributes=True)
@@ -583,8 +592,8 @@ def fitter_problems(
 @router.post('/views/lens')
 def view_lens(server: ServerDep, request: LensViewRequest) -> LensViewInfo:
     """
-    Return what a lens makes of a source behind it: its deflection over a
-    field, its critical curves and its caustics.
+    Return what a lens makes of a source behind it: its deflection over
+    a field, its critical curves and its caustics.
     """
     view = server.lenses.view(
         request.project, request.lens, request.properties, request.size,
@@ -636,8 +645,8 @@ async def view_galaxy_volume(
     Render the light of a galaxy in 3d, face-on (see Renders.volume): a
     frame of one array, 'light' (nz, ny, nx), whose header has the size
     of its voxels across (step) and along z (depth_step; arcsec) and the
-    voxel of its plane (zero). The render is cancelled if the client goes
-    away (see RenderPool).
+    voxel of its plane (zero). The render is cancelled if the client
+    goes away (see RenderPool).
     """
     volume = await server.renders.render('volume', dict(
         project=request.project, options=request.galaxy,
@@ -656,11 +665,12 @@ async def view_galaxy_extra(
         server: ServerDep, request: GalaxyExtraRequest,
         connection: Request) -> Response:
     """
-    Render an extra output of the evaluation of a galaxy (see
-    Renders.extra): a frame of one array, its values, whose header has its
-    name, ids, title, description and unit, and the size of its pixels
-    across (step) and along its depth (depth_step; null without one). The
-    render is cancelled if the client goes away (see RenderPool).
+    Render an extra output of the evaluation of a galaxy
+    (see Renders.extra): a frame of one array, its values, whose header
+    has its name, ids, title, description and unit, and the size of its
+    pixels across (step) and along its depth (depth_step; null without
+    one). The render is cancelled if the client goes away
+    (see RenderPool).
     """
     extra = await server.renders.render('extra', dict(
         project=request.project, options=request.galaxy,
@@ -682,10 +692,10 @@ async def view_galaxy_cube(
         server: ServerDep, request: GalaxyRenderRequest,
         connection: Request) -> CubeRenderInfo:
     """
-    Render the cube of a galaxy (see Renders.cube), of its components that
-    emit lines, and keep it for the views of cubes (channel, spectrum and
-    moments) at the path returned. The render is cancelled if the client
-    goes away (see RenderPool).
+    Render the cube of a galaxy (see Renders.cube), of its components
+    that emit lines, and keep it for the views of cubes (channel,
+    spectrum and moments) at the path returned. The render is cancelled
+    if the client goes away (see RenderPool).
     """
     cube = await server.renders.render('cube', dict(
         project=request.project, options=request.galaxy,
@@ -709,10 +719,10 @@ async def view_observed(
     Evaluate a galaxy through an observation of its project (by name, or
     its options), paired with a dataset if given (see Renders.observed),
     and keep its arrays (the model of each item, and the data and errors
-    of the dataset, if any) for the views of cubes (channel, spectrum and
-    moments), each at the path returned; with where the galaxy is for the
-    observation. The render is cancelled if the client goes away (see
-    RenderPool).
+    of the dataset, if any) for the views of cubes (channel, spectrum
+    and moments), each at the path returned; with where the galaxy is
+    for the observation. The render is cancelled if the client goes away
+    (see RenderPool).
     """
     seen = request.observation if isinstance(request.observation, str) \
         else "an observation"
@@ -731,8 +741,9 @@ async def view_run_curves(
         connection: Request) -> RunCurvesInfo:
     """
     Return the curves of the first galaxy of a run at its best fit, and
-    their bands of its posterior, if it has one (see Renders.run_curves).
-    The render is cancelled if the client goes away (see RenderPool).
+    their bands of its posterior, if it has one
+    (see Renders.run_curves). The render is cancelled if the client goes
+    away (see RenderPool).
     """
     curves = await server.renders.render('run_curves', dict(
         run=request.run, samples=request.samples),
@@ -746,8 +757,8 @@ def setup_description(server: ServerDep, request: SetupRequest) -> SetupInfo:
     """
     Describe a setup of a project of the given options (e.g. as it is
     edited), as the library does without devices: its parameters, each
-    with the properties its layers give it and the file of the layer that
-    does, and its problems.
+    with the properties its layers give it and the file of the layer
+    that does, and its problems.
     """
     return SetupInfo.model_validate(
         server.setups.describe(request.path, request.setup),
@@ -758,8 +769,8 @@ def setup_description(server: ServerDep, request: SetupRequest) -> SetupInfo:
 def setup_changed(
         server: ServerDep, request: SetupChangeRequest) -> SetupChange:
     """
-    Say whether the recipe of a setup (its file as saved, with the pieces
-    it names in place) differs from that of a run of it (its
+    Say whether the recipe of a setup (its file as saved, with the
+    pieces it names in place) differs from that of a run of it (its
     configuration as it ran).
     """
     return SetupChange(
@@ -772,8 +783,8 @@ async def view_setup_observed(
         connection: Request) -> ObservedInfo:
     """
     Evaluate a setup of a project of the given options (or of its file)
-    at the starts of its parameters, as a fit evaluates it, through one of
-    its observations (see Renders.setup_observed): keep its arrays as
+    at the starts of its parameters, as a fit evaluates it, through one
+    of its observations (see Renders.setup_observed): keep its arrays as
     /views/observed does, and return them with its merits.
     """
     observed = await server.renders.render('setup_observed', dict(
@@ -786,8 +797,8 @@ async def view_setup_observed(
 
 def _observed_info(server: Server, observed: Any) -> ObservedInfo:
     """
-    Keep the arrays of what an observation sees (see Renders.observed) for
-    the views of cubes, and return them with where they are kept.
+    Keep the arrays of what an observation sees (see Renders.observed)
+    for the views of cubes, and return them with where they are kept.
     """
     arrays = []
     for array in observed.arrays:
@@ -854,9 +865,9 @@ def config_schema() -> dict[str, Any]:
 @router.get('/lines')
 def catalogue_lines() -> list[CatalogueLine]:
     """
-    Return the emission lines of the catalogue of GBKFIT, which emissions
-    name and a spectral axis of wavelengths or frequencies takes the rest
-    of (in vacuum or in air, as its type says).
+    Return the emission lines of the catalogue of GBKFIT, which
+    emissions name and a spectral axis of wavelengths or frequencies
+    takes the rest of (in vacuum or in air, as its type says).
     """
     catalogue = gbkfit.model.LineCatalogue()
     return [_catalogue_line(catalogue.line(name)) for name in catalogue.names()]
@@ -881,10 +892,11 @@ def _catalogue_line(line: Any) -> CatalogueLine:
 def component_types() -> dict[str, ComponentType]:
     """
     Return each type of component, by its type, in the order of the
-    library (see ComponentType): its parts, and the traits it takes (see
-    gbkfit.model.components.TRAIT_TABLES). The schema has the options of
-    each type, with their titles; and every type of each kind of trait,
-    as the library reads them, of which a component takes some.
+    library (see ComponentType): its parts, and the traits it takes
+    (see gbkfit.model.components.TRAIT_TABLES). The schema has the
+    options of each type, with their titles; and every type of each kind
+    of trait, as the library reads them, of which a component takes
+    some.
     """
     tables = gbkfit.model.components.TRAIT_TABLES
     registered = gbkfit.model.component_parser.registered_classes()
@@ -1030,8 +1042,8 @@ async def stop_job(server: ServerDep, id_: str) -> JobInfo:
 @router.post('/jobs/{id_}/keep')
 async def keep_job(server: ServerDep, id_: str) -> JobInfo:
     """
-    Keep the files of a preview of prep into the folder of its output_dir
-    (see JobRequest); the job then gives the files kept.
+    Keep the files of a preview of prep into the folder of its
+    output_dir (see JobRequest); the job then gives the files kept.
     """
     return JobInfo.model_validate(server.jobs.keep(id_).info())
 
@@ -1039,8 +1051,9 @@ async def keep_job(server: ServerDep, id_: str) -> JobInfo:
 @router.get('/preparations/{path:path}')
 def preparation(server: ServerDep, path: str) -> PreparationInfo | None:
     """
-    Return how a file of data was prepared by a job of prep (see
-    PreparationInfo); null if it was not (e.g. a file imported as it is).
+    Return how a file of data was prepared by a job of prep
+    (see PreparationInfo); null if it was not (e.g. a file imported as
+    it is).
     """
     info = server.workspace.preparation(path)
     return None if info is None else PreparationInfo.model_validate(info)
@@ -1076,8 +1089,8 @@ async def update_preferences(
     Set preferences of the user (a value of null removes one), keeping
     the others; the clients are told (the event 'preferences').
     """
-    # (in the event loop, so that the changes and their events are in the
-    # order they came; the file is small)
+    # (in the event loop, so that the changes and their events are in
+    # the order they came; the file is small)
     values = server.preferences.update(changes)
     server.events.publish('preferences', dict(values=values))
     return PreferencesInfo(file=str(server.preferences.file), values=values)
@@ -1091,8 +1104,8 @@ async def events(server: ServerDep) -> AsyncIterator[ServerSentEvent]:
     report of the progress of a fit) and 'preferences' (the preferences
     of the user, all of them, as they changed).
     """
-    # (a comment first, which clients pass over: the response starts with
-    # it, so that they know they are connected before any event)
+    # (a comment first, which clients pass over: the response starts
+    # with it, so that they know they are connected before any event)
     yield ServerSentEvent(comment='connected')
     async for event in server.events.subscribe():
         yield ServerSentEvent(event=event.kind, data=event.data)

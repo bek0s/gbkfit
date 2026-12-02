@@ -72,10 +72,10 @@ def moments(cube):
 @pytest.mark.parametrize('evaluation', ['plane', 'transfer'])
 def test_particles_of_a_disk_are_seen_as_the_disk(
         driver, tmp_path, force_evaluation, evaluation):
-    # Their image and velocity map are those of the disk, to the noise of
-    # their number (up to ~10% of the light of a pixel of a fifth of the
-    # peak); in the march, the particles of a voxel are one line of their
-    # moments
+    # Their image and velocity map are those of the disk, to the noise
+    # of their number (up to ~10% of the light of a pixel of a fifth of
+    # the peak); in the march, the particles of a voxel are one line of
+    # their moments
     particles = dict(components=[dict(
         type='line_particles', file=disk_particles(tmp_path / 'disk.npz'))])
     force_evaluation(evaluation)
@@ -93,9 +93,9 @@ def test_particles_of_a_disk_are_seen_as_the_disk(
 def maps(driver, galaxy, properties, rota):
     """
     The maps of the extra outputs of the only component of a galaxy seen
-    by the cube, on a grid of the given rotation: its light (summed along
-    the line of sight) and the means along it of the others, weighted by
-    the light.
+    by the cube, on a grid of the given rotation: its light (summed
+    along the line of sight) and the means along it of the others,
+    weighted by the light.
     """
     from gbkfit.model import Extras
     plan = group_plan([dict(
@@ -120,8 +120,8 @@ def maps(driver, galaxy, properties, rota):
 @pytest.mark.parametrize('rota', [0, 25])
 def test_the_maps_of_particles_of_a_disk_are_those_of_the_disk(
         driver, tmp_path, force_evaluation, evaluation, rota):
-    # Their light, velocity, its parts along the axes of the grid (of any
-    # rotation) and their dispersion, to the noise of their number
+    # Their light, velocity, its parts along the axes of the grid (of
+    # any rotation) and their dispersion, to the noise of their number
     particles = dict(components=[dict(
         type='line_particles', file=disk_particles(tmp_path / 'disk.npz'))])
     force_evaluation(evaluation)
@@ -138,8 +138,8 @@ def test_the_maps_of_particles_of_a_disk_are_those_of_the_disk(
 def test_particles_go_to_their_planes_in_slabs(
         driver, tmp_path, force_evaluation):
     # A march in slabs of two planes of the depth axis (the option slab)
-    # places each particle in its plane of the slab that has it: the cube
-    # of the whole axis at once
+    # places each particle in its plane of the slab that has it: the
+    # cube of the whole axis at once
     particles = dict(components=[dict(
         type='line_particles',
         file=disk_particles(tmp_path / 'disk.npz', n=20_000))])
@@ -152,12 +152,12 @@ def test_particles_go_to_their_planes_in_slabs(
 
 
 def test_a_fit_to_mock_data_of_particles_recovers_their_disk(tmp_path):
-    # Mock data of the particles of the disk (noise of 1% of the peak, and
-    # the noise of their number), fitted by the disk from elsewhere. The
-    # particles give each pixel the light in it; the disk, sampled at the
-    # centres of its pixels (3 per scale length here), would be fitted
-    # with its central brightness 5% too low and its inclination 2
-    # degrees, so it is oversampled
+    # Mock data of the particles of the disk (noise of 1% of the peak,
+    # and the noise of their number), fitted by the disk from elsewhere.
+    # The particles give each pixel the light in it; the disk, sampled
+    # at the centres of its pixels (3 per scale length here), would be
+    # fitted with its central brightness 5% too low and its inclination
+    # 2 degrees, so it is oversampled
     from gbkfit.fitting import fitter_parser
     from gbkfit.objective import Likelihoods, Objective
     from gbkfit.observation import (
@@ -196,8 +196,8 @@ def test_a_fit_to_mock_data_of_particles_recovers_their_disk(tmp_path):
 
 
 def test_particles_in_an_image(driver, tmp_path):
-    # Each in the pixel that holds it, as surface brightness (the flux of
-    # a pixel is its value times its area); off the grid, none
+    # Each in the pixel that holds it, as surface brightness (the flux
+    # of a pixel is its value times its area); off the grid, none
     zeros = np.zeros(3)
     np.savez(
         tmp_path / 'three.npz', x=np.array([0.0, 0.6, 50.0]),

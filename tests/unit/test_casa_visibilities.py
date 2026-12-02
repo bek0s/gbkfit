@@ -1,8 +1,8 @@
 """
 Tests of the conventions of visibilities against CASA: the visibilities
-of a point that CASA predicts (tests/data/visibilities/point.ms; see
-make_point_ms.py there), read by DatasetVisibilities.from_ms, are those
-of the transforms of a cube of the point.
+of a point that CASA predicts (tests/data/visibilities/point.ms;
+see make_point_ms.py there), read by DatasetVisibilities.from_ms, are
+those of the transforms of a cube of the point.
 """
 
 import pathlib
@@ -27,10 +27,10 @@ REST = '230.538 GHz'
 @pytest.mark.parametrize('name', ['exact', 'sin', 'flat'])
 def test_transforms_are_the_visibilities_that_casa_predicts(driver, name):
     # The point of 1 Jy, 20 arcsec east and 15 arcsec north of the phase
-    # centre on its tangent plane (x = -20, y = 15): the reference pixel of
-    # a grid there, which every transform places at its RA and Dec (then
-    # moving the phase centre to that of the data); CASA's values are
-    # float32
+    # centre on its tangent plane (x = -20, y = 15): the reference pixel
+    # of a grid there, which every transform places at its RA and Dec
+    # (then moving the phase centre to that of the data); CASA's values
+    # are float32
     dataset = DatasetVisibilities.from_ms(str(MS), rest=REST)
     coverage = dataset.coverage()
     expected = dataset['re'].data() + 1j * dataset['im'].data()
@@ -52,13 +52,13 @@ def test_the_errors_of_casa_weights_are_those_of_stokes_i():
     # so sigma = sqrt(1 + 1) / 2 for I)
     dataset = DatasetVisibilities.from_ms(str(MS), rest=REST)
     np.testing.assert_allclose(dataset['re'].error(), np.sqrt(2) / 2)
-    assert dataset.coverage().frame() == 'LSRK'
+    assert dataset.coverage().frame() == 'lsrk'
 
 
 def test_the_dirty_image_of_casa_is_the_point(driver):
-    # Of natural weights, it peaks at the pixel of the point (x = -20, y =
-    # 15 of a grid of 1 arcsec at the phase centre) with its flux, 1 Jy;
-    # the dirty beam peaks at the phase centre with 1
+    # Of natural weights, it peaks at the pixel of the point (x = -20, y
+    # = 15 of a grid of 1 arcsec at the phase centre) with its flux,
+    # 1 Jy; the dirty beam peaks at the phase centre with 1
     from gbkfit.observation import ObservationVisibilities
     dataset = DatasetVisibilities.from_ms(str(MS), rest=REST)
     observation = ObservationVisibilities.from_data(

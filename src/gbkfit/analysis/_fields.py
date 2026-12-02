@@ -19,8 +19,8 @@ __all__ = [
 
 class Field:
     """
-    The values of a map at points (x, y) (arrays of one shape; NaN where it
-    has no value), interpolated linearly between the points that have
+    The values of a map at points (x, y) (arrays of one shape; NaN where
+    it has no value), interpolated linearly between the points that have
     one, where such a point lies within maxd (else NaN: the gaps of the
     map are not bridged).
 
@@ -79,8 +79,8 @@ def galaxy_axes(pa: float) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the unit vectors (x, y) of the major axis of a galaxy of the
     position angle pa (degrees, as the position angle posa of the models
-    on the axes of their maps: from +y towards -x), towards pa, and of its
-    minor axis, 90 degrees further.
+    on the axes of their maps: from +y towards -x), towards pa, and of
+    its minor axis, 90 degrees further.
     """
     angle = np.radians(pa)
     major = np.array([-np.sin(angle), np.cos(angle)])
@@ -95,10 +95,10 @@ def reflections(
         pa: float
 ) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """
-    Return the points (x, y) reflected about the major axis of a galaxy of
-    the given centre and position angle (see galaxy_axes), about its minor
-    axis, and through its centre (a rotation by 180 degrees), by name
-    ('major', 'minor', 'rotation').
+    Return the points (x, y) reflected about the major axis of a galaxy
+    of the given centre and position angle (see galaxy_axes), about its
+    minor axis, and through its centre (a rotation by 180 degrees), by
+    name ('major', 'minor', 'rotation').
     """
     major, minor = galaxy_axes(pa)
     dx, dy = x - centre[0], y - centre[1]

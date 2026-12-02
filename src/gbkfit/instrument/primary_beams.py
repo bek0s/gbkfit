@@ -19,7 +19,7 @@ from gbkfit.grid import (
     Grid, Rota, Rpix, Rval, Step, VelocityConvention, check_overlap,
     make_grid, pixels_on, sky_positions)
 from gbkfit.io import header_shape, read_data, read_header, write_data
-from . import _detail, varying
+from . import _responses, varying
 
 
 __all__ = [
@@ -35,7 +35,7 @@ __all__ = [
 _AIRY_HALF_MAXIMUM_ARG = 1.616339948310703
 
 
-class PrimaryBeam(_detail.Response):
+class PrimaryBeam(_responses.Response):
     """
     The response of a telescope to the sky, which attenuates its light
     before the PSF: the same at all frequencies, or of each (see varies
@@ -59,8 +59,8 @@ class PrimaryBeam(_detail.Response):
         Raises
         ------
         RuntimeError
-            If the beam varies along the spectral axis (it is that at each
-            channel; see at).
+            If the beam varies along the spectral axis (it is that at
+            each channel; see at).
         """
         self._check_not_varying()
         return self._response_impl(grid)
@@ -72,20 +72,22 @@ class PrimaryBeam(_detail.Response):
 
 class _RadialPrimaryBeam(PrimaryBeam):
     """
-    A response that depends on the distance from its centre, the pointing,
-    where it is 1; of a width that is the same at all frequencies, or
-    inversely proportional to the frequency (that of a dish, lambda / D).
+    A response that depends on the distance from its centre, the
+    pointing, where it is 1; of a width that is the same at all
+    frequencies, or inversely proportional to the frequency (that of a
+    dish, lambda / D).
 
     Parameters
     ----------
     fwhm : float
-        The full width at half maximum (arcsec), the unit of the distance.
+        The full width at half maximum (arcsec), the unit of the
+        distance.
     x, y : float, optional
         The pointing (arcsec, like xpos and ypos).
     frequency : float, optional
-        The frequency of the fwhm (Hz), for a width fwhm frequency / nu at
-        the frequency nu of each channel; without it, the width is fwhm
-        at all frequencies.
+        The frequency of the fwhm (Hz), for a width fwhm frequency / nu
+        at the frequency nu of each channel; without it, the width is
+        fwhm at all frequencies.
 
     Raises
     ------
@@ -94,7 +96,9 @@ class _RadialPrimaryBeam(PrimaryBeam):
     """
 
     config_titles = dict(
-        fwhm='FWHM', x='Pointing x', y='Pointing y',
+        fwhm='FWHM',
+        x='Pointing x',
+        y='Pointing y',
         frequency='Reference frequency')
 
     def dump(
@@ -200,8 +204,11 @@ class PrimaryBeamImage(PrimaryBeam):
     # which varies (see varies and at), as the radial beams do
 
     config_titles = dict(
-        file='File', step='Pixel size', rpix='Reference pixel',
-        rval='Reference position', rota='Rotation')
+        file='File',
+        step='Pixel size',
+        rpix='Reference pixel',
+        rval='Reference position',
+        rota='Rotation')
 
     config_constructors = ('from_file',)
 
@@ -221,19 +228,20 @@ class PrimaryBeamImage(PrimaryBeam):
             rpix: Rpix | None = None,
             rval: Rval | None = None,
             rota: Rota | None = None
-    ) -> 'PrimaryBeamImage':
+    ) -> PrimaryBeamImage:
         """
-        Read a primary beam image, and its world coordinates, from a file.
+        Read a primary beam image, and its world coordinates, from a
+        file.
 
         Parameters
         ----------
         file : DataFile
-            The file of the image, and where it is in it (see read_image).
+            The file of the image, and where it is in it
+            (see read_image).
         step, rpix, rval : float or Sequence of float, optional
-            The world coordinates of the image (see make_grid);
-            by default, those of the header. Either rpix or rval can be
-            given, and the other comes from the header (see
-            read_data).
+            The world coordinates of the image (see make_grid); by
+            default, those of the header. Either rpix or rval can be
+            given, and the other comes from the header (see read_data).
         rota : float, optional
             The rotation of the image on the sky (see Coords); by
             default, that of the header.
@@ -247,8 +255,8 @@ class PrimaryBeamImage(PrimaryBeam):
         ------
         ValueError
             If the file has no image (e.g. a cube of the beam of each
-            channel), or its header has invalid world coordinates (see
-            read_data).
+            channel), or its header has invalid world coordinates
+            (see read_data).
         """
         check_options(PrimaryBeamImage.from_file, locals())
         filename = split_data_file(file)[0]

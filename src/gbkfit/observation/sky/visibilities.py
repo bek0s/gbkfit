@@ -51,16 +51,16 @@ _Transform: TypeAlias = Annotated[
 # rounding of their values (that FINUFFT reaches, for float64)
 _EPS = {np.dtype(np.float32): 1e-7, np.dtype(np.float64): 1e-12}
 
-# The default step of the pixels, of the longest baseline: 1 / (2 f u_max),
-# of the Nyquist rate f (that of galario, Tazzari et al. 2018)
+# The default step of the pixels, of the longest baseline: 1 / (2 f
+# u_max), of the Nyquist rate f (that of galario, Tazzari et al. 2018)
 _NYQUIST_RATE = 2.5
 
-# The checks of the sampling of a model at its first evaluation (see
-# VisibilitiesPlan): the largest change of its visibilities at half its
-# step, as a fraction of the largest (well below the calibration of the
-# flux of interferometers, 5-10%; that of an exponential disk is 5% at 1 /
-# (2 u_max), 0.3% at the default step), and the flux at the edges of the
-# field, as a fraction of its flux
+# The checks of the sampling of a model at its first evaluation
+# (see VisibilitiesPlan): the largest change of its visibilities at half
+# its step, as a fraction of the largest (well below the calibration of
+# the flux of interferometers, 5-10%; that of an exponential disk is 5%
+# at 1 / (2 u_max), 0.3% at the default step), and the flux at the edges
+# of the field, as a fraction of its flux
 _STEP_TOLERANCE = 1e-2
 _EDGE_TOLERANCE = 1e-3
 
@@ -78,23 +78,23 @@ class ObservationVisibilities(ObservationSky):
     not oversample them). The transform of a model sampled at its pixels
     is that of the model plus copies of it every 1 / step, whose tails
     reach the baselines up to u_max: their step must be well below the
-    Nyquist step of the longest baseline, 1 / (2 u_max) (at it, those of an
-    exponential disk err by 25% at u_max / 2); 1 / (5 u_max) by default,
-    as galario's. The field (fov) must cover the light times the
-    primary beam. At its first evaluation, the model is evaluated at half
-    its step too, and a warning says if its visibilities change by more
-    than 1% of the largest (its flux), or if more than 0.1% of its flux is
-    at the edges of the field. Its spectral axis is that
-    of the data: the radio velocities of their channels about the rest
-    frequency of their coverage, in the order of increasing velocity. The
-    instrument has no PSF (the baselines sample the visibilities
+    Nyquist step of the longest baseline, 1 / (2 u_max) (at it, those of
+    an exponential disk err by 25% at u_max / 2); 1 / (5 u_max) by
+    default, as galario's. The field (fov) must cover the light times
+    the primary beam. At its first evaluation, the model is evaluated at
+    half its step too, and a warning says if its visibilities change by
+    more than 1% of the largest (its flux), or if more than 0.1% of its
+    flux is at the edges of the field. Its spectral axis is that of the
+    data: the radio velocities of their channels about the rest
+    frequency of their coverage, in the order of increasing velocity.
+    The instrument has no PSF (the baselines sample the visibilities
     themselves); its LSF is the response of the correlator (e.g. Hanning
     smoothing), and its primary beam attenuates the cube.
 
     Its options are those below, then those of every observation on the
-    sky (see ObservationSky). Data it is made for give its coverage (given
-    too, it serves only without data); without data, the coverage is
-    required, a file of its arrays (see UVCoverage.from_file).
+    sky (see ObservationSky). Data it is made for give its coverage
+    (given too, it serves only without data); without data, the coverage
+    is required, a file of its arrays (see UVCoverage.from_file).
 
     The spatial weights of data do not apply (the data are not pixels);
     a mosaic is one observation for each pointing, fitted jointly. Not
@@ -104,13 +104,13 @@ class ObservationVisibilities(ObservationSky):
     Parameters
     ----------
     fov : float or Sequence of float
-        The field of the cube on the sky (arcsec), of x and y (or one for
-        both); its pixels cover it.
+        The field of the cube on the sky (arcsec), of x and y (or one
+        for both); its pixels cover it.
     coverage : UVCoverage, optional
         Where the visibilities are measured.
     step : float or Sequence of float, optional
-        The size of the pixels (arcsec); by default 1 / (5 u_max), of the
-        longest baseline at the highest frequency.
+        The size of the pixels (arcsec); by default 1 / (5 u_max), of
+        the longest baseline at the highest frequency.
     rpix : float or Sequence of float, optional
         The reference pixel; by default the centre.
     rval : float or Sequence of float, optional
@@ -130,13 +130,13 @@ class ObservationVisibilities(ObservationSky):
     ------
     ValueError
         If the field is not positive, the transform is not one of those,
-        eps is not positive, or an option of every observation on the sky
-        is not valid (see ObservationSky).
+        eps is not positive, or an option of every observation on the
+        sky is not valid (see ObservationSky).
     """
 
-    # TODO: averaging the visibilities in time or frequency, as an opt-in
-    # approximation (for now, the data are averaged by CASA, e.g. split
-    # with timebin and width)
+    # TODO: averaging the visibilities in time or frequency, as an
+    # opt-in approximation (for now, the data are averaged by CASA, e.g.
+    # split with timebin and width)
 
     dataset_class = DatasetVisibilities
 
@@ -151,7 +151,9 @@ class ObservationVisibilities(ObservationSky):
     spectral_axis = 2
 
     config_titles = dict(
-        fov='Field of view', coverage='UV coverage', transform='Transform',
+        fov='Field of view',
+        coverage='UV coverage',
+        transform='Transform',
         eps='Tolerance')
 
     @staticmethod
@@ -179,7 +181,8 @@ class ObservationVisibilities(ObservationSky):
             self, prefix: str, dump_path: bool, overwrite: bool
     ) -> dict[str, Any]:
         # (the dump of the coverage writes a file: only without data,
-        # which give it; the grid is that of the field, without its size)
+        # which give it; the grid is that of the field, without its
+        # size)
         info = {}
         if self._data_properties is None:
             info.update(coverage=self._coverage.dump(
@@ -233,8 +236,8 @@ class ObservationVisibilities(ObservationSky):
         if step is None:
             step = _default_step(coverage)
         step = (step,) * 2 if np.ndim(step) == 0 else tuple(step)
-        # (the pixels that cover the field, of rounding of the ratio left
-        # out, so that a dump loads to the same)
+        # (the pixels that cover the field, of rounding of the ratio
+        # left out, so that a dump loads to the same)
         size = tuple(
             max(1, int(np.ceil(np.round(f / s, 9))))
             for f, s in zip(fov, step))
@@ -242,8 +245,8 @@ class ObservationVisibilities(ObservationSky):
             rpix = tuple((np.asarray(size, float) / 2 - 0.5).tolist())
         if rval is None:
             rval = coverage.phase_centre()
-        # The spectral axis: the radio velocities of the channels, from the
-        # highest frequency
+        # The spectral axis: the radio velocities of the channels, from
+        # the highest frequency
         frequencies = coverage.frequencies()
         rest = coverage.rest().value
         channel = C_KMS * abs(frequencies[1] - frequencies[0]) / rest
@@ -299,8 +302,8 @@ class ObservationVisibilities(ObservationSky):
         return ('re', 'im')
 
     def linear_in_light(self) -> bool:
-        # (the Fourier transforms of its images of the light, through its
-        # instrument: linear)
+        # (the Fourier transforms of its images of the light, through
+        # its instrument: linear)
         return True
 
     def model_can_have_missing_values(self) -> bool:
@@ -362,10 +365,10 @@ class ObservationVisibilities(ObservationSky):
     ) -> GridData:
         """
         Return the dirty image of visibilities, of natural weights: the
-        adjoint of the transform of the weighted visibilities, over the sum
-        of the weights of each channel (a point of flux S at a pixel peaks
-        at S there), on the grid; without values where the weights are not
-        finite or the visibilities are NaN.
+        adjoint of the transform of the weighted visibilities, over the
+        sum of the weights of each channel (a point of flux S at a pixel
+        peaks at S there), on the grid; without values where the weights
+        are not finite or the visibilities are NaN.
         """
         w = np.ones(visibilities.shape) if weights is None \
             else np.asarray(weights['re'], float)
@@ -385,7 +388,7 @@ class ObservationVisibilities(ObservationSky):
                 / w.sum(axis=1)[:, None, None]
         return GridData(image, self._grid.coords, 2)
 
-    def _plan(self, driver: Driver, drawing: SkyDrawing) -> 'VisibilitiesPlan':
+    def _plan(self, driver: Driver, drawing: SkyDrawing) -> VisibilitiesPlan:
         options = self._sky_options
         # (of the same field at half the step, with the same reference
         # point, for the check of the first evaluation)
@@ -406,12 +409,12 @@ class ObservationVisibilities(ObservationSky):
             driver: Driver,
             drawing: SkyDrawing,
             options: SkyOptions,
-            refinement: Callable[[], 'VisibilitiesPlan'] | None
-    ) -> 'VisibilitiesPlan':
+            refinement: Callable[[], VisibilitiesPlan] | None
+    ) -> VisibilitiesPlan:
         """
-        Return its plan (see _plan), with its options, and with the plan of
-        it at half its step that checks its first evaluation (refinement,
-        made then), if any.
+        Return its plan (see _plan), with its options, and with the plan
+        of it at half its step that checks its first evaluation
+        (refinement, made then), if any.
         """
         model_cube = _model_cube.ModelCube(
             self._grid,
@@ -433,11 +436,11 @@ class ObservationVisibilities(ObservationSky):
             self, driver: Driver, dtype: np.dtype
     ) -> tuple[UVTransform, bool]:
         """
-        Return the transform of the cube of the model on a driver (see
-        uv_transforms), of the tolerance of its floating type (see eps),
-        and whether the channels of the data are in the order of
-        increasing frequency. The channels of the cube are those of the
-        data from the highest frequency: those of data of increasing
+        Return the transform of the cube of the model on a driver
+        (see uv_transforms), of the tolerance of its floating type
+        (see eps), and whether the channels of the data are in the order
+        of increasing frequency. The channels of the cube are those of
+        the data from the highest frequency: those of data of increasing
         frequency are those of the cube in reverse.
         """
         frequencies = self._coverage.frequencies()
@@ -453,17 +456,18 @@ class ObservationVisibilities(ObservationSky):
 class VisibilitiesPlan(CubePlan):
     """
     The evaluation of visibilities: the transform of the flux of the
-    pixels of the cube of the model, recorded as the instrument records it
-    (see CubePlan): of its surface brightness (per arcsec^2, see
-    ObservationVisibilities.data_unit) times the area of its pixels; split
-    into their real and imaginary parts. With the channels of the data in
-    the order of increasing frequency, the transform of the cube (from the
-    highest frequency) goes into them in reverse.
+    pixels of the cube of the model, recorded as the instrument records
+    it (see CubePlan): of its surface brightness (per arcsec^2,
+    see ObservationVisibilities.data_unit) times the area of its pixels;
+    split into their real and imaginary parts. With the channels of the
+    data in the order of increasing frequency, the transform of the cube
+    (from the highest frequency) goes into them in reverse.
 
-    Its mock data are the visibilities of the model plus noise, drawn for
-    each part on their grid: the rows along x and the channels along y
-    (see noise_grid), for a noise correlated along the channels (e.g. by
-    Hanning smoothing; not on the sky, which visibilities are not on).
+    Its mock data are the visibilities of the model plus noise, drawn
+    for each part on their grid: the rows along x and the channels along
+    y (see noise_grid), for a noise correlated along the channels
+    (e.g. by Hanning smoothing; not on the sky, which visibilities are
+    not on).
 
     With refinement, the plan of the observation at half its step, made
     when called, its first evaluation checks the sampling of the model
@@ -479,7 +483,7 @@ class VisibilitiesPlan(CubePlan):
             driver: Driver,
             drawing: SkyDrawing,
             options: SkyOptions,
-            refinement: Callable[[], 'VisibilitiesPlan'] | None = None
+            refinement: Callable[[], VisibilitiesPlan] | None = None
     ):
         # (without pixel weights, which
         # ObservationVisibilities._check_options refuses)
@@ -512,9 +516,9 @@ class VisibilitiesPlan(CubePlan):
 
     def _check_sampling(self, data: ModelData, refined: ModelData) -> None:
         """
-        Warn if the visibilities of the model (data) differ from those of
-        it at half its step (refined) by more than _STEP_TOLERANCE of the
-        largest, or if more than _EDGE_TOLERANCE of its flux (of the
+        Warn if the visibilities of the model (data) differ from those
+        of it at half its step (refined) by more than _STEP_TOLERANCE of
+        the largest, or if more than _EDGE_TOLERANCE of its flux (of the
         brightest channel) is in the pixels at the edges of its field.
         """
         model, finer = (
@@ -545,7 +549,7 @@ class VisibilitiesPlan(CubePlan):
             self,
             params: ParamValues,
             state: SceneState,
-            noise: 'Noise',
+            noise: Noise,
             rng: np.random.Generator,
             ndraws: int
     ) -> tuple[list[HostModelData], dict[str, np.ndarray] | None]:
@@ -565,9 +569,9 @@ class VisibilitiesPlan(CubePlan):
 
     def noise_grid(self) -> Grid:
         """
-        Return the grid of the noise of the visibilities: the rows along x
-        and the channels along y, of their velocity step (as the arrays of
-        the data items, (nchannels, nrows)).
+        Return the grid of the noise of the visibilities: the rows along
+        x and the channels along y, of their velocity step (as the
+        arrays of the data items, (nchannels, nrows)).
         """
         return self._noise_grid
 
@@ -585,8 +589,8 @@ class VisibilitiesPlan(CubePlan):
 
 def _default_step(coverage: UVCoverage) -> float:
     """
-    Return the default step (arcsec) of the pixels of a coverage: 1 / (2 f
-    u_max), of its longest baseline at its highest frequency and the
+    Return the default step (arcsec) of the pixels of a coverage: 1 / (2
+    f u_max), of its longest baseline at its highest frequency and the
     Nyquist rate f (_NYQUIST_RATE).
     """
     uv = np.hypot(*coverage.uvw()[:, :2].T).max(initial=0)

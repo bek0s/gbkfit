@@ -21,8 +21,8 @@ __all__ = [
 ]
 
 
-# The standard deviation of a Gaussian, in its median absolute deviations
-# (1 over the quantile of the normal at 3/4, to 5 digits)
+# The standard deviation of a Gaussian, in its median absolute
+# deviations (1 over the quantile of the normal at 3/4, to 5 digits)
 MAD_TO_STD = 1.4826
 
 
@@ -96,8 +96,8 @@ def nativify(x: Any) -> Any:
     Returns
     -------
     Any
-        The structure, of lists and dicts, with numpy arrays as lists and
-        numpy scalars (e.g. numbers, bools, strings) as their Python
+        The structure, of lists and dicts, with numpy arrays as lists
+        and numpy scalars (e.g. numbers, bools, strings) as their Python
         values, as JSON and YAML can write them.
     """
     if isinstance(x, np.ndarray):
@@ -112,12 +112,16 @@ def nativify(x: Any) -> Any:
 
 
 def is_odd(x: npt.ArrayLike) -> np.ndarray:
-    """Return whether each value of x, truncated to an integer, is odd."""
+    """
+    Return whether each value of x, truncated to an integer, is odd.
+    """
     return np.trunc(np.asarray(x)).astype(int) % 2 != 0
 
 
 def is_even(x: npt.ArrayLike) -> np.ndarray:
-    """Return whether each value of x, truncated to an integer, is even."""
+    """
+    Return whether each value of x, truncated to an integer, is even.
+    """
     return np.trunc(np.asarray(x)).astype(int) % 2 == 0
 
 

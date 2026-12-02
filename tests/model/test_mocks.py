@@ -75,8 +75,8 @@ def mock_data(plan, params, data=None, **options):
 @pytest.mark.parametrize('name', ['pixel_brightness', 'pixel_spectra'])
 def test_poisson_mocks_have_the_errors_of_their_signal(driver, name):
     # The errors of the mock data are the dispersion of the counts of
-    # the model, sqrt(model gain) / gain; where it has none (0), the data
-    # are missing (an error of 0 cannot be fitted)
+    # the model, sqrt(model gain) / gain; where it has none (0), the
+    # data are missing (an error of 0 cannot be fitted)
     plan = plan_of(
         driver, dict(type=name, noise=NoisePoisson(gain=1e4)) | RECORDED[name])
     model, _, params = evaluate(plan)
@@ -92,8 +92,8 @@ def test_poisson_mocks_have_the_errors_of_their_signal(driver, name):
 @pytest.mark.parametrize('name', ['pixel_brightness', 'pixel_spectra'])
 def test_poisson_mocks_over_a_background_keep_the_empty_sky(driver, name):
     # Their errors are the dispersion of the counts of the model and the
-    # background, sqrt((model + b) gain) / gain, at every value (the empty
-    # sky was missing without one: audit 2026-11-11 d)
+    # background, sqrt((model + b) gain) / gain, at every value (the
+    # empty sky was missing without one: audit 2026-11-11 d)
     noise = NoisePoisson(gain=1e4, background=0.01)
     plan = plan_of(driver, dict(type=name, noise=noise) | RECORDED[name])
     model, _, params = evaluate(plan)
@@ -152,10 +152,10 @@ def test_setups_mock_observations_for_fits_under_their_likelihoods(
 
 def test_mocks_have_the_unit_beam_and_correlation_of_their_data(driver):
     # A mock of an observation of data in Jy/beam with a beam, of noise
-    # correlated by the PSF of the instrument, has that unit and beam and
-    # declares the correlation: a fit of it whitens its residuals (the
-    # observation with the data keeps its noise, rather than that of the
-    # errors of the data, which declare none)
+    # correlated by the PSF of the instrument, has that unit and beam
+    # and declares the correlation: a fit of it whitens its residuals
+    # (the observation with the data keeps its noise, rather than that
+    # of the errors of the data, which declare none)
     from gbkfit.dataset import Data
     from gbkfit.objective import Likelihoods, Objective
     plan = plan_of(driver, dict(
@@ -206,10 +206,11 @@ def test_mocks_keep_where_the_instrument_looked(driver, tmp_path):
 def test_mocks_without_data_have_the_unit_and_beam_of_their_model(
         driver, psf):
     # Without data, the model of an observation in Jy/beam (its option
-    # unit) is per the beam of its PSF: its mocks have that unit and beam
-    # (of a PSF that is not a Gaussian, the round Gaussian of its solid
-    # angle), and the observation of them has the model they were drawn
-    # from (they had neither, and could not be fitted: audit 2026-11-11)
+    # unit) is per the beam of its PSF: its mocks have that unit and
+    # beam (of a PSF that is not a Gaussian, the round Gaussian of its
+    # solid angle), and the observation of them has the model they were
+    # drawn from (they had neither, and could not be fitted: audit
+    # 2026-11-11)
     from gbkfit.observation import ObservationGroup
     hi = disk('line') | dict(lines=['hi21'], unit='Msun/pc2')
     plan = group_plan([dict(
@@ -239,8 +240,8 @@ def test_mocks_without_data_have_the_unit_and_beam_of_their_model(
 
 def test_mocks_of_correlated_noise_have_float64_models(driver):
     # As other data of correlated noise (see ObservationSky: dtype): an
-    # observation without data, of a float32 model, has a float64 model of
-    # such mocks, with a plan of its own (it kept float32: audit
+    # observation without data, of a float32 model, has a float64 model
+    # of such mocks, with a plan of its own (it kept float32: audit
     # 2026-11-11)
     plan = plan_of(driver, dict(
         type='pixel_spectra', psf=dict(type='gauss', sigma=1.5),
@@ -257,8 +258,8 @@ def test_mocks_of_correlated_noise_have_float64_models(driver):
 
 
 def test_mocks_refuse_noise_of_a_varying_correlation(driver):
-    # Noise correlated by a PSF that varies along the spectral axis can be
-    # drawn, but the errors of data take one correlation for all the
+    # Noise correlated by a PSF that varies along the spectral axis can
+    # be drawn, but the errors of data take one correlation for all the
     # channels: refused before any draw
     plan = plan_of(driver, dict(
         type='pixel_spectra', psf=dict(type='gauss', sigma=dict(
@@ -274,9 +275,9 @@ def test_mocks_refuse_noise_of_a_varying_correlation(driver):
 def test_the_errors_of_moments_are_their_scatter(driver, method):
     # The moments of the spectra of the cube plus noise (a twentieth of
     # its peak): their errors, the scatter of 100 other draws, are the
-    # scatter of the mock moments, where the model is bright (the moments
-    # of noisy spectra are biased, so their mean is not the moments of
-    # the model)
+    # scatter of the mock moments, where the model is bright (the
+    # moments of noisy spectra are biased, so their mean is not the
+    # moments of the model)
     moments = dict(
         type='pixel_moments', size=[16, 17],
         spectral=dict(size=31, step=20, convention='relativistic'),
@@ -333,8 +334,9 @@ def test_mocks_of_moments_miss_the_spectra_the_noise_blanks(driver, method):
     (dict(noise=dict(type='gauss', rms=1)), "unknown options: 'noise'")])
 def test_mock_options_are_checked_as_they_load(options, message):
     # (they were checked only by the task eval, after it evaluated the
-    # model: audit 2026-10-31 #42; the fits of mocks take the likelihoods
-    # of the setup, and the noise of each observation is its own)
+    # model: audit 2026-10-31 #42; the fits of mocks take the
+    # likelihoods of the setup, and the noise of each observation is its
+    # own)
     with pytest.raises((ConfigError, ValueError)) as error:
         MockOptions.load(options)
     assert str(error.value).startswith(message)
@@ -390,8 +392,8 @@ def test_mocks_need_a_noise_the_data_cannot_give(
         driver, observable, errors, message):
     # An observation without a noise of its own and without data, or of
     # data without errors, or of data measured from what its instrument
-    # records (moments of a cube, whose errors are not those of the noise
-    # of the cube)
+    # records (moments of a cube, whose errors are not those of the
+    # noise of the cube)
     from gbkfit.dataset import Data
     plan = plan_of(driver, observable)
     model, _, params = evaluate(plan)
@@ -436,7 +438,8 @@ def test_the_noise_of_an_observation_dumps_and_loads(tmp_path):
 @pytest.mark.parametrize('name', ['pixel_brightness', 'pixel_spectra'])
 def test_mocks_of_an_observation_without_data_share_its_plan(driver, name):
     # (its plan takes nothing of mock data without a unit: the light of
-    # the components as it is, as without data; see Observation.same_plan)
+    # the components as it is, as without data;
+    # see Observation.same_plan)
     plan = plan_of(
         driver, dict(type=name, noise=NoiseGauss(rms=0.01)) | RECORDED[name])
     model, _, params = evaluate(plan)
@@ -449,7 +452,8 @@ def test_mocks_of_an_observation_without_data_share_its_plan(driver, name):
 
 
 def test_data_without_a_unit_take_no_light_of_a_unit(driver):
-    # (checked with the observation, also of a copy that shares its plan)
+    # (checked with the observation, also of a copy that shares its
+    # plan)
     image = dict(type='pixel_brightness') | RECORDED['pixel_brightness']
     plan = plan_of(driver, image | dict(noise=NoiseGauss(rms=0.01)))
     _, _, params = evaluate(plan)

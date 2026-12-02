@@ -11,8 +11,8 @@ from gbkfit.params import ParamScalarDesc, ParamSpace
 
 
 def test_dekel_zhao_parameters_convert_both_ways():
-    # s1 is the slope (a + 3.5 x^(1/2)) / (1 + x^(1/2)) at x = 0.01 c, and
-    # c2 = c (1.5 / (2 - a))^2 (see mass.ProfileDekelZhao)
+    # s1 is the slope (a + 3.5 x^(1/2)) / (1 + x^(1/2)) at x = 0.01 c,
+    # and c2 = c (1.5 / (2 - a))^2 (see mass.ProfileDekelZhao)
     a, c = np.array([0.0, 0.5, 1.2]), np.array([8.0, 15.0, 25.0])
     s1 = (a + 3.5 * np.sqrt(0.01 * c)) / (1 + np.sqrt(0.01 * c))
     c2 = c * (1.5 / (2 - a)) ** 2
@@ -50,9 +50,9 @@ def test_apostle_dekel_zhao_halos_of_few_stars_keep_no_core():
 
 
 def test_dc14_halos():
-    # Of few stars (X = -4.1), nearly NFW (alpha, beta, gamma = 1, 3, 1);
-    # and c puts the slope -2 of the Zhao profile at R_vir / c_-2, c_-2 =
-    # c_DMO (1 + 3e-5 exp(3.4 (X + 4.5)))
+    # Of few stars (X = -4.1), nearly NFW (alpha, beta, gamma = 1, 3,
+    # 1); and c puts the slope -2 of the Zhao profile at R_vir / c_-2,
+    # c_-2 = c_DMO (1 + 3e-5 exp(3.4 (X + 4.5)))
     np.testing.assert_allclose(
         [relations.dc14_alpha(6.9, 11), relations.dc14_beta(6.9, 11),
          relations.dc14_gamma(6.9, 11)], [1, 3, 1], atol=0.12)

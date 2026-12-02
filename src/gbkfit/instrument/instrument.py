@@ -27,12 +27,12 @@ class Instrument(Serializable):
     instrument, in the order the light meets them: the primary beam, and
     the point and line spread functions.
 
-    Their widths are fixed in a fit, not parameters: an error of the width
-    of the PSF moves the dispersion and the rotation of a disk it smears
-    (e.g. some 3 km/s of dispersion per 10% of the width at z ~ 1.5). To
-    quote it, fit again with the widths off by their uncertainty (e.g.
-    +-10%), and take the spread of the results as a systematic error (as
-    KMOS3D does).
+    Their widths are fixed in a fit, not parameters: an error of the
+    width of the PSF moves the dispersion and the rotation of a disk it
+    smears (e.g. some 3 km/s of dispersion per 10% of the width at z ~
+    1.5). To quote it, fit again with the widths off by their
+    uncertainty (e.g. +-10%), and take the spread of the results as a
+    systematic error (as KMOS3D does).
 
     Parameters
     ----------
@@ -52,8 +52,8 @@ class Instrument(Serializable):
     @classmethod
     def parts(cls) -> tuple[str, ...]:
         """
-        Return the names of the parts that it takes (its options), in the
-        order the light meets them.
+        Return the names of the parts that it takes (its options), in
+        the order the light meets them.
         """
         return tuple(funcutils.parameter_names(cls.__init__).all)
 
@@ -70,8 +70,8 @@ class Instrument(Serializable):
             The start of the names of the files of the data of its parts
             (e.g. images; see PSF.dump).
         dump_path : bool, optional
-            Whether the configuration has the paths of the files, or only
-            their names.
+            Whether the configuration has the paths of the files, or
+            only their names.
         overwrite : bool, optional
             Whether to overwrite existing files.
 
@@ -115,8 +115,8 @@ class Instrument(Serializable):
 
 class ImageInstrument(Instrument):
     """
-    The instrument of an image: the primary beam and the PSF (an image has
-    no spectral axis for an LSF).
+    The instrument of an image: the primary beam and the PSF (an image
+    has no spectral axis for an LSF).
 
     Parameters
     ----------
@@ -137,10 +137,10 @@ class ImageInstrument(Instrument):
 
 class InterferometerInstrument(Instrument):
     """
-    The instrument of an interferometer: the primary beam and the LSF (the
-    response of the correlator, e.g. Hanning smoothing). It has no PSF:
-    its baselines sample the transform of the sky itself (the dirty beam
-    is their sampling).
+    The instrument of an interferometer: the primary beam and the LSF
+    (the response of the correlator, e.g. Hanning smoothing). It has no
+    PSF: its baselines sample the transform of the sky itself (the dirty
+    beam is their sampling).
 
     Parameters
     ----------

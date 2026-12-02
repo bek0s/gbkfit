@@ -5,27 +5,28 @@ single velocity along the spectral axis.
 Their widths are widths of the light, each with its unit, as instruments
 give their resolution: in a unit of wavelength (e.g. Angstrom) or of
 frequency (e.g. kHz), in km/s of the light, c dw / w at its wavelength w
-(c / R for a resolving power R), or in pixels (pix), channels of the data
-(the pixels of an instrument only where the data keep its sampling). An
-LSF is drawn at the channels of the spectral axis of the data (see
-LSF.on), where its widths become km/s of the axis, by the convention of
-its velocities (see Channel.span): on an axis of optical velocities, a
-width in wavelength spans the same km/s of the axis everywhere, and one
-in km/s of the light 1 + v / c km/s of the axis (more, at a high
-redshift); on an axis of radio velocities, a width in frequency spans
-the same km/s everywhere. Widths in pixels, and the Hanning smoothing
-(see LSFHanning), are of the channels of the data themselves.
+(c / R for a resolving power R), or in pixels (pix), channels of the
+data (the pixels of an instrument only where the data keep its
+sampling). An LSF is drawn at the channels of the spectral axis of the
+data (see LSF.on), where its widths become km/s of the axis, by the
+convention of its velocities (see VelocityChannel.span): on an axis of
+optical velocities, a width in wavelength spans the same km/s of the
+axis everywhere, and one in km/s of the light 1 + v / c km/s of the axis
+(more, at a high redshift); on an axis of radio velocities, a width in
+frequency spans the same km/s everywhere. Widths in pixels, and the
+Hanning smoothing (see LSFHanning), are of the channels of the data
+themselves.
 
 The analytic LSFs are given by their scale (e.g. sigma) or by their FWHM
-(see from_fwhm), and their options can vary along the spectral axis (see
-varying).
+(see from_fwhm), and their options can vary along the spectral axis
+(see varying).
 """
 
 import abc
 import dataclasses
 import fractions
 from collections.abc import Sequence
-from typing import Annotated, Any, TypeAlias
+from typing import Annotated, Any, ClassVar, TypeAlias
 
 import astropy.units as u
 import astropy.wcs
@@ -40,14 +41,14 @@ from gbkfit.config import (
     check_options, split_data_file)
 from gbkfit.grid import Grid, VelocityConvention
 from gbkfit.io import parse_wcs, read_image, spectral_points
-from . import _detail, _profiles
-from ._detail import WING_FLUX
+from . import _profiles, _responses
+from ._responses import WING_FLUX
 from .varying import SpectralTable
 
 
 __all__ = [
     'LSF',
-    'Channel',
+    'AnyChannel',
     'ChannelLSF',
     'LSFConvolution',
     'LSFGGauss',
@@ -59,66 +60,62 @@ __all__ = [
     'LSFProfiles',
     'LSFSum',
     'LSFTables',
+    'UnitChannel',
+    'VelocityChannel',
     'lsf_parser'
 ]
 
 
-# The unit of velocities
 _KMS = u.km / u.s
 
-# A width of the light (see Channel.span): a Quantity in a unit of
-# wavelength or of frequency, in km/s of the light, or in pixels (channels
-# of the data); in a configuration, its text (e.g. '2.5 Angstrom')
+# A width of the light in one of these units (e.g. '2.5 Angstrom')
 _Width: TypeAlias = Annotated[ScalarQuantity, Gt(0), UnitKinds(
-    wavelength=('Angstrom', 'nm', 'um'), frequency=('Hz', 'kHz', 'MHz', 'GHz'),
-    velocity=('m/s', 'km/s'), pixels=('pix',))]
+    wavelength=('Angstrom', 'nm', 'um'),
+    frequency=('Hz', 'kHz', 'MHz', 'GHz'),
+    velocity=('m/s', 'km/s'),
+    pixels=('pix',))]
 
 # The width of an analytic LSF, which can vary along the spectral axis
 _VaryingWidth: TypeAlias = Annotated[_Width, Varying(SpectralTable)]
 
-# The shapes of the generalised Gaussian and of the Moffat (for a finite
-# flux, beta > 1/2)
+# The shapes (beta) of the generalised Gaussian and of the Moffat
 _GGaussBeta: TypeAlias = Annotated[float, Gt(0), Varying(SpectralTable)]
 _MoffatBeta: TypeAlias = Annotated[float, Gt(0.5), Varying(SpectralTable)]
 
 
 @dataclasses.dataclass(frozen=True)
-class Channel:
+class VelocityChannel:
     """
-    A channel of the spectral axis of data, where an LSF is drawn (see
-    LSF.on): the velocity of its centre, its width, and the convention of
-    the velocities of the axis, which turns the widths of the LSF into
-    km/s of the axis there (see span). Or a channel of an axis of another
-    unit (e.g. Angstrom, or pixels: of channels of the data, each of width
-    1), where an LSF is drawn as its widths give it (e.g. to look at it):
-    they span as much of the axis as they are.
+    A channel of the spectral axis of data, of velocities (km/s), where
+    an LSF is drawn (see LSF.on). Its span turns the widths of an LSF
+    (in Angstrom, Hz, km/s of the light or pixels) into km/s of the axis
+    at the channel. (To draw an LSF on an axis of another unit,
+    see UnitChannel.)
 
     Attributes
     ----------
-    velocity : float, optional
-        The velocity of its centre (km/s; of an axis of velocities).
-    width : float, optional
-        Its width (in the unit of the axis), for widths in pixels and the
-        Hanning smoothing of the channels (see LSFHanning).
+    center : float
+        The velocity of its center (km/s).
+    width : float
+        Its width (km/s).
     convention : VelocityConvention, optional
         The convention of the velocities of the axis; by default, one
         without a rest, which takes widths in km/s only.
-    unit : UnitBase, optional
-        The unit of the axis: km/s, of velocities, by default.
     """
 
-    velocity: float = 0.0
-    width: float | None = None
-    convention: VelocityConvention = dataclasses.field(
-        default_factory=VelocityConvention)
-    unit: u.UnitBase = _KMS
+    # The unit of the axis
+    unit: ClassVar[u.UnitBase] = _KMS
+
+    center: float
+    width: float
+    convention: VelocityConvention = VelocityConvention()
 
     @classmethod
-    def middle(cls, grid: Grid) -> 'Channel':
+    def middle(cls, grid: Grid) -> VelocityChannel:
         """
-        Return the middle channel of the spectral axis of a grid (e.g. of
-        data), the one of an LSF drawn for all (e.g. the correlation of
-        the noise along the axis).
+        Return the middle channel of the spectral axis of a grid
+        (e.g. of data), the one of an LSF drawn for all (e.g. the
+        correlation of the noise along the axis).
 
         Parameters
         ----------
@@ -127,28 +124,82 @@ class Channel:
 
         Returns
         -------
-        Channel
+        VelocityChannel
             The channel.
         """
         axis = grid.spectral_axis
         step = grid.coords.step[axis]
         middle = grid.zero()[axis] + step * (grid.size[axis] - 1) / 2
-        return cls(
-            float(middle), abs(step), VelocityConvention.of(grid.coords))
+        return cls(float(middle), abs(step), VelocityConvention.of(grid.coords))
 
     def span(self, width: u.Quantity) -> float:
         """
-        Return the length of the axis (in its unit) that a width of the
-        light spans at the channel: of a width in pixels, as many widths of
-        the channel; on an axis of velocities, of others, see
-        VelocityConvention.span; on an axis of another unit, as much as the
-        width is in it.
+        Return the km/s of the axis that a width of the light spans at
+        the channel: of a width in pixels, as many widths of the
+        channel; of others, see VelocityConvention.span.
 
         Parameters
         ----------
         width : Quantity
-            The width: in km/s of the light, in a unit of wavelength or of
-            frequency, or in pixels (channels of the data).
+            The width: in km/s of the light, in a unit of wavelength or
+            of frequency, or in pixels (channels of the data).
+
+        Returns
+        -------
+        float
+            The km/s of the axis.
+
+        Raises
+        ------
+        ValueError
+            If the width is in a unit of wavelength or of frequency and
+            the axis has no rest.
+        """
+        if width.unit.is_equivalent(u.pix):
+            # (pixels times the width of the channel)
+            return float(width.to_value(u.pix)) * self.width
+        if (self.convention.rest() is None
+                and not width.unit.is_equivalent(_KMS)):
+            raise ValueError(
+                f"a width of the light in "
+                f"'{gbkfit.units.format_unit(width.unit)}' spans km/s of the "
+                f"spectral axis by its rest (RESTWAV or RESTFRQ in the "
+                f"header of the data, or its option rest), which is not "
+                f"given; give the width in km/s of the light instead")
+        return float(self.convention.span(width, self.center))
+
+
+@dataclasses.dataclass(frozen=True)
+class UnitChannel:
+    """
+    A channel of an axis of another unit than velocity, where an LSF is
+    drawn as its widths give it, to show it (see LSF.on): e.g. of
+    Angstrom, or of pixels (channels of the data, each of width 1). A
+    width spans its value in the unit of the axis.
+
+    Attributes
+    ----------
+    unit : UnitBase
+        The unit of the axis.
+    width : float
+        Its width, in the unit of the axis.
+    """
+
+    unit: u.UnitBase
+    width: float
+
+    def span(self, width: u.Quantity) -> float:
+        """
+        Return the length of the axis (in its unit) that a width spans
+        at the channel: of a width in pixels, as many widths of the
+        channel; of others, as much as the width is in the unit of the
+        axis.
+
+        Parameters
+        ----------
+        width : Quantity
+            The width: in the unit of the axis, or in pixels (channels
+            of the data).
 
         Returns
         -------
@@ -158,35 +209,22 @@ class Channel:
         Raises
         ------
         ValueError
-            If the width is in a unit of wavelength or of frequency and
-            the axis, of velocities, has no rest; or the axis is of another
-            unit, which the width is not of.
-        RuntimeError
-            If the width is in pixels and that of the channel is not given.
+            If the width is in neither the unit of the axis nor pixels.
         """
         if width.unit.is_equivalent(u.pix):
-            if self.width is None:
-                raise RuntimeError(
-                    "an LSF of a width in pixels, or a Hanning smoothing, is "
-                    "drawn in channels of the data, whose width is not given "
-                    "(Channel.width)")
+            # (pixels times the width of the channel)
             return float(width.to_value(u.pix)) * self.width
-        if self.unit != _KMS:
-            if not width.unit.is_equivalent(self.unit):
-                raise ValueError(
-                    f"a width in '{gbkfit.units.format_unit(width.unit)}' "
-                    f"spans no length of an axis of "
-                    f"'{gbkfit.units.format_unit(self.unit)}'")
-            return float(width.to_value(self.unit))
-        if (self.convention.rest() is None
-                and not width.unit.is_equivalent(_KMS)):
+        if not width.unit.is_equivalent(self.unit):
             raise ValueError(
-                f"a width of the light in "
-                f"'{gbkfit.units.format_unit(width.unit)}' spans km/s of the "
-                f"spectral axis by its rest (RESTWAV or RESTFRQ in the "
-                f"header of the data, or its option rest), which is not "
-                f"given; give the width in km/s of the light instead")
-        return float(self.convention.span(width, self.velocity))
+                f"a width in '{gbkfit.units.format_unit(width.unit)}' "
+                f"spans no length of an axis of "
+                f"'{gbkfit.units.format_unit(self.unit)}'")
+        return float(width.to_value(self.unit))
+
+
+# A channel where an LSF is drawn: of an axis of velocities, or of
+# another unit
+AnyChannel: TypeAlias = VelocityChannel | UnitChannel
 
 
 @dataclasses.dataclass(frozen=True)
@@ -194,18 +232,18 @@ class ChannelLSF:
     """
     An LSF at a channel of the spectral axis of data (see LSF.on), drawn
     on arrays of the channels of the axis: its widths in the unit of the
-    axis there (e.g. km/s; see Channel.span).
+    axis there (e.g. km/s; see VelocityChannel.span).
 
     Attributes
     ----------
     lsf : LSF
         The LSF.
-    channel : Channel
+    channel : VelocityChannel
         The channel.
     """
 
-    lsf: 'LSF'
-    channel: Channel
+    lsf: LSF
+    channel: AnyChannel
 
     def size(self, step: float) -> int:
         """Return the size of the array that holds it (see LSF.size)."""
@@ -221,22 +259,22 @@ class ChannelLSF:
         return self.lsf.asarray(step, self.channel, size, offset)
 
 
-class LSF(_detail.SpreadFunction):
+class LSF(_responses.SpreadFunction):
     """
-    A line spread function, drawn at the channels of the spectral axis of
-    data (see size and asarray, or on).
+    A line spread function, drawn at the channels of the spectral axis
+    of data (see size and asarray, or on).
     """
 
     _TERMS_OPTION = 'lsfs'
 
-    def on(self, channel: Channel) -> ChannelLSF:
+    def on(self, channel: AnyChannel) -> ChannelLSF:
         """
-        Return the LSF at a channel of the spectral axis of data, to draw
-        on arrays of the channels of the axis.
+        Return the LSF at a channel of the spectral axis of data, to
+        draw on arrays of the channels of the axis.
 
         Parameters
         ----------
-        channel : Channel
+        channel : VelocityChannel
             The channel.
 
         Returns
@@ -246,7 +284,7 @@ class LSF(_detail.SpreadFunction):
         """
         return ChannelLSF(self, channel)
 
-    def size(self, step: float, channel: Channel) -> int:
+    def size(self, step: float, channel: AnyChannel) -> int:
         """
         Return the size of the array that holds the LSF at a channel.
 
@@ -255,7 +293,7 @@ class LSF(_detail.SpreadFunction):
         step : float
             The width of the channels of the array (in the unit of the
             axis, e.g. km/s).
-        channel : Channel
+        channel : VelocityChannel
             The channel.
 
         Returns
@@ -270,25 +308,25 @@ class LSF(_detail.SpreadFunction):
             wings are too heavy for a finite array.
         """
         self._check_not_varying()
-        return _detail.odd_size(self, self._size_impl(step, channel))[0]
+        return _responses.odd_size(self, self._size_impl(step, channel))[0]
 
     def asarray(
             self,
             step: float,
-            channel: Channel,
+            channel: AnyChannel,
             size: int | None = None,
             offset: int = 0
     ) -> np.ndarray:
         """
-        Return the LSF at a channel on an array of channels, normalised to
-        sum to 1.
+        Return the LSF at a channel on an array of channels, normalised
+        to sum to 1.
 
         Parameters
         ----------
         step : float
             The width of the channels of the array (in the unit of the
             axis, e.g. km/s).
-        channel : Channel
+        channel : VelocityChannel
             The channel.
         size : int, optional
             The number of channels; by default, size(step, channel).
@@ -304,17 +342,17 @@ class LSF(_detail.SpreadFunction):
         Raises
         ------
         RuntimeError
-            If the LSF varies along the spectral axis (see at), or size +
-            offset is even.
+            If the LSF varies along the spectral axis (see at), or size
+            + offset is even.
         """
         self._check_not_varying()
         if size is None:
             size = self.size(step, channel)
-        _detail.check_odd_centre((size,), (offset,), "LSF")
+        _responses.check_odd_centre((size,), (offset,), "LSF")
         return self._asarray_impl(step, size, offset, channel)
 
     @abc.abstractmethod
-    def _size_impl(self, step: float, channel: Channel) -> float:
+    def _size_impl(self, step: float, channel: AnyChannel) -> float:
         """
         The size of the array that holds the LSF at a channel, before
         rounding (see size).
@@ -322,15 +360,15 @@ class LSF(_detail.SpreadFunction):
 
     @abc.abstractmethod
     def _asarray_impl(
-            self, step: float, size: int, offset: int, channel: Channel
+            self, step: float, size: int, offset: int, channel: AnyChannel
     ) -> np.ndarray:
         """The LSF on an array at a channel (see asarray)."""
 
 
 def _offsets(size: int, step: float, offset: int) -> np.ndarray:
     """
-    The offsets (in the unit of the axis, e.g. km/s) of the channels of an
-    array from its centre (see LSF.asarray).
+    The offsets (in the unit of the axis, e.g. km/s) of the channels of
+    an array from its centre (see LSF.asarray).
     """
     center = size // 2 + offset
     return (np.arange(size) - center) * step
@@ -359,21 +397,21 @@ class LSFPoint(LSF):
     ) -> dict[str, Any]:
         return dict(type=self.type())
 
-    def _size_impl(self, step: float, channel: Channel) -> float:
+    def _size_impl(self, step: float, channel: AnyChannel) -> float:
         return 1
 
     def _asarray_impl(
-            self, step: float, size: int, offset: int, channel: Channel
+            self, step: float, size: int, offset: int, channel: AnyChannel
     ) -> np.ndarray:
-        return _detail.embed(np.ones(1), (size,), (offset,))
+        return _responses.embed(np.ones(1), (size,), (offset,))
 
 
-class _AnalyticLSF(_detail.AnalyticSpreadFunction, LSF):
+class _AnalyticLSF(_responses.AnalyticSpreadFunction, LSF):
     """
     An LSF of a symmetric profile of the velocity, of a scale (e.g. its
-    sigma) that is a width of the light (see Channel.span). Configurations
-    give its scale, or its full width at half maximum (see from_fwhm), and
-    dumps write the one given.
+    sigma) that is a width of the light (see VelocityChannel.span).
+    Configurations give its scale, or its full width at half maximum
+    (see from_fwhm), and dumps write the one given.
 
     Parameters
     ----------
@@ -382,14 +420,14 @@ class _AnalyticLSF(_detail.AnalyticSpreadFunction, LSF):
     """
 
     @staticmethod
-    def _tables_class() -> type['LSFTables']:
+    def _tables_class() -> type[LSFTables]:
         return LSFTables
 
-    def _size_impl(self, step: float, channel: Channel) -> float:
+    def _size_impl(self, step: float, channel: AnyChannel) -> float:
         return 2 * self._extent(channel.span(self._scale)) / step
 
     def _asarray_impl(
-            self, step: float, size: int, offset: int, channel: Channel
+            self, step: float, size: int, offset: int, channel: AnyChannel
     ) -> np.ndarray:
         return self._drawn(
             _offsets(size, step, offset), channel.span(self._scale))
@@ -405,8 +443,8 @@ class LSFGauss(_AnalyticLSF):
     Parameters
     ----------
     sigma : Quantity
-        The standard deviation: a width of the light (see Channel.span),
-        e.g. '1.7 Angstrom'.
+        The standard deviation: a width of the light
+        (see VelocityChannel.span), e.g. '1.7 Angstrom'.
     """
 
     config_titles = dict(sigma='Dispersion')
@@ -425,7 +463,7 @@ class LSFGauss(_AnalyticLSF):
         self._given_as(sigma=sigma)
 
     @classmethod
-    def from_fwhm(cls, fwhm: _VaryingWidth) -> 'LSFGauss':
+    def from_fwhm(cls, fwhm: _VaryingWidth) -> LSFGauss:
         """
         Make the Gaussian of a full width at half maximum: of sigma =
         FWHM / (2 sqrt(2 ln 2)).
@@ -433,8 +471,8 @@ class LSFGauss(_AnalyticLSF):
         Parameters
         ----------
         fwhm : Quantity
-            The full width at half maximum: a width of the light (see
-            Channel.span), e.g. '4.0 Angstrom'.
+            The full width at half maximum: a width of the light
+            (see VelocityChannel.span), e.g. '4.0 Angstrom'.
 
         Returns
         -------
@@ -445,7 +483,8 @@ class LSFGauss(_AnalyticLSF):
         return cls(fwhm * gaussian_fwhm_to_sigma)._given_as(fwhm=fwhm)
 
     def _wings(self) -> float:
-        # (the flux of a Gaussian within |v| < w is erf(w / sqrt(2) sigma))
+        # (the flux of a Gaussian within |v| < w is erf(w / sqrt(2)
+        # sigma))
         return np.sqrt(2) * scipy.special.erfinv(1 - WING_FLUX)
 
     def _profile(self, v: np.ndarray, scale: float) -> np.ndarray:
@@ -464,7 +503,7 @@ class LSFGGauss(_AnalyticLSF):
     Parameters
     ----------
     alpha : Quantity
-        The scale: a width of the light (see Channel.span).
+        The scale: a width of the light (see VelocityChannel.span).
     beta : float
         The shape, > 0: 2 is a Gaussian, and 1 an exponential.
     """
@@ -494,16 +533,16 @@ class LSFGGauss(_AnalyticLSF):
             cls,
             fwhm: _VaryingWidth,
             beta: _GGaussBeta
-    ) -> 'LSFGGauss':
+    ) -> LSFGGauss:
         """
-        Make the generalised Gaussian of a full width at half maximum: of
-        alpha = FWHM / (2 (ln 2)^(1 / beta)).
+        Make the generalised Gaussian of a full width at half maximum:
+        of alpha = FWHM / (2 (ln 2)^(1 / beta)).
 
         Parameters
         ----------
         fwhm : Quantity
-            The full width at half maximum: a width of the light (see
-            Channel.span).
+            The full width at half maximum: a width of the light
+            (see VelocityChannel.span).
         beta : float
             The shape, > 0.
 
@@ -517,8 +556,9 @@ class LSFGGauss(_AnalyticLSF):
         return cls(alpha, beta)._given_as(fwhm=fwhm, beta=beta)
 
     def _wings(self) -> float:
-        # (the flux of a ggauss within |v| < w is P(1 / beta, (w / alpha)^
-        # beta), P the regularized lower incomplete gamma function)
+        # (the flux of a ggauss within |v| < w is P(1 / beta, (w /
+        # alpha)^ beta), P the regularized lower incomplete gamma
+        # function)
         return scipy.special.gammaincinv(
             1 / self._beta, 1 - WING_FLUX) ** (1 / self._beta)
 
@@ -539,7 +579,7 @@ class LSFLorentz(_AnalyticLSF):
     ----------
     gamma : Quantity
         The scale, the half width at half maximum: a width of the light
-        (see Channel.span).
+        (see VelocityChannel.span).
     """
 
     config_titles = dict(gamma='HWHM')
@@ -558,7 +598,7 @@ class LSFLorentz(_AnalyticLSF):
         self._given_as(gamma=gamma)
 
     @classmethod
-    def from_fwhm(cls, fwhm: _VaryingWidth) -> 'LSFLorentz':
+    def from_fwhm(cls, fwhm: _VaryingWidth) -> LSFLorentz:
         """
         Make the Lorentzian of a full width at half maximum: of gamma =
         FWHM / 2.
@@ -566,8 +606,8 @@ class LSFLorentz(_AnalyticLSF):
         Parameters
         ----------
         fwhm : Quantity
-            The full width at half maximum: a width of the light (see
-            Channel.span).
+            The full width at half maximum: a width of the light
+            (see VelocityChannel.span).
 
         Returns
         -------
@@ -597,7 +637,8 @@ class LSFMoffat(_AnalyticLSF):
     Parameters
     ----------
     alpha : Quantity
-        The scale of the core: a width of the light (see Channel.span).
+        The scale of the core: a width of the light
+        (see VelocityChannel.span).
     beta : float
         The slope of the wings, > 0.5 (for a finite flux).
     """
@@ -627,7 +668,7 @@ class LSFMoffat(_AnalyticLSF):
             cls,
             fwhm: _VaryingWidth,
             beta: _MoffatBeta
-    ) -> 'LSFMoffat':
+    ) -> LSFMoffat:
         """
         Make the Moffat of a full width at half maximum: of alpha =
         FWHM / (2 sqrt(2^(1 / beta) - 1)).
@@ -635,8 +676,8 @@ class LSFMoffat(_AnalyticLSF):
         Parameters
         ----------
         fwhm : Quantity
-            The full width at half maximum: a width of the light (see
-            Channel.span).
+            The full width at half maximum: a width of the light
+            (see VelocityChannel.span).
         beta : float
             The slope of the wings, > 0.5.
 
@@ -650,9 +691,9 @@ class LSFMoffat(_AnalyticLSF):
         return cls(alpha, beta)._given_as(fwhm=fwhm, beta=beta)
 
     def _wings(self) -> float:
-        # (the flux of a Moffat within |v| < w is I_u(1/2, beta - 1/2), I
-        # the regularized incomplete beta function and u = w^2 / (alpha^2
-        # + w^2))
+        # (the flux of a Moffat within |v| < w is I_u(1/2, beta - 1/2),
+        # I the regularized incomplete beta function and u = w^2 /
+        # (alpha^2 + w^2))
         return np.sqrt(1 / (1 - scipy.special.betaincinv(
             0.5, self._beta - 0.5, 1 - WING_FLUX)) - 1)
 
@@ -675,7 +716,7 @@ class LSFProfile(LSF):
         The profile, finite; it holds light.
     step : Quantity
         The width of the channels of the profile: a width of the light
-        (see Channel.span).
+        (see VelocityChannel.span).
     """
 
     config_titles = dict(file='File', step='Channel width')
@@ -693,21 +734,22 @@ class LSFProfile(LSF):
     @classmethod
     def from_file(
             cls, file: DataFile, step: _Width | None = None
-    ) -> 'LSFProfile':
+    ) -> LSFProfile:
         """
-        Read an LSF profile (a 1D image) from a file, with its axis as it
-        is: the profile is reversed where the axis runs against the
+        Read an LSF profile (a 1D image) from a file, with its axis as
+        it is: the profile is reversed where the axis runs against the
         velocities of the light (velocities or wavelengths that decrease
         along it, or frequencies that increase).
 
         Parameters
         ----------
         file : DataFile
-            The file of the profile, and where it is in it (see
-            read_image).
+            The file of the profile, and where it is in it
+            (see read_image).
         step : Quantity, optional
-            The width of the channels of the profile: a width of the light
-            (see Channel.span); by default, that of its axis, in its unit.
+            The width of the channels of the profile: a width of the
+            light (see VelocityChannel.span); by default, that of its
+            axis, in its unit.
 
         Returns
         -------
@@ -718,11 +760,14 @@ class LSFProfile(LSF):
         ------
         ValueError
             If the file has no 1D image, its header has invalid world
-            coordinates, or step is not given and the axis has no unit of
-            velocity, wavelength, frequency or pixels.
+            coordinates, or step is not given and the axis has no unit
+            of velocity, wavelength, frequency or pixels.
         """
         check_options(LSFProfile.from_file, locals())
         filename, data, _, step = _read_profiles(file, step)
+        # (axes of length 1 left out, as the constructor does: e.g. a
+        # profile written as an image of one row)
+        data = np.squeeze(data)
         if data.ndim != 1:
             raise ValueError(
                 f"{filename}: an LSF profile is a 1D image; it has "
@@ -736,7 +781,7 @@ class LSFProfile(LSF):
             self, prefix: str = '', dump_path: bool = True,
             overwrite: bool = False
     ) -> dict[str, Any]:
-        return _detail.dump_image(
+        return _responses.dump_image(
             self, self._data, 'lsf', prefix, dump_path, overwrite) | dict(
             step=gbkfit.units.format_quantity(self._step))
 
@@ -756,41 +801,42 @@ class LSFProfile(LSF):
         self._data = data
         self._step = step
 
-    def _size_impl(self, step: float, channel: Channel) -> float:
+    def _size_impl(self, step: float, channel: AnyChannel) -> float:
         return channel.span(self._step) / step * self._data.shape[0]
 
     def _asarray_impl(
-            self, step: float, size: int, offset: int, channel: Channel
+            self, step: float, size: int, offset: int, channel: AnyChannel
     ) -> np.ndarray:
         step_ratio = step / channel.span(self._step)
-        return _detail.resample(
+        return _responses.resample(
             self._data, (step_ratio,), (size,), (offset,))
 
 
-class LSFSum(_detail.SpreadFunctionSum, LSF):
+class LSFSum(_responses.SpreadFunctionSum, LSF):
     """
-    A sum of LSFs (e.g. a double Gaussian), each with its fraction of the
-    light.
+    A sum of LSFs (e.g. a double Gaussian), each with its fraction of
+    the light.
 
     Parameters
     ----------
     lsfs : Sequence of LSF
         The LSFs.
     weights : Sequence of float
-        The weight of each LSF, positive; they are normalised to sum to 1.
+        The weight of each LSF, positive; they are normalised to sum to
+        1.
     """
 
     config_titles = dict(lsfs='LSFs', weights='Weights')
 
-    def __init__(self, lsfs: Sequence[LSF], weights: _detail.Weights):
+    def __init__(self, lsfs: Sequence[LSF], weights: _responses.Weights):
         check_options(LSFSum.__init__, locals())
         super().__init__(lsfs, weights, "a sum of LSFs")
 
-    def _size_impl(self, step: float, channel: Channel) -> float:
+    def _size_impl(self, step: float, channel: AnyChannel) -> float:
         return max(lsf.size(step, channel) for lsf in self._terms)
 
     def _asarray_impl(
-            self, step: float, size: int, offset: int, channel: Channel
+            self, step: float, size: int, offset: int, channel: AnyChannel
     ) -> np.ndarray:
         # Each term holds its fraction of the light on the same grid
         return sum(
@@ -798,7 +844,7 @@ class LSFSum(_detail.SpreadFunctionSum, LSF):
             for weight, lsf in zip(self._weights, self._terms))
 
 
-class LSFConvolution(_detail.SpreadFunctionConvolution, LSF):
+class LSFConvolution(_responses.SpreadFunctionConvolution, LSF):
     """
     The convolution of LSFs: e.g. the LSF of an instrument and the
     Hanning smoothing of the channels of the data (hanning).
@@ -815,19 +861,19 @@ class LSFConvolution(_detail.SpreadFunctionConvolution, LSF):
         check_options(LSFConvolution.__init__, locals())
         super().__init__(lsfs, "a convolution of LSFs")
 
-    def _size_impl(self, step: float, channel: Channel) -> float:
+    def _size_impl(self, step: float, channel: AnyChannel) -> float:
         # The sum of the (odd) sizes of the terms, less one for each
         # convolution
         sizes = [lsf.size(step, channel) for lsf in self._terms]
         return sum(sizes) - len(sizes) + 1
 
     def _asarray_impl(
-            self, step: float, size: int, offset: int, channel: Channel
+            self, step: float, size: int, offset: int, channel: AnyChannel
     ) -> np.ndarray:
         data = np.ones(1)
         for lsf in self._terms:
             data = np.convolve(data, lsf.asarray(step, channel))
-        return _detail.embed(data / data.sum(), (size,), (offset,))
+        return _responses.embed(data / data.sum(), (size,), (offset,))
 
 
 class LSFHanning(LSF):
@@ -837,15 +883,15 @@ class LSFHanning(LSF):
 
     1/4, 1/2 and 1/4 of the light of each channel go to the channel
     before, the channel itself and the channel after: channels of the
-    width of those of the data (see Channel), or a fraction of it (e.g.
-    0.5, of channels smoothed and then averaged in pairs).
+    width of those of the data (see VelocityChannel), or a fraction of
+    it (e.g. 0.5, of channels smoothed and then averaged in pairs).
 
     Parameters
     ----------
     channels : float, optional
         The width of the smoothed channels, in channels of the data; a
-        multiple of the width of the channels it is drawn on (those of the
-        data, with their oversampling).
+        multiple of the width of the channels it is drawn on (those of
+        the data, with their oversampling).
     """
 
     config_titles = dict(channels='Smoothed channel width')
@@ -868,15 +914,15 @@ class LSFHanning(LSF):
         check_options(LSFHanning.__init__, locals())
         self._channels = channels
 
-    def _tap_spacing(self, step: float, channel: Channel) -> int:
+    def _tap_spacing(self, step: float, channel: AnyChannel) -> int:
         """
-        The channels of the array (of width step) between the taps of the
-        smoothing: as many as span its channels.
+        The channels of the array (of width step) between the taps of
+        the smoothing: as many as span its channels.
         """
         spacing = channel.span(self._channels * u.pix) / step
         if abs(spacing - round(spacing)) > 1e-6 * spacing:
-            # (whole on channels of the data divided by a multiple of the
-            # denominator of the channels)
+            # (whole on channels of the data divided by a multiple of
+            # the denominator of the channels)
             factor = fractions.Fraction(
                 self._channels).limit_denominator(1000).denominator
             unit = gbkfit.units.format_unit(channel.unit)
@@ -890,16 +936,16 @@ class LSFHanning(LSF):
                 f"{factor})")
         return round(spacing)
 
-    def _size_impl(self, step: float, channel: Channel) -> float:
+    def _size_impl(self, step: float, channel: AnyChannel) -> float:
         return 2 * self._tap_spacing(step, channel) + 1
 
     def _asarray_impl(
-            self, step: float, size: int, offset: int, channel: Channel
+            self, step: float, size: int, offset: int, channel: AnyChannel
     ) -> np.ndarray:
         spacing = self._tap_spacing(step, channel)
         data = np.zeros(2 * spacing + 1)
         data[[0, spacing, 2 * spacing]] = 0.25, 0.5, 0.25
-        return _detail.embed(data, (size,), (offset,))
+        return _responses.embed(data, (size,), (offset,))
 
 
 def _read_profiles(
@@ -908,12 +954,12 @@ def _read_profiles(
     """
     The LSF profile, or profiles (one per row of an image: nz, nk), of a
     file, along its first axis, with the filename, its world coordinates
-    (its axes as they are, unlike those of data: the axis of the profiles
-    may be spectral, and so that of the rows), and the width of their
-    channels: step, or by default that of their axis, in its unit. The
-    profiles run along the velocities of the light: they are reversed
-    where their axis runs against them (velocities or wavelengths that
-    decrease along it, or frequencies that increase).
+    (its axes as they are, unlike those of data: the axis of the
+    profiles may be spectral, and so that of the rows), and the width of
+    their channels: step, or by default that of their axis, in its unit.
+    The profiles run along the velocities of the light: they are
+    reversed where their axis runs against them (velocities or
+    wavelengths that decrease along it, or frequencies that increase).
 
     Raise ValueError if step is not given and the axis has no unit of
     velocity, wavelength, frequency or pixels.
@@ -928,7 +974,8 @@ def _read_profiles(
     if unit.is_equivalent(_KMS) or unit.is_equivalent(u.m):
         against = axis_step.value < 0
     else:
-        # (frequencies, energies and wave numbers fall as velocities rise)
+        # (frequencies, energies and wave numbers fall as velocities
+        # rise)
         against = axis_step.value > 0 and unit.is_equivalent(
             u.Hz, u.spectral())
     if step is None:
@@ -941,31 +988,35 @@ def _read_profiles(
     return filename, (data[..., ::-1] if against else data), wcs, step
 
 
-class LSFProfiles(_detail.SpreadFunctionImages, LSF):
+class LSFProfiles(_responses.SpreadFunctionImages, LSF):
     """
     A measured LSF that changes with wavelength, from its profiles.
 
-    It is given as profiles at points of the spectral axis (e.g. measured
-    from sky lines or arc lamps). At each channel it is the profile LSF
-    (see LSFProfile) of the profiles of the two nearest points,
-    interpolated linearly; beyond the points, that of the nearest profile.
+    It is given as profiles at points of the spectral axis
+    (e.g. measured from sky lines or arc lamps). At each channel it is
+    the profile LSF (see LSFProfile) of the profiles of the two nearest
+    points, interpolated linearly; beyond the points, that of the
+    nearest profile.
 
-    Configurations give its file, an image with one profile per row (see
-    from_file).
+    Configurations give its file, an image with one profile per row
+    (see from_file).
 
     Parameters
     ----------
     data : ndarray
         The profiles (nz, nk), finite; each holds light.
     points : Quantity
-        The point of each profile: wavelengths, frequencies or velocities.
+        The point of each profile: wavelengths, frequencies or
+        velocities.
     step : Quantity
         The width of the channels of the profiles: a width of the light
-        (see Channel.span).
+        (see VelocityChannel.span).
     """
 
     config_titles = dict(
-        file='File', points='Points', step='Channel width')
+        file='File',
+        points='Points',
+        step='Channel width')
 
     config_constructors = ('from_file',)
 
@@ -983,25 +1034,26 @@ class LSFProfiles(_detail.SpreadFunctionImages, LSF):
             file: DataFile,
             points: u.Quantity | None = None,
             step: _Width | None = None
-    ) -> 'LSFProfiles':
+    ) -> LSFProfiles:
         """
         Read LSF profiles from an image, one per row (nz, nk), with its
-        axes as they are: the profiles are reversed where the axis of the
-        columns runs against the velocities of the light (see
-        LSFProfile.from_file).
+        axes as they are: the profiles are reversed where the axis of
+        the columns runs against the velocities of the light
+        (see LSFProfile.from_file).
 
         Parameters
         ----------
         file : DataFile
-            The file of the image, and where it is in it (see read_image).
+            The file of the image, and where it is in it
+            (see read_image).
         points : Quantity, optional
             The point of each profile: wavelengths, frequencies or
             velocities; by default, those of the axis of the rows, if it
             is spectral.
         step : Quantity, optional
             The width of the channels of the profiles: a width of the
-            light (see Channel.span); by default, that of the axis of the
-            columns, in its unit.
+            light (see VelocityChannel.span); by default, that of the
+            axis of the columns, in its unit.
 
         Returns
         -------
@@ -1035,7 +1087,7 @@ class LSFProfiles(_detail.SpreadFunctionImages, LSF):
             self, prefix: str = '', dump_path: bool = True,
             overwrite: bool = False
     ) -> dict[str, Any]:
-        return _detail.dump_image(
+        return _responses.dump_image(
             self, self._data, 'lsf_profiles', prefix, dump_path, overwrite
         ) | dict(
             points=self._dump_points(),
@@ -1062,12 +1114,12 @@ class LSFProfiles(_detail.SpreadFunctionImages, LSF):
         return LSFProfile(data, self._step)
 
 
-class LSFTables(_detail.SpreadFunctionTables, LSF):
+class LSFTables(_responses.SpreadFunctionTables, LSF):
     """
-    An LSF of an analytic type whose options vary along the spectral axis,
-    as tables of their values: at each point, an LSF of the type (see at).
-    It is not drawn itself. It is made by the varying of the class of the
-    type (e.g. LSFGauss.varying).
+    An LSF of an analytic type whose options vary along the spectral
+    axis, as tables of their values: at each point, an LSF of the type
+    (see at). It is not drawn itself. It is made by the varying of the
+    class of the type (e.g. LSFGauss.varying).
     """
 
 

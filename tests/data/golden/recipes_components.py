@@ -1,6 +1,6 @@
 """
-The recipes of the golden cases of components and traits (see
-make_golden.Case): each kind of component and the traits of disks.
+The recipes of the golden cases of components and traits
+(see make_golden.Case): each kind of component and the traits of disks.
 """
 
 import pathlib
@@ -9,7 +9,8 @@ from typing import Any
 import numpy as np
 
 
-# --- Pieces of the recipes ---------------------------------------------------
+# --- Pieces of the recipes
+# ---------------------------------------------------
 
 _ROTATION = dict(
     vptraits=dict(type='arctan', direction='tan'),
@@ -59,8 +60,8 @@ def _moments(
         size: list[int], step: list[float], **options: Any
 ) -> dict[str, Any]:
     """
-    An observation of moment maps, float64, with a psf and an lsf, and the
-    given options.
+    An observation of moment maps, float64, with a psf and an lsf, and
+    the given options.
     """
     return dict(
         type='pixel_moments', size=size, step=step,
@@ -108,12 +109,13 @@ _DISK_TRIAL = dict(
     vpt_vt=_free(140, 50, 300), dpt_a=_free(30, 5, 80))
 
 
-# --- A1: a thick disk of self-absorbed lines and dust, through transfer ------
+# --- A1: a thick disk of self-absorbed lines and dust, through transfer
+# ------
 
 def _thick_disk(type_: str, name: str, **options: Any) -> dict[str, Any]:
     """
-    An unmoving thick disk of the given type, of rings to 8 arcsec of its
-    own geometry, with the given options (of its role).
+    An unmoving thick disk of the given type, of rings to 8 arcsec of
+    its own geometry, with the given options (of its role).
     """
     return dict(
         type=type_, name=name, loose=False, tilted=False,
@@ -149,7 +151,8 @@ _THICK_DISK_TRANSFER = dict(
     noises=[dict(type='gauss', rms=1.5e-4)])
 
 
-# --- A2: a Monte Carlo disk --------------------------------------------------
+# --- A2: a Monte Carlo disk
+# --------------------------------------------------
 
 _MCDISK_CUBE = dict(
     name='mcdisk_cube',
@@ -167,7 +170,8 @@ _MCDISK_CUBE = dict(
     noises=[dict(type='gauss', rms=1.5e-4)])
 
 
-# --- A3: a warped disk -------------------------------------------------------
+# --- A3: a warped disk
+# -------------------------------------------------------
 
 _WARPED_DISK = dict(
     name='warped_disk',
@@ -209,7 +213,8 @@ _WARPED_DISK = dict(
     likelihoods=[dict(type='gauss', missing_residual=3)])
 
 
-# --- A4: density as a sum of traits, and selection ---------------------------
+# --- A4: density as a sum of traits, and selection
+# ---------------------------
 
 # The densities of the cells of a map of 4 x 4 cells, row by row
 _MAP_TRUTH = [
@@ -249,7 +254,8 @@ _BLOBS_MAPS_SELECTION = dict(
     likelihoods=[dict(type='gauss', missing_residual=3)])
 
 
-# --- A5: a disk and an outflow cone, in two lines ----------------------------
+# --- A5: a disk and an outflow cone, in two lines
+# ----------------------------
 
 _CONE = dict(
     type='line_cone', name='cone', rnodes=[0, 2, 4],
@@ -284,14 +290,15 @@ _DISK_CONE_LINES = dict(
     noises=[dict(type='gauss', rms=1.5e-4)])
 
 
-# --- A6: a point and particles, in an image ----------------------------------
+# --- A6: a point and particles, in an image
+# ----------------------------------
 
 def _write_particles(folder: pathlib.Path) -> None:
     """
     Write the table of the particles of a disk (particles.npz): radii of
     an exponential surface density of scale 2 arcsec (to 8 arcsec), a
-    thickness of 0.3 arcsec, a rotation of 150 km/s (2 / pi) atan(R / 1.5),
-    and fluxes of 0.05 each; float32, compressed.
+    thickness of 0.3 arcsec, a rotation of 150 km/s (2 / pi) atan(R /
+    1.5), and fluxes of 0.05 each; float32, compressed.
     """
     rng = np.random.default_rng(3)
     radius = rng.gamma(2, 2.0, 1000)
@@ -330,7 +337,8 @@ _POINTS_PARTICLES_BAND = dict(
     prepare=_write_particles)
 
 
-# --- A7: light in a band of a physical unit, dimmed by dust ------------------
+# --- A7: light in a band of a physical unit, dimmed by dust
+# ------------------
 
 _STARS_TRUTH = dict(
     xpos=0.27, ypos=-0.38, posa=40, incl=55, rpt_a=1, rpt_s=2.5, rht_s=0.5)
@@ -350,8 +358,8 @@ _DUST_EXTINCTION_BAND = dict(
         [32, 32], [0.5, 0.5], tracer=dict(type='continuum', band='sdss_r'))],
     sections=dict(bands=dict(sdss_r='6166 Angstrom')),
     # (the mock data are in the unit of the stars, but read as data in
-    # uJy/arcsec2: 1 MJy/sr emitted at z = 0.25 is 12.03 uJy/arcsec2 of the
-    # data, hence rpt_a near 1 / 12.03 at the trial values)
+    # uJy/arcsec2: 1 MJy/sr emitted at z = 0.25 is 12.03 uJy/arcsec2 of
+    # the data, hence rpt_a near 1 / 12.03 at the trial values)
     data_options=[dict(unit='uJy/arcsec2')],
     truth=_prefixed('stars', _STARS_TRUTH) | _prefixed('dust', _DUST_TRUTH),
     trial=_prefixed('stars', _STARS_TRUTH | dict(
@@ -360,7 +368,8 @@ _DUST_EXTINCTION_BAND = dict(
     noises=[dict(type='gauss', rms=0.01)])
 
 
-# --- A8: light from an observed image ----------------------------------------
+# --- A8: light from an observed image
+# ----------------------------------------
 
 # The RA and Dec (degrees) of the image and the cube
 _SKY = [150.0, 2.0]

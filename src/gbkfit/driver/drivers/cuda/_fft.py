@@ -43,12 +43,12 @@ class DriverFFTCuda(DriverFFT):
 class _FFTConvolutionCuda(FFTConvolution):
     """
     A convolution by cuFFT on a GPU: one cuFFT plan for each direction,
-    and a buffer for the spectra of the cubes, through which the kernel is
-    also uploaded (so it never has device memory of its own). After it is
-    made, no device memory is allocated. Cubes less precise than the
-    transforms are copied into the buffer, as real rows padded to the
-    length of its complex rows, transformed there in place, and copied
-    back.
+    and a buffer for the spectra of the cubes, through which the kernel
+    is also uploaded (so it never has device memory of its own). After
+    it is made, no device memory is allocated. Cubes less precise than
+    the transforms are copied into the buffer, as real rows padded to
+    the length of its complex rows, transformed there in place, and
+    copied back.
     """
 
     def __init__(
@@ -64,8 +64,8 @@ class _FFTConvolutionCuda(FFTConvolution):
         complex_dtype = np.result_type(fft_dtype, np.complex64)
         with device:
             self._spectrum = cp.empty(_complex_shape(shape), complex_dtype)
-            # The spectrum of the kernel, scaled by the normalisation of the
-            # inverse transform
+            # The spectrum of the kernel, scaled by the normalisation of
+            # the inverse transform
             kernel_d = _real_view(self._spectrum, kernel.shape, fft_dtype)
             kernel_d.set(kernel)
             self._kernel_spectrum = cp.empty(
@@ -127,9 +127,10 @@ def _in_place_plans(
         dtype: np.dtype
 ) -> tuple[cufft.PlanNd, cufft.PlanNd]:
     """
-    Return the cuFFT plans of the transforms (r2c and c2r) along the axes
-    of real arrays of a shape, in place in their spectra: their rows are
-    padded to the length of the complex rows (x // 2 + 1 values).
+    Return the cuFFT plans of the transforms (r2c and c2r) along the
+    axes of real arrays of a shape, in place in their spectra: their
+    rows are padded to the length of the complex rows (x // 2 + 1
+    values).
     """
     # The transformed shape, and how many times (each channel, or once)
     transformed = [shape[axis] for axis in axes]

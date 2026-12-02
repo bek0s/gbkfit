@@ -6,12 +6,12 @@ the values of its free parameters that it reads, until its input ends:
     python -m gbkfit_server.services.worker CONFIG
 
 It reads frames from stdin ({type: evaluate, values: {element: value}}),
-and writes frames to stdout (see frames): first {type: ready, free, data}
-with the arrays of the data, if any (or {type: error, message}), then
-the result of each evaluation, {type: result, chi2} with the arrays of
-the models and residuals, and their images (see _RESULT), or an error.
-Each array has its kind, title and ids (e.g. observation and item). Its
-log goes to stderr.
+and writes frames to stdout (see frames): first {type: ready, free,
+data} with the arrays of the data, if any (or {type: error, message}),
+then the result of each evaluation, {type: result, chi2} with the arrays
+of the models and residuals, and their images (see _RESULT), or an
+error. Each array has its kind, title and ids (e.g. observation and
+item). Its log goes to stderr.
 """
 
 import logging
@@ -47,9 +47,9 @@ def main() -> None:
     logger = logging.getLogger('gbkfit')
     logger.setLevel(logging.INFO)
     logger.addHandler(log_handler())
-    # Errors of any type, so that the session shows every error, with its
-    # path in the configuration; those that may be bugs are logged with
-    # their traceback
+    # Errors of any type, so that the session shows every error, with
+    # its path in the configuration; those that may be bugs are logged
+    # with their traceback
     try:
         setup = load(sys.argv[1])
         params, objective = setup.params(), setup.objective()
@@ -83,11 +83,11 @@ def main() -> None:
             _write(out, frames.encode(dict(type='error', message=str(e))))
 
 
-def _start_values(params: 'ParamSpace') -> dict[str, float]:
+def _start_values(params: ParamSpace) -> dict[str, float]:
     """
-    Return the start value of each free element: its value, or else (e.g.
-    of a configuration of a sampler) the median of its prior, or of its
-    bounds.
+    Return the start value of each free element: its value, or else
+    (e.g. of a configuration of a sampler) the median of its prior, or
+    of its bounds.
 
     Raises
     ------
@@ -105,9 +105,10 @@ def _arrays(
         kinds: tuple[str, ...]
 ) -> list[tuple[dict[str, Any], np.ndarray]]:
     """
-    Return the arrays of the outputs of the given kinds (see
-    gbkfit.Setup.outputs), each with its kind, title and ids (e.g.
-    observation and item); not those of other values (e.g. tables).
+    Return the arrays of the outputs of the given kinds
+    (see gbkfit.Setup.outputs), each with its kind, title and ids
+    (e.g. observation and item); not those of other values
+    (e.g. tables).
     """
     arrays = []
     for output in outputs.values():

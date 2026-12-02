@@ -75,8 +75,9 @@ def config(kind, components=None, depth=None):
 
 def evaluation(info):
     """
-    How the observation of a configuration is evaluated along the line of
-    sight (see Scene.evaluation), which the components it sees decide.
+    How the observation of a configuration is evaluated along the line
+    of sight (see Scene.evaluation), which the components it sees
+    decide.
     """
     group = config_group(info)
     return group.observations()[0]._scenes(
@@ -106,7 +107,8 @@ def load_error(info):
 def galaxy_error(info):
     """
     The error message of loading a bad galaxy: of a mistake that the
-    parsing finds (ConfigError), or a constructor (ValueError, TypeError).
+    parsing finds (ConfigError), or a constructor (ValueError,
+    TypeError).
     """
     with pytest.raises((ConfigError, ValueError, TypeError)) as error:
         galaxy_parser.load(info)
@@ -145,8 +147,8 @@ def test_monte_carlo_disks_need_a_depth_axis(kind):
 
 @pytest.mark.parametrize('kind', OBSERVATIONS)
 def test_dust_needs_a_depth_axis(kind):
-    # Each galaxy is dimmed by its own dust on a depth axis, even when it
-    # is seen by thin components only
+    # Each galaxy is dimmed by its own dust on a depth axis, even when
+    # it is seen by thin components only
     assert evaluation(config(kind, with_dust(kind))) \
         is SceneEvaluation.DEPTH
 
@@ -177,7 +179,8 @@ def two_galaxies(kind, depth_order):
 @pytest.mark.parametrize('kind', OBSERVATIONS)
 def test_galaxies_that_dim_one_another_need_radiative_transfer(kind):
     # The dust of each dims the light of those behind it: radiative
-    # transfer marches them front to back, in their order, of all of them
+    # transfer marches them front to back, in their order, of all of
+    # them
     assert evaluation(two_galaxies(kind, ['b', 'a'])) \
         is SceneEvaluation.TRANSFER
     message = load_error(two_galaxies(kind, None))
@@ -216,7 +219,8 @@ def test_opacity_cannot_be_selected(kind):
 
 @pytest.mark.parametrize('kind', OBSERVATIONS)
 def test_depth_options_are_taken(kind):
-    # (those of an observation that needs no depth axis apply to nothing)
+    # (those of an observation that needs no depth axis apply to
+    # nothing)
     config_group_plan(config(kind, depth=DEPTH | dict(slab=2)))
     config_group_plan(config(kind, with_dust(kind), DEPTH))
 
@@ -236,10 +240,10 @@ def test_invalid_depths_are_rejected(options, message):
     # As many voxels as cover the extent, centred on 0
     (Depth(extent=21, step=1.5), (14, 1.5, -9.75)),
     (Depth(extent=20, step=1.5), (14, 1.5, -9.75)),
-    # By default, the diagonal of the x and y axes (of 8 and 6 arcsec: 10),
-    # or the diameter of the bounded components (radius 5: 10), if longer,
-    # in voxels of the step of the longer of the axes (x, in arcsec; y has
-    # more pixels)
+    # By default, the diagonal of the x and y axes (of 8 and 6 arcsec:
+    # 10), or the diameter of the bounded components (radius 5: 10), if
+    # longer, in voxels of the step of the longer of the axes (x, in
+    # arcsec; y has more pixels)
     (Depth(), (10, 1, -4.5)),
     # Legacy: those of the longer of the x and y axes
     (Depth(extent='legacy'), (8, 1, -3.5)),
@@ -378,8 +382,8 @@ def test_discouraged_traits_are_warnings_with_the_path(caplog):
 
 
 def test_the_azimuths_of_patterns_of_m_arms_repeat_every_360_over_m():
-    # (an m = 2 harmonic declared 360: p and p + 180 are the same pattern,
-    # audit 2026-10-31 #40)
+    # (an m = 2 harmonic declared 360: p and p + 180 are the same
+    # pattern, audit 2026-10-31 #40)
     from gbkfit.model.components.traits.options import Harmonic, Spiral
     assert Harmonic(order=2).params(3, 'km/s')['p'].period() == 180
     assert Spiral(order=3).params_sm(False)['p'].period() == 120

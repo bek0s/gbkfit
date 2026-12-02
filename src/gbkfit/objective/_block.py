@@ -18,10 +18,10 @@ __all__ = [
 class Block(abc.ABC):
     """
     Solved elements that the objective solves together, by the form in
-    which the models are linear in them (see solvable): those of the flux
-    scale of an observation (ScaleBlock), of sums of parts of the models
-    (AdditiveBlock, e.g. amplitudes of the light), or the weights of
-    orbits (OrbitBlock).
+    which the models are linear in them (see solvable): those of the
+    flux scale of an observation (ScaleBlock), of sums of parts of the
+    models (AdditiveBlock, e.g. amplitudes of the light), or the weights
+    of orbits (OrbitBlock).
     """
 
     @abc.abstractmethod
@@ -31,19 +31,22 @@ class Block(abc.ABC):
     @abc.abstractmethod
     def likelihood(self) -> str:
         """
-        Return what the log-likelihood takes of their values (see
-        Solve.likelihood).
+        Return what the log-likelihood takes of their values
+        (see Solve.likelihood).
         """
 
     def close(self) -> None:
-        """Release its memory, if any; the next solve allocates it again."""
+        """
+        Release its memory, if any; the next solve allocates it again.
+        """
 
 
 class BasisBlock(Block):
     """
     Solved elements that the models are linear in, solved before the
-    models are evaluated at their values (see Objective): of sums of parts
-    of the models (AdditiveBlock) or the weights of orbits (OrbitBlock).
+    models are evaluated at their values (see Objective): of sums of
+    parts of the models (AdditiveBlock) or the weights of orbits
+    (OrbitBlock).
     """
 
     @abc.abstractmethod
@@ -65,11 +68,11 @@ class BasisBlock(Block):
 
     def models(self, params: ParamValues) -> dict[int, ModelData]:
         """
-        Return the models of the observations that the objective compares
-        with their data that it gives in place of the plan of the group, by
-        index, on their drivers, at the values of the parameters (with its
-        elements at theirs, see solved): e.g. the orbits in the series of
-        the data, which the weights of orbits are solved in (see
-        OrbitBlock); none by default.
+        Return the models of the observations that the objective
+        compares with their data that it gives in place of the plan of
+        the group, by index, on their drivers, at the values of the
+        parameters (with its elements at theirs, see solved): e.g. the
+        orbits in the series of the data, which the weights of orbits
+        are solved in (see OrbitBlock); none by default.
         """
         return {}

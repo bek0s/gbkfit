@@ -35,11 +35,11 @@ _ALIGNMENT_ROTATION_WARNING = 0.1
 
 class FrameShift(NamedTuple):
     """
-    How an observation moves what it sees into its frame (see
-    ObservationGroup): the parameters of the centres (x and y) and of the
-    systemic velocities (v) of the components of the galaxies it sees,
-    where the origin of the frame of the first observation is in its
-    frame (arcsec, x and y), and the names of the parameters of the
+    How an observation moves what it sees into its frame
+    (see ObservationGroup): the parameters of the centres (x and y) and
+    of the systemic velocities (v) of the components of the galaxies it
+    sees, where the origin of the frame of the first observation is in
+    its frame (arcsec, x and y), and the names of the parameters of the
     offsets of its frame, of x, y and the velocity (None for those it
     does not fit).
     """
@@ -62,9 +62,9 @@ class FrameShift(NamedTuple):
 
     def moved(self, params: ParamValues) -> ParamValues:
         """
-        Return the parameters with the centres and the systemic velocities
-        moved by the alignment and the offsets (the parameters themselves
-        without either).
+        Return the parameters with the centres and the systemic
+        velocities moved by the alignment and the offsets (the
+        parameters themselves without either).
         """
         if self.alignment == (0, 0) and self.offsets == (None, None, None):
             return params
@@ -85,9 +85,9 @@ def frame_shift(
     """
     Return how an observation that sees the galaxies of the given
     indices, of the galaxies of a group and the mappings of their
-    parameters to those of the group, of the given frame on the sky (None
-    if it is not on the sky), moves them into its frame, with the given
-    alignment (see FrameShift).
+    parameters to those of the group, of the given frame on the sky
+    (None if it is not on the sky), moves them into its frame, with the
+    given alignment (see FrameShift).
     """
     names = dict(x=[], y=[], v=[])
     for g in seen:
@@ -107,9 +107,9 @@ def frame_shift(
 def first_on_sky(frames: Sequence[SkyFrame | None]) -> int | None:
     """
     Return the index of the first observation on the sky, of those of
-    the given frames on the sky (None for those that are not on it; see
-    Observation.sky_frame), whose frame is that of the parameters of the
-    galaxies; None if none is.
+    the given frames on the sky (None for those that are not on it;
+    see Observation.sky_frame), whose frame is that of the parameters of
+    the galaxies; None if none is.
     """
     return next(
         (i for i, frame in enumerate(frames) if frame is not None), None)
@@ -121,15 +121,14 @@ def alignments(
     """
     Return where the origin of the frame of the first observation on the
     sky is in the frame of each, of those of the given frames on the sky
-    (arcsec, x to the west and y to the north), of the RA and Dec of their
-    origins (see Observation.sky_frame); (0, 0) for those that are not on
-    the sky (None).
-    Warn (see warn) of origins more than
+    (arcsec, x to the west and y to the north), of the RA and Dec of
+    their origins (see Observation.sky_frame); (0, 0) for those that are
+    not on the sky (None). Warn (see warn) of origins more than
     _ALIGNMENT_SEPARATION_WARNING apart (e.g. one of data without
     coordinates, at RA and Dec 0), and of frames that turn by more than
     _ALIGNMENT_ROTATION_WARNING: the frames are aligned by a shift; that
-    of an origin far from the first, near a pole, also turns by about the
-    separation times tan(Dec).
+    of an origin far from the first, near a pole, also turns by about
+    the separation times tan(Dec).
     """
     f = first_on_sky(frames)
     if f is None:
@@ -153,8 +152,8 @@ def alignments(
                 f"RA and Dec of their reference pixels) are {separation:g} "
                 f"deg apart: check their coordinates")
         elif separation > 0:
-            # (the convergence of the meridians: the bearing from the origin
-            # to the first, less the bearing back, less 180 deg)
+            # (the convergence of the meridians: the bearing from the
+            # origin to the first, less the bearing back, less 180 deg)
             bearings = origin.position_angle(first) \
                 - first.position_angle(origin)
             rotation = bearings.to_value('deg') % 360 - 180
@@ -198,10 +197,10 @@ def warn_frames(
         seen: Sequence[Sequence[int]]
 ) -> None:
     """
-    Warn (see warn) if the observations that see a galaxy
-    without offsets of velocity have velocities in different frames of
-    rest (see SkyFrame), of the frame on the sky of each observation
-    (None for those that are not on it) and the galaxies each sees: their
+    Warn (see warn) if the observations that see a galaxy without
+    offsets of velocity have velocities in different frames of rest
+    (see SkyFrame), of the frame on the sky of each observation (None
+    for those that are not on it) and the galaxies each sees: their
     systemic velocities differ (by up to some 30 km/s).
     """
     for g, galaxy in enumerate(galaxies):

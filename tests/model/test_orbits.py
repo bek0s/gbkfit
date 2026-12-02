@@ -1,7 +1,7 @@
 """
-Tests of the exact mock of a galaxy of stars on orbits (orbit_mock), which
-the tests of the Schwarzschild models take: the Gauss-Hermite series, and
-the mock galaxy against independent integrals.
+Tests of the exact mock of a galaxy of stars on orbits (orbit_mock),
+which the tests of the Schwarzschild models take: the Gauss-Hermite
+series, and the mock galaxy against independent integrals.
 """
 
 import numpy as np
@@ -72,8 +72,8 @@ def test_mock_distribution_function_is_exact(bh_mass):
 @pytest.mark.parametrize('bh_mass', [BH_MASS, 0.0])
 def test_mock_losvds_project_the_light(bh_mass):
     # The zeroth and second moments of the LOSVDs: the surface density
-    # (Hernquist 1990) and the projected Jeans dispersion, Sigma sigma_p^2
-    # = 2 int_R^inf nu sigma^2 r dr / sqrt(r^2 - R^2)
+    # (Hernquist 1990) and the projected Jeans dispersion, Sigma
+    # sigma_p^2 = 2 int_R^inf nu sigma^2 r dr / sqrt(r^2 - R^2)
     galaxy = MockGalaxy(LIGHT, UPSILON, bh_mass)
     R = np.array([1e-2, 0.2, 1.0, 5.0])
     v = np.arange(0, 3000.1, 2.0)

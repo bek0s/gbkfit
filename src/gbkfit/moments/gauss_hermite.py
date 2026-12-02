@@ -1,6 +1,7 @@
 """
-The algebra of Gauss-Hermite series of distributions of velocities (e.g.
-of the bins of pPXF): their normalisation, and their mean and dispersion.
+The algebra of Gauss-Hermite series of distributions of velocities
+(e.g. of the bins of pPXF): their normalisation, and their mean and
+dispersion.
 """
 
 import dataclasses
@@ -21,8 +22,8 @@ __all__ = [
 def _norm_term(order: int) -> float:
     """
     Return the share of the normalisation of a Gauss-Hermite series that
-    its coefficient h_m of an even order m adds for each unit of it (see
-    gauss_hermite_norm): sqrt(m!) / m!!.
+    its coefficient h_m of an even order m adds for each unit of it
+    (see gauss_hermite_norm): sqrt(m!) / m!!.
     """
     double_factorial = math.prod(range(order, 0, -2))
     return math.sqrt(math.factorial(order)) / double_factorial
@@ -60,8 +61,8 @@ def gauss_hermite_norm(hermite: Mapping[int, npt.ArrayLike]) -> np.ndarray:
 class GaussHermiteMoments:
     """
     The mean and the dispersion of distributions of velocities given as
-    Gauss-Hermite series (see gauss_hermite_moments), in the unit of their
-    velocities, and their errors, if known.
+    Gauss-Hermite series (see gauss_hermite_moments), in the unit of
+    their velocities, and their errors, if known.
     """
     mean: np.ndarray
     dispersion: np.ndarray
@@ -92,19 +93,19 @@ def gauss_hermite_moments(
     sqrt((1 + 27 / sqrt(24) h4) / N - 3 h3^2 / N^2) (about sigma (1 +
     sqrt(6) h4) for small h4). V and sigma are not those: e.g. the
     dispersion of a series of h4 = -0.02 is 5% below sigma. Models whose
-    stars have a Gaussian distribution of velocities at each point (e.g.
-    Jeans kinematics) predict the mean and the dispersion of a line of
-    sight, not the shape of its distribution, and so not V, sigma, h3
-    and h4: they are fitted to these. They are those of the series;
-    those of the distribution it was fitted to differ by its terms
-    beyond h4 (e.g. 0.2% in the dispersion of an isotropic Hernquist
-    sphere).
+    stars have a Gaussian distribution of velocities at each point
+    (e.g. Jeans kinematics) predict the mean and the dispersion of a
+    line of sight, not the shape of its distribution, and so not V,
+    sigma, h3 and h4: they are fitted to these. They are those of the
+    series; those of the distribution it was fitted to differ by its
+    terms beyond h4 (e.g. 0.2% in the dispersion of an isotropic
+    Hernquist sphere).
 
     Parameters
     ----------
     v, sigma, h3, h4 : array_like
-        The coefficients of the series, of the same shape (v and sigma in
-        the same unit).
+        The coefficients of the series, of the same shape (v and sigma
+        in the same unit).
     v_error, sigma_error, h3_error, h4_error : array_like, optional
         Their errors, independent (e.g. the formal errors of pPXF):
         those of the mean and the dispersion follow to first order, with
@@ -131,8 +132,8 @@ def gauss_hermite_moments(
         dispersion = sigma * root
         if v_error is None or sigma_error is None:
             return GaussHermiteMoments(mean, dispersion)
-        # (the derivatives of the mean and the dispersion by v, sigma, h3
-        # and h4, and the errors of those)
+        # (the derivatives of the mean and the dispersion by v, sigma,
+        # h3 and h4, and the errors of those)
         errors = [
             np.asarray(error, dtype=float) if error is not None else 0.0
             for error in (v_error, sigma_error, h3_error, h4_error)]

@@ -217,8 +217,8 @@ def _removed_params(
     """
     Remove the parameters of a component that it no longer has (its
     kinematics, or its systemic velocity alone) from the properties and
-    the modes of the section params, in place; expressions that name them
-    are left to change by hand.
+    the modes of the section params, in place; expressions that name
+    them are left to change by hand.
     """
     params = config.get('params')
     if not isinstance(params, MutableMapping):

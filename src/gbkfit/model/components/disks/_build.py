@@ -66,15 +66,18 @@ THICK_DISK_TRAITS = TraitTable('thick disk', {
     tuple(traits.DPT_DIRECTIONS))
 
 # The traits that the thin disks take: those of the thick ones, but the
-# height traits, the vertical distortions and the dispersion of a vertical
-# equilibrium (their kinds are there, empty), and velocity traits along
-# every direction but away from the plane, whose faces only a thick disk
-# has; of the density height traits, only the vertical equilibrium, which
-# it does not draw (it gives its pressure support the density at its
-# midplane; it is not among the traits that the disk evaluates, see
-# NodalDisk.height_equilibrium)
+# height traits, the vertical distortions and the dispersion of a
+# vertical equilibrium (their kinds are there, empty), and velocity
+# traits along every direction but away from the plane, whose faces only
+# a thick disk has; of the density height traits, only the vertical
+# equilibrium, which it does not draw (it gives its pressure support the
+# density at its midplane; it is not among the traits that the disk
+# evaluates, see NodalDisk.height_equilibrium)
 _THIN_ONLY = dict(
-    rht=(traits.RHTraitEquilibrium,), vht=(), dht=(), zpt=())
+    rht=(traits.RHTraitEquilibrium,),
+    vht=(),
+    dht=(),
+    zpt=())
 THIN_DISK_TRAITS = TraitTable('thin disk', {
     kind: _THIN_ONLY.get(kind, classes)
     for kind, classes in THICK_DISK_TRAITS.classes.items()},
@@ -143,11 +146,11 @@ def make_disk(
         clouds: Clouds | None
 ) -> _nodal.NodalDisk:
     """
-    Return the disk of a disk component, made of its traits (see ThinDisk
-    and ThickDisk for the options): smooth, or made of its clouds (a thick
-    one). A thick disk takes the default height traits of its velocity
-    and dispersion traits where it has none; a thin one has no height
-    traits, opacity, vertical distortions or clouds.
+    Return the disk of a disk component, made of its traits
+    (see ThinDisk and ThickDisk for the options): smooth, or made of its
+    clouds (a thick one). A thick disk takes the default height traits
+    of its velocity and dispersion traits where it has none; a thin one
+    has no height traits, opacity, vertical distortions or clouds.
 
     Raises
     ------
@@ -162,8 +165,8 @@ def make_disk(
         light=light, zptraits=zptraits, sptraits=sptraits, thick=thick)
     (THICK_DISK_TRAITS if thick else THIN_DISK_TRAITS).check(traits_)
     _check_waves(traits_)
-    # (not the coefficients of line opacity: a uniform one is common, e.g.
-    # one spin temperature)
+    # (not the coefficients of line opacity: a uniform one is common,
+    # e.g. one spin temperature)
     check_traits_common(sum(traits_.values(), ()))
     opacity_traits, opacity_prefixes, opacity_lines, opacity_places = \
         line_opacity_traits(opacity, light)
@@ -213,10 +216,10 @@ def _disk_traits(
         thick: bool
 ) -> dict[str, tuple[traits.Trait, ...]]:
     """
-    Return the traits of a disk by kind (see _nodal.TRAIT_KINDS): those of
-    its options, and of a thick one, the default height traits of its
-    velocity and dispersion traits where it has none. Raise ValueError if
-    the traits and roles do not go together.
+    Return the traits of a disk by kind (see _nodal.TRAIT_KINDS): those
+    of its options, and of a thick one, the default height traits of its
+    velocity and dispersion traits where it has none. Raise ValueError
+    if the traits and roles do not go together.
     """
     zptraits = iterutils.tuplify(zptraits)
     sptraits = iterutils.tuplify(sptraits)
@@ -229,8 +232,8 @@ def _disk_traits(
         rpt=rptraits, rht=rhtraits, zpt=zptraits, spt=sptraits)
     if kinematics is None:
         return result
-    # (the kernels evaluate the dispersion traits; its galaxy derives the
-    # dispersion of the equilibrium)
+    # (the kernels evaluate the dispersion traits; its galaxy derives
+    # the dispersion of the equilibrium)
     result.update(vpt=kinematics.vptraits(), dpt=kinematics.dptraits())
     if not thick:
         return result
@@ -263,14 +266,14 @@ def disk_plan(
         opacity_ratios: np.ndarray | None,
         data_unit: DataUnit | None,
         redshift: float
-) -> 'DiskComponentPlan':
+) -> DiskComponentPlan:
     """
     Return the plan of a disk component made of the given disk, with the
     given emission lines or bands (if any) and the unit of its light (if
-    any), of which it evaluates, if it emits, what the view sees (see
-    View: its lines, at the redshift of its galaxy, or its band, or the
-    velocities of its continuum), dimmed by the opacity with the given
-    ratios, in the unit of the data (see Component.plan and
+    any), of which it evaluates, if it emits, what the view sees
+    (see View: its lines, at the redshift of its galaxy, or its band, or
+    the velocities of its continuum), dimmed by the opacity with the
+    given ratios, in the unit of the data (see Component.plan and
     light_setup).
     """
     setup = light_setup(
@@ -284,8 +287,9 @@ def disk_plan(
 
 class DiskComponentPlan(NativeComponentPlan):
     """
-    The evaluation of a component made of one disk (see
-    NativeComponentPlan), whose galaxy can take the plan of its disk.
+    The evaluation of a component made of one disk
+    (see NativeComponentPlan), whose galaxy can take the plan of its
+    disk.
     """
 
     def __init__(
@@ -306,11 +310,12 @@ class DiskComponentPlan(NativeComponentPlan):
 
     def warn_truncation(self, params: ParamValues, label: str) -> None:
         """
-        Log a warning for each density height trait of its disk whose zmax
-        cuts more than 1% of its profile at a ring, and for each vertical
-        distortion trait whose zmax limits its displacement somewhere (at a
-        ring, at azimuths around it): zmax then shapes the disk, rather
-        than holding it (see RHTrait and ZPTrait; and Truncated).
+        Log a warning for each density height trait of its disk whose
+        zmax cuts more than 1% of its profile at a ring, and for each
+        vertical distortion trait whose zmax limits its displacement
+        somewhere (at a ring, at azimuths around it): zmax then shapes
+        the disk, rather than holding it (see RHTrait and ZPTrait; and
+        Truncated).
         """
         disk = self._disk
         for index, cut, radius in _height_cuts(disk, params):
@@ -350,9 +355,9 @@ def _height_cuts(
 ) -> list[tuple[int, float, float]]:
     """
     Return, for each density height trait of a disk (with its
-    parameters), the largest share of its profile that its zmax cuts (see
-    RHTrait), over its rings, and the radius where it does: (the index of
-    the trait, the share, the radius).
+    parameters), the largest share of its profile that its zmax cuts
+    (see RHTrait), over its rings, and the radius where it does: (the
+    index of the trait, the share, the radius).
     """
     radii = np.asarray(disk.rnodes())
     trait_params = disk.trait_params('rht')
@@ -376,9 +381,9 @@ def _limited_displacements(
 ) -> list[tuple[int, float]]:
     """
     Return, for each vertical distortion trait of a disk (with its plan
-    and parameters) whose zmax limits its displacement somewhere (see
-    ZPTrait), over its rings and azimuths around them, the index of the
-    trait and the first radius where it does.
+    and parameters) whose zmax limits its displacement somewhere
+    (see ZPTrait), over its rings and azimuths around them, the index of
+    the trait and the first radius where it does.
     """
     if not disk.traits('zpt'):
         return []
@@ -389,7 +394,8 @@ def _limited_displacements(
     limited = []
     for index, (trait, values) in enumerate(zip(
             disk.traits('zpt'), displacements)):
-        # (a limited displacement is zmax, in the precision of the kernels)
+        # (a limited displacement is zmax, in the precision of the
+        # kernels)
         zmax = values.dtype.type(trait.zmax())
         rings = np.flatnonzero((np.abs(values) >= zmax).any(axis=1))
         if rings.size:

@@ -33,11 +33,11 @@ _MIN_Q = 0.05
 @dataclasses.dataclass(frozen=True)
 class Kinemetry:
     """
-    The kinemetry of a map (see kinemetry): of each ring, the ellipse that
-    fits the map best and the harmonic expansion of the map along it, K(
-    psi) = A0 + sum_n A_n sin(n psi) + B_n cos(n psi), psi the eccentric
-    anomaly from the major axis (towards the position angle). NaN in the
-    rings that the map does not cover.
+    The kinemetry of a map (see kinemetry): of each ring, the ellipse
+    that fits the map best and the harmonic expansion of the map along
+    it, K( psi) = A0 + sum_n A_n sin(n psi) + B_n cos(n psi), psi the
+    eccentric anomaly from the major axis (towards the position angle).
+    NaN in the rings that the map does not cover.
 
     Attributes
     ----------
@@ -49,7 +49,8 @@ class Kinemetry:
     q : np.ndarray
         The axis ratio of each ring.
     a0 : np.ndarray
-        A0 of each ring (e.g. the systemic velocity of a velocity field).
+        A0 of each ring (e.g. the systemic velocity of a velocity
+        field).
     a, b : np.ndarray
         A_n and B_n of each ring (rings, n = 1 to nterms).
     coverage : np.ndarray
@@ -84,21 +85,22 @@ def kinemetry(
         maxd: float | None = None
 ) -> Kinemetry:
     """
-    Return the kinemetry of a map (Krajnovic et al. 2006): for each ring,
-    the ellipse (position angle and axis ratio, about the given centre)
-    that fits the map best, and the harmonic expansion of the map along
-    it (see Kinemetry). The best ellipse of an odd map (e.g. a velocity
-    field) makes A1, A3 and B3 least, that of an even one (e.g. a
-    dispersion or flux map) A1, B1, A2 and B2: by least squares, from the
-    best of a grid of angles and axis ratios. The map is sampled at 100
-    points along each ellipse, interpolated linearly between its points
-    (see Field); a ring of which less than cover of the points have values
-    is not fitted.
+    Return the kinemetry of a map (Krajnovic et al. 2006): for each
+    ring, the ellipse (position angle and axis ratio, about the given
+    centre) that fits the map best, and the harmonic expansion of the
+    map along it (see Kinemetry). The best ellipse of an odd map (e.g. a
+    velocity field) makes A1, A3 and B3 least, that of an even one
+    (e.g. a dispersion or flux map) A1, B1, A2 and B2: by least squares,
+    from the best of a grid of angles and axis ratios. The map is
+    sampled at 100 points along each ellipse, interpolated linearly
+    between its points (see Field); a ring of which less than cover of
+    the points have values is not fitted.
 
     Parameters
     ----------
     values : ArrayLike
-        The map (NaN where it has no value): of a regular grid, or of bins.
+        The map (NaN where it has no value): of a regular grid, or of
+        bins.
     x, y : ArrayLike
         The coordinates of its points (of the shape of values):
         their positions on the sky (arcsec, e.g.
@@ -108,9 +110,9 @@ def kinemetry(
     centre : tuple of float
         The centre (x, y) of the galaxy.
     radii : ArrayLike, optional
-        The semi-major axes of the rings: by default, from the spacing of
-        the map, by steps of 10% (at least the spacing), to the farthest
-        point with a value.
+        The semi-major axes of the rings: by default, from the spacing
+        of the map, by steps of 10% (at least the spacing), to the
+        farthest point with a value.
     odd : bool, optional
         Whether the map is odd (e.g. a velocity field) or even.
     nterms : int, optional
@@ -129,8 +131,8 @@ def kinemetry(
     Raises
     ------
     ValueError
-        If the shapes differ, the map has fewer than three values, nterms
-        is less than 3, or cover is not in (0, 1].
+        If the shapes differ, the map has fewer than three values,
+        nterms is less than 3, or cover is not in (0, 1].
     """
     if nterms < 3:
         raise ValueError(f"nterms must be at least 3; it is {nterms}")
@@ -205,8 +207,8 @@ def _default_radii(
         spacing: float
 ) -> np.ndarray:
     """
-    Return the semi-major axes of the rings of a map: from its spacing, by
-    steps of 10% (at least the spacing), to its farthest point with a
+    Return the semi-major axes of the rings of a map: from its spacing,
+    by steps of 10% (at least the spacing), to its farthest point with a
     value.
     """
     good = np.isfinite(values)

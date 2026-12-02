@@ -1,15 +1,15 @@
 """
 The renders of the server (see Renders), each in a worker process of a
 pool (see render_worker): the server stays free while they work, and a
-render can be stopped, its worker ended and another started in its
-place (native code cannot be interrupted in a thread). A render that runs
+render can be stopped, its worker ended and another started in its place
+(native code cannot be interrupted in a thread). A render that runs
 longer than a moment is announced to the pages (events 'render'), with
-the stage it reaches, so that they can show it and cancel it; a quick one
-is not, so that the renders of a slider do not crowd the pages.
+the stage it reaches, so that they can show it and cancel it; a quick
+one is not, so that the renders of a slider do not crowd the pages.
 
 A render whose client goes away (e.g. it asked for a newer one) is
-cancelled: dropped if it waits; if it runs, its result is dropped once it
-comes, but a render that has run longer than the moment is stopped.
+cancelled: dropped if it waits; if it runs, its result is dropped once
+it comes, but a render that has run longer than the moment is stopped.
 """
 
 import asyncio
@@ -39,7 +39,9 @@ _log = logging.getLogger(__name__)
 
 # The errors of a render, by the names its worker gives them
 _ERRORS: dict[str, type[Exception]] = dict(
-    Invalid=Invalid, NotFound=NotFound, Failed=Failed)
+    Invalid=Invalid,
+    NotFound=NotFound,
+    Failed=Failed)
 
 
 @dataclasses.dataclass(eq=False)
@@ -103,8 +105,8 @@ class RenderPool:
     size : int, optional
         The most workers at once (renders at once).
     moment : float, optional
-        The seconds after which a render is announced, and after which it
-        is stopped when its client goes away (see the module).
+        The seconds after which a render is announced, and after which
+        it is stopped when its client goes away (see the module).
     """
 
     def __init__(
@@ -132,9 +134,9 @@ class RenderPool:
             gone: Callable[[], Awaitable[bool]] | None = None
     ) -> Any:
         """
-        Render in a worker (kind and args: see render_worker), and return
-        the result; cancel the render if its client goes away (gone()
-        becomes true; see the module).
+        Render in a worker (kind and args: see render_worker), and
+        return the result; cancel the render if its client goes away
+        (gone() becomes true; see the module).
 
         Raises
         ------
@@ -169,8 +171,8 @@ class RenderPool:
 
     def running(self) -> list[dict[str, Any]]:
         """
-        Return the renders that have been announced (see Render.info), in
-        the order they started.
+        Return the renders that have been announced (see Render.info),
+        in the order they started.
         """
         return [r.info() for r in self._renders.values() if r.announced]
 
@@ -197,9 +199,9 @@ class RenderPool:
 
     def _cancel(self, render: Render, stop: bool) -> None:
         """
-        Cancel a render (see the module): drop it if it waits; if it runs,
-        drop its result, and stop it if stop, or if it has run longer than
-        the moment.
+        Cancel a render (see the module): drop it if it waits; if it
+        runs, drop its result, and stop it if stop, or if it has run
+        longer than the moment.
         """
         if not render.result.done():
             render.result.set_exception(
@@ -211,8 +213,8 @@ class RenderPool:
 
     async def _dispatch(self, render: Render) -> None:
         """
-        Give a render to a worker, once one is free; fail it if no worker
-        can start.
+        Give a render to a worker, once one is free; fail it if no
+        worker can start.
         """
         try:
             worker = await self._take()
@@ -234,8 +236,8 @@ class RenderPool:
 
     async def _take(self) -> _Worker:
         """
-        Return a free worker: an idle one that has not ended, or a new one
-        if there is room (started to the end even if the caller is
+        Return a free worker: an idle one that has not ended, or a new
+        one if there is room (started to the end even if the caller is
         cancelled meanwhile, so that no process is left behind).
 
         Raises
@@ -252,7 +254,9 @@ class RenderPool:
                 return worker
 
     def _spare(self) -> None:
-        """Start a worker in the background, if there is room for one."""
+        """
+        Start a worker in the background, if there is room for one.
+        """
         if not self._closed and self._idle.empty() \
                 and len(self._workers) + self._starting < self._size:
             asyncio.create_task(self._start_quietly())

@@ -1,7 +1,7 @@
 """
-The units of the light of the data of the observations on the sky (see
-ObservationSky.data_unit): of the pixels of grids, and of fluxes, sums of
-the light of pixels (e.g. of regions, or visibilities).
+The units of the light of the data of the observations on the sky
+(see ObservationSky.data_unit): of the pixels of grids, and of fluxes,
+sums of the light of pixels (e.g. of regions, or visibilities).
 """
 
 from collections.abc import Mapping
@@ -13,8 +13,8 @@ from gbkfit.io import Beam
 from gbkfit.model import DataUnit, LightUnit
 
 
-# The unit and the beam of each item of data, by name (see
-# DataProperties.units)
+# The unit and the beam of each item of data, by name
+# (see DataProperties.units)
 ItemUnits = Mapping[str, tuple[astropy.units.UnitBase | None, Beam | None]]
 
 
@@ -30,8 +30,8 @@ def data_unit(
     of the units and beams of their items: that of their item of the
     given key (None: they have none), with its beam, whose pixels have
     the given solid angle (arcsec^2), and whose light is integrated over
-    the lines or not; without data (units None), that of the given light,
-    if any; None without either, or without an item of light.
+    the lines or not; without data (units None), that of the given
+    light, if any; None without either, or without an item of light.
     """
     if key is None:
         return None
@@ -52,10 +52,10 @@ def flux_data_unit(
         light: LightUnit | None = None
 ) -> DataUnit | None:
     """
-    Return the unit of the light of data of fluxes (see data_unit;
-    e.g. of regions, or visibilities): the sums of the surface brightness
-    of the model over pixels, times the area of each (see flux_weights),
-    so the model takes the unit per arcsec^2 (see flux_per_area).
+    Return the unit of the light of data of fluxes (see data_unit; e.g.
+    of regions, or visibilities): the sums of the surface brightness of
+    the model over pixels, times the area of each (see flux_weights), so
+    the model takes the unit per arcsec^2 (see flux_per_area).
     """
     result = data_unit(units, key, 1.0, integrated, light)
     if result is None or result.unit is None:
@@ -67,9 +67,9 @@ def flux_data_unit(
 def flux_per_area(unit: astropy.units.UnitBase) -> astropy.units.UnitBase:
     """
     Return the unit of light per arcsec^2 whose sums over the area of
-    regions are data of the given unit, a flux (e.g. Jy, 1e-20
-    erg/s/cm2/Angstrom, Jy km/s). Raise ValueError if the unit is per
-    beam or per solid angle (the light of a pixel, not of a region).
+    regions are data of the given unit, a flux (e.g. Jy,
+    1e-20 erg/s/cm2/Angstrom, Jy km/s). Raise ValueError if the unit is
+    per beam or per solid angle (the light of a pixel, not of a region).
     """
     if gbkfit.units.spatial_unit(unit) != astropy.units.dimensionless_unscaled:
         raise ValueError(

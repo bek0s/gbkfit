@@ -1,9 +1,9 @@
 """
-How the models of galaxies are linear in their parameters (see
-Component.linear_params and Galaxy.linear_params): the forms in which an
-objective can solve their elements at each evaluation, rather than fit
-them (see params.Solve and objective.solvable). An observation adds the
-form of its flux scale (see observation.FluxScale).
+How the models of galaxies are linear in their parameters
+(see Component.linear_params and Galaxy.linear_params): the forms in
+which an objective can solve their elements at each evaluation, rather
+than fit them (see params.Solve and objective.solvable). An observation
+adds the form of its flux scale (see observation.FluxScale).
 """
 
 import dataclasses
@@ -25,9 +25,9 @@ class Additive:
     """
     The models are the sum of parts, each times one element (e.g. the
     amplitudes of the Gaussians of an MGE): the model with every element
-    at 0, and the part of each at 1, give them all (see
-    observation.GroupPlan.linear_pieces_d). Observations with data solve
-    them together where their parts fall on the same data.
+    at 0, and the part of each at 1, give them all
+    (see observation.GroupPlan.linear_pieces_d). Observations with data
+    solve them together where their parts fall on the same data.
     """
 
 
@@ -41,15 +41,15 @@ class Orbits:
     """
 
 
-def orbit_weights(component: 'Component') -> str | None:
+def orbit_weights(component: Component) -> str | None:
     """
     Return the parameter of a component of the weights of the orbits of
-    its stars (its parameter of the form Orbits, see
-    Component.linear_params; e.g. that of a spheroid of Schwarzschild
-    kinematics), if they move on orbits whose weights are solved, or
-    None. Its part in the stage of its galaxy does not read them: only
-    the observations of the orbits weigh the orbits by them (see
-    OrbitMomentsPlan, and objective.OrbitBlock).
+    its stars (its parameter of the form Orbits,
+    see Component.linear_params; e.g. that of a spheroid of
+    Schwarzschild kinematics), if they move on orbits whose weights are
+    solved, or None. Its part in the stage of its galaxy does not read
+    them: only the observations of the orbits weigh the orbits by them
+    (see OrbitMomentsPlan, and objective.OrbitBlock).
     """
     return next((
         name for name, form in component.linear_params().items()

@@ -45,21 +45,21 @@ class FitterMultiStart(Fitter):
     between them. Each start runs the optimizer with these options, at
     another initial value (see FitParamBounded.with_value).
 
-    The starts are the sub-fits of the fit (see run_subfits), each with a
-    fit problem and a random stream of its own: they run at once on the
-    workers of the fit, if any (see Fitter.fit), or one after the other,
-    and a fit that resumes takes those that finished from its log. The
-    fit counts their model evaluations, and its raw results are the
-    outcomes of the starts.
+    The starts are the sub-fits of the fit (see run_subfits), each with
+    a fit problem and a random stream of its own: they run at once on
+    the workers of the fit, if any (see Fitter.fit), or one after the
+    other, and a fit that resumes takes those that finished from its
+    log. The fit counts their model evaluations, and its raw results are
+    the outcomes of the starts.
 
     Parameters
     ----------
     local : Fitter
-        The optimizer: a fitter whose free elements take an initial value
-        and bounds (see FitParamBounded; samplers do not). Its seed and
-        uncertainty options are not used (those of multistart are); its
-        merit is that of multistart (see Fitter), by which it ranks the
-        minima.
+        The optimizer: a fitter whose free elements take an initial
+        value and bounds (see FitParamBounded; samplers do not). Its
+        seed and uncertainty options are not used (those of multistart
+        are); its merit is that of multistart (see Fitter), by which it
+        ranks the minima.
     nstarts : int, optional
         The number of starts (the first is the given values).
     nsolutions : int, optional
@@ -84,7 +84,9 @@ class FitterMultiStart(Fitter):
     info = FitterInfo('multistart')
 
     config_titles = dict(
-        local='Optimizer', nstarts='Starts', nsolutions='Most solutions',
+        local='Optimizer',
+        nstarts='Starts',
+        nsolutions='Most solutions',
         tolerance='Distance of distinct minima')
 
     @staticmethod
@@ -125,8 +127,8 @@ class FitterMultiStart(Fitter):
                     f"must be an optimizer, which starts from an initial "
                     f"value of each free element; '{local.type()}' is not")
         self._local = local
-        # (it needs what its local fitter needs: e.g. the residuals of the
-        # objective, of least squares)
+        # (it needs what its local fitter needs: e.g. the residuals of
+        # the objective, of least squares)
         self.info = self.info._replace(needs=local.info.needs)
         self._nstarts = nstarts
         self._nsolutions = nsolutions
@@ -137,7 +139,6 @@ class FitterMultiStart(Fitter):
         return self._local
 
     def _tuning(self) -> dict[str, Any]:
-        # (that of the local fitter)
         return self._local._tuning()
 
     def _run(
@@ -232,11 +233,12 @@ def _run_start(
         control: StopControl
 ) -> Outcome:
     """
-    Run the local fitter of a start on an objective of the fit (or a copy
-    of it), with a fit problem of its own, until the control stops it:
-    its outcome, its minimum (its solution, cost, and whether, and how,
-    the fitter converged) or why it failed (e.g. the parameters cannot be
-    evaluated at the start), with its model evaluations (see FitCounts).
+    Run the local fitter of a start on an objective of the fit (or a
+    copy of it), with a fit problem of its own, until the control stops
+    it: its outcome, its minimum (its solution, cost, and whether, and
+    how, the fitter converged) or why it failed (e.g. the parameters
+    cannot be evaluated at the start), with its model evaluations
+    (see FitCounts).
 
     Raises
     ------
@@ -256,9 +258,10 @@ def _run_start(
             cost=float(problem.cost(x)), success=bool(run.success),
             message=str(run.message))
     except (RuntimeError, ValueError) as e:
-        # (a start whose parameters cannot be evaluated, see
-        # EvaluationError, or whose fitter fails, e.g. CMA-ES without a
-        # point of a finite chi2: a failed start, not a failed fit)
+        # (a start whose parameters cannot be evaluated,
+        # see EvaluationError, or whose fitter fails, e.g. CMA-ES
+        # without a point of a finite chi2: a failed start, not a failed
+        # fit)
         outcome = dict(error=str(e))
     finally:
         problem.close()

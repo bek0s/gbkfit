@@ -37,10 +37,10 @@ ORIGIN = (49.5, -66.5)
 
 def moments(driver, offsets=None, origin=ORIGIN, **values):
     """
-    The moment maps of observation 'b' of the galaxy, which has the given
-    offsets and the RA and Dec of its reference pixel, with observation
-    'a' (its reference pixel at ORIGIN) first, at PARAMS and the given
-    values.
+    The moment maps of observation 'b' of the galaxy, which has the
+    given offsets and the RA and Dec of its reference pixel, with
+    observation 'a' (its reference pixel at ORIGIN) first, at PARAMS and
+    the given values.
     """
     observations = [
         ObservationPixelMoments(
@@ -96,8 +96,8 @@ def test_a_galaxy_needs_an_observation_without_offsets():
 
 
 def test_observations_in_two_frames_of_rest_are_warned_of(caplog):
-    # (their velocities differ by up to some 30 km/s: all but one need an
-    # offset of velocity)
+    # (their velocities differ by up to some 30 km/s: all but one need
+    # an offset of velocity)
     def observations(offsets):
         return [
             ObservationPixelMoments(
@@ -105,7 +105,7 @@ def test_observations_in_two_frames_of_rest_are_warned_of(caplog):
                     size=11, convention='relativistic', frame=frame),
                 orders=(0,), name=name,
                 offsets=offsets if name == 'b' else None)
-            for name, frame in (('a', 'LSRK'), ('b', 'BARYCENT'))]
+            for name, frame in (('a', 'lsrk'), ('b', 'barycentric'))]
     ObservationGroup([galaxy_parser.load(GALAXY)], observations(None))
     assert "different frames of rest" in caplog.text
     caplog.clear()

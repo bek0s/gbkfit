@@ -31,9 +31,9 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 
-# The share of the light of a plane on the border of its grid above which
-# it is warned of: the rays that cross the plane beyond the grid see
-# none of the light there
+# The share of the light of a plane on the border of its grid above
+# which it is warned of: the rays that cross the plane beyond the grid
+# see none of the light there
 EDGE_FLUX_LIMIT = 1e-3
 
 # The memory (bytes) of the drawing of a plane above which it is warned
@@ -63,9 +63,9 @@ class SceneDrawing(Protocol):
 
     def transmission(self) -> DeviceArray | None:
         """
-        Return the transmission of its galaxies for the light from behind
-        them at its last evaluation, or None if none enters or they have
-        no opacity (see ScenePlan.transmission).
+        Return the transmission of its galaxies for the light from
+        behind them at its last evaluation, or None if none enters or
+        they have no opacity (see ScenePlan.transmission).
         """
 
 
@@ -80,8 +80,8 @@ class ScenePlanner(Protocol):
         """
         Return the depth axes on which a scene is drawn on a grid (of an
         image or a spectral cube): none on the plane of the sky, one for
-        all its galaxies, or by radiative transfer one for each (see
-        Scene.evaluation).
+        all its galaxies, or by radiative transfer one for each
+        (see Scene.evaluation).
         """
 
     def plan(
@@ -92,12 +92,12 @@ class ScenePlanner(Protocol):
             subchannels: int | None
     ) -> SceneDrawing:
         """
-        Plan a scene on a grid, on its depth axes there (see depth_axes),
-        with the number of sub-channels of each channel that radiative
-        transfer with line opacity marches it at, or None for those of
-        the observation (see Depth: subchannels); e.g. 1 for a plane
-        behind one with line opacity, which is drawn on its sub-channels
-        already.
+        Plan a scene on a grid, on its depth axes there
+        (see depth_axes), with the number of sub-channels of each
+        channel that radiative transfer with line opacity marches it at,
+        or None for those of the observation (see Depth: subchannels);
+        e.g. 1 for a plane behind one with line opacity, which is drawn
+        on its sub-channels already.
         """
 
 
@@ -106,8 +106,8 @@ class LensedPlane(NamedTuple):
     A plane of a lensed scene (see LensedScene): the scene of its
     galaxies, their indices among the galaxies of the evaluations (whose
     states its plan takes; see LensedScenePlan.evaluate), and its index
-    among the planes of the tracer (see Tracer), or None for the plane of
-    the image: the galaxies in front of every lens, and those of the
+    among the planes of the tracer (see Tracer), or None for the plane
+    of the image: the galaxies in front of every lens, and those of the
     plane of the first lens, which it does not bend.
     """
     scene: Scene
@@ -118,13 +118,13 @@ class LensedPlane(NamedTuple):
 class LensedScene:
     """
     Galaxies in planes of the sky, some behind lenses (see Tracer): the
-    scene of each plane (see Scene), drawn on a grid of its own (see
-    SourceGrid) and lensed onto the grid of the image, back to front,
-    through the transmission of the planes in front (see
-    LensedScenePlan).
+    scene of each plane (see Scene), drawn on a grid of its own
+    (see SourceGrid) and lensed onto the grid of the image, back to
+    front, through the transmission of the planes in front
+    (see LensedScenePlan).
 
-    Every plane but the farthest has light from behind it (see
-    Scene.behind), which its opacity dims.
+    Every plane but the farthest has light from behind it
+    (see Scene.behind), which its opacity dims.
 
     Parameters
     ----------
@@ -182,19 +182,19 @@ class LensedScene:
             driver: Driver,
             grid: Grid,
             dtype: np.dtype
-    ) -> 'LensedScenePlan':
+    ) -> LensedScenePlan:
         """
-        Plan its evaluation on the grid of an image or a spectral cube (see
-        LensedScenePlan).
+        Plan its evaluation on the grid of an image or a spectral cube
+        (see LensedScenePlan).
 
         Parameters
         ----------
         planner : callable
-            How the observation plans the scene of a plane on a grid (see
-            ScenePlanner).
+            How the observation plans the scene of a plane on a grid
+            (see ScenePlanner).
         trace : TracePlan
-            The rays of the observation through the lenses, onto the grid
-            of each plane behind them.
+            The rays of the observation through the lenses, onto the
+            grid of each plane behind them.
         driver : Driver
             The driver of the evaluation.
         grid : Grid
@@ -219,14 +219,14 @@ class LensedScene:
 
 class _PlanePlan(NamedTuple):
     """
-    The evaluation of a plane of a lensed scene (see LensedScenePlan): the
-    plane, its grid, the plan of its scene on it, the array its light is
-    drawn into, its transmission (None if it has none), its channels and
-    the sub-channels of the light from behind it in each, the array of
-    the light that leaves it toward the viewer, on the grid of the image
-    (None until laid out), its label in the extra outputs, and the
-    weights of the sums of its light (see _EdgeCheck; None for the plane
-    of the image).
+    The evaluation of a plane of a lensed scene (see LensedScenePlan):
+    the plane, its grid, the plan of its scene on it, the array its
+    light is drawn into, its transmission (None if it has none), its
+    channels and the sub-channels of the light from behind it in each,
+    the array of the light that leaves it toward the viewer, on the grid
+    of the image (None until laid out), its label in the extra outputs,
+    and the weights of the sums of its light (see _EdgeCheck; None for
+    the plane of the image).
     """
     plane: LensedPlane
     grid: Grid
@@ -237,39 +237,39 @@ class _PlanePlan(NamedTuple):
     subchannels: int
     out: DeviceArray | None
     label: str
-    edges: '_EdgeCheck | None'
+    edges: _EdgeCheck | None
 
 
 class LensedScenePlan:
     """
     The evaluation of a lensed scene (see LensedScene) on the grid of an
     image or of a spectral cube: as a ScenePlan (see SceneDrawing), the
-    light of its galaxies added to the image or cube (see evaluate), with
-    their extra outputs.
+    light of its galaxies added to the image or cube (see evaluate),
+    with their extra outputs.
 
     Each plane is drawn on its grid: the plane of the image on the grid
-    of the image, and each plane behind lenses on its own (see
-    TracePlan.grid), each by the plan of the observation (see
-    ScenePlanner). Their light is then composited on the grid of the
-    image, back to front: the light that leaves a plane toward the viewer
-    is its own light at each ray, plus that from behind it through its
-    transmission at the ray (see lens_composite of the native module
-    DModel; the planes behind lenses at the positions of the rays on them,
-    see TracePlan.positions).
+    of the image, and each plane behind lenses on its own
+    (see TracePlan.grid), each by the plan of the observation
+    (see ScenePlanner). Their light is then composited on the grid of
+    the image, back to front: the light that leaves a plane toward the
+    viewer is its own light at each ray, plus that from behind it
+    through its transmission at the ray (see lens_composite of the
+    native module DModel; the planes behind lenses at the positions of
+    the rays on them, see TracePlan.positions).
 
     Behind a plane with line opacity, whose transmission is that of the
-    sub-channels of each channel (see ScenePlan.transmission), the planes
-    are drawn on their sub-channels (as channels, their own march at one
-    sub-channel of each: see ScenePlanner), and their light is averaged
-    over the sub-channels as it passes the plane: exact for lines behind
-    lines narrower than a channel.
+    sub-channels of each channel (see ScenePlan.transmission), the
+    planes are drawn on their sub-channels (as channels, their own march
+    at one sub-channel of each: see ScenePlanner), and their light is
+    averaged over the sub-channels as it passes the plane: exact for
+    lines behind lines narrower than a channel.
 
-    With extra outputs, it adds those of the galaxies of each plane behind
-    lenses with the id 'plane' ('plane{index}', by index in the tracer),
-    on its grid, and for each such plane its light ('source_cube', on its
-    grid), the positions of the rays on it ('ray_x' and 'ray_y') and the
-    magnification of its image ('magnification'), on the grid of the
-    image.
+    With extra outputs, it adds those of the galaxies of each plane
+    behind lenses with the id 'plane' ('plane{index}', by index in the
+    tracer), on its grid, and for each such plane its light
+    ('source_cube', on its grid), the positions of the rays on it
+    ('ray_x' and 'ray_y') and the magnification of its image
+    ('magnification'), on the grid of the image.
 
     It estimates the memory of the drawing of each plane before planning
     it (its light and transmission, and the fields on its depth axis:
@@ -292,15 +292,16 @@ class LensedScenePlan:
     driver : Driver
         The driver of the evaluation.
     grid : Grid
-        The grid of the image (no spectral axis) or of the spectral cube.
+        The grid of the image (no spectral axis) or of the spectral
+        cube.
     dtype : np.dtype
         The floating type of the evaluation.
 
     Raises
     ------
     ValueError
-        If the rays are not those of the planes behind lenses of the scene,
-        or a plane of an image is behind one with line opacity.
+        If the rays are not those of the planes behind lenses of the
+        scene, or a plane of an image is behind one with line opacity.
     """
 
     def __init__(
@@ -324,9 +325,9 @@ class LensedScenePlan:
             else grid.size[grid.spectral_axis]
         channels = image_channels
         shape = self._image.size[::-1]
-        # Near to far: each plane on the channels of the light from behind
-        # the plane in front (the sub-channels of its own, with line
-        # opacity)
+        # Near to far: each plane on the channels of the light from
+        # behind the plane in front (the sub-channels of its own, with
+        # line opacity)
         planes = []
         for plane in scene.planes():
             label = 'image' if plane.plane is None else f'plane{plane.plane}'
@@ -355,8 +356,8 @@ class LensedScenePlan:
                 plane, plane_grid, plan, emission, transmission, channels,
                 subchannels, None, label, edges))
             channels *= subchannels
-        # Far to near: the light that leaves each plane behind lenses, on
-        # the grid of the image (into that from behind it, without
+        # Far to near: the light that leaves each plane behind lenses,
+        # on the grid of the image (into that from behind it, without
         # sub-channels); and that of all of them
         behind = None
         for k in reversed(range(len(planes))):
@@ -392,9 +393,9 @@ class LensedScenePlan:
         Parameters
         ----------
         params : ParamValues
-            The values of the parameters of the evaluations: those of the
-            galaxies (moved into the frame of the observation), of the
-            lenses and of the offsets of the observation.
+            The values of the parameters of the evaluations: those of
+            the galaxies (moved into the frame of the observation), of
+            the lenses and of the offsets of the observation.
         state : SceneState
             The state of each of the galaxies (see LensedPlane:
             galaxies), and the mass on the sky of each galaxy whose mass
@@ -439,7 +440,8 @@ class LensedScenePlan:
 
     def _extras(self, out_extra: Extras) -> None:
         """
-        Add the extra outputs of the planes behind lenses (see the class).
+        Add the extra outputs of the planes behind lenses (see the
+        class).
         """
         trace = self._trace
         image = self._image
@@ -449,7 +451,8 @@ class LensedScenePlan:
                 continue
             extras = out_extra.scoped(plane=plane.label)
             light = self._driver.mem_copy_d2h(plane.emission)
-            # (an image is one channel, of a grid without a spectral axis)
+            # (an image is one channel, of a grid without a spectral
+            # axis)
             cube = light if plane.grid.spectral_axis is not None \
                 else light[0]
             extras.add(
@@ -475,9 +478,10 @@ class LensedScenePlan:
 
 def _plane_grid(spatial: Grid, grid: Grid, per_channel: int) -> Grid:
     """
-    Return the grid of a plane behind lenses: its x and y axes (spatial),
-    and the spectral axis of the grid of the image (grid), if any, of the
-    given number of sub-channels of each of its channels (as channels).
+    Return the grid of a plane behind lenses: its x and y axes
+    (spatial), and the spectral axis of the grid of the image (grid), if
+    any, of the given number of sub-channels of each of its channels (as
+    channels).
 
     Raises
     ------
@@ -512,10 +516,10 @@ def _grid_data(data: np.ndarray, grid: Grid) -> GridData:
 
 class _EdgeCheck:
     """
-    The check of the light of a plane on the border of its grid (see
-    LensedScenePlan), at each evaluation until it warns once: the sums of
-    the light of each channel over the grid and over its border, by one
-    product of the light (nchannels, npixels) with their weights
+    The check of the light of a plane on the border of its grid
+    (see LensedScenePlan), at each evaluation until it warns once: the
+    sums of the light of each channel over the grid and over its border,
+    by one product of the light (nchannels, npixels) with their weights
     (npixels, 2), on the device.
     """
 
@@ -532,9 +536,10 @@ class _EdgeCheck:
 
     def check(self, label: str, off_grid: int) -> None:
         """
-        Log a warning, once, if more than EDGE_FLUX_LIMIT of the light of
-        the plane of the given label is on the border of its grid, with
-        the number of the rays of the data that crossed the plane off it.
+        Log a warning, once, if more than EDGE_FLUX_LIMIT of the light
+        of the plane of the given label is on the border of its grid,
+        with the number of the rays of the data that crossed the plane
+        off it.
         """
         if self._warned:
             return
@@ -560,15 +565,15 @@ def _log_memory(
         dtype: np.dtype
 ) -> None:
     """
-    Log the memory of the drawing of a plane of a scene on a grid, of the
-    given channels and on the given depth axes (see
-    ScenePlanner.depth_axes), before it is planned, and warn if what it
-    holds for sure is more than MEMORY_WARNING: its light, and its
-    transmission if it has light from behind (of a row a channel; more
-    with line opacity), and on a depth axis, a field there (of the
-    voxels of the longest) for its dust or line opacity. On a depth axis,
-    it also logs the fields that its extra outputs hold, when asked for
-    (see Scene.extra_fields).
+    Log the memory of the drawing of a plane of a scene on a grid, of
+    the given channels and on the given depth axes
+    (see ScenePlanner.depth_axes), before it is planned, and warn if
+    what it holds for sure is more than MEMORY_WARNING: its light, and
+    its transmission if it has light from behind (of a row a channel;
+    more with line opacity), and on a depth axis, a field there (of the
+    voxels of the longest) for its dust or line opacity. On a depth
+    axis, it also logs the fields that its extra outputs hold, when
+    asked for (see Scene.extra_fields).
     """
     size_x, size_y = grid.size[:2]
     itemsize = np.dtype(dtype).itemsize

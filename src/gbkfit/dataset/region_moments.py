@@ -1,6 +1,6 @@
 """
-The dataset of moments of the spectra in regions of the sky (e.g.
-Voronoi bins, fibres).
+The dataset of moments of the spectra in regions of the sky
+(e.g. Voronoi bins, fibres).
 """
 
 from collections.abc import Mapping, Sequence
@@ -11,7 +11,7 @@ import numpy as np
 from gbkfit.config import FilePath, check_options, config_path
 from gbkfit.io import read_table, write_image
 from gbkfit.moments import moment_orders, split_moments
-from . import _detail, _outliers, _tables
+from . import _moments, _outliers, _tables
 from .base import Dataset, cleaned
 from .data import Data, DataColumns, DataFiles, dump_data, item_filenames
 from .regions import Regions, regions_parser
@@ -25,14 +25,14 @@ __all__ = [
 class DatasetRegionMoments(Dataset):
     """
     Moments of the spectra in regions of the sky (e.g. fibres or Voronoi
-    bins). Of the regions (see Regions), they are central moments of some
-    of the orders 0 to 7, as the data items moment0 to moment7, and the
-    coefficients h3 and h4 of a Gauss-Hermite series, as the items h3 and
-    h4 (see _detail.moment_items).
+    bins). Of the regions (see Regions), they are central moments of
+    some of the orders 0 to 7, as the data items moment0 to moment7, and
+    the coefficients h3 and h4 of a Gauss-Hermite series, as the items
+    h3 and h4 (see _moments.moment_items).
 
-    Its configuration has the options of from_files (the regions, and the
-    files of the data items), or those of from_table (the regions, a table
-    file, and the columns of the data items).
+    Its configuration has the options of from_files (the regions, and
+    the files of the data items), or those of from_table (the regions, a
+    table file, and the columns of the data items).
 
     Parameters
     ----------
@@ -42,8 +42,8 @@ class DatasetRegionMoments(Dataset):
     regions : Regions
         The regions.
     hermite : Mapping, optional
-        The coefficient of each order (3 and 4) of a Gauss-Hermite series,
-        as moments; with moments, at least one.
+        The coefficient of each order (3 and 4) of a Gauss-Hermite
+        series, as moments; with moments, at least one.
 
     Raises
     ------
@@ -56,11 +56,11 @@ class DatasetRegionMoments(Dataset):
     # The axes of its blocks of residuals (see resample_blocks): runs of
     # consecutive regions, in their order, so of 1 region unless their
     # order follows the sky (e.g. fibres in a row). The noise that
-    # neighbouring regions share (e.g. bins smaller than the beam) is then
-    # not kept.
+    # neighbouring regions share (e.g. bins smaller than the beam) is
+    # then not kept.
     block_axes = ('the regions',)
 
-    config_titles = _detail.MOMENT_TITLES
+    config_titles = _moments.MOMENT_TITLES
 
     config_constructors = ('from_files', 'from_table')
 
@@ -87,7 +87,7 @@ class DatasetRegionMoments(Dataset):
             h3: DataFiles | None = None,
             h4: DataFiles | None = None,
             outliers: Mapping[str, Any] | None = None
-    ) -> 'DatasetRegionMoments':
+    ) -> DatasetRegionMoments:
         """
         Read the dataset from FITS files, each a vector of one value for
         each region.
@@ -110,7 +110,7 @@ class DatasetRegionMoments(Dataset):
             The dataset.
         """
         check_options(DatasetRegionMoments.from_files, locals())
-        items, _ = _detail.read_moments(_detail.moment_options(locals()))
+        items, _ = _moments.read_moments(_moments.moment_options(locals()))
         moments, hermite = split_moments(items)
         dataset = cls(moments, regions, hermite)
         return cleaned(dataset, outliers)
@@ -132,17 +132,17 @@ class DatasetRegionMoments(Dataset):
             h3: DataColumns | None = None,
             h4: DataColumns | None = None,
             outliers: Mapping[str, Any] | None = None
-    ) -> 'DatasetRegionMoments':
+    ) -> DatasetRegionMoments:
         """
         Read the dataset from the columns of a table of one row for each
-        region, in their order (e.g. the V, sigma, h3 and h4 of the bins of
-        pPXF).
+        region, in their order (e.g. the V, sigma, h3 and h4 of the bins
+        of pPXF).
 
         Parameters
         ----------
         file : str
-            The table file: any that astropy reads (see
-            read_table: e.g. FITS, ECSV or CSV).
+            The table file: any that astropy reads (see read_table: e.g.
+            FITS, ECSV or CSV).
         regions : Regions
             The regions.
         format : str, optional
@@ -161,7 +161,7 @@ class DatasetRegionMoments(Dataset):
         check_options(DatasetRegionMoments.from_table, locals())
         table = read_table(file, format)
         items = {}
-        for name, columns in _detail.moment_options(locals()).items():
+        for name, columns in _moments.moment_options(locals()).items():
             with config_path(name):
                 items[name] = _tables.table_item(table, columns)
         if not items:
@@ -194,7 +194,7 @@ class DatasetRegionMoments(Dataset):
             hermite: Mapping[int, Data] | None = None
     ):
         check_options(DatasetRegionMoments.__init__, locals())
-        super().__init__(_detail.moment_items(moments, hermite))
+        super().__init__(_moments.moment_items(moments, hermite))
         if self.shape() != (regions.nregions(),):
             raise ValueError(
                 f"the moments have {self.shape()[0]} values, but there are "
@@ -211,12 +211,12 @@ class DatasetRegionMoments(Dataset):
 
     def screen_outliers(
             self, size: Sequence[float], nsigma: float
-    ) -> 'DatasetRegionMoments':
+    ) -> DatasetRegionMoments:
         """
-        Return a copy of it with the outliers of its moments masked (see
-        Dataset.screen_outliers): of the values of the regions nearest each, by
-        their centres (see Regions.centres), of the size (number of nearest
-        regions).
+        Return a copy of it with the outliers of its moments masked
+        (see Dataset.screen_outliers): of the values of the regions
+        nearest each, by their centres (see Regions.centres), of the
+        size (number of nearest regions).
         """
         nnearest, _ = _outliers.region_size(
             size, self._regions.nregions(), False)

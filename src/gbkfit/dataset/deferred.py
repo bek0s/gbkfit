@@ -20,8 +20,8 @@ class Deferred:
     are asked for, and kept (e.g. a footprint, or the valid pixels of
     regions, of files opened from their headers alone).
 
-    A copy for another process (a pickle) has the values, read first: the
-    reading need not be one that can be sent.
+    A copy for another process (a pickle) has the values, read first:
+    the reading need not be one that can be sent.
 
     Parameters
     ----------
@@ -37,7 +37,7 @@ class Deferred:
         self._values: np.ndarray | None = None
 
     @classmethod
-    def of(cls, values: np.ndarray) -> 'Deferred':
+    def of(cls, values: np.ndarray) -> Deferred:
         """Return one of values already read."""
         deferred = cls(np.shape(values), lambda: values)
         deferred._values, deferred._read = values, None

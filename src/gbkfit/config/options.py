@@ -86,8 +86,8 @@ def item_prefixes(
     Return the prefixes of the parameter names of the items of a list.
 
     The prefixes also apply to the names of the constants of the items.
-    They come from the names of the items, if every item has one, or else
-    from their positions.
+    They come from the names of the items, if every item has one, or
+    else from their positions.
 
     Parameters
     ----------
@@ -104,13 +104,15 @@ def item_prefixes(
     -------
     list of str
         The prefix of each item: its name and '_' (e.g. 'disk_'), or the
-        prefix, its index (none for the first item) and '_' (e.g. 'cmp1_');
-        an empty string for the first item without prefix_first.
+        prefix, its index (none for the first item) and '_'
+        (e.g. 'cmp1_'); an empty string for the first item without
+        prefix_first.
 
     Raises
     ------
     ValueError
-        If only some of the items have a name, or the names are repeated.
+        If only some of the items have a name, or the names are
+        repeated.
     """
     named = [name is not None for name in names]
     if not any(named):
@@ -156,8 +158,8 @@ def parse_options(
     ------
     ConfigError
         If the options are not a dictionary, a required option is
-        missing, or an option is unknown (unless in lenient mode, see
-        strict_mode).
+        missing, or an option is unknown (unless in lenient mode,
+        see strict_mode).
     """
     required = iterutils.setify(required)
     optional = iterutils.setify(optional)
@@ -178,13 +180,13 @@ def parse_options(
 def check_options(func: Callable, values: Mapping[str, Any]) -> None:
     """
     Check the arguments of a call of a constructor against the type
-    annotations of its parameters: their types, ranges (e.g.
-    ``Annotated[float, Gt(0)]``) and choices (``Literal``; see
-    type_problem).
+    annotations of its parameters: their types, ranges
+    (e.g. ``Annotated[float, Gt(0)]``) and choices (``Literal``;
+    see type_problem).
 
-    Each constructor that configurations call (see
-    Serializable.config_constructors) calls it first, with itself, named
-    by the class that defines it, and its arguments, e.g.
+    Each constructor that configurations call
+    (see Serializable.config_constructors) calls it first, with itself,
+    named by the class that defines it, and its arguments, e.g.
     ``check_options(PSFGauss.__init__, locals())``: options are checked
     alike in Python and in configurations. (``self.__init__`` would be
     that of a subclass, in a constructor that subclasses call.)
@@ -194,8 +196,8 @@ def check_options(func: Callable, values: Mapping[str, Any]) -> None:
     func : Callable
         The constructor.
     values : Mapping
-        The arguments, by name (others are ignored, e.g. self, and so are
-        those of ``*args`` and ``**kwargs``).
+        The arguments, by name (others are ignored, e.g. self, and so
+        are those of ``*args`` and ``**kwargs``).
 
     Raises
     ------
@@ -205,9 +207,9 @@ def check_options(func: Callable, values: Mapping[str, Any]) -> None:
         If an argument is outside the range or the choices of its
         annotation.
     """
-    # Not ConfigError: a constructor does not know whether a configuration
-    # calls it, and the parsing checks the options of configurations
-    # itself first (see parse_options_for_callable)
+    # Not ConfigError: a constructor does not know whether a
+    # configuration calls it, and the parsing checks the options of
+    # configurations itself first (see parse_options_for_callable)
     types = option_types(func)
     for name in funcutils.parameter_names(func).all:
         if name in types and name in values \
@@ -261,7 +263,7 @@ def load_option(
 
 
 def load_option_and_update_info(
-        parser: 'Parser',
+        parser: Parser,
         info: dict[str, Any],
         key: str,
         *,
@@ -271,8 +273,8 @@ def load_option_and_update_info(
     """
     Load an option with a parser, and replace its value with the result.
 
-    Use it when the loaded value replaces the option; load_option returns
-    it instead. A missing option stays missing.
+    Use it when the loaded value replaces the option; load_option
+    returns it instead. A missing option stays missing.
 
     Parameters
     ----------

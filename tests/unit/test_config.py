@@ -3,6 +3,7 @@ Tests for the parsing of configurations.
 """
 
 import copy
+import enum
 import re
 import typing
 from collections.abc import Mapping, Sequence
@@ -14,12 +15,13 @@ import pytest
 from annotated_types import Ge, Gt, Le, Len
 
 from gbkfit.config import (
-    ConfigError, ConfigProblem, DataFile, Serializable, TypedParser,
-    TypedSerializable, Unit, UnknownNamesError, check_name, check_options,
-    collect_problems, config_path, describe_type, describe_unknown,
-    error_location, error_message, item_prefixes, matches_type,
-    missing_modules, parse_options, parse_options_for_callable,
-    paths_relative_to, strict_mode, type_problem, warn)
+    Choices, ConfigError, ConfigProblem, DataFile, LabelledEnum,
+    Serializable, TypedParser, TypedSerializable, Unit, UnknownNamesError,
+    check_name, check_options, collect_problems, config_path,
+    describe_type, describe_unknown, error_location, error_message,
+    item_prefixes, matches_type, missing_modules, parse_options,
+    parse_options_for_callable, paths_relative_to, strict_mode,
+    type_problem, warn)
 
 
 def test_config_error_paths():
@@ -35,8 +37,8 @@ def test_config_error_paths():
 
 
 def test_other_errors_pass_config_paths_with_the_path():
-    # Of their own type: each was a ConfigError of its message (that of a
-    # KeyError was "x: 'key'"), so that bugs and failed runs read as
+    # Of their own type: each was a ConfigError of its message (that of
+    # a KeyError was "x: 'key'"), so that bugs and failed runs read as
     # mistakes of the configuration
     with pytest.raises(KeyError) as error:
         with config_path('models'):
@@ -49,7 +51,8 @@ def test_other_errors_pass_config_paths_with_the_path():
 
 
 def test_config_error_context_is_for_the_part_itself():
-    # An error in an option of a part is not described by the part's type
+    # An error in an option of a part is not described by the part's
+    # type
     with pytest.raises(ConfigError) as error:
         with config_path('component', context='smdisk'):
             with config_path('traits'):
@@ -123,8 +126,8 @@ class Square(Shape):
 
 
 def test_types_of_missing_modules_say_what_to_install():
-    # A type whose class needs a missing module is listed, and its options
-    # can be read, but asking for it says what to install
+    # A type whose class needs a missing module is listed, and its
+    # options can be read, but asking for it says what to install
     parser = TypedParser(Shape, [Circle, Square])
     assert parser.types() == ['circle', 'square']
     assert missing_modules(Square) == {
@@ -284,8 +287,8 @@ _PER_AXIS = _COUNT | Annotated[Sequence[_COUNT], Len(2, 2)]
      "must be a list of 3 values of type int at least 1; it is 2"),
     ([], Annotated[Sequence[int], Len(1)],
      "must be a list of at least 1 value; it is []"),
-    # (of a union in an Annotated with a unit, e.g. lengths in arcsec, as
-    # of one without)
+    # (of a union in an Annotated with a unit, e.g. lengths in arcsec,
+    # as of one without)
     ([1, 2, 3], Annotated[_PER_AXIS, Unit('arcsec')],
      "must be a list of 2 values; it is [1, 2, 3]"),
     ([1, 0], Annotated[_PER_AXIS, Unit('arcsec')],
@@ -313,7 +316,7 @@ class Beam(Serializable):
     @classmethod
     def from_file(
             cls, file: DataFile, scale: u.Quantity | None = None
-    ) -> 'Beam':
+    ) -> Beam:
         check_options(Beam.from_file, locals())
         beam = cls(1.0)
         beam.file, beam.scale = file, scale
@@ -339,6 +342,38 @@ def test_python_calls_are_checked(kwargs, error, message):
         Beam(**kwargs)
     with pytest.raises(ConfigError, match=re.escape(message)):
         Beam.load(kwargs)
+
+
+class _Medium(enum.StrEnum):
+    VACUUM = 'vacuum'
+    AIR = 'air'
+
+
+def test_enum_options_take_the_values_of_their_members():
+    # (a configuration gives the value of a member, e.g. 'air', which
+    # the option takes, as it takes the member itself; nothing else)
+    medium = Annotated[_Medium, Choices(vacuum='Vacuum', air='Air')] | None
+    assert type_problem('air', medium) is None
+    assert type_problem(_Medium.VACUUM, medium) is None
+    assert type_problem(None, medium) is None
+    assert type_problem('water', medium) \
+        == "must be one of 'vacuum', 'air'; it is 'water'"
+    assert type_problem(1, medium) == "must be one of 'vacuum', 'air'; it is 1"
+
+
+class _Frame(LabelledEnum):
+    LSRK = 'lsrk', 'Kinematic LSR'
+    BARYCENTRIC = 'barycentric', 'Barycentric'
+
+
+def test_the_members_of_a_labelled_enum_carry_their_labels():
+    # (each is its value, as a configuration gives it, with its label;
+    # the schema titles its choices so)
+    assert _Frame('lsrk') is _Frame.LSRK and _Frame.LSRK == 'lsrk'
+    assert _Frame.LSRK.label == 'Kinematic LSR'
+    assert type_problem('lsrk', _Frame) is None
+    assert type_problem('topo', _Frame) \
+        == "must be one of 'lsrk', 'barycentric'; it is 'topo'"
 
 
 def test_numpy_values_are_checked_as_python_values():

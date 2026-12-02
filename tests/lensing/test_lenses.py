@@ -126,7 +126,8 @@ def test_the_source_of_each_quoted_piece_must_be_known():
 
 
 def test_a_lens_converts_its_quoted_pieces_only():
-    # alpha-hat: the quoted pieces times the factor, the maps as they are
+    # alpha-hat: the quoted pieces times the factor, the maps as they
+    # are
     deflection = LensDeflectionMap(
         np.full((5, 6), 0.4), np.full((5, 6), -0.1), step=1,
         rval=POINTS.origin, name='map')

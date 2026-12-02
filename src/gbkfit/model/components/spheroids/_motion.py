@@ -49,8 +49,8 @@ class SpheroidMotion(abc.ABC):
     @abc.abstractmethod
     def kind() -> str:
         """
-        Return the kind of its kinematics, as messages name them (e.g.
-        'jeans': "the jeans kinematics of the spheroid 'stars'").
+        Return the kind of its kinematics, as messages name them
+        (e.g. 'jeans': "the jeans kinematics of the spheroid 'stars'").
         """
         pass
 
@@ -61,9 +61,10 @@ class SpheroidMotion(abc.ABC):
 
     def needs(self, label: str) -> tuple[Need, ...]:
         """
-        Return what it needs from the galaxy of its spheroid (see
-        Component.needs), of the given label of its kinematics (e.g. "the
-        jeans kinematics of the spheroid 'stars'"); nothing by default.
+        Return what it needs from the galaxy of its spheroid
+        (see Component.needs), of the given label of its kinematics
+        (e.g. "the jeans kinematics of the spheroid 'stars'"); nothing
+        by default.
         """
         return ()
 
@@ -84,16 +85,16 @@ class SpheroidMotion(abc.ABC):
 
     def orbit_weights(self) -> str | None:
         """
-        Return its parameter of the weights of the orbits of the stars, if
-        they move on orbits whose weights are solved (see
-        linearity.orbit_weights); None by default.
+        Return its parameter of the weights of the orbits of the stars,
+        if they move on orbits whose weights are solved
+        (see linearity.orbit_weights); None by default.
         """
         return None
 
     def state_params(self) -> tuple[str, ...]:
         """
-        Return the names of its parameters that its state reads (see
-        state); none by default.
+        Return the names of its parameters that its state reads
+        (see state); none by default.
         """
         return ()
 
@@ -102,8 +103,9 @@ class SpheroidMotion(abc.ABC):
     ) -> object:
         """
         Return the groundwork of its state in an evaluation (see state):
-        what the light of its spheroid (see Spheroid.light_density) and the
-        mass of its galaxy, if any, alone set of it; none by default.
+        what the light of its spheroid (see Spheroid.light_density) and
+        the mass of its galaxy, if any, alone set of it; none by
+        default.
         """
         return None
 
@@ -112,9 +114,9 @@ class SpheroidMotion(abc.ABC):
             self, values: ParamValues, groundwork: object
     ) -> ComponentState | None:
         """
-        Return its state in an evaluation, if it has one: of the values of
-        the parameters of its spheroid, those it reads among them (see
-        state_params), and its groundwork (see groundwork).
+        Return its state in an evaluation, if it has one: of the values
+        of the parameters of its spheroid, those it reads among them
+        (see state_params), and its groundwork (see groundwork).
         """
         pass
 
@@ -131,8 +133,8 @@ class SpheroidMotion(abc.ABC):
             self, driver: Driver, dtype: np.dtype, buffer: ParamBuffer
     ) -> dict[str, Any]:
         """
-        Return the arguments of the native spheroid that describe it, with
-        the device memory of its groups of the buffer.
+        Return the arguments of the native spheroid that describe it,
+        with the device memory of its groups of the buffer.
         """
         pass
 
@@ -144,26 +146,27 @@ class SpheroidMotion(abc.ABC):
             state: ComponentState | None
     ) -> None:
         """
-        Write its values into the host memory of its groups of the buffer,
-        at the values of the parameters of its spheroid and its state.
+        Write its values into the host memory of its groups of the
+        buffer, at the values of the parameters of its spheroid and its
+        state.
         """
         pass
 
 
 # The kinds of the traits of TraitsMotion: velocity (v) and dispersion
-# (d) polar (p) and height (h) traits, which name their parameters (see
-# _nodal.trait_prefixes)
+# (d) polar (p) and height (h) traits, which name their parameters
+# (see _nodal.trait_prefixes)
 TRAIT_KINDS = ('vpt', 'vht', 'dpt', 'dht')
 
 # The traits that the stars of a spheroid take (see TraitsMotion): the
 # polar traits of the radius and the azimuth alone (as a cone: not the
-# mixtures, maps and distortions of the plane of a disk); velocity traits
-# around the axis only ('tan': stars do not flow out), and not the
-# rotation in the gravity of the galaxy (mass: that is JeansMotion) nor
-# the flows in the wedges, bars and spiral waves of a disk; dispersion
-# traits isotropic or along a direction of the cylinder (the velocity
-# ellipsoid); and every height trait but the rotation in the gravity at a
-# height
+# mixtures, maps and distortions of the plane of a disk); velocity
+# traits around the axis only ('tan': stars do not flow out), and not
+# the rotation in the gravity of the galaxy (mass: that is JeansMotion)
+# nor the flows in the wedges, bars and spiral waves of a disk;
+# dispersion traits isotropic or along a direction of the cylinder (the
+# velocity ellipsoid); and every height trait but the rotation in the
+# gravity at a height
 SPHEROID_TRAITS = TraitTable('spheroid', dict(
     vpt=tuple(
         cls for cls in traits.vpt_parser.registered_classes().values()
@@ -184,21 +187,21 @@ SPHEROID_TRAITS = TraitTable('spheroid', dict(
 
 class TraitsMotion(SpheroidMotion):
     """
-    The stars of a spheroid moving as traits give (see TraitSpheroid). At
-    the distance R from the axis, the azimuth theta and the height z along
-    it, the mean velocity is vsys plus the sum of the velocity polar traits
-    of (R, theta), speeds around the axis, each times its height trait of
-    |z| (cylinders; of the factor one unless given); the dispersion is
-    that of the velocity ellipsoid aligned with spheres, of the dispersion
-    polar traits of (r, theta), r the spherical radius, on the line of
-    sight: the sum of those along each direction of the sphere (along r,
-    theta and the polar angle, the radial, tangential and vertical ones of
-    the cylinder at the midplane) and of the isotropic ones (see traits).
-    The traits are on radial nodes (see NodalTraits), radii on the
-    midplane, by default 0 and the rmax of the spheroid, evaluated at their
-    subnodes, whose parameters are written to a group of the buffer for
-    each kind. Its stars take neither the mass of their galaxy nor its
-    gravity.
+    The stars of a spheroid moving as traits give (see TraitSpheroid).
+    At the distance R from the axis, the azimuth theta and the height z
+    along it, the mean velocity is vsys plus the sum of the velocity
+    polar traits of (R, theta), speeds around the axis, each times its
+    height trait of |z| (cylinders; of the factor one unless given); the
+    dispersion is that of the velocity ellipsoid aligned with spheres,
+    of the dispersion polar traits of (r, theta), r the spherical
+    radius, on the line of sight: the sum of those along each direction
+    of the sphere (along r, theta and the polar angle, the radial,
+    tangential and vertical ones of the cylinder at the midplane) and of
+    the isotropic ones (see traits). The traits are on radial nodes
+    (see NodalTraits), radii on the midplane, by default 0 and the rmax
+    of the spheroid, evaluated at their subnodes, whose parameters are
+    written to a group of the buffer for each kind. Its stars take
+    neither the mass of their galaxy nor its gravity.
 
     Parameters
     ----------
@@ -207,11 +210,11 @@ class TraitsMotion(SpheroidMotion):
     rmax : float
         The rmax of the spheroid (arcsec, see Spheroid).
     rnodes : Nodes, optional
-        The radii of the nodes of the spheroid (arcsec, from 0 to rmax at
-        least, which it checks; see Spheroid); by default 0 and rmax.
+        The radii of the nodes of the spheroid (arcsec, from 0 to rmax
+        at least, which it checks; see Spheroid); by default 0 and rmax.
     rstep : float, optional
-        The width of the rings the traits are evaluated on (see
-        _nodal.parse_component_rnode_args).
+        The width of the rings the traits are evaluated on
+        (see _nodal.parse_component_rnode_args).
     interp : str, optional
         How the node-wise parameters are interpolated between the radii:
         'linear', 'akima' or 'pchip'.
@@ -219,8 +222,8 @@ class TraitsMotion(SpheroidMotion):
     Raises
     ------
     ValueError
-        If a spheroid does not take one of the traits (see
-        SPHEROID_TRAITS), or rstep is not valid.
+        If a spheroid does not take one of the traits
+        (see SPHEROID_TRAITS), or rstep is not valid.
     """
 
     @staticmethod
@@ -236,7 +239,8 @@ class TraitsMotion(SpheroidMotion):
             interp: Interp = 'linear'
     ):
         # (the dispersion traits are on spheres: their height traits are
-        # those of the factor one, which the kernels take at the midplane)
+        # those of the factor one, which the kernels take at the
+        # midplane)
         traits_: dict[str, Sequence[Trait]] = dict(
             vpt=kinematics.vptraits(), dpt=kinematics.dptraits(),
             vht=with_default_height_traits(
@@ -259,8 +263,8 @@ class TraitsMotion(SpheroidMotion):
 
     def trait_owners(self) -> dict[str, tuple[str | int, ...]]:
         """
-        Return the option of each parameter of its traits (see
-        NodalTraits.owners), by name.
+        Return the option of each parameter of its traits
+        (see NodalTraits.owners), by name.
         """
         return self._traits.owners()
 
@@ -272,9 +276,10 @@ class TraitsMotion(SpheroidMotion):
             self, kind: str, params: ParamValues
     ) -> tuple[dict[str, np.ndarray], ...]:
         """
-        Return the values of the parameters of each trait of one kind, by
-        their names in the trait, from the values of the parameters of the
-        spheroid: the node-wise ones at the subnodes, as it is evaluated.
+        Return the values of the parameters of each trait of one kind,
+        by their names in the trait, from the values of the parameters
+        of the spheroid: the node-wise ones at the subnodes, as it is
+        evaluated.
         """
         return self._traits.values(kind, params)
 
@@ -294,8 +299,8 @@ class TraitsMotion(SpheroidMotion):
         Return traits of another kind of its spheroid (e.g. the
         coefficients of its line opacity, 'opt'), with the prefix of the
         parameters of each, the unit of their density, if known, and the
-        place of each, on its nodes and subnodes, which the kernels share
-        (see NodalTraits).
+        place of each, on its nodes and subnodes, which the kernels
+        share (see NodalTraits).
         """
         return NodalTraits(
             (kind,), {kind: traits_}, {kind: prefixes}, {kind: density_unit},
@@ -326,5 +331,6 @@ class TraitsMotion(SpheroidMotion):
             params: ParamValues,
             state: ComponentState | None
     ) -> None:
-        # (fill replaces the node-wise values in the parameters it is given)
+        # (fill replaces the node-wise values in the parameters it is
+        # given)
         self._traits.fill(buffer, dict(params))

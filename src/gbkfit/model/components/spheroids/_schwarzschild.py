@@ -2,9 +2,10 @@
 The Schwarzschild kinematics of a spheroid (SchwarzschildMotion): its
 stars on a library of orbits in the gravity of its galaxy, whose weights
 are solved to fit the data (by an objective, see objective.Objective);
-the state of their motion in each evaluation (OrbitLibraryState, see
-orbit_library): the potential of the gravity, the starts of the orbits,
-the share of each in the light, and the light the orbits must hold.
+the state of their motion in each evaluation (OrbitLibraryState,
+see orbit_library): the potential of the gravity, the starts of the
+orbits, the share of each in the light, and the light the orbits must
+hold.
 """
 
 import dataclasses
@@ -46,22 +47,22 @@ _TABLE_ANGLES = 17
 _START_LIGHT = (1e-6, 0.999)
 _START_ESCAPE = 0.95
 # The cells of the light: shells of the radii geometric between those of
-# the spheres that hold these shares of the light (and one within), their
-# number, and the number of the bands of the angle from the plane in
-# each, of equal solid angles
+# the spheres that hold these shares of the light (and one within),
+# their number, and the number of the bands of the angle from the plane
+# in each, of equal solid angles
 _CELL_LIGHT = (1e-4, 0.999)
 _CELL_RADII = 20
 _CELL_ANGLES = 5
-# The nodes of the quadrature of the light of a cell along each axis, and
-# the radius from which the inner shell is integrated (times its outer
-# radius)
+# The nodes of the quadrature of the light of a cell along each axis,
+# and the radius from which the inner shell is integrated (times its
+# outer radius)
 _CELL_NODES = 8
 _CELL_INNER = 1e-6
 # How the orbits are integrated and recorded (see OrbitIntegrator): the
-# tolerance of the error of the steps (relative; at 1e-10, 2 of 3000 orbits
-# of a black hole of 2e8 Msun drift by more than 1% of their energy, 1.5%
-# at most, against 21 and 9.7% at 1e-8), the records of each orbit in
-# time, and its turned copies on the sky
+# tolerance of the error of the steps (relative; at 1e-10, 2 of 3000
+# orbits of a black hole of 2e8 Msun drift by more than 1% of their
+# energy, 1.5% at most, against 21 and 9.7% at 1e-8), the records of
+# each orbit in time, and its turned copies on the sky
 _TOLERANCE = 1e-10
 _SAMPLES = 2000
 _COPIES = 4
@@ -76,15 +77,15 @@ class OrbitLibraryState(ComponentState):
     The orbits of the stars of a spheroid of Schwarzschild kinematics in
     one evaluation (see orbit_library): the potential of the gravity of
     its galaxy, the start of each orbit (an array of shape (norbits, 6):
-    x, y, z (arcsec) and vx, vy, vz (km/s), in the frame of the spheroid)
-    and its share of the light of the spheroid (they sum to 1; its twin
-    has the same), the edges of the cells of the spheroid (radii, arcsec,
-    and angles from the plane, radians) and the light in each cell (of
-    both sides of the plane; an array of shape (ncell_r, ncell_b)), how
-    long the orbits are integrated (see SchwarzschildMotion), the kpc
-    of an arcsec at the galaxy, and how (see OrbitIntegrator): the
-    tolerance of the steps, the records of each orbit in time and its
-    turned copies on the sky.
+    x, y, z (arcsec) and vx, vy, vz (km/s), in the frame of the
+    spheroid) and its share of the light of the spheroid (they sum to 1;
+    its twin has the same), the edges of the cells of the spheroid
+    (radii, arcsec, and angles from the plane, radians) and the light in
+    each cell (of both sides of the plane; an array of shape (ncell_r,
+    ncell_b)), how long the orbits are integrated
+    (see SchwarzschildMotion), the kpc of an arcsec at the galaxy, and
+    how (see OrbitIntegrator): the tolerance of the steps, the records
+    of each orbit in time and its turned copies on the sky.
     """
     potential: PotentialTable
     starts: np.ndarray
@@ -114,8 +115,8 @@ class OrbitLibraryState(ComponentState):
     ) -> OrbitIntegrator:
         """
         Return an integrator of its orbits and their twins on the device
-        of a driver (see OrbitIntegrator), in float64 whatever the dtype of
-        what records them (chaotic orbits turn float32 rounding into
+        of a driver (see OrbitIntegrator), in float64 whatever the dtype
+        of what records them (chaotic orbits turn float32 rounding into
         noise), as it integrates them: recording them in its cells, if
         cells, and on the given sky grids, in the series of the given
         order or the given channels, and the moments of its cells, if
@@ -130,9 +131,9 @@ class OrbitLibraryState(ComponentState):
 
     def orbit_light(self, factors: npt.ArrayLike) -> np.ndarray:
         """
-        Return the light of each orbit and of its twin (2k and 2k + 1), of
-        the factors of their shares of the light (their weights, see
-        SchwarzschildMotion): the light of the cells times its share
+        Return the light of each orbit and of its twin (2k and 2k + 1),
+        of the factors of their shares of the light (their weights,
+        see SchwarzschildMotion): the light of the cells times its share
         times its factor, half of it each.
         """
         return np.repeat(self.cell_light.sum() * self.shares / 2, 2) \
@@ -149,23 +150,23 @@ def orbit_library(
 ) -> OrbitLibraryState:
     """
     Return the orbits of the stars of a spheroid of Schwarzschild
-    kinematics in one evaluation (see OrbitLibraryState), of the light of
-    the spheroid (see Spheroid.light_density) and its rmax (arcsec), in the
-    gravity of its galaxy: norbits orbits, integrated for turns periods,
-    of the starts of the seed (see SchwarzschildMotion).
+    kinematics in one evaluation (see OrbitLibraryState), of the light
+    of the spheroid (see Spheroid.light_density) and its rmax (arcsec),
+    in the gravity of its galaxy: norbits orbits, integrated for turns
+    periods, of the starts of the seed (see SchwarzschildMotion).
 
-    The potential is tabled from rmax times 1e-6 to 1e4. The orbits start
-    at radii stratified evenly in ln r between those of the spheres that
-    hold 1e-6 and 0.999 of the light, in random directions, each with the
-    share of the light of its point (the density times r^3: the starts are
-    spread evenly in ln r and in solid angle), and velocities in random
-    directions of the isotropic Jeans dispersion of the light averaged
-    over angles (a Gaussian along each axis), their speed at most 0.95
-    times the escape speed of the radius. The cells are between the radii
-    of the spheres that hold 1e-4 and 0.999 of the light (and one within:
-    beyond, the orbits hold too little light for its share in a cell to
-    count); their light is their integral, by Gauss-Legendre quadrature in
-    ln r and sin(b).
+    The potential is tabled from rmax times 1e-6 to 1e4. The orbits
+    start at radii stratified evenly in ln r between those of the
+    spheres that hold 1e-6 and 0.999 of the light, in random directions,
+    each with the share of the light of its point (the density times
+    r^3: the starts are spread evenly in ln r and in solid angle), and
+    velocities in random directions of the isotropic Jeans dispersion of
+    the light averaged over angles (a Gaussian along each axis), their
+    speed at most 0.95 times the escape speed of the radius. The cells
+    are between the radii of the spheres that hold 1e-4 and 0.999 of the
+    light (and one within: beyond, the orbits hold too little light for
+    its share in a cell to count); their light is their integral, by
+    Gauss-Legendre quadrature in ln r and sin(b).
     """
     rng = np.random.default_rng(seed)
     table = potential_table(
@@ -214,8 +215,8 @@ def _averaged_light(
         table: PotentialTable, light: SpheroidLight
 ) -> np.ndarray:
     """
-    Return the density of the light of a spheroid averaged over angles at
-    the radii of a potential table.
+    Return the density of the light of a spheroid averaged over angles
+    at the radii of a potential table.
     """
     nodes = table.lnr_zero + table.lnr_step * np.arange(len(table.values))
     b = np.linspace(0, np.pi / 2, table.values.shape[1])
@@ -270,9 +271,9 @@ def _cell_light(
         light: SpheroidLight, r_edges: np.ndarray, b_edges: np.ndarray
 ) -> np.ndarray:
     """
-    Return the light of a spheroid in the cells between the radii r_edges
-    (the first 0) and the angles from the plane b_edges, of both sides of
-    the plane: 4 pi int int nu r^3 d(ln r) d(sin b) over each.
+    Return the light of a spheroid in the cells between the radii
+    r_edges (the first 0) and the angles from the plane b_edges, of both
+    sides of the plane: 4 pi int int nu r^3 d(ln r) d(sin b) over each.
     """
     nodes, node_weights = np.polynomial.legendre.leggauss(_CELL_NODES)
     lnr_edges = np.log(np.concatenate(
@@ -294,24 +295,25 @@ def _cell_light(
 
 class SchwarzschildMotion(SpheroidMotion):
     """
-    The stars of a spheroid in a steady state in the gravity of its galaxy,
-    as a superposition of orbits (Schwarzschild 1979). It is a library of
-    norbits orbits, started where its light is (each with a share of it,
-    see orbit_library), each integrated for turns periods of the circular
-    orbit of its energy, and recorded with its twin reversed in time
-    (which turns the other way). The weights of the orbits fit the data:
-    the parameter 'weights' holds the factor of the share of the light of
-    each (2 norbits elements: orbit k at 2k, its twin at 2k + 1), which an
-    objective solves (see objective.Objective), e.g. of a solve {type:
-    gauss, mean: 1, sigma: 1, min: 0, likelihood: profiled}: the
-    prior of the factors (mean 1) regularises the weights towards the
-    shares of the light (the smaller sigma, the stronger).
+    The stars of a spheroid in a steady state in the gravity of its
+    galaxy, as a superposition of orbits (Schwarzschild 1979). It is a
+    library of norbits orbits, started where its light is (each with a
+    share of it, see orbit_library), each integrated for turns periods
+    of the circular orbit of its energy, and recorded with its twin
+    reversed in time (which turns the other way). The weights of the
+    orbits fit the data: the parameter 'weights' holds the factor of the
+    share of the light of each (2 norbits elements: orbit k at 2k, its
+    twin at 2k + 1), which an objective solves
+    (see objective.Objective), e.g. of a solve {type: gauss, mean: 1,
+    sigma: 1, min: 0, likelihood: profiled}: the prior of the factors
+    (mean 1) regularises the weights towards the shares of the light
+    (the smaller sigma, the stronger).
 
-    The gravity must be the gradient of a potential (Newtonian), in which
-    the orbits keep their energy. The observations of its stars are the
-    bins of region_moments of the method gauss_hermite (their V, sigma,
-    h3, h4 ...): an objective compares their data with the orbits in the
-    series of the data (see objective.OrbitBlock).
+    The gravity must be the gradient of a potential (Newtonian), in
+    which the orbits keep their energy. The observations of its stars
+    are the bins of region_moments of the method gauss_hermite (their V,
+    sigma, h3, h4 ...): an objective compares their data with the orbits
+    in the series of the data (see objective.OrbitBlock).
 
     It is that of a spheroid of the given rmax (arcsec, which bounds the
     table of the potential): its orbits in each evaluation (its state,

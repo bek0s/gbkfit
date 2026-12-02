@@ -1,8 +1,8 @@
 """
 The emission lines and bands of components: those that configurations
-name (see LineCatalogue and lines_from), those of a component (see
-Lines and Bands), and where its lines are on a spectral axis (see
-LinePlacement).
+name (see LineCatalogue and lines_from), those of a component (see Lines
+and Bands), and where its lines are on a spectral axis
+(see LinePlacement).
 """
 
 import contextlib
@@ -39,8 +39,8 @@ __all__ = [
 # The lines of the catalogue (see LineCatalogue): the rest wavelength in
 # vacuum of the optical lines (those of the SDSS line list) and of the
 # near-infrared hydrogen lines, and the rest frequency of the radio and
-# (sub)millimetre lines. Optical lines are named after their wavelength in
-# air, as usual.
+# (sub)millimetre lines. Optical lines are named after their wavelength
+# in air, as usual.
 _CATALOGUE_LINES = {
     'oii3726': '3727.092 Angstrom',
     'oii3729': '3729.875 Angstrom',
@@ -69,8 +69,7 @@ class Line(Serializable):
     name : str
         Its name, which names its flux ratio (see Lines).
     rest : str or Quantity
-        Its rest wavelength (in vacuum) or frequency (see
-        make_rest).
+        Its rest wavelength (in vacuum) or frequency (see make_rest).
 
     Raises
     ------
@@ -162,21 +161,21 @@ class LineCatalogue:
     The emission lines and the bands that configurations name. The lines
     are those of GBKFIT, and those of the user, which add to or replace
     them. The lines of GBKFIT are the brightest optical lines (oii3726,
-    oii3729, hbeta, oiii4959, oiii5007, nii6548, halpha, nii6583, sii6716,
-    sii6731), the near-infrared hydrogen lines paalpha and brgamma, and the
-    radio and (sub)millimetre lines hi21, co10, co21, co32 and cii158; their
-    rest wavelengths are in vacuum. The bands are the user's only: a band
-    is of a filter of a survey or an instrument, which GBKFIT does not
-    know.
+    oii3729, hbeta, oiii4959, oiii5007, nii6548, halpha, nii6583,
+    sii6716, sii6731), the near-infrared hydrogen lines paalpha and
+    brgamma, and the radio and (sub)millimetre lines hi21, co10, co21,
+    co32 and cii158; their rest wavelengths are in vacuum. The bands are
+    the user's only: a band is of a filter of a survey or an instrument,
+    which GBKFIT does not know.
 
     Parameters
     ----------
     lines : Mapping of str to str or Quantity, optional
-        The user's lines: the rest wavelength (in vacuum) or frequency of
-        each, by name (see Line).
+        The user's lines: the rest wavelength (in vacuum) or frequency
+        of each, by name (see Line).
     bands : Mapping of str to str or Quantity, optional
-        The user's bands: the effective wavelength of each, by name (see
-        Band).
+        The user's bands: the effective wavelength of each, by name
+        (see Band).
 
     Raises
     ------
@@ -268,8 +267,8 @@ _in_use: contextvars.ContextVar[LineCatalogue | None] = \
 def lines_from(catalogue: LineCatalogue) -> Generator[None]:
     """
     Make the configurations loaded in the block name the lines and bands
-    of a catalogue (e.g. with those of the sections 'lines' and 'bands' of
-    a configuration); outside, they name those of GBKFIT.
+    of a catalogue (e.g. with those of the sections 'lines' and 'bands'
+    of a configuration); outside, they name those of GBKFIT.
 
     Parameters
     ----------
@@ -278,7 +277,8 @@ def lines_from(catalogue: LineCatalogue) -> Generator[None]:
 
     Examples
     --------
-    >>> from gbkfit.model import LineCatalogue, component_parser, lines_from
+    >>> from gbkfit.model import (
+    ...     LineCatalogue, component_parser, lines_from)
     >>> catalogue = LineCatalogue({'mgii2796': '2796.35 Angstrom'})
     >>> with lines_from(catalogue):
     ...     gas = component_parser.load(dict(
@@ -296,8 +296,8 @@ def lines_from(catalogue: LineCatalogue) -> Generator[None]:
 
 def catalogue_in_use() -> LineCatalogue:
     """
-    Return the catalogue of the configurations being loaded (see
-    lines_from): that of GBKFIT outside a block.
+    Return the catalogue of the configurations being loaded
+    (see lines_from): that of GBKFIT outside a block.
     """
     catalogue = _in_use.get()
     return LineCatalogue() if catalogue is None else catalogue
@@ -323,17 +323,18 @@ class Spectrum(Protocol):
 
 class Lines:
     """
-    The emission lines of a spectral component. Without lines, it has one
-    line at the velocity of the spectral axis, whatever the line is. With
-    lines, each is at its place on the spectral axis, whose velocities
-    refer to a rest (see Coords), at the redshift of the galaxy
-    of the component, and the flux of each line after the first, relative
-    to the first, is a parameter ('{name}_ratio').
+    The emission lines of a spectral component. Without lines, it has
+    one line at the velocity of the spectral axis, whatever the line is.
+    With lines, each is at its place on the spectral axis, whose
+    velocities refer to a rest (see Coords), at the redshift of the
+    galaxy of the component, and the flux of each line after the first,
+    relative to the first, is a parameter ('{name}_ratio').
 
     Parameters
     ----------
     lines : Sequence of Line, optional
-        The lines; one line at the velocity of the spectral axis if None.
+        The lines; one line at the velocity of the spectral axis if
+        None.
 
     Raises
     ------
@@ -376,9 +377,9 @@ class Lines:
 
     def select(self, names: Sequence[str] | None) -> tuple[int, ...]:
         """
-        Return the indices of the lines of the given names (all if None). The
-        one line of a component without lines is always selected. Raise
-        ConfigError if none of the lines is selected.
+        Return the indices of the lines of the given names (all if
+        None). The one line of a component without lines is always
+        selected. Raise ConfigError if none of the lines is selected.
         """
         if self._lines is None:
             return (0,)
@@ -395,8 +396,9 @@ class Lines:
 
     def ratio_name(self, index: int) -> str | None:
         """
-        Return the name of the flux ratio of the line of the given index:
-        none for the first line, whose flux is that of the component.
+        Return the name of the flux ratio of the line of the given
+        index: none for the first line, whose flux is that of the
+        component.
         """
         return None if index == 0 else f'{self.names()[index]}_ratio'
 
@@ -404,24 +406,24 @@ class Lines:
             self, spectral: Grid, redshift: float
     ) -> np.ndarray:
         """
-        Return the 1 + z of each line on a spectral axis, of a component of
-        a galaxy of the given redshift at the systemic velocity 0 (see
-        LinePlacement, which places the lines at a systemic velocity): the
-        wavelength of the line over the rest wavelength of the axis, or
-        the rest frequency of the axis over the frequency of the line. A
-        line of rest wavelength w is at w (1 + z), one of rest frequency f
-        at f / (1 + z). The rest of the axis can be that of a line in the
-        frame of the galaxy (a factor 1 + z) or as observed (1): its
-        velocities are then near c z or near 0, and those of the galaxy
-        are the same. One line without a name is at the rest of the axis
-        (1), whatever the redshift.
+        Return the 1 + z of each line on a spectral axis, of a component
+        of a galaxy of the given redshift at the systemic velocity 0
+        (see LinePlacement, which places the lines at a systemic
+        velocity): the wavelength of the line over the rest wavelength
+        of the axis, or the rest frequency of the axis over the
+        frequency of the line. A line of rest wavelength w is at w (1 +
+        z), one of rest frequency f at f / (1 + z). The rest of the axis
+        can be that of a line in the frame of the galaxy (a factor 1 +
+        z) or as observed (1): its velocities are then near c z or near
+        0, and those of the galaxy are the same. One line without a name
+        is at the rest of the axis (1), whatever the redshift.
 
         The rest wavelengths of the lines are in vacuum. If those of the
-        axis are in air (see Coords), w (1 + z) is that of each
-        line in air: divided by the refractive index of air at its
-        wavelength (in vacuum), with the galaxy at the velocity at which
-        its first line is at the centre of the axis. (The index changes by
-        less than 1e-7 across 2000 km/s.)
+        axis are in air (see Coords), w (1 + z) is that of each line in
+        air: divided by the refractive index of air at its wavelength
+        (in vacuum), with the galaxy at the velocity at which its first
+        line is at the centre of the axis. (The index changes by less
+        than 1e-7 across 2000 km/s.)
 
         Raises
         ------
@@ -448,8 +450,8 @@ class Lines:
             convention = VelocityConvention.of(spectral.coords)
             centre = spectral.zero()[0] \
                 + (spectral.size[0] - 1) / 2 * spectral.coords.step[0]
-            # (1 + v / c of the galaxy at the velocity v at which its first
-            # line is at the centre of the axis)
+            # (1 + v / c of the galaxy at the velocity v at which its
+            # first line is at the centre of the axis)
             shift = convention.factor(centre) / factors[0]
             factors = factors / np.array([
                 air_refractive_index(w * (1 + redshift) * shift)
@@ -460,26 +462,26 @@ class Lines:
             self, spectral: Grid, redshift: float
     ) -> np.ndarray:
         """
-        Return the frequency (Hz, in vacuum) at which a galaxy of the given
-        redshift emits each line, in its rest frame: the rest of each, or
-        for one line without a name, which is at the velocity of the
-        spectral axis (see factors), the rest of the axis times 1 +
-        redshift.
+        Return the frequency (Hz, in vacuum) at which a galaxy of the
+        given redshift emits each line, in its rest frame: the rest of
+        each, or for one line without a name, which is at the velocity
+        of the spectral axis (see factors), the rest of the axis times 1
+        + redshift.
 
         Raises
         ------
         ValueError
-            If the line has no name, and the spectral axis has no rest, or
-            the galaxy has a redshift.
+            If the line has no name, and the spectral axis has no rest,
+            or the galaxy has a redshift.
         """
         if self._lines is not None:
             return np.array([
                 line.rest().to_value(astropy.units.Hz, astropy.units.spectral())
                 for line in self._lines])
-        # (with a redshift, the rest of the axis can be that of the line as
-        # emitted or as observed, and nothing tells which: the frequency
-        # would be off by 1 + z, and the light dimmed by up to (1 + z)^5;
-        # refused rather than guessed)
+        # (with a redshift, the rest of the axis can be that of the line
+        # as emitted or as observed, and nothing tells which: the
+        # frequency would be off by 1 + z, and the light dimmed by up to
+        # (1 + z)^5; refused rather than guessed)
         if redshift != 0:
             raise ValueError(
                 "a line without a name cannot have a unit in a galaxy with "
@@ -503,40 +505,41 @@ class Lines:
 class LinePlacement:
     """
     Where the lines of a component are on a spectral axis, with the
-    component at a systemic velocity (see __call__): the offset and scale
-    of each, such that a line of velocity v in the frame of the galaxy
-    (the systemic velocity plus the motions within the galaxy, e.g. its
-    rotation) is at offset + scale * v on the axis.
+    component at a systemic velocity (see __call__): the offset and
+    scale of each, such that a line of velocity v in the frame of the
+    galaxy (the systemic velocity plus the motions within the galaxy,
+    e.g. its rotation) is at offset + scale * v on the axis.
 
-    The systemic velocity is the radial velocity of the component from the
-    redshift of the galaxy, relativistic: a line is redshifted by D0
-    doppler(vsys), D0 its 1 + z at the systemic velocity 0 (see
-    Lines.factors), whatever the axis. Its centre is the velocity of the
-    axis of that factor D: c (D - 1) on an axis of optical velocities (a
-    rest wavelength), c ln D on one of log velocities (a rest wavelength,
-    the axis uniform in ln w), c (1 - 1 / D) on one of radio velocities (a
-    rest frequency), and c (D^2 - 1) / (D^2 + 1) on an axis without a rest,
-    whose velocities are relativistic, as those of the galaxy (VELO); the
-    convention of the axis says which (see VelocityConvention).
-    So one systemic velocity places a galaxy alike on axes of every
-    convention (e.g. its cubes of HI and of Halpha; read in the convention
-    of each axis, as an optical velocity on one and a radio one on the
-    other, it would place them c (D_radio - D_optical), about vsys^2 / c,
-    apart: 83 km/s at 5000 km/s).
+    The systemic velocity is the radial velocity of the component from
+    the redshift of the galaxy, relativistic: a line is redshifted by D0
+    doppler(vsys), D0 its 1 + z at the systemic velocity 0
+    (see Lines.factors), whatever the axis. Its centre is the velocity
+    of the axis of that factor D: c (D - 1) on an axis of optical
+    velocities (a rest wavelength), c ln D on one of log velocities (a
+    rest wavelength, the axis uniform in ln w), c (1 - 1 / D) on one of
+    radio velocities (a rest frequency), and c (D^2 - 1) / (D^2 + 1) on
+    an axis without a rest, whose velocities are relativistic, as those
+    of the galaxy (VELO); the convention of the axis says which
+    (see VelocityConvention). So one systemic velocity places a galaxy
+    alike on axes of every convention (e.g. its cubes of HI and of
+    Halpha; read in the convention of each axis, as an optical velocity
+    on one and a radio one on the other, it would place them c (D_radio
+    - D_optical), about vsys^2 / c, apart: 83 km/s at 5000 km/s).
 
-    The systemic velocity stretches the motions about it: one km/s of the
-    galaxy at the centre u spans 1 + u / c km/s of an axis of optical
-    velocities, 1 - u / c km/s of one of radio velocities, and 1 - (u /
-    c)^2 km/s of one of relativistic velocities (e.g. on an axis of HI at
-    rest, with the galaxy at the redshift 0 and vsys = 10000 km/s, the
-    rotation spans 3.3% fewer km/s of the axis than its own). The scale is
-    that, at each line, and the offset keeps the line at u, so that the
-    rotation and the dispersion are those in the rest frame of the galaxy.
+    The systemic velocity stretches the motions about it: one km/s of
+    the galaxy at the centre u spans 1 + u / c km/s of an axis of
+    optical velocities, 1 - u / c km/s of one of radio velocities, and
+    1 - (u / c)^2 km/s of one of relativistic velocities (e.g. on an
+    axis of HI at rest, with the galaxy at the redshift 0 and vsys =
+    10000 km/s, the rotation spans 3.3% fewer km/s of the axis than its
+    own). The scale is that, at each line, and the offset keeps the line
+    at u, so that the rotation and the dispersion are those in the rest
+    frame of the galaxy.
 
     The motions about the systemic velocity are linear on the axis. The
-    Doppler effect has terms of their second order too (v^2 / 2c: 0.15
-    km/s at 300 km/s, the same on both sides of the galaxy, so that they
-    do not change its rotation), which are left out.
+    Doppler effect has terms of their second order too (v^2 / 2c:
+    0.15 km/s at 300 km/s, the same on both sides of the galaxy, so that
+    they do not change its rotation), which are left out.
     """
 
     def __init__(self, factors: np.ndarray, spectral: Grid):
@@ -549,8 +552,9 @@ class LinePlacement:
 
     def centres(self, vsys: float) -> np.ndarray:
         """
-        Return the velocity of the axis at the centre of each line (km/s),
-        with the component at the given systemic velocity (km/s).
+        Return the velocity of the axis at the centre of each line
+        (km/s), with the component at the given systemic velocity
+        (km/s).
         """
         return self._convention.velocity(
             self._factors * doppler(vsys))
@@ -568,10 +572,10 @@ class LinePlacement:
 
 class Bands:
     """
-    The bands of a component that emits in bands. Without bands, its light
-    is the same in every band. With bands, it emits in those only: its
-    light in the first band is its density, and that in each other band,
-    relative to the first, is a parameter ('{name}_ratio').
+    The bands of a component that emits in bands. Without bands, its
+    light is the same in every band. With bands, it emits in those only:
+    its light in the first band is its density, and that in each other
+    band, relative to the first, is a parameter ('{name}_ratio').
 
     Parameters
     ----------
@@ -637,9 +641,9 @@ class Bands:
 
     def ratio_name(self, band: Band | None) -> str | None:
         """
-        Return the name of the flux ratio of the light in a band in which
-        the component emits (see emits_in): none in its first band, or
-        without bands.
+        Return the name of the flux ratio of the light in a band in
+        which the component emits (see emits_in): none in its first
+        band, or without bands.
         """
         names = self.names()
         if not names or band.name() == names[0]:

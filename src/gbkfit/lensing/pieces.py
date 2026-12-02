@@ -112,8 +112,8 @@ class Normalisation(enum.Enum):
 class SkyPoints(NamedTuple):
     """
     Points on the sky: their positions (arcsec, +x to the west and +y to
-    the north, as xpos and ypos) in a frame, and the RA and Dec (degrees)
-    of the origin of the frame, which places them among world
+    the north, as xpos and ypos) in a frame, and the RA and Dec
+    (degrees) of the origin of the frame, which places them among world
     coordinates (e.g. those of deflection maps; see frame_to_pixels).
     """
     x: np.ndarray
@@ -125,8 +125,8 @@ class LensPiece(TypedSerializable, abc.ABC):
     """
     A piece of a lens (see Lens): it deflects the light at points of the
     plane of its lens, of a strength for the source that its
-    normalisation says (see normalisation): by its parameters (see
-    Deflects), or by the mass of a galaxy (see OfGalaxy).
+    normalisation says (see normalisation): by its parameters
+    (see Deflects), or by the mass of a galaxy (see OfGalaxy).
 
     A piece may have parameters (see pdescs), named in its lens after it
     (see Lens.pdescs).
@@ -134,13 +134,13 @@ class LensPiece(TypedSerializable, abc.ABC):
     Parameters
     ----------
     name : str, optional
-        Its name, which prefixes its parameters when its lens has several
-        pieces; its type by default (e.g. 'shear').
+        Its name, which prefixes its parameters when its lens has
+        several pieces; its type by default (e.g. 'shear').
     source_redshift : float, optional
-        Of a piece whose strength is quoted for a source (see
-        Normalisation), the redshift of that source; by default, the
-        source_redshift of its lens (e.g. a piece of a published lens
-        model quoted for another source than the others).
+        Of a piece whose strength is quoted for a source
+        (see Normalisation), the redshift of that source; by default,
+        the source_redshift of its lens (e.g. a piece of a published
+        lens model quoted for another source than the others).
 
     Raises
     ------
@@ -183,8 +183,8 @@ class LensPiece(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def normalisation(self) -> Normalisation:
         """
-        Return the source whose light its strength is that of (see
-        Normalisation).
+        Return the source whose light its strength is that of
+        (see Normalisation).
         """
 
     @abc.abstractmethod
@@ -203,7 +203,7 @@ class Deflects(Protocol):
             self,
             points: SkyPoints,
             params: Mapping[str, float],
-            driver: 'Driver'
+            driver: Driver
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Return its deflection at points of the plane of its lens.
@@ -213,11 +213,11 @@ class Deflects(Protocol):
         points : SkyPoints
             The points.
         params : Mapping of str to float
-            The values of its parameters, by its own names (see
-            LensPiece.pdescs).
+            The values of its parameters, by its own names
+            (see LensPiece.pdescs).
         driver : Driver
-            The driver whose native kernels compute it, if it has any (the
-            points and the deflection on the host).
+            The driver whose native kernels compute it, if it has any
+            (the points and the deflection on the host).
 
         Returns
         -------
@@ -236,17 +236,17 @@ class Deflects(Protocol):
 @runtime_checkable
 class OfGalaxy(Protocol):
     """
-    A piece of a lens that is the mass of a galaxy (e.g. LensGalaxyMass):
-    it deflects as that mass, laid out on the sky by the galaxy in each
-    evaluation, which those who evaluate its lens give it (see
-    GalaxyBending and Lens.deflection) and the galaxy must have (see
-    needs).
+    A piece of a lens that is the mass of a galaxy
+    (e.g. LensGalaxyMass): it deflects as that mass, laid out on the sky
+    by the galaxy in each evaluation, which those who evaluate its lens
+    give it (see GalaxyBending and Lens.deflection) and the galaxy must
+    have (see needs).
     """
 
     def galaxy(self) -> str:
         """Return the name of its galaxy."""
 
-    def needs(self, label: str) -> tuple['Need', ...]:
+    def needs(self, label: str) -> tuple[Need, ...]:
         """
         Return what it needs of its galaxy (see Galaxy.check_needs), as
         the piece of the given label in messages (e.g. "the piece 'mass'
@@ -256,10 +256,10 @@ class OfGalaxy(Protocol):
 
 class GalaxyBending(Protocol):
     """
-    The bending of the light by the mass of a galaxy in an evaluation (of
-    a piece that is that mass, see OfGalaxy): e.g. the mass on the sky,
-    with where the deflections of its layers are kept (see
-    MassDeflections).
+    The bending of the light by the mass of a galaxy in an evaluation
+    (of a piece that is that mass, see OfGalaxy): e.g. the mass on the
+    sky, with where the deflections of its layers are kept
+    (see MassDeflections).
     """
 
     def deflection(self, points: SkyPoints) -> tuple[np.ndarray, np.ndarray]:
@@ -275,8 +275,8 @@ class _Multipoles:
     """
     The circular multipoles of a shape, of its centre, Einstein radius
     and radial slope (see multipole_deflection): the parameters of the
-    multipole of each order m, its strength 'a{m}' and its position angle
-    'posa{m}' (degrees, of a period of 360 / m).
+    multipole of each order m, its strength 'a{m}' and its position
+    angle 'posa{m}' (degrees, of a period of 360 / m).
 
     Parameters
     ----------
@@ -337,8 +337,8 @@ class _Multipoles:
 
 class LensSIE(LensPiece):
     """
-    A singular isothermal ellipsoid (SIE): the standard model of a galaxy
-    lens.
+    A singular isothermal ellipsoid (SIE): the standard model of a
+    galaxy lens.
 
     Its convergence is
 
@@ -353,15 +353,15 @@ class LensSIE(LensPiece):
     (theta_e u / r and theta_e v / r, a singular isothermal sphere, for
     q = 1); 0 at its centre.
 
-    Its multipoles of the given orders deviate it from an ellipse (e.g.
-    order 4 for disky or boxy isodensity contours; see
-    multipole_deflection, of the radial slope 1 of its convergence),
+    Its multipoles of the given orders deviate it from an ellipse
+    (e.g. order 4 for disky or boxy isodensity contours;
+    see multipole_deflection, of the radial slope 1 of its convergence),
     about its centre and of its Einstein radius.
 
     Its parameters (see pdescs): theta_e (arcsec, the Einstein radius of
-    the sphere of the same mass), q (the axis ratio), posa, xpos and ypos
-    (see the module), and a{m} and posa{m} of each multipole of order m.
-    Its strength is quoted (see Normalisation).
+    the sphere of the same mass), q (the axis ratio), posa, xpos and
+    ypos (see the module), and a{m} and posa{m} of each multipole of
+    order m. Its strength is quoted (see Normalisation).
 
     Parameters
     ----------
@@ -414,7 +414,7 @@ class LensSIE(LensPiece):
             self,
             points: SkyPoints,
             params: Mapping[str, float],
-            driver: 'Driver'
+            driver: Driver
     ) -> tuple[np.ndarray, np.ndarray]:
         x, y = _centred(points, params)
         u, v = _on_axes(x, y, params['posa'])
@@ -435,25 +435,27 @@ class LensEPL(LensPiece):
 
         kappa = (2 - t) / 2 * (theta_e / xi)^t,   t = slope - 1,
 
-    and its deflection is analytic (Tessore & Metcalf 2015): with
-    b = theta_e sqrt(q), R e^(i phi) = q u + i v and f = (1 - q) / (1 + q),
+    and its deflection is analytic (Tessore & Metcalf 2015): with b =
+    theta_e sqrt(q), R e^(i phi) = q u + i v and f = (1 - q) / (1 + q),
 
-        alpha_u + i alpha_v = 2 b / (1 + q) * (b / R)^(t - 1) * e^(i phi)
-                              * 2F1(1, t / 2; 2 - t / 2; -f e^(2 i phi)),
+        alpha_u + i alpha_v = 2 b / (1 + q) * (b / R)^(t - 1) * e^(i
+        phi)
+                              * 2F1(1, t / 2; 2 - t / 2; -f e^(2 i
+                                phi)),
 
     the hypergeometric series summed to a relative error of 1e-12; 0 at
     its centre.
 
-    Its multipoles of the given orders deviate it from an ellipse (see
-    multipole_deflection), about its centre and of its Einstein radius
-    and the radial slope t of its convergence (those of an SIE for
-    slope 2).
+    Its multipoles of the given orders deviate it from an ellipse
+    (see multipole_deflection), about its centre and of its Einstein
+    radius and the radial slope t of its convergence (those of an SIE
+    for slope 2).
 
     Its parameters (see pdescs): theta_e (arcsec, the Einstein radius of
     the round mass of the same profile), slope (of the density; 1 to 3),
     q (the axis ratio), posa, xpos and ypos (see the module), and a{m}
-    and posa{m} of each multipole of order m. Its strength is quoted (see
-    Normalisation).
+    and posa{m} of each multipole of order m. Its strength is quoted
+    (see Normalisation).
 
     Parameters
     ----------
@@ -510,7 +512,7 @@ class LensEPL(LensPiece):
             self,
             points: SkyPoints,
             params: Mapping[str, float],
-            driver: 'Driver'
+            driver: Driver
     ) -> tuple[np.ndarray, np.ndarray]:
         x, y = _centred(points, params)
         u, v = _on_axes(x, y, params['posa'])
@@ -524,8 +526,8 @@ class LensEPL(LensPiece):
 
 class LensNFW(LensPiece):
     """
-    A Navarro-Frenk-White (NFW) halo: the lens of a dark matter halo (e.g.
-    of a group or a cluster).
+    A Navarro-Frenk-White (NFW) halo: the lens of a dark matter halo
+    (e.g. of a group or a cluster).
 
     Its convergence is (Bartelmann 1996)
 
@@ -535,15 +537,15 @@ class LensNFW(LensPiece):
     sqrt(x^2 - 1) for x > 1), and kappa_s = rho_s r_s / Sigma_cr.
 
     Round (q = 1), its deflection is analytic: 4 kappa_s r_s h(x) / x
-    along the radius, with h(x) = ln(x / 2) + F(x). Elliptical, it is the
-    integral over the ellipses within each point, by the native kernels of
-    the driver (see _layers.elliptical_convergence), of its convergence in
-    a table cubic in ln xi, 64 points per decade (to about 1e-7). It is 0
-    at its centre.
+    along the radius, with h(x) = ln(x / 2) + F(x). Elliptical, it is
+    the integral over the ellipses within each point, by the native
+    kernels of the driver (see _layers.elliptical_convergence), of its
+    convergence in a table cubic in ln xi, 64 points per decade (to
+    about 1e-7). It is 0 at its centre.
 
-    Its parameters (see pdescs): kappa_s, r_s (arcsec, the scale radius),
-    q (the axis ratio), posa, xpos and ypos (see the module). Its
-    strength is quoted (see Normalisation): Sigma_cr is that of its
+    Its parameters (see pdescs): kappa_s, r_s (arcsec, the scale
+    radius), q (the axis ratio), posa, xpos and ypos (see the module).
+    Its strength is quoted (see Normalisation): Sigma_cr is that of its
     source.
 
     Parameters
@@ -577,7 +579,7 @@ class LensNFW(LensPiece):
             self,
             points: SkyPoints,
             params: Mapping[str, float],
-            driver: 'Driver'
+            driver: Driver
     ) -> tuple[np.ndarray, np.ndarray]:
         x, y = _centred(points, params)
         kappa_s, r_s, q = params['kappa_s'], params['r_s'], params['q']
@@ -585,9 +587,10 @@ class LensNFW(LensPiece):
             u, v = _on_axes(x, y, params['posa'])
             alpha_u, alpha_v = nfw_round_deflection(u, v, kappa_s, r_s)
             return _from_axes(alpha_u, alpha_v, params['posa'])
-        # Elliptical: its convergence as a sheet of kappa(xi), xi = sqrt(q)
-        # a, stretched by 1 / sqrt(q) and sqrt(q), tabulated to the
-        # farthest point (the ellipses beyond a point do not bend it)
+        # Elliptical: its convergence as a sheet of kappa(xi), xi =
+        # sqrt(q) a, stretched by 1 / sqrt(q) and sqrt(q), tabulated to
+        # the farthest point (the ellipses beyond a point do not bend
+        # it)
         u, v = _on_axes(x, y, params['posa'])
         xi = np.sqrt(q * u * u + v * v / q)
         start = math.log(_NFW_TABLE_START * r_s)
@@ -607,8 +610,8 @@ class LensShear(LensPiece):
     """
     An external shear: the tidal stretch of the masses near a lens, of
     strength gamma along the position angle posa (degrees, north through
-    east). Its deflection is linear, 0 at the origin of the frame (see
-    the module).
+    east). Its deflection is linear, 0 at the origin of the frame
+    (see the module).
 
     Its parameters (see pdescs): gamma and posa. Its strength is quoted
     (see Normalisation).
@@ -643,7 +646,7 @@ class LensShear(LensPiece):
             self,
             points: SkyPoints,
             params: Mapping[str, float],
-            driver: 'Driver'
+            driver: Driver
     ) -> tuple[np.ndarray, np.ndarray]:
         x, y = points.x, points.y
         # (the angle from +x of the position angle is 90 degrees more)
@@ -660,8 +663,8 @@ class LensSheet(LensPiece):
     deflection is kappa times the position, 0 at the origin of the frame
     (see the module).
 
-    Its parameter (see pdescs): kappa. Its strength is quoted (see
-    Normalisation).
+    Its parameter (see pdescs): kappa. Its strength is quoted
+    (see Normalisation).
 
     Parameters
     ----------
@@ -688,7 +691,7 @@ class LensSheet(LensPiece):
             self,
             points: SkyPoints,
             params: Mapping[str, float],
-            driver: 'Driver'
+            driver: Driver
     ) -> tuple[np.ndarray, np.ndarray]:
         kappa = params['kappa']
         return kappa * points.x, kappa * points.y
@@ -711,8 +714,8 @@ class LensDeflectionMap(LensPiece):
     world coordinates), and the points they deflect in that of the frame
     of the points: the two differ, by the convergence of the meridians
     between the two references (about their separation times tan(Dec):
-    e.g. 3e-3 rad for 2 arcmin at Dec 80 deg, 0.06 arcsec of a deflection
-    of 20 arcsec) and more slightly by the distortions of the
+    e.g. 3e-3 rad for 2 arcmin at Dec 80 deg, 0.06 arcsec of a
+    deflection of 20 arcsec) and more slightly by the distortions of the
     projections. A point is moved into the projection of the maps, the
     deflection there gives the point of the source in it, and that point
     is moved back: the deflection of the frame is the point less it,
@@ -720,16 +723,17 @@ class LensDeflectionMap(LensPiece):
 
     Shifted, the maps are moved from where their world coordinates put
     them by parameters, xpos and ypos (arcsec, along x and y; fixed or
-    fitted, see pdescs): e.g. maps of a lens model made on an image whose
-    astrometry is off from that of the data. Like everything else on the
-    sky, they move with the offsets of each observation (see Tracer).
+    fitted, see pdescs): e.g. maps of a lens model made on an image
+    whose astrometry is off from that of the data. Like everything else
+    on the sky, they move with the offsets of each observation
+    (see Tracer).
 
     Parameters
     ----------
     alpha_x, alpha_y : np.ndarray
-        The deflection (arcsec) along x and y (as xpos and ypos), each of
-        shape (ny, nx), whatever the rotation of the maps (files give it
-        along their own axes, see from_files).
+        The deflection (arcsec) along x and y (as xpos and ypos), each
+        of shape (ny, nx), whatever the rotation of the maps (files give
+        it along their own axes, see from_files).
     step, rpix, rval : float or Sequence of float, optional
         The world coordinates of the maps (see make_grid).
     rota : float, optional
@@ -740,22 +744,28 @@ class LensDeflectionMap(LensPiece):
         Whether the maps are quoted for a source (see Normalisation); by
         default, they are at D_ls / D_s = 1.
     name, source_redshift : optional
-        As LensPiece takes them (a source_redshift, of quoted maps only).
+        As LensPiece takes them (a source_redshift, of quoted maps
+        only).
 
     Raises
     ------
     ValueError
         If the maps are not two finite images of one shape, of at least
-        two pixels along each axis, or have a source_redshift but are not
-        quoted.
+        two pixels along each axis, or have a source_redshift but are
+        not quoted.
     """
 
     config_constructors = ('from_files',)
 
     config_titles = dict(
-        alpha_x='Deflection along x', alpha_y='Deflection along y',
-        unit='Unit', step='Pixel size', rpix='Reference pixel',
-        rval='Reference position', rota='Rotation', shifted='Shifted',
+        alpha_x='Deflection along x',
+        alpha_y='Deflection along y',
+        unit='Unit',
+        step='Pixel size',
+        rpix='Reference pixel',
+        rval='Reference position',
+        rota='Rotation',
+        shifted='Shifted',
         quoted='Quoted for a source')
 
     @staticmethod
@@ -780,42 +790,41 @@ class LensDeflectionMap(LensPiece):
             quoted: bool = False,
             name: str | None = None,
             source_redshift: Annotated[float, Gt(0)] | None = None
-    ) -> 'LensDeflectionMap':
+    ) -> LensDeflectionMap:
         """
         Read a piece from files of its deflection maps, with the world
         coordinates of the files unless given; they must agree.
 
         Each file gives the deflection along one of its own pixel axes,
-        towards higher pixels, as lens models write it (e.g. those of the
-        Hubble Frontier Fields, of Lenstool or glafic): alpha_x along the
-        first axis of its file (that of NAXIS1), and alpha_y along the
-        second axis of its file, in arcsec or in pixels of the maps
-        (unit). The maps are read in the orientation of the model (see
-        read_data), and their vectors with them: a component along an
-        axis that is reversed (east to the right of north) is negated,
-        the components are swapped with the axes (Dec first), and the
-        vectors are rotated by the rotation of the maps on the sky (rota)
-        into x and y.
+        towards higher pixels, as lens models write it (e.g. those of
+        the Hubble Frontier Fields, of Lenstool or glafic): alpha_x
+        along the first axis of its file (that of NAXIS1), and alpha_y
+        along the second axis of its file, in arcsec or in pixels of the
+        maps (unit). The maps are read in the orientation of the model
+        (see read_data), and their vectors with them: a component along
+        an axis that is reversed (east to the right of north) is
+        negated, the components are swapped with the axes (Dec first),
+        and the vectors are rotated by the rotation of the maps on the
+        sky (rota) into x and y.
 
         Parameters
         ----------
         alpha_x, alpha_y : str or tuple
-            The files of the maps: each a filename, or a filename and the
-            HDU.
+            The files of the maps: each a filename, or a filename and
+            the HDU.
         unit : str, optional
             The unit of their values: 'arcsec' (the default) or 'pixel'
             (of the maps, along each of their axes).
         step, rpix, rval : float or Sequence of float, optional
             The world coordinates of the maps (see make_grid); by
             default, those of the headers. Either rpix or rval can be
-            given, and the other comes from the headers (see
-            read_data).
+            given, and the other comes from the headers (see read_data).
         rota : float, optional
             The rotation of the maps on the sky, which turns their
             vectors with them; by default, that of the headers.
         shifted, quoted : bool, optional
-            Whether the maps are shifted, and whether they are quoted for
-            a source (see the class).
+            Whether the maps are shifted, and whether they are quoted
+            for a source (see the class).
         name, source_redshift : optional
             As LensPiece takes them.
 
@@ -852,8 +861,9 @@ class LensDeflectionMap(LensPiece):
             overwrite: bool = False
     ) -> dict[str, Any]:
         info = super().dump()
-        # (the files give the deflection along their pixel axes, which are
-        # those of the maps, turned by their rotation; see from_files)
+        # (the files give the deflection along their pixel axes, which
+        # are those of the maps, turned by their rotation;
+        # see from_files)
         along = _rotated(
             self._alpha_x, self._alpha_y, -self._grid.coords.rota)
         for key, data in zip(('alpha_x', 'alpha_y'), along):
@@ -936,7 +946,7 @@ class LensDeflectionMap(LensPiece):
             self,
             points: SkyPoints,
             params: Mapping[str, float],
-            driver: 'Driver'
+            driver: Driver
     ) -> tuple[np.ndarray, np.ndarray]:
         x, y = points.x, points.y
         if self._shifted:
@@ -944,8 +954,9 @@ class LensDeflectionMap(LensPiece):
             # point less the shift
             x = x - params['xpos']
             y = y - params['ypos']
-        # The points in the projection of the maps, where their deflection
-        # gives the points of the source, moved back into the frame
+        # The points in the projection of the maps, where their
+        # deflection gives the points of the source, moved back into the
+        # frame
         map_x, map_y = frame_to_pixels(x, y, points.origin, self._projection)
         matrix, offset = self._matrix, self._offset
         pixel_x = matrix[0, 0] * map_x + matrix[0, 1] * map_y + offset[0]
@@ -1044,9 +1055,9 @@ def _on_axes(
         x: np.ndarray, y: np.ndarray, posa: float
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return positions along x and y from the centre of a shape of position
-    angle posa (degrees) along its major (u) and minor (v) axes (see the
-    module).
+    Return positions along x and y from the centre of a shape of
+    position angle posa (degrees) along its major (u) and minor (v) axes
+    (see the module).
     """
     posa = math.radians(posa)
     sin_pa, cos_pa = math.sin(posa), math.cos(posa)
@@ -1074,8 +1085,8 @@ def _read_map(
     """
     Return the data of a file in the orientation of the model with their
     world coordinates (as read_data), and how the data were put in it,
-    which the vectors of deflection maps follow (see
-    LensDeflectionMap.from_files).
+    which the vectors of deflection maps follow
+    (see LensDeflectionMap.from_files).
     """
     filename = split_data_file(file)[0]
     data, header = read_image(file)
@@ -1112,8 +1123,9 @@ def _rotated(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Return vectors along the pixel axes of a grid of the rotation rota
-    (degrees; see Coords) along x and y of the frame (see sky_positions);
-    for -rota, vectors along x and y along the pixel axes.
+    (degrees; see Coords) along x and y of the frame
+    (see sky_positions); for -rota, vectors along x and y along the
+    pixel axes.
     """
     rota = math.radians(rota)
     cos, sin = math.cos(rota), math.sin(rota)

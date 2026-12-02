@@ -25,7 +25,9 @@ __all__ = [
 
 
 def _check_origin_in(origin: int, size: int) -> None:
-    """Raise ValueError unless the origin is an index of size elements."""
+    """
+    Raise ValueError unless the origin is an index of size elements.
+    """
     if not -size <= origin < size:
         raise ValueError(
             f"origin must be an index of the {size} elements of the "
@@ -92,10 +94,10 @@ class ParamMode(TypedSerializable, abc.ABC):
 
 class ParamModeOffsets(ParamMode):
     """
-    Values given as offsets from the value of one element. The element at
-    the origin is given as its value, and each other one as its offset
-    from it (e.g. the position angles of the rings of a warp as offsets
-    from that of the innermost ring).
+    Values given as offsets from the value of one element. The element
+    at the origin is given as its value, and each other one as its
+    offset from it (e.g. the position angles of the rings of a warp as
+    offsets from that of the innermost ring).
 
     Parameters
     ----------
@@ -147,9 +149,9 @@ class ParamModeOffsets(ParamMode):
 class ParamModeIncrements(ParamMode):
     """
     Values given as increments outward from one element. The element at
-    the origin is given as its value, and each other one as its increment
-    over its neighbour towards the origin (e.g. the change of the position
-    angle from each ring of a warp to the next).
+    the origin is given as its value, and each other one as its
+    increment over its neighbour towards the origin (e.g. the change of
+    the position angle from each ring of a warp to the next).
 
     Parameters
     ----------

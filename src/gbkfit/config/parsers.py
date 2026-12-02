@@ -58,7 +58,8 @@ def _prepare_args_and_kwargs(
 
 class Parser(abc.ABC):
     """
-    The loader and dumper of the configurations of the objects of a class.
+    The loader and dumper of the configurations of the objects of a
+    class.
 
     A configuration is a dict, which describes one object, or a list of
     dicts, which describes a list of objects. A null configuration
@@ -95,8 +96,8 @@ class Parser(abc.ABC):
         x : dict or list of dict or None
             The configuration.
         *args, **kwargs
-            Passed to the load of the class; for a list, sequences with a
-            value for each item.
+            Passed to the load of the class; for a list, sequences with
+            a value for each item.
 
         Returns
         -------
@@ -177,8 +178,8 @@ class Parser(abc.ABC):
         x : Serializable or list of Serializable or None
             The object, or the list of objects.
         *args, **kwargs
-            Passed to the dump of the class; for a list, sequences with a
-            value for each item.
+            Passed to the dump of the class; for a list, sequences with
+            a value for each item.
 
         Returns
         -------
@@ -248,8 +249,8 @@ class TypedParser(Parser):
     The parser of a class whose configurations choose one of its
     subclasses by their type (the option 'type').
 
-    Subclasses that need modules GBKFIT does not always have (see
-    Serializable.requires) are registered as the others, and their
+    Subclasses that need modules GBKFIT does not always have
+    (see Serializable.requires) are registered as the others, and their
     options can be read without them; asking for one whose modules are
     missing says what to install.
 

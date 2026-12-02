@@ -38,8 +38,8 @@ SCUBE = dict(
 
 def observe(driver, component, dtype=None):
     """
-    A spectral cube of a galaxy of the component, on a grid (of the given
-    floating type; float32 by default).
+    A spectral cube of a galaxy of the component, on a grid (of the
+    given floating type; float32 by default).
     """
     observation = copy.deepcopy(SCUBE)
     if dtype is not None:
@@ -223,16 +223,17 @@ def evaluate_with(plan, properties, out_extra=None):
 
 def flux(plan, properties, out_extra=None):
     """
-    The total of the spectral cube of a plan of a group of one observation.
+    The total of the spectral cube of a plan of a group of one
+    observation.
     """
     return evaluate_with(plan, properties, out_extra).sum()
 
 
 def test_a_depth_axis_shorter_than_the_diagonal_warns(driver, caplog):
-    # A disk does not end at its last ring: the default depth axis is the
-    # diagonal of the grid (the longest line across the field, 52 arcsec
-    # here). A shorter one loses some of the light of a fat disk at an
-    # inclination of 45 degrees, and a warning says so
+    # A disk does not end at its last ring: the default depth axis is
+    # the diagonal of the grid (the longest line across the field,
+    # 52 arcsec here). A shorter one loses some of the light of a fat
+    # disk at an inclination of 45 degrees, and a warning says so
     properties = PROPERTIES | dict(incl=45, rht_s=3, rpt_s=8)
     caplog.set_level(logging.WARNING)
     default = flux(observe_depth(driver, DISK, {}), properties)
@@ -244,8 +245,8 @@ def test_a_depth_axis_shorter_than_the_diagonal_warns(driver, caplog):
 
 @pytest.mark.parametrize('scale, warns', [(1, False), (4, True)])
 def test_a_profile_wide_for_its_zmax_warns(driver, caplog, scale, warns):
-    # zmax (8) cuts 2e-7 of a sech2 profile of scale height 1, and 3.6% of
-    # one of 4: zmax then shapes the density (with extra outputs)
+    # zmax (8) cuts 2e-7 of a sech2 profile of scale height 1, and 3.6%
+    # of one of 4: zmax then shapes the density (with extra outputs)
     caplog.set_level(logging.WARNING)
     flux(observe(driver, DISK), PROPERTIES | dict(rht_s=scale), Extras())
     assert ('zmax shapes the density' in caplog.text) == warns
@@ -256,9 +257,9 @@ def test_a_profile_wide_for_its_zmax_warns(driver, caplog, scale, warns):
     ('ggauss', dict(rht_b=1.5)), ('lorentz', {}), ('moffat', dict(rht_b=2.5)),
     ('sech2', {})])
 def test_the_cdf_of_each_density_height_trait(driver, trait, values):
-    # The cdf (with which the share of the profile within zmax is checked)
-    # is the integral of the profile the kernels evaluate, which they
-    # renormalise within zmax (here 40)
+    # The cdf (with which the share of the profile within zmax is
+    # checked) is the integral of the profile the kernels evaluate,
+    # which they renormalise within zmax (here 40)
     from gbkfit.model import galaxy_parser
     galaxy = galaxy_parser.load(dict(components=[
         with_density(rhtraits=dict(type=trait, zmax=40))]))
@@ -290,13 +291,13 @@ def mean_depth(bdata):
 def test_a_lifted_midplane_carries_its_light(driver, caplog, disk_type):
     # A face-on disk whose midplane a vertical distortion lifts by 12:
     # beyond the zmax of its density (8, above the midplane) but within
-    # its own (20). The light moves with the midplane, and the depth axis
-    # holds it: each column keeps its light (exactly for the clouds; the
-    # smooth disk samples its profile at the centres of the voxels).
-    # The clouds are evaluated in float64: they add to their voxels with
-    # atomics, in an order that changes from run to run, which in float32
-    # moves a voxel of many clouds by about 1e-5 between two evaluations
-    # and hid the exactness this checks
+    # its own (20). The light moves with the midplane, and the depth
+    # axis holds it: each column keeps its light (exactly for the
+    # clouds; the smooth disk samples its profile at the centres of the
+    # voxels). The clouds are evaluated in float64: they add to their
+    # voxels with atomics, in an order that changes from run to run,
+    # which in float32 moves a voxel of many clouds by about 1e-5
+    # between two evaluations and hid the exactness this checks
     component = DISK | dict(
         type='line_thick_disk', zptraits=dict(type='nw_uniform', zmax=20))
     dtype = None
@@ -312,9 +313,10 @@ def test_a_lifted_midplane_carries_its_light(driver, caplog, disk_type):
     bdata = extra.get('bdata', component='component0')
     assert mean_depth(bdata) == pytest.approx(12, abs=0.05)
     # zmax is the valid range of the amplitude: a lift of 30 is not a
-    # valid value. The kernels limit the displacement to zmax all the same
-    # (e.g. where an interpolation of the amplitude overshoots it): given
-    # past the parameters, a lift of 30 stops at 20, and a warning says so
+    # valid value. The kernels limit the displacement to zmax all the
+    # same (e.g. where an interpolation of the amplitude overshoots it):
+    # given past the parameters, a lift of 30 stops at 20, and a warning
+    # says so
     with pytest.raises(ConfigError, match="outside its valid range"):
         gbkfit.params.ParamSpace.from_properties(
             plan.group().pdescs(), properties | dict(zpt_a=[30] * 14))
@@ -346,8 +348,9 @@ def test_outward_speeds_of_a_thin_disk_are_radial(driver):
 
 
 def test_outward_speeds_of_a_thick_disk_leave_both_faces(driver):
-    # Face-on, the speed v along the radius of the sphere is seen as v z /
-    # sqrt(R^2 + z^2) at the height z: away from the plane on either side
+    # Face-on, the speed v along the radius of the sphere is seen as v z
+    # / sqrt(R^2 + z^2) at the height z: away from the plane on either
+    # side
     disk = with_kinematics(vptraits=dict(type='uniform', direction='out'))
     properties = {
         key: value for key, value in PROPERTIES.items()
@@ -371,9 +374,9 @@ def test_outward_speeds_of_a_thick_disk_leave_both_faces(driver):
 
 
 def test_speeds_away_from_the_plane_leave_both_faces(driver):
-    # Face-on, the speed v away from the midplane is seen as v sign(z) at
-    # the height z: away from the viewer above the plane, towards them
-    # below it (TiRiFiC's VVER)
+    # Face-on, the speed v away from the midplane is seen as v sign(z)
+    # at the height z: away from the viewer above the plane, towards
+    # them below it (TiRiFiC's VVER)
     disk = with_kinematics(vptraits=dict(type='uniform', direction='away'))
     properties = {
         key: value for key, value in PROPERTIES.items()

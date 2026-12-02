@@ -28,10 +28,10 @@ __all__ = [
 
 def _flattened_nodes() -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the nodes phi of the integral of ShapeFlattened.vcirc2 over [0,
-    pi / 2] and their weights: Gauss-Legendre points on panels of
-    geometric widths towards both ends (where the profile can have a cusp,
-    and where a flat spheroid changes on the scale q).
+    Return the nodes phi of the integral of ShapeFlattened.vcirc2 over
+    [0, pi / 2] and their weights: Gauss-Legendre points on panels of
+    geometric widths towards both ends (where the profile can have a
+    cusp, and where a flat spheroid changes on the scale q).
     """
     x, w = np.polynomial.legendre.leggauss(8)
     half = np.pi / 4
@@ -69,12 +69,12 @@ def _flattened_enclosed_mass(
 ) -> np.ndarray:
     """
     Return the mass of a flattened spheroid (see ShapeFlattened) within
-    the spheres of the radii r. The mass of each shell of m is uniform in
-    the cosine mu of the angle of its points (R = m sqrt(1 - mu^2), z = q m
-    mu), which lie at the radius m sqrt(1 + (q^2 - 1) mu^2); so the mass
-    within r is the mean over mu of the mass of the profile within the
-    shell that reaches r at mu: the integral over [0, 1] of M(r / sqrt(1 +
-    (q^2 - 1) mu^2)), smooth in mu (to about 1e-10 here).
+    the spheres of the radii r. The mass of each shell of m is uniform
+    in the cosine mu of the angle of its points (R = m sqrt(1 - mu^2), z
+    = q m mu), which lie at the radius m sqrt(1 + (q^2 - 1) mu^2); so
+    the mass within r is the mean over mu of the mass of the profile
+    within the shell that reaches r at mu: the integral over [0, 1] of
+    M(r / sqrt(1 + (q^2 - 1) mu^2)), smooth in mu (to about 1e-10 here).
     """
     q = params['q']
     shells = r[..., None] / np.sqrt(1 + (q ** 2 - 1) * _COSINE_MU ** 2)
@@ -109,8 +109,9 @@ class SpheroidShape(TypedSerializable, abc.ABC):
     ) -> np.ndarray:
         """
         Return the square of the circular velocity in the plane of the
-        spheroid of this shape and the profile (see MassComponent.vcirc2;
-        params has the values of the parameters of both).
+        spheroid of this shape and the profile
+        (see MassComponent.vcirc2; params has the values of the
+        parameters of both).
         """
         pass
 
@@ -124,8 +125,8 @@ class SpheroidShape(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return the density of the spheroid at the points (R, z) (see
-        MassComponent.density).
+        Return the density of the spheroid at the points (R, z)
+        (see MassComponent.density).
         """
         pass
 
@@ -138,8 +139,8 @@ class SpheroidShape(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return the mass of the spheroid within the spheres of the radii r
-        (see MassComponent.enclosed_mass).
+        Return the mass of the spheroid within the spheres of the radii
+        r (see MassComponent.enclosed_mass).
         """
         pass
 
@@ -152,8 +153,8 @@ class SpheroidShape(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return the forces of the spheroid at the points (R, z) (see
-        MassComponent.forces): in its plane only, here.
+        Return the forces of the spheroid at the points (R, z)
+        (see MassComponent.forces): in its plane only, here.
         """
         return forces_in_plane(
             R, z, lambda radii: self.vcirc2(radii, profile, params, context),
@@ -168,8 +169,8 @@ class SpheroidShape(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return the potential of the spheroid at the points (R, z) (see
-        MassComponent.potential).
+        Return the potential of the spheroid at the points (R, z)
+        (see MassComponent.potential).
 
         Raises
         ------
@@ -261,20 +262,20 @@ class ShapeSphere(SpheroidShape):
 
 class ShapeFlattened(SpheroidShape):
     """
-    A flattened (oblate, q < 1) or elongated (prolate, q > 1) spheroid of
-    the axis ratio q, its height over its width (a parameter). It is the
-    sphere of the profile squashed along z with the mass of each shell
-    kept: the density rho_sph(m) / q at m^2 = R^2 + z^2 / q^2. The
-    parameters of the profile keep their meaning: e.g. the mass, the mass
-    M_D within m < r_D of a halo (the parameters of the sphere before it
-    is squashed), and seen face-on, the projected profile of the sphere
-    (e.g. a Sersic profile of the effective radius re). Its circular
-    velocity in its plane (Binney & Tremaine 2008, 2.132) is v^2(R) = 4
-    pi G int_0^R rho_sph(m) m^2 dm / sqrt(R^2 - e^2 m^2), e^2 = 1 - q^2,
-    computed by quadrature (160 nodes: to about 1e-8 for Sersic and halo
-    profiles, cusps too, and 1e-6 for Gaussians, down to q = 0.05; to
-    some 1e-3 for the kinks of nodewise profiles at their nodes). Its
-    forces anywhere (Binney & Tremaine 2008, 2.140, with x =
+    A flattened (oblate, q < 1) or elongated (prolate, q > 1) spheroid
+    of the axis ratio q, its height over its width (a parameter). It is
+    the sphere of the profile squashed along z with the mass of each
+    shell kept: the density rho_sph(m) / q at m^2 = R^2 + z^2 / q^2. The
+    parameters of the profile keep their meaning: e.g. the mass, the
+    mass M_D within m < r_D of a halo (the parameters of the sphere
+    before it is squashed), and seen face-on, the projected profile of
+    the sphere (e.g. a Sersic profile of the effective radius re). Its
+    circular velocity in its plane (Binney & Tremaine 2008, 2.132) is
+    v^2(R) = 4 pi G int_0^R rho_sph(m) m^2 dm / sqrt(R^2 - e^2 m^2), e^2
+    = 1 - q^2, computed by quadrature (160 nodes: to about 1e-8 for
+    Sersic and halo profiles, cusps too, and 1e-6 for Gaussians, down to
+    q = 0.05; to some 1e-3 for the kinks of nodewise profiles at their
+    nodes). Its forces anywhere (Binney & Tremaine 2008, 2.140, with x =
     (1 + u)^-1/2): F_R = -4 pi G R int_0^1 rho_sph(m) x^2 dx / (1 - e^2
     x^2)^(1/2) and F_z = -4 pi G z int_0^1 rho_sph(m) x^2 dx / (1 - e^2
     x^2)^(3/2), m^2 = x^2 (R^2 + z^2 / (1 - e^2 x^2)), by the same
@@ -305,8 +306,9 @@ class ShapeFlattened(SpheroidShape):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # With m = R sin(phi): 4 pi G R^2 int_0^(pi/2) rho_sph(R sin(phi))
-        # sin^2(phi) cos(phi) / sqrt(cos^2(phi) + q^2 sin^2(phi)) dphi
+        # With m = R sin(phi): 4 pi G R^2 int_0^(pi/2) rho_sph(R
+        # sin(phi)) sin^2(phi) cos(phi) / sqrt(cos^2(phi) + q^2
+        # sin^2(phi)) dphi
         R = np.asarray(R, dtype=float)
         q = params['q']
         sin, cos = np.sin(_FLATTENED_PHI), np.cos(_FLATTENED_PHI)

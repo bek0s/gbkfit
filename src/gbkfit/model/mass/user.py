@@ -26,17 +26,18 @@ class MassUser(MassComponent):
     circular velocity, and optionally of its forces and its enclosed
     mass. They are func(R, params), with R the radii (kpc, an array) and
     params the values of its parameters (a dict, by name), which returns
-    the squared circular velocity ((km/s)^2, signed, an array of the shape
-    of R); and optionally forces(R, z, params), with R and z the points
-    (kpc, two arrays of one shape), which returns its forces per unit mass
-    there ((km/s)^2/kpc, -dPhi/dR and -dPhi/dz, two arrays of their
-    shape), anywhere (e.g. for the jeans equilibrium; in its plane,
-    -vcirc2 / R and 0); and optionally mass(r, params), with r the radii
-    of spheres about its centre (kpc, an array), which returns its mass
-    within them (Msun, an array of the shape of r; e.g. for the enclosed
-    masses of the functions of the galaxy). Without forces, it gives them
-    in its plane only; without mass, no enclosed mass. It gives nothing
-    else: its density and its potential raise NotImplementedError.
+    the squared circular velocity ((km/s)^2, signed, an array of the
+    shape of R); and optionally forces(R, z, params), with R and z the
+    points (kpc, two arrays of one shape), which returns its forces per
+    unit mass there ((km/s)^2/kpc, -dPhi/dR and -dPhi/dz, two arrays of
+    their shape), anywhere (e.g. for the jeans equilibrium; in its
+    plane, -vcirc2 / R and 0); and optionally mass(r, params), with r
+    the radii of spheres about its centre (kpc, an array), which returns
+    its mass within them (Msun, an array of the shape of r; e.g. for the
+    enclosed masses of the functions of the galaxy). Without forces, it
+    gives them in its plane only; without mass, no enclosed mass. It
+    gives nothing else: its density and its potential raise
+    NotImplementedError.
 
     Configurations give the functions by a Python file and their names
     (see from_file); one made from functions in Python has no
@@ -62,8 +63,11 @@ class MassUser(MassComponent):
     """
 
     config_titles = dict(
-        file='File', func='Squared speed function', params='Parameters',
-        forces='Forces function', mass='Mass function')
+        file='File',
+        func='Squared speed function',
+        params='Parameters',
+        forces='Forces function',
+        mass='Mass function')
 
     config_constructors = ('from_file',)
 
@@ -101,7 +105,7 @@ class MassUser(MassComponent):
             params: Sequence[str] = (),
             forces: str | None = None,
             mass: str | None = None
-    ) -> 'MassUser':
+    ) -> MassUser:
         """
         Make a mass component of the functions of a Python file.
 
@@ -128,8 +132,8 @@ class MassUser(MassComponent):
         Raises
         ------
         ValueError
-            If the file does not define the functions, or a parameter name
-            is not valid or repeats.
+            If the file does not define the functions, or a parameter
+            name is not valid or repeats.
         """
         check_options(MassUser.from_file, locals())
         try:

@@ -12,9 +12,8 @@ from annotated_types import Ge
 from gbkfit.config import check_options
 from gbkfit.control import StopControl
 from gbkfit.objective import Objective
-from ._detail import (
-    ActorCopy, Drivers, Item, PolledFlag, Result, Worker, copy_parts,
-    own_placement)
+from ._workers import (
+    ActorCopy, Drivers, PolledFlag, Worker, copy_parts, own_placement)
 from .pool import Workers
 
 
@@ -33,20 +32,21 @@ class WorkersDask(Workers):
     Python, and run stoppable functions at once (e.g. sub-fits), on the
     machines of the cluster.
 
-    The cluster is that of the client of this process (see
-    distributed.get_client), or else that of the address of its scheduler.
+    The cluster is that of the client of this process
+    (see distributed.get_client), or else that of the address of its
+    scheduler.
 
     Parameters
     ----------
     count : int
         The number of workers.
     address : str, optional
-        The address of the scheduler of the cluster (e.g.
-        'tcp://10.0.0.1:8786'); by default, that of the client of this
-        process.
+        The address of the scheduler of the cluster
+        (e.g. 'tcp://10.0.0.1:8786'); by default, that of the client of
+        this process.
     threads : int, optional
-        The threads of the host of each worker (of the kernels of the host
-        driver, and of BLAS); by default, those of its Dask worker.
+        The threads of the host of each worker (of the kernels of the
+        host driver, and of BLAS); by default, those of its Dask worker.
     """
 
     requires = {'distributed': "pip install 'gbkfit[dask]'"}
@@ -106,9 +106,10 @@ class _DaskWorker(Worker):
     """
     A worker that is an actor of Dask (see WorkersDask): a thread of its
     own waits for its results. The flag of each function it runs is an
-    event of the cluster of its own (see distributed.Event), which it sets
-    through its client. A client it owns is closed with it: the workers of
-    a pool share it, and closing a closed client does nothing.
+    event of the cluster of its own (see distributed.Event), which it
+    sets through its client. A client it owns is closed with it: the
+    workers of a pool share it, and closing a closed client does
+    nothing.
     """
 
     def __init__(self, actor: Any, client: Any, owned: bool):
@@ -119,7 +120,7 @@ class _DaskWorker(Worker):
         self._executor = concurrent.futures.ThreadPoolExecutor(
             1, thread_name_prefix='gbkfit-dask')
 
-    def submit(
+    def submit[Item, Result](
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
@@ -127,7 +128,7 @@ class _DaskWorker(Worker):
         return self._executor.submit(
             lambda: self._actor.run(function, items).result())
 
-    def submit_controlled(
+    def submit_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item
@@ -153,7 +154,9 @@ class _DaskWorker(Worker):
 
 
 class _DaskFlag(PolledFlag):
-    """The flag of a function of a worker of Dask: an event of its cluster."""
+    """
+    The flag of a function of a worker of Dask: an event of its cluster.
+    """
 
     def __init__(self, name: str):
         super().__init__(self._ask_cluster)

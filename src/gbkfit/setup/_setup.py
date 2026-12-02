@@ -35,8 +35,8 @@ _log = logging.getLogger(__name__)
 @dataclasses.dataclass(frozen=True)
 class SetupEvaluation:
     """
-    An evaluation of a setup at values of its free elements (see
-    Setup.evaluate).
+    An evaluation of a setup at values of its free elements
+    (see Setup.evaluate).
 
     Attributes
     ----------
@@ -55,14 +55,14 @@ class SetupEvaluation:
 
 class Setup:
     """
-    Galaxies, their observations and their parameters, set up on drivers:
-    the plan of the group (see ObservationGroup.plan), the parameters, the
-    likelihoods of the observations, the objective if an observation has
-    data, the fitter if given, workers of copies of the objective if
-    given and it has one (see WorkerPool), and the options of mock data
-    and of a bootstrap if given. load sets up a configuration as one. A
-    fitter, workers or a bootstrap need no data until a fit (e.g. a
-    configuration of a fit evaluated to draw mocks).
+    Galaxies, their observations and their parameters, set up on
+    drivers: the plan of the group (see ObservationGroup.plan), the
+    parameters, the likelihoods of the observations, the objective if an
+    observation has data, the fitter if given, workers of copies of the
+    objective if given and it has one (see WorkerPool), and the options
+    of mock data and of a bootstrap if given. load sets up a
+    configuration as one. A fitter, workers or a bootstrap need no data
+    until a fit (e.g. a configuration of a fit evaluated to draw mocks).
 
     The objective compares the observations with data (see Objective),
     and a fit fits them; the models of the others are evaluated with the
@@ -78,8 +78,8 @@ class Setup:
     params : ParamSpace
         The parameters, of the group and of the likelihoods: of their
         parameters (see ObservationGroup.pdescs and Likelihoods.pdescs),
-        and of the constants and functions of the group (see
-        ObservationGroup.constants and function_names).
+        and of the constants and functions of the group
+        (see ObservationGroup.constants and function_names).
     likelihoods : Likelihoods, optional
         The likelihoods of the observations, of the group, with the data
         of each (see Likelihoods); by default Gaussian, without data.
@@ -93,12 +93,12 @@ class Setup:
         without mass that it leaves out follow the observations that see
         them (see place_drivers).
     workers : Workers, optional
-        The workers of copies of the objective, which evaluate the batches
-        of points of fits at once (see Workers.start).
+        The workers of copies of the objective, which evaluate the
+        batches of points of fits at once (see Workers.start).
     mock_options : MockOptions, optional
         The options of mock data of the observations (see mock): its
-        likelihoods are then those of the fits of the mock data, of every
-        observation (see Likelihoods: mocked).
+        likelihoods are then those of the fits of the mock data, of
+        every observation (see Likelihoods: mocked).
     bootstrap_options : BootstrapOptions, optional
         The options of a bootstrap of a fit (see bootstrap).
 
@@ -106,14 +106,13 @@ class Setup:
     ------
     ValueError
         If the parameters are not of the group and the likelihoods, the
-        likelihoods are of another group, or not of mock data with options
-        of mock data, the fitter cannot fit the
-        parameters (see Fitter.check), the options of a
-        bootstrap do not suit the data (see BootstrapOptions.check), the
-        group has lenses and a free parameter has no reference value, at
-        which the grids of the planes behind them are laid out (see
-        ParamSpace.reference), or the group cannot be planned (see
-        ObservationGroup.plan).
+        likelihoods are of another group, or not of mock data with
+        options of mock data, the fitter cannot fit the parameters
+        (see Fitter.check), the options of a bootstrap do not suit the
+        data (see BootstrapOptions.check), the group has lenses and a
+        free parameter has no reference value, at which the grids of the
+        planes behind them are laid out (see ParamSpace.reference), or
+        the group cannot be planned (see ObservationGroup.plan).
 
     Examples
     --------
@@ -223,8 +222,8 @@ class Setup:
 
     def pool(self) -> WorkerPool | None:
         """
-        Return the workers of copies of the objective, if given and it has
-        one.
+        Return the workers of copies of the objective, if given and it
+        has one.
         """
         return self._pool
 
@@ -247,8 +246,8 @@ class Setup:
         Parameters
         ----------
         free : Mapping of str to float or Sequence of float, optional
-            The values of the free elements (see ParamSpace.evaluate); by
-            default their option 'value'.
+            The values of the free elements (see ParamSpace.evaluate);
+            by default their option 'value'.
 
         Returns
         -------
@@ -285,11 +284,11 @@ class Setup:
             The evaluation (see evaluate).
         data : bool, optional
             Whether to add the data of the observations ('data', 'error'
-            and 'data_image'; see data_outputs), which do not change with
-            the values.
+            and 'data_image'; see data_outputs), which do not change
+            with the values.
         extra : bool, optional
-            Whether to add the extra outputs of the models ('extra'; e.g.
-            their cubes at high resolution).
+            Whether to add the extra outputs of the models ('extra';
+            e.g. their cubes at high resolution).
 
         Returns
         -------
@@ -297,8 +296,8 @@ class Setup:
             The outputs: the models of every observation ('model', and
             their images, 'model_image'), and of an evaluation of the
             objective the residuals of those with data too ('residual',
-            'wresidual', 'chi2_residual' and 'residual_image'; see
-            evaluation_outputs).
+            'wresidual', 'chi2_residual' and 'residual_image';
+            see evaluation_outputs).
         """
         residuals = evaluation.objective is not None
         datasets = self._likelihoods.datasets()
@@ -317,14 +316,14 @@ class Setup:
     ) -> FitResult:
         """
         Fit the data of its objective with its fitter, on its workers if
-        it has them (see Fitter.fit): those of the observations with data,
-        whose models are evaluated alongside those of the others.
+        it has them (see Fitter.fit): those of the observations with
+        data, whose models are evaluated alongside those of the others.
 
         Parameters
         ----------
         observers : Sequence of ProgressObserver, optional
-            Who receives the progress of the fit as it runs (see
-            FitProgress).
+            Who receives the progress of the fit as it runs
+            (see FitProgress).
         control : StopControl, optional
             The control of the fit, to stop it.
         log : EvaluationLog, optional
@@ -339,8 +338,8 @@ class Setup:
         Raises
         ------
         ValueError
-            If it has no fitter, or no objective (no observation has data),
-            or the fit cannot start (see Fitter.fit).
+            If it has no fitter, or no objective (no observation has
+            data), or the fit cannot start (see Fitter.fit).
         """
         if self._fitter is None:
             raise ValueError("a fit needs a fitter (section 'fitter')")
@@ -357,15 +356,15 @@ class Setup:
             log: SubFitLog | None = None
     ) -> Bootstrap:
         """
-        Bootstrap a fit from its best fit by its options, on its workers if
-        it has them (see run_bootstrap): the refits use the fitter of the
-        options, or else its own.
+        Bootstrap a fit from its best fit by its options, on its workers
+        if it has them (see run_bootstrap): the refits use the fitter of
+        the options, or else its own.
 
         Parameters
         ----------
         start : Mapping of str to float
-            The best fit: the value of every element (see
-            FitSolution.elements).
+            The best fit: the value of every element
+            (see FitSolution.elements).
         control : StopControl, optional
             The control of the bootstrap, to stop it.
         log : SubFitLog, optional
@@ -381,8 +380,8 @@ class Setup:
         ------
         ValueError
             If it has no options of a bootstrap, no objective (no
-            observation has data) or no fitter, or the bootstrap cannot run
-            (see run_bootstrap).
+            observation has data) or no fitter, or the bootstrap cannot
+            run (see run_bootstrap).
         Stopped
             If it was asked to stop (see control).
         """
@@ -403,13 +402,14 @@ class Setup:
 
     def mock(self, values: ParamValues) -> list[list[Dataset]]:
         """
-        Draw mock data of its observations at values of the parameters, by
-        its options (see MockOptions): their models measured from what
-        their instruments record of the models plus noise, with their
-        errors (see draw_mocks), the noise of each observation without its
-        own that of the errors of its data. A fit of them compares them
-        with the models under its likelihoods (see likelihoods), its
-        observations made for them (see Observation.for_data).
+        Draw mock data of its observations at values of the parameters,
+        by its options (see MockOptions): their models measured from
+        what their instruments record of the models plus noise, with
+        their errors (see draw_mocks), the noise of each observation
+        without its own that of the errors of its data. A fit of them
+        compares them with the models under its likelihoods
+        (see likelihoods), its observations made for them
+        (see Observation.for_data).
 
         Parameters
         ----------
@@ -425,8 +425,8 @@ class Setup:
         Raises
         ------
         ValueError
-            If it has no options of mock data, or the data cannot be drawn
-            (see draw_mocks).
+            If it has no options of mock data, or the data cannot be
+            drawn (see draw_mocks).
         """
         options = self._mock_options
         if options is None:
@@ -436,9 +436,9 @@ class Setup:
 
     def close(self) -> None:
         """
-        Release the memory of its objective and its plan (allocated again by
-        their next evaluation; see Objective.close and GroupPlan.close),
-        and stop its workers.
+        Release the memory of its objective and its plan (allocated
+        again by their next evaluation; see Objective.close and
+        GroupPlan.close), and stop its workers.
         """
         if self._pool is not None:
             self._pool.close()

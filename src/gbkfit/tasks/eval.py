@@ -1,8 +1,9 @@
 """
-The eval task: evaluate the galaxies of a configuration, or its objective
-(the residuals against the data), or draw mock data of its observations,
-and write the outputs. Programs that evaluate a configuration themselves
-(e.g. at other values of its parameters) set it up with gbkfit.load.
+The eval task: evaluate the galaxies of a configuration, or its
+objective (the residuals against the data), or draw mock data of its
+observations, and write the outputs. Programs that evaluate a
+configuration themselves (e.g. at other values of its parameters) set it
+up with gbkfit.load.
 """
 
 import logging
@@ -20,7 +21,7 @@ from gbkfit.observation import observation_parser
 from gbkfit.params import ParamValues, ValidRange
 from gbkfit.setup import ConfigFile, SetupEvaluation
 from gbkfit.utils import numutils
-from . import _detail
+from . import _runs
 
 
 __all__ = [
@@ -41,23 +42,24 @@ def eval_(
 ) -> None:
     """
     Evaluate the galaxies of a configuration at its parameters (their
-    fixed values, and the 'value' of the free ones), or its objective, and
-    write the outputs as a run (see gbkfit.outputs; its option 'mode' is
-    the mode): the configuration (config.yaml, kind 'config'), the
-    parameters and the derived values (params.json, 'params'), the models
-    (and their extra outputs, if asked for), and in the mode 'objective'
-    the data and the residuals too (see Setup.outputs), and the log
-    (logs/gbkfit.log, 'log'; see run_log); in a project, the sources of
-    the configuration too (setup.json, 'setup'; see write_setup).
+    fixed values, and the 'value' of the free ones), or its objective,
+    and write the outputs as a run (see gbkfit.outputs; its option
+    'mode' is the mode): the configuration (config.yaml, kind 'config'),
+    the parameters and the derived values (params.json, 'params'), the
+    models (and their extra outputs, if asked for), and in the mode
+    'objective' the data and the residuals too (see Setup.outputs), and
+    the log (logs/gbkfit.log, 'log'; see run_log); in a project, the
+    sources of the configuration too (setup.json, 'setup';
+    see write_setup).
 
     The mode 'mock' writes the models (as 'model'), and mock data of the
     observations: their models measured from what their instruments
-    record of the models plus noise, with their errors (see
-    draw_mocks). Each mock k is the files of the data of each
-    observation (in mocks/<k>/observations/<observation>/, kind
-    'mock_data') and a configuration that fits them (mocks/<k>/
-    config.yaml, 'mock_config'): the configuration with the mock data of
-    each observation (its section 'datasets', in the order of the
+    record of the models plus noise, with their errors (see draw_mocks).
+    Each mock k is the files of the data of each observation (in
+    mocks/<k>/observations/<observation>/, kind 'mock_data') and a
+    configuration that fits them (mocks/<k>/ config.yaml,
+    'mock_config'): the configuration with the mock data of each
+    observation (its section 'datasets', in the order of the
     observations), which its section 'likelihoods' compares with the
     models (see Likelihoods; it can be given without data). The section
     'mock' of the configuration has the options
@@ -66,9 +68,9 @@ def eval_(
       the number of draws of the errors of measured data (e.g. moments),
       and the seed of the random numbers (see draw_mocks).
 
-    The noise of the mock data of each observation is its own (its option
-    noise; by default, that of the errors of its data, see noise_of). The
-    mock data are in the units of the models.
+    The noise of the mock data of each observation is its own (its
+    option noise; by default, that of the errors of its data,
+    see noise_of). The mock data are in the units of the models.
 
     Parameters
     ----------
@@ -76,9 +78,9 @@ def eval_(
         What to evaluate.
     config : str
         The configuration file (YAML or JSON), which can name pieces of
-        its project (see gbkfit.project); its relative paths are relative
-        to its section 'root', or else to the folder of its project, or
-        else to its directory.
+        its project (see gbkfit.project); its relative paths are
+        relative to its section 'root', or else to the folder of its
+        project, or else to its directory.
     profile_iters : int
         The number of evaluations to time after the outputs are written
         (timings.json, kind 'timings'): each at new values of the free
@@ -87,8 +89,8 @@ def eval_(
         of the last, whose models the plan keeps.
     output_dir : str or None
         The directory of the run; by default (None), the folder of the
-        runs of the setup in its project (runs/<name of the setup>; see
-        gbkfit.project), or else output.
+        runs of the setup in its project (runs/<name of the setup>;
+        see gbkfit.project), or else output.
     output_dir_mode : {'terminate', 'overwrite', 'unique'}
         What to do if the directory exists (see gbkfit.outputs.create).
     extra_outputs : bool, optional
@@ -102,28 +104,28 @@ def eval_(
     Raises
     ------
     ConfigError
-        If the configuration is invalid, the mode is 'mock' and it has no
-        section 'mock', or evaluations are to be timed and it has no free
-        parameters.
+        If the configuration is invalid, the mode is 'mock' and it has
+        no section 'mock', or evaluations are to be timed and it has no
+        free parameters.
     """
     file = _read_config(config)
     cfg, root = file.config, file.root
     if mode == 'mock' and 'mock' not in cfg:
         raise ConfigError("the mode 'mock' needs the section 'mock'")
     with gbkfit.outputs.create(
-            _detail.run_dir(output_dir, file), 'eval', output_dir_mode,
-            dict(mode=mode)) as run, _detail.run_log(run):
+            _runs.run_dir(output_dir, file), 'eval', output_dir_mode,
+            dict(mode=mode)) as run, _runs.run_log(run):
         _log.info(f"output will be stored under directory: {run.path}")
-        _detail.write_config(run, 'config.yaml', 'config', cfg, root)
-        _detail.write_setup(run, file)
+        _runs.write_config(run, 'config.yaml', 'config', cfg, root)
+        _runs.write_setup(run, file)
         with gbkfit.setup.load(file) as setup:
             _eval(mode, cfg, root, setup, profile_iters, extra_outputs, run)
 
 
 def _read_config(config: str) -> ConfigFile:
     """
-    Read the configuration of an evaluation: of any section (see
-    setup.read_config), of which it uses those it needs (e.g. a
+    Read the configuration of an evaluation: of any section
+    (see setup.read_config), of which it uses those it needs (e.g. a
     configuration of a fit evaluates).
     """
     _log.info(f"reading configuration from file: {config}...")
@@ -140,8 +142,8 @@ def _eval(
         run: gbkfit.outputs.RunWriter
 ) -> None:
     """
-    Evaluate the setup of a configuration, and write the outputs (see
-    eval_).
+    Evaluate the setup of a configuration, and write the outputs
+    (see eval_).
     """
     group_plan, params = setup.group_plan(), setup.params()
     objective = setup.objective() if mode == 'objective' else None
@@ -201,9 +203,9 @@ def _profile(
     a fit: one at the values of the last would give the models it keeps
     (see GroupPlan.model_d), and time nothing. The free parameters
     alternate between their 'value' (that of the outputs) and the next
-    floating-point number (toward the inside of its valid range), so that
-    every stage that reads one is evaluated again, to the same models;
-    those that read none are not, as in a fit.
+    floating-point number (toward the inside of its valid range), so
+    that every stage that reads one is evaluated again, to the same
+    models; those that read none are not, as in a fit.
     """
     _log.info("running performance test...")
     params = setup.params()
@@ -246,8 +248,8 @@ def _next_value(value: float, valid: ValidRange | None) -> float:
 
 def _timings_table(time_stats: dict[str, dict[str, Any]]) -> str:
     """
-    Return the statistics of the timings of steps (see Timers.stats) as a
-    table: a row of each step, a column of each statistic.
+    Return the statistics of the timings of steps (see Timers.stats) as
+    a table: a row of each step, a column of each statistic.
     """
     columns = list(next(iter(time_stats.values()), {}))
     rows = [[''] + columns] + [
@@ -318,7 +320,7 @@ def _write_mocks(
                 config |= dict(observations=observations, datasets=datasets)
             else:
                 config[key] = value
-        _detail.write_config(
+        _runs.write_config(
             run, f'mocks/{k}/config.yaml', 'mock_config', config, root,
             mock=str(k))
 

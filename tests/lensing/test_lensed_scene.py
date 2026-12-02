@@ -36,8 +36,8 @@ def tracer_of(lens):
 
 
 # A lens of no deflection, and a grid of the plane behind it of the
-# pixels of the image, two more on each side: its rays are at the centres
-# of the pixels of the plane
+# pixels of the image, two more on each side: its rays are at the
+# centres of the pixels of the plane
 NO_LENS = Lens('lens', 0.3, LensSheet(), source_redshift=1.5)
 
 ALIGNED = SourceGrid(step=STEP, extent=[-2.375, 2.375, -1.875, 1.875])
@@ -244,7 +244,9 @@ def plan_scene(scene, driver, grid):
 
 
 class Planner:
-    """The planner of scenes on the plane of the sky (see plan_scene)."""
+    """
+    The planner of scenes on the plane of the sky (see plan_scene).
+    """
 
     def __init__(self, driver):
         self._driver = driver
@@ -320,8 +322,8 @@ def test_an_isothermal_sphere_makes_an_einstein_ring(driver, caplog):
 
 
 def test_light_on_the_border_of_a_grid_is_warned_of_once(driver, caplog):
-    # A grid that cuts the galaxy behind: warned of without extra outputs
-    # (e.g. in a fit), once
+    # A grid that cuts the galaxy behind: warned of without extra
+    # outputs (e.g. in a fit), once
     narrow = SourceGrid(step=STEP, extent=[-0.5, 0.5, -0.5, 0.5])
     lensed = LensedScene([
         LensedPlane(scene_of([0], True), (0,), None),

@@ -83,8 +83,8 @@ def test_the_normalisation_of_each_kind(tmp_path):
 
 
 def test_the_deflection_of_an_sie_is_that_of_its_convergence():
-    # div alpha = 2 kappa, with kappa = theta_e / (2 xi); and q = 1 is the
-    # isothermal sphere, theta_e r / |r|
+    # div alpha = 2 kappa, with kappa = theta_e / (2 xi); and q = 1 is
+    # the isothermal sphere, theta_e r / |r|
     params = ELLIPSE | dict(theta_e=1.3)
     divergence, curl = derivatives(LensSIE(), params)
     np.testing.assert_allclose(
@@ -97,8 +97,8 @@ def test_the_deflection_of_an_sie_is_that_of_its_convergence():
 
 
 def test_the_deflection_of_an_epl_is_that_of_its_convergence():
-    # kappa = (2 - t) / 2 (theta_e / xi)^t, t = slope - 1; slope 2 is the
-    # SIE
+    # kappa = (2 - t) / 2 (theta_e / xi)^t, t = slope - 1; slope 2 is
+    # the SIE
     params = ELLIPSE | dict(theta_e=1.3, slope=2.3)
     divergence, _ = derivatives(LensEPL(), params)
     kappa = 0.7 / 2 * (1.3 / elliptical_radius(params)) ** 1.3
@@ -238,10 +238,10 @@ def test_a_map_deflects_by_its_bilinear_interpolation():
 
 def test_a_map_far_from_the_origin_of_the_frame_is_turned_into_it():
     # Maps 2 arcmin east of the origin of the frame, at Dec 80 deg: the
-    # meridians there turn by about 3e-3 rad, 0.06 arcsec of a deflection
-    # of 20 arcsec. The deflection, as astropy moves the points of the
-    # frame into the projection of the maps, deflects them there and
-    # moves the source back
+    # meridians there turn by about 3e-3 rad, 0.06 arcsec of a
+    # deflection of 20 arcsec. The deflection, as astropy moves the
+    # points of the frame into the projection of the maps, deflects them
+    # there and moves the source back
     from astropy.wcs import WCS
 
     def tangent(ra, dec):
@@ -286,9 +286,9 @@ def test_a_map_has_no_deflection_off_its_pixels():
 
 
 def test_a_map_is_placed_by_its_world_coordinates():
-    # Points in a frame of another origin, 2 arcsec east of the maps' (+x
-    # is to the west); the gnomonic projections about the two origins
-    # differ by about 1e-7 arcsec there
+    # Points in a frame of another origin, 2 arcsec east of the maps'
+    # (+x is to the west); the gnomonic projections about the two
+    # origins differ by about 1e-7 arcsec there
     j, i = np.mgrid[0:12, 0:10]
     alpha_x, alpha_y = 0.5 * i - 0.2 * j, np.sin(0.3 * i * j)
     piece = LensDeflectionMap(alpha_x, alpha_y, step=0.5, rval=ORIGIN)

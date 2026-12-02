@@ -1,8 +1,8 @@
 """
 Groups of observations: galaxies, the lenses in front of them and the
 observations of them, evaluated together (see ObservationGroup), and the
-galaxies that pass through each other along the line of sight (see
-DepthGroup).
+galaxies that pass through each other along the line of sight
+(see DepthGroup).
 """
 
 import copy
@@ -40,12 +40,12 @@ _log = logging.getLogger(__name__)
 
 class _Member(NamedTuple):
     """
-    An observation of a group, with what the group keeps of it, made once
-    (see ObservationGroup): its label (the id 'observation' of its extra
-    outputs; see ObservationGroup.observation_label), the indices of the
-    galaxies it sees, and those galaxies as it sees them (see
-    ObservationGroup.seen_by: with the components it sees of each), with
-    how it moves them into its frame.
+    An observation of a group, with what the group keeps of it, made
+    once (see ObservationGroup): its label (the id 'observation' of its
+    extra outputs; see ObservationGroup.observation_label), the indices
+    of the galaxies it sees, and those galaxies as it sees them
+    (see ObservationGroup.seen_by: with the components it sees of each),
+    with how it moves them into its frame.
     """
     observation: Observation
     label: str
@@ -61,9 +61,9 @@ class ObservationGroup:
     Each observation sees every galaxy, or those and the components of
     them that the group chooses for it (see seen); the light of several
     galaxies adds up, or through radiative transfer, is dimmed by the
-    opacity of the galaxies in front (see depth_order). The parameters and constants of the
-    galaxies are prefixed by their names when they have names (which they
-    need when there are several; e.g. 'north_').
+    opacity of the galaxies in front (see depth_order). The parameters
+    and constants of the galaxies are prefixed by their names when they
+    have names (which they need when there are several; e.g. 'north_').
 
     The lenses (see Lens) bend the light of the galaxies behind them, of
     every observation of them: the galaxies and the lenses are laid out
@@ -72,38 +72,38 @@ class ObservationGroup:
     planes in front of it (see Tracer), and dimmed by the opacity of
     their galaxies. The parameters of each lens are prefixed by its name
     (e.g. 'lens_main_theta_e'). A piece of a lens can be the mass of a
-    galaxy of the group (see LensGalaxyMass and OfGalaxy): the galaxy must
-    be at the plane of the lens and give what the piece needs (see
-    Galaxy.check_needs), and no other piece may be its mass. Its mass then
-    bends the light of every observation of the planes behind, whether
-    the observation sees the galaxy or not.
+    galaxy of the group (see LensGalaxyMass and OfGalaxy): the galaxy
+    must be at the plane of the lens and give what the piece needs
+    (see Galaxy.check_needs), and no other piece may be its mass. Its
+    mass then bends the light of every observation of the planes behind,
+    whether the observation sees the galaxy or not.
 
     The centres of the components (xpos, ypos) are measured from the
-    origin of the frame of the first observation on the sky (see
-    Observation.sky_frame): its reference pixel, at the RA and Dec of its
-    grid (see ObservationSky.sky_rval). The other observations on the sky
-    see them moved by where that origin is in their frames, from their
-    RA and Dec: e.g. a cube whose reference pixel is 2 arcsec west of that
-    of the first sees them at xpos - 2 in its frame (2 arcsec further east
-    of its origin), so that the data of several instruments meet on the
-    sky as their coordinates say. (The frames are aligned by that shift
-    alone: those of reference pixels far apart near a pole also turn, by
-    about their separation times tan(Dec), which is warned of; e.g. 0.04
-    deg for 1 arcmin at Dec -66.5 deg.) An observation with offsets of
-    its frame (see ObservationSky) sees the galaxies moved by them too,
-    for what the coordinates do not know (e.g. the errors of their
-    astrometry); each galaxy seen on the sky needs an observation on the
-    sky without them. The rays of its pixels meet the lenses moved as the
-    galaxies (see Tracer). The observations that are not on the sky see
-    the parameters as they are.
+    origin of the frame of the first observation on the sky
+    (see Observation.sky_frame): its reference pixel, at the RA and Dec
+    of its grid (see ObservationSky.sky_rval). The other observations on
+    the sky see them moved by where that origin is in their frames, from
+    their RA and Dec: e.g. a cube whose reference pixel is 2 arcsec west
+    of that of the first sees them at xpos - 2 in its frame (2 arcsec
+    further east of its origin), so that the data of several instruments
+    meet on the sky as their coordinates say. (The frames are aligned by
+    that shift alone: those of reference pixels far apart near a pole
+    also turn, by about their separation times tan(Dec), which is warned
+    of; e.g. 0.04 deg for 1 arcmin at Dec -66.5 deg.) An observation
+    with offsets of its frame (see ObservationSky) sees the galaxies
+    moved by them too, for what the coordinates do not know (e.g. the
+    errors of their astrometry); each galaxy seen on the sky needs an
+    observation on the sky without them. The rays of its pixels meet the
+    lenses moved as the galaxies (see Tracer). The observations that are
+    not on the sky see the parameters as they are.
 
     The group describes the galaxies and the observations; its
     evaluation is planned on devices by plan (see GroupPlan), where the
     stage of each galaxy is evaluated once for all the observations of
     it. An objective compares the models of the observations with data
     with them (see Objective); those of the others are evaluated by who
-    wants them (e.g. a prediction of a band without data, see the outputs
-    of a setup).
+    wants them (e.g. a prediction of a band without data, see the
+    outputs of a setup).
 
     Options of setups that are given by observation (e.g. their
     likelihoods, see Likelihoods) are one value for all of them, or
@@ -119,18 +119,18 @@ class ObservationGroup:
         The lenses; none by default.
     depth_order : Sequence of str or DepthGroup, optional
         The galaxies along the line of sight, front to back, by name, or
-        in groups of galaxies that can pass through each other (see
-        DepthGroup): an observation of several galaxies of which one has
-        opacity marches them in this order by radiative transfer (the
-        light of each is dimmed by the opacity of those in front of it;
-        see Scene.evaluation), and needs it then of all of them. In
+        in groups of galaxies that can pass through each other
+        (see DepthGroup): an observation of several galaxies of which
+        one has opacity marches them in this order by radiative transfer
+        (the light of each is dimmed by the opacity of those in front of
+        it; see Scene.evaluation), and needs it then of all of them. In
         configurations, a group is {name: [galaxies]}. With lenses, it
         orders the galaxies of each plane, and the redshifts the planes
         (see plane_layout).
     cosmology : Cosmology, optional
-        The cosmology of the galaxies, that of their setup (see
-        Galaxy.plan_stage); Planck18 by default (see
-        gbkfit.cosmology.DEFAULT).
+        The cosmology of the galaxies, that of their setup
+        (see Galaxy.plan_stage); Planck18 by default
+        (see gbkfit.cosmology.DEFAULT).
     seen : Sequence, optional
         What each observation sees, one item for each, in their order:
         None for everything (every galaxy, and of each, the components
@@ -151,12 +151,12 @@ class ObservationGroup:
         observations), seen has not one item for each observation, or an
         item of it has no names, repeats them, names unknown galaxies or
         components, or a galaxy and one of its components, depth_order
-        names unknown galaxies or repeats them, has a group of fewer than two
-        galaxies, or of the name of a galaxy or an observation, every
-        observation of a galaxy has offsets of position or of velocity,
-        or with lenses, a galaxy has no redshift, the planes cannot be
-        laid out (see plane_layout), or a piece of a lens is the mass of a
-        galaxy that it cannot be (see _check_masses).
+        names unknown galaxies or repeats them, has a group of fewer
+        than two galaxies, or of the name of a galaxy or an observation,
+        every observation of a galaxy has offsets of position or of
+        velocity, or with lenses, a galaxy has no redshift, the planes
+        cannot be laid out (see plane_layout), or a piece of a lens is
+        the mass of a galaxy that it cannot be (see _check_masses).
     """
 
     def __init__(
@@ -192,8 +192,8 @@ class ObservationGroup:
         # The parameters of the galaxies, with those of where the masses
         # are on the sky of the galaxies that pieces of lenses are the
         # masses of (which lay them out there; see Galaxy.sky_pdescs and
-        # _check_masses), and of their separations, to which those of the
-        # lenses and of the observations are added
+        # _check_masses), and of their separations, to which those of
+        # the lenses and of the observations are added
         lensing = {
             piece.galaxy() for lens in self._lenses for piece in lens.pieces()
             if isinstance(piece, OfGalaxy)}
@@ -223,17 +223,17 @@ class ObservationGroup:
         self._constants, _ = iterutils.merge_with_prefixes(
             [galaxy.constants() for galaxy in self._galaxies], self._prefixes)
         # The ids of the galaxies and of the observations in the extra
-        # outputs: their names, or their positions if they have none (e.g.
-        # 'galaxy0', 'observation0')
+        # outputs: their names, or their positions if they have none
+        # (e.g. 'galaxy0', 'observation0')
         self._galaxy_labels = [
             f'galaxy{i}' if name is None else name
             for i, name in enumerate(galaxy_names)]
         labels = [
             f'observation{i}' if name is None else name
             for i, name in enumerate(observation_names)]
-        # The paths of the light of the planes through the lenses, if any,
-        # and the galaxies whose masses pieces of them are (see
-        # _check_masses)
+        # The paths of the light of the planes through the lenses, if
+        # any, and the galaxies whose masses pieces of them are
+        # (see _check_masses)
         self._tracer = None
         self._lensing: tuple[int, ...] = ()
         if self._lenses:
@@ -273,10 +273,10 @@ class ObservationGroup:
 
     def _plane_layout(self) -> tuple[Plane, ...]:
         """
-        Return the planes of the galaxies and the lenses, near to far (see
-        plane_layout), which it logs. Raise ValueError if a galaxy has no
-        redshift (or one of 0, which places it nowhere among them), or the
-        planes cannot be laid out.
+        Return the planes of the galaxies and the lenses, near to far
+        (see plane_layout), which it logs. Raise ValueError if a galaxy
+        has no redshift (or one of 0, which places it nowhere among
+        them), or the planes cannot be laid out.
         """
         if missing := [
                 self._galaxy_label(g)
@@ -303,12 +303,13 @@ class ObservationGroup:
 
     def _check_masses(self) -> tuple[int, ...]:
         """
-        Check the pieces of the lenses that are the masses of galaxies (see
-        OfGalaxy): each is the mass of a galaxy of the group, at the plane
-        of its lens (its mass bends light at its own distance), that gives
-        what the piece needs (see Galaxy.check_needs); and no galaxy is the
-        mass of two pieces (its mass would bend light twice). Return the
-        galaxies whose masses they are, by index.
+        Check the pieces of the lenses that are the masses of galaxies
+        (see OfGalaxy): each is the mass of a galaxy of the group, at
+        the plane of its lens (its mass bends light at its own
+        distance), that gives what the piece needs
+        (see Galaxy.check_needs); and no galaxy is the mass of two
+        pieces (its mass would bend light twice). Return the galaxies
+        whose masses they are, by index.
 
         Raises
         ------
@@ -378,9 +379,9 @@ class ObservationGroup:
 
     def _check_observations(self) -> None:
         """
-        Check that each observation can see the galaxies it sees (see
-        Observation.check): every rule about what each sees, here, without
-        devices, so that the plans fail only for resources.
+        Check that each observation can see the galaxies it sees
+        (see Observation.check): every rule about what each sees, here,
+        without devices, so that the plans fail only for resources.
         """
         for i, member in enumerate(self._members):
             with config_path('observations', i):
@@ -390,16 +391,17 @@ class ObservationGroup:
             self, names: str | Sequence[str] | None
     ) -> tuple[tuple[int, ...], tuple[tuple[int, ...] | None, ...]]:
         """
-        Return what an observation sees of the galaxies, of an item of the
-        option seen: the indices of the galaxies, and of each, those of
-        the components it sees (None for all those whose light it sees).
-        Everything if None (an observation sees what is in its field).
+        Return what an observation sees of the galaxies, of an item of
+        the option seen: the indices of the galaxies, and of each, those
+        of the components it sees (None for all those whose light it
+        sees). Everything if None (an observation sees what is in its
+        field).
 
         Raises
         ------
         ValueError
-            If there are no names, or they repeat, are unknown, or name a
-            galaxy and one of its components.
+            If there are no names, or they repeat, are unknown, or name
+            a galaxy and one of its components.
         """
         if names is None:
             everything = range(len(self._galaxies))
@@ -437,8 +439,8 @@ class ObservationGroup:
         Return the galaxies and the components that the option seen can
         name, each as the index of its galaxy and its own (None for a
         galaxy), by name: the galaxies by their names, and their named
-        components as 'galaxy.component', or of one galaxy, by their names
-        alone too.
+        components as 'galaxy.component', or of one galaxy, by their
+        names alone too.
         """
         known = {}
         for g, galaxy in enumerate(self._galaxies):
@@ -464,9 +466,9 @@ class ObservationGroup:
         Return the galaxies of the given indices as an observation that
         sees them sees them (see seen_by), with the components of each
         that it sees (None for all), on the sky or not, which it moves
-        into its frame by the given shift: in their planes (see
-        SeenPlane), each in the depth order of those of them in it (a
-        group of which it sees one galaxy is that galaxy).
+        into its frame by the given shift: in their planes
+        (see SeenPlane), each in the depth order of those of them in it
+        (a group of which it sees one galaxy is that galaxy).
         """
         return SeenGalaxies(
             tuple(self._galaxies[j] for j in seen), components,
@@ -479,20 +481,21 @@ class ObservationGroup:
             self, seen: tuple[int, ...], on_sky: bool
     ) -> tuple[SeenPlane, ...]:
         """
-        Return the planes of the galaxies of the given indices, near to far
-        (see SeenPlane), of an observation on the sky or not: without
-        lenses, or not on the sky (e.g. a profile of a galaxy, intrinsic
-        to it), one of all of them; with lenses, the image plane, of those
-        of the planes of the tracer up to its first with lenses, and each
-        plane behind it, those without the galaxies left out.
+        Return the planes of the galaxies of the given indices, near to
+        far (see SeenPlane), of an observation on the sky or not:
+        without lenses, or not on the sky (e.g. a profile of a galaxy,
+        intrinsic to it), one of all of them; with lenses, the image
+        plane, of those of the planes of the tracer up to its first with
+        lenses, and each plane behind it, those without the galaxies
+        left out.
         """
         if self._tracer is None or not on_sky:
             order = None if self._depth is None else self._depth.seen(seen)
             return (SeenPlane(tuple(range(len(seen))), order, None),)
         planes = self._tracer.planes()
         first = next(p for p, plane in enumerate(planes) if plane.lenses)
-        # The galaxies seen of each plane of the tracer, by index, and of
-        # the image plane, by the planes of the tracer that it merges
+        # The galaxies seen of each plane of the tracer, by index, and
+        # of the image plane, by the planes of the tracer that it merges
         members = [
             [g for g in plane.galaxies if g in seen] for plane in planes]
         drawn = [(members[:first + 1], None)] + [
@@ -504,8 +507,8 @@ class ObservationGroup:
             if not galaxies:
                 continue
             # (the planes by redshift, near to far, and the galaxies of
-            # each by the depth order, which leaves out those it does not
-            # place)
+            # each by the depth order, which leaves out those it does
+            # not place)
             units = []
             for plane in merged:
                 if len(plane) == 1:
@@ -533,11 +536,11 @@ class ObservationGroup:
         index of the observation: one value for all the observations, or
         values by observation name (a Mapping).
 
-        Values by name can be of any observation (they have names, or none
-        has; see the class). Each of the observations of the given indices
-        then needs a name (a position, the label of an observation without
-        one, would change with the order of the observations), and a value
-        unless they need not be complete.
+        Values by name can be of any observation (they have names, or
+        none has; see the class). Each of the observations of the given
+        indices then needs a name (a position, the label of an
+        observation without one, would change with the order of the
+        observations), and a value unless they need not be complete.
 
         Parameters
         ----------
@@ -546,8 +549,8 @@ class ObservationGroup:
         option : str
             The name of the option, for the errors.
         indices : Collection of int, optional
-            The observations that need a value (or a name), by index; all
-            by default.
+            The observations that need a value (or a name), by index;
+            all by default.
         complete : bool, optional
             Whether each of those needs a value by name.
 
@@ -591,9 +594,9 @@ class ObservationGroup:
 
     def seen_by(self, index: int) -> SeenGalaxies:
         """
-        Return the galaxies that the observation of the given index sees,
-        as it sees them: in the depth order of those of them in it (a
-        group of which it sees one galaxy is that galaxy).
+        Return the galaxies that the observation of the given index
+        sees, as it sees them: in the depth order of those of them in it
+        (a group of which it sees one galaxy is that galaxy).
         """
         return self._members[index].galaxies
 
@@ -602,7 +605,7 @@ class ObservationGroup:
             driver: Driver | None = None,
             placement: Mapping[str, Driver] | None = None,
             reference: ParamValues | None = None
-    ) -> 'GroupPlan':
+    ) -> GroupPlan:
         """
         Plan the evaluation of the group on devices (see GroupPlan): the
         stage of each galaxy and the model of each observation, each on
@@ -614,9 +617,9 @@ class ObservationGroup:
             The driver of the galaxies and the observations; the host by
             default.
         placement : Mapping of str to Driver, optional
-            Other drivers of some of them, by their labels (see
-            galaxy_label and observation_label): e.g. {'halpha': gpu0,
-            'hi': gpu1}.
+            Other drivers of some of them, by their labels
+            (see galaxy_label and observation_label): e.g. {'halpha':
+            gpu0, 'hi': gpu1}.
         reference : ParamValues, optional
             The values of the parameters at which what is laid out once
             for all evaluations is laid out (see ParamSpace.reference):
@@ -633,11 +636,11 @@ class ObservationGroup:
         ------
         ValueError
             If the placement names unknown galaxies or observations,
-            what an observation sees does not go with it (see
-            Observation.plan), a galaxy cannot plan its stage (see
-            Galaxy.plan_stage), or the mass of a galaxy that a lens bends
-            light with cannot be laid out on the sky at the reference
-            values.
+            what an observation sees does not go with it
+            (see Observation.plan), a galaxy cannot plan its stage
+            (see Galaxy.plan_stage), or the mass of a galaxy that a lens
+            bends light with cannot be laid out on the sky at the
+            reference values.
         """
         return GroupPlan(
             self, *place_drivers(self, driver, placement), reference)
@@ -645,23 +648,23 @@ class ObservationGroup:
     def follows_observations(self, index: int) -> bool:
         """
         Check whether the galaxy of the given index follows the
-        observations that see it onto their driver, unless placed (see
-        drivers): whether it has no mass, so that its stage is for them
-        alone. (The functions of a galaxy with mass, of the derived
+        observations that see it onto their driver, unless placed
+        (see drivers): whether it has no mass, so that its stage is for
+        them alone. (The functions of a galaxy with mass, of the derived
         values, run on its own driver; see GroupPlan.functions.)
         """
         return self._galaxies[index].mass_model() is None
 
     def for_datasets(self, datasets: Mapping[int, Dataset]) -> Self:
         """
-        Return a copy of the group with some of its observations made for
-        other data (e.g. those of a bootstrap, or mock data; see
-        Observation.for_data); the others are as they are. Its parameters
-        and the frames of its observations are those of this one: the data
-        must not change them (data of another sampling can, e.g. the size
-        of a flux scale per spectrum, or the origin of the frame of an
-        observation on the sky; a group of the observations made for them
-        is then a new one).
+        Return a copy of the group with some of its observations made
+        for other data (e.g. those of a bootstrap, or mock data;
+        see Observation.for_data); the others are as they are. Its
+        parameters and the frames of its observations are those of this
+        one: the data must not change them (data of another sampling
+        can, e.g. the size of a flux scale per spectrum, or the origin
+        of the frame of an observation on the sky; a group of the
+        observations made for them is then a new one).
 
         Parameters
         ----------
@@ -676,10 +679,11 @@ class ObservationGroup:
         Raises
         ------
         ValueError
-            If an index is not that of an observation, a dataset does not
-            suit its observation, the data change the parameters or the
-            frame of their observation, or an observation made for its new
-            data cannot see its galaxies (see Observation.check).
+            If an index is not that of an observation, a dataset does
+            not suit its observation, the data change the parameters or
+            the frame of their observation, or an observation made for
+            its new data cannot see its galaxies
+            (see Observation.check).
         """
         if unknown := sorted(set(datasets) - set(range(len(self._members)))):
             raise ValueError(
@@ -700,8 +704,8 @@ class ObservationGroup:
         group = copy.copy(self)
         group._members = tuple(members)
         # (what an observation can see may depend on the data it is made
-        # for: e.g. the radii of a profile are those of its data, and radii
-        # in angles need a galaxy with a distance)
+        # for: e.g. the radii of a profile are those of its data, and
+        # radii in angles need a galaxy with a distance)
         group._check_observations()
         return group
 
@@ -738,18 +742,18 @@ class ObservationGroup:
 
     def lensing_galaxies(self) -> tuple[int, ...]:
         """
-        Return the galaxies whose masses pieces of the lenses are (see
-        OfGalaxy), by index: their stages lay out their masses on the sky
-        (see GroupPlan).
+        Return the galaxies whose masses pieces of the lenses are
+        (see OfGalaxy), by index: their stages lay out their masses on
+        the sky (see GroupPlan).
         """
         return self._lensing
 
     def bending_masses(self, index: int) -> tuple[int, ...]:
         """
         Return the galaxies whose masses bend the light of what the
-        observation of the given index sees, by index: those whose masses
-        pieces of the lenses in front of its planes are (see model_params),
-        which it need not see.
+        observation of the given index sees, by index: those whose
+        masses pieces of the lenses in front of its planes are
+        (see model_params), which it need not see.
         """
         names = [galaxy.name() for galaxy in self._galaxies]
         return tuple(sorted(
@@ -770,28 +774,28 @@ class ObservationGroup:
         masses are on the sky of the galaxies that lenses bend light by,
         see Galaxy.sky_pdescs) and of the lenses, prefixed, and those of
         the observations (see Observation.pdescs): those of their models
-        (the likelihoods, which compare them with the data, add their own;
-        see Likelihoods.pdescs).
+        (the likelihoods, which compare them with the data, add their
+        own; see Likelihoods.pdescs).
         """
         return self._pdescs
 
     def constants(self) -> dict[str, Any]:
         """
         Return the values that parameter expressions can use: those of
-        the galaxies (see Galaxy.constants), prefixed as their parameters,
-        and the Hubble constant of their cosmology in units of 100 km/s/Mpc
-        ('cosmology_h'; e.g. for the relations of the concentrations of
-        halos, see gbkfit.relations).
+        the galaxies (see Galaxy.constants), prefixed as their
+        parameters, and the Hubble constant of their cosmology in units
+        of 100 km/s/Mpc ('cosmology_h'; e.g. for the relations of the
+        concentrations of halos, see gbkfit.relations).
         """
         return self._constants | dict(cosmology_h=self._cosmology.h())
 
     def function_names(self) -> tuple[str, ...]:
         """
-        Return the names of the functions of the galaxies that the derived
-        values of the parameters can use (see GroupPlan.functions),
-        without planning them: those of each galaxy (see
-        Galaxy.function_names), prefixed as its parameters, and the
-        gravitational constant G.
+        Return the names of the functions of the galaxies that the
+        derived values of the parameters can use
+        (see GroupPlan.functions), without planning them: those of each
+        galaxy (see Galaxy.function_names), prefixed as its parameters,
+        and the gravitational constant G.
         """
         return ('G',) + tuple(
             f'{prefix}{name}'
@@ -825,9 +829,9 @@ class ObservationGroup:
 
     def sky_origin(self) -> tuple[float, float] | None:
         """
-        Return the RA and Dec (degrees) of the origin of the frame of the
-        parameters of the galaxies: that of the first observation on the
-        sky (see the class); None if none is.
+        Return the RA and Dec (degrees) of the origin of the frame of
+        the parameters of the galaxies: that of the first observation on
+        the sky (see the class); None if none is.
         """
         return self._sky_origin
 
@@ -852,8 +856,8 @@ class ObservationGroup:
         """
         Return how the observation of the given index moves what it sees
         into its frame (see moved): the shifts of the centres, x and y
-        (arcsec), and of the systemic velocities (km/s), at the values of
-        the offsets of its frame (see SkyFrame).
+        (arcsec), and of the systemic velocities (km/s), at the values
+        of the offsets of its frame (see SkyFrame).
         """
         return self._members[index].galaxies.shift.shifts(params)
 
@@ -871,7 +875,8 @@ class ObservationGroup:
         Return the names of the parameters that the model of the
         observation of the given index reads: those of the galaxies it
         sees and their separations (see DepthGroup), those of the lenses
-        that bend their light (in front of a plane of them), and its own.
+        that bend their light (in front of a plane of them), and its
+        own.
         """
         member = self._members[index]
         return (
@@ -885,8 +890,8 @@ class ObservationGroup:
 
     def _bending(self, seen: SeenGalaxies) -> tuple[int, ...]:
         """
-        Return the lenses (by index) that bend the light of galaxies
-        an observation sees: those of the planes of the tracer in front of
+        Return the lenses (by index) that bend the light of galaxies an
+        observation sees: those of the planes of the tracer in front of
         the farthest plane it sees whose light they bend.
         """
         traced = [
@@ -905,9 +910,9 @@ def _check_names(
 ) -> None:
     """
     Raise ValueError if names repeat among the lenses, or among the
-    galaxies, the observations and the lenses of a group (those of each of
-    the first two are checked apart; see item_prefixes): they name their
-    parameters, and the planes and outputs of the galaxies.
+    galaxies, the observations and the lenses of a group (those of each
+    of the first two are checked apart; see item_prefixes): they name
+    their parameters, and the planes and outputs of the galaxies.
     """
     if len(set(lenses)) != len(lenses):
         raise ValueError(f"the names of the lenses repeat: {list(lenses)}")
@@ -929,9 +934,9 @@ def _with_observation_pdescs(
 ) -> dict[str, ParamDesc]:
     """
     Return the parameters of the galaxies of a group (and of their
-    separations) and of its lenses with those of its observations (e.g.
-    their flux scales; see Observation.pdescs). Raise ValueError if those
-    of an observation have the names of others.
+    separations) and of its lenses with those of its observations
+    (e.g. their flux scales; see Observation.pdescs). Raise ValueError
+    if those of an observation have the names of others.
     """
     pdescs = dict(pdescs)
     for observation in observations:

@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 
 
 # The options of the radii of the nodes of a component (its rings or
-# shells; see nodes.Nodes) and of its subnodes (rstep), as the components
-# take them, with the interpolation between them (Interp, of
+# shells; see nodes.Nodes) and of its subnodes (rstep), as the
+# components take them, with the interpolation between them (Interp, of
 # math.interpolation): one definition of each
 RnMax: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
 RnSep: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
@@ -39,12 +39,13 @@ def disk_to_sky(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Return the positions on the sky (x and y, arcsec, as xpos and ypos)
-    and the depths along the line of sight (arcsec, away from the viewer)
-    of points of a disk: at (x, y) in its plane (x along the azimuth 0, y
-    along the azimuth 90 degrees) and the height z above it, of its
-    centre (xpos, ypos), position angle posa and inclination incl
-    (degrees), as the kernels place them (transform_cpos_posa_incl_inverse
-    in gmodels.hpp). The arguments broadcast together.
+    and the depths along the line of sight (arcsec, away from the
+    viewer) of points of a disk: at (x, y) in its plane (x along the
+    azimuth 0, y along the azimuth 90 degrees) and the height z above
+    it, of its centre (xpos, ypos), position angle posa and inclination
+    incl (degrees), as the kernels place them
+    (transform_cpos_posa_incl_inverse in gmodels.hpp). The arguments
+    broadcast together.
     """
     incl = np.radians(incl)
     # The inclination about the major axis (x)...
@@ -60,11 +61,11 @@ def disk_to_sky(
 class Fluxes:
     """
     The fluxes of the rows of the light of a component that an
-    observation sees (see ComponentPlan.line_values): 1 for its first line
-    (or band), and for the others their flux ratio parameters, by row
-    (ratios), times the factors that turn the unit of its light into that
-    of the data (see _units), if any: those of its lines or of its band,
-    at its systemic velocity (see systemic_velocity).
+    observation sees (see ComponentPlan.line_values): 1 for its first
+    line (or band), and for the others their flux ratio parameters, by
+    row (ratios), times the factors that turn the unit of its light into
+    that of the data (see _units), if any: those of its lines or of its
+    band, at its systemic velocity (see systemic_velocity).
     """
 
     def __init__(
@@ -97,7 +98,7 @@ def systemic_velocity(params: ParamValues) -> float:
     return float(np.mean(params.get('vsys', 0.0)))
 
 
-def dump_name(component: 'Component') -> dict[str, Any]:
+def dump_name(component: Component) -> dict[str, Any]:
     """Return the name option of a component: none if it has no name."""
     name = component.name()
     return dict(name=name) if name is not None else {}

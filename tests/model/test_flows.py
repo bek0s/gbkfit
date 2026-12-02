@@ -46,9 +46,9 @@ DISK_VALUES = dict(
 
 def seen(driver, vptrait, values):
     """
-    The line-of-sight velocity of a velocity trait of a disk at the points
-    (R, THETA), at the inclination INCL, for the values of its parameters
-    (without their prefix).
+    The line-of-sight velocity of a velocity trait of a disk at the
+    points (R, THETA), at the inclination INCL, for the values of its
+    parameters (without their prefix).
     """
     params = DISK_VALUES \
         | {f'vpt_{name}': value for name, value in values.items()}
@@ -115,10 +115,10 @@ def test_cones_take_no_flows_of_the_plane_of_a_disk():
 
 def davies(r, v, m, c, e, o, sense):
     """
-    The tables of a spiral density wave of m arms at the radii r (see
-    VPTraitSpiral), in the flat rotation v: by Davies et al. (2009, A3,
-    A10 and A11), with kappa^2 = 2 Omega^2, the sign sense of k Omega
-    (-1: trailing) and f by the trapezoid rule; 0 at the centre.
+    The tables of a spiral density wave of m arms at the radii r
+    (see VPTraitSpiral), in the flat rotation v: by Davies et al. (2009,
+    A3, A10 and A11), with kappa^2 = 2 Omega^2, the sign sense of k
+    Omega (-1: trailing) and f by the trapezoid rule; 0 at the centre.
     """
     r = np.asarray(r, dtype=float)
     omega = np.divide(v, r, out=np.zeros_like(r), where=r > 0)
@@ -137,8 +137,8 @@ def davies(r, v, m, c, e, o, sense):
 
 def test_the_tables_of_a_spiral_wave_are_those_of_davies():
     # (in the example of Davies et al.: 3 arms, c = 50, e = 0.1, flat
-    # rotation of 100 km/s: v_R = 5.7 cos(phi) and v_t = -1.9 sin(phi) for
-    # trailing arms, k = -sqrt(7) Omega / c)
+    # rotation of 100 km/s: v_R = 5.7 cos(phi) and v_t = -1.9 sin(phi)
+    # for trailing arms, k = -sqrt(7) Omega / c)
     r = np.linspace(0, 12, 25)
     v = np.full_like(r, 100.0)
     values = dict(c=50, e=0.1, o=0)
@@ -289,8 +289,8 @@ def test_the_parameters_of_the_wavenumbers():
 
 
 def test_a_disk_takes_as_many_velocity_traits_as_the_kernels_do(driver):
-    # (e.g. TiRiFiC's 16 velocity terms): 16 tangential speeds of 10 km/s
-    # are seen as one of 160 km/s
+    # (e.g. TiRiFiC's 16 velocity terms): 16 tangential speeds of
+    # 10 km/s are seen as one of 160 km/s
     from gbkfit.model.components._nodal import MAX_TRAITS
     many = disk([dict(type='uniform', direction='tan')] * MAX_TRAITS)
     params = DISK_VALUES | {

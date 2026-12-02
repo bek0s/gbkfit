@@ -25,12 +25,12 @@ _MOMENT_ITEMS = (*(f'moment{order}' for order in range(8)), 'h3', 'h4')
 class DatasetFootprint(Rule):
     """
     The footprint of a dataset of moment maps (pixel_moments) was an
-    option of each map; it is one, of the dataset (2026-11-21), as that of
-    the other datasets on grids. The footprint of its maps, the same for
-    all, becomes that of the dataset; maps of different footprints stop
-    the migration (which field the instrument saw is then to be said by
-    hand). Those of the maps of moments of regions (region_moments), which
-    have no pixels on the sky, go.
+    option of each map; it is one, of the dataset (2026-11-21), as that
+    of the other datasets on grids. The footprint of its maps, the same
+    for all, becomes that of the dataset; maps of different footprints
+    stop the migration (which field the instrument saw is then to be
+    said by hand). Those of the maps of moments of regions
+    (region_moments), which have no pixels on the sky, go.
     """
 
     @staticmethod

@@ -27,16 +27,18 @@ if TYPE_CHECKING:
     from ._stage import DiskState
 
 
-# The kinds of traits of a disk: density (r), velocity (v) and dispersion
-# (d) polar (p) and height (h) traits, vertical distortion (z) and
-# selection (s) polar traits, and the polar traits of the coefficients of
-# its line opacity (o)
+# The kinds of traits of a disk: density (r), velocity (v) and
+# dispersion (d) polar (p) and height (h) traits, vertical distortion
+# (z) and selection (s) polar traits, and the polar traits of the
+# coefficients of its line opacity (o)
 TRAIT_KINDS = (
     'rpt', 'rht', 'vpt', 'vht', 'dpt', 'dht', 'zpt', 'spt', 'opt')
 
 
 def _make_param_descs(key: str, nnodes: int, nw: bool) -> dict[str, ParamDesc]:
-    """Return the geometric parameter of the given name, node-wise if nw."""
+    """
+    Return the geometric parameter of the given name, node-wise if nw.
+    """
     return {key: geometry_pdesc(key, nnodes if nw else None)}
 
 
@@ -61,19 +63,18 @@ class NodalDisk(NodalComponent):
             places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
     ):
         """
-        traits_, prefixes, density_units and opacity_lines are as those of
-        NodalComponent. equilibrium is its vertical
-        equilibrium, if any (see traits.DispersionEquilibrium; not in
-        traits_, as the kernels do not evaluate it), height the vertical
-        equilibrium of its thickness, if any (see
-        traits.RHTraitEquilibrium: that of its density height traits, if
-        thick, and not drawn, if thin), pressure_support how
-        the rotation of its velocity trait 'mass' is corrected for its
-        pressure, if at all, and fluid the names of the mass disks whose
-        densities they take, if given (see Disk). With velocity traits, it
-        has a systemic velocity if systemic (not dust, which moves only
-        for the vertical equilibrium of its thickness). places are as those
-        of NodalComponent.
+        traits_, prefixes, density_units and opacity_lines are as those
+        of NodalComponent. equilibrium is its vertical equilibrium, if
+        any (see traits.DispersionEquilibrium; not in traits_, as the
+        kernels do not evaluate it), height the vertical equilibrium of
+        its thickness, if any (see traits.RHTraitEquilibrium: that of
+        its density height traits, if thick, and not drawn, if thin),
+        pressure_support how the rotation of its velocity trait 'mass'
+        is corrected for its pressure, if at all, and fluid the names of
+        the mass disks whose densities they take, if given (see Disk).
+        With velocity traits, it has a systemic velocity if systemic
+        (not dust, which moves only for the vertical equilibrium of its
+        thickness). places are as those of NodalComponent.
         """
         super().__init__(
             TRAIT_KINDS, rnodes, rstep, interp, traits_, prefixes,
@@ -96,8 +97,8 @@ class NodalDisk(NodalComponent):
             for name in GEOMETRY_PARAMS
             if name != 'vsys' or (self.traits('vpt') and systemic)}
 
-        # Merge all parameter descs into the same dictionary, without those
-        # that the model gives
+        # Merge all parameter descs into the same dictionary, without
+        # those that the model gives
         self._pdescs = {}
         for pdescs in self._geometry_pdescs.values():
             self._pdescs.update(pdescs)
@@ -111,9 +112,9 @@ class NodalDisk(NodalComponent):
 
     def geometry_pdescs(self) -> dict[str, dict[str, ParamDesc]]:
         """
-        Return the descriptions of the parameters of its geometry, by name
-        (see NodalComponent.geometry_pdescs): of each, those of its value
-        or of its values at the nodes (see geometry_nodewise).
+        Return the descriptions of the parameters of its geometry, by
+        name (see NodalComponent.geometry_pdescs): of each, those of its
+        value or of its values at the nodes (see geometry_nodewise).
         """
         return self._geometry_pdescs
 
@@ -126,25 +127,26 @@ class NodalDisk(NodalComponent):
 
     def equilibrium(self) -> DispersionEquilibrium | None:
         """
-        Return its vertical equilibrium, if any (see
-        traits.DispersionEquilibrium): its galaxy gives its plans the
-        dispersion of the equilibrium at its subnodes (see DiskState).
+        Return its vertical equilibrium, if any
+        (see traits.DispersionEquilibrium): its galaxy gives its plans
+        the dispersion of the equilibrium at its subnodes
+        (see DiskState).
         """
         return self._equilibrium
 
     def height_equilibrium(self) -> RHTraitEquilibrium | None:
         """
-        Return the vertical equilibrium of its thickness, if any (see
-        traits.RHTraitEquilibrium): its galaxy gives the scale heights of
-        the equilibrium at its subnodes (see DiskState).
+        Return the vertical equilibrium of its thickness, if any
+        (see traits.RHTraitEquilibrium): its galaxy gives the scale
+        heights of the equilibrium at its subnodes (see DiskState).
         """
         return self._height
 
     def balance_gravity(self) -> str | None:
         """
-        Return the gravity that its vertical equilibrium balances, of its
-        dispersion or of its thickness (see traits.BalanceGravity), if it
-        has one.
+        Return the gravity that its vertical equilibrium balances, of
+        its dispersion or of its thickness (see traits.BalanceGravity),
+        if it has one.
         """
         equilibrium = self._equilibrium if self._equilibrium is not None \
             else self._height
@@ -152,51 +154,55 @@ class NodalDisk(NodalComponent):
 
     def height_params(self) -> tuple[str, ...]:
         """
-        Return the parameters that are not in pdescs, but whose values are
-        the scale heights of the vertical equilibrium of its thickness at
-        its subnodes (of a thick disk, which draws it), which its galaxy
-        gives (see DiskState).
+        Return the parameters that are not in pdescs, but whose values
+        are the scale heights of the vertical equilibrium of its
+        thickness at its subnodes (of a thick disk, which draws it),
+        which its galaxy gives (see DiskState).
         """
         return self._traits.height_params()
 
     def pressure_support(self) -> PressureSupport | None:
-        """Return its pressure support, if any (see traits.VPTraitMass)."""
+        """
+        Return its pressure support, if any (see traits.VPTraitMass).
+        """
         return self._pressure_support
 
     def fluid(self) -> tuple[str, ...]:
         """
-        Return the names of the mass disks of its fluid, if given (see
-        Disk): the densities that its pressure support takes, and the
-        surface density of its equilibrium 'sheet'.
+        Return the names of the mass disks of its fluid, if given
+        (see Disk): the densities that its pressure support takes, and
+        the surface density of its equilibrium 'sheet'.
         """
         return self._fluid
 
     def galaxy_fluid(self, followers: tuple[str, ...]) -> tuple[str, ...]:
         """
         Return the names of the mass disks of its fluid in its galaxy,
-        where the mass components of the given names follow it (see
-        ComponentLinks): those that it names, or else, of its equilibrium
-        'sheet', those that follow it (mass disks, which alone follow
-        disks); none otherwise.
+        where the mass components of the given names follow it
+        (see ComponentLinks): those that it names, or else, of its
+        equilibrium 'sheet', those that follow it (mass disks, which
+        alone follow disks); none otherwise.
         """
         if self._fluid or self.balance_gravity() != 'sheet':
             return self._fluid
         return followers
 
     def trait_params(self, kind: str) -> TraitParams:
-        """Return the parameters of the traits of one kind (TraitParams)."""
+        """
+        Return the parameters of the traits of one kind (TraitParams).
+        """
         return self._traits.params(kind)
 
     def geometry_at(
             self, params: ParamValues, R: np.ndarray, which: str
     ) -> np.ndarray:
         """
-        Return a parameter of its geometry (which: e.g. 'posa' or 'incl',
-        degrees, or 'xpos' or 'ypos', arcsec) at the radii R (arcsec), as
-        it is evaluated: of a disk that tilts (or wanders), its values at
-        the nodes interpolated to the subnodes (see interp), linearly
-        between them, and beyond them their first or last values; else its
-        one value.
+        Return a parameter of its geometry (which: e.g. 'posa' or
+        'incl', degrees, or 'xpos' or 'ypos', arcsec) at the radii R
+        (arcsec), as it is evaluated: of a disk that tilts (or wanders),
+        its values at the nodes interpolated to the subnodes
+        (see interp), linearly between them, and beyond them their first
+        or last values; else its one value.
         """
         values = params[which]
         if not self._geometry_isnw[which]:
@@ -205,15 +211,15 @@ class NodalDisk(NodalComponent):
         at_subnodes = self._interp(self._rnodes, values)(subrnodes)
         return np.interp(R, subrnodes, at_subnodes)
 
-    def trait_inputs(self, state: 'DiskState | None') -> ParamValues:
+    def trait_inputs(self, state: DiskState | None) -> ParamValues:
         """
-        Return the values of the parameters of its traits that its galaxy
-        gives (see traits.Trait.from_galaxy), by name: those of the state
-        (see DiskState.inputs); and of those that it does not have (e.g.
-        in the profiles that its galaxy takes before it gives them, which
-        do not depend on them), NaN, but the tables of its density waves,
-        0 (its profiles take their azimuthal means, which are 0 whatever
-        their tables).
+        Return the values of the parameters of its traits that its
+        galaxy gives (see traits.Trait.from_galaxy), by name: those of
+        the state (see DiskState.inputs); and of those that it does not
+        have (e.g. in the profiles that its galaxy takes before it gives
+        them, which do not depend on them), NaN, but the tables of its
+        density waves, 0 (its profiles take their azimuthal means, which
+        are 0 whatever their tables).
         """
         missing = {}
         for kind in self._traits.kinds():
@@ -233,18 +239,19 @@ class NodalDisk(NodalComponent):
 
     def circular_velocity_params(self) -> dict[str, tuple[float, ...]]:
         """
-        Return the parameters that are not in pdescs, but whose values are
-        the circular velocity of the mass of their galaxy at the
-        given radii (arcsec), by name, which its galaxy gives (see
-        DiskState).
+        Return the parameters that are not in pdescs, but whose values
+        are the circular velocity of the mass of their galaxy at the
+        given radii (arcsec), by name, which its galaxy gives
+        (see DiskState).
         """
         return self._traits.circular_velocity_params()
 
     def uses_mass(self) -> bool:
         """
-        Check whether it takes anything from the mass of its galaxy, when
-        there is one: it rotates in it (see circular_velocity_params), or
-        its vertical equilibrium balances its gravity (all but 'rotation',
+        Check whether it takes anything from the mass of its galaxy,
+        when there is one: it rotates in it
+        (see circular_velocity_params), or its vertical equilibrium
+        balances its gravity (all but 'rotation',
         see traits.BalanceGravity).
         """
         return bool(self.circular_velocity_params()) \
@@ -254,17 +261,17 @@ class NodalDisk(NodalComponent):
             self, name: str | None, followers: tuple[str, ...]
     ) -> tuple[Need, ...]:
         """
-        Return what it needs from its galaxy (see Need), as the disk of the
-        component of the given name, which the mass components of the given
-        names follow (see galaxy_fluid): the mass, for its velocity traits
-        'mass', the fluid that it names and its vertical equilibrium (but
-        'rotation', which takes the rotation of its traits); the forces of
-        the mass, for its rotation at each height (see
-        rotation_factor_params) and the equilibrium 'galaxy'; and the
-        densities of the fluid that it names, for its pressure support, and
-        the surface densities of its fluid in its galaxy (those that it
-        names, or the mass disks that follow it), for the equilibrium
-        'sheet'.
+        Return what it needs from its galaxy (see Need), as the disk of
+        the component of the given name, which the mass components of
+        the given names follow (see galaxy_fluid): the mass, for its
+        velocity traits 'mass', the fluid that it names and its vertical
+        equilibrium (but 'rotation', which takes the rotation of its
+        traits); the forces of the mass, for its rotation at each height
+        (see rotation_factor_params) and the equilibrium 'galaxy'; and
+        the densities of the fluid that it names, for its pressure
+        support, and the surface densities of its fluid in its galaxy
+        (those that it names, or the mass disks that follow it), for the
+        equilibrium 'sheet'.
         """
         label = repr(name)
         needs: list[Need] = []
@@ -312,10 +319,10 @@ class NodalDisk(NodalComponent):
 
     def pressure_supported_params(self) -> dict[str, PressureSupport]:
         """
-        Return how those of its circular velocity parameters (see
-        circular_velocity_params) whose values are corrected for its
-        pressure are corrected, by their names: all of them, if it has a
-        pressure support (see traits.VPTraitMass).
+        Return how those of its circular velocity parameters
+        (see circular_velocity_params) whose values are corrected for
+        its pressure are corrected, by their names: all of them, if it
+        has a pressure support (see traits.VPTraitMass).
         """
         support = self._pressure_support
         return {} if support is None else dict.fromkeys(
@@ -324,28 +331,30 @@ class NodalDisk(NodalComponent):
     def pressure_corrects_traits(self) -> bool:
         """
         Return whether its pressure support corrects the rotation of its
-        tangential velocity traits, as the kernels evaluate them (see
-        DiskState.pressure): if it has one and no velocity trait 'mass',
-        whose rotation takes it instead (see pressure_supported_params).
+        tangential velocity traits, as the kernels evaluate them
+        (see DiskState.pressure): if it has one and no velocity trait
+        'mass', whose rotation takes it instead
+        (see pressure_supported_params).
         """
         return self._pressure_support is not None \
             and not self.circular_velocity_params()
 
     def rotation_factor_params(self) -> dict[str, float]:
         """
-        Return the parameters that are not in pdescs, but whose values are
-        the factors of the rotation in the gravity of their galaxy at a
-        height, at the subnodes: their heights (arcsec), by name (see
-        traits.VHTraitMass), which its galaxy gives (see DiskState).
+        Return the parameters that are not in pdescs, but whose values
+        are the factors of the rotation in the gravity of their galaxy
+        at a height, at the subnodes: their heights (arcsec), by name
+        (see traits.VHTraitMass), which its galaxy gives
+        (see DiskState).
         """
         return self._traits.rotation_factor_params()
 
     def wave_params(self) -> tuple[str, ...]:
         """
         Return the names of the parameters that are not in pdescs, but
-        whose values are the tables of a density wave in its rotation, at
-        its subnodes, which its galaxy computes (see
-        traits.VPTraitSpiral; see DiskState).
+        whose values are the tables of a density wave in its rotation,
+        at its subnodes, which its galaxy computes
+        (see traits.VPTraitSpiral; see DiskState).
         """
         return self._traits.wave_params()
 
@@ -364,23 +373,24 @@ class NodalDisk(NodalComponent):
             nlines: int,
             dtype: np.dtype,
             opacity_rows: Sequence[int] | None = None
-    ) -> 'DiskPlan':
+    ) -> DiskPlan:
         """
         Plan the evaluation of the disk on the given driver and dtype (a
-        DiskPlan), which owns the memory it needs. nlines is the number of
-        emission lines it adds to spectral cubes (0 without them), and
-        opacity_rows has the row of the line of each trait of line opacity
-        among them, or -1 for a line that is not evaluated (all -1 if
-        None).
+        DiskPlan), which owns the memory it needs. nlines is the number
+        of emission lines it adds to spectral cubes (0 without them),
+        and opacity_rows has the row of the line of each trait of line
+        opacity among them, or -1 for a line that is not evaluated (all
+        -1 if None).
         """
         pass
 
 
 class DiskPlan(NativePlan):
     """
-    The evaluation of a disk on a driver and dtype: the native description
-    of the disk, and its parameter values (geometry and traits, and the
-    values of its emission lines) in one buffer (see ParamBuffer).
+    The evaluation of a disk on a driver and dtype: the native
+    description of the disk, and its parameter values (geometry and
+    traits, and the values of its emission lines) in one buffer
+    (see ParamBuffer).
     """
 
     def __init__(
@@ -392,9 +402,9 @@ class DiskPlan(NativePlan):
             opacity_rows: Sequence[int] | None = None
     ):
 
-        # The number of values of each group of parameters: one value for
-        # each subnode for node-wise geometric parameters, and the values
-        # of all the traits of each kind
+        # The number of values of each group of parameters: one value
+        # for each subnode for node-wise geometric parameters, and the
+        # values of all the traits of each kind
         nsubrnodes = len(disk.subrnodes())
         nodewise = disk.geometry_nodewise()
         sizes = {
@@ -493,11 +503,11 @@ class DiskPlan(NativePlan):
             incl: float | None = None
     ) -> np.ndarray:
         """
-        Evaluate each polar trait of one kind at points of the plane of the
-        disk, as the disk is evaluated: with the node-wise parameters at
-        the subnodes, and beyond the last, with the tails of the density
-        traits (see traits.RPTrait.tail_scale) and the node-wise values of
-        the last subnode.
+        Evaluate each polar trait of one kind at points of the plane of
+        the disk, as the disk is evaluated: with the node-wise
+        parameters at the subnodes, and beyond the last, with the tails
+        of the density traits (see traits.RPTrait.tail_scale) and the
+        node-wise values of the last subnode.
 
         Parameters
         ----------
@@ -507,24 +517,26 @@ class DiskPlan(NativePlan):
             The kind of the polar traits: 'rpt', 'vpt', 'dpt', 'zpt' or
             'spt' (see TRAIT_KINDS).
         r, theta : array_like
-            The radius (arcsec) and azimuth (degrees) of each point in the
-            plane of the disk (see traits), broadcast together.
+            The radius (arcsec) and azimuth (degrees) of each point in
+            the plane of the disk (see traits), broadcast together.
         incl : float, optional
-            The inclination (degrees) at which the velocity traits ('vpt')
-            project their velocities on the line of sight; without it,
-            their speeds, each along its direction. For them only.
+            The inclination (degrees) at which the velocity traits
+            ('vpt') project their velocities on the line of sight;
+            without it, their speeds, each along its direction. For them
+            only.
 
         Returns
         -------
         np.ndarray
-            The values: one row for each trait, of the shape of the points.
+            The values: one row for each trait, of the shape of the
+            points.
 
         Raises
         ------
         ValueError
-            If kind is not a kind of polar traits, the disk has no traits
-            of the kind, or incl is given for traits other than the
-            velocity traits.
+            If kind is not a kind of polar traits, the disk has no
+            traits of the kind, or incl is given for traits other than
+            the velocity traits.
         """
         r, theta = np.broadcast_arrays(r, theta)
         return self._evaluate_traits(
@@ -540,16 +552,17 @@ class DiskPlan(NativePlan):
     ) -> np.ndarray:
         """
         Evaluate each height trait of one kind at points of the plane of
-        the disk, as the disk is evaluated: with the node-wise parameters
-        at the subnodes, and beyond the last, their values there.
+        the disk, as the disk is evaluated: with the node-wise
+        parameters at the subnodes, and beyond the last, their values
+        there.
 
         Parameters
         ----------
         params : ParamValues
             The parameters of the disk (see NodalDisk.pdescs).
         kind : str
-            The kind of the height traits: 'rht', 'vht' or 'dht' (see
-            TRAIT_KINDS).
+            The kind of the height traits: 'rht', 'vht' or 'dht'
+            (see TRAIT_KINDS).
         r, z : array_like
             The radius (arcsec) of each point, and its height (arcsec)
             above the midplane (see traits), broadcast together.
@@ -557,7 +570,8 @@ class DiskPlan(NativePlan):
         Returns
         -------
         np.ndarray
-            The values: one row for each trait, of the shape of the points.
+            The values: one row for each trait, of the shape of the
+            points.
 
         Raises
         ------
@@ -574,11 +588,12 @@ class DiskPlan(NativePlan):
             self, params: ParamValues, lines: np.ndarray | None = None
     ) -> ParamValues:
         """
-        Write the parameter values into the host memory, with the node-wise
-        parameters at the subnodes (interpolated if given at the nodes),
-        and the values of the lines if given, and copy them to the device
-        at once. Return the parameters with the node-wise values at the
-        subnodes (a new dict: the caller's arrays are not modified).
+        Write the parameter values into the host memory, with the
+        node-wise parameters at the subnodes (interpolated if given at
+        the nodes), and the values of the lines if given, and copy them
+        to the device at once. Return the parameters with the node-wise
+        values at the subnodes (a new dict: the caller's arrays are not
+        modified).
         """
         disk = self._disk
         buffer = self._buffer
@@ -614,14 +629,15 @@ class DiskPlan(NativePlan):
         Evaluate the traits of one kind with a native function of traits
         (disk_ptraits_evaluate or disk_htraits_evaluate) at points: the
         arrays of their coordinates by name (r, and theta or z), of one
-        shape. options are the other arguments of the function. The native
-        function checks the arguments (e.g. that the disk has traits of
-        the kind: with none, the output has no rows).
+        shape. options are the other arguments of the function. The
+        native function checks the arguments (e.g. that the disk has
+        traits of the kind: with none, the output has no rows).
         """
         # (an unknown kind has no rows: the native function says so)
         ntraits = len(self._disk.traits(kind)) if kind in TRAIT_KINDS else 0
-        # (the values that the galaxy gives, if not in params: no profile
-        # of the traits depends on them, see NodalDisk.trait_inputs)
+        # (the values that the galaxy gives, if not in params: no
+        # profile of the traits depends on them,
+        # see NodalDisk.trait_inputs)
         self._write_params(self._disk.trait_inputs(None) | dict(params))
         return evaluate_native_traits(
             self._driver, self._dtype, function, self._native_disk, ntraits,

@@ -68,8 +68,8 @@ def test_a_configuration_with_data_sets_up_its_objective(tmp_path):
 
 def test_the_solves_are_checked_before_any_plan(tmp_path):
     # (describe gives the problems of the solved elements at the
-    # parameters, as the objective would raise them; without data there is
-    # no objective, and nothing to check)
+    # parameters, as the objective would raise them; without data there
+    # is no objective, and nothing to check)
     properties = PARAMS['properties'] | dict(
         rpt_a=dict(solve=dict(type='gauss', mean=1, sigma=1)))
     config = dict(
@@ -129,8 +129,8 @@ def test_a_setup_takes_the_parameters_of_its_group():
 
 def noisy_image(path, seed=1):
     """
-    Write an image of 8 x 8 values of noise of errors 0.1, and return its
-    dataset.
+    Write an image of 8 x 8 values of noise of errors 0.1, and return
+    its dataset.
     """
     rng = np.random.default_rng(seed)
     fits.writeto(path, rng.normal(0, 0.1, (8, 8)))
@@ -138,8 +138,8 @@ def noisy_image(path, seed=1):
 
 
 def test_the_likelihoods_are_one_for_all_or_by_observation_name(tmp_path):
-    # (of the section likelihoods: Gaussian by default; one for all; or by
-    # observation name, the Gaussian for the others)
+    # (of the section likelihoods: Gaussian by default; one for all; or
+    # by observation name, the Gaussian for the others)
     observations = [imaged('a'), imaged('b')]
     datasets = [
         noisy_image(tmp_path / 'a.fits', 1),
@@ -158,8 +158,8 @@ def test_the_likelihoods_are_one_for_all_or_by_observation_name(tmp_path):
         == pytest.approx(default + 3 * chi2(
             observations=[observations[1]], datasets=[datasets[1]]),
             rel=1e-6)
-    # (a fitted noise of one is a parameter, named after it, of the data's
-    # unit)
+    # (a fitted noise of one is a parameter, named after it, of the
+    # data's unit)
     with gbkfit.load(config | dict(
             likelihoods=dict(a=dict(type='gauss', fitted_noise=dict(
                 brightness=dict(scale=True, scale_min=0.1)))),
@@ -244,9 +244,9 @@ def test_a_setup_without_data_states_the_likelihoods_of_its_fit():
 
 def test_an_observation_of_mocks_is_paired_with_data_in_one_line(
         tmp_path):
-    # (its grid serves without data, e.g. to draw mocks; paired with data,
-    # that of the data: one configuration of an observation draws mocks
-    # and fits data of any grid)
+    # (its grid serves without data, e.g. to draw mocks; paired with
+    # data, that of the data: one configuration of an observation draws
+    # mocks and fits data of any grid)
     fits.writeto(tmp_path / 'image.fits', np.zeros((8, 8)))
     data = dict(type='pixel_brightness', data='image.fits')
     config = dict(
@@ -438,8 +438,9 @@ def test_galaxies_with_mass_use_the_drivers_of_the_configuration():
 
 
 def test_galaxies_without_mass_follow_their_observations():
-    # Without the option, a galaxy has the driver of the observations that
-    # see it, if they have one, else the host (its stage is for them)
+    # Without the option, a galaxy has the driver of the observations
+    # that see it, if they have one, else the host (its stage is for
+    # them)
     several = dict(drivers=dict(cpu1=HOST, cpu2=HOST))
     plan = load_plan(**several, observations=[observation(driver='cpu1')])
     assert plan.galaxy_drivers() == plan.observation_drivers()
@@ -463,7 +464,8 @@ def test_a_setup_in_python_places_its_galaxies_as_its_configuration():
         version=VERSION, drivers=dict(cpu1=HOST, cpu2=HOST),
         galaxies=[
             # (with mass: its own driver; without: that of the
-            # observations that see it, if they share one, else the host)
+            # observations that see it, if they share one, else the
+            # host)
             GALAXY | mass | dict(name='m', driver='cpu2'),
             GALAXY | dict(name='a'),
             GALAXY | dict(name='b'),
@@ -502,7 +504,8 @@ def test_a_setup_in_python_places_its_galaxies_as_its_configuration():
      "unknown driver 'cpu'"),
     (dict(driver=HOST, drivers=dict(cpu=HOST), observations=[observation()]),
      "not both"),
-    # (the form of configurations before drivers were declared at the top)
+    # (the form of configurations before drivers were declared at the
+    # top)
     (dict(observations=[observation(driver=HOST)]),
      "declares at its top level"),
 ])
@@ -590,8 +593,8 @@ def two_galaxies(**sections):
 
 
 def test_the_section_seen_says_what_each_observation_sees():
-    # (one item for each observation, in their order: null for everything,
-    # or names of galaxies, one or a list of them)
+    # (one item for each observation, in their order: null for
+    # everything, or names of galaxies, one or a list of them)
     group, _ = _config._load_observation_group(
         two_galaxies(seen=[None, 'b']))
     assert group.seen_galaxies(0) == (0, 1)
@@ -641,8 +644,8 @@ def test_the_rules_of_a_fit_are_at_the_options_they_are_about(
 
 
 def test_a_setup_that_fails_closes_what_it_made(tmp_path, monkeypatch):
-    # (its plan and its objective, which hold the memory of devices: close
-    # never runs for a setup that was not made)
+    # (its plan and its objective, which hold the memory of devices:
+    # close never runs for a setup that was not made)
     from gbkfit.observation import GroupPlan
     from gbkfit.parallel import WorkersThreads
     closed = []

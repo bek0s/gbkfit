@@ -18,14 +18,15 @@ from gbkfit.model.mass import (
     BandLayer, EllipticalLayer, HeightProfile, SkyMass)
 
 
-# Below this eccentricity e (e^2 = 1 - q^2), a band bends by the series of
-# its integrals in e^2, of this many terms
+# Below this eccentricity e (e^2 = 1 - q^2), a band bends by the series
+# of its integrals in e^2, of this many terms
 _SERIES_ECCENTRICITY = 0.1
 _SERIES_TERMS = 10
 
 # Below this d at the end of the integrals of a sheet, they are split
-# there, and beyond, of Gauss-Legendre nodes in ln d, this many per e-fold,
-# in panels of this many nodes at most (see gbkfit::lens_elliptical_slice)
+# there, and beyond, of Gauss-Legendre nodes in ln d, this many per
+# e-fold, in panels of this many nodes at most
+# (see gbkfit::lens_elliptical_slice)
 _LINE_D = 1e-4
 _LINE_DENSITY = 4
 _LINE_PANEL = 32
@@ -38,8 +39,9 @@ def layers_deflection(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the deflection angle (radians) of the mass of a galaxy on the
-    sky at points (kpc): the sum of those of its layers, each scale times
-    that of its unit shape, uncached (as MassDeflections keeps them).
+    sky at points (kpc): the sum of those of its layers, each scale
+    times that of its unit shape, uncached (as MassDeflections keeps
+    them).
     """
     alpha_x, alpha_y = np.zeros(np.shape(x)), np.zeros(np.shape(y))
     for layer in mass.layers():
@@ -53,9 +55,9 @@ def elliptical_deflection(
         layer: EllipticalLayer, x: np.ndarray, y: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the deflection of an elliptical layer (see _elliptical): thin,
-    of its sheet; thick, the integral over the height of its sheet moved by
-    the height along its normal, times its shape at the height.
+    Return the deflection of an elliptical layer (see _elliptical):
+    thin, of its sheet; thick, the integral over the height of its sheet
+    moved by the height along its normal, times its shape at the height.
     """
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     heights = layer.heights
@@ -121,8 +123,8 @@ def height_pdf(
     """
     Return the pdf of the height of a term of a vertical structure at
     each of its knots at the height h (see HeightProfile): cubic between
-    the values of its table (4-point Lagrange, as LogTable, of the values),
-    and 0 above its top.
+    the values of its table (4-point Lagrange, as LogTable, of the
+    values), and 0 above its top.
     """
     top = heights.tops[term]
     tables = heights.pdfs[term]
@@ -149,8 +151,9 @@ def height_shapes(heights: HeightProfile, h: float) -> np.ndarray:
 
 def knot_shape(heights: HeightProfile, R: np.ndarray, h: float) -> np.ndarray:
     """
-    Return the shape of a vertical structure at the radii R and the height
-    h: linear between its knots, held beyond the first and the last.
+    Return the shape of a vertical structure at the radii R and the
+    height h: linear between its knots, held beyond the first and the
+    last.
     """
     values = height_shapes(heights, h)
     if len(values) == 1:
@@ -164,10 +167,10 @@ def _path_cuts(
 ) -> list[float]:
     """
     Return the heights where the deflection of a sheet of a thick layer
-    at a point bends as the sheet moves along the normal (see
-    gbkfit::LensSheetPath): where the point meets its line of nodes, and
-    where the ellipse of the point crosses the edges (semi-major axes) of
-    a band.
+    at a point bends as the sheet moves along the normal
+    (see gbkfit::LensSheetPath): where the point meets its line of
+    nodes, and where the ellipse of the point crosses the edges
+    (semi-major axes) of a band.
     """
     a2 = q * q * nu * nu + nv * nv
     if not a2 > 0:
@@ -188,10 +191,10 @@ def _over_heights(
         cuts: list[float]
 ) -> np.ndarray:
     """
-    Return the integral over the height (from -top to top, of the highest
-    top of the terms of a vertical structure) of the deflection of a sheet
-    at the height, cut at its plane, the tops of its terms and the given
-    heights, by adaptive quadrature (to 1e-8).
+    Return the integral over the height (from -top to top, of the
+    highest top of the terms of a vertical structure) of the deflection
+    of a sheet at the height, cut at its plane, the tops of its terms
+    and the given heights, by adaptive quadrature (to 1e-8).
     """
     top = float(np.max(heights.tops))
     points = sorted({
@@ -207,9 +210,9 @@ def _frame(
         dx: np.ndarray, dy: np.ndarray, posa: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the offsets (dx, dy) of the sky along the major axis (u) of the
-    position angle posa (degrees) and the minor axis (v) 90 degrees from
-    it, as those of the plane of a disk (see transform_posa).
+    Return the offsets (dx, dy) of the sky along the major axis (u) of
+    the position angle posa (degrees) and the minor axis (v) 90 degrees
+    from it, as those of the plane of a disk (see transform_posa).
     """
     p = np.radians(posa)
     sin_p, cos_p = np.sin(p), np.cos(p)
@@ -233,18 +236,18 @@ def _elliptical(
         factor: Callable[[np.ndarray], np.ndarray] | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the deflection of the sheet of an elliptical layer (see
-    EllipticalLayer), times a factor of the radius (none without), at the
-    points from its centre: alpha_u = pi K u J_0 and alpha_v = pi K v J_1
-    along its axes (Keeton 2001, with the semi-major axis a(w)^2 = w (u^2
-    + v^2 / d)),
+    Return the deflection of the sheet of an elliptical layer
+    (see EllipticalLayer), times a factor of the radius (none without),
+    at the points from its centre: alpha_u = pi K u J_0 and alpha_v = pi
+    K v J_1 along its axes (Keeton 2001, with the semi-major axis a(w)^2
+    = w (u^2 + v^2 / d)),
 
         J_n = int_0^w_end q Sigma_sky(a(w)) / d^(n + 1/2) dw,
         d = 1 - (1 - q^2) w,
 
     q Sigma_sky(a) = Sigma(a / sigma1) / sigma1^2, by the tanh-sinh
-    quadrature of 52 nodes over [0, w_end], w_end the w of the end of its
-    table (1 - w_end exactly; 1, of a point within it), split at d =
+    quadrature of 52 nodes over [0, w_end], w_end the w of the end of
+    its table (1 - w_end exactly; 1, of a point within it), split at d =
     _LINE_D below it, of Gauss-Legendre nodes in ln d beyond.
     """
     sigma1, sigma2 = layer.stretch
@@ -305,8 +308,8 @@ def _bands(
         layer: BandLayer, x: np.ndarray, y: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the deflection of thin bands of rings (see BandLayer): the sum
-    of those of each band (see _band_slice).
+    Return the deflection of thin bands of rings (see BandLayer): the
+    sum of those of each band (see _band_slice).
     """
     shape = np.shape(x)
     alpha_x, alpha_y = np.zeros(x.size), np.zeros(x.size)
@@ -331,16 +334,17 @@ def _band_slice(
         density: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the deflection of a band at offsets from its centre (see
-    BandLayer). A thin homoeoid of the semi-major axis a and the mass dm
-    bends nothing inside it, and outside, alpha* = alpha_u - i alpha_v =
-    K dm / S(a), S(a) = sqrt(z^2 - e^2 a^2), z = u + i v, e^2 = 1 - q^2
-    (S on the branch of z at infinity, cut on the segment between its
-    foci). Of the band, dm = 2 pi q Sigma_sky(a) a da from a_in = sigma1
-    R_in to min(a_out, a_ray), a_ray the ellipse of the point: alpha* = 2
-    pi K sum_m d_m J_(m+1), of q Sigma_sky(a) = sum_m d_m a^m (d_m = c_m /
-    sigma1^(m + 2)) and J_n = int a^n / S da, in closed form (see
-    _band_integrals), or by their series for small e (see _band_series).
+    Return the deflection of a band at offsets from its centre
+    (see BandLayer). A thin homoeoid of the semi-major axis a and the
+    mass dm bends nothing inside it, and outside, alpha* = alpha_u - i
+    alpha_v = K dm / S(a), S(a) = sqrt(z^2 - e^2 a^2), z = u + i v, e^2
+    = 1 - q^2 (S on the branch of z at infinity, cut on the segment
+    between its foci). Of the band, dm = 2 pi q Sigma_sky(a) a da from
+    a_in = sigma1 R_in to min(a_out, a_ray), a_ray the ellipse of the
+    point: alpha* = 2 pi K sum_m d_m J_(m+1), of q Sigma_sky(a) = sum_m
+    d_m a^m (d_m = c_m / sigma1^(m + 2)) and J_n = int a^n / S da, in
+    closed form (see _band_integrals), or by their series for small e
+    (see _band_series).
     """
     q = sigma2 / sigma1
     e2 = 1 - q * q
@@ -371,8 +375,8 @@ def _band_slice(
 
 def _branch_root(z: np.ndarray, e: float, a: np.ndarray) -> np.ndarray:
     """
-    Return S(a) = sqrt(z^2 - e^2 a^2) on the branch of z at infinity, cut on
-    the segment between the foci: sqrt(z - e a) sqrt(z + e a).
+    Return S(a) = sqrt(z^2 - e^2 a^2) on the branch of z at infinity,
+    cut on the segment between the foci: sqrt(z - e a) sqrt(z + e a).
     """
     return np.sqrt(z - e * a) * np.sqrt(z + e * a)
 
@@ -381,8 +385,8 @@ def _band_integrals(
         z: np.ndarray, a1: float, a2: np.ndarray, e: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return the integrals J_1, J_2 and J_3 of a band (see _band_slice) from
-    a1 to a2, in closed form:
+    Return the integrals J_1, J_2 and J_3 of a band (see _band_slice)
+    from a1 to a2, in closed form:
 
         J_1 = (a2^2 - a1^2) / (S1 + S2),
         J_2 = z^2 / (2 e^3) (-i) ln((S2 + i e a2) / (S1 + i e a1))
@@ -412,11 +416,12 @@ def _band_series(
         z: np.ndarray, a1: float, a2: np.ndarray, e2: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return the integrals J_1, J_2 and J_3 of a band (see _band_slice) from
-    a1 to a2 by their series in e^2: 1 / S = sum_k binom(2k, k) / 4^k e^2k
-    a^2k / z^(2k + 1), so J_n = sum_k binom(2k, k) / 4^k e^2k (a2^(n + 2k
-    + 1) - a1^(n + 2k + 1)) / ((n + 2k + 1) z^(2k + 1)), of terms that fall
-    at least as (e / q)^2 outside the band (where |z| >= q a).
+    Return the integrals J_1, J_2 and J_3 of a band (see _band_slice)
+    from a1 to a2 by their series in e^2: 1 / S = sum_k binom(2k, k) /
+    4^k e^2k a^2k / z^(2k + 1), so J_n = sum_k binom(2k, k) / 4^k e^2k
+    (a2^(n + 2k + 1) - a1^(n + 2k + 1)) / ((n + 2k + 1) z^(2k + 1)), of
+    terms that fall at least as (e / q)^2 outside the band (where |z| >=
+    q a).
     """
     out = []
     for n in (1, 2, 3):
@@ -439,13 +444,13 @@ def keeton_deflection(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the deflection of an elliptical convergence kappa(xi) (a
-    function of xi = sqrt(q u^2 + v^2 / q)) along its major (u) and minor
-    (v) axes, by the integrals over the ellipses within each point (Keeton
-    2001, with xi^2 = q xi_K^2): alpha_u = q u J_0 and alpha_v = q v J_1,
-    J_n the integral over w from 0 to 1 of kappa(xi(w)) / d^(n + 1/2), d =
-    1 - (1 - q^2) w, xi(w)^2 = q w (u^2 + v^2 / d), by the tanh-sinh
-    quadrature of 52 nodes; 0 at its centre (the numpy kernel the NFW lens
-    had before the native one).
+    function of xi = sqrt(q u^2 + v^2 / q)) along its major (u) and
+    minor (v) axes, by the integrals over the ellipses within each point
+    (Keeton 2001, with xi^2 = q xi_K^2): alpha_u = q u J_0 and alpha_v =
+    q v J_1, J_n the integral over w from 0 to 1 of kappa(xi(w)) / d^(n
+    + 1/2), d = 1 - (1 - q^2) w, xi(w)^2 = q w (u^2 + v^2 / d), by the
+    tanh-sinh quadrature of 52 nodes; 0 at its centre (the numpy kernel
+    the NFW lens had before the native one).
     """
     u, v = np.ravel(u)[:, None], np.ravel(v)[:, None]
     d = q * q + (1 - q * q) * _ONE_MINUS_NODES

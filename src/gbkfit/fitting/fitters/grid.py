@@ -46,8 +46,8 @@ class FitParamGrid(FitParam):
     Raises
     ------
     ValueError
-        If the range is not finite or is empty, or n is not an integer of
-        at least 2.
+        If the range is not finite or is empty, or n is not an integer
+        of at least 2.
     """
 
     properties = ('min', 'max', 'n', 'prior')
@@ -100,14 +100,15 @@ class FitParamGrid(FitParam):
 
 class FitterGrid(Fitter):
     """
-    A brute-force grid: the chi-square (or the AICp) at every combination
-    of the values of the free elements. Like 3D Barolo's SPACEPAR, it
-    evaluates the merit (see merit) at each point of the grid (see
-    FitParamGrid), with the chi-square of the priors, if any (the cost of
-    the optimizers; see FitProblem.cost), in batches. Its best solution
-    is the point of the lowest. With two free elements and the others
-    fixed, it maps how they trade off (e.g. the inclination and the
-    rotation of a ring: free one element of each node-wise parameter).
+    A brute-force grid: the chi-square (or the AICp) at every
+    combination of the values of the free elements. Like 3D Barolo's
+    SPACEPAR, it evaluates the merit (see merit) at each point of the
+    grid (see FitParamGrid), with the chi-square of the priors, if any
+    (the cost of the optimizers; see FitProblem.cost), in batches. Its
+    best solution is the point of the lowest. With two free elements and
+    the others fixed, it maps how they trade off (e.g. the inclination
+    and the rotation of a ring: free one element of each node-wise
+    parameter).
 
     Its diagnostics 'grid' hold the names of the free elements, the
     values of each on the grid ('axes') and the cost of every point
@@ -122,29 +123,30 @@ class FitterGrid(Fitter):
     max_points : int, optional
         The most points the grid may have.
     n : int, optional
-        The number of values of the free elements without their own (see
-        FitParamGrid).
+        The number of values of the free elements without their own
+        (see FitParamGrid).
     merit : {'chi2', 'aicp'}, optional
         What it minimises (see Fitter): the chi-square, or the AICp.
     seed : int, optional
         The seed of the random numbers (of its uncertainty).
     uncertainty : UncertaintyOptions, optional
-        How to work out the uncertainty of the best solution (by default,
-        of merit 'aicp': none).
+        How to work out the uncertainty of the best solution (by
+        default, of merit 'aicp': none).
 
     Raises
     ------
     ValueError
-        If batch or max_points is not positive, n is not an integer of at
-        least 2, the merit and the uncertainty do not go together (see
-        Fitter), or the grid has more than max_points points (when it
-        runs).
+        If batch or max_points is not positive, n is not an integer of
+        at least 2, the merit and the uncertainty do not go together
+        (see Fitter), or the grid has more than max_points points (when
+        it runs).
     """
 
     info = FitterInfo('grid')
 
     config_titles = dict(
-        batch='Points per batch', max_points='Most points',
+        batch='Points per batch',
+        max_points='Most points',
         n='Values per element')
 
     @staticmethod

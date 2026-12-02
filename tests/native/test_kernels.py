@@ -27,7 +27,9 @@ DATA_DIR = pathlib.Path(__file__).parents[1] / 'data'
 
 @pytest.fixture
 def original_datadir():
-    """Read and write the reference outputs of this module in tests/data."""
+    """
+    Read and write the reference outputs of this module in tests/data.
+    """
     return DATA_DIR / 'native_kernels'
 
 
@@ -53,7 +55,9 @@ def smooth_cube(shape):
 
 
 def check_against_reference(ndarrays_regression, basename, arrays):
-    """Compare arrays with their stored reference, to float32 precision."""
+    """
+    Compare arrays with their stored reference, to float32 precision.
+    """
     tolerances = {
         name: dict(rtol=1e-5, atol=1e-5 * float(np.abs(array).max()))
         for name, array in arrays.items()}
@@ -135,24 +139,26 @@ def test_arrays_on_another_device_are_rejected(driver):
 
 
 def _array_on_other_device(driver, shape):
-    """An array in host memory for cuda, and in device memory for host."""
+    """
+    An array in host memory for cuda, and in device memory for host.
+    """
     if driver.type() == 'cuda':
         return np.zeros(shape, DTYPE)
     cupy = pytest.importorskip('cupy')
     return cupy.zeros(shape, DTYPE)
 
 
-# Wider than the tiles of spectra that the host kernels copy (128 pixels),
-# so that each row also has a partial tile
+# Wider than the tiles of spectra that the host kernels copy (128
+# pixels), so that each row also has a partial tile
 SPECTRA_SHAPE = (40, 3, 130)
 
 
 def gaussian_lines(amplitude, centre, sigma):
     """
     A cube of the shape SPECTRA_SHAPE of Gaussian lines of the given
-    amplitude, centre and dispersion (in channels; arrays of the shape of
-    a channel), sampled at the centres of the channels. The lines of the
-    first column are faint, to be masked.
+    amplitude, centre and dispersion (in channels; arrays of the shape
+    of a channel), sampled at the centres of the channels. The lines of
+    the first column are faint, to be masked.
     """
     z = np.arange(SPECTRA_SHAPE[0])[:, None, None]
     amplitude = np.where(np.arange(SPECTRA_SHAPE[2]) == 0, 1e-3, amplitude)
@@ -160,7 +166,9 @@ def gaussian_lines(amplitude, centre, sigma):
 
 
 def line_shapes():
-    """The amplitudes, centres and dispersions (channels) of test lines."""
+    """
+    The amplitudes, centres and dispersions (channels) of test lines.
+    """
     y, x = np.indices(SPECTRA_SHAPE[1:])
     return 1 + 0.01 * x, 15 + 5 * np.sin(0.1 * x + y), 2 + 0.02 * x + y / 2
 
@@ -168,8 +176,8 @@ def line_shapes():
 @pytest.mark.parametrize('zero', [-100, 15000])
 def test_mmaps_moments(driver, zero):
     # The moments of skewed lines, with weights, against those computed
-    # here in double precision, as precise near velocity 0 as far from it
-    # (15000 km/s: the cz of a galaxy at z = 0.05)
+    # here in double precision, as precise near velocity 0 as far from
+    # it (15000 km/s: the cz of a galaxy at z = 0.05)
     memory = Memory(driver)
     dmodel = driver.native_class('DModel', DTYPE)()
     amplitude, centre, sigma = line_shapes()
@@ -317,10 +325,10 @@ def lens_composite_expected(
     Return the light that leaves a plane toward the viewer (see the
     native lens_composite), nz channels of the given shape (ny, nx), in
     numpy: the emission plus the mean over the sub-channels of each
-    channel of the transmission times the light from behind, the emission
-    and the transmission at the position of each pixel on the plane (0
-    light and a transmission of 1 off it; neither for a ray not traced),
-    without positions at the pixel itself.
+    channel of the transmission times the light from behind, the
+    emission and the transmission at the position of each pixel on the
+    plane (0 light and a transmission of 1 off it; neither for a ray not
+    traced), without positions at the pixel itself.
     """
     if source_x is None:
         source_y, source_x = np.indices(shape, dtype=float)
@@ -343,8 +351,8 @@ def lens_composite_case(rng, nz, subchannels, traced):
     DTYPE): the positions of the pixels of an image of 7 x 9 pixels on a
     plane of 6 x 8 pixels (across it and beyond, with a ray not traced
     and one far off it; None without positions, on the image grid), the
-    emission (nz channels), the transmission and the light from behind (nz
-    times the sub-channels).
+    emission (nz channels), the transmission and the light from behind
+    (nz times the sub-channels).
     """
     ny, nx = 7, 9
     sy, sx = (6, 8) if traced else (ny, nx)
@@ -373,8 +381,8 @@ def lens_composite_case(rng, nz, subchannels, traced):
 def test_lens_composite(driver, subchannels, traced, given):
     # The light that leaves a plane toward the viewer: its emission plus
     # the light from behind through its transmission, both at the
-    # position of each pixel on the plane, averaged over the sub-channels
-    # of each channel (see lens_composite_expected)
+    # position of each pixel on the plane, averaged over the
+    # sub-channels of each channel (see lens_composite_expected)
     memory = Memory(driver)
     dmodel = driver.native_class('DModel', DTYPE)()
     nz = 2
@@ -393,8 +401,9 @@ def test_lens_composite(driver, subchannels, traced, given):
 
 
 def test_lens_composite_in_place(driver):
-    # Without sub-channels, the light that leaves a plane can replace that
-    # from behind it, in place (each pixel is read before it is written)
+    # Without sub-channels, the light that leaves a plane can replace
+    # that from behind it, in place (each pixel is read before it is
+    # written)
     memory = Memory(driver)
     dmodel = driver.native_class('DModel', DTYPE)()
     case = lens_composite_case(np.random.default_rng(4), 2, 1, True)
@@ -508,9 +517,9 @@ def test_transfer_transmission_is_checked(driver, arrays, message):
 
 @pytest.mark.parametrize('method', ['moments', 'gaussian'])
 def test_mmaps_mask_by_the_flux_in_the_units_of_the_axis(driver, method):
-    # The spectra whose moment 0 (their flux, in the units of the spectral
-    # axis: channels of 5 here) is not above the cutoff are masked, with
-    # either method
+    # The spectra whose moment 0 (their flux, in the units of the
+    # spectral axis: channels of 5 here) is not above the cutoff are
+    # masked, with either method
     memory = Memory(driver)
     dmodel = driver.native_class('DModel', DTYPE)()
     step, cutoff = 5, 1.0
@@ -535,7 +544,9 @@ def test_mmaps_mask_by_the_flux_in_the_units_of_the_axis(driver, method):
 
 
 def _residual_inputs():
-    """Observed and model data, errors, mask and weights for a residual."""
+    """
+    Observed and model data, errors, mask and weights for a residual.
+    """
     n = 1000
     i = np.arange(n, dtype=DTYPE)
     return dict(
@@ -574,10 +585,10 @@ def test_residual(driver):
 
 
 def test_residual_of_masked_data_and_missing_model_values(driver):
-    # Values the data mask have no residual (their data can be NaN); where
-    # the data have a value but the model none (NaN, e.g. the velocity of
-    # a spectrum without flux), it is the missing residual times the
-    # weight of the item
+    # Values the data mask have no residual (their data can be NaN);
+    # where the data have a value but the model none (NaN, e.g. the
+    # velocity of a spectrum without flux), it is the missing residual
+    # times the weight of the item
     inputs = _residual_inputs()
     masked = inputs['obs_m'] == 0
     missing = ~masked & (np.arange(1000) % 11 == 0)
@@ -609,10 +620,10 @@ def test_residual_with_a_fitted_noise(driver):
 
 @pytest.mark.parametrize('noise', [(1.0, 0.0), (1.3, 0.4)])
 def test_residual_of_upper_limits(driver, noise):
-    # Masked values with a limit L and the noise s of its error e are below
-    # it: sqrt(-2 log Phi((L - m) / s)) times the weights of the model and
-    # of the item, for models far below and far above the limit too (0
-    # where the model has no value)
+    # Masked values with a limit L and the noise s of its error e are
+    # below it: sqrt(-2 log Phi((L - m) / s)) times the weights of the
+    # model and of the item, for models far below and far above the
+    # limit too (0 where the model has no value)
     inputs = _residual_inputs()
     masked = inputs['obs_m'] == 0
     inputs['obs_d'][masked] = np.nan
@@ -654,9 +665,9 @@ def test_residual_sum_precision(driver):
 
 
 def test_noise_sum(driver):
-    # sum c^2 log(noise^2 / (scale_minimum error)^2), c the factor of the
-    # residual: the weight of the item times those of the model and of the
-    # data mask; none where the data are masked, and c^2 log(1 /
+    # sum c^2 log(noise^2 / (scale_minimum error)^2), c the factor of
+    # the residual: the weight of the item times those of the model and
+    # of the data mask; none where the data are masked, and c^2 log(1 /
     # scale_minimum^2) where the model has no value
     memory = Memory(driver)
     inputs = _residual_inputs()
@@ -893,8 +904,8 @@ def test_disk_traits_are_those_the_disk_kernels_evaluate(driver):
 
 def thick_disk(driver, memory):
     """
-    A thick native disk with an exponential density trait, a sech2 height
-    trait, and an arctan velocity trait.
+    A thick native disk with an exponential density trait, a sech2
+    height trait, and an arctan velocity trait.
     """
     def scalar(value):
         return memory.to_device(np.array([value], DTYPE))
@@ -919,8 +930,8 @@ def evaluate_disk_traits(
         driver, kind, r, other, polar=True, nrows=1, **options):
     """
     The values of the traits of one kind of thick_disk at the points of
-    radii r and azimuths (polar traits) or heights (height traits) other,
-    in an output of nrows rows.
+    radii r and azimuths (polar traits) or heights (height traits)
+    other, in an output of nrows rows.
     """
     memory = Memory(driver)
     gmodel = driver.native_class('GModel', DTYPE)
@@ -936,8 +947,8 @@ def evaluate_disk_traits(
 
 def test_disk_traits_of_each_kind(driver):
     # A velocity trait is projected on the line of sight: v cos(theta)
-    # sin(incl), or without incl, its speed v; a density height trait is a
-    # probability density of |z|
+    # sin(incl), or without incl, its speed v; a density height trait is
+    # a probability density of |z|
     r = np.array([1.0, 5.0, 12.0])
     speed = 200 * 2 / np.pi * np.arctan(r / 3)
     velocity = evaluate_disk_traits(driver, 'vpt', r, [60] * 3, incl=30)
@@ -969,8 +980,8 @@ def test_disk_traits_are_checked(driver, options, message):
 
 
 def test_opacity_accumulate(driver):
-    # The optical depth of each voxel becomes that from the viewer (before
-    # z = 0) to the far side of the voxel: a running sum along z
+    # The optical depth of each voxel becomes that from the viewer
+    # (before z = 0) to the far side of the voxel: a running sum along z
     memory = Memory(driver)
     gmodel = driver.native_class('GModel', DTYPE)()
     tau = smooth_cube((12, 5, 7))

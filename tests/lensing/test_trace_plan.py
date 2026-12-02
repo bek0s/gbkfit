@@ -56,7 +56,9 @@ def trace_plan(driver, tracer=None, footprint=FOOTPRINT, offsets=(None, None),
 
 
 def expected_rays(params, shift=(0.0, 0.0)):
-    """The rays of the pixels of the grid, of one SIE quoted for them."""
+    """
+    The rays of the pixels of the grid, of one SIE quoted for them.
+    """
     x, y = sky_positions(GRID)
     points = SkyPoints(x - shift[0], y - shift[1], ORIGIN)
     ray = sie_tracer().trace(

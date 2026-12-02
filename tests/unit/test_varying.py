@@ -72,9 +72,10 @@ def test_beams_vary_with_frequency():
 
 
 def test_lsf_widths_keep_the_unit_of_their_table():
-    # Interpolated in Angstrom, a width that spans c dw / rest km/s of an
-    # axis of optical velocities at each channel (see Channel.span)
-    from gbkfit.instrument import Channel
+    # Interpolated in Angstrom, a width that spans c dw / rest km/s of
+    # an axis of optical velocities at each channel
+    # (see VelocityChannel.span)
+    from gbkfit.instrument import VelocityChannel
     lsf = lsf_parser.load(dict(type='gauss', sigma=dict(
         points=dict(value=[-100, 100], unit='km/s'), values=[1.0, 2.0],
         unit='Angstrom')))
@@ -84,7 +85,7 @@ def test_lsf_widths_keep_the_unit_of_their_table():
     assert [x.dump()['sigma'] for x in lsfs] == [
         '1.5 Angstrom', '2.0 Angstrom']
     np.testing.assert_allclose(
-        [Channel(v, None, convention).span(x._scale)
+        [VelocityChannel(v, 10.0, convention).span(x._scale)
          for x, v in zip(lsfs, velocities)],
         C * np.array([1.5, 2.0]) / 6562.8, rtol=1e-12)
 
@@ -125,14 +126,17 @@ def test_varying_psfs_round_trip():
 
 
 def kms(values):
-    """The configuration of the points of a table at the given velocities."""
+    """
+    The configuration of the points of a table at the given velocities.
+    """
     return dict(value=values, unit='km/s')
 
 
 @pytest.mark.parametrize('info, error, message', [
     (dict(type='hanning', channels=dict(points=kms([0]), values=[1])),
      ConfigError, "channels: must be of type float"),
-    # Of the values and the points of tables, which the constructors check
+    # Of the values and the points of tables, which the constructors
+    # check
     (dict(type='gauss', sigma=dict(
         points=kms([0, 1]), values=[1, -1], unit='km/s')),
      ValueError, "at 1.0 km s-1: sigma: must be greater than 0"),
@@ -156,12 +160,12 @@ def test_varying_options_are_checked(info, error, message):
 
 
 def test_an_lsf_that_varies_is_drawn_as_it_is_at_each_channel():
-    from gbkfit.instrument import Channel
+    from gbkfit.instrument import VelocityChannel
     lsf = lsf_parser.load(dict(type='gauss', sigma=dict(
         points=kms([0, 100]), values=[10, 20], unit='km/s')))
     with pytest.raises(RuntimeError, match="as it is at each point"):
-        lsf.on(Channel()).asarray(1.0)
-    lsf.at([50] * KMS)[0].on(Channel()).asarray(1.0)
+        lsf.on(VelocityChannel(0.0, 10.0)).asarray(1.0)
+    lsf.at([50] * KMS)[0].on(VelocityChannel(0.0, 10.0)).asarray(1.0)
 
 
 def test_tables_in_wavelength_need_the_rest():
@@ -191,8 +195,8 @@ def test_psf_images_are_interpolated():
 
 
 def test_psf_images_from_files(tmp_path):
-    # The points come from the spectral axis of the file, and the size of
-    # its pixels from its celestial axes
+    # The points come from the spectral axis of the file, and the size
+    # of its pixels from its celestial axes
     import astropy.io.fits
     import astropy.wcs
     wcs = astropy.wcs.WCS(naxis=3)
@@ -222,9 +226,9 @@ def test_lsf_profiles_from_files(tmp_path):
     # rows, and the width of the channels from the columns (km/s)
     import astropy.io.fits
     import astropy.wcs
-    from gbkfit.instrument import Channel, LSFGauss, LSFProfile
+    from gbkfit.instrument import LSFGauss, LSFProfile, VelocityChannel
     profiles = np.stack([
-        LSFGauss(sigma * KMS).on(Channel()).asarray(5, 41)
+        LSFGauss(sigma * KMS).on(VelocityChannel(0.0, 10.0)).asarray(5, 41)
         for sigma in (20, 40)])
     wcs = astropy.wcs.WCS(naxis=2)
     wcs.wcs.ctype = ['', 'WAVE']
@@ -245,9 +249,9 @@ def test_lsf_profiles_from_files(tmp_path):
     # Halfway between the points, half of each profile
     middle, = lsf_parser.load(dict(dumped)).at([6000] * u.AA)
     np.testing.assert_allclose(
-        middle.on(Channel()).asarray(5, 41),
+        middle.on(VelocityChannel(0.0, 10.0)).asarray(5, 41),
         LSFProfile((profiles[0] + profiles[1]) / 2, 5 * KMS).on(
-            Channel()).asarray(5, 41),
+            VelocityChannel(0.0, 10.0)).asarray(5, 41),
         atol=1e-12)
 
 
@@ -334,8 +338,8 @@ def test_the_columns_of_a_table_file_are_named_by_the_configuration(
 
 
 def test_table_files_are_relative_to_the_configuration(tmp_path):
-    # A relative table file is in the folder of the configuration (see
-    # paths_relative_to), not in the current one
+    # A relative table file is in the folder of the configuration
+    # (see paths_relative_to), not in the current one
     folder = tmp_path / 'config'
     folder.mkdir()
     info = alpha_table(folder, 'ecsv') | dict(file='psf.ecsv')
@@ -368,8 +372,8 @@ def test_tables_are_checked_together_at_their_points():
 
 
 def test_lsfs_vary_by_their_fwhm():
-    # A table of the FWHM, as specifications give it (e.g. that of MUSE),
-    # and of the shape: the profile of each at each channel
+    # A table of the FWHM, as specifications give it (e.g. that of
+    # MUSE), and of the shape: the profile of each at each channel
     from gbkfit.instrument import LSFMoffat
     lsf = lsf_parser.load(dict(
         type='moffat',

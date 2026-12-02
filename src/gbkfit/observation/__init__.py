@@ -1,16 +1,16 @@
 """
 The observations: how the model of galaxies gives the data of a dataset
 (see Observation and observation_parser). An observation on the sky
-(see ObservationSky, of one kind for each kind of data: see
-gbkfit.observation.sky, whose kinds it exports too) sees galaxies along
-the line of sight (on a depth axis if what it sees needs one, see
-Depth), through the gravitational lenses in front of them (see
-gbkfit.lensing) and an instrument; an observation of
-profiles (ObservationProfile) gives values of functions of a galaxy at
-radii. Observations are evaluated in groups (see ObservationGroup and
-GroupPlan), those made for data compared with them under the
-likelihoods that hold the data (see gbkfit.objective), and draw mock
-data (see draw_mocks).
+(see ObservationSky, of one kind for each kind of data:
+see gbkfit.observation.sky, whose kinds it exports too) sees galaxies
+along the line of sight (on a depth axis if what it sees needs one,
+see Depth), through the gravitational lenses in front of them
+(see gbkfit.lensing) and an instrument; an observation of profiles
+(ObservationProfile) gives values of functions of a galaxy at radii.
+Observations are evaluated in groups (see ObservationGroup and
+GroupPlan), those made for data compared with them under the likelihoods
+that hold the data (see gbkfit.objective), and draw mock data
+(see draw_mocks).
 """
 
 from . import (

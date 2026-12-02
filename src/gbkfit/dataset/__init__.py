@@ -1,11 +1,12 @@
 """
-Datasets: the data of an observation and where they were measured (see
-Dataset and dataset_parser), one type for each kind of measurement:
+Datasets: the data of an observation and where they were measured
+(see Dataset and dataset_parser), one type for each kind of measurement:
 images, moment maps and spectral cubes on a grid of pixels, the moments
 and spectra of regions, the spectra of slits, slitless spectra,
 interferometric visibilities, and profiles at radii. Each holds named
-data items (see Data), and reads them from files (gbkfit.io.describe_fits
-says what the HDUs of a FITS file hold before a dataset is made of them).
+data items (see Data), and reads them from files
+(gbkfit.io.describe_fits says what the HDUs of a FITS file hold before a
+dataset is made of them).
 
 The datasets of regions say in which regions of the sky their data were
 measured (see Regions and regions_parser): bins of the pixels of a grid

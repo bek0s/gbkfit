@@ -10,7 +10,8 @@ from astropy.stats import gaussian_fwhm_to_sigma
 from gbkfit.grid import Grid, GridData, VelocityConvention
 import gbkfit.units
 from gbkfit.driver import DeviceArray, Driver, DriverFFT
-from gbkfit.instrument import LSF, PSF, Channel, ChannelLSF, PrimaryBeam
+from gbkfit.instrument import (
+    LSF, PSF, ChannelLSF, PrimaryBeam, VelocityChannel)
 from gbkfit.instrument.lsfs import LSFPoint
 from gbkfit.instrument.psfs import PSFPoint
 from gbkfit.model import Extras
@@ -27,11 +28,11 @@ _KMS = u.km / u.s
 # the middle channel) for one LSF to be drawn for all; it changes when a
 # width in a unit of its own spans other km/s of the axis from channel
 # to channel (e.g. one in km/s of the light across a wide band of
-# optical velocities, see Channel.span)
+# optical velocities, see VelocityChannel.span)
 _LSF_TOLERANCE = 0.01
 
-# How an extra output is made from an array of a cube of ModelCube and the
-# grid of the cube (e.g. cube_extra)
+# How an extra output is made from an array of a cube of ModelCube and
+# the grid of the cube (e.g. cube_extra)
 ExtraFunction: TypeAlias = Callable[
     [np.ndarray, Grid], GridData | np.ndarray]
 
@@ -43,8 +44,8 @@ _ON_THE_HIGH_RES = (
     "by the option oversampling of the observation, and padded for the "
     "convolution.")
 
-# The titles and the descriptions of the extra outputs of ModelCube (see
-# ModelCubePlan.evaluate)
+# The titles and the descriptions of the extra outputs of ModelCube
+# (see ModelCubePlan.evaluate)
 _CUBE_EXTRAS = dict(
     dcube_lo=(
         "Model cube",
@@ -91,7 +92,9 @@ _CUBE_EXTRAS = dict(
 
 
 def cube_extra(data: np.ndarray, grid: Grid) -> GridData:
-    """Make an extra output on a grid of ModelCube a sky and velocity cube."""
+    """
+    Make an extra output on a grid of ModelCube a sky and velocity cube.
+    """
     return GridData(data, grid.coords, grid.spectral_axis)
 
 
@@ -106,18 +109,19 @@ def _distinct(items: Sequence[Any]) -> list[Any]:
 
 
 def _separable_padding(
-        model_cube: 'ModelCube',
+        model_cube: ModelCube,
         size_high_res: tuple[int, int, int],
         step_high_res: tuple[float, float, float],
         backend_fft: DriverFFT
 ) -> tuple[tuple[int, int, int], tuple[int, int, int], int]:
     """
-    Return the size and the padding (edge) of the high-resolution cube of
-    a ModelCube whose PSF and LSF are convolved separately (see
-    ModelCubePlan), for the largest PSF and LSF of the channels of the
-    data, and the size of the LSF arrays. Along z there is no FFT, so the
-    padding is that of the LSF only. Raise ValueError if a channel of the
-    data is beyond the velocities where the PSF or the LSF is known.
+    Return the size and the padding (edge) of the high-resolution cube
+    of a ModelCube whose PSF and LSF are convolved separately
+    (see ModelCubePlan), for the largest PSF and LSF of the channels of
+    the data, and the size of the LSF arrays. Along z there is no FFT,
+    so the padding is that of the LSF only. Raise ValueError if a
+    channel of the data is beyond the velocities where the PSF or the
+    LSF is known.
     """
     psf, lsf = model_cube.psf(), model_cube.lsf()
     grid_lo = model_cube.grid()
@@ -152,8 +156,8 @@ def _separable_padding(
 def _equivalent_dispersion(lsf: ChannelLSF, step: float) -> float:
     """
     Return the dispersion of the Gaussian of the FWHM of an LSF (in the
-    units of step), from its kernel sampled 16 times finer than step: 0 for
-    a kernel narrower than that.
+    units of step), from its kernel sampled 16 times finer than step: 0
+    for a kernel narrower than that.
     """
     fine = step / 16
     kernel = lsf.asarray(fine, lsf.size(fine))
@@ -175,16 +179,16 @@ def _equivalent_dispersion(lsf: ChannelLSF, step: float) -> float:
 
 
 def _separable_kernels(
-        model_cube: 'ModelCube', grid_high_res: Grid, lsf_size: int
+        model_cube: ModelCube, grid_high_res: Grid, lsf_size: int
 ) -> tuple[np.ndarray | None, np.ndarray | None]:
     """
     Return the images of the PSF of a ModelCube on its high-resolution
     grid: one for each channel (nz, ny, nx), or one for all if the PSF
-    does not vary; and its LSF of each channel (on the spectral axis: see
-    ModelCube.axis_lsfs), of size lsf_size (nz, lsf_size). None for no
-    PSF or no LSF. The channels of the padding take the PSF and the LSF
-    of the nearest velocity where they are known, with the arrays of the
-    channels of the data.
+    does not vary; and its LSF of each channel (on the spectral axis:
+    see ModelCube.axis_lsfs), of size lsf_size (nz, lsf_size). None for
+    no PSF or no LSF. The channels of the padding take the PSF and the
+    LSF of the nearest velocity where they are known, with the arrays of
+    the channels of the data.
     """
     psf, lsf = model_cube.psf(), model_cube.lsf()
     convention = VelocityConvention.of(grid_high_res.coords)
@@ -210,15 +214,15 @@ def _separable_kernels(
 
 
 def _kernel_cube(
-        model_cube: 'ModelCube', grid_high_res: Grid
+        model_cube: ModelCube, grid_high_res: Grid
 ) -> np.ndarray:
     """
-    Return the PSF/LSF cube of a ModelCube whose PSF and LSF do not vary,
-    on its (padded) high-resolution grid: the product of the PSF and the
-    LSF (on the spectral axis: see ModelCube.axis_lsf; a point for the
-    one not given), with its centre rolled to the first pixel, for the
-    FFT convolution. Kernels of an even size are offset by -1 pixel,
-    since they mostly have a central peak.
+    Return the PSF/LSF cube of a ModelCube whose PSF and LSF do not
+    vary, on its (padded) high-resolution grid: the product of the PSF
+    and the LSF (on the spectral axis: see ModelCube.axis_lsf; a point
+    for the one not given), with its centre rolled to the first pixel,
+    for the FFT convolution. Kernels of an even size are offset by
+    -1 pixel, since they mostly have a central peak.
     """
     psf, lsf = model_cube.psf(), model_cube.axis_lsf()
     size, step = grid_high_res.size, grid_high_res.coords.step
@@ -229,23 +233,23 @@ def _kernel_cube(
     psf_image = DriverFFT.fft_convolution_shift(
         (psf or PSFPoint()).asarray(*psf_args))
     lsf_profile = DriverFFT.fft_convolution_shift(
-        (lsf or LSFPoint().on(Channel())).asarray(*lsf_args))
+        (lsf or LSFPoint().on(VelocityChannel(0.0, step[2]))).asarray(
+            *lsf_args))
     return psf_image * lsf_profile[:, None, None]
 
 
 class ModelCube:
     """
-    A cube of the data of an observation, of the given grid (x, y and the
-    spectral axis, its third axis), made from a model evaluated on a finer
-    grid (oversampling times finer along each axis): the primary beam
-    attenuates it, the PSF and the LSF convolve it, it is downscaled to
-    the grid, smoothed by a median filter of median_size pixels on the
-    sky if given (as the data
-    were: each channel takes the median of the median_size by median_size
-    pixels about each, with zero beyond the edges). The weights are
-    smoothed by the PSF and the LSF if smooth_weights. Its values are of
-    dtype, and the FFTs of its convolutions of fft_dtype (at least as
-    precise).
+    A cube of the data of an observation, of the given grid (x, y and
+    the spectral axis, its third axis), made from a model evaluated on a
+    finer grid (oversampling times finer along each axis): the primary
+    beam attenuates it, the PSF and the LSF convolve it, it is
+    downscaled to the grid, smoothed by a median filter of median_size
+    pixels on the sky if given (as the data were: each channel takes the
+    median of the median_size by median_size pixels about each, with
+    zero beyond the edges). The weights are smoothed by the PSF and the
+    LSF if smooth_weights. Its values are of dtype, and the FFTs of its
+    convolutions of fft_dtype (at least as precise).
     """
 
     def __init__(
@@ -307,38 +311,38 @@ class ModelCube:
 
     def lsf_varies(self) -> bool:
         """
-        Return whether the LSF is drawn at each channel of the data (see
-        axis_lsfs): it varies, or its widths span other km/s of the axis
-        from channel to channel (see _LSF_TOLERANCE).
+        Return whether the LSF is drawn at each channel of the data
+        (see axis_lsfs): it varies, or its widths span other km/s of the
+        axis from channel to channel (see _LSF_TOLERANCE).
         """
         return self._lsf is not None and self._axis_lsf is None
 
     def axis_lsf(self) -> ChannelLSF | None:
         """
         Return the LSF of all the channels of the data, on the spectral
-        axis: at its middle channel, its widths in km/s of the axis there
-        (see Channel.span). E.g. on an axis of optical velocities of the
-        rest wavelength of a line of a galaxy at redshift 1.5, an LSF of
-        32 km/s of the light spans 80 km/s of the axis. None without an
-        LSF, or if it is drawn at each channel (see lsf_varies and
-        axis_lsfs).
+        axis: at its middle channel, its widths in km/s of the axis
+        there (see VelocityChannel.span). E.g. on an axis of optical
+        velocities of the rest wavelength of a line of a galaxy at
+        redshift 1.5, an LSF of 32 km/s of the light spans 80 km/s of
+        the axis. None without an LSF, or if it is drawn at each channel
+        (see lsf_varies and axis_lsfs).
         """
         return self._axis_lsf
 
     def axis_lsfs(self, velocities: np.ndarray) -> list[ChannelLSF]:
         """
-        Return the LSF on the spectral axis at velocities of the axis (km/s;
-        1D), one for each: that of axis_lsf, or the LSF at each (see
-        LSF.at), drawn there. The LSF must be given.
+        Return the LSF on the spectral axis at velocities of the axis
+        (km/s; 1D), one for each: that of axis_lsf, or the LSF at each
+        (see LSF.at), drawn there. The LSF must be given.
         """
         if self._axis_lsf is not None:
             return [self._axis_lsf] * len(velocities)
         lsfs = self._lsf.at(velocities * _KMS, self._convention)
         return [x.on(self._channel(v)) for x, v in zip(lsfs, velocities)]
 
-    def _channel(self, velocity: float) -> Channel:
+    def _channel(self, velocity: float) -> VelocityChannel:
         """The channel of the data at a velocity of the axis (km/s)."""
-        return Channel(
+        return VelocityChannel(
             float(velocity), self._grid_lo.coords.step[2], self._convention)
 
     def smooth_weights(self) -> bool:
@@ -356,9 +360,9 @@ class ModelCube:
     def spectral_smoothing(self) -> float:
         """
         Return the dispersion (km/s of the spectral axis) by which the
-        instrument smooths the spectra of the model: its LSF (the Gaussian
-        of its FWHM, on the axis; the narrowest of the channels if it
-        varies) and its channels (a box of their width), added in
+        instrument smooths the spectra of the model: its LSF (the
+        Gaussian of its FWHM, on the axis; the narrowest of the channels
+        if it varies) and its channels (a box of their width), added in
         quadrature.
         """
         grid = self._grid_lo
@@ -371,11 +375,11 @@ class ModelCube:
                 for x in _distinct(self.axis_lsfs(velocities)))
         return float(np.hypot(dispersion, channel / np.sqrt(12)))
 
-    def plan(self, driver: Driver, has_weights: bool) -> 'ModelCubePlan':
+    def plan(self, driver: Driver, has_weights: bool) -> ModelCubePlan:
         """
         Plan the evaluation of the cube on a driver, with weights if
-        has_weights: its high-resolution grid, which depends on the FFT of
-        the driver, and its memory.
+        has_weights: its high-resolution grid, which depends on the FFT
+        of the driver, and its memory.
         """
         return ModelCubePlan(self, driver, has_weights)
 
@@ -401,17 +405,19 @@ class ModelCubePlan:
         fft_dtype = model_cube.fft_dtype()
         backend_fft = driver.fft(fft_dtype)
 
-        # The size and step of the high-resolution cube, before the padding
+        # The size and step of the high-resolution cube, before the
+        # padding
         size_high_res = tuple(size_lo[i] * oversampling[i] for i in range(3))
         step_high_res = tuple(step_lo[i] / oversampling[i] for i in range(3))
         spat_step_high_res = step_high_res[:2]
         spec_step_high_res = step_high_res[2]
 
-        # A PSF or an LSF that varies along the spectral axis has one for
-        # each channel: then the PSF is convolved along y and x, with an
-        # image for each channel, and the LSF along z (see
-        # _separable_padding and _separable_kernels); so are constant ones
-        # on drivers whose FFT does it faster (see DriverFFT.separable)
+        # A PSF or an LSF that varies along the spectral axis has one
+        # for each channel: then the PSF is convolved along y and x,
+        # with an image for each channel, and the LSF along z
+        # (see _separable_padding and _separable_kernels); so are
+        # constant ones on drivers whose FFT does it faster
+        # (see DriverFFT.separable)
         varies = bool(psf and psf.varies()) or model_cube.lsf_varies()
         separable = varies or (backend_fft.separable and bool(psf or lsf))
         if separable:
@@ -419,8 +425,8 @@ class ModelCubePlan:
                 _separable_padding(
                     model_cube, size_high_res, step_high_res, backend_fft))
         else:
-            # The convolution is FFT-based, so the cube is padded for the
-            # size of the PSF and the LSF (1 for the one not given)
+            # The convolution is FFT-based, so the cube is padded for
+            # the size of the PSF and the LSF (1 for the one not given)
             edge_high_res = (0, 0, 0)
             if psf or lsf:
                 psf_size_high_res = (
@@ -434,8 +440,8 @@ class ModelCubePlan:
                         psf_size_high_res + (lsf_size_high_res,)))
 
         # The high-resolution grid: oversampling pixels for each
-        # low-resolution pixel, centred on it, after edge_high_res pixels
-        # of padding
+        # low-resolution pixel, centred on it, after edge_high_res
+        # pixels of padding
         rpix_high_res = tuple(
             (rpix_lo[i] + 0.5) * oversampling[i] - 0.5 + edge_high_res[i]
             for i in range(3))
@@ -446,9 +452,9 @@ class ModelCubePlan:
         shape_lo = size_lo[::-1]
         shape_high_res = size_high_res[::-1]
 
-        # If they are convolved separately: the convolution of each channel
-        # by its image of the PSF (or by the only one), and the LSF of each
-        # channel
+        # If they are convolved separately: the convolution of each
+        # channel by its image of the PSF (or by the only one), and the
+        # LSF of each channel
         self._psf_convolution = None
         self._lsf_kernels_high_res = None
         self._lsf_size_high_res = None
@@ -468,7 +474,8 @@ class ModelCubePlan:
                     shape_high_res, dtype)
             self._lsf_size_high_res = lsf_size_high_res
 
-        # Otherwise, the convolution by the PSF/LSF cube (see _kernel_cube)
+        # Otherwise, the convolution by the PSF/LSF cube
+        # (see _kernel_cube)
         self._convolution = None
         if (psf or lsf) and not separable:
             self._convolution = backend_fft.convolution(
@@ -476,9 +483,9 @@ class ModelCubePlan:
                     fft_dtype, copy=False),
                 shape_high_res, dtype=dtype)
 
-        # The response of the primary beam on the high-resolution grid, if
-        # there is one: one image for all channels, or one for each channel
-        # of a beam that varies with the frequency
+        # The response of the primary beam on the high-resolution grid,
+        # if there is one: one image for all channels, or one for each
+        # channel of a beam that varies with the frequency
         self._pbeam_high_res = None
         beam = model_cube.primary_beam()
         if beam is not None:
@@ -559,7 +566,8 @@ class ModelCubePlan:
         Raises
         ------
         ValueError
-            If the pixels are not of the shape of the low-resolution grid.
+            If the pixels are not of the shape of the low-resolution
+            grid.
         """
         size_lo = self._model_cube.grid().size
         measured = np.asarray(measured, dtype=bool)
@@ -603,18 +611,18 @@ class ModelCubePlan:
             unit: gbkfit.units.AnyUnit | None = None
     ) -> None:
         """
-        Record the high-resolution cube into the low-resolution one (see
-        record) and smooth it (see smooth). The extra outputs on the low-
-        and high-resolution grids go to out_extra as extra_lo and
-        extra_high_res make them from their data and grid (e.g.
-        cube_extra or plain_extra), the cubes of the model with the unit
-        of its light, if given (and they take one: data on a grid); with
-        extra_lo None, those of the low-resolution cubes are left out,
-        for an observation whose model data are those cubes (its outputs
-        hold them). So are those of the high-resolution grid that would
-        be those of the low-resolution one: of the cubes, without
-        oversampling and padding, and of the PSF and the LSF, without
-        oversampling.
+        Record the high-resolution cube into the low-resolution one
+        (see record) and smooth it (see smooth). The extra outputs on
+        the low- and high-resolution grids go to out_extra as extra_lo
+        and extra_high_res make them from their data and grid
+        (e.g. cube_extra or plain_extra), the cubes of the model with
+        the unit of its light, if given (and they take one: data on a
+        grid); with extra_lo None, those of the low-resolution cubes are
+        left out, for an observation whose model data are those cubes
+        (its outputs hold them). So are those of the high-resolution
+        grid that would be those of the low-resolution one: of the
+        cubes, without oversampling and padding, and of the PSF and the
+        LSF, without oversampling.
         """
         self.record(flux_scale)
         self.smooth()
@@ -623,10 +631,10 @@ class ModelCubePlan:
 
     def record(self, flux_scale: float | None = None) -> None:
         """
-        Scale the flux of the high-resolution cube by flux_scale (if given;
-        e.g. the flux scale of an observation), attenuate it by the primary
-        beam, convolve and downscale it into the low-resolution one: the
-        data the instrument records.
+        Scale the flux of the high-resolution cube by flux_scale (if
+        given; e.g. the flux scale of an observation), attenuate it by
+        the primary beam, convolve and downscale it into the
+        low-resolution one: the data the instrument records.
         """
         model_cube = self._model_cube
         cube_lo = self._cube_lo
@@ -653,8 +661,8 @@ class ModelCubePlan:
         if has_weights and model_cube.smooth_weights():
             cubes.append(weights_high_res)
         if self._separable:
-            # The PSF of each channel, then the LSF of each channel, in the
-            # order the light meets them
+            # The PSF of each channel, then the LSF of each channel, in
+            # the order the light meets them
             for cube in cubes:
                 if self._psf_convolution is not None:
                     self._psf_convolution(cube)
@@ -667,7 +675,8 @@ class ModelCubePlan:
                 self._convolution(cube)
 
         # The downscaling, which also removes the padding: the weights
-        # always need it, smoothed or not, to reach the low-resolution cube
+        # always need it, smoothed or not, to reach the low-resolution
+        # cube
         if cube_lo is not cube_high_res:
             backend_dmodel.dcube_downscale(
                 model_cube.oversampling(), self._edge_high_res,
@@ -737,8 +746,8 @@ class ModelCubePlan:
         if has_weights and weights_high_res is not weights_lo:
             add('wcube_hi', hi(weights_high_res))
         if self._varies:
-            # The images of the PSF and the LSF of the channels, made again
-            # (they are not kept on the host)
+            # The images of the PSF and the LSF of the channels, made
+            # again (they are not kept on the host)
             psf_images, lsf_kernels = _separable_kernels(
                 model_cube, self._grid_high_res, self._lsf_size_high_res)
             if psf_images is not None:

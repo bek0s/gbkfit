@@ -4,11 +4,12 @@ channel, the spectrum of a pixel, and their quick moment maps, by the
 tools of the library (read_oriented, prep.signal_mask,
 moments.moment_maps). A cube is read once for each reading of its
 spectral axis (see Reading), in the orientation of the model, and kept
-for the next views (the latest few cubes). Its spectral axis is read as a
-dataset of it reads it, of what is given of it, in a unit to read (km/s,
-GHz or micron): a cube of wavelengths is seen before it is made one of
-velocities, with a rest. Cubes made here (e.g. a render of a galaxy, see
-Views.put) are kept the same way, at paths of their own ('@render/1').
+for the next views (the latest few cubes). Its spectral axis is read as
+a dataset of it reads it, of what is given of it, in a unit to read
+(km/s, GHz or micron): a cube of wavelengths is seen before it is made
+one of velocities, with a rest. Cubes made here (e.g. a render of a
+galaxy, see Views.put) are kept the same way, at paths of their own
+('@render/1').
 """
 
 import collections
@@ -47,17 +48,22 @@ __all__ = [
 _KEPT = 2
 
 # The cubes made here that are kept: the latest, as many as fit in this
-# many bytes (at least the last one; e.g. the arrays of an observation of
-# moment maps are many and small, those of a cube few and large), and the
-# start of their paths
+# many bytes (at least the last one; e.g. the arrays of an observation
+# of moment maps are many and small, those of a cube few and large), and
+# the start of their paths
 _MADE_BYTES = 2 ** 29
 MADE_PREFIX = '@render/'
 
 # The units of the spectral axes shown, by the kind of their coordinates
 # (the first four letters of their type)
 _SPECTRAL_UNITS = dict(
-    VELO='km/s', VRAD='km/s', VOPT='km/s', FELO='km/s', FREQ='GHz',
-    WAVE='micron', AWAV='micron')
+    VELO='km/s',
+    VRAD='km/s',
+    VOPT='km/s',
+    FELO='km/s',
+    FREQ='GHz',
+    WAVE='micron',
+    AWAV='micron')
 
 # The signal-to-noise ratio to which the mask of the moments grows from
 # its seeds, as a fraction of that of the seeds, and the smallest region
@@ -75,10 +81,10 @@ _PERCENTILES = (50, 99.9)
 @dataclasses.dataclass(frozen=True)
 class Reading:
     """
-    How the spectral axis of a cube of a file is read, as a dataset of it
-    reads it (see read_oriented; None: as its header says): as velocities
-    of the rest of a line (of wavelengths or frequencies), of the
-    convention of velocities its header leaves ambiguous ('radio' or
+    How the spectral axis of a cube of a file is read, as a dataset of
+    it reads it (see read_oriented; None: as its header says): as
+    velocities of the rest of a line (of wavelengths or frequencies), of
+    the convention of velocities its header leaves ambiguous ('radio' or
     'optical'), as the type given of an axis whose type FITS does not
     define, or that has none, and in the unit given of an axis whose
     header gives none or one that is not valid; and the unit of its
@@ -86,7 +92,7 @@ class Reading:
     """
     rest: str | None = None
     velocity: str | None = None
-    spectral_type: str | None = None
+    spectral_kind: str | None = None
     spectral_unit: str | None = None
     unit: str | None = None
 
@@ -94,12 +100,12 @@ class Reading:
 @dataclasses.dataclass(frozen=True)
 class CubeAxis:
     """
-    How the velocities of a galaxy (its systemic velocity and its motions,
-    km/s) land on the spectral axis of a cube rendered of it: at the
-    velocity of the axis of the Doppler factor shift D(v) (shift the 1 + z
-    of its lines at the systemic velocity 0), in the convention of the
-    axis: 'optical' (c (D - 1)), 'radio' (c (1 - 1 / D)) or
-    'relativistic' (c (D^2 - 1) / (D^2 + 1)).
+    How the velocities of a galaxy (its systemic velocity and its
+    motions, km/s) land on the spectral axis of a cube rendered of it:
+    at the velocity of the axis of the Doppler factor shift D(v) (shift
+    the 1 + z of its lines at the systemic velocity 0), in the
+    convention of the axis: 'optical' (c (D - 1)), 'radio' (c (1 - 1 /
+    D)) or 'relativistic' (c (D^2 - 1) / (D^2 + 1)).
     """
     convention: Literal['optical', 'radio', 'relativistic']
     shift: float
@@ -138,11 +144,11 @@ class Cube:
             step: float | None = None,
             axis: CubeAxis | None = None,
             record: Any = None
-    ) -> 'Cube':
+    ) -> Cube:
         """
-        Return the cube of values (with the coordinates of channels, of a
-        galaxy rendered, the size of its pixels and its axis, and of an
-        array of an observation, the value it gives of it).
+        Return the cube of values (with the coordinates of channels, of
+        a galaxy rendered, the size of its pixels and its axis, and of
+        an array of an observation, the value it gives of it).
         """
         return cls(
             values, spectral, unit, cube_range(values), cube_extent(values),
@@ -199,9 +205,9 @@ class Views:
 
     def put(self, cube: Cube) -> str:
         """
-        Keep a cube made here (not of a file), and return its path, which
-        the views take as that of a file (its array 0); the latest are
-        kept (see _MADE_BYTES).
+        Keep a cube made here (not of a file), and return its path,
+        which the views take as that of a file (its array 0); the latest
+        are kept (see _MADE_BYTES).
         """
         with self._lock:
             self._count += 1
@@ -217,16 +223,16 @@ class Views:
     def cube(self, path: str, hdu: int, reading: Reading = Reading()) -> Cube:
         """
         Return a cube: an array of a file of data of the workspace, its
-        spectral axis read so (see Reading; of a cube made here, as it was
-        made).
+        spectral axis read so (see Reading; of a cube made here, as it
+        was made).
 
         Raises
         ------
         NotFound
             If the file does not exist.
         Invalid
-            If the array cannot be read so or is not a cube, or a cube made
-            here is no longer kept.
+            If the array cannot be read so or is not a cube, or a cube
+            made here is no longer kept.
         """
         if path.startswith(MADE_PREFIX):
             with self._lock:
@@ -248,16 +254,16 @@ class Views:
 
     def _forget(self, key: tuple) -> None:
         """
-        Drop what is kept of a cube no longer kept (its moment maps and the
-        masks of its signal), by its key; with the lock held.
+        Drop what is kept of a cube no longer kept (its moment maps and
+        the masks of its signal), by its key; with the lock held.
         """
         self._moments.pop(key, None)
         self._masks.pop(key, None)
 
     def _kept(self, key: tuple) -> bool:
         """
-        Return whether a cube is kept, by its key (what is made of it can
-        be kept with it); with the lock held.
+        Return whether a cube is kept, by its key (what is made of it
+        can be kept with it); with the lock held.
         """
         return key in self._cubes or key[0] in self._made
 
@@ -287,11 +293,11 @@ class Views:
             reading: Reading = Reading()
     ) -> np.ndarray:
         """
-        Return the spectrum of a pixel (x, y) of a cube (its channels, as
-        read so, see cube), or, without one, its total spectrum: the sum of
-        the values of its pixels in each channel (NaN left out; NaN where
-        all are), of all its pixels or of those of a region (x0, x1, y0,
-        y1, inclusive).
+        Return the spectrum of a pixel (x, y) of a cube (its channels,
+        as read so, see cube), or, without one, its total spectrum: the
+        sum of the values of its pixels in each channel (NaN left out;
+        NaN where all are), of all its pixels or of those of a region
+        (x0, x1, y0, y1, inclusive).
 
         Raises
         ------
@@ -320,13 +326,13 @@ class Views:
             reading: Reading = Reading()
     ) -> PVDiagram:
         """
-        Return the position-velocity diagram of a cube along a slit (see
-        gbkfit.analysis.pv_diagram), on its pixels: through the centre (x,
-        y; by default that of the cube) at the position angle pa (degrees,
-        as the posa of the models), of the width (pixels), every pixel.
-        Its positions are in pixels from the centre, and its velocities
-        the coordinates of the channels, as read so (see cube; or their
-        indices without them).
+        Return the position-velocity diagram of a cube along a slit
+        (see gbkfit.analysis.pv_diagram), on its pixels: through the
+        centre (x, y; by default that of the cube) at the position angle
+        pa (degrees, as the posa of the models), of the width (pixels),
+        every pixel. Its positions are in pixels from the centre, and
+        its velocities the coordinates of the channels, as read so
+        (see cube; or their indices without them).
 
         Raises
         ------
@@ -350,8 +356,8 @@ class Views:
     ) -> np.ndarray:
         """
         Return the mask of the signal of a cube (True where kept): its
-        voxels grown from seeds of a signal-to-noise ratio (see
-        prep.signal_mask), of its channels as read so (see cube).
+        voxels grown from seeds of a signal-to-noise ratio
+        (see prep.signal_mask), of its channels as read so (see cube).
 
         Raises
         ------
@@ -375,22 +381,23 @@ class Views:
             reading: Reading = Reading(), mask: str | None = None
     ) -> dict[str, np.ndarray]:
         """
-        Return the quick moment maps of a cube, by name, of the voxels of
-        the mask of its signal grown from seeds of a signal-to-noise ratio
-        (see signal; 0: of all of them), or of that of the signal of
-        another cube of its shape, at the path mask, if given (its array 0,
-        as read so: e.g. of the data, the moments of a model measured
-        alike): measured as moments, its flux, velocity, dispersion,
-        skewness and kurtosis; or of a Gauss-Hermite series fitted to each
-        spectrum (slower), its h3 and h4 (see gbkfit.moments.moment_maps);
-        of its channels as read so (see cube: those of wavelengths or
-        frequencies are velocities of the rest given).
+        Return the quick moment maps of a cube, by name, of the voxels
+        of the mask of its signal grown from seeds of a signal-to-noise
+        ratio (see signal; 0: of all of them), or of that of the signal
+        of another cube of its shape, at the path mask, if given (its
+        array 0, as read so: e.g. of the data, the moments of a model
+        measured alike): measured as moments, its flux, velocity,
+        dispersion, skewness and kurtosis; or of a Gauss-Hermite series
+        fitted to each spectrum (slower), its h3 and h4
+        (see gbkfit.moments.moment_maps); of its channels as read so
+        (see cube: those of wavelengths or frequencies are velocities of
+        the rest given).
 
         Raises
         ------
         Invalid
-            If its channels are not of velocities, as read so, or the cube
-            of the mask is not of its shape (or as cube).
+            If its channels are not of velocities, as read so, or the
+            cube of the mask is not of its shape (or as cube).
         """
         cube = self.cube(path, hdu, reading)
         key = self._key(path, hdu, reading)
@@ -440,11 +447,11 @@ class Views:
     ) -> Profiles:
         """
         Return the global profiles of the data of an observation and its
-        model, and the error of that of the data, if given (see Profiles):
-        cubes of one shape, each at its path (its array 0), over the
-        footprint of the signal of the data (the pixels of its mask of
-        that signal-to-noise ratio in any channel, see signal), the
-        values that are not missing (NaN) of each.
+        model, and the error of that of the data, if given
+        (see Profiles): cubes of one shape, each at its path (its array
+        0), over the footprint of the signal of the data (the pixels of
+        its mask of that signal-to-noise ratio in any channel,
+        see signal), the values that are not missing (NaN) of each.
 
         Raises
         ------
@@ -472,12 +479,14 @@ class Views:
         Return a cube made here of an array of an observation (e.g. the
         model of a setup observed) as a FITS file, as the observation
         records it, with its world coordinates (see gbkfit.outputs.
-        write_fits), the provenance of a product of a kind (e.g. 'model').
+        write_fits), the provenance of a product of a kind
+        (e.g. 'model').
 
         Raises
         ------
         Invalid
-            If the cube is not of an array of an observation (or as cube).
+            If the cube is not of an array of an observation (or as
+            cube).
         """
         cube = self.cube(path, 0)
         if cube.record is None:
@@ -494,9 +503,9 @@ class Views:
 
     def _key(self, path: str, hdu: int, reading: Reading) -> tuple:
         """
-        Return the key of a cube: its file and array, when the file changed
-        (a file written again is read again), and how its spectral axis is
-        read; of a cube made here, its path.
+        Return the key of a cube: its file and array, when the file
+        changed (a file written again is read again), and how its
+        spectral axis is read; of a cube made here, its path.
         """
         if path.startswith(MADE_PREFIX):
             return path, hdu, 0
@@ -521,8 +530,8 @@ def _read(filename: str, hdu: int, reading: Reading) -> Cube:
         values, wcs = read_oriented(
             (filename, hdu), **dataclasses.asdict(reading))
     except ValueError as e:
-        # (of what the header says, or the reading: as the library says it,
-        # e.g. "CUNIT3 'km s-1' not of AWAV"; each of several)
+        # (of what the header says, or the reading: as the library says
+        # it, e.g. "CUNIT3 'km s-1' not of AWAV"; each of several)
         problems = user_problems(e) or []
         raise Invalid('; '.join(
             p.message.removeprefix(f"{filename}: ") for p in problems)

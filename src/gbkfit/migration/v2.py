@@ -69,7 +69,9 @@ class FluxScales(Rule):
             path: list[str | int],
             item: MutableMapping[str, Any]
     ) -> list[Change]:
-        """Rewrite the calibration of an observation as its flux scale."""
+        """
+        Rewrite the calibration of an observation as its flux scale.
+        """
         if not item['calibration']:
             del item['calibration']
             return [Change(path, "calibration: false removed")]
@@ -100,8 +102,8 @@ class FluxScales(Rule):
             likelihood: MutableMapping[str, Any]
     ) -> list[Change]:
         """
-        Rewrite the amplitudes of the likelihood of an observation as its
-        solved flux scale.
+        Rewrite the amplitudes of the likelihood of an observation as
+        its solved flux scale.
         """
         amplitudes = likelihood.pop('amplitudes', None)
         sigma = likelihood.pop('amplitude_sigma', None)
@@ -135,10 +137,10 @@ class FluxScales(Rule):
 
 class DiskTypes(Rule):
     """
-    One disk replaced the smooth disk and the disk of clouds, and the cone
-    the smooth cone (2026-10-25): the component types 'smdisk' and
-    'smcone' are 'disk' and 'cone', and 'mcdisk' is 'disk' with its cflux
-    and seed in its option clouds.
+    One disk replaced the smooth disk and the disk of clouds, and the
+    cone the smooth cone (2026-10-25): the component types 'smdisk' and
+    'smcone' are 'disk' and 'cone', and 'mcdisk' is 'disk' with its
+    cflux and seed in its option clouds.
     """
 
     _NEW = dict(smdisk='disk', mcdisk='disk', smcone='cone')
@@ -168,11 +170,11 @@ class DiskTypes(Rule):
 
 class OwnGeometries(Rule):
     """
-    The components of a galaxy share its geometry by default (2026-10-25),
-    whose parameters are named plainly (e.g. posa); they had their own
-    (e.g. disk_posa). The components that would change get the option
-    geometry 'own', which keeps the model and the names of its
-    parameters: those of galaxies of several components, those with
+    The components of a galaxy share its geometry by default
+    (2026-10-25), whose parameters are named plainly (e.g. posa); they
+    had their own (e.g. disk_posa). The components that would change get
+    the option geometry 'own', which keeps the model and the names of
+    its parameters: those of galaxies of several components, those with
     names (which prefix their parameters) and the warped ones (loose or
     tilted, their own warps).
     """

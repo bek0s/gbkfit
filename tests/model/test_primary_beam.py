@@ -114,14 +114,15 @@ def test_instrument_round_trip():
 
 
 def test_the_primary_beam_of_a_dish_scales_with_the_wavelength():
-    # Of fwhm 60 arcsec at 1.4 GHz: 120 at 0.7 GHz; at 60 arcsec from its
-    # centre, 1/16 and 1/2
+    # Of fwhm 60 arcsec at 1.4 GHz: 120 at 0.7 GHz; at 60 arcsec from
+    # its centre, 1/16 and 1/2
     grid = make_grid((1, 1), rpix=(0, 0))
     beam = PrimaryBeamGauss(fwhm=60, x=60, frequency=1.4e9)
     responses = [x.response(grid)[0, 0]
                  for x in beam.at([1.4e9, 0.7e9] * u.Hz)]
     np.testing.assert_allclose(responses, [1 / 16, 1 / 2])
-    # (it is drawn as it is at each channel, not itself: it was at 1.4 GHz)
+    # (it is drawn as it is at each channel, not itself: it was at
+    # 1.4 GHz)
     with pytest.raises(RuntimeError, match="as it is at each point"):
         beam.response(grid)
     # (and at radio velocities, of a rest frequency)
@@ -182,8 +183,8 @@ def test_a_primary_beam_of_each_channel_is_not_read_yet(tmp_path):
 
 
 def test_primary_beam_from_an_image(tmp_path):
-    # An image of a Gaussian beam, on a grid rotated on the sky, gives the
-    # response of the Gaussian beam, and 0 beyond the image
+    # An image of a Gaussian beam, on a grid rotated on the sky, gives
+    # the response of the Gaussian beam, and 0 beyond the image
     from gbkfit.instrument import PrimaryBeamImage, primary_beam_parser
     beam_grid = make_grid((81, 81), 0.25, rota=25)
     gauss = PrimaryBeamGauss(6, 1, -0.5)
@@ -219,8 +220,8 @@ def test_primary_beam_from_an_image(tmp_path):
 
 def test_primary_beam_image_is_placed_by_its_ra_and_dec():
     # An image of a beam that peaks at its reference pixel, which is
-    # 3 arcsec east and 2 arcsec north of that of the grid (with 1 arcsec
-    # pixels; east is to the left)
+    # 3 arcsec east and 2 arcsec north of that of the grid (with
+    # 1 arcsec pixels; east is to the left)
     from gbkfit.instrument import PrimaryBeamImage
     beam_grid = make_grid((41, 41), 0.5)
     beam = PrimaryBeamImage(
@@ -233,8 +234,9 @@ def test_primary_beam_image_is_placed_by_its_ra_and_dec():
 
 
 def test_observation_dumps_the_image_of_its_primary_beam(tmp_path):
-    # The image of the primary beam of an observation goes to a file named
-    # with the prefix of the dump, which can be dumped again (overwrite)
+    # The image of the primary beam of an observation goes to a file
+    # named with the prefix of the dump, which can be dumped again
+    # (overwrite)
     from gbkfit.instrument import PrimaryBeamImage
     from gbkfit.observation import (
         ObservationPixelBrightness,

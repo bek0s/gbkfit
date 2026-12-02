@@ -134,8 +134,8 @@ def test_a_footprint_is_inside_where_it_is_finite_and_not_0(tmp_path):
 
 
 def test_the_footprint_of_a_cube_can_be_of_its_sky(tmp_path):
-    # (of every channel: as that of the cube of it in each, on the pixels
-    # of the data)
+    # (of every channel: as that of the cube of it in each, on the
+    # pixels of the data)
     write(tmp_path / 'data.fits', np.ones(SHAPE), CUBE)
     sky = np.zeros(SHAPE[1:])
     sky[0, :2] = 1
@@ -167,11 +167,11 @@ def test_errors_on_other_pixels_are_an_error(tmp_path):
 
 
 def test_the_beams_of_the_channels_follow_them(tmp_path):
-    # A cube of CASA with a beam for each channel (its table BEAMS, and no
-    # BMAJ), whose velocities decrease along the file: read with its
-    # channels reversed, its beams are in the order of its channels, as a
-    # dataset, and for the fluxes of its pixels (of 1 arcsec^2, over the
-    # area of the beam of their channel); it is described
+    # A cube of CASA with a beam for each channel (its table BEAMS, and
+    # no BMAJ), whose velocities decrease along the file: read with its
+    # channels reversed, its beams are in the order of its channels, as
+    # a dataset, and for the fluxes of its pixels (of 1 arcsec^2, over
+    # the area of the beam of their channel); it is described
     from gbkfit.dataset import Data
     from gbkfit.prep import FitsArrays, pixel_fluxes
     bmaj = np.array([10.0, 11, 12, 13, 14])
@@ -206,9 +206,9 @@ def test_the_beams_of_the_channels_follow_them(tmp_path):
 
 def test_the_beams_follow_the_channels_past_an_axis_of_stokes(tmp_path):
     # The axes of a cube of CASA: RA, Dec, Stokes (of 1) and increasing
-    # frequency, whose radio velocities of a rest decrease, so its channels
-    # are reversed; the spectral axis is the third of the model, the fourth
-    # of the file
+    # frequency, whose radio velocities of a rest decrease, so its
+    # channels are reversed; the spectral axis is the third of the
+    # model, the fourth of the file
     header = fits.Header(dict(
         CTYPE1='RA---SIN', CRVAL1=10.0, CDELT1=-1 / 3600, CRPIX1=3.0,
         CUNIT1='deg', CTYPE2='DEC--SIN', CRVAL2=-30.0, CDELT2=1 / 3600,
@@ -247,8 +247,8 @@ def test_a_bunit_that_is_not_a_unit_is_an_error_unless_a_unit_is_given(
 
 
 def test_world_axes_beyond_the_array_are_flat(tmp_path):
-    # A moment map written with the header of its cube (astropy keeps its
-    # spectral axis) reads as a map
+    # A moment map written with the header of its cube (astropy keeps
+    # its spectral axis) reads as a map
     filename = str(tmp_path / 'moment.fits')
     write(filename, np.ones(SHAPE[1:]), CUBE | dict(BMAJ=1e-3, BMIN=1e-3))
     data, coords = read_data(filename)
@@ -277,8 +277,8 @@ def test_an_array_to_look_at_reads_its_spectral_axis_as_given(tmp_path):
         spectral_points(wcs, 5).to_value('km/s'), width * np.arange(-2, 3),
         rtol=1e-6)
     assert values[:, 0, 0].tolist() == [4, 3, 2, 1, 0]
-    # Velocities in km/s without a unit in the header: in m/s (SI) as FITS
-    # reads them, or in the unit given
+    # Velocities in km/s without a unit in the header: in m/s (SI) as
+    # FITS reads them, or in the unit given
     filename = str(tmp_path / 'no-unit.fits')
     write(filename, np.ones(SHAPE), {
         key: value for key, value in CUBE.items() if key != 'CUNIT3'})
@@ -290,29 +290,30 @@ def test_an_array_to_look_at_reads_its_spectral_axis_as_given(tmp_path):
         spectral_points(wcs, 5).to_value('km/s'), [960, 970, 980, 990, 1000])
     with pytest.raises(ValueError, match='Jy'):
         read_oriented(filename, spectral_unit='Jy')
-    # (a unit given of another kind than the axis: refused, at its option)
+    # (a unit given of another kind than the axis: refused, at its
+    # option)
     with pytest.raises(ValueError, match="not of VRAD") as caught:
         read_oriented(filename, spectral_unit='Angstrom')
     assert caught.value.config_path == ['spectral', 'unit']
-    # An axis of a type FITS does not define: not spectral, unless its type
-    # is given (unlike read_data, which refuses it without one)
+    # An axis of a type FITS does not define: not spectral, unless its
+    # type is given (unlike read_data, which refuses it without one)
     filename = str(tmp_path / 'wavelengths.fits')
     write(filename, np.ones(SHAPE), CUBE | dict(
         CTYPE3='WAVELENGTH', CRVAL3=6563.0, CDELT3=1.0, CUNIT3='Angstrom'))
     assert read_oriented(filename)[1].wcs.spec < 0
-    _, wcs = read_oriented(filename, spectral_type='AWAV')
+    _, wcs = read_oriented(filename, spectral_kind='air_wavelength')
     np.testing.assert_allclose(
         spectral_points(wcs, 5).to(astropy.units.Angstrom).value,
         6563 + np.arange(5))
-    # An axis of no type (CTYPE3 left out): not spectral, unless its type
-    # is given, then in the unit given
+    # An axis of no type (CTYPE3 left out): not spectral, unless its
+    # type is given, then in the unit given
     filename = str(tmp_path / 'untyped.fits')
     write(filename, np.ones(SHAPE), {
         key: value for key, value in CUBE.items()
         if key not in ('CTYPE3', 'CUNIT3')})
     assert read_oriented(filename)[1].wcs.spec < 0
     _, wcs = read_oriented(
-        filename, spectral_type='VRAD', spectral_unit='km/s')
+        filename, spectral_kind='radio_velocity', spectral_unit='km/s')
     np.testing.assert_allclose(
         spectral_points(wcs, 5).to_value('km/s'), [960, 970, 980, 990, 1000])
     # An array without a spectral axis (e.g. errors without world

@@ -13,8 +13,8 @@ from gbkfit.grid import Grid, SpectralAxis, make_cube_grid
 from gbkfit.instrument import LSF
 from gbkfit.io import ErrorKind, MaskKind, write_spectra
 from . import _grids, _outliers
-from .base import Dataset, NoiseCorrelation, cleaned
-from .data import Data, Error, dump_data, item_filenames
+from .base import Dataset, cleaned
+from .data import Data, Error, NoiseCorrelation, dump_data, item_filenames
 from .regions import Regions, regions_parser
 
 
@@ -26,22 +26,22 @@ __all__ = [
 class DatasetRegionSpectra(Dataset):
     """
     Spectra in regions of the sky (e.g. fibres, apertures, bins), with
-    the world coordinates of their spectral axis. The regions are those of
-    Regions.
+    the world coordinates of their spectral axis. The regions are those
+    of Regions.
 
-    Its configuration has the regions, and the options of from_files: the
-    files of its one data item (data, mask, error) and the world
+    Its configuration has the regions, and the options of from_files:
+    the files of its one data item (data, mask, error) and the world
     coordinates of its spectral axis.
 
     Its noise can be correlated along the spectral axis (e.g. by the
-    resampling of the spectra), not between regions (see
-    noise_correlation).
+    resampling of the spectra), not between regions
+    (see noise_correlation).
 
     Parameters
     ----------
     spectra : Data
-        The spectra, of shape (nchannels, nregions) (in FITS, the regions
-        along x and the velocity along y).
+        The spectra, of shape (nchannels, nregions) (in FITS, the
+        regions along x and the velocity along y).
     regions : Regions
         The regions.
     spectral : SpectralAxis, optional
@@ -92,16 +92,17 @@ class DatasetRegionSpectra(Dataset):
             mask_whole_spectra: bool = False,
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid'
-    ) -> 'DatasetRegionSpectra':
+    ) -> DatasetRegionSpectra:
         """
-        Read the dataset from FITS files (the regions along x, the velocity
-        along y), with the world coordinates of the spectral axis of the
-        file of its values unless given.
+        Read the dataset from FITS files (the regions along x, the
+        velocity along y), with the world coordinates of the spectral
+        axis of the file of its values unless given.
 
         Parameters
         ----------
         data : str or tuple
-            The file of the spectra: a filename, or a filename and the HDU.
+            The file of the spectra: a filename, or a filename and the
+            HDU.
         regions : Regions
             The regions.
         mask : str or tuple, optional
@@ -109,31 +110,31 @@ class DatasetRegionSpectra(Dataset):
         error : str or tuple or float, optional
             The file of the errors, or one error for all the values.
         unit : str, optional
-            The unit of the values; by default, that of the header (see
-            Data.from_files).
+            The unit of the values; by default, that of the header
+            (see Data.from_files).
         beam : Mapping, optional
-            The options of their beam (see Beam); by default, that of the
-            header.
+            The options of their beam (see Beam); by default, that of
+            the header.
         spectral : SpectralAxis, optional
-            The world coordinates of the spectral axis, the convention of
-            its velocities, its rest and its medium, given instead of
-            those of the header (either rpix or rval can be given, and the
-            other comes from the header; see coords_from_header); not its
-            size, which the data give.
+            The world coordinates of the spectral axis, the convention
+            of its velocities, its rest and its medium, given instead of
+            those of the header (either rpix or rval can be given, and
+            the other comes from the header; see coords_from_header);
+            not its size, which the data give.
         spectral_correlation : LSF, optional
-            The correlation of the noise along the spectral axis (see
-            Data).
+            The correlation of the noise along the spectral axis
+            (see Data).
         outliers : Mapping, optional
             Screen the data for outliers by the options size and nsigma
             (see screen_outliers), which are masked.
         mask_whole_spectra : bool, optional
             Whether every spectrum with a masked value is masked whole,
-            but for the channels masked in every spectrum (see
-            mask_whole_spectra), after the outliers.
+            but for the channels masked in every spectrum
+            (see mask_whole_spectra), after the outliers.
         error_kind : str, optional
             What the file of the errors holds: 'sigma' (standard
-            deviations), 'variance' or 'inverse_variance' (see
-            read_arrays).
+            deviations), 'variance' or 'inverse_variance'
+            (see read_arrays).
         mask_kind : str, optional
             What the file of the mask marks with values other than 0:
             'valid' (by default) or 'invalid' values (see read_arrays).
@@ -150,7 +151,7 @@ class DatasetRegionSpectra(Dataset):
             references['rest'], cls.spectral_axis, references['medium'],
             unit, beam, spectral_correlation=spectral_correlation,
             velocity=references['velocity'], error_kind=error_kind,
-            mask_kind=mask_kind, spectral_type=references['spectral_type'],
+            mask_kind=mask_kind, spectral_kind=references['spectral_kind'],
             spectral_unit=references['spectral_unit'],
             stated=_grids.stated_options(None, None, None, spectral))
         dataset = cls(
@@ -174,7 +175,8 @@ class DatasetRegionSpectra(Dataset):
             regions=regions_parser.dump(
                 self._regions, prefix=prefix, dump_path=dump_path,
                 overwrite=overwrite),
-            # (the convention of the velocities is in the header of the file)
+            # (the convention of the velocities is in the header of the
+            # file)
             spectral={
                 key: value for key, value in SpectralAxis.of(
                     self._spectral_grid).dump().items()
@@ -211,11 +213,11 @@ class DatasetRegionSpectra(Dataset):
         """Return the grid of the spectral axis (one axis)."""
         return self._spectral_grid
 
-    def mask_whole_spectra(self) -> 'DatasetRegionSpectra':
+    def mask_whole_spectra(self) -> DatasetRegionSpectra:
         """
-        Return a copy of it with the spectrum of each region masked whole
-        where it masks any of its channels, but for the channels it masks
-        in every region (see Dataset.mask_whole_spectra).
+        Return a copy of it with the spectrum of each region masked
+        whole where it masks any of its channels, but for the channels
+        it masks in every region (see Dataset.mask_whole_spectra).
         """
         return self.with_values(
             lambda key, item: _grids.whole_spectra(item),
@@ -232,13 +234,13 @@ class DatasetRegionSpectra(Dataset):
 
     def screen_outliers(
             self, size: Sequence[float], nsigma: float
-    ) -> 'DatasetRegionSpectra':
+    ) -> DatasetRegionSpectra:
         """
-        Return a copy of it with the outliers of its spectra masked (see
-        Dataset.screen_outliers): of the values of the region and of the
-        regions nearest it, by their centres (see Regions.centres), in a window
-        of channels centred on each, of the size (number of nearest regions,
-        channels).
+        Return a copy of it with the outliers of its spectra masked
+        (see Dataset.screen_outliers): of the values of the region and
+        of the regions nearest it, by their centres
+        (see Regions.centres), in a window of channels centred on each,
+        of the size (number of nearest regions, channels).
         """
         nnearest, window = _outliers.region_size(
             size, self._regions.nregions(), True)

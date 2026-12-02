@@ -23,9 +23,9 @@ VALUES = dict(a=2.0, s=3.0, b=1.5)
 
 def face_on_disk(driver, evaluate_cases, key, trait):
     """
-    The image (key 'b') or the dispersion map (key 'd') of a face-on thin
-    disk with a polar trait of the given type, and the radius of each
-    pixel (pixels of 0.5, centred on the disk).
+    The image (key 'b') or the dispersion map (key 'd') of a face-on
+    thin disk with a polar trait of the given type, and the radius of
+    each pixel (pixels of 0.5, centred on the disk).
     """
     from gbkfit.model.components import traits
     parser = dict(b=traits.rpt_parser, d=traits.dpt_parser)[key]
@@ -90,10 +90,11 @@ def test_map_is_its_cells():
 
 
 def test_map_lies_where_blobs_lie(driver, evaluate_cases):
-    # Seen inclined, a map of one lit cell and a round blob at the centre
-    # of that cell put their light at the same place on the sky (the
-    # centroids of their images): the cell (4, 1) of a 6 by 4 map of 1
-    # arcsec has its centre at x = 1.5, y = -0.5 in the plane of the disk
+    # Seen inclined, a map of one lit cell and a round blob at the
+    # centre of that cell put their light at the same place on the sky
+    # (the centroids of their images): the cell (4, 1) of a 6 by 4 map
+    # of 1 arcsec has its centre at x = 1.5, y = -0.5 in the plane of
+    # the disk
     x, y = 1.5, -0.5
     lit = np.zeros(24)
     lit[1 * 6 + 4] = 1

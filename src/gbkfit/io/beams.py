@@ -3,8 +3,8 @@ The beams of data: the Gaussian restoring beams of radio images, from
 their headers, the tables of the beams of the channels of their files,
 or their history (see header_beam); those of the channels of a cube in
 their order in the orientation of the model (see _oriented_beam); and
-the table of the beams of the channels of a cube of CASA (see
-casa_beam_table).
+the table of the beams of the channels of a cube of CASA
+(see casa_beam_table).
 """
 
 import re
@@ -70,16 +70,16 @@ def header_beam(
         header: astropy.io.fits.Header, filename: str | None
 ) -> Beam | None:
     """
-    Return the beam of the data of a header, if it has one (see Beam). It
-    is the first of:
+    Return the beam of the data of a header, if it has one (see Beam).
+    It is the first of:
 
     - that of the header (BMAJ, BMIN and BPA, in degrees);
     - that of each channel of a cube, from the table of the beams of the
       channels of its file (filename, if given; e.g. the table BEAMS of
       a cube of CASA, see casa_beam_table): arrays in the order of
       the channels of the file, with their spectral points;
-    - the last that AIPS wrote in the history of the header (see
-      _AIPS_BEAM).
+    - the last that AIPS wrote in the history of the header
+      (see _AIPS_BEAM).
     """
     if 'BMAJ' in header and 'BMIN' in header:
         return Beam(
@@ -99,8 +99,8 @@ def casa_beam_table(file: DataFile) -> astropy.table.QTable:
     Return the beams of the channels of a cube of CASA (the table BEAMS
     of its file) as a table of the options of a Gaussian beam PSF (bmaj,
     bmin, bpa) against the points of its spectral axis (frequency,
-    wavelength or velocity), in the order of its channels. Only the first
-    polarisation is used.
+    wavelength or velocity), in the order of its channels. Only the
+    first polarisation is used.
 
     Raises
     ------
@@ -125,9 +125,9 @@ def _oriented_beam(
         orientation: Orientation
 ) -> Beam | None:
     """
-    Return the beam of the values of a file of the given header (see
-    header_beam): of a cube of CASA, the beams of its channels, in their
-    order in the orientation of the model (of the header model).
+    Return the beam of the values of a file of the given header
+    (see header_beam): of a cube of CASA, the beams of its channels, in
+    their order in the orientation of the model (of the header model).
 
     Raises
     ------
@@ -137,10 +137,11 @@ def _oriented_beam(
     beam = header_beam(header, filename)
     if beam is None or beam.spectral is None:
         return beam
-    # A cube with a table BEAMS has a spectral axis (see casa_beam_table).
-    # The axes that the orientation reverses are those of the model, where
-    # the spectral axis can be at another index than in the file (e.g. of
-    # RA, Dec, Stokes and frequency, once the Stokes axis of 1 is dropped).
+    # A cube with a table BEAMS has a spectral axis
+    # (see casa_beam_table). The axes that the orientation reverses are
+    # those of the model, where the spectral axis can be at another
+    # index than in the file (e.g. of RA, Dec, Stokes and frequency,
+    # once the Stokes axis of 1 is dropped).
     axis = astropy.wcs.WCS(model).wcs.spec
     if axis < 0:
         # (a spectral axis of one channel, left out: the beam of it)

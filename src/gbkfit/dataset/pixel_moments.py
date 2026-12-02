@@ -12,10 +12,10 @@ from gbkfit.config import (
 from gbkfit.grid import Rota, Rpix, Rval, Step
 from gbkfit.io import coords_from_header, header_shape
 from gbkfit.moments import MOMENT_ITEMS, moment_orders, split_moments
-from . import _detail, _grids
-from .base import DatasetGrid, NoiseCorrelation, cleaned
+from . import _grids, _moments
+from .base import DatasetGrid, cleaned
 from .deferred import Deferred
-from .data import Data, DataFiles
+from .data import Data, DataFiles, NoiseCorrelation
 
 
 __all__ = [
@@ -28,12 +28,12 @@ class DatasetPixelMoments(DatasetGrid):
     Moments of the spectra on a grid of pixels: moment maps. They are
     maps of central moments of some of the orders 0 to 7, as the data
     items moment0 to moment7, and of the coefficients h3 and h4 of a
-    Gauss-Hermite series, as the items h3 and h4 (see
-    _detail.moment_items).
+    Gauss-Hermite series, as the items h3 and h4
+    (see _moments.moment_items).
 
     Its configuration has those data items (the files of each: data,
-    mask, error; see from_files), the world coordinates and the footprint,
-    one for all the maps (see DatasetGrid).
+    mask, error; see from_files), the world coordinates and the
+    footprint, one for all the maps (see DatasetGrid).
 
     Parameters
     ----------
@@ -48,7 +48,8 @@ class DatasetPixelMoments(DatasetGrid):
     rota : float, optional
         The rotation of the grid on the sky (see Coords).
     footprint : ndarray or Deferred, optional
-        Where the instrument looked, of shape (ny, nx) (see DatasetGrid).
+        Where the instrument looked, of shape (ny, nx)
+        (see DatasetGrid).
     """
 
     # Moment maps have no spectral axis
@@ -59,7 +60,7 @@ class DatasetPixelMoments(DatasetGrid):
     # screen_outliers)
     block_axes = ('x', 'y')
 
-    config_titles = _detail.MOMENT_TITLES
+    config_titles = _moments.MOMENT_TITLES
 
     config_constructors = ('from_files',)
 
@@ -90,22 +91,21 @@ class DatasetPixelMoments(DatasetGrid):
             rota: Rota | None = None,
             outliers: Mapping[str, Any] | None = None,
             footprint: DataFile | None = None
-    ) -> 'DatasetPixelMoments':
+    ) -> DatasetPixelMoments:
         """
-        Read the dataset from FITS files, with the world coordinates of the
-        files of the moments unless given; they must agree.
+        Read the dataset from FITS files, with the world coordinates of
+        the files of the moments unless given; they must agree.
 
         Parameters
         ----------
         moment0, ..., moment7, h3, h4 : DataFiles, optional
-            The files of the map of each moment given (at least one), and
-            their options (e.g. their unit; by default, that of the
+            The files of the map of each moment given (at least one),
+            and their options (e.g. their unit; by default, that of the
             header).
         step, rpix, rval : float or Sequence of float, optional
-            The world coordinates of the grid (see Coords); by
-            default, those of the headers. Either rpix or rval can be
-            given, and the other comes from the headers (see
-            coords_from_header).
+            The world coordinates of the grid (see Coords); by default,
+            those of the headers. Either rpix or rval can be given, and
+            the other comes from the headers (see coords_from_header).
         rota : float, optional
             The rotation of the grid on the sky; by default, that of the
             headers.
@@ -113,8 +113,8 @@ class DatasetPixelMoments(DatasetGrid):
             Screen the data for outliers by the options size and nsigma
             (see screen_outliers), which are masked.
         footprint : str or tuple, optional
-            The file of where the instrument looked, one for all the maps
-            (see DatasetGrid).
+            The file of where the instrument looked, one for all the
+            maps (see DatasetGrid).
 
         Returns
         -------
@@ -122,8 +122,8 @@ class DatasetPixelMoments(DatasetGrid):
             The dataset.
         """
         check_options(DatasetPixelMoments.from_files, locals())
-        files = _detail.moment_options(locals())
-        items, coords = _detail.read_moments(
+        files = _moments.moment_options(locals())
+        items, coords = _moments.read_moments(
             files, rpix, rval, _grids.stated_options(step, rpix, rval))
         for name, item in items.items():
             with config_path(name):
@@ -138,8 +138,8 @@ class DatasetPixelMoments(DatasetGrid):
     @classmethod
     def file_problems(
             cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
-        # (of the files of each map, each on the pixels of the first map,
-        # and the footprint on them)
+        # (of the files of each map, each on the pixels of the first
+        # map, and the footprint on them)
         problems = []
         first = None
         for name in MOMENT_ITEMS:
@@ -162,7 +162,7 @@ class DatasetPixelMoments(DatasetGrid):
                 first, first_data = map_, files.data
             else:
                 problems += _grids.problems_of(
-                    _detail.check_on_first, *map_, *first)
+                    _moments.check_on_first, *map_, *first)
         if first is not None:
             problems += _grids.footprint_problems(
                 options.get('footprint'), first_data, {})
@@ -186,7 +186,7 @@ class DatasetPixelMoments(DatasetGrid):
     ):
         check_options(DatasetPixelMoments.__init__, locals())
         super().__init__(
-            _detail.moment_items(moments, hermite), step, rpix, rval, rota,
+            _moments.moment_items(moments, hermite), step, rpix, rval, rota,
             footprint=footprint)
 
     def orders(self) -> tuple[int, ...]:

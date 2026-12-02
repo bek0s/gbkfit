@@ -1,7 +1,7 @@
 """
-The moments of stars on orbits whose weights are solved, in bins (see
-OrbitMomentsPlan), and the check of the observations that see them (see
-check_orbits).
+The moments of stars on orbits whose weights are solved, in bins
+(see OrbitMomentsPlan), and the check of the observations that see them
+(see check_orbits).
 """
 
 from typing import TYPE_CHECKING
@@ -29,19 +29,19 @@ if TYPE_CHECKING:
 
 
 def check_orbits(
-        moments: 'ObservationRegionMoments',
-        scenes: 'SeenScenes',
-        options: 'SkyOptions'
+        moments: ObservationRegionMoments,
+        scenes: SeenScenes,
+        options: SkyOptions
 ) -> None:
     """
     Raise ValueError unless moments of regions can see stars on orbits
-    whose weights are solved (see OrbitMomentsPlan) in what they see (see
-    SeenScenes), with the options of the observation (see
-    ObservationSky._check_scenes): only them, in bins, of the method
-    gauss_hermite and the orders 1 to M (V, sigma, h3 ... hM), without a
-    flux scale; through a PSF that does not vary, without an LSF (pPXF
-    takes it out of their kinematics), a primary beam, a lens or dust,
-    which the recording of the orbits does not apply.
+    whose weights are solved (see OrbitMomentsPlan) in what they
+    see (see SeenScenes), with the options of the observation
+    (see ObservationSky._check_scenes): only them, in bins, of the
+    method gauss_hermite and the orders 1 to M (V, sigma, h3 ... hM),
+    without a flux scale; through a PSF that does not vary, without an
+    LSF (pPXF takes it out of their kinematics), a primary beam, a lens
+    or dust, which the recording of the orbits does not apply.
     """
     instrument = options.instrument
     # (refused here, before the plan: it ignored them, or failed on a
@@ -90,29 +90,29 @@ class OrbitMomentsPlan(ObservationPlan):
     The moments of the bins of stars on orbits whose weights are solved
     (see linearity.orbit_weights), at given weights: the orbits of the
     state of their spheroid (see OrbitLibraryState), integrated and
-    recorded with the light of their weights in the bins, through the PSF
-    (see ObservationRegionMoments.orbit_sky_grid), as the spectrum of each
-    bin on the spectral axis of the moments, whose moments are measured as
-    those of the spectra of any regions (see RegionMomentsPlan). An
-    objective compares the data of the bins with another model, linear in
-    the weights, which it solves: the orbits in the series of the data
-    (see objective.OrbitBlock).
+    recorded with the light of their weights in the bins, through the
+    PSF (see ObservationRegionMoments.orbit_sky_grid), as the spectrum
+    of each bin on the spectral axis of the moments, whose moments are
+    measured as those of the spectra of any regions
+    (see RegionMomentsPlan). An objective compares the data of the bins
+    with another model, linear in the weights, which it solves: the
+    orbits in the series of the data (see objective.OrbitBlock).
 
     Its mock data are the moments of the bins of the cube of the pixels
-    of their grid plus the noise (see mock), as those of RegionMomentsPlan,
-    with data or without: measured as data, whose noise may blank values
-    on purpose, after the moments of the model without noise are
-    measured once, which raises if it failed.
+    of their grid plus the noise (see mock), as those of
+    RegionMomentsPlan, with data or without: measured as data, whose
+    noise may blank values on purpose, after the moments of the model
+    without noise are measured once, which raises if it failed.
 
-    Its extra outputs, wanted, come from one pass that records the orbits
-    in the bins and in the pixels of their grid and cells: the cube of the
-    pixels ('cube': their spectra convolved with the PSF) and the moments
-    of each pixel ('unbinned_moment<m>', measured as those of the bins),
-    and of the component: the moments of the light of the orbits in its
-    cells and in its spherical shells (the density, the rotation, the
-    dispersions and the anisotropy: 'orbit_cells' and 'orbit_profile')
-    and each orbit ('orbits': its energy, angular momentum, circularity,
-    weight and light).
+    Its extra outputs, wanted, come from one pass that records the
+    orbits in the bins and in the pixels of their grid and cells: the
+    cube of the pixels ('cube': their spectra convolved with the PSF)
+    and the moments of each pixel ('unbinned_moment<m>', measured as
+    those of the bins), and of the component: the moments of the light
+    of the orbits in its cells and in its spherical shells (the density,
+    the rotation, the dispersions and the anisotropy: 'orbit_cells' and
+    'orbit_profile') and each orbit ('orbits': its energy, angular
+    momentum, circularity, weight and light).
 
     Parameters
     ----------
@@ -123,16 +123,16 @@ class OrbitMomentsPlan(ObservationPlan):
     scene : Scene
         What they see: the stars of one component, on orbits.
     options : SkyOptions
-        The options of their observation: its instrument, the oversampling
-        of its model (along x and y) and its precision.
+        The options of their observation: its instrument, the
+        oversampling of its model (along x and y) and its precision.
     """
 
     def __init__(
             self,
-            moments: 'ObservationRegionMoments',
+            moments: ObservationRegionMoments,
             driver: Driver,
-            scene: 'Scene',
-            options: 'SkyOptions'
+            scene: Scene,
+            options: SkyOptions
     ):
         instrument, oversampling = options.instrument, options.oversampling
         dtype = options.dtype
@@ -142,8 +142,8 @@ class OrbitMomentsPlan(ObservationPlan):
         self._names = scene.component_names(galaxy, component)
         spheroid = scene.component(galaxy, component)
         self._weights = orbit_weights(spheroid)
-        # (an orbit spheroid moves, and has a centre, a systemic velocity
-        # and an axis)
+        # (an orbit spheroid moves, and has a centre, a systemic
+        # velocity and an axis)
         self._frame = spheroid.frame_params()
         # (the ids of the extra outputs of the component)
         self._ids = dict(
@@ -154,8 +154,8 @@ class OrbitMomentsPlan(ObservationPlan):
         self._dtype = dtype
         nregions = moments.regions().nregions()
         self._nregions = nregions
-        # (the spectral axis: its channels, their width, and the velocity
-        # of the centre of the first)
+        # (the spectral axis: its channels, their width, and the
+        # velocity of the centre of the first)
         spectral = moments.spectral()
         self._nchannels = spectral.size()
         self._step = spectral.step()
@@ -206,14 +206,14 @@ class OrbitMomentsPlan(ObservationPlan):
     def _record(
             self,
             params: ParamValues,
-            state: 'OrbitLibraryState',
+            state: OrbitLibraryState,
             pixels: bool
-    ) -> tuple['OrbitRecords', np.ndarray, np.ndarray]:
+    ) -> tuple[OrbitRecords, np.ndarray, np.ndarray]:
         """
         Return the records of the orbits of a state at the values of the
-        parameters: the spectra of the bins, and with pixels, also those of
-        the pixels and the moments of the cells (see _outputs_of); and the
-        weights and the light of the orbits.
+        parameters: the spectra of the bins, and with pixels, also those
+        of the pixels and the moments of the cells (see _outputs_of);
+        and the weights and the light of the orbits.
         """
         values = {name: params[full] for name, full in self._names.items()}
         weights = np.asarray(values[self._weights], dtype=float)
@@ -244,9 +244,9 @@ class OrbitMomentsPlan(ObservationPlan):
     def _measure(self, spectra: np.ndarray, draw: bool = False) -> ModelData:
         """
         Return the moments of the spectra of the bins (an array of shape
-        (nchannels, nbins)), on the driver: of the model (see
-        MomentsPlan.evaluate), or of a mock draw (data, see
-        MomentsPlan.measure).
+        (nchannels, nbins)), on the driver: of the model
+        (see MomentsPlan.evaluate), or of a mock draw (data,
+        see MomentsPlan.measure).
         """
         self._driver.mem_copy_h2d(
             np.ascontiguousarray(spectra[:, None, :], self._dtype),
@@ -257,11 +257,11 @@ class OrbitMomentsPlan(ObservationPlan):
             None), regions=True)
 
     def _outputs_of(
-            self, state: 'OrbitLibraryState'
+            self, state: OrbitLibraryState
     ) -> tuple[OrbitIntegrator, MomentsPlan]:
         """
-        Return the integrator of the extra outputs (of the bins, the pixels
-        and the cells; made once) and the moments of the pixels.
+        Return the integrator of the extra outputs (of the bins, the
+        pixels and the cells; made once) and the moments of the pixels.
         """
         if self._outputs is None:
             integrator = state.integrator(
@@ -277,14 +277,14 @@ class OrbitMomentsPlan(ObservationPlan):
     def _add_extras(
             self,
             out_extra: Extras,
-            state: 'OrbitLibraryState',
+            state: OrbitLibraryState,
             weights: np.ndarray,
             light: np.ndarray,
-            records: 'OrbitRecords'
+            records: OrbitRecords
     ) -> None:
         """
-        Add the extra outputs (see OrbitMomentsPlan) of the records of the
-        bins, the pixels and the cells.
+        Add the extra outputs (see OrbitMomentsPlan) of the records of
+        the bins, the pixels and the cells.
         """
         _, moments = self._outputs_of(state)
         cube = self._pixels.cube(records.spectra[:, self._nregions:])
@@ -328,12 +328,12 @@ class OrbitMomentsPlan(ObservationPlan):
             self,
             params: ParamValues,
             state: SceneState,
-            noise: 'Noise',
+            noise: Noise,
             rng: np.random.Generator,
             ndraws: int
     ) -> tuple[list[HostModelData], dict[str, np.ndarray] | None]:
-        # (the cube of the pixels, plus the noise of each draw, summed over
-        # the pixels of each bin: as RegionMomentsPlan does)
+        # (the cube of the pixels, plus the noise of each draw, summed
+        # over the pixels of each bin: as RegionMomentsPlan does)
         library = state.galaxies[self._galaxy].states[self._component]
         records, _, _ = self._record(params, library, True)
         recorded = self._pixels.cube(records.spectra[:, self._nregions:])

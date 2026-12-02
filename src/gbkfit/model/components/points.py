@@ -40,8 +40,8 @@ class PointKinematics(TypedSerializable):
     """
     The kinematics of a point component: the distribution of the
     velocities of its light along the line of sight, which a spectral
-    axis sees (its lines, or with the tracer losvd, the velocities of its
-    stars; see tracers).
+    axis sees (its lines, or with the tracer losvd, the velocities of
+    its stars; see tracers).
     """
 
     def dump(self) -> dict[str, Any]:
@@ -50,9 +50,9 @@ class PointKinematics(TypedSerializable):
 
 class GaussKinematics(PointKinematics):
     """
-    A Gaussian distribution of velocities, of the systemic velocity of the
-    point (vsys) and the dispersion disp: e.g. the stars of a nuclear star
-    cluster, or the broad lines of an active nucleus.
+    A Gaussian distribution of velocities, of the systemic velocity of
+    the point (vsys) and the dispersion disp: e.g. the stars of a
+    nuclear star cluster, or the broad lines of an active nucleus.
     """
 
     @staticmethod
@@ -77,10 +77,10 @@ def point_pdescs(
         flux_unit: astropy.units.UnitBase | None
 ) -> dict[str, ParamScalarDesc]:
     """
-    Return the parameters of a point component: its position (xpos, ypos,
-    and depth if it has one) and flux (of the given unit, if known), and
-    for one that moves (has kinematics) its systemic velocity and
-    dispersion.
+    Return the parameters of a point component: its position (xpos,
+    ypos, and depth if it has one) and flux (of the given unit, if
+    known), and for one that moves (has kinematics) its systemic
+    velocity and dispersion.
     """
     others = dict(
         depth=ParamScalarDesc(
@@ -111,10 +111,10 @@ def _light_pdescs(
 ) -> dict[str, ParamScalarDesc]:
     """
     Return the parameters of a point with the given lines or bands, that
-    moves or not (has kinematics), and the unit of its light (if any): its
-    flux is in that unit (a density per solid angle) times arcsec^2. Raise
-    ConfigError if the flux ratios of its lines or bands have the names
-    of its other parameters.
+    moves or not (has kinematics), and the unit of its light (if any):
+    its flux is in that unit (a density per solid angle) times arcsec^2.
+    Raise ConfigError if the flux ratios of its lines or bands have the
+    names of its other parameters.
     """
     flux_unit = None if unit is None else unit * astropy.units.arcsec ** 2
     pdescs = point_pdescs(moves, depth, flux_unit)
@@ -161,18 +161,19 @@ def _optical_depths(
 ) -> np.ndarray:
     """
     Return the optical depth in each cube of opacity from the viewer to
-    the given depth on a line of sight (arcsec, away from the viewer), from
-    the optical depth from the viewer to the far side of each voxel of the
-    line of sight in each cube (columns, of shape (ncubes, nz)), with the
-    absorbers of each voxel spread uniformly along it (as the native disk
-    kernels do, see gmodel_optical_depth): 0 in front of the grid, and
-    that of the whole line of sight behind it.
+    the given depth on a line of sight (arcsec, away from the viewer),
+    from the optical depth from the viewer to the far side of each voxel
+    of the line of sight in each cube (columns, of shape (ncubes, nz)),
+    with the absorbers of each voxel spread uniformly along it (as the
+    native disk kernels do, see gmodel_optical_depth): 0 in front of the
+    grid, and that of the whole line of sight behind it.
     """
     if np.isnan(depth):
         return np.full(len(columns), np.nan)
     size, step, zero = (
         grid[key][2] for key in ('spat_size', 'spat_step', 'spat_zero'))
-    # The position from the near side of the grid (in voxels), and its voxel
+    # The position from the near side of the grid (in voxels), and its
+    # voxel
     p = min(max((depth - zero) / step + 0.5, 0), size)
     z = min(int(p), size - 1)
     tau_front = columns[:, z - 1] if z > 0 else np.zeros(len(columns))
@@ -181,19 +182,19 @@ def _optical_depths(
 
 class PointPlan(ComponentPlan):
     """
-    The evaluation of a point component (e.g. an unresolved nucleus): its
-    flux at its position on the sky, shared by the four pixels around it
-    (bilinearly), as surface brightness (per unit area, as the disks), in
-    the image, or in the spectral cube as its emission lines (see Lines),
-    each a Gaussian of its dispersion, of which each channel gets its
-    mean over the channel (as the disks do). On a grid with a depth axis,
-    the opacity in front of its depth (its parameter 'depth' if depth, or
-    0: the plane of the sky through the centre of its galaxy) dims it,
-    with its opacity_ratios (see Component.plan). Its light is that of the
-    given lines (where each is on the spectral axis at its systemic
-    velocity, see LinePlacement; spectral points), or in an image, that of
-    its band, of the given fluxes (see Fluxes). Its extra outputs are
-    those of the disks (see HostMaps).
+    The evaluation of a point component (e.g. an unresolved nucleus):
+    its flux at its position on the sky, shared by the four pixels
+    around it (bilinearly), as surface brightness (per unit area, as the
+    disks), in the image, or in the spectral cube as its emission lines
+    (see Lines), each a Gaussian of its dispersion, of which each
+    channel gets its mean over the channel (as the disks do). On a grid
+    with a depth axis, the opacity in front of its depth (its parameter
+    'depth' if depth, or 0: the plane of the sky through the centre of
+    its galaxy) dims it, with its opacity_ratios (see Component.plan).
+    Its light is that of the given lines (where each is on the spectral
+    axis at its systemic velocity, see LinePlacement; spectral points),
+    or in an image, that of its band, of the given fluxes (see Fluxes).
+    Its extra outputs are those of the disks (see HostMaps).
     """
 
     def __init__(
@@ -210,7 +211,8 @@ class PointPlan(ComponentPlan):
         self._depth = depth
         self._opacity_ratios = opacity_ratios
         self._fluxes = fluxes
-        # The offset, scale and flux of each line (set at each evaluation)
+        # The offset, scale and flux of each line (set at each
+        # evaluation)
         self._lines = lines
         self._rows = None if lines is None else np.zeros((len(lines), 3))
 
@@ -228,8 +230,8 @@ class PointPlan(ComponentPlan):
             transmission: np.ndarray | None = None
     ) -> np.ndarray:
         """
-        Return the spectrum of the point, per unit flux, with the fraction
-        of the light of each line that the opacity lets through
+        Return the spectrum of the point, per unit flux, with the
+        fraction of the light of each line that the opacity lets through
         (transmission), if any.
         """
         size, step, zero = (
@@ -254,8 +256,8 @@ class PointPlan(ComponentPlan):
 
     def _motion(self, params: ParamValues) -> dict[str, Any]:
         """
-        Return the motion of the point for its maps (see HostMaps.add), if
-        it moves (a spectral axis sees its lines): as a whole, at its
+        Return the motion of the point for its maps (see HostMaps.add),
+        if it moves (a spectral axis sees its lines): as a whole, at its
         systemic velocity (a vector of 0), of its dispersion.
         """
         if self._lines is None:
@@ -275,9 +277,9 @@ class PointPlan(ComponentPlan):
             out_extra: dict[str, Any] | None,
             state: ComponentState | None
     ) -> None:
-        # A layer at its depth: at the pixels around it, its share of its
-        # light, its velocity and dispersion (none in a band), and its
-        # position along the depth axis (in voxels)
+        # A layer at its depth: at the pixels around it, its share of
+        # its light, its velocity and dispersion (none in a band), and
+        # its position along the depth axis (in voxels)
         layout = self.fields_layout()
         layer = np.zeros(layout.shape(grid), self._dtype)
         depth = params['depth'] if self._depth else 0.0
@@ -318,16 +320,17 @@ class PointPlan(ComponentPlan):
             values = brightness * self._spectrum(params, grid)
         maps = host_maps(grid, outputs, out_extra, self._lines is not None)
         for x, y, weight in _pixels(params, grid):
-            # The fraction of the light of each line (or of the image) that
-            # the opacity in front of the point lets through at the pixel
+            # The fraction of the light of each line (or of the image)
+            # that the opacity in front of the point lets through at the
+            # pixel
             transmission = None
             if odata is not None:
                 columns = driver.mem_copy_d2h(odata[:, :, y, x])
                 transmission = np.exp(-self._opacity_ratios @ _optical_depths(
                     columns, depth, grid))
             if maps is not None:
-                # (its light after the opacity: that of its first line, as
-                # the kernels have it)
+                # (its light after the opacity: that of its first line,
+                # as the kernels have it)
                 light = brightness * weight
                 maps.add(
                     x, y, depth, light,
@@ -356,25 +359,24 @@ class Point(Component, abc.ABC):
     """
     An unresolved component (e.g. a nucleus): its flux at a point; the
     base of the points of lines (LinePoint) and of a continuum
-    (ContinuumPoint). It is
-    drawn on the pixels around the point (see PointPlan). Its parameters:
-    xpos, ypos, depth (if it has one) and flux, the flux ratios of its
-    lines or bands (see Lines and Bands), and with kinematics vsys and
-    disp (see GaussKinematics), which a spectral axis needs to see its
-    lines. Seen along a
-    line of sight with a depth axis, the opacity of its galaxy in front of
-    it dims it.
+    (ContinuumPoint). It is drawn on the pixels around the point
+    (see PointPlan). Its parameters: xpos, ypos, depth (if it has one)
+    and flux, the flux ratios of its lines or bands (see Lines and
+    Bands), and with kinematics vsys and disp (see GaussKinematics),
+    which a spectral axis needs to see its lines. Seen along a line of
+    sight with a depth axis, the opacity of its galaxy in front of it
+    dims it.
 
     Parameters
     ----------
     kinematics : PointKinematics, optional
-        How its light moves: its distribution of velocities along the line
-        of sight; none by default (it does not move).
+        How its light moves: its distribution of velocities along the
+        line of sight; none by default (it does not move).
     depth : bool, optional
         Whether its position along the line of sight is a parameter,
         'depth' (arcsec, away from the viewer, from the plane of the sky
-        through the centre of its galaxy); by default, it is in that plane
-        (e.g. a nucleus).
+        through the centre of its galaxy); by default, it is in that
+        plane (e.g. a nucleus).
     name : str, optional
         Its name (see Component).
 
@@ -415,7 +417,9 @@ class Point(Component, abc.ABC):
             light.spectrum(), kinematics is not None, depth, light.unit())
 
     def depth(self) -> bool:
-        """Check whether its depth along the line of sight is a parameter."""
+        """
+        Check whether its depth along the line of sight is a parameter.
+        """
         return self._depth
 
     def needs_depth(self, view: View) -> bool:
@@ -443,16 +447,17 @@ class Point(Component, abc.ABC):
             redshift: float
     ) -> PointPlan:
         # A point is unresolved: on the source plane of a lens, its flux
-        # would land in one pixel of the grid, which the rays of the image
-        # sample (or miss) at random; its images need the lens equation
-        # solved for it instead
+        # would land in one pixel of the grid, which the rays of the
+        # image sample (or miss) at random; its images need the lens
+        # equation solved for it instead
         if target.lensed:
             raise ValueError(
                 "a point behind a gravitational lens is not supported: its "
                 "images need the lens equation solved for it; leave it out "
                 "of the components the observation sees")
         # (it always emits: it has no opacity, so that a plan of it that
-        # does not emit, which would take no unit of the data, is not made)
+        # does not emit, which would take no unit of the data, is not
+        # made)
         setup = target.view.setup(
             self.light(), target.spectral, target.data_unit, redshift)
         return PointPlan(
@@ -463,8 +468,8 @@ class Point(Component, abc.ABC):
 class LinePoint(LineRole, Point):
     """
     An unresolved component that emits lines (e.g. a nucleus of broad
-    lines). It moves with its kinematics, as a spectral axis needs; still,
-    images see it.
+    lines). It moves with its kinematics, as a spectral axis needs;
+    still, images see it.
 
     See Point and LineRole.
     """

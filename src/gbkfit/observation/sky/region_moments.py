@@ -1,7 +1,7 @@
 """
-The observation of moments of the spectra in regions of the sky (e.g.
-Voronoi bins, fibres); those of the stars on orbits whose weights are
-solved are in _orbit_moments.
+The observation of moments of the spectra in regions of the sky
+(e.g. Voronoi bins, fibres); those of the stars on orbits whose weights
+are solved are in _orbit_moments.
 """
 
 from collections.abc import Mapping
@@ -47,32 +47,31 @@ __all__ = [
 class ObservationRegionMoments(ObservationRegions):
     """
     Moments of the spectra in regions of the sky (e.g. fibres or Voronoi
-    bins): the moments of the summed spectrum of each region. The spectra
-    are the sum of the cube of the model, seen through the instrument, in
-    each region (see Regions), as the moments of binned data are those of
-    their summed spectra.
+    bins): the moments of the summed spectrum of each region. The
+    spectra are the sum of the cube of the model, seen through the
+    instrument, in each region (see Regions), as the moments of binned
+    data are those of their summed spectra.
 
-    The spatial axes of the cube are those of the regions if they are on a
-    grid (bins), or given (apertures); its spectral axis is as that of
+    The spatial axes of the cube are those of the regions if they are on
+    a grid (bins), or given (apertures); its spectral axis is as that of
     ObservationPixelMoments. Its options are those below, then those of
-    every observation on the sky (see ObservationSky). Data it is made for
-    give its regions and its orders, and regions on a grid give the
-    spatial grid (given too, they serve only without data); without data,
-    regions are required.
+    every observation on the sky (see ObservationSky). Data it is made
+    for give its regions and its orders, and regions on a grid give the
+    spatial grid (given too, they serve only without data); without
+    data, regions are required.
 
-    E.g. the kinematics of the stars of a spheroid (its tracer: losvd) in
-    the Voronoi bins of pPXF.
-    Those are of the distribution of the velocities of the stars itself
-    (the fit of the spectra took the LSF out), seen through the PSF: the
-    instrument of their observation has a PSF and no LSF. The velocities
-    of pPXF are c ln(1 + z), the convention 'log' (without a rest: the
-    light of stars has none). Models that predict the mean and the
-    dispersion of the stars, but not the shape of their distribution
-    (e.g. Jeans kinematics, see model.Spheroid), are fitted to
-    the mean and the dispersion of the series of pPXF (see
-    gbkfit.moments.gauss_hermite_moments), of the method 'moments'
-    (orders 1 and 2); models of its shape, to its V, sigma, h3 and h4,
-    of the method 'gauss_hermite' (orders 1 to 4).
+    E.g. the kinematics of the stars of a spheroid (its tracer: losvd)
+    in the Voronoi bins of pPXF. Those are of the distribution of the
+    velocities of the stars itself (the fit of the spectra took the LSF
+    out), seen through the PSF: the instrument of their observation has
+    a PSF and no LSF. The velocities of pPXF are c ln(1 + z), the
+    convention 'log' (without a rest: the light of stars has none).
+    Models that predict the mean and the dispersion of the stars, but
+    not the shape of their distribution (e.g. Jeans kinematics,
+    see model.Spheroid), are fitted to the mean and the dispersion of
+    the series of pPXF (see gbkfit.moments.gauss_hermite_moments), of
+    the method 'moments' (orders 1 and 2); models of its shape, to its
+    V, sigma, h3 and h4, of the method 'gauss_hermite' (orders 1 to 4).
 
     Parameters
     ----------
@@ -81,9 +80,9 @@ class ObservationRegionMoments(ObservationRegions):
     regions : Regions, optional
         The regions.
     size, step, rpix, rval, rota : optional
-        The spatial grid of the cube (see make_grid), for
-        regions on the sky (apertures): size is then required. Regions on
-        a grid (bins) give it, and it must not be given.
+        The spatial grid of the cube (see make_grid), for regions on the
+        sky (apertures): size is then required. Regions on a grid (bins)
+        give it, and it must not be given.
     flux_floor, orders, method : optional
         As those of ObservationPixelMoments: the regions whose moment 0
         is not above flux_floor times the largest of the regions are
@@ -93,10 +92,10 @@ class ObservationRegionMoments(ObservationRegions):
     ------
     ValueError
         If the spatial grid is given for regions on a grid, or not for
-        regions on the sky, the options of the moments are not valid (see
-        ObservationPixelMoments), the regions take valid pixels of each
-        channel, or an option of every observation on the sky is not
-        valid (see ObservationSky).
+        regions on the sky, the options of the moments are not valid
+        (see ObservationPixelMoments), the regions take valid pixels of
+        each channel, or an option of every observation on the sky is
+        not valid (see ObservationSky).
     """
 
     dataset_class = DatasetRegionMoments
@@ -104,7 +103,6 @@ class ObservationRegionMoments(ObservationRegions):
     spectral_view = True
     orbit_stars = 'moments'
 
-    # The moments have no spectral axis
     spectral_axis = None
 
     config_titles = _moments.OPTION_TITLES
@@ -119,8 +117,8 @@ class ObservationRegionMoments(ObservationRegions):
 
     @classmethod
     def sampling_from_data(cls, dataset: Dataset) -> tuple[str, ...]:
-        # The regions and the orders, and the spatial grid of regions on a
-        # grid
+        # The regions and the orders, and the spatial grid of regions on
+        # a grid
         return (
             ('regions', 'orders')
             + spatial_options_from_regions(dataset.regions()))
@@ -131,9 +129,9 @@ class ObservationRegionMoments(ObservationRegions):
     def _options_from_data(
             cls, dataset: DatasetRegionMoments, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (the regions, which give the spatial grid of regions on a grid,
-        # the orders, and the spectral axis of the cube, as that of
-        # ObservationPixelMoments)
+        # (the regions, which give the spatial grid of regions on a
+        # grid, the orders, and the spectral axis of the cube, as that
+        # of ObservationPixelMoments)
         return dict(regions=dataset.regions(), orders=dataset.orders()) \
             | _moments.covered(options.get('spectral'), dataset)
 
@@ -201,21 +199,22 @@ class ObservationRegionMoments(ObservationRegions):
 
     def flux_floor(self) -> float:
         """
-        Return the fraction of the largest moment 0 of the regions that the
-        moment 0 of a region must be above to have moments.
+        Return the fraction of the largest moment 0 of the regions that
+        the moment 0 of a region must be above to have moments.
         """
         return self._flux_floor
 
     def method(self) -> str:
         """
-        Return how the moments are measured (see
-        gbkfit.moments.MOMENT_METHODS).
+        Return how the moments are measured
+        (see gbkfit.moments.MOMENT_METHODS).
         """
         return self._method
 
     def spectral(self) -> SpectralAxis:
         """
-        Return the spectral axis of the cube the moments are measured from.
+        Return the spectral axis of the cube the moments are measured
+        from.
         """
         return self._spectral
 
@@ -223,8 +222,8 @@ class ObservationRegionMoments(ObservationRegions):
         """
         Return the grid of the sky in which orbits are recorded in its
         regions, bins of the pixels of a grid (see bins_sky_grid): the
-        cells of its model and the share of each region in the light of a
-        point in each, through its PSF.
+        cells of its model and the share of each region in the light of
+        a point in each, through its PSF.
         """
         return bins_sky_grid(
             self.regions(), self.instrument(), self.oversampling())
@@ -303,7 +302,7 @@ class RegionMomentsPlan(RegionsPlan):
     def __init__(
             self,
             moments: ObservationRegionMoments,
-            weights: 'scipy.sparse.csr_array',
+            weights: scipy.sparse.csr_array,
             model_cube: _model_cube.ModelCube,
             driver: Driver,
             drawing: SkyDrawing,

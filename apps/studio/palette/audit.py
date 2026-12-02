@@ -1,15 +1,16 @@
 """
-The audit of the themes of the Studio (web/themes.json, however they were
-made): what every theme, in either scheme, is held to, measured (see
-colours). The floors:
+The audit of the themes of the Studio (web/themes.json, however they
+were made): what every theme, in either scheme, is held to, measured
+(see colours). The floors:
 
 - text legible on every surface it is shown on (the window, the fields,
-  the panels, what is raised, a selection): apart from them in lightness,
-  the quietest at least 4.5:1 by WCAG, as the accent and the states are as
-  text, and the text on filled controls (WCAG's floor for text); and none
-  too sharp (light text on dark blurs at the highest contrasts);
-- the accent and the states, as text and as fills, told apart at a glance,
-  and not alike with red or green colour blindness;
+  the panels, what is raised, a selection): apart from them in
+  lightness, the quietest at least 4.5:1 by WCAG, as the accent and the
+  states are as text, and the text on filled controls (WCAG's floor for
+  text); and none too sharp (light text on dark blurs at the highest
+  contrasts);
+- the accent and the states, as text and as fills, told apart at a
+  glance, and not alike with red or green colour blindness;
 - a selection seen on a panel, and apart from a hovered row;
 - the surfaces apart in steps that show (the frame below the window),
   tinted little, neither black nor white;
@@ -17,17 +18,17 @@ colours). The floors:
   text, apart from the accent and the states (that of lines, a hue among
   hues, the more), and from each other, with colour blindness too;
 - the colours of things told apart: in the band of lightness in which a
-  mark reads, of chroma enough to read as a colour, neighbours apart (with
-  colour blindness too), and at least 3:1 on the panel (WCAG's floor for
-  marks);
+  mark reads, of chroma enough to read as a colour, neighbours apart
+  (with colour blindness too), and at least 3:1 on the panel (WCAG's
+  floor for marks);
 - the ramps of the maps: the sequential one rising (or falling) in
   lightness at every step, over most of the range, its colour changing
-  about evenly; the diverging one about a grey middle, each arm away from
-  it steadily, the two alike in lightness. (The published colour maps are
-  even by the measure of their authors, CAM02-UCS: by that of OKLab, the
-  steps of their colour differ by up to about 2.6 times, and the arms of
-  the diverging ones by up to about 0.09 in lightness; the floors and
-  ceilings below hold them, and catch a ramp made badly.)
+  about evenly; the diverging one about a grey middle, each arm away
+  from it steadily, the two alike in lightness. (The published colour
+  maps are even by the measure of their authors, CAM02-UCS: by that of
+  OKLab, the steps of their colour differ by up to about 2.6 times, and
+  the arms of the diverging ones by up to about 0.09 in lightness; the
+  floors and ceilings below hold them, and catch a ramp made badly.)
 
 And, as information, how the accent sits with the greys: the hues of the
 two, and how much more colourful the accent is.
@@ -51,16 +52,16 @@ __all__ = [
 
 SURFACES = ('chrome', 'bg', 'field', 'panel', 'panel2', 'raise')
 
-# The accent and the states, as fills and as text; and the floors of their
-# pairs, at a glance and with colour blindness: clearly apart at a glance
-# (10 or more; the accent and the warning, which were confused at first,
-# and the warning and the error, 12 or more), and not alike with colour
-# blindness, colour being never the only sign of a state (it shows with a
-# sign, ! or a check, and words: WCAG 1.4.1), as in the systems of design
-# in use (e.g. Primer, Carbon). (A warm accent, e.g. amber or terracotta,
-# and a warning, amber or orange as is usual, are alike to the colour blind
-# however light either is: hence the low floor of the two with colour
-# blindness.)
+# The accent and the states, as fills and as text; and the floors of
+# their pairs, at a glance and with colour blindness: clearly apart at a
+# glance (10 or more; the accent and the warning, which were confused at
+# first, and the warning and the error, 12 or more), and not alike with
+# colour blindness, colour being never the only sign of a state (it
+# shows with a sign, ! or a check, and words: WCAG 1.4.1), as in the
+# systems of design in use (e.g. Primer, Carbon). (A warm accent, e.g.
+# amber or terracotta, and a warning, amber or orange as is usual, are
+# alike to the colour blind however light either is: hence the low floor
+# of the two with colour blindness.)
 ROLES = (
     dict(accent='accent-fill', ok='ok-fill', warn='warn-fill', err='err-fill'),
     dict(accent='accent', ok='ok-fill', warn='warn-fill', err='err-fill'),
@@ -74,11 +75,11 @@ PAIRS = (
     ('accent', 'ok', 8, 2))
 
 # The roles of the components, whose colours are role-<name>: a hue for
-# lines, and greys apart from colours (by their chroma) for a continuum and
-# dust, hence their floor from the accent and the states, that of the
-# accent and success; apart from each other at a glance, and with colour
-# blindness as the colours of things told apart are, a tag showing its
-# role in words too
+# lines, and greys apart from colours (by their chroma) for a continuum
+# and dust, hence their floor from the accent and the states, that of
+# the accent and success; apart from each other at a glance, and with
+# colour blindness as the colours of things told apart are, a tag
+# showing its role in words too
 ROLE_NAMES = ('line', 'continuum', 'dust')
 
 
@@ -143,8 +144,9 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
            least(lambda x: contrast(s[name], x)), floor=4.5)
     at('fg: WCAG on the window (not too sharp)',
        contrast(s['fg'], s['bg']), ceiling=16)
-    # (the fills of the states, and the marks of the accent; not its fills,
-    # which their text and shape show, bright by day in some themes)
+    # (the fills of the states, and the marks of the accent; not its
+    # fills, which their text and shape show, bright by day in some
+    # themes)
     for name in ('accent', 'ok-fill', 'warn-fill', 'err-fill'):
         at(f'{name}: WCAG as a fill or mark on the surfaces',
            least(lambda x: contrast(s[name], x)), floor=3)

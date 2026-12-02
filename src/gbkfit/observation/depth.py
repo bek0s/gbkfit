@@ -1,11 +1,11 @@
 """
 The depth axis of the observations on the sky, along the line of sight
 (Depth), and the evaluation of what they see along it, which the
-components they see decide (see Scene.evaluation of gbkfit.model): on the
-plane of the sky, on a depth axis, or by radiative transfer along it;
-and of the planes behind lenses, each on a grid of its own (see
-plan_scenes). Along the depth axis, the viewer is in front of its first
-voxel.
+components they see decide (see Scene.evaluation of gbkfit.model): on
+the plane of the sky, on a depth axis, or by radiative transfer along
+it; and of the planes behind lenses, each on a grid of its own
+(see plan_scenes). Along the depth axis, the viewer is in front of its
+first voxel.
 """
 
 from collections.abc import Callable
@@ -44,12 +44,12 @@ _Extent: TypeAlias = Annotated[
 
 class Depth(Serializable):
     """
-    The depth axis of the grid of an observation, along the line of sight:
-    centred on the plane of the sky. The observations whose galaxies need
-    one have it (thick components, or opacity; see Scene.evaluation), and
-    radiative transfer along it takes the options slab and subchannels
-    (line opacity, or galaxies that dim one another); the others ignore
-    them.
+    The depth axis of the grid of an observation, along the line of
+    sight: centred on the plane of the sky. The observations whose
+    galaxies need one have it (thick components, or opacity;
+    see Scene.evaluation), and radiative transfer along it takes the
+    options slab and subchannels (line opacity, or galaxies that dim one
+    another); the others ignore them.
 
     Parameters
     ----------
@@ -58,41 +58,43 @@ class Depth(Serializable):
 
         - 'galaxy' (the default): that which holds the galaxies the
           observation evaluates, at any inclination: the diagonal of the
-          x and y axes of the grid they are evaluated on (the grid of the
-          data, oversampled and padded for the convolutions), the longest
-          line across the field, for disks, which do not end at their
-          last ring (see Disk), or twice the bounding radius of the
-          largest of the components that have one (e.g. a spheroid, see
-          Bounded), if longer; through radiative transfer, where each
-          galaxy has a depth axis of its own, that of each galaxy;
+          x and y axes of the grid they are evaluated on (the grid of
+          the data, oversampled and padded for the convolutions), the
+          longest line across the field, for disks, which do not end at
+          their last ring (see Disk), or twice the bounding radius of
+          the largest of the components that have one (e.g. a spheroid,
+          see Bounded), if longer; through radiative transfer, where
+          each galaxy has a depth axis of its own, that of each galaxy;
         - 'legacy': the longer (in arcsec) of those x and y axes, as the
           3d models of earlier versions took it.
 
         A shorter axis than that of 'galaxy' (of 'legacy' or a length)
-        loses the density beyond its ends: a warning says so for a length
-        (see warn); 'legacy' always is (the diagonal is longer), by
-        choice.
+        loses the density beyond its ends: a warning says so for a
+        length (see warn); 'legacy' always is (the diagonal is longer),
+        by choice.
     step : float, optional
         The size of its voxels (arcsec); by default that of the pixels
         along the longer (in arcsec) of the x and y axes of that grid.
     slab : int, optional
-        By radiative transfer, the number of its planes evaluated at once,
-        which bounds the memory of the evaluation (the fields of the
-        emitters and the cubes of opacity of a slab of planes); all by
-        default (fastest). The clouds of Monte Carlo disks are drawn again
-        for each slab.
+        By radiative transfer, the number of its planes evaluated at
+        once, which bounds the memory of the evaluation (the fields of
+        the emitters and the cubes of opacity of a slab of planes); all
+        by default (fastest). The clouds of Monte Carlo disks are drawn
+        again for each slab.
     subchannels : int, optional
-        By radiative transfer with line opacity, the number of sub-channels
-        of each channel that the march transfers the light at: the light
-        of a channel is their mean (from 1, the default, to 64). Line
-        opacity averaged over a channel wider than its lines dims their
-        light too little; sub-channels resolve the lines, at their number
-        times the time of the march (light without line opacity needs
-        none).
+        By radiative transfer with line opacity, the number of
+        sub-channels of each channel that the march transfers the light
+        at: the light of a channel is their mean (from 1, the default,
+        to 64). Line opacity averaged over a channel wider than its
+        lines dims their light too little; sub-channels resolve the
+        lines, at their number times the time of the march (light
+        without line opacity needs none).
     """
 
     config_titles = dict(
-        extent='Extent', step='Voxel size', slab='Planes per slab',
+        extent='Extent',
+        step='Voxel size',
+        slab='Planes per slab',
         subchannels='Sub-channels')
 
     def dump(self) -> dict[str, Any]:
@@ -123,8 +125,8 @@ class Depth(Serializable):
 
     def slab(self) -> int | None:
         """
-        Return the number of planes radiative transfer evaluates at once,
-        if given.
+        Return the number of planes radiative transfer evaluates at
+        once, if given.
         """
         return self._slab
 
@@ -156,8 +158,8 @@ class Depth(Serializable):
         DepthAxis
             The axis.
         """
-        # (the longer axis in arcsec, which pixels that are not square can
-        # make the one of fewer pixels)
+        # (the longer axis in arcsec, which pixels that are not square
+        # can make the one of fewer pixels)
         lengths = [n * abs(d) for n, d in zip(grid.size, grid.coords.step)]
         longest = int(lengths[0] < lengths[1])
         step = self._step if self._step is not None \
@@ -182,9 +184,9 @@ def check_scene(scene: Scene) -> None:
     """
     Check, without a driver, that a scene can be evaluated as it needs
     (see Scene.evaluation): by radiative transfer, the dust of all its
-    galaxies in one set of cubes of opacity (see TransferScenePlan.check);
-    otherwise each galaxy dimmed by its own dust (see
-    AdditiveScenePlan.check).
+    galaxies in one set of cubes of opacity
+    (see TransferScenePlan.check); otherwise each galaxy dimmed by its
+    own dust (see AdditiveScenePlan.check).
 
     Raises
     ------
@@ -241,18 +243,19 @@ def plan_scene(
         smoothing: float | None
 ) -> ScenePlan:
     """
-    Plan the evaluation of a scene as it needs (see Scene.evaluation), on
-    its depth axes (see depth_axes), on a driver and dtype, on the grid of
-    an image (no spectral axis) or a spectral cube, for an instrument that
-    smooths the spectra of the model by the given dispersion (km/s; None
-    for an image), against which the resolution of the light is checked:
+    Plan the evaluation of a scene as it needs (see Scene.evaluation),
+    on its depth axes (see depth_axes), on a driver and dtype, on the
+    grid of an image (no spectral axis) or a spectral cube, for an
+    instrument that smooths the spectra of the model by the given
+    dispersion (km/s; None for an image), against which the resolution
+    of the light is checked:
 
     - on the plane of the sky, or on the depth axis of the scene: each
       galaxy adds its light to the image or the spectral cube, dimmed by
       its own opacity (see AdditiveScenePlan);
-    - by radiative transfer, each galaxy on its depth axis (see
-      TransferScenePlan), with the options slab and subchannels of the
-      depth axis of the observation.
+    - by radiative transfer, each galaxy on its depth axis
+      (see TransferScenePlan), with the options slab and subchannels of
+      the depth axis of the observation.
 
     Parameters
     ----------
@@ -269,8 +272,8 @@ def plan_scene(
     dtype : np.dtype
         The floating type of the evaluation.
     smoothing : float or None
-        The dispersion (km/s) by which the instrument smooths the spectra
-        of the model; None for an image.
+        The dispersion (km/s) by which the instrument smooths the
+        spectra of the model; None for an image.
 
     Returns
     -------
@@ -292,11 +295,11 @@ def plan_scene(
 
 class _PlanePlanner:
     """
-    How an observation plans the scene of each plane of a lensed scene on
-    its grid (see ScenePlanner): on the depth axes of the observation
+    How an observation plans the scene of each plane of a lensed scene
+    on its grid (see ScenePlanner): on the depth axes of the observation
     (see depth_axes and plan_scene), with the sub-channels the plane
-    takes, if given (one for a plane drawn on the sub-channels of one with
-    line opacity).
+    takes, if given (one for a plane drawn on the sub-channels of one
+    with line opacity).
     """
 
     def __init__(
@@ -312,7 +315,9 @@ class _PlanePlanner:
         self._smoothing = smoothing
 
     def depth_axes(self, scene: Scene, grid: Grid) -> tuple[DepthAxis, ...]:
-        """Return the depth axes of a scene on a grid (see depth_axes)."""
+        """
+        Return the depth axes of a scene on a grid (see depth_axes).
+        """
         return depth_axes(scene, self._depth, grid)
 
     def plan(
@@ -348,10 +353,11 @@ def plan_scenes(
 ) -> SceneDrawing:
     """
     Plan the evaluation of the scenes of an observation (see SeenScenes)
-    on the grid of an image (no spectral axis) or a spectral cube: its one
-    scene as it needs (see plan_scene), or with planes behind lenses, each
-    plane on a grid of its own (see SourceGrid), its light bent onto the
-    grid through the lenses in front (see LensedScene and TracePlan).
+    on the grid of an image (no spectral axis) or a spectral cube: its
+    one scene as it needs (see plan_scene), or with planes behind
+    lenses, each plane on a grid of its own (see SourceGrid), its light
+    bent onto the grid through the lenses in front (see LensedScene and
+    TracePlan).
 
     Parameters
     ----------
@@ -368,8 +374,8 @@ def plan_scenes(
     dtype : np.dtype
         The floating type of the evaluation.
     smoothing : float or None
-        The dispersion (km/s) by which the instrument smooths the spectra
-        of the model; None for an image.
+        The dispersion (km/s) by which the instrument smooths the
+        spectra of the model; None for an image.
     footprint : callable
         Return the pixels of the grid whose light can reach the data (a
         bool array of shape (ny, nx)), from which the rays through the
@@ -388,10 +394,10 @@ def plan_scenes(
     ------
     ValueError
         If there are planes behind lenses and no reference values, the
-        lenses have no deflection at their rays there (e.g. off a map), or
-        dust in front of planes behind lenses has an extinction law that
-        is not of the wavelengths at which the observation sees them (see
-        _check_dust_behind).
+        lenses have no deflection at their rays there (e.g. off a map),
+        or dust in front of planes behind lenses has an extinction law
+        that is not of the wavelengths at which the observation sees
+        them (see _check_dust_behind).
     """
     if not scenes.lensed():
         scene = scenes.scene()
@@ -422,14 +428,15 @@ def plan_scenes(
 def _check_dust_behind(scenes: SeenScenes, grid: Grid) -> None:
     """
     Raise ValueError if the extinction law of the dust of a galaxy that
-    dims light from behind it (see Scene.behind) is not of the wavelengths
-    at which an observation of the scenes sees that light, on the grid of
-    an image (of the band of its view) or of a spectral cube (of its
-    channels, of an axis of a rest): as far as the redshift of the galaxy
-    tells, at its rest. Extinction laws are not extrapolated: the error
-    says to leave the galaxy out of the observation (e.g. the lens galaxy
-    of a joint fit of an observation in the optical and one at mm
-    wavelengths, at which its dust and its light are negligible).
+    dims light from behind it (see Scene.behind) is not of the
+    wavelengths at which an observation of the scenes sees that light,
+    on the grid of an image (of the band of its view) or of a spectral
+    cube (of its channels, of an axis of a rest): as far as the redshift
+    of the galaxy tells, at its rest. Extinction laws are not
+    extrapolated: the error says to leave the galaxy out of the
+    observation (e.g. the lens galaxy of a joint fit of an observation
+    in the optical and one at mm wavelengths, at which its dust and its
+    light are negligible).
     """
     observed = _observed_wavelengths(grid, scenes.view())
     if observed is None:
@@ -463,8 +470,8 @@ def _observed_wavelengths(grid: Grid, view: View) -> np.ndarray | None:
     """
     Return the wavelengths (um, in vacuum) at which an observation sees
     light on the grid of an image (that of the band of its view) or of a
-    spectral cube (the edges of its channels); None if they are not known
-    (a band, or a spectral axis, without them).
+    spectral cube (the edges of its channels); None if they are not
+    known (a band, or a spectral axis, without them).
     """
     if grid.spectral_axis is None:
         return None if view.band() is None else np.array(

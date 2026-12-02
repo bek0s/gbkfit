@@ -2,11 +2,10 @@
 The gravity of a galaxy: how its mass (see MassModel) pulls, in
 Newtonian gravity (GravityNewton, by default), in MOND (GravityMOND), in
 the f(R) gravity of Hu & Sawicki (GravityHuSawicki) or in Palatini f(R)
-gravity (GravityPalatini).
-Each gravity gives the field of the mass in one evaluation (see
-GravityField), whose circular velocity in the plane moves the
-components; what else a field gives (see Gravity), the features that
-need it check when the galaxy is made.
+gravity (GravityPalatini). Each gravity gives the field of the mass in
+one evaluation (see GravityField), whose circular velocity in the plane
+moves the components; what else a field gives (see Gravity), the
+features that need it check when the galaxy is made.
 """
 
 import abc
@@ -52,8 +51,8 @@ __all__ = [
 # The unit of the acceleration a0 of MOND, 1e-10 m/s^2, in (km/s)^2/kpc
 A0_UNIT = (1e-10 * astropy.units.Unit('m / s2')).to_value('km2 / (s2 kpc)')
 
-# The interpolation functions nu(y) of MOND, of y = g_N / a0 (see
-# GravityMOND), by name: infinite at y = 0, 1 at y = inf
+# The interpolation functions nu(y) of MOND, of y = g_N / a0
+# (see GravityMOND), by name: infinite at y = 0, 1 at y = inf
 _MOND_NU: dict[str, Callable[[np.ndarray], np.ndarray]] = dict(
     simple=lambda y: 0.5 + np.sqrt(0.25 + 1 / y),
     standard=lambda y: np.sqrt(0.5 + np.sqrt(0.25 + 1 / y ** 2)),
@@ -88,16 +87,16 @@ _FR_RMAX_MIN = 1000.0
 
 class GravityField(abc.ABC):
     """
-    The gravity of the mass of a galaxy in one evaluation, in kpc (see
-    Gravity.field).
+    The gravity of the mass of a galaxy in one evaluation, in kpc
+    (see Gravity.field).
     """
 
     @abc.abstractmethod
     def vcirc2(self, R: npt.ArrayLike) -> np.ndarray:
         """
-        Return the square of the circular velocity ((km/s)^2) in the plane
-        at the radii R (kpc), signed: negative where the mass pulls
-        outwards.
+        Return the square of the circular velocity ((km/s)^2) in the
+        plane at the radii R (kpc), signed: negative where the mass
+        pulls outwards.
         """
 
     @abc.abstractmethod
@@ -116,16 +115,17 @@ class GravityField(abc.ABC):
     ) -> np.ndarray:
         """
         Return the vertical force per unit mass ((km/s)^2/kpc) at the
-        points (R, z) (kpc), if its gravity gives it (see Gravity.gives).
+        points (R, z) (kpc), if its gravity gives it
+        (see Gravity.gives).
         """
 
     def height_potential(self, R: np.ndarray, z: np.ndarray) -> np.ndarray:
         """
         Return the height potential Phi(R, z) - Phi(R, 0) ((km/s)^2) at
         the radii R and the heights z (kpc, increasing from 0), if its
-        gravity gives its forces off the plane: an array of shape (len(R),
-        len(z)); by default, of its vertical force (see
-        mass.height_potential).
+        gravity gives its forces off the plane: an array of shape
+        (len(R), len(z)); by default, of its vertical force
+        (see mass.height_potential).
         """
         return height_potential(self.vertical_force, R, z)
 
@@ -142,13 +142,13 @@ class Gravity(TypedSerializable, abc.ABC):
       the vertical equilibrium 'galaxy' and the rotation at each height
       take (see traits.DispersionEquilibrium and traits.VHTraitMass)
     - forces that are the gradient of a potential (POTENTIAL), in which
-      orbits keep their energy, as the orbits of Schwarzschild models take
+      orbits keep their energy, as the orbits of Schwarzschild models
+      take
     - the vertical structure of self-gravitating isothermal sheets
-      (SHEETS), which the vertical equilibrium 'sheet' takes (see
-      traits.DispersionEquilibrium and traits.RHTraitEquilibrium)
+      (SHEETS), which the vertical equilibrium 'sheet' takes
+      (see traits.DispersionEquilibrium and traits.RHTraitEquilibrium)
     - the shares of the components in the squared circular velocity
-      (SHARES), which the dark fraction of a halo takes (see
-      mass.Halo)
+      (SHARES), which the dark fraction of a halo takes (see mass.Halo)
     - the bending of light as the Newtonian mass (LENSING), which a lens
       of the mass of the galaxy takes (see gbkfit.lensing): of the mass
       laid out on the sky (see MassModel.sky_mass)
@@ -166,15 +166,16 @@ class Gravity(TypedSerializable, abc.ABC):
             context: MassContext
     ) -> GravityField:
         """
-        Return the field of a mass model, at the values of the parameters
-        of its galaxy (those of the gravity among them), in its context.
+        Return the field of a mass model, at the values of the
+        parameters of its galaxy (those of the gravity among them), in
+        its context.
         """
 
     def additive(self) -> bool:
         """
-        Check whether its field is the sum of the fields of the components
-        of the mass (as in Newtonian gravity), whose parts can then be
-        computed apart (see GalaxyStage); not here.
+        Check whether its field is the sum of the fields of the
+        components of the mass (as in Newtonian gravity), whose parts
+        can then be computed apart (see GalaxyStage); not here.
         """
         return False
 
@@ -244,7 +245,9 @@ class GravityNewton(Gravity):
 
 
 class _NewtonField(GravityField):
-    """The field of a mass model in Newtonian gravity (see GravityNewton)."""
+    """
+    The field of a mass model in Newtonian gravity (see GravityNewton).
+    """
 
     def __init__(
             self,
@@ -278,12 +281,12 @@ class _NewtonField(GravityField):
 
 class GravityMOND(Gravity):
     """
-    MOND (Milgrom 1983): gravity stronger than Newtonian where it is weaker
-    than the acceleration a0. About spherical mass, it is nu(|g_N| / a0)
-    g_N, of the Newtonian gravity g_N of all the mass (see GravityNewton)
-    and the acceleration a0. Its parameter: 'gravity_a0', a0 in units of
-    1e-10 m/s^2 (a0 = 0 is Newtonian gravity). Its interpolation function
-    nu, of y = |g_N| / a0:
+    MOND (Milgrom 1983): gravity stronger than Newtonian where it is
+    weaker than the acceleration a0. About spherical mass, it is
+    nu(|g_N| / a0) g_N, of the Newtonian gravity g_N of all the mass
+    (see GravityNewton) and the acceleration a0. Its parameter:
+    'gravity_a0', a0 in units of 1e-10 m/s^2 (a0 = 0 is Newtonian
+    gravity). Its interpolation function nu, of y = |g_N| / a0:
 
     - 'simple': nu(y) = 1/2 + sqrt(1/4 + 1/y)
     - 'standard': nu(y) = sqrt(1/2 + sqrt(1/4 + 1/y^2)) (that of GIPSY
@@ -298,21 +301,22 @@ class GravityMOND(Gravity):
       g_N], solved in each evaluation (some 10 ms). Its forces anywhere
       are those of a potential, in which orbits keep their energy. It is
       sourced by where the mass is: it takes the mass components that
-      give their mass in cells (see MassComponent.gives_cell_masses), not
-      tables of the circular velocity or user components (give their
+      give their mass in cells (see MassComponent.gives_cell_masses),
+      not tables of the circular velocity or user components (give their
       density instead: e.g. disks of 'nodewise' surfaces, of the
       photometry). In the plane of a disk, it differs from the algebraic
       form most near the centre of thin disks, where just above the disk
-      |g_N| holds its vertical pull 2 pi G Sigma (e.g. 10% lower circular
-      velocity at one scale length of a thin exponential disk of 1e9
-      Msun, 2% at 4 of a thick one of 5e10 Msun).
+      |g_N| holds its vertical pull 2 pi G Sigma (e.g. 10% lower
+      circular velocity at one scale length of a thin exponential disk
+      of 1e9 Msun, 2% at 4 of a thick one of 5e10 Msun).
     - 'algebraic': the circular velocity in the plane of nu(|g_N| / a0)
-      g_N, of the radial Newtonian acceleration g_N = v_N^2 / R there, so
-      that v^2 = nu v_N^2, signed as v_N^2: the radial acceleration
+      g_N, of the radial Newtonian acceleration g_N = v_N^2 / R there,
+      so that v^2 = nu v_N^2, signed as v_N^2: the radial acceleration
       relation of rotation curve fits (e.g. of SPARC), exact about
       spherical mass only. It takes any mass component (e.g. tables of
       the circular velocity), but gives the circular velocity in the
-      plane only: off it, nu g_N has curl, unlike the gravity of a field.
+      plane only: off it, nu g_N has curl, unlike the gravity of a
+      field.
 
     Neither gives the vertical structure of self-gravitating sheets, the
     shares of the components (the squared circular velocities of MOND do
@@ -415,7 +419,6 @@ class GravityMOND(Gravity):
 
     def gives(self, mass_model: MassModel) -> dict[Capability, str | None]:
         if self._form == 'qumond':
-            # (the forces of the Newtonian forces of all the mass)
             forces = _forces_of_components(mass_model)
         else:
             forces = (
@@ -438,9 +441,9 @@ class GravityMOND(Gravity):
 
 class _MONDField(GravityField):
     """
-    The field of a mass model in the algebraic form of MOND (see
-    GravityMOND), in its plane: its Newtonian field, its interpolation
-    function nu and a0 ((km/s)^2/kpc).
+    The field of a mass model in the algebraic form of MOND
+    (see GravityMOND), in its plane: its Newtonian field, its
+    interpolation function nu and a0 ((km/s)^2/kpc).
     """
 
     def __init__(
@@ -456,8 +459,8 @@ class _MONDField(GravityField):
     def vcirc2(self, R: npt.ArrayLike) -> np.ndarray:
         R = np.asarray(R, dtype=float)
         v2 = self._newton.vcirc2(R)
-        # (y = |g_N| / a0 is infinite at the centre and with a0 = 0, where
-        # nu is 1; where g_N = 0, nu v_N^2 is 0)
+        # (y = |g_N| / a0 is infinite at the centre and with a0 = 0,
+        # where nu is 1; where g_N = 0, nu v_N^2 is 0)
         scale = R * self._a0
         y = np.divide(
             np.abs(v2), scale, out=np.full_like(v2, np.inf), where=scale > 0)
@@ -483,50 +486,50 @@ class GravityHuSawicki(Gravity):
     fifth force, screened where the density is high (chameleon
     screening).
 
-    Its field is the Newtonian field of all the mass, plus the fifth force
-    (c^2 / 2) grad(f_R) of the scalar field f_R, of the quasi-static
-    equation
+    Its field is the Newtonian field of all the mass, plus the fifth
+    force (c^2 / 2) grad(f_R) of the scalar field f_R, of the
+    quasi-static equation
 
         laplacian(f_R) = (R(f_R) - Rbar) / 3 - 8 pi G rho / (3 c^2)
 
     with R(f_R) = Rbar (fbar_R / f_R)^(1/(n+1)) (Hu & Sawicki 2007, of
-    high curvature), Rbar and fbar_R the Ricci scalar and the field of the
-    background at the epoch of the galaxy, fbar_R = f_R0 (Rbar_0 /
+    high curvature), Rbar and fbar_R the Ricci scalar and the field of
+    the background at the epoch of the galaxy, fbar_R = f_R0 (Rbar_0 /
     Rbar)^(n+1) of the field today f_R0, and rho the density of the
     galaxy (an overdensity in a universe of mean density, so far from it
     f_R is in equilibrium with its density, and fbar_R where there is
     none). Where the field is unscreened, the fifth force is a third of
-    the Newtonian one within the Compton wavelength lambda_C (some Mpc for
-    |f_R0| = 1e-6, at the epoch 0); where the density is high enough, the
-    field is screened and the gravity Newtonian. Its parameter:
-    'gravity_log_fr0', log10 |f_R0|.
+    the Newtonian one within the Compton wavelength lambda_C (some Mpc
+    for |f_R0| = 1e-6, at the epoch 0); where the density is high
+    enough, the field is screened and the gravity Newtonian. Its
+    parameter: 'gravity_log_fr0', log10 |f_R0|.
 
     The field is solved in each evaluation, on a grid of the meridional
-    plane to beyond lambda_C, as SPAM (Naik et al. 2019) does: some 0.1 to
-    1 s (more where the screening is partial). It is sourced by the mass
-    of the mass components (in each cell of the grid; thin disks in the
-    cells next to the plane), but of those screened (e.g. the stars, as
-    SPAM can: each star screens itself; tables and user components, which
-    do not give where their mass is, must be), and but within 10 pc of the
-    centre (e.g. a point mass, compact, screens itself). With the
-    environment, its parameter 'gravity_log_phi_ext' is log10 of the depth
-    of the Newtonian potential of the environment of the galaxy, -Phi_ext
-    / c^2 (e.g. of the screening maps of Desmond et al. 2018), which also
-    sources the field as SPAM models it: a sphere of uniform density and
-    of radius lambda_C about the galaxy, of potential Phi_ext at its
-    centre (which only sources the field: its Newtonian force is left
-    out). Its forces anywhere are those of the Newtonian forces of all the
-    mass, plus the fifth force; it does not give the vertical structure
-    of self-gravitating sheets, or the shares of the components (the
-    fifth force is not a sum over them). Its light bends as in Newtonian
-    gravity, by the mass laid out on the sky (see MassModel.sky_mass):
-    light couples to the metric conformally, so that the potential of
-    lensing, (Phi + Psi) / 2, is sourced by the density alone and the
-    fifth force bends no light, screened or not (Zhao, Li & Koyama 2011),
-    to relative corrections of the order of |f_R| <= |f_R0|. The
-    Newtonian circular velocities of the components remain in the
-    rotation tables and the functions of the galaxy (see DiskStage.state
-    and GalaxyFunctions).
+    plane to beyond lambda_C, as SPAM (Naik et al. 2019) does: some 0.1
+    to 1 s (more where the screening is partial). It is sourced by the
+    mass of the mass components (in each cell of the grid; thin disks in
+    the cells next to the plane), but of those screened (e.g. the stars,
+    as SPAM can: each star screens itself; tables and user components,
+    which do not give where their mass is, must be), and but within
+    10 pc of the centre (e.g. a point mass, compact, screens itself).
+    With the environment, its parameter 'gravity_log_phi_ext' is log10
+    of the depth of the Newtonian potential of the environment of the
+    galaxy, -Phi_ext / c^2 (e.g. of the screening maps of Desmond et al.
+    2018), which also sources the field as SPAM models it: a sphere of
+    uniform density and of radius lambda_C about the galaxy, of
+    potential Phi_ext at its centre (which only sources the field: its
+    Newtonian force is left out). Its forces anywhere are those of the
+    Newtonian forces of all the mass, plus the fifth force; it does not
+    give the vertical structure of self-gravitating sheets, or the
+    shares of the components (the fifth force is not a sum over them).
+    Its light bends as in Newtonian gravity, by the mass laid out on the
+    sky (see MassModel.sky_mass): light couples to the metric
+    conformally, so that the potential of lensing, (Phi + Psi) / 2, is
+    sourced by the density alone and the fifth force bends no light,
+    screened or not (Zhao, Li & Koyama 2011), to relative corrections of
+    the order of |f_R| <= |f_R0|. The Newtonian circular velocities of
+    the components remain in the rotation tables and the functions of
+    the galaxy (see DiskStage.state and GalaxyFunctions).
 
     Parameters
     ----------
@@ -544,7 +547,9 @@ class GravityHuSawicki(Gravity):
     """
 
     config_titles = dict(
-        n='Index', screened='Screened mass', environment='Environment sources')
+        n='Index',
+        screened='Screened mass',
+        environment='Environment sources')
     config_references = dict(screened='mass')
 
     @staticmethod
@@ -576,7 +581,9 @@ class GravityHuSawicki(Gravity):
         return self._n
 
     def screened(self) -> tuple[str, ...]:
-        """Return the names of the mass components that do not source it."""
+        """
+        Return the names of the mass components that do not source it.
+        """
         return self._screened
 
     def environment(self) -> bool:
@@ -607,8 +614,8 @@ class GravityHuSawicki(Gravity):
         a = ricci / (3 * background)
         b = 8 * np.pi * G / (3 * C_KMS ** 2 * background)
         compton = np.sqrt((n + 1) / a)
-        # (of the uniform sphere of the environment: Phi(0) = -2 pi G rho
-        # lambda_C^2)
+        # (of the uniform sphere of the environment: Phi(0) = -2 pi G
+        # rho lambda_C^2)
         environment = 0.0
         if self._environment:
             environment = (
@@ -672,11 +679,11 @@ class _GradientField(GravityField):
     """
     The field of a mass model of its Newtonian field, plus the force
     -scale grad(w) of a field w, of the gradient of w at any points (R,
-    z): in GravityHuSawicki, the fifth force of w = f_R / fbar_R (scale =
-    c^2 |fbar_R| / 2, (km/s)^2, kpc^-1); in GravityPalatini, of the
-    density of the mass (scale = -8 pi G alpha, see _density_gradient); in
-    GravityMOND, the gravity of the phantom of QUMOND, of its potential
-    (scale = 1, see _qumond).
+    z): in GravityHuSawicki, the fifth force of w = f_R / fbar_R (scale
+    = c^2 |fbar_R| / 2, (km/s)^2, kpc^-1); in GravityPalatini, of the
+    density of the mass (scale = -8 pi G alpha, see _density_gradient);
+    in GravityMOND, the gravity of the phantom of QUMOND, of its
+    potential (scale = 1, see _qumond).
     """
 
     def __init__(
@@ -705,21 +712,23 @@ class _GradientField(GravityField):
         return self.forces(R, z)[1]
 
     def height_potential(self, R: np.ndarray, z: np.ndarray) -> np.ndarray:
-        # (the Newtonian one, as its field gives it, and of -scale grad w)
+        # (the Newtonian one, as its field gives it, and of -scale grad
+        # w)
         return self._newton.height_potential(R, z) + height_potential(
             lambda r, h: -self._scale * self._gradient(r, h)[1], R, z)
 
 
 class _PalatiniField(_GradientField):
     """
-    The field of a mass model in Palatini f(R) gravity (see
-    GravityPalatini), of its Newtonian field and its density: of the
-    numerical gradient of the density (none without a correction, where
-    the density is not evaluated), and of its potential Phi_N - 8 pi G
-    alpha rho, its height potential exactly, of the density itself (the
-    integral of its numerical gradient would be off by its truncation,
-    and noisy by its rounding: about 1e-11, above the tolerance of the
-    layers that the mass follows, see GalaxyStage._balance).
+    The field of a mass model in Palatini f(R) gravity
+    (see GravityPalatini), of its Newtonian field and its density: of
+    the numerical gradient of the density (none without a correction,
+    where the density is not evaluated), and of its potential Phi_N - 8
+    pi G alpha rho, its height potential exactly, of the density itself
+    (the integral of its numerical gradient would be off by its
+    truncation, and noisy by its rounding: about 1e-11, above the
+    tolerance of the layers that the mass follows,
+    see GalaxyStage._balance).
     """
 
     def __init__(
@@ -744,20 +753,21 @@ class _PalatiniField(_GradientField):
 
 class GravityPalatini(Gravity):
     """
-    Palatini f(R) gravity in its weak-field limit, of any f(R) = R + alpha
-    R^2 + O(R^3): Newtonian gravity, corrected where there is mass. Its
-    metric is g = gbar / f'(R), of the metric gbar of general relativity
-    of the mass and f'(R) = 1 + 16 pi G alpha rho / c^2, so that the
-    potential of the motion is Phi = Phi_N - 8 pi G alpha rho, of the
-    density rho of all the mass, and laplacian(Phi) = 4 pi G (rho - 2
-    alpha laplacian(rho)) (Toniato, Rodrigues & Wojnar 2020, eqs. 32 and
-    64; Hernandez-Arboleda et al. 2023 write the opposite sign, eqs. 16
-    and 32, against their own metric, eq. 18). Its correction is local:
-    where there is mass (in vacuum, it is Newtonian gravity). Its squared
-    circular velocity is v^2 = v_N^2 - 8 pi G alpha R drho/dR, at z = 0,
-    and its forces are the Newtonian ones plus 8 pi G alpha grad(rho).
-    Its parameter: 'gravity_alpha', alpha (kpc^2; disks are stable for
-    alpha > 0, which pulls inwards where the density falls outwards).
+    Palatini f(R) gravity in its weak-field limit, of any f(R) = R +
+    alpha R^2 + O(R^3): Newtonian gravity, corrected where there is
+    mass. Its metric is g = gbar / f'(R), of the metric gbar of general
+    relativity of the mass and f'(R) = 1 + 16 pi G alpha rho / c^2, so
+    that the potential of the motion is Phi = Phi_N - 8 pi G alpha rho,
+    of the density rho of all the mass, and laplacian(Phi) = 4 pi G
+    (rho - 2 alpha laplacian(rho)) (Toniato, Rodrigues & Wojnar 2020,
+    eqs. 32 and 64; Hernandez-Arboleda et al. 2023 write the opposite
+    sign, eqs. 16 and 32, against their own metric, eq. 18). Its
+    correction is local: where there is mass (in vacuum, it is Newtonian
+    gravity). Its squared circular velocity is v^2 = v_N^2 - 8 pi G
+    alpha R drho/dR, at z = 0, and its forces are the Newtonian ones
+    plus 8 pi G alpha grad(rho). Its parameter: 'gravity_alpha', alpha
+    (kpc^2; disks are stable for alpha > 0, which pulls inwards where
+    the density falls outwards).
 
     The gradient of the density is numerical: central differences of
     steps of 1e-4 of R and of |z| (relative truncation errors of about
@@ -767,15 +777,15 @@ class GravityPalatini(Gravity):
     of a vertical law Z, infinite for a thin disk), nor do tables, user
     components and halos that respond to their baryons; point masses
     have none away from the centre. It does not give the vertical
-    structure of self-gravitating sheets, or the shares of the components
-    (those of the dark fraction are Newtonian). Its light bends as in
-    Newtonian gravity, by the mass laid out on the sky (see
-    MassModel.sky_mass): the potential of lensing, (Phi + Psi) / 2, is
-    Phi_N, as the terms of the density in Phi and Psi cancel (Toniato et
-    al. 2020, eqs. 32-33), inside the mass too (Toniato & Rodrigues 2021).
-    The Newtonian circular velocities of the components remain in the
-    rotation tables and the functions of the galaxy (see DiskStage.state
-    and GalaxyFunctions).
+    structure of self-gravitating sheets, or the shares of the
+    components (those of the dark fraction are Newtonian). Its light
+    bends as in Newtonian gravity, by the mass laid out on the sky
+    (see MassModel.sky_mass): the potential of lensing, (Phi + Psi) / 2,
+    is Phi_N, as the terms of the density in Phi and Psi cancel (Toniato
+    et al. 2020, eqs. 32-33), inside the mass too (Toniato & Rodrigues
+    2021). The Newtonian circular velocities of the components remain in
+    the rotation tables and the functions of the galaxy
+    (see DiskStage.state and GalaxyFunctions).
     """
 
     @staticmethod
@@ -843,8 +853,8 @@ def _density_gradient(
         density: Callable[[np.ndarray, np.ndarray], np.ndarray]
 ) -> FieldGradient:
     """
-    Return the gradient of a density, (drho/dR, drho/dz) at the points (R,
-    z), by central differences.
+    Return the gradient of a density, (drho/dR, drho/dz) at the points
+    (R, z), by central differences.
     """
     def gradient(
             R: npt.ArrayLike, z: npt.ArrayLike
@@ -864,7 +874,9 @@ def _density_gradient(
 def _no_gradient(
         R: npt.ArrayLike, z: npt.ArrayLike
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return the gradient of a field of 0: zeros at the points (R, z)."""
+    """
+    Return the gradient of a field of 0: zeros at the points (R, z).
+    """
     R, _ = np.broadcast_arrays(
         np.asarray(R, dtype=float), np.asarray(z, dtype=float))
     return np.zeros_like(R), np.zeros_like(R)
@@ -872,8 +884,8 @@ def _no_gradient(
 
 def _forces_of_components(mass_model: MassModel) -> str | None:
     """
-    Return None if every component of the mass model gives its forces off
-    its plane (see MassComponent.gives_forces), or else why not.
+    Return None if every component of the mass model gives its forces
+    off its plane (see MassComponent.gives_forces), or else why not.
     """
     if forceless := [
             component.name() for component in mass_model.components()

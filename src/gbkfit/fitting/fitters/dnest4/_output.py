@@ -132,7 +132,9 @@ def _above(info: np.ndarray, levels: np.ndarray) -> np.ndarray:
 
 
 def _log_sum_exp(values: np.ndarray) -> np.ndarray:
-    """Return the log of the sum of the exp of each row (kept as column)."""
+    """
+    Return the log of the sum of the exp of each row (kept as column).
+    """
     biggest = values.max(axis=1, keepdims=True)
     return np.log(np.exp(values - biggest).sum(axis=1, keepdims=True)) \
         + biggest

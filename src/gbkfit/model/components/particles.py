@@ -49,8 +49,8 @@ _LINE_WINDOW = 5
 
 def read_particles(file: str) -> dict[str, np.ndarray]:
     """
-    Read a table of particles (see Particles): a FITS table, an ECSV file
-    or a numpy file (npz) of its columns, by name.
+    Read a table of particles (see Particles): a FITS table, an ECSV
+    file or a numpy file (npz) of its columns, by name.
 
     Raises
     ------
@@ -132,10 +132,10 @@ def _pixels(
         x: np.ndarray, y: np.ndarray, grid: NativeGrid
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return the pixels that hold positions on the sky: the points that are
-    on the grid, and the x and y of their pixels. (Not shared by the four
-    pixels around, as a point is: that would smooth their light by a
-    pixel.)
+    Return the pixels that hold positions on the sky: the points that
+    are on the grid, and the x and y of their pixels. (Not shared by the
+    four pixels around, as a point is: that would smooth their light by
+    a pixel.)
     """
     rota = np.radians(grid['spat_rota'])
     gx = x * np.cos(rota) + y * np.sin(rota)
@@ -160,7 +160,8 @@ def _optical_depths(
     the given depths on the lines of sight of the given pixels (ncubes,
     n), from that from the viewer to the far side of each voxel (odata,
     of shape (ncubes, nz, ny, nx)), with the absorbers of each voxel
-    spread along it (as the point component, see points._optical_depths).
+    spread along it (as the point component,
+    see points._optical_depths).
     """
     size, step, zero = (
         grid[key][2] for key in ('spat_size', 'spat_step', 'spat_zero'))
@@ -173,10 +174,10 @@ def _optical_depths(
 
 class ParticlesPlan(ComponentPlan):
     """
-    The evaluation of a Particles component: of each particle in the pixel
-    that holds it, at its depth and velocity (see Particles), in numpy on
-    the host, then added to the outputs on the device. Its extra outputs
-    are those of the disks (see HostMaps).
+    The evaluation of a Particles component: of each particle in the
+    pixel that holds it, at its depth and velocity (see Particles), in
+    numpy on the host, then added to the outputs on the device. Its
+    extra outputs are those of the disks (see HostMaps).
     """
 
     def __init__(
@@ -210,11 +211,12 @@ class ParticlesPlan(ComponentPlan):
             grid: NativeGrid
     ) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return the light of lines in the channels about their centres, per
-        unit flux, each the mean of a Gaussian of its dispersion over the
-        channel (a channel holds all the light of a line of none), and
-        those channels (both of shape (n, nwindow); -1 for those off the
-        axis): a window of _LINE_WINDOW dispersions on each side.
+        Return the light of lines in the channels about their centres,
+        per unit flux, each the mean of a Gaussian of its dispersion
+        over the channel (a channel holds all the light of a line of
+        none), and those channels (both of shape (n, nwindow); -1 for
+        those off the axis): a window of _LINE_WINDOW dispersions on
+        each side.
         """
         size, step, zero = (
             grid['spec_size'], grid['spec_step'], grid['spec_zero'])
@@ -266,17 +268,17 @@ class ParticlesPlan(ComponentPlan):
             x, y, depth, velocity = _sky(chunk, params)
             points, xs, ys = _pixels(x, y, grid)
             sigmas = chunk.get(_SIGMA, np.zeros(len(chunk['flux'])))
-            # The surface brightness of each particle on the grid, and the
-            # fraction of the light of each row that the opacity in front
-            # of it lets through (npoints, nrows)
+            # The surface brightness of each particle on the grid, and
+            # the fraction of the light of each row that the opacity in
+            # front of it lets through (npoints, nrows)
             light = chunk['flux'][points] / area
             transmission = np.ones((len(points), len(rows))) \
                 if odata is None else np.exp(-(
                     self._opacity_ratios @ _optical_depths(
                         odata, xs, ys, depth[points], grid)).T)
             if maps is not None:
-                # (its light after the opacity: that of its first row, as
-                # the kernels have it)
+                # (its light after the opacity: that of its first row,
+                # as the kernels have it)
                 maps.add(
                     xs, ys, depth[points], light,
                     light * transmission[:, 0],
@@ -319,10 +321,10 @@ class ParticlesPlan(ComponentPlan):
             velocity: np.ndarray
     ) -> dict[str, Any]:
         """
-        Return the motion of the given points of a chunk of the particles
-        for their maps (see HostMaps.add), if they move (a spectral axis
-        sees their lines), of their velocities on the line of sight
-        (without the systemic velocity, see _sky).
+        Return the motion of the given points of a chunk of the
+        particles for their maps (see HostMaps.add), if they move (a
+        spectral axis sees their lines), of their velocities on the line
+        of sight (without the systemic velocity, see _sky).
         """
         if self._lines is None:
             return {}
@@ -343,9 +345,10 @@ class ParticlesPlan(ComponentPlan):
             out_extra: dict[str, Any] | None,
             state: ComponentState | None
     ) -> None:
-        # The particles of each voxel as one line, of their moments: their
-        # light j, its mean velocity v and its dispersion s (that of their
-        # velocities and their own; as the clouds of a Monte Carlo disk)
+        # The particles of each voxel as one line, of their moments:
+        # their light j, its mean velocity v and its dispersion s (that
+        # of their velocities and their own; as the clouds of a Monte
+        # Carlo disk)
         size_x, size_y, size_z = grid['spat_size']
         nvoxels = size_x * size_y * size_z
         sums = np.zeros((4, nvoxels))
@@ -390,25 +393,25 @@ class ParticlesPlan(ComponentPlan):
 class Particles(Component, abc.ABC):
     """
     Particles given in a table (e.g. the gas or the stars of a
-    simulation), each the light of a point at its position, moving at its
-    velocity: the base of the particles of lines (LineParticles) and of a
-    continuum (ContinuumParticles). They are for
-    mock data of them (see draw_mocks), which other models then fit.
-    Each is in the pixel that holds it (so that a pixel has the light of
-    the particles in it), as surface brightness (as a point component, see
-    PointPlan), with its lines (emission lines) each a Gaussian of its
-    dispersion; on a grid with a depth axis, the opacity in front of its
-    depth dims it. In the march of radiative transfer, the particles
-    of each voxel are one line, of their moments (as the clouds of a
-    Monte Carlo disk).
+    simulation), each the light of a point at its position, moving at
+    its velocity: the base of the particles of lines (LineParticles) and
+    of a continuum (ContinuumParticles). They are for mock data of them
+    (see draw_mocks), which other models then fit. Each is in the pixel
+    that holds it (so that a pixel has the light of the particles in
+    it), as surface brightness (as a point component, see PointPlan),
+    with its lines (emission lines) each a Gaussian of its dispersion;
+    on a grid with a depth axis, the opacity in front of its depth dims
+    it. In the march of radiative transfer, the particles of each voxel
+    are one line, of their moments (as the clouds of a Monte Carlo
+    disk).
 
     The table has the columns x, y, z (arcsec), vx, vy, vz (km/s) and
-    flux (in the unit of its light; of its first line, or of its
-    band), and optionally sigma (km/s, the dispersion of the lines of
-    each particle; 0 without). They are in the frame of the galaxy, z
-    along its spin axis, seen as a disk of that frame is (see the disks):
-    at the centre (xpos, ypos), the position angle posa (of the +x axis
-    of the frame) and the inclination incl, with the velocity along the
+    flux (in the unit of its light; of its first line, or of its band),
+    and optionally sigma (km/s, the dispersion of the lines of each
+    particle; 0 without). They are in the frame of the galaxy, z along
+    its spin axis, seen as a disk of that frame is (see the disks): at
+    the centre (xpos, ypos), the position angle posa (of the +x axis of
+    the frame) and the inclination incl, with the velocity along the
     line of sight vsys + vy sin(incl) + vz cos(incl). Its parameters:
     xpos, ypos, posa, incl, vsys, and the flux ratios of its lines or
     bands (see Lines and Bands). They always move: a spectral axis sees
@@ -417,10 +420,10 @@ class Particles(Component, abc.ABC):
 
     (The positions are in arcsec, as those of every component: the
     distance of a galaxy reaches its components only through its mass
-    (see GalaxyStage). Positions in kpc would let one table be seen at any
-    distance, with the length of an arcsec passed by the galaxy to the
-    components that ask for it, as it passes the circular velocity to
-    those it moves; not built.)
+    (see GalaxyStage). Positions in kpc would let one table be seen at
+    any distance, with the length of an arcsec passed by the galaxy to
+    the components that ask for it, as it passes the circular velocity
+    to those it moves; not built.)
 
     Configurations give the table by its file (see from_file); one made
     from a table in Python has no configuration (see dump).
@@ -481,8 +484,8 @@ class Particles(Component, abc.ABC):
     ):
         # (the options are checked by the constructor of the subclass)
         super().__init__(name=name, light=light)
-        # (the file of those made from a file: their configuration; see
-        # from_file and dump)
+        # (the file of those made from a file: their configuration;
+        # see from_file and dump)
         self._file: str | None = None
         self._particles = _columns(particles)
         names = ('xpos', 'ypos', 'posa', 'incl', 'vsys')
@@ -514,8 +517,8 @@ class Particles(Component, abc.ABC):
 
     def bounding_radius(self) -> float:
         """
-        Return the distance of its farthest particle from its centre: the
-        radius of its sphere (see Bounded).
+        Return the distance of its farthest particle from its centre:
+        the radius of its sphere (see Bounded).
         """
         return float(np.sqrt(np.max(
             self._particles['x'] ** 2 + self._particles['y'] ** 2
@@ -533,7 +536,8 @@ class Particles(Component, abc.ABC):
             redshift: float
     ) -> ParticlesPlan:
         # (it always emits: it has no opacity, so that a plan of it that
-        # does not emit, which would take no unit of the data, is not made)
+        # does not emit, which would take no unit of the data, is not
+        # made)
         setup = target.view.setup(
             self.light(), target.spectral, target.data_unit, redshift)
         return ParticlesPlan(
@@ -566,7 +570,7 @@ class LineParticles(LineRole, Particles):
             lines: str | Line | Sequence[str | Line] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
             name: str | None = None
-    ) -> 'LineParticles':
+    ) -> LineParticles:
         """
         Make particles of lines of a table file (see Particles for the
         options).
@@ -595,8 +599,8 @@ class LineParticles(LineRole, Particles):
 class ContinuumParticles(ContinuumRole, Particles):
     """
     Particles of a table that emit a continuum (e.g. the stars of a
-    simulation). Configurations give their table by its file (see
-    from_file).
+    simulation). Configurations give their table by its file
+    (see from_file).
 
     See Particles and ContinuumRole.
     """
@@ -618,7 +622,7 @@ class ContinuumParticles(ContinuumRole, Particles):
             bands: str | Band | Sequence[str | Band] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
             name: str | None = None
-    ) -> 'ContinuumParticles':
+    ) -> ContinuumParticles:
         """
         Make particles of a continuum of a table file (see Particles for
         the options).

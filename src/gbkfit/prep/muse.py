@@ -18,8 +18,8 @@ __all__ = [
 # The wavelengths (Angstrom) of the tables of MUSE (its range, and more)
 _MUSE_WAVELENGTHS = np.arange(4600.0, 9401.0, 50.0)
 
-# The names of the modes of the PSFs of MUSE (FSFMODE) that MPDAF writes as
-# numbers
+# The names of the modes of the PSFs of MUSE (FSFMODE) that MPDAF writes
+# as numbers
 _MODE_NAMES = {2: 'MOFFAT2', '2': 'MOFFAT2'}
 
 
@@ -27,8 +27,8 @@ def muse_psf_table(header: fits.Header) -> astropy.table.QTable:
     """
     Return the PSF of a MUSE cube (from the keywords of its header: the
     modes MOFFAT1 and 2 of MPDAF, its first field) as a table of the
-    options fwhm and beta of a Moffat PSF against wavelength (see
-    PSFMoffat.from_fwhm).
+    options fwhm and beta of a Moffat PSF against wavelength
+    (see PSFMoffat.from_fwhm).
 
     Raises
     ------
@@ -49,9 +49,9 @@ def muse_psf_table(header: fits.Header) -> astropy.table.QTable:
         fwhm = header[f'{key}FWA'] + header[f'{key}FWB'] * wavelengths
         beta = np.full_like(wavelengths, header[f'{key}BET'])
     else:
-        # (polynomials of the wavelength normalised to [-0.5, 0.5] in the
-        # range FSFLB1 to FSFLB2, the coefficient of the highest power
-        # first)
+        # (polynomials of the wavelength normalised to [-0.5, 0.5] in
+        # the range FSFLB1 to FSFLB2, the coefficient of the highest
+        # power first)
         lb1, lb2 = header['FSFLB1'], header['FSFLB2']
         x = (wavelengths - lb1) / (lb2 - lb1) - 0.5
         fwhm = np.polyval([
@@ -67,8 +67,8 @@ def muse_psf_table(header: fits.Header) -> astropy.table.QTable:
 
 def muse_lsf_table() -> astropy.table.QTable:
     """
-    Return the LSF of MUSE (a Gaussian whose FWHM is that of Bacon et al.
-    2017, eq. 8) as a table of its FWHM against wavelength.
+    Return the LSF of MUSE (a Gaussian whose FWHM is that of Bacon et
+    al. 2017, eq. 8) as a table of its FWHM against wavelength.
     """
     w = _MUSE_WAVELENGTHS
     fwhm = 5.866e-8 * w ** 2 - 9.187e-4 * w + 6.040

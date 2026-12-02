@@ -1,7 +1,7 @@
 """
 Tests for slitless spectra (slitless_spectra): the image of a grism,
-where the light of each channel of a spectral cube of the sky lands moved
-by the trace of the disperser.
+where the light of each channel of a spectral cube of the sky lands
+moved by the trace of the disperser.
 """
 
 import copy
@@ -87,9 +87,9 @@ def test_pixel_footprint_of_a_box_matches_sampling():
 
 
 def test_pixel_footprint_on_resampled_pixels_matches_sampling():
-    # Pixels resampled by drizzle (of a square kernel of a pixel) take the
-    # light of each pixel of the detector by overlap: that of the box moved
-    # by a uniform offset of up to half a pixel more
+    # Pixels resampled by drizzle (of a square kernel of a pixel) take
+    # the light of each pixel of the detector by overlap: that of the
+    # box moved by a uniform offset of up to half a pixel more
     start, end, size = (0.2, 0.1), (3.7, 0.9), (0.3, 0.6)
     p, q, weights = pixel_footprint(start, end, size, 'triangle')
     assert weights.sum() == pytest.approx(1)
@@ -110,11 +110,11 @@ def test_pixel_footprints_of_no_boxes_are_none():
 
 @pytest.mark.parametrize('psf', [None, dict(type='gauss', sigma=1.5)])
 def test_slitless_spectra_are_the_cube_dispersed(driver, psf):
-    # Channel m from the centre spans dx from m - 1/2 to m + 1/2, so each
-    # pixel of it lands 1/8, 3/4 and 1/8 at m - 1, m and m + 1. The sky of
-    # the model reaches (NZ - 1) / 2 + 1 pixels beyond the image on each
-    # side along x: the cube of pixel_spectra on that sky, dispersed by
-    # hand, is the image
+    # Channel m from the centre spans dx from m - 1/2 to m + 1/2, so
+    # each pixel of it lands 1/8, 3/4 and 1/8 at m - 1, m and m + 1. The
+    # sky of the model reaches (NZ - 1) / 2 + 1 pixels beyond the image
+    # on each side along x: the cube of pixel_spectra on that sky,
+    # dispersed by hand, is the image
     reach = (NZ - 1) // 2 + 1
     width, height = SIZE
     image = evaluate(driver, SLITLESS | dict(psf=psf))
@@ -128,7 +128,8 @@ def test_slitless_spectra_are_the_cube_dispersed(driver, psf):
     for k in range(NZ):
         m = k - (NZ - 1) // 2
         for s, weight in ((-1, 1 / 8), (0, 3 / 4), (1, 1 / 8)):
-            # (the detector pixel x gets the sky pixel x + reach - m - s)
+            # (the detector pixel x gets the sky pixel x + reach - m -
+            # s)
             start = reach - m - s
             expected += weight * STEP * cube[k, :, start:start + width]
     assert image.shape == (height, width)
@@ -174,8 +175,8 @@ def test_slitless_spectra_refuse_an_lsf_and_frequencies():
 def test_grismconf_traces_follow_their_parameter():
     # The offsets of a wavelength are those of the t that gives it, of
     # polynomials of the place on the detector (from the origin of the
-    # image): here w(t) = 4 + 0.1 t + 0.01 t^2 + 1e-5 x0 (um), dx(t) = 3 +
-    # 0.01 x0 - 0.02 y0 + 50 t and dy(t) = 1e-3 x0 y0 t
+    # image): here w(t) = 4 + 0.1 t + 0.01 t^2 + 1e-5 x0 (um), dx(t) = 3
+    # + 0.01 x0 - 0.02 y0 + 50 t and dy(t) = 1e-3 x0 y0 t
     from gbkfit.instrument.traces import TraceGrismConf
     trace = TraceGrismConf(
         displ=[[4, 1e-5, 0], [0.1], [0.01]],
@@ -192,8 +193,8 @@ def test_grismconf_traces_follow_their_parameter():
 
 
 def test_grismconf_traces_from_files(tmp_path):
-    # A GRISMCONF file (of two orders, with comments and other keys) gives
-    # the trace of its coefficients, of the order asked
+    # A GRISMCONF file (of two orders, with comments and other keys)
+    # gives the trace of its coefficients, of the order asked
     from gbkfit.instrument.traces import (
         TraceGrismConf, trace_parser)
     path = tmp_path / 'grism.conf'
@@ -228,8 +229,8 @@ def test_grismconf_traces_from_files(tmp_path):
 
 
 def test_grismconf_traces_constant_over_the_detector(driver):
-    # A trace of GRISMCONF that is the same at every place is that of the
-    # polynomials: w(t) = 4 + t (um) and dx(t) = c / (4 STEP) t
+    # A trace of GRISMCONF that is the same at every place is that of
+    # the polynomials: w(t) = 4 + t (um) and dx(t) = c / (4 STEP) t
     grismconf = SLITLESS | dict(trace=dict(
         type='grismconf', displ=[[4], [1]],
         dispx=[[0], [2.99792458e5 / (4 * STEP)]], dispy=[[0]]))
@@ -239,8 +240,8 @@ def test_grismconf_traces_constant_over_the_detector(driver):
 
 
 def test_traces_that_vary_across_the_detector_move_each_pixel():
-    # Of a trace whose dx grows with the place, dx(t) = 0.05 x0 + 4 t, the
-    # light of each pixel and channel lands about the middle of its
+    # Of a trace whose dx grows with the place, dx(t) = 0.05 x0 + 4 t,
+    # the light of each pixel and channel lands about the middle of its
     # segment, at its own offset
     from gbkfit.instrument import traces
     from gbkfit.observation import ObservationSlitlessSpectra
@@ -306,8 +307,9 @@ def test_slitless_spectra_have_flux_scales_per_row(driver):
 
 
 def disperse_by_hand(cube, rows, column, width):
-    # The light of the sky pixels (rows, column) of a cube on the grid of
-    # the image, dispersed as in test_slitless_spectra_are_the_cube_dispersed
+    # The light of the sky pixels (rows, column) of a cube on the grid
+    # of the image, dispersed as in
+    # test_slitless_spectra_are_the_cube_dispersed
     image = np.zeros((cube.shape[1], width))
     for k in range(NZ):
         m = k - (NZ - 1) // 2
@@ -319,10 +321,10 @@ def disperse_by_hand(cube, rows, column, width):
 
 
 def test_shutters_let_through_the_light_of_their_sky(driver):
-    # Two shutters over the column 5 of the image (x from -3 to -2 arcsec
-    # of its centre, 7.5), over the rows 3-4 and 6-7, with a bar over the
-    # row 5: the image is the light of the sky under them, dispersed. And
-    # a shutter over all the sky lets all of it through
+    # Two shutters over the column 5 of the image (x from -3 to
+    # -2 arcsec of its centre, 7.5), over the rows 3-4 and 6-7, with a
+    # bar over the row 5: the image is the light of the sky under them,
+    # dispersed. And a shutter over all the sky lets all of it through
     width, height = SIZE
     shutters = SLITLESS | dict(slit_mask=dict(
         type='shutters', size=[1, 2], pitch=3, count=2,
@@ -342,10 +344,10 @@ def test_shutters_let_through_the_light_of_their_sky(driver):
 
 
 def test_a_finer_sky_places_the_light_within_its_pixels(driver):
-    # Of the same light (the model on 6 x 6 points of each pixel), the sky
-    # sampled by 1, 3 and 6 pixels for each pixel of the image: the light
-    # within the pixels moves along the trace with them, so the images
-    # converge, with the same light in total
+    # Of the same light (the model on 6 x 6 points of each pixel), the
+    # sky sampled by 1, 3 and 6 pixels for each pixel of the image: the
+    # light within the pixels moves along the trace with them, so the
+    # images converge, with the same light in total
     images = [
         evaluate(driver, SLITLESS | dict(
             oversampling=[6 // k] * 2, sky_sampling=k))
@@ -357,8 +359,9 @@ def test_a_finer_sky_places_the_light_within_its_pixels(driver):
 
 
 def test_nods_subtract_the_other_exposures(driver):
-    # Three exposures of the sky moved by 0 and +-3 pixels along the slit,
-    # of weights 1, -1/2 and -1/2: the image of the galaxy moved likewise
+    # Three exposures of the sky moved by 0 and +-3 pixels along the
+    # slit, of weights 1, -1/2 and -1/2: the image of the galaxy moved
+    # likewise
     shutters = SLITLESS | dict(slit_mask=dict(
         type='shutters', size=[3, 2], pitch=3, count=3))
     nods = shutters | dict(exposures=[
@@ -393,9 +396,9 @@ def test_exposures_whose_light_misses_the_image_add_nothing(driver):
 
 
 def test_slitless_spectra_of_air_wavelengths_take_traces_in_vacuum(driver):
-    # The traces take wavelengths in vacuum: the channels of a rest in air
-    # are at those in vacuum, so an axis of the wavelength in air of 4 um
-    # in vacuum gives the image of 4 um in vacuum (not one moved by
+    # The traces take wavelengths in vacuum: the channels of a rest in
+    # air are at those in vacuum, so an axis of the wavelength in air of
+    # 4 um in vacuum gives the image of 4 um in vacuum (not one moved by
     # 2.7e-4 of 4 um, 2.7 pixels)
     air = 4e-6 / air_refractive_index(4e-6)
     in_air = SLITLESS | dict(spectral=dict(
@@ -407,8 +410,8 @@ def test_slitless_spectra_of_air_wavelengths_take_traces_in_vacuum(driver):
 
 
 def test_a_slit_mask_lets_the_spectrograph_blur_the_spectra(driver):
-    # Behind a slit mask, the LSF of the instrument blurs the spectra along
-    # the trace, keeping their light
+    # Behind a slit mask, the LSF of the instrument blurs the spectra
+    # along the trace, keeping their light
     shutter = SLITLESS | dict(slit_mask=dict(type='shutters', size=[3, 6]))
     sharp = evaluate(driver, shutter)
     blurred = evaluate(driver, shutter | dict(
@@ -446,8 +449,8 @@ def test_slit_masks_and_exposures_from_configurations():
 
 
 def polynomial_table(wave, x, y, dy=0.0):
-    # The trace of SLITLESS (dx = c / (4 STEP) per um about 4 um), sampled
-    # at nodes, with a dy of dy x y
+    # The trace of SLITLESS (dx = c / (4 STEP) per um about 4 um),
+    # sampled at nodes, with a dy of dy x y
     from gbkfit.instrument.traces import TraceTable
     w, yy, xx = np.meshgrid(wave, y, x, indexing='ij')
     dx = 2.99792458e5 / (4 * STEP) * (w - 4e-6) / 1e-6
@@ -458,7 +461,8 @@ def test_trace_tables_interpolate_their_nodes():
     wave = np.linspace(3.99e-6, 4.01e-6, 9)
     table = polynomial_table(
         wave, np.arange(-5.0, 25), np.arange(-5.0, 20), dy=1e-3)
-    # (at the nodes, between them, and beyond the places: those of the edge)
+    # (at the nodes, between them, and beyond the places: those of the
+    # edge)
     dx, dy = table.offsets(wave[[2, 2]], [3.0, 3.5], [4.0, 4.5])
     np.testing.assert_allclose(
         dx, 2.99792458e5 / (4 * STEP) * (wave[2] - 4e-6) / 1e-6, atol=1e-9)

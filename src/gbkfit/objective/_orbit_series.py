@@ -1,9 +1,9 @@
 """
 The recordings of orbits of an objective (OrbitRecording): the orbits of
-the stars of a spheroid whose weights are solved (see
-linearity.orbit_weights), recorded in the bins of the observations with
-data that see them, in the series of their data, where the models of the
-bins are linear in the weights (see OrbitSeries).
+the stars of a spheroid whose weights are solved
+(see linearity.orbit_weights), recorded in the bins of the observations
+with data that see them, in the series of their data, where the models
+of the bins are linear in the weights (see OrbitSeries).
 """
 
 import dataclasses
@@ -56,10 +56,10 @@ _CELL_DEPTH = 12
 class LinearMoment(NamedTuple):
     """
     A moment of the bins of an observation, linear in the weights f of
-    the orbits that it sees (see OrbitSeries): base + slope (moments @ f),
-    of the base and the slope of each bin, and the moments of the orbits
-    in the series of each bin at weights 1 (an array of shape (nbins,
-    norbits)).
+    the orbits that it sees (see OrbitSeries): base + slope (moments @
+    f), of the base and the slope of each bin, and the moments of the
+    orbits in the series of each bin at weights 1 (an array of shape
+    (nbins, norbits)).
     """
     base: np.ndarray
     slope: np.ndarray
@@ -80,9 +80,9 @@ class OrbitSeries:
         Each moment of each observation (see LinearMoment), by key, by
         the index of the observation.
     light_rows, light_targets : np.ndarray
-        The constraints of the light of the orbits in the bins and in the
-        cells of the spheroid, of relative errors of 1%: their weighted
-        residuals light_rows @ f - light_targets.
+        The constraints of the light of the orbits in the bins and in
+        the cells of the spheroid, of relative errors of 1%: their
+        weighted residuals light_rows @ f - light_targets.
     """
     moments: dict[int, dict[str, LinearMoment]]
     light_rows: np.ndarray
@@ -91,19 +91,20 @@ class OrbitSeries:
 
 class OrbitRecording:
     """
-    The orbits of the stars of a spheroid whose weights are solved (see
-    linearity.orbit_weights), recorded in the bins of the observations
-    with data that see them (see OrbitBlock), whose models are linear in
-    the weights there (see OrbitSeries).
+    The orbits of the stars of a spheroid whose weights are solved
+    (see linearity.orbit_weights), recorded in the bins of the
+    observations with data that see them (see OrbitBlock), whose models
+    are linear in the weights there (see OrbitSeries).
 
     At each recording (see record), the orbits of the state of the
-    spheroid (see OrbitLibraryState) are integrated once, on the driver of
-    its galaxy, and recorded in the bins of every observation through its
-    PSF (see ObservationRegionMoments.orbit_sky_grid), in the Gauss-Hermite
-    series of the data of each bin (its V and sigma; Rix et al. 1997):
-    gamma h_m of each orbit, g_m. The model of a bin is then linear in the
-    light of the orbits w_k (see OrbitLibraryState.orbit_light: their
-    shares of the light times their weights f_k):
+    spheroid (see OrbitLibraryState) are integrated once, on the driver
+    of its galaxy, and recorded in the bins of every observation through
+    its PSF (see ObservationRegionMoments.orbit_sky_grid), in the
+    Gauss-Hermite series of the data of each bin (its V and sigma; Rix
+    et al. 1997): gamma h_m of each orbit, g_m. The model of a bin is
+    then linear in the light of the orbits w_k
+    (see OrbitLibraryState.orbit_light: their shares of the light times
+    their weights f_k):
 
         V = V_d + sqrt(2) sigma_d g_1 / gamma
         sigma = sigma_d (1 + sqrt(2) g_2 / gamma)
@@ -116,9 +117,9 @@ class OrbitRecording:
     (van der Marel & Franx 1993), whose residuals are the constraints of
     Rix et al. It is the model of the observations that an objective
     compares with their data (see model_d and Objective), not that of
-    their plans (the moments of the spectra of the orbits, see
-    OrbitMomentsPlan). The light of the spheroid in the bins and in the
-    cells (see OrbitLibraryState), with errors of 1%, constrains the
+    their plans (the moments of the spectra of the orbits,
+    see OrbitMomentsPlan). The light of the spheroid in the bins and in
+    the cells (see OrbitLibraryState), with errors of 1%, constrains the
     weights.
 
     Parameters
@@ -126,7 +127,8 @@ class OrbitRecording:
     group : ObservationGroup
         The observations.
     galaxy, component : int
-        The index of the galaxy of the spheroid in the group, and its own.
+        The index of the galaxy of the spheroid in the group, and its
+        own.
     observations : Sequence of int
         The observations with data that see its stars.
     datasets : Sequence of Dataset
@@ -139,15 +141,15 @@ class OrbitRecording:
     Raises
     ------
     ValueError
-        If an observation of it has a bin with some of its moments masked
-        and not others, or with a sigma that is not positive (what its
-        instrument and its scene may have is checked by its plan, see
-        RegionMoments).
+        If an observation of it has a bin with some of its moments
+        masked and not others, or with a sigma that is not positive
+        (what its instrument and its scene may have is checked by its
+        plan, see RegionMoments).
     """
 
     def __init__(
             self,
-            group: 'ObservationGroup',
+            group: ObservationGroup,
             galaxy: int,
             component: int,
             observations: Sequence[int],
@@ -191,8 +193,8 @@ class OrbitRecording:
             for name in observation.sky_frame().offsets
             if name is not None))))
         self._integrator: OrbitIntegrator | None = None
-        # (whether it warned of orbits cut by the most steps, and of those
-        # whose energy drifted: once each)
+        # (whether it warned of orbits cut by the most steps, and of
+        # those whose energy drifted: once each)
         self._cut_warned = False
         self._drift_warned = False
 
@@ -201,7 +203,9 @@ class OrbitRecording:
         return self._spheroid
 
     def weights(self) -> str:
-        """Return the name of the parameter of the weights of its orbits."""
+        """
+        Return the name of the parameter of the weights of its orbits.
+        """
         return self._weights
 
     def observations(self) -> tuple[int, ...]:
@@ -217,19 +221,19 @@ class OrbitRecording:
 
     def reads(self) -> tuple[str, ...]:
         """
-        Return the names of the parameters that its records read (see
-        record): those of the frame and the light of the spheroid (see
-        Spheroid.light_params), and the offsets of the frames of its
-        observations. The rest of the spheroid and the mass of its galaxy
-        set its orbits, in the state of the galaxy; the weights of the
-        orbits only weigh its records.
+        Return the names of the parameters that its records read
+        (see record): those of the frame and the light of the spheroid
+        (see Spheroid.light_params), and the offsets of the frames of
+        its observations. The rest of the spheroid and the mass of its
+        galaxy set its orbits, in the state of the galaxy; the weights
+        of the orbits only weigh its records.
         """
         return self._reads
 
     def close(self) -> None:
         """
-        Release the memory of its integrator; the next recording allocates
-        it again.
+        Release the memory of its integrator; the next recording
+        allocates it again.
         """
         self._integrator = None
 
@@ -240,9 +244,9 @@ class OrbitRecording:
     ) -> OrbitSeries:
         """
         Integrate the orbits at the values of the parameters (those it
-        reads among them, see reads), in the states of the galaxies (see
-        GroupPlan.galaxy_states), and return them in the series of the
-        bins of its observations.
+        reads among them, see reads), in the states of the galaxies
+        (see GroupPlan.galaxy_states), and return them in the series of
+        the bins of its observations.
 
         Parameters
         ----------
@@ -277,8 +281,9 @@ class OrbitRecording:
                 self._galaxy_driver, cells=True, sky=self._grids,
                 order=self._order)
 
-        # The orbits, in the series of the data of the bins, of the centre
-        # and the systemic velocity of the spheroid in the frame of each
+        # The orbits, in the series of the data of the bins, of the
+        # centre and the systemic velocity of the spheroid in the frame
+        # of each
         centres = np.array([
             (values[frame.x] + x, values[frame.y] + y)
             for x, y, _ in shifts])
@@ -292,8 +297,8 @@ class OrbitRecording:
             series)
         if not self._cut_warned \
                 and (cut := int(np.sum(records.steps >= state.max_steps()))):
-            # (an orbit cut by the most steps records its samples only up
-            # to there, and loses the light of the rest of its time)
+            # (an orbit cut by the most steps records its samples only
+            # up to there, and loses the light of the rest of its time)
             _log.warning(
                 f"{cut} orbits of the spheroid {self._spheroid.name()!r} "
                 f"took the most steps of their integration "
@@ -313,8 +318,8 @@ class OrbitRecording:
                     f"records are of other orbits")
                 self._drift_warned = True
 
-        # The moments of each observation, linear in the weights, and the
-        # constraints of the light of the bins and the cells
+        # The moments of each observation, linear in the weights, and
+        # the constraints of the light of the bins and the cells
         scales = state.orbit_light(1.0)
         moments = records.moments.astype(np.float64) * scales[:, None, None]
         bins_light = np.concatenate([
@@ -348,10 +353,10 @@ class OrbitRecording:
     ) -> ModelData:
         """
         Return the model data of its observation of the given index, of
-        its orbits in the series of the bins (see record) at their weights
-        in the parameters, on the driver of the observation: its moments
-        (NaN in the bins without a series, whose data are masked), without
-        a mask or weights.
+        its orbits in the series of the bins (see record) at their
+        weights in the parameters, on the driver of the observation: its
+        moments (NaN in the bins without a series, whose data are
+        masked), without a mask or weights.
 
         Parameters
         ----------
@@ -360,7 +365,8 @@ class OrbitRecording:
         index : int
             The index of the observation in the group.
         params : ParamValues
-            The values of the parameters, with the weights of the orbits.
+            The values of the parameters, with the weights of the
+            orbits.
 
         Returns
         -------
@@ -391,7 +397,7 @@ class _BinsData:
 
     def __init__(
             self,
-            observation: 'ObservationRegionMoments',
+            observation: ObservationRegionMoments,
             dataset: Dataset,
             index: int
     ):
@@ -411,8 +417,9 @@ class _BinsData:
                 f"sigma)")
         self.seen = masks[0]
         self.nbins = len(self.seen)
-        # (the series of a bin is about its sigma, which scales it: a sigma
-        # of 0 made every evaluation NaN, with a message of no use)
+        # (the series of a bin is about its sigma, which scales it: a
+        # sigma of 0 made every evaluation NaN, with a message of no
+        # use)
         if not np.all(self.values['moment2'][self.seen] > 0):
             raise ValueError(
                 f"the bins of observation {index}, of stars on orbits, have "
@@ -438,9 +445,9 @@ class _BinsData:
         """
         Return each moment of its bins, linear in the weights of the
         orbits (by key), of the moments of the orbits in its bins at
-        weights 1 (of shape (norbits, nbins, order + 2)) and the strength
-        gamma of the line of each bin: the order m is m0 + a g_m, of gamma
-        h_m of the orbits g_m.
+        weights 1 (of shape (norbits, nbins, order + 2)) and the
+        strength gamma of the line of each bin: the order m is m0 + a
+        g_m, of gamma h_m of the orbits g_m.
         """
         mean = np.where(self.seen, self.values['moment1'], 0.0)
         sigma = np.where(self.seen, self.values['moment2'], 0.0)
@@ -460,10 +467,10 @@ def _bins_light(
         centre: np.ndarray
 ) -> np.ndarray:
     """
-    Return the light of a spheroid at the values of its parameters in the
-    targets of a sky grid (its surface density integrated over each cell,
-    as the orbits record it, through the shares), of its centre in the
-    sky of the grid.
+    Return the light of a spheroid at the values of its parameters in
+    the targets of a sky grid (its surface density integrated over each
+    cell, as the orbits record it, through the shares), of its centre in
+    the sky of the grid.
     """
     cells = np.flatnonzero(np.diff(grid.shares.indptr))
     ny, nx = grid.shape

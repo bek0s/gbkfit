@@ -114,7 +114,8 @@ def test_the_start_of_each_type_loads_and_dumps_as_it_loads(type_):
     component = component_parser.load(schema['examples'][0])
     dumped = component.dump()
     assert component_parser.load(dumped).dump() == dumped
-    # (lines move, a continuum or dust do not, but Jeans and orbit stars)
+    # (lines move, a continuum or dust do not, but Jeans and orbit
+    # stars)
     moves = type_.startswith('line_') or 'jeans' in type_ or 'orbit' in type_
     assert component.moves() == moves
 
@@ -140,7 +141,9 @@ STILL_LINES = dict(
 
 
 def still_lines_seen_by(observation):
-    """Return the model of a still disk of lines seen by an observation."""
+    """
+    Return the model of a still disk of lines seen by an observation.
+    """
     case = dict(
         driver=dict(type='host'), observation=observation,
         galaxy=dict(components=[STILL_LINES]))
@@ -224,8 +227,9 @@ def test_a_thin_disk_does_not_absorb_its_lines():
 
 
 def test_the_coefficients_of_self_absorption_are_owned_where_they_are():
-    # (in their place in the configuration: of one line without a name, or
-    # of each named line, each trait by its index among those of its line)
+    # (in their place in the configuration: of one line without a name,
+    # or of each named line, each trait by its index among those of its
+    # line)
     unnamed = component_parser.load(
         {k: v for k, v in SELF_ABSORBING_DISK.items() if k != 'lines'}
         | dict(self_absorption=dict(coefficients=[

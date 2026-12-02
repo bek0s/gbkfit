@@ -23,7 +23,7 @@ import gbkfit.project
 import gbkfit.setup
 from gbkfit.setup import ConfigFile, Setup
 from gbkfit.utils import numutils
-from . import _detail, _progress
+from . import _progress, _runs
 
 
 _log = logging.getLogger(__name__)
@@ -44,29 +44,31 @@ def fit(
         extra_outputs: bool = False
 ) -> None:
     """
-    Fit the galaxies of a configuration to its data, and write the outputs
-    as a run (see gbkfit.outputs): the configuration (config.yaml, kind
-    'config'), the result in fit/ (see FitResult.write), the data and the
-    models and residuals at the best fit (and the extra outputs of the
-    models, if asked for; see Setup.outputs), and fit/restart.yaml
-    ('restart_config'): the configuration with the free parameters
-    starting at the best fit, to fit again from there (e.g. with another
-    fitter), or to evaluate it with its extra outputs. With a section
-    'workers' (e.g. {type: threads, drivers: [names]}), the batches of
-    points of the fitter are evaluated at once on copies of the objective
-    (see Workers), e.g. one per GPU. As it fits, it shows its progress on
-    the console, writes every report of it to logs/progress.jsonl
-    ('progress'), its log to logs/gbkfit.log ('log'; see run_log), and the
-    configuration at the best fit so far to fit/best.yaml ('best_config';
-    see _progress), from which a stopped fit can start again. In a
-    project, it writes the sources of the configuration too (setup.json,
-    'setup'; see write_setup).
+    Fit the galaxies of a configuration to its data, and write the
+    outputs as a run (see gbkfit.outputs): the configuration
+    (config.yaml, kind 'config'), the result in fit/
+    (see FitResult.write), the data and the models and residuals at the
+    best fit (and the extra outputs of the models, if asked for;
+    see Setup.outputs), and fit/restart.yaml ('restart_config'): the
+    configuration with the free parameters starting at the best fit, to
+    fit again from there (e.g. with another fitter), or to evaluate it
+    with its extra outputs. With a section 'workers' (e.g. {type:
+    threads, drivers: [names]}), the batches of points of the fitter are
+    evaluated at once on copies of the objective (see Workers), e.g. one
+    per GPU. As it fits, it shows its progress on the console, writes
+    every report of it to logs/progress.jsonl ('progress'), its log to
+    logs/gbkfit.log ('log'; see run_log), and the configuration at the
+    best fit so far to fit/best.yaml ('best_config'; see _progress),
+    from which a stopped fit can start again. In a project, it writes
+    the sources of the configuration too (setup.json, 'setup';
+    see write_setup).
 
     With a section 'bootstrap' (see BootstrapOptions), the errors of the
-    best fit are then bootstrapped too (see gbkfit.fitting.run_bootstrap),
-    after the outputs of the fit are written, on its workers if any, and
-    the result is written again with the bootstrap; a fit can be
-    bootstrapped later as well (see bootstrap).
+    best fit are then bootstrapped too
+    (see gbkfit.fitting.run_bootstrap), after the outputs of the fit are
+    written, on its workers if any, and the result is written again with
+    the bootstrap; a fit can be bootstrapped later as well
+    (see bootstrap).
 
     Ctrl-C stops the fit, which ends with the best point so far (and the
     chain so far of an MCMC sampler; see Fitter.fit), or the bootstrap,
@@ -80,17 +82,18 @@ def fit(
     ----------
     config : str
         The configuration file (YAML or JSON), which can name pieces of
-        its project (see gbkfit.project); its relative paths are relative
-        to its section 'root', or else to the folder of its project, or
-        else to its directory.
+        its project (see gbkfit.project); its relative paths are
+        relative to its section 'root', or else to the folder of its
+        project, or else to its directory.
     output_dir : str or None
         The directory of the run; by default (None), the folder of the
-        runs of the setup in its project (runs/<name of the setup>; see
-        gbkfit.project), or else output.
+        runs of the setup in its project (runs/<name of the setup>;
+        see gbkfit.project), or else output.
     output_dir_mode : {'terminate', 'overwrite', 'unique'}
         What to do if the directory exists (see gbkfit.outputs.create).
     evaluation_log : bool, optional
-        Whether to log the evaluations, to resume from (true by default).
+        Whether to log the evaluations, to resume from (true by
+        default).
     extra_outputs : bool, optional
         Whether to write the extra outputs of the models at the best fit
         too (kind 'extra'; see eval_); False by default.
@@ -102,11 +105,11 @@ def fit(
     """
     file = _read_config(config)
     with gbkfit.outputs.create(
-            _detail.run_dir(output_dir, file), 'fit', output_dir_mode) \
-            as run, _detail.run_log(run):
+            _runs.run_dir(output_dir, file), 'fit', output_dir_mode) \
+            as run, _runs.run_log(run):
         _log.info(f"output will be stored under directory: {run.path}")
-        _detail.write_config(run, _CONFIG, 'config', file.config, file.root)
-        _detail.write_setup(run, file)
+        _runs.write_config(run, _CONFIG, 'config', file.config, file.root)
+        _runs.write_setup(run, file)
         log = bootstrap_log = None
         if evaluation_log:
             log = gbkfit.fitting.EvaluationLog(run.filename(_EVALUATIONS))
@@ -121,10 +124,10 @@ def fit(
 
 def resume(output_dir: str, extra_outputs: bool = False) -> None:
     """
-    Resume a fit that stopped or was killed, in its run: run it again from
-    its configuration, answering the fitter from the log of its
-    evaluations while it lasts (see EvaluationLog), and its bootstrap, if
-    any, taking the refits of its log (see SubFitLog), and write its
+    Resume a fit that stopped or was killed, in its run: run it again
+    from its configuration, answering the fitter from the log of its
+    evaluations while it lasts (see EvaluationLog), and its bootstrap,
+    if any, taking the refits of its log (see SubFitLog), and write its
     outputs to the run (see fit). The fit must have had the log; a
     least-squares fit, whose log has no residuals, starts again (fit
     fit/best.yaml instead, to start from its best point).
@@ -140,8 +143,8 @@ def resume(output_dir: str, extra_outputs: bool = False) -> None:
     Raises
     ------
     ValueError
-        If the directory is not the run of a fit with a configuration and
-        a log.
+        If the directory is not the run of a fit with a configuration
+        and a log.
     FileNotFoundError
         If a file of the run is missing.
     ConfigError
@@ -153,7 +156,7 @@ def resume(output_dir: str, extra_outputs: bool = False) -> None:
     log = gbkfit.fitting.EvaluationLog.resume(evaluations)
     bootstrap_log = gbkfit.fitting.SubFitLog.resume(os.path.join(
         output_dir, _BOOTSTRAP_LOG))
-    with gbkfit.outputs.reopen(output_dir) as run, _detail.run_log(run), \
+    with gbkfit.outputs.reopen(output_dir) as run, _runs.run_log(run), \
             gbkfit.setup.load(file) as setup:
         _fit(
             file.config, file.root, setup, run, log, bootstrap_log,
@@ -162,8 +165,8 @@ def resume(output_dir: str, extra_outputs: bool = False) -> None:
 
 def bootstrap(output_dir: str, config: str) -> None:
     """
-    Bootstrap the errors of a fit in its run (see
-    gbkfit.fitting.run_bootstrap): rebuild its objective from its
+    Bootstrap the errors of a fit in its run
+    (see gbkfit.fitting.run_bootstrap): rebuild its objective from its
     configuration, refit from its best fit by the section 'bootstrap' of
     a configuration (see BootstrapOptions; the refits use the fitter of
     the fit unless it gives one), and add the bootstrap to the result
@@ -176,14 +179,14 @@ def bootstrap(output_dir: str, config: str) -> None:
     output_dir : str
         The directory of the run of the fit.
     config : str
-        The configuration file of the bootstrap (YAML or JSON), with only
-        the section 'bootstrap'.
+        The configuration file of the bootstrap (YAML or JSON), with
+        only the section 'bootstrap'.
 
     Raises
     ------
     ValueError
-        If the directory is not the run of a fit with a configuration and
-        a result.
+        If the directory is not the run of a fit with a configuration
+        and a result.
     FileNotFoundError
         If a file of the run is missing.
     ConfigError
@@ -200,7 +203,7 @@ def bootstrap(output_dir: str, config: str) -> None:
     # (the configuration of the fit, with the section of the bootstrap)
     with gbkfit.setup.load(
             file._replace(config=file.config | bootstrap_cfg)) as setup:
-        with gbkfit.outputs.reopen(output_dir) as run, _detail.run_log(run):
+        with gbkfit.outputs.reopen(output_dir) as run, _runs.run_log(run):
             control = StopControl()
             with _stop_on_interrupt(control):
                 boot = _bootstrap(setup, best.elements, control)
@@ -242,9 +245,9 @@ def _products_of_fit(output_dir: str, action: str, *kinds: str) -> list[str]:
 
 def _read_config(config: str) -> ConfigFile:
     """
-    Read the configuration of a fit: of any section (see
-    setup.read_config), of which it uses those it needs (e.g. that of a
-    mock of the data is left), and a fitter.
+    Read the configuration of a fit: of any section
+    (see setup.read_config), of which it uses those it needs (e.g. that
+    of a mock of the data is left), and a fitter.
     """
     _log.info(f"reading configuration from file: {config}...")
     file = gbkfit.setup.read_config(config)
@@ -261,8 +264,8 @@ def _bootstrap(
 ) -> gbkfit.fitting.Bootstrap | None:
     """
     Bootstrap a fit of a setup from its best fit (the value of every
-    element), with the log, if given (see Setup.bootstrap): the bootstrap,
-    or None if it was stopped.
+    element), with the log, if given (see Setup.bootstrap): the
+    bootstrap, or None if it was stopped.
     """
     _log.info(
         f"bootstrap started ({setup.bootstrap_options().nsamples()} "
@@ -286,8 +289,8 @@ def _bootstrap_summary(
         solution: gbkfit.fitting.FitSolution, boot: gbkfit.fitting.Bootstrap
 ) -> str:
     """
-    Return a summary of the bootstrap of a solution, for humans: the best
-    fit of each free element and derived value, and its standard
+    Return a summary of the bootstrap of a solution, for humans: the
+    best fit of each free element and derived value, and its standard
     deviation and percentiles over the refits.
     """
     std = boot.std()
@@ -315,16 +318,17 @@ def _fit(
         extra_outputs: bool
 ) -> None:
     """
-    Fit the setup of a configuration, and bootstrap it if it asks for it,
-    with the logs, if given, and write the outputs to its run, with the
-    extra outputs of the models if asked for (see fit).
+    Fit the setup of a configuration, and bootstrap it if it asks for
+    it, with the logs, if given, and write the outputs to its run, with
+    the extra outputs of the models if asked for (see fit).
     """
     params = setup.params()
     _log.info("model-fitting started")
 
     def write_best(free: dict[str, float]) -> None:
         # (the free values of the progress are coded for the parameters
-        # with a mode; the configuration starts at those of the elements)
+        # with a mode; the configuration starts at those of the
+        # elements)
         elements = params.element_values(params.evaluate(free))
         _write_config(
             run, 'fit/best.yaml', 'best_config', cfg, root, params, elements)
@@ -394,14 +398,14 @@ def _write_config(
         values: dict[str, float]
 ) -> None:
     """
-    Write the configuration with the free parameters starting at the given
-    values (by element name) as a product of a run (see
-    _detail.write_config).
+    Write the configuration with the free parameters starting at the
+    given values (by element name) as a product of a run
+    (see _runs.write_config).
     """
     try:
         config = params.with_values(values).dump()
     except (TypeError, ValueError) as e:
         _log.warning(f"{path} is not written: {e}")
         return
-    _detail.write_config(
+    _runs.write_config(
         run, path, kind, cfg | dict(params=numutils.nativify(config)), root)

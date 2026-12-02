@@ -14,6 +14,7 @@ import astropy.units
 import numpy as np
 
 from gbkfit.config import Choices
+from gbkfit.grid import RestFrame
 from gbkfit.utils.numutils import MAD_TO_STD
 
 
@@ -32,10 +33,28 @@ MSErrorSource: TypeAlias = Annotated[
     Literal['weights', 'scatter'],
     Choices(weights='From the weights', scatter='From the scatter')]
 
-# The frames of the measurement sets, by their codes (MEAS_FREQ_REF)
+# The rest frames of measurement sets (see RestFrame), by their codes
+# (MEAS_FREQ_REF), and the name CASA gives each (e.g. to mstransform)
 _MS_FRAMES = {
-    0: 'REST', 1: 'LSRK', 2: 'LSRD', 3: 'BARY', 4: 'GEO', 5: 'TOPO',
-    6: 'GALACTO', 7: 'LGROUP', 8: 'CMB'}
+    0: RestFrame.SOURCE,
+    1: RestFrame.LSRK,
+    2: RestFrame.LSRD,
+    3: RestFrame.BARYCENTRIC,
+    4: RestFrame.GEOCENTRIC,
+    5: RestFrame.TOPOCENTRIC,
+    6: RestFrame.GALACTOCENTRIC,
+    7: RestFrame.LOCAL_GROUP,
+    8: RestFrame.CMB_DIPOLE}
+_CASA_NAMES = {
+    RestFrame.SOURCE: 'REST',
+    RestFrame.LSRK: 'LSRK',
+    RestFrame.LSRD: 'LSRD',
+    RestFrame.BARYCENTRIC: 'BARY',
+    RestFrame.GEOCENTRIC: 'GEO',
+    RestFrame.TOPOCENTRIC: 'TOPO',
+    RestFrame.GALACTOCENTRIC: 'GALACTO',
+    RestFrame.LOCAL_GROUP: 'LGROUP',
+    RestFrame.CMB_DIPOLE: 'CMB'}
 
 # The codes of the Stokes I and of the pairs of parallel hands (I = (a +
 # b) / 2) of the measurement sets (CORR_TYPE)
@@ -46,8 +65,9 @@ _MS_PARALLEL_HANDS = ((5, 8), (9, 12))
 @dataclasses.dataclass(frozen=True)
 class MSVisibilities:
     """
-    The visibilities of a field of a measurement set in a spectral window,
-    as Stokes I, and where they are measured (see read_measurement_set).
+    The visibilities of a field of a measurement set in a spectral
+    window, as Stokes I, and where they are measured
+    (see read_measurement_set).
 
     Attributes
     ----------
@@ -68,11 +88,11 @@ class MSVisibilities:
     phase_centre : np.ndarray
         The RA and Dec of the phase centre of the field (degrees).
     frame : str
-        The rest frame of the frequencies (e.g. 'LSRK'; 'unknown' if the
-        set gives a code of none).
+        The rest frame of the frequencies (see RestFrame, e.g.
+        'lsrk'; 'unknown' if the set gives a code of none).
     rest : str or Quantity
-        The rest frequency of the line: that given, or that of the source
-        of the field (see read_measurement_set).
+        The rest frequency of the line: that given, or that of the
+        source of the field (see read_measurement_set).
     """
     data: np.ndarray
     mask: np.ndarray
@@ -96,12 +116,12 @@ def read_measurement_set(
 ) -> MSVisibilities:
     """
     Read the cross-correlations of a field of a measurement set in a
-    spectral window (python-casacore), as Stokes I: its own visibilities,
-    or the mean of those of the parallel hands (RR and LL, or XX and YY),
-    left out where either is flagged. The visibilities of a measurement
-    set are sums of exp(+2 pi i UVW . (s - p)), so their baselines b are
-    -UVW (checked against those that CASA predicts; see
-    tests/data/visibilities).
+    spectral window (python-casacore), as Stokes I: its own
+    visibilities, or the mean of those of the parallel hands (RR and LL,
+    or XX and YY), left out where either is flagged. The visibilities of
+    a measurement set are sums of exp(+2 pi i UVW . (s - p)), so their
+    baselines b are -UVW (checked against those that CASA predicts;
+    see tests/data/visibilities).
 
     Not supported yet: several fields or spectral windows at once.
 
@@ -117,13 +137,13 @@ def read_measurement_set(
     column : str, optional
         The column of the visibilities (e.g. 'CORRECTED_DATA').
     rest : str or Quantity, optional
-        The rest frequency of the line; by default, that of the source of
-        the field (REST_FREQUENCY of the table SOURCE).
+        The rest frequency of the line; by default, that of the source
+        of the field (REST_FREQUENCY of the table SOURCE).
     error : str, optional
-        The errors of each part: 'weights' (by default), 1 / sqrt(weight),
-        of WEIGHT_SPECTRUM if given, else of WEIGHT; or 'scatter',
-        estimated from the visibilities themselves (see
-        _scatter_errors).
+        The errors of each part: 'weights' (by default), 1 /
+        sqrt(weight), of WEIGHT_SPECTRUM if given, else of WEIGHT; or
+        'scatter', estimated from the visibilities themselves
+        (see _scatter_errors).
     frames : Sequence of str, optional
         The rest frames of the frequencies that are accepted, if not any
         (checked before the visibilities are read).
@@ -138,8 +158,8 @@ def read_measurement_set(
     ValueError
         If the field, the spectral window or the column are not in the
         measurement set, it has neither Stokes I nor a pair of parallel
-        hands, its frequencies are not in one of the frames, or it has no
-        rest frequency and none is given.
+        hands, its frequencies are not in one of the frames, or it has
+        no rest frequency and none is given.
     ModuleNotFoundError
         If python-casacore is not installed.
     """
@@ -150,10 +170,10 @@ def read_measurement_set(
 @dataclasses.dataclass(frozen=True)
 class OpenedMeasurementSet:
     """
-    A field of a measurement set in a spectral window, opened (see
-    open_measurement_set): where its visibilities are measured, read from
-    its subtables and the baselines of its rows, and how they are read
-    after (see read), without them.
+    A field of a measurement set in a spectral window, opened
+    (see open_measurement_set): where its visibilities are measured,
+    read from its subtables and the baselines of its rows, and how they
+    are read after (see read), without them.
 
     Attributes
     ----------
@@ -165,8 +185,8 @@ class OpenedMeasurementSet:
     phase_centre: np.ndarray
     frame: str
     rest: str | astropy.units.Quantity
-    # (the set, the query of its rows, the column of the visibilities, the
-    # products of a row and the source of the errors)
+    # (the set, the query of its rows, the column of the visibilities,
+    # the products of a row and the source of the errors)
     ms: str = dataclasses.field(repr=False)
     query: str = dataclasses.field(repr=False)
     column: str = dataclasses.field(repr=False)
@@ -256,7 +276,8 @@ def open_measurement_set(
         raise ValueError(
             f"the frequencies must be in the rest frame "
             f"{' or '.join(frames)}; they are in {frame} (regrid them, "
-            f"e.g. by CASA mstransform with outframe='{frames[0]}')")
+            f"e.g. by CASA mstransform with "
+            f"outframe='{_CASA_NAMES[frames[0]]}')")
     with subtable('DATA_DESCRIPTION') as descriptions:
         description = list(descriptions.getcol('SPECTRAL_WINDOW_ID')) \
             .index(spw)
@@ -282,7 +303,9 @@ def open_measurement_set(
 
 
 def _casacore_tables() -> Any:
-    """Return the tables of python-casacore, or raise ModuleNotFoundError."""
+    """
+    Return the tables of python-casacore, or raise ModuleNotFoundError.
+    """
     try:
         from casacore import tables
     except ModuleNotFoundError as e:
@@ -313,8 +336,8 @@ def _ms_field(field: int | str | None, names: list[str]) -> int:
 
 def _ms_rest(subtable: Any, source: int) -> astropy.units.Quantity:
     """
-    Return the rest frequency of a source of a measurement set (the first
-    of the table SOURCE, if it has one).
+    Return the rest frequency of a source of a measurement set (the
+    first of the table SOURCE, if it has one).
     """
     error = ValueError(
         "the measurement set has no rest frequency for the field; give it "
@@ -342,17 +365,18 @@ def _scatter_errors(
         interval: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the errors of the real and the imaginary parts of visibilities
-    of shape (nrows, nchannels) (NaN where flagged), estimated from the
-    second differences of those of each baseline at consecutive times.
+    Return the errors of the real and the imaginary parts of
+    visibilities of shape (nrows, nchannels) (NaN where flagged),
+    estimated from the second differences of those of each baseline at
+    consecutive times.
 
     Those of a baseline at three consecutive times (in one scan: at most
-    1.5 integrations apart) see nearly the same sky, so V(t - 1) - 2 V(t)
-    + V(t + 1) is noise of 6 times the variance, without the part of the
-    sky that changes linearly in time. The error of each part, of each
-    baseline, is the robust dispersion (1.4826 times the median absolute
-    deviation) of these over all its times and channels, over sqrt(6);
-    that of baselines with fewer than 5 is missing (NaN).
+    1.5 integrations apart) see nearly the same sky, so V(t - 1) - 2
+    V(t) + V(t + 1) is noise of 6 times the variance, without the part
+    of the sky that changes linearly in time. The error of each part, of
+    each baseline, is the robust dispersion (1.4826 times the median
+    absolute deviation) of these over all its times and channels, over
+    sqrt(6); that of baselines with fewer than 5 is missing (NaN).
     """
     errors = np.full((2,) + visibilities.shape, np.nan)
     baselines = antenna1 * (antenna2.max() + 1) + antenna2
@@ -380,9 +404,9 @@ def _ms_stokes_i(
         products: list[int]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return the Stokes I of the visibilities of a measurement set, of shape
-    (nrows, nchannels, nproducts), its errors (of each part), and its
-    mask, of shape (nrows, nchannels).
+    Return the Stokes I of the visibilities of a measurement set, of
+    shape (nrows, nchannels, nproducts), its errors (of each part), and
+    its mask, of shape (nrows, nchannels).
     """
     with np.errstate(divide='ignore'):
         sigmas = np.where(weights > 0, 1 / np.sqrt(weights), np.inf)

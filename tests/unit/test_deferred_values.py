@@ -34,7 +34,10 @@ def reads(monkeypatch):
 
 
 def _cube(tmp_path, **options):
-    """Return the configuration of a cube dumped to files, with a footprint."""
+    """
+    Return the configuration of a cube dumped to files, with a
+    footprint.
+    """
     rng = np.random.default_rng(3)
     values = rng.normal(1, 0.1, (6, 8, 20))
     footprint = np.ones((8, 20))
@@ -202,7 +205,7 @@ def test_visibilities_read_their_coverage_when_loaded(tmp_path):
         error=np.ones((nchannels, nrows)),
         uvw=rng.normal(size=(nrows, 3)) * 100,
         frequencies=np.linspace(1.42e9, 1.4201e9, nchannels),
-        phase_centre=np.array([10.0, -20.0]), frame='LSRK',
+        phase_centre=np.array([10.0, -20.0]), frame='lsrk',
         rest=1.420405752e9)
     np.savez(tmp_path / 'vis.npz', **arrays)
     dataset = DatasetVisibilities.from_file(str(tmp_path / 'vis.npz'))

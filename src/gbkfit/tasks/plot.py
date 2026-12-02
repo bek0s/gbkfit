@@ -30,7 +30,7 @@ except ModuleNotFoundError as e:
 import gbkfit.outputs
 from gbkfit.fitting import FitResult
 from gbkfit.outputs import Product, Run
-from . import _detail
+from . import _runs
 
 
 __all__ = [
@@ -50,9 +50,9 @@ _WRESIDUAL_LABEL = '(data - model) / noise'
 
 class _Figure(NamedTuple):
     """
-    A figure, as a product of the run of the plot task: its path (without
-    the extension), the ids of what it shows, and the products of the
-    source run it is made from.
+    A figure, as a product of the run of the plot task: its path
+    (without the extension), the ids of what it shows, and the products
+    of the source run it is made from.
     """
     path: str
     figure: Figure
@@ -72,19 +72,19 @@ def plot(
 ) -> None:
     """
     Make the figures of a run of a fit (or of the eval task in objective
-    mode), as a run of their own (see gbkfit.outputs; its options are the
-    source run, relative to it, and those below), of products of kind
-    'figure', with the ids of what they show and the products they are
-    made from as their sources:
+    mode), as a run of their own (see gbkfit.outputs; its options are
+    the source run, relative to it, and those below), of products of
+    kind 'figure', with the ids of what they show and the products they
+    are made from as their sources:
 
     - for each data item of each observation, its data, model and
       residuals (observations/<observation>/fit/<item>; ids observation,
       item and plot 'fit');
     - with a fit result, corner plots of the posterior samples
-      (fit/posterior; plot 'posterior'), or of the Laplace samples of the
-      solutions (fit/solutions/<k>/laplace; plot 'laplace', solution k);
-      one of each pair of elements is in a folder of that path, named
-      after the pair (ids x and y).
+      (fit/posterior; plot 'posterior'), or of the Laplace samples of
+      the solutions (fit/solutions/<k>/laplace; plot 'laplace', solution
+      k); one of each pair of elements is in a folder of that path,
+      named after the pair (ids x and y).
 
     Maps are shown as images (with the PSF of the observation, if
     constant, in a corner), cubes as their moment 0 and the
@@ -99,8 +99,8 @@ def plot(
         The directory of the run of the figures (by default, the folder
         plots of the run).
     output_dir_mode : {'terminate', 'overwrite', 'unique'}
-        What to do if the directory of the figures exists (see
-        gbkfit.outputs.create).
+        What to do if the directory of the figures exists
+        (see gbkfit.outputs.create).
     format_ : {'pdf', 'png'}
         The format of the figures.
     dpi : int
@@ -109,8 +109,8 @@ def plot(
         Whether to plot only the Laplace samples of the best solution
         (when there is no posterior).
     posterior_mode : {'none', 'corner', 'separate'}
-        No posterior plots, one corner plot of the elements, or one of each
-        pair of them.
+        No posterior plots, one corner plot of the elements, or one of
+        each pair of them.
     posterior_params : Sequence of str, optional
         The elements of the posterior plots (by default, the free ones).
 
@@ -138,7 +138,7 @@ def plot(
         else list(posterior_params))
     with gbkfit.outputs.create(
             output_dir, 'plot', output_dir_mode, options) as run, \
-            _detail.run_log(run):
+            _runs.run_log(run):
         for figure in figures:
             buffer = io.BytesIO()
             figure.figure.savefig(
@@ -182,7 +182,9 @@ def _find(source: Run, kind: str, **ids: str) -> Product | None:
 
 
 def _fit_figures(source: Run) -> list[_Figure]:
-    """Return the figures of the data, model and residuals of each item."""
+    """
+    Return the figures of the data, model and residuals of each item.
+    """
     figures = []
     for model in source.products('model'):
         observation, key = model.ids['observation'], model.ids['item']
@@ -206,8 +208,8 @@ def _fit_figures(source: Run) -> list[_Figure]:
 
 def _psf_shape(image: np.ndarray | None) -> _EllipseShape | None:
     """
-    Return the ellipse at half the maximum of a PSF image (from its second
-    moments), if it is one image (of a constant PSF).
+    Return the ellipse at half the maximum of a PSF image (from its
+    second moments), if it is one image (of a constant PSF).
     """
     if image is None or image.ndim != 2 or not image.sum() > 0:
         return None

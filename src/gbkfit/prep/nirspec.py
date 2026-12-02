@@ -48,12 +48,13 @@ class SlitletSpectra:
         The exposures combined into the spectra: the exposure, and those
         of the other nods subtracted as its background, if any.
     resampled : bool
-        Whether the spectra were resampled from the detector (rectified).
+        Whether the spectra were resampled from the detector
+        (rectified).
     """
-    dataset: 'DatasetSlitlessSpectra'
+    dataset: DatasetSlitlessSpectra
     trace: TraceTable
     slit_mask: SlitMaskShutters
-    exposures: tuple['Exposure', ...]
+    exposures: tuple[Exposure, ...]
     resampled: bool = False
 
 
@@ -67,37 +68,37 @@ def nirspec_msa_spectra(
     resampled (needs the package stdatamodels: the extra jwst).
 
     The cutout of each exposure is the image of slitless spectra behind
-    its shutters (see SlitlessSpectra). Its grid is that of the detector,
-    with the world coordinates of the undispersed light: its y along the
-    slit (against the y of the slit frame of the pipeline) and its x
-    perpendicular (within a degree of the dispersion), its reference
-    pixel where the centre of the shutter of the source lands at the
-    middle wavelength of the cutout, and its pixels of the sizes by which
-    the light of the sky moves a pixel of the detector there. The trace
-    is the model of the instrument of the pipeline (its WCS from the slit
-    to the detector, for the light of each wavelength from each place in
-    the shutters, which lands as that of other wavelengths from across a
-    shutter), sampled at nodes about every 4 pixels of the detector along
-    the wavelength and half a pixel across the places. The wavelengths
-    are those of the instrument (in vacuum; the pipeline applies no
-    barycentric correction). The pixels flagged DO_NOT_USE, or not finite,
-    are masked.
+    its shutters (see SlitlessSpectra). Its grid is that of the
+    detector, with the world coordinates of the undispersed light: its y
+    along the slit (against the y of the slit frame of the pipeline) and
+    its x perpendicular (within a degree of the dispersion), its
+    reference pixel where the centre of the shutter of the source lands
+    at the middle wavelength of the cutout, and its pixels of the sizes
+    by which the light of the sky moves a pixel of the detector there.
+    The trace is the model of the instrument of the pipeline (its WCS
+    from the slit to the detector, for the light of each wavelength from
+    each place in the shutters, which lands as that of other wavelengths
+    from across a shutter), sampled at nodes about every 4 pixels of the
+    detector along the wavelength and half a pixel across the places.
+    The wavelengths are those of the instrument (in vacuum; the pipeline
+    applies no barycentric correction). The pixels flagged DO_NOT_USE,
+    or not finite, are masked.
 
     If the pipeline subtracted the background of each exposure with the
     others (its step bkg_subtract, as for nods), each also has the other
     exposures, of the sky moved to where it was in them (through the
     plane of the shutters, shared by them), of weights -1 / (n - 1).
 
-    The model of slitless spectra behind shutters makes the losses of the
-    light through them, so the corrections of the pipeline for them (its
-    steps pathloss and barshadow) are undone (from the corrections in the
-    file), unless undo_corrections is False.
+    The model of slitless spectra behind shutters makes the losses of
+    the light through them, so the corrections of the pipeline for them
+    (its steps pathloss and barshadow) are undone (from the corrections
+    in the file), unless undo_corrections is False.
 
     Parameters
     ----------
     filename : str
-        The cal file of the source (e.g.
-        jw01210-o001_s000009382_nirspec_f290lp-g395m_cal.fits).
+        The cal file of the source
+        (e.g. jw01210-o001_s000009382_nirspec_f290lp-g395m_cal.fits).
     undo_corrections : bool, optional
         Whether to undo the corrections for the losses through the
         shutters.
@@ -128,23 +129,23 @@ def nirspec_msa_spectra(
 
 
 # The nodes of the trace of a slitlet of NIRSpec: about every this many
-# pixels of the detector along the wavelength, and every this many pixels
-# of the places, to this many beyond the open shutters (the trace is of
-# the light through them)
+# pixels of the detector along the wavelength, and every this many
+# pixels of the places, to this many beyond the open shutters (the trace
+# is of the light through them)
 _NIRSPEC_WAVE_NODE_PIXELS = 4
 _NIRSPEC_PLACE_NODE_PIXELS = 0.5
 _NIRSPEC_PLACE_MARGIN = 1
 
-# The columns at each end of the cutout of a slitlet of NIRSpec beyond the
-# wavelengths of its trace
+# The columns at each end of the cutout of a slitlet of NIRSpec beyond
+# the wavelengths of its trace
 _NIRSPEC_END_COLUMNS = 4
 
 
 class _NirspecSlitlet:
     """
-    The geometry of a slitlet of NIRSpec in an exposure, from its WCS: its
-    slit frame (x across the shutters, y along the slitlet, in units of
-    the open size of a shutter, from the centre of the shutter of the
+    The geometry of a slitlet of NIRSpec in an exposure, from its WCS:
+    its slit frame (x across the shutters, y along the slitlet, in units
+    of the open size of a shutter, from the centre of the shutter of the
     source), on the sky (in arcsec of the frame of the model: x to the
     west, y to the north, from the centre of the shutter of the source)
     and on the detector (pixels of the cutout).
@@ -156,8 +157,8 @@ class _NirspecSlitlet:
         self.from_world = wcs.get_transform('world', 'slit_frame')
         self.to_detector = wcs.get_transform('slit_frame', 'detector')
         self.to_msa = wcs.get_transform('slit_frame', 'msa_frame')
-        # (the wavelengths of the cutout, but of its last columns: the light
-        # from across the shutters lands beyond them)
+        # (the wavelengths of the cutout, but of its last columns: the
+        # light from across the shutters lands beyond them)
         ny, nx = exposure.data.shape
         y, x = np.mgrid[:ny, _NIRSPEC_END_COLUMNS:nx - _NIRSPEC_END_COLUMNS]
         wave = wcs.get_transform('detector', 'slit_frame')(x, y)[2]
@@ -174,8 +175,8 @@ class _NirspecSlitlet:
 
     def sky(self, x: npt.ArrayLike, y: npt.ArrayLike) -> np.ndarray:
         """
-        Return the places on the sky (arcsec) of places of the slit frame,
-        of shape (2, ...).
+        Return the places on the sky (arcsec) of places of the slit
+        frame, of shape (2, ...).
         """
         ra, dec, _ = self.to_world(x, y, self.wave_ref)
         east, north = self.origin.spherical_offsets_to(
@@ -185,9 +186,10 @@ class _NirspecSlitlet:
 
     def slit(self, sky: np.ndarray) -> np.ndarray:
         """
-        Return the places of the slit frame of places on the sky (arcsec,
-        of shape (2, ...)): of the inverse of the WCS, refined by a step of
-        Newton (the inverse of the WCS is itself approximate).
+        Return the places of the slit frame of places on the sky
+        (arcsec, of shape (2, ...)): of the inverse of the WCS, refined
+        by a step of Newton (the inverse of the WCS is itself
+        approximate).
         """
         world = self.origin.spherical_offsets_by(
             -sky[0] * astropy.units.arcsec, sky[1] * astropy.units.arcsec)
@@ -200,8 +202,9 @@ class _NirspecSlitlet:
 
     def msa_to_slit(self, msa: np.ndarray) -> np.ndarray:
         """
-        Return the places of the slit frame of places in the plane of the
-        shutters (of the affine map between them), of shape (2, ...).
+        Return the places of the slit frame of places in the plane of
+        the shutters (of the affine map between them), of shape (2,
+        ...).
         """
         corners = [np.array(self.to_msa(x, y, self.wave_ref)[:2])
                    for x, y in ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0))]
@@ -230,12 +233,13 @@ def nirspec_msa_rectified(
     light of each wavelength at each place of the shutters to the
     detector (by the model of the instrument), then to the s2d as the
     pipeline did (by the WCS of the exposure, which takes the light to
-    come from the centre of the shutter, or from a point source, and that
-    of the s2d). The exposures are those of the cal file, each of the sky
-    moved to where it was in it and its image moved back (the pipeline
-    aligned them on the sky), weighted by their exposure times; and, if
-    the pipeline subtracted the background of each with the others, those
-    of the others, of weights -1 / (n - 1) of the exposure.
+    come from the centre of the shutter, or from a point source, and
+    that of the s2d). The exposures are those of the cal file, each of
+    the sky moved to where it was in it and its image moved back (the
+    pipeline aligned them on the sky), weighted by their exposure times;
+    and, if the pipeline subtracted the background of each with the
+    others, those of the others, of weights -1 / (n - 1) of the
+    exposure.
 
     The correction of the pipeline for the path losses through the
     shutters (pathloss), a function of the wavelength, is undone at the
@@ -245,8 +249,8 @@ def nirspec_msa_rectified(
     Parameters
     ----------
     s2d_filename : str
-        The s2d file of the source (e.g.
-        jw01210-o001_s000009382_nirspec_f290lp-g395m_s2d.fits).
+        The s2d file of the source
+        (e.g. jw01210-o001_s000009382_nirspec_f290lp-g395m_s2d.fits).
     cal_filename : str
         The cal file of the source (see nirspec_msa_spectra).
     undo_corrections : bool, optional
@@ -325,8 +329,8 @@ def _nirspec_pathloss_at(
         exposure: Any, wavelength: np.ndarray
 ) -> np.ndarray:
     """
-    Return the correction of the pipeline for the path losses of the light
-    of the source of an exposure (of its type, a function of the
+    Return the correction of the pipeline for the path losses of the
+    light of the source of an exposure (of its type, a function of the
     wavelength) at wavelengths (of the WCS of the pipeline).
     """
     correction = exposure.pathloss_point \
@@ -348,9 +352,9 @@ def _slitlet_spectra(
         undo_corrections: bool
 ) -> SlitletSpectra:
     """
-    Return the spectra of an exposure of a source in a slitlet of NIRSpec
-    (see nirspec_msa_spectra), of the exposure of the given index among
-    those of the geometries of slitlets.
+    Return the spectra of an exposure of a source in a slitlet of
+    NIRSpec (see nirspec_msa_spectra), of the exposure of the given
+    index among those of the geometries of slitlets.
     """
     from gbkfit.dataset import Data, DatasetSlitlessSpectra
     from gbkfit.observation import Exposure
@@ -387,11 +391,11 @@ def _nirspec_image(
     """
     Return the world coordinates of the undispersed light of an image of
     the spectra of a slitlet of NIRSpec, whose pixels the light of the
-    places of the slit frame lands on by to_image (x, y, wavelength): its
-    reference pixel, where the centre of the shutter of the source lands
-    at the middle wavelength; its pixel sizes, by which the light moves a
-    pixel there; and its rotation, of y against that of the slit, x 90
-    degrees clockwise of it.
+    places of the slit frame lands on by to_image (x, y, wavelength):
+    its reference pixel, where the centre of the shutter of the source
+    lands at the middle wavelength; its pixel sizes, by which the light
+    moves a pixel there; and its rotation, of y against that of the
+    slit, x 90 degrees clockwise of it.
     """
     ax, ay = slitlet.axes.T
     rota = float(np.degrees(np.arctan2(ay[0], -ay[1])))
@@ -408,8 +412,8 @@ def _nirspec_image(
 def _nirspec_loss_corrections(exposure: Any) -> list[np.ndarray]:
     """
     Return the corrections of the pipeline for the losses through the
-    shutters that it divided the data of an exposure by (pathloss, of the
-    type of the source, and barshadow), those it applied.
+    shutters that it divided the data of an exposure by (pathloss, of
+    the type of the source, and barshadow), those it applied.
     """
     corrections = []
     if exposure.meta.cal_step.pathloss == 'COMPLETE':
@@ -424,9 +428,9 @@ def _nirspec_loss_corrections(exposure: Any) -> list[np.ndarray]:
 
 def _on_sky(image: np.ndarray, rota: float) -> np.ndarray:
     """
-    Return places along the axes of an image of the rotation rota (arcsec,
-    of shape (2, ...)) on the sky, in the frame of the model (see
-    sky_positions).
+    Return places along the axes of an image of the rotation rota
+    (arcsec, of shape (2, ...)) on the sky, in the frame of the model
+    (see sky_positions).
     """
     angle = np.radians(rota)
     cos, sin = np.cos(angle), np.sin(angle)
@@ -435,7 +439,9 @@ def _on_sky(image: np.ndarray, rota: float) -> np.ndarray:
 
 
 def _along_image(sky: np.ndarray, rota: float) -> np.ndarray:
-    """Return places on the sky along the axes of an image (see _on_sky)."""
+    """
+    Return places on the sky along the axes of an image (see _on_sky).
+    """
     return _on_sky(sky, -rota)
 
 
@@ -451,10 +457,10 @@ def _nirspec_trace(
     """
     Return the trace of a slitlet of NIRSpec on an image of its spectra
     (of the given shape and world coordinates of the undispersed light),
-    through its open shutters (the slit mask): the offsets of the light of
-    each wavelength at each place of the image, from its place on the sky
-    to the slit frame, and from there to the image by to_image (x, y,
-    wavelength).
+    through its open shutters (the slit mask): the offsets of the light
+    of each wavelength at each place of the image, from its place on the
+    sky to the slit frame, and from there to the image by to_image (x,
+    y, wavelength).
     """
     nx = shape[1]
     wave = np.linspace(
@@ -486,8 +492,8 @@ def _nirspec_shutters(slitlet: _NirspecSlitlet) -> SlitMaskShutters:
     """
     Return the open shutters of a slitlet of NIRSpec, along the axes of
     its image, from the centre of the shutter of the source: of the open
-    size and the pitch of its shutters along the slit (y, against that of
-    the slit frame).
+    size and the pitch of its shutters along the slit (y, against that
+    of the slit frame).
     """
     state = slitlet.state
     if 'x' not in state or set(state) - {'1', 'x'}:

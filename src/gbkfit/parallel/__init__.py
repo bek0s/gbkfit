@@ -6,9 +6,9 @@ threads of this process (e.g. one per GPU), in processes of this
 machine, or on the machines of a cluster (MPI, Ray, Dask; their modules
 are optional, see requires).
 
-Run as a module, it is the launcher of programs with workers of MPI (see
-WorkersMPI): mpiexec -n N python -m gbkfit.parallel (file | -m module)
-[arguments].
+Run as a module, it is the launcher of programs with workers of MPI
+(see WorkersMPI): mpiexec -n N python -m gbkfit.parallel (file | -m
+module) [arguments].
 """
 
 from .dask import *

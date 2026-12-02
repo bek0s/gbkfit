@@ -18,9 +18,9 @@ from gbkfit.utils import numutils
 
 C = 299792.458
 KMS = u.km / u.s
-# A channel of an axis without a rest, at 0 km/s: an LSF of widths in km/s
-# spans as many km/s of the axis there
-AT = Channel()
+# A channel of an axis without a rest, at 0 km/s: an LSF of widths in
+# km/s spans as many km/s of the axis there
+AT = VelocityChannel(0.0, 10.0)
 
 
 def kms(value):
@@ -102,8 +102,8 @@ def test_lsf_analytic(lsf_type, lsf_class, lsf_params):
 
 def assert_profile(array, profile):
     """
-    The array is the profile (unnormalised) at the centres of its pixels,
-    normalised over those it keeps (it is 0 beyond its extent).
+    The array is the profile (unnormalised) at the centres of its
+    pixels, normalised over those it keeps (it is 0 beyond its extent).
     """
     kept = array > 0
     expected = np.where(kept, profile, 0)
@@ -124,8 +124,9 @@ def test_lsf_profiles(lsf, profile):
 
 
 @pytest.mark.parametrize('psf, profile', [
-    # Of the distance r along the major axis (at the position angle posa,
-    # north through east) and the minor axis (shorter by the ratio)
+    # Of the distance r along the major axis (at the position angle
+    # posa, north through east) and the minor axis (shorter by the
+    # ratio)
     (PSFGauss(2.0, 0.5, 30), lambda r: np.exp(-0.5 * (r / 2) ** 2)),
     (PSFGGauss(2.0, 1.5, 0.6, 120), lambda r: np.exp(-(r / 2) ** 1.5)),
     (PSFMoffat(2.0, 2.5, 0.7, -40), lambda r: (1 + (r / 2) ** 2) ** -2.5)])
@@ -212,8 +213,8 @@ def test_psf_image_pixel_scale_is_in_arcsec():
 
 def test_lsf_profile_round_trip_and_channel_width_in_its_unit():
     # Of any unit, the profile as it is (it was reversed, of a step in a
-    # unit of frequency, which the axis of its file had); and the width of
-    # the channels of a file is that of its axis
+    # unit of frequency, which the axis of its file had); and the width
+    # of the channels of a file is that of its axis
     from astropy.io import fits
     profile = np.array([1.0, 2.0, 5.0, 3.0, 1.0])
     for step in (kms(2.5), 0.2 * u.AA, 3 * u.MHz, 2 * u.pix):
@@ -274,9 +275,9 @@ def test_psf_position_angle_is_that_of_its_major_axis(psf_type, posa, rota):
     psf = (psf_type(2, **options) if psf_type is PSFGauss
            else psf_type(2, 2, **options))
     image = psf.asarray((1, 1), (41, 41), rota=rota)
-    # The second moments of profiles with wide wings depend on the pixels
-    # at their edge, so they measure the angle to a few hundredths of a
-    # degree
+    # The second moments of profiles with wide wings depend on the
+    # pixels at their edge, so they measure the angle to a few
+    # hundredths of a degree
     np.testing.assert_allclose(
         major_axis_position_angle(image), (posa - rota) % 180, atol=0.1)
 
@@ -319,8 +320,8 @@ def test_image_psf_on_a_non_square_grid():
     LSFGauss(kms(10)), LSFGGauss(kms(10), 0.5), LSFLorentz(kms(10)),
     LSFMoffat(kms(10), 1.5)])
 def test_analytic_lsfs_are_symmetric(lsf):
-    # Cut at the same distance on both sides, also when the array is much
-    # wider than the cut (as in the FFT convolution)
+    # Cut at the same distance on both sides, also when the array is
+    # much wider than the cut (as in the FFT convolution)
     data = lsf.on(AT).asarray(5, 257)
     np.testing.assert_allclose(data, data[::-1], rtol=1e-12)
     np.testing.assert_allclose(
@@ -359,7 +360,7 @@ def test_wide_wings_are_drawn_until_they_hold_the_wing_flux(
     # Profiles with wide wings extend beyond the minimum extent, until
     # their wings hold WING_FLUX of their flux (each wing_flux above is
     # the fraction of the flux beyond a radius, for scale lengths of 1)
-    from gbkfit.instrument._detail import MIN_EXTENT, WING_FLUX
+    from gbkfit.instrument._responses import MIN_EXTENT, WING_FLUX
     extent = profile._extent(1.0)
     assert extent > MIN_EXTENT
     np.testing.assert_allclose(wing_flux(extent), WING_FLUX, rtol=1e-6)
@@ -445,9 +446,9 @@ def test_sum_weights_are_checked(weights, message):
 
 def test_lsf_hanning():
     from gbkfit.instrument import LSFHanning
-    # 1/4, 1/2 and 1/4 of the light, a channel of the data apart (of 10
-    # km/s), or a fraction of one
-    data = Channel(width=10.0)
+    # 1/4, 1/2 and 1/4 of the light, a channel of the data apart (of
+    # 10 km/s), or a fraction of one
+    data = VelocityChannel(0.0, 10.0)
     np.testing.assert_allclose(
         LSFHanning().on(data).asarray(5.0), [0.25, 0, 0.5, 0, 0.25])
     np.testing.assert_allclose(
@@ -456,28 +457,26 @@ def test_lsf_hanning():
         LSFHanning(0.5).on(data).asarray(5.0), [0.25, 0.5, 0.25])
     with pytest.raises(RuntimeError, match="not a whole number of them"):
         LSFHanning().on(data).asarray(3.0)
-    # (of 1.5 channels, on channels of the data divided by a multiple of 2;
-    # as the noise draws it, on those of the data)
+    # (of 1.5 channels, on channels of the data divided by a multiple of
+    # 2; as the noise draws it, on those of the data)
     with pytest.raises(RuntimeError, match="divided by a multiple of 2"):
         LSFHanning(1.5).on(data).asarray(10.0)
-    with pytest.raises(RuntimeError, match="whose width is not given"):
-        LSFHanning().on(AT).asarray(3.0)
 
 
 def test_an_lsf_is_drawn_on_an_axis_of_the_unit_of_its_widths():
-    # On an axis of Angstrom, a width of 0.25 nm spans 2.5 of it, as one of
-    # 2.5 km/s spans a velocity axis: no rest needed; a width of another
-    # kind spans none of it
+    # On an axis of Angstrom, a width of 0.25 nm spans 2.5 of it, as one
+    # of 2.5 km/s spans a velocity axis: no rest needed; a width of
+    # another kind spans none of it
     gauss = LSFGauss.from_fwhm(0.25 * u.nm)
-    angstrom = Channel(unit=u.AA)
+    angstrom = UnitChannel(u.AA, 0.1)
     np.testing.assert_allclose(
         gauss.on(angstrom).asarray(0.1, 101),
         LSFGauss.from_fwhm(2.5 * KMS).on(AT).asarray(0.1, 101))
     with pytest.raises(ValueError, match="spans no length of an axis"):
         LSFGauss(kms(10.0)).on(angstrom).asarray(0.1)
-    # (on one of channels of the data, each of width 1, a width in pixels
-    # is as many channels)
-    channels = Channel(width=1.0, unit=u.pix)
+    # (on one of channels of the data, each of width 1, a width in
+    # pixels is as many channels)
+    channels = UnitChannel(u.pix, 1.0)
     np.testing.assert_allclose(
         LSFGauss.from_fwhm(2 * u.pix).on(channels).asarray(0.1, 101),
         LSFGauss.from_fwhm(2 * KMS).on(AT).asarray(0.1, 101))
@@ -490,17 +489,17 @@ def test_an_lsf_is_drawn_on_an_axis_of_the_unit_of_its_widths():
     LSFSum([LSFGauss(kms(4.0)), LSFLorentz(kms(6.0))], [1, 2]),
     LSFConvolution([LSFGauss(kms(4.0)), LSFMoffat(kms(3.0), 2.5)])])
 def test_widths_in_km_s_of_the_light_span_more_of_a_redshifted_axis(lsf):
-    # On an axis of optical velocities, a km/s of the light spans 1 + v / c
-    # km/s of the axis: 2.5 at v = 1.5 c, where an LSF on channels of 5
-    # km/s is the LSF on those of 2 km/s at 0 km/s
-    far = Channel(1.5 * C, None, VelocityConvention(6562.8 * u.AA))
+    # On an axis of optical velocities, a km/s of the light spans 1 + v
+    # / c km/s of the axis: 2.5 at v = 1.5 c, where an LSF on channels
+    # of 5 km/s is the LSF on those of 2 km/s at 0 km/s
+    far = VelocityChannel(1.5 * C, 10.0, VelocityConvention(6562.8 * u.AA))
     np.testing.assert_allclose(
         lsf.on(far).asarray(5.0), lsf.on(AT).asarray(2.0), atol=1e-12)
 
 
 def test_widths_in_wavelength_span_the_same_km_s_of_an_optical_axis():
-    # A width of w Angstrom spans c w / rest km/s at every velocity of an
-    # axis of optical velocities, and a width in frequency at every
+    # A width of w Angstrom spans c w / rest km/s at every velocity of
+    # an axis of optical velocities, and a width in frequency at every
     # velocity of one of radio velocities
     optical = VelocityConvention(6562.8 * u.AA)
     radio = VelocityConvention(1420.405752 * u.MHz)
@@ -508,13 +507,13 @@ def test_widths_in_wavelength_span_the_same_km_s_of_an_optical_axis():
     lsf = LSFGauss(1.5 * u.AA)
     for v in (-20000, 0, 30000):
         np.testing.assert_allclose(
-            lsf.on(Channel(v, None, optical)).asarray(2.0), expected,
+            lsf.on(VelocityChannel(v, 10.0, optical)).asarray(2.0), expected,
             atol=1e-12)
     expected = LSFGauss(kms(C * 18.5e-3 / 1420.405752)).on(AT).asarray(1.0)
     lsf = LSFGauss(18.5 * u.kHz)
     for v in (-2000, 0, 3000):
         np.testing.assert_allclose(
-            lsf.on(Channel(v, None, radio)).asarray(1.0), expected,
+            lsf.on(VelocityChannel(v, 10.0, radio)).asarray(1.0), expected,
             atol=1e-12)
     with pytest.raises(ValueError, match="give the width in km/s"):
         lsf.on(AT).asarray(1.0)
@@ -522,7 +521,7 @@ def test_widths_in_wavelength_span_the_same_km_s_of_an_optical_axis():
 
 def test_hanning_smoothing_is_of_the_channels_of_the_data():
     # At any velocity, of any axis
-    far = Channel(1.5 * C, 10.0, VelocityConvention(6562.8 * u.AA))
+    far = VelocityChannel(1.5 * C, 10.0, VelocityConvention(6562.8 * u.AA))
     np.testing.assert_allclose(
         LSFHanning().on(far).asarray(5.0), [0.25, 0, 0.5, 0, 0.25])
 
@@ -549,8 +548,8 @@ def test_lsf_and_psf_convolutions_of_gaussians():
 
 def test_psf_beam_from_a_header(tmp_path):
     # BMAJ and BMIN are full widths at half maximum in degrees, BPA the
-    # position angle of the major axis: a Gaussian of sigma bmaj / 2.355,
-    # ratio bmin / bmaj, at that position angle
+    # position angle of the major axis: a Gaussian of sigma bmaj /
+    # 2.355, ratio bmin / bmaj, at that position angle
     from astropy.io import fits
     from gbkfit.instrument import psf_parser
     from gbkfit.instrument import PSFGauss
@@ -729,17 +728,30 @@ def test_lsf_profiles_run_along_the_velocities_of_the_light(tmp_path):
         profile[::-1])
 
 
+def test_an_lsf_profile_of_one_row_is_read_as_the_constructor_takes_it(
+        tmp_path):
+    # (a profile written as an image of one row, e.g. by numpy from an
+    # array of shape (1, n))
+    from astropy.io import fits
+    profile = np.array([[0.0, 1.0, 4.0, 2.0, 1.0, 0.5, 0.0]])
+    fits.writeto(tmp_path / 'lsf.fits', profile, fits.Header(dict(
+        CTYPE1='VRAD', CUNIT1='km/s', CDELT1=5.0, CRPIX1=4, CRVAL1=0.0)))
+    lsf = LSFProfile.from_file(str(tmp_path / 'lsf.fits'))
+    np.testing.assert_array_equal(
+        lsf._data, LSFProfile(profile, kms(5))._data)
+
+
 def test_lsf_profiles_on_an_axis_of_wavelengths_take_its_width(tmp_path):
-    # e.g. measured from arc lines: the width of their channels is that of
-    # the axis, in Angstrom, which spans km/s of the axis of the data by
-    # its rest
+    # e.g. measured from arc lines: the width of their channels is that
+    # of the axis, in Angstrom, which spans km/s of the axis of the data
+    # by its rest
     from astropy.io import fits
     fits.writeto(tmp_path / 'lsf.fits', np.ones(21), fits.Header(dict(
         CTYPE1='WAVE', CUNIT1='Angstrom', CDELT1=0.2, CRPIX1=11,
         CRVAL1=6563.0)))
     lsf = LSFProfile.from_file(str(tmp_path / 'lsf.fits'))
     assert u.isclose(lsf._step, 0.2 * u.AA)
-    data = Channel(0.0, None, VelocityConvention(6563.0 * u.AA))
+    data = VelocityChannel(0.0, 10.0, VelocityConvention(6563.0 * u.AA))
     assert lsf.on(data).size(1.0) == 193
     fits.writeto(tmp_path / 'none.fits', np.ones(21))
     with pytest.raises(ValueError, match="give the width of their channels"):
@@ -752,16 +764,15 @@ def test_widths_in_pixels_are_channels_of_the_data():
     expected = LSFGauss.from_fwhm(kms(22.0)).on(AT).asarray(2.0)
     lsf = LSFGauss.from_fwhm(2.2 * u.pix)
     for channel in (
-            Channel(0.0, 10.0),
-            Channel(1.5 * C, 10.0, VelocityConvention(6562.8 * u.AA)),
-            Channel(3000.0, 10.0, VelocityConvention(1420.405752 * u.MHz))):
+            VelocityChannel(0.0, 10.0),
+            VelocityChannel(1.5 * C, 10.0, VelocityConvention(6562.8 * u.AA)),
+            VelocityChannel(
+                3000.0, 10.0, VelocityConvention(1420.405752 * u.MHz))):
         np.testing.assert_allclose(
             lsf.on(channel).asarray(2.0), expected, atol=1e-12)
     assert lsf_parser.load(dict(
         type='gauss', fwhm='2.2 pix')).dump() == dict(
             type='gauss', fwhm='2.2 pix')
-    with pytest.raises(RuntimeError, match="width is not given"):
-        lsf.on(AT).asarray(2.0)
 
 
 def test_measured_psfs_and_lsfs_are_checked_as_they_are_made(tmp_path):
@@ -795,10 +806,10 @@ def test_measured_psfs_and_lsfs_are_checked_as_they_are_made(tmp_path):
 
 
 def test_convolutions_are_cut_to_the_arrays_they_are_drawn_on():
-    # As the other PSFs and LSFs are (e.g. the correlation of the noise of
-    # small data, drawn on 2n - 1 pixels or channels): it raised
+    # As the other PSFs and LSFs are (e.g. the correlation of the noise
+    # of small data, drawn on 2n - 1 pixels or channels): it raised
     lsf = LSFConvolution([LSFHanning(), LSFGauss(kms(20))])
-    channel = Channel(0.0, 10.0)
+    channel = VelocityChannel(0.0, 10.0)
     assert lsf.on(channel).size(10.0) > 19
     small = lsf.on(channel).asarray(10.0, 19)
     whole = lsf.on(channel).asarray(10.0)

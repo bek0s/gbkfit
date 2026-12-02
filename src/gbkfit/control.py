@@ -40,8 +40,8 @@ class StopControl:
     ----------
     flag : StopFlag, optional
         Its flag: by default its own (a threading.Event); a flag that
-        processes share stops the work in them (e.g. that of workers, see
-        WorkerPool.map_lazily).
+        processes share stops the work in them (e.g. that of workers,
+        see WorkerPool.map_lazily).
     """
 
     def __init__(self, flag: StopFlag | None = None):

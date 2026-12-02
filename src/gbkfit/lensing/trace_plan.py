@@ -42,19 +42,19 @@ class TracePlan:
     the galaxies, moved by the shift of its frame: its alignment and its
     offsets, if it fits them (see ObservationGroup). The rays are traced
     from the pixels moved back by the shift, and their points on each
-    plane moved by it again, into the frame of the observation, where its
-    galaxies are drawn.
+    plane moved by it again, into the frame of the observation, where
+    its galaxies are drawn.
 
     The deflection of the lenses of each plane is evaluated again only
     when the values of their parameters, or the offsets, change, a plane
     in front changes it, or the mass on the sky of a galaxy whose mass
-    they are (see LensGalaxyMass) is not that of its last evaluation (the
-    stage of a galaxy lays it out again only when what it reads changes,
-    see GalaxyStage); that of fixed lenses once. The mass of a galaxy is
-    then deflected again layer by layer, only where the unit shape of a
-    layer, or the rays, changed (see MassDeflections), by the native
-    kernels of its driver (the rays copied to its device and their
-    deflections back): a change of a mass scale alone (e.g. a
+    they are (see LensGalaxyMass) is not that of its last evaluation
+    (the stage of a galaxy lays it out again only when what it reads
+    changes, see GalaxyStage); that of fixed lenses once. The mass of a
+    galaxy is then deflected again layer by layer, only where the unit
+    shape of a layer, or the rays, changed (see MassDeflections), by the
+    native kernels of its driver (the rays copied to its device and
+    their deflections back): a change of a mass scale alone (e.g. a
     mass-to-light ratio) only scales its layers.
 
     Parameters
@@ -62,8 +62,8 @@ class TracePlan:
     tracer : Tracer
         The paths of the light of the planes.
     lens_names : Sequence of Mapping
-        The names of the parameters of each lens of the tracer among those
-        of the evaluations, by its own names (see Lens.pdescs).
+        The names of the parameters of each lens of the tracer among
+        those of the evaluations, by its own names (see Lens.pdescs).
     planes : Sequence of int
         The planes (by index in the tracer) whose rays it gives, near to
         far: those whose light is bent that the observation draws.
@@ -81,9 +81,9 @@ class TracePlan:
         The names of the parameters of the offsets of the frame of the
         observation along x and y, None for those it does not fit.
     reference : Reference
-        The values of the parameters (e.g. ParamSpace.reference) at which
-        the grids of the planes are laid out, and there the masses on the
-        sky of the galaxies whose masses the lenses are.
+        The values of the parameters (e.g. ParamSpace.reference) at
+        which the grids of the planes are laid out, and there the masses
+        on the sky of the galaxies whose masses the lenses are.
     options : SourceGrid
         How the grids are laid out.
     driver : Driver
@@ -94,9 +94,10 @@ class TracePlan:
     Raises
     ------
     ValueError
-        If no plane is given, a plane is not behind a lens, the footprint
-        is not one of the grid or has no pixels, or the lenses have no
-        deflection at the reference values (e.g. rays off a map).
+        If no plane is given, a plane is not behind a lens, the
+        footprint is not one of the grid or has no pixels, or the lenses
+        have no deflection at the reference values (e.g. rays off a
+        map).
     """
 
     def __init__(
@@ -141,7 +142,8 @@ class TracePlan:
         self._offsets = tuple(offsets)
         self._driver = driver
         self._dtype = np.dtype(dtype)
-        # The galaxies whose masses the lenses of each plane are, by name
+        # The galaxies whose masses the lenses of each plane are, by
+        # name
         self._galaxies = {
             p: tuple(
                 name for i in plane.lenses
@@ -150,8 +152,8 @@ class TracePlan:
         self._grids = self._layout(reference, options)
         self._init_caches()
         # The positions of the rays on each plane, in the pixels of its
-        # grid, on the host (NaN off the footprint) and on the device; and
-        # the last rays, in the frame of the observation
+        # grid, on the host (NaN off the footprint) and on the device;
+        # and the last rays, in the frame of the observation
         shape = footprint.shape
         self._host = {q: np.full((2,) + shape, np.nan) for q in planes}
         self._device = {
@@ -233,8 +235,8 @@ class TracePlan:
 
     def rays(self, plane: int) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return the positions of the rays on a plane at the last evaluation
-        (see positions).
+        Return the positions of the rays on a plane at the last
+        evaluation (see positions).
 
         Parameters
         ----------
@@ -267,8 +269,8 @@ class TracePlan:
         -------
         np.ndarray
             The magnification at each pixel, of shape (ny, nx): signed
-            (negative where the image is mirrored), NaN off the footprint
-            and at its edges.
+            (negative where the image is mirrored), NaN off the
+            footprint and at its edges.
         """
         x, y = self._rays[plane]
         dx_dj, dx_di = np.gradient(x)
@@ -282,8 +284,8 @@ class TracePlan:
     def off_grid(self, plane: int) -> int:
         """
         Return the number of rays of the footprint that crossed a plane
-        off its grid at the last evaluation (see positions): whose light,
-        if any, was lost.
+        off its grid at the last evaluation (see positions): whose
+        light, if any, was lost.
 
         Parameters
         ----------
@@ -302,8 +304,8 @@ class TracePlan:
 
     def _shift(self, view: ParamView | ParamValues) -> tuple[float, float]:
         """
-        Return the shift of the frame of the observation (see the class):
-        its alignment and its offsets.
+        Return the shift of the frame of the observation (see the
+        class): its alignment and its offsets.
         """
         return tuple(
             align + (0.0 if name is None else float(view[name]))
@@ -311,8 +313,8 @@ class TracePlan:
 
     def _group_points(self, shift: tuple[float, float]) -> SkyPoints:
         """
-        Return the points of the footprint in the group frame, moved back
-        by the shift of the frame of the observation.
+        Return the points of the footprint in the group frame, moved
+        back by the shift of the frame of the observation.
         """
         x, y = self._points
         return SkyPoints(x - shift[0], y - shift[1], self._origin)
@@ -321,8 +323,9 @@ class TracePlan:
             self, params: ParamView | ParamValues, lenses: Sequence[int]
     ) -> list[dict[str, float]]:
         """
-        Return the values of the parameters of each lens of the tracer by
-        its own names: those of the given lenses, and none of the others.
+        Return the values of the parameters of each lens of the tracer
+        by its own names: those of the given lenses, and none of the
+        others.
         """
         values = [{} for _ in self._lens_names]
         for i in lenses:
@@ -340,7 +343,8 @@ class TracePlan:
         Raises
         ------
         ValueError
-            If the reference has no mass of a galaxy whose mass a lens is.
+            If the reference has no mass of a galaxy whose mass a lens
+            is.
         """
         tracer = self._tracer
         if missing := sorted(
@@ -386,9 +390,9 @@ class TracePlan:
     def _init_caches(self) -> None:
         """
         Make the caches of the deflection of each lens plane in front of
-        its planes (with the masses of galaxies of their last evaluation,
-        and where the deflections of their layers are kept), and of the
-        positions of the rays on each of them.
+        its planes (with the masses of galaxies of their last
+        evaluation, and where the deflections of their layers are kept),
+        and of the positions of the rays on each of them.
         """
         tracer = self._tracer
         farthest = max(self._planes)
@@ -421,9 +425,10 @@ class TracePlan:
             masses: Mapping[str, SkyMass]
     ) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return the deflection of the lenses of a lens plane at the rays of
-        the footprint there, of the deflections of the planes in front and
-        the masses on the sky of the galaxies whose masses they are.
+        Return the deflection of the lenses of a lens plane at the rays
+        of the footprint there, of the deflections of the planes in
+        front and the masses on the sky of the galaxies whose masses
+        they are.
         """
         tracer = self._tracer
         ray = tracer.ray(

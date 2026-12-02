@@ -3,8 +3,7 @@ The numerical kernels of the pieces of a lens (see the module pieces):
 the deflections of the SIE, the EPL and the round NFW halo along their
 major and minor axes, the convergence of the NFW halo, and the
 deflection of a circular multipole of a power-law profile (that of an
-elliptical convergence is the kernel of elliptical layers, see
-_layers).
+elliptical convergence is the kernel of elliptical layers, see _layers).
 """
 
 import math
@@ -63,8 +62,8 @@ def epl_deflection(
     radius = np.abs(z)
     centre = radius == 0
     radius = np.where(centre, 1, radius)
-    # The series of e^(i phi) 2F1(...): its terms fall at least as f^n, so
-    # the rest after n terms is below f^n / (1 - f)
+    # The series of e^(i phi) 2F1(...): its terms fall at least as f^n,
+    # so the rest after n terms is below f^n / (1 - f)
     f = (1 - q) / (1 + q)
     term = z / radius
     ratio = -f * term * term
@@ -99,8 +98,8 @@ def _nfw_f(x: np.ndarray) -> np.ndarray:
 
 def nfw_convergence(x: np.ndarray) -> np.ndarray:
     """
-    Return the convergence of an NFW halo over its kappa_s at x times its
-    scale radius (see LensNFW): 2 (F(x) - 1) / (1 - x^2), the sum of
+    Return the convergence of an NFW halo over its kappa_s at x times
+    its scale radius (see LensNFW): 2 (F(x) - 1) / (1 - x^2), the sum of
     2 (1 - x^2)^(k - 1) / (2k + 1) from k = 1 near x = 1.
     """
     z = 1 - x * x
@@ -144,11 +143,11 @@ def multipole_deflection(
 
         kappa = a / 2 * (theta_e / r)^t * cos(m (phi - phi_m)),
 
-    the deviation from its ellipse of a host of the radial slope t of its
-    convergence (1 for the SIE, slope - 1 for the EPL; e.g. order 4 for
-    disky or boxy isodensity contours), at the radius r and the angle
-    phi about its centre, with phi_m that of the position angle posa
-    (degrees, north through east): a maximum of the convergence for
+    the deviation from its ellipse of a host of the radial slope t of
+    its convergence (1 for the SIE, slope - 1 for the EPL; e.g. order 4
+    for disky or boxy isodensity contours), at the radius r and the
+    angle phi about its centre, with phi_m that of the position angle
+    posa (degrees, north through east): a maximum of the convergence for
     a > 0. 0 at its centre.
 
     Its potential is psi = R(r) cos(m (phi - phi_m)), the solution of

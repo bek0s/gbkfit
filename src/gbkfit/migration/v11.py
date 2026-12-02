@@ -26,15 +26,15 @@ __all__ = [
 class LineOfSightDepth(Rule):
     """
     The option line_of_sight of an observation leaves (2026-11-14): the
-    components it sees decide how it is evaluated along the line of sight
-    (on the plane of the sky, on a depth axis, or by radiative transfer;
-    see Scene.evaluation). The depth axis of a grid or of radiative
-    transfer (its option depth), and the options slab and subchannels of
-    radiative transfer, are its option depth (see Depth), in its place.
-    Radiative transfer is now only that of line opacity and of galaxies
-    that dim one another: a Monte Carlo disk that a line of sight of
-    transfer saw without them is seen on the depth axis, of the lines of
-    its clouds (transfer merged those of each voxel).
+    components it sees decide how it is evaluated along the line of
+    sight (on the plane of the sky, on a depth axis, or by radiative
+    transfer; see Scene.evaluation). The depth axis of a grid or of
+    radiative transfer (its option depth), and the options slab and
+    subchannels of radiative transfer, are its option depth (see Depth),
+    in its place. Radiative transfer is now only that of line opacity
+    and of galaxies that dim one another: a Monte Carlo disk that a line
+    of sight of transfer saw without them is seen on the depth axis, of
+    the lines of its clouds (transfer merged those of each voxel).
     """
 
     @staticmethod
@@ -68,7 +68,9 @@ class LineOfSightDepth(Rule):
 
 
 def _type(line_of_sight: Any) -> str | None:
-    """Return the type of a line of sight (a dictionary, or its type)."""
+    """
+    Return the type of a line of sight (a dictionary, or its type).
+    """
     if isinstance(line_of_sight, Mapping):
         return line_of_sight.get('type')
     return line_of_sight if isinstance(line_of_sight, str) else None
@@ -94,10 +96,10 @@ def _depth(line_of_sight: Any) -> MutableMapping[str, Any] | None:
 
 class ObservationDataset(Rule):
     """
-    The dataset of an observation (2026-11-14; of the sky or of profiles,
-    in place or the name of a piece) is its option dataset, in the place
-    of its option data: the values of each data item keep their option
-    data.
+    The dataset of an observation (2026-11-14; of the sky or of
+    profiles, in place or the name of a piece) is its option dataset, in
+    the place of its option data: the values of each data item keep
+    their option data.
     """
 
     @staticmethod

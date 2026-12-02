@@ -1,8 +1,8 @@
 """
 Gravitational lensing: lenses (see Lens), flat bendings of the light at
 redshifts made of pieces (see LensPiece: SIE, EPL, NFW, shear, mass
-sheets, deflection maps, and the masses of galaxies, see
-LensGalaxyMass), the planes of galaxies and lenses by redshift
+sheets, deflection maps, and the masses of galaxies,
+see LensGalaxyMass), the planes of galaxies and lenses by redshift
 (see plane_layout), the paths of the light of the planes through the
 lenses to the observer (see Tracer), and their drawing: the rays of an
 observation onto the grids of the planes behind lenses (see TracePlan

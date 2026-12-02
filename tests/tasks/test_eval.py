@@ -24,8 +24,8 @@ yaml = ruamel.yaml.YAML(typ='safe')
 
 def run_task(workdir, task, options, *flags):
     """
-    Run a task of gbkfit (python -m gbkfit.tasks, with the given flags) in
-    a directory, and return the finished process.
+    Run a task of gbkfit (python -m gbkfit.tasks, with the given flags)
+    in a directory, and return the finished process.
     """
     return subprocess.run(
         [sys.executable, '-m', 'gbkfit.tasks', *flags, task,
@@ -57,8 +57,8 @@ def pair(config, dataset):
 
 def run_eval(mode, config, workdir, profile_iters=0, extra_outputs=False):
     """
-    Run the eval task on a configuration (or on a configuration file) in a
-    new directory, and return its run (see gbkfit.outputs).
+    Run the eval task on a configuration (or on a configuration file) in
+    a new directory, and return its run (see gbkfit.outputs).
     """
     workdir.mkdir()
     if isinstance(config, dict):
@@ -106,10 +106,10 @@ def mock_data(run, k):
 
 def test_objective_residuals(tmp_path):
     # Evaluate a model, and use it plus 1 as the data, with errors of 2.
-    # Then the residual data - model is 1 everywhere, and the residual in
-    # errors 0.5, whatever the weight of the item (0.5); the residuals of
-    # the fit are those in errors times it, and not written apart (no
-    # correlated noise or pixel weights). The data file has no
+    # Then the residual data - model is 1 everywhere, and the residual
+    # in errors 0.5, whatever the weight of the item (0.5); the
+    # residuals of the fit are those in errors times it, and not written
+    # apart (no correlated noise or pixel weights). The data file has no
     # WCS, so its reference pixel is its centre, as in the model.
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     model_run = run_eval('model', config, tmp_path / 'model')
@@ -165,10 +165,10 @@ def test_profiling_writes_the_timings(tmp_path, mode):
 
 
 def test_profiling_evaluates_at_new_values(tmp_path, monkeypatch):
-    # Each profiled evaluation evaluates the model again, as one of a fit
-    # at new values, rather than give the one the plan keeps of the last
-    # evaluation (see GroupPlan.model_d): its cache keeps a new model
-    # each time, after that of the outputs
+    # Each profiled evaluation evaluates the model again, as one of a
+    # fit at new values, rather than give the one the plan keeps of the
+    # last evaluation (see GroupPlan.model_d): its cache keeps a new
+    # model each time, after that of the outputs
     import contextlib
     import gbkfit.setup
     from gbkfit.tasks.eval import eval_
@@ -202,9 +202,9 @@ def test_profiling_needs_free_parameters(tmp_path):
 
 def test_mock_data_and_their_configuration(tmp_path):
     # Two mocks of noise of rms 0.01: the model plus the noise, with the
-    # rms as their errors, and a configuration of each that fits it, under
-    # the likelihoods of the setup of the mocks: at the parameters of the
-    # model, its residuals are of one standard deviation
+    # rms as their errors, and a configuration of each that fits it,
+    # under the likelihoods of the setup of the mocks: at the parameters
+    # of the model, its residuals are of one standard deviation
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     config['observations'][0]['noise'] = dict(type='gauss', rms=0.01)
     config['mock'] = dict(nmocks=2, seed=3)
@@ -226,8 +226,8 @@ def test_mock_data_and_their_configuration(tmp_path):
 
 def test_rotation_curve_from_radial_nodes(tmp_path):
     # A rotation curve given by an expression of the radial nodes of the
-    # disk and of user-defined parameters is the same as the one given by
-    # its values
+    # disk and of user-defined parameters is the same as the one given
+    # by its values
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     component = config['galaxies'][0]['components'][0]
     rnodes = list(range(0, 21, 2))
@@ -254,8 +254,8 @@ def test_a_configuration_loads_to_evaluate_it_in_python(tmp_path):
     model = setup.group_plan().model_h(values)[0]['spectra'].data
     expected = array(run_eval('model', config, tmp_path / 'model'), 'model')
     np.testing.assert_array_equal(model, expected)
-    # With data (the model plus 1, with errors of 2), its outputs have the
-    # data and the residuals, 1, as those the task writes
+    # With data (the model plus 1, with errors of 2), its outputs have
+    # the data and the residuals, 1, as those the task writes
     fits.writeto(tmp_path / 'data.fits', expected + 1)
     observation = config['observations'][0]
     pair(config, dict(
@@ -272,9 +272,9 @@ def test_a_configuration_loads_to_evaluate_it_in_python(tmp_path):
 
 
 def test_a_setup_of_a_project_runs_in_its_runs(tmp_path):
-    # A setup that names the pieces of the reference model, whose data are
-    # its model plus 1 in the folder data of the project (relative to it),
-    # and changes nothing of its parameters
+    # A setup that names the pieces of the reference model, whose data
+    # are its model plus 1 in the folder data of the project (relative
+    # to it), and changes nothing of its parameters
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     model = array(run_eval('model', config, tmp_path / 'model'), 'model')
     study = tmp_path / 'study'
@@ -327,8 +327,8 @@ def test_unknown_options(tmp_path):
 
 
 def test_outputs_have_the_world_coordinates_of_the_model(tmp_path):
-    # The model is written with the coordinates of its observation, so it
-    # can be read back with them
+    # The model is written with the coordinates of its observation, so
+    # it can be read back with them
     from gbkfit.io import read_data
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     observation = config['observations'][0]

@@ -1,12 +1,12 @@
 """
-The integral of the pressure of the Jeans equations of a spheroid with its
-velocity ellipsoid aligned with spheres along their characteristics (see
-march_moments), from what the light and the gravity alone set of it
+The integral of the pressure of the Jeans equations of a spheroid with
+its velocity ellipsoid aligned with spheres along their characteristics
+(see march_moments), from what the light and the gravity alone set of it
 (MarchForces): for light that ends by design (a profile given at nodes),
 whose slope has bumps or cusps, which the spectral solver of C26 cannot
 take (see _jeans_spectral). It takes the density alone, as the
-cylindrical integral (see _jeans_cyl), which it is at beta = 0, where the
-characteristics are lines of constant R.
+cylindrical integral (see _jeans_cyl), which it is at beta = 0, where
+the characteristics are lines of constant R.
 """
 
 import dataclasses
@@ -29,16 +29,16 @@ __all__ = [
 
 
 # The grid of the integral (see march_forces): the radii, geometric from
-# rmax / _SPAN to rmax, _SUB levels between two radii of the tables (see
-# SPHERICAL_TABLE_SHAPE), then beyond rmax, where the light goes on, out
-# to _FAR rmax, in steps of _OUTER_STEP in ln r; the polar angles of the
-# tables, from 0 to pi / 2; and _SUBSTEPS steps of the
+# rmax / _SPAN to rmax, _SUB levels between two radii of the tables
+# (see SPHERICAL_TABLE_SHAPE), then beyond rmax, where the light goes
+# on, out to _FAR rmax, in steps of _OUTER_STEP in ln r; the polar
+# angles of the tables, from 0 to pi / 2; and _SUBSTEPS steps of the
 # characteristic between two levels (to about 1e-3 of sigma, as the
 # cylindrical tables, against the cylindrical tables where beta = 0, the
-# same model, and the exact solution of a flattened power law in a Kepler
-# potential, C26 App B; up to 1e-2 of sigma_phi at the midplane where the
-# light falls steeply, where the characteristics from it rise far between
-# two levels)
+# same model, and the exact solution of a flattened power law in a
+# Kepler potential, C26 App B; up to 1e-2 of sigma_phi at the midplane
+# where the light falls steeply, where the characteristics from it rise
+# far between two levels)
 TABLE_NR, TABLE_NTHETA = SPHERICAL_TABLE_SHAPE
 _SPAN = 1e4
 _SUB = 6
@@ -51,14 +51,15 @@ _SUBSTEPS = 6
 class MarchForces:
     """
     What the light of a spheroid and the gravity of its galaxy alone set
-    of its spherical Jeans tables in one evaluation, for the integral along
-    the characteristics (see march_forces), the groundwork of the tables,
-    which its anisotropy and rotation then make (see march_moments): on the levels ln r
-    (from the centre out, the first ninner + 1 those of the tables, at
-    every _SUB of them) and the polar angles theta of the grid, arrays of
-    shape (nlevels, ntheta): the radius r (arcsec), the density nu of the
-    light, r dPhi/dz (nu times it is the source of the pressure along the
-    characteristics) and dPhi/dln r ((km/s)^2).
+    of its spherical Jeans tables in one evaluation, for the integral
+    along the characteristics (see march_forces), the groundwork of the
+    tables, which its anisotropy and rotation then make
+    (see march_moments): on the levels ln r (from the centre out, the
+    first ninner + 1 those of the tables, at every _SUB of them) and the
+    polar angles theta of the grid, arrays of shape (nlevels, ntheta):
+    the radius r (arcsec), the density nu of the light, r dPhi/dz (nu
+    times it is the source of the pressure along the characteristics)
+    and dPhi/dln r ((km/s)^2).
     """
     lnr: np.ndarray
     ninner: int
@@ -76,12 +77,13 @@ def march_forces(
         kpc_per_arcsec: float
 ) -> MarchForces:
     """
-    Return the groundwork of the spherical Jeans tables of a spheroid (see
-    MarchForces and SphericalJeans): of its light, its rmax (arcsec),
-    which bounds the tables, in the gravity of its galaxy (field), in a
-    galaxy of the given length of an arcsec (kpc). The grid goes on beyond
-    rmax to where the light ends (see SpheroidLight.extent), or to _FAR
-    rmax, where the pressure of the light beyond is 0.
+    Return the groundwork of the spherical Jeans tables of a spheroid
+    (see MarchForces and SphericalJeans): of its light, its rmax
+    (arcsec), which bounds the tables, in the gravity of its galaxy
+    (field), in a galaxy of the given length of an arcsec (kpc). The
+    grid goes on beyond rmax to where the light ends
+    (see SpheroidLight.extent), or to _FAR rmax, where the pressure of
+    the light beyond is 0.
     """
     inner = np.linspace(
         math.log(rmax / _SPAN), math.log(rmax), (TABLE_NR - 1) * _SUB + 1)
@@ -108,10 +110,10 @@ def integrate_pressure(
     Return the pressure nu <v_r^2> (nu (km/s)^2) on the grid of the
     groundwork of the tables of a spheroid (see MarchForces), of the
     anisotropy beta and its derivative along theta at fixed r there: C26
-    eq 7, -cos(theta) dP/dln r + sin(theta) d[(1 - beta) P]/dtheta - 2 beta
-    cos(theta) P = nu r dPhi/dz, along its characteristics, by the native
-    host module, in _SUBSTEPS steps between two levels (see the native
-    jeans_spherical_pressure).
+    eq 7, -cos(theta) dP/dln r + sin(theta) d[(1 - beta) P]/dtheta - 2
+    beta cos(theta) P = nu r dPhi/dz, along its characteristics, by the
+    native host module, in _SUBSTEPS steps between two levels (see the
+    native jeans_spherical_pressure).
     """
     theta = forces.theta
     a = np.sin(theta) * dbeta_dtheta + 2 * beta * np.cos(theta)
@@ -140,23 +142,23 @@ def march_moments(
         dbeta: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return the density nu of the light, beta, <v_r^2> and <v_phi^2> on the
-    points of the tables (every _SUB level within rmax, every angle) of
-    the groundwork of the spherical Jeans tables of a spheroid (see
-    MarchForces), of beta and its derivative along theta at fixed r on its
-    grid: by the integral of the pressure along the characteristics (see
-    integrate_pressure).
+    Return the density nu of the light, beta, <v_r^2> and <v_phi^2> on
+    the points of the tables (every _SUB level within rmax, every angle)
+    of the groundwork of the spherical Jeans tables of a spheroid
+    (see MarchForces), of beta and its derivative along theta at fixed r
+    on its grid: by the integral of the pressure along the
+    characteristics (see integrate_pressure).
     """
     pressure = integrate_pressure(forces, beta, dbeta)
-    # C26 eq 4: <v_phi^2> = <v_r^2> (dln P/dln r + 1 + beta) + dPhi/dln r,
-    # of the slope of ln P (about straight in ln r where P falls by orders
-    # of magnitude; that of P is not): by differences along ln r, or by eq
-    # 7, dln P/dln r = [(1 - beta) sin(theta) dln P/dtheta - a - r
-    # dPhi/dz / <v_r^2>] / cos(theta), of differences along theta; the
-    # second weighs cos^2(theta), the first sin^2(theta): near the axis,
-    # where the light of a flattened profile given at nodes ends on the
-    # way out, differences along ln r are not to be trusted, and near the
-    # midplane, the second is not finite
+    # C26 eq 4: <v_phi^2> = <v_r^2> (dln P/dln r + 1 + beta) + dPhi/dln
+    # r, of the slope of ln P (about straight in ln r where P falls by
+    # orders of magnitude; that of P is not): by differences along ln r,
+    # or by eq 7, dln P/dln r = [(1 - beta) sin(theta) dln P/dtheta - a
+    # - r dPhi/dz / <v_r^2>] / cos(theta), of differences along theta;
+    # the second weighs cos^2(theta), the first sin^2(theta): near the
+    # axis, where the light of a flattened profile given at nodes ends
+    # on the way out, differences along ln r are not to be trusted, and
+    # near the midplane, the second is not finite
     theta = forces.theta
     sin_t, cos_t = np.sin(theta), np.cos(theta)
     a = sin_t * dbeta + 2 * beta * cos_t

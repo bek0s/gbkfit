@@ -41,11 +41,11 @@ _BISECTIONS = 64
 
 def dz_a(s1: npt.ArrayLike, c2: npt.ArrayLike) -> np.ndarray:
     """
-    Return the inner slope a of the Dekel-Zhao halo (its parameter gamma,
-    see mass.ProfileDekelZhao) of the logarithmic slope s1 of its density at
-    0.01 R_vir and of the concentration c2 = R_vir / r_-2 (r_-2 where its
-    slope is -2; Freundlich et al. 2020, Eq. 14): (1.5 s1 - 2 k) / (1.5 -
-    k), with k = 0.1 (3.5 - s1) c2^(1/2).
+    Return the inner slope a of the Dekel-Zhao halo (its parameter
+    gamma, see mass.ProfileDekelZhao) of the logarithmic slope s1 of its
+    density at 0.01 R_vir and of the concentration c2 = R_vir / r_-2
+    (r_-2 where its slope is -2; Freundlich et al. 2020, Eq. 14):
+    (1.5 s1 - 2 k) / (1.5 - k), with k = 0.1 (3.5 - s1) c2^(1/2).
     """
     s1, c2 = np.asarray(s1, dtype=float), np.asarray(c2, dtype=float)
     k = 0.1 * (3.5 - s1) * np.sqrt(c2)
@@ -54,9 +54,9 @@ def dz_a(s1: npt.ArrayLike, c2: npt.ArrayLike) -> np.ndarray:
 
 def dz_c(s1: npt.ArrayLike, c2: npt.ArrayLike) -> np.ndarray:
     """
-    Return the concentration c = R_vir / r_s of the Dekel-Zhao halo of s1
-    and c2 (see dz_a; Freundlich et al. 2020, Eq. 15): ((s1 - 2) / (0.1
-    (3.5 - s1) - 1.5 c2^(-1/2)))^2.
+    Return the concentration c = R_vir / r_s of the Dekel-Zhao halo of
+    s1 and c2 (see dz_a; Freundlich et al. 2020, Eq. 15): ((s1 - 2) /
+    (0.1 (3.5 - s1) - 1.5 c2^(-1/2)))^2.
     """
     s1, c2 = np.asarray(s1, dtype=float), np.asarray(c2, dtype=float)
     return ((s1 - 2) / (0.1 * (3.5 - s1) - 1.5 / np.sqrt(c2))) ** 2
@@ -98,10 +98,10 @@ def cvir_dutton14(
 ) -> np.ndarray:
     """
     Return the concentration c_vir of dark-matter-only NFW halos of the
-    virial mass M_vir at the redshift z (Dutton & Maccio 2014, Eqs. 7, 12,
-    13; their virial overdensity is that of Mainini et al. 2003, 104.2
-    times the critical density at z = 0, close to that of Bryan & Norman
-    1998; Planck cosmology, h = 0.671, for z from 0 to 5).
+    virial mass M_vir at the redshift z (Dutton & Maccio 2014, Eqs. 7,
+    12, 13; their virial overdensity is that of Mainini et al. 2003,
+    104.2 times the critical density at z = 0, close to that of Bryan &
+    Norman 1998; Planck cosmology, h = 0.671, for z from 0 to 5).
     """
     return _dutton14(
         log_mvir, z, (0.537, 1.025, 0.718, 1.08), (-0.097, 0.024), h)
@@ -126,8 +126,8 @@ def dz_s1(
     2020, Section 4.3 and Table 1, from NIHAO at z = 0): s_DMO (s1 /
     s_DMO)(x), x = M_star / M_vir, with (s1 / s_DMO)(x) = 1 / (1 + y) +
     0.32 log10(1 + y), y = (x / 1.30e-3)^2.86, and s_DMO = (1 + 0.03
-    c_DMO) / (1 + 0.01 c_DMO), the slope at 0.01 R_vir of the NFW halo of
-    the concentration c_DMO = cvir_dutton14(log_mvir, z, h).
+    c_DMO) / (1 + 0.01 c_DMO), the slope at 0.01 R_vir of the NFW halo
+    of the concentration c_DMO = cvir_dutton14(log_mvir, z, h).
     """
     y = _dz_ratio_x(log_mstar, log_mvir, 1.30e-3, 2.86)
     c_dmo = cvir_dutton14(log_mvir, z, h)
@@ -142,10 +142,10 @@ def dz_c2(
         h: float = 0.671
 ) -> np.ndarray:
     """
-    Return the concentration c2 of the Dekel-Zhao halo of a galaxy of the
-    stellar mass M_star and the virial mass M_vir (see dz_s1; Freundlich
-    et al. 2020): c_DMO (c2 / c_DMO)(x), with (c2 / c_DMO)(x) = 1.14 (1 +
-    (x / 2.43e-2)^1.37) - x^0.142.
+    Return the concentration c2 of the Dekel-Zhao halo of a galaxy of
+    the stellar mass M_star and the virial mass M_vir (see dz_s1;
+    Freundlich et al. 2020): c_DMO (c2 / c_DMO)(x), with (c2 / c_DMO)(x)
+    = 1.14 (1 + (x / 2.43e-2)^1.37) - x^0.142.
     """
     x = 10 ** (np.asarray(log_mstar, dtype=float)
                - np.asarray(log_mvir, dtype=float))
@@ -174,10 +174,10 @@ def dz_c2_apostle(
         h: float = 0.671
 ) -> np.ndarray:
     """
-    Return the concentration c2 of the Dekel-Zhao halo of a galaxy of the
-    stellar mass M_star and the virial mass M_vir as halos of APOSTLE
-    respond (see dz_s1_apostle): c_DMO (1 + 227 x^1.45), x = M_star /
-    M_vir, with c_DMO = cvir_dutton14(log_mvir, z, h).
+    Return the concentration c2 of the Dekel-Zhao halo of a galaxy of
+    the stellar mass M_star and the virial mass M_vir as halos of
+    APOSTLE respond (see dz_s1_apostle): c_DMO (1 + 227 x^1.45), x =
+    M_star / M_vir, with c_DMO = cvir_dutton14(log_mvir, z, h).
     """
     x = 10 ** (np.asarray(log_mstar, dtype=float)
                - np.asarray(log_mvir, dtype=float))
@@ -194,8 +194,9 @@ def dc14_alpha(
         log_mstar: npt.ArrayLike, log_mvir: npt.ArrayLike) -> np.ndarray:
     """
     Return alpha of the Zhao halo (see mass.ProfileZhao) of a galaxy of
-    the stellar mass M_star and the virial mass M_vir (DC14: Di Cintio et
-    al. 2014, Eq. 3; for X = log10(M_star / M_vir) in [-4.1, -1.3]): 2.94
+    the stellar mass M_star and the virial mass M_vir (DC14: Di Cintio
+    et al. 2014, Eq. 3; for X = log10(M_star / M_vir) in [-4.1, -1.3]):
+    2.94
     - log10((10^(X + 2.33))^-1.08 + (10^(X + 2.33))^2.29).
     """
     y = 10 ** (_dc14_x(log_mstar, log_mvir) + 2.33)
@@ -229,10 +230,10 @@ def dc14_c(
         h: float = 0.671
 ) -> np.ndarray:
     """
-    Return the concentration c = R_vir / r_s of the Zhao halo of a galaxy
-    (see dc14_alpha; r_s of the formula of mass.ProfileZhao): that of
-    r_-2 (where the slope of the density is -2), c_DMO (1 + 3e-5 exp(3.4
-    (X + 4.5))) (Di Cintio et al. 2014, Eq. 6), with c_DMO =
+    Return the concentration c = R_vir / r_s of the Zhao halo of a
+    galaxy (see dc14_alpha; r_s of the formula of mass.ProfileZhao):
+    that of r_-2 (where the slope of the density is -2), c_DMO (1 + 3e-5
+    exp(3.4 (X + 4.5))) (Di Cintio et al. 2014, Eq. 6), with c_DMO =
     cvir_dutton14(log_mvir, z, h), times r_-2 / r_s = ((2 - gamma) /
     (beta - 2))^(1 / alpha).
     """
@@ -247,8 +248,8 @@ def dc14_c(
 def _log_mstar_moster13(
         log_mhalo: np.ndarray, z: np.ndarray) -> np.ndarray:
     """
-    Return log10 M_star of the halos of the mass M_200c at the redshift z
-    of Moster et al. (2013, Eqs. 2, 11-14, Table 1): m / M = 2 N ((M /
+    Return log10 M_star of the halos of the mass M_200c at the redshift
+    z of Moster et al. (2013, Eqs. 2, 11-14, Table 1): m / M = 2 N ((M /
     M1)^-beta + (M / M1)^gamma)^-1.
     """
     w = z / (z + 1)
@@ -265,8 +266,8 @@ def _log_mstar_behroozi13(
     """
     Return log10 M_star of the halos of the virial mass M_vir at the
     redshift z of Behroozi et al. (2013, Eqs. 3-4, Section 5): log10(eps
-    M1) + f(log10(M / M1)) - f(0), f(x) = -log10(10^(alpha x) + 1) + delta
-    log10(1 + e^x)^gamma / (1 + exp(10^-x)).
+    M1) + f(log10(M / M1)) - f(0), f(x) = -log10(10^(alpha x) + 1) +
+    delta log10(1 + e^x)^gamma / (1 + exp(10^-x)).
     """
     a = 1 / (1 + z)
     nu = np.exp(-4 * a ** 2)
@@ -291,8 +292,8 @@ def _inverse(
         z: npt.ArrayLike
 ) -> np.ndarray:
     """
-    Return the log10 halo masses whose log10 stellar masses are log_mstar
-    by an increasing relation(log_mhalo, z), by bisection in
+    Return the log10 halo masses whose log10 stellar masses are
+    log_mstar by an increasing relation(log_mhalo, z), by bisection in
     _LOG_MHALO_RANGE.
     """
     log_mstar, z = np.broadcast_arrays(
@@ -309,9 +310,9 @@ def _inverse(
 def log_mhalo_moster13(
         log_mstar: npt.ArrayLike, z: npt.ArrayLike) -> np.ndarray:
     """
-    Return log10 M_200c of the halo of a galaxy of the stellar mass M_star
-    at the redshift z: the mean stellar-to-halo mass relation of Moster
-    et al. (2013) inverted (to the precision of floats).
+    Return log10 M_200c of the halo of a galaxy of the stellar mass
+    M_star at the redshift z: the mean stellar-to-halo mass relation of
+    Moster et al. (2013) inverted (to the precision of floats).
     """
     return _inverse(_log_mstar_moster13, log_mstar, z)
 

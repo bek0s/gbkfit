@@ -1,7 +1,8 @@
 """
-The workspace: the folder that the server serves, with the projects under
-it (see gbkfit.project), their files and their runs (see gbkfit.outputs).
-The paths of the requests are relative to it, and stay in it.
+The workspace: the folder that the server serves, with the projects
+under it (see gbkfit.project), their files and their runs
+(see gbkfit.outputs). The paths of the requests are relative to it, and
+stay in it.
 """
 
 import dataclasses
@@ -52,12 +53,13 @@ _SKIPPED = ('data', 'runs', 'node_modules', '__pycache__')
 # The endings of the names of the files of data that GBKFIT reads (FITS)
 _DATA_FILES = ('.fits', '.fit', '.fts', '.fits.gz')
 
-# The record of how the files of a folder of data were prepared (see
-# Workspace.record_preparation), in that folder
+# The record of how the files of a folder of data were prepared
+# (see Workspace.record_preparation), in that folder
 _PREPARED = '.prepared.json'
 
 # The options of prep that name files of data (a path, or a path and an
-# HDU, {file, hdu}; of moment maps, a list of them; of the footprint, one)
+# HDU, {file, hdu}; of moment maps, a list of them; of the footprint,
+# one)
 _PREP_FILES = ('file_d', 'file_e', 'file_m', 'file_f')
 # The form of each: a file (see DataFile), a list of them (one for each
 # map), or none
@@ -72,11 +74,11 @@ _PIECES = (
 # know: comparisons, of the results of fits of one dataset side by side
 # (their options a dictionary: 'datasets', a list of the name of the
 # dataset they compare with, and 'runs', the runs whose best fits they
-# compare, by their folders relative to the project, e.g. 'runs/disk/2').
-# The workspace writes them itself; by folder, the options of their pieces
-# that name pieces of the project: a list of names of the folder of the
-# same name. As a piece is renamed, the pieces of the Studio that name it
-# follow.
+# compare, by their folders relative to the project, e.g.
+# 'runs/disk/2'). The workspace writes them itself; by folder, the
+# options of their pieces that name pieces of the project: a list of
+# names of the folder of the same name. As a piece is renamed, the
+# pieces of the Studio that name it follow.
 _STUDIO_PIECES = {'comparisons': ('datasets',)}
 
 
@@ -84,15 +86,16 @@ _STUDIO_PIECES = {'comparisons': ('datasets',)}
 class ProjectInfo:
     """
     A project: its path, the names of its pieces and setups by folder
-    (and of the pieces of the Studio, e.g. its comparisons), the paths of
-    its runs, and its links: each piece or setup that names a piece, with
-    the piece it names and whether that piece is missing ({source:
-    {folder, name}, target: {folder, name}, missing}; see
-    gbkfit.project.Project.links). Also: whether it has notes (its
+    (and of the pieces of the Studio, e.g. its comparisons), the paths
+    of its runs, and its links: each piece or setup that names a piece,
+    with the piece it names and whether that piece is missing ({source:
+    {folder, name}, target: {folder, name}, missing};
+    see gbkfit.project.Project.links). Also: whether it has notes (its
     README.md), the type of each piece that has one (its option 'type'),
-    by folder and name, when the file of each piece last changed (ISO 8601,
-    UTC), by folder and name, and the status of the latest run of each
-    setup that has run ('running', 'complete' or 'failed'), by name.
+    by folder and name, when the file of each piece last changed (ISO
+    8601, UTC), by folder and name, and the status of the latest run of
+    each setup that has run ('running', 'complete' or 'failed'), by
+    name.
     """
     path: str
     pieces: dict[str, list[str]]
@@ -135,7 +138,8 @@ class Workspace:
         self._root = os.path.realpath(root)
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
-        # (the records of preparations are read and written one at a time)
+        # (the records of preparations are read and written one at a
+        # time)
         self._records = threading.Lock()
 
     @property
@@ -239,10 +243,10 @@ class Workspace:
             content: dict[str, Any] | None = None
     ) -> str:
         """
-        Create a piece (or a setup) of a project with its content, or from
-        its template (see gbkfit.project.Project.create_piece), and return
-        its path. A piece of the Studio (e.g. a comparison) is made with
-        its content, or empty.
+        Create a piece (or a setup) of a project with its content, or
+        from its template (see gbkfit.project.Project.create_piece), and
+        return its path. A piece of the Studio (e.g. a comparison) is
+        made with its content, or empty.
 
         Raises
         ------
@@ -269,16 +273,16 @@ class Workspace:
 
     def rename_project(self, relative: str, to: str) -> ProjectInfo:
         """
-        Move a project to another folder of the workspace (its pieces and
-        setups name their files relative to it, so they follow).
+        Move a project to another folder of the workspace (its pieces
+        and setups name their files relative to it, so they follow).
 
         Raises
         ------
         NotFound
             If the project does not exist.
         Invalid
-            If it is the workspace itself, or the new folder exists, or is
-            in a project.
+            If it is the workspace itself, or the new folder exists, or
+            is in a project.
         """
         source = self._project_path(relative)
         target = self.path(to)
@@ -316,9 +320,9 @@ class Workspace:
     def references(self, relative: str) -> list[dict[str, str]]:
         """
         Return the pieces and setups of a project that name one of its
-        pieces (see gbkfit.project.Project.references), and the pieces of
-        the Studio that do, by its path: their folders and names ({folder,
-        name}).
+        pieces (see gbkfit.project.Project.references), and the pieces
+        of the Studio that do, by its path: their folders and names
+        ({folder, name}).
 
         Raises
         ------
@@ -337,9 +341,9 @@ class Workspace:
     def rename_piece(self, relative: str, name: str) -> str:
         """
         Rename a piece (or a setup) of a project by its path, and the
-        pieces and setups that name it with it (see
-        gbkfit.project.Project.rename_piece), and the pieces of the Studio
-        that do; return its new path.
+        pieces and setups that name it with it
+        (see gbkfit.project.Project.rename_piece), and the pieces of the
+        Studio that do; return its new path.
 
         Raises
         ------
@@ -368,9 +372,9 @@ class Workspace:
 
     def update_piece(self, relative: str, content: dict[str, Any]) -> None:
         """
-        Write the content of a piece (or a setup) of a project by its path
-        (see gbkfit.project.Project.update_piece: its comments stay; those
-        of a piece of the Studio go).
+        Write the content of a piece (or a setup) of a project by its
+        path (see gbkfit.project.Project.update_piece: its comments
+        stay; those of a piece of the Studio go).
 
         Raises
         ------
@@ -386,8 +390,8 @@ class Workspace:
 
     def delete_piece(self, relative: str) -> None:
         """
-        Delete a piece (or a setup) of a project by its path; its files of
-        data stay.
+        Delete a piece (or a setup) of a project by its path; its files
+        of data stay.
 
         Raises
         ------
@@ -461,7 +465,8 @@ class Workspace:
 
     def piece(self, relative: str) -> dict[str, Any]:
         """
-        Return a piece (or a setup) of a project: the options of its file.
+        Return a piece (or a setup) of a project: the options of its
+        file.
 
         Raises
         ------
@@ -502,26 +507,26 @@ class Workspace:
 
     def describe(
             self, relative: str, velocity: str | None = None,
-            rest: str | None = None, spectral_type: str | None = None,
+            rest: str | None = None, spectral_kind: str | None = None,
             spectral_unit: str | None = None, unit: str | None = None,
             stated: Sequence[str] = ()
     ) -> list[dict[str, Any]]:
         """
-        Describe a file of data from its headers (see
-        gbkfit.io.describe_fits), with the convention of velocities
+        Describe a file of data from its headers
+        (see gbkfit.io.describe_fits), with the convention of velocities
         that its headers leave ambiguous, the rest of its spectral axis
         (which makes wavelengths or frequencies velocities), what a
-        spectral axis whose type does not say it, one FITS does not define
-        or none, is, the unit of a spectral axis whose header gives none
-        (or one not valid), the unit of its values, which replaces BUNIT,
-        and the options of the grid that a dataset of it states (stated,
-        e.g. 'rpix'), if given: each
-        of its arrays (its index, name, shape and axes, in the order of the
-        model, unit, the size of its pixels in that order (only the
-        spatial ones while its spectral axis cannot be read: velocities of
-        no convention, or wavelengths without a rest), beam, the noise its
-        header states, whether its velocities are ambiguous, problems, and
-        the rest of its spectral axis as text, if any).
+        spectral axis whose type does not say it, one FITS does not
+        define or none, is, the unit of a spectral axis whose header
+        gives none (or one not valid), the unit of its values, which
+        replaces BUNIT, and the options of the grid that a dataset of it
+        states (stated, e.g. 'rpix'), if given: each of its arrays (its
+        index, name, shape and axes, in the order of the model, unit,
+        the size of its pixels in that order (only the spatial ones
+        while its spectral axis cannot be read: velocities of no
+        convention, or wavelengths without a rest), beam, the noise its
+        header states, whether its velocities are ambiguous, problems,
+        and the rest of its spectral axis as text, if any).
 
         Raises
         ------
@@ -537,7 +542,7 @@ class Workspace:
                 f"FITS ({', '.join(_DATA_FILES)})")
         try:
             hdus = gbkfit.io.describe_fits(
-                path, velocity, rest, spectral_type, spectral_unit, unit,
+                path, velocity, rest, spectral_kind, spectral_unit, unit,
                 stated)
         except OSError as e:
             raise Invalid(
@@ -556,7 +561,8 @@ class Workspace:
                      bmin=np.asarray(hdu.beam.bmin).tolist(),
                      bpa=np.asarray(hdu.beam.bpa).tolist()),
                  rms=hdu.rms, ambiguous_velocity=hdu.ambiguous_velocity,
-                 # (the paths of files in the problems: in the workspace)
+                 # (the paths of files in the problems: in the
+                 # workspace)
                  problems=[
                      dict(severity=p.severity, path=p.path,
                           message=p.message.replace(path, relative))
@@ -572,8 +578,8 @@ class Workspace:
         """
         Check how the files of a dataset of the options of a piece of a
         project (its files relative to the project) fit together, from
-        their headers alone (see gbkfit.dataset.check_files): its problems,
-        each at the path of its option.
+        their headers alone (see gbkfit.dataset.check_files): its
+        problems, each at the path of its option.
 
         Raises
         ------
@@ -594,9 +600,9 @@ class Workspace:
         """
         Return the header of an HDU of a file of data as it is in the
         file: its cards, as lines of text (their spaces at the end left
-        out; the END card too). The HDU is that given, by its index (also
-        as text, e.g. '1') or its name (EXTNAME), or by default the first
-        with data (else the first).
+        out; the END card too). The HDU is that given, by its index
+        (also as text, e.g. '1') or its name (EXTNAME), or by default
+        the first with data (else the first).
 
         Raises
         ------
@@ -636,12 +642,13 @@ class Workspace:
     ) -> None:
         """
         Record how files of data were prepared: the task of prep, its
-        options (those of its files, paths relative to the workspace) and
-        the files it prepared (by the options of their files, as those of
-        a job; relative to the workspace), with the time, in the record of
-        the folder of the prepared files, under the name of each prepared
-        file of data (see preparation). Its paths are kept relative to that
-        folder, so that the record follows the project as it moves.
+        options (those of its files, paths relative to the workspace)
+        and the files it prepared (by the options of their files, as
+        those of a job; relative to the workspace), with the time, in
+        the record of the folder of the prepared files, under the name
+        of each prepared file of data (see preparation). Its paths are
+        kept relative to that folder, so that the record follows the
+        project as it moves.
         """
         data = files['file_d']
         first = data if isinstance(data, str) else next(
@@ -671,11 +678,11 @@ class Workspace:
 
     def preparation(self, relative: str) -> dict[str, Any] | None:
         """
-        Return how a file of data was prepared, if a record of its folder
-        has it (see record_preparation): the task, its options and the
-        files it prepared (paths relative to the workspace), and when;
-        None if the file was not prepared by the server (e.g. an imported
-        file, or one prepared by the command line).
+        Return how a file of data was prepared, if a record of its
+        folder has it (see record_preparation): the task, its options
+        and the files it prepared (paths relative to the workspace), and
+        when; None if the file was not prepared by the server (e.g. an
+        imported file, or one prepared by the command line).
 
         Raises
         ------
@@ -743,8 +750,8 @@ class Workspace:
     def import_data(self, project: str, relative: str) -> str:
         """
         Copy a file of data of the workspace into a project (its folder
-        data), and return the path of the copy (see _keep); a file of that
-        folder is not copied.
+        data), and return the path of the copy (see _keep); a file of
+        that folder is not copied.
 
         Raises
         ------
@@ -769,9 +776,9 @@ class Workspace:
             self, project: str, name: str, chunks: AsyncIterator[bytes]
     ) -> str:
         """
-        Write a file of data received in chunks (e.g. from the computer of
-        a page) into a project (its folder data), by its name, and return
-        the path of the file (see _keep).
+        Write a file of data received in chunks (e.g. from the computer
+        of a page) into a project (its folder data), by its name, and
+        return the path of the file (see _keep).
 
         Raises
         ------
@@ -792,9 +799,9 @@ class Workspace:
 
     def keep_data(self, filename: str, folder: str) -> str:
         """
-        Move a new file of data (e.g. one that prep wrote) into a folder,
-        by its name, as imported files are kept (see _keep), and return
-        its path.
+        Move a new file of data (e.g. one that prep wrote) into a
+        folder, by its name, as imported files are kept (see _keep), and
+        return its path.
 
         Raises
         ------
@@ -841,8 +848,8 @@ class Workspace:
         """
         Keep a new file of data (a temporary file of its folder) by its
         name, and return its path: that of the file of the name already
-        there if it is the same, or else of the name, or of the first free
-        one numbered after it (e.g. cube-2.fits).
+        there if it is the same, or else of the name, or of the first
+        free one numbered after it (e.g. cube-2.fits).
         """
         try:
             for target in _numbered(temporary.parent, name):
@@ -946,8 +953,8 @@ def _studio_file(project: str, folder: str, name: str) -> Path:
 
 def _studio_pieces(project: str) -> Iterator[tuple[str, str, Path]]:
     """
-    Yield the pieces of the Studio of a project: their folders, names and
-    files, in the order of the folders and of the names.
+    Yield the pieces of the Studio of a project: their folders, names
+    and files, in the order of the folders and of the names.
     """
     for folder in _STUDIO_PIECES:
         base = Path(project, folder)
@@ -960,9 +967,10 @@ def _studio_links(
         project: str
 ) -> list[tuple[tuple[str, str], tuple[str, str]]]:
     """
-    Return the links of the pieces of the Studio of a project (see
-    gbkfit.project.Project.links): each that names a piece, with the
-    piece it names, once each. A file that cannot be read names none.
+    Return the links of the pieces of the Studio of a project
+    (see gbkfit.project.Project.links): each that names a piece, with
+    the piece it names, once each. A file that cannot be read names
+    none.
     """
     found: dict[tuple[tuple[str, str], tuple[str, str]], None] = {}
     for folder, name, path in _studio_pieces(project):
@@ -977,8 +985,8 @@ def _studio_links(
 
 def _rename_in_studio(project: str, folder: str, old: str, new: str) -> None:
     """
-    Rename a piece of a project, of a folder, in the pieces of the Studio
-    that name it (see _STUDIO_PIECES).
+    Rename a piece of a project, of a folder, in the pieces of the
+    Studio that name it (see _STUDIO_PIECES).
     """
     for studio, _, path in _studio_pieces(project):
         if folder not in _STUDIO_PIECES[studio]:
@@ -1037,8 +1045,8 @@ def _modified(
 def _latest_runs(runs: Path, manifests: Sequence[Path]) -> dict[str, str]:
     """
     Return the status of the latest run of each setup that has run, by
-    name, of the manifests of the runs of a project (in its runs/, see
-    gbkfit.project.next_run_path: runs/<setup>/<n>/).
+    name, of the manifests of the runs of a project (in its runs/,
+    see gbkfit.project.next_run_path: runs/<setup>/<n>/).
     """
     latest: dict[str, tuple[int, Path]] = {}
     for manifest in manifests:
@@ -1058,7 +1066,9 @@ def _latest_runs(runs: Path, manifests: Sequence[Path]) -> dict[str, str]:
 
 
 def _read_yaml_quietly(path: Path) -> Any:
-    """Return the options of a file of YAML; none if it cannot be read."""
+    """
+    Return the options of a file of YAML; none if it cannot be read.
+    """
     try:
         return ruamel.yaml.YAML(typ='safe').load(path.read_text())
     except (OSError, ruamel.yaml.YAMLError):
@@ -1087,16 +1097,17 @@ def _prune(base: Path, folder: Path) -> None:
 
 def _temporary(path: Path) -> Path:
     """
-    Return a temporary file beside a file, which is written first and then
-    replaces it, so that readers see the old file or the whole new one.
+    Return a temporary file beside a file, which is written first and
+    then replaces it, so that readers see the old file or the whole new
+    one.
     """
     return path.with_name(f'.{path.name}.{uuid.uuid4().hex}.tmp')
 
 
 def _numbered(folder: Path, name: str) -> Iterator[Path]:
     """
-    Yield the files of a name of a file of data in a folder: itself, then
-    numbered (e.g. cube.fits, cube-2.fits, cube-3.fits).
+    Yield the files of a name of a file of data in a folder: itself,
+    then numbered (e.g. cube.fits, cube-2.fits, cube-3.fits).
     """
     ending = next(e for e in _DATA_FILES if name.lower().endswith(e))
     stem, ending = name[:-len(ending)], name[-len(ending):]
@@ -1109,9 +1120,9 @@ def _spatial_step(path: str, index: int) -> list[float] | None:
     """
     Return the size of the pixels of an array of a file on the sky
     (arcsec; x, then y) from the celestial axes of its header, for an
-    array whose coordinates GBKFIT cannot read yet (e.g. velocities of no
-    convention, or wavelengths without a rest); None if its header has no
-    celestial axes.
+    array whose coordinates GBKFIT cannot read yet (e.g. velocities of
+    no convention, or wavelengths without a rest); None if its header
+    has no celestial axes.
     """
     try:
         with warnings.catch_warnings():
@@ -1131,7 +1142,8 @@ def _spatial_step(path: str, index: int) -> list[float] | None:
 
 def _file_paths(value: Any, change: Callable[[str], str]) -> Any:
     """
-    Return a file option of prep (see _PREP_FILE) with its paths changed.
+    Return a file option of prep (see _PREP_FILE) with its paths
+    changed.
     """
     return with_files(value, _PREP_FILE, change)
 
@@ -1159,9 +1171,9 @@ def _write_records(folder: Path, records: dict[str, Any]) -> None:
 
 def _readable_unit(text: str | None) -> str | None:
     """
-    Return the unit of the values of an array (BUNIT, as its header writes
-    it, e.g. Jy/beam.km/s) as gbkfit writes it (e.g. Jy km beam-1 s-1),
-    or as written if it is not a unit.
+    Return the unit of the values of an array (BUNIT, as its header
+    writes it, e.g. Jy/beam.km/s) as gbkfit writes it (e.g. Jy km
+    beam-1 s-1), or as written if it is not a unit.
     """
     if text is None:
         return None

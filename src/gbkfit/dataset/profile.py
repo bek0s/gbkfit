@@ -30,10 +30,11 @@ def check_profile_radii(
         radii: u.Quantity, distance: u.Quantity | None
 ) -> tuple[u.Quantity, u.Quantity | None]:
     """
-    Return the radii of a profile (see DatasetProfile) and their distance,
-    as 1d arrays of floats and a length; or raise ValueError if the radii
-    are not angles or lengths, finite and at least 0, or the distance is
-    not a positive length, or is given for radii in angles.
+    Return the radii of a profile (see DatasetProfile) and their
+    distance, as 1d arrays of floats and a length; or raise ValueError
+    if the radii are not angles or lengths, finite and at least 0, or
+    the distance is not a positive length, or is given for radii in
+    angles.
     """
     if not isinstance(radii, u.Quantity) or radii.ndim != 1 \
             or not (radii.unit.is_equivalent(u.arcsec)
@@ -61,13 +62,13 @@ def check_profile_radii(
 
 class DatasetProfile(Dataset):
     """
-    Values of functions of a galaxy at radii (e.g. its rotation curve): a
-    table of radii, and of the values of each function. The values of
+    Values of functions of a galaxy at radii (e.g. its rotation curve):
+    a table of radii, and of the values of each function. The values of
     each function are a data item, named after the function (e.g. vcirc;
     see ObservationProfile).
 
-    The radii are angles (e.g. arcsec), or lengths (e.g. kpc): measured at
-    a distance, if given (their angles are the lengths over it), or
+    The radii are angles (e.g. arcsec), or lengths (e.g. kpc): measured
+    at a distance, if given (their angles are the lengths over it), or
     physical (e.g. galactocentric radii in the Milky Way).
 
     Configurations give the file of its table (see from_file).
@@ -75,18 +76,19 @@ class DatasetProfile(Dataset):
     Parameters
     ----------
     items : Mapping of str to Data
-        The values of each function, a vector of one value per radius; at
-        least one.
+        The values of each function, a vector of one value per radius;
+        at least one.
     radii : Quantity
         The radii.
     assumed_distance : float, optional
-        The distance of radii in lengths that were measured at one (Mpc).
+        The distance of radii in lengths that were measured at one
+        (Mpc).
 
     Raises
     ------
     ValueError
-        If the items do not have one value per radius, or the radii or the
-        distance are invalid (see check_profile_radii).
+        If the items do not have one value per radius, or the radii or
+        the distance are invalid (see check_profile_radii).
     """
 
     ndim = 1
@@ -97,7 +99,8 @@ class DatasetProfile(Dataset):
     block_axes = ('the radii',)
 
     config_titles = dict(
-        radius='Radius column', assumed_distance='Assumed distance')
+        radius='Radius column',
+        assumed_distance='Assumed distance')
 
     config_constructors = ('from_file',)
 
@@ -118,11 +121,11 @@ class DatasetProfile(Dataset):
             assumed_distance:
             Annotated[float, Gt(0), Unit('Mpc')] | None = None,
             **items: DataColumns
-    ) -> 'DatasetProfile':
+    ) -> DatasetProfile:
         """
-        Read a profile from a table file (any that astropy reads, see
-        Table.read: e.g. ECSV, FITS, CSV or text; the columns of a text
-        file without a header are named col1, col2, ...).
+        Read a profile from a table file (any that astropy reads,
+        see Table.read: e.g. ECSV, FITS, CSV or text; the columns of a
+        text file without a header are named col1, col2, ...).
 
         Parameters
         ----------
@@ -165,8 +168,8 @@ class DatasetProfile(Dataset):
         """
         Dump the dataset to its configuration, writing its table to an
         ECSV file ('{prefix}profile.ecsv'): the radii ('radius'), and of
-        each data item, its values ('{item}'), errors ('{item}_error') and
-        mask ('{item}_mask').
+        each data item, its values ('{item}'), errors ('{item}_error')
+        and mask ('{item}_mask').
         """
         filename = f'{prefix}profile.ecsv'
         table = Table(dict(radius=self._radii))
@@ -213,7 +216,7 @@ class DatasetProfile(Dataset):
 
     def assumed_distance(self) -> u.Quantity | None:
         """
-        Return the distance of radii in lengths that were measured at one,
-        if given.
+        Return the distance of radii in lengths that were measured at
+        one, if given.
         """
         return self._assumed_distance

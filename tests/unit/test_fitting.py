@@ -1,6 +1,6 @@
 """
-Tests for the fitting core (priors, the options of the free elements, the
-uncertainty) and the fitters, on a mock image with known parameters.
+Tests for the fitting core (priors, the options of the free elements,
+the uncertainty) and the fitters, on a mock image with known parameters.
 """
 
 import inspect
@@ -96,8 +96,8 @@ def test_fitter_configs_round_trip():
 
 
 def test_fitters_say_what_they_are_give_and_need():
-    # (asked of their classes; the properties they read are those of free
-    # elements, and their fits check what they need)
+    # (asked of their classes; the properties they read are those of
+    # free elements, and their fits check what they need)
     from gbkfit.fitting import FitterInfo, fitter_parser
     known = set(inspect.signature(FreeElement).parameters)
     for cls in fitter_parser.registered_classes().values():
@@ -252,9 +252,9 @@ def test_lmfit_recovers_the_parameters_and_their_errors(driver):
     assert best.reduced_chi2 == pytest.approx(1, abs=0.15)
     for name, value in TRUE.items():
         assert abs(best.free[name] - value) < 4 * best.covariance.std[name]
-    # The covariance predicts how the chi-square grows away from the best
-    # fit: by (dx)^2 times the diagonal of the inverse covariance, along
-    # each free element at fixed others
+    # The covariance predicts how the chi-square grows away from the
+    # best fit: by (dx)^2 times the diagonal of the inverse covariance,
+    # along each free element at fixed others
     x = np.array(list(best.free.values()))
     hessian = np.linalg.inv(best.covariance.matrix)
     i = list(best.free).index('posa')
@@ -264,11 +264,11 @@ def test_lmfit_recovers_the_parameters_and_their_errors(driver):
 
 
 def test_least_squares_fit_the_scale_of_the_errors(driver):
-    # Errors of half the noise: the fitted scale is about 2 (to 1/sqrt(2N)
-    # of it, of N values), and the reduced chi-square, of the data alone,
-    # N / dof (at the best scale the data have a chi-square of N; to the
-    # tolerance of the fit), not about 7 (with the noise residual, N log
-    # (2 / 0.1)^2)
+    # Errors of half the noise: the fitted scale is about 2 (to
+    # 1/sqrt(2N) of it, of N values), and the reduced chi-square, of the
+    # data alone, N / dof (at the best scale the data have a chi-square
+    # of N; to the tolerance of the fit), not about 7 (with the noise
+    # residual, N log (2 / 0.1)^2)
     from gbkfit.fitting.fitters.scipy import FitterScipyLeastSquares
     likelihood = LikelihoodGauss(
         fitted_noise=dict(
@@ -389,8 +389,8 @@ def test_a_prior_chosen_by_the_aicp_needs_fits_of_the_aicp():
 def test_the_reduced_chi2_is_of_the_data_alone():
     # A solved flux scale under a prior far from what the data say (the
     # brightness fixed at its truth, so the scale is 1): the residual of
-    # its prior is in the chi-square, but not of the data, and the degrees
-    # of freedom leave its value out (nnuisance)
+    # its prior is in the chi-square, but not of the data, and the
+    # degrees of freedom leave its value out (nnuisance)
     from gbkfit.fitting.fitters.scipy import FitterScipyLeastSquares
     mocked = mock_objective(
         DriverHost(), name='obs', flux_scale='one')
@@ -408,8 +408,8 @@ def test_the_reduced_chi2_is_of_the_data_alone():
 
 
 def test_a_fit_of_solved_values_has_a_covariance():
-    # The solved elements are NaN in the samples, which made the errors of
-    # the elements (and so the whole covariance) fail; they have NaN
+    # The solved elements are NaN in the samples, which made the errors
+    # of the elements (and so the whole covariance) fail; they have NaN
     # errors, and the other elements theirs
     from gbkfit.fitting.fitters.scipy import FitterScipyLeastSquares
     mocked = mock_objective(
@@ -495,8 +495,8 @@ def test_optimizers_with_a_gaussian_prior_find_the_maximum_a_posteriori(
 def test_a_prior_on_an_expression_acts_as_the_prior_of_an_element(
         fitter, expr, derived):
     # (a Gaussian prior on the expression 'incl', as the prior of incl
-    # in the test above: it moves incl halfway, with an error s / sqrt(2);
-    # the same on a derived value of it)
+    # in the test above: it moves incl halfway, with an error s /
+    # sqrt(2); the same on a derived value of it)
     pytest.importorskip('cma')
     pytest.importorskip('lmfit')
     from gbkfit.fitting import fitter_parser
@@ -702,7 +702,8 @@ def test_a_fit_with_workers_is_the_fit_without(driver, fitter, kind):
 
 
 def test_a_fit_with_workers_logs_its_evaluations_in_order(tmp_path):
-    # (a fit that resumes from its log without workers replays all of it)
+    # (a fit that resumes from its log without workers replays all of
+    # it)
     pytest.importorskip('cma')
     from gbkfit.fitting.fitters.cmaes import FitterCMAES
     driver = DriverHost()
@@ -764,9 +765,9 @@ def test_a_finished_chain_discards_all_its_burn_in(sampler):
 
 
 def test_evaluations_that_are_not_numbers_are_outside(tmp_path, caplog):
-    # A chi-square that is not a number (of a likelihood that is NaN where
-    # cut > 0) is that of parameters that cannot be evaluated, for every
-    # fitter (emcee refused it): counted, and the first logged
+    # A chi-square that is not a number (of a likelihood that is NaN
+    # where cut > 0) is that of parameters that cannot be evaluated, for
+    # every fitter (emcee refused it): counted, and the first logged
     pytest.importorskip('emcee')
     from gbkfit.fitting import fitter_parser
     (tmp_path / 'like.py').write_text(
@@ -1009,9 +1010,9 @@ def test_errors_propagate_to_tied_and_fixed_elements():
 
 
 def test_unconstrained_elements_have_infinite_errors(tmp_path):
-    # A parameter that changes nothing (of a likelihood that does not use
-    # it): its error, and that of a value of it, is infinite (not 0), and
-    # there are no Laplace samples
+    # A parameter that changes nothing (of a likelihood that does not
+    # use it): its error, and that of a value of it, is infinite (not
+    # 0), and there are no Laplace samples
     from gbkfit.fitting.fitters.scipy import FitterScipyLeastSquares
     (tmp_path / 'like.py').write_text(
         "def residuals(item, data, model, error, mask, params):\n"
@@ -1126,8 +1127,8 @@ def test_a_bootstrap_refits_the_model_plus_its_residuals_redrawn():
 
 @pytest.mark.parametrize('kind', ['threads', 'processes'])
 def test_a_bootstrap_on_workers_is_the_bootstrap_without(kind):
-    # (each refit draws its residuals with a stream of its own: on workers,
-    # in any order, it refits the same data)
+    # (each refit draws its residuals with a stream of its own: on
+    # workers, in any order, it refits the same data)
     from gbkfit.fitting import (
         BootstrapBlocks, BootstrapOptions, fitter_parser, run_bootstrap)
     driver = DriverHost()
@@ -1203,7 +1204,8 @@ def test_workers_stop_their_sub_fits(kind):
         with pytest.raises(Stopped):
             pool.map_lazily(
                 run_until_stopped, lambda i: i, 10, control=control)
-        # (processes take seconds to start; the sub-fits would never end)
+        # (processes take seconds to start; the sub-fits would never
+        # end)
         assert time.perf_counter() - begin < 30
 
 
@@ -1250,8 +1252,9 @@ def test_a_gaussian_bootstrap_draws_the_noise_anew():
 
 
 def test_a_bootstrap_keeps_refits_that_do_not_converge():
-    # Refits stopped by their budget of evaluations are kept, and flagged:
-    # leaving them out would bias the samples to the refits easy to fit
+    # Refits stopped by their budget of evaluations are kept, and
+    # flagged: leaving them out would bias the samples to the refits
+    # easy to fit
     from gbkfit.fitting import (
         BootstrapGauss, BootstrapOptions, fitter_parser, run_bootstrap)
     objective = mock_objective(DriverHost())
@@ -1269,8 +1272,8 @@ def test_a_bootstrap_keeps_refits_that_do_not_converge():
 
 
 def test_a_bootstrap_refits_fits_of_solved_values():
-    # (the refits start at copies of the parameters, whose solves are equal
-    # to those of the objective)
+    # (the refits start at copies of the parameters, whose solves are
+    # equal to those of the objective)
     from gbkfit.fitting import (
         BootstrapGauss, BootstrapOptions, fitter_parser, run_bootstrap)
     mocked = mock_objective(
@@ -1338,10 +1341,10 @@ def test_bootstrap_schemes_by_name_are_of_the_observations_with_data():
     dict(type='scipy.least_squares', method='lm'),
     dict(type='lmfit.least_squares', method='least_squares')])
 def test_least_squares_methods_find_the_minimum_of_lmfit(driver, fitter):
-    # xpos and ypos start at 0, where scipy's own finite differences take
-    # a step for float64 (1.5e-8), too small for float32 models: they
-    # never moved. ('lm' takes no bounds: the fitter maps them, as lmfit
-    # does.)
+    # xpos and ypos start at 0, where scipy's own finite differences
+    # take a step for float64 (1.5e-8), too small for float32 models:
+    # they never moved. ('lm' takes no bounds: the fitter maps them, as
+    # lmfit does.)
     pytest.importorskip('lmfit')
     from gbkfit.fitting import fitter_parser
     from gbkfit.fitting.fitters.lmfit import FitterLMFitLeastSquares
@@ -1355,8 +1358,8 @@ def test_least_squares_methods_find_the_minimum_of_lmfit(driver, fitter):
 
 
 def test_multistart_finds_the_four_minima_of_a_thin_disk():
-    # The image of a thin disk is the same at posa and posa + 180, and at
-    # incl and 180 - incl: in these bounds there are four minima
+    # The image of a thin disk is the same at posa and posa + 180, and
+    # at incl and 180 - incl: in these bounds there are four minima
     pytest.importorskip('lmfit')
     from gbkfit.fitting import fitter_parser
     objective = mock_objective(DriverHost())
@@ -1378,7 +1381,8 @@ def test_multistart_finds_the_four_minima_of_a_thin_disk():
 def test_cmaes_gives_the_minimum_of_its_own_run():
     # Two runs on one problem (as multistart makes them): the second, in
     # bounds of posa without a minimum (the minima are at 40 and 220),
-    # gives its own best point, within them, not the minimum of the first
+    # gives its own best point, within them, not the minimum of the
+    # first
     pytest.importorskip('cma')
     from gbkfit.fitting.fitters.cmaes import FitterCMAES
     from gbkfit.fitting.problem import FitProblem
@@ -1419,8 +1423,8 @@ def test_least_squares_move_values_from_awkward_starts(fitter):
     properties['rpt_s'] |= dict(value=1, min=1)
     params = ParamSpace.from_properties(objective.pdescs(), properties)
     result = fitter_parser.load(fitter).fit(objective, params)
-    # (with float64 FFTs, scipy's 'lm' stops 1.4e-5 above the others, where
-    # its xtol is met with the default step)
+    # (with float64 FFTs, scipy's 'lm' stops 1.4e-5 above the others,
+    # where its xtol is met with the default step)
     assert result.best().chi2 == pytest.approx(local.chi2, rel=1e-4)
 
 
@@ -1442,8 +1446,9 @@ def test_trf_moves_a_value_that_starts_on_its_bound(fitter):
 
 @pytest.mark.filterwarnings('ignore:invalid value:RuntimeWarning')
 def test_a_fit_beyond_the_valid_range_of_a_parameter_fails():
-    # The bounds of rpt_s reach below its valid range: the fit fails before
-    # it starts, instead of trying values where the model is not defined
+    # The bounds of rpt_s reach below its valid range: the fit fails
+    # before it starts, instead of trying values where the model is not
+    # defined
     from gbkfit.fitting import fitter_parser
     from gbkfit.params import ParamScalarDesc
     objective = mock_objective(DriverHost())
@@ -1472,7 +1477,9 @@ def test_multistart_on_workers_is_multistart_without(kind):
 
 
 class LogStoppingAfterStarts(EvaluationLog):
-    """A log of a fit whose log of sub-fits stops it after n outcomes."""
+    """
+    A log of a fit whose log of sub-fits stops it after n outcomes.
+    """
 
     def __init__(self, filename, control, n):
         super().__init__(filename)
@@ -1484,7 +1491,8 @@ class LogStoppingAfterStarts(EvaluationLog):
 
 
 def test_a_stopped_multistart_resumes_from_the_starts_of_its_log(tmp_path):
-    # (stopped after two starts, it resumes with them, and runs the others)
+    # (stopped after two starts, it resumes with them, and runs the
+    # others)
     pytest.importorskip('cma')
     from gbkfit.fitting import fitter_parser
     objective = mock_objective(DriverHost())
@@ -1506,7 +1514,8 @@ def test_a_stopped_multistart_resumes_from_the_starts_of_its_log(tmp_path):
 
 
 def test_multistart_skips_starts_the_parameters_reject():
-    # rpt_s is nan for xpos < 0.6: the starts there fail, and are skipped
+    # rpt_s is nan for xpos < 0.6: the starts there fail, and are
+    # skipped
     pytest.importorskip('lmfit')
     from gbkfit.fitting import fitter_parser
     objective = mock_objective(DriverHost())
@@ -1533,10 +1542,11 @@ def prior_properties(nsigma):
 
 
 def check_posterior(result):
-    # The posterior agrees with the Laplace approximation at the best fit:
-    # the medians (a sampler's best is its most likely sample, a fraction
-    # of an error from the optimum), and the widths (each roughly, and on
-    # average to 7%; emcee's DESnookerMove made them all 12% too narrow)
+    # The posterior agrees with the Laplace approximation at the best
+    # fit: the medians (a sampler's best is its most likely sample, a
+    # fraction of an error from the optimum), and the widths (each
+    # roughly, and on average to 7%; emcee's DESnookerMove made them all
+    # 12% too narrow)
     posterior = result.posterior.summary()
     laplace = result.best().laplace.summary()
     std = result.best().covariance.std
@@ -1557,9 +1567,9 @@ def test_bootstrap_errors_take_the_noise_the_beam_correlates():
     # Noise correlated by the PSF (as the beam correlates that of radio
     # data), of data that do not say so: the covariance, which takes it
     # as independent, gives errors about 3.5 times smaller than the
-    # scatter of the fits over independent mocks; the bootstrap, in blocks
-    # of about 2 FWHM of the PSF, about that scatter (0.85 of it on
-    # average over 8 mocks, 1/2 in blocks of 2 pixels)
+    # scatter of the fits over independent mocks; the bootstrap, in
+    # blocks of about 2 FWHM of the PSF, about that scatter (0.85 of it
+    # on average over 8 mocks, 1/2 in blocks of 2 pixels)
     from gbkfit.fitting import (
         BootstrapBlocks, BootstrapOptions, fitter_parser, run_bootstrap)
     from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
@@ -1829,8 +1839,8 @@ def test_observers_that_fail_are_dropped(caplog):
 
 def test_summaries_show_the_free_elements_decoded():
     # Of a parameter with a mode (offsets: v[1] = v[0] + 5), the best
-    # value of v[1] and its error, as the quantiles beside them, not those
-    # of its coded offset
+    # value of v[1] and its error, as the quantiles beside them, not
+    # those of its coded offset
     from gbkfit.fitting.result import Covariance, FitResult, FitSolution
     covariance = Covariance(
         names=('v[0]', 'v[1]'), matrix=np.diag([0.25, 1.0]),
@@ -1912,8 +1922,8 @@ def test_a_result_reads_back_as_it_was_written(tmp_path):
 
 def test_the_information_criteria_take_solved_values_by_their_likelihood():
     # A flux scale solved under a prior. Integrated: the log-likelihood
-    # holds it (its Occam factor) and it does not count (the marginal AIC
-    # and BIC). Profiled: it counts by its effective number, and the
+    # holds it (its Occam factor) and it does not count (the marginal
+    # AIC and BIC). Profiled: it counts by its effective number, and the
     # residual of its prior is left out (the conditional AIC: the AICp)
     from gbkfit.fitting.fitters.grid import FitterGrid
     best = {}
@@ -1940,8 +1950,8 @@ def test_the_information_criteria_take_solved_values_by_their_likelihood():
 
 def test_periodic_elements_are_summarised_on_the_circle():
     # (a posa near 0: samples near 0 and 360 had a median near 180 and a
-    # 68% range over the circle, refits at 1 and 359 a std of ~180; audit
-    # 2026-10-31 #40)
+    # 68% range over the circle, refits at 1 and 359 a std of ~180;
+    # audit 2026-10-31 #40)
     from gbkfit.fitting.result import Bootstrap, Posterior
     rng = np.random.default_rng(1)
     posa = np.mod(rng.normal(2, 3, 4000), 360)
@@ -1971,8 +1981,8 @@ def test_the_bootstrap_std_of_a_value_missing_in_a_refit():
 
 def test_samples_without_rows_are_summarised_as_nan():
     # (Laplace samples that all fell outside the bounds: the summary
-    # failed to reshape them, and the fit failed to write its result after
-    # 67 minutes; TNG 371330, 2026-11-02)
+    # failed to reshape them, and the fit failed to write its result
+    # after 67 minutes; TNG 371330, 2026-11-02)
     from gbkfit.fitting.result import Posterior
     posterior = Posterior(
         ('posa', 'x'), np.empty((0, 2)), None, False, periods=dict(posa=360))
@@ -1981,8 +1991,8 @@ def test_samples_without_rows_are_summarised_as_nan():
     assert all(np.isnan(v) for values in summary.values() for v in values)
 
 
-# Each fitter, with the options of a short run and a seed, the library it
-# needs (None: none), and whether it samples (its free values with
+# Each fitter, with the options of a short run and a seed, the library
+# it needs (None: none), and whether it samples (its free values with
 # priors, at the truth) or minimises (with bounds). The grid draws no
 # random numbers (its points are fixed), and DNest4 is checked in
 # test_fitter_dnest4.py
@@ -2011,10 +2021,11 @@ SEEDED = [
         *case, id=case[0]['type'])
     for case in SEEDED])
 def test_a_fit_of_a_seed_gives_the_same_result_again(fitter, library, samples):
-    # Of the same seed, the same best values and posterior samples, to the
-    # last bit: what a change of the library that must not change fits is
-    # checked against (the samplers of other libraries change their draws
-    # with their versions, so these compare two runs, not stored values)
+    # Of the same seed, the same best values and posterior samples, to
+    # the last bit: what a change of the library that must not change
+    # fits is checked against (the samplers of other libraries change
+    # their draws with their versions, so these compare two runs, not
+    # stored values)
     if library is not None:
         pytest.importorskip(library)
     from gbkfit.fitting import fitter_parser

@@ -5,11 +5,12 @@ problems on its lines:
 
     python -m gbkfit_server.services.checker
 
-It reads {path, text} (JSON) from stdin, and writes {diagnostics: [{line,
-severity, message}]} (JSON; lines from 1) to stdout; its log goes to
-stderr. A configuration (e.g. a setup) is checked itself; a piece of a
-project is checked in each setup that names it, with its text in place,
-for the problems in it; a piece that no setup names is only read.
+It reads {path, text} (JSON) from stdin, and writes {diagnostics:
+[{line, severity, message}]} (JSON; lines from 1) to stdout; its log
+goes to stderr. A configuration (e.g. a setup) is checked itself; a
+piece of a project is checked in each setup that names it, with its text
+in place, for the problems in it; a piece that no setup names is only
+read.
 """
 
 import json
@@ -22,12 +23,17 @@ import ruamel.yaml
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 
-# The sections (or options) of the configurations that name the pieces of
-# a folder; the pieces of the options of observations are only read (see
-# _uses)
+# The sections (or options) of the configurations that name the pieces
+# of a folder; the pieces of the options of observations are only read
+# (see _uses)
 _SECTIONS = dict(
-    galaxies='galaxies', observations='observations', datasets='datasets',
-    psfs='psf', lsfs='lsf', noise='noise', params='params',
+    galaxies='galaxies',
+    observations='observations',
+    datasets='datasets',
+    psfs='psf',
+    lsfs='lsf',
+    noise='noise',
+    params='params',
     fitters='fitter')
 
 _yaml = ruamel.yaml.YAML()
@@ -101,7 +107,8 @@ def _uses(setup: Path, section: str, name: str) -> list[list[str | int]]:
         return []
     if section in ('fitter', 'params') and (
             value == name or isinstance(value, list) and name in value):
-        # (the layers of params are merged: their paths are those of all)
+        # (the layers of params are merged: their paths are those of
+        # all)
         return [[section]]
     if isinstance(value, str):
         value = [value]

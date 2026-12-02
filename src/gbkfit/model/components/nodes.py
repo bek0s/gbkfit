@@ -25,13 +25,13 @@ class Nodes(Serializable):
     The radii of the radial nodes of a component, from 0 (arcsec): given
     (Nodes), or evenly spaced, every sep to the first at or beyond max
     (see every), or len of them to max (see count). They keep the form
-    they were made in, which their dump gives: their radii, {max, sep} or
-    {max, len}; so the configuration of a component keeps the form it was
-    given in.
+    they were made in, which their dump gives: their radii, {max, sep}
+    or {max, len}; so the configuration of a component keeps the form it
+    was given in.
 
     In configurations, the option rnodes of a component is a list of
-    radii or one of the forms of the evenly spaced ones (see
-    config_constructors); in Python, Nodes or the list.
+    radii or one of the forms of the evenly spaced ones
+    (see config_constructors); in Python, Nodes or the list.
 
     Parameters
     ----------
@@ -52,7 +52,7 @@ class Nodes(Serializable):
     config_constructors = ('every', 'count')
 
     @classmethod
-    def every(cls, max: RnMax, sep: RnSep) -> 'Nodes':
+    def every(cls, max: RnMax, sep: RnSep) -> Nodes:
         """
         Make nodes from 0 every sep, to the first at or beyond max.
 
@@ -72,7 +72,7 @@ class Nodes(Serializable):
         return nodes
 
     @classmethod
-    def count(cls, max: RnMax, len: Annotated[int, Ge(2)]) -> 'Nodes':
+    def count(cls, max: RnMax, len: Annotated[int, Ge(2)]) -> Nodes:
         """
         Make len nodes from 0 to max.
 
@@ -94,8 +94,9 @@ class Nodes(Serializable):
     def __init__(self, radii: RNodes):
         check_options(Nodes.__init__, locals())
         radii = tuple(radii)
-        # From the centre: a component has no hole of nothing at all, which
-        # was a sharp inner edge; one of little density has 0 at its nodes
+        # From the centre: a component has no hole of nothing at all,
+        # which was a sharp inner edge; one of little density has 0 at
+        # its nodes
         if radii[0] != 0:
             raise ValueError(
                 f"rnodes must start at 0; they start at {radii[0]}")
@@ -125,7 +126,7 @@ class Nodes(Serializable):
         return self._radii
 
 
-def as_nodes(rnodes: 'Nodes | Sequence[float] | None') -> Nodes:
+def as_nodes(rnodes: Nodes | Sequence[float] | None) -> Nodes:
     """
     Return the Nodes of the option rnodes of a component: Nodes, or a
     list of radii. Raise ValueError if it is not given, or not valid.

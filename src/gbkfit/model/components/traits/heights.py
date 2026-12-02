@@ -1,6 +1,6 @@
 """
-The height traits: of the density (rht), of the velocity (vht) and of the
-velocity dispersion (dht).
+The height traits: of the density (rht), of the velocity (vht) and of
+the velocity dispersion (dht).
 """
 
 import abc
@@ -51,19 +51,19 @@ RHT_UID_GGAUSS = 4
 RHT_UID_LORENTZ = 5
 RHT_UID_MOFFAT = 6
 RHT_UID_SECH2 = 7
-# The uid of a tabulated height (see RHTraitEquilibrium), and its heights:
-# this many, from 0 to its zmax
+# The uid of a tabulated height (see RHTraitEquilibrium), and its
+# heights: this many, from 0 to its zmax
 RHT_UID_TABLE = 8
 RHT_TABLE_NHEIGHTS = 65
 
 # The uid of the velocity height trait 'mass' (of the velocity alone,
-# from 201; the factors that the velocity and the dispersion share are in
-# shapes)
+# from 201; the factors that the velocity and the dispersion share are
+# in shapes)
 VHT_UID_MASS = 201
 
 
-# The heights of the table of the velocity height trait 'mass' (see
-# VHTraitMass): this many, from 0 to its zmax
+# The heights of the table of the velocity height trait 'mass'
+# (see VHTraitMass): this many, from 0 to its zmax
 VHT_MASS_NHEIGHTS = 33
 
 # What the parameters of the density height traits are: s, the height
@@ -111,8 +111,8 @@ class RHTraitP2(RHTrait, abc.ABC):
     A density height trait of two parameters, s and b.
     """
 
-    # The value above which b is valid: the profile of 'ggauss' is defined
-    # for b > 0 (see its subclasses)
+    # The value above which b is valid: the profile of 'ggauss' is
+    # defined for b > 0 (see its subclasses)
     _B_MIN = 0.0
 
     def __init__(
@@ -147,8 +147,8 @@ class RHTraitP2(RHTrait, abc.ABC):
 
 class RHTraitUniform(RHTraitP1):
     """
-    A uniform vertical distribution of the density: 1 / (2 s) for |z|
-    <= s, 0 beyond. Its parameter: s, the half thickness. It integrates to
+    A uniform vertical distribution of the density: 1 / (2 s) for |z| <=
+    s, 0 beyond. Its parameter: s, the half thickness. It integrates to
     1. Its use is discouraged: its sharp edges alias on the voxels (a
     warning says so).
 
@@ -158,11 +158,11 @@ class RHTraitUniform(RHTraitP1):
         The height above the midplane (arcsec) within which the density
         lies (see RHTrait).
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -200,11 +200,11 @@ class RHTraitExponential(RHTraitP1):
         The height above the midplane (arcsec) within which the density
         lies (see RHTrait).
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -233,9 +233,9 @@ class RHTraitExponential(RHTraitP1):
 
 class RHTraitGauss(RHTraitP1):
     """
-    A Gaussian vertical distribution of the density: exp(-z^2 / (2
-    s^2)) / (s sqrt(2 pi)). Its parameter: s, the dispersion of the
-    Gaussian. It integrates to 1.
+    A Gaussian vertical distribution of the density: exp(-z^2 / (2 s^2))
+    / (s sqrt(2 pi)). Its parameter: s, the dispersion of the Gaussian.
+    It integrates to 1.
 
     Parameters
     ----------
@@ -243,11 +243,11 @@ class RHTraitGauss(RHTraitP1):
         The height above the midplane (arcsec) within which the density
         lies (see RHTrait).
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -276,8 +276,8 @@ class RHTraitGauss(RHTraitP1):
 
 class RHTraitGGauss(RHTraitP2):
     """
-    A generalised Gaussian vertical distribution of the density: b / (2
-    s Gamma(1 / b)) exp(-(|z| / s)^b). Its parameters: s, the scale
+    A generalised Gaussian vertical distribution of the density: b /
+    (2 s Gamma(1 / b)) exp(-(|z| / s)^b). Its parameters: s, the scale
     height, and b, the shape. It integrates to 1.
 
     Parameters
@@ -286,11 +286,11 @@ class RHTraitGGauss(RHTraitP2):
         The height above the midplane (arcsec) within which the density
         lies (see RHTrait).
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -321,8 +321,8 @@ class RHTraitGGauss(RHTraitP2):
 class RHTraitLorentz(RHTraitP1):
     """
     A Lorentzian vertical distribution of the density: s / (pi (z^2 +
-    s^2)). Its parameter: s, the half width at half maximum; its tails are
-    heavy (zmax cuts them). It integrates to 1.
+    s^2)). Its parameter: s, the half width at half maximum; its tails
+    are heavy (zmax cuts them). It integrates to 1.
 
     Parameters
     ----------
@@ -330,11 +330,11 @@ class RHTraitLorentz(RHTraitP1):
         The height above the midplane (arcsec) within which the density
         lies (see RHTrait).
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -364,7 +364,8 @@ class RHTraitLorentz(RHTraitP1):
 class RHTraitMoffat(RHTraitP2):
     """
     A Moffat vertical distribution of the density: Gamma(b) / (Gamma(b
-    - 1/2) s sqrt(pi)) (1 + (z / s)^2)^-b, for b > 1/2. Its parameters: s,
+    - 1/2) s sqrt(pi)) (1 + (z / s)^2)^-b, for b > 1/2. Its parameters:
+      s,
     the core height, and b, the power of the fall. It integrates to 1.
 
     Parameters
@@ -373,11 +374,11 @@ class RHTraitMoffat(RHTraitP2):
         The height above the midplane (arcsec) within which the density
         lies (see RHTrait).
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -412,8 +413,8 @@ class RHTraitMoffat(RHTraitP2):
 
 class RHTraitSech2(RHTraitP1):
     """
-    A sech^2 vertical distribution of the density: sech^2(z / s) / (2
-    s). Its parameter: s, the scale height. It integrates to 1.
+    A sech^2 vertical distribution of the density: sech^2(z / s) /
+    (2 s). Its parameter: s, the scale height. It integrates to 1.
 
     Parameters
     ----------
@@ -421,11 +422,11 @@ class RHTraitSech2(RHTraitP1):
         The height above the midplane (arcsec) within which the density
         lies (see RHTrait).
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -454,7 +455,8 @@ class RHTraitSech2(RHTraitP1):
 
 class VHTraitOne(OneFactor, VHTrait):
     """
-    No change of the velocity with the height: the factor 1 (the default).
+    No change of the velocity with the height: the factor 1 (the
+    default).
 
     Parameters
     ----------
@@ -471,21 +473,21 @@ class VHTraitMass(VHTrait):
     """
     The rotation in the gravity of the galaxy at each height, for the
     velocity polar trait 'mass', with which it pairs. It is the factor
-    v(R, z) / v(R, 0) of that trait (see VPTraitMass), of the rotation of
-    a circular orbit at the height z in the radial force of the mass of
-    the galaxy there, v(R, z)^2 = -R F_R(R, z) (see gravity.Gravity), plus
-    the pressure support of its disk at z, if any (see PressureSupport):
-    with the density of its disk at z (its density traits times its
-    density height traits) or that of its fluid (their sum), and its
-    dispersion at z (with its dispersion height traits). v(R, z) is 0
-    where its square is negative, and NaN where it is infinite, as at the
-    midplane; the factor is 1 where v(R, 0) is 0 (no rotation at any
-    height). Its galaxy computes it at each
+    v(R, z) / v(R, 0) of that trait (see VPTraitMass), of the rotation
+    of a circular orbit at the height z in the radial force of the mass
+    of the galaxy there, v(R, z)^2 = -R F_R(R, z) (see gravity.Gravity),
+    plus the pressure support of its disk at z, if any
+    (see PressureSupport): with the density of its disk at z (its
+    density traits times its density height traits) or that of its fluid
+    (their sum), and its dispersion at z (with its dispersion height
+    traits). v(R, z) is 0 where its square is negative, and NaN where it
+    is infinite, as at the midplane; the factor is 1 where v(R, 0) is 0
+    (no rotation at any height). Its galaxy computes it at each
     evaluation, at the subnodes of the disk and at VHT_MASS_NHEIGHTS
-    heights from 0 to zmax, and its disk interpolates it linearly between
-    them; above zmax, it is the factor at zmax. The rings of the disk are
-    taken flat (coplanar and concentric), as for the rotation at its
-    midplane. It has no parameters of its own.
+    heights from 0 to zmax, and its disk interpolates it linearly
+    between them; above zmax, it is the factor at zmax. The rings of the
+    disk are taken flat (coplanar and concentric), as for the rotation
+    at its midplane. It has no parameters of its own.
 
     Parameters
     ----------
@@ -556,17 +558,17 @@ class VHTraitLinear(LinearFactor, VHTrait):
     """
     A change of the velocity that grows linearly above a height (e.g. a
     lag): the factor max(0, |z| - z0). It goes with a polar trait of the
-    change per unit height, and another of the velocity in the plane. Its
-    parameter: z0.
+    change per unit height, and another of the velocity in the plane.
+    Its parameter: z0.
 
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -585,11 +587,11 @@ class VHTraitExponential(ExponentialFactor, VHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -608,11 +610,11 @@ class VHTraitGauss(GaussFactor, VHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -642,18 +644,18 @@ class DHTraitOne(OneFactor, DHTrait):
 class DHTraitLinear(LinearFactor, DHTrait):
     """
     A change of the dispersion that grows linearly above a height: the
-    factor max(0, |z| - z0). It goes with a polar trait of the change per
-    unit height, and another of the dispersion in the plane. Its
+    factor max(0, |z| - z0). It goes with a polar trait of the change
+    per unit height, and another of the dispersion in the plane. Its
     parameter: z0.
 
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -672,11 +674,11 @@ class DHTraitExponential(ExponentialFactor, DHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -695,11 +697,11 @@ class DHTraitGauss(GaussFactor, DHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the scale
-        height of a flaring disk).
+        Whether its parameters have a value for each ring (e.g. the
+        scale height of a flaring disk).
     sampling : str, optional
-        Where the values of its parameters are given, if they have a value
-        for each ring (see the package docstring).
+        Where the values of its parameters are given, if they have a
+        value for each ring (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 

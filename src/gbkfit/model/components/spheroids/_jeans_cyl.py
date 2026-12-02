@@ -85,9 +85,9 @@ def _interpolated(
 ) -> np.ndarray:
     """
     Return the values of a force on rows at the heights lnz (ln z) from
-    those at lnz_nodes, by a cubic spline in ln z: of the logarithm of its
-    magnitude where its sign holds along a row (a power of z between the
-    nodes is then exact), and of the force itself where it does not.
+    those at lnz_nodes, by a cubic spline in ln z: of the logarithm of
+    its magnitude where its sign holds along a row (a power of z between
+    the nodes is then exact), and of the force itself where it does not.
     """
     sign = np.sign(values[:, :1])
     held = np.all(np.sign(values) == sign, axis=1, keepdims=True) \
@@ -102,12 +102,12 @@ def _interpolated(
 class CylindricalForces:
     """
     What the light of a spheroid and the gravity of its galaxy alone set
-    of its cylindrical Jeans tables in one evaluation (see
-    cylindrical_forces), the groundwork of the tables, which its beta_z
-    and kappa then make (see cylindrical_tables): on the radii R and
-    heights |z| of the tables (see CylindricalTables), arrays of shape (nR, nz): the density nu of its light,
-    nu sigma_z^2, R d(nu sigma_z^2)/dR and R nu (-F_R) (nu times
-    (km/s)^2).
+    of its cylindrical Jeans tables in one evaluation
+    (see cylindrical_forces), the groundwork of the tables, which its
+    beta_z and kappa then make (see cylindrical_tables): on the radii R
+    and heights |z| of the tables (see CylindricalTables), arrays of
+    shape (nR, nz): the density nu of its light, nu sigma_z^2, R d(nu
+    sigma_z^2)/dR and R nu (-F_R) (nu times (km/s)^2).
     """
     lnr_zero: float
     lnr_step: float
@@ -148,8 +148,8 @@ def cylindrical_forces(
     R, z = np.meshgrid(np.exp(lnr), np.exp(lnz), indexing='ij')
     nu, nu_R, nu_z = light(R, z)
     # (in kpc: the forces, at every _SUBSTEPS height and between them by
-    # interpolation, smooth where nu can fall steeply; and the derivatives
-    # of nu per kpc)
+    # interpolation, smooth where nu can fall steeply; and the
+    # derivatives of nu per kpc)
     k = kpc_per_arcsec
     nodes = slice(None, None, _SUBSTEPS)
     force_R, force_z = (
@@ -158,9 +158,9 @@ def cylindrical_forces(
     nu_R, nu_z = nu_R / k, nu_z / k
 
     def from_above(integrand: np.ndarray) -> np.ndarray:
-        # int_z^inf of integrand dz (kpc), as int of integrand z d(ln z):
-        # each step exactly for a power of z between its ends, or by the
-        # trapezoid rule where it changes sign or is flat
+        # int_z^inf of integrand dz (kpc), as int of integrand z d(ln
+        # z): each step exactly for a power of z between its ends, or by
+        # the trapezoid rule where it changes sign or is flat
         g = integrand * z * k
         g1, g2 = g[:, :-1], g[:, 1:]
         ratio = np.divide(g1, g2, out=np.zeros_like(g1), where=g2 != 0)
@@ -187,9 +187,9 @@ def cylindrical_tables(
         kinematics_params: ParamValues, forces: CylindricalForces
 ) -> CylindricalTables:
     """
-    Return the cylindrical Jeans tables of a spheroid (see
-    CylindricalJeans): of the values of its parameters beta_z and kappa,
-    and their groundwork (see cylindrical_forces).
+    Return the cylindrical Jeans tables of a spheroid
+    (see CylindricalJeans): of the values of its parameters beta_z and
+    kappa, and their groundwork (see cylindrical_forces).
     """
     beta_z = float(kinematics_params['beta_z'])
     kappa = float(kinematics_params['kappa'])
@@ -223,12 +223,13 @@ class CylindricalJeans(JeansMotion):
     of the light of the spheroid (its whole profile),
 
         nu sigma_z^2 = int_z^inf nu (-F_z) dz'
-        nu <v_phi^2> = b [R d(nu sigma_z^2)/dR + nu sigma_z^2] + R nu (-F_R)
+        nu <v_phi^2> = b [R d(nu sigma_z^2)/dR + nu sigma_z^2]
+                       + R nu (-F_R)
         sigma_R^2 = b sigma_z^2,  b = 1 / (1 - beta_z)
 
-    of the anisotropy beta_z = 1 - sigma_z^2 / sigma_R^2, and the split of
-    <v_phi^2> into rotation and dispersion of kappa (0: none; 1: that of
-    an isotropic rotator where beta_z = 0; of the other sign:
+    of the anisotropy beta_z = 1 - sigma_z^2 / sigma_R^2, and the split
+    of <v_phi^2> into rotation and dispersion of kappa (0: none; 1: that
+    of an isotropic rotator where beta_z = 0; of the other sign:
     counter-rotation; see split_rotation, with sigma_phi = sigma_R), two
     parameters. No model (a ModelEvaluationError) where <v_phi^2> is
     negative and there is light; 0 where there is none (beyond the
@@ -236,8 +237,8 @@ class CylindricalJeans(JeansMotion):
     JeansMotion.
 
     It is that of a spheroid of the given rmax (arcsec, which bounds its
-    tables): its tables in each evaluation (its state, see
-    cylindrical_tables).
+    tables): its tables in each evaluation (its state,
+    see cylindrical_tables).
     """
 
     def __init__(self, rmax: float):

@@ -77,8 +77,9 @@ def test_a_disturbed_disk_is_asymmetric():
 
 def test_the_pattern_speed_of_a_turning_bar_is_found():
     # A disk with a bar (30 degrees from the line of nodes) turning as a
-    # rigid body at omega obeys the continuity equation, and its velocity
-    # is omega sin(i) X on the sky: the slits find omega exactly
+    # rigid body at omega obeys the continuity equation, and its
+    # velocity is omega sin(i) X on the sky: the slits find omega
+    # exactly
     omega = 15.0
     x, y = grid()
     angle, incl = np.radians(PA), np.radians(INCL)
@@ -197,8 +198,8 @@ def test_bins_are_taken_as_maps_are():
 
 
 def test_the_geometry_of_a_model_is_found(driver):
-    # The position angle of the analysis is that of the models (posa), and
-    # the axis ratio of a thin disk cos(incl)
+    # The position angle of the analysis is that of the models (posa),
+    # and the axis ratio of a thin disk cos(incl)
     galaxy = dict(components=[dict(
         type='line_thin_disk', loose=False, tilted=False,
         rnodes=list(range(0, 21)), rptraits=dict(type='exponential'),
@@ -220,8 +221,8 @@ def test_the_geometry_of_a_model_is_found(driver):
     rings = kinemetry(v, x, y, (20, 20), radii=[6, 10, 14])
     np.testing.assert_allclose(rings.pa, 40, atol=1)
     np.testing.assert_allclose(rings.q, 0.5, atol=0.03)
-    # On a map rotated on the sky, at the sky positions of its pixels (in
-    # its pixel axes, 25 degrees less)
+    # On a map rotated on the sky, at the sky positions of its pixels
+    # (in its pixel axes, 25 degrees less)
     from gbkfit.grid import sky_positions
     observation = plan.group().observations()[0]
     rotated = group_plan([dict(

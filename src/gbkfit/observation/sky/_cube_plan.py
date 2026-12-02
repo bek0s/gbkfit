@@ -26,13 +26,13 @@ if TYPE_CHECKING:
 
 class SkyDrawing(NamedTuple):
     """
-    What the plan of an observation on the sky draws (see
-    ObservationSky.plan): its scenes (see SeenScenes), the values of the
-    parameters at which what is laid out once is laid out (see
-    ParamSpace.reference; the grids of its planes behind lenses), if
-    given, and how to find the pixels of the grid of its model cube whose
-    light its data measure (see ObservationSky._measured_pixels), from
-    which the rays through the lenses are traced.
+    What the plan of an observation on the sky draws
+    (see ObservationSky.plan): its scenes (see SeenScenes), the values
+    of the parameters at which what is laid out once is laid out
+    (see ParamSpace.reference; the grids of its planes behind lenses),
+    if given, and how to find the pixels of the grid of its model cube
+    whose light its data measure (see ObservationSky._measured_pixels),
+    from which the rays through the lenses are traced.
     """
     scenes: SeenScenes
     reference: Reference | None
@@ -41,17 +41,17 @@ class SkyDrawing(NamedTuple):
 
 class CubePlan(ObservationPlan):
     """
-    The evaluation of an observation made from a ModelCube: the plan of the
-    cube, the plan of the scenes (what an observation sees) along its line
-    of sight on its high-resolution grid (see _model_grid; those of the
-    planes behind lenses on grids of their own, lensed into it, see
-    plan_scenes), that of the pixel weights of the data, if any, which
-    fill the weight cube of the ModelCube, and the name of the parameter
-    of the flux scale of the observation, if one value (see
-    ObservationSky), which scales the flux of the cube.
+    The evaluation of an observation made from a ModelCube: the plan of
+    the cube, the plan of the scenes (what an observation sees) along
+    its line of sight on its high-resolution grid (see _model_grid;
+    those of the planes behind lenses on grids of their own, lensed into
+    it, see plan_scenes), that of the pixel weights of the data, if any,
+    which fill the weight cube of the ModelCube, and the name of the
+    parameter of the flux scale of the observation, if one value
+    (see ObservationSky), which scales the flux of the cube.
 
-    It evaluates the model on the cube, records and masks it (see
-    ModelCubePlan.evaluate), and measures the data items from its
+    It evaluates the model on the cube, records and masks it
+    (see ModelCubePlan.evaluate), and measures the data items from its
     low-resolution cube (_measure, of each kind). Its mock data are
     measured from the recorded low-resolution cube plus noise, masked as
     the model (see _measure_draw), after the model without noise is
@@ -81,7 +81,7 @@ class CubePlan(ObservationPlan):
             model_cube: ModelCube,
             driver: Driver,
             drawing: SkyDrawing,
-            options: 'SkyOptions'
+            options: SkyOptions
     ):
         dtype = options.dtype
         scenes = drawing.scenes
@@ -101,8 +101,8 @@ class CubePlan(ObservationPlan):
             self._weights_plan = plan_weights(
                 options.pixel_weights, scenes.seen,
                 model_cube_plan.high_res_grid().spatial(), driver, dtype)
-        # (the smoothing of the spectra checks the resolution of the light;
-        # an image has none)
+        # (the smoothing of the spectra checks the resolution of the
+        # light; an image has none)
         smoothing = None if grid.spectral_axis is None \
             else model_cube.spectral_smoothing()
         self._model_plan = plan_scenes(
@@ -121,7 +121,10 @@ class CubePlan(ObservationPlan):
     def _model_extra(
             self, value: GridData
     ) -> GridData | np.ndarray:
-        """Return an extra output of the model as this observation gives it."""
+        """
+        Return an extra output of the model as this observation gives
+        it.
+        """
         return value
 
     def evaluate(
@@ -146,7 +149,7 @@ class CubePlan(ObservationPlan):
             self,
             params: ParamValues,
             state: SceneState,
-            noise: 'Noise',
+            noise: Noise,
             rng: np.random.Generator,
             ndraws: int
     ) -> tuple[list[HostModelData], dict[str, np.ndarray] | None]:
@@ -164,47 +167,49 @@ class CubePlan(ObservationPlan):
         return False
 
     def _exact_errors(
-            self, noise: 'Noise', recorded: np.ndarray
+            self, noise: Noise, recorded: np.ndarray
     ) -> dict[str, np.ndarray] | None:
         """
         Return the exact errors of mock data of the recorded
-        low-resolution cube without noise (on the host), if known (see
-        has_exact_errors); None here.
+        low-resolution cube without noise (on the host), if known
+        (see has_exact_errors); None here.
         """
         return None
 
-    # How the extra outputs of the low- and high-resolution cubes are made
-    # from their data and grids (see ModelCubePlan.evaluate); kinds whose
-    # model data are the low-resolution cubes (their outputs hold them)
-    # have none of those (None)
+    # How the extra outputs of the low- and high-resolution cubes are
+    # made from their data and grids (see ModelCubePlan.evaluate); kinds
+    # whose model data are the low-resolution cubes (their outputs hold
+    # them) have none of those (None)
     _extra_lo: ExtraFunction | None = staticmethod(cube_extra)
     _extra_high_res: ExtraFunction = staticmethod(cube_extra)
 
     @abc.abstractmethod
     def _measure(self) -> ModelData:
-        """Return the model data measured from the low-resolution cube."""
+        """
+        Return the model data measured from the low-resolution cube.
+        """
 
     def _measure_draw(self) -> ModelData:
         """
         Return the model data measured from the low-resolution cube of a
         mock draw (see _mock_once): here as _measure. Kinds whose
-        measurement of a model checks that it did not fail (e.g. moments,
-        see MomentsPlan.evaluate) measure a draw as data, whose noise may
-        blank values on purpose (see Noise).
+        measurement of a model checks that it did not fail
+        (e.g. moments, see MomentsPlan.evaluate) measure a draw as data,
+        whose noise may blank values on purpose (see Noise).
         """
         return self._measure()
 
     def _mock_once(
             self,
             recorded: np.ndarray,
-            noise: 'Noise',
+            noise: Noise,
             rng: np.random.Generator
     ) -> HostModelData:
         """
         Return the model data measured from the recorded low-resolution
-        cube (on the host) plus a draw of the noise, masked as the model,
-        on the host (see mock). Kinds whose noise goes in elsewhere (e.g.
-        slitless spectra, in the image) override this.
+        cube (on the host) plus a draw of the noise, masked as the
+        model, on the host (see mock). Kinds whose noise goes in
+        elsewhere (e.g. slitless spectra, in the image) override this.
         """
         model_cube = self._model_cube
         noisy = recorded + noise.draw(
@@ -216,7 +221,9 @@ class CubePlan(ObservationPlan):
         return self._to_host(self._measure_draw())
 
     def _to_host(self, data: ModelData) -> HostModelData:
-        """Return copies of the data and masks of model data on the host."""
+        """
+        Return copies of the data and masks of model data on the host.
+        """
         return {
             key: ModelItem(
                 self._driver.mem_copy_d2h(item.data),
@@ -236,8 +243,8 @@ class CubePlan(ObservationPlan):
             model_extra: Extras | None
     ) -> None:
         """
-        Evaluate the model on the high-resolution cube, and the weights of
-        the data, if any.
+        Evaluate the model on the high-resolution cube, and the weights
+        of the data, if any.
         """
         model_cube_plan = self._model_cube_plan
         if self._weights_plan is not None:

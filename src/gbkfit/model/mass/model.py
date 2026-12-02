@@ -41,8 +41,8 @@ mass_component_parser = TypedParser(MassComponent, [
     MassTable,
     MassUser], family='mass_component')
 
-# The descriptions of the parameters of where the mass is (see
-# MassModel.place), as those of the geometries of the components
+# The descriptions of the parameters of where the mass is
+# (see MassModel.place), as those of the geometries of the components
 _PLACE_DESCS = dict(
     xpos="the x coordinate of the centre of the mass on the sky",
     ypos="the y coordinate of the centre of the mass on the sky",
@@ -63,24 +63,25 @@ class MassModel(Serializable):
     rotation.
 
     Its parameters are those of its components, prefixed by 'mass_' and
-    their names (e.g. mass_halo_c). Where it is on the sky (see place) is
-    given only where its mass is laid out on the sky (e.g. by a lens of
-    its mass, see ObservationGroup), by the parameters of its place (see
-    place_pdescs): its centre, mass_xpos and mass_ypos, if a component
-    lies at it (see takes_mass_centre: e.g. a halo, or a point mass),
-    and its plane, mass_posa and mass_incl (as those of disks), if a
-    component lies in it (see takes_mass_plane: e.g. a mass disk, or a
-    flattened halo). The mass components that follow components of its
-    galaxy lie on them (e.g. a traced disk on the rings of its disk).
+    their names (e.g. mass_halo_c). Where it is on the sky (see place)
+    is given only where its mass is laid out on the sky (e.g. by a lens
+    of its mass, see ObservationGroup), by the parameters of its place
+    (see place_pdescs): its centre, mass_xpos and mass_ypos, if a
+    component lies at it (see takes_mass_centre: e.g. a halo, or a point
+    mass), and its plane, mass_posa and mass_incl (as those of disks),
+    if a component lies in it (see takes_mass_plane: e.g. a mass disk,
+    or a flattened halo). The mass components that follow components of
+    its galaxy lie on them (e.g. a traced disk on the rings of its
+    disk).
 
     Parameters
     ----------
     components : MassComponent or Sequence of MassComponent
         Its mass components.
     followed : Mapping, optional
-        What its components can follow of the densities of the components
-        of its galaxy, by their names (see FollowedDensity): its galaxy
-        gives them; none by default.
+        What its components can follow of the densities of the
+        components of its galaxy, by their names (see FollowedDensity):
+        its galaxy gives them; none by default.
 
     Raises
     ------
@@ -88,8 +89,8 @@ class MassModel(Serializable):
         If there are no components, their names repeat, or a component
         responds to one that the model does not have, to itself, or in a
         loop (see MassComponent.responds_to), or takes the enclosed mass
-        of one that does not give it (see
-        MassComponent.takes_enclosed_masses).
+        of one that does not give it
+        (see MassComponent.takes_enclosed_masses).
     """
 
     def dump(self) -> dict[str, Any]:
@@ -165,8 +166,8 @@ class MassModel(Serializable):
     def check_cosmology(self, cosmology: Cosmology) -> None:
         """
         Raise ValueError, saying why, unless the cosmology of its galaxy
-        gives what its components take: the cosmic baryon fraction (see
-        MassComponent.takes_baryon_fraction).
+        gives what its components take: the cosmic baryon fraction
+        (see MassComponent.takes_baryon_fraction).
         """
         if cosmology.baryon_fraction() is not None:
             return
@@ -208,17 +209,17 @@ class MassModel(Serializable):
 
     def gives_cell_masses(self, name: str) -> bool:
         """
-        Check whether its mass component of a name gives its mass in cells,
-        in its galaxy (see MassComponent.gives_cell_masses).
+        Check whether its mass component of a name gives its mass in
+        cells, in its galaxy (see MassComponent.gives_cell_masses).
         """
         return self.component(name).gives_cell_masses(self._followed)
 
     def check_fluid(self, names: Sequence[str], what: str) -> None:
         """
-        Check that the mass components of the given names, the fluid of a
-        component of its galaxy (its gas, see Need.fluid), are mass disks,
-        of what takes them (e.g. "the jeans pressure support of the
-        component 'gas' takes the density of its fluid").
+        Check that the mass components of the given names, the fluid of
+        a component of its galaxy (its gas, see Need.fluid), are mass
+        disks, of what takes them (e.g. "the jeans pressure support of
+        the component 'gas' takes the density of its fluid").
 
         Raises
         ------
@@ -235,8 +236,8 @@ class MassModel(Serializable):
 
     def mappings(self) -> tuple[dict[str, str], ...]:
         """
-        Return the names of the parameters of each of its components among
-        its parameters, by the names of the component.
+        Return the names of the parameters of each of its components
+        among its parameters, by the names of the component.
         """
         return tuple(self._mappings)
 
@@ -261,8 +262,9 @@ class MassModel(Serializable):
 
     def pdescs(self) -> dict[str, ParamDesc]:
         """
-        Return its parameters, those of its components, by name (e.g.
-        mass_halo_c): all that its densities, forces and potentials read.
+        Return its parameters, those of its components, by name
+        (e.g. mass_halo_c): all that its densities, forces and
+        potentials read.
         """
         return self._parts_pdescs
 
@@ -291,9 +293,9 @@ class MassModel(Serializable):
     def mass_ratios(self) -> dict[str, str]:
         """
         Return its parameters that are the mass of one of its components
-        per unit of the density of a component of its galaxy (see
-        MassComponent.mass_ratios), each with the name of the component
-        of the galaxy.
+        per unit of the density of a component of its galaxy
+        (see MassComponent.mass_ratios), each with the name of the
+        component of the galaxy.
         """
         return {
             mapping[name]: followed
@@ -317,8 +319,8 @@ class MassModel(Serializable):
         params : ParamValues
             The values of its parameters (and possibly others), by name.
         context : MassContext
-            The epoch of the galaxy, and the densities it follows (see
-            MassContext).
+            The epoch of the galaxy, and the densities it follows
+            (see MassContext).
 
         Returns
         -------
@@ -368,8 +370,9 @@ class MassModel(Serializable):
             context: MassContext
     ) -> dict[str, np.ndarray]:
         """
-        Return the mass of each component that gives it within the spheres
-        of the radii r, by the name of the component (see enclosed_mass).
+        Return the mass of each component that gives it within the
+        spheres of the radii r, by the name of the component
+        (see enclosed_mass).
         """
         return {
             component.name(): component.enclosed_mass(
@@ -380,8 +383,8 @@ class MassModel(Serializable):
 
     def gives_enclosed_mass(self) -> bool:
         """
-        Check whether every component gives its enclosed mass (see
-        MassComponent.gives_enclosed_mass).
+        Check whether every component gives its enclosed mass
+        (see MassComponent.gives_enclosed_mass).
         """
         return all(cmp.gives_enclosed_mass() for cmp in self._components)
 
@@ -393,8 +396,8 @@ class MassModel(Serializable):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return its density at the points (R, z) (see
-        MassComponent.density).
+        Return its density at the points (R, z)
+        (see MassComponent.density).
         """
         return sum(self._each(
             lambda component, own, ctx: component.density(R, z, own, ctx),
@@ -409,9 +412,9 @@ class MassModel(Serializable):
             components: Collection[str] | None = None
     ) -> np.ndarray:
         """
-        Return its mass in each cell between spheres and latitudes (see
-        MassComponent.cell_masses): that of all its components, or of
-        those of the given names.
+        Return its mass in each cell between spheres and latitudes
+        (see MassComponent.cell_masses): that of all its components, or
+        of those of the given names.
         """
         total = np.zeros((np.size(r_edges) - 1, np.size(b_edges) - 1))
         for component in self._components:
@@ -430,8 +433,8 @@ class MassModel(Serializable):
             context: MassContext
     ) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return its forces per unit mass at the points (R, z) (see
-        MassComponent.forces).
+        Return its forces per unit mass at the points (R, z)
+        (see MassComponent.forces).
         """
         forces = self._each(
             lambda component, own, ctx: component.forces(R, z, own, ctx),
@@ -447,8 +450,8 @@ class MassModel(Serializable):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return its vertical force per unit mass at the points (R, z) (see
-        MassComponent.vertical_force).
+        Return its vertical force per unit mass at the points (R, z)
+        (see MassComponent.vertical_force).
         """
         return sum(self._each(
             lambda component, own, ctx: component.vertical_force(
@@ -463,9 +466,9 @@ class MassModel(Serializable):
             names: Collection[str] | None = None
     ) -> np.ndarray:
         """
-        Return its height potential at the radii R and the heights z (see
-        MassComponent.height_potential): of all its components, or of
-        those of the given names.
+        Return its height potential at the radii R and the heights z
+        (see MassComponent.height_potential): of all its components, or
+        of those of the given names.
         """
         components = self._components if names is None \
             else [self.component(name) for name in names]
@@ -483,8 +486,8 @@ class MassModel(Serializable):
             context: MassContext
     ) -> np.ndarray:
         """
-        Return its potential at the points (R, z) (see
-        MassComponent.potential).
+        Return its potential at the points (R, z)
+        (see MassComponent.potential).
         """
         return sum(self._each(
             lambda component, own, ctx: component.potential(
@@ -492,9 +495,9 @@ class MassModel(Serializable):
 
     def projection_gaps(self) -> str | None:
         """
-        Return why its mass cannot be laid out on the sky (see
-        sky_mass): the components that do not say where their mass is
-        (see sky.SkyProjected); None if it can.
+        Return why its mass cannot be laid out on the sky
+        (see sky_mass): the components that do not say where their mass
+        is (see sky.SkyProjected); None if it can.
         """
         if gaps := [component.name() for component in self._components
                     if not isinstance(component, SkyProjected)]:
@@ -507,11 +510,11 @@ class MassModel(Serializable):
 
     def takes_mass_centre(self) -> bool:
         """
-        Check whether a component lies at the centre of the mass (see
-        sky.SkyProjected.takes_mass_centre; e.g. a halo, a point mass, or
-        a mass disk of its own surface density), which it then has (see
-        place): not those that follow components of its galaxy, which lie
-        on them.
+        Check whether a component lies at the centre of the mass
+        (see sky.SkyProjected.takes_mass_centre; e.g. a halo, a point
+        mass, or a mass disk of its own surface density), which it then
+        has (see place): not those that follow components of its galaxy,
+        which lie on them.
         """
         return any(
             isinstance(component, SkyProjected)
@@ -520,14 +523,14 @@ class MassModel(Serializable):
 
     def takes_mass_plane(self) -> bool:
         """
-        Check whether a component lies in the plane of the mass (see
-        sky.SkyProjected.takes_mass_plane; e.g. a mass disk, or a
-        flattened halo), which it then has (see place). Those that follow
-        components of its galaxy lie on them, and the others are round
-        (e.g. a spherical halo, or a point mass), or do not say where
-        their mass is (tables and functions of the user, whose circular
-        velocities are those of the planes of the components that take
-        them).
+        Check whether a component lies in the plane of the mass
+        (see sky.SkyProjected.takes_mass_plane; e.g. a mass disk, or a
+        flattened halo), which it then has (see place). Those that
+        follow components of its galaxy lie on them, and the others are
+        round (e.g. a spherical halo, or a point mass), or do not say
+        where their mass is (tables and functions of the user, whose
+        circular velocities are those of the planes of the components
+        that take them).
         """
         return any(
             isinstance(component, SkyProjected)
@@ -540,9 +543,10 @@ class MassModel(Serializable):
             placement: SkyPlacement
     ) -> SkyMass:
         """
-        Return its mass laid out on the sky (see sky.SkyMass): the layers of
-        each component, of the values of its own parameters and its context
-        (with the components it responds to, see MassContext).
+        Return its mass laid out on the sky (see sky.SkyMass): the
+        layers of each component, of the values of its own parameters
+        and its context (with the components it responds to,
+        see MassContext).
 
         Parameters
         ----------
@@ -561,8 +565,8 @@ class MassModel(Serializable):
         Raises
         ------
         ValueError
-            If the context has no distance, or a component cannot lay out
-            its mass on the sky (see projection_gaps).
+            If the context has no distance, or a component cannot lay
+            out its mass on the sky (see projection_gaps).
         ModelEvaluationError
             If the values give no layers (see sky.SkyProjected).
         """
@@ -586,8 +590,8 @@ class MassModel(Serializable):
         """
         Return the result of a function of each component, the values of
         its own parameters and its context (that of the model, with the
-        squared circular velocities of the components it responds to), by
-        the name of the component.
+        squared circular velocities of the components it responds to),
+        by the name of the component.
         """
         return {
             component.name(): function(

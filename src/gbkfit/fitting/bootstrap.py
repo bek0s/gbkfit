@@ -43,9 +43,9 @@ _log = logging.getLogger(__name__)
 class BootstrapScheme(TypedSerializable, abc.ABC):
     """
     How a bootstrap redraws the residuals of the data of an observation
-    (see run_bootstrap), keeping the correlations of the noise (e.g. within
-    the beam): each kind of data offers the schemes it can (e.g. see
-    Dataset.resample_blocks).
+    (see run_bootstrap), keeping the correlations of the noise
+    (e.g. within the beam): each kind of data offers the schemes it can
+    (e.g. see Dataset.resample_blocks).
     """
 
     def check(self, dataset: Dataset, params: ParamSpace) -> None:
@@ -85,7 +85,8 @@ class BootstrapScheme(TypedSerializable, abc.ABC):
         Returns
         -------
         dict
-            The redrawn residuals of each data item: NaN where it has none.
+            The redrawn residuals of each data item: NaN where it has
+            none.
 
         Raises
         ------
@@ -99,10 +100,10 @@ class BootstrapBlocks(BootstrapScheme):
     Residuals redrawn in blocks: each block takes those of a block drawn
     at random. The blocks are drawn with replacement, from those with
     residuals in all of their values (see Dataset.resample_blocks). Each
-    kind of data says what its blocks are (see Dataset.check_blocks; e.g.
-    pixels and channels of a cube). Blocks of at least a beam (and of the
-    width of the line spread in channels) keep the correlations of the
-    noise.
+    kind of data says what its blocks are (see Dataset.check_blocks;
+    e.g. pixels and channels of a cube). Blocks of at least a beam (and
+    of the width of the line spread in channels) keep the correlations
+    of the noise.
 
     Parameters
     ----------
@@ -156,11 +157,11 @@ class BootstrapGauss(BootstrapScheme):
     """
     Residuals drawn anew from a Gaussian of the noise of each value: a
     parametric bootstrap. Each value of the data is the model plus
-    Gaussian noise of its noise (its error, or its fitted noise; see
-    run_bootstrap), independent from value to value. It suits e.g. the
-    kinematics of Voronoi bins, whose few values have errors of their
-    own, too unlike to swap residuals. Noise correlated between the
-    values is not drawn so: blocks keep it (see BootstrapBlocks).
+    Gaussian noise of its noise (its error, or its fitted noise;
+    see run_bootstrap), independent from value to value. It suits e.g.
+    the kinematics of Voronoi bins, whose few values have errors of
+    their own, too unlike to swap residuals. Noise correlated between
+    the values is not drawn so: blocks keep it (see BootstrapBlocks).
 
     Raises
     ------
@@ -219,11 +220,11 @@ class BootstrapOptions(Serializable):
         The number of refits.
     scheme : BootstrapScheme or Mapping of str to BootstrapScheme
         How the residuals of the data of every observation with data are
-        redrawn, or of each, by observation name (see
-        ObservationGroup.per_observation, and the examples).
+        redrawn, or of each, by observation name
+        (see ObservationGroup.per_observation, and the examples).
     fitter : Fitter, optional
-        The fitter of the refits; by default, that of the fit. The refits
-        work out no uncertainty.
+        The fitter of the refits; by default, that of the fit. The
+        refits work out no uncertainty.
     seed : int, optional
         The seed of the random numbers of the redrawn residuals; by
         default, that of the fitter of the refits.
@@ -303,14 +304,15 @@ class BootstrapOptions(Serializable):
     def schemes(self, likelihoods: Likelihoods) -> dict[int, BootstrapScheme]:
         """
         Return the scheme of each observation with data of the group of
-        some likelihoods (those a bootstrap refits; see
-        Likelihoods.observations), by index.
+        some likelihoods (those a bootstrap refits;
+        see Likelihoods.observations), by index.
 
         Raises
         ------
         ValueError
             If the schemes are given by name, and do not name each
-            observation with data (see ObservationGroup.per_observation).
+            observation with data
+            (see ObservationGroup.per_observation).
         """
         observed = likelihoods.observations()
         schemes = likelihoods.group().per_observation(
@@ -322,8 +324,9 @@ class BootstrapOptions(Serializable):
         Raise ValueError unless the options suit the observations with
         data of the group of some likelihoods, and its parameters: their
         schemes their data (see Likelihoods.datasets and
-        BootstrapScheme.check), and the free properties of the parameters
-        the fitter of the refits, if given (see Fitter.load_fit_params).
+        BootstrapScheme.check), and the free properties of the
+        parameters the fitter of the refits, if given
+        (see Fitter.load_fit_params).
         """
         observations = likelihoods.group().observations()
         datasets = likelihoods.datasets()
@@ -345,33 +348,32 @@ def run_bootstrap(
         start: Mapping[str, float],
         fitter: Fitter,
         options: BootstrapOptions,
-        pool: 'WorkerPool | None' = None,
+        pool: WorkerPool | None = None,
         control: StopControl | None = None,
         log: SubFitLog | None = None
 ) -> Bootstrap:
     """
     Work out the errors of a fit by a bootstrap: refit data made of the
-    model of its best fit plus its residuals redrawn, and take the spread
-    of the best fits of the refits (see Bootstrap). Unlike the covariance,
-    it takes the noise as the residuals have it: correlated (e.g. within
-    the beam), and with what the model misses.
+    model of its best fit plus its residuals redrawn, and take the
+    spread of the best fits of the refits (see Bootstrap). Unlike the
+    covariance, it takes the noise as the residuals have it: correlated
+    (e.g. within the beam), and with what the model misses.
 
     The data of each refit are m + sigma r*, of the model m of the best
-    fit (with the values of its solved elements; see Objective), the noise
-    sigma of each value (its error, or its fitted noise; see
-    Likelihood.noise), and the residuals in units of it, r = (d - m) /
-    sigma, redrawn by the scheme of each observation with data (see
-    BootstrapScheme; those without data have none): a residual moved from
-    a noisy value to a quiet one takes the noise of the latter. The
-    values without a residual keep their data (the masked values stay
-    masked, and those missing from the model keep theirs). Each refit
-    starts at the best fit (see ParamSpace.with_values), with the fitter
-    of the options, or else that of the fit, which works out no
-    uncertainty. The refits that fail (the
-    fitter finds no point, or the parameters cannot be evaluated) are
-    counted and left out; those whose fitter reports no success (e.g.
-    stopped by its budget of evaluations) are kept, and flagged (see
-    Bootstrap.converged).
+    fit (with the values of its solved elements; see Objective), the
+    noise sigma of each value (its error, or its fitted noise;
+    see Likelihood.noise), and the residuals in units of it, r = (d - m)
+    / sigma, redrawn by the scheme of each observation with data
+    (see BootstrapScheme; those without data have none): a residual
+    moved from a noisy value to a quiet one takes the noise of the
+    latter. The values without a residual keep their data (the masked
+    values stay masked, and those missing from the model keep theirs).
+    Each refit starts at the best fit (see ParamSpace.with_values), with
+    the fitter of the options, or else that of the fit, which works out
+    no uncertainty. The refits that fail (the fitter finds no point, or
+    the parameters cannot be evaluated) are counted and left out; those
+    whose fitter reports no success (e.g. stopped by its budget of
+    evaluations) are kept, and flagged (see Bootstrap.converged).
 
     The fitter of the refits may differ from that of the fit (e.g. least
     squares after a sampler or CMA-ES): the bootstrap tells how the best
@@ -383,11 +385,11 @@ def run_bootstrap(
     The refits are the sub-fits of the bootstrap (see run_subfits): they
     run at once on workers (see WorkerPool), or one after the other, and
     the bootstrap can be stopped (it raises Stopped once the running
-    refits stop) and resumed from its log. The residuals of each refit are
-    drawn with a random stream of its own (of the seed of the options, or
-    else of the refits' fitter), and its fitter has a seed of its own (of
-    another stream of it): in any order, the refits refit the same data
-    alike.
+    refits stop) and resumed from its log. The residuals of each refit
+    are drawn with a random stream of its own (of the seed of the
+    options, or else of the refits' fitter), and its fitter has a seed
+    of its own (of another stream of it): in any order, the refits refit
+    the same data alike.
 
     Parameters
     ----------
@@ -396,21 +398,21 @@ def run_bootstrap(
     params : ParamSpace
         Its parameters.
     start : Mapping
-        The value of every element at the best fit, by element name (see
-        FitSolution.elements).
+        The value of every element at the best fit, by element name
+        (see FitSolution.elements).
     fitter : Fitter
         The fitter of the fit.
     options : BootstrapOptions
         The options.
     pool : WorkerPool, optional
-        Workers of copies of the objective, which make the refits at once,
-        each on its copy (see WorkerPool.map_lazily).
+        Workers of copies of the objective, which make the refits at
+        once, each on its copy (see WorkerPool.map_lazily).
     control : StopControl, optional
         The control of the bootstrap, to stop it.
     log : SubFitLog, optional
-        The log of the refits: a new one, or that of a bootstrap to resume
-        (with the same fit, options and seed), whose refits are taken as
-        they are.
+        The log of the refits: a new one, or that of a bootstrap to
+        resume (with the same fit, options and seed), whose refits are
+        taken as they are.
 
     Returns
     -------
@@ -421,8 +423,8 @@ def run_bootstrap(
     ------
     ValueError
         If the options do not suit the observations or the parameters
-        (see BootstrapOptions.check), or the data of an observation cannot
-        be redrawn by its scheme (see BootstrapScheme.resample).
+        (see BootstrapOptions.check), or the data of an observation
+        cannot be redrawn by its scheme (see BootstrapScheme.resample).
     Stopped
         If it was asked to stop (see control).
     """
@@ -511,8 +513,8 @@ def run_bootstrap(
 
 class _Refit(NamedTuple):
     """
-    A refit of a bootstrap (see run_bootstrap): its data, the parameters at
-    the best fit, its fitter, and the derived values to keep.
+    A refit of a bootstrap (see run_bootstrap): its data, the parameters
+    at the best fit, its fitter, and the derived values to keep.
     """
     datasets: tuple[Dataset, ...]
     params: ParamSpace
@@ -527,18 +529,19 @@ def _refit(
 ) -> Outcome:
     """
     Make a refit on an objective of the fit (or a copy of it), until the
-    control stops it: its outcome, the best fit (the value of each element,
-    see ParamSpace.kinds, and of each derived value, its chi-square, and
-    whether, and how, its fitter converged), or why it failed (the fitter
-    found no point, or the parameters cannot be evaluated).
+    control stops it: its outcome, the best fit (the value of each
+    element, see ParamSpace.kinds, and of each derived value, its
+    chi-square, and whether, and how, its fitter converged), or why it
+    failed (the fitter found no point, or the parameters cannot be
+    evaluated).
 
     Raises
     ------
     Stopped
         If the control stopped it.
     """
-    # (the refits share its whitening of correlated noise; see
-    # with_datasets)
+    # (the refits share its whitening of correlated noise;
+    # see with_datasets)
     objective.prepare()
     try:
         # (closed after the refit: the fitter can keep it alive)
@@ -552,11 +555,11 @@ def _refit(
     # (a fit asked to stop ends with what it has: not a refit)
     if control.stopped():
         raise Stopped("the bootstrap was asked to stop")
-    # A refit whose fitter reports no success (e.g. stopped by its budget
-    # of evaluations, or stagnating on round-off) is kept, and flagged. A
-    # choice: leaving it out would keep only the refits that were easy to
-    # fit, a biased sample of the noise. Only refits without a best point
-    # at all are failures.
+    # A refit whose fitter reports no success (e.g. stopped by its
+    # budget of evaluations, or stagnating on round-off) is kept, and
+    # flagged. A choice: leaving it out would keep only the refits that
+    # were easy to fit, a biased sample of the noise. Only refits
+    # without a best point at all are failures.
     best = result.best()
     return dict(
         row=[float(best.elements[name]) for name in refit.params.kinds()]

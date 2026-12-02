@@ -28,11 +28,11 @@ class GalaxyDescription:
     """
     A galaxy as the library describes it: its parameters (their names,
     titles and descriptions for people, sizes, defaults, units, valid
-    ranges and periods, and the paths of the options that make them in the
-    galaxy, see Galaxy.param_owners; in its order), its problems (their
-    severities, paths in the galaxy and messages), and whether the library
-    made it as a whole (else its parameters are those of its parts made
-    on their own; see Galaxies.describe).
+    ranges and periods, and the paths of the options that make them in
+    the galaxy, see Galaxy.param_owners; in its order), its problems
+    (their severities, paths in the galaxy and messages), and whether
+    the library made it as a whole (else its parameters are those of its
+    parts made on their own; see Galaxies.describe).
     """
     parameters: list[dict[str, Any]]
     problems: list[dict[str, Any]]
@@ -56,11 +56,11 @@ class Galaxies:
             self, project: str, galaxy: Mapping[str, Any]
     ) -> GalaxyDescription:
         """
-        Describe a galaxy of the options of a piece of a project (its files
-        relative to the project): its parameters, and its problems (none
-        but those of the galaxy: the values of its parameters are not
-        given). Of a galaxy not made as a whole, the parameters are those
-        of its parts made on their own (see _parameters_by_part).
+        Describe a galaxy of the options of a piece of a project (its
+        files relative to the project): its parameters, and its problems
+        (none but those of the galaxy: the values of its parameters are
+        not given). Of a galaxy not made as a whole, the parameters are
+        those of its parts made on their own (see _parameters_by_part).
         """
         root = self._workspace.path(project)
         description = describe_galaxy(galaxy, root)
@@ -75,8 +75,8 @@ class Galaxies:
 
 def _parameters(galaxy: Galaxy) -> list[dict[str, Any]]:
     """
-    Return the parameters of a galaxy, in its order (see
-    GalaxyDescription).
+    Return the parameters of a galaxy, in its order
+    (see GalaxyDescription).
     """
     owners = galaxy.param_owners()
     return [
@@ -99,9 +99,9 @@ def _parameters_by_part(
     components made on their own, and the parts of the mass that follow
     none of the others and have no problem), each with the path of its
     option in the whole galaxy. A part made without the mass is made
-    without its gravity too (which can follow the mass). The parameters of
-    a part that is not made are not known. A component keeps its name on
-    its own, and so the names of its parameters.
+    without its gravity too (which can follow the mass). The parameters
+    of a part that is not made are not known. A component keeps its name
+    on its own, and so the names of its parameters.
     """
     components = _listed(galaxy.get('components'))
     mass = _listed(galaxy.get('mass'))
@@ -148,8 +148,8 @@ def _made_part(
 ) -> list[dict[str, Any]] | None:
     """
     Return the parameters of a galaxy of the given components and parts
-    of its mass (by their indices), else of the components alone (without
-    mass and gravity); None if neither is made.
+    of its mass (by their indices), else of the components alone
+    (without mass and gravity); None if neither is made.
     """
     part = {
         key: value for key, value in galaxy.items()
@@ -174,8 +174,8 @@ def _listed(value: Any) -> list[Any]:
 
 def _followed(part: Any) -> set[str]:
     """
-    Return the names of the components that a part of the mass names (e.g.
-    the component it follows; see config_leaves).
+    Return the names of the components that a part of the mass names
+    (e.g. the component it follows; see config_leaves).
     """
     return {
         leaf.value for leaf in config_leaves(part, MassComponent)

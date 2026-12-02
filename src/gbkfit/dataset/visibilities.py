@@ -33,26 +33,26 @@ __all__ = [
 # The rest frames of frequencies whose channels hold the velocities of a
 # galaxy; topocentric ones move with the Earth (by up to 30 km/s in a
 # year, and 0.5 km/s in a day)
-_FRAMES = ('LSRK', 'BARY')
+_FRAMES = ('lsrk', 'barycentric')
 
 
 class UVCoverage(Serializable):
     """
     Where interferometric visibilities are measured: the baselines of
-    their rows, the frequencies of their channels, their phase centre, and
-    the rest frequency of their line.
+    their rows, the frequencies of their channels, their phase centre,
+    and the rest frequency of their line.
 
     Configurations give its file (see from_file).
 
     Parameters
     ----------
     uvw : numpy.ndarray
-        The baselines b = (u, v, w) of the rows, in m, in the frame of the
-        phase centre p (u to the east, v to the north, w to it), of shape
-        (nrows, 3): of the visibilities V(b) = sum of the flux at each
-        direction s times exp(-2 pi i b . (s - p)) (b in wavelengths);
-        those of a measurement set are -UVW (see
-        DatasetVisibilities.from_ms).
+        The baselines b = (u, v, w) of the rows, in m, in the frame of
+        the phase centre p (u to the east, v to the north, w to it), of
+        shape (nrows, 3): of the visibilities V(b) = sum of the flux at
+        each direction s times exp(-2 pi i b . (s - p)) (b in
+        wavelengths); those of a measurement set are -UVW
+        (see DatasetVisibilities.from_ms).
     frequencies : Sequence of float
         The frequencies of the channels (Hz): at least two, uniform, in
         the rest frame given (not supported yet: the one channel of
@@ -60,10 +60,10 @@ class UVCoverage(Serializable):
     phase_centre : Sequence of float
         The RA and Dec of the phase centre (degrees).
     frame : str
-        The rest frame of the frequencies: 'LSRK' or 'BARY' (for TOPO
-        ones, regrid them, e.g. by CASA mstransform with outframe='LSRK';
-        not supported yet: TOPO frequencies with the Doppler shift of the
-        time of each row).
+        The rest frame of the frequencies: 'lsrk' or 'barycentric' (for
+        topocentric ones, regrid them, e.g. by CASA mstransform with
+        outframe='LSRK'; not supported yet: topocentric frequencies with
+        the Doppler shift of the time of each row).
     rest : str or Quantity
         The rest frequency of the line, of the radio velocities of the
         channels (see make_rest; e.g. '1420.405752 MHz').
@@ -72,9 +72,9 @@ class UVCoverage(Serializable):
     ------
     ValueError
         If the baselines are not finite, of shape (nrows, 3), the
-        frequencies are not at least two, positive and uniform, the phase
-        centre is not an RA and a Dec, the frame is not one of those, or
-        the rest is not a frequency.
+        frequencies are not at least two, positive and uniform, the
+        phase centre is not an RA and a Dec, the frame is not one of
+        those, or the rest is not a frequency.
     """
 
     # The names of its arrays in files (see arrays)
@@ -85,10 +85,10 @@ class UVCoverage(Serializable):
     config_constructors = ('from_file',)
 
     @classmethod
-    def from_arrays(cls, arrays: Mapping[str, np.ndarray]) -> 'UVCoverage':
+    def from_arrays(cls, arrays: Mapping[str, np.ndarray]) -> UVCoverage:
         """
-        Make the coverage of its arrays (see arrays; e.g. those of a file
-        of visibilities).
+        Make the coverage of its arrays (see arrays; e.g. those of a
+        file of visibilities).
 
         Parameters
         ----------
@@ -115,11 +115,11 @@ class UVCoverage(Serializable):
             str(arrays['frame']), float(arrays['rest']) * astropy.units.Hz)
 
     @classmethod
-    def from_file(cls, file: FilePath) -> 'UVCoverage':
+    def from_file(cls, file: FilePath) -> UVCoverage:
         """
-        Read the coverage from a numpy file (npz) of its arrays (see
-        arrays; e.g. a file of visibilities, see
-        DatasetVisibilities.from_file, or one of write).
+        Read the coverage from a numpy file (npz) of its arrays
+        (see arrays; e.g. a file of visibilities,
+        see DatasetVisibilities.from_file, or one of write).
 
         Parameters
         ----------
@@ -181,8 +181,8 @@ class UVCoverage(Serializable):
             raise ValueError(
                 f"the baselines must be finite, one (u, v, w) for each row; "
                 f"their shape is {uvw.shape}")
-        # TODO: continuum visibilities, of one channel (an observation of
-        # their images, without a spectral axis)
+        # TODO: continuum visibilities, of one channel (an observation
+        # of their images, without a spectral axis)
         steps = np.diff(frequencies)
         if frequencies.ndim != 1 or frequencies.size < 2 \
                 or not np.all(frequencies > 0) or steps[0] == 0 \
@@ -212,8 +212,8 @@ class UVCoverage(Serializable):
 
     def arrays(self) -> dict[str, np.ndarray]:
         """
-        Return its arrays, by name: uvw, frequencies, phase_centre, frame
-        and rest (Hz).
+        Return its arrays, by name: uvw, frequencies, phase_centre,
+        frame and rest (Hz).
         """
         return dict(
             uvw=self._uvw, frequencies=self._frequencies,
@@ -257,9 +257,9 @@ class DatasetVisibilities(Dataset):
     im, of shape (nchannels, nrows), with the error of each part, and
     where they are measured is their coverage (see UVCoverage).
 
-    Its configuration is a file of the arrays of the dataset (option file;
-    see from_file and dump), or a measurement set and the options of
-    from_ms (option ms).
+    Its configuration is a file of the arrays of the dataset (option
+    file; see from_file and dump), or a measurement set and the options
+    of from_ms (option ms).
 
     Parameters
     ----------
@@ -280,8 +280,11 @@ class DatasetVisibilities(Dataset):
     ndim = 2
 
     config_titles = dict(
-        ms='Measurement set', field='Field', spw='Spectral window',
-        column='Column', rest='Rest frequency')
+        ms='Measurement set',
+        field='Field',
+        spw='Spectral window',
+        column='Column',
+        rest='Rest frequency')
 
     config_constructors = ('from_file', 'from_ms')
 
@@ -294,16 +297,16 @@ class DatasetVisibilities(Dataset):
         return 'Visibilities (interferometer)'
 
     @classmethod
-    def from_file(cls, file: FilePath) -> 'DatasetVisibilities':
+    def from_file(cls, file: FilePath) -> DatasetVisibilities:
         """
-        Read the dataset from a numpy file (npz) of its arrays: data, the
-        complex visibilities (nchannels, nrows); error, the error of each
-        of their parts (nchannels, nrows); optionally mask (0 for the
-        visibilities left out) and unit (e.g. 'Jy'); and those of its
-        coverage (see UVCoverage.arrays). The imaginary parts may have
-        errors and a mask of their own (error_im and mask_im; e.g. errors
-        estimated from the scatter of each part, see from_ms), and then
-        error and mask are those of the real parts.
+        Read the dataset from a numpy file (npz) of its arrays: data,
+        the complex visibilities (nchannels, nrows); error, the error of
+        each of their parts (nchannels, nrows); optionally mask (0 for
+        the visibilities left out) and unit (e.g. 'Jy'); and those of
+        its coverage (see UVCoverage.arrays). The imaginary parts may
+        have errors and a mask of their own (error_im and mask_im; e.g.
+        errors estimated from the scatter of each part, see from_ms),
+        and then error and mask are those of the real parts.
 
         Parameters
         ----------
@@ -356,18 +359,18 @@ class DatasetVisibilities(Dataset):
             column: str = 'DATA',
             rest: str | astropy.units.Quantity | None = None,
             error: MSErrorSource = 'weights'
-    ) -> 'DatasetVisibilities':
+    ) -> DatasetVisibilities:
         """
-        Read the dataset from a measurement set (python-casacore; see
-        gbkfit.io.read_measurement_set): the cross-correlations of a field
-        in a spectral window, as Stokes I: its own visibilities, or the
-        mean of those of the parallel hands (RR and LL, or XX and YY), left
-        out where either is flagged. The errors of each part are 1 /
-        sqrt(weight), of WEIGHT_SPECTRUM if given, else of WEIGHT, or
-        estimated from the data (see error). The visibilities of a
-        measurement set are sums of exp(+2 pi i UVW . (s - p)), so their
-        baselines b (see UVCoverage) are -UVW (checked against those that
-        CASA predicts; see tests/data/visibilities).
+        Read the dataset from a measurement set (python-casacore;
+        see gbkfit.io.read_measurement_set): the cross-correlations of a
+        field in a spectral window, as Stokes I: its own visibilities,
+        or the mean of those of the parallel hands (RR and LL, or XX and
+        YY), left out where either is flagged. The errors of each part
+        are 1 / sqrt(weight), of WEIGHT_SPECTRUM if given, else of
+        WEIGHT, or estimated from the data (see error). The visibilities
+        of a measurement set are sums of exp(+2 pi i UVW . (s - p)), so
+        their baselines b (see UVCoverage) are -UVW (checked against
+        those that CASA predicts; see tests/data/visibilities).
 
         Not supported yet: several fields or spectral windows in one
         dataset (one dataset each).
@@ -387,21 +390,22 @@ class DatasetVisibilities(Dataset):
             The rest frequency (see UVCoverage); by default, that of the
             source of the field (REST_FREQUENCY of the table SOURCE).
         error : str, optional
-            The errors: 'weights' (by default), those of the weights of the
-            set; or 'scatter', estimated from the visibilities themselves
-            (for weights of the wrong scale, or that differ from baseline
-            to baseline): those of a baseline at three consecutive times
-            (in one scan: at most 1.5 integrations apart) see nearly the
-            same sky, so V(t - 1) - 2 V(t) + V(t + 1) is noise of 6 times
-            the variance, without the part of the sky that changes
-            linearly in time. The error of each part, of each baseline, is
-            the robust dispersion (1.4826 times the median absolute
-            deviation) of these over all its times and channels, over
-            sqrt(6); that of baselines with fewer than 5 is missing. The
-            sky must change little in three integrations (e.g. the phase
-            of a source 25 arcsec from the phase centre turns by up to
-            0.25 rad in 6 s at 1 km and 230 GHz: 6% of its flux remains in
-            each second difference, 25% in a first one).
+            The errors: 'weights' (by default), those of the weights of
+            the set; or 'scatter', estimated from the visibilities
+            themselves (for weights of the wrong scale, or that differ
+            from baseline to baseline): those of a baseline at three
+            consecutive times (in one scan: at most 1.5 integrations
+            apart) see nearly the same sky, so V(t - 1) - 2 V(t) + V(t +
+            1) is noise of 6 times the variance, without the part of the
+            sky that changes linearly in time. The error of each part,
+            of each baseline, is the robust dispersion (1.4826 times the
+            median absolute deviation) of these over all its times and
+            channels, over sqrt(6); that of baselines with fewer than 5
+            is missing. The sky must change little in three integrations
+            (e.g. the phase of a source 25 arcsec from the phase centre
+            turns by up to 0.25 rad in 6 s at 1 km and 230 GHz: 6% of
+            its flux remains in each second difference, 25% in a first
+            one).
 
         Returns
         -------
@@ -411,16 +415,17 @@ class DatasetVisibilities(Dataset):
         Raises
         ------
         ValueError
-            If the field, the spectral window or the column are not in the
-            measurement set, it has neither Stokes I nor a pair of parallel
-            hands, its frequencies are not in a rest frame of UVCoverage,
-            or it has no rest frequency (see UVCoverage).
+            If the field, the spectral window or the column are not in
+            the measurement set, it has neither Stokes I nor a pair of
+            parallel hands, its frequencies are not in a rest frame of
+            UVCoverage, or it has no rest frequency (see UVCoverage).
         ModuleNotFoundError
             If python-casacore is not installed.
         """
         check_options(DatasetVisibilities.from_ms, locals())
-        # TODO: TOPO frequencies, with the Doppler shift of the time of
-        # each row (for now, regridded to LSRK by CASA mstransform)
+        # TODO: topocentric frequencies, with the Doppler shift of the
+        # time of each row (for now, regridded to LSRK by CASA
+        # mstransform)
         opened = open_measurement_set(
             ms, field, spw, column, rest, error, _FRAMES)
         coverage = UVCoverage(
@@ -442,14 +447,15 @@ class DatasetVisibilities(Dataset):
     ) -> dict[str, Any]:
         filename = f'{prefix}visibilities.npz'
         re, im = self['re'], self['im']
-        # (each part set apart: re + 1j im is NaN in both where either is)
+        # (each part set apart: re + 1j im is NaN in both where either
+        # is)
         data = re.data().astype(complex)
         data.imag = im.data()
         arrays = dict(
             data=data, error=re.error(), mask=re.mask(),
             **self._coverage.arrays())
-        # (those of the imaginary parts, if they are not those of the real
-        # ones; see from_file)
+        # (those of the imaginary parts, if they are not those of the
+        # real ones; see from_file)
         if not np.array_equal(im.error(), re.error(), equal_nan=True):
             arrays['error_im'] = im.error()
         if not np.array_equal(im.mask(), re.mask()):
@@ -482,9 +488,9 @@ class DatasetVisibilities(Dataset):
 
     def check_blocks(self, size: Sequence[float]) -> None:
         """
-        Raise ValueError unless the size is of blocks of visibilities: the
-        side of square cells of the uv plane (m, as the baselines; see
-        resample_blocks).
+        Raise ValueError unless the size is of blocks of visibilities:
+        the side of square cells of the uv plane (m, as the baselines;
+        see resample_blocks).
         """
         _uv_cell(size)
 
@@ -497,16 +503,17 @@ class DatasetVisibilities(Dataset):
         """
         Return residuals of its visibilities redrawn in cells of the uv
         plane (see Dataset.resample_blocks): squares of the side of the
-        size (m, as the baselines), of the rows whose baselines (u, v) fall
-        in them. Each cell takes the residuals of a cell drawn at random
-        from those with rows that have residuals in every channel and both
-        parts; each of its rows, those of the row of that cell nearest its
-        own place in its cell, in every channel and both parts (so that
-        their correlations, e.g. of Hanning smoothing, remain). The thermal
-        noise of visibilities is independent, which the covariance takes;
-        cells of about the scale over which the misfit of the model
-        correlates in the uv plane (the inverse of its angular size, in
-        wavelengths: e.g. 0.7 km for 1 arcmin at 21 cm) keep that too.
+        size (m, as the baselines), of the rows whose baselines (u, v)
+        fall in them. Each cell takes the residuals of a cell drawn at
+        random from those with rows that have residuals in every channel
+        and both parts; each of its rows, those of the row of that cell
+        nearest its own place in its cell, in every channel and both
+        parts (so that their correlations, e.g. of Hanning smoothing,
+        remain). The thermal noise of visibilities is independent, which
+        the covariance takes; cells of about the scale over which the
+        misfit of the model correlates in the uv plane (the inverse of
+        its angular size, in wavelengths: e.g. 0.7 km for 1 arcmin at
+        21 cm) keep that too.
         """
         cell = _uv_cell(size)
         u, v = self._coverage.uvw()[:, 0], self._coverage.uvw()[:, 1]
@@ -521,9 +528,10 @@ class DatasetVisibilities(Dataset):
         cell_of_row = cell_of_row.ravel()
         donors = np.unique(cell_of_row[valid])
         drawn = donors[rng.integers(len(donors), size=cell_of_row.max() + 1)]
-        # The nearest row of the drawn cell: the cells are apart in a third
-        # coordinate by more than the size of a cell, so that the nearest
-        # row of the place of a row in a cell is that of that cell
+        # The nearest row of the drawn cell: the cells are apart in a
+        # third coordinate by more than the size of a cell, so that the
+        # nearest row of the place of a row in a cell is that of that
+        # cell
         apart = 4 * cell
         tree = scipy.spatial.cKDTree(np.column_stack(
             [place[valid], cell_of_row[valid] * apart]))
@@ -534,12 +542,13 @@ class DatasetVisibilities(Dataset):
             key: np.where(np.isfinite(r), r[:, source], np.nan)
             for key, r in residuals.items()}
 
-    # (Visibilities do not screen their outliers (see
-    # Dataset.screen_outliers), on purpose: those of visibilities are
-    # interference, which varies with time and frequency on each baseline,
-    # and these rows have no time. CASA's flagdata flags it per baseline
-    # (e.g. its modes rflag and tfcrop), and from_ms reads those flags; a
-    # screening in cells of the uv plane would be cruder, and duplicate it.)
+    # (Visibilities do not screen their outliers
+    # (see Dataset.screen_outliers), on purpose: those of visibilities
+    # are interference, which varies with time and frequency on each
+    # baseline, and these rows have no time. CASA's flagdata flags it
+    # per baseline (e.g. its modes rflag and tfcrop), and from_ms reads
+    # those flags; a screening in cells of the uv plane would be cruder,
+    # and duplicate it.)
 
 
 def _uv_cell(size: Sequence[float]) -> float:
@@ -562,7 +571,10 @@ def _uv_cell(size: Sequence[float]) -> float:
 def _savez(
         filename: str, arrays: Mapping[str, np.ndarray], overwrite: bool
 ) -> None:
-    """Write arrays to a numpy file (npz), unless it exists (but overwrite)."""
+    """
+    Write arrays to a numpy file (npz), unless it exists (but
+    overwrite).
+    """
     if os.path.exists(filename) and not overwrite:
         raise FileExistsError(f"{filename} exists")
     with open(filename, 'wb') as file:
@@ -580,7 +592,9 @@ class _Parts:
         self._parts: dict[str, tuple] | None = None
 
     def part(self, name: str) -> tuple:
-        """Return the arrays of a part ('re' or 'im'), read now if not yet."""
+        """
+        Return the arrays of a part ('re' or 'im'), read now if not yet.
+        """
         if self._parts is None:
             self._parts = self._read()
         return self._parts[name]
@@ -592,9 +606,9 @@ def _parts(
         unit: str | None
 ) -> tuple[Data, Data]:
     """
-    Return the data items of the real and imaginary parts of visibilities
-    of a coverage, in a unit, whose arrays read() returns, as they are
-    first used (see Data.deferred and _Parts).
+    Return the data items of the real and imaginary parts of
+    visibilities of a coverage, in a unit, whose arrays read() returns,
+    as they are first used (see Data.deferred and _Parts).
     """
     parts = _Parts(read)
     shape = (coverage.nchannels(), coverage.nrows())

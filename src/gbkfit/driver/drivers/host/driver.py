@@ -20,8 +20,9 @@ __all__ = [
 
 class DriverHost(Driver):
     """
-    The host CPU: numpy arrays, and the C++ kernels (OpenMP) of the native
-    host module. The host and device sides of a transfer are one memory.
+    The host CPU: numpy arrays, and the C++ kernels (OpenMP) of the
+    native host module. The host and device sides of a transfer are one
+    memory.
     """
 
     requires = {

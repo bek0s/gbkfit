@@ -41,8 +41,8 @@ def image(driver, spheroid, dtype='float32', size=64):
     A case of an image of size by size pixels of STEP arcsec of a
     spheroid, with a depth axis of voxels of 0.25 arcsec, if it is
     evaluated on one: an image sees the projection of a spheroid on the
-    plane of the sky, unless the tests force a depth axis (see
-    force_evaluation), or another component needs one.
+    plane of the sky, unless the tests force a depth axis
+    (see force_evaluation), or another component needs one.
     """
     return dict(
         driver=dict(type=driver.type()),
@@ -55,11 +55,11 @@ def image(driver, spheroid, dtype='float32', size=64):
 
 def sky_frame(xpos, ypos, posa, incl, size=64):
     """
-    The position of each pixel of an image of size by size pixels (see
-    image) along the major and the minor axis of the projection of a
-    spheroid of the given centre and axis (see the cones' cone_frame), and
-    the axis ratio of the projection of a spheroid of the axis ratio q, as
-    a function of q: q'^2 = cos^2(incl) + q^2 sin^2(incl).
+    The position of each pixel of an image of size by size pixels
+    (see image) along the major and the minor axis of the projection of
+    a spheroid of the given centre and axis (see the cones' cone_frame),
+    and the axis ratio of the projection of a spheroid of the axis ratio
+    q, as a function of q: q'^2 = cos^2(incl) + q^2 sin^2(incl).
     """
     pixels = (np.arange(size) - (size - 1) / 2) * STEP
     y, x = np.meshgrid(pixels, pixels, indexing='ij')
@@ -81,13 +81,14 @@ def sersic_light(n, ie, re):
 
 def test_a_flattened_sersic_spheroid_projects_exactly(
         driver, evaluate_cases, force_evaluation):
-    # Seen at the inclination i, the density rho_sph(m) / q of axis ratio q
-    # projects to Sigma_sph(m') / q', m'^2 = x'^2 + y'^2 / q'^2: the Sersic
-    # profile of the sphere, of the axis ratio q'. Away from the centre
-    # (where the profile peaks within a pixel) and from rmax (7 re, which
-    # cuts the lines of sight; n = 1, of little light beyond it). The total
-    # light is that of the profile, up to the sampling of the pixels at
-    # their centres (about 0.1% for re of 6 pixels).
+    # Seen at the inclination i, the density rho_sph(m) / q of axis
+    # ratio q projects to Sigma_sph(m') / q', m'^2 = x'^2 + y'^2 / q'^2:
+    # the Sersic profile of the sphere, of the axis ratio q'. Away from
+    # the centre (where the profile peaks within a pixel) and from rmax
+    # (7 re, which cuts the lines of sight; n = 1, of little light
+    # beyond it). The total light is that of the profile, up to the
+    # sampling of the pixels at their centres (about 0.1% for re of 6
+    # pixels).
     spheroid = dict(
         type='continuum_spheroid', profile=dict(type='sersic'),
         shape=dict(type='flattened'), rmax=21)
@@ -111,10 +112,11 @@ def test_an_mge_spheroid_projects_exactly(
         driver, evaluate_cases, force_evaluation):
     # Gaussian k of axis ratio q_k projects to i0_k / q'_k exp(-(x'^2 +
     # y'^2 / q'_k^2) / (2 sigma_k^2)), of the light 2 pi i0_k sigma_k^2.
-    # The voxels within 3 voxel diagonals (2.25 arcsec) of the centre hold
-    # their mean density, and the lines of sight beyond it their density
-    # at their centres: the light differs where the two meet, by the
-    # curvature of the profile times the square of the voxel (0.2% here).
+    # The voxels within 3 voxel diagonals (2.25 arcsec) of the centre
+    # hold their mean density, and the lines of sight beyond it their
+    # density at their centres: the light differs where the two meet, by
+    # the curvature of the profile times the square of the voxel (0.2%
+    # here).
     spheroid = dict(
         type='continuum_spheroid', profile=dict(type='mge', ngauss=2),
         rmax=14)
@@ -142,9 +144,10 @@ def test_an_mge_spheroid_projects_exactly(
 ])
 def test_without_a_depth_axis_a_spheroid_is_its_exact_projection(
         driver, evaluate_cases, caplog, profile, properties):
-    # Sigma_sph(m') / q' of each term (see the tests above), to any radius:
-    # rmax cuts nothing, and warns of nothing. The pixels within 3 pixel
-    # diagonals of the centre hold their mean (where n = 4 peaks).
+    # Sigma_sph(m') / q' of each term (see the tests above), to any
+    # radius: rmax cuts nothing, and warns of nothing. The pixels within
+    # 3 pixel diagonals of the centre hold their mean (where n = 4
+    # peaks).
     shape = dict(shape=dict(type='flattened')) \
         if profile['type'] == 'sersic' else {}
     spheroid = dict(
@@ -172,8 +175,8 @@ def test_without_a_depth_axis_a_spheroid_is_its_exact_projection(
 
 def test_with_and_without_a_depth_axis_a_spheroid_agrees(
         driver, evaluate_cases, force_evaluation):
-    # Its voxels, summed along the line of sight, and its projection (that
-    # of an image of it alone)
+    # Its voxels, summed along the line of sight, and its projection
+    # (that of an image of it alone)
     spheroid = dict(
         type='continuum_spheroid', profile=dict(type='sersic'),
         shape=dict(type='flattened'), rmax=21)
@@ -189,8 +192,9 @@ def test_with_and_without_a_depth_axis_a_spheroid_agrees(
     np.testing.assert_allclose(grid[bright], flat[bright], rtol=5e-3)
 
 
-# A profile given at nodes (LightNodewise): its face-on surface brightness
-# at each node but the last (0 there), interpolated between them
+# A profile given at nodes (LightNodewise): its face-on surface
+# brightness at each node but the last (0 there), interpolated between
+# them
 NODES = [0, 1, 2.5, 4, 6, 9]
 BRIGHTNESS = [6, 4, 2.5, 1.2, 0.5]
 SCIPY_INTERPOLATORS = dict(
@@ -202,7 +206,8 @@ SCIPY_INTERPOLATORS = dict(
 def nodewise_brightness(interp, R):
     """
     The face-on surface brightness of a nodewise profile (NODES,
-    BRIGHTNESS) of the given interpolation at the radii R, by scipy alone.
+    BRIGHTNESS) of the given interpolation at the radii R, by scipy
+    alone.
     """
     curve = SCIPY_INTERPOLATORS[interp](NODES, BRIGHTNESS + [0])
     R = np.asarray(R, dtype=float)
@@ -210,7 +215,9 @@ def nodewise_brightness(interp, R):
 
 
 def nodewise_light(interp):
-    """The total light of a nodewise profile (see nodewise_brightness)."""
+    """
+    The total light of a nodewise profile (see nodewise_brightness).
+    """
     return scipy.integrate.quad(
         lambda R: 2 * np.pi * R * nodewise_brightness(interp, R),
         0, NODES[-1], points=NODES, epsrel=1e-12)[0]
@@ -248,13 +255,13 @@ def test_without_a_depth_axis_a_nodewise_spheroid_is_its_brightness(
 @pytest.mark.parametrize('interp', ['linear', 'pchip'])
 def test_the_voxels_of_a_nodewise_spheroid_project_to_its_brightness(
         driver, evaluate_cases, force_evaluation, interp, dtype):
-    # Its density, the exact deprojection of its brightness, summed along
-    # the lines of sight of a depth axis of voxels of 0.25 arcsec: its
-    # brightness seen at the inclination (see the test above), up to the
-    # sampling of the density at the centres of the voxels, which the
-    # kinks of the linear pieces (where the density has infinite slopes,
-    # within each node) and the cusp at the centre (in the pixels about
-    # it) make coarse; and its light in all
+    # Its density, the exact deprojection of its brightness, summed
+    # along the lines of sight of a depth axis of voxels of 0.25 arcsec:
+    # its brightness seen at the inclination (see the test above), up to
+    # the sampling of the density at the centres of the voxels, which
+    # the kinks of the linear pieces (where the density has infinite
+    # slopes, within each node) and the cusp at the centre (in the
+    # pixels about it) make coarse; and its light in all
     force_evaluation('depth')
     data, _ = evaluate_cases(
         [image(driver, nodewise_spheroid(interp), dtype, size=96)],
@@ -274,8 +281,8 @@ def test_the_voxels_of_a_nodewise_spheroid_project_to_its_brightness(
 
 def test_a_nodewise_spheroid_has_one_set_of_nodes(evaluate_cases):
     # The traits of a spheroid of a nodewise profile take its nodes too:
-    # a brightness at each node but the last, and the node-wise parameters
-    # of its traits at each node
+    # a brightness at each node but the last, and the node-wise
+    # parameters of its traits at each node
     spheroid = nodewise_spheroid('linear') | dict(
         vptraits=dict(type='nw_uniform', direction='tan'),
         dptraits=dict(type='uniform'), name='s')
@@ -317,10 +324,11 @@ def test_a_nodewise_brightness_that_rises_too_steeply_has_no_model(
 
 @pytest.mark.parametrize('interp', ['linear', 'pchip'])
 def test_the_light_of_a_nodewise_profile_for_its_motion(interp):
-    # The density of its light, the deprojection of its brightness divided
-    # by q along the spheroidal radius, and its derivatives along R and z
-    # (which the Jeans equations take), against finite differences; its
-    # light is linear in its brightness only between linear pieces
+    # The density of its light, the deprojection of its brightness
+    # divided by q along the spheroidal radius, and its derivatives
+    # along R and z (which the Jeans equations take), against finite
+    # differences; its light is linear in its brightness only between
+    # linear pieces
     spheroid = component_parser.load(
         nodewise_spheroid(interp) | dict(name='s'))
     light = spheroid.light_density(dict(i=BRIGHTNESS, q=0.6))
@@ -345,13 +353,13 @@ def test_the_light_of_a_nodewise_profile_for_its_motion(interp):
 @pytest.mark.parametrize('dtype', ['float32', 'float64'])
 def test_the_cusp_of_a_sersic_sphere_keeps_its_light(
         driver, evaluate_cases, force_evaluation, dtype):
-    # The density of n = 4 is infinite at the centre: the voxels there hold
-    # its mean along the line of sight, and the image is finite, with the
-    # light of the sphere within rmax: the total times the share of the
-    # deprojected profile within rmax / re, up to the sampling of the
-    # pixels at their centres (with 3 by 3 pixels in each: about 0.3%).
-    # The centre of the sphere is the centre of a voxel (where the density
-    # at the centre of the voxel is infinite).
+    # The density of n = 4 is infinite at the centre: the voxels there
+    # hold its mean along the line of sight, and the image is finite,
+    # with the light of the sphere within rmax: the total times the
+    # share of the deprojected profile within rmax / re, up to the
+    # sampling of the pixels at their centres (with 3 by 3 pixels in
+    # each: about 0.3%). The centre of the sphere is the centre of a
+    # voxel (where the density at the centre of the voxel is infinite).
     spheroid = dict(
         type='continuum_spheroid', profile=dict(type='sersic'),
         rmax=12)
@@ -372,7 +380,8 @@ def test_rmax_cuts_each_term_at_its_spheroidal_radius(
         driver, evaluate_cases, force_evaluation, q):
     # A Gaussian of sigma 3 arcsec cut at m = rmax / max(1, q) (rmax 6):
     # the light left is the total times one minus the share that the
-    # warning reports (see LightMGE.cut), up to the voxels along the edge
+    # warning reports (see LightMGE.cut), up to the voxels along the
+    # edge
     spheroid = dict(
         type='continuum_spheroid', profile=dict(type='mge', ngauss=1),
         rmax=6)
@@ -388,8 +397,8 @@ def test_rmax_cuts_each_term_at_its_spheroidal_radius(
 @pytest.mark.parametrize('rmax, warns', [(4, True), (12, False)])
 def test_a_warning_says_when_rmax_cuts_the_light(
         driver, evaluate_cases, force_evaluation, caplog, rmax, warns):
-    # A sphere of n = 1 has 25% of its light beyond 2 re (rmax 4 for re of
-    # 2 arcsec), and 0.1% beyond 6 re (rmax 12)
+    # A sphere of n = 1 has 25% of its light beyond 2 re (rmax 4 for re
+    # of 2 arcsec), and 0.1% beyond 6 re (rmax 12)
     spheroid = dict(
         type='continuum_spheroid', profile=dict(type='sersic'),
         rmax=rmax)
@@ -409,7 +418,8 @@ def test_a_scale_or_an_axis_ratio_of_zero_gives_no_model(
     # Out of the valid ranges of their parameters, and an error of the
     # light if a tie gives one (audit 2026-10-31 #8: its NaN light was
     # scored as a model without values)
-    from gbkfit.model.components.spheroids.spheroid import _checked_terms
+    from gbkfit.model.components.spheroids.light_profiles import (
+        _checked_terms)
     shape = dict(shape=dict(type='flattened')) \
         if profile['type'] == 'sersic' else {}
     spheroid = dict(
@@ -490,9 +500,9 @@ def bulge_mass(bulge, properties):
 
 
 def test_the_mass_of_a_sersic_spheroid_is_that_of_its_light():
-    # upsilon (Msun/kpc^2 per unit, without a unit) times its light, 2 pi
-    # n re^2 ie e^b b^-2n Gamma(2n) arcsec^2, in kpc: the mass spheroid of
-    # that Sersic profile and shape, to any radius
+    # upsilon (Msun/kpc^2 per unit, without a unit) times its light, 2
+    # pi n re^2 ie e^b b^-2n Gamma(2n) arcsec^2, in kpc: the mass
+    # spheroid of that Sersic profile and shape, to any radius
     mass, stars = bulge_mass(BULGE, BULGE_PROPERTIES)
     kpc = mass.context.kpc_per_arcsec
     upsilon = BULGE_PROPERTIES['mass_stars_upsilon']
@@ -644,9 +654,10 @@ def test_a_mass_follows_components_of_its_kind(mass, message):
 
 
 # A round Gaussian of stars of dispersion S arcsec, of Jeans kinematics,
-# around a point mass of 10^LOG_M Msun (its own mass left out): isotropic
-# (beta_z = 0) and without rotation, the exact sigma^2(r) = G M [1 / r -
-# sqrt(pi / 2) / s exp(r^2 / (2 s^2)) erfc(r / (sqrt(2) s))], s in kpc
+# around a point mass of 10^LOG_M Msun (its own mass left out):
+# isotropic (beta_z = 0) and without rotation, the exact sigma^2(r) = G
+# M [1 / r - sqrt(pi / 2) / s exp(r^2 / (2 s^2)) erfc(r / (sqrt(2) s))],
+# s in kpc
 S = 10
 LOG_M = 10
 JEANS_SPHEROID = dict(
@@ -660,14 +671,18 @@ JEANS_PROPERTIES = dict(
 
 
 def jeans_galaxy(spheroid=JEANS_SPHEROID):
-    """A galaxy of a spheroid of Jeans kinematics around a point mass."""
+    """
+    A galaxy of a spheroid of Jeans kinematics around a point mass.
+    """
     return galaxy_parser.load(dict(
         components=[spheroid],
         mass=[dict(type='point', name='bh')], distance=DISTANCE))
 
 
 def gaussian_sigma(r, s):
-    """The exact sigma (km/s) at r (kpc) of a Gaussian (s, kpc) above."""
+    """
+    The exact sigma (km/s) at r (kpc) of a Gaussian (s, kpc) above.
+    """
     return np.sqrt(G * 10 ** LOG_M * (
         1 / r - np.sqrt(np.pi / 2) / s * np.exp(r ** 2 / (2 * s ** 2))
         * scipy.special.erfc(r / (np.sqrt(2) * s))))
@@ -697,11 +712,11 @@ def test_the_jeans_tables_of_a_gaussian_around_a_point_mass_are_exact():
 
 def test_the_jeans_tables_take_a_mass_disk_far_from_it():
     # The Jeans integrals reach 100 rmax from the plane (here 480 kpc),
-    # beyond the tables of the forces of a mass disk (5 outer radii: 200
-    # kpc for rd = 1 kpc), where its far field pulls: before, they raised.
-    # (A disk of 1e8 Msun: from 1e8.5 on, the round isotropic stars have
-    # no Jeans solution near its plane, <v_phi^2> < 0 where they are
-    # bright, an error since audit 2026-10-31 #8.)
+    # beyond the tables of the forces of a mass disk (5 outer radii:
+    # 200 kpc for rd = 1 kpc), where its far field pulls: before, they
+    # raised. (A disk of 1e8 Msun: from 1e8.5 on, the round isotropic
+    # stars have no Jeans solution near its plane, <v_phi^2> < 0 where
+    # they are bright, an error since audit 2026-10-31 #8.)
     disk = dict(
         type='disk', name='disk', surface=dict(type='exponential'),
         vertical=dict(type='thin'))
@@ -717,9 +732,9 @@ def test_the_jeans_tables_take_a_mass_disk_far_from_it():
 
 
 def test_jeans_stars_without_a_solution_where_they_are_bright_raise():
-    # (round isotropic stars over a thin disk of 1e10 Msun: <v_phi^2> < 0
-    # at a fifth of their peak; their NaN tables were scored as a model
-    # without values: audit 2026-10-31 #8)
+    # (round isotropic stars over a thin disk of 1e10 Msun: <v_phi^2> <
+    # 0 at a fifth of their peak; their NaN tables were scored as a
+    # model without values: audit 2026-10-31 #8)
     from gbkfit.params import ModelEvaluationError
     disk = dict(
         type='disk', name='disk', surface=dict(type='exponential'),
@@ -732,8 +747,8 @@ def test_jeans_stars_without_a_solution_where_they_are_bright_raise():
             JEANS_PROPERTIES | dict(mass_disk_log_m=10, mass_disk_rd=1))
 
 def test_the_jeans_equations_have_no_solution_at_beta_z_1():
-    # (sigma_R^2 = sigma_z^2 / (1 - beta_z): no model there, a point that
-    # fitters cannot evaluate, not a ZeroDivisionError)
+    # (sigma_R^2 = sigma_z^2 / (1 - beta_z): no model there, a point
+    # that fitters cannot evaluate, not a ZeroDivisionError)
     from gbkfit.params import ModelEvaluationError
     with pytest.raises(ModelEvaluationError, match="no solution at beta_z"):
         jeans_galaxy().plan_stage().evaluate(
@@ -742,8 +757,8 @@ def test_the_jeans_equations_have_no_solution_at_beta_z_1():
 
 def test_the_jeans_tables_of_a_rotating_flattened_spheroid():
     # The Jeans equations at a few points, by adaptive quadrature: nu
-    # sigma_z^2 = int_z^inf nu G M z' / r'^3 dz', and R d(nu sigma_z^2)/dR
-    # by central differences of it
+    # sigma_z^2 = int_z^inf nu G M z' / r'^3 dz', and R d(nu
+    # sigma_z^2)/dR by central differences of it
     q, beta_z, kappa = 0.6, 0.3, 0.8
     properties = JEANS_PROPERTIES | dict(
         stars_q=[q], stars_beta_z=beta_z, stars_kappa=kappa)
@@ -805,9 +820,9 @@ def test_a_jeans_rotation_beyond_the_motion_of_the_stars_is_capped(kappa):
 
 def stars_cube(driver, spheroid):
     """
-    A case of a spectral cube of the stars of a spheroid (the tracer losvd),
-    of 32 by 32 pixels of 2 arcsec and 181 channels of 10 km/s, with a
-    depth axis of voxels of 1 arcsec.
+    A case of a spectral cube of the stars of a spheroid (the tracer
+    losvd), of 32 by 32 pixels of 2 arcsec and 181 channels of 10 km/s,
+    with a depth axis of voxels of 1 arcsec.
     """
     return dict(
         driver=dict(type=driver.type()),
@@ -906,13 +921,13 @@ def test_the_spherical_jeans_tables_of_power_laws_are_exact(
         g, q, beta, solver, rtol):
     # A flattened power law of light around a point mass, of a constant
     # beta (curved characteristics, but where beta = 0): the exact
-    # solution of C26 App B (eqs 58-60), <v_r^2> = v_c^2 (1 - w)^(g / 2) /
-    # (2 - 2 beta) B_w(zeta, 1 - g / 2) / w^zeta, w = (1 - q^2)
-    # sin^2(theta), zeta = (g - 2 beta + 1) / (2 - 2 beta), and <v_phi^2> =
-    # (beta - g) <v_r^2> + v_c^2 (all of it the dispersion: kappa = 0),
-    # within half the radius of the tables, by each solver: the spectral
-    # one of C26 (as JamPy), and the integral along the characteristics
-    # (the light beyond 100 times the radius left out)
+    # solution of C26 App B (eqs 58-60), <v_r^2> = v_c^2 (1 - w)^(g / 2)
+    # / (2 - 2 beta) B_w(zeta, 1 - g / 2) / w^zeta, w = (1 - q^2)
+    # sin^2(theta), zeta = (g - 2 beta + 1) / (2 - 2 beta), and
+    # <v_phi^2> = (beta - g) <v_r^2> + v_c^2 (all of it the dispersion:
+    # kappa = 0), within half the radius of the tables, by each solver:
+    # the spectral one of C26 (as JamPy), and the integral along the
+    # characteristics (the light beyond 100 times the radius left out)
     from gbkfit.model.components.spheroids import (
         _jeans_march, _jeans_spectral, _jeans_sph)
     make = dict(spectral=_jeans_spectral.spectral_forces,
@@ -940,8 +955,9 @@ def test_the_spherical_jeans_tables_of_power_laws_are_exact(
 
 
 def test_the_solver_of_the_spherical_jeans_tables_is_that_of_the_light():
-    # (the spectral one of C26 for light that goes on at every radius, the
-    # integral along the characteristics for light that ends, at nodes)
+    # (the spectral one of C26 for light that goes on at every radius,
+    # the integral along the characteristics for light that ends, at
+    # nodes)
     from gbkfit.model.components.spheroids import (
         _jeans_march, _jeans_spectral, _jeans_sph)
 
@@ -957,9 +973,10 @@ def test_the_solver_of_the_spherical_jeans_tables_is_that_of_the_light():
 
 def test_the_spherical_jeans_tables_of_a_flattened_anisotropic_spheroid():
     # sigma_theta^2 = (1 - beta) sigma_r^2 of the formula; <v_phi> =
-    # kappa (<v_phi^2> - (1 - gamma) sigma_r^2)^(1/2) where it is real and
-    # not capped; and the second moments, <v_phi^2> = <v_phi>^2 +
-    # sigma_phi^2, those of the Jeans equations, whatever gamma and kappa
+    # kappa (<v_phi^2> - (1 - gamma) sigma_r^2)^(1/2) where it is real
+    # and not capped; and the second moments, <v_phi^2> = <v_phi>^2 +
+    # sigma_phi^2, those of the Jeans equations, whatever gamma and
+    # kappa
     tables = anisotropic_tables(0.0, 0.8)
     r, theta = spherical_points(tables)
     beta = 1 - 0.8 ** (-2 * np.cos(2 * theta))
@@ -976,8 +993,8 @@ def test_the_spherical_jeans_tables_of_a_flattened_anisotropic_spheroid():
     assert split.sum() > 100
     np.testing.assert_allclose(
         tables.vphi[split], 0.8 * np.sqrt(rotation[split]), rtol=1e-9)
-    # (the round-off of the rotation of other's split, where its sigma_phi
-    # is 0.5 sigma_r^2 below vphi2)
+    # (the round-off of the rotation of other's split, where its
+    # sigma_phi is 0.5 sigma_r^2 below vphi2)
     rotation = vphi2 - 0.5 * other.sigma_r ** 2
     split = (rotation > 0) & (other.sigma_phi > 0)
     np.testing.assert_allclose(
@@ -1006,10 +1023,11 @@ def test_the_spherical_jeans_tables_converge_with_the_solver_grid():
 
 def test_the_spherical_jeans_tables_of_light_at_nodes_are_those_of_cylinders(
         ):
-    # (beta = 0: a round meridional velocity ellipsoid, the same model on
-    # spheres and on cylinders; of a flattened Sersic given at 40 nodes, up
-    # to its last, where its light ends, as the spectral solver of C26
-    # could not take: bumps in the slope of its density, at each node)
+    # (beta = 0: a round meridional velocity ellipsoid, the same model
+    # on spheres and on cylinders; of a flattened Sersic given at 40
+    # nodes, up to its last, where its light ends, as the spectral
+    # solver of C26 could not take: bumps in the slope of its density,
+    # at each node)
     ie, re, n = 2.0, 1.5, 2.0
     nodes = np.concatenate([[0], np.geomspace(0.05, 12, 40)])
     b = _numerics.sersic_b(n)
@@ -1031,8 +1049,8 @@ def test_the_spherical_jeans_tables_of_light_at_nodes_are_those_of_cylinders(
     r, theta = spherical_points(spheres)
     R, z = r * np.sin(theta), r * np.cos(theta)
     m = np.hypot(R, z / 0.7)
-    # (within 0.75 of where the light ends, beyond which it is below 1e-6
-    # of its peak and both are coarse: up to 7% of sigma_phi at the
+    # (within 0.75 of where the light ends, beyond which it is below
+    # 1e-6 of its peak and both are coarse: up to 7% of sigma_phi at the
     # midplane; and off the axis, where the cylinders take no |z| of 0)
     nr, nz = cylinders.sigma_r.shape
     axes = (cylinders.lnr_zero + cylinders.lnr_step * np.arange(nr),
@@ -1046,8 +1064,9 @@ def test_the_spherical_jeans_tables_of_light_at_nodes_are_those_of_cylinders(
         expected = scipy.interpolate.RegularGridInterpolator(
             axes, getattr(cylinders, cylindrical))(points)
         values = getattr(spheres, spherical)[within]
-        # (two numerical solutions, each to about 1e-3, with a few points
-        # of up to 6e-2 near where the light ends, as coarse in both)
+        # (two numerical solutions, each to about 1e-3, with a few
+        # points of up to 6e-2 near where the light ends, as coarse in
+        # both)
         assert np.median(np.abs(values / expected - 1)) < 2e-3
         np.testing.assert_allclose(values, expected, rtol=6e-2)
 
@@ -1057,12 +1076,13 @@ def test_a_cube_of_stars_sees_their_spherical_jeans_ellipsoid(
     # The second moment of the spectrum of each line of sight (mean^2 +
     # sigma^2, of either sign of the axes) is that of the light-weighted
     # mean of <v_los>^2 + sigma_los^2 along it, of the tables (bilinear
-    # in ln m and theta) and the velocity ellipsoid on spheres: <v_los> =
-    # <v_phi> e_phi.n and sigma_los^2 = sum of sigma_k^2 (e_k.n)^2 over r,
-    # theta and phi, n = (0, sin i, cos i) in the frame of the spheroid,
-    # whose x axis is the major axis of the sky (of posa 0, along y); up to
-    # the channels (their width^2 / 12) and the pixels (0.2% far out, 1.3%
-    # within 7 arcsec of the centre, whatever the voxels in depth)
+    # in ln m and theta) and the velocity ellipsoid on spheres: <v_los>
+    # = <v_phi> e_phi.n and sigma_los^2 = sum of sigma_k^2 (e_k.n)^2
+    # over r, theta and phi, n = (0, sin i, cos i) in the frame of the
+    # spheroid, whose x axis is the major axis of the sky (of posa 0,
+    # along y); up to the channels (their width^2 / 12) and the pixels
+    # (0.2% far out, 1.3% within 7 arcsec of the centre, whatever the
+    # voxels in depth)
     q, incl = 0.6, 60.0
     spheroid = JEANS_SPHERICAL | dict(
         anisotropy=dict(type='formula', expr=EQ37))
@@ -1222,11 +1242,11 @@ def test_float32_stars_keep_their_dispersion_at_a_large_vsys(
 def test_the_stars_of_a_cube_have_the_moments_of_their_jeans_equations(
         driver, evaluate_cases):
     # Each line of sight of the round Gaussian around a point mass
-    # (isotropic, no rotation): its mean velocity vsys, and its dispersion
-    # that of the light-weighted mean of sigma^2 along it (int nu sigma^2
-    # dz / int nu dz, with nu sigma^2 = G M [nu / r - sqrt(pi / 2) / s
-    # erfc(r / (sqrt(2) s))]), up to the channels (their width^2 / 12)
-    # and the voxels
+    # (isotropic, no rotation): its mean velocity vsys, and its
+    # dispersion that of the light-weighted mean of sigma^2 along it
+    # (int nu sigma^2 dz / int nu dz, with nu sigma^2 = G M [nu / r -
+    # sqrt(pi / 2) / s erfc(r / (sqrt(2) s))]), up to the channels
+    # (their width^2 / 12) and the voxels
     properties = JEANS_PROPERTIES | dict(stars_vsys=0)
     spheroid = dict(JEANS_SPHEROID)
     data, _ = evaluate_cases([stars_cube(driver, spheroid)], properties)
@@ -1292,8 +1312,9 @@ def test_what_sees_the_stars_of_a_spheroid(driver, evaluate_cases,
 ])
 def test_a_cube_of_stars_refuses_stars_that_do_not_move(
         driver, component, message):
-    # (stars without velocities have none to place in its channels: a disk
-    # without kinematics gave an all-zero model, a point a KeyError)
+    # (stars without velocities have none to place in its channels: a
+    # disk without kinematics gave an all-zero model, a point a
+    # KeyError)
     from modelutils import group_plan
     with pytest.raises(ValueError, match=message):
         group_plan([stars_cube(driver, component)])
@@ -1312,10 +1333,10 @@ def test_an_image_sees_the_stars_of_a_spheroid(driver, evaluate_cases):
     assert flux == pytest.approx(2 * np.pi * S ** 2 * within, rel=1e-3)
 
 
-# A round Gaussian of stars of the kinematics of traits: a uniform rotation
-# of 100 km/s around the axis that falls with the height (exponentially,
-# of the scale height 4 arcsec), and the dispersions 30, 50 and 70 km/s
-# along R, phi and z
+# A round Gaussian of stars of the kinematics of traits: a uniform
+# rotation of 100 km/s around the axis that falls with the height
+# (exponentially, of the scale height 4 arcsec), and the dispersions 30,
+# 50 and 70 km/s along R, phi and z
 TRAITS_SPHEROID = dict(
     type='continuum_spheroid', name='stars', rmax=30,
     profile=dict(type='mge', ngauss=1),
@@ -1356,11 +1377,12 @@ def spheroid_frame(grid_data, xpos, ypos, posa, incl):
 
 def test_the_stars_move_as_their_traits(driver, evaluate_cases):
     # At each voxel, vsys plus the rotation on the line of sight, 100
-    # exp(-|z| / 4) cos(theta) sin(incl) (on cylinders), and the dispersion
-    # of the velocity ellipsoid aligned with spheres on it: the line of
-    # sight (0, sin(incl), cos(incl)) along the spherical radius, the
-    # azimuth and the polar angle p; but in the voxels near the centre,
-    # which hold the moments of their parts (within 3 voxel diagonals)
+    # exp(-|z| / 4) cos(theta) sin(incl) (on cylinders), and the
+    # dispersion of the velocity ellipsoid aligned with spheres on it:
+    # the line of sight (0, sin(incl), cos(incl)) along the spherical
+    # radius, the azimuth and the polar angle p; but in the voxels near
+    # the centre, which hold the moments of their parts (within 3 voxel
+    # diagonals)
     case = stars_cube(driver, TRAITS_SPHEROID)
     case['galaxy'] = dict(components=[case['galaxy']['components'][0]])
     _, extra = evaluate_cases([case], TRAITS_PROPERTIES)
@@ -1420,11 +1442,11 @@ def test_the_stars_of_bins_have_the_gauss_hermite_moments_of_their_traits(
         driver, evaluate_cases, tmp_path):
     # The kinematics of the stars in Voronoi bins as pPXF gives them:
     # stars of a uniform dispersion of 80 km/s and no rotation have a
-    # Gaussian distribution of velocities everywhere, so each bin has V the
-    # velocity c ln D of vsys = 1000 km/s (D its relativistic Doppler
-    # factor; the convention log, 1.7 km/s from the optical c (D - 1)),
-    # sigma 80 km/s (with the channels of 10 km/s, sqrt(80^2 + 10^2 / 12)),
-    # and h3 = h4 = 0
+    # Gaussian distribution of velocities everywhere, so each bin has V
+    # the velocity c ln D of vsys = 1000 km/s (D its relativistic
+    # Doppler factor; the convention log, 1.7 km/s from the optical c
+    # (D - 1)), sigma 80 km/s (with the channels of 10 km/s, sqrt(80^2 +
+    # 10^2 / 12)), and h3 = h4 = 0
     pixels = (np.arange(32) - 15.5) * 2
     x, y = np.meshgrid(pixels, pixels)
     index = np.where(
@@ -1461,10 +1483,10 @@ def test_the_stars_of_bins_have_the_gauss_hermite_moments_of_their_traits(
 
 
 # The exact mock of the Schwarzschild proof of concept (orbit_mock): a
-# sphere of Hernquist light of the scale radius 1 kpc, of a mass-to-light
-# ratio of 4 and a black hole of 5e8 Msun, its stars isotropic, of the
-# distribution function of Eddington's formula, at 10 Mpc (its kpc per
-# arcsec HERNQUIST_KPC)
+# sphere of Hernquist light of the scale radius 1 kpc, of a
+# mass-to-light ratio of 4 and a black hole of 5e8 Msun, its stars
+# isotropic, of the distribution function of Eddington's formula, at
+# 10 Mpc (its kpc per arcsec HERNQUIST_KPC)
 HERNQUIST_A = 1.0
 HERNQUIST_LIGHT = 1e10
 HERNQUIST_UPSILON = 4.0
@@ -1475,7 +1497,9 @@ HERNQUIST_KPC = HERNQUIST_DISTANCE * 1e3 * np.pi / 648000
 
 @functools.cache
 def hernquist_mock():
-    """The exact mock (its tables of its distribution function made once)."""
+    """
+    The exact mock (its tables of its distribution function made once).
+    """
     from orbit_mock.mocks import MockGalaxy
     from orbit_mock.profiles import Hernquist
     return MockGalaxy(
@@ -1487,9 +1511,9 @@ def hernquist_mge(a, ngauss=60):
     """
     The dispersions (arcsec) and the peak surface brightnesses of an MGE
     of the Hernquist profile of the scale radius a (arcsec), of unit
-    light: Gaussians of dispersions geometric from 1e-5 a to 1e3 a, of the
-    amplitudes of least squares of the relative error, within 3e-4 from
-    1e-3 a to 30 a.
+    light: Gaussians of dispersions geometric from 1e-5 a to 1e3 a, of
+    the amplitudes of least squares of the relative error, within 3e-4
+    from 1e-3 a to 30 a.
     """
     sigma = np.geomspace(1e-5 * a, 1e3 * a, ngauss)
     r = np.geomspace(3e-6 * a, 3e3 * a, 800)
@@ -1506,8 +1530,8 @@ def hernquist_galaxy():
     """
     The spheroid of the stars of the exact mock, of isotropic Jeans
     kinematics (beta_z = 0, kappa = 0) and an MGE of its light, in the
-    gravity of its Hernquist mass (a Zhao profile) and its black hole; its
-    galaxy and the values of its parameters.
+    gravity of its Hernquist mass (a Zhao profile) and its black hole;
+    its galaxy and the values of its parameters.
     """
     a = HERNQUIST_A / HERNQUIST_KPC
     sigma, i0 = hernquist_mge(a)
@@ -1536,9 +1560,9 @@ def hernquist_galaxy():
 
 
 def test_the_jeans_tables_of_the_exact_mock_are_its_dispersion():
-    # The dispersion of its distribution function (isotropic: along every
-    # direction), at every 8th radius and height of the tables from 2e-3
-    # to 5 kpc (to the MGE and the tables)
+    # The dispersion of its distribution function (isotropic: along
+    # every direction), at every 8th radius and height of the tables
+    # from 2e-3 to 5 kpc (to the MGE and the tables)
     galaxy, properties = hernquist_galaxy()
     tables = galaxy_parser.load(galaxy).plan_stage().evaluate(
         properties).states[0]
@@ -1555,11 +1579,11 @@ def test_the_jeans_tables_of_the_exact_mock_are_its_dispersion():
 def test_the_stars_of_a_cube_have_the_second_moments_of_the_exact_mock(
         driver, evaluate_cases):
     # The second moment of the spectrum of each line of sight (but those
-    # of the centre) is that of the distribution of the velocities of the
-    # mock on it, to the voxels. Its Gauss-Hermite series is not: Jeans
-    # kinematics take a Gaussian distribution of velocities at each point
-    # (here h4 is about 0.01, where the mock's is about -0.02, and the
-    # dispersion of the series 5% below the mock's)
+    # of the centre) is that of the distribution of the velocities of
+    # the mock on it, to the voxels. Its Gauss-Hermite series is not:
+    # Jeans kinematics take a Gaussian distribution of velocities at
+    # each point (here h4 is about 0.01, where the mock's is about
+    # -0.02, and the dispersion of the series 5% below the mock's)
     galaxy, properties = hernquist_galaxy()
     case = stars_cube(driver, galaxy['components'][0])
     case['galaxy'] = galaxy
@@ -1581,8 +1605,8 @@ def test_the_stars_of_a_cube_have_the_second_moments_of_the_exact_mock(
 
 
 def test_a_spheroid_can_be_dust(driver):
-    # (its density the optical depth of its dust: e.g. a dusty halo, which
-    # dims the disk in it)
+    # (its density the optical depth of its dust: e.g. a dusty halo,
+    # which dims the disk in it)
     import gbkfit.params
     from gbkfit.model import Extras
     from gbkfit.observation import (

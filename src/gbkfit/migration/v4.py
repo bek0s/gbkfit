@@ -31,15 +31,16 @@ class OwnGeometries(Rule):
     options geometry and geometries and the component option geometry
     are gone. A component that shared a geometry takes its warps and, if
     it was warped, its rings, and its geometric parameters are its own
-    (e.g. disk_posa, was posa or {geometry}_posa): in a params section of
-    the configuration, the shared parameter is renamed to that of the
+    (e.g. disk_posa, was posa or {geometry}_posa): in a params section
+    of the configuration, the shared parameter is renamed to that of the
     first of its components, and those of the others are tied to it
     (e.g. stars_posa: disk_posa), which keeps the model; without one,
-    the changes say what to rename and tie by hand. The rings of a warped
-    geometry, which expressions name (e.g. rnodes, {geometry}_rnodes),
-    are those of its first component (e.g. disk_rnodes). The galaxies of
-    a project, which have no names, have their parameters renamed by hand:
-    which params are of which galaxy is in the setups.
+    the changes say what to rename and tie by hand. The rings of a
+    warped geometry, which expressions name (e.g. rnodes,
+    {geometry}_rnodes), are those of its first component
+    (e.g. disk_rnodes). The galaxies of a project, which have no names,
+    have their parameters renamed by hand: which params are of which
+    galaxy is in the setups.
     """
 
     @staticmethod
@@ -49,10 +50,10 @@ class OwnGeometries(Rule):
     def rewrite(self, config: MutableMapping[str, Any]) -> list[Change]:
         changes = []
         galaxies = list(items(config, 'galaxies'))
-        # Galaxies without names among several are the pieces of a project
-        # (those of one configuration have names), each of its own setups:
-        # which params are of which is not known here, so that their
-        # parameters are renamed by hand
+        # Galaxies without names among several are the pieces of a
+        # project (those of one configuration have names), each of its
+        # own setups: which params are of which is not known here, so
+        # that their parameters are renamed by hand
         alone = len(galaxies) == 1
         for path, galaxy in galaxies:
             shared, rings, galaxy_changes = self._galaxy(galaxy, path)
@@ -78,8 +79,8 @@ class OwnGeometries(Rule):
         Give each component of a galaxy its own geometry, in place, and
         return the names of the parameters it shared, each with those of
         the components that shared it, in their order, and the names of
-        the rings of its warped geometries, each with that of the rings of
-        their first component.
+        the rings of its warped geometries, each with that of the rings
+        of their first component.
         """
         changes = []
         galaxy_prefix = _prefix(galaxy)
@@ -136,7 +137,9 @@ class OwnGeometries(Rule):
 
 
 def _prefix(item: Mapping[str, Any]) -> str:
-    """Return the prefix of the parameters of a galaxy or a component."""
+    """
+    Return the prefix of the parameters of a galaxy or a component.
+    """
     return f"{item['name']}_" if 'name' in item else ''
 
 
@@ -313,10 +316,11 @@ def _insert_after(
 
 class RingNodes(Rule):
     """
-    The radial nodes of a component (the rings of a disk, the shells of a
-    cone, the nodes of the traits of a spheroid) are one option, rnodes
-    (2026-11-04): a list, as before, or radii evenly spaced, {max, sep}
-    (were rnmax and rnsep) or {max, len} (were rnmax and rnlen).
+    The radial nodes of a component (the rings of a disk, the shells of
+    a cone, the nodes of the traits of a spheroid) are one option,
+    rnodes (2026-11-04): a list, as before, or radii evenly spaced,
+    {max, sep} (were rnmax and rnsep) or {max, len} (were rnmax and
+    rnlen).
     """
 
     _OLD = ('rnmax', 'rnsep', 'rnlen')

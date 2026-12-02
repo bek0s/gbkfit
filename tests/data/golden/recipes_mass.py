@@ -9,7 +9,8 @@ import pathlib
 from typing import Any
 
 
-# --- Shared pieces -------------------------------------------------------
+# --- Shared pieces
+# -------------------------------------------------------
 
 _DISTANCE = dict(type='parameter')
 
@@ -66,7 +67,8 @@ def _cube(
         size: list[int], **options: Any
 ) -> dict[str, Any]:
     """
-    A sky observation of a spectral cube of the size (nx, ny, nz), float64.
+    A sky observation of a spectral cube of the size (nx, ny, nz),
+    float64.
     """
     return dict(
         type='pixel_spectra', dtype='float64',
@@ -90,7 +92,8 @@ _GEOMETRY_TRIAL = dict(
     rpt_a=1, rpt_s=3)
 
 
-# --- C1: rotation from the mass, with pressure support -------------------
+# --- C1: rotation from the mass, with pressure support
+# -------------------
 
 _C1_GAS = _disk(
     'gas', vptraits=dict(type='mass'), pressure_support=dict(type='jeans'),
@@ -133,7 +136,8 @@ _MASS_ROTATION_PRESSURE = dict(
                  std=0.1)]))
 
 
-# --- C2: vertical equilibrium and rotation at each height, in MOND -------
+# --- C2: vertical equilibrium and rotation at each height, in MOND
+# -------
 
 _C2_GAS = _thick(
     _disk(
@@ -170,7 +174,8 @@ _EQUILIBRIUM_HEIGHTS_MOND = dict(
     noises=[dict(type='gauss', rms=2e-4)])
 
 
-# --- C3: spiral, bar and wedge flows on the rotation of the mass ---------
+# --- C3: spiral, bar and wedge flows on the rotation of the mass
+# ---------
 
 _C3_GAS = _disk('gas', vptraits=[
     dict(type='mass'),
@@ -203,7 +208,8 @@ _SPIRAL_BAR_FLOWS = dict(
     likelihoods=[_MOMENTS_LIKELIHOOD])
 
 
-# --- C4: f(R) gravity, with a contracted halo ----------------------------
+# --- C4: f(R) gravity, with a contracted halo
+# ----------------------------
 
 _FR_GRAVITY_RESPONSE = dict(
     name='fr_gravity_response',
@@ -236,7 +242,8 @@ _FR_GRAVITY_RESPONSE = dict(
     likelihoods=[None, _MOMENTS_LIKELIHOOD])
 
 
-# --- C5: a galaxy of mass alone, of tables, and its rotation curve -------
+# --- C5: a galaxy of mass alone, of tables, and its rotation curve
+# -------
 
 # A rotmod file of SPARC, made up: radius (kpc), Vobs, errV, Vgas,
 # Vdisk, Vbul (km/s), at 10 Mpc
@@ -297,7 +304,8 @@ _PROFILE_TABLE_MASS = dict(
     prepare=_write_rotmod)
 
 
-# --- C6: two galaxies ----------------------------------------------------
+# --- C6: two galaxies
+# ----------------------------------------------------
 
 def _c6_gas() -> dict[str, Any]:
     """A thick gas disk of arctan rotation."""
@@ -315,7 +323,8 @@ def _c6_properties(
         geometry: dict[str, Any], vpt_vt: Any) -> dict[str, Any]:
     """
     The properties of the galaxies of C6: the gas of both of the given
-    geometry and rotation speed (the one behind elsewhere), and the dust.
+    geometry and rotation speed (the one behind elsewhere), and the
+    dust.
     """
     gas = geometry | dict(rht_s=0.5, vpt_rt=2, vpt_vt=vpt_vt, dpt_a=20)
     dust = dict(
@@ -345,7 +354,8 @@ _TWO_GALAXIES = dict(
     sections=dict(depth_order=['front', 'back'], seen=[None, ['back']]))
 
 
-# --- C7: the features of the parameters ----------------------------------
+# --- C7: the features of the parameters
+# ----------------------------------
 
 def _warped(name: str) -> dict[str, Any]:
     """A thin tilted disk, of the rings of the warp of C7."""
@@ -362,8 +372,8 @@ _C7_TIES = {
     for name in ('xpos', 'ypos', 'vsys', 'posa', 'incl')}
 
 
-# The flux of the nucleus, of the extra parameters (lnf_*) of the section
-# pdescs
+# The flux of the nucleus, of the extra parameters (lnf_*) of the
+# section pdescs
 _NUCLEUS_FLUX = 'np.exp(lnf_mu + lnf_sigma * lnf_z)'
 
 _PARAMS_FEATURES = dict(

@@ -20,42 +20,43 @@ __all__ = [
 
 class LensGalaxyMass(LensPiece):
     """
-    The mass of a galaxy at the plane of its lens (see OfGalaxy): it bends
-    the light that passes the plane by the mass model of the galaxy, laid
-    out on the sky by the galaxy in each evaluation (see GalaxyState.sky
-    and SkyMass), which those who evaluate its lens give it (see
-    GalaxyBending and MassBending): its mass components projected where
-    the mass is on the sky (its centre, and its plane for the parts that
-    lie in it: the parameters that the galaxy has as the mass of the
-    piece, see Galaxy.sky_pdescs), and a part that follows a component on
-    the component (ring by ring for a disk, warps included; see
-    Galaxy.placed).
+    The mass of a galaxy at the plane of its lens (see OfGalaxy): it
+    bends the light that passes the plane by the mass model of the
+    galaxy, laid out on the sky by the galaxy in each evaluation
+    (see GalaxyState.sky and SkyMass), which those who evaluate its lens
+    give it (see GalaxyBending and MassBending): its mass components
+    projected where the mass is on the sky (its centre, and its plane
+    for the parts that lie in it: the parameters that the galaxy has as
+    the mass of the piece, see Galaxy.sky_pdescs), and a part that
+    follows a component on the component (ring by ring for a disk, warps
+    included; see Galaxy.placed).
 
     Its deflection is the deflection angle itself (alpha-hat, D_ls / D_s
     = 1; see Normalisation), that of the convergence kappa = 4 pi G D_l
     Sigma / c^2 of the surface density Sigma of the mass on the sky, D_l
-    the distance of the galaxy (its length of an arcsec, the distance its
-    mass is built at): the distance of the plane of its lens enters only
-    the factors D_ls / D_s of the planes behind (see Tracer), as with the
-    other pieces. Each layer of the mass deflects by its integral (a
-    point, a round layer by its projected mass within each radius, an
-    elliptical layer by the integrals over the ellipses within each point,
-    a band of rings in closed form; see SkyMass), never by a map of the
-    mass cut at an edge.
+    the distance of the galaxy (its length of an arcsec, the distance
+    its mass is built at): the distance of the plane of its lens enters
+    only the factors D_ls / D_s of the planes behind (see Tracer), as
+    with the other pieces. Each layer of the mass deflects by its
+    integral (a point, a round layer by its projected mass within each
+    radius, an elliptical layer by the integrals over the ellipses
+    within each point, a band of rings in closed form; see SkyMass),
+    never by a map of the mass cut at an edge.
 
     It has no parameters: those of the mass are those of the galaxy (its
-    mass, distance and components, and where its mass is on the sky, which
-    it has as the mass of the piece). The galaxy must have mass and a
-    distance, a gravity that bends light as its mass does (see
-    Capability.LENSING: not MOND) and mass components that lay out their
-    mass on the sky (not tables or user components; see Galaxy.gives): a
-    galaxy of mass alone too (e.g. a dark lens). It must be at the plane
-    of its lens, and no other piece may be its mass (see
-    ObservationGroup); it bends no light of its own plane (see Tracer).
+    mass, distance and components, and where its mass is on the sky,
+    which it has as the mass of the piece). The galaxy must have mass
+    and a distance, a gravity that bends light as its mass does
+    (see Capability.LENSING: not MOND) and mass components that lay out
+    their mass on the sky (not tables or user components;
+    see Galaxy.gives): a galaxy of mass alone too (e.g. a dark lens). It
+    must be at the plane of its lens, and no other piece may be its mass
+    (see ObservationGroup); it bends no light of its own plane
+    (see Tracer).
 
-    A shape beside it (e.g. an NFW halo in its lens) is mass that no model
-    of a galaxy holds (e.g. the halo of a group): do not give the galaxy a
-    shape of its own too, which would count its mass twice.
+    A shape beside it (e.g. an NFW halo in its lens) is mass that no
+    model of a galaxy holds (e.g. the halo of a group): do not give the
+    galaxy a shape of its own too, which would count its mass twice.
 
     Parameters
     ----------
@@ -97,8 +98,9 @@ class LensGalaxyMass(LensPiece):
     def needs(self, label: str) -> tuple[Need, ...]:
         """
         Return what it needs of its galaxy (see OfGalaxy): its mass, its
-        distance, and the bending of light by its mass (see
-        Capability.LENSING), as the piece of the given label in messages.
+        distance, and the bending of light by its mass
+        (see Capability.LENSING), as the piece of the given label in
+        messages.
         """
         galaxy = repr(self._galaxy)
         return (

@@ -50,7 +50,7 @@ The files of a study
 Entry points and tools
     setup        the front door: a Setup, in Python or from a config
     tasks        the tasks programs run: eval, fit, plot, prep, migrate
-    analysis     measurements of maps that need no model (e.g. kinemetry)
+    analysis     measurements of maps without a model (e.g. kinemetry)
     prep         data made ready for the datasets; PSFs and LSFs
 
 The applications (the command line gbkfit-cli, the server and Studio)
@@ -82,9 +82,9 @@ __all__ = [
 
 
 def __getattr__(name: str) -> Any:
-    # The front door (see gbkfit.setup), imported on first use: it imports
-    # the whole library, which a plain import of gbkfit (e.g. by its
-    # command line) does not need
+    # The front door (see gbkfit.setup), imported on first use: it
+    # imports the whole library, which a plain import of gbkfit (e.g. by
+    # its command line) does not need
     if name in (
             'Description', 'Setup', 'catalogue', 'describe', 'load',
             'schema'):

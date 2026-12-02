@@ -1,12 +1,12 @@
 """
 The physical units of the light of components (see LineLight and
 ContinuumLight): which units each kind of light takes, and the factors
-that turn them into the units of the data of an observation (see
-DataUnit, LineFactors and BandFactors). The light of a component with a
-unit is that of the galaxy as it emits it, in its rest frame; each
-observation sees it dimmed by the redshift (see line_factor), so that
-physical quantities follow from it at any redshift: the mass of its gas
-or stars (see mass_per_unit), and the source function of its line
+that turn them into the units of the data of an observation
+(see DataUnit, LineFactors and BandFactors). The light of a component
+with a unit is that of the galaxy as it emits it, in its rest frame;
+each observation sees it dimmed by the redshift (see line_factor), so
+that physical quantities follow from it at any redshift: the mass of its
+gas or stars (see mass_per_unit), and the source function of its line
 opacity (see OpacityScales).
 """
 
@@ -49,12 +49,12 @@ __all__ = [
 
 # Note (2026-10-15; the user asked for it, to revise later): there is no
 # option for the light of a component as we observe it (e.g. a light
-# option 'brightness: observed', its parameters the observed brightness).
-# A component without a unit already fits the observed brightness, in
-# the units of the data. Such an option would skip the dimming here (in
-# line_factor and BandFactors), and undo it, times (1 + z)^n with n of
-# each kind of unit, in mass_per_unit and OpacityScales, which take the
-# light as the galaxy emits it.
+# option 'brightness: observed', its parameters the observed
+# brightness). A component without a unit already fits the observed
+# brightness, in the units of the data. Such an option would skip the
+# dimming here (in line_factor and BandFactors), and undo it, times (1 +
+# z)^n with n of each kind of unit, in mass_per_unit and OpacityScales,
+# which take the light as the galaxy emits it.
 
 
 # The units of the lines: their light integrated over the line, per
@@ -73,9 +73,9 @@ _BAND_UNITS = (u.Jy / u.sr, u.W / u.m ** 3 / u.sr, u.K)
 HI_LINE = 'hi21'
 
 # The column density of HI per K km/s of its brightness temperature, for
-# optically thin gas (Dickey & Lockman 1990, ARA&A 28, 215), and the mass
-# of a hydrogen atom (for the surface density of the mass of HI, without
-# helium)
+# optically thin gas (Dickey & Lockman 1990, ARA&A 28, 215), and the
+# mass of a hydrogen atom (for the surface density of the mass of HI,
+# without helium)
 _HI_COLUMN = 1.823e18 * u.cm ** -2 / (u.K * u.km / u.s)
 _H_MASS = 1.00794 * u.u
 
@@ -90,7 +90,9 @@ _NOMINAL_BANDS = (1e14 * u.Hz, 2e14 * u.Hz)
 
 
 def is_hi_unit(unit: u.UnitBase) -> bool:
-    """Check whether a unit is one of HI only (column or mass density)."""
+    """
+    Check whether a unit is one of HI only (column or mass density).
+    """
     return any(unit.is_equivalent(hi) for hi in _HI_UNITS)
 
 
@@ -98,9 +100,9 @@ def check_line_unit(unit: u.UnitBase, lines: Sequence[str] | None) -> None:
     """
     Raise ValueError unless a unit is one of the light of emission lines
     of the given names (None: one line, whatever it is): integrated over
-    the line, per solid angle (e.g. 'erg/s/cm2/arcsec2', 'Jy km/s/arcsec2',
-    'K km/s'), or of HI only, whose first line must then be hi21 (e.g.
-    'Msun/pc2', 'cm-2').
+    the line, per solid angle (e.g. 'erg/s/cm2/arcsec2',
+    'Jy km/s/arcsec2', 'K km/s'), or of HI only, whose first line must
+    then be hi21 (e.g. 'Msun/pc2', 'cm-2').
     """
     if is_hi_unit(unit):
         if not lines or lines[0] != HI_LINE:
@@ -121,9 +123,9 @@ def check_line_unit(unit: u.UnitBase, lines: Sequence[str] | None) -> None:
 
 def check_band_unit(unit: u.UnitBase) -> None:
     """
-    Raise ValueError unless a unit is one of light in bands: flux density
-    per solid angle (e.g. 'Jy/arcsec2', 'MJy/sr', 'erg/s/cm2/Angstrom/
-    arcsec2'), or brightness temperature ('K').
+    Raise ValueError unless a unit is one of light in bands: flux
+    density per solid angle (e.g. 'Jy/arcsec2', 'MJy/sr',
+    'erg/s/cm2/Angstrom/ arcsec2'), or brightness temperature ('K').
     """
     if not any(unit.is_equivalent(kind) for kind in _BAND_UNITS):
         raise ValueError(
@@ -134,13 +136,13 @@ def check_band_unit(unit: u.UnitBase) -> None:
             f"one of data, not of a galaxy)")
 
 
-def check_line_units_agree(components: Sequence['Component']) -> None:
+def check_line_units_agree(components: Sequence[Component]) -> None:
     """
     Raise ValueError if components of a galaxy give one named line
     different units (e.g. a typo: hi21 beside halpha in a component of
     another unit). The lines of a component have the unit of its light
-    (its further lines are ratios); unnamed lines can be different lines,
-    and are not compared.
+    (its further lines are ratios); unnamed lines can be different
+    lines, and are not compared.
     """
     seen = {}
     for i, component in enumerate(components):
@@ -161,18 +163,19 @@ def check_line_units_agree(components: Sequence['Component']) -> None:
             seen.setdefault(line, (unit, label))
 
 
-def mass_per_unit(light: 'Light | None') -> float | None:
+def mass_per_unit(light: Light | None) -> float | None:
     """
     Return the mass surface density (Msun/kpc^2) of one unit of the
     density of a component (see mass.SurfaceComponent), if its light has
     a unit: for HI (its first line hi21), that of the HI of one unit, by
     N_HI = 1.823e18 cm^-2 per K km/s (at the rest frequency of the line,
     for units of flux density or energy), so that upsilon is the mass of
-    gas per mass of HI (1.33 with helium); for other units 1 Msun/pc^2, so
-    that upsilon is in Msun/pc^2 per unit (e.g. alpha_CO per K km/s, or a
-    mass-to-light ratio at the wavelength at which the galaxy emits the
-    light). The light is that of the galaxy as it emits it (see
-    line_factor), so this holds at any redshift. None without a unit.
+    gas per mass of HI (1.33 with helium); for other units 1 Msun/pc^2,
+    so that upsilon is in Msun/pc^2 per unit (e.g. alpha_CO per K km/s,
+    or a mass-to-light ratio at the wavelength at which the galaxy emits
+    the light). The light is that of the galaxy as it emits it
+    (see line_factor), so this holds at any redshift. None without a
+    unit.
     """
     unit = None if light is None else light.unit()
     if unit is None:
@@ -188,7 +191,7 @@ def mass_per_unit(light: 'Light | None') -> float | None:
     return (column * _H_MASS).to_value(per_kpc2)
 
 
-def density_unit(light: 'Light | None') -> u.UnitBase | None:
+def density_unit(light: Light | None) -> u.UnitBase | None:
     """
     Return the unit of the density of a component of the given light
     (see parts.Density), if known: that of its light, if it emits (none
@@ -199,14 +202,14 @@ def density_unit(light: 'Light | None') -> u.UnitBase | None:
     return u.dimensionless_unscaled if light is None else light.unit()
 
 
-def mass_ratio_unit(light: 'Light | None') -> u.UnitBase | None:
+def mass_ratio_unit(light: Light | None) -> u.UnitBase | None:
     """
     Return the unit of upsilon, the mass per unit of the density of a
-    component of the given light that a mass component follows (see
-    mass_per_unit), if known: without light, Msun/kpc^2 (per unit of
-    the optical depth of its dust); with a unit of its light, none for
-    HI (a ratio of masses), else Msun/pc^2 per unit; without one, none is
-    known (Msun/kpc^2 per unit of the data).
+    component of the given light that a mass component follows
+    (see mass_per_unit), if known: without light, Msun/kpc^2 (per unit
+    of the optical depth of its dust); with a unit of its light, none
+    for HI (a ratio of masses), else Msun/pc^2 per unit; without one,
+    none is known (Msun/kpc^2 per unit of the data).
     """
     if light is None:
         return u.Msun / u.kpc ** 2
@@ -218,19 +221,19 @@ def mass_ratio_unit(light: 'Light | None') -> u.UnitBase | None:
     return u.Msun / u.pc ** 2 / unit
 
 
-def line_opacity_unit(light: 'Light | None') -> u.UnitBase | None:
+def line_opacity_unit(light: Light | None) -> u.UnitBase | None:
     """
-    Return the unit of the coefficients of the line opacity of a component
-    of the given light (1/S, see LineOpacity and OpacityScales),
-    if known: 1/K with a unit of its light (S in K); none without one
-    (S in the units of the data).
+    Return the unit of the coefficients of the line opacity of a
+    component of the given light (1/S, see LineOpacity and
+    OpacityScales), if known: 1/K with a unit of its light (S in K);
+    none without one (S in the units of the data).
     """
     if light is None or light.unit() is None:
         return None
     return 1 / u.K
 
 
-def _emits_hi(light: 'Light') -> bool:
+def _emits_hi(light: Light) -> bool:
     """Check whether a light is of HI: its first line is hi21."""
     return light.line_names()[:1] == (HI_LINE,)
 
@@ -238,13 +241,14 @@ def _emits_hi(light: 'Light') -> bool:
 class DataUnit(NamedTuple):
     """
     The unit of the light in the data of an observation, which its model
-    takes (see ObservationSky.data_unit): the unit (None if the data have
-    none); the solid angle of a pixel of the data (arcsec^2), for units
-    per pixel; that of the beam of the data (arcsec^2), for units per
-    beam: one, or one for each of the spectral points beam_spectral
-    (frequencies, wavelengths or velocities; e.g. CASA cubes); and whether
-    the light is integrated over the lines (e.g. moment 0), rather than
-    per km/s of the spectral axis (spectral cubes) or in a band (images).
+    takes (see ObservationSky.data_unit): the unit (None if the data
+    have none); the solid angle of a pixel of the data (arcsec^2), for
+    units per pixel; that of the beam of the data (arcsec^2), for units
+    per beam: one, or one for each of the spectral points beam_spectral
+    (frequencies, wavelengths or velocities; e.g. CASA cubes); and
+    whether the light is integrated over the lines (e.g. moment 0),
+    rather than per km/s of the spectral axis (spectral cubes) or in a
+    band (images).
     """
     unit: u.UnitBase | None
     pixel: float
@@ -266,10 +270,10 @@ class DataUnit(NamedTuple):
 
 class LightUnit(NamedTuple):
     """
-    The unit of the light of the model of an observation without data, as
-    the observation gives it (see observation.ObservationSky: unit), with
-    the solid angle of the beam (arcsec^2) of a unit per beam: one, or one
-    for each of the spectral points beam_spectral (as DataUnit).
+    The unit of the light of the model of an observation without data,
+    as the observation gives it (see observation.ObservationSky: unit),
+    with the solid angle of the beam (arcsec^2) of a unit per beam: one,
+    or one for each of the spectral points beam_spectral (as DataUnit).
     """
     unit: u.UnitBase
     beam: float | np.ndarray | None = None
@@ -278,14 +282,15 @@ class LightUnit(NamedTuple):
 
 class LineFrame(NamedTuple):
     """
-    Where a line is on the spectral axis of an observation (see
-    line_factor): its frequency there (in vacuum), how many Hz of it and
-    how many metres of the wavelengths of the axis (in their medium; in
-    vacuum for an axis of frequencies) one km/s of the axis spans
-    (hz_per_kms, m_per_kms), how many km/s of the axis one km/s of the
-    velocity of its component spans there (scale; see LinePlacement), and
-    the frequency at which the galaxy emits it, in its rest frame
-    (emitted; emitted / frequency is 1 + z, the redshift of the line).
+    Where a line is on the spectral axis of an observation
+    (see line_factor): its frequency there (in vacuum), how many Hz of
+    it and how many metres of the wavelengths of the axis (in their
+    medium; in vacuum for an axis of frequencies) one km/s of the axis
+    spans (hz_per_kms, m_per_kms), how many km/s of the axis one km/s of
+    the velocity of its component spans there (scale;
+    see LinePlacement), and the frequency at which the galaxy emits it,
+    in its rest frame (emitted; emitted / frequency is 1 + z, the
+    redshift of the line).
     """
     frequency: u.Quantity
     hz_per_kms: u.Quantity
@@ -307,26 +312,28 @@ def line_factor(
     is: of the light of a component (source, see check_line_unit) in the
     units of the data of an observation (target), as the model of a
     spectral cube holds it, per km/s of its spectral axis, or integrated
-    over the line (integrated: e.g. moment 0, the integral over the axis).
-    frame tells where the line is on the axis.
+    over the line (integrated: e.g. moment 0, the integral over the
+    axis). frame tells where the line is on the axis.
 
-    The data are per solid angle (e.g. MJy/sr, K), per beam (e.g.
-    Jy/beam: beam is its solid angle, arcsec^2), or per pixel (e.g. 1e-20
-    erg/s/cm2/Angstrom per spaxel: pixel is its solid angle, arcsec^2), per
-    frequency or per wavelength (of the axis), or brightness temperature,
-    or for integrated light also its integral (e.g. Jy/beam km/s, K km/s,
-    erg/s/cm2/arcsec2). The light of a component in units of velocity
-    (e.g. K km/s, Jy km/s/arcsec2) is integrated over the velocity of the
-    component, of which each km/s spans scale km/s of the axis.
+    The data are per solid angle (e.g. MJy/sr, K), per beam
+    (e.g. Jy/beam: beam is its solid angle, arcsec^2), or per pixel
+    (e.g. 1e-20 erg/s/cm2/Angstrom per spaxel: pixel is its solid angle,
+    arcsec^2), per frequency or per wavelength (of the axis), or
+    brightness temperature, or for integrated light also its integral
+    (e.g. Jy/beam km/s, K km/s, erg/s/cm2/arcsec2). The light of a
+    component in units of velocity (e.g. K km/s, Jy km/s/arcsec2) is
+    integrated over the velocity of the component, of which each km/s
+    spans scale km/s of the axis.
 
     The light of the component is that of the galaxy as it emits it, in
     its rest frame, at the frequency emitted of the frame (e.g. its
     brightness temperature there). The observation sees it dimmed by the
     redshift of the line, 1 + z = emitted / frequency: its intensity by
-    exactly (1 + z)^-3 (I_nu / nu^3 does not change along the path of the
-    light), that is (1 + z)^-4 for light integrated over frequency
+    exactly (1 + z)^-3 (I_nu / nu^3 does not change along the path of
+    the light), that is (1 + z)^-4 for light integrated over frequency
     (energy), (1 + z)^-5 per wavelength and (1 + z)^-1 for brightness
-    temperature; it is as wide in km/s of the galaxy (see LinePlacement).
+    temperature; it is as wide in km/s of the galaxy
+    (see LinePlacement).
 
     The conversions that depend on the frequency of the light within the
     line (brightness temperature ~ nu^2, the dimming ~ nu^3, the km/s of
@@ -334,13 +341,13 @@ def line_factor(
     velocities the frequency that a km/s spans ~ nu^2) are made at the
     frequency of the frame: that of the line at the systemic velocity of
     its component (see LineFactors). Across a line of +-v they change by
-    about +-p v / c, p the power of the frequency of the factor (4 for HI
-    in Jy/beam, or Halpha in erg/s/cm2/Angstrom: +-0.27% at 200 km/s),
-    in opposite ways on the two sides of a rotating disk; one factor per
-    line leaves this out: an approximation that the user accepted
-    (2026-10-14 for brightness temperature, 2026-10-15 for the dimming);
-    exact factors for each channel would need weights for each channel
-    in the kernels.
+    about +-p v / c, p the power of the frequency of the factor (4 for
+    HI in Jy/beam, or Halpha in erg/s/cm2/Angstrom: +-0.27% at
+    200 km/s), in opposite ways on the two sides of a rotating disk; one
+    factor per line leaves this out: an approximation that the user
+    accepted (2026-10-14 for brightness temperature, 2026-10-15 for the
+    dimming); exact factors for each channel would need weights for each
+    channel in the kernels.
 
     Raises
     ------
@@ -369,8 +376,8 @@ def check_data_unit(
     """
     Raise ValueError if the light of a component has a unit (source) and
     the data it is seen in (target) have none: it cannot become theirs.
-    Without a unit of the component, its light is in the unit of the data
-    (or of none); without data, the model is in the unit of its
+    Without a unit of the component, its light is in the unit of the
+    data (or of none); without data, the model is in the unit of its
     components.
     """
     if source is not None and target is not None and target.unit is None:
@@ -387,7 +394,7 @@ def line_factors(
         redshifts: np.ndarray,
         spectral: Grid,
         frequencies: np.ndarray | None
-) -> 'LineFactors | None':
+) -> LineFactors | None:
     """
     Return the factors of the lines of a component (see LineFactors), or
     None if it needs none: without a unit (source), the light of the
@@ -412,25 +419,26 @@ class LineFactors:
     unit of its light (source), into the unit of the data of an
     observation (target), as the model holds them (see line_factor): one
     for each line, of the given redshifts (the 1 + z of each on the
-    spectral axis, see Lines.factors), which the galaxy emits at the given
-    frequencies (Hz, see Lines.frequencies), at the frequency of the line
-    at the systemic velocity of the component (see __call__), which places
-    it on the axis.
+    spectral axis, see Lines.factors), which the galaxy emits at the
+    given frequencies (Hz, see Lines.frequencies), at the frequency of
+    the line at the systemic velocity of the component (see __call__),
+    which places it on the axis.
 
-    Each factor is a power of that frequency (brightness temperature
-    ~ nu^-2; the dimming by the redshift ~ nu^3; the frequency or
+    Each factor is a power of that frequency (brightness temperature ~
+    nu^-2; the dimming by the redshift ~ nu^3; the frequency or
     wavelength that a km/s of the axis spans ~ nu^0 or nu^2; the km/s of
-    the axis that a km/s of the component spans ~ nu or 1/nu, see
-    LinePlacement), which two frequencies give exactly; with a beam for
-    each channel, the factor is also that of the beam at the line,
+    the axis that a km/s of the component spans ~ nu or 1/nu,
+    see LinePlacement), which two frequencies give exactly; with a beam
+    for each channel, the factor is also that of the beam at the line,
     interpolated between the channels.
 
     Raises
     ------
     ValueError
-        If a factor cannot be computed (see line_factor), or the spectral
-        axis has no rest: the data see the light of the component dimmed
-        by the redshift of each line, which takes where the line is.
+        If a factor cannot be computed (see line_factor), or the
+        spectral axis has no rest: the data see the light of the
+        component dimmed by the redshift of each line, which takes where
+        the line is.
     """
 
     def __init__(
@@ -452,12 +460,14 @@ class LineFactors:
                 f"...}})")
         self._convention = VelocityConvention.of(coords)
         self._placement = LinePlacement(redshifts, spectral)
-        # (the velocity of each line on the axis at the systemic velocity 0)
+        # (the velocity of each line on the axis at the systemic
+        # velocity 0)
         self._offsets = self._convention.velocity(redshifts)
         self._emitted = np.array(frequencies, dtype=float)
         self._beam = _BeamCurve(target, self._convention)
-        # The factor of each line at its frequency at the systemic velocity
-        # 0 (with a beam of 1 arcsec^2), and its power of the frequency
+        # The factor of each line at its frequency at the systemic
+        # velocity 0 (with a beam of 1 arcsec^2), and its power of the
+        # frequency
         factors = []
         powers = []
         for offset, emitted in zip(self._offsets, self._emitted):
@@ -477,8 +487,8 @@ class LineFactors:
     ) -> tuple[float, float]:
         """
         Return the factor of a line of the given offset, emitted at the
-        given frequency (Hz), at its frequency at the velocity 0, and its
-        power of the frequency.
+        given frequency (Hz), at its frequency at the velocity 0, and
+        its power of the frequency.
         """
         def factor(velocity: float) -> float:
             return line_factor(
@@ -492,13 +502,15 @@ class LineFactors:
         return first, float(np.log2(second / first))
 
     def _frequency(self, vsys: float) -> np.ndarray:
-        """Return the frequency (Hz) of each line at a systemic velocity."""
+        """
+        Return the frequency (Hz) of each line at a systemic velocity.
+        """
         return self._convention.frequency(self._placement.centres(vsys))
 
     def redshifts(self, vsys: float) -> np.ndarray:
         """
-        Return 1 + z of each line (the frequency at which the galaxy emits
-        it over that on the axis), with the component at the given
+        Return 1 + z of each line (the frequency at which the galaxy
+        emits it over that on the axis), with the component at the given
         systemic velocity (km/s).
         """
         return self._emitted / self._frequency(vsys)
@@ -517,15 +529,15 @@ class OpacityScales:
     """
     The factors that turn the light of the lines of a component with a
     unit (source), as the model holds it (in the unit of the data of an
-    observation, target; or without data, in its own unit, see
-    line_factors), into its brightness temperature as the galaxy emits it
-    (K per km/s of the spectral axis; 1 + z times that observed, see
-    line_factor): the coefficients of its line opacity are then 1/S in
-    1/K, S the source function of the gas in its rest frame (e.g.
-    J(T_ex), see LineOpacity), and the light of a voxel in K over S is its
-    optical depth. Like the factors of the light, they are taken at the
-    frequency of each line at the systemic velocity of the component (see
-    line_factor).
+    observation, target; or without data, in its own unit,
+    see line_factors), into its brightness temperature as the galaxy
+    emits it (K per km/s of the spectral axis; 1 + z times that
+    observed, see line_factor): the coefficients of its line opacity are
+    then 1/S in 1/K, S the source function of the gas in its rest frame
+    (e.g. J(T_ex), see LineOpacity), and the light of a voxel in K over
+    S is its optical depth. Like the factors of the light, they are
+    taken at the frequency of each line at the systemic velocity of the
+    component (see line_factor).
 
     Raises
     ------
@@ -560,19 +572,19 @@ def band_factors(
         target: DataUnit | None,
         band: Band | None,
         redshift: float
-) -> 'BandFactors | None':
+) -> BandFactors | None:
     """
-    Return the factor of the light of a component in a band (see
-    BandFactors), of a galaxy at the given redshift, or None if it needs
-    none: without a unit (source), the light of the component is in the
-    unit of the data; without data (target), the model is in the unit of
-    its components.
+    Return the factor of the light of a component in a band
+    (see BandFactors), of a galaxy at the given redshift, or None if it
+    needs none: without a unit (source), the light of the component is
+    in the unit of the data; without data (target), the model is in the
+    unit of its components.
 
     Raises
     ------
     ValueError
-        If the component has a unit and the data have none, or the factor
-        cannot be computed (see BandFactors).
+        If the component has a unit and the data have none, or the
+        factor cannot be computed (see BandFactors).
     """
     if source is None or target is None:
         return None
@@ -582,27 +594,27 @@ def band_factors(
 
 class BandFactors:
     """
-    The factor that turns the light of a component in a band, in the unit
-    of its light (source, see check_band_unit), into the unit of the
-    data of an image (target), at the band of the image (its effective
-    wavelength; without a band, the factor must not depend on it), with
-    the component at a systemic velocity (see __call__).
+    The factor that turns the light of a component in a band, in the
+    unit of its light (source, see check_band_unit), into the unit of
+    the data of an image (target), at the band of the image (its
+    effective wavelength; without a band, the factor must not depend on
+    it), with the component at a systemic velocity (see __call__).
 
     The light of the component is that of the galaxy as it emits it, in
     its rest frame, at the frequency of the band times 1 + z (which band
-    that is there, e.g. for a mass-to-light ratio, is up to the user): the
-    image sees its intensity dimmed by (1 + z)^-3 (see line_factor). 1 + z
-    is (1 + redshift) doppler(vsys): the redshift of the galaxy, and the
-    systemic velocity of the component, if it has one (relativistic, as
-    on every spectral axis; see LinePlacement). The factor is a power of
-    1 + z, which two redshifts give exactly.
+    that is there, e.g. for a mass-to-light ratio, is up to the user):
+    the image sees its intensity dimmed by (1 + z)^-3 (see line_factor).
+    1 + z is (1 + redshift) doppler(vsys): the redshift of the galaxy,
+    and the systemic velocity of the component, if it has one
+    (relativistic, as on every spectral axis; see LinePlacement). The
+    factor is a power of 1 + z, which two redshifts give exactly.
 
     Raises
     ------
     ValueError
-        If the target is not a unit of light in bands, it is per beam and
-        there is no beam, or the factor depends on the frequency and the
-        band is not known.
+        If the target is not a unit of light in bands, it is per beam
+        and there is no beam, or the factor depends on the frequency and
+        the band is not known.
     """
 
     def __init__(
@@ -651,8 +663,8 @@ def _band_factor(
     with the galaxy at the given 1 + z.
     """
     try:
-        # (the intensity of the galaxy where it emits the light, and that
-        # which the image sees)
+        # (the intensity of the galaxy where it emits the light, and
+        # that which the image sees)
         emitted = frequency * one_plus_z
         light = 1 * source
         if source.is_equivalent(u.K):
@@ -682,9 +694,9 @@ def _frame(
         emitted: u.Quantity
 ) -> LineFrame:
     """
-    Return where a line, which the galaxy emits at the given frequency, is
-    on a spectral axis of the given convention at a velocity of the axis
-    (see LineFrame; its scale as in LinePlacement).
+    Return where a line, which the galaxy emits at the given frequency,
+    is on a spectral axis of the given convention at a velocity of the
+    axis (see LineFrame; its scale as in LinePlacement).
     """
     frequency = convention.frequency(velocity)
     slope = convention.log_slope(velocity)
@@ -700,8 +712,8 @@ class _BeamCurve:
     The solid angle of the beam of data (arcsec^2) at velocities of the
     spectral axis, for data per beam: that of one beam, or that of the
     beam of each channel, interpolated linearly in the velocity of the
-    axis (see DataUnit); 1 for data of other units or without a beam (the
-    factors take none).
+    axis (see DataUnit); 1 for data of other units or without a beam
+    (the factors take none).
     """
 
     def __init__(
@@ -725,7 +737,9 @@ class _BeamCurve:
         self._areas = np.asarray(target.beam, dtype=float)[order]
 
     def __call__(self, velocity: np.ndarray) -> float | np.ndarray:
-        """Return the solid angle at the given velocities of the axis."""
+        """
+        Return the solid angle at the given velocities of the axis.
+        """
         if self._velocities is None:
             return self._areas
         return np.interp(velocity, self._velocities, self._areas)
@@ -733,13 +747,13 @@ class _BeamCurve:
 
 def _axis_integral(light: u.Quantity, frame: LineFrame) -> u.Quantity:
     """
-    Return the light of a line (see check_line_unit), as the galaxy emits
-    it, as the intensity that the observation sees integrated over the
-    velocity of the spectral axis (Jy km/s/sr), at the given frame (see
-    line_factor).
+    Return the light of a line (see check_line_unit), as the galaxy
+    emits it, as the intensity that the observation sees integrated over
+    the velocity of the spectral axis (Jy km/s/sr), at the given frame
+    (see line_factor).
     """
-    # (as the galaxy emits it: its intensity integrated over the velocity
-    # of the component, at the frequency emitted)
+    # (as the galaxy emits it: its intensity integrated over the
+    # velocity of the component, at the frequency emitted)
     if light.unit.is_equivalent(u.Msun / u.pc ** 2):
         light = (light / _H_MASS).to(u.cm ** -2)
     if light.unit.is_equivalent(u.cm ** -2):
@@ -752,8 +766,8 @@ def _axis_integral(light: u.Quantity, frame: LineFrame) -> u.Quantity:
         light = temperature.to(
             _INTENSITY, u.brightness_temperature(frame.emitted)) \
             * (u.km / u.s)
-    # (as seen: dimmed by the redshift, each km/s of the component spanning
-    # scale km/s of the axis)
+    # (as seen: dimmed by the redshift, each km/s of the component
+    # spanning scale km/s of the axis)
     dimming = float((frame.frequency / frame.emitted).decompose()) ** 3
     return light.to(_INTEGRATED) * dimming * frame.scale
 
@@ -766,8 +780,8 @@ def _channel(
         pixel: float
 ) -> float:
     """
-    Return the light of a channel per km/s of the axis, as intensity (flux
-    density per frequency per solid angle), in the target unit:
+    Return the light of a channel per km/s of the axis, as intensity
+    (flux density per frequency per solid angle), in the target unit:
     brightness temperature, or flux density per frequency or per
     wavelength of the axis (that a km/s of it spans, see LineFrame), per
     solid angle, beam or pixel.
@@ -790,8 +804,8 @@ def _per_element(
         pixel: float
 ) -> float:
     """
-    Return light per solid angle (with no other conversion) in the target
-    unit, per solid angle, beam or pixel.
+    Return light per solid angle (with no other conversion) in the
+    target unit, per solid angle, beam or pixel.
     """
     spatial = gbkfit.units.spatial_unit(target)
     return _element(light, spatial, beam, pixel).to_value(target * spatial)
@@ -804,10 +818,10 @@ def _element(
         pixel: float
 ) -> u.Quantity:
     """
-    Return light per solid angle as the light of one element (see
-    gbkfit.units.spatial_unit): of a beam or a pixel (of the given solid
-    angles, arcsec^2; a pixel named so, pix, or not), or of a solid angle
-    of 1 sr.
+    Return light per solid angle as the light of one element
+    (see gbkfit.units.spatial_unit): of a beam or a pixel (of the given
+    solid angles, arcsec^2; a pixel named so, pix, or not), or of a
+    solid angle of 1 sr.
     """
     if spatial == u.beam:
         if beam is None:

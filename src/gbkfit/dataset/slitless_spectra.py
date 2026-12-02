@@ -32,8 +32,8 @@ class DatasetSlitlessSpectra(DatasetGrid):
     undispersed light: a pixel is at the position on the sky whose light
     would land on it without the disperser.
 
-    Its configuration has the options of from_files: the files of its one
-    data item (data, mask, error) and its world coordinates.
+    Its configuration has the options of from_files: the files of its
+    one data item (data, mask, error) and its world coordinates.
 
     Parameters
     ----------
@@ -83,29 +83,30 @@ class DatasetSlitlessSpectra(DatasetGrid):
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid',
             footprint: DataFile | None = None
-    ) -> 'DatasetSlitlessSpectra':
+    ) -> DatasetSlitlessSpectra:
         """
-        Read the dataset from FITS files, with the world coordinates of the
-        file of its values unless given.
+        Read the dataset from FITS files, with the world coordinates of
+        the file of its values unless given.
 
         Parameters
         ----------
         data : str or tuple
-            The file of the values: a filename, or a filename and the HDU.
+            The file of the values: a filename, or a filename and the
+            HDU.
         mask : str or tuple, optional
             The file of the mask.
         error : str or tuple or float, optional
             The file of the errors, or one error for all the values.
         unit : str, optional
-            The unit of the values; by default, that of the header (see
-            Data.from_files).
+            The unit of the values; by default, that of the header
+            (see Data.from_files).
         beam : Mapping, optional
-            The options of their beam (see Beam); by default, that of the
-            header.
+            The options of their beam (see Beam); by default, that of
+            the header.
         step, rpix, rval : float or Sequence of float, optional
-            The world coordinates of the grid (see Coords); by
-            default, those of the header. Either rpix or rval can be given,
-            and the other comes from the header (see coords_from_header).
+            The world coordinates of the grid (see Coords); by default,
+            those of the header. Either rpix or rval can be given, and
+            the other comes from the header (see coords_from_header).
         rota : float, optional
             The rotation of the grid on the sky; by default, that of the
             header.
@@ -114,8 +115,8 @@ class DatasetSlitlessSpectra(DatasetGrid):
             (see screen_outliers), which are masked.
         error_kind : str, optional
             What the file of the errors holds: 'sigma' (standard
-            deviations), 'variance' or 'inverse_variance' (see
-            read_arrays).
+            deviations), 'variance' or 'inverse_variance'
+            (see read_arrays).
         mask_kind : str, optional
             What the file of the mask marks with values other than 0:
             'valid' (by default) or 'invalid' values (see read_arrays).

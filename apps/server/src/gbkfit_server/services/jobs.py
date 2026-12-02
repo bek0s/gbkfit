@@ -1,8 +1,8 @@
 """
 The jobs: the tasks of the library that the server runs for its clients
 (see gbkfit.tasks), in a queue, by an executor (see executors). A job is
-its run (see gbkfit.outputs): its folder is chosen as the job starts, and
-the state of the job follows its process.
+its run (see gbkfit.outputs): its folder is chosen as the job starts,
+and the state of the job follows its process.
 """
 
 import asyncio
@@ -38,10 +38,10 @@ __all__ = [
 
 # The tasks of the jobs: those that make a run, those that continue one
 # (in the folder of their option output_dir), and those of prep, which
-# prepare files of data (their options file_d, file_e and file_m: a path,
-# or a path and an HDU, {file, hdu}; of moment maps, a list of them, one
-# for each map; and file_f, one footprint for all) into the folder of
-# their option output_dir (see gbkfit.tasks.prep)
+# prepare files of data (their options file_d, file_e and file_m: a
+# path, or a path and an HDU, {file, hdu}; of moment maps, a list of
+# them, one for each map; and file_f, one footprint for all) into the
+# folder of their option output_dir (see gbkfit.tasks.prep)
 _MAKE_RUN = ('eval', 'fit')
 _CONTINUE_RUN = ('resume',)
 _PREPARE = ('prep_pixel_brightness', 'prep_pixel_spectra', 'prep_pixel_moments')
@@ -74,11 +74,12 @@ class Job:
     relative to the workspace), its state, its run (relative to the
     workspace), whether it is a preview of prep (its files stay in a
     folder of their own until kept; see Jobs.submit), its state, its run
-    (relative to the workspace), the files that a job of prep prepared, by
-    the options of their files (e.g. file_d; relative to the workspace; of
-    moment maps, a list, None for a file not prepared; none for a preview
-    removed), when it was created, started and ended (ISO 8601, UTC), the
-    exit status of its process, and the end of its log.
+    (relative to the workspace), the files that a job of prep prepared,
+    by the options of their files (e.g. file_d; relative to the
+    workspace; of moment maps, a list, None for a file not prepared;
+    none for a preview removed), when it was created, started and ended
+    (ISO 8601, UTC), the exit status of its process, and the end of its
+    log.
     """
     id: str
     task: str
@@ -111,8 +112,8 @@ class Jobs:
     events : Events
         Where the events of the jobs go: 'job' (the job, when its state
         changes), 'run' (its run, when its manifest changes) and
-        'progress' (each report of the progress of a fit; see
-        gbkfit.tasks.fit).
+        'progress' (each report of the progress of a fit;
+        see gbkfit.tasks.fit).
     """
 
     def __init__(
@@ -147,17 +148,18 @@ class Jobs:
             self, task: str, options: Mapping[str, Any], preview: bool = False
     ) -> Job:
         """
-        Queue a job, and start it if there is room. A job of prep can be a
-        preview: its files stay in a folder of their own (in that of its
-        output_dir) to be looked at, until they are kept (see keep) or
-        removed (as newer previews of that folder end, or as the server
-        closes or starts).
+        Queue a job, and start it if there is room. A job of prep can be
+        a preview: its files stay in a folder of their own (in that of
+        its output_dir) to be looked at, until they are kept (see keep)
+        or removed (as newer previews of that folder end, or as the
+        server closes or starts).
 
         Raises
         ------
         Invalid
             If the task is not one of TASKS, or an option it needs is
-            missing or out of the workspace, or a preview is not of prep.
+            missing or out of the workspace, or a preview is not of
+            prep.
         """
         if task not in TASKS:
             raise Invalid(
@@ -227,10 +229,10 @@ class Jobs:
 
     def keep(self, id_: str) -> Job:
         """
-        Keep the files of a preview of prep (see submit) into the folder of
-        its output_dir, as the files of a job of prep are kept (see
-        Workspace.keep_data), and record how they were prepared; the job
-        is then one of prep like the others, of the files kept.
+        Keep the files of a preview of prep (see submit) into the folder
+        of its output_dir, as the files of a job of prep are kept
+        (see Workspace.keep_data), and record how they were prepared;
+        the job is then one of prep like the others, of the files kept.
 
         Raises
         ------
@@ -267,8 +269,8 @@ class Jobs:
 
     def clear_previews(self) -> None:
         """
-        Remove the folders of previews of prep left in the folders of data
-        of the projects (e.g. by a server that did not close).
+        Remove the folders of previews of prep left in the folders of
+        data of the projects (e.g. by a server that did not close).
         """
         for project in self._workspace.projects():
             data = Path(self._workspace.path(project), 'data')
@@ -330,11 +332,11 @@ class Jobs:
 
     def _prepare(self, job: Job) -> dict[str, Any]:
         """
-        Return the options of the task of a job, with absolute paths, and
-        set its run: for a task that makes a run, a new folder (by default
-        in the runs of its setup; see gbkfit.project), which the task
-        writes into. Prep writes into a folder of its own, in the folder
-        of its output_dir.
+        Return the options of the task of a job, with absolute paths,
+        and set its run: for a task that makes a run, a new folder (by
+        default in the runs of its setup; see gbkfit.project), which the
+        task writes into. Prep writes into a folder of its own, in the
+        folder of its output_dir.
 
         Raises
         ------
@@ -355,8 +357,8 @@ class Jobs:
                         f"the files of {key} of {job.task} are a list, one "
                         f"for each map; not {files!r}")
                 options[key] = files and [self._fits_file(f) for f in files]
-            # (prep writes into a folder of its own, whose files are kept
-            # as it ends; see _keep_prepared)
+            # (prep writes into a folder of its own, whose files are
+            # kept as it ends; see _keep_prepared)
             return options | dict(
                 output_dir=str(self._prep_folder(job)),
                 output_dir_mode='overwrite')
@@ -380,8 +382,8 @@ class Jobs:
 
     def _fits_file(self, value: Any) -> str | tuple[str, int | str] | None:
         """
-        Return a file option of prep (a path relative to the workspace, or
-        a path and where the data are in it; see DataFile) with its
+        Return a file option of prep (a path relative to the workspace,
+        or a path and where the data are in it; see DataFile) with its
         absolute path, as prep takes it.
 
         Raises
@@ -407,10 +409,11 @@ class Jobs:
         """
         Keep the files that a complete job of prep wrote in a folder of
         its own (see _prepare: its options) into that of its option
-        output_dir, as imported files are kept (see Workspace.keep_data),
-        as its files, record how they were prepared, and remove its
-        folder; of a preview, its files stay in its folder (see keep), and
-        the older previews of that output_dir go.
+        output_dir, as imported files are kept
+        (see Workspace.keep_data), as its files, record how they were
+        prepared, and remove its folder; of a preview, its files stay in
+        its folder (see keep), and the older previews of that output_dir
+        go.
         """
         folder = options['output_dir']
         previewed = False
@@ -482,14 +485,16 @@ class Jobs:
             self._publish(other)
 
     def _prep_folder(self, job: Job) -> Path:
-        """Return the folder of its own that a job of prep writes into."""
+        """
+        Return the folder of its own that a job of prep writes into.
+        """
         return Path(self._workspace.path(job.options['output_dir'])) \
             / f'.prep-{job.id}'
 
     async def _watch(self, job: Job) -> None:
         """
-        Publish the changes of the run of a running job: of its manifest,
-        and the new reports of its progress.
+        Publish the changes of the run of a running job: of its
+        manifest, and the new reports of its progress.
         """
         path = self._workspace.path(job.run)
         updated, offset = None, 0

@@ -44,8 +44,8 @@ def objective(driver, data, likelihood):
 
 def noisy_cube(rng, mask):
     """
-    A cube of noise with errors that differ, a mask, and noise correlated
-    on the sky (an elongated beam) and along the channels.
+    A cube of noise with errors that differ, a mask, and noise
+    correlated on the sky (an elongated beam) and along the channels.
     """
     shape = SIZE[::-1]
     return Data(
@@ -58,9 +58,9 @@ def noisy_cube(rng, mask):
 @pytest.mark.parametrize('blank', [[], [0, 17]])
 def test_cubes_have_the_chi2_of_the_product_of_their_correlations(
         driver, blank):
-    # chi2 = r^T (C_z' (x) C_xy')^-1 r over the kept spectra and channels
-    # (channels blank in every spectrum are left out), each correlation
-    # with the white floor f: C' = (1 - f) C + f I
+    # chi2 = r^T (C_z' (x) C_xy')^-1 r over the kept spectra and
+    # channels (channels blank in every spectrum are left out), each
+    # correlation with the white floor f: C' = (1 - f) C + f I
     rng = np.random.default_rng(7)
     mask = np.ones(SIZE[::-1])
     mask[:, rng.integers(0, 12, 6), rng.integers(0, 12, 6)] = 0
@@ -103,8 +103,8 @@ def test_cubes_of_correlated_noise_keep_whole_spectra(driver):
 
 
 def test_whole_spectra_leave_out_the_channels_masked_everywhere(driver):
-    # (a plane blank in every spectrum, e.g. flagged for RFI, masked every
-    # spectrum, and so the whole cube)
+    # (a plane blank in every spectrum, e.g. flagged for RFI, masked
+    # every spectrum, and so the whole cube)
     rng = np.random.default_rng(10)
     mask = np.ones(SIZE[::-1])
     mask[5] = 0
@@ -173,9 +173,9 @@ def noisy_spectra(rng, npositions, blank):
 def check_spectral_chi2(obj, params, data):
     """
     Check that the objective of spectra of noise correlated along their
-    channels alone has the chi-square r^T (C_z' (x) I)^-1 r over the kept
-    channels and positions, with the white floor f = 0.05: C_z' = (1 - f)
-    C_z + f I.
+    channels alone has the chi-square r^T (C_z' (x) I)^-1 r over the
+    kept channels and positions, with the white floor f = 0.05: C_z' =
+    (1 - f) C_z + f I.
     """
     mask = data.mask()
     model = obj.group_plan().model_h(
@@ -198,8 +198,8 @@ def check_spectral_chi2(obj, params, data):
 @pytest.mark.parametrize('blank', [[], [0, 17]])
 def test_slit_spectra_have_the_chi2_of_their_spectral_correlation(
         driver, blank):
-    # (the positions along a slit, which has no pixels across it, are not
-    # correlated)
+    # (the positions along a slit, which has no pixels across it, are
+    # not correlated)
     from gbkfit.dataset import DatasetSlitSpectra
     from gbkfit.observation import ObservationSlitSpectra
     data = noisy_spectra(np.random.default_rng(11), 14, blank)
@@ -230,9 +230,9 @@ def test_region_spectra_have_the_chi2_of_their_spectral_correlation(
 
 
 def test_spectra_of_correlated_noise_keep_whole_spectra(tmp_path):
-    # (as cubes do: the option of the files masks a spectrum with a masked
-    # channel, and is read from a dump with the correlation; their
-    # likelihoods check it)
+    # (as cubes do: the option of the files masks a spectrum with a
+    # masked channel, and is read from a dump with the correlation;
+    # their likelihoods check it)
     from gbkfit.dataset import DatasetSlitSpectra, dataset_parser
     from gbkfit.observation import ObservationSlitSpectra
 

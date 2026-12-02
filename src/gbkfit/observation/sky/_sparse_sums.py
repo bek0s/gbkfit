@@ -1,6 +1,7 @@
 """
-The products of a sparse matrix with each channel of cubes: weighted sums
-of their pixels (e.g. in regions, or the dispersion of slitless spectra).
+The products of a sparse matrix with each channel of cubes: weighted
+sums of their pixels (e.g. in regions, or the dispersion of slitless
+spectra).
 """
 
 import numpy as np
@@ -18,10 +19,10 @@ _CHUNK = 256
 
 class SparseSumsPlan:
     """
-    The products of a sparse matrix (nrows, npixels) with each channel of
-    cubes, on a driver: the sums of the pixels of each channel with the
-    weights of each row (e.g. those of the pixels of regions, see
-    Regions.weights).
+    The products of a sparse matrix (nrows, npixels) with each channel
+    of cubes, on a driver: the sums of the pixels of each channel with
+    the weights of each row (e.g. those of the pixels of regions,
+    see Regions.weights).
     """
 
     def __init__(
@@ -45,8 +46,8 @@ class SparseSumsPlan:
             return driver.mem_copy_h2d(np.asarray(values).astype(dtype_))
 
         # The chunks of each row: from each start, at most _CHUNK pixels
-        # to its end (the rows are contiguous in the matrix, and empty rows
-        # have none)
+        # to its end (the rows are contiguous in the matrix, and empty
+        # rows have none)
         starts = indptr[:-1].astype(np.int64)
         counts = (indptr[1:] - starts + _CHUNK - 1) // _CHUNK
         self._chunked = bool(np.any(counts > 1))
@@ -56,14 +57,14 @@ class SparseSumsPlan:
                 to_device(weights.indices, np.int32),
                 to_device(weights.data, dtype))]
             return
-        # (the chunks of row i are bounds[i] to bounds[i + 1]; chunk k of a
-        # row starts k _CHUNK pixels after it)
+        # (the chunks of row i are bounds[i] to bounds[i + 1]; chunk k
+        # of a row starts k _CHUNK pixels after it)
         bounds = np.concatenate(([0], np.cumsum(counts)))
         nchunks = int(bounds[-1])
         chunk_starts = np.repeat(starts, counts) + _CHUNK * (
             np.arange(nchunks) - np.repeat(bounds[:-1], counts))
-        # Stage 1: the sums of the chunks (the last ends with the matrix);
-        # stage 2: the sums of the chunks of each row
+        # Stage 1: the sums of the chunks (the last ends with the
+        # matrix); stage 2: the sums of the chunks of each row
         self._stages = [
             (to_device(np.append(chunk_starts, indptr[-1]), np.int32),
              to_device(weights.indices, np.int32),
@@ -75,13 +76,15 @@ class SparseSumsPlan:
         self._partial = None
 
     def nrows(self) -> int:
-        """Return the number of rows of the matrix: the sums of a channel."""
+        """
+        Return the number of rows of the matrix: the sums of a channel.
+        """
         return self._nrows
 
     def evaluate(self, cube: DeviceArray, out: DeviceArray) -> None:
         """
-        Sum the rows in each channel of a cube (nz, ny, nx; ny * nx pixels
-        of the weights), into out (nz, nrows).
+        Sum the rows in each channel of a cube (nz, ny, nx; ny * nx
+        pixels of the weights), into out (nz, nrows).
         """
         if cube.shape[1] * cube.shape[2] != self._npix:
             raise RuntimeError(

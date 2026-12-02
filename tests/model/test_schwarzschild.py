@@ -2,10 +2,9 @@
 Tests of the Schwarzschild kinematics of spheroids (its configuration,
 the gravity and the observations it takes), of the recording of the
 orbits in the bins of their stars with data (objective._orbit_series)
-and of the objective that solves their weights (objective._orbit_blocks):
-the
-sky of the bins, the light of the spheroid in them, the solved weights
-and the model of the bins there.
+and of the objective that solves their weights
+(objective._orbit_blocks): the sky of the bins, the light of the
+spheroid in them, the solved weights and the model of the bins there.
 """
 
 import copy
@@ -29,9 +28,10 @@ from gbkfit.params import ParamSpace
 from test_spheroids import hernquist_mge
 
 
-# A spheroid of two Gaussians of light of Schwarzschild kinematics in the
-# gravity of a Hernquist sphere (a Zhao profile) of 4e10 Msun and a scale
-# radius of 1 kpc, and a black hole, at 10 Mpc (A: 1 kpc in arcsec)
+# A spheroid of two Gaussians of light of Schwarzschild kinematics in
+# the gravity of a Hernquist sphere (a Zhao profile) of 4e10 Msun and a
+# scale radius of 1 kpc, and a black hole, at 10 Mpc (A: 1 kpc in
+# arcsec)
 A = 1 / (10 * 1e3 * np.pi / 648000)
 SPHEROID = dict(
     type='continuum_orbit_spheroid', name='stars', rmax=30 * A,
@@ -69,9 +69,9 @@ def bins(rota=0.0):
 
 def moments_data(regions, data=None):
     """
-    pPXF kinematics of the stars in the bins (by default V 0 and sigma 150
-    km/s, h3 and h4 0; or V, sigma, h3 and h4 by order), of the errors 5
-    km/s and 0.03.
+    pPXF kinematics of the stars in the bins (by default V 0 and sigma
+    150 km/s, h3 and h4 0; or V, sigma, h3 and h4 by order), of the
+    errors 5 km/s and 0.03.
     """
     n = regions.nregions()
     data = data or {1: np.zeros(n), 2: np.full(n, 150.0), 3: np.zeros(n),
@@ -87,8 +87,8 @@ def moments_data(regions, data=None):
 
 def observation(regions, psf=1.0, oversampling=(1, 1), data=None):
     """
-    The moments of the stars in the bins, made for their data (see
-    moments_data), through a Gaussian PSF of the given dispersion
+    The moments of the stars in the bins, made for their data
+    (see moments_data), through a Gaussian PSF of the given dispersion
     (arcsec).
     """
     return ObservationRegionMoments.from_data(
@@ -102,10 +102,10 @@ def observation(regions, psf=1.0, oversampling=(1, 1), data=None):
 
 def likelihoods_of(group, datasets=None):
     """
-    The likelihoods of the observations of a group of moments of bins (and
-    others), with their data (by default, those of moments_data of the
-    observation of bins alone): Gaussian, with the residual of a value
-    missing from a model (see LikelihoodGauss).
+    The likelihoods of the observations of a group of moments of bins
+    (and others), with their data (by default, those of moments_data of
+    the observation of bins alone): Gaussian, with the residual of a
+    value missing from a model (see LikelihoodGauss).
     """
     if datasets is None:
         datasets = [moments_data(bins())]
@@ -114,8 +114,9 @@ def likelihoods_of(group, datasets=None):
 
 def moments_of(obs, **options):
     """
-    The moments of the bins of an observation of the tests (see
-    observation), with the given options of every observation on the sky.
+    The moments of the bins of an observation of the tests
+    (see observation), with the given options of every observation on
+    the sky.
     """
     return ObservationRegionMoments(
         obs.spectral(), regions=obs.regions(), orders=obs.orders(),
@@ -125,8 +126,8 @@ def moments_of(obs, **options):
 def without_data(obs, noise=None):
     """
     An observation as another, without data, of the given noise of mock
-    data, if any: its model is that of the orbits as they are (see
-    OrbitMomentsPlan), not in the series of data.
+    data, if any: its model is that of the orbits as they are
+    (see OrbitMomentsPlan), not in the series of data.
     """
     return moments_of(
         obs, depth=obs.depth(), instrument=obs.instrument(),
@@ -187,9 +188,9 @@ def test_what_orbits_need_and_gravities_give_can_be_asked():
 
 
 def test_orbits_take_a_mass_disk_far_from_it():
-    # The potential of the orbits reaches 1e4 rmax (here 300 Mpc), beyond
-    # the tables of the forces of an exponential disk (1000 rd from its
-    # axis), where its far field pulls: before, it raised
+    # The potential of the orbits reaches 1e4 rmax (here 300 Mpc),
+    # beyond the tables of the forces of an exponential disk (1000 rd
+    # from its axis), where its far field pulls: before, it raised
     disk = dict(
         type='disk', name='disk', surface=dict(type='exponential'),
         vertical=dict(type='thin'))
@@ -207,7 +208,8 @@ def test_spectral_cubes_do_not_see_stars_on_orbits(driver):
             size=16, step=20, convention='relativistic'),
         depth=Depth(step=2),
         tracer=LosvdTracer())
-    # (the message names those that see them; see Observable.orbit_stars)
+    # (the message names those that see them;
+    # see Observable.orbit_stars)
     with pytest.raises(ValueError, match=(
             r"seen by pixel_brightness \(their light\), region_moments "
             r"\(their moments\); pixel_spectra does not see them")):
@@ -249,8 +251,9 @@ def test_an_image_sees_the_light_of_stars_on_orbits(driver):
 def test_the_weights_are_solved_again_when_their_noise_moves(
         driver, monkeypatch):
     # The solve of the weights reads the noise of the bins (and their
-    # orbits), not that of an image of the galaxy: a step in the noise of
-    # the image keeps its solution, one in that of the bins solves again
+    # orbits), not that of an image of the galaxy: a step in the noise
+    # of the image keeps its solution, one in that of the bins solves
+    # again
     import gbkfit.objective._orbit_blocks as orbit_blocks
     from gbkfit.dataset import DatasetPixelBrightness
     from gbkfit.observation import ObservationPixelBrightness
@@ -334,8 +337,8 @@ def test_the_weights_of_the_orbits_are_solved(driver):
 
 @pytest.mark.parametrize('rota, oversampling', [(0, (1, 1)), (30, (2, 2))])
 def test_the_sky_grid_of_bins_holds_their_pixels(rota, oversampling):
-    # Without a PSF, the share of its own bin in the light of the centre of
-    # each pixel is 1, on a grid rotated and oversampled
+    # Without a PSF, the share of its own bin in the light of the centre
+    # of each pixel is 1, on a grid rotated and oversampled
     regions = bins(rota)
     grid = observation(regions, None, oversampling).orbit_sky_grid()
     x, y = sky_positions(regions.grid())
@@ -351,11 +354,12 @@ def test_the_sky_grid_of_bins_holds_their_pixels(rota, oversampling):
 
 
 def test_the_light_of_bins_is_that_of_the_spheroid():
-    # Without a PSF, the integral of its surface density over their pixels
-    # (here the mean over 64 x 64 points of each pixel, times its area, as
-    # the orbits record it; not its value at the centres, 15% off in the
-    # central pixels); with one, the light that it moves between the bins
-    # (with the light of the grid as a whole kept within 1%)
+    # Without a PSF, the integral of its surface density over their
+    # pixels (here the mean over 64 x 64 points of each pixel, times its
+    # area, as the orbits record it; not its value at the centres, 15%
+    # off in the central pixels); with one, the light that it moves
+    # between the bins (with the light of the grid as a whole kept
+    # within 1%)
     regions = bins()
     spheroid = galaxy().components()[0]
     values = {name[len('stars_'):] if name.startswith('stars_') else name:
@@ -380,12 +384,12 @@ def test_the_light_of_bins_is_that_of_the_spheroid():
 
 
 def test_an_objective_models_the_bins_of_stars_on_orbits(driver):
-    # The models of the bins of the solved weights, which are non-negative,
-    # and the chi-square: the squared residuals of the bins, and those of
-    # the constraints of the light and of the prior of the weights; the
-    # data and the mirror symmetry of the orbits (each with its twin) give
-    # V = h3 = 0; and the effective number of the weights is at most the
-    # number of the residuals of the bins
+    # The models of the bins of the solved weights, which are
+    # non-negative, and the chi-square: the squared residuals of the
+    # bins, and those of the constraints of the light and of the prior
+    # of the weights; the data and the mirror symmetry of the orbits
+    # (each with its twin) give V = h3 = 0; and the effective number of
+    # the weights is at most the number of the residuals of the bins
     group = ObservationGroup([galaxy()], [observation(bins())])
     params = ParamSpace.from_properties(group.pdescs(), PROPERTIES | dict(
         stars_weights=SOLVE))
@@ -408,9 +412,9 @@ def test_the_outputs_show_the_orbits_in_pixels_and_cells(driver):
     # The extra outputs of the orbits at the weights of their prior (1):
     # the cube of the pixels summed over the pixels of each bin is the
     # spectrum of the bin (of a symmetric PSF), so its moments are the
-    # model of the bins without data; the cells hold most of the light of
-    # the orbits; the tables have a row per cell, shell and orbit (and its
-    # twin, of the opposite angular momentum)
+    # model of the bins without data; the cells hold most of the light
+    # of the orbits; the tables have a row per cell, shell and orbit
+    # (and its twin, of the opposite angular momentum)
     from gbkfit.model import Extras
     from gbkfit.moments import MomentsPlan
     moments = obs = without_data(observation(bins()))
@@ -451,8 +455,8 @@ def test_the_outputs_show_the_orbits_in_pixels_and_cells(driver):
 
 def test_the_dispersions_of_cold_cells_are_0():
     # Of the light of a cell at one velocity (0.1 km/s along r, phi and
-    # R), rounding leaves <v^2> - <v>^2 slightly negative: the dispersions
-    # are 0, not NaN; those of a cell without light stay NaN
+    # R), rounding leaves <v^2> - <v>^2 slightly negative: the
+    # dispersions are 0, not NaN; those of a cell without light stay NaN
     from astropy.table import Table
     from gbkfit.observation.sky._orbit_outputs import _add_moments
     sums = np.array([[1, 0.1, 0.1, 0.1, 0.01, 0, 0.01, 0.01, 0], [0] * 9])
@@ -464,10 +468,10 @@ def test_the_dispersions_of_cold_cells_are_0():
 
 
 def test_mock_data_of_orbits_are_the_model_plus_noise(driver):
-    # Mock moments of the bins of the noise of the cube of their pixels, as
-    # for other stars (an rms of the peak: errors of 8 km/s in V, 0.04 in
-    # h3): their errors (of 30 draws) hold the model without data, about
-    # one error from it
+    # Mock moments of the bins of the noise of the cube of their pixels,
+    # as for other stars (an rms of the peak: errors of 8 km/s in V,
+    # 0.04 in h3): their errors (of 30 draws) hold the model without
+    # data, about one error from it
     from gbkfit.model import Extras
     from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
     plan = ObservationGroup(
@@ -491,12 +495,12 @@ def test_mock_data_of_orbits_are_the_model_plus_noise(driver):
 def test_the_model_of_the_objective_is_the_series_of_the_data(driver):
     # Data made by the orbits, of the weights of their prior (1): the
     # moments of the spectra of the weighted orbits, as the model of the
-    # bins of an observation without data gives them. With the
-    # weights there (a prior of the factors 1 of a tiny sigma), the model
-    # of the objective, of the series of the data and linear in the
-    # weights, is the data, but for the h1 and h2 that the data have in
-    # their own series (Rix et al. 1997 take them as 0; a fit of V, sigma,
-    # h3 and h4 together leaves terms of the order of h4 times the higher
+    # bins of an observation without data gives them. With the weights
+    # there (a prior of the factors 1 of a tiny sigma), the model of the
+    # objective, of the series of the data and linear in the weights, is
+    # the data, but for the h1 and h2 that the data have in their own
+    # series (Rix et al. 1997 take them as 0; a fit of V, sigma, h3 and
+    # h4 together leaves terms of the order of h4 times the higher
     # orders): within 2% in sigma (where h4 is -0.09) and 0.01 in h4
     group = ObservationGroup([galaxy()], [without_data(observation(bins()))])
     model = group.plan(driver).model_h(
@@ -529,9 +533,9 @@ def test_the_model_of_the_objective_is_the_series_of_the_data(driver):
 
 def compared_model(objective, params):
     """
-    The model that an objective of one observation compares with its data
-    at the values of the parameters: the data plus the residuals times the
-    errors, by key.
+    The model that an objective of one observation compares with its
+    data at the values of the parameters: the data plus the residuals
+    times the errors, by key.
     """
     residuals = objective.residual_nddata_h(params)[0]
     dataset = objective.datasets()[0]
@@ -540,12 +544,12 @@ def compared_model(objective, params):
 
 
 def test_the_model_of_bins_with_data_is_that_of_the_objective(driver):
-    # The model of the bins of an observation with data that the objective
-    # gives, at the solved weights, is the model it compares with the data
-    # (of the orbits in the series of the data), which the outputs and the
-    # bootstrap of a fit read. The plan holds no data: its model is that
-    # of the orbits as they are, as without data, whose sigma is up to 7
-    # km/s off here
+    # The model of the bins of an observation with data that the
+    # objective gives, at the solved weights, is the model it compares
+    # with the data (of the orbits in the series of the data), which the
+    # outputs and the bootstrap of a fit read. The plan holds no data:
+    # its model is that of the orbits as they are, as without data,
+    # whose sigma is up to 7 km/s off here
     obs = observation(bins())
     group = ObservationGroup([galaxy()], [obs])
     params = ParamSpace.from_properties(group.pdescs(), PROPERTIES | dict(
@@ -608,11 +612,11 @@ def test_a_bootstrap_redraws_about_the_model_of_the_objective(driver):
 def test_schwarzschild_models_recover_the_exact_mock(driver):
     # The exact mock of the proof of concept (orbit_mock: a Hernquist
     # sphere of a mass-to-light ratio of 4 and a black hole of 5e8 Msun,
-    # isotropic, of Eddington's distribution function) at 16 Mpc, seen in
-    # polar bins through a PSF of 0.5 arcsec, with noise; fitted with its
-    # MGE in its Hernquist mass at mass-to-light ratios scaled by 0.8, 1
-    # and 1.25, with and without the black hole: the chi-square of the
-    # data is the least at the truth (as in the proof of concept)
+    # isotropic, of Eddington's distribution function) at 16 Mpc, seen
+    # in polar bins through a PSF of 0.5 arcsec, with noise; fitted with
+    # its MGE in its Hernquist mass at mass-to-light ratios scaled by
+    # 0.8, 1 and 1.25, with and without the black hole: the chi-square
+    # of the data is the least at the truth (as in the proof of concept)
     from orbit_mock.kinematics import BinnedField, polar_bins
     from orbit_mock.mocks import MockGalaxy, add_noise, observe
     from orbit_mock.profiles import Hernquist
@@ -670,12 +674,12 @@ def test_schwarzschild_models_of_jeans_data_find_their_mass(driver):
     # The Gauss-Hermite series of the bins of a flattened (q = 0.7)
     # spheroid, inclined (60 degrees) and rotating (kappa 0.6), of Jeans
     # kinematics in the mass of its light and a black hole, through a
-    # PSF: fitted by Schwarzschild models in that mass scaled by 0.8, 1 and
-    # 1.25 (a weak prior of the weights), the chi-square of the data is
-    # the least at the truth, and their rotation is that of the data.
-    # (Their sigma and h4 are not quite: a Gaussian at each point, as the
-    # Jeans kinematics take, is not the distribution of a steady state of
-    # orbits; 6 to 20 km/s in sigma, of 60 to 80)
+    # PSF: fitted by Schwarzschild models in that mass scaled by 0.8, 1
+    # and 1.25 (a weak prior of the weights), the chi-square of the data
+    # is the least at the truth, and their rotation is that of the data.
+    # (Their sigma and h4 are not quite: a Gaussian at each point, as
+    # the Jeans kinematics take, is not the distribution of a steady
+    # state of orbits; 6 to 20 km/s in sigma, of 60 to 80)
     pixels = (np.arange(40) - 19.5) * 0.5
     x, y = np.meshgrid(pixels, pixels)
     r, theta = np.hypot(x, y), np.arctan2(y, x)

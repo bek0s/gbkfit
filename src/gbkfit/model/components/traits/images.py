@@ -1,6 +1,7 @@
 """
-The density polar traits of grids of cells in the plane of a disk: a free
-map (RPTraitMap), and the light of an observed image (RPTraitImage).
+The density polar traits of grids of cells in the plane of a disk: a
+free map (RPTraitMap), and the light of an observed image
+(RPTraitImage).
 """
 
 from collections.abc import Sequence
@@ -27,8 +28,8 @@ __all__ = [
 ]
 
 
-# Their uid in the native kernels (of densities alone, from 201: see
-# shapes for those of the shared shapes)
+# Their uid in the native kernels (of densities alone, from 201:
+# see shapes for those of the shared shapes)
 RPT_UID_MAP = 202
 
 
@@ -42,8 +43,8 @@ def _map_grid(
         size: _MapSize, step: _MapStep
 ) -> tuple[tuple[int, int], float]:
     """
-    Return the numbers of cells (nx, ny) and the side (arcsec) of the grid
-    of a map trait (see RPTraitMap), as numbers of their own.
+    Return the numbers of cells (nx, ny) and the side (arcsec) of the
+    grid of a map trait (see RPTraitMap), as numbers of their own.
     """
     return (int(size[0]), int(size[1])), float(step)
 
@@ -66,8 +67,8 @@ def _map_azimuthal_edges(
 ) -> np.ndarray:
     """
     Return the azimuths (degrees) where the circles of the radii r cross
-    the edges of the cells of the grid of a map trait (see
-    RPTraitMap.azimuthal_edges); NaN where they do not.
+    the edges of the cells of the grid of a map trait
+    (see RPTraitMap.azimuthal_edges); NaN where they do not.
     """
     # The circles cross the lines x = xe at the azimuths +-acos(xe / r),
     # and the lines y = ye at asin(ye / r) and 180 - asin(ye / r); jumps
@@ -91,15 +92,16 @@ def _map_azimuthal_edges(
 
 class RPTraitMap(RPTrait):
     """
-    A free map: a surface density of nx by ny square cells in the plane of
-    the disk, each of its own density. The cells are of side step (arcsec),
-    centred on the centre of the disk, x along the azimuth 0 and y along
-    the azimuth 90 degrees (see the package docstring). The cell (i, j)
-    covers [(i - nx / 2) step, (i + 1 - nx / 2) step) along x and likewise
-    along y, and has the density a[j nx + i], of any sign, all over it; 0
-    outside the grid. Its parameter: a, the nx ny densities, row by row (as
-    a numpy image of shape (ny, nx), x along its columns). A warped disk
-    has the map in the plane of each of its rings, as it has its blobs.
+    A free map: a surface density of nx by ny square cells in the plane
+    of the disk, each of its own density. The cells are of side step
+    (arcsec), centred on the centre of the disk, x along the azimuth 0
+    and y along the azimuth 90 degrees (see the package docstring). The
+    cell (i, j) covers [(i - nx / 2) step, (i + 1 - nx / 2) step) along
+    x and likewise along y, and has the density a[j nx + i], of any
+    sign, all over it; 0 outside the grid. Its parameter: a, the nx ny
+    densities, row by row (as a numpy image of shape (ny, nx), x along
+    its columns). A warped disk has the map in the plane of each of its
+    rings, as it has its blobs.
 
     Parameters
     ----------
@@ -173,8 +175,8 @@ class RPTraitMap(RPTrait):
     def cloud_flux(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
     ) -> np.ndarray:
-        # The kernel draws the cells by |a| and gives each cloud the sign
-        # of the density of its cell
+        # The kernel draws the cells by |a| and gives each cloud the
+        # sign of the density of its cell
         return np.sum(np.abs(params['a'])) * self._step ** 2
 
     def azimuthal_edges(
@@ -195,34 +197,35 @@ class RPTraitImage(RPTrait):
     """
     The light of an observed image (e.g. of HST or JWST), as the face-on
     light of a map in the plane of the disk. The map has nx by ny square
-    cells of side step (arcsec), those of the map trait (see RPTraitMap),
-    whose densities its galaxy makes from the image at each evaluation, by
-    the geometry of the disk (its centre, position angle and inclination;
-    at the radius of each cell in a warped disk): a I(x, y) cos(incl), I
-    the image at the position (x, y) on the sky of the centre of the cell,
-    and a, a parameter, the light of the model per unit of the image. Seen
-    with the same geometry, a thin disk of it is a times the image,
-    whatever its inclination: its light says nothing of the geometry, which
-    the kinematics give (as KinMS_fitter's skySampler; a photometric
-    inclination goes in as a prior on the inclination of the disk). The
-    light of a thick disk of it is the image smeared along the minor axis
-    by about h sin(incl), h its height.
+    cells of side step (arcsec), those of the map trait
+    (see RPTraitMap), whose densities its galaxy makes from the image at
+    each evaluation, by the geometry of the disk (its centre, position
+    angle and inclination; at the radius of each cell in a warped disk):
+    a I(x, y) cos(incl), I the image at the position (x, y) on the sky
+    of the centre of the cell, and a, a parameter, the light of the
+    model per unit of the image. Seen with the same geometry, a thin
+    disk of it is a times the image, whatever its inclination: its light
+    says nothing of the geometry, which the kinematics give (as
+    KinMS_fitter's skySampler; a photometric inclination goes in as a
+    prior on the inclination of the disk). The light of a thick disk of
+    it is the image smeared along the minor axis by about h sin(incl), h
+    its height.
 
     The image is placed on the sky by its world coordinates (its RA and
     Dec), as observations are (see ObservationGroup), and moved by the
     offsets dx and dy (arcsec, +x to the west and +y to the north), two
-    parameters, if fitted (offsets): e.g. for an error of its astrometry.
-    Its pixels that are not finite are 0, and so is the light of the cells
-    off the image: mask the image beforehand (e.g. prep.grown_mask) to
-    keep its noise out. Its cells take the image at their centres
-    (bilinear interpolation), so they should be no larger than its pixels
-    (a warning says if they are).
+    parameters, if fitted (offsets): e.g. for an error of its
+    astrometry. Its pixels that are not finite are 0, and so is the
+    light of the cells off the image: mask the image beforehand
+    (e.g. prep.grown_mask) to keep its noise out. Its cells take the
+    image at their centres (bilinear interpolation), so they should be
+    no larger than its pixels (a warning says if they are).
 
-    The image is blurred by its own PSF, and the model of each observation
-    blurs its light again by the PSF of its instrument: its psf, if given,
-    makes a warning if that widens the blur of the light by more than
-    _IMAGE_BLUR_WIDENING_WARNING (see check_psf). Near edge-on, the image
-    says little of the face-on light (see ImageMaps).
+    The image is blurred by its own PSF, and the model of each
+    observation blurs its light again by the PSF of its instrument: its
+    psf, if given, makes a warning if that widens the blur of the light
+    by more than _IMAGE_BLUR_WIDENING_WARNING (see check_psf). Near
+    edge-on, the image says little of the face-on light (see ImageMaps).
 
     Its parameters: m, the densities of the cells, row by row, which its
     galaxy makes (not parameters of configurations), first (the kernels
@@ -255,7 +258,10 @@ class RPTraitImage(RPTrait):
     """
 
     config_titles = dict(
-        file='File', size='Cells', step='Cell size', psf='PSF',
+        file='File',
+        size='Cells',
+        step='Cell size',
+        psf='PSF',
         offsets='Fitted offsets')
     config_start = dict(size=[10, 10], step=2)
 
@@ -297,14 +303,15 @@ class RPTraitImage(RPTrait):
             psf: PSF | None = None,
             offsets: bool = False,
             name: str | None = None
-    ) -> 'RPTraitImage':
+    ) -> RPTraitImage:
         """
         Make an image trait of the image of a FITS file.
 
         Parameters
         ----------
         file : str or tuple
-            The file: a filename, or a filename and the HDU of the image.
+            The file: a filename, or a filename and the HDU of the
+            image.
         size, step, psf, offsets, name
             As those of RPTraitImage.
 
@@ -352,8 +359,8 @@ class RPTraitImage(RPTrait):
                 f"larger than the pixels of its image ({pixel:g} arcsec): "
                 f"they take the image at their centres, and miss its "
                 f"light between them")
-        # (the file of one made from a file: its configuration; see
-        # from_file and dump)
+        # (the file of one made from a file: its configuration;
+        # see from_file and dump)
         self._file: DataFile | None = None
         self._psf = psf
         self._offsets = bool(offsets)
@@ -442,8 +449,8 @@ class RPTraitImage(RPTrait):
         params : dict
             The values of its parameters a, and dx and dy if offsets.
         x, y : np.ndarray
-            The positions on the sky of the centres of the cells (arcsec,
-            in the frame of origin; see frame_to_pixels), of
+            The positions on the sky of the centres of the cells
+            (arcsec, in the frame of origin; see frame_to_pixels), of
             shape (ny, nx).
         incl : np.ndarray
             The inclination of the disk at each cell (degrees), of their
@@ -461,8 +468,8 @@ class RPTraitImage(RPTrait):
             x - dx, y - dy, origin, self._grid)
         image = scipy.ndimage.map_coordinates(
             self._data, [py, px], order=1, mode='constant', cval=0)
-        # (|cos|, as the thin disk kernel divides by: beyond 90 degrees the
-        # disk is seen from below, and its light is not negative)
+        # (|cos|, as the thin disk kernel divides by: beyond 90 degrees
+        # the disk is seen from below, and its light is not negative)
         return (params['a'] * image * np.abs(np.cos(np.radians(incl)))).ravel()
 
     def check_coverage(
@@ -473,10 +480,10 @@ class RPTraitImage(RPTrait):
             label: str
     ) -> None:
         """
-        Warn (see warn) if its image covers none of the given
-        positions on the sky (arcsec, in the frame of origin; see
-        face_on): e.g. its map about the origin, whose light would then be
-        none, because the world coordinates of the image or of the
+        Warn (see warn) if its image covers none of the given positions
+        on the sky (arcsec, in the frame of origin; see face_on): e.g.
+        its map about the origin, whose light would then be none,
+        because the world coordinates of the image or of the
         observations are wrong.
 
         Parameters
@@ -507,13 +514,13 @@ class RPTraitImage(RPTrait):
 
     def check_psf(self, psf: PSF | None) -> None:
         """
-        Warn (see warn) if the PSF of its image (if given)
-        widens the blur of its light in the model of an observation by
-        more than _IMAGE_BLUR_WIDENING_WARNING: the model blurs the image
-        again by the PSF of the instrument (psf), and the widths of the two
-        add in quadrature. Their widths are their rms radii, drawn on the
-        pixels of the image; a PSF that varies along the spectral axis is
-        not compared.
+        Warn (see warn) if the PSF of its image (if given) widens the
+        blur of its light in the model of an observation by more than
+        _IMAGE_BLUR_WIDENING_WARNING: the model blurs the image again by
+        the PSF of the instrument (psf), and the widths of the two add
+        in quadrature. Their widths are their rms radii, drawn on the
+        pixels of the image; a PSF that varies along the spectral axis
+        is not compared.
         """
         if self._psf is None or psf is None or psf.varies():
             return
@@ -530,8 +537,8 @@ class RPTraitImage(RPTrait):
 
 def _rms_radius(psf: PSF, step: tuple[float, float]) -> float:
     """
-    Return the rms radius (arcsec) of a PSF, drawn on pixels of the given
-    size (arcsec).
+    Return the rms radius (arcsec) of a PSF, drawn on pixels of the
+    given size (arcsec).
     """
     image = psf.asarray(step)
     ny, nx = image.shape

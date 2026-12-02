@@ -72,9 +72,9 @@ class _RunningStats:
 
 class Timers:
     """
-    The times of named steps (e.g. 'model_eval'). Each step keeps running
-    statistics of its times, so the memory they take does not grow with
-    the number of times. Threads can time steps at once.
+    The times of named steps (e.g. 'model_eval'). Each step keeps
+    running statistics of its times, so the memory they take does not
+    grow with the number of times. Threads can time steps at once.
     """
 
     def __init__(self):
@@ -93,8 +93,8 @@ class Timers:
     @contextlib.contextmanager
     def measure(self, name: str) -> Generator[None]:
         """
-        Measure the time of the block, as a time of the step of the given
-        name. A block that raises an exception is not measured.
+        Measure the time of the block, as a time of the step of the
+        given name. A block that raises an exception is not measured.
         """
         start = time.perf_counter_ns()
         yield

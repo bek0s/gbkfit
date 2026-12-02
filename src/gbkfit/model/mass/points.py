@@ -20,8 +20,8 @@ __all__ = [
 class MassPoint(MassSpherical):
     """
     A point mass of 10^log_m Msun at the centre: v^2 = G M / r and the
-    potential -G M / r. Its density is 0 away from the centre. On the sky,
-    a point at the centre of its galaxy (see sky.SkyProjected).
+    potential -G M / r. Its density is 0 away from the centre. On the
+    sky, a point at the centre of its galaxy (see sky.SkyProjected).
 
     Parameters
     ----------

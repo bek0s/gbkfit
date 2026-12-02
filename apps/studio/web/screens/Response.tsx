@@ -11,7 +11,7 @@
 import { Combobox, Menu, UnstyledButton } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useDescription, useLsfView, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralTypeOption, type Velocity } from '../api/queries';
+import { useDescription, useLsfView, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
 import { kept } from '../components/arrays';
 import { ColourBar } from '../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../components/colours';
@@ -431,12 +431,13 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
   const file = typeof data === 'string' ? data : data?.file;
   const hdu = typeof data === 'object' ? data.hdu : undefined;
   // (its spectral axis as the dataset reads it: of its rest, the
-  // convention of velocities its header leaves ambiguous, the type of an
-  // axis FITS does not define and the unit of one whose header gives none)
+  // convention of velocities its header leaves ambiguous, the kind of an
+  // axis whose type FITS does not define and the unit of one whose header
+  // gives none)
   const axis = objectAt(dataset ?? {}, 'spectral');
   const given = textAt(axis, 'rest');
   const velocity = axis.convention === 'radio' || axis.convention === 'optical' ? (axis.convention as Velocity) : null;
-  const reading = { rest: given, velocity, type: textAt(axis, 'type') as SpectralTypeOption | null, spectralUnit: textAt(axis, 'unit'), dataUnit: null };
+  const reading = { rest: given, velocity, kind: textAt(axis, 'kind') as SpectralKindOption | null, spectralUnit: textAt(axis, 'unit'), dataUnit: null };
   const arrays = useDescription(file ? joinPath(project, file) : null, reading);
   const array = (arrays.data ?? []).find((a) => a.name === hdu || a.index === hdu) ?? arrays.data?.[0];
   const pending = observation.isLoading || datasetPiece.isLoading || arrays.isLoading;

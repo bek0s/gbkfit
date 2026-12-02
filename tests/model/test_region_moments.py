@@ -49,7 +49,9 @@ def evaluate(driver, observable):
 
 
 def write_bins(index):
-    """A file of bins on the grid of the tests' cubes (32 x 41 pixels)."""
+    """
+    A file of bins on the grid of the tests' cubes (32 x 41 pixels).
+    """
     write_data('bins.fits', index, Coords(
         (1, 1), (15.5, 20), (0, 0), 0))
     return dict(type='bins', file='bins.fits')
@@ -71,8 +73,8 @@ def test_region_moments_of_single_pixel_bins_are_pixel_moments(driver):
 
 
 def test_region_moments_are_the_moments_of_the_summed_spectra(driver):
-    # The moments of the sum of the spectra of a bin (not the mean of the
-    # moments of its pixels)
+    # The moments of the sum of the spectra of a bin (not the mean of
+    # the moments of its pixels)
     index = np.full((41, 32), -1)
     index[10:20, 5:15] = 0
     index[20:30, 10:25] = 1
@@ -119,9 +121,9 @@ def test_region_moments_output_is_a_map_of_the_bins():
 
 
 def test_the_correlations_of_region_moments_are_dumped_by_item(tmp_path):
-    # The files of the correlations of the noise of each moment (e.g. of an
-    # image PSF) are named after the dataset and the moment, as those of the
-    # datasets of grids: next to the dataset, and apart
+    # The files of the correlations of the noise of each moment (e.g. of
+    # an image PSF) are named after the dataset and the moment, as those
+    # of the datasets of grids: next to the dataset, and apart
     from gbkfit.instrument import PSFImage
     index = np.array([[0, 0, -1], [1, 2, 2]])
     psf = PSFImage(np.ones((5, 5)), step=(1, 1))
@@ -169,8 +171,8 @@ def test_region_moments_observation_from_data(tmp_path):
 
 
 def test_region_moments_observation_dumps_its_bins_with_the_prefix(tmp_path):
-    # Without data, the bins are options of the observation: their file is
-    # named with the prefix of the dump, which can be dumped again
+    # Without data, the bins are options of the observation: their file
+    # is named with the prefix of the dump, which can be dumped again
     from gbkfit.observation import (
         ObservationRegionMoments, observation_parser)
     observation = ObservationRegionMoments(
@@ -219,8 +221,9 @@ def test_region_moments_objective_residual(driver):
 
 
 def test_region_moments_of_the_columns_of_a_table(tmp_path):
-    # The V, sigma, h3 and h4 of the bins of pPXF, a row for each bin: the
-    # velocities in km/s (converted from m/s), h3 and h4 without a unit
+    # The V, sigma, h3 and h4 of the bins of pPXF, a row for each bin:
+    # the velocities in km/s (converted from m/s), h3 and h4 without a
+    # unit
     Table(dict(
         V=[1.4e6, 1.5e6, 1.6e6] * u.m / u.s,
         V_ERR=[5e3, 6e3, 7e3] * u.m / u.s,
@@ -271,7 +274,8 @@ def test_errors_of_a_table_without_a_unit_are_in_that_of_the_values(
 def test_the_moments_above_2_are_those_of_the_method(method, other, message):
     # h3 of a Gauss-Hermite series and the central moment of order 3 are
     # items of their own: the method that measures the other refuses one
-    # (audit 2026-10-31 #12: they were both moment3, picked by the method)
+    # (audit 2026-10-31 #12: they were both moment3, picked by the
+    # method)
     from gbkfit.observation import ObservationRegionMoments
     regions = RegionsBins(np.array([[0, 1]]))
     observation = ObservationRegionMoments(

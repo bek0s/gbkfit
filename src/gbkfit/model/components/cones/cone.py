@@ -60,11 +60,11 @@ class Cone(Component, abc.ABC):
     ----------
     rptraits : RPTrait or Sequence of RPTrait
         Its density polar traits: the density per unit area of its
-        mid-surface (parameters 'rpt_*'): its light, or the optical depth
-        of dust, of the role of its type.
+        mid-surface (parameters 'rpt_*'): its light, or the optical
+        depth of dust, of the role of its type.
     rhtraits : RHTrait or Sequence of RHTrait
-        Its density height traits, its profile across the walls: one that
-        every polar trait shares, or one for each (see ThickDisk).
+        Its density height traits, its profile across the walls: one
+        that every polar trait shares, or one for each (see ThickDisk).
     vptraits : VPTrait or Sequence of VPTrait, optional
         Its velocity polar traits (parameters 'vpt_*'), around the axis
         ('tan') or out of the apex ('out'). A cone with vptraits and
@@ -78,14 +78,14 @@ class Cone(Component, abc.ABC):
         Its selection polar traits: the parts of the cone that are kept
         (e.g. a range of radii), for all its roles.
     sides : str, optional
-        Its sides: 'both', 'positive' (along the positive side of its axis,
-        away from the viewer for inclinations below 90 degrees) or
+        Its sides: 'both', 'positive' (along the positive side of its
+        axis, away from the viewer for inclinations below 90 degrees) or
         'negative'.
     rnodes : Nodes or Sequence of float
         The radii of its shells (arcsec), from its apex (0): given, or
-        evenly spaced (see Nodes), which its configuration keeps.
-        Beyond its last radius, it goes on as a disk does beyond its last
-        ring (see Disk).
+        evenly spaced (see Nodes), which its configuration keeps. Beyond
+        its last radius, it goes on as a disk does beyond its last ring
+        (see Disk).
     rstep : float, optional
         The width of the shells it is evaluated on, at most half the
         smallest separation of its radii; by default that, or 1 if less.
@@ -98,19 +98,22 @@ class Cone(Component, abc.ABC):
     Raises
     ------
     ValueError
-        If the options are not valid (e.g. the shells), the cone does not
-        take one of the traits, or its parts and roles do not go together
-        (e.g. lines without kinematics).
+        If the options are not valid (e.g. the shells), the cone does
+        not take one of the traits, or its parts and roles do not go
+        together (e.g. lines without kinematics).
     """
 
     shape_name = 'cone'
     shape_title = 'Cone'
 
     config_titles = dict(
-        rnodes='Shells', rstep='Shell width',
-        rhtraits='Density across the walls', sides='Sides')
+        rnodes='Shells',
+        rstep='Shell width',
+        rhtraits='Density across the walls',
+        sides='Sides')
     config_start = dict(
-        rnodes=dict(max=6, sep=1), rptraits=dict(type='uniform'),
+        rnodes=dict(max=6, sep=1),
+        rptraits=dict(type='uniform'),
         rhtraits=dict(type='gauss', zmax=2),
         vptraits=dict(type='uniform', direction='out'),
         dptraits=dict(type='uniform'))
@@ -145,9 +148,9 @@ class Cone(Component, abc.ABC):
             interp: Interp,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass, which
-        # passes those of its type by name: the others are those of other
-        # cones, e.g. the kinematics of one that emits)
+        # (the options are checked by the constructor of the subclass,
+        # which passes those of its type by name: the others are those
+        # of other cones, e.g. the kinematics of one that emits)
         super().__init__(name=name, light=light, opacity=opacity)
         rptraits, rhtraits, _ = density_traits(rptraits, rhtraits, True)
         self._kinematics = kinematics = kinematic_traits(
@@ -224,11 +227,11 @@ class Cone(Component, abc.ABC):
 
 class LineCone(SelfAbsorbingRole, Cone):
     """
-    A hollow cone that emits lines, and can absorb them (e.g. the gas of a
-    biconical outflow; the coefficients of its self-absorption are traits
-    of its shells, as its density traits). It moves with its velocity and
-    dispersion traits, as a spectral axis and its self-absorption need;
-    still, images see it.
+    A hollow cone that emits lines, and can absorb them (e.g. the gas of
+    a biconical outflow; the coefficients of its self-absorption are
+    traits of its shells, as its density traits). It moves with its
+    velocity and dispersion traits, as a spectral axis and its
+    self-absorption need; still, images see it.
 
     See Cone and SelfAbsorbingRole.
     """

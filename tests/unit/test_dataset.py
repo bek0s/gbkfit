@@ -85,7 +85,8 @@ def test_dataset_pixel_brightness(tmp_path):
 
 
 def test_dataset_pixel_moments(tmp_path):
-    # Every moment map, from moment0 to moment7, can be loaded from a file
+    # Every moment map, from moment0 to moment7, can be loaded from a
+    # file
     for name in ['moment0', 'moment7']:
         fits.writeto(tmp_path / f'{name}.fits', np.ones((8, 20)))
     dataset = dataset_parser.load(dict(
@@ -186,8 +187,8 @@ def test_dataset_reference_pixel_survives_fits_round_trip(tmp_path):
 
 def test_dataset_round_trip_keeps_the_footprint(tmp_path):
     # One for the dataset: of a map, of the sky of a cube (for every
-    # channel), and of moment maps (for all of them); its items are masked
-    # outside it
+    # channel), and of moment maps (for all of them); its items are
+    # masked outside it
     footprint = np.ones((8, 20))
     footprint[:, :3] = 0
     datasets = [
@@ -227,10 +228,10 @@ def test_a_footprint_is_inside_where_it_is_not_0():
 
 
 def test_a_slit_is_oriented_by_its_position_angle(tmp_path):
-    # Its slit_pa, of its +x axis, is 90 degrees less than the rotation of
-    # its grid (of +y, across it); files of a slit, without axes of the
-    # sky, do not orient it: -90 (the rotation 0) unless given; a dump and
-    # its load keep it
+    # Its slit_pa, of its +x axis, is 90 degrees less than the rotation
+    # of its grid (of +y, across it); files of a slit, without axes of
+    # the sky, do not orient it: -90 (the rotation 0) unless given; a
+    # dump and its load keep it
     spectral = SpectralAxis(step=10, convention='relativistic')
     slit = DatasetSlitSpectra(
         Data(np.ones((5, 8))), slit_pa=12.3, spectral=spectral)
@@ -262,8 +263,8 @@ def test_dataset_round_trip_keeps_the_rotation_and_the_velocities(tmp_path):
 
 def test_dataset_options_replace_the_world_coordinates_of_files(tmp_path):
     # step and rota replace those of the headers of the data files; rpix
-    # replaces the reference pixel, with the world position of the header
-    # there as rval, and rval the reference value, at its pixel
+    # replaces the reference pixel, with the world position of the
+    # header there as rval, and rval the reference value, at its pixel
     dataset = DatasetPixelSpectra(
         Data(np.zeros((6, 8, 20))), step=(2, 2), rpix=(3, 4), rval=(150, 2),
         spectral=SpectralAxis(step=10, rpix=2, rval=1500), rota=30)
@@ -282,7 +283,8 @@ def test_dataset_options_replace_the_world_coordinates_of_files(tmp_path):
         rval=(150, 2), spectral=dict(rval=1520))).grid().coords
     np.testing.assert_allclose(coords.rpix, (3, 4, 4), atol=1e-6)
     np.testing.assert_allclose(coords.rval, (150, 2, 1520))
-    # (the reference pixel of the sky and the value of the spectral axis)
+    # (the reference pixel of the sky and the value of the spectral
+    # axis)
     coords = dataset_parser.load(info | dict(
         rpix=(5, 6), spectral=dict(rval=1520))).grid().coords
     np.testing.assert_allclose(coords.rpix, (5, 6, 4), atol=1e-6)
@@ -304,9 +306,9 @@ def test_data_can_be_read_from_extensions(tmp_path):
 
 def test_files_of_errors_and_masks_without_coordinates_follow_the_data(
         tmp_path):
-    # A cube of decreasing velocities (reversed on reading), with error and
-    # mask files without world coordinates, in the axes of its file: their
-    # values stay on the channels of the data
+    # A cube of decreasing velocities (reversed on reading), with error
+    # and mask files without world coordinates, in the axes of its file:
+    # their values stay on the channels of the data
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CRVAL1=150.0, CRPIX1=2.0, CUNIT1='deg',
         CDELT1=-1 / 3600, CTYPE2='DEC--TAN', CRVAL2=2.0, CRPIX2=2.0,
@@ -367,8 +369,8 @@ def test_data_take_any_error_of_the_values_left_out():
 
 def test_data_keep_their_precision(tmp_path):
     # Floats keep their type, and the others become float64, in native
-    # byte order (FITS files are big-endian); the mask and the error take
-    # the type of the values. A scalar error is not rounded.
+    # byte order (FITS files are big-endian); the mask and the error
+    # take the type of the values. A scalar error is not rounded.
     fits.writeto(tmp_path / 'data.fits', np.ones((8, 20), np.int16))
     data, _ = Data.from_files(str(tmp_path / 'data.fits'), error=0.5)
     assert data.dtype() == np.float64 and data.error()[0, 0] == 0.5
@@ -439,8 +441,8 @@ def test_datasets_read_ambiguous_velocities_by_their_convention(tmp_path):
 
 def test_a_convention_other_than_that_of_the_data_warns(tmp_path, caplog):
     # VRAD states radio velocities: optical ones given relabel them (for
-    # a header that is wrong), and a warning says so (a convention copied
-    # by mistake would put the lines 3.4% off at 5000 km/s)
+    # a header that is wrong), and a warning says so (a convention
+    # copied by mistake would put the lines 3.4% off at 5000 km/s)
     header = fits.Header(dict(
         CTYPE1='RA---SIN', CDELT1=-1 / 3600, CTYPE2='DEC--SIN',
         CDELT2=1 / 3600, CRVAL1=150.0, CRPIX1=4.0, CRVAL2=2.0, CRPIX2=3.0,
@@ -457,10 +459,12 @@ def test_a_convention_other_than_that_of_the_data_warns(tmp_path, caplog):
 
 
 @pytest.mark.parametrize('rest, convention, relabelled', [
-    # (the same line: its wavelength in vacuum, c / f0, and its frequency)
+    # (the same line: its wavelength in vacuum, c / f0, and its
+    # frequency)
     (dict(RESTFRQ=1.420405752e9), 'optical', (0.21106114 * u.m, 'vacuum')),
     (dict(RESTWAV=0.21106114), 'radio', (1.420405752e9 * u.Hz, None)),
-    # (velocities of a wavelength in air: that in vacuum gives the frequency)
+    # (velocities of a wavelength in air: that in vacuum gives the
+    # frequency)
     (dict(RESTWAV=6564.614e-10, AIRORVAC='air'), 'radio',
      (4.566795e14 * u.Hz, None)),
     (dict(RESTFRQ=1.420405752e9), 'relativistic', (None, None))])
@@ -656,8 +660,8 @@ def test_data_have_the_unit_and_beam_of_their_header(tmp_path):
 
 
 def test_data_of_a_bunit_that_is_not_a_unit_need_a_unit(tmp_path):
-    # (any data, not only velocities, which would be taken to be in km/s);
-    # a unit given replaces it
+    # (any data, not only velocities, which would be taken to be in
+    # km/s); a unit given replaces it
     header = fits.Header(dict(BUNIT='counts per banana'))
     for name in ('moment0', 'moment1'):
         fits.writeto(tmp_path / f'{name}.fits', np.ones((8, 20)), header)
@@ -675,8 +679,9 @@ def test_data_of_a_bunit_that_is_not_a_unit_need_a_unit(tmp_path):
 
 def test_moments_of_velocity_are_in_km_s():
     # (e.g. maps of BUNIT m/s): the velocity and the dispersion in km/s,
-    # the central moment of order 3 in (km/s)^3, or h3 of a Gauss-Hermite
-    # series dimensionless; a unit of another kind is an error
+    # the central moment of order 3 in (km/s)^3, or h3 of a
+    # Gauss-Hermite series dimensionless; a unit of another kind is an
+    # error
     import astropy.units as u
     from gbkfit.dataset import DatasetPixelMoments
     velocity = Data(
@@ -695,7 +700,8 @@ def test_moments_of_velocity_are_in_km_s():
     assert hermite['h3'].unit() == u.dimensionless_unscaled
     with pytest.raises(ValueError, match="not a unit of velocity"):
         DatasetPixelMoments({1: Data(np.ones((4, 4)), unit='Jy')})
-    # (h3 has no unit, and the central moment of order 3 one of velocity)
+    # (h3 has no unit, and the central moment of order 3 one of
+    # velocity)
     with pytest.raises(ValueError, match="is the item h3"):
         DatasetPixelMoments({3: Data(np.ones((4, 4)), unit='%')})
     with pytest.raises(ValueError, match="it is dimensionless"):

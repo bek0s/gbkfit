@@ -1,6 +1,6 @@
 """
-The ASDF format: reading an array of the tree of an ASDF file (e.g.
-'roman/data'), with a FITS header of its unit and of the world
+The ASDF format: reading an array of the tree of an ASDF file
+(e.g. 'roman/data'), with a FITS header of its unit and of the world
 coordinates of the file (its gwcs, linearised, see linear_header).
 """
 
@@ -27,10 +27,10 @@ def read_image(
         filename: str, path: str | None
 ) -> tuple[np.ndarray, astropy.io.fits.Header]:
     """
-    Return the array of an ASDF file at a path of its tree (e.g.
-    'roman/data'), and a FITS header of its shape (NAXISn), its unit
-    (BUNIT, of a Quantity) and the world coordinates of the only WCS of
-    the file (a gwcs), if it has one (see linear_header).
+    Return the array of an ASDF file at a path of its tree
+    (e.g. 'roman/data'), and a FITS header of its shape (NAXISn), its
+    unit (BUNIT, of a Quantity) and the world coordinates of the only
+    WCS of the file (a gwcs), if it has one (see linear_header).
 
     Raises
     ------
@@ -44,8 +44,8 @@ def read_image(
 
 def read_header(filename: str, path: str | None) -> astropy.io.fits.Header:
     """
-    Return the FITS header of an array of the tree of an ASDF file (see
-    read_image), without reading the array.
+    Return the FITS header of an array of the tree of an ASDF file
+    (see read_image), without reading the array.
     """
     with _opened(filename, path) as (_, header):
         return header
@@ -98,5 +98,7 @@ def _opened(
 def read_channel_beams(
         filename: str, header: astropy.io.fits.Header
 ) -> astropy.table.QTable | None:
-    """Return None: ASDF files have no table of the beams of channels."""
+    """
+    Return None: ASDF files have no table of the beams of channels.
+    """
     return None

@@ -52,9 +52,9 @@ RPT_UID_SPIRAL = 201
 def _rings(subrnodes: np.ndarray) -> tuple[np.ndarray, ...]:
     """
     Return the inner edges, the middles and the outer edges of the rings
-    of a disk whose clouds are drawn ring by ring, as the kernels draw them:
-    around its subnodes but the first and the last (its edges), of the
-    half width of its first step.
+    of a disk whose clouds are drawn ring by ring, as the kernels draw
+    them: around its subnodes but the first and the last (its edges), of
+    the half width of its first step.
     """
     subrnodes = np.asarray(subrnodes, dtype=float)
     half = subrnodes[1] - subrnodes[0]
@@ -68,9 +68,9 @@ def _ring_flux(
         *params: np.ndarray
 ) -> np.ndarray:
     """
-    Return the flux of each ring of a radial profile: its cumulative flux
-    within the radius (cumulative, of the radius and the parameters) at
-    the outer edge, minus that at the inner one.
+    Return the flux of each ring of a radial profile: its cumulative
+    flux within the radius (cumulative, of the radius and the
+    parameters) at the outer edge, minus that at the inner one.
     """
     inner, _, outer = _rings(subrnodes)
     return cumulative(outer, *params) - cumulative(inner, *params)
@@ -85,10 +85,10 @@ def _with_tail(
 ) -> np.ndarray:
     """
     Return the fluxes of the pools of the clouds of a trait within its
-    last subnode rl, with that of its tail beyond (see RPTrait.cloud_flux
-    and tail_scale) appended: of its azimuthal mean at rl (signed, or of
-    |B|; see cloud_flux), the integral of 2 pi r mean exp(-(r - rl) / h)
-    beyond rl, 2 pi mean h (rl + h).
+    last subnode rl, with that of its tail beyond
+    (see RPTrait.cloud_flux and tail_scale) appended: of its azimuthal
+    mean at rl (signed, or of |B|; see cloud_flux), the integral of 2 pi
+    r mean exp(-(r - rl) / h) beyond rl, 2 pi mean h (rl + h).
     """
     rl = float(subrnodes[-1])
     h = trait.tail_scale(params, subrnodes)
@@ -99,9 +99,9 @@ def _nodewise_log_slope(
         values: np.ndarray, subrnodes: np.ndarray
 ) -> float:
     """
-    Return the log-slope of a node-wise value (its values at the subnodes)
-    at the last subnode: that of its last interval, as the native
-    nodewise_log_slope (infinite or NaN for a value of 0 there).
+    Return the log-slope of a node-wise value (its values at the
+    subnodes) at the last subnode: that of its last interval, as the
+    native nodewise_log_slope (infinite or NaN for a value of 0 there).
     """
     v = np.asarray(values, dtype=float)
     r = np.asarray(subrnodes, dtype=float)
@@ -167,8 +167,8 @@ def _linear_moment(
         r0: np.ndarray, r1: np.ndarray, v0: np.ndarray, v1: np.ndarray
 ) -> np.ndarray:
     """
-    Return the integral of r |v(r)| from r0 to r1, v linear from v0 at r0
-    to v1 at r1 (elementwise): of r v, apart where v crosses 0.
+    Return the integral of r |v(r)| from r0 to r1, v linear from v0 at
+    r0 to v1 at r1 (elementwise): of r v, apart where v crosses 0.
     """
     def moment(
             r0: np.ndarray, r1: np.ndarray, v0: np.ndarray, v1: np.ndarray
@@ -259,8 +259,9 @@ def _ptrait_cloud_flux_nw_harmonic(
         trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray,
         order: int
 ) -> np.ndarray:
-    # The integral of |a cos(k (t - p))| around a ring is 4 |a| for k > 0,
-    # whatever p (the kernel gives each cloud the sign of the harmonic)
+    # The integral of |a cos(k (t - p))| around a ring is 4 |a| for k >
+    # 0, whatever p (the kernel gives each cloud the sign of the
+    # harmonic)
     a = np.asarray(params['a'], dtype=float)
     factor = 4 if order else 2 * np.pi
     return _with_tail(
@@ -268,10 +269,10 @@ def _ptrait_cloud_flux_nw_harmonic(
         factor / (2 * np.pi) * np.abs(a[-1]))
 
 
-# The points of the Gauss-Legendre quadrature of the flux of the rings of a
-# distortion, and of the Gauss-Laguerre one of its tail (the integrands
-# are smooth between its subnodes, and where a is not 0, and beyond the
-# last: far below the error of any data)
+# The points of the Gauss-Legendre quadrature of the flux of the rings
+# of a distortion, and of the Gauss-Laguerre one of its tail (the
+# integrands are smooth between its subnodes, and where a is not 0, and
+# beyond the last: far below the error of any data)
 _DISTORTION_NODES, _DISTORTION_WEIGHTS = np.polynomial.legendre.leggauss(32)
 _TAIL_NODES, _TAIL_WEIGHTS = np.polynomial.laguerre.laggauss(32)
 
@@ -281,11 +282,11 @@ def _ptrait_integrate_nw_distortion(
 ) -> np.ndarray:
     """
     Return the flux of each ring (see _rings) of a distortion and of its
-    tail: the integral of r |a| exp(-(t r)^2 / (2 s^2)) over the azimuths
-    t within half a turn of its centre and the radii of the ring,
-    sqrt(2 pi) |a| |s| erf(pi r / (sqrt(2) |s|)), of a and s linear
-    between the subnodes, and beyond the last, of s there and a there
-    times its tail (the kernel gives each cloud the sign of a).
+    tail: the integral of r |a| exp(-(t r)^2 / (2 s^2)) over the
+    azimuths t within half a turn of its centre and the radii of the
+    ring, sqrt(2 pi) |a| |s| erf(pi r / (sqrt(2) |s|)), of a and s
+    linear between the subnodes, and beyond the last, of s there and a
+    there times its tail (the kernel gives each cloud the sign of a).
     """
     subrnodes = np.asarray(subrnodes, dtype=float)
     a = np.asarray(params['a'], dtype=float)
@@ -315,8 +316,8 @@ def _ptrait_integrate_nw_distortion(
         return total
     rl = subrnodes[-1]
     h = trait.tail_scale(params, subrnodes)
-    # (of x = h y beyond rl: h times the integral of exp(-y) integrand(rl
-    # + h y))
+    # (of x = h y beyond rl: h times the integral of exp(-y)
+    # integrand(rl + h y))
     tail = h * _TAIL_WEIGHTS @ integrand(rl + h * _TAIL_NODES) \
         if h > 0 else 0.0
     return np.append(
@@ -325,10 +326,10 @@ def _ptrait_integrate_nw_distortion(
 
 class RPTraitUniform(UniformShape, RPTrait):
     """
-    A uniform surface density, mainly for tests: its use is discouraged (a
-    warning says so). It is a within the last node of its component, and
-    beyond, its tail of the scale of that radius (it is flat there, see
-    RPTrait.tail_scale). Its parameter: a, the density.
+    A uniform surface density, mainly for tests: its use is discouraged
+    (a warning says so). It is a within the last node of its component,
+    and beyond, its tail of the scale of that radius (it is flat there,
+    see RPTrait.tail_scale). Its parameter: a, the density.
 
     Parameters
     ----------
@@ -412,8 +413,8 @@ class RPTraitGGauss(GGaussShape, RPTrait):
     """
     A generalised Gaussian surface density: a exp(-(r / s)^b). Its
     parameters: a, the density at the centre, s, the scale length, and
-    b, the shape (1 is the exponential, and 2 a Gaussian of dispersion s /
-    sqrt(2)).
+    b, the shape (1 is the exponential, and 2 a Gaussian of dispersion s
+    / sqrt(2)).
 
     Parameters
     ----------
@@ -538,12 +539,12 @@ class RPTraitSech2(Sech2Shape, RPTrait):
 
 class RPTraitMixtureExponential(MixtureExponentialShape, RPTrait):
     """
-    A surface density made of elliptical blobs, each an exponential of the
-    elliptical distance rho from its centre: a exp(-rho / s). It has nblobs
-    blobs (see the package docstring). Its parameters, vectors of a value
-    for each blob: r and t, the radius and the azimuth of its centre, a,
-    its amplitude, s, its scale along its major axis, q, its axis ratio
-    (minor over major), and p, the angle of its major axis.
+    A surface density made of elliptical blobs, each an exponential of
+    the elliptical distance rho from its centre: a exp(-rho / s). It has
+    nblobs blobs (see the package docstring). Its parameters, vectors of
+    a value for each blob: r and t, the radius and the azimuth of its
+    centre, a, its amplitude, s, its scale along its major axis, q, its
+    axis ratio (minor over major), and p, the angle of its major axis.
 
     Parameters
     ----------
@@ -578,10 +579,11 @@ class RPTraitMixtureGauss(MixtureGaussShape, RPTrait):
     """
     A surface density made of elliptical blobs, each a Gaussian of the
     elliptical distance rho from its centre: a exp(-rho^2 / (2 s^2)). It
-    has nblobs blobs (see the package docstring). Its parameters, vectors
-    of a value for each blob: r and t, the radius and the azimuth of its
-    centre, a, its amplitude, s, its scale along its major axis, q, its
-    axis ratio (minor over major), and p, the angle of its major axis.
+    has nblobs blobs (see the package docstring). Its parameters,
+    vectors of a value for each blob: r and t, the radius and the
+    azimuth of its centre, a, its amplitude, s, its scale along its
+    major axis, q, its axis ratio (minor over major), and p, the angle
+    of its major axis.
 
     Parameters
     ----------
@@ -614,13 +616,13 @@ class RPTraitMixtureGauss(MixtureGaussShape, RPTrait):
 
 class RPTraitMixtureGGauss(MixtureGGaussShape, RPTrait):
     """
-    A surface density made of elliptical blobs, each a generalised Gaussian
-    of the elliptical distance rho from its centre: a exp(-(rho / s)^b). It
-    has nblobs blobs (see the package docstring). Its parameters, vectors
-    of a value for each blob: r and t, the radius and the azimuth of its
-    centre, a, its amplitude, s, its scale along its major axis, b, its
-    shape, q, its axis ratio (minor over major), and p, the angle of its
-    major axis.
+    A surface density made of elliptical blobs, each a generalised
+    Gaussian of the elliptical distance rho from its centre: a exp(-(rho
+    / s)^b). It has nblobs blobs (see the package docstring). Its
+    parameters, vectors of a value for each blob: r and t, the radius
+    and the azimuth of its centre, a, its amplitude, s, its scale along
+    its major axis, b, its shape, q, its axis ratio (minor over major),
+    and p, the angle of its major axis.
 
     Parameters
     ----------
@@ -654,12 +656,13 @@ class RPTraitMixtureGGauss(MixtureGGaussShape, RPTrait):
 class RPTraitMixtureMoffat(MixtureMoffatShape, RPTrait):
     """
     A surface density made of elliptical blobs, each a Moffat of the
-    elliptical distance rho from its centre: a (1 + (rho / s)^2)^-b. It has
-    nblobs blobs (see the package docstring). Its parameters, vectors of a
-    value for each blob: r and t, the radius and the azimuth of its centre,
-    a, its amplitude, s, its scale along its major axis, b, its shape, q,
-    its axis ratio (minor over major), and p, the angle of its major axis.
-    The Monte Carlo disks need b > 1 (a finite flux).
+    elliptical distance rho from its centre: a (1 + (rho / s)^2)^-b. It
+    has nblobs blobs (see the package docstring). Its parameters,
+    vectors of a value for each blob: r and t, the radius and the
+    azimuth of its centre, a, its amplitude, s, its scale along its
+    major axis, b, its shape, q, its axis ratio (minor over major), and
+    p, the angle of its major axis. The Monte Carlo disks need b > 1 (a
+    finite flux).
 
     Parameters
     ----------
@@ -740,9 +743,10 @@ class RPTraitNWUniform(NWUniformShape, RPTrait):
 class RPTraitNWHarmonic(NWHarmonicShape, RPTrait):
     """
     A harmonic density: a(r) cos(m (theta - p(r))), of the order m. Its
-    parameters, node-wise: a, the amplitude, and p (but for order 0), the
-    azimuth of a maximum; a p that changes with r winds it into a spiral.
-    It is negative in parts: it is meant to perturb an axisymmetric trait.
+    parameters, node-wise: a, the amplitude, and p (but for order 0),
+    the azimuth of a maximum; a p that changes with r winds it into a
+    spiral. It is negative in parts: it is meant to perturb an
+    axisymmetric trait.
 
     Parameters
     ----------
@@ -790,11 +794,11 @@ class RPTraitNWHarmonic(NWHarmonicShape, RPTrait):
 
 class RPTraitNWDistortion(NWDistortionShape, RPTrait):
     """
-    A surface density around one azimuth at each ring: a(r)
-    exp(-(dtheta r)^2 / (2 s(r)^2)). Here dtheta is the azimuth from p(r)
-    (radians, within half a turn). Its parameters, node-wise: a, the peak,
-    p, its azimuth, and s, its width along the ring. A p that changes with
-    r winds it into a spiral arm.
+    A surface density around one azimuth at each ring: a(r) exp(-(dtheta
+    r)^2 / (2 s(r)^2)). Here dtheta is the azimuth from p(r) (radians,
+    within half a turn). Its parameters, node-wise: a, the peak, p, its
+    azimuth, and s, its width along the ring. A p that changes with r
+    winds it into a spiral arm.
 
     Parameters
     ----------
@@ -835,26 +839,27 @@ class RPTraitNWDistortion(NWDistortionShape, RPTrait):
 
 class RPTraitSpiral(RPTrait):
     """
-    The density of a spiral density wave in a disk: e Sigma_0(R) cos(phi),
-    Sigma_0 the density of the disk without its waves. It is as DysmalPy's
-    SpiralDensityWave with light (see Spiral): Sigma_0 is the azimuthal
-    mean of the sum of the other density polar traits of the disk, and the
-    density is 0 where there is no wave. It is negative between the arms
-    (with e <= 1, the density of the disk stays positive), and its
-    azimuthal mean is 0, so that the gravity of its galaxy does not take it
-    (see NodalDiskDensity). Its velocities are the velocity trait 'spiral'
-    (see VPTraitSpiral). The Monte Carlo disks draw its clouds as those of
-    a harmonic in each ring (see RPTraitNWHarmonic), of the phase f of the
-    ring. With a given wavenumber, it does not take the rotation of its
-    disk (e.g. the arms of an image).
+    The density of a spiral density wave in a disk: e Sigma_0(R)
+    cos(phi), Sigma_0 the density of the disk without its waves. It is
+    as DysmalPy's SpiralDensityWave with light (see Spiral): Sigma_0 is
+    the azimuthal mean of the sum of the other density polar traits of
+    the disk, and the density is 0 where there is no wave. It is
+    negative between the arms (with e <= 1, the density of the disk
+    stays positive), and its azimuthal mean is 0, so that the gravity of
+    its galaxy does not take it (see NodalDiskDensity). Its velocities
+    are the velocity trait 'spiral' (see VPTraitSpiral). The Monte Carlo
+    disks draw its clouds as those of a harmonic in each ring
+    (see RPTraitNWHarmonic), of the phase f of the ring. With a given
+    wavenumber, it does not take the rotation of its disk (e.g. the arms
+    of an image).
 
     Parameters
     ----------
     order : int
         The number m of arms, at least 1.
     winding : str, optional
-        How the arms wind with the wavenumber of the dispersion relation:
-        'trailing' (the default) or 'leading'.
+        How the arms wind with the wavenumber of the dispersion
+        relation: 'trailing' (the default) or 'leading'.
     wavenumber : str, optional
         Where the wavenumber comes from: 'dispersion' (the dispersion
         relation, the default) or 'given' (the parameter k).
@@ -868,7 +873,9 @@ class RPTraitSpiral(RPTrait):
     """
 
     config_titles = dict(
-        order='Arms', winding='Winding', wavenumber='Wavenumber')
+        order='Arms',
+        winding='Winding',
+        wavenumber='Wavenumber')
     config_start = dict(order=2)
 
     @staticmethod

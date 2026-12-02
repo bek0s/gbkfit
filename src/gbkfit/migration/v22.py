@@ -70,8 +70,8 @@ def _rewrite_pieces(view: PiecesView) -> list[Change]:
 
 def _rewrite_setup(config: MutableMapping[str, Any]) -> list[Change]:
     """
-    Rewrite a setup, or a configuration file (see SeenSection), in place,
-    and return the changes.
+    Rewrite a setup, or a configuration file (see SeenSection), in
+    place, and return the changes.
     """
     value = config.get('observations')
     observations = value if isinstance(value, list) \
@@ -120,7 +120,8 @@ def _seen(
     if components is None:
         return (None if galaxies is None else list(galaxies)), None
     components = list(components)
-    # (components alone of one galaxy seen, 'galaxy.component' of several)
+    # (components alone of one galaxy seen, 'galaxy.component' of
+    # several)
     seen = list(galaxies) if galaxies is not None else names
     if len(seen) != 1:
         return components, None

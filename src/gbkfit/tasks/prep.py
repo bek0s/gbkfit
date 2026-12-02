@@ -1,8 +1,8 @@
 """
-The prep task: prepare data files for the datasets of gbkfit (see
-gbkfit.prep), and write the tables of the PSFs and LSFs of instruments.
-The prepared files of data are named by their role, after the input of
-the data: prep_<name>.fits, prep_<name>_error.fits and
+The prep task: prepare data files for the datasets of gbkfit
+(see gbkfit.prep), and write the tables of the PSFs and LSFs of
+instruments. The prepared files of data are named by their role, after
+the input of the data: prep_<name>.fits, prep_<name>_error.fits and
 prep_<name>_mask.fits (see output_files), in the output directory
 (output_dir; if it exists: an error with output_dir_mode 'terminate',
 written into with 'overwrite', the default, or a new one with a numeric
@@ -66,8 +66,8 @@ _Exists = Literal['terminate', 'overwrite', 'unique']
 
 def _output_dir(output_dir: str, mode: _Exists) -> str:
     """
-    Create the output directory, and return its absolute path (see
-    gbkfit.outputs.make_directory).
+    Create the output directory, and return its absolute path
+    (see gbkfit.outputs.make_directory).
     """
     output_dir = gbkfit.outputs.make_directory(output_dir, mode)
     _log.info(f"output will be stored under directory: {output_dir}")
@@ -76,9 +76,9 @@ def _output_dir(output_dir: str, mode: _Exists) -> str:
 
 def _output(output_dir: str, file: DataFile, role: str = '') -> str:
     """
-    Return the name of a prepared file of an input file (with its HDU, or
-    the path of its array in an ASDF file, if given): prep_<name>.fits, or
-    prep_<name>_<role>.fits for a role.
+    Return the name of a prepared file of an input file (with its HDU,
+    or the path of its array in an ASDF file, if given):
+    prep_<name>.fits, or prep_<name>_<role>.fits for a role.
     """
     filename, key = (file, None) if isinstance(file, str) else file
     name = os.path.splitext(os.path.basename(filename))[0]
@@ -111,11 +111,12 @@ def output_files(
     """
     Return the prepared files of the data, errors, mask and footprint
     (None for those not given) that prep_pixel_brightness,
-    prep_slit_spectra, prep_pixel_spectra and prep_pixel_moments (of each
-    map; the footprint of the first) write in an output directory, named
-    after the data (see the module); with made_error, the errors that the
-    preparation makes: estimated from the noise of the data (noise_error
-    of prep_pixel_spectra), or the noise it adds to them (add_noise).
+    prep_slit_spectra, prep_pixel_spectra and prep_pixel_moments (of
+    each map; the footprint of the first) write in an output directory,
+    named after the data (see the module); with made_error, the errors
+    that the preparation makes: estimated from the noise of the data
+    (noise_error of prep_pixel_spectra), or the noise it adds to them
+    (add_noise).
 
     Parameters
     ----------
@@ -193,8 +194,8 @@ def _with_noise(
         arrays: FitsArrays, rms: float, seed: int | None
 ) -> FitsArrays:
     """
-    Return arrays with Gaussian noise of a dispersion added to their valid
-    values (e.g. those of a simulation without noise), and that
+    Return arrays with Gaussian noise of a dispersion added to their
+    valid values (e.g. those of a simulation without noise), and that
     dispersion as their errors; the noise of a seed is the same from run
     to run. The noise is independent from value to value.
     """
@@ -254,11 +255,11 @@ def prep_pixel_brightness(
     which is then its errors; of a seed, the same from run to run), clip
     it, crop it to its valid pixels (minify), and pad it with invalid
     pixels (nanpad). error_kind is what the file of the errors holds,
-    mask_kind what the mask marks (see read_arrays), unit the unit of the
-    data, which replaces their BUNIT (written in the prepared files), and
-    file_f the file of where the instrument looked (see read_footprint;
-    cropped and padded as the data); the prepared errors are standard
-    deviations.
+    mask_kind what the mask marks (see read_arrays), unit the unit of
+    the data, which replaces their BUNIT (written in the prepared
+    files), and file_f the file of where the instrument looked
+    (see read_footprint; cropped and padded as the data); the prepared
+    errors are standard deviations.
 
     Raises
     ------
@@ -304,7 +305,7 @@ def prep_slit_spectra(
         dtype: npt.DTypeLike,
         velocity_rest: str | None = None,
         velocity: str | None = None,
-        spectral_type: str | None = None,
+        spectral_kind: str | None = None,
         spectral_unit: str | None = None,
         output_dir: str = '.',
         output_dir_mode: _Exists = 'overwrite',
@@ -317,22 +318,22 @@ def prep_slit_spectra(
     Prepare the spectra along a slit (slit_spectra: positions along x,
     channels along y), with their spectral axis in velocities of a rest
     (velocity_rest), if given: crop them to positions (roi_spat) and
-    channels (roi_spec, of the axis in velocities, increasing), clip them,
-    crop them to their valid pixels (minify), and pad them (nanpad).
-    velocity is the convention of the velocities of an axis that does not
-    state it, spectral_type the type of an axis whose header gives one
-    that FITS does not define, or none, spectral_unit the unit of a
-    spectral axis whose header gives none or one that is not valid
-    (written in the prepared files), error_kind what the file of the
-    errors holds, mask_kind what the mask marks, unit the unit of the
-    data, which replaces their BUNIT, and file_f the file of where the
-    instrument looked (see FitsArrays.read); the prepared errors are
-    standard deviations.
+    channels (roi_spec, of the axis in velocities, increasing), clip
+    them, crop them to their valid pixels (minify), and pad them
+    (nanpad). velocity is the convention of the velocities of an axis
+    that does not state it, spectral_kind what the values are of an axis
+    whose header gives a type FITS does not define, or none,
+    spectral_unit the unit of a spectral axis whose header gives none or
+    one that is not valid (written in the prepared files), error_kind
+    what the file of the errors holds, mask_kind what the mask marks,
+    unit the unit of the data, which replaces their BUNIT, and file_f
+    the file of where the instrument looked (see FitsArrays.read); the
+    prepared errors are standard deviations.
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     arrays = FitsArrays.read(
         file_d, file_e, file_m, velocity, rest=velocity_rest,
-        spectral_type=spectral_type, spectral_unit=spectral_unit,
+        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
         error_kind=error_kind, mask_kind=mask_kind, unit=unit,
         footprint=file_f)
     rows, columns = slice(None), slice(None)
@@ -366,7 +367,7 @@ def prep_pixel_spectra(
         dtype: npt.DTypeLike,
         velocity_rest: str | None = None,
         velocity: str | None = None,
-        spectral_type: str | None = None,
+        spectral_kind: str | None = None,
         spectral_unit: str | None = None,
         output_dir: str = '.',
         output_dir_mode: _Exists = 'overwrite',
@@ -380,37 +381,36 @@ def prep_pixel_spectra(
 ) -> None:
     """
     Prepare a cube (pixel_spectra), with its spectral axis in velocities
-    of a rest (velocity_rest), if given: crop it to a region (roi_spat: x
-    from, x to, y from, y to) and channels (roi_spec, of the axis in
+    of a rest (velocity_rest), if given: crop it to a region (roi_spat:
+    x from, x to, y from, y to) and channels (roi_spec, of the axis in
     velocities, increasing), clip it, crop it to its valid pixels
     (minify), and pad it (nanpad). velocity is the convention of the
-    velocities of an axis that does not state it, spectral_type the type
-    of an axis whose header gives one that FITS does not define, or none,
-    spectral_unit the unit of a spectral axis whose header gives none or
-    one that is not valid (written in the prepared files), error_kind
-    what the file of the errors holds, mask_kind what the mask marks,
-    unit the unit of the data, which replaces their BUNIT, and file_f the
-    file of where the instrument looked, of the shape of the cube or of
-    its sky (see FitsArrays.read); the prepared errors are standard
-    deviations. With
-    noise_error, the errors are the noise of each channel of the cropped
-    cube, from its negative values (see prep.noise_errors);
-    with add_noise, Gaussian noise of that dispersion is added to it (e.g.
-    to a simulation without noise), which is then its errors (of a seed,
-    the same from run to run; see output_files for the names of the
-    prepared files).
+    velocities of an axis that does not state it, spectral_kind what the
+    values are of an axis whose header gives a type FITS does not
+    define, or none, spectral_unit the unit of a spectral axis whose
+    header gives none or one that is not valid (written in the prepared
+    files), error_kind what the file of the errors holds, mask_kind what
+    the mask marks, unit the unit of the data, which replaces their
+    BUNIT, and file_f the file of where the instrument looked, of the
+    shape of the cube or of its sky (see FitsArrays.read); the prepared
+    errors are standard deviations. With noise_error, the errors are the
+    noise of each channel of the cropped cube, from its negative values
+    (see prep.noise_errors); with add_noise, Gaussian noise of that
+    dispersion is added to it (e.g. to a simulation without noise),
+    which is then its errors (of a seed, the same from run to run;
+    see output_files for the names of the prepared files).
 
     Raises
     ------
     ConfigError
-        If more than one of an errors file, noise_error and add_noise are
-        given, or add_noise is not above 0.
+        If more than one of an errors file, noise_error and add_noise
+        are given, or add_noise is not above 0.
     """
     _errors_once(file_e, noise_error, add_noise)
     output_dir = _output_dir(output_dir, output_dir_mode)
     arrays = FitsArrays.read(
         file_d, file_e, file_m, velocity, rest=velocity_rest,
-        spectral_type=spectral_type, spectral_unit=spectral_unit,
+        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
         error_kind=error_kind, mask_kind=mask_kind, unit=unit,
         footprint=file_f)
     channels, ys, xs = slice(None), slice(None), slice(None)
@@ -458,16 +458,16 @@ def prep_pixel_moments(
         file_f: DataFile | None = None
 ) -> None:
     """
-    Prepare moment maps (pixel_moments), as image (see
-    prep_pixel_brightness), but with one mask for all: a pixel invalid in
-    one map is invalid in all. The options of the clipping (clip_min,
-    clip_max, sclip_sigma and sclip_iters) have one value for each map
-    (None: none for that map); sclip_iters can also be one value for all
-    maps. error_kind is what the files of the errors hold, mask_kind
-    what the masks mark (see read_arrays), unit the unit of each map,
-    which replaces its BUNIT (None: none for that map), and file_f the
-    file of where the instrument looked, one for all the maps (read on
-    the pixels of the first, and written after it).
+    Prepare moment maps (pixel_moments), as image
+    (see prep_pixel_brightness), but with one mask for all: a pixel
+    invalid in one map is invalid in all. The options of the clipping
+    (clip_min, clip_max, sclip_sigma and sclip_iters) have one value for
+    each map (None: none for that map); sclip_iters can also be one
+    value for all maps. error_kind is what the files of the errors hold,
+    mask_kind what the masks mark (see read_arrays), unit the unit of
+    each map, which replaces its BUNIT (None: none for that map), and
+    file_f the file of where the instrument looked, one for all the maps
+    (read on the pixels of the first, and written after it).
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     nmaps = len(file_d)
@@ -519,9 +519,10 @@ def _read_bins(
 ) -> tuple[fits.Header, np.ndarray, int]:
     """
     Return the header of a map of bins (of a plane of a file of them, if
-    given), read on the pixels of the sky of data as their errors and mask
-    are (see FitsArrays.read_sky_map), the bin of each pixel numbered from
-    0 (-1 for none; see gbkfit.prep.bin_index), and the number of bins.
+    given), read on the pixels of the sky of data as their errors and
+    mask are (see FitsArrays.read_sky_map), the bin of each pixel
+    numbered from 0 (-1 for none; see gbkfit.prep.bin_index), and the
+    number of bins.
     """
     bins, header = data.read_sky_map(file, plane)
     try:
@@ -557,20 +558,20 @@ def prep_region_moments(
 ) -> None:
     """
     Prepare binned moment maps (e.g. of MaNGA DAP or GIST) for
-    region_moments: a map of the bin of each pixel (file_bins; negative or
-    NaN for no bin, on the pixels of the maps as their errors and masks
-    are, see FitsArrays.read_sky_map; of the plane bins_plane of a file of
-    them, if given: e.g. 1, of the stellar continuum, of the BINID of the
-    MAPS of MaNGA's DAP), and moment maps (file_d, with optional errors
-    file_e, of the kind error_kind, and masks file_m, of the kind
-    mask_kind, see read_arrays; of the unit of each, which replaces its
-    BUNIT, if given) whose pixels hold the value of their bin.
-    Write the bins, numbered from 0 in the order of their numbers in the
-    map
-    (prep_<bins>.fits), and for each map a vector of the value of each bin
-    (prep_<map>.fits), whose masked or empty bins are NaN, and of their
-    errors, standard deviations (prep_<map>_error.fits), in the unit of
-    the map (BUNIT), if it has one.
+    region_moments: a map of the bin of each pixel (file_bins; negative
+    or NaN for no bin, on the pixels of the maps as their errors and
+    masks are, see FitsArrays.read_sky_map; of the plane bins_plane of a
+    file of them, if given: e.g. 1, of the stellar continuum, of the
+    BINID of the MAPS of MaNGA's DAP), and moment maps (file_d, with
+    optional errors file_e, of the kind error_kind, and masks file_m, of
+    the kind mask_kind, see read_arrays; of the unit of each, which
+    replaces its BUNIT, if given) whose pixels hold the value of their
+    bin. Write the bins, numbered from 0 in the order of their numbers
+    in the map (prep_<bins>.fits), and for each map a vector of the
+    value of each bin (prep_<map>.fits), whose masked or empty bins are
+    NaN, and of their errors, standard deviations
+    (prep_<map>_error.fits), in the unit of the map (BUNIT), if it has
+    one.
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     nmaps = len(file_d)
@@ -619,7 +620,7 @@ def prep_region_spectra(
         dtype: npt.DTypeLike,
         velocity_rest: str | None = None,
         velocity: str | None = None,
-        spectral_type: str | None = None,
+        spectral_kind: str | None = None,
         spectral_unit: str | None = None,
         output_dir: str = '.',
         output_dir_mode: _Exists = 'overwrite',
@@ -629,23 +630,23 @@ def prep_region_spectra(
         unit: str | None = None
 ) -> None:
     """
-    Prepare the spectra of the bins of a cube for region_spectra: a map of
-    the bin of each pixel (file_bins; negative or NaN for no bin, on the
-    pixels of the cube as its errors and mask are, see
-    FitsArrays.read_sky_map; of the plane bins_plane of a file of them, if
-    given), and a cube (file_d, with optional errors file_e
-    and mask file_m), with its spectral axis in velocities of a rest
+    Prepare the spectra of the bins of a cube for region_spectra: a map
+    of the bin of each pixel (file_bins; negative or NaN for no bin, on
+    the pixels of the cube as its errors and mask are,
+    see FitsArrays.read_sky_map; of the plane bins_plane of a file of
+    them, if given), and a cube (file_d, with optional errors file_e and
+    mask file_m), with its spectral axis in velocities of a rest
     (velocity_rest), if given, and optionally cropped to channels
     (roi_spec, of the axis in velocities, increasing). velocity is the
     convention of the velocities of an axis that does not state it,
-    spectral_type the type of an axis whose header gives one that FITS
-    does not define, or none, spectral_unit the unit of a spectral axis
-    whose header gives none or one that is not valid (written in the
-    prepared files), error_kind what the file of the errors holds,
-    mask_kind what the mask marks and unit the unit of the cube, which
-    replaces its BUNIT (see FitsArrays.read).
-    Write the bins, numbered from 0 in the order of their numbers in the
-    map (prep_<bins>.fits), the sum of the valid spectra of the pixels of
+    spectral_kind what the values are of an axis whose header gives a
+    type FITS does not define, or none, spectral_unit the unit of a
+    spectral axis whose header gives none or one that is not valid
+    (written in the prepared files), error_kind what the file of the
+    errors holds, mask_kind what the mask marks and unit the unit of the
+    cube, which replaces its BUNIT (see FitsArrays.read). Write the
+    bins, numbered from 0 in the order of their numbers in the map
+    (prep_<bins>.fits), the sum of the valid spectra of the pixels of
     each bin (prep_<cube>.fits: the bins along x, the channels along y),
     with its errors added in quadrature (prep_<cube>_error.fits), and
     which pixels are valid in each channel (prep_<cube>_valid.fits: 1 or
@@ -660,7 +661,7 @@ def prep_region_spectra(
         [_output(output_dir, file_bins), _output(output_dir, file_d)])
     cube = FitsArrays.read(
         file_d, file_e, file_m, velocity, rest=velocity_rest,
-        spectral_type=spectral_type, spectral_unit=spectral_unit,
+        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
         error_kind=error_kind, mask_kind=mask_kind, unit=unit)
     bins_header, index, nbins = _read_bins(file_bins, bins_plane, cube)
     _log.info(f"{nbins} bins")
@@ -671,8 +672,8 @@ def prep_region_spectra(
             fluxes = (fluxes[0][slice(*roi_spec)], fluxes[1])
     spectra, errors = prep.bin_spectra(index, nbins, cube)
     header = spectra_header(split_data_file(file_d)[0], cube.header, nbins)
-    # (the sums of the fluxes of the pixels: the values of the pixels per
-    # solid angle or per beam become theirs, see prep.pixel_fluxes)
+    # (the sums of the fluxes of the pixels: the values of the pixels
+    # per solid angle or per beam become theirs, see prep.pixel_fluxes)
     unit = None
     if fluxes is not None:
         factor = np.reshape(fluxes[0], (-1, 1))
@@ -712,12 +713,13 @@ def prep_gauss_hermite_moments(
 ) -> None:
     """
     Write the mean and the dispersion of the Gauss-Hermite series of a
-    table of stellar kinematics (e.g. the V, sigma, h3 and h4 of the bins
-    of pPXF, one row per bin), for models that predict those and not the
-    shape of the distribution of velocities (see
-    gbkfit.moments.gauss_hermite_moments): a table (prep_<name>.ecsv) of the
-    columns mean and dispersion, in the unit of the velocities, with
-    mean_error and dispersion_error if the errors are given.
+    table of stellar kinematics (e.g. the V, sigma, h3 and h4 of the
+    bins of pPXF, one row per bin), for models that predict those and
+    not the shape of the distribution of velocities
+    (see gbkfit.moments.gauss_hermite_moments): a table
+    (prep_<name>.ecsv) of the columns mean and dispersion, in the unit
+    of the velocities, with mean_error and dispersion_error if the
+    errors are given.
 
     Parameters
     ----------
@@ -774,8 +776,8 @@ def prep_psf_muse(
 ) -> None:
     """
     Write the PSF of a MUSE cube (from its header) as a table of the
-    options fwhm and beta of a Moffat PSF against wavelength (see
-    gbkfit.prep.muse_psf_table).
+    options fwhm and beta of a Moffat PSF against wavelength
+    (see gbkfit.prep.muse_psf_table).
     """
     # (MUSE writes its PSF in the primary header of its cubes, of no
     # array: a header of keywords, not that of data)
@@ -793,8 +795,8 @@ def prep_lsf_muse(
         output_dir_mode: _Exists = 'overwrite'
 ) -> None:
     """
-    Write the LSF of MUSE as a table of its FWHM against wavelength (see
-    gbkfit.prep.muse_lsf_table).
+    Write the LSF of MUSE as a table of its FWHM against wavelength
+    (see gbkfit.prep.muse_lsf_table).
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     filename = _write_table(prep.muse_lsf_table(), output_dir, 'lsf')
@@ -814,9 +816,9 @@ def prep_lsf_resolving_power(
 ) -> None:
     """
     Write the LSF of an instrument of the resolving powers of a table
-    file (e.g. of its curve of R against wavelength, as of JWST NIRSpec),
-    a Gaussian, as a table of its FWHM against the points (see
-    gbkfit.prep.resolving_power_lsf_table).
+    file (e.g. of its curve of R against wavelength, as of JWST
+    NIRSpec), a Gaussian, as a table of its FWHM against the points
+    (see gbkfit.prep.resolving_power_lsf_table).
 
     The points are those of a column of wavelengths, frequencies or
     velocities; their unit is that of the column, or points_unit if it
@@ -849,8 +851,8 @@ def prep_lsf_kmos3d(
 ) -> None:
     """
     Write the LSF of a cube of KMOS3D (from the resolving power of its
-    primary header) as a table of its FWHM against wavelength (see
-    gbkfit.prep.kmos3d_lsf_table).
+    primary header) as a table of its FWHM against wavelength
+    (see gbkfit.prep.kmos3d_lsf_table).
     """
     # (KMOS3D writes its resolving power in the primary header, of no
     # array, and its cube of the flux in the HDU after it)
@@ -870,11 +872,11 @@ def prep_psf_kmos3d(
 ) -> None:
     """
     Write the PSF of a cube of KMOS3D, the Moffat fitted to the image of
-    its PSF (see gbkfit.prep.kmos3d_psf), as the configuration of the PSF
-    (prep_psf.yaml, e.g. a piece of the PSFs of a project).
+    its PSF (see gbkfit.prep.kmos3d_psf), as the configuration of the
+    PSF (prep_psf.yaml, e.g. a piece of the PSFs of a project).
     """
-    # (KMOS3D writes the image of the PSF in an HDU of its own, named for
-    # the object, e.g. 'U3_10584 PSF')
+    # (KMOS3D writes the image of the PSF in an HDU of its own, named
+    # for the object, e.g. 'U3_10584 PSF')
     with fits.open(file) as hdus:
         headers = [x.header for x in hdus if x.name.endswith(' PSF')]
     if not headers:

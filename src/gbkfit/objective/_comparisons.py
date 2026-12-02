@@ -35,39 +35,39 @@ _NO_UPPER_LIMIT = (np.nan, np.nan)
 
 class Comparison(abc.ABC):
     """
-    The comparison of the model of an observation with its data, under its
-    likelihood, on the driver of its model (see Objective): the
+    The comparison of the model of an observation with its data, under
+    its likelihood, on the driver of its model (see Objective): the
     residual of each value of its data items, one item after the other,
-    and the terms of the chi-square beyond them (e.g. the noise residuals
-    of a fitted noise).
+    and the terms of the chi-square beyond them (e.g. the noise
+    residuals of a fitted noise).
 
     The model it compares can have scales (the solved values of a flux
     scale of the observation; see Objective): factors of the values of
     data items, which it applies to a copy of the model of its own.
 
     Its weighted residuals can be linear in the model, W (m - d) of a
-    linear map W, and pointwise, of each value alone (see
-    Likelihood.linear_form and Likelihood.pointwise_form): elements of
-    the parameters that the model is linear in can then be solved (see
-    Objective). It gives the weighted pieces of the model, W p (see
-    weighted_pieces), the factors of pointwise residuals (see
-    pointwise_factors), and of a solved scale its sums (see
-    scale_sums).
+    linear map W, and pointwise, of each value alone
+    (see Likelihood.linear_form and Likelihood.pointwise_form): elements
+    of the parameters that the model is linear in can then be solved
+    (see Objective). It gives the weighted pieces of the model, W p
+    (see weighted_pieces), the factors of pointwise residuals
+    (see pointwise_factors), and of a solved scale its sums
+    (see scale_sums).
 
     Its memory on the device (and the host) is allocated by prepare and
-    released by close. The methods of the residuals return arrays that the
-    next evaluation overwrites.
+    released by close. The methods of the residuals return arrays that
+    the next evaluation overwrites.
 
     Parameters
     ----------
     observation : Observation
         The observation, made for its data (see Observation.from_data).
     dataset : Dataset
-        Its data, as its model is compared with them (see
-        Likelihoods.datasets).
+        Its data, as its model is compared with them
+        (see Likelihoods.datasets).
     likelihood : Likelihood
-        Its likelihood, with the names of its parameters (see
-        Likelihoods.of).
+        Its likelihood, with the names of its parameters
+        (see Likelihoods.of).
     driver : Driver
         The driver of its model.
     """
@@ -83,9 +83,9 @@ class Comparison(abc.ABC):
         self._likelihood = likelihood
         self._driver = driver
         self._dataset = dataset
-        # The number of values of each data item that the data do not mask
-        # (over which the pixel weights of the model are normalised; see
-        # _pixel_weight)
+        # The number of values of each data item that the data do not
+        # mask (over which the pixel weights of the model are
+        # normalised; see _pixel_weight)
         self._nunmasked = {
             key: int(np.count_nonzero(self._dataset[key].mask()))
             for key in observation.keys()}
@@ -93,9 +93,9 @@ class Comparison(abc.ABC):
 
     def _reset_memory(self) -> None:
         """Drop its memory (see prepare and close)."""
-        # The residuals, one data item after the other, in 1d arrays on the
-        # host (h) and the device (d), and their views as the nd arrays of
-        # each item
+        # The residuals, one data item after the other, in 1d arrays on
+        # the host (h) and the device (d), and their views as the nd
+        # arrays of each item
         self._h_residual_vector: np.ndarray | None = None
         self._d_residual_vector: DeviceArray | None = None
         self._h_residual_nddata: dict[str, np.ndarray] = {}
@@ -126,9 +126,9 @@ class Comparison(abc.ABC):
 
     def counted(self) -> np.ndarray:
         """
-        Return which of its residuals count, one bool per value of its data
-        items, one item after the other (as its residuals): those of the
-        values the data do not mask.
+        Return which of its residuals count, one bool per value of its
+        data items, one item after the other (as its residuals): those
+        of the values the data do not mask.
         """
         return np.concatenate([
             self._dataset[key].mask().ravel() != 0
@@ -136,24 +136,24 @@ class Comparison(abc.ABC):
 
     def nindependent(self) -> float:
         """
-        Return the number of independent residuals that its residuals are
-        worth (see Objective.nindependent): nresiduals here. It needs to be
-        prepared.
+        Return the number of independent residuals that its residuals
+        are worth (see Objective.nindependent): nresiduals here. It
+        needs to be prepared.
         """
         return float(self.nresiduals())
 
     def ncensored(self) -> int:
         """
-        Return the number of its residuals of censored values (see
-        censored_chi2): none here.
+        Return the number of its residuals of censored values
+        (see censored_chi2): none here.
         """
         return 0
 
     def censored_chi2(self) -> float:
         """
-        Return the part of its chi-square of censored values, of the last
-        evaluation: values below a limit (e.g. upper limits, see
-        LikelihoodGauss), whose residuals are of the probability of
+        Return the part of its chi-square of censored values, of the
+        last evaluation: values below a limit (e.g. upper limits,
+        see LikelihoodGauss), whose residuals are of the probability of
         being below it, about 0 where the model is well below it, rather
         than of a deviation; none here.
         """
@@ -161,8 +161,8 @@ class Comparison(abc.ABC):
 
     def gives_residuals(self) -> bool:
         """
-        Check whether it gives residuals (e.g. for least squares), or only
-        its chi-square (see ComparisonUser).
+        Check whether it gives residuals (e.g. for least squares), or
+        only its chi-square (see ComparisonUser).
         """
         return True
 
@@ -170,17 +170,17 @@ class Comparison(abc.ABC):
         """Return the data it compares the model with."""
         return self._dataset
 
-    def share(self, other: 'Comparison') -> None:
+    def share(self, other: Comparison) -> None:
         """
         Take what it can share with a comparison of the same observation
-        with other data, before it is prepared (see Objective.with_datasets):
-        nothing here.
+        with other data, before it is prepared
+        (see Objective.with_datasets): nothing here.
         """
 
     def prepare(self) -> None:
         """
-        Allocate its memory and copy what it needs to the device; it does
-        nothing once done (until close).
+        Allocate its memory and copy what it needs to the device; it
+        does nothing once done (until close).
         """
         if self._prepared:
             return
@@ -231,8 +231,8 @@ class Comparison(abc.ABC):
         params : ParamValues
             The parameters, prefixed (see Objective.pdescs).
         scales : Mapping
-            The scales of data items, by name (none for the others): arrays
-            on the device that broadcast to the item.
+            The scales of data items, by name (none for the others):
+            arrays on the device that broadcast to the item.
         """
 
     def pointwise_factors(
@@ -241,9 +241,9 @@ class Comparison(abc.ABC):
         """
         Return the factor c of the weighted residual c (m - d) of each
         value of the given data items (see Likelihood.pointwise_form),
-        without the pixel weights of the model, which multiply it (see
-        Weights). Only comparisons whose weighted residuals are pointwise
-        give them.
+        without the pixel weights of the model, which multiply it
+        (see Weights). Only comparisons whose weighted residuals are
+        pointwise give them.
 
         Parameters
         ----------
@@ -255,8 +255,8 @@ class Comparison(abc.ABC):
         Returns
         -------
         dict
-            The factors of each item, by name: new arrays of its shape, in
-            float64.
+            The factors of each item, by name: new arrays of its shape,
+            in float64.
         """
         raise NotImplementedError
 
@@ -267,11 +267,12 @@ class Comparison(abc.ABC):
             out: DeviceArray
     ) -> None:
         """
-        Write its weighted pieces of the model (see
-        GroupPlan.linear_pieces_d) to the rows of out, one for each piece,
-        as its residuals: W p, of the map W of its weighted residuals (see
-        Likelihood.linear_form). Only comparisons whose weighted residuals
-        are linear in the model give them. It overwrites its residuals.
+        Write its weighted pieces of the model
+        (see GroupPlan.linear_pieces_d) to the rows of out, one for each
+        piece, as its residuals: W p, of the map W of its weighted
+        residuals (see Likelihood.linear_form). Only comparisons whose
+        weighted residuals are linear in the model give them. It
+        overwrites its residuals.
 
         Parameters
         ----------
@@ -294,12 +295,12 @@ class Comparison(abc.ABC):
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Return the sums that the best scale of the model of a data item
-        takes along an axis (see Solve): at each point of the other axes,
-        A = sum w m^2 and B = sum w m d of the values along it, m the
-        model, d the data and w the weight of the value in the chi-square.
-        Only comparisons whose weighted residuals are pointwise give them
-        (see Likelihood.pointwise_form). It overwrites the residuals of the
-        item.
+        takes along an axis (see Solve): at each point of the other
+        axes, A = sum w m^2 and B = sum w m d of the values along it, m
+        the model, d the data and w the weight of the value in the
+        chi-square. Only comparisons whose weighted residuals are
+        pointwise give them (see Likelihood.pointwise_form). It
+        overwrites the residuals of the item.
 
         Parameters
         ----------
@@ -315,8 +316,8 @@ class Comparison(abc.ABC):
         Returns
         -------
         A, B : np.ndarray
-            The sums: new arrays of the shape of the item, of 1 along the
-            axis.
+            The sums: new arrays of the shape of the item, of 1 along
+            the axis.
 
         Raises
         ------
@@ -334,8 +335,8 @@ class Comparison(abc.ABC):
 
     def noise_constant(self) -> float:
         """
-        Return the constant that its noise residuals add to -2 ln L (see
-        LikelihoodGauss): none here.
+        Return the constant that its noise residuals add to -2 ln L
+        (see LikelihoodGauss): none here.
         """
         return 0.0
 
@@ -370,20 +371,22 @@ class Comparison(abc.ABC):
         return self._h_residual_vector
 
     def residual_vector_d(self) -> DeviceArray:
-        """Return its residuals on the device (see residual_vector_h)."""
+        """
+        Return its residuals on the device (see residual_vector_h).
+        """
         return self._d_residual_vector
 
     def residual_nddata_h(self) -> dict[str, np.ndarray]:
         """
-        Return the residuals of each data item on the host (see
-        copy_to_host), of its shape.
+        Return the residuals of each data item on the host
+        (see copy_to_host), of its shape.
         """
         return self._h_residual_nddata
 
     def residual_nddata_d(self) -> dict[str, DeviceArray]:
         """
-        Return the residuals of each data item on the device (see
-        residual_nddata_h).
+        Return the residuals of each data item on the device
+        (see residual_nddata_h).
         """
         return self._d_residual_nddata
 
@@ -408,29 +411,30 @@ class Comparison(abc.ABC):
 
     def _pixel_weight(self, model: ModelData, key: str) -> float:
         """
-        Return the factor of the weights of the model of data item key (its
-        pixel weights, see Weights) that makes their mean square over the
-        values the data do not mask 1; 1 without weights. It overwrites
-        the residuals of the item (its scratch), so its callers write them
-        after it.
+        Return the factor of the weights of the model of data item key
+        (its pixel weights, see Weights) that makes their mean square
+        over the values the data do not mask 1; 1 without weights. It
+        overwrites the residuals of the item (its scratch), so its
+        callers write them after it.
         """
         # Pixel weights follow the free geometry of their disk, and the
-        # chi-square expected at the truth is the sum of the squares of the
-        # weights of the values compared. Unnormalised, a fit lowers it by
-        # turning the geometry so that the values fall where the weights
-        # are low: in a Monte Carlo of velocity fields, the inclination ran
-        # 1 to 4 degrees high, and to the end of its range with cos^2
-        # weights. Normalised, only the shape of the weights counts, and
-        # the bias is gone. (A choice over weights fixed at a given
-        # geometry, which remove it as well but stop following the disk.)
+        # chi-square expected at the truth is the sum of the squares of
+        # the weights of the values compared. Unnormalised, a fit lowers
+        # it by turning the geometry so that the values fall where the
+        # weights are low: in a Monte Carlo of velocity fields, the
+        # inclination ran 1 to 4 degrees high, and to the end of its
+        # range with cos^2 weights. Normalised, only the shape of the
+        # weights counts, and the bias is gone. (A choice over weights
+        # fixed at a given geometry, which remove it as well but stop
+        # following the disk.)
         weights = model[key].weights
         if weights is None:
             return 1.0
         driver = self._driver
         flat = weights.reshape(-1)
-        # (the weights where the data do not mask them, in the residuals of
-        # the item, which take the type of the model: no array of its size
-        # allocated at each evaluation)
+        # (the weights where the data do not mask them, in the residuals
+        # of the item, which take the type of the model: no array of its
+        # size allocated at each evaluation)
         unmasked = driver.math_mul(
             flat, self._d_mask[key].reshape(-1),
             out=self._d_residual_nddata[key].reshape(-1))
@@ -441,10 +445,10 @@ class Comparison(abc.ABC):
 
 class _NoiseParams(NamedTuple):
     """
-    The parameters of the fitted noise of a data item (see
-    LikelihoodGauss): the names of those of its scale and of its jitter
-    (None for those not fitted), and the smallest scale (1 if the scale is
-    not fitted).
+    The parameters of the fitted noise of a data item
+    (see LikelihoodGauss): the names of those of its scale and of its
+    jitter (None for those not fitted), and the smallest scale (1 if the
+    scale is not fitted).
     """
     scale: str | None
     jitter: str | None
@@ -457,22 +461,22 @@ class ComparisonGauss(Comparison):
 
     The residual of each value is (model - data) / error, times the
     weights of the model (if any; their pixel weights, normalised to a
-    mean square of 1 over the values the data do not mask, see
-    _pixel_weight) and of the data item. Values the data
-    mask have a residual of 0 and do not count. Where the data have a
-    value but the model none (NaN, e.g. the velocity of a spectrum without
-    flux), the residual is the missing_residual of the likelihood (times
-    the weight of the item): a model must not lower the chi-square by
-    having no values. A data item with an upper limit gives its masked
-    values the residual of a non-detection instead (within the footprint
-    of its dataset, if it has one; see DatasetGrid).
+    mean square of 1 over the values the data do not mask,
+    see _pixel_weight) and of the data item. Values the data mask have a
+    residual of 0 and do not count. Where the data have a value but the
+    model none (NaN, e.g. the velocity of a spectrum without flux), the
+    residual is the missing_residual of the likelihood (times the weight
+    of the item): a model must not lower the chi-square by having no
+    values. A data item with an upper limit gives its masked values the
+    residual of a non-detection instead (within the footprint of its
+    dataset, if it has one; see DatasetGrid).
 
     With a fitted noise, the residuals of its data items are over their
     noise in place of their errors, and each such item has a noise
-    residual (see noise_residuals). The weighted residuals of a data item
-    whose noise is correlated are whitened: the sum of their squares is
-    its chi-square; prepare works out their whitening, which copies with
-    other data can share (see share).
+    residual (see noise_residuals). The weighted residuals of a data
+    item whose noise is correlated are whitened: the sum of their
+    squares is its chi-square; prepare works out their whitening, which
+    copies with other data can share (see share).
 
     Parameters
     ----------
@@ -493,19 +497,20 @@ class ComparisonGauss(Comparison):
     ):
         super().__init__(observation, dataset, likelihood, driver)
         keys = observation.keys()
-        # The weight of each data item, and the residual of the values the
-        # model does not have: NaN where the model cannot have missing
-        # values, so that a missing one makes a chi-square that is not a
-        # number, of a point fitters cannot evaluate (a model that
-        # failed), even with a missing_residual
+        # The weight of each data item, and the residual of the values
+        # the model does not have: NaN where the model cannot have
+        # missing values, so that a missing one makes a chi-square that
+        # is not a number, of a point fitters cannot evaluate (a model
+        # that failed), even with a missing_residual
         self._weights = {key: likelihood.weight(key) for key in keys}
         missing = likelihood.missing_residual()
         self._missing_residual = missing \
             if missing is not None \
             and observation.model_can_have_missing_values() \
             else np.nan
-        # The upper limit of the data items that have one, where they are
-        # masked, by name, and the footprints of those that have both
+        # The upper limit of the data items that have one, where they
+        # are masked, by name, and the footprints of those that have
+        # both
         self._upper_limits: dict[str, UpperLimit] = {
             key: limit for key in keys
             if (limit := likelihood.upper_limit(key)) is not None}
@@ -513,8 +518,9 @@ class ComparisonGauss(Comparison):
             key: footprint for key in self._upper_limits
             if (footprint := self._dataset.footprint_of(key)) is not None}
         # The parameters of the noise of the data items whose noise is
-        # fitted, by name, and their noise residuals, in float64 (each sums
-        # a term of every value of its item: float32 would round it off)
+        # fitted, by name, and their noise residuals, in float64 (each
+        # sums a term of every value of its item: float32 would round it
+        # off)
         self._noise_params = {
             key: _NoiseParams(
                 *likelihood.noise_params(key),
@@ -532,38 +538,38 @@ class ComparisonGauss(Comparison):
         # The footprints of upper limits, by name
         self._d_footprints: dict[str, DeviceArray] = {}
         # Data of 0 of each item, by name, allocated on first use: the
-        # weighted residual of a piece of the model p is W p (see
-        # weighted_pieces)
+        # weighted residual of a piece of the model p is W p
+        # (see weighted_pieces)
         self._d_zeros: dict[str, DeviceArray] = {}
-        # The sums of each item and axis of scales (A and B; see
-        # scale_sums), allocated on first use
+        # The sums of each item and axis of scales (A and B;
+        # see scale_sums), allocated on first use
         self._h_scale_sums: dict[tuple[str, int], list[np.ndarray]] = {}
         self._d_scale_sums: dict[tuple[str, int], list[DeviceArray]] = {}
         # The squares of the noise residuals, on the host (h) and the
         # device (d)
         self._h_noise_sums: np.ndarray | None = None
         self._d_noise_sums: DeviceArray | None = None
-        # The whitening of the residuals of the data items whose noise is
-        # correlated, by name, and the numbers of independent values they
-        # are worth (see Whitening)
+        # The whitening of the residuals of the data items whose noise
+        # is correlated, by name, and the numbers of independent values
+        # they are worth (see Whitening)
         self._whiteners: dict[str, Whitener] = {}
         self._nindependent: dict[str, float] = {}
         # The whitening to take from a copy of it of other data, of each
         # data item, by name (see share), until prepared
         self._shared: dict[str, tuple[Whitener, float]] = {}
-        # The share of its values that each data item whose noise is fitted
-        # counts in its noise residual: 1, but the independent values they
-        # are worth over their number for correlated noise (see
-        # LikelihoodGauss)
+        # The share of its values that each data item whose noise is
+        # fitted counts in its noise residual: 1, but the independent
+        # values they are worth over their number for correlated noise
+        # (see LikelihoodGauss)
         self._noise_shares: np.ndarray | None = None
 
     def counted(self) -> np.ndarray:
         """
-        Return which of its residuals count (see Comparison.counted): those
-        of the values the data do not mask (the values the model does not
-        have count too, with the missing_residual of the likelihood), and
-        all values of the data items with upper limits (within their
-        footprints, if any).
+        Return which of its residuals count (see Comparison.counted):
+        those of the values the data do not mask (the values the model
+        does not have count too, with the missing_residual of the
+        likelihood), and all values of the data items with upper limits
+        (within their footprints, if any).
         """
         counted = []
         for key in self._observation.keys():
@@ -578,9 +584,9 @@ class ComparisonGauss(Comparison):
 
     def ncensored(self) -> int:
         """
-        Return the number of its residuals of censored values: the values
-        the data mask of the data items with upper limits (within their
-        footprints, if any).
+        Return the number of its residuals of censored values: the
+        values the data mask of the data items with upper limits (within
+        their footprints, if any).
         """
         return sum(
             int(np.count_nonzero(censored))
@@ -600,8 +606,8 @@ class ComparisonGauss(Comparison):
 
     def _censored(self, key: str) -> np.ndarray | None:
         """
-        Return which values of data item key are censored (see ncensored),
-        or None if it has no upper limit.
+        Return which values of data item key are censored
+        (see ncensored), or None if it has no upper limit.
         """
         if key not in self._upper_limits:
             return None
@@ -612,9 +618,9 @@ class ComparisonGauss(Comparison):
 
     def nindependent(self) -> float:
         """
-        Return the number of independent residuals that its residuals are
-        worth: nresiduals, but fewer for the data items whose noise is
-        correlated (see Whitening). It needs to be prepared.
+        Return the number of independent residuals that its residuals
+        are worth: nresiduals, but fewer for the data items whose noise
+        is correlated (see Whitening). It needs to be prepared.
         """
         total = float(self.nresiduals())
         for key, n in self._nindependent.items():
@@ -623,10 +629,10 @@ class ComparisonGauss(Comparison):
 
     def share(self, other: Comparison) -> None:
         """
-        Take the whitening of the residuals of the data items whose noise
-        is correlated from a comparison of the same observation with other
-        data, if worked out (see prepare), for those of the same
-        correlation and mask.
+        Take the whitening of the residuals of the data items whose
+        noise is correlated from a comparison of the same observation
+        with other data, if worked out (see prepare), for those of the
+        same correlation and mask.
         """
         if not isinstance(other, ComparisonGauss):
             return
@@ -643,8 +649,9 @@ class ComparisonGauss(Comparison):
     ) -> None:
         """
         Copy the data to the device, and work out the whitening of the
-        residuals of data items whose noise is correlated (once, for every
-        evaluation; e.g. about 4 s for 7000 pixels), unless shared.
+        residuals of data items whose noise is correlated (once, for
+        every evaluation; e.g. about 4 s for 7000 pixels), unless
+        shared.
         """
         for key in self._observation.keys():
             data = self._dataset[key]
@@ -676,15 +683,15 @@ class ComparisonGauss(Comparison):
                 len(self._noise_params), np.float64)
         # The terms of the noise residual of an item whose noise is
         # correlated count by the share n_ind / n of the n values that
-        # count, n_ind the independent values they are worth (see
-        # Whitening): their sum is n_ind log f^2 for a scale f. With all n
-        # (the Gaussian of C exactly), the best scale would be f^2 = chi2 /
-        # n, too small where the noise of the data has less variance than
-        # the floor gives C (e.g. beam noise alone, which has none from
-        # pixel to pixel): on 20 mocks of NGC 1313 of LVHIS, f = 0.47 of
-        # the true noise, and errors half the scatter of the fits; counting
-        # n_ind, f = 1.00 and errors of the scatter. Hence n_ind, rather
-        # than the exact Gaussian.
+        # count, n_ind the independent values they are worth
+        # (see Whitening): their sum is n_ind log f^2 for a scale f.
+        # With all n (the Gaussian of C exactly), the best scale would
+        # be f^2 = chi2 / n, too small where the noise of the data has
+        # less variance than the floor gives C (e.g. beam noise alone,
+        # which has none from pixel to pixel): on 20 mocks of NGC 1313
+        # of LVHIS, f = 0.47 of the true noise, and errors half the
+        # scatter of the fits; counting n_ind, f = 1.00 and errors of
+        # the scatter. Hence n_ind, rather than the exact Gaussian.
         self._noise_shares = np.ones(len(self._noise_params))
         for j, key in enumerate(self._noise_params):
             if key in self._nindependent:
@@ -733,8 +740,9 @@ class ComparisonGauss(Comparison):
     ) -> dict[str, np.ndarray]:
         """
         Return the factor c of the weighted residual c (m - d) of each
-        value of the given data items (see Comparison.pointwise_factors):
-        the weight of the item times the mask, over the noise of the value
+        value of the given data items
+        (see Comparison.pointwise_factors): the weight of the item times
+        the mask, over the noise of the value
         (see LikelihoodGauss.noise); 0 where the data mask it.
         """
         likelihood = self._likelihood
@@ -806,9 +814,9 @@ class ComparisonGauss(Comparison):
         """
         Return the sums that the best scale of the model of a data item
         takes along an axis (see Comparison.scale_sums), w the weight of
-        the value in the chi-square, (weight / noise)^2 of the weights of
-        the model, of the data mask and of the item, and of the noise of
-        the value.
+        the value in the chi-square, (weight / noise)^2 of the weights
+        of the model, of the data mask and of the item, and of the noise
+        of the value.
         """
         driver = self._driver
         if (key, axis) not in self._d_scale_sums:
@@ -833,11 +841,11 @@ class ComparisonGauss(Comparison):
         # (the noise residual of a fitted scale is sum c^2 ln(sigma^2 /
         # (f_ref e)^2), f_ref = min(f_min, 1), for least squares never
         # negative, and those of the values missing from the model c^2
-        # ln(1 / f_ref^2): its part sum c^2 ln(f_ref^2), with sum c^2 over
-        # the values compared (the pixel weights normalised to their
-        # number; fewer independent values of correlated noise), is a
-        # constant of scale_min alone, which -2 ln L and the AICp must not
-        # hold)
+        # ln(1 / f_ref^2): its part sum c^2 ln(f_ref^2), with sum c^2
+        # over the values compared (the pixel weights normalised to
+        # their number; fewer independent values of correlated noise),
+        # is a constant of scale_min alone, which -2 ln L and the AICp
+        # must not hold)
         return float(sum(
             self._weights[key] ** 2 * self._nunmasked[key] * share
             * 2 * np.log(min(noise.scale_min, 1.0))
@@ -875,22 +883,23 @@ class ComparisonGauss(Comparison):
     ) -> None:
         """
         Evaluate the noise residuals, of the scaled models of the data
-        items, with the weight of each item that its residuals take (see
-        evaluate).
+        items, with the weight of each item that its residuals take
+        (see evaluate).
         """
         # The noise residual of an item is sqrt(sum c^2 log(sigma^2 /
         # (f_ref e)^2)), f_ref the minimum of the scale, at most 1 (1 if
         # the scale is not fitted): its part of -2 log L, sum c^2 log
-        # sigma^2, less sum c^2 log (f_ref e)^2, which does not depend on
-        # the noise, so that the sum is never negative, as a residual
-        # needs (the scale is at least its minimum, the jitter at least 0;
-        # see noise_constant). A value missing from the model costs
+        # sigma^2, less sum c^2 log (f_ref e)^2, which does not depend
+        # on the noise, so that the sum is never negative, as a residual
+        # needs (the scale is at least its minimum, the jitter at least
+        # 0; see noise_constant). A value missing from the model costs
         # missing_residual, which does not take the noise, and adds the
-        # term of the noise of its error, c^2 log(1 / f_ref^2), which the
-        # noise does not change: taking its noise would bias the scale low
-        # (by about half the share of such values), and adding nothing
-        # would make a missing value cheaper by the term (9.2 at a minimum
-        # scale of 0.01, against a missing_residual of 3 costing 9).
+        # term of the noise of its error, c^2 log(1 / f_ref^2), which
+        # the noise does not change: taking its noise would bias the
+        # scale low (by about half the share of such values), and adding
+        # nothing would make a missing value cheaper by the term (9.2 at
+        # a minimum scale of 0.01, against a missing_residual of 3
+        # costing 9).
         driver = self._driver
         for j, (key, noise) in enumerate(self._noise_params.items()):
             self._backend.noise_sum(
@@ -903,16 +912,17 @@ class ComparisonGauss(Comparison):
                 noise.scale_min,
                 self._d_noise_sums[j:j + 1])
         driver.mem_copy_d2h(self._d_noise_sums, self._h_noise_sums)
-        # (each term is at least 0, but rounding can leave a sum of terms
-        # of 0, at the smallest scale and no jitter, a hair below it)
+        # (each term is at least 0, but rounding can leave a sum of
+        # terms of 0, at the smallest scale and no jitter, a hair below
+        # it)
         self._noise_residuals[...] = np.sqrt(
             np.maximum(self._h_noise_sums, 0) * self._noise_shares)
 
 
 class ComparisonUser(Comparison):
     """
-    The comparison of a user likelihood (see LikelihoodUser), on the host:
-    the residuals its function gives for each data item, times the
+    The comparison of a user likelihood (see LikelihoodUser), on the
+    host: the residuals its function gives for each data item, times the
     weights of the model and of the data mask; or, of a function of the
     log-likelihood, residuals of 0 and the chi-square -2 log L, which
     gives no residuals for least squares (see gives_residuals).
@@ -981,7 +991,6 @@ class ComparisonUser(Comparison):
         return self._chi2
 
 
-# The comparison of each kind of likelihood (see comparison_of)
 _COMPARISONS: dict[type[Likelihood], type[Comparison]] = {
     LikelihoodGauss: ComparisonGauss,
     LikelihoodUser: ComparisonUser
@@ -1004,11 +1013,11 @@ def comparison_of(
     observation : Observation
         The observation, made for its data (see Observation.from_data).
     dataset : Dataset
-        Its data, as its model is compared with them (see
-        Likelihoods.datasets).
+        Its data, as its model is compared with them
+        (see Likelihoods.datasets).
     likelihood : Likelihood
-        Its likelihood, with the names of its parameters (see
-        Likelihoods.of).
+        Its likelihood, with the names of its parameters
+        (see Likelihoods.of).
     driver : Driver
         The driver of its model.
 

@@ -6,13 +6,13 @@ input ends:
     python -m gbkfit_server.services.render_worker WORKSPACE
 
 It writes frames to stdout (see frames): {type: ready} once the library
-is imported; then, for each frame it reads from stdin, {type: render, id,
-kind, args} (kind: 'galaxy', 'volume', 'extra', 'cube', 'observed',
+is imported; then, for each frame it reads from stdin, {type: render,
+id, kind, args} (kind: 'galaxy', 'volume', 'extra', 'cube', 'observed',
 'setup_observed' or 'run_curves', the method of Renders, and args its
 keyword arguments), {type: progress, id, stage} for each stage that the
-render reaches (e.g. 'evaluating'), and its result, {type:
-result, id} with the pickled result as data, or {type: error, id, error,
-message}, error the name of its class of errors (see errors: 'Invalid',
+render reaches (e.g. 'evaluating'), and its result, {type: result, id}
+with the pickled result as data, or {type: error, id, error, message},
+error the name of its class of errors (see errors: 'Invalid',
 'NotFound', or 'Failed' for any other). Its log goes to stderr.
 
 A render is stopped by ending the process: its native code cannot be
@@ -29,7 +29,9 @@ from gbkfit_server.services import frames
 
 
 def main() -> None:
-    """Render the requests of stdin, in the workspace of the command line."""
+    """
+    Render the requests of stdin, in the workspace of the command line.
+    """
     # stdout carries the frames: everything else written to it (e.g. by
     # imports, as the library is imported here) goes to stderr
     out = os.fdopen(os.dup(1), 'wb')
@@ -54,16 +56,16 @@ def main() -> None:
         try:
             result = getattr(renders, header['kind'])(
                 **header['args'], progress=progress)
-        # (named by its class of errors, which the pool knows, not by its
-        # own, e.g. of the galaxy without light of renders)
+        # (named by its class of errors, which the pool knows, not by
+        # its own, e.g. of the galaxy without light of renders)
         except (Invalid, NotFound) as e:
             _write(out, frames.encode(dict(
                 type='error', id=id_,
                 error='Invalid' if isinstance(e, Invalid) else 'NotFound',
                 message=str(e))))
             continue
-        # (any other error is a failure of the render, perhaps a bug: logged
-        # with its traceback, and the worker goes on)
+        # (any other error is a failure of the render, perhaps a bug:
+        # logged with its traceback, and the worker goes on)
         except Exception as e:
             logger.exception("the render %s failed", header['kind'])
             _write(out, frames.encode(dict(

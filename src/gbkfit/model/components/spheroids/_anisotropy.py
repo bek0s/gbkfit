@@ -45,9 +45,9 @@ class JeansAnisotropy(TypedSerializable, abc.ABC):
         """
         Return beta at the values of its parameters (params, which can
         hold others), at the points of the spherical radius r (arcsec)
-        and the polar angle theta from the axis of the spheroid (radians,
-        from 0 to pi / 2; a little beyond, for its derivative along
-        theta): an array of their shape.
+        and the polar angle theta from the axis of the spheroid
+        (radians, from 0 to pi / 2; a little beyond, for its derivative
+        along theta): an array of their shape.
         """
         pass
 
@@ -58,17 +58,17 @@ _POINT_NAMES = ('r', 'theta')
 
 class AnisotropyFormula(JeansAnisotropy):
     """
-    An anisotropy of a formula of the spherical radius r (arcsec) and the
-    polar angle theta from the axis of the spheroid (radians), whose other
-    names are its parameters, in the language of the expressions of
-    parameters (numbers, arithmetic, numpy: np.cos, np.exp, ...; see
-    gbkfit.params._expressions). E.g.
+    An anisotropy of a formula of the spherical radius r (arcsec) and
+    the polar angle theta from the axis of the spheroid (radians), whose
+    other names are its parameters, in the language of the expressions
+    of parameters (numbers, arithmetic, numpy: np.cos, np.exp, ...;
+    see gbkfit.params._expressions). E.g.
 
     - 'beta': a constant anisotropy, the parameter beta;
     - '1 - ratio**(-2 * np.cos(2 * theta))': sigma_theta / sigma_r from
-      ratio on the midplane to 1 / ratio on the axis, the stand-in of C26
-      (eq 37) for a velocity ellipsoid aligned with cylinders, ratio about
-      sigma_z / sigma_R;
+      ratio on the midplane to 1 / ratio on the axis, the stand-in of
+      C26 (eq 37) for a velocity ellipsoid aligned with cylinders, ratio
+      about sigma_z / sigma_R;
     - 'b0 + (binf - b0) / (1 + (ra / r)**alpha)': from b0 at the centre
       to binf far out, around the radius ra (Simon et al. 2024).
 
@@ -80,8 +80,8 @@ class AnisotropyFormula(JeansAnisotropy):
     Raises
     ------
     ValueError
-        If the formula is not valid, or one of its names cannot be that of
-        a parameter.
+        If the formula is not valid, or one of its names cannot be that
+        of a parameter.
     """
 
     config_titles = dict(expr='Formula')

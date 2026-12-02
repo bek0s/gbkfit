@@ -1,6 +1,6 @@
 """
-The leaves of configurations that name files or other parts (see
-gbkfit.config.config_leaves and gbkfit.setup.setup_leaves).
+The leaves of configurations that name files or other parts
+(see gbkfit.config.config_leaves and gbkfit.setup.setup_leaves).
 """
 
 from collections.abc import Sequence

@@ -17,8 +17,8 @@ from gbkfit.model.mass import (
     Halo, MassContext, MassModel, MassPoint, ProfileZhao, ShapeFlattened)
 
 
-# A Hernquist spheroid (the Zhao profile of (alpha, beta, gamma) = (1, 4,
-# 1)) of the scale radius A (kpc) and the mass M (Msun), round or
+# A Hernquist spheroid (the Zhao profile of (alpha, beta, gamma) = (1,
+# 4, 1)) of the scale radius A (kpc) and the mass M (Msun), round or
 # flattened, and a black hole of the mass BH (Msun), at 1 kpc per arcsec
 # (lengths in kpc and in arcsec the same)
 A = 1.5
@@ -61,8 +61,8 @@ def random_points(rng, n, radii):
 
 
 def test_the_potential_of_a_sphere_is_exact(driver):
-    # That of the Hernquist sphere and the black hole, -G M / (r + A) - G
-    # BH / r, from 1e-5 to 1e3 kpc, and its forces
+    # That of the Hernquist sphere and the black hole, -G M / (r + A) -
+    # G BH / r, from 1e-5 to 1e3 kpc, and its forces
     points = random_points(np.random.default_rng(1), 200, (1e-5, 1e3))
     r = np.linalg.norm(points, axis=1)
     phi, forces = potential_at(driver, np.float64, potential_of(), points)
@@ -93,9 +93,9 @@ def test_the_forces_of_a_flattened_spheroid_are_those_of_its_gravity(
 @pytest.mark.parametrize('q', [None, 0.6])
 def test_orbits_conserve_their_energy(driver, q):
     # 300 orbits from 0.01 to 10 kpc, of speeds of 0.2 to 1.2 times the
-    # circular speed in random directions, for 20 periods of the circular
-    # orbit of their energy: the time-symmetric steps keep the energy; and
-    # all their time is in the cells, which span all space
+    # circular speed in random directions, for 20 periods of the
+    # circular orbit of their energy: the time-symmetric steps keep the
+    # energy; and all their time is in the cells, which span all space
     rng = np.random.default_rng(3)
     x = random_points(rng, 300, (1e-2, 10))
     table = potential_of(q)
@@ -118,9 +118,9 @@ def test_orbits_conserve_their_energy(driver, q):
 
 def test_the_orbits_of_a_scaled_potential_are_recorded_again(driver):
     # The orbits of s Phi from the velocities sqrt(s) v are those of Phi
-    # from v, faster: recorded again with their velocities times sqrt(s),
-    # without integrating them, they are those integrated anew (audit
-    # 2026-10-31 #9)
+    # from v, faster: recorded again with their velocities times
+    # sqrt(s), without integrating them, they are those integrated anew
+    # (audit 2026-10-31 #9)
     rng = np.random.default_rng(3)
     x = random_points(rng, 50, (0.5, 5))
     table = potential_of()
@@ -145,8 +145,8 @@ def test_the_orbits_of_a_scaled_potential_are_recorded_again(driver):
         scaled, np.hstack((x, 1.2 * v)), 3, (30, 60), edges, light=light)
     anew = integrator().integrate(
         scaled, np.hstack((x, 1.2 * v)), 3, (30, 60), edges, light=light)
-    # (the moments of the cells: the light, 3 means of velocities and 5 of
-    # their squares)
+    # (the moments of the cells: the light, 3 means of velocities and 5
+    # of their squares)
     powers = 1.2 ** np.array([0, 1, 1, 1, 2, 2, 2, 2, 2])
     np.testing.assert_allclose(
         again.cell_moments, first.cell_moments * powers, rtol=1e-12)
@@ -159,13 +159,13 @@ def test_the_orbits_of_a_scaled_potential_are_recorded_again(driver):
         anew.cell_moments.sum(axis=(0, 1)), rtol=1e-4)
 
 def test_an_orbit_is_seen_in_the_geometry_of_its_spheroid(driver):
-    # A circular orbit of the radius R in the plane of the spheroid, seen
-    # in the cells of a grid of the sky (each a target) at the geometry:
-    # its light is on the ellipse of the ring, at the velocity of each
-    # point of it, vc cos(theta) sin(incl) (theta its azimuth, as the
-    # spheroids rotate, see test_spheroids): there, at w = 0 of a
-    # Gauss-Hermite series, gamma h_0 is sqrt(2) times the light. Its twin
-    # rotates the other way.
+    # A circular orbit of the radius R in the plane of the spheroid,
+    # seen in the cells of a grid of the sky (each a target) at the
+    # geometry: its light is on the ellipse of the ring, at the velocity
+    # of each point of it, vc cos(theta) sin(incl) (theta its azimuth,
+    # as the spheroids rotate, see test_spheroids): there, at w = 0 of a
+    # Gauss-Hermite series, gamma h_0 is sqrt(2) times the light. Its
+    # twin rotates the other way.
     R = 5.0
     table = potential_of()
     _, force = potential_at(
@@ -178,8 +178,8 @@ def test_an_orbit_is_seen_in_the_geometry_of_its_spheroid(driver):
         cells=np.array([[1, 0, -zero[0]], [0, 1, -zero[1]]]) / step,
         shape=(size, size),
         shares=scipy.sparse.identity(size * size, format='csr'))
-    # (the azimuth of the point of the plane seen at each cell: see
-    # test_spheroids.spheroid_frame)
+    # (the azimuth of the point of the plane seen at each cell:
+    # see test_spheroids.spheroid_frame)
     x, y = np.meshgrid(*(
         (np.arange(size) + 0.5) * step + zero[k] for k in (0, 1)))
     p, i = np.radians(GEOMETRY['posa']), np.radians(GEOMETRY['incl'])

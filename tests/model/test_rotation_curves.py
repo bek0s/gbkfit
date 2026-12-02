@@ -97,10 +97,11 @@ def test_rotation_curves(driver, trait, evaluate_cases):
 
 @pytest.mark.parametrize('trait', ['iso', 'nfw'])
 def test_rotation_curves_near_the_centre(driver, trait, evaluate_cases):
-    # Near the centre, 1 - atan(u) / u (pseudo-isothermal) and ln(1 + u) -
-    # u / (1 + u) (NFW) lose their precision in float32, and the first
+    # Near the centre, 1 - atan(u) / u (pseudo-isothermal) and ln(1 + u)
+    # - u / (1 + u) (NFW) lose their precision in float32, and the first
     # could fall below 0 (a NaN velocity). A pixel 1e-4 core radii from
-    # the centre, on the major axis, has the velocity of the curve there.
+    # the centre, on the major axis, has the velocity of the curve
+    # there.
     values, curve = CURVES[trait]
     values = values | dict(rt=3.0)
     incl = 60
@@ -131,8 +132,8 @@ def test_rotation_curves_near_the_centre(driver, trait, evaluate_cases):
     (dict(type='uniform', direction='rad'), dict(vr=150))])
 def test_the_centre_does_not_move(driver, evaluate_cases, trait, values):
     # The azimuth of the centre is undefined, and so are the tangential
-    # and radial directions there: its velocity is the systemic one, also
-    # with speeds that are not 0 there
+    # and radial directions there: its velocity is the systemic one,
+    # also with speeds that are not 0 there
     case = dict(
         driver=dict(type=driver.type()),
         observation=dict(

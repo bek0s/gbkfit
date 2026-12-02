@@ -1,8 +1,8 @@
 """
-Tests of the vertical equilibrium of disks (see
-traits.DispersionEquilibrium, the option equilibrium of a thick disk):
-the dispersion that holds a thick disk up in a gravity, in quadrature
-with that of its dispersion traits.
+Tests of the vertical equilibrium of disks
+(see traits.DispersionEquilibrium, the option equilibrium of a thick
+disk): the dispersion that holds a thick disk up in a gravity, in
+quadrature with that of its dispersion traits.
 """
 
 import copy
@@ -24,9 +24,9 @@ G = 4.30091727e-6
 # The length of an arcsec (kpc) at 10 Mpc
 KPC_PER_ARCSEC = 1e4 * np.pi / 648000
 
-# A thick disk of a Gaussian height profile (its rms height is its s, 1
-# arcsec: its cut at zmax is 1e-22 of it), its rotation of arctan traits,
-# in the equilibrium of its rotation
+# A thick disk of a Gaussian height profile (its rms height is its s,
+# 1 arcsec: its cut at zmax is 1e-22 of it), its rotation of arctan
+# traits, in the equilibrium of its rotation
 DISK = dict(
     type='line_thick_disk', loose=False, tilted=False,
     rnodes=list(range(0, 21, 2)), rstep=0.5,
@@ -60,13 +60,17 @@ def balanced_by(disk, gravity, **options):
 
 
 def unbalanced(disk, dptraits):
-    """The disk of the given dispersion traits instead, in no equilibrium."""
+    """
+    The disk of the given dispersion traits instead, in no equilibrium.
+    """
     return {key: value for key, value in disk.items()
             if key != 'equilibrium'} | dict(dptraits=dptraits)
 
 
 def evaluate(driver, galaxy_, properties):
-    """Evaluate a spectral cube of a galaxy, along a line of sight grid."""
+    """
+    Evaluate a spectral cube of a galaxy, along a line of sight grid.
+    """
     from gbkfit.observation import (
         ObservationGroup, ObservationPixelSpectra)
     from gbkfit.params import ParamSpace
@@ -83,8 +87,8 @@ def evaluate(driver, galaxy_, properties):
 def test_rotation_equilibrium_is_the_dispersion_of_the_rotation(
         driver, disk_type):
     # The disk is that of node-wise dispersion traits at its subnodes of
-    # h V / R, its rotation V (of its traits) and its rms height h; at the
-    # centre, h V / R of the next subnode
+    # h V / R, its rotation V (of its traits) and its rms height h; at
+    # the centre, h V / R of the next subnode
     disk = dict(DISK)
     if disk_type == 'clouds':
         disk |= dict(clouds=dict(cflux=1e-3))
@@ -104,9 +108,9 @@ def test_rotation_equilibrium_is_the_dispersion_of_the_rotation(
 
 @pytest.mark.parametrize('disk_type', ['smooth', 'clouds'])
 def test_equilibrium_along_z_is_the_dispersion_of_sigma_z(driver, disk_type):
-    # With the direction 'ver', the dispersion of the equilibrium
-    # is sigma_z alone: the disk is that of traits of sigma_R = sigma_phi
-    # = 0 and sigma_z of h V / R at its subnodes
+    # With the direction 'ver', the dispersion of the equilibrium is
+    # sigma_z alone: the disk is that of traits of sigma_R = sigma_phi =
+    # 0 and sigma_z of h V / R at its subnodes
     disk = dict(DISK)
     if disk_type == 'clouds':
         disk |= dict(clouds=dict(cflux=1e-3))
@@ -147,9 +151,9 @@ def test_the_equilibrium_alone_is_the_dispersion(driver):
 
 
 def test_sheet_equilibrium_of_its_fluid():
-    # sigma^2 = 2 sqrt(3) G Sigma h, with Sigma the surface density of its
-    # fluid (an exponential mass disk, M / (2 pi rd^2) exp(-R / rd)) and
-    # h its rms height (kpc)
+    # sigma^2 = 2 sqrt(3) G Sigma h, with Sigma the surface density of
+    # its fluid (an exponential mass disk, M / (2 pi rd^2) exp(-R / rd))
+    # and h its rms height (kpc)
     mass = [dict(
         type='disk', name='gas', surface=dict(type='exponential'),
         vertical=dict(type='thin'))]
@@ -176,8 +180,8 @@ def test_sheet_equilibrium_of_its_fluid():
 
 def test_sheet_equilibrium_of_the_mass_disk_that_follows_it():
     # Without a fluid, Sigma of the mass disk that follows the disk:
-    # upsilon times its density at its subnodes (exact for its exponential
-    # there)
+    # upsilon times its density at its subnodes (exact for its
+    # exponential there)
     disk = balanced_by(DISK, 'sheet') | dict(name='gas')
     balanced = galaxy(
         disk, mass=[dict(type='traced_disk', name='gas', component='gas')],
@@ -195,9 +199,9 @@ def test_sheet_equilibrium_of_the_mass_disk_that_follows_it():
 
 
 def test_pressure_support_takes_the_dispersion_of_the_equilibrium():
-    # The rotation with pressure support of a disk in equilibrium is that
-    # of the disk whose node-wise dispersion traits at the subnodes are
-    # hypot(sigma_traits, sigma_eq), where the support takes them
+    # The rotation with pressure support of a disk in equilibrium is
+    # that of the disk whose node-wise dispersion traits at the subnodes
+    # are hypot(sigma_traits, sigma_eq), where the support takes them
     info = dict(
         mass=[dict(type='point', name='bh')],
         distance=dict(type='parameter'))
@@ -222,9 +226,9 @@ def test_pressure_support_takes_the_dispersion_of_the_equilibrium():
 
 def test_galaxy_equilibrium_in_a_point_mass():
     # sigma^2 = int_0^zmax z rho(z) G M z / (R^2 + z^2)^(3/2) dz /
-    # int_0^zmax rho(z) dz (kpc), the dispersion of the column weighted by
-    # its density, rho the Gaussian of the disk; at the centre, the next
-    # subnode
+    # int_0^zmax rho(z) dz (kpc), the dispersion of the column weighted
+    # by its density, rho the Gaussian of the disk; at the centre, the
+    # next subnode
     balanced = galaxy(
         balanced_by(DISK, 'galaxy'),
         mass=[dict(type='point', name='bh')],
@@ -250,9 +254,9 @@ def test_galaxy_equilibrium_in_a_point_mass():
 
 
 def test_galaxy_equilibrium_of_a_thin_self_gravitating_layer():
-    # In its own gravity alone (a mass disk of its density), a layer thin
-    # against its radius is the isothermal sheet: sigma^2 = 2 sqrt(3) G
-    # Sigma h, to about h / rd
+    # In its own gravity alone (a mass disk of its density), a layer
+    # thin against its radius is the isothermal sheet: sigma^2 = 2
+    # sqrt(3) G Sigma h, to about h / rd
     disk = balanced_by(DISK, 'galaxy') | dict(
         name='gas', rptraits=dict(type='exponential'),
         rhtraits=dict(type='sech2', zmax=2))
@@ -323,8 +327,8 @@ def test_equilibrium_is_checked(disk, message):
         galaxy(disk)
 
 
-# A thin disk that rotates in its mass, of the jeans pressure in the sheet
-# of the mass disk that follows it (its thickness not drawn)
+# A thin disk that rotates in its mass, of the jeans pressure in the
+# sheet of the mass disk that follows it (its thickness not drawn)
 THIN = dict(
     type='line_thin_disk', name='gas', rnodes=list(range(0, 21, 2)),
     rstep=0.5,
@@ -345,11 +349,11 @@ THIN_PROPERTIES = dict(
 @pytest.mark.parametrize('fluid', [None, 'gas'])
 def test_the_sheet_of_a_thin_disk_is_its_own_gravity(fluid):
     # The density at its midplane, S / (2 z0), z0 = sigma^2 / (pi G
-    # Sigma), of Sigma = upsilon S, is ~ S^2 / sigma^2: the pressure is R
-    # sigma^2 d(S^2)/dR / S^2 (2 sigma^2 dln S / dln R for an axisymmetric
-    # disk: Burkert et al. 2010), whatever its dispersion, at every radius
-    # of the rotation (the tail too), of its own S or of the surface
-    # density of its fluid
+    # Sigma), of Sigma = upsilon S, is ~ S^2 / sigma^2: the pressure is
+    # R sigma^2 d(S^2)/dR / S^2 (2 sigma^2 dln S / dln R for an
+    # axisymmetric disk: Burkert et al. 2010), whatever its dispersion,
+    # at every radius of the rotation (the tail too), of its own S or of
+    # the surface density of its fluid
     disk = THIN | ({} if fluid is None else dict(fluid=fluid))
     balanced = galaxy(disk, mass=THIN_MASS, distance=dict(type='parameter'))
     extra = Extras()
@@ -362,7 +366,8 @@ def test_the_sheet_of_a_thin_disk_is_its_own_gravity(fluid):
         table['pressure'],
         r * np.gradient(surface ** 2, r, edge_order=2) * sigma ** 2
         / surface ** 2, rtol=1e-8, atol=1e-8)
-    # (and its scale heights at the subnodes, z0 = sigma^2 / (pi G Sigma))
+    # (and its scale heights at the subnodes, z0 = sigma^2 / (pi G
+    # Sigma))
     heights = extra.get('equilibrium', component='gas')
     radii = np.asarray(heights['radius'])
     sigma = np.interp(radii, THIN['rnodes'], THIN_PROPERTIES['gas_dpt_a'])
@@ -376,9 +381,9 @@ def test_the_sheet_of_a_thin_disk_is_its_own_gravity(fluid):
 
 
 def test_a_thick_disk_draws_the_sheet_of_its_fluid(driver):
-    # The disk of the sheet of its fluid (an exponential mass disk) is that
-    # of node-wise sech^2 heights at its subnodes of its scale heights,
-    # sigma^2 / (pi G Sigma)
+    # The disk of the sheet of its fluid (an exponential mass disk) is
+    # that of node-wise sech^2 heights at its subnodes of its scale
+    # heights, sigma^2 / (pi G Sigma)
     mass = [dict(
         type='disk', name='gas', surface=dict(type='exponential'),
         vertical=dict(type='thin'))]
@@ -409,9 +414,9 @@ def test_a_thick_disk_draws_the_sheet_of_its_fluid(driver):
 
 
 def test_a_thick_disk_draws_the_gaussian_of_its_rotation(driver):
-    # Without mass, the disk is that of node-wise Gaussian heights at its
-    # subnodes of h = sigma / Omega, Omega = V / R of its rotation V (of
-    # its traits); at the centre, Omega of the next subnode
+    # Without mass, the disk is that of node-wise Gaussian heights at
+    # its subnodes of h = sigma / Omega, Omega = V / R of its rotation V
+    # (of its traits); at the centre, Omega of the next subnode
     disk = unbalanced(DISK, dict(type='uniform'))
     balanced = galaxy(disk | dict(rhtraits=dict(
         type='equilibrium', gravity='rotation', zmax=10)))
@@ -504,10 +509,10 @@ def test_the_balance_of_the_thickness_is_checked(disk, info, message):
 @pytest.mark.parametrize('disk_type', ['smooth', 'clouds'])
 def test_a_thick_disk_draws_its_profile_in_the_force_of_the_mass(
         driver, disk_type):
-    # Far from a point mass, its force is nearly harmonic, F_z = -nu^2 z,
-    # nu^2 = G M / R^3: the profile exp(-(Phi(z) - Phi(0)) / sigma^2) is
-    # nearly the Gaussian of h = sigma / nu, which the disk draws at its
-    # rings far from it (here R > 10 arcsec: h / R < 0.04)
+    # Far from a point mass, its force is nearly harmonic, F_z = -nu^2
+    # z, nu^2 = G M / R^3: the profile exp(-(Phi(z) - Phi(0)) / sigma^2)
+    # is nearly the Gaussian of h = sigma / nu, which the disk draws at
+    # its rings far from it (here R > 10 arcsec: h / R < 0.04)
     info = dict(mass=[dict(type='point', name='bh')],
                 distance=dict(type='parameter'))
     # (of no light within 8 arcsec)
@@ -544,8 +549,8 @@ def test_a_thick_disk_draws_its_profile_in_the_force_of_the_mass(
             drawn, gaussian, atol=3e-2 * gaussian.max())
     else:
         # (clouds drawn by other draws: within the noise of the sampling
-        # of the Gaussian clouds, about their smooth disk, in their maps of
-        # the sum over the channels)
+        # of the Gaussian clouds, about their smooth disk, in their maps
+        # of the sum over the channels)
         smooth = {key: value for key, value in given.dump().items()}
         smooth['components'][0].pop('clouds')
         mean = evaluate(
@@ -569,8 +574,8 @@ def test_the_galaxy_equilibrium_of_the_thickness_is_checked(
 
 
 # A thick gas disk in the vertical equilibrium 'galaxy' that a mass disk
-# follows (its mass): nearly uniform (a scale length of 1000 arcsec), its
-# layer about 0.12 arcsec thick, 1/80 of the disk (z0 below)
+# follows (its mass): nearly uniform (a scale length of 1000 arcsec),
+# its layer about 0.12 arcsec thick, 1/80 of the disk (z0 below)
 LAYERED = unbalanced(DISK, dict(type='uniform')) | dict(
     name='gas', rhtraits=dict(type='equilibrium', gravity='galaxy', zmax=1.4))
 LAYERED_PARAMS = {
@@ -580,15 +585,17 @@ LAYERED_PARAMS = {
 
 
 def layer_table(mass):
-    """The pdf of the layer of 'gas' that the mass takes, at its subnodes."""
+    """
+    The pdf of the layer of 'gas' that the mass takes, at its subnodes.
+    """
     return np.stack(list(mass.layers['gas'].values())[:65], axis=1)
 
 
 def test_the_mass_in_the_galaxy_layer_of_a_thick_disk_is_its_sheet():
     # A mass disk in the layer of a thick disk whose thickness is its
-    # equilibrium in the field of that mass alone (solved together): where
-    # the layer is thin against the disk, the isothermal sheet of its
-    # surface density, sech^2(z / z0) / (2 z0), z0 = sigma^2 / (pi G
+    # equilibrium in the field of that mass alone (solved together):
+    # where the layer is thin against the disk, the isothermal sheet of
+    # its surface density, sech^2(z / z0) / (2 z0), z0 = sigma^2 / (pi G
     # Sigma), of the rms height pi z0 / sqrt(12): here 0.9% thicker (the
     # edge of the disk, and the steps of the table)
     balanced = galaxy(LAYERED, **FOLLOWED)
@@ -606,8 +613,8 @@ def test_the_mass_in_the_galaxy_layer_of_a_thick_disk_is_its_sheet():
 def test_the_galaxy_layer_that_the_mass_follows_is_its_equilibrium():
     # The layer that the mass takes is the equilibrium in the field of
     # that mass: one more pass, of the integral of its force (not of the
-    # matrix of its table, see TabulatedPotential), gives it again, to the
-    # rounding of the heights of the matrix (6e-10)
+    # matrix of its table, see TabulatedPotential), gives it again, to
+    # the rounding of the heights of the matrix (6e-10)
     balanced = galaxy(LAYERED, mass=FOLLOWED['mass'] + [
         dict(type='point', name='bh')], distance=dict(type='parameter'))
     mass = balanced.plan_stage().mass(LAYERED_PARAMS | dict(
@@ -627,11 +634,11 @@ def test_the_galaxy_layer_that_the_mass_follows_is_its_equilibrium():
 
 
 def test_the_galaxy_layer_that_the_mass_follows_in_any_gravity():
-    # In a gravity whose field does not add up (Palatini f(R)), each pass
-    # takes the field of the mass: its layer is the equilibrium in that
-    # field, of the potential Phi_N - 8 pi G alpha rho; of alpha where
-    # 8 pi G alpha rho / sigma^2 is about -1 at the midplane, where
-    # repeating the passes would not settle
+    # In a gravity whose field does not add up (Palatini f(R)), each
+    # pass takes the field of the mass: its layer is the equilibrium in
+    # that field, of the potential Phi_N - 8 pi G alpha rho; of alpha
+    # where 8 pi G alpha rho / sigma^2 is about -1 at the midplane,
+    # where repeating the passes would not settle
     alpha = -1e-5
     balanced = galaxy(LAYERED, **FOLLOWED, gravity=dict(type='palatini'))
     mass = balanced.plan_stage().mass(

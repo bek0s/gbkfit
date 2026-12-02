@@ -25,20 +25,21 @@ __all__ = [
 
 class GalaxyPlan:
     """
-    The evaluation of a galaxy on the grid of an observation, the additive
-    counterpart of a march of radiative transfer (see TransferPlan): of
-    its components (see ComponentPlans), in two stages: the optical depth of
-    the absorbers in each voxel, then the light of the emitters, dimmed by
-    the optical depth from the viewer to each voxel.
+    The evaluation of a galaxy on the grid of an observation, the
+    additive counterpart of a march of radiative transfer
+    (see TransferPlan): of its components (see ComponentPlans), in two
+    stages: the optical depth of the absorbers in each voxel, then the
+    light of the emitters, dimmed by the optical depth from the viewer
+    to each voxel.
 
     The parameters are those of ComponentPlans; the target gives the
-    spectral smoothing of the instrument (km/s; see
-    ComponentPlans.light_resolution; None for an image).
+    spectral smoothing of the instrument (km/s;
+    see ComponentPlans.light_resolution; None for an image).
     """
 
     def __init__(
             self,
-            galaxy: 'Galaxy',
+            galaxy: Galaxy,
             target: SceneTarget,
             emitters: Sequence[int],
             cubes: OpacityCubes,
@@ -64,18 +65,18 @@ class GalaxyPlan:
             out_extra: Extras | None
     ) -> LineResolution | None:
         """
-        Add the light of the emitters to the output array, the 'image' or
-        the 'scube' in outputs, with the parameters of the galaxy and what
-        it gives its components, their states (see GalaxyStage.evaluate).
-        The extra
-        outputs of each component have its name, or its position, as the
-        id 'component' (e.g. 'disk' or 'component0'), and their totals
-        over several components none (see ComponentPlans.add_extras):
-        here of the light of several emitters, and with opacity of their
-        dimmed light. With extra outputs, a warning says where zmax
-        shapes a disk (see ComponentPlans.warn_truncation), and it
-        returns how finely it resolves the lines (see LineResolution:
-        their light only); None otherwise.
+        Add the light of the emitters to the output array, the 'image'
+        or the 'scube' in outputs, with the parameters of the galaxy and
+        what it gives its components, their states
+        (see GalaxyStage.evaluate). The extra outputs of each component
+        have its name, or its position, as the id 'component'
+        (e.g. 'disk' or 'component0'), and their totals over several
+        components none (see ComponentPlans.add_extras): here of the
+        light of several emitters, and with opacity of their dimmed
+        light. With extra outputs, a warning says where zmax shapes a
+        disk (see ComponentPlans.warn_truncation), and it returns how
+        finely it resolves the lines (see LineResolution: their light
+        only); None otherwise.
         """
         plans = self._plans
         driver = plans.driver
@@ -97,9 +98,9 @@ class GalaxyPlan:
         if out_extra is not None:
             plans.warn_truncation(values)
 
-        # The absorbers write the optical depth of each voxel, which then
-        # becomes the optical depth from the viewer to the far side of each
-        # voxel, which the emitters read
+        # The absorbers write the optical depth of each voxel, which
+        # then becomes the optical depth from the viewer to the far side
+        # of each voxel, which the emitters read
         if odata is not None:
             driver.mem_fill(odata, 0)
             plans.evaluate_opacity(values, states, grid, odata, extras)

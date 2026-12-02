@@ -7,7 +7,7 @@ import { Fragment } from 'react';
 import type { ArrayInfo } from '../../api/client';
 import { kept, keptAxes } from '../../components/arrays';
 import { significant } from '../../components/format';
-import { isReading, NO_ARRAYS, presentSlots, restOf, slotTitle, SPECTRAL_TYPES, spectrumOf, type Resolved, type SpectralType } from './model';
+import { isReading, NO_ARRAYS, presentSlots, restOf, slotTitle, SPECTRAL_KINDS, spectrumOf, type Resolved, type SpectralKind } from './model';
 
 // Of a dataset as it is given (see Resolved)
 export function DataProperties({ resolved }: { resolved: Resolved }) {
@@ -21,7 +21,7 @@ export function DataProperties({ resolved }: { resolved: Resolved }) {
       array={items[0]?.array}
       items={kind === 'moments' ? items : undefined}
       rest={kind === 'cube' ? restOf(draft.spectral) : null}
-      type={kind === 'cube' ? draft.spectral.type : null}
+      spectralKind={kind === 'cube' ? draft.spectral.kind : null}
       waiting={isReading(resolved)}
     />
   );
@@ -31,7 +31,7 @@ function PropertyList({
   array,
   items,
   rest,
-  type = null,
+  spectralKind = null,
   waiting,
 }: {
   // The data of the grid, and those of each item, by its title (none: of
@@ -39,9 +39,9 @@ function PropertyList({
   array: ArrayInfo | undefined;
   items?: { title: string; array: ArrayInfo }[];
   rest: string | null;
-  // (what the spectral axis is said to be, where its own type does not
-  // say what it is)
-  type?: SpectralType | null;
+  // (what the values of the spectral axis are said to be, where its own
+  // type does not say)
+  spectralKind?: SpectralKind | null;
   waiting?: boolean;
 }) {
   if (array === undefined) {
@@ -50,8 +50,8 @@ function PropertyList({
   const flat = array.shape.map((size, i) => [size, array.axes[i]] as const).filter(([size]) => size === 1);
   const [nx, ny, nz] = kept(array);
   const axis = keptAxes(array)[2];
-  const spectrum = spectrumOf(array, type);
-  const said = SPECTRAL_TYPES.find((t) => t.type === type);
+  const spectrum = spectrumOf(array, spectralKind);
+  const said = SPECTRAL_KINDS.find((k) => k.kind === spectralKind);
   const step = array.step;
   return (
     <>
@@ -65,7 +65,7 @@ function PropertyList({
             <dt>Channels</dt>
             <dd>
               {axis || 'no type'}
-              {said && ` → ${said.type}`}
+              {said && ` → ${said.text.toLowerCase()}`}
               {spectrum && rest && ` → velocities of ${rest}`}
               {step && step.length === 3 && ` · ${significant(Math.abs(step[2]), 3)} km/s`}
             </dd>

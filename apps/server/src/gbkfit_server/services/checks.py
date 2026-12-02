@@ -38,8 +38,8 @@ class Checks:
     async def check(self, path: str, text: str) -> list[dict[str, Any]]:
         """
         Check the text of a file (e.g. not saved yet), and return its
-        diagnostics: their lines (from 1), severities and messages (see
-        checker).
+        diagnostics: their lines (from 1), severities and messages
+        (see checker).
 
         Raises
         ------

@@ -52,9 +52,9 @@ def model(group, params):
 
 
 def test_rotation_curve_of_a_mass_model():
-    # The model is the circular velocity of the mass at the radii in kpc:
-    # angles at the distance of the galaxy, lengths measured at another
-    # distance as their angles, and physical lengths as they are
+    # The model is the circular velocity of the mass at the radii in
+    # kpc: angles at the distance of the galaxy, lengths measured at
+    # another distance as their angles, and physical lengths as they are
     galaxy = mass_galaxy()
     vcirc = galaxy.plan_functions().bind(PARAMS)['vcirc']
     radii = np.array([0.5, 2.0, 8.0])
@@ -140,9 +140,9 @@ def test_profile_of_a_table_file(tmp_path):
 
 
 def test_profile_beside_a_sky_observation():
-    # The rotation of a disk in the mass, from a profile first and a cube
-    # second: the frames are those of the cube, and the mass of the galaxy
-    # is made once in an evaluation, for both
+    # The rotation of a disk in the mass, from a profile first and a
+    # cube second: the frames are those of the cube, and the mass of the
+    # galaxy is made once in an evaluation, for both
     galaxy = mass_galaxy(components=[copy.deepcopy(GAS)])
     radii = np.array([2.0, 6.0, 10.0])
     profile = ObservationProfile(['rotation_gas'], radii * u.arcsec)
@@ -163,8 +163,8 @@ def test_profile_beside_a_sky_observation():
 def test_mass_that_follows_light_of_a_rotation_curve(caplog):
     # A galaxy whose mass follows the light of a component it does not
     # move (e.g. an image and a rotation curve that fit a mass-to-light
-    # ratio): the profile takes its mass; without it, nothing but derived
-    # values can, which a warning says
+    # ratio): the profile takes its mass; without it, nothing but
+    # derived values can, which a warning says
     light = dict(
         type='continuum_thin_disk', name='stars', loose=False, tilted=False,
         rnodes=list(range(0, 21, 2)),
@@ -223,8 +223,8 @@ def test_profiles_refuse_what_they_cannot_measure():
     with pytest.raises(ValueError, match="in a unit of km / s"):
         ObservationProfile.from_data(DatasetProfile(
             {'vcirc': Data(np.ones(2), unit='kpc')}, radii))
-    # (a galaxy of mass alone needs no distance for radii in kpc; at radii
-    # in angles, or lengths measured at a distance, it does)
+    # (a galaxy of mass alone needs no distance for radii in kpc; at
+    # radii in angles, or lengths measured at a distance, it does)
     alone = galaxy_parser.load(dict(mass=copy.deepcopy(MASS)))
     params = {k: v for k, v in PARAMS.items() if k != 'distance'}
     group = ObservationGroup(alone, ObservationProfile(['vcirc'], radii))
@@ -239,8 +239,9 @@ def test_profiles_refuse_what_they_cannot_measure():
 
 def test_groups_with_other_data_check_what_their_profiles_see():
     # The functions and the radii of a profile are those of its data: a
-    # group for other data of the same parameters (a copy, see
-    # ObservationGroup.for_datasets) checks them as a new group would
+    # group for other data of the same parameters (a copy,
+    # see ObservationGroup.for_datasets) checks them as a new group
+    # would
     def dataset(keys, radii):
         return DatasetProfile({key: Data(np.ones(2)) for key in keys}, radii)
     alone = galaxy_parser.load(dict(mass=copy.deepcopy(MASS)))
@@ -341,8 +342,8 @@ def rotmod_info(file, column):
 
 
 def test_table_mass_of_its_curve(tmp_path):
-    # v^2 = upsilon V |V| at its radii, signed; at twice its distance its
-    # radii and V^2 are twice theirs
+    # v^2 = upsilon V |V| at its radii, signed; at twice its distance
+    # its radii and V^2 are twice theirs
     from gbkfit.model import mass_component_parser
     file = tmp_path / 'rotmod.dat'
     file.write_text(ROTMOD)
@@ -364,8 +365,8 @@ def test_table_mass_of_its_curve(tmp_path):
 
 
 def test_rotation_curve_of_sparc(tmp_path):
-    # A fit of SPARC: the gas and the disk of the rotmod file, and a halo;
-    # the observed curve of the file, of its distance
+    # A fit of SPARC: the gas and the disk of the rotmod file, and a
+    # halo; the observed curve of the file, of its distance
     file = tmp_path / 'rotmod.dat'
     file.write_text(ROTMOD)
     galaxy = galaxy_parser.load(dict(

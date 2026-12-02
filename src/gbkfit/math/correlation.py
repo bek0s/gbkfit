@@ -30,10 +30,10 @@ def periodic_correlation(
     """
     Return the nearest correlation to a shape on a periodic grid.
 
-    The shape is placed on the grid, centred on a separation of 0, and its
-    nearest correlation is its symmetric part without the negative parts
-    of its power spectrum (a correlation has none), divided by its value
-    at 0: e.g. a box takes the nearest; a Gaussian stays itself.
+    The shape is placed on the grid, centred on a separation of 0, and
+    its nearest correlation is its symmetric part without the negative
+    parts of its power spectrum (a correlation has none), divided by its
+    value at 0: e.g. a box takes the nearest; a Gaussian stays itself.
 
     Parameters
     ----------
@@ -83,8 +83,8 @@ def correlation_matrix(
     """
     n = len(points)
     matrix = np.empty((n, n))
-    # (in blocks of rows: the separations of all pairs at once would take
-    # gigabytes for tens of thousands of points)
+    # (in blocks of rows: the separations of all pairs at once would
+    # take gigabytes for tens of thousands of points)
     rows = max(1, 2 ** 22 // max(n, 1))
     for start in range(0, n, rows):
         block = points[start:start + rows, None, :] - points[None, :, :]
@@ -97,11 +97,11 @@ def correlation_matrix(
 
 def whitening_matrix(matrix: np.ndarray, white_floor: float) -> np.ndarray:
     """
-    Return the whitening of values of a correlation matrix C taken with a
-    white floor f: the inverse of the Cholesky factor L of (1 - f) C + f I
-    (L L^T), which turns the values into values of no correlation. The
-    square of each value of the diagonal of L is the variance of a value
-    given the values before it, at least f.
+    Return the whitening of values of a correlation matrix C taken with
+    a white floor f: the inverse of the Cholesky factor L of (1 - f) C +
+    f I (L L^T), which turns the values into values of no correlation.
+    The square of each value of the diagonal of L is the variance of a
+    value given the values before it, at least f.
 
     Parameters
     ----------
@@ -118,9 +118,9 @@ def whitening_matrix(matrix: np.ndarray, white_floor: float) -> np.ndarray:
     Raises
     ------
     np.linalg.LinAlgError
-        If the matrix is not positive definite with that floor, or nearly
-        not: a variance of a value given the values before it is below
-        MIN_CONDITIONAL_VARIANCE.
+        If the matrix is not positive definite with that floor, or
+        nearly not: a variance of a value given the values before it is
+        below MIN_CONDITIONAL_VARIANCE.
     """
     floored = (1 - white_floor) * matrix
     floored[np.diag_indices_from(floored)] += white_floor

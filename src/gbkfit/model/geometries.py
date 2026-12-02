@@ -17,21 +17,33 @@ __all__ = [
 ]
 
 
-# The geometric parameters of the components, and the warp that makes each
-# of them node-wise (one value for each ring): loose (the centre and the
-# systemic velocity) or tilted (the position angle and the inclination)
+# The geometric parameters of the components, and the warp that makes
+# each of them node-wise (one value for each ring): loose (the centre
+# and the systemic velocity) or tilted (the position angle and the
+# inclination)
 GEOMETRY_PARAMS = dict(
-    vsys='loose', xpos='loose', ypos='loose', posa='tilted', incl='tilted')
+    vsys='loose',
+    xpos='loose',
+    ypos='loose',
+    posa='tilted',
+    incl='tilted')
 
 # The units of the geometric parameters of the components
 GEOMETRY_UNITS = dict(
-    vsys='km/s', xpos='arcsec', ypos='arcsec', posa='deg', incl='deg')
+    vsys='km/s',
+    xpos='arcsec',
+    ypos='arcsec',
+    posa='deg',
+    incl='deg')
 # and their typical values (see ParamDesc): at the centre, inclined
 _DEFAULTS = dict(vsys=0, xpos=0, ypos=0, posa=0, incl=45)
 # and their titles and descriptions (see ParamDesc)
 _TITLES = dict(
-    vsys='Systemic velocity', xpos='Centre (x)', ypos='Centre (y)',
-    posa='Position angle', incl='Inclination')
+    vsys='Systemic velocity',
+    xpos='Centre (x)',
+    ypos='Centre (y)',
+    posa='Position angle',
+    incl='Inclination')
 _DESCS = dict(
     vsys="the line-of-sight velocity of the centre",
     xpos="the x coordinate of the centre on the sky (of a cone, its apex)",
@@ -44,11 +56,11 @@ def geometry_pdesc(
         name: str, nnodes: int | None = None, desc: str | None = None
 ) -> ParamDesc:
     """
-    Return the description of a geometric parameter (see GEOMETRY_UNITS):
-    a scalar, or node-wise (one value for each of nnodes rings) if nnodes
-    is given, of the description of a component, or the one given (e.g.
-    of the centre of the mass). The position angle repeats every 360
-    degrees.
+    Return the description of a geometric parameter
+    (see GEOMETRY_UNITS): a scalar, or node-wise (one value for each of
+    nnodes rings) if nnodes is given, of the description of a component,
+    or the one given (e.g. of the centre of the mass). The position
+    angle repeats every 360 degrees.
     """
     title, desc = _TITLES[name], _DESCS[name] if desc is None else desc
     options: dict[str, Any] = dict(

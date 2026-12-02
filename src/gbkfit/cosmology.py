@@ -1,10 +1,10 @@
 """
 The cosmology of a setup: the background universe of the epochs of its
-galaxies, of their distances given by their redshifts (see
-model.distance) and of the quantities of their mass and gravity that
-depend on it (e.g. the overdensities that define the masses of halos).
-It is a published one (a realization of astropy: Planck18 by default) or
-a flat Lambda-CDM one of given parameters.
+galaxies, of their distances given by their redshifts
+(see model.distance) and of the quantities of their mass and gravity
+that depend on it (e.g. the overdensities that define the masses of
+halos). It is a published one (a realization of astropy: Planck18 by
+default) or a flat Lambda-CDM one of given parameters.
 
 A galaxy evaluated on its own, without a setup (e.g. to preview it),
 takes the cosmology by default (DEFAULT).
@@ -32,15 +32,19 @@ __all__ = [
 ]
 
 
-# The published cosmologies: the realizations of astropy
 _PUBLISHED = tuple(astropy.cosmology.realizations.available)
 
 # The titles of the published cosmologies (of those astropy may add,
 # their names)
 _TITLES = dict(
-    WMAP1='WMAP 1-year', WMAP3='WMAP 3-year', WMAP5='WMAP 5-year',
-    WMAP7='WMAP 7-year', WMAP9='WMAP 9-year', Planck13='Planck 2013',
-    Planck15='Planck 2015', Planck18='Planck 2018')
+    WMAP1='WMAP 1-year',
+    WMAP3='WMAP 3-year',
+    WMAP5='WMAP 5-year',
+    WMAP7='WMAP 7-year',
+    WMAP9='WMAP 9-year',
+    Planck13='Planck 2013',
+    Planck15='Planck 2015',
+    Planck18='Planck 2018')
 
 # The option of a published cosmology
 _Published: TypeAlias = Annotated[Literal[_PUBLISHED], Choices({
@@ -108,8 +112,8 @@ class Cosmology(TypedSerializable, abc.ABC):
     def omega_m(self, redshift: float) -> float:
         """
         Return the matter density parameter at a redshift, with the
-        massive neutrinos (which astropy keeps apart from the matter), as
-        Planck's Omega_m has them.
+        massive neutrinos (which astropy keeps apart from the matter),
+        as Planck's Omega_m has them.
         """
         cosmology = self.astropy_cosmology()
         return float(cosmology.Om(redshift) + cosmology.Onu(redshift))
@@ -129,8 +133,8 @@ class Cosmology(TypedSerializable, abc.ABC):
 
     def baryon_fraction(self) -> float | None:
         """
-        Return the cosmic baryon fraction, Omega_b / Omega_m (the same at
-        every epoch; None if it has no Omega_b), of Omega_m with the
+        Return the cosmic baryon fraction, Omega_b / Omega_m (the same
+        at every epoch; None if it has no Omega_b), of Omega_m with the
         massive neutrinos (see omega_m).
         """
         # (astropy has 0 or None of none, by its version)

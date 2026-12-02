@@ -3,8 +3,8 @@ The formats of files of data. Each reads the arrays of its files, and
 states what a file says of an array as a FITS header: its world
 coordinates, unit and beam in the keywords of FITS, whatever the format
 (see headers). gbkfit.io reads all formats alike through read_image,
-read_header and _read_channel_beams; it writes FITS files only (see
-fits.write_image).
+read_header and _read_channel_beams; it writes FITS files only
+(see fits.write_image).
 
 A format is a module with the functions read_image, read_header and
 read_channel_beams (see fits and asdf). Within gbkfit.io, another one is
@@ -57,8 +57,8 @@ def read_image(file: DataFile) -> tuple[np.ndarray, astropy.io.fits.Header]:
 
 def read_header(file: DataFile) -> astropy.io.fits.Header:
     """
-    Read the FITS header of what a file states of its array (see
-    read_image), without the array where the format can.
+    Read the FITS header of what a file states of its array
+    (see read_image), without the array where the format can.
     """
     filename, key = split_data_file(file)
     return _format(filename).read_header(filename, key)

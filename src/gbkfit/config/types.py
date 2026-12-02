@@ -4,12 +4,14 @@ Helpers for the type annotations of options.
 The options of the constructors of GBKFIT are described by the type
 annotations of their parameters: their types, their ranges and choices
 (e.g. ``Annotated[float, Gt(0)]``, ``Literal['a', 'b']``) and their
-units (``Unit``). They are checked against them in Python calls (see
-check_options) and in configurations (see parse_options_for_callable).
+units (``Unit``). They are checked against them in Python calls
+(see check_options) and in configurations
+(see parse_options_for_callable).
 """
 
 import collections.abc
 import dataclasses
+import enum
 import functools
 import math
 import re
@@ -17,7 +19,7 @@ import types
 import typing
 import warnings
 from collections.abc import Callable, Mapping
-from typing import Annotated, Any, Literal, NamedTuple, TypeAlias
+from typing import Annotated, Any, Literal, NamedTuple, Self, TypeAlias
 
 import annotated_types
 import astropy.units
@@ -33,6 +35,7 @@ __all__ = [
     'Column',
     'DataFile',
     'FilePath',
+    'LabelledEnum',
     'QuantityOrText',
     'ScalarQuantity',
     'Seed',
@@ -77,14 +80,15 @@ class Unit:
 @dataclasses.dataclass(frozen=True, init=False)
 class UnitKinds:
     """
-    The kinds of unit of a quantity option, as a marker of its annotation:
-    each by its name for people, with units of it, from the smallest; e.g.
-    ``UnitKinds(wavelength=('Angstrom', 'nm'), frequency=('kHz', 'MHz'))``.
-    A value is in a unit of one of the kinds (e.g. um, or GHz).
+    The kinds of unit of a quantity option, as a marker of its
+    annotation: each by its name for people, with units of it, from the
+    smallest; e.g. ``UnitKinds(wavelength=('Angstrom',
+    'nm'), frequency=('kHz', 'MHz'))``. A value is in a unit of one of
+    the kinds (e.g. um, or GHz).
 
-    Unlike Unit, the values carry their unit, which is checked (see
-    type_problem): messages name the kinds, and schemas list their units
-    (e.g. as the units a form of the option suggests).
+    Unlike Unit, the values carry their unit, which is checked
+    (see type_problem): messages name the kinds, and schemas list their
+    units (e.g. as the units a form of the option suggests).
 
     Parameters
     ----------
@@ -104,13 +108,15 @@ class UnitKinds:
         return _admits(unit, tuple(units[0] for _, units in self.kinds))
 
     def names(self) -> str:
-        """Return the names of the kinds, e.g. 'wavelength or frequency'."""
+        """
+        Return the names of the kinds, e.g. 'wavelength or frequency'.
+        """
         return _either([name for name, _ in self.kinds])
 
     def described(self) -> str:
         """
-        Return the kinds with their units, e.g. 'wavelength (Angstrom, nm)
-        or frequency (kHz, MHz)'.
+        Return the kinds with their units, e.g. 'wavelength (Angstrom,
+        nm) or frequency (kHz, MHz)'.
         """
         return _either([
             f"{name} ({', '.join(units)})" for name, units in self.kinds])
@@ -135,11 +141,12 @@ def _admits(unit: Any, units: tuple[str, ...]) -> bool:
 @dataclasses.dataclass(frozen=True, init=False)
 class Choices:
     """
-    The titles of the choices of an option, as a marker of its annotation,
-    e.g. ``Annotated[Literal['tan', 'rad'], Choices(tan='Tangential',
-    rad='Radial')]``: a name for people of each choice (in schemas), in
-    sentence case. Choices that are not names (e.g. numbers) are given as
-    a mapping, ``Choices({1: 'First order'})``.
+    The titles of the choices of an option, as a marker of its
+    annotation, e.g. ``Annotated[Literal['tan',
+    'rad'], Choices(tan='Tangential', rad='Radial')]``: a name for
+    people of each choice (in schemas), in sentence case. Choices that
+    are not names (e.g. numbers) are given as a mapping, ``Choices({1:
+    'First order'})``.
 
     Parameters
     ----------
@@ -162,13 +169,31 @@ class Choices:
         return dict(self.titles).get(choice)
 
 
+class LabelledEnum(enum.StrEnum):
+    """
+    An enum of the choices of an option whose members carry their
+    titles, as Choices gives those of a Literal: e.g. ``AIR = 'air',
+    'Air'``, the value and then the label (a name for people, in
+    sentence case; not 'title', a method of str). Configurations give
+    the values.
+    """
+
+    label: str
+
+    def __new__(cls, value: str, label: str) -> Self:
+        member = str.__new__(cls, value)
+        member._value_ = value
+        member.label = label
+        return member
+
+
 @dataclasses.dataclass(frozen=True)
 class Varying:
     """
     The marker of an option that can vary along the spectral axis, e.g.
     ``Annotated[float, Gt(0), Unit('arcsec'), Varying(SpectralTable)]``:
-    given as a value, or as a table of values, of its class (table; see
-    gbkfit.instrument.SpectralTable, and PSF.varying).
+    given as a value, or as a table of values, of its class (table;
+    see gbkfit.instrument.SpectralTable, and PSF.varying).
     """
 
     table: type
@@ -186,9 +211,9 @@ class _ConfigForm:
 
 def config_form(type_: Any) -> str | None:
     """
-    Return the name of the form of their own that configurations give the
-    values of an annotation in (e.g. 'path', of FilePath; see
-    _ConfigForm), or None if none.
+    Return the name of the form of their own that configurations give
+    the values of an annotation in (e.g. 'path', of FilePath;
+    see _ConfigForm), or None if none.
     """
     if typing.get_origin(type_) is not Annotated:
         return None
@@ -201,10 +226,10 @@ def config_form(type_: Any) -> str | None:
 # the configuration (see resolve_path)
 FilePath: TypeAlias = Annotated[str, _ConfigForm('path')]
 
-# A quantity of one value (e.g. a width of the light): in a configuration,
-# its text, a number and its unit (e.g. '2.5 Angstrom'; see
-# gbkfit.units.parse_quantity); its kinds of unit are given by a marker
-# (see UnitKinds)
+# A quantity of one value (e.g. a width of the light): in a
+# configuration, its text, a number and its unit (e.g. '2.5 Angstrom';
+# see gbkfit.units.parse_quantity); its kinds of unit are given by a
+# marker (see UnitKinds)
 ScalarQuantity: TypeAlias = Annotated[
     astropy.units.Quantity, _ConfigForm('quantity')]
 
@@ -223,8 +248,8 @@ QuantityOrText: TypeAlias = Annotated[
 DataFile: TypeAlias = Annotated[
     str | tuple[str, int | str], _ConfigForm('data_file')]
 
-# The seed of random numbers: of NumPy, whose legacy generator (which the
-# seeds of some fitters go to) takes those below 2^32
+# The seed of random numbers: of NumPy, whose legacy generator (which
+# the seeds of some fitters go to) takes those below 2^32
 Seed: TypeAlias = Annotated[
     int, annotated_types.Ge(0), annotated_types.Le(2**32 - 1)]
 
@@ -239,9 +264,9 @@ class Column(NamedTuple):
     column : str
         Its name.
     unit : str, optional
-        The unit of its values: if the file gives one, they are converted
-        to it; if not (e.g. a CSV file), they are taken to be in it. By
-        default, the unit of the file.
+        The unit of its values: if the file gives one, they are
+        converted to it; if not (e.g. a CSV file), they are taken to be
+        in it. By default, the unit of the file.
     """
 
     config_titles = dict(column='Column', unit='Unit')
@@ -275,32 +300,52 @@ def _adapter(type_: typing.Any) -> pydantic.TypeAdapter:
     """
     Return the strict pydantic validator of a type annotation.
 
-    Raise TypeError if pydantic cannot validate values of the annotation.
-    For an annotation that is not a type (e.g. 5), pydantic would instead
-    warn and accept any value.
+    Raise TypeError if pydantic cannot validate values of the
+    annotation. For an annotation that is not a type (e.g. 5), pydantic
+    would instead warn and accept any value.
     """
     # pydantic only warns of an annotation that is not a type, so its
     # warning is made an error while the validator is made. That changes
-    # the warning filters of the whole process for a moment, but only once
-    # per annotation (the validator is cached), and pydantic has no other
-    # way to tell. Another thread changing the filters at the same moment
-    # can lose a filter, which can only show or hide a warning.
+    # the warning filters of the whole process for a moment, but only
+    # once per annotation (the validator is cached), and pydantic has no
+    # other way to tell. Another thread changing the filters at the same
+    # moment can lose a filter, which can only show or hide a warning.
     # TODO: once Python 3.14 is the minimum, have the server run with
     # context-aware warnings (-X context_aware_warnings, or the variable
-    # PYTHON_CONTEXT_AWARE_WARNINGS=1). Each thread then has filters of its
-    # own, which tested as fixing this (2026-11-04); it has to be set when
-    # Python starts, and Python 3.12 and 3.13 do not have it.
+    # PYTHON_CONTEXT_AWARE_WARNINGS=1). Each thread then has filters of
+    # its own, which tested as fixing this (2026-11-04); it has to be
+    # set when Python starts, and Python 3.12 and 3.13 do not have it.
     try:
         with warnings.catch_warnings():
             warnings.simplefilter(
                 'error', pydantic.warnings.ArbitraryTypeWarning)
-            return pydantic.TypeAdapter(type_, config=pydantic.ConfigDict(
-                strict=True, arbitrary_types_allowed=True))
+            return pydantic.TypeAdapter(
+                _lax_enums(type_), config=pydantic.ConfigDict(
+                    strict=True, arbitrary_types_allowed=True))
     except (pydantic.PydanticUserError,
             pydantic.warnings.ArbitraryTypeWarning) as e:
         raise TypeError(
             f"the following type is not recognized: "
             f"{describe_type(type_)}") from e
+
+
+def _lax_enums(type_: Any) -> Any:
+    """
+    Return an annotation with each Enum in it validated laxly
+    (pydantic.Strict(False)): configurations give the values of enums
+    (e.g. 'radio'), which strict validation refuses (it takes members).
+    """
+    if isinstance(type_, type) and issubclass(type_, enum.Enum):
+        return Annotated[type_, pydantic.Strict(False)]
+    origin, args = typing.get_origin(type_), typing.get_args(type_)
+    if origin is Annotated:
+        return Annotated[_lax_enums(args[0]), *args[1:]]
+    if origin in (typing.Union, types.UnionType):
+        return typing.Union[tuple(_lax_enums(x) for x in args)]
+    if args and origin in (list, tuple, collections.abc.Sequence):
+        return origin[tuple(
+            x if x is Ellipsis else _lax_enums(x) for x in args)]
+    return type_
 
 
 def matches_type(value: typing.Any, type_: typing.Any) -> bool:
@@ -387,7 +432,9 @@ def option_types(func: Callable) -> dict[str, Any]:
 
 @functools.cache
 def _option_types(func: Callable) -> dict[str, Any]:
-    """The annotations of a function, resolved once (see option_types)."""
+    """
+    The annotations of a function, resolved once (see option_types).
+    """
     hints = typing.get_type_hints(func, include_extras=True)
     hints.pop('return', None)
     return hints
@@ -413,7 +460,10 @@ def _without_none(type_: Any) -> Any:
 
 
 def _is_bound(x: Any) -> bool:
-    """Return whether the metadata of an Annotated is a bound (see _BOUNDS)."""
+    """
+    Return whether the metadata of an Annotated is a bound
+    (see _BOUNDS).
+    """
     return any(
         x == bound if isinstance(bound, pydantic.AllowInfNan)
         else isinstance(x, bound) for bound in _BOUNDS)
@@ -468,8 +518,8 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
     """
     Return the error of the value of an option of a type annotation, of
     the problem that type_problem describes: a TypeError if the value is
-    not of the type (or is null), a ValueError if it is outside the range
-    or the choices of the annotation, or None if nothing is wrong.
+    not of the type (or is null), a ValueError if it is outside the
+    range or the choices of the annotation, or None if nothing is wrong.
 
     Parameters
     ----------
@@ -500,7 +550,8 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
             f"needs its unit, written after the number: a unit of "
             f"{kinds.described()}; it is {number!r}")
     type_, bounds = _split_bounds(_without_none(type_))
-    # A plain array (not a subclass, e.g. a Quantity) is checked as a list
+    # A plain array (not a subclass, e.g. a Quantity) is checked as a
+    # list
     if not matches_type(value, type_) and not (
             type(value) is np.ndarray
             and matches_type(value.tolist(), type_)):
@@ -513,13 +564,13 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
             return type_error(value, member)
         # A union of choices or ranges is checked by each of its members
         if len(members) > 1 and any(
-                _literal(x) is not None or _split_bounds(x)[1]
+                _choices(x) is not None or _split_bounds(x)[1]
                 for x in members):
             alternatives = ' or '.join(_describe_member(x) for x in members)
             return ValueError(f"must be {alternatives}; it is {value!r}")
-        if (literal := _literal(type_)) is not None:
-            choices = ', '.join(repr(x) for x in typing.get_args(literal))
-            return ValueError(f"must be one of {choices}; it is {value!r}")
+        if (choices := _choices(type_)) is not None:
+            listed = ', '.join(repr(x) for x in choices)
+            return ValueError(f"must be one of {listed}; it is {value!r}")
         if (item := _item_error(value, _unmarked(type_))) is not None:
             return item
         # (a list of a given length, as such)
@@ -564,8 +615,8 @@ def _typed_error(value: Any, members: tuple[Any, ...]) -> TypeError | None:
 def _unmarked(type_: Any) -> Any:
     """
     Return an annotation without the markers of an Annotated of markers
-    that are not bounds (e.g. a Unit, which type_error checks first), for
-    the errors of its members or its items.
+    that are not bounds (e.g. a Unit, which type_error checks first),
+    for the errors of its members or its items.
     """
     return typing.get_args(type_)[0] \
         if typing.get_origin(type_) is Annotated else type_
@@ -573,11 +624,11 @@ def _unmarked(type_: Any) -> Any:
 
 def _member_of_form(value: Any, members: tuple[Any, ...]) -> Any:
     """
-    Return the member of a union annotation of the form of a value, if it
-    is the only one, of a union of numbers and lists alone (e.g. one value
-    for every axis, or one for each; not of choices, whose message names
-    them all): of a list or a tuple, its one sequence member; of a number,
-    its one number member; else None.
+    Return the member of a union annotation of the form of a value, if
+    it is the only one, of a union of numbers and lists alone (e.g. one
+    value for every axis, or one for each; not of choices, whose message
+    names them all): of a list or a tuple, its one sequence member; of a
+    number, its one number member; else None.
     """
     def form(member: Any) -> str | None:
         inner = _split_bounds(member)[0]
@@ -611,7 +662,8 @@ def _shown(value: Any) -> str:
 def _lacks_unit(value: Any) -> bool:
     """
     Return whether the value of a quantity option lacks its unit: a real
-    number, or a Quantity without a unit (e.g. read from the text '2.5').
+    number, or a Quantity without a unit (e.g. read from the text
+    '2.5').
     """
     if isinstance(value, astropy.units.Quantity):
         return value.unit == astropy.units.dimensionless_unscaled
@@ -622,9 +674,9 @@ def _item_error(value: Any, type_: Any) -> TypeError | ValueError | None:
     """
     Return the error of the first wrong item of a sequence of a sequence
     annotation (e.g. "item [1] must be greater than 0; it is -2", or
-    "item [1][0] ..." in a sequence of sequences), of the type of that of
-    the item, or None if the value is not a sequence of one, or no item
-    is wrong.
+    "item [1][0] ..." in a sequence of sequences), of the type of that
+    of the item, or None if the value is not a sequence of one, or no
+    item is wrong.
     """
     if type(value) is np.ndarray:
         value = value.tolist()
@@ -646,24 +698,28 @@ def _item_error(value: Any, type_: Any) -> TypeError | ValueError | None:
     return None
 
 
-def _literal(type_: Any) -> Any:
+def _choices(type_: Any) -> tuple[Any, ...] | None:
     """
-    Return the Literal of an annotation of choices (a Literal, or one with
-    markers, e.g. Choices), or None if it is not one.
+    Return the choices of an annotation of choices (a Literal or an
+    Enum, or one with markers, e.g. Choices), or None if it is not one.
     """
     if typing.get_origin(type_) is Annotated:
         type_ = typing.get_args(type_)[0]
-    return type_ if typing.get_origin(type_) is Literal else None
+    if typing.get_origin(type_) is Literal:
+        return typing.get_args(type_)
+    if isinstance(type_, type) and issubclass(type_, enum.Enum):
+        return tuple(member.value for member in type_)
+    return None
 
 
 def _describe_member(type_: Any) -> str:
     """
     Return the wording of a member of a union annotation, for messages:
-    its choices (of a Literal), or its type and range (e.g. "of type float
-    greater than 0").
+    its choices (of a Literal or an Enum), or its type and range
+    (e.g. "of type float greater than 0").
     """
-    if (literal := _literal(type_)) is not None:
-        return ', '.join(repr(x) for x in typing.get_args(literal))
+    if (choices := _choices(type_)) is not None:
+        return ', '.join(repr(x) for x in choices)
     inner, bounds = _split_bounds(type_)
     lengths = [x for x in bounds if isinstance(x, annotated_types.Len)]
     # (a list of a given length: its length and its items, e.g. "a list
@@ -683,8 +739,8 @@ def _describe_member(type_: Any) -> str:
 
 def _bound(bound: Any) -> tuple[str, Callable[[Any], bool]]:
     """
-    Return the wording of a bound of a range (e.g. 'greater than 0'), and
-    its check.
+    Return the wording of a bound of a range (e.g. 'greater than 0'),
+    and its check.
     """
     match bound:
         case annotated_types.Gt(gt=b):
@@ -705,8 +761,8 @@ def _bound(bound: Any) -> tuple[str, Callable[[Any], bool]]:
 
 def _length_words(low: int, high: int | None) -> str:
     """
-    Return the wording of the bounds of the length of a sequence (see
-    annotated_types.Len), e.g. 'a list of 2 values'.
+    Return the wording of the bounds of the length of a sequence
+    (see annotated_types.Len), e.g. 'a list of 2 values'.
     """
     if high == low:
         return f"a list of {low} value{'s' if low != 1 else ''}"
@@ -718,8 +774,8 @@ def _length_words(low: int, high: int | None) -> str:
 def unit_kinds_of(type_: Any) -> UnitKinds | None:
     """
     Return the kinds of unit of an option of a type annotation (its
-    UnitKinds marker; that of the annotation without None), or None if it
-    has none.
+    UnitKinds marker; that of the annotation without None), or None if
+    it has none.
     """
     type_ = _without_none(type_)
     if typing.get_origin(type_) is not Annotated:
@@ -766,8 +822,9 @@ def varying_table(type_: Any) -> type | None:
 
 def varying_options(func: Callable) -> tuple[str, ...]:
     """
-    Return the names of the parameters of a callable (e.g. ``cls.__init__``)
-    that can vary along the spectral axis (see Varying).
+    Return the names of the parameters of a callable
+    (e.g. ``cls.__init__``) that can vary along the spectral axis
+    (see Varying).
     """
     return tuple(
         name for name, type_ in option_types(func).items()

@@ -40,18 +40,18 @@ class UncertaintyOptions(Serializable):
     scale : bool, optional
         Whether to scale the covariance by the reduced chi-square (when
         the errors of the data are not trusted): the chi-square over the
-        degrees of freedom, of the independent residuals (see
-        FitSolution.dof), so that correlated noise of its stated errors
-        leaves the covariance as it is.
+        degrees of freedom, of the independent residuals
+        (see FitSolution.dof), so that correlated noise of its stated
+        errors leaves the covariance as it is.
     laplace_samples : int, optional
         The number of samples of the Gaussian (Laplace) approximation of
         the posterior at each solution (0 for none).
     rcond : float, optional
         Singular values of the Jacobian (with normalised columns) below
-        rcond times the largest one count as 0: the data do not constrain
-        those directions, which are listed instead of given errors of
-        numerical noise. By default, 10 times the precision of the
-        models to the power 2/3, the relative error of the central
+        rcond times the largest one count as 0: the data do not
+        constrain those directions, which are listed instead of given
+        errors of numerical noise. By default, 10 times the precision of
+        the models to the power 2/3, the relative error of the central
         differences (2.4e-4 for float32 models, 5e-10 for float64).
 
     Raises
@@ -61,8 +61,10 @@ class UncertaintyOptions(Serializable):
     """
 
     config_titles = dict(
-        covariance='Covariance', scale='Scale by the chi-square',
-        laplace_samples='Laplace samples', rcond='Cut of singular values')
+        covariance='Covariance',
+        scale='Scale by the chi-square',
+        laplace_samples='Laplace samples',
+        rcond='Cut of singular values')
 
     def dump(self) -> dict[str, Any]:
         return dict(
@@ -87,7 +89,9 @@ class UncertaintyOptions(Serializable):
         return self._covariance
 
     def scale(self) -> bool:
-        """Return whether to scale the covariance by the reduced chi2."""
+        """
+        Return whether to scale the covariance by the reduced chi2.
+        """
         return self._scale
 
     def laplace_samples(self) -> int:
@@ -145,16 +149,16 @@ def jacobian(
 ) -> np.ndarray:
     """
     Return the Jacobian of a function by finite differences: central or
-    forward, and one-sided where a step would cross a bound, or where the
-    function cannot take a point of the difference (its values are not
-    finite: see FitProblem.residuals_batch): then on the other side. The
-    function is evaluated at all the steps at once (in one batch).
+    forward, and one-sided where a step would cross a bound, or where
+    the function cannot take a point of the difference (its values are
+    not finite: see FitProblem.residuals_batch): then on the other side.
+    The function is evaluated at all the steps at once (in one batch).
 
     Parameters
     ----------
     func_batch : Callable
-        The function at several points (one per row), giving a vector for
-        each.
+        The function at several points (one per row), giving a vector
+        for each.
     x : np.ndarray
         Where.
     steps : np.ndarray
@@ -231,10 +235,10 @@ def _other_sides(
         bad: list[int]
 ) -> None:
     """
-    Replace the columns of a Jacobian (see jacobian) that are not finite by
-    the one-sided difference on the side of x whose point the function
-    takes: of the central difference, its other point; of a one-sided
-    one, the point on the other side, if within the bounds.
+    Replace the columns of a Jacobian (see jacobian) that are not finite
+    by the one-sided difference on the side of x whose point the
+    function takes: of the central difference, its other point; of a
+    one-sided one, the point on the other side, if within the bounds.
 
     Raises
     ------
@@ -286,12 +290,12 @@ def sample_values(
 ) -> np.ndarray:
     """
     Return the values of a sample of the posterior of a problem at the
-    given free values: those of every element (see
-    ParamSpace.element_values), then those of the given elements of the
-    derived values (see FitProblem.derived_elements), NaN where they
-    cannot be evaluated. The
-    solved elements are NaN: the objective solves them at each point, or
-    integrates them out (see Objective), and the samples do not keep them.
+    given free values: those of every element
+    (see ParamSpace.element_values), then those of the given elements of
+    the derived values (see FitProblem.derived_elements), NaN where they
+    cannot be evaluated. The solved elements are NaN: the objective
+    solves them at each point, or integrates them out (see Objective),
+    and the samples do not keep them.
 
     Raises
     ------
@@ -326,24 +330,24 @@ def covariance(
 ) -> tuple[Covariance, int]:
     """
     Return the covariance of a solution, from the Jacobian of the
-    weighted residuals and of those of the priors that have them (see
-    FitProblem.prior_residuals): (J^T J)^-1, by an SVD pseudo-inverse of
-    J with its columns normalised (so that the cutoff of the singular
-    values does not depend on the units); and the number of model
-    evaluations it took.
+    weighted residuals and of those of the priors that have them
+    (see FitProblem.prior_residuals): (J^T J)^-1, by an SVD
+    pseudo-inverse of J with its columns normalised (so that the cutoff
+    of the singular values does not depend on the units); and the number
+    of model evaluations it took.
 
     The errors are propagated to all elements, and to the given elements
     of the derived values, through their Jacobian (the delta method; no
     models but those of the derived values). Elements at a bound are
-    listed: the covariance ignores the bound. If options.scale() is set, the
-    covariance is scaled by the reduced chi-square, when that is defined
-    (more residuals than free elements).
+    listed: the covariance ignores the bound. If options.scale() is set,
+    the covariance is scaled by the reduced chi-square, when that is
+    defined (more residuals than free elements).
 
-    The errors of a fitted noise (its scale and jitter, nuisances; see
-    LikelihoodGauss) are approximate: J^T J of its noise residual is not
-    the information of the noise, and makes them larger (by some 30-40%
-    in the audit of 2026-10-26). The errors of the other elements do not
-    depend on them.
+    The errors of a fitted noise (its scale and jitter, nuisances;
+    see LikelihoodGauss) are approximate: J^T J of its noise residual is
+    not the information of the noise, and makes them larger (by some
+    30-40% in the audit of 2026-10-26). The errors of the other elements
+    do not depend on them.
 
     Parameters
     ----------
@@ -358,7 +362,8 @@ def covariance(
     options : UncertaintyOptions
         The options.
     reduced_chi2 : float
-        The reduced chi-square of the solution (to scale the covariance).
+        The reduced chi-square of the solution (to scale the
+        covariance).
     derived : Sequence of str, optional
         The elements of the derived values (see FitSolution.derived).
 
@@ -414,10 +419,10 @@ def covariance(
     names = problem.names()
     unconstrained = tuple(
         name for name, error in zip(names, std) if not np.isfinite(error))
-    # The errors of all elements and of the derived values: J_e cov J_e^T,
-    # with J_e the Jacobian of their values by the free values
-    # (of those that have a value at the solution: the solved elements, and
-    # derived values that cannot be evaluated there, are NaN in the
+    # The errors of all elements and of the derived values: J_e cov
+    # J_e^T, with J_e the Jacobian of their values by the free values
+    # (of those that have a value at the solution: the solved elements,
+    # and derived values that cannot be evaluated there, are NaN in the
     # samples, and have NaN errors)
     element_names = list(params.element_values(params.evaluate(x)))
     valued = np.isfinite(sample_values(problem, x, derived))

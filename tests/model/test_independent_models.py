@@ -40,7 +40,9 @@ THICK_PA, HS, ZMAX, THICK_SIG = 30.0, 1.0, 6.0, 40.0
 
 
 def _disk(**options):
-    """A disk of rings to 40 arcsec of arctan rotation that emits a line."""
+    """
+    A disk of rings to 40 arcsec of arctan rotation that emits a line.
+    """
     return dict(
         type='line_thin_disk', loose=False, tilted=False,
         rnodes=list(np.arange(0, 41, 1.0)),
@@ -65,7 +67,9 @@ def _cube(driver, galaxy, observable, properties, depth=None):
 
 
 def _moments(cube, velocities):
-    """Return the flux, the mean velocity and the dispersion of spectra."""
+    """
+    Return the flux, the mean velocity and the dispersion of spectra.
+    """
     flux = cube.sum(0)
     mean = np.tensordot(velocities, cube, 1) / flux
     square = np.tensordot(velocities ** 2, cube, 1) / flux
@@ -87,7 +91,9 @@ def _sky(factor):
 
 
 def _bright(flux, radius):
-    """Return the pixels within a radius (arcsec) of 5% of the peak flux."""
+    """
+    Return the pixels within a radius (arcsec) of 5% of the peak flux.
+    """
     y, x = (np.indices(flux.shape) - (N - 1) / 2) * STEP
     inner = np.hypot(x, y) < radius
     return inner & (flux > 0.05 * flux[inner].max())
@@ -159,10 +165,10 @@ def test_a_thin_disk_in_a_cube(
 def _thick_disk(incl):
     """
     Return the flux, the mean velocity and the dispersion of the thick
-    disk at an inclination (deg), without PSF or LSF, made independently:
-    integrated along the line of sight of 6 x 6 points of each pixel, in
-    steps of 0.05 arcsec, and summed over each pixel; the dispersion has
-    the variance of a channel, DV^2 / 12.
+    disk at an inclination (deg), without PSF or LSF, made
+    independently: integrated along the line of sight of 6 x 6 points of
+    each pixel, in steps of 0.05 arcsec, and summed over each pixel; the
+    dispersion has the variance of a channel, DV^2 / 12.
     """
     factor, ds = 6, 0.05
     x, y = _sky(factor)
@@ -218,9 +224,9 @@ def test_a_thick_disk_in_a_cube(driver, incl):
 def test_a_galaxy_at_redshift_1_5(driver):
     # On a spectral axis linear in wavelength at Halpha x 2.5 (1.64 um,
     # channels of 1.8e-4 um, as KMOS), the line centres and widths of a
-    # disk at z = 1.5, turned into velocities of its frame (relativistic,
-    # and c dw / w), are those of the same disk at z = 0 on an axis of
-    # velocities (the thin disk tested above): to 0.1 km/s
+    # disk at z = 1.5, turned into velocities of its frame
+    # (relativistic, and c dw / w), are those of the same disk at z = 0
+    # on an axis of velocities (the thin disk tested above): to 0.1 km/s
     z, rest, dw, nz = 1.5, 0.656461, 1.8e-4, 61
     centre = rest * (1 + z)
     disk = _disk(

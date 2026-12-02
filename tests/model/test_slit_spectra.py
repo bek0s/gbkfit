@@ -38,8 +38,8 @@ def evaluate(driver, observable):
 @pytest.mark.parametrize('psf', [None, dict(type='gauss', sigma=1.5)])
 def test_slit_spectra_matches_the_central_row_of_pixel_spectra(
         driver, psf, rota):
-    # The cube has an odd number of rows, so its central row is centred on
-    # the slit, which passes through the reference position; the slit
+    # The cube has an odd number of rows, so its central row is centred
+    # on the slit, which passes through the reference position; the slit
     # runs along the x axis of the cube, whose position angle is 90
     # degrees less than the rotation of the cube (that of its +y axis)
     common = dict(psf=psf, lsf=dict(type='gauss', sigma='15 km/s'))
@@ -58,9 +58,9 @@ def test_slit_spectra_matches_the_central_row_of_pixel_spectra(
 def test_a_slit_sees_the_rotation_along_its_position_angle(
         driver, slit_pa, side):
     # Of a disk of posa 50 (its receding major axis, of positive
-    # rotation): a slit at that position angle sees it recede towards +x,
-    # the way its positions increase; one the other way round, approach;
-    # and one across it, along the minor axis, no rotation
+    # rotation): a slit at that position angle sees it recede towards
+    # +x, the way its positions increase; one the other way round,
+    # approach; and one across it, along the minor axis, no rotation
     properties = PROPERTIES | dict(xpos=0, ypos=0)
     plan = group_plan([dict(
         driver=dict(type=driver.type()), galaxy=GALAXY, observation=dict(
@@ -120,8 +120,8 @@ def test_slit_spectra_objective_residual(driver):
         group.pdescs(), PROPERTIES)
     residual = objective.residual_nddata_h(params.evaluate())
     np.testing.assert_allclose(residual[0]['spectra'], -0.5, rtol=1e-5)
-    # The chi-squared is the sum of their squares, and the log-likelihood
-    # -1/2 of it
+    # The chi-squared is the sum of their squares, and the
+    # log-likelihood -1/2 of it
     chi2 = 0.25 * model.size
     assert objective.chi2(params.evaluate()) == pytest.approx(chi2, rel=1e-5)
     assert objective.log_likelihood(params.evaluate()) == pytest.approx(
@@ -129,9 +129,9 @@ def test_slit_spectra_objective_residual(driver):
 
 
 def test_hanning_smoothing_of_the_channels(driver):
-    # A Gaussian LSF convolved with the Hanning smoothing of the channels
-    # is the Gaussian LSF and then 1/4, 1/2 and 1/4 of each channel in
-    # the channel before, itself and the one after
+    # A Gaussian LSF convolved with the Hanning smoothing of the
+    # channels is the Gaussian LSF and then 1/4, 1/2 and 1/4 of each
+    # channel in the channel before, itself and the one after
     observable = dict(
         type='slit_spectra', size=[32], step=[1],
         spectral=dict(size=61, step=10, convention='relativistic'))

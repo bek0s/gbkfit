@@ -48,8 +48,8 @@ class DPTraitUniform(UniformShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -70,14 +70,14 @@ class DPTraitUniform(UniformShape, DPTrait):
 
 class DPTraitExponential(ExponentialShape, DPTrait):
     """
-    An exponential velocity dispersion: a exp(-r / s). Its parameters: a,
-    the dispersion (km/s) at the centre, and s, the scale length.
+    An exponential velocity dispersion: a exp(-r / s). Its parameters:
+    a, the dispersion (km/s) at the centre, and s, the scale length.
 
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -98,15 +98,15 @@ class DPTraitExponential(ExponentialShape, DPTrait):
 
 class DPTraitGauss(GaussShape, DPTrait):
     """
-    A Gaussian velocity dispersion: a exp(-r^2 / (2 s^2)). Its parameters:
-    a, the dispersion (km/s) at the centre, and s, the dispersion of the
-    Gaussian.
+    A Gaussian velocity dispersion: a exp(-r^2 / (2 s^2)). Its
+    parameters: a, the dispersion (km/s) at the centre, and s, the
+    dispersion of the Gaussian.
 
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -135,8 +135,8 @@ class DPTraitGGauss(GGaussShape, DPTrait):
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -157,15 +157,15 @@ class DPTraitGGauss(GGaussShape, DPTrait):
 
 class DPTraitLorentz(LorentzShape, DPTrait):
     """
-    A Lorentzian velocity dispersion: a s^2 / (r^2 + s^2). Its parameters:
-    a, the dispersion (km/s) at the centre, and s, the half width at half
-    maximum.
+    A Lorentzian velocity dispersion: a s^2 / (r^2 + s^2). Its
+    parameters: a, the dispersion (km/s) at the centre, and s, the half
+    width at half maximum.
 
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -186,15 +186,15 @@ class DPTraitLorentz(LorentzShape, DPTrait):
 
 class DPTraitMoffat(MoffatShape, DPTrait):
     """
-    A Moffat velocity dispersion: a (1 + (r / s)^2)^-b. Its parameters: a,
-    the dispersion (km/s) at the centre, s, the core radius, and b, the
-    power of the fall.
+    A Moffat velocity dispersion: a (1 + (r / s)^2)^-b. Its parameters:
+    a, the dispersion (km/s) at the centre, s, the core radius, and b,
+    the power of the fall.
 
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -215,14 +215,14 @@ class DPTraitMoffat(MoffatShape, DPTrait):
 
 class DPTraitSech2(Sech2Shape, DPTrait):
     """
-    A sech^2 velocity dispersion: a sech^2(r / s). Its parameters: a, the
-    dispersion (km/s) at the centre, and s, the scale length.
+    A sech^2 velocity dispersion: a sech^2(r / s). Its parameters: a,
+    the dispersion (km/s) at the centre, and s, the scale length.
 
     Parameters
     ----------
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -243,20 +243,21 @@ class DPTraitSech2(Sech2Shape, DPTrait):
 
 class DPTraitMixtureExponential(MixtureExponentialShape, DPTrait):
     """
-    A velocity dispersion made of elliptical blobs, each an exponential of
-    the elliptical distance rho from its centre: a exp(-rho / s). It has
-    nblobs blobs (see the package docstring). Its parameters, vectors of a
-    value for each blob: r and t, the radius and the azimuth of its centre,
-    a, its amplitude, s, its scale along its major axis, q, its axis ratio
-    (minor over major), and p, the angle of its major axis.
+    A velocity dispersion made of elliptical blobs, each an exponential
+    of the elliptical distance rho from its centre: a exp(-rho / s). It
+    has nblobs blobs (see the package docstring). Its parameters,
+    vectors of a value for each blob: r and t, the radius and the
+    azimuth of its centre, a, its amplitude, s, its scale along its
+    major axis, q, its axis ratio (minor over major), and p, the angle
+    of its major axis.
 
     Parameters
     ----------
     nblobs : int
         The number of blobs.
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -279,20 +280,21 @@ class DPTraitMixtureExponential(MixtureExponentialShape, DPTrait):
 
 class DPTraitMixtureGauss(MixtureGaussShape, DPTrait):
     """
-    A velocity dispersion made of elliptical blobs, each a Gaussian of the
-    elliptical distance rho from its centre: a exp(-rho^2 / (2 s^2)). It
-    has nblobs blobs (see the package docstring). Its parameters, vectors
-    of a value for each blob: r and t, the radius and the azimuth of its
-    centre, a, its amplitude, s, its scale along its major axis, q, its
-    axis ratio (minor over major), and p, the angle of its major axis.
+    A velocity dispersion made of elliptical blobs, each a Gaussian of
+    the elliptical distance rho from its centre: a exp(-rho^2 /
+    (2 s^2)). It has nblobs blobs (see the package docstring). Its
+    parameters, vectors of a value for each blob: r and t, the radius
+    and the azimuth of its centre, a, its amplitude, s, its scale along
+    its major axis, q, its axis ratio (minor over major), and p, the
+    angle of its major axis.
 
     Parameters
     ----------
     nblobs : int
         The number of blobs.
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -316,20 +318,20 @@ class DPTraitMixtureGauss(MixtureGaussShape, DPTrait):
 class DPTraitMixtureGGauss(MixtureGGaussShape, DPTrait):
     """
     A velocity dispersion made of elliptical blobs, each a generalised
-    Gaussian of the elliptical distance rho from its centre:
-    a exp(-(rho / s)^b). It has nblobs blobs (see the package docstring).
-    Its parameters, vectors of a value for each blob: r and t, the radius
-    and the azimuth of its centre, a, its amplitude, s, its scale along its
-    major axis, b, its shape, q, its axis ratio (minor over major), and p,
-    the angle of its major axis.
+    Gaussian of the elliptical distance rho from its centre: a exp(-(rho
+    / s)^b). It has nblobs blobs (see the package docstring). Its
+    parameters, vectors of a value for each blob: r and t, the radius
+    and the azimuth of its centre, a, its amplitude, s, its scale along
+    its major axis, b, its shape, q, its axis ratio (minor over major),
+    and p, the angle of its major axis.
 
     Parameters
     ----------
     nblobs : int
         The number of blobs.
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -353,19 +355,20 @@ class DPTraitMixtureGGauss(MixtureGGaussShape, DPTrait):
 class DPTraitMixtureMoffat(MixtureMoffatShape, DPTrait):
     """
     A velocity dispersion made of elliptical blobs, each a Moffat of the
-    elliptical distance rho from its centre: a (1 + (rho / s)^2)^-b. It has
-    nblobs blobs (see the package docstring). Its parameters, vectors of a
-    value for each blob: r and t, the radius and the azimuth of its centre,
-    a, its amplitude, s, its scale along its major axis, b, its shape, q,
-    its axis ratio (minor over major), and p, the angle of its major axis.
+    elliptical distance rho from its centre: a (1 + (rho / s)^2)^-b. It
+    has nblobs blobs (see the package docstring). Its parameters,
+    vectors of a value for each blob: r and t, the radius and the
+    azimuth of its centre, a, its amplitude, s, its scale along its
+    major axis, b, its shape, q, its axis ratio (minor over major), and
+    p, the angle of its major axis.
 
     Parameters
     ----------
     nblobs : int
         The number of blobs.
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -398,8 +401,8 @@ class DPTraitNWUniform(NWUniformShape, DPTrait):
         at the radii of the rings, or 'subrings', at the rings it is
         evaluated on (see the package docstring).
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -422,10 +425,11 @@ class DPTraitNWUniform(NWUniformShape, DPTrait):
 
 class DPTraitNWHarmonic(NWHarmonicShape, DPTrait):
     """
-    A harmonic dispersion: a(r) cos(m (theta - p(r))), of the order m. Its
-    parameters, node-wise: a, the amplitude, and p (but for order 0), the
-    azimuth of a maximum; a p that changes with r winds it into a spiral.
-    It is negative in parts: it is meant to perturb an axisymmetric trait.
+    A harmonic dispersion: a(r) cos(m (theta - p(r))), of the order m.
+    Its parameters, node-wise: a, the amplitude, and p (but for order
+    0), the azimuth of a maximum; a p that changes with r winds it into
+    a spiral. It is negative in parts: it is meant to perturb an
+    axisymmetric trait.
 
     Parameters
     ----------
@@ -437,8 +441,8 @@ class DPTraitNWHarmonic(NWHarmonicShape, DPTrait):
         at the radii of the rings, or 'subrings', at the rings it is
         evaluated on (see the package docstring).
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -466,10 +470,10 @@ class DPTraitNWHarmonic(NWHarmonicShape, DPTrait):
 class DPTraitNWDistortion(NWDistortionShape, DPTrait):
     """
     A velocity dispersion around one azimuth at each ring: a(r)
-    exp(-(dtheta r)^2 / (2 s(r)^2)). Here dtheta is the azimuth from p(r)
-    (radians, within half a turn). Its parameters, node-wise: a, the peak,
-    p, its azimuth, and s, its width along the ring. A p that changes with
-    r winds it into a spiral arm.
+    exp(-(dtheta r)^2 / (2 s(r)^2)). Here dtheta is the azimuth from
+    p(r) (radians, within half a turn). Its parameters, node-wise: a,
+    the peak, p, its azimuth, and s, its width along the ring. A p that
+    changes with r winds it into a spiral arm.
 
     Parameters
     ----------
@@ -478,8 +482,8 @@ class DPTraitNWDistortion(NWDistortionShape, DPTrait):
         at the radii of the rings, or 'subrings', at the rings it is
         evaluated on (see the package docstring).
     direction : str, optional
-        The direction of its dispersion: 'iso' (the default), 'rad', 'tan'
-        or 'ver' (see the package docstring).
+        The direction of its dispersion: 'iso' (the default), 'rad',
+        'tan' or 'ver' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 

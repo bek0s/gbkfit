@@ -50,8 +50,8 @@ def lens(name='lens', redshift=0.3):
 
 def lensed_group(observations=None, **options):
     """
-    A group of a galaxy at the redshift of a lens in front of a galaxy at
-    z = 2, and an image of both (or the given observations).
+    A group of a galaxy at the redshift of a lens in front of a galaxy
+    at z = 2, and an image of both (or the given observations).
     """
     return ObservationGroup(
         [galaxy('deflector', 0.3), galaxy('arc', 2.0)],
@@ -123,7 +123,8 @@ def test_without_lenses_an_observation_sees_one_plane():
 
 
 def test_the_depth_order_orders_the_galaxies_of_a_plane():
-    # Two galaxies at the redshift of the lens that pass through each other
+    # Two galaxies at the redshift of the lens that pass through each
+    # other
     group = ObservationGroup(
         [galaxy('a', 0.3), galaxy('b', 0.3001), galaxy('arc', 2.0)],
         image(), [lens()],
@@ -243,7 +244,9 @@ HALO = dict(type='halo', name='halo', profile=dict(type='nfw'))
 
 
 def deflector(redshift=0.3, **options):
-    """A galaxy of mass whose mass is that of a lens (see GAS and HALO)."""
+    """
+    A galaxy of mass whose mass is that of a lens (see GAS and HALO).
+    """
     return galaxy_parser.load(dict(
         name='deflector', redshift=redshift, components=[GAS],
         mass=[HALO], distance=dict(type='cosmological')) | options)
@@ -251,8 +254,8 @@ def deflector(redshift=0.3, **options):
 
 def mass_lens(*pieces, redshift=0.3, galaxy='deflector'):
     """
-    A lens of the mass of a galaxy, and other pieces (quoted for a source
-    at z = 2).
+    A lens of the mass of a galaxy, and other pieces (quoted for a
+    source at z = 2).
     """
     return Lens(
         'lens', redshift, [LensGalaxyMass(galaxy), *pieces],
@@ -262,8 +265,8 @@ def mass_lens(*pieces, redshift=0.3, galaxy='deflector'):
 def mass_group(galaxy=None, lens=None, observations=None, seen=None):
     """
     A group of the deflector (or the given galaxy) in front of an arc at
-    z = 2, and an image of the arc alone (or the given observations, which
-    see what seen says).
+    z = 2, and an image of the arc alone (or the given observations,
+    which see what seen says).
     """
     return ObservationGroup(
         [galaxy or deflector(), galaxy_parser.load(dict(
@@ -285,8 +288,9 @@ def test_pieces_are_named_after_their_types():
 
 
 def test_the_mass_of_a_galaxy_bends_what_does_not_see_it():
-    # The image of the arc alone is bent by the mass of the deflector: its
-    # model takes the mass on the sky of the deflector, not its parameters
+    # The image of the arc alone is bent by the mass of the deflector:
+    # its model takes the mass on the sky of the deflector, not its
+    # parameters
     galaxy = deflector(components=[GAS, disk('stars')])
     group = mass_group(
         galaxy, mass_lens(LensShear()),
@@ -300,8 +304,8 @@ def test_the_mass_of_a_galaxy_bends_what_does_not_see_it():
 
 
 def test_a_galaxy_whose_mass_only_lenses_is_not_warned_of(caplog):
-    # (a galaxy of no 'mass' traits whose mass is that of a lens: its mass
-    # is used; its stars place it, followed by its mass)
+    # (a galaxy of no 'mass' traits whose mass is that of a lens: its
+    # mass is used; its stars place it, followed by its mass)
     stars = disk('stars')
     galaxy = galaxy_parser.load(dict(
         name='deflector', redshift=0.3, components=[stars],
@@ -353,9 +357,10 @@ def test_what_the_galaxy_of_a_mass_lens_must_give(options, message):
 
 
 def test_the_mass_of_a_lens_has_a_place_on_the_sky():
-    # A galaxy whose mass a lens bends light by has the parameters of where
-    # its mass is on the sky, in the group: its centre (a halo lies at it);
-    # one that no lens takes has none (e.g. of its rotation curve alone)
+    # A galaxy whose mass a lens bends light by has the parameters of
+    # where its mass is on the sky, in the group: its centre (a halo
+    # lies at it); one that no lens takes has none (e.g. of its rotation
+    # curve alone)
     group = mass_group()
     assert {'deflector_mass_xpos', 'deflector_mass_ypos'} \
         <= group.pdescs().keys()
@@ -370,8 +375,8 @@ def test_the_mass_of_a_lens_has_a_place_on_the_sky():
 
 
 def test_a_mass_in_its_plane_has_a_plane_of_its_own():
-    # A disk of mass lies in the plane of the mass, its own (mass_posa and
-    # mass_incl), whatever the components that its mass follows (a
+    # A disk of mass lies in the plane of the mass, its own (mass_posa
+    # and mass_incl), whatever the components that its mass follows (a
     # sphere here)
     spheroid = dict(
         type='continuum_spheroid', name='stars', profile=dict(type='sersic'),
@@ -390,16 +395,17 @@ def test_a_mass_in_its_plane_has_a_plane_of_its_own():
 
 @pytest.mark.parametrize('gravity', ['hu_sawicki', 'palatini'])
 def test_f_r_gravity_bends_light_as_its_mass(gravity):
-    # (Hu-Sawicki: Zhao, Li & Koyama 2011; Palatini: Toniato et al. 2020)
+    # (Hu-Sawicki: Zhao, Li & Koyama 2011; Palatini: Toniato et al.
+    # 2020)
     galaxy = deflector(gravity=dict(type=gravity))
     assert mass_group(galaxy).lensing_galaxies() == (0,)
 
 
 def test_rings_that_are_not_ellipses_place_no_mass_and_describe_says_so():
     # A disk of a vertical distortion of order 2, which a mass follows,
-    # has rings that are not ellipses on the sky: its galaxy cannot lens,
-    # as gbkfit.describe says at the piece; a disk that the mass only
-    # moves is not refused (its rings place no mass)
+    # has rings that are not ellipses on the sky: its galaxy cannot
+    # lens, as gbkfit.describe says at the piece; a disk that the mass
+    # only moves is not refused (its rings place no mass)
     bowl = dict(
         type='continuum_thick_disk', name='gas', loose=False, tilted=False,
         rnodes=[0, 1, 2], rptraits=dict(type='exponential'),

@@ -33,8 +33,9 @@ _FIELD = 2.0
 _FIELD_IN_EINSTEIN_RADII = 2.5
 _ROUND_FIELDS = (1, 1.5, 2, 3, 4, 6, 8)
 
-# The rays the Einstein radius of a lens is found along (see
-# _einstein_radius): their number, and the distances along them (arcsec)
+# The rays the Einstein radius of a lens is found along
+# (see _einstein_radius): their number, and the distances along them
+# (arcsec)
 _RAYS = 16
 _RADII = np.geomspace(1e-3, 1e3, 241)
 
@@ -45,11 +46,11 @@ _CENTRED = (LensSIE, LensEPL, LensNFW)
 @dataclasses.dataclass
 class LensDescription:
     """
-    A lens described: its parameters, by the names of the lens (e.g.
-    sie_theta_e; see Lens.pdescs), as those of a galaxy (see
-    GalaxyDescription; their owner is their piece, ['pieces', i]), and its
-    problems (none but those of the lens: the values of its parameters are
-    not given).
+    A lens described: its parameters, by the names of the lens
+    (e.g. sie_theta_e; see Lens.pdescs), as those of a galaxy
+    (see GalaxyDescription; their owner is their piece, ['pieces', i]),
+    and its problems (none but those of the lens: the values of its
+    parameters are not given).
     """
     parameters: list[dict[str, Any]]
     problems: list[dict[str, Any]]
@@ -58,15 +59,15 @@ class LensDescription:
 @dataclasses.dataclass
 class LensView:
     """
-    What a lens makes of a source behind it, at the source_redshift of the
-    lens, or else of its first quoted piece (or at D_ls / D_s = 1 without
-    quoted pieces; see _view_source): the field of
-    the view (half its width, arcsec) and the number of points across, the
+    What a lens makes of a source behind it, at the source_redshift of
+    the lens, or else of its first quoted piece (or at D_ls / D_s = 1
+    without quoted pieces; see _view_source): the field of the view
+    (half its width, arcsec) and the number of points across, the
     deflection at each point of the plane (arcsec, row-major, y up), its
-    critical curves and its caustics (lists of points), and the pieces left
-    out (the masses of galaxies, which their setups lay out); the field is
-    of a half-width and about a centre (x and y, arcsec); the redshift of
-    the source the view is of (None: at D_ls / D_s = 1).
+    critical curves and its caustics (lists of points), and the pieces
+    left out (the masses of galaxies, which their setups lay out); the
+    field is of a half-width and about a centre (x and y, arcsec); the
+    redshift of the source the view is of (None: at D_ls / D_s = 1).
     """
     half: float
     centre: tuple[float, float]
@@ -89,8 +90,8 @@ class Lenses:
             self, project: str, lens: Mapping[str, Any]
     ) -> LensDescription:
         """
-        Describe a lens of the options of a piece of a project (see
-        LensDescription).
+        Describe a lens of the options of a piece of a project
+        (see LensDescription).
         """
         try:
             made = _made(lens)
@@ -118,13 +119,14 @@ class Lenses:
             hidden: Collection[int] = ()
     ) -> LensView:
         """
-        Return what a lens of the options of a piece of a project makes of
-        a source behind it (see LensView), at the values of the properties
-        of its parameters (see ParamSpace), over a field of the given
-        half-width and centre (by default, fitted to the lens: see
-        _fitted_centre and _fitted_half), without the pieces hidden (by
-        index; the lens is still the whole of it: e.g. its source_redshift
-        and the source of the view are those of all its pieces).
+        Return what a lens of the options of a piece of a project makes
+        of a source behind it (see LensView), at the values of the
+        properties of its parameters (see ParamSpace), over a field of
+        the given half-width and centre (by default, fitted to the lens:
+        see _fitted_centre and _fitted_half), without the pieces hidden
+        (by index; the lens is still the whole of it: e.g. its
+        source_redshift and the source of the view are those of all its
+        pieces).
 
         Raises
         ------
@@ -175,8 +177,8 @@ class Lenses:
             raise Invalid(error_message(e)) from None
         ax, ay = ax.reshape(x.shape), ay.reshape(x.shape)
         # (the critical curves: where the determinant of the Jacobian of
-        # the lens mapping, beta = theta - alpha, is 0; the caustics, those
-        # points mapped to the source plane)
+        # the lens mapping, beta = theta - alpha, is 0; the caustics,
+        # those points mapped to the source plane)
         step = axis_x[1] - axis_x[0]
         daxdy, daxdx = np.gradient(ax, step)
         daydy, daydx = np.gradient(ay, step)
@@ -217,11 +219,11 @@ def _fitted_half(
             [np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
 ) -> float:
     """
-    Return the half-width of the field a view of a lens about a centre is
-    fitted to: a round field (see _ROUND_FIELDS) that holds its Einstein
-    radius times _FIELD_IN_EINSTEIN_RADII (or _FIELD, without one) and the
-    centres of its pieces (see _fitted_centre), and that its deflection
-    covers.
+    Return the half-width of the field a view of a lens about a centre
+    is fitted to: a round field (see _ROUND_FIELDS) that holds its
+    Einstein radius times _FIELD_IN_EINSTEIN_RADII (or _FIELD, without
+    one) and the centres of its pieces (see _fitted_centre), and that
+    its deflection covers.
     """
     radius, reach = _einstein_radius(centre, deflection)
     half = _FIELD if radius is None else _FIELD_IN_EINSTEIN_RADII * radius
@@ -241,11 +243,12 @@ def _einstein_radius(
             [np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
 ) -> tuple[float | None, float]:
     """
-    Return the Einstein radius of a lens about a centre, the largest along
-    the rays from it (where its deflection outwards falls short of the
-    distance, as at the ring of a round lens), None if it has none (e.g. a
-    shear, a sheet), and the reach of its deflection: the distance it is
-    known within (deflection maps cover a part of the sky).
+    Return the Einstein radius of a lens about a centre, the largest
+    along the rays from it (where its deflection outwards falls short of
+    the distance, as at the ring of a round lens), None if it has none
+    (e.g. a shear, a sheet), and the reach of its deflection: the
+    distance it is known within (deflection maps cover a part of the
+    sky).
     """
     angles = np.linspace(0, 2 * np.pi, _RAYS, endpoint=False)[:, None]
     radii = _RADII
@@ -290,9 +293,9 @@ def _made(lens: Mapping[str, Any]) -> Lens:
 
 def _owners(lens: Lens) -> dict[str, tuple[int, str]]:
     """
-    Return the piece of each parameter of a lens (its index) and its name
-    in the piece (e.g. theta_e), by its name in the lens (e.g.
-    main_theta_e; see Lens.pdescs).
+    Return the piece of each parameter of a lens (its index) and its
+    name in the piece (e.g. theta_e), by its name in the lens
+    (e.g. main_theta_e; see Lens.pdescs).
     """
     owners = {}
     for i, piece in enumerate(lens.pieces()):
@@ -314,9 +317,9 @@ def _rounded(values: np.ndarray) -> list[float]:
 def _view_source(lens: Lens) -> float | None:
     """
     Return the redshift of the source a view of a lens is of: its own
-    source_redshift, or else that of its first quoted piece; None without
-    quoted pieces (a view at D_ls / D_s = 1). Each piece is scaled to it
-    from its own source.
+    source_redshift, or else that of its first quoted piece; None
+    without quoted pieces (a view at D_ls / D_s = 1). Each piece is
+    scaled to it from its own source.
     """
     if (source := lens.source_redshift()) is not None:
         return source

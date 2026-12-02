@@ -20,7 +20,9 @@ from gbkfit.io.headers import _centre_missing_crpix
 
 
 def position_angle(header, pixel_from, pixel_to):
-    """The position angle (degrees) on the sky from one pixel to another."""
+    """
+    The position angle (degrees) on the sky from one pixel to another.
+    """
     wcs = astropy.wcs.WCS(header).celestial
     sky = wcs.pixel_to_world([pixel_from[0], pixel_to[0]],
                              [pixel_from[1], pixel_to[1]])
@@ -61,9 +63,9 @@ def test_write_and_read_back(rota, shape):
 
 @pytest.mark.parametrize('rota', [0, 30, -60, 135])
 def test_rota_is_the_position_angle_of_the_y_axis(rota):
-    # Independently of the readers of FITS files: astropy's position angle from a pixel
-    # to the next one along y is rota, and along x it is rota - 90 (east
-    # is to the left of north)
+    # Independently of the readers of FITS files: astropy's position
+    # angle from a pixel to the next one along y is rota, and along x it
+    # is rota - 90 (east is to the left of north)
     coords = Coords((2.0, 2.0), (10, 10), (150.0, 2.0), rota)
     write_data('data.fits', np.ones((20, 20), np.float32), coords)
     header = fits.getheader('data.fits')
@@ -122,8 +124,8 @@ def test_cd_matrix():
     dict(CTYPE1='GLON-TAN', CTYPE2='GLAT-TAN'),
     dict(RADESYS='FK4', EQUINOX=1950.0)])
 def test_other_celestial_frames_are_turned_into_icrs(frame):
-    # The RA and Dec of the reference pixel, and the position angle of the
-    # +y axis from north of ICRS there, as astropy turns the pixels
+    # The RA and Dec of the reference pixel, and the position angle of
+    # the +y axis from north of ICRS there, as astropy turns the pixels
     header = CELESTIAL | dict(
         CDELT1=-2 / 3600, CDELT2=2 / 3600, CROTA2=10.0) | frame
     coords = write(header)
@@ -172,7 +174,8 @@ def test_axes_without_a_type_are_as_given():
 def test_rpix_or_rval_can_be_given():
     header = CELESTIAL | dict(CDELT1=-1 / 3600, CDELT2=1 / 3600)
     write(header)
-    # The world position at a given pixel, and the pixel at that position
+    # The world position at a given pixel, and the pixel at that
+    # position
     _, coords = read_data('data.fits', rpix=(5.0, 6.0))
     expected = astropy.wcs.WCS(fits.Header(header)).pixel_to_world_values(
         5.0, 6.0)
@@ -238,9 +241,9 @@ def test_the_first_image_is_read_past_tables():
         read_image(('data.fits', 1))
 
 
-# A cube in the orientation of the model: RA, Dec and increasing velocity,
-# east to the left of north (reference pixels off the centre, so that a
-# reversed axis moves them)
+# A cube in the orientation of the model: RA, Dec and increasing
+# velocity, east to the left of north (reference pixels off the centre,
+# so that a reversed axis moves them)
 CUBE = CELESTIAL | dict(
     CRPIX1=10.0, CDELT1=-1 / 3600, CDELT2=1 / 3600,
     CTYPE3='VRAD', CUNIT3='km/s', CRVAL3=1500.0, CRPIX3=2.0, CDELT3=10.0)
@@ -317,7 +320,8 @@ def test_an_image_of_the_sky_is_read_on_the_pixels_of_the_data(
 
 
 def test_spectral_axis_is_read_last():
-    # e.g. a long slit (position, velocity) given as (velocity, position)
+    # e.g. a long slit (position, velocity) given as (velocity,
+    # position)
     header = dict(
         CTYPE1='VRAD', CUNIT1='km/s', CDELT1=10.0, CTYPE2='LINEAR',
         CDELT2=1.0)
@@ -330,9 +334,9 @@ def test_spectral_axis_is_read_last():
 
 @pytest.mark.parametrize('stokes_axis', [1, 3])
 def test_axes_of_length_1_of_the_data_are_kept(stokes_axis):
-    # Spectra of one region: the spectral axis is the axis 2, so the axis
-    # of the region (of length 1) is the data's own, and the axis of
-    # Stokes I (of length 1 too, wherever it is) is not
+    # Spectra of one region: the spectral axis is the axis 2, so the
+    # axis of the region (of length 1) is the data's own, and the axis
+    # of Stokes I (of length 1 too, wherever it is) is not
     axes = [dict(CTYPE='LINEAR', CDELT=1.0),
             dict(CTYPE='VRAD', CUNIT='km/s', CDELT=10.0, CRPIX=1.0)]
     axes.insert(stokes_axis - 1, dict(CTYPE='STOKES', CRVAL=1.0))
@@ -349,7 +353,8 @@ def test_axes_of_length_1_of_the_data_are_kept(stokes_axis):
 
 def test_a_position_axis_in_degrees_is_in_arcsec():
     # e.g. the OFFSET of a PV slice in degrees (pvextractor): the model
-    # takes positions in arcsec (an axis without a unit keeps its values)
+    # takes positions in arcsec (an axis without a unit keeps its
+    # values)
     for unit, step in (('deg', 0.25 / 3600), ('arcmin', 0.25 / 60),
                        ('arcsec', 0.25)):
         header = dict(
@@ -362,8 +367,8 @@ def test_a_position_axis_in_degrees_is_in_arcsec():
 
 
 def test_hdu_without_data():
-    # e.g. the empty primary HDU of JWST data: asked for, a clear error, not
-    # a crash; by default, the first HDU with data is read
+    # e.g. the empty primary HDU of JWST data: asked for, a clear error,
+    # not a crash; by default, the first HDU with data is read
     fits.HDUList([
         fits.PrimaryHDU(),
         fits.ImageHDU(np.ones((20, 24), np.float32), name='SCI')
@@ -388,8 +393,8 @@ def test_grid_zero_and_spatial_axes():
 
 def test_a_missing_reference_pixel():
     # Of an axis without a world position (e.g. only the size of its
-    # pixels), the centre (the convention of the model); of one with one,
-    # 0 (that of FITS, as other tools read it)
+    # pixels), the centre (the convention of the model); of one with
+    # one, 0 (that of FITS, as other tools read it)
     header = _centre_missing_crpix(
         fits.Header(dict(CTYPE1='RA---TAN', CRVAL1=150.0, CDELT2=1.0)),
         (20, 24))
@@ -400,7 +405,7 @@ def test_a_missing_reference_pixel():
 def test_the_frame_of_rest_of_the_velocities():
     # (SPECSYS, read and written back)
     coords = write(_spectral_header('VRAD', SPECSYS='LSRK'), shape=(6, 20, 24))
-    assert coords.frame == 'LSRK'
+    assert coords.frame == 'lsrk'
     write_data('out.fits', np.zeros((6, 20, 24)), coords, 2)
     assert fits.getheader('out.fits')['SPECSYS'] == 'LSRK'
 
@@ -480,8 +485,8 @@ def test_rest_round_trip(rest, convention, ctype, keyword):
 
 
 @pytest.mark.parametrize('ctype, keywords, medium, expected', [
-    # The wavelengths of optical velocities are in vacuum (FITS), or in the
-    # medium of AIRORVAC, or else in that given (one that AIRORVAC
+    # The wavelengths of optical velocities are in vacuum (FITS), or in
+    # the medium of AIRORVAC, or else in that given (one that AIRORVAC
     # contradicts is refused); a rest frequency has none
     ('VOPT', dict(RESTWAV=6.5628e-7), None, 'vacuum'),
     ('VOPT', dict(RESTWAV=6.5628e-7, AIRORVAC='air'), None, 'air'),
@@ -510,7 +515,7 @@ def test_medium_round_trip():
 
 
 @pytest.mark.parametrize('rest, medium, message', [
-    ('6562.8 Angstrom', 'water', "must be 'vacuum' or 'air'"),
+    ('6562.8 Angstrom', 'water', r"must be one of \['vacuum', 'air'\]"),
     ('1420.405752 MHz', 'air', "only the wavelengths of a rest wavelength"),
     (None, 'vacuum', "only the wavelengths of a rest wavelength")])
 def test_invalid_medium(rest, medium, message):
@@ -573,9 +578,9 @@ def write_map(path, header, shape=(20, 24)):
     dict(CTYPE1='GLON-TAN', CRVAL1=120.0, CTYPE2='GLAT-TAN', CRVAL2=30.0)])
 def test_a_given_reference_value_is_of_icrs_whatever_the_frame(
         tmp_path, frame):
-    # The position of ICRS of a pixel, given as the reference value, puts
-    # the reference pixel at that pixel, and stays as given, whatever the
-    # frame of the header
+    # The position of ICRS of a pixel, given as the reference value,
+    # puts the reference pixel at that pixel, and stays as given,
+    # whatever the frame of the header
     header = SKY | frame
     path = write_map(tmp_path / 'map.fits', header)
     sky = astropy.wcs.WCS(fits.Header(header)).pixel_to_world(6, 4).icrs
@@ -586,9 +591,10 @@ def test_a_given_reference_value_is_of_icrs_whatever_the_frame(
 
 
 def test_rota_is_that_of_the_reference_pixel(tmp_path):
-    # At Dec 60, the +y axis of a grid whose north is up at its CRPIX turns
-    # away from north 200 pixels east of it: the rotation is that at the
-    # reference pixel given, as the position angle on the sky says
+    # At Dec 60, the +y axis of a grid whose north is up at its CRPIX
+    # turns away from north 200 pixels east of it: the rotation is that
+    # at the reference pixel given, as the position angle on the sky
+    # says
     header = SKY | dict(CRVAL2=60.0, CRPIX1=1, CRPIX2=1)
     path = write_map(tmp_path / 'map.fits', header, shape=(20, 240))
     expected = position_angle(fits.Header(header), (200, 0), (200, 1))
@@ -637,9 +643,9 @@ def test_a_medium_given_that_the_header_contradicts_is_refused(tmp_path):
 
 
 def test_a_rest_in_the_medium_given_is_the_line_of_the_header(tmp_path):
-    # Optical velocities of Halpha (RESTWAV, in vacuum) read with the rest
-    # of Halpha in air and the medium air: the same line, so the same
-    # velocities (the rest of the air, as given), for the data of a
+    # Optical velocities of Halpha (RESTWAV, in vacuum) read with the
+    # rest of Halpha in air and the medium air: the same line, so the
+    # same velocities (the rest of the air, as given), for the data of a
     # dataset too
     from gbkfit.dataset import Data
     vacuum = 6564.614e-10
@@ -673,8 +679,8 @@ def test_the_first_image_is_read_by_default(tmp_path):
 
 def test_another_orientation_leaves_no_stale_keywords_of_axes():
     # The axes (velocity, Dec, RA) reordered: the name and the error of
-    # the first, and an alternate description of the axes, would be those
-    # of other axes; they are left out
+    # the first, and an alternate description of the axes, would be
+    # those of other axes; they are left out
     header = fits.Header(dict(
         NAXIS=3, NAXIS1=30, NAXIS2=20, NAXIS3=24,
         CTYPE1='VRAD', CUNIT1='km/s', CRVAL1=0.0, CDELT1=10.0, CRPIX1=1,
@@ -734,8 +740,8 @@ def test_a_cube_of_one_channel_has_the_beam_of_its_table(tmp_path):
 
 
 def test_a_cunit_that_is_not_text_is_no_unit(tmp_path):
-    # e.g. CUNIT1 = 0, of the PSF images of KMOS3D: astropy leaves it out
-    # (with a warning), and the celestial axes are in degrees
+    # e.g. CUNIT1 = 0, of the PSF images of KMOS3D: astropy leaves it
+    # out (with a warning), and the celestial axes are in degrees
     path = write_map(tmp_path / 'psf.fits', SKY | dict(CUNIT1=0, CUNIT2=0))
     with pytest.warns(astropy.wcs.FITSFixedWarning):
         coords = read_data(path)[1]
@@ -814,8 +820,8 @@ def test_the_keywords_of_a_rest_wavelength_without_a_medium(tmp_path):
 
 
 def test_a_rest_in_air_is_in_vacuum_in_headers(tmp_path):
-    # An axis of wavelengths in air, read in velocities of Halpha in air:
-    # its rest is in air, as given, and its header has it in vacuum
+    # An axis of wavelengths in air, read in velocities of Halpha in
+    # air: its rest is in air, as given, and its header has it in vacuum
     # (RESTWAV, as FITS defines it: about 6564.61 Angstrom); written and
     # read back, the same
     def in_air(vacuum):
@@ -841,9 +847,9 @@ def test_a_rest_in_air_is_in_vacuum_in_headers(tmp_path):
 
 
 def test_logarithmic_wavelengths_in_air_of_a_rest_in_vacuum(tmp_path):
-    # A cube of logarithmic wavelengths in air, of another program, whose
-    # first channel is Halpha in air, and whose rest is Halpha (RESTWAV,
-    # in vacuum): the first channel is at 0 km/s
+    # A cube of logarithmic wavelengths in air, of another program,
+    # whose first channel is Halpha in air, and whose rest is Halpha
+    # (RESTWAV, in vacuum): the first channel is at 0 km/s
     halpha = 6562.797e-10
     path = write_map(tmp_path / 'cube.fits', SKY | dict(
         CTYPE3='AWAV-LOG', CUNIT3='m', CRVAL3=halpha,

@@ -80,20 +80,20 @@ _HEIGHT_DESCRIPTION = (
 @dataclasses.dataclass(frozen=True)
 class DiskState(ComponentState):
     """
-    What the galaxy of a disk gives it in one evaluation (see
-    DiskStage.state), which its plans read: the values of the parameters
-    of its traits that the galaxy computes (see traits.Trait.from_galaxy),
-    by name, of each kind: its rotation in the gravity of the mass at the
-    radii of each parameter (km/s; see traits.RotationInput), the factors
-    of that rotation at heights, at its subnodes (see
-    traits.RotationFactorsInput), the tables of its density waves at its
-    subnodes (see traits.WaveInput), the scale heights of the vertical
-    equilibrium of its thickness at its subnodes, if it draws one (see
-    traits.HeightInput), and the face-on light of its image traits (see
-    traits.ImageInput); the dispersion of its vertical equilibrium at
-    its subnodes (km/s), if it has one; and its pressure support at its
-    subnodes ((km/s)^2), if it corrects its tangential velocity traits
-    (see NodalDisk.pressure_corrects_traits).
+    What the galaxy of a disk gives it in one evaluation
+    (see DiskStage.state), which its plans read: the values of the
+    parameters of its traits that the galaxy computes
+    (see traits.Trait.from_galaxy), by name, of each kind: its rotation
+    in the gravity of the mass at the radii of each parameter (km/s;
+    see traits.RotationInput), the factors of that rotation at heights,
+    at its subnodes (see traits.RotationFactorsInput), the tables of its
+    density waves at its subnodes (see traits.WaveInput), the scale
+    heights of the vertical equilibrium of its thickness at its
+    subnodes, if it draws one (see traits.HeightInput), and the face-on
+    light of its image traits (see traits.ImageInput); the dispersion of
+    its vertical equilibrium at its subnodes (km/s), if it has one; and
+    its pressure support at its subnodes ((km/s)^2), if it corrects its
+    tangential velocity traits (see NodalDisk.pressure_corrects_traits).
     """
     rotation: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
     rotation_factors: dict[str, np.ndarray] = dataclasses.field(
@@ -107,8 +107,8 @@ class DiskState(ComponentState):
 
     def inputs(self) -> ParamValues:
         """
-        Return the values of the parameters of the traits that the galaxy
-        computes, of all kinds (see the class), by name.
+        Return the values of the parameters of the traits that the
+        galaxy computes, of all kinds (see the class), by name.
         """
         return self.rotation | self.rotation_factors | self.heights \
             | self.waves | self.image_light
@@ -116,9 +116,9 @@ class DiskState(ComponentState):
 
 class _DiskRings:
     """
-    Where the rings of a disk are on the sky (see mass.RingPlacement), at
-    the values of all its parameters (by its own names), in a galaxy of
-    the given length of an arcsec (kpc), with a plan of it, which
+    Where the rings of a disk are on the sky (see mass.RingPlacement),
+    at the values of all its parameters (by its own names), in a galaxy
+    of the given length of an arcsec (kpc), with a plan of it, which
     evaluates its vertical distortions (if any; None without them).
     """
 
@@ -136,17 +136,17 @@ class _DiskRings:
 
     def rings(self, radii: np.ndarray) -> RingGeometry:
         """
-        Return the geometry of the rings of the disk at the radii (kpc, in
-        their planes; see mass.RingPlacement): its centre and orientation
-        as it draws them (see NodalDisk.geometry_at), and the lift and the
-        tilt of its vertical distortions of orders 0 and 1, of their
-        displacements at the azimuths 0, 90, 180 and 270 degrees (z = lift
-        + tilt_x x + tilt_y y in the plane of the ring: lift = (z0 +
-        z180) / 2, tilt_x = (z0 - z180) / 2R, tilt_y = (z90 - z270) / 2R;
-        no tilt at R = 0). Those of higher orders are left out: the rings
-        that they distort are not ellipses on the sky (see Disk.rings_gap;
-        the plane of the innermost ring, which the mass can lie in, does
-        not take them).
+        Return the geometry of the rings of the disk at the radii (kpc,
+        in their planes; see mass.RingPlacement): its centre and
+        orientation as it draws them (see NodalDisk.geometry_at), and
+        the lift and the tilt of its vertical distortions of orders 0
+        and 1, of their displacements at the azimuths 0, 90, 180 and 270
+        degrees (z = lift + tilt_x x + tilt_y y in the plane of the
+        ring: lift = (z0 + z180) / 2, tilt_x = (z0 - z180) / 2R, tilt_y
+        = (z90 - z270) / 2R; no tilt at R = 0). Those of higher orders
+        are left out: the rings that they distort are not ellipses on
+        the sky (see Disk.rings_gap; the plane of the innermost ring,
+        which the mass can lie in, does not take them).
         """
         disk, values = self._disk, self._values
         kpc = self._kpc_per_arcsec
@@ -183,14 +183,14 @@ def plan_disk_stage(
         sky_origin: tuple[float, float] | None,
         links: ComponentLinks,
         label: str
-) -> 'DiskStage | None':
+) -> DiskStage | None:
     """
     Plan the part of a disk of the given light in the stage of its
     galaxy (see Component.plan_stage), of its links to the mass, if it
-    takes anything from the galaxy (the circular velocity of the mass, an
-    equilibrium, the pressure support of its tangential traits, density
-    waves, the light of image traits) or the mass follows it; None
-    otherwise.
+    takes anything from the galaxy (the circular velocity of the mass,
+    an equilibrium, the pressure support of its tangential traits,
+    density waves, the light of image traits) or the mass follows it;
+    None otherwise.
     """
     takes = disk.circular_velocity_params() \
         or disk.balance_gravity() is not None \
@@ -205,30 +205,30 @@ def plan_disk_stage(
 
 class DiskStage(ComponentStage):
     """
-    The part of a disk in the stage of its galaxy (see GalaxyStage): where
-    its rings are (see Placed), the
-    face-on light of its image traits (see ImageMaps), its density, which
-    the mass of the galaxy can follow (see NodalDiskDensity), and what the
-    galaxy gives it (see state): the circular velocity of the mass at the
-    radii of the parameters of its velocity trait 'mass' (see
-    NodalDisk.circular_velocity_params), with its pressure support, if it
-    has one (see NodalDisk.pressure_supported_params), and at each height,
-    where its traits ask for it (the velocity height trait 'mass', see
-    NodalDisk.rotation_factor_params); the dispersion of its vertical
-    equilibrium at its subnodes, if it has one (see
-    traits.DispersionEquilibrium): in the rotation of its traits
-    ('rotation'), in the vertical force of the mass ('galaxy'), or in the
-    surface density of its fluid ('sheet'); its pressure support at its
-    subnodes, without the velocity trait 'mass' (see
-    NodalDisk.pressure_corrects_traits); and the tables of its density
-    waves (the traits 'spiral', see NodalDisk.wave_params), in its
-    rotation, at its subnodes: its state (see DiskState).
+    The part of a disk in the stage of its galaxy (see GalaxyStage):
+    where its rings are (see Placed), the face-on light of its image
+    traits (see ImageMaps), its density, which the mass of the galaxy
+    can follow (see NodalDiskDensity), and what the galaxy gives it
+    (see state): the circular velocity of the mass at the radii of the
+    parameters of its velocity trait 'mass'
+    (see NodalDisk.circular_velocity_params), with its pressure support,
+    if it has one (see NodalDisk.pressure_supported_params), and at each
+    height, where its traits ask for it (the velocity height trait
+    'mass', see NodalDisk.rotation_factor_params); the dispersion of its
+    vertical equilibrium at its subnodes, if it has one
+    (see traits.DispersionEquilibrium): in the rotation of its traits
+    ('rotation'), in the vertical force of the mass ('galaxy'), or in
+    the surface density of its fluid ('sheet'); its pressure support at
+    its subnodes, without the velocity trait 'mass'
+    (see NodalDisk.pressure_corrects_traits); and the tables of its
+    density waves (the traits 'spiral', see NodalDisk.wave_params), in
+    its rotation, at its subnodes: its state (see DiskState).
 
-    Its profiles are sampled on the given driver and in float64, whatever
-    the drivers and dtypes of the observations (pressure support and
-    density waves differentiate them, which float32 makes noisy), when the
-    mass follows it, it has pressure support, density waves or an
-    equilibrium; the rest is on the host.
+    Its profiles are sampled on the given driver and in float64,
+    whatever the drivers and dtypes of the observations (pressure
+    support and density waves differentiate them, which float32 makes
+    noisy), when the mass follows it, it has pressure support, density
+    waves or an equilibrium; the rest is on the host.
 
     Parameters
     ----------
@@ -241,15 +241,15 @@ class DiskStage(ComponentStage):
         The driver where it samples its profiles.
     sky_origin : tuple of float, optional
         The RA and Dec (degrees) of the origin of the frame of the
-        parameters of the galaxy, which its image traits need (see
-        ImageMaps).
+        parameters of the galaxy, which its image traits need
+        (see ImageMaps).
     links : ComponentLinks
         Its links to the mass of its galaxy: the mass components that
-        follow its density, which give its fluid (see
-        NodalDisk.galaxy_fluid).
+        follow its density, which give its fluid
+        (see NodalDisk.galaxy_fluid).
     mass_per_unit : float, optional
-        The mass of a unit of its density (see mass_per_unit), if it has a
-        unit.
+        The mass of a unit of its density (see mass_per_unit), if it has
+        a unit.
 
     Raises
     ------
@@ -279,9 +279,9 @@ class DiskStage(ComponentStage):
         sampled = followed or disk.balance_gravity() is not None \
             or disk.wave_params() or disk.pressure_support() is not None
         self._plan = disk.plan(driver, 0, np.float64) if sampled else None
-        # The plan that evaluates its vertical distortions where its rings
-        # place the mass on the sky (see place): its plan, or one made at
-        # the first placement, for that alone
+        # The plan that evaluates its vertical distortions where its
+        # rings place the mass on the sky (see place): its plan, or one
+        # made at the first placement, for that alone
         self._driver = driver
         self._rings_plan = self._plan
 
@@ -289,14 +289,14 @@ class DiskStage(ComponentStage):
             self, values: ParamValues, mass: GalaxyMass
     ) -> ParamValues:
         """
-        Return the scale heights of the vertical equilibrium 'sheet' of the
-        thickness of its disk at its subnodes, if it draws one (see
-        _height_scales; by the names of their parameters, see
-        NodalDisk.height_params), in the mass of its galaxy as it is built
-        (see Thickened): of the surface density of its fluid, which does not
-        take them ('rotation' is of a galaxy without mass, and the layer of
-        'galaxy' that the mass follows is solved with the field, see
-        Balanced).
+        Return the scale heights of the vertical equilibrium 'sheet' of
+        the thickness of its disk at its subnodes, if it draws one
+        (see _height_scales; by the names of their parameters,
+        see NodalDisk.height_params), in the mass of its galaxy as it is
+        built (see Thickened): of the surface density of its fluid,
+        which does not take them ('rotation' is of a galaxy without
+        mass, and the layer of 'galaxy' that the mass follows is solved
+        with the field, see Balanced).
         """
         height = self._disk.height_equilibrium()
         if not self._disk.height_params() or height.gravity() != 'sheet':
@@ -306,14 +306,14 @@ class DiskStage(ComponentStage):
     def balanced(self) -> bool:
         """
         Check whether the thickness of its disk is the vertical
-        equilibrium 'galaxy', and a mass disk follows its layer (see
-        Balanced).
+        equilibrium 'galaxy', and a mass disk follows its layer
+        (see Balanced).
         """
         return self._balanced
 
     def layer(
             self, values: ParamValues, kpc_per_arcsec: float
-    ) -> '_GalaxyLayer':
+    ) -> _GalaxyLayer:
         """
         Return the vertical equilibrium 'galaxy' of the thickness of its
         disk (see _GalaxyLayer), at the values of its parameters, in a
@@ -329,16 +329,16 @@ class DiskStage(ComponentStage):
 
     def light_params(self) -> tuple[str, ...]:
         """
-        Return the names of all the parameters of its disk: its plan, which
-        samples its density and its other profiles, writes them all (its
-        state then reads none besides those of its light).
+        Return the names of all the parameters of its disk: its plan,
+        which samples its density and its other profiles, writes them
+        all (its state then reads none besides those of its light).
         """
         return tuple(self._disk.pdescs())
 
     def values(self, own: ParamValues) -> ParamValues:
         """
-        Return the values of the parameters of its disk (by its own names),
-        with the face-on light of its image traits, if any.
+        Return the values of the parameters of its disk (by its own
+        names), with the face-on light of its image traits, if any.
         """
         if self._images is None:
             return own
@@ -359,42 +359,44 @@ class DiskStage(ComponentStage):
             out_extra: Extras | None
     ) -> DiskState:
         """
-        Return what its galaxy gives it (see the class and DiskState): the
-        circular velocity at the radii of its parameters (km/s), 0 where
-        its square is negative and NaN where it is infinite (see
-        _rotation); the factors of its rotation at the heights of its
-        velocity height trait 'mass', at its subnodes (see
-        _rotation_factors); the dispersion of its equilibrium at its
-        subnodes (km/s); the pressure support that corrects its tangential
-        velocity traits at its subnodes ((km/s)^2; 0 where it is not
-        finite and the disk has no light); the tables of its density waves;
-        and the face-on light of its image traits. With extra outputs: for
-        each parameter of its circular velocity, '{parameter}_rotation', a
-        table of its radii, in the plane of the disk at its midplane
-        ('radius', arcsec; 'radius_kpc'), the Newtonian circular velocity
-        of each component of the mass ('vcirc_{name}', km/s; signed:
-        negative where the component pulls outwards) and of all
-        ('vnewton'), the circular velocity of the mass in the gravity of
-        the galaxy ('vcirc'; that of all with Newtonian gravity, see
-        Gravity), and with pressure support, its term ('pressure',
-        (km/s)^2), and the values given ('vrot', km/s); with an
-        equilibrium, 'equilibrium', a table of its subnodes ('radius',
-        arcsec), its rms height there ('height', arcsec), what its
-        equilibrium takes there: the circular velocity ('vcirc', km/s;
-        'rotation') or the surface density ('surface_density', Msun/kpc^2;
-        'sheet'; none for 'galaxy'), and the dispersion of its equilibrium
-        ('sigma', km/s); with the pressure support of its tangential
-        traits, 'pressure', a table of its subnodes ('radius', arcsec), the
-        rotation of the traits ('vcirc', km/s), the pressure ('pressure',
-        (km/s)^2) and the rotation corrected for it ('vrot', km/s); and a
-        warning if it has image traits and is near edge-on (see
-        ImageMaps.warn_inclination).
+        Return what its galaxy gives it (see the class and DiskState):
+        the circular velocity at the radii of its parameters (km/s), 0
+        where its square is negative and NaN where it is infinite
+        (see _rotation); the factors of its rotation at the heights of
+        its velocity height trait 'mass', at its subnodes
+        (see _rotation_factors); the dispersion of its equilibrium at
+        its subnodes (km/s); the pressure support that corrects its
+        tangential velocity traits at its subnodes ((km/s)^2; 0 where it
+        is not finite and the disk has no light); the tables of its
+        density waves; and the face-on light of its image traits. With
+        extra outputs: for each parameter of its circular velocity,
+        '{parameter}_rotation', a table of its radii, in the plane of
+        the disk at its midplane ('radius', arcsec; 'radius_kpc'), the
+        Newtonian circular velocity of each component of the mass
+        ('vcirc_{name}', km/s; signed: negative where the component
+        pulls outwards) and of all ('vnewton'), the circular velocity of
+        the mass in the gravity of the galaxy ('vcirc'; that of all with
+        Newtonian gravity, see Gravity), and with pressure support, its
+        term ('pressure', (km/s)^2), and the values given ('vrot',
+        km/s); with an equilibrium, 'equilibrium', a table of its
+        subnodes ('radius', arcsec), its rms height there ('height',
+        arcsec), what its equilibrium takes there: the circular velocity
+        ('vcirc', km/s; 'rotation') or the surface density
+        ('surface_density', Msun/kpc^2; 'sheet'; none for 'galaxy'), and
+        the dispersion of its equilibrium ('sigma', km/s); with the
+        pressure support of its tangential traits, 'pressure', a table
+        of its subnodes ('radius', arcsec), the rotation of the traits
+        ('vcirc', km/s), the pressure ('pressure', (km/s)^2) and the
+        rotation corrected for it ('vrot', km/s); and a warning if it
+        has image traits and is near edge-on
+        (see ImageMaps.warn_inclination).
         """
         disk = self._disk
         if out_extra is not None and self._images is not None:
             self._images.warn_inclination(values)
-        # (the thickness before the rotation, whose pressure takes it: drawn
-        # at the subnodes, or of a thin disk, at the radii of the pressure)
+        # (the thickness before the rotation, whose pressure takes it:
+        # drawn at the subnodes, or of a thin disk, at the radii of the
+        # pressure)
         heights = {}
         if disk.height_params():
             heights = self._heights(values, mass, out_extra)
@@ -439,8 +441,8 @@ class DiskStage(ComponentStage):
 
     def frames(self, values: ParamValues) -> list[Frame]:
         """
-        Return where each ring of its disk is (see Frame): its centre and
-        orientation at the radius of each of its nodes.
+        Return where each ring of its disk is (see Frame): its centre
+        and orientation at the radius of each of its nodes.
         """
         disk = self._disk
         radii = np.asarray(disk.rnodes())
@@ -478,12 +480,13 @@ class DiskStage(ComponentStage):
             out_extra: Extras | None
     ) -> np.ndarray:
         """
-        Return the rotation (km/s) that the gravity gives its parameter of
-        the given name, at its radii (arcsec): of the circular velocity of
-        the mass, and its pressure support, if any (with the dispersion of
-        its equilibrium, if any, and of a thin disk, the density at its
-        midplane per unit surface density of its undrawn equilibrium at
-        the radii, if any). With extra outputs, its table (see state).
+        Return the rotation (km/s) that the gravity gives its parameter
+        of the given name, at its radii (arcsec): of the circular
+        velocity of the mass, and its pressure support, if any (with the
+        dispersion of its equilibrium, if any, and of a thin disk, the
+        density at its midplane per unit surface density of its undrawn
+        equilibrium at the radii, if any). With extra outputs, its table
+        (see state).
         """
         disk = self._disk
         kpc_per_arcsec = mass.context.kpc_per_arcsec
@@ -516,8 +519,8 @@ class DiskStage(ComponentStage):
         """
         Return the pressure support ((km/s)^2) of its disk at its
         subnodes, which corrects the rotation of its tangential velocity
-        traits (see NodalDisk.pressure_corrects_traits): 0 where it is not
-        finite and the disk has no light (see _rotation). With extra
+        traits (see NodalDisk.pressure_corrects_traits): 0 where it is
+        not finite and the disk has no light (see _rotation). With extra
         outputs, its table (see state).
 
         Raises
@@ -558,9 +561,9 @@ class DiskStage(ComponentStage):
     ) -> np.ndarray:
         """
         Return the pressure support ((km/s)^2) of its disk at the radii
-        (arcsec; see pressure_support), with the density of its fluid, if
-        it has one (of the mass), the dispersion of its equilibrium, if
-        any, and of a thin disk, the density at its midplane per unit
+        (arcsec; see pressure_support), with the density of its fluid,
+        if it has one (of the mass), the dispersion of its equilibrium,
+        if any, and of a thin disk, the density at its midplane per unit
         surface density of its undrawn equilibrium, if any.
         """
         disk = self._disk
@@ -587,13 +590,13 @@ class DiskStage(ComponentStage):
             equilibrium: np.ndarray | None
     ) -> ParamValues:
         """
-        Return the factors of its rotation at the heights of its velocity
-        height trait 'mass' (heights, arcsec, by the names of their
-        parameters), at its subnodes: v(R, z) / v(R, 0), v(R, z)^2 = -R
-        F_R(R, z) in the gravity of the mass, plus its pressure support at
-        z, if any (see traits.VHTraitMass), with the dispersion of its
-        vertical equilibrium (if any), v as _rotation takes it; 1 where
-        v(R, 0) is 0.
+        Return the factors of its rotation at the heights of its
+        velocity height trait 'mass' (heights, arcsec, by the names of
+        their parameters), at its subnodes: v(R, z) / v(R, 0), v(R, z)^2
+        = -R F_R(R, z) in the gravity of the mass, plus its pressure
+        support at z, if any (see traits.VHTraitMass), with the
+        dispersion of its vertical equilibrium (if any), v as _rotation
+        takes it; 1 where v(R, 0) is 0.
         """
         disk = self._disk
         kpc_per_arcsec = mass.context.kpc_per_arcsec
@@ -621,9 +624,9 @@ class DiskStage(ComponentStage):
     ) -> Callable[[], np.ndarray]:
         """
         Return a function that returns where its disk has light at the
-        radii (arcsec), from the values of its parameters (see
-        _check_solved): everywhere if it has no plan (one that samples its
-        profiles, made for what takes them).
+        radii (arcsec), from the values of its parameters
+        (see _check_solved): everywhere if it has no plan (one that
+        samples its profiles, made for what takes them).
         """
         def lit() -> np.ndarray:
             if self._plan is None:
@@ -639,12 +642,13 @@ class DiskStage(ComponentStage):
     ) -> np.ndarray:
         """
         Return the dispersion of the vertical equilibrium (km/s) of its
-        disk at its subnodes (see traits.DispersionEquilibrium), from the
-        values of its parameters and the mass of the galaxy (None without
-        mass), by its gravity: 'rotation', the squared rotation of its
-        tangential traits at the subnodes; 'galaxy', the vertical force
-        of the mass; 'sheet', the surface density of its fluid (see
-        NodalDisk.galaxy_fluid). With extra outputs, its table (see state).
+        disk at its subnodes (see traits.DispersionEquilibrium), from
+        the values of its parameters and the mass of the galaxy (None
+        without mass), by its gravity: 'rotation', the squared rotation
+        of its tangential traits at the subnodes; 'galaxy', the vertical
+        force of the mass; 'sheet', the surface density of its fluid
+        (see NodalDisk.galaxy_fluid). With extra outputs, its table
+        (see state).
         """
         disk = self._disk
         gravity = disk.equilibrium().gravity()
@@ -679,12 +683,13 @@ class DiskStage(ComponentStage):
             out_extra: Extras | None
     ) -> ParamValues:
         """
-        Return the values of the parameters of the vertical equilibrium of
-        the thickness of its disk at its subnodes (by their names, see
-        NodalDisk.height_params), from the values of its parameters and
-        the mass of the galaxy (None without mass): its table of 'galaxy'
-        (see _height_tables), or its scales of 'sheet' and 'rotation' (see
-        _height_scales). With extra outputs, its table (see state).
+        Return the values of the parameters of the vertical equilibrium
+        of the thickness of its disk at its subnodes (by their names,
+        see NodalDisk.height_params), from the values of its parameters
+        and the mass of the galaxy (None without mass): its table of
+        'galaxy' (see _height_tables), or its scales of 'sheet' and
+        'rotation' (see _height_scales). With extra outputs, its table
+        (see state).
         """
         disk = self._disk
         if disk.height_equilibrium().gravity() != 'galaxy':
@@ -704,9 +709,9 @@ class DiskStage(ComponentStage):
         """
         Return the table of the vertical equilibrium 'galaxy' of the
         thickness of its disk at its subnodes (see _GalaxyLayer), by the
-        names of its parameters, from the values of its parameters and the
-        mass of the galaxy: of the height potential of its field, or if
-        the mass follows it, the table that the mass takes, which its
+        names of its parameters, from the values of its parameters and
+        the mass of the galaxy: of the height potential of its field, or
+        if the mass follows it, the table that the mass takes, which its
         galaxy solves with the field (see Balanced).
 
         Raises
@@ -726,10 +731,11 @@ class DiskStage(ComponentStage):
             self, values: ParamValues, tables: ParamValues
     ) -> Table:
         """
-        Return the table of the vertical equilibrium 'galaxy' of its disk
-        at its subnodes (see state): their radii, the rms height of the
-        profile, the share of its column within a height step of its zmax
-        (an estimate of what zmax cuts), and its vertical dispersion.
+        Return the table of the vertical equilibrium 'galaxy' of its
+        disk at its subnodes (see state): their radii, the rms height of
+        the profile, the share of its column within a height step of its
+        zmax (an estimate of what zmax cuts), and its vertical
+        dispersion.
         """
         disk = self._disk
         trait = disk.height_equilibrium()
@@ -757,11 +763,11 @@ class DiskStage(ComponentStage):
         Return the scale heights (arcsec) of the vertical equilibrium of
         the thickness of its disk (see traits.RHTraitEquilibrium) at the
         radii (arcsec; its subnodes by default), from the values of its
-        parameters and the mass of the galaxy (None without mass): of its
-        vertical dispersion at its midplane, and by its gravity, of the
-        surface density of its fluid ('sheet') or of the rotation of its
-        tangential traits ('rotation'). With extra outputs, its table (see
-        state).
+        parameters and the mass of the galaxy (None without mass): of
+        its vertical dispersion at its midplane, and by its gravity, of
+        the surface density of its fluid ('sheet') or of the rotation of
+        its tangential traits ('rotation'). With extra outputs, its
+        table (see state).
         """
         disk = self._disk
         gravity = disk.height_equilibrium().gravity()
@@ -831,12 +837,12 @@ def _pressure_density(
         surface: bool = False
 ) -> np.ndarray:
     """
-    Return the density of the fluid of a pressure support (the mass disks
-    of the given names; see traits.PressureSupport), their sum, at the
-    radii R (kpc): at their midplane, or at the heights z (kpc; an array
-    of shape (len(R), len(z))); or their surface density, if surface (for
-    a thin disk, whose pressure takes the density at its midplane of its
-    vertical equilibrium, or of a constant thickness).
+    Return the density of the fluid of a pressure support (the mass
+    disks of the given names; see traits.PressureSupport), their sum, at
+    the radii R (kpc): at their midplane, or at the heights z (kpc; an
+    array of shape (len(R), len(z))); or their surface density, if
+    surface (for a thin disk, whose pressure takes the density at its
+    midplane of its vertical equilibrium, or of a constant thickness).
     """
     def density(name: str) -> np.ndarray:
         component = mass_model.component(name)
@@ -856,12 +862,12 @@ def _rotation_dispersion(
         vcirc2: np.ndarray
 ) -> np.ndarray:
     """
-    Return the dispersion (km/s) of the equilibrium 'rotation' (see
-    traits.DispersionEquilibrium) at the radii (arcsec), where the disk has
-    light or not (see _check_solved), of the given rms heights (arcsec)
-    and squared circular velocities ((km/s)^2): h Omega, Omega^2 = vcirc2
-    / R^2; at the centre, where it is 0 / 0, Omega at the next radius; 0
-    where it has no solution and no light.
+    Return the dispersion (km/s) of the equilibrium 'rotation'
+    (see traits.DispersionEquilibrium) at the radii (arcsec), where the
+    disk has light or not (see _check_solved), of the given rms heights
+    (arcsec) and squared circular velocities ((km/s)^2): h Omega,
+    Omega^2 = vcirc2 / R^2; at the centre, where it is 0 / 0, Omega at
+    the next radius; 0 where it has no solution and no light.
 
     Raises
     ------
@@ -887,10 +893,11 @@ def _galaxy_dispersion(
         mass: GalaxyMass
 ) -> np.ndarray:
     """
-    Return the dispersion (km/s) of the equilibrium 'galaxy' (see
-    traits.DispersionEquilibrium) of a disk at its subnodes (radii, arcsec), in
-    the vertical force of the mass of its galaxy (see jeans_dispersions);
-    at the centre, the value at the next subnode.
+    Return the dispersion (km/s) of the equilibrium 'galaxy'
+    (see traits.DispersionEquilibrium) of a disk at its subnodes (radii,
+    arcsec), in the vertical force of the mass of its galaxy
+    (see jeans_dispersions); at the centre, the value at the next
+    subnode.
     """
     kpc = mass.context.kpc_per_arcsec
 
@@ -912,8 +919,8 @@ def _sheet_dispersion(
         surface: np.ndarray
 ) -> np.ndarray:
     """
-    Return the dispersion (km/s) of the equilibrium 'sheet' (see
-    traits.DispersionEquilibrium) at the radii (arcsec), where the
+    Return the dispersion (km/s) of the equilibrium 'sheet'
+    (see traits.DispersionEquilibrium) at the radii (arcsec), where the
     disk has light or not (see _check_solved), of the given rms heights
     (kpc) and surface densities (Msun/kpc^2): sqrt(2 sqrt(3) G Sigma h);
     0 where it has no solution and no light.
@@ -939,12 +946,12 @@ def _rotation(
 ) -> np.ndarray:
     """
     Return the rotation (km/s) of the given squared rotation ((km/s)^2)
-    at the radii (arcsec, along its first axis), where the disk has light
-    or not (see _check_solved), what (for the error): 0 where it is
-    negative (the mass pulls outwards, or the pressure exceeds the
+    at the radii (arcsec, along its first axis), where the disk has
+    light or not (see _check_solved), what (for the error): 0 where it
+    is negative (the mass pulls outwards, or the pressure exceeds the
     gravity: no rotation, as DysmalPy takes it), and where it is not
-    finite and the disk has no light (e.g. beyond the end of its density,
-    by which the pressure support divides).
+    finite and the disk has no light (e.g. beyond the end of its
+    density, by which the pressure support divides).
 
     Raises
     ------
@@ -964,14 +971,14 @@ class _GalaxyLayer:
     """
     The vertical equilibrium 'galaxy' of the thickness of a disk at its
     subnodes in one evaluation (see traits.RHTraitEquilibrium and
-    BalancedLayer): of its vertical dispersion at its midplane sigma_z and
-    the height potential of the mass Phi(R, z) - Phi(R, 0) at its subnodes
-    and the heights of its table, its unknown u = (Phi(R, z) - Phi(R, 0))
-    / sigma_z^2, and the table exp(-u), normalised over [-zmax, zmax] as
-    the kernels take it (linear between its heights). At the centre,
-    where a point mass makes the force infinite, that of the next
-    subnode; where the disk has no light and the potential no table,
-    uniform (u = 0).
+    BalancedLayer): of its vertical dispersion at its midplane sigma_z
+    and the height potential of the mass Phi(R, z) - Phi(R, 0) at its
+    subnodes and the heights of its table, its unknown u = (Phi(R, z) -
+    Phi(R, 0)) / sigma_z^2, and the table exp(-u), normalised over
+    [-zmax, zmax] as the kernels take it (linear between its heights).
+    At the centre, where a point mass makes the force infinite, that of
+    the next subnode; where the disk has no light and the potential no
+    table, uniform (u = 0).
 
     Parameters
     ----------
@@ -1033,7 +1040,8 @@ class _GalaxyLayer:
             "the vertical equilibrium 'galaxy' of the thickness",
             "its vertical dispersion is not positive, or the force of the "
             "mass gives no profile")
-        # (no light there: any table the kernels can draw, a uniform one)
+        # (no light there: any table the kernels can draw, a uniform
+        # one)
         unknown[~solved] = 0.0
         return unknown
 
@@ -1052,8 +1060,8 @@ class _GalaxyLayer:
 
     def values(self, unknown: np.ndarray) -> ParamValues:
         """
-        Return its table of an unknown: its pdf and its cumulative half at
-        its heights, by the names of their parameters.
+        Return its table of an unknown: its pdf and its cumulative half
+        at its heights, by the names of their parameters.
         """
         pdf = self._pdfs(unknown)
         half = scipy.integrate.cumulative_trapezoid(
@@ -1086,9 +1094,9 @@ def _check_solved(
         If it has none at a radius with light, with the first and why.
     """
     # (an error, not NaN tables: a comparison would score a model of NaN
-    # as one without values there, a flat chi-square that can beat a real
-    # fit; a fitter takes the error as a point it cannot evaluate: audit
-    # 2026-10-31 #8)
+    # as one without values there, a flat chi-square that can beat a
+    # real fit; a fitter takes the error as a point it cannot evaluate:
+    # audit 2026-10-31 #8)
     unsolved = ~solved.reshape(len(solved), -1).all(axis=1)
     if unsolved.any():
         unsolved &= lit()
@@ -1113,9 +1121,10 @@ def _equilibrium_table(
         sigma: np.ndarray
 ) -> Table:
     """
-    Return the table of the vertical equilibrium of a disk at its subnodes
-    (radii, arcsec): its rms heights (arcsec), the columns of what it
-    takes, by name, and its dispersion (km/s; see DiskStage.state).
+    Return the table of the vertical equilibrium of a disk at its
+    subnodes (radii, arcsec): its rms heights (arcsec), the columns of
+    what it takes, by name, and its dispersion (km/s;
+    see DiskStage.state).
     """
     table = Table()
     table['radius'] = radii * u.arcsec
@@ -1137,10 +1146,10 @@ def _rotation_table(
     """
     Return the table of the rotation of a disk at the given radii
     (arcsec): the Newtonian square of the circular velocity of each
-    component of the mass (parts, by name) and that of all, the square of
-    the circular velocity of the mass in the gravity of the galaxy
-    (vcirc2), its pressure support (if any) and its rotation (see
-    DiskStage.state).
+    component of the mass (parts, by name) and that of all, the square
+    of the circular velocity of the mass in the gravity of the galaxy
+    (vcirc2), its pressure support (if any) and its rotation
+    (see DiskStage.state).
     """
     kms = u.km / u.s
     table = Table()

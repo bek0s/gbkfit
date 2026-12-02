@@ -23,8 +23,8 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
-# The tasks by name: their modules in gbkfit.tasks (imported when run) and
-# their functions
+# The tasks by name: their modules in gbkfit.tasks (imported when run)
+# and their functions
 TASKS = dict(
     eval=('eval', 'eval_'),
     fit=('fit', 'fit'),
@@ -58,7 +58,8 @@ def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
     Raises
     ------
     TypeError
-        If the options are not the arguments of the function of the task.
+        If the options are not the arguments of the function of the
+        task.
     """
     module, name = TASKS[task]
     function = getattr(importlib.import_module(f'gbkfit.tasks.{module}'), name)
@@ -74,18 +75,18 @@ def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
 def exit_on_user_errors(verbose: bool) -> Generator[None]:
     """
     In the block, end the program (status 1) at an error that a user
-    fixes, logged without a traceback (with one if verbose), one line per
-    problem with the path in the configuration of the option that fixes
-    it, if any: of a configuration (ConfigError), of what it is given
-    (InputError, e.g. a header of a file of data), of files and folders
-    (OSError, e.g. one not found, or an output directory that exists),
-    or several of them together (see user_problems).
+    fixes, logged without a traceback (with one if verbose), one line
+    per problem with the path in the configuration of the option that
+    fixes it, if any: of a configuration (ConfigError), of what it is
+    given (InputError, e.g. a header of a file of data), of files and
+    folders (OSError, e.g. one not found, or an output directory that
+    exists), or several of them together (see user_problems).
     """
     try:
         yield
     # Only these are certainly mistakes of the user; any other error may
-    # be a bug, so it keeps its traceback, which ends with its path in the
-    # configuration
+    # be a bug, so it keeps its traceback, which ends with its path in
+    # the configuration
     except Exception as e:
         problems = user_problems(e)
         if problems is None or verbose:

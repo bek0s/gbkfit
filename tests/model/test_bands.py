@@ -65,8 +65,8 @@ def test_the_catalogue_has_the_bands_of_the_user_only():
 
 @pytest.mark.parametrize('emitter', ['stars', 'nucleus'])
 def test_light_in_each_band(driver, evaluate_cases, emitter):
-    # The light in the first band is the density; that in another band is
-    # times its flux ratio
+    # The light in the first band is the density; that in another band
+    # is times its flux ratio
     component = dict(stars=STARS, nucleus=NUCLEUS)[emitter]
     images = [
         evaluate_cases(
@@ -108,7 +108,8 @@ def test_dust_dims_an_image_at_the_rest_wavelength_of_its_band(
         driver, evaluate_cases, redshift):
     # A face-on thin disk in the middle of face-on dust of a law whose
     # ratio is 3 - 2.5 (wavelength - 0.2): its light crosses half of the
-    # optical depth at the rest wavelength of the band (0.6166 / (1 + z))
+    # optical depth at the rest wavelength of the band (0.6166 / (1 +
+    # z))
     dust = dict(
         DISK, type='dust_thick_disk', name='dust',
         rptraits=dict(type='exponential'),

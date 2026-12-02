@@ -24,16 +24,16 @@ __all__ = [
 ]
 
 
-# The likelihood of an observation with data that gives none (see
-# Likelihoods)
+# The likelihood of an observation with data that gives none
+# (see Likelihoods)
 _DEFAULT = {'type': 'gauss'}
 
 
 def _observations(config: Mapping[str, Any]) -> list[tuple[list, Any]]:
     """
     Return the observations of a configuration with their paths: the
-    items of its section 'observations' (a list, or one), dictionaries or
-    names of pieces.
+    items of its section 'observations' (a list, or one), dictionaries
+    or names of pieces.
     """
     value = config.get('observations')
     if isinstance(value, list):
@@ -67,11 +67,11 @@ def _names(
     Return the names of the observations of a configuration of the given
     indices, which options given by observation name need (e.g. their
     likelihoods; what, for the changes), and the changes. If one has no
-    name, every observation is named (they have names, or none has): those
-    in place by their labels ('observation{i}', the ids of their outputs,
-    which stay). Those that cannot be named here (pieces, which are
-    rewritten once for all the setups that name them) are left out, with
-    changes to make by hand at the path of the option (those of the
+    name, every observation is named (they have names, or none has):
+    those in place by their labels ('observation{i}', the ids of their
+    outputs, which stay). Those that cannot be named here (pieces, which
+    are rewritten once for all the setups that name them) are left out,
+    with changes to make by hand at the path of the option (those of the
     observations of pieces are not the setup's).
     """
     observations = _observations(config)
@@ -122,8 +122,8 @@ def _one_or_by_name(
     """
     Return values of observations of a configuration (by index) as an
     option given by observation (at the path), one for all if they are
-    all the same, or else by observation name (see _names), whether it is
-    by name, and the changes of the names.
+    all the same, or else by observation name (see _names), whether it
+    is by name, and the changes of the names.
     """
     first = next(iter(values.values()))
     if all(value == first for value in values.values()):
@@ -275,9 +275,9 @@ class MockLikelihood(Rule):
                     and 'likelihoods' not in config:
                 changes += self._as_likelihoods(config, per, path)
                 continue
-            # (the likelihood of the fit of each mock that it gave: its own,
-            # or else that of the data of the observation, which the
-            # setup now gives, or the default without data)
+            # (the likelihood of the fit of each mock that it gave: its
+            # own, or else that of the data of the observation, which
+            # the setup now gives, or the default without data)
             fitted = _fitted(config, len(observations))
             mocked = {
                 i: value if value is not None
@@ -335,8 +335,8 @@ def _keyed_list(
     Rewrite an option given for each observation as a list (key, of
     options, e.g. the noise of mock data), by position, as one value for
     all if they are all the same, or else by observation name (of the
-    observations of the given indices, those the items are of), in place,
-    and return the changes.
+    observations of the given indices, those the items are of), in
+    place, and return the changes.
     """
     value = options.get(key)
     if not isinstance(value, list):
@@ -357,9 +357,9 @@ def _keyed_list(
 class MockNoisesByName(Rule):
     """
     The noises of mock data of each observation are given by observation
-    name (2026-11-12; were a list, by position), unless one is for all: a
-    list of the same noises is that noise. An observation without a name
-    is named by its label (see ObservationLikelihoods).
+    name (2026-11-12; were a list, by position), unless one is for all:
+    a list of the same noises is that noise. An observation without a
+    name is named by its label (see ObservationLikelihoods).
     """
 
     @staticmethod
@@ -398,8 +398,8 @@ class BootstrapSchemesByName(Rule):
         return changes
 
 
-# The rules, in the order of the changes: MockLikelihood reads the section
-# likelihoods that ObservationLikelihoods writes
+# The rules, in the order of the changes: MockLikelihood reads the
+# section likelihoods that ObservationLikelihoods writes
 RULES: tuple[Rule, ...] = (
     ObservationLikelihoods(),
     MockLikelihood(),

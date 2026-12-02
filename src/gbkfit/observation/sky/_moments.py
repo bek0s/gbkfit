@@ -10,12 +10,13 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from gbkfit.config import warn
-from gbkfit.grid import SpectralAxis, check_convention, make_cube_grid
+from gbkfit.grid import SpectralAxis, make_cube_grid
 from gbkfit.dataset import Dataset
 from gbkfit.instrument import Instrument
 from gbkfit.moments import DeviceMomentMaps
 from gbkfit.utils import numutils
 from . import _model_cube
+from ._checks import check_convention
 from ..plan import ModelData, ModelItem
 
 if TYPE_CHECKING:
@@ -36,16 +37,18 @@ SPEC_RANGE = 1000
 # The titles of the options of the moments that the observations of
 # moments share (see Serializable.config_titles)
 OPTION_TITLES = dict(
-    flux_floor='Flux floor', orders='Moment orders',
+    flux_floor='Flux floor',
+    orders='Moment orders',
     method='Measurement method')
 
 # The smallest dispersion (km/s) a spectral axis derived from the data
 # leaves room for (see spectral_axis)
 _MIN_DISPERSION = 100
 
-# The percentiles of the moments of the data that a spectral axis derived
-# from them takes (see spectral_axis): of moment1, the values within three
-# dispersions of the range between them; of moment2, the upper one
+# The percentiles of the moments of the data that a spectral axis
+# derived from them takes (see spectral_axis): of moment1, the values
+# within three dispersions of the range between them; of moment2, the
+# upper one
 _PERCENTILES = (0.5, 99.5)
 
 
@@ -58,9 +61,9 @@ def spectral_axis(
     the given one, with the defaults of the options not given: the step
     SPEC_STEP; the size and the velocity rval, at the channel rpix (the
     centre by default), that cover the velocities of the moments of the
-    data, if they have moment 1, or else SPEC_RANGE and 0. The velocities
-    of the data are the range of moment1, and three times the largest
-    dispersion on each side: that of moment2, but at least
+    data, if they have moment 1, or else SPEC_RANGE and 0. The
+    velocities of the data are the range of moment1, and three times the
+    largest dispersion on each side: that of moment2, but at least
     _MIN_DISPERSION (also without moment2), so that the lines of a model
     with a larger dispersion than the data's are not cut. So that a few
     bad values (e.g. at noisy edges) do not make the axis long, the
@@ -78,8 +81,8 @@ def spectral_axis(
     Raises
     ------
     ValueError
-        If the convention of its velocities is not known (see
-        check_convention).
+        If the convention of its velocities is not known
+        (see check_convention).
     """
     check_convention(spectral)
     step = spectral.step() or SPEC_STEP
@@ -128,10 +131,10 @@ def covered(
 ) -> dict[str, Any]:
     """
     Return the spectral axis of the cube that the moments of an
-    observation made for data are measured from, as its option
-    spectral: the given one, that covers the velocities of the data
-    unless its size and rval are given (see spectral_axis); none if it is
-    not given, or they are.
+    observation made for data are measured from, as its option spectral:
+    the given one, that covers the velocities of the data unless its
+    size and rval are given (see spectral_axis); none if it is not
+    given, or they are.
     """
     if spectral is None or (
             spectral.size() is not None and spectral.rval() is not None):
@@ -154,16 +157,16 @@ def warn_unmasked_noise(flux_floor: float, instrument: Instrument) -> None:
 
 
 def spectra_model_cube(
-        observation: 'ObservationPixelMoments | ObservationRegionMoments',
-        options: 'SkyOptions',
+        observation: ObservationPixelMoments | ObservationRegionMoments,
+        options: SkyOptions,
         median_size: int | None = None
 ) -> _model_cube.ModelCube:
     """
     Return the ModelCube of the spectra that the moments of an
-    observation are measured from, as it sees them with its options (see
-    SkyOptions): on its spatial grid and its spectral axis (see
-    spectral_axis), smoothed by the median filter of median_size (if
-    given; see ModelCube).
+    observation are measured from, as it sees them with its options
+    (see SkyOptions): on its spatial grid and its spectral axis
+    (see spectral_axis), smoothed by the median filter of median_size
+    (if given; see ModelCube).
     """
     grid = observation.grid()
     coords = grid.coords
@@ -181,14 +184,14 @@ def spectra_model_cube(
         median_size=median_size)
 
 
-def check_one_line(scenes: 'SeenScenes') -> None:
+def check_one_line(scenes: SeenScenes) -> None:
     """
-    Raise ValueError if the moments of the spectra of what an observation
-    sees would mix several lines: the components whose light it sees
-    draw more than one (e.g. Ha and [NII] of one component, or of two).
-    Moments cannot tell the lines of a spectrum apart, whatever the
-    spectral axis covers, so that an observation of moments names the line
-    of its data (in its tracer), whose moments its data are.
+    Raise ValueError if the moments of the spectra of what an
+    observation sees would mix several lines: the components whose light
+    it sees draw more than one (e.g. Ha and [NII] of one component, or
+    of two). Moments cannot tell the lines of a spectrum apart, whatever
+    the spectral axis covers, so that an observation of moments names
+    the line of its data (in its tracer), whose moments its data are.
     """
     lines = set()
     for _, _, component in scenes.components():
@@ -203,11 +206,11 @@ def check_one_line(scenes: 'SeenScenes') -> None:
 
 def model_data(maps: DeviceMomentMaps, regions: bool = False) -> ModelData:
     """
-    Return the model data of moment maps measured on a driver (see
-    MomentsPlan): the model item of each, with the mask and the weights
-    that they share. The moments of regions are measured from a cube of
-    one row of their spectra (see RegionMomentsPlan): their items are
-    the vectors of that row.
+    Return the model data of moment maps measured on a driver
+    (see MomentsPlan): the model item of each, with the mask and the
+    weights that they share. The moments of regions are measured from a
+    cube of one row of their spectra (see RegionMomentsPlan): their
+    items are the vectors of that row.
     """
     if regions:
         maps = DeviceMomentMaps(

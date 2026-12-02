@@ -67,9 +67,9 @@ def test_gauss_fit_recovers_gaussians(driver):
 
 @pytest.mark.parametrize('step', [5.0, -5.0])
 def test_gauss_hermite_fit_recovers_the_series(driver, step):
-    # Spectra that are Gauss-Hermite series (van der Marel & Franx 1993) of
-    # the velocity: the fit finds their flux, centre, dispersion, h3 and
-    # h4, whichever way the velocities run along the channels
+    # Spectra that are Gauss-Hermite series (van der Marel & Franx 1993)
+    # of the velocity: the fit finds their flux, centre, dispersion, h3
+    # and h4, whichever way the velocities run along the channels
     rng = np.random.default_rng(4)
     nz, ny, nx = 81, 3, 4
     zero = -200.0 if step > 0 else 200.0
@@ -123,9 +123,9 @@ def test_gauss_fit_of_noisy_spectra_stays_on_the_line(driver):
 @pytest.mark.parametrize('method', ['moments', 'gauss_fit'])
 def test_the_flux_floor_is_relative_to_the_brightest_spectrum(
         driver, method):
-    # The spectra of a moment 0 not above the floor times the largest are
-    # masked, whatever the unit (here of 1e-20: the floor of an absolute
-    # 1e-6 masked every spectrum)
+    # The spectra of a moment 0 not above the floor times the largest
+    # are masked, whatever the unit (here of 1e-20: the floor of an
+    # absolute 1e-6 masked every spectrum)
     nz, ny, nx = 41, 2, 3
     velocity = -100 + 5.0 * np.arange(nz)[:, None, None]
     flux = np.array([[1.0, 0.5, 0.2], [2e-3, 5e-4, 1e-4]])
@@ -160,8 +160,8 @@ def test_gauss_fit_without_beam_smearing_is_the_moments(driver):
 
 
 def test_gauss_fit_differs_from_the_moments_with_beam_smearing(driver):
-    # A psf mixes the lines of a rotating disk into skewed spectra, whose
-    # Gaussian fits and moments differ (e.g. near the centre)
+    # A psf mixes the lines of a rotating disk into skewed spectra,
+    # whose Gaussian fits and moments differ (e.g. near the centre)
     mmaps = dict(
         type='pixel_moments', size=[32, 41],
         spectral=dict(size=161, step=5, convention='relativistic'),

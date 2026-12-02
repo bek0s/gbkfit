@@ -45,8 +45,8 @@ class FitParamCMAES(FitParamBounded):
         The prior (see FitParamBounded).
     sigma : float, optional
         The standard deviation of the first search (by default, that of
-        the fitter, or else a quarter of the width of the bounds; required
-        without both bounds).
+        the fitter, or else a quarter of the width of the bounds;
+        required without both bounds).
 
     Raises
     ------
@@ -94,16 +94,16 @@ class FitParamCMAES(FitParamBounded):
 class FitterCMAES(Fitter):
     """
     The covariance matrix adaptation evolution strategy: a global,
-    derivative-free optimizer, with optional restarts. It runs with pycma
-    (Hansen 2016), minimises the chi-square (or the AICp; see merit), and
-    restarts with growing populations (IPOP or BIPOP).
+    derivative-free optimizer, with optional restarts. It runs with
+    pycma (Hansen 2016), minimises the chi-square (or the AICp;
+    see merit), and restarts with growing populations (IPOP or BIPOP).
 
-    The free elements take a value, optional min and max, and sigma (see
-    FitParamCMAES; the option sigma of the fitter is the default). CMA-ES
-    works on the values scaled by their sigma, so that each starts with a
-    search of standard deviation 1. Each generation is evaluated as a
-    batch; values that the parameters cannot take (e.g. outside their
-    valid range) get an infinite chi-square.
+    The free elements take a value, optional min and max, and sigma
+    (see FitParamCMAES; the option sigma of the fitter is the default).
+    CMA-ES works on the values scaled by their sigma, so that each
+    starts with a search of standard deviation 1. Each generation is
+    evaluated as a batch; values that the parameters cannot take
+    (e.g. outside their valid range) get an infinite chi-square.
 
     Parameters
     ----------
@@ -123,14 +123,14 @@ class FitterCMAES(Fitter):
         the data: 1 moves a parameter by one standard deviation). By
         default 0.01, which keeps a run going while it matters (0.1 of a
         standard deviation), and lets it stop above the round-off of a
-        merit summed from float32 models (~1e-4 for chi-squares of ~1e4),
-        which a smaller one waits for in vain: the run then ends by
-        stagnation, without success.
+        merit summed from float32 models (~1e-4 for chi-squares of
+        ~1e4), which a smaller one waits for in vain: the run then ends
+        by stagnation, without success.
     tolx : float, optional
         The step (in units of sigma) below which a run stops.
     sigma : float, optional
-        The sigma of the free elements without their own (see
-        FitParamCMAES).
+        The sigma of the free elements without their own
+        (see FitParamCMAES).
     verbose : bool, optional
         Whether pycma prints its progress.
     merit : {'chi2', 'aicp'}, optional
@@ -138,24 +138,28 @@ class FitterCMAES(Fitter):
     seed : int, optional
         The seed of the random numbers.
     uncertainty : UncertaintyOptions, optional
-        How to work out the uncertainty of the best solution (by default,
-        of merit 'aicp': none).
+        How to work out the uncertainty of the best solution (by
+        default, of merit 'aicp': none).
 
     Raises
     ------
     ValueError
         If a number is not positive (restarts: negative), sigma is not
-        finite, or the merit and the uncertainty do not go together (see
-        Fitter).
+        finite, or the merit and the uncertainty do not go together
+        (see Fitter).
     """
 
     info = FitterInfo('optimizer')
 
     config_titles = dict(
-        popsize='First population', restarts='Restarts',
-        bipop='Alternate population sizes', maxfevals='Most evaluations',
-        tolfun='Tolerance of the merit', tolx='Tolerance of the step',
-        sigma='Sigma', verbose='Print the progress')
+        popsize='First population',
+        restarts='Restarts',
+        bipop='Alternate population sizes',
+        maxfevals='Most evaluations',
+        tolfun='Tolerance of the merit',
+        tolx='Tolerance of the step',
+        sigma='Sigma',
+        verbose='Print the progress')
 
     requires = {'cma': "pip install 'gbkfit[cmaes]'"}
 

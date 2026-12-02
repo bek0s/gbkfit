@@ -1,10 +1,10 @@
 """
 The radial profiles of a spheroid (see ComponentProfiles), along the
 distance from its axis: its surface density seen face-on; and of its
-motion, if it gives them, those of its traits at its midplane (see
-TraitSpheroid) or of its Jeans tables there (see JeansSpheroid), within
-its rmax only, where it has stars. The orbits of a spheroid give its
-views, not its profiles.
+motion, if it gives them, those of its traits at its midplane
+(see TraitSpheroid) or of its Jeans tables there (see JeansSpheroid),
+within its rmax only, where it has stars. The orbits of a spheroid give
+its views, not its profiles.
 """
 
 import math
@@ -32,20 +32,20 @@ __all__ = [
 ]
 
 
-# The directions of the dispersion of a spheroid of Jeans kinematics, the
-# rows of its tables at its midplane (see JeansTables.midplane)
+# The directions of the dispersion of a spheroid of Jeans kinematics,
+# the rows of its tables at its midplane (see JeansTables.midplane)
 _JEANS_DISPERSIONS = dict(rad=1, tan=2, ver=3)
 
 
 def spheroid_families(
-        spheroid: 'Spheroid', moves: bool
+        spheroid: Spheroid, moves: bool
 ) -> dict[str, tuple[float, float]]:
     """
-    Return the families of the profiles of a spheroid (see
-    Component.profile_families), whether it gives those of its motion or
-    not: those of its motion, to its rmax, beyond which it has no stars;
-    its density; and its orientation if it has one (a sphere without
-    kinematics has none).
+    Return the families of the profiles of a spheroid
+    (see Component.profile_families), whether it gives those of its
+    motion or not: those of its motion, to its rmax, beyond which it has
+    no stars; its density; and its orientation if it has one (a sphere
+    without kinematics has none).
     """
     families = dict.fromkeys(MOTION_FAMILIES, (0.0, spheroid.rmax())) \
         if moves else {}
@@ -62,7 +62,7 @@ class SpheroidProfiles(ComponentProfiles):
     orientation.
     """
 
-    def __init__(self, spheroid: 'Spheroid'):
+    def __init__(self, spheroid: Spheroid):
         self._spheroid = spheroid
 
     def density(self, params: ParamValues, R: np.ndarray) -> np.ndarray:
@@ -80,12 +80,13 @@ class SpheroidProfiles(ComponentProfiles):
 
 class TraitSpheroidProfiles(SpheroidProfiles):
     """
-    The profiles of a spheroid whose stars move as traits give (see
-    TraitSpheroid): those of its traits at its midplane, from their plan.
+    The profiles of a spheroid whose stars move as traits give
+    (see TraitSpheroid): those of its traits at its midplane, from their
+    plan.
     """
 
     def __init__(
-            self, spheroid: 'Spheroid', motion: TraitsMotion,
+            self, spheroid: Spheroid, motion: TraitsMotion,
             plan: TraitsPlan
     ):
         super().__init__(spheroid)
@@ -110,8 +111,8 @@ class TraitSpheroidProfiles(SpheroidProfiles):
 class JeansSpheroidProfiles(SpheroidProfiles):
     """
     The profiles of a spheroid of Jeans kinematics (see JeansSpheroid):
-    those of its Jeans tables at its midplane, its state (see
-    JeansTables.midplane: its stars move around its axis only).
+    those of its Jeans tables at its midplane, its state
+    (see JeansTables.midplane: its stars move around its axis only).
     """
 
     def speed(

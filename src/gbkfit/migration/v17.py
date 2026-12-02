@@ -34,11 +34,12 @@ class MassPlace(Rule):
     its centre, mass_xpos and mass_ypos, if a mass component lies at it
     (a point, a halo, a spheroid, or a disk of its own surface density:
     not one that follows a component, which lies on it), and its plane,
-    mass_posa and mass_incl, if one lies in it (a disk of its own surface
-    density, or a flattened halo or spheroid). In version 16 its centre
-    was that of the components that its mass moves, holds up or follows,
-    which had to agree, and its plane that of the disks and the spheroids
-    of an axis among them. In the params sections, of each such galaxy:
+    mass_posa and mass_incl, if one lies in it (a disk of its own
+    surface density, or a flattened halo or spheroid). In version 16 its
+    centre was that of the components that its mass moves, holds up or
+    follows, which had to agree, and its plane that of the disks and the
+    spheroids of an axis among them. In the params sections, of each
+    such galaxy:
 
     - mass_xpos and mass_ypos are tied to the xpos and ypos of the first
       component that the mass follows, else of the first that has a
@@ -57,8 +58,8 @@ class MassPlace(Rule):
         return 17
 
     def rewrite(self, config: MutableMapping[str, Any]) -> list[Change]:
-        # (once each: a project sees a galaxy piece and the copies of it in
-        # its setups, see migrate_project)
+        # (once each: a project sees a galaxy piece and the copies of it
+        # in its setups, see migrate_project)
         lensing = {
             piece['galaxy'] for _, lens in items(config, 'lenses')
             for piece in _listed(lens.get('pieces'))
@@ -156,8 +157,8 @@ def _followed(part: Mapping[str, Any]) -> Iterator[str]:
 
 def _moved(component: Mapping[str, Any]) -> bool:
     """
-    Check whether a component has a velocity trait 'mass' (the mass moves
-    it).
+    Check whether a component has a velocity trait 'mass' (the mass
+    moves it).
     """
     return any(
         isinstance(trait, Mapping) and trait.get('type') == 'mass'
@@ -210,8 +211,8 @@ def _added_params(
 ) -> list[Change]:
     """
     Add the parameters of where the masses are to the properties of a
-    params section, in place, where it does not give them (see
-    MassPlace).
+    params section, in place, where it does not give them
+    (see MassPlace).
     """
     properties = params.get('properties')
     if not isinstance(properties, MutableMapping):

@@ -85,9 +85,10 @@ def test_gravity_without_mass_refused():
 @pytest.mark.parametrize('interpolation', ['simple', 'standard', 'rar'])
 @pytest.mark.parametrize('form, rtol', [('qumond', 1e-3), ('algebraic', 1e-6)])
 def test_mond_circular_velocity(interpolation, form, rtol):
-    # Of a point mass, v^2 = nu(y) G M / R, y = G M / (R^2 a0), in either
-    # form (QUMOND to the precision of its grid): in the functions of the
-    # galaxy (vnewton: Newtonian) and the rotation it gives its disk
+    # Of a point mass, v^2 = nu(y) G M / R, y = G M / (R^2 a0), in
+    # either form (QUMOND to the precision of its grid): in the
+    # functions of the galaxy (vnewton: Newtonian) and the rotation it
+    # gives its disk
     mond = galaxy(
         mass=POINT, distance=DISTANCE,
         gravity=dict(type='mond', interpolation=interpolation, form=form))
@@ -113,11 +114,10 @@ def test_mond_circular_velocity(interpolation, form, rtol):
 
 
 def test_mond_forces_anywhere():
-    # Of a point mass in QUMOND, nu(y) g_N, y = |g_N| / a0, g_N = -G M (R,
-    # z) / r^3 (to the precision of its grid, near the pole some 1e-3;
-    # beyond it, at 1000 kpc, exactly); in the plane,
-    # those of its circular velocity. The algebraic form gives them in
-    # the plane only
+    # Of a point mass in QUMOND, nu(y) g_N, y = |g_N| / a0, g_N = -G M
+    # (R, z) / r^3 (to the precision of its grid, near the pole some
+    # 1e-3; beyond it, at 1000 kpc, exactly); in the plane, those of its
+    # circular velocity. The algebraic form gives them in the plane only
     mond = galaxy(
         mass=POINT, distance=DISTANCE,
         gravity=dict(type='mond', interpolation='simple'))
@@ -164,10 +164,10 @@ class Kuzmin:
 
 @pytest.mark.parametrize('M, a', [(1e9, 2.0), (1e11, 3.0)])
 def test_qumond_of_a_kuzmin_disk(M, a):
-    # Exactly, nu(|g_N| / a0) g_N above its plane (Brada & Milgrom 1995),
-    # of the field of a point; in its plane, of |g_N| just above it, of its
-    # vertical pull 2 pi G Sigma too: some 60% less than nu(|F_R| / a0) F_R
-    # at 0.25 kpc of the light one
+    # Exactly, nu(|g_N| / a0) g_N above its plane (Brada & Milgrom
+    # 1995), of the field of a point; in its plane, of |g_N| just above
+    # it, of its vertical pull 2 pi G Sigma too: some 60% less than
+    # nu(|F_R| / a0) F_R at 0.25 kpc of the light one
     from gbkfit.model.gravity._qumond import phantom_gradient
     disk = Kuzmin(M, a)
     a0 = 1.2e-10 * KPC / 1e6
@@ -252,8 +252,8 @@ def test_what_mond_does_not_give_refused(disk, mass, message):
 
 
 def test_algebraic_mond_gives_the_plane_only():
-    # It takes tables of the circular velocity, but not the forces off the
-    # plane that the equilibrium 'galaxy' takes
+    # It takes tables of the circular velocity, but not the forces off
+    # the plane that the equilibrium 'galaxy' takes
     table = dict(type='table', name='gas',
                  radii=dict(value=[1, 2, 4], unit='kpc'),
                  velocities=[20, 30, 40])
@@ -286,8 +286,8 @@ THICK_PARAMS = PARAMS | dict(
     mass_stars_log_m=10.7, mass_stars_rd=3, mass_stars_hz=0.3,
     mass_halo_log_rho=7, mass_halo_rs=10)
 
-# The squared velocity ((km/s)^2) of the fifth force of the halo (rho_s =
-# 1e7 Msun/kpc^3, r_s = 10 kpc) at 5 to 200 kpc, by the solver of SPAM
+# The squared velocity ((km/s)^2) of the fifth force of the halo (rho_s
+# = 1e7 Msun/kpc^3, r_s = 10 kpc) at 5 to 200 kpc, by the solver of SPAM
 # (Naik et al. 2019: its Grid1D), in its background (h = 0.7, Omega_m =
 # 0.308, at z = 0), of log10 |f_R0| and of the environment (log10 of
 # -Phi_ext / c^2; its sphere of radius lambda_C = 3.45 Mpc): partly
@@ -340,8 +340,8 @@ def test_hu_sawicki_unscreened_and_screened():
 
 
 def test_hu_sawicki_sourced_by_a_contracted_halo():
-    # A halo that responds to its baryons sources the field by the mass of
-    # its spherical shells: unscreened, the forces are 4/3 of the
+    # A halo that responds to its baryons sources the field by the mass
+    # of its spherical shells: unscreened, the forces are 4/3 of the
     # Newtonian ones, as of a halo that does not
     contracted = HALO | dict(
         baryons=['stars'], contraction=dict(type='blumenthal86'))
@@ -356,9 +356,9 @@ def test_hu_sawicki_sourced_by_a_contracted_halo():
 
 
 def test_hu_sawicki_thin_disks():
-    # A thin disk sources the field as the limit of thick ones: its fifth
-    # force adds to the circular velocity as that of one of a scale height
-    # of 30 pc, to 0.1 km/s, unscreened or partly screened
+    # A thin disk sources the field as the limit of thick ones: its
+    # fifth force adds to the circular velocity as that of one of a
+    # scale height of 30 pc, to 0.1 km/s, unscreened or partly screened
     thin = [MASS[0], HALO]
     galaxies = [
         galaxy(mass=mass, distance=DISTANCE, gravity=dict(type='hu_sawicki'))
@@ -399,11 +399,11 @@ def test_hu_sawicki_options(tmp_path):
 
 
 def test_palatini_corrections_of_the_density_gradient():
-    # Of a thick exponential disk, rho = Sigma(R) exp(-|z| / hz) / (2 hz):
-    # v^2 = v_N^2 - 8 pi G alpha R drho/dR, and the forces the Newtonian
-    # ones plus 8 pi G alpha grad(rho) (Toniato et al. 2020, eq. 64), with
-    # drho/dR = -rho / rd and drho/dz = -sign(z) rho / hz; none with
-    # alpha = 0
+    # Of a thick exponential disk, rho = Sigma(R) exp(-|z| / hz) / (2
+    # hz): v^2 = v_N^2 - 8 pi G alpha R drho/dR, and the forces the
+    # Newtonian ones plus 8 pi G alpha grad(rho) (Toniato et al. 2020,
+    # eq. 64), with drho/dR = -rho / rd and drho/dz = -sign(z) rho / hz;
+    # none with alpha = 0
     disk = [dict(type='disk', name='stars', surface=dict(type='exponential'),
                  vertical=dict(type='exponential'))]
     galaxy_ = galaxy(mass=disk, distance=DISTANCE,
@@ -446,9 +446,9 @@ GAS_MASS = dict(type='traced_disk', name='gas', component='gas')
     (THIN_DISK, [GAS_MASS], r"\['gas'\] do not give it")])
 def test_palatini_needs_the_density(tmp_path, disk, mass, message):
     # Of every mass component, when the galaxy is made: thin disks have
-    # none in their plane (a disk that follows a thin component is thin);
-    # user components do not give it; and a disk that follows a thick
-    # component does, as do halos that respond to their baryons
+    # none in their plane (a disk that follows a thin component is
+    # thin); user components do not give it; and a disk that follows a
+    # thick component does, as do halos that respond to their baryons
     (tmp_path / 'curve.py').write_text(
         "def vcirc2(R, params):\n    return 100 * R\n")
     if mass == 'user':

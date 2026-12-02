@@ -1,8 +1,8 @@
 """
 The grid of a field about an axisymmetric galaxy, in the spherical
-radius and the latitude of its meridional plane (see FieldGrid), on which
-the scalar field of f(R) gravity (see _scalar_field) and the phantom of
-QUMOND (see _qumond) are solved.
+radius and the latitude of its meridional plane (see FieldGrid), on
+which the scalar field of f(R) gravity (see _scalar_field) and the
+phantom of QUMOND (see _qumond) are solved.
 """
 
 from collections.abc import Callable
@@ -37,16 +37,16 @@ _BETA = 5.0
 class FieldGrid:
     """
     A grid of the field from near the centre of a galaxy (its inner
-    radius) to the radius rmax (kpc), above its plane (the field below it
-    is its mirror image): its cells, between radii and latitudes (from
-    the plane), their volumes, the areas of their edges, and the
+    radius) to the radius rmax (kpc), above its plane (the field below
+    it is its mirror image): its cells, between radii and latitudes
+    (from the plane), their volumes, the areas of their edges, and the
     gradients between them (see flux_matrix).
 
     Parameters
     ----------
     rmax : float
-        The outer radius (kpc), at which the field is given (see
-        flux_matrix).
+        The outer radius (kpc), at which the field is given
+        (see flux_matrix).
     dlnr : float
         The width of the cells in ln r.
     nlat : int
@@ -64,8 +64,8 @@ class FieldGrid:
         cubes = np.diff(self.r_edges ** 3)
         sines = np.diff(np.sin(self.b_edges))
         self.volumes = 2 * np.pi / 3 * np.outer(cubes, sines)
-        # (the areas of the edges: of the spheres between the radii, 2 pi
-        # r^2 (sin b2 - sin b1), from the inner edge to the outer, of
+        # (the areas of the edges: of the spheres between the radii, 2
+        # pi r^2 (sin b2 - sin b1), from the inner edge to the outer, of
         # shape (nr + 1, nlat); of the cones between the latitudes, 2 pi
         # cos(b) r (r2 - r1), from the plane to the pole, of shape (nr,
         # nlat + 1))
@@ -75,11 +75,12 @@ class FieldGrid:
 
     def flux_matrix(self) -> tuple[scipy.sparse.csr_array, np.ndarray]:
         """
-        Return the matrix K and the coefficients k of the outer boundary:
-        K w + k w_out is the integral of laplacian(w) over each cell (the
-        cells flat, the radius first), of w at their centres and w_out at
-        the outer edge (at the latitudes of the cells), with no flux
-        through the inner edge, the plane and the pole.
+        Return the matrix K and the coefficients k of the outer
+        boundary: K w + k w_out is the integral of laplacian(w) over
+        each cell (the cells flat, the radius first), of w at their
+        centres and w_out at the outer edge (at the latitudes of the
+        cells), with no flux through the inner edge, the plane and the
+        pole.
         """
         nr, nb = self.shape
         index = np.arange(nr * nb).reshape(nr, nb)
@@ -112,12 +113,12 @@ class FieldGrid:
             self, w: np.ndarray, w_out: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
         """
-        Return the gradient of a field across the edges of the cells, from
-        its values at their centres and at the outer edge: dw/dr across
-        the spheres (of shape (nr + 1, nlat), from the inner edge to the
-        outer), and dw / (r db) across the cones (of shape (nr, nlat + 1),
-        from the plane to the pole); none across the inner edge, the plane
-        and the pole.
+        Return the gradient of a field across the edges of the cells,
+        from its values at their centres and at the outer edge: dw/dr
+        across the spheres (of shape (nr + 1, nlat), from the inner edge
+        to the outer), and dw / (r db) across the cones (of shape (nr,
+        nlat + 1), from the plane to the pole); none across the inner
+        edge, the plane and the pole.
         """
         nr, nb = self.shape
         radial = np.zeros((nr + 1, nb))
@@ -130,14 +131,15 @@ class FieldGrid:
 
     def gradient(self, w: np.ndarray, w_out: np.ndarray) -> FieldGradient:
         """
-        Return the gradient of a field (dw/dR, dw/dz) at any points (R, z),
-        from its values at the centres of the cells and at the outer edge:
-        linear between the centres (from 0 at the centre of the galaxy,
-        and in the plane and at the pole as the mirror images give), 0
-        beyond the outer edge.
+        Return the gradient of a field (dw/dR, dw/dz) at any points (R,
+        z), from its values at the centres of the cells and at the outer
+        edge: linear between the centres (from 0 at the centre of the
+        galaxy, and in the plane and at the pole as the mirror images
+        give), 0 beyond the outer edge.
         """
         nr, nb = self.shape
-        # (at the centres, the means of the gradients across their edges)
+        # (at the centres, the means of the gradients across their
+        # edges)
         radial, polar = self.edge_gradients(w, w_out)
         dr = (radial[1:] + radial[:-1]) / 2
         db = (polar[:, 1:] + polar[:, :-1]) / 2

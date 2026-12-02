@@ -1,7 +1,7 @@
 """
-The progress of fits, which the fit problem reports as they run (see
-FitProblem): to observers that the caller of Fitter.fit passes, which
-decide what to show and where (e.g. the fit task: a line on the
+The progress of fits, which the fit problem reports as they run
+(see FitProblem): to observers that the caller of Fitter.fit passes,
+which decide what to show and where (e.g. the fit task: a line on the
 terminal, the log, a file of JSON lines). The fitters need not report
 anything: every one of them evaluates the models through the problem.
 """
@@ -24,15 +24,15 @@ class FitProgress:
     Attributes
     ----------
     stage : str
-        What the fit is doing: 'fit', or 'uncertainty' (the uncertainty of
-        the solutions, after the fitter).
+        What the fit is doing: 'fit', or 'uncertainty' (the uncertainty
+        of the solutions, after the fitter).
     nevals : int
         The model evaluations so far.
     elapsed : float
         The time since the fit started (s).
     chi2 : float
-        The chi-square of the last evaluation, or of optimizers whose cost
-        is not the chi-square, their cost (see merit).
+        The chi-square of the last evaluation, or of optimizers whose
+        cost is not the chi-square, their cost (see merit).
     best_chi2 : float
         The lowest of those so far.
     best : dict of str to float, optional

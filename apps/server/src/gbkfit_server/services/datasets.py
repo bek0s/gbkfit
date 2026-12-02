@@ -34,9 +34,9 @@ class DatasetPicture:
     """
     A dataset drawn small: the name of its map drawn, what the map is
     ('light': of a cube, its light summed over its channels, or a map of
-    light; 'velocity': a map of the first moment, centred on its median),
-    its width and height (pixels), and its values, row by row from the
-    first (numpy order; None where it has none).
+    light; 'velocity': a map of the first moment, centred on its
+    median), its width and height (pixels), and its values, row by row
+    from the first (numpy order; None where it has none).
     """
     key: str
     kind: Literal['light', 'velocity']
@@ -62,10 +62,11 @@ class Datasets:
             self, project: str, dataset: str | Mapping[str, Any], size: int
     ) -> DatasetPicture:
         """
-        Return a dataset of a project drawn at most size pixels across (see
-        DatasetPicture): of a cube, its light summed over its channels; of
-        maps, that of its first moment (its velocities), if it has one,
-        else its first map; each pixel the mean of those it covers.
+        Return a dataset of a project drawn at most size pixels across
+        (see DatasetPicture): of a cube, its light summed over its
+        channels; of maps, that of its first moment (its velocities), if
+        it has one, else its first map; each pixel the mean of those it
+        covers.
 
         Raises
         ------
@@ -97,8 +98,8 @@ class Datasets:
 
 def load_dataset(root: str, dataset: str | Mapping[str, Any]) -> Dataset:
     """
-    Return a dataset of the project of a folder: a piece of it by name, or
-    the options of one (its files relative to the project).
+    Return a dataset of the project of a folder: a piece of it by name,
+    or the options of one (its files relative to the project).
 
     Raises
     ------

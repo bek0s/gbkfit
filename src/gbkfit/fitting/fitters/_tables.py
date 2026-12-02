@@ -1,7 +1,7 @@
 """
-The tables of parameters whose number of rows a fitter varies (see
-ParamTable): which free elements make their rows, and the free values of
-the rows a fitter uses.
+The tables of parameters whose number of rows a fitter varies
+(see ParamTable): which free elements make their rows, and the free
+values of the rows a fitter uses.
 """
 
 import dataclasses
@@ -25,10 +25,10 @@ class VariedTable:
     A table of parameters whose number of rows a fitter varies: its name
     (that of its parameters without their column, e.g. 'rpt2' of
     'rpt2_r'), the names of its free columns, the free elements of the
-    rows it varies (rows, columns: their indices in the free values), the
-    values of an unused row (the empty row in its columns, the median of
-    the prior in the others), and the number of its rows that are always
-    used.
+    rows it varies (rows, columns: their indices in the free values),
+    the values of an unused row (the empty row in its columns, the
+    median of the prior in the others), and the number of its rows that
+    are always used.
     """
     name: str
     columns: tuple[str, ...]
@@ -59,8 +59,8 @@ class TableLayout:
             fill: float
     ) -> np.ndarray:
         """
-        Return the vector of the free elements: the given values of those
-        that are always used, and of the rows of each table (rows,
+        Return the vector of the free elements: the given values of
+        those that are always used, and of the rows of each table (rows,
         columns) in its first rows; fill in its other rows.
         """
         values = np.full(self.ndim, fill)
@@ -101,12 +101,12 @@ def table_layout(
     vary, and the other free elements (see TableLayout).
 
     Only the rows of a table that share all their settings are
-    interchangeable, and only they can be dropped: a row with settings of
-    its own (see ParamSpace.own_settings: e.g. 'rpt2_r[0]') is always
-    used, and so are the rows whose empty columns are not free (e.g.
-    blobs of a fixed amplitude), and all those of a table of a parameter
-    with a mode. Of the others, the first are always used too, as many as
-    min_rows asks of the table beyond those.
+    interchangeable, and only they can be dropped: a row with settings
+    of its own (see ParamSpace.own_settings: e.g. 'rpt2_r[0]') is always
+    used, and so are the rows whose empty columns are not free
+    (e.g. blobs of a fixed amplitude), and all those of a table of a
+    parameter with a mode. Of the others, the first are always used too,
+    as many as min_rows asks of the table beyond those.
 
     Parameters
     ----------

@@ -46,8 +46,8 @@ def test_members_of_families_have_their_options():
     assert by_fwhm['required'] == ['type', 'fwhm']
     assert by_beam['required'] == ['type', 'bmaj', 'bmin']
     assert by_file['description'].startswith('Read the beam of a file')
-    # (a number, or a table of the values along the spectral axis; see
-    # PSF.varying)
+    # (a number, or a table of the values along the spectral axis;
+    # see PSF.varying)
     sigma = by_sigma['properties']['sigma']
     number, table = sigma['anyOf']
     assert (number, table) == (
@@ -172,8 +172,8 @@ def test_the_schema_takes_the_section_root(validator):
 
 
 def test_classes_have_the_schemas_of_their_configurations():
-    # (a family's have the type, as its parser reads them; a member's are
-    # its own options, as its load reads them)
+    # (a family's have the type, as its parser reads them; a member's
+    # are its own options, as its load reads them)
     psf = dict(type='gauss', sigma=0.6)
     jsonschema.validate(psf, PSF.schema())
     jsonschema.validate(dict(sigma=0.6), PSFGauss.schema())
@@ -267,3 +267,13 @@ def test_ranges_and_lengths_reach_the_schema(path, keyword, value):
         if m.get('properties', {}).get('type', {}).get('const') == member)
     found = json.dumps(node['properties'][option])
     assert f'"{keyword}": {json.dumps(value)}' in found
+
+
+def test_the_members_of_an_enum_option_are_its_titled_choices():
+    from gbkfit.grid import SpectralAxis
+    schema = SpectralAxis.schema()
+    axis = schema['$defs'][schema['$ref'].split('/')[-1]]
+    frames = axis['properties']['frame']['anyOf'][0]['oneOf']
+    assert {'const': 'lsrk', 'title': 'Kinematic LSR (LSRK)'} in frames
+    assert len(frames) == 10
+

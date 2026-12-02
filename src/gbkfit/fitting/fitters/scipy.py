@@ -95,25 +95,26 @@ class FitterScipyLeastSquares(Fitter):
         The finite differences: forward, or central (twice the cost).
     x_scale : float or 'jac', optional
         The scale of the values: a number, or 'jac' to scale each by the
-        norm of its Jacobian column, as MINPACK does (by default, scipy's:
-        1 for 'trf' and 'dogbox', 'jac' for 'lm').
+        norm of its Jacobian column, as MINPACK does (by default,
+        scipy's: 1 for 'trf' and 'dogbox', 'jac' for 'lm').
     loss : {'linear', 'soft_l1', 'huber', 'cauchy', 'arctan'}, optional
-        The loss of the residuals ('linear' for least squares; the others
-        are robust to outliers, with the scale f_scale; not with 'lm').
+        The loss of the residuals ('linear' for least squares; the
+        others are robust to outliers, with the scale f_scale; not with
+        'lm').
     f_scale : float, optional
         The residual at which robust losses start to differ.
     max_nfev : int, optional
-        The most evaluations of the residuals by the method, not counting
-        those of the Jacobians (by default, scipy's).
+        The most evaluations of the residuals by the method, not
+        counting those of the Jacobians (by default, scipy's).
     ftol, xtol, gtol : float, optional
-        The tolerances of the relative change of the cost, of the values,
-        and of the gradient.
+        The tolerances of the relative change of the cost, of the
+        values, and of the gradient.
     step : float, optional
         The relative step of the finite differences (by default, the
         square root, or the cube root for '3-point', of the precision of
         the models). GBKFIT computes the Jacobian: scipy's steps fall
-        back to a step for float64 models at 0 (see
-        LeastSquaresFunctions).
+        back to a step for float64 models at 0
+        (see LeastSquaresFunctions).
     seed : int, optional
         The seed of the Laplace samples.
     uncertainty : UncertaintyOptions, optional
@@ -128,11 +129,16 @@ class FitterScipyLeastSquares(Fitter):
     info = FitterInfo('least_squares', needs=('residuals',))
 
     config_titles = dict(
-        method='Method', jac='Finite differences',
-        x_scale='Scale of the values', loss='Loss',
-        f_scale='Scale of the loss', max_nfev='Most evaluations',
-        ftol='Tolerance of the cost', xtol='Tolerance of the values',
-        gtol='Tolerance of the gradient', step='Step of the differences')
+        method='Method',
+        jac='Finite differences',
+        x_scale='Scale of the values',
+        loss='Loss',
+        f_scale='Scale of the loss',
+        max_nfev='Most evaluations',
+        ftol='Tolerance of the cost',
+        xtol='Tolerance of the values',
+        gtol='Tolerance of the gradient',
+        step='Step of the differences')
 
     @staticmethod
     def type() -> str:
@@ -214,7 +220,8 @@ class FitterScipyLeastSquares(Fitter):
         # The residuals are new arrays each call, which scipy needs (it
         # keeps those of earlier calls; scipy issue #11493)
         if self._method == 'lm':
-            # 'lm' takes no bounds: it works on unbounded internal values
+            # 'lm' takes no bounds: it works on unbounded internal
+            # values
             transform = _BoundsTransform(lower, upper)
             ones = np.ones_like(x0)
             functions = LeastSquaresFunctions(

@@ -2,8 +2,8 @@
 What the components on radial nodes share: the disks (on rings) and the
 cones (on shells). The traits that a type of them takes (TraitTable);
 the traits on their nodes and the parameters of the traits
-(NodalTraits), with their values in the buffer of a plan (see
-_native.ParamBuffer) and in the native kernels (native_traits); and
+(NodalTraits), with their values in the buffer of a plan
+(see _native.ParamBuffer) and in the native kernels (native_traits); and
 their radial nodes (parse_component_rnode_args).
 """
 
@@ -30,10 +30,10 @@ from .traits import (
     HeightInput, ImageInput, RPTrait, RotationFactorsInput, RotationInput,
     SAMPLING_TAIL, Trait, VPTrait, WaveInput, trait_desc)
 
-# What the amplitudes of the density polar traits of a kind are where they
-# are not densities, their titles and descriptions (see
-# Amplitude.as_other): the coefficients 1/S of line opacity ('opt', see
-# LineOpacity)
+# What the amplitudes of the density polar traits of a kind are where
+# they are not densities, their titles and descriptions
+# (see Amplitude.as_other): the coefficients 1/S of line opacity ('opt',
+# see LineOpacity)
 _AMPLITUDES = dict(opt=Amplitude(
     quantity='coefficient', title='Coefficient',
     desc="the coefficient 1/S of the line opacity of its line (S its "
@@ -44,19 +44,24 @@ _AMPLITUDES = dict(opt=Amplitude(
     unit=None, min=None, default=1))
 
 
-# The most traits of one kind that the native kernels take (TRAIT_NUM_MAX
-# in constants.hpp)
+# The most traits of one kind that the native kernels take
+# (TRAIT_NUM_MAX in constants.hpp)
 MAX_TRAITS = 16
 
 
 # The options of the traits of each kind in the configurations of the
 # components that have them (see NodalTraits.owners): disks, cones and
-# spheroids, which take them as options of their own (the coefficients of
-# line opacity have places of their own, see line_opacity_traits)
+# spheroids, which take them as options of their own (the coefficients
+# of line opacity have places of their own, see line_opacity_traits)
 TRAIT_OPTIONS = dict(
-    rpt=('rptraits',), rht=('rhtraits',), vpt=('vptraits',),
-    vht=('vhtraits',), dpt=('dptraits',), dht=('dhtraits',),
-    zpt=('zptraits',), spt=('sptraits',))
+    rpt=('rptraits',),
+    rht=('rhtraits',),
+    vpt=('vptraits',),
+    vht=('vhtraits',),
+    dpt=('dptraits',),
+    dht=('dhtraits',),
+    zpt=('zptraits',),
+    spt=('sptraits',))
 
 
 @dataclass(frozen=True)
@@ -64,9 +69,9 @@ class TraitTable:
     """
     The traits that a type of component takes: the classes of the traits
     of each of its kinds (e.g. 'vpt'), the directions of its velocity
-    polar traits (see traits.VPT_DIRECTIONS; 'plane' for the planar ones,
-    see traits.VPTraitPlanar) and those of its dispersion polar traits
-    (see traits.DPT_DIRECTIONS).
+    polar traits (see traits.VPT_DIRECTIONS; 'plane' for the planar
+    ones, see traits.VPTraitPlanar) and those of its dispersion polar
+    traits (see traits.DPT_DIRECTIONS).
     """
     component: str
     classes: dict[str, tuple[type[Trait], ...]]
@@ -110,9 +115,9 @@ def with_default_height_traits(
         default: type[HTrait]
 ) -> tuple[HTrait, ...]:
     """
-    Return height traits, one for each polar trait or one that they share
-    (see NodalTraits), with the missing ones (None items) of the default
-    type, and one of it, shared, if value is None.
+    Return height traits, one for each polar trait or one that they
+    share (see NodalTraits), with the missing ones (None items) of the
+    default type, and one of it, shared, if value is None.
     """
     if value is None:
         value = (None,)
@@ -122,22 +127,22 @@ def with_default_height_traits(
 @dataclass
 class TraitParams:
     """
-    The parameters of the traits of one kind, with prefixed names, and for
-    each one where its values are given if it is node-wise (its trait's
-    sampling, see traits.SAMPLINGS) or None, and its name in its trait.
-    The keys of all dicts are in the same order: the order of the traits,
-    and for each trait, the smooth parameters before the node-wise ones.
-    The others have those whose values the galaxy gives (see
-    traits.Trait.from_galaxy): circular_velocity the names of those whose
-    values are the circular velocity of the mass of the galaxy (see
-    traits.RotationInput), rotation_factor those whose
-    values are the factors of the rotation in the gravity at a height,
-    with their heights (see traits.RotationFactorsInput), height those
-    whose values are the scale heights of a vertical equilibrium (see
-    traits.HeightInput), wave those whose
-    values are the tables of a density wave in the rotation of the disk
-    (see traits.WaveInput), and image those whose values are the face-on
-    light of an image (see traits.ImageInput).
+    The parameters of the traits of one kind, with prefixed names, and
+    for each one where its values are given if it is node-wise (its
+    trait's sampling, see traits.SAMPLINGS) or None, and its name in its
+    trait. The keys of all dicts are in the same order: the order of the
+    traits, and for each trait, the smooth parameters before the
+    node-wise ones. The others have those whose values the galaxy gives
+    (see traits.Trait.from_galaxy): circular_velocity the names of those
+    whose values are the circular velocity of the mass of the galaxy
+    (see traits.RotationInput), rotation_factor those whose values are
+    the factors of the rotation in the gravity at a height, with their
+    heights (see traits.RotationFactorsInput), height those whose values
+    are the scale heights of a vertical equilibrium
+    (see traits.HeightInput), wave those whose values are the tables of
+    a density wave in the rotation of the disk (see traits.WaveInput),
+    and image those whose values are the face-on light of an image
+    (see traits.ImageInput).
     """
     pdescs: dict[str, ParamDesc]
     sampling: dict[str, str | None]
@@ -151,12 +156,13 @@ class TraitParams:
 
 def trait_prefixes(names: Sequence[str | None], kind: str) -> list[str]:
     """
-    Return the prefixes of the parameter names of a list of traits of one
-    kind (e.g. 'rpt'), from their names if every trait has one, or else
-    from their positions: the kind for the first, then the kind and the
-    position from 2 (e.g. 'rpt_', 'rpt2_', 'rpt3_'), so that a trait added
-    at the end renames none of the others; or the kind and the name (e.g.
-    'rpt_ring_'), so that traits of other kinds can share a name.
+    Return the prefixes of the parameter names of a list of traits of
+    one kind (e.g. 'rpt'), from their names if every trait has one, or
+    else from their positions: the kind for the first, then the kind and
+    the position from 2 (e.g. 'rpt_', 'rpt2_', 'rpt3_'), so that a trait
+    added at the end renames none of the others; or the kind and the
+    name (e.g. 'rpt_ring_'), so that traits of other kinds can share a
+    name.
 
     Raises
     ------
@@ -189,12 +195,12 @@ def _trait_params(
     """
     Return the parameters of the traits of one kind, of the given prefix
     (see trait_prefixes), or of the given prefix of each trait. A
-    node-wise parameter has a value for each node, or for each subnode if
-    its trait samples it at the subnodes, and also for each of the ntail
-    radii of the tail if beyond (see SAMPLING_TAIL). The amplitudes of
-    density polar traits are in the given unit of their density (None if
-    not known), and have the title and description of the given amplitude
-    where they are not densities (see _AMPLITUDES).
+    node-wise parameter has a value for each node, or for each subnode
+    if its trait samples it at the subnodes, and also for each of the
+    ntail radii of the tail if beyond (see SAMPLING_TAIL). The
+    amplitudes of density polar traits are in the given unit of their
+    density (None if not known), and have the title and description of
+    the given amplitude where they are not densities (see _AMPLITUDES).
     """
     params_list = []
     for trait in traits_:
@@ -280,10 +286,10 @@ def fill_param_values(
 ) -> None:
     """
     Write the values of the given parameters one after the other into
-    values. The values of the node-wise parameters given at the nodes are
-    replaced in params with their values interpolated to the subnodes
-    (sampling has where the values of each parameter are given, see
-    TraitParams).
+    values. The values of the node-wise parameters given at the nodes
+    are replaced in params with their values interpolated to the
+    subnodes (sampling has where the values of each parameter are given,
+    see TraitParams).
     """
     start = 0
     for name in pdescs:
@@ -310,13 +316,13 @@ def subring_radii(
 
 
 # The radii beyond the last node rl of a component that its mass takes
-# its density at (see tail_radii), where it goes on as its tail (see
-# RPTrait.tail_scale, whose scale is at most rl): to (1 + _TAIL_REACH)
-# rl, where the tail is below exp(-_TAIL_REACH) of its value at rl (the
-# mass beyond, below 3e-4 of that of the tail, is far below the error of
-# any data), in steps that grow by _TAIL_GROWTH from the width of the
-# last ring (the tail of the scale of a ring is then as finely sampled as
-# the rings, and those of larger scales finely enough)
+# its density at (see tail_radii), where it goes on as its tail
+# (see RPTrait.tail_scale, whose scale is at most rl): to (1 +
+# _TAIL_REACH) rl, where the tail is below exp(-_TAIL_REACH) of its
+# value at rl (the mass beyond, below 3e-4 of that of the tail, is far
+# below the error of any data), in steps that grow by _TAIL_GROWTH from
+# the width of the last ring (the tail of the scale of a ring is then as
+# finely sampled as the rings, and those of larger scales finely enough)
 _TAIL_REACH = 10.0
 _TAIL_GROWTH = 1.2
 
@@ -331,9 +337,10 @@ def tail_end(subrnodes: Sequence[float]) -> float:
 
 def tail_radii(subrnodes: Sequence[float]) -> tuple[float, ...]:
     """
-    Return the radii beyond the last of the given subnodes of a component
-    that its mass takes its tail at, before its end (see tail_end): from
-    the step of its last ring (half its width), growing by _TAIL_GROWTH.
+    Return the radii beyond the last of the given subnodes of a
+    component that its mass takes its tail at, before its end
+    (see tail_end): from the step of its last ring (half its width),
+    growing by _TAIL_GROWTH.
     """
     end = tail_end(subrnodes)
     step = subrnodes[-1] - subrnodes[-2]
@@ -352,15 +359,15 @@ class NodalTraits:
     parameters (see TraitParams): named after their kind (e.g. 'rpt_*',
     'rpt2_*' for the density polar traits; see trait_prefixes), or with
     the prefix of each trait in prefixes (e.g. 'op_halpha_'), and those
-    node-wise with a value for each node, or for each subnode where their
-    trait samples them, each in its place in the configuration of its
-    component: that of its kind in places, if given (e.g. of 'opt', see
-    line_opacity_traits), else its option (see TRAIT_OPTIONS) and its
-    index. A kind without traits has no parameters. The
-    amplitudes of the density polar traits of a kind (see
-    RPTrait.amplitudes) are in the unit of their density in density_units
-    (e.g. of 'rpt', that of the light of a component that emits), or have
-    none if it is not known (or not given).
+    node-wise with a value for each node, or for each subnode where
+    their trait samples them, each in its place in the configuration of
+    its component: that of its kind in places, if given (e.g. of 'opt',
+    see line_opacity_traits), else its option (see TRAIT_OPTIONS) and
+    its index. A kind without traits has no parameters. The amplitudes
+    of the density polar traits of a kind (see RPTrait.amplitudes) are
+    in the unit of their density in density_units (e.g. of 'rpt', that
+    of the light of a component that emits), or have none if it is not
+    known (or not given).
     """
 
     def __init__(
@@ -386,10 +393,10 @@ class NodalTraits:
                 len(subrnodes), len(self._tail), density_units.get(kind),
                 _AMPLITUDES.get(kind))
             for kind, traits_of_kind in self._traits.items()}
-        # A height trait that several polar traits share (one of its kind)
-        # has one set of parameters; the native kernels pair the traits of
-        # the two kinds by position, so that it is repeated, with each
-        # copy of the same parameters (see fill)
+        # A height trait that several polar traits share (one of its
+        # kind) has one set of parameters; the native kernels pair the
+        # traits of the two kinds by position, so that it is repeated,
+        # with each copy of the same parameters (see fill)
         self._shared = {
             height: len(self._traits[polar])
             for height, polar in HEIGHT_KINDS.items()
@@ -434,18 +441,19 @@ class NodalTraits:
 
     def shared(self, kind: str) -> bool:
         """
-        Check whether the traits of one kind are one height trait that the
-        polar traits share (see traits; repeated in traits, one for each
-        polar trait, with the same parameters).
+        Check whether the traits of one kind are one height trait that
+        the polar traits share (see traits; repeated in traits, one for
+        each polar trait, with the same parameters).
         """
         return kind in self._shared
 
     def owners(self) -> dict[str, tuple[str | int, ...]]:
         """
-        Return the option of each parameter of its traits (see
-        Component.param_owners), by name: the place of its trait, given, or
-        the option of the traits of its kind (see TRAIT_OPTIONS) and the
-        index of its trait (0 of a shared height trait).
+        Return the option of each parameter of its traits
+        (see Component.param_owners), by name: the place of its trait,
+        given, or the option of the traits of its kind
+        (see TRAIT_OPTIONS) and the index of its trait (0 of a shared
+        height trait).
         """
         return {
             name: self._places[kind][index] if kind in self._places
@@ -482,8 +490,8 @@ class NodalTraits:
         """
         Return the parameters whose values are not given, but are the
         factors of the rotation in the gravity of their galaxy at a
-        height, at the subnodes: their heights (arcsec), by name (see
-        traits.VHTraitMass).
+        height, at the subnodes: their heights (arcsec), by name
+        (see traits.VHTraitMass).
         """
         return self._rotation_factor_params
 
@@ -499,8 +507,8 @@ class NodalTraits:
         """
         Return the names of the parameters whose values are not given,
         but are the tables of a density wave in the rotation of their
-        disk, which its galaxy computes, at the subnodes (see
-        traits.VPTraitSpiral).
+        disk, which its galaxy computes, at the subnodes
+        (see traits.VPTraitSpiral).
         """
         return self._wave_params
 
@@ -516,10 +524,10 @@ class NodalTraits:
             self, kind: str, params: ParamValues
     ) -> tuple[dict[str, np.ndarray], ...]:
         """
-        Return the values of the parameters of each trait of one kind, by
-        their names in the trait, from the values of the parameters of its
-        component: the node-wise ones at the subnodes, as the component is
-        evaluated.
+        Return the values of the parameters of each trait of one kind,
+        by their names in the trait, from the values of the parameters
+        of its component: the node-wise ones at the subnodes, as the
+        component is evaluated.
         """
         trait_params = self._params[kind]
         out = []
@@ -539,7 +547,8 @@ class NodalTraits:
         """
         Return the uids, constant values and their counts, and the
         parameter value counts of the traits of one kind, as the native
-        kernels take them: with each node-wise parameter at the subnodes.
+        kernels take them: with each node-wise parameter at the
+        subnodes.
         """
         return _trait_constants(
             self._traits[kind], len(self._rnodes), len(self._subrnodes),
@@ -547,8 +556,8 @@ class NodalTraits:
 
     def sizes(self) -> dict[str, int]:
         """
-        Return the number of parameter values of the traits of each kind,
-        as the native kernels take them (see constants).
+        Return the number of parameter values of the traits of each
+        kind, as the native kernels take them (see constants).
         """
         return {kind: sum(self.constants(kind)[3]) for kind in self._traits}
 
@@ -556,8 +565,8 @@ class NodalTraits:
         """
         Write the parameter values of the traits of each kind into its
         group of the buffer, with the node-wise ones at the subnodes:
-        those given at the nodes are interpolated, and replaced in params
-        (see fill_param_values).
+        those given at the nodes are interpolated, and replaced in
+        params (see fill_param_values).
         """
         for kind, trait_params in self._params.items():
             values = buffer.host(kind)
@@ -578,12 +587,12 @@ def native_traits(
 ) -> dict[str, Any]:
     """
     Return the traits of a component as its native class takes them: the
-    native set of the traits of each kind that has traits, with the values
-    of their parameters in the group of their kind in the buffer, and
-    with velocity polar traits, the direction of each ('vpt_directions'),
-    and with dispersion polar traits not all isotropic, the direction of
-    each ('dpt_directions'; without it, the kernels take them all as
-    isotropic).
+    native set of the traits of each kind that has traits, with the
+    values of their parameters in the group of their kind in the buffer,
+    and with velocity polar traits, the direction of each
+    ('vpt_directions'), and with dispersion polar traits not all
+    isotropic, the direction of each ('dpt_directions'; without it, the
+    kernels take them all as isotropic).
     """
 
     def to_device(values: list, dtype_: Any) -> DeviceArray:
@@ -620,10 +629,10 @@ def parse_component_rnode_args(
 ) -> dict[str, Any]:
     """
     Return the radial nodes of a component (the rings of a disk, the
-    shells of a cone), the step of its subnodes (by
-    default half the smallest separation of the nodes, at most 1), and the
-    interpolation class of its node-wise parameters. Raise ValueError for
-    invalid options.
+    shells of a cone), the step of its subnodes (by default half the
+    smallest separation of the nodes, at most 1), and the interpolation
+    class of its node-wise parameters. Raise ValueError for invalid
+    options.
     """
     nodes = rnodes.radii()
     step = rstep
@@ -650,12 +659,12 @@ def evaluate_native_traits(
         **options: Any
 ) -> np.ndarray:
     """
-    Return the values of the traits of one kind of a component at points,
-    by a native function of traits (e.g. disk_ptraits_evaluate) of its
-    native description: points has the arrays of the coordinates of the
-    points by name (r, and theta or z), of one shape, and options the
-    other arguments of the function (e.g. the kind). An array of a row
-    for each of its ntraits traits, of the shape of the points. The
+    Return the values of the traits of one kind of a component at
+    points, by a native function of traits (e.g. disk_ptraits_evaluate)
+    of its native description: points has the arrays of the coordinates
+    of the points by name (r, and theta or z), of one shape, and options
+    the other arguments of the function (e.g. the kind). An array of a
+    row for each of its ntraits traits, of the shape of the points. The
     native function checks the arguments (e.g. that the component has
     traits of the kind).
     """
@@ -673,22 +682,21 @@ def evaluate_native_traits(
 
 class NodalComponent(abc.ABC):
     """
-    A component of traits on radial nodes (a disk or a cone; see
-    NodalTraits): its nodes, the subnodes it is evaluated on (see
-    subring_radii), how its node-wise parameters are interpolated between
-    its nodes, its traits, and its parameters, those of its geometry (see
-    geometry_pdescs) and of its traits.
+    A component of traits on radial nodes (a disk or a cone;
+    see NodalTraits): its nodes, the subnodes it is evaluated on
+    (see subring_radii), how its node-wise parameters are interpolated
+    between its nodes, its traits, and its parameters, those of its
+    geometry (see geometry_pdescs) and of its traits.
 
     kinds are the kinds of traits it can have (e.g. 'rpt'), and traits_
     has its traits of each kind, which can leave kinds out (no traits);
-    prefixes has the prefix of the parameters
-    of each trait of the kinds that are not named after their kind (e.g.
-    'op_halpha_' of 'opt'); density_units has the unit of the density of
-    the density polar traits of each kind, if known (see NodalTraits); and
-    opacity_lines the line of each trait of line opacity ('opt', see
-    LineOpacity): its index among the lines of the light; places the place
-    of each trait of the kinds that are not in that of their option (see
-    NodalTraits).
+    prefixes has the prefix of the parameters of each trait of the kinds
+    that are not named after their kind (e.g. 'op_halpha_' of 'opt');
+    density_units has the unit of the density of the density polar
+    traits of each kind, if known (see NodalTraits); and opacity_lines
+    the line of each trait of line opacity ('opt', see LineOpacity): its
+    index among the lines of the light; places the place of each trait
+    of the kinds that are not in that of their option (see NodalTraits).
     """
 
     def __init__(
@@ -744,15 +752,15 @@ class NodalComponent(abc.ABC):
 
     def nodal_traits(self) -> NodalTraits:
         """
-        Return its traits as its plans write them (see NodalTraits.fill and
-        native_traits).
+        Return its traits as its plans write them (see NodalTraits.fill
+        and native_traits).
         """
         return self._traits
 
     def trait_owners(self) -> dict[str, tuple[str | int, ...]]:
         """
-        Return the option of each parameter of its traits (see
-        NodalTraits.owners), by name.
+        Return the option of each parameter of its traits
+        (see NodalTraits.owners), by name.
         """
         return self._traits.owners()
 
@@ -760,16 +768,16 @@ class NodalComponent(abc.ABC):
             self, kind: str, params: ParamValues
     ) -> tuple[dict[str, np.ndarray], ...]:
         """
-        Return the values of the parameters of each trait of one kind, by
-        their names in the trait, from the values of its parameters: the
-        node-wise ones at the subnodes, as it is evaluated.
+        Return the values of the parameters of each trait of one kind,
+        by their names in the trait, from the values of its parameters:
+        the node-wise ones at the subnodes, as it is evaluated.
         """
         return self._traits.values(kind, params)
 
     def shared(self, kind: str) -> bool:
         """
-        Check whether the traits of one kind are one height trait that the
-        polar traits share (see NodalTraits.shared).
+        Check whether the traits of one kind are one height trait that
+        the polar traits share (see NodalTraits.shared).
         """
         return self._traits.shared(kind)
 
@@ -778,13 +786,15 @@ class NodalComponent(abc.ABC):
         """
         Return the descriptions of the parameters of its geometry, by
         name: its centre (xpos, ypos), its orientation (posa, incl), and
-        with velocity traits, its systemic velocity (vsys); its own besides
-        (e.g. the wall of a cone).
+        with velocity traits, its systemic velocity (vsys); its own
+        besides (e.g. the wall of a cone).
         """
 
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
-        """Return its parameters: those of its geometry and of its traits."""
+        """
+        Return its parameters: those of its geometry and of its traits.
+        """
 
     def frame_params(self) -> FrameParams:
         """Return its parameters that place it in a frame."""

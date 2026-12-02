@@ -1,10 +1,10 @@
 """
-The deflections of the mass of a galaxy laid out on the sky (see
-model.mass.SkyMass): the deflection angle (alpha-hat, radians) of the
-light that passes the plane of the galaxy at points of the plane (kpc,
-in the frame of its layers), of each of its layers per unit scale (see
-unit_deflection; the mass deflects as the sum of its layers, each scale
-times that of its unit shape, see MassDeflections):
+The deflections of the mass of a galaxy laid out on the sky
+(see model.mass.SkyMass): the deflection angle (alpha-hat, radians) of
+the light that passes the plane of the galaxy at points of the plane
+(kpc, in the frame of its layers), of each of its layers per unit scale
+(see unit_deflection; the mass deflects as the sum of its layers, each
+scale times that of its unit shape, see MassDeflections):
 
     alpha-hat(b) = K int Sigma(b') (b - b') / |b - b'|^2 d^2 b',
 
@@ -13,21 +13,22 @@ point bends as K M b / |b|^2, a round layer as K M2D(<b) b / |b|^2, an
 elliptical layer by the integrals over the ellipses within each point
 (Keeton 2001; see elliptical_convergence, which the elliptical shapes of
 lenses use too), and a band of rings in closed form (see _bands): the
-last two by the native kernels of a driver (float64; the points and their
-deflections on the host, copied to and from its device). A thick layer
-bends light as the integral over the height of its sheets, each moved by
-its height along the normal of its plane, times the shape of its
-vertical structure (see model.mass.HeightProfile), by a quadrature of each
-point (see gbkfit::lens_height_rule): cut at the plane of the layer, the
-tops of its terms and the height where the point meets its line of nodes
-(where the deflection of a sheet changes sharply as it moves, on a scale
-that vanishes seen edge-on), and the edges of a band, each part graded
-from its cut in the logarithm of the distance to it, of Gauss-Legendre
-nodes (5 per e-fold): within 1e-5 of the largest deflection of an
-exponential disk at any inclination (0.02 mas of 5e10 Msun at z 0.35, rd
-3 kpc, sech2 or exponential, hz 0.4 or 1 kpc, rays 0.1 to 20 arcsec from
-its centre), warped through edge-on too; its nodes change in number with
-the point and the parameters, in steps of about 1e-3 mas.
+last two by the native kernels of a driver (float64; the points and
+their deflections on the host, copied to and from its device). A thick
+layer bends light as the integral over the height of its sheets, each
+moved by its height along the normal of its plane, times the shape of
+its vertical structure (see model.mass.HeightProfile), by a quadrature
+of each point (see gbkfit::lens_height_rule): cut at the plane of the
+layer, the tops of its terms and the height where the point meets its
+line of nodes (where the deflection of a sheet changes sharply as it
+moves, on a scale that vanishes seen edge-on), and the edges of a band,
+each part graded from its cut in the logarithm of the distance to it, of
+Gauss-Legendre nodes (5 per e-fold): within 1e-5 of the largest
+deflection of an exponential disk at any inclination (0.02 mas of
+5e10 Msun at z 0.35, rd 3 kpc, sech2 or exponential, hz 0.4 or 1 kpc,
+rays 0.1 to 20 arcsec from its centre), warped through edge-on too; its
+nodes change in number with the point and the parameters, in steps of
+about 1e-3 mas.
 """
 
 import dataclasses
@@ -83,10 +84,10 @@ def gauss_legendre(n: int) -> tuple[np.ndarray, np.ndarray]:
             np.concatenate([weights for _, weights in rules]))
 
 
-# The rules of the quadrature of the height of thick layers (see
-# gbkfit::lens_height_rule): of at most this many nodes a part, more than
-# any of them needs (some 60, of a log-graded part 1e5 times its scale
-# long)
+# The rules of the quadrature of the height of thick layers
+# (see gbkfit::lens_height_rule): of at most this many nodes a part,
+# more than any of them needs (some 60, of a log-graded part 1e5 times
+# its scale long)
 _GAUSS_NODES, _GAUSS_WEIGHTS = gauss_legendre(64)
 
 
@@ -94,12 +95,12 @@ _GAUSS_NODES, _GAUSS_WEIGHTS = gauss_legendre(64)
 class SheetFrame:
     """
     Where an elliptical sheet is on the sky, in a unit of length or of
-    angle: an axisymmetric profile f(R), R the radius in the plane of the
-    sheet, stretched by sigma1 along the position angle of its major axis
-    and sigma2 across (so f(a / sigma1) / (sigma1 sigma2) on the ellipse
-    of the semi-major axis a), about its centre; or the sheets of a thick
-    layer (see EllipticalLayer), each about the centre moved by its height
-    along a normal, of their vertical structure.
+    angle: an axisymmetric profile f(R), R the radius in the plane of
+    the sheet, stretched by sigma1 along the position angle of its major
+    axis and sigma2 across (so f(a / sigma1) / (sigma1 sigma2) on the
+    ellipse of the semi-major axis a), about its centre; or the sheets
+    of a thick layer (see EllipticalLayer), each about the centre moved
+    by its height along a normal, of their vertical structure.
 
     Attributes
     ----------
@@ -146,8 +147,8 @@ def unit_deflection(
     Returns
     -------
     tuple of np.ndarray
-        The deflection angle (radians) along x and y; 0 at the centre of a
-        point or a round layer.
+        The deflection angle (radians) along x and y; 0 at the centre of
+        a point or a round layer.
     """
     x, y = np.broadcast_arrays(
         np.asarray(x, dtype=float), np.asarray(y, dtype=float))
@@ -182,17 +183,17 @@ def elliptical_convergence(
     sheet, (1 / pi) int kappa(t') (t - t') / |t - t'|^2 d^2 t', by the
     integrals over the ellipses within each point (Keeton 2001): alpha_u
     = u J_0 and alpha_v = v J_1 along its axes, of the points from its
-    centre (and of a thick layer, the integral over the height of those of
-    its sheets, see the module), with the semi-major axis a(w)^2 = w (u^2
-    + v^2 / d),
+    centre (and of a thick layer, the integral over the height of those
+    of its sheets, see the module), with the semi-major axis a(w)^2 = w
+    (u^2 + v^2 / d),
 
         J_n = int_0^w_end q kappa_sky(a(w)) / d^(n + 1/2) dw,
         d = 1 - (1 - q^2) w,
 
     q kappa_sky(a) = kappa(a / sigma1) / sigma1^2, by the tanh-sinh
-    quadrature of 52 nodes over [0, w_end], w_end the w of the end of its
-    table (or 1, of a point within it; the sheets end there): to about
-    1e-7 (4e-7 for the axis ratio 0.02, a thin disk 1 degree from
+    quadrature of 52 nodes over [0, w_end], w_end the w of the end of
+    its table (or 1, of a point within it; the sheets end there): to
+    about 1e-7 (4e-7 for the axis ratio 0.02, a thin disk 1 degree from
     edge-on).
 
     Parameters
@@ -200,12 +201,12 @@ def elliptical_convergence(
     frame : SheetFrame
         Where the sheets are.
     kappa : LogTable
-        The convergence, of the radius in the plane (of a thick layer, its
-        surface density times the shape of its vertical structure):
+        The convergence, of the radius in the plane (of a thick layer,
+        its surface density times the shape of its vertical structure):
         dimensionless, of points in angles (the deflection then in their
-        unit), or per unit of length, of points in lengths (the deflection
-        then in radians; e.g. pi K Sigma of a surface density Sigma, see
-        the module).
+        unit), or per unit of length, of points in lengths (the
+        deflection then in radians; e.g. pi K Sigma of a surface density
+        Sigma, see the module).
     x, y : np.ndarray
         The points.
     driver : Driver
@@ -222,8 +223,8 @@ def elliptical_convergence(
     sigma1, sigma2 = frame.stretch
     q = sigma2 / sigma1
     p = math.radians(frame.posa)
-    # (of the points within the tables, d and the weights over sqrt(d) of
-    # the quadrature over all of [0, 1], see gbkfit::LensNodes)
+    # (of the points within the tables, d and the weights over sqrt(d)
+    # of the quadrature over all of [0, 1], see gbkfit::LensNodes)
     d = q * q + (1 - q * q) * _ONE_MINUS_NODES
     nodes = np.stack([
         _NODES, _ONE_MINUS_NODES, _WEIGHTS, 1 / d, _WEIGHTS / np.sqrt(d)])
@@ -265,16 +266,16 @@ def _bands(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the deflection over 2 pi K of bands of rings (see BandLayer):
-    the sum of those of each band (of a thick band, the integral over the
-    height of those of its sheets, see the module). A thin homoeoid of
-    the semi-major axis a and the mass dm bends nothing inside
-    it, and outside, alpha* = alpha_u - i alpha_v = K dm / S(a), S(a) =
-    sqrt(z^2 - e^2 a^2), z = u + i v, e^2 = 1 - q^2 (S on the branch of z
-    at infinity, cut on the segment between its foci). Of a band, dm = 2
-    pi q Sigma_sky(a) a da from a_in = sigma1 R_in to min(a_out, a_ray),
-    a_ray the ellipse of the point: alpha* = 2 pi K sum_m d_m J_(m+1), of
-    q Sigma_sky(a) = sum_m d_m a^m (d_m = c_m / sigma1^(m + 2)) and J_n =
-    int a^n / S da, in closed form,
+    the sum of those of each band (of a thick band, the integral over
+    the height of those of its sheets, see the module). A thin homoeoid
+    of the semi-major axis a and the mass dm bends nothing inside it,
+    and outside, alpha* = alpha_u - i alpha_v = K dm / S(a), S(a) =
+    sqrt(z^2 - e^2 a^2), z = u + i v, e^2 = 1 - q^2 (S on the branch of
+    z at infinity, cut on the segment between its foci). Of a band, dm =
+    2 pi q Sigma_sky(a) a da from a_in = sigma1 R_in to min(a_out,
+    a_ray), a_ray the ellipse of the point: alpha* = 2 pi K sum_m d_m
+    J_(m+1), of q Sigma_sky(a) = sum_m d_m a^m (d_m = c_m / sigma1^(m +
+    2)) and J_n = int a^n / S da, in closed form,
 
         J_1 = (a2^2 - a1^2) / (S1 + S2),
         J_2 = z^2 / (2 e^3) (-i) ln((S2 + i e a2) / (S1 + i e a1))
@@ -282,10 +283,10 @@ def _bands(
         J_3 = [2 z^2 J_1 - (a2^2 S2 - a1^2 S1)] / (3 e^2),
 
     S1 = S(a1), S2 = S(a2) (J_1 as the difference of -S / e^2, without
-    its cancellation; the logarithm as that of asin(e a / z)), or below e
-    = 0.1, where those lose digits as 1 / e^3, by their series in e^2, of
-    10 terms (1 / S = sum_k binom(2k, k) / 4^k e^2k a^2k / z^(2k + 1),
-    of terms that fall at least as (e / q)^2 outside the band).
+    its cancellation; the logarithm as that of asin(e a / z)), or below
+    e = 0.1, where those lose digits as 1 / e^3, by their series in e^2,
+    of 10 terms (1 / S = sum_k binom(2k, k) / 4^k e^2k a^2k / z^(2k +
+    1), of terms that fall at least as (e / q)^2 outside the band).
     """
     sigma1 = layer.stretch[:, 0]
     p = np.radians(layer.posa)
@@ -316,10 +317,10 @@ def _native(
         y: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the deflection at points (on the host) of a call of the native
-    kernels of a driver (float64; the class Lensing), on its device: of
-    the kernels, the points and the arrays of their deflections along x
-    and y there.
+    Return the deflection at points (on the host) of a call of the
+    native kernels of a driver (float64; the class Lensing), on its
+    device: of the kernels, the points and the arrays of their
+    deflections along x and y there.
     """
     shape = x.shape
     x_d, y_d = _on_device(driver, x.ravel(), y.ravel())
@@ -335,10 +336,10 @@ def _heights_on_device(
         driver: Driver, heights: HeightProfile | None
 ) -> list[DeviceArray]:
     """
-    Return the arrays of the vertical structure of a layer for the native
-    kernels (see gbkfit::LensHeights), on the device of a driver: its
-    knots, shares, pdfs, tops and scales, and the rules of the quadrature
-    of the height; empty, of no terms, of a thin layer.
+    Return the arrays of the vertical structure of a layer for the
+    native kernels (see gbkfit::LensHeights), on the device of a driver:
+    its knots, shares, pdfs, tops and scales, and the rules of the
+    quadrature of the height; empty, of no terms, of a thin layer.
     """
     if heights is None:
         return _on_device(

@@ -20,7 +20,9 @@ __all__ = [
 
 
 class SmoothDisk(_nodal.NodalDisk):
-    """A disk evaluated smoothly: on the pixels or voxels of its grid."""
+    """
+    A disk evaluated smoothly: on the pixels or voxels of its grid.
+    """
 
     def plan(
             self,

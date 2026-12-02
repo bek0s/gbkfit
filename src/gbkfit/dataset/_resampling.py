@@ -1,7 +1,7 @@
 """
 The resampling of the residuals of data on grids (e.g. of pixels, or of
-positions along a slit and channels), for bootstraps (see
-Dataset.resample_blocks).
+positions along a slit and channels), for bootstraps
+(see Dataset.resample_blocks).
 """
 
 import numbers
@@ -34,8 +34,8 @@ def _tiles(
         shape: tuple[int, ...], size: tuple[int, ...]
 ) -> tuple[np.ndarray, int, tuple[np.ndarray, ...]]:
     """
-    Cut a grid of a shape into blocks of a size (numpy order): return the
-    block of each pixel (its index), the number of blocks, and the
+    Cut a grid of a shape into blocks of a size (numpy order): return
+    the block of each pixel (its index), the number of blocks, and the
     position of each pixel in its block along each axis (as arrays that
     broadcast to the shape).
     """
@@ -69,8 +69,8 @@ def resample_blocks(
         rng: np.random.Generator
 ) -> dict[str, np.ndarray]:
     """
-    Return residuals on a grid redrawn in blocks of a size along its axes
-    (see block_size and Dataset.resample_blocks).
+    Return residuals on a grid redrawn in blocks of a size along its
+    axes (see block_size and Dataset.resample_blocks).
     """
     shape = next(iter(residuals.values())).shape
     size = block_size(size, axes)

@@ -21,21 +21,23 @@ __all__ = [
 @dataclasses.dataclass(frozen=True)
 class KinematicPA:
     """
-    The global kinematic position angle of a velocity field (see
-    kinematic_pa).
+    The global kinematic position angle of a velocity field
+    (see kinematic_pa).
 
     Attributes
     ----------
     pa : float
-        The position angle (degrees, in [0, 360)) of the receding half of
-        the major axis, as that of the models (posa): from +y towards -x.
+        The position angle (degrees, in [0, 360)) of the receding half
+        of the major axis, as that of the models (posa): from +y towards
+        -x.
     pa_error : float
         Its error (1 sigma; degrees).
     systemic : float
         The systemic velocity: the median of the field, corrected by the
         median difference between the field and its symmetrisation.
     angles, chi2 : np.ndarray
-        The angles tried (degrees, in [0, 180)) and the chi-square of each.
+        The angles tried (degrees, in [0, 180)) and the chi-square of
+        each.
     """
     pa: float
     pa_error: float
@@ -56,20 +58,21 @@ def kinematic_pa(
     """
     Return the global kinematic position angle of a velocity field, as
     Krajnovic et al. (2006, Appendix C) and PaFit: for each angle, the
-    chi-square between the field (less its median) and its symmetrisation
-    about the axes of that angle (the mean of the field and of its
-    reflections about the major axis, and of the other sign about the
-    minor axis and through the centre: see asymmetry_maps); the angle of
-    the least chi-square (refined by a parabola), turned to the receding
-    side. Its error: with the chi-square scaled to a reduced one of 1, a
-    third of the half-width of the angles within 9 + 3 sqrt(2 N) of its
-    least (N the number of values), and at least half a step.
+    chi-square between the field (less its median) and its
+    symmetrisation about the axes of that angle (the mean of the field
+    and of its reflections about the major axis, and of the other sign
+    about the minor axis and through the centre: see asymmetry_maps);
+    the angle of the least chi-square (refined by a parabola), turned to
+    the receding side. Its error: with the chi-square scaled to a
+    reduced one of 1, a third of the half-width of the angles within 9 +
+    3 sqrt(2 N) of its least (N the number of values), and at least half
+    a step.
 
     Parameters
     ----------
     values : ArrayLike
-        The velocity field (NaN where it has no value): of a regular grid,
-        or of bins.
+        The velocity field (NaN where it has no value): of a regular
+        grid, or of bins.
     x, y : ArrayLike
         The coordinates of its points (of the shape of values):
         their positions on the sky (arcsec, e.g.
@@ -119,7 +122,8 @@ def kinematic_pa(
         np.sum(((f[good] - symmetrised(angle)) / e[good]) ** 2)
         for angle in angles])
     best = int(np.argmin(chi2))
-    # (a parabola through the least and its neighbours, round 180 degrees)
+    # (a parabola through the least and its neighbours, round 180
+    # degrees)
     lo, mid, hi = chi2[best - 1], chi2[best], chi2[(best + 1) % len(chi2)]
     curvature = lo - 2 * mid + hi
     shift = 0.5 * (lo - hi) / curvature if curvature > 0 else 0.0

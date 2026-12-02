@@ -19,14 +19,14 @@ __all__ = [
 
 class LensPieceNames(Rule):
     """
-    The parameters of a lens of one piece were named after the lens alone
-    ('lens_theta_e'); they are named after its piece too (2026-11-19:
-    'lens_sie_theta_e', the piece named after its type by default), so
-    that a piece added to a lens leaves the names of the others as they
-    are. Renamed in the params sections (keys, modes and expressions) of
-    the configuration: the names that start with the name of the lens and
-    '_', but those of another item of a longer name (e.g. a galaxy
-    'lens_b').
+    The parameters of a lens of one piece were named after the lens
+    alone ('lens_theta_e'); they are named after its piece too
+    (2026-11-19: 'lens_sie_theta_e', the piece named after its type by
+    default), so that a piece added to a lens leaves the names of the
+    others as they are. Renamed in the params sections (keys, modes and
+    expressions) of the configuration: the names that start with the
+    name of the lens and '_', but those of another item of a longer name
+    (e.g. a galaxy 'lens_b').
     """
 
     @staticmethod
@@ -70,8 +70,8 @@ class LensPieceNames(Rule):
 
 def _names(params: Mapping[str, Any]) -> Iterator[str]:
     """
-    Yield the names of the parameters of a params section: the keys of its
-    properties and modes (without subscripts), and the names in its
+    Yield the names of the parameters of a params section: the keys of
+    its properties and modes (without subscripts), and the names in its
     expressions.
     """
     found = set()

@@ -58,8 +58,8 @@ class DriverNUFFTHost(DriverNUFFT):
 class _NUFFTHost(NUFFT):
     """
     A NUFFT of a FINUFFT plan of a type, of the number of dimensions of
-    type 3 or the shape of the arrays of types 1 and 2, and of columns of
-    points and frequencies (see DriverNUFFT._type3).
+    type 3 or the shape of the arrays of types 1 and 2, and of columns
+    of points and frequencies (see DriverNUFFT._type3).
     """
 
     def __init__(

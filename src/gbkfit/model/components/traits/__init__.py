@@ -35,8 +35,8 @@ The kinds of traits, and how the traits of one kind combine:
 
 The height traits pair with the polar traits of their kind by their
 order, and a component has at most 16 traits of a kind (MAX_TRAITS of
-_nodal). Each type of component takes its own list of traits (see
-_nodal.TraitTable): the cones, e.g., take no vertical distortion,
+_nodal). Each type of component takes its own list of traits
+(see _nodal.TraitTable): the cones, e.g., take no vertical distortion,
 mixture or map traits.
 
 Coordinates and units: theta is from the major axis on the side of the
@@ -78,15 +78,14 @@ the isotropic traits and the traits along it (each times its height
 trait), and that on the line of sight is the velocity ellipsoid of the
 three seen along it: sqrt(sigma_phi^2 cos^2(theta) sin^2(incl) +
 sigma_R^2 sin^2(theta) sin^2(incl) + sigma_z^2 cos^2(incl)), the
-dispersion of the isotropic traits alone where all are isotropic. Once
-a trait is along a direction, every direction needs a trait: its own or
-an isotropic one (see parts.KinematicTraits). The dispersion on the line of
-sight sets only two of the three at each radius, sigma_phi^2
-sin^2(incl) + sigma_z^2 cos^2(incl) (on the major axis) and sigma_R^2
-sin^2(incl) + sigma_z^2 cos^2(incl) (on the minor axis): a fit needs a
-ratio (e.g. of the traits 'rad', 'tan' and 'ver' in this order, sigma_z
-= sigma_R / 2 is the parameter expression dpt3_a: 'dpt_a * 0.5') or a
-prior.
+dispersion of the isotropic traits alone where all are isotropic. Once a
+trait is along a direction, every direction needs a trait: its own or an
+isotropic one (see parts.KinematicTraits). The dispersion on the line of
+sight sets only two of the three at each radius, sigma_phi^2 sin^2(incl)
++ sigma_z^2 cos^2(incl) (on the major axis) and sigma_R^2 sin^2(incl) +
+sigma_z^2 cos^2(incl) (on the minor axis): a fit needs a ratio (e.g. of
+the traits 'rad', 'tan' and 'ver' in this order, sigma_z = sigma_R / 2
+is the parameter expression dpt3_a: 'dpt_a * 0.5') or a prior.
 
 The planar velocity polar traits of a disk (e.g. the flow along a bar)
 are not speeds along one direction, but velocities in its plane, with a
@@ -114,8 +113,8 @@ degrees, with one density for each cell (a free map). The image trait is
 such a grid, whose densities its galaxy makes from an observed image.
 
 The disks of clouds draw their clouds from the density traits: for the
-whole disk (the uniform, mixture and map traits), or ring by ring (see
-Clouds).
+whole disk (the uniform, mixture and map traits), or ring by ring
+(see Clouds).
 
 The modules: base (Trait and the bases of the kinds), options (the
 options the traits hold, e.g. Direction), density, images (the maps of

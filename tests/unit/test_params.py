@@ -27,7 +27,8 @@ def test_param_desc_scalar():
     pdesc = ParamScalarDesc(desc='description', min=-10)
     assert describe(pdesc) == (
         ParamScalarDesc, True, 1, 'description', -10, np.inf)
-    # The dump leaves out the infinite bounds, and loads to the same desc
+    # The dump leaves out the infinite bounds, and loads to the same
+    # desc
     info = dict(type='scalar', desc='description', min=-10)
     assert pdesc.dump() == info
     assert describe(pdesc_parser.load(info)) == describe(pdesc)
@@ -43,8 +44,9 @@ def test_param_desc_vector():
 
 
 def test_param_desc_default():
-    # A typical value: dumped and loaded with the rest, and given for each
-    # element of a vector by default_values (none for those without one)
+    # A typical value: dumped and loaded with the rest, and given for
+    # each element of a vector by default_values (none for those without
+    # one)
     pdesc = ParamScalarDesc(min=0, default=2)
     info = dict(type='scalar', min=0, default=2)
     assert pdesc.dump() == info
@@ -98,11 +100,11 @@ def test_invalid_param_descs(make, error, message):
 
 GOLDEN_DIR = pathlib.Path(__file__).parents[1] / 'data' / 'golden'
 
-# Golden configurations of most kinds of parameters, each with those of its
-# parameters that have no unit: the light of components whose emission has
-# none (in the units of the data: the amplitudes of their density traits
-# and light profiles, the flux of points), the mass per unit of that
-# light, and the jitter of a noise of data of no unit
+# Golden configurations of most kinds of parameters, each with those of
+# its parameters that have no unit: the light of components whose
+# emission has none (in the units of the data: the amplitudes of their
+# density traits and light profiles, the flux of points), the mass per
+# unit of that light, and the jitter of a noise of data of no unit
 UNITLESS_PARAMS = dict(
     blobs_maps_selection={'rpt_a', 'rpt2_a', 'rpt3_a'},
     disk_cone_lines={'disk_rpt_a', 'cone_rpt_a'},

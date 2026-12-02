@@ -19,8 +19,8 @@ from gbkfit.params import ModelEvaluationError
 
 # The integrals of J1 (see bessel_j1_integral): integrated between the
 # first zeros of J1(u), with Gauss-Legendre nodes in each interval, and
-# in the first one in panels of geometric widths from u = 1e-9 (where the
-# integrand of a small R has its structure)
+# in the first one in panels of geometric widths from u = 1e-9 (where
+# the integrand of a small R has its structure)
 _J1_NINTERVALS = 160
 _J1_NNODES = 12
 _J1_NPANELS = 40
@@ -86,9 +86,9 @@ def on_log_grid(
         x: np.ndarray, f: Callable[[np.ndarray], np.ndarray]
 ) -> np.ndarray:
     """
-    Return a positive function f, smooth in ln x, at x > 0: computed on a
-    geometric grid that covers x (_LOG_GRID_DENSITY points per decade),
-    and interpolated by a cubic spline of ln f in ln x.
+    Return a positive function f, smooth in ln x, at x > 0: computed on
+    a geometric grid that covers x (_LOG_GRID_DENSITY points per
+    decade), and interpolated by a cubic spline of ln f in ln x.
     """
     x = np.asarray(x, dtype=float)
     lo, hi = x.min() / 1.5, x.max() * 1.5
@@ -187,8 +187,8 @@ def sersic_b(n: float) -> float:
 @functools.lru_cache(maxsize=64)
 def sersic_tables(n: float) -> SphericalTables:
     """
-    Return the tables of the spherical deprojection of the Sersic profile
-    of index n, of unit total mass and effective radius.
+    Return the tables of the spherical deprojection of the Sersic
+    profile of index n, of unit total mass and effective radius.
 
     The surface density is S(R) = S_e exp(-b (R^(1/n) - 1)), and the
     density its Abel deprojection, -1/pi int_r^inf S'(R) / sqrt(R^2 -
@@ -213,10 +213,10 @@ def sersic_tables(n: float) -> SphericalTables:
     return _spherical_tables(r[keep], density[keep])
 
 
-# The tables of the density of Sersic profiles (see sersic_density_table):
-# from the radius _SERSIC_R_MIN, with the Gauss-Legendre nodes of the
-# integral that deprojects the density (to about 1e-7 of the peak, relative,
-# within 1e-8 of it)
+# The tables of the density of Sersic profiles
+# (see sersic_density_table): from the radius _SERSIC_R_MIN, with the
+# Gauss-Legendre nodes of the integral that deprojects the density (to
+# about 1e-7 of the peak, relative, within 1e-8 of it)
 _SERSIC_DENSITY_NNODES = 64
 
 
@@ -224,13 +224,13 @@ def sersic_density_table(
         n: float, size: int
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the table of the spherical deprojection f of the Sersic profile
-    of index n, of the surface density exp(-b (R^(1/n) - 1)) (1 at the
-    effective radius, 1): ln f at size radii u, geometric from
+    Return the table of the spherical deprojection f of the Sersic
+    profile of index n, of the surface density exp(-b (R^(1/n) - 1)) (1
+    at the effective radius, 1): ln f at size radii u, geometric from
     _SERSIC_R_MIN to where the surface density falls below e^-40 (as
-    sersic_tables, by its integral, with fewer nodes), and its range: ln u
-    of the first radius, the step of ln u, and the slope of ln f in ln u
-    at the first radius (the power law of f below it).
+    sersic_tables, by its integral, with fewer nodes), and its range: ln
+    u of the first radius, the step of ln u, and the slope of ln f in ln
+    u at the first radius (the power law of f below it).
     """
     b = sersic_b(n)
     u_max = (1 + 40 / b) ** n
@@ -250,21 +250,21 @@ def sersic_density_table(
 
 # The projections of spherical masses (see projected_mass and
 # abel_projection): integrated along each line of sight out to the
-# radius _END_FACTOR times its own, or _END_RADIUS (kpc) if farther (where
-# every profile is its power law), and beyond, of that power law
+# radius _END_FACTOR times its own, or _END_RADIUS (kpc) if farther
+# (where every profile is its power law), and beyond, of that power law
 _END_FACTOR = 1e6
 _END_RADIUS = 1e9
 
 # The projected mass within circles (see projected_mass): Gauss-Legendre
-# nodes on panels of the angle t of these edges, then on _PROJECTED_PANELS
-# panels of ln cos(t), each of this many nodes
+# nodes on panels of the angle t of these edges, then on
+# _PROJECTED_PANELS panels of ln cos(t), each of this many nodes
 _PROJECTED_T_EDGES = np.array([0, 0.25, 0.5, 0.75, 1.0, 1.25])
 _PROJECTED_PANELS = 24
 _PROJECTED_NODES = 6
 
 # The surface density (see abel_projection): Gauss-Legendre nodes on
-# panels of u (R cosh u, the radius of the line of sight) of these edges,
-# then on _ABEL_PANELS panels, each of this many nodes
+# panels of u (R cosh u, the radius of the line of sight) of these
+# edges, then on _ABEL_PANELS panels, each of this many nodes
 _ABEL_FIRST_EDGES = np.array([0, 0.01, 0.03, 0.1, 0.25])
 _ABEL_PANELS = 40
 _ABEL_NODES = 6
@@ -274,9 +274,9 @@ def _gauss_legendre(
         edges: np.ndarray, count: int
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the nodes and weights of the composite Gauss-Legendre rules of
-    count nodes on the panels between edges (along the last axis), flat
-    over the panels of each row.
+    Return the nodes and weights of the composite Gauss-Legendre rules
+    of count nodes on the panels between edges (along the last axis),
+    flat over the panels of each row.
     """
     x, w = np.polynomial.legendre.leggauss(count)
     lo, hi = edges[..., :-1, None], edges[..., 1:, None]
@@ -287,17 +287,17 @@ def _gauss_legendre(
 
 def _end(R: np.ndarray) -> np.ndarray:
     """
-    Return the radius (kpc) out to which the lines of sight of the radii R
-    are integrated (see _END_FACTOR).
+    Return the radius (kpc) out to which the lines of sight of the radii
+    R are integrated (see _END_FACTOR).
     """
     return np.maximum(_END_FACTOR * R, _END_RADIUS)
 
 
 def _power_slope(f: np.ndarray, r: np.ndarray) -> np.ndarray:
     """
-    Return the slope d ln f / d ln r of a function f between its last two
-    values, at the last two radii r (along the last axis); 0 where its
-    last value is 0.
+    Return the slope d ln f / d ln r of a function f between its last
+    two values, at the last two radii r (along the last axis); 0 where
+    its last value is 0.
     """
     with np.errstate(divide='ignore', invalid='ignore'):
         slope = np.log(f[..., -1] / f[..., -2]) \
@@ -311,14 +311,15 @@ def projected_mass(
 ) -> np.ndarray:
     """
     Return the projected mass (Msun) of a spherical mass within the
-    circles of the radii R (kpc, positive) about its centre, from its mass
-    within spheres M(r) (a function of an array of radii): M2D(<R) =
-    int_0^(pi/2) M(R / cos t) cos t dt (the mass within each sphere seen
-    through the circle, M(R) plus the share of the shells beyond R that
-    the cylinder holds, integrated by parts), by Gauss-Legendre quadrature
-    out to the sphere of the radius r_end (see _END_FACTOR), and beyond, of
-    the power law M ~ r^p there: M(r_end) c^2 / (2 - p), c = R / r_end (to
-    about 1e-9, and 2e-8 near the core of a cored profile).
+    circles of the radii R (kpc, positive) about its centre, from its
+    mass within spheres M(r) (a function of an array of radii): M2D(<R)
+    = int_0^(pi/2) M(R / cos t) cos t dt (the mass within each sphere
+    seen through the circle, M(R) plus the share of the shells beyond R
+    that the cylinder holds, integrated by parts), by Gauss-Legendre
+    quadrature out to the sphere of the radius r_end (see _END_FACTOR),
+    and beyond, of the power law M ~ r^p there: M(r_end) c^2 / (2 - p),
+    c = R / r_end (to about 1e-9, and 2e-8 near the core of a cored
+    profile).
 
     Raises
     ------
@@ -328,9 +329,9 @@ def projected_mass(
     R = np.asarray(R, dtype=float)
     radii = R.ravel()
     n = len(radii)
-    # In t near 0, then in s = ln cos(t), where the integrand M(R / c) c^2 /
-    # sin(t) ds is smooth (c = cos t), and of no weight, the end and a
-    # point before it, of the power law beyond
+    # In t near 0, then in s = ln cos(t), where the integrand M(R / c)
+    # c^2 / sin(t) ds is smooth (c = cos t), and of no weight, the end
+    # and a point before it, of the power law beyond
     t, t_weights = _gauss_legendre(_PROJECTED_T_EDGES, _PROJECTED_NODES)
     log_end = np.log(radii / _end(radii))[:, None]
     log_start = np.log(np.cos(_PROJECTED_T_EDGES[-1]))
@@ -360,14 +361,14 @@ def abel_projection(
         R: np.ndarray
 ) -> np.ndarray:
     """
-    Return the surface density (Msun/kpc^2) of a spherical density at the
-    projected radii R (kpc, positive), from its density rho(r) (a function
-    of an array of radii): Sigma(R) = 2 int_R^inf rho r dr / sqrt(r^2 -
-    R^2) = 2 R int_0^inf rho(R cosh u) cosh u du, by Gauss-Legendre
-    quadrature out to the radius r_end (see _END_FACTOR), and beyond, of
-    the power law rho ~ r^p there: 2 rho(r_end) r_end / -(p + 1) (to about
-    1e-10 for halo profiles; a kink of the density, e.g. at a node of a
-    nodewise halo, costs some 1e-6 near it).
+    Return the surface density (Msun/kpc^2) of a spherical density at
+    the projected radii R (kpc, positive), from its density rho(r) (a
+    function of an array of radii): Sigma(R) = 2 int_R^inf rho r dr /
+    sqrt(r^2 - R^2) = 2 R int_0^inf rho(R cosh u) cosh u du, by
+    Gauss-Legendre quadrature out to the radius r_end (see _END_FACTOR),
+    and beyond, of the power law rho ~ r^p there: 2 rho(r_end) r_end /
+    -(p + 1) (to about 1e-10 for halo profiles; a kink of the density,
+    e.g. at a node of a nodewise halo, costs some 1e-6 near it).
 
     Raises
     ------
@@ -382,8 +383,8 @@ def abel_projection(
         _ABEL_FIRST_EDGES[:-1], (len(radii), len(_ABEL_FIRST_EDGES) - 1)),
         first + (end - first) * np.linspace(0, 1, _ABEL_PANELS + 1)), axis=1)
     u, weights = _gauss_legendre(edges, _ABEL_NODES)
-    # (and of no weight, a point before the end and the end, of the power
-    # law beyond)
+    # (and of no weight, a point before the end and the end, of the
+    # power law beyond)
     u = np.concatenate((u, end - 0.4, end), axis=1)
     r = radii[:, None] * np.cosh(u)
     rho = density(r.ravel()).reshape(r.shape)
@@ -405,8 +406,8 @@ def spherical_potential(
 ) -> np.ndarray:
     """
     Return the potential of a spherical density at the radii r, by
-    adaptive quadrature: -G (M(<r) / r + 4 pi int_r^inf rho r' dr'), with
-    0 at infinity (and the limit at r = 0).
+    adaptive quadrature: -G (M(<r) / r + 4 pi int_r^inf rho r' dr'),
+    with 0 at infinity (and the limit at r = 0).
     """
     r = np.asarray(r, dtype=float)
     unique, inverse = np.unique(r, return_inverse=True)

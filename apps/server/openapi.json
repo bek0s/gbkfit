@@ -359,7 +359,7 @@
       },
       "delete": {
         "summary": "Delete Project",
-        "description": "Delete a project and all its files (its data and runs too); not while\njobs of it are queued or running.",
+        "description": "Delete a project and all its files (its data and runs too); not\nwhile jobs of it are queued or running.",
         "operationId": "delete_project_api_v1_projects__path__delete",
         "parameters": [
           {
@@ -392,7 +392,7 @@
     "/api/v1/references/{path}": {
       "get": {
         "summary": "References",
-        "description": "Return the pieces and setups of a project that name one of its pieces.",
+        "description": "Return the pieces and setups of a project that name one of its\npieces.",
         "operationId": "references_api_v1_references__path__get",
         "parameters": [
           {
@@ -476,7 +476,7 @@
     "/api/v1/describe/{path}": {
       "get": {
         "summary": "Describe",
-        "description": "Describe a file of data from its headers, without reading its data:\neach of its arrays (see ArrayInfo), and what a dataset of it refuses\nor needs given, its spectral axis and its unit read so (see _reading);\nstated, the options of the grid that the dataset states (e.g. 'step',\n'rpix' or 'spectral.rval'), which its headers need not have.",
+        "description": "Describe a file of data from its headers, without reading its data:\neach of its arrays (see ArrayInfo), and what a dataset of it refuses\nor needs given, its spectral axis and its unit read so\n(see _reading); stated, the options of the grid that the dataset\nstates (e.g. 'step', 'rpix' or 'spectral.rval'), which its headers\nneed not have.",
         "operationId": "describe_api_v1_describe__path__get",
         "parameters": [
           {
@@ -544,28 +544,19 @@
             }
           },
           {
-            "name": "spectral_type",
+            "name": "spectral_kind",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "WAVE",
-                    "AWAV",
-                    "WAVE-LOG",
-                    "AWAV-LOG",
-                    "FREQ",
-                    "VRAD",
-                    "VOPT"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/SpectralKind"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Spectral Type"
+              "title": "Spectral Kind"
             }
           },
           {
@@ -632,7 +623,7 @@
     "/api/v1/datasets/check": {
       "post": {
         "summary": "Check Dataset",
-        "description": "Check how the files of a dataset of the options of a piece of a\nproject fit together, from their headers alone, without reading their\ndata (e.g. errors of another shape than their data): its problems,\neach at the path of its option (see gbkfit's check_files).",
+        "description": "Check how the files of a dataset of the options of a piece of a\nproject fit together, from their headers alone, without reading\ntheir data (e.g. errors of another shape than their data): its\nproblems, each at the path of its option (see gbkfit's check_files).",
         "operationId": "check_dataset_api_v1_datasets_check_post",
         "requestBody": {
           "content": {
@@ -675,7 +666,7 @@
     "/api/v1/fitted/{project}": {
       "get": {
         "summary": "Fitted Runs",
-        "description": "Return the runs of fits of a project that fitted a dataset of it (by\nname), newest first, each with the observation paired with it (see\nComparisons.fitted): what a comparison of the dataset can compare.",
+        "description": "Return the runs of fits of a project that fitted a dataset of it (by\nname), newest first, each with the observation paired with it\n(see Comparisons.fitted): what a comparison of the dataset can\ncompare.",
         "operationId": "fitted_runs_api_v1_fitted__project__get",
         "parameters": [
           {
@@ -728,7 +719,7 @@
     "/api/v1/datasets/picture": {
       "post": {
         "summary": "Dataset Picture",
-        "description": "Draw a dataset of a project small (see Datasets.picture): of a cube,\nits light summed over its channels; of maps, its velocities, if it has\nthem, else its first map.",
+        "description": "Draw a dataset of a project small (see Datasets.picture): of a cube,\nits light summed over its channels; of maps, its velocities, if it\nhas them, else its first map.",
         "operationId": "dataset_picture_api_v1_datasets_picture_post",
         "requestBody": {
           "content": {
@@ -826,7 +817,7 @@
     "/api/v1/piece-text": {
       "post": {
         "summary": "Piece Text",
-        "description": "Return the text of a piece of its options (e.g. of a dataset, to copy\nit), as a project writes it: YAML in block style.",
+        "description": "Return the text of a piece of its options (e.g. of a dataset, to\ncopy it), as a project writes it: YAML in block style.",
         "operationId": "piece_text_api_v1_piece_text_post",
         "requestBody": {
           "content": {
@@ -865,7 +856,7 @@
     "/api/v1/views/channel/{path}": {
       "get": {
         "summary": "View Channel",
-        "description": "Return a channel of a cube (an array of a file of data, in the\norientation of the model, its spectral axis read so, see _reading) as\na frame of one array (ny, nx), with the number of channels of the\ncube, the coordinate of the channel along the spectral axis and its\nunit (null if unknown; see SpectrumView), the range of the values of\nthe cube for colours, and the least and the greatest of its values\n(extent; null if it has none).",
+        "description": "Return a channel of a cube (an array of a file of data, in the\norientation of the model, its spectral axis read so, see _reading)\nas a frame of one array (ny, nx), with the number of channels of the\ncube, the coordinate of the channel along the spectral axis and its\nunit (null if unknown; see SpectrumView), the range of the values of\nthe cube for colours, and the least and the greatest of its values\n(extent; null if it has none).",
         "operationId": "view_channel_api_v1_views_channel__path__get",
         "parameters": [
           {
@@ -932,28 +923,19 @@
             }
           },
           {
-            "name": "spectral_type",
+            "name": "spectral_kind",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "WAVE",
-                    "AWAV",
-                    "WAVE-LOG",
-                    "AWAV-LOG",
-                    "FREQ",
-                    "VRAD",
-                    "VOPT"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/SpectralKind"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Spectral Type"
+              "title": "Spectral Kind"
             }
           },
           {
@@ -1012,7 +994,7 @@
     "/api/v1/views/spectrum/{path}": {
       "get": {
         "summary": "View Spectrum",
-        "description": "Return the spectrum of a pixel (x, y) of a cube, or its total spectrum\n(the sum of its pixels in each channel): of all of them, or of a region\n(x0 to x1, y0 to y1, inclusive); its spectral axis read so (see\n_reading).",
+        "description": "Return the spectrum of a pixel (x, y) of a cube, or its total\nspectrum (the sum of its pixels in each channel): of all of them, or\nof a region (x0 to x1, y0 to y1, inclusive); its spectral axis read\nso (see _reading).",
         "operationId": "view_spectrum_api_v1_views_spectrum__path__get",
         "parameters": [
           {
@@ -1166,28 +1148,19 @@
             }
           },
           {
-            "name": "spectral_type",
+            "name": "spectral_kind",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "WAVE",
-                    "AWAV",
-                    "WAVE-LOG",
-                    "AWAV-LOG",
-                    "FREQ",
-                    "VRAD",
-                    "VOPT"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/SpectralKind"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Spectral Type"
+              "title": "Spectral Kind"
             }
           },
           {
@@ -1250,7 +1223,7 @@
     "/api/v1/views/moments/{path}": {
       "get": {
         "summary": "View Moments",
-        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them), or of that of the cube at the path mask, if\ngiven (e.g. of the data, the moments of a model measured alike; see\nViews.moments): measured as moments, its flux, velocity, dispersion,\nskewness and kurtosis; or of a Gauss-Hermite series fitted to each\nspectrum, its h3 and h4. Its spectral axis is read so (see _reading):\nits channels must be velocities.",
+        "description": "Return the quick moment maps of a cube (NaN where they are not\ndefined) as a frame of arrays (ny, nx), named so, of the voxels of\nthe mask of its signal grown from seeds of signal-to-noise ratio snr\n(0: of all of them), or of that of the cube at the path mask, if\ngiven (e.g. of the data, the moments of a model measured alike;\nsee Views.moments): measured as moments, its flux, velocity,\ndispersion, skewness and kurtosis; or of a Gauss-Hermite series\nfitted to each spectrum, its h3 and h4. Its spectral axis is read so\n(see _reading): its channels must be velocities.",
         "operationId": "view_moments_api_v1_views_moments__path__get",
         "parameters": [
           {
@@ -1348,28 +1321,19 @@
             }
           },
           {
-            "name": "spectral_type",
+            "name": "spectral_kind",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "WAVE",
-                    "AWAV",
-                    "WAVE-LOG",
-                    "AWAV-LOG",
-                    "FREQ",
-                    "VRAD",
-                    "VOPT"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/SpectralKind"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Spectral Type"
+              "title": "Spectral Kind"
             }
           },
           {
@@ -1428,7 +1392,7 @@
     "/api/v1/views/profiles": {
       "get": {
         "summary": "View Profiles",
-        "description": "Return the global profiles of the data of an observation and its\nmodel, and the error of that of the data, if given: cubes of one\nshape, each at its path (its array 0, e.g. of /views/setup-observed),\nsummed over the pixels of the footprint of the signal of the data\n(its mask grown from seeds of signal-to-noise ratio snr, in any\nchannel; see Views.profiles), with the coordinates of the channels.",
+        "description": "Return the global profiles of the data of an observation and its\nmodel, and the error of that of the data, if given: cubes of one\nshape, each at its path (its array 0, e.g. of\n/views/setup-observed), summed over the pixels of the footprint of\nthe signal of the data (its mask grown from seeds of signal-to-noise\nratio snr, in any channel; see Views.profiles), with the coordinates\nof the channels.",
         "operationId": "view_profiles_api_v1_views_profiles_get",
         "parameters": [
           {
@@ -1503,7 +1467,7 @@
     "/api/v1/views/fits/{path}": {
       "get": {
         "summary": "View Fits",
-        "description": "Return a cube kept of an array of an observation (e.g. the model of\n/views/setup-observed) as a FITS file, as the observation records it,\nwith its world coordinates, and the provenance of a product of the\nkind (see Views.fits).",
+        "description": "Return a cube kept of an array of an observation (e.g. the model of\n/views/setup-observed) as a FITS file, as the observation records\nit, with its world coordinates, and the provenance of a product of\nthe kind (see Views.fits).",
         "operationId": "view_fits_api_v1_views_fits__path__get",
         "parameters": [
           {
@@ -1549,7 +1513,7 @@
     "/api/v1/views/pv/{path}": {
       "get": {
         "summary": "View Pv",
-        "description": "Return the position-velocity diagram of a cube along a slit through\nthe pixel (x, y; by default its centre) at the position angle pa\n(degrees, as the posa of the models), of the width (pixels; see\nViews.pv): a frame of one array, 'pv' (channels, positions; NaN where\nthe slit has no pixel), whose header has the positions (pixels from\nthe centre, positive towards pa), the coordinates of the channels and\ntheir unit (none without them), and the size of the pixels of the\ncube (arcsec; none if not known); its spectral axis read so (see\n_reading).",
+        "description": "Return the position-velocity diagram of a cube along a slit through\nthe pixel (x, y; by default its centre) at the position angle pa\n(degrees, as the posa of the models), of the width (pixels;\nsee Views.pv): a frame of one array, 'pv' (channels, positions; NaN\nwhere the slit has no pixel), whose header has the positions (pixels\nfrom the centre, positive towards pa), the coordinates of the\nchannels and their unit (none without them), and the size of the\npixels of the cube (arcsec; none if not known); its spectral axis\nread so (see _reading).",
         "operationId": "view_pv_api_v1_views_pv__path__get",
         "parameters": [
           {
@@ -1658,28 +1622,19 @@
             }
           },
           {
-            "name": "spectral_type",
+            "name": "spectral_kind",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "WAVE",
-                    "AWAV",
-                    "WAVE-LOG",
-                    "AWAV-LOG",
-                    "FREQ",
-                    "VRAD",
-                    "VOPT"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/SpectralKind"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Spectral Type"
+              "title": "Spectral Kind"
             }
           },
           {
@@ -1816,7 +1771,7 @@
     "/api/v1/parameters": {
       "post": {
         "summary": "Galaxy Parameters",
-        "description": "Describe a galaxy of the options of a piece of a project, as the\nlibrary does without devices: the parameters it has, and its problems.",
+        "description": "Describe a galaxy of the options of a piece of a project, as the\nlibrary does without devices: the parameters it has, and its\nproblems.",
         "operationId": "galaxy_parameters_api_v1_parameters_post",
         "requestBody": {
           "content": {
@@ -1855,7 +1810,7 @@
     "/api/v1/lenses/describe": {
       "post": {
         "summary": "Lens Parameters",
-        "description": "Describe a lens of the options of a piece of a project: its parameters\n(by the names of the lens) and its problems.",
+        "description": "Describe a lens of the options of a piece of a project: its\nparameters (by the names of the lens) and its problems.",
         "operationId": "lens_parameters_api_v1_lenses_describe_post",
         "requestBody": {
           "content": {
@@ -1894,7 +1849,7 @@
     "/api/v1/observations/describe": {
       "post": {
         "summary": "Observation Problems",
-        "description": "Describe an observation of the options of a piece of a project alone,\nwithout data, as the library does: its problems, each at the path of\nits option (see gbkfit's describe_observation). Those of the data it\nis paired with are of the setups that pair them (see\n/setups/describe).",
+        "description": "Describe an observation of the options of a piece of a project\nalone, without data, as the library does: its problems, each at the\npath of its option (see gbkfit's describe_observation). Those of the\ndata it is paired with are of the setups that pair them\n(see /setups/describe).",
         "operationId": "observation_problems_api_v1_observations_describe_post",
         "requestBody": {
           "content": {
@@ -1976,7 +1931,7 @@
     "/api/v1/observations/of-dataset": {
       "post": {
         "summary": "Observation Of Dataset",
-        "description": "Return what a dataset gives an observation of a type, to copy into it\n(e.g. a mock observation like those data, without them): the options\nof its sampling and the Gaussian of its beam (see\nObservations.of_dataset).",
+        "description": "Return what a dataset gives an observation of a type, to copy into\nit (e.g. a mock observation like those data, without them): the\noptions of its sampling and the Gaussian of its beam\n(see Observations.of_dataset).",
         "operationId": "observation_of_dataset_api_v1_observations_of_dataset_post",
         "requestBody": {
           "content": {
@@ -2015,7 +1970,7 @@
     "/api/v1/observations/parts/describe": {
       "post": {
         "summary": "Part Problems",
-        "description": "Describe a part that observations share (a PSF, an LSF or a noise) of\nthe options of a piece of a project: its problems, each at the path of\nits option.",
+        "description": "Describe a part that observations share (a PSF, an LSF or a noise)\nof the options of a piece of a project: its problems, each at the\npath of its option.",
         "operationId": "part_problems_api_v1_observations_parts_describe_post",
         "requestBody": {
           "content": {
@@ -2058,7 +2013,7 @@
     "/api/v1/fitters": {
       "get": {
         "summary": "Fitter Kinds",
-        "description": "Return the kinds of fitters of the library, as each declares itself\n(see the library's FitterInfo): what it is and gives, what it needs,\nwhether it evaluates points in batches, and what the free elements of\nits fits take.",
+        "description": "Return the kinds of fitters of the library, as each declares itself\n(see the library's FitterInfo): what it is and gives, what it needs,\nwhether it evaluates points in batches, and what the free elements\nof its fits take.",
         "operationId": "fitter_kinds_api_v1_fitters_get",
         "responses": {
           "200": {
@@ -2124,7 +2079,7 @@
     "/api/v1/views/lens": {
       "post": {
         "summary": "View Lens",
-        "description": "Return what a lens makes of a source behind it: its deflection over a\nfield, its critical curves and its caustics.",
+        "description": "Return what a lens makes of a source behind it: its deflection over\na field, its critical curves and its caustics.",
         "operationId": "view_lens_api_v1_views_lens_post",
         "requestBody": {
           "content": {
@@ -2198,7 +2153,7 @@
     "/api/v1/views/galaxy-volume": {
       "post": {
         "summary": "View Galaxy Volume",
-        "description": "Render the light of a galaxy in 3d, face-on (see Renders.volume): a\nframe of one array, 'light' (nz, ny, nx), whose header has the size\nof its voxels across (step) and along z (depth_step; arcsec) and the\nvoxel of its plane (zero). The render is cancelled if the client goes\naway (see RenderPool).",
+        "description": "Render the light of a galaxy in 3d, face-on (see Renders.volume): a\nframe of one array, 'light' (nz, ny, nx), whose header has the size\nof its voxels across (step) and along z (depth_step; arcsec) and the\nvoxel of its plane (zero). The render is cancelled if the client\ngoes away (see RenderPool).",
         "operationId": "view_galaxy_volume_api_v1_views_galaxy_volume_post",
         "requestBody": {
           "content": {
@@ -2233,7 +2188,7 @@
     "/api/v1/views/galaxy-extra": {
       "post": {
         "summary": "View Galaxy Extra",
-        "description": "Render an extra output of the evaluation of a galaxy (see\nRenders.extra): a frame of one array, its values, whose header has its\nname, ids, title, description and unit, and the size of its pixels\nacross (step) and along its depth (depth_step; null without one). The\nrender is cancelled if the client goes away (see RenderPool).",
+        "description": "Render an extra output of the evaluation of a galaxy\n(see Renders.extra): a frame of one array, its values, whose header\nhas its name, ids, title, description and unit, and the size of its\npixels across (step) and along its depth (depth_step; null without\none). The render is cancelled if the client goes away\n(see RenderPool).",
         "operationId": "view_galaxy_extra_api_v1_views_galaxy_extra_post",
         "requestBody": {
           "content": {
@@ -2268,7 +2223,7 @@
     "/api/v1/views/galaxy-cube": {
       "post": {
         "summary": "View Galaxy Cube",
-        "description": "Render the cube of a galaxy (see Renders.cube), of its components that\nemit lines, and keep it for the views of cubes (channel, spectrum and\nmoments) at the path returned. The render is cancelled if the client\ngoes away (see RenderPool).",
+        "description": "Render the cube of a galaxy (see Renders.cube), of its components\nthat emit lines, and keep it for the views of cubes (channel,\nspectrum and moments) at the path returned. The render is cancelled\nif the client goes away (see RenderPool).",
         "operationId": "view_galaxy_cube_api_v1_views_galaxy_cube_post",
         "requestBody": {
           "content": {
@@ -2307,7 +2262,7 @@
     "/api/v1/views/observed": {
       "post": {
         "summary": "View Observed",
-        "description": "Evaluate a galaxy through an observation of its project (by name, or\nits options), paired with a dataset if given (see Renders.observed),\nand keep its arrays (the model of each item, and the data and errors\nof the dataset, if any) for the views of cubes (channel, spectrum and\nmoments), each at the path returned; with where the galaxy is for the\nobservation. The render is cancelled if the client goes away (see\nRenderPool).",
+        "description": "Evaluate a galaxy through an observation of its project (by name, or\nits options), paired with a dataset if given (see Renders.observed),\nand keep its arrays (the model of each item, and the data and errors\nof the dataset, if any) for the views of cubes (channel, spectrum\nand moments), each at the path returned; with where the galaxy is\nfor the observation. The render is cancelled if the client goes away\n(see RenderPool).",
         "operationId": "view_observed_api_v1_views_observed_post",
         "requestBody": {
           "content": {
@@ -2346,7 +2301,7 @@
     "/api/v1/views/run-curves": {
       "post": {
         "summary": "View Run Curves",
-        "description": "Return the curves of the first galaxy of a run at its best fit, and\ntheir bands of its posterior, if it has one (see Renders.run_curves).\nThe render is cancelled if the client goes away (see RenderPool).",
+        "description": "Return the curves of the first galaxy of a run at its best fit, and\ntheir bands of its posterior, if it has one\n(see Renders.run_curves). The render is cancelled if the client goes\naway (see RenderPool).",
         "operationId": "view_run_curves_api_v1_views_run_curves_post",
         "requestBody": {
           "content": {
@@ -2385,7 +2340,7 @@
     "/api/v1/setups/describe": {
       "post": {
         "summary": "Setup Description",
-        "description": "Describe a setup of a project of the given options (e.g. as it is\nedited), as the library does without devices: its parameters, each\nwith the properties its layers give it and the file of the layer that\ndoes, and its problems.",
+        "description": "Describe a setup of a project of the given options (e.g. as it is\nedited), as the library does without devices: its parameters, each\nwith the properties its layers give it and the file of the layer\nthat does, and its problems.",
         "operationId": "setup_description_api_v1_setups_describe_post",
         "requestBody": {
           "content": {
@@ -2424,7 +2379,7 @@
     "/api/v1/setups/changed": {
       "post": {
         "summary": "Setup Changed",
-        "description": "Say whether the recipe of a setup (its file as saved, with the pieces\nit names in place) differs from that of a run of it (its\nconfiguration as it ran).",
+        "description": "Say whether the recipe of a setup (its file as saved, with the\npieces it names in place) differs from that of a run of it (its\nconfiguration as it ran).",
         "operationId": "setup_changed_api_v1_setups_changed_post",
         "requestBody": {
           "content": {
@@ -2463,7 +2418,7 @@
     "/api/v1/views/setup-observed": {
       "post": {
         "summary": "View Setup Observed",
-        "description": "Evaluate a setup of a project of the given options (or of its file)\nat the starts of its parameters, as a fit evaluates it, through one of\nits observations (see Renders.setup_observed): keep its arrays as\n/views/observed does, and return them with its merits.",
+        "description": "Evaluate a setup of a project of the given options (or of its file)\nat the starts of its parameters, as a fit evaluates it, through one\nof its observations (see Renders.setup_observed): keep its arrays as\n/views/observed does, and return them with its merits.",
         "operationId": "view_setup_observed_api_v1_views_setup_observed_post",
         "requestBody": {
           "content": {
@@ -2579,7 +2534,7 @@
     "/api/v1/lines": {
       "get": {
         "summary": "Catalogue Lines",
-        "description": "Return the emission lines of the catalogue of GBKFIT, which emissions\nname and a spectral axis of wavelengths or frequencies takes the rest\nof (in vacuum or in air, as its type says).",
+        "description": "Return the emission lines of the catalogue of GBKFIT, which\nemissions name and a spectral axis of wavelengths or frequencies\ntakes the rest of (in vacuum or in air, as its type says).",
         "operationId": "catalogue_lines_api_v1_lines_get",
         "responses": {
           "200": {
@@ -2602,7 +2557,7 @@
     "/api/v1/components": {
       "get": {
         "summary": "Component Types",
-        "description": "Return each type of component, by its type, in the order of the\nlibrary (see ComponentType): its parts, and the traits it takes (see\ngbkfit.model.components.TRAIT_TABLES). The schema has the options of\neach type, with their titles; and every type of each kind of trait,\nas the library reads them, of which a component takes some.",
+        "description": "Return each type of component, by its type, in the order of the\nlibrary (see ComponentType): its parts, and the traits it takes\n(see gbkfit.model.components.TRAIT_TABLES). The schema has the\noptions of each type, with their titles; and every type of each kind\nof trait, as the library reads them, of which a component takes\nsome.",
         "operationId": "component_types_api_v1_components_get",
         "responses": {
           "200": {
@@ -3110,7 +3065,7 @@
     "/api/v1/jobs/{id_}/keep": {
       "post": {
         "summary": "Keep Job",
-        "description": "Keep the files of a preview of prep into the folder of its output_dir\n(see JobRequest); the job then gives the files kept.",
+        "description": "Keep the files of a preview of prep into the folder of its\noutput_dir (see JobRequest); the job then gives the files kept.",
         "operationId": "keep_job_api_v1_jobs__id___keep_post",
         "parameters": [
           {
@@ -3150,7 +3105,7 @@
     "/api/v1/preparations/{path}": {
       "get": {
         "summary": "Preparation",
-        "description": "Return how a file of data was prepared by a job of prep (see\nPreparationInfo); null if it was not (e.g. a file imported as it is).",
+        "description": "Return how a file of data was prepared by a job of prep\n(see PreparationInfo); null if it was not (e.g. a file imported as\nit is).",
         "operationId": "preparation_api_v1_preparations__path__get",
         "parameters": [
           {
@@ -3433,7 +3388,7 @@
     "/api": {
       "get": {
         "summary": "Info",
-        "description": "Return the name and version of the server, its API, and the pages\nit serves.",
+        "description": "Return the name and version of the server, its API, and the\npages it serves.",
         "operationId": "info_api_get",
         "responses": {
           "200": {
@@ -3611,7 +3566,7 @@
           "problems"
         ],
         "title": "ArrayInfo",
-        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis),\nthe unit of its values, the size of its pixels in that order (arcsec,\nand km/s along a velocity axis; the spatial ones alone while its\nspectral axis cannot be read, e.g. velocities of no convention or\nwavelengths without a rest; none if its header has no coordinates on\nthe sky), the pixel (x, y; 0-based) that the model measures positions\non the sky from (its reference pixel; none without coordinates), its\nbeam (bmaj and bmin in arcsec, bpa in degrees; lists\nfor a beam of each channel), the noise of its values that its header\nstates (keyword RMS or NOISE), whether its header leaves it open\nwhether its velocities are radio or optical, its problems, each at\nthe option of a dataset of it that fixes it (see ArrayProblem), what\nits values are as errors, if its header states it ('sigma',\n'variance' or 'inverse_variance'; see gbkfit's\nHDUDescription.error_kind), and the rest of its spectral axis (e.g.\n'6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that given;\nnone if none, or while the axis cannot be read)."
+        "description": "An array of a file of data (e.g. an HDU of a FITS file), from its\nheader: its index and name in the file, its shape and the types and\nunits of its axes as written (CTYPE and CUNIT; '' none), in the\norder of the model (x, y, then the spectral axis), the unit of its\nvalues, the size of its pixels in that order (arcsec, and km/s along\na velocity axis; the spatial ones alone while its spectral axis\ncannot be read, e.g. velocities of no convention or wavelengths\nwithout a rest; none if its header has no coordinates on the sky),\nthe pixel (x, y; 0-based) that the model measures positions on the\nsky from (its reference pixel; none without coordinates), its beam\n(bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each\nchannel), the noise of its values that its header states (keyword\nRMS or NOISE), whether its header leaves it open whether its\nvelocities are radio or optical, its problems, each at the option of\na dataset of it that fixes it (see ArrayProblem), what its values\nare as errors, if its header states it ('sigma', 'variance' or\n'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the\nrest of its spectral axis (e.g. '6562.8 Angstrom': its header's,\nRESTWAV or RESTFRQ, or that given; none if none, or while the axis\ncannot be read)."
       },
       "ArrayProblem": {
         "properties": {
@@ -3649,7 +3604,7 @@
           "message"
         ],
         "title": "ArrayProblem",
-        "description": "A problem of an array of a file (see gbkfit's describe_fits): an error\n(a dataset of it refuses it) or a warning (it is read as FITS says,\nbut may not be meant), the option of a dataset of it that fixes it\n(e.g. ['spectral', 'unit']; [] if none) and its message (e.g. \"CUNIT3\n'KMS' invalid\")."
+        "description": "A problem of an array of a file (see gbkfit's describe_fits): an\nerror (a dataset of it refuses it) or a warning (it is read as FITS\nsays, but may not be meant), the option of a dataset of it that\nfixes it (e.g. ['spectral', 'unit']; [] if none) and its message\n(e.g. \"CUNIT3 'KMS' invalid\")."
       },
       "CatalogueLine": {
         "properties": {
@@ -3704,7 +3659,7 @@
           "frequency"
         ],
         "title": "CatalogueLine",
-        "description": "An emission line of the catalogue of GBKFIT (see its LineCatalogue):\nits name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and\nas a number: its rest wavelength in vacuum (m) and in air (m; above\n2000 Angstrom, where air wavelengths are used), or its rest frequency\n(Hz), as the catalogue gives it."
+        "description": "An emission line of the catalogue of GBKFIT (see its LineCatalogue):\nits name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and\nas a number: its rest wavelength in vacuum (m) and in air (m; above\n2000 Angstrom, where air wavelengths are used), or its rest\nfrequency (Hz), as the catalogue gives it."
       },
       "ChannelsInfo": {
         "properties": {
@@ -3795,7 +3750,7 @@
           "heights"
         ],
         "title": "ComponentPartInfo",
-        "description": "A part of a type of component (see gbkfit's ComponentPart): its option,\nand the option of the height traits paired with its traits, if any."
+        "description": "A part of a type of component (see gbkfit's ComponentPart): its\noption, and the option of the height traits paired with its traits,\nif any."
       },
       "ComponentType": {
         "properties": {
@@ -3859,7 +3814,7 @@
           "dispersion_directions"
         ],
         "title": "ComponentType",
-        "description": "A type of component: its role and its shape, the two halves of its\ntype, with their titles (e.g. 'line', 'Lines'; 'thick_disk', 'Thick\ndisk'; see gbkfit's Component.role_name), its parts, in the order\npeople read them (see Component.parts; its other options are its\nsettings), and the traits it takes (see TraitTable), if it takes\ntraits: the types of its traits of each kind (e.g. 'vpt': ['uniform',\n'arctan', ...]), and the directions of its velocity and dispersion\ntraits."
+        "description": "A type of component: its role and its shape, the two halves of its\ntype, with their titles (e.g. 'line', 'Lines'; 'thick_disk',\n'Thick disk'; see gbkfit's Component.role_name), its parts, in the\norder people read them (see Component.parts; its other options are\nits settings), and the traits it takes (see TraitTable), if it takes\ntraits: the types of its traits of each kind\n(e.g. 'vpt': ['uniform', 'arctan', ...]), and the directions of its\nvelocity and dispersion traits."
       },
       "CubeRenderInfo": {
         "properties": {
@@ -3906,7 +3861,7 @@
           "shift"
         ],
         "title": "CubeRenderInfo",
-        "description": "The cube of a galaxy rendered (see Renders.cube): the path the views\nof cubes take it at (its array 0; kept for a while, see Views.put), its\nshape in the order of the model (nx, ny, nchannels), the unit of the\ncoordinates of its channels (km/s), the size of its pixels (arcsec),\nand how the velocities of the galaxy land on its channels (see\nCubeAxis): the convention of their velocities ('optical', 'radio' or\n'relativistic') and the 1 + z of its lines (shift)."
+        "description": "The cube of a galaxy rendered (see Renders.cube): the path the views\nof cubes take it at (its array 0; kept for a while, see Views.put),\nits shape in the order of the model (nx, ny, nchannels), the unit of\nthe coordinates of its channels (km/s), the size of its pixels\n(arcsec), and how the velocities of the galaxy land on its channels\n(see CubeAxis): the convention of their velocities ('optical',\n'radio' or 'relativistic') and the 1 + z of its lines (shift)."
       },
       "DatasetGivesInfo": {
         "properties": {
@@ -3946,7 +3901,7 @@
           "psf_note"
         ],
         "title": "DatasetGivesInfo",
-        "description": "What a dataset gives an observation of a kind, to copy into it: the\noptions of its sampling, and its PSF (the Gaussian of the beam of the\ndata; null if they have none, or one for each channel, with why in\npsf_note)."
+        "description": "What a dataset gives an observation of a kind, to copy into it: the\noptions of its sampling, and its PSF (the Gaussian of the beam of\nthe data; null if they have none, or one for each channel, with why\nin psf_note)."
       },
       "DatasetGivesRequest": {
         "properties": {
@@ -3978,7 +3933,7 @@
           "dataset"
         ],
         "title": "DatasetGivesRequest",
-        "description": "A dataset to copy into an observation of a type (see\nObservations.of_dataset): the project, the type of the observation,\nand the dataset (a piece of the project by name, or its options)."
+        "description": "A dataset to copy into an observation of a type\n(see Observations.of_dataset): the project, the type of the\nobservation, and the dataset (a piece of the project by name, or its\noptions)."
       },
       "DatasetPictureInfo": {
         "properties": {
@@ -4026,7 +3981,7 @@
           "values"
         ],
         "title": "DatasetPictureInfo",
-        "description": "A dataset drawn small (see DatasetPicture): the name of its map drawn,\nwhat it is ('light' or 'velocity', centred on its median), its width\nand height (pixels), and its values row by row (numpy order; null\nwhere it has none)."
+        "description": "A dataset drawn small (see DatasetPicture): the name of its map\ndrawn, what it is ('light' or 'velocity', centred on its median),\nits width and height (pixels), and its values row by row (numpy\norder; null where it has none)."
       },
       "DatasetPictureRequest": {
         "properties": {
@@ -4060,7 +4015,7 @@
           "dataset"
         ],
         "title": "DatasetPictureRequest",
-        "description": "A dataset of a project to draw small (see Datasets.picture): the\nproject, the dataset (a piece of the project by name, or its options)\nand the most pixels across."
+        "description": "A dataset of a project to draw small (see Datasets.picture): the\nproject, the dataset (a piece of the project by name, or its\noptions) and the most pixels across."
       },
       "DatasetRequest": {
         "properties": {
@@ -4182,7 +4137,7 @@
           "step"
         ],
         "title": "FieldInfo",
-        "description": "The field of an observation on the sky (see Field): its centre (x, y;\narcsec, as the model measures positions, from its reference pixel,\nwhich can be off the image), its width and height (arcsec), the\nrotation of its pixels (degrees), and its pixels: how many across and\nup, and their size (arcsec)."
+        "description": "The field of an observation on the sky (see Field): its centre (x,\ny; arcsec, as the model measures positions, from its reference\npixel, which can be off the image), its width and height (arcsec),\nthe rotation of its pixels (degrees), and its pixels: how many\nacross and up, and their size (arcsec)."
       },
       "FileEntry": {
         "properties": {
@@ -4245,7 +4200,7 @@
           "created"
         ],
         "title": "FittedRunInfo",
-        "description": "A run of a fit that fitted a dataset (see Comparisons.fitted): its\nfolder (relative to the workspace), its setup and number, the index of\nits observation paired with the dataset, how many datasets it fitted,\nits status, and when it was made."
+        "description": "A run of a fit that fitted a dataset (see Comparisons.fitted): its\nfolder (relative to the workspace), its setup and number, the index\nof its observation paired with the dataset, how many datasets it\nfitted, its status, and when it was made."
       },
       "FitterKindInfo": {
         "properties": {
@@ -4323,7 +4278,7 @@
           "properties"
         ],
         "title": "FitterKindInfo",
-        "description": "A kind of fitter of the library (see the service's FitterKind): its\ntype, what it is (its family, and its title), what it gives besides its solutions\nand their uncertainty, what it needs of the objective, whether it\nevaluates points in batches, the fewest free elements it fits, and\nthe properties of the free elements it reads (null: those of the\nfitter it runs)."
+        "description": "A kind of fitter of the library (see the service's FitterKind): its\ntype, what it is (its family, and its title), what it gives besides\nits solutions and their uncertainty, what it needs of the objective,\nwhether it evaluates points in batches, the fewest free elements it\nfits, and the properties of the free elements it reads (null: those\nof the fitter it runs)."
       },
       "FitterRequest": {
         "properties": {
@@ -4438,7 +4393,7 @@
           "name"
         ],
         "title": "GalaxyExtraRequest",
-        "description": "An extra output of a galaxy to render (see Renders.extra): as\nGalaxyRenderRequest, with the name and the ids of the output (see the\nlist of a render of the galaxy)."
+        "description": "An extra output of a galaxy to render (see Renders.extra): as\nGalaxyRenderRequest, with the name and the ids of the output\n(see the list of a render of the galaxy)."
       },
       "GalaxyInfo": {
         "properties": {
@@ -4554,7 +4509,7 @@
           "galaxy"
         ],
         "title": "GalaxyRenderRequest",
-        "description": "A galaxy to render (see Renders.galaxy): the project of its piece, its\noptions (its files relative to the project), the values of its\nparameters (numbers, or lists of them for vectors; the defaults for\nthose not given), how it is seen ('sky', 'face-on' or 'edge-on'), the\npixels across, and the width and the centre of its field (arcsec; x\nand y as the model measures them), if given (by default, about the\norigin, as wide as the galaxy); and what it is, for the pages that\nshow the renders that run long (e.g. the name of its piece)."
+        "description": "A galaxy to render (see Renders.galaxy): the project of its piece,\nits options (its files relative to the project), the values of its\nparameters (numbers, or lists of them for vectors; the defaults for\nthose not given), how it is seen ('sky', 'face-on' or 'edge-on'),\nthe pixels across, and the width and the centre of its field\n(arcsec; x and y as the model measures them), if given (by default,\nabout the origin, as wide as the galaxy); and what it is, for the\npages that show the renders that run long (e.g. the name of its\npiece)."
       },
       "GalaxyRequest": {
         "properties": {
@@ -4616,7 +4571,7 @@
           "galaxy"
         ],
         "title": "GalaxyVolumeRequest",
-        "description": "A galaxy to render in 3d (see Renders.volume): as GalaxyRenderRequest,\nbut always face-on."
+        "description": "A galaxy to render in 3d (see Renders.volume): as\nGalaxyRenderRequest, but always face-on."
       },
       "HTTPValidationError": {
         "properties": {
@@ -4831,7 +4786,7 @@
           "task"
         ],
         "title": "JobRequest",
-        "description": "A job to run: its task, and the options of the task (see\ngbkfit.tasks), with their paths relative to the workspace. eval and\nfit need a configuration ('config'), and write their run in the runs\nof its setup, unless they give its folder ('output_dir'); resume\nneeds the folder of the run of the fit ('output_dir'); prep needs the\nfolder of the prepared files ('output_dir'), where they are kept as\nimported files are (an identical file is reused; a name taken is\nnumbered), and how they were prepared is recorded (see\nPreparationInfo). A job of prep can be a preview: its files stay\napart, to be looked at, until kept (POST /jobs/{id}/keep); previews\nnot kept are removed in time."
+        "description": "A job to run: its task, and the options of the task\n(see gbkfit.tasks), with their paths relative to the workspace. eval\nand fit need a configuration ('config'), and write their run in the\nruns of its setup, unless they give its folder ('output_dir');\nresume needs the folder of the run of the fit ('output_dir'); prep\nneeds the folder of the prepared files ('output_dir'), where they\nare kept as imported files are (an identical file is reused; a name\ntaken is numbered), and how they were prepared is recorded\n(see PreparationInfo). A job of prep can be a preview: its files\nstay apart, to be looked at, until kept (POST /jobs/{id}/keep);\npreviews not kept are removed in time."
       },
       "LSFRequest": {
         "properties": {
@@ -4895,7 +4850,7 @@
           "options"
         ],
         "title": "LSFRequest",
-        "description": "An LSF to draw: the project of its piece, its options (its files\nrelative to the project), the width of the channels (none: of its own\nscale), the rest of the line it is drawn at (e.g. '6562.8 Angstrom';\nwidths in a unit of wavelength or frequency need it), the unit of the\nchannels: km/s (velocities) by default, or another, which draws it as\nits widths give it (e.g. 'Angstrom', or 'pix': channels of the data;\nwithout a rest), and the width of the channels of the data, which its\nwidths in pixels and its Hanning smoothing are of (none: those it is\ndrawn on)."
+        "description": "An LSF to draw: the project of its piece, its options (its files\nrelative to the project), the width of the channels (none: of its\nown scale), the rest of the line it is drawn at\n(e.g. '6562.8 Angstrom'; widths in a unit of wavelength or frequency\nneed it), the unit of the channels: km/s (velocities) by default, or\nanother, which draws it as its widths give it (e.g. 'Angstrom', or\n'pix': channels of the data; without a rest), and the width of the\nchannels of the data, which its widths in pixels and its Hanning\nsmoothing are of (none: those it is drawn on)."
       },
       "LSFViewInfo": {
         "properties": {
@@ -4934,7 +4889,7 @@
           "unit"
         ],
         "title": "LSFViewInfo",
-        "description": "An LSF drawn on channels (see Responses.lsf): its values (they sum\nto 1), the width of the channels, its full width at half maximum (none\nfor a point), and the unit of both (e.g. 'km/s')."
+        "description": "An LSF drawn on channels (see Responses.lsf): its values (they sum\nto 1), the width of the channels, its full width at half maximum\n(none for a point), and the unit of both (e.g. 'km/s')."
       },
       "LensInfo": {
         "properties": {
@@ -5079,7 +5034,7 @@
           "left_out"
         ],
         "title": "LensViewInfo",
-        "description": "What a lens makes of a source behind it (see Lenses.view and LensView):\nthe half-width and the centre of the field (arcsec), the redshift of\nthe source it is of (None: at D_ls / D_s = 1), the points across it,\nthe deflection at each (arcsec, row-major, y up), the critical curves\nand the caustics (lists of [x, y]), and the pieces left out of it."
+        "description": "What a lens makes of a source behind it (see Lenses.view and\nLensView): the half-width and the centre of the field (arcsec), the\nredshift of the source it is of (None: at D_ls / D_s = 1), the\npoints across it, the deflection at each (arcsec, row-major, y up),\nthe critical curves and the caustics (lists of [x, y]), and the\npieces left out of it."
       },
       "LensViewRequest": {
         "properties": {
@@ -5153,7 +5108,7 @@
           "properties"
         ],
         "title": "LensViewRequest",
-        "description": "A lens to view (see Lenses.view): as LensRequest, with the properties\nof its parameters (by the names of the lens), the number of points\nacross the field, its half-width and its centre (x and y; arcsec; by\ndefault, fitted to the lens), and the pieces hidden in it (by index)."
+        "description": "A lens to view (see Lenses.view): as LensRequest, with the\nproperties of its parameters (by the names of the lens), the number\nof points across the field, its half-width and its centre (x and y;\narcsec; by default, fitted to the lens), and the pieces hidden in it\n(by index)."
       },
       "MeritsInfo": {
         "properties": {
@@ -5208,7 +5163,7 @@
           "reduced_chi2"
         ],
         "title": "ObservationMeritsInfo",
-        "description": "The merits of an observation of a setup evaluated: its label, and the\nreduced chi-square of its data (null without data)."
+        "description": "The merits of an observation of a setup evaluated: its label, and\nthe reduced chi-square of its data (null without data)."
       },
       "ObservationRequest": {
         "properties": {
@@ -5228,7 +5183,7 @@
           "observation"
         ],
         "title": "ObservationRequest",
-        "description": "An observation to describe, alone (without data): the project of its\npiece, and its options (the pieces it names, of the project; its files\nrelative to it)."
+        "description": "An observation to describe, alone (without data): the project of its\npiece, and its options (the pieces it names, of the project; its\nfiles relative to it)."
       },
       "ObservedArrayInfo": {
         "properties": {
@@ -5281,7 +5236,7 @@
           "rpix"
         ],
         "title": "ObservedArrayInfo",
-        "description": "An array of a galaxy observed: its kind ('model', 'data' or 'error',\nand of a setup 'residual' and 'wresidual': the data minus the model,\nand over the noise the fit counts), its item (e.g. 'spectra',\n'brightness', 'moment1'), the path the views of cubes take it at (its\narray 0; a map, a cube of one channel; kept for a while, see\nViews.put; of a model, see /views/fits), its shape in the order of the\nmodel (nx, ny, nchannels: 1 for a map), the unit of its values\n('' if unknown), and its pixels on the sky: their size (x, y; arcsec)\nand the pixel (x, y; 0-based) that the model measures positions from."
+        "description": "An array of a galaxy observed: its kind ('model', 'data' or 'error',\nand of a setup 'residual' and 'wresidual': the data minus the model,\nand over the noise the fit counts), its item (e.g. 'spectra',\n'brightness', 'moment1'), the path the views of cubes take it at\n(its array 0; a map, a cube of one channel; kept for a while,\nsee Views.put; of a model, see /views/fits), its shape in the order\nof the model (nx, ny, nchannels: 1 for a map), the unit of its\nvalues ('' if unknown), and its pixels on the sky: their size (x, y;\narcsec) and the pixel (x, y; 0-based) that the model measures\npositions from."
       },
       "ObservedInfo": {
         "properties": {
@@ -5355,7 +5310,7 @@
           "notes"
         ],
         "title": "ObservedInfo",
-        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each item,\nand the data and errors of the data, if it has them), the warnings of\nthe library as it set them up, where the galaxy is for it (of a\nsetup, its first galaxy the observation sees; null without one), and\nof a setup, the rotation of that galaxy along its major axis (null if\nit has none) and its merits (null without data); and the velocities of\nits channels (km/s; null without a spectral axis)."
+        "description": "A galaxy as an observation of its project sees it: the type of the\nobservation (e.g. 'pixel_spectra'), its arrays (the model of each\nitem, and the data and errors of the data, if it has them), the\nwarnings of the library as it set them up, where the galaxy is for\nit (of a setup, its first galaxy the observation sees; null without\none), and of a setup, the rotation of that galaxy along its major\naxis (null if it has none) and its merits (null without data); and\nthe velocities of its channels (km/s; null without a spectral axis)."
       },
       "ObservedRequest": {
         "properties": {
@@ -5441,7 +5396,7 @@
           "observation"
         ],
         "title": "ObservedRequest",
-        "description": "A galaxy to observe (see Renders.observed): the project of its piece,\nits options and the values of its parameters (as a galaxy to render;\nthe defaults for those not given, also of the observation), the\nobservation of the project that sees it, by name, or its options\n(e.g. as it is edited), and the dataset it is paired with, if any (a\npiece of the project by name, or its options); a shift of the galaxy\non the sky, if any (x, y; arcsec: e.g. as it is dragged in a picture;\nsee Renders.observed); and what the galaxy is, for the pages that\nshow the renders that run long."
+        "description": "A galaxy to observe (see Renders.observed): the project of its\npiece, its options and the values of its parameters (as a galaxy to\nrender; the defaults for those not given, also of the observation),\nthe observation of the project that sees it, by name, or its options\n(e.g. as it is edited), and the dataset it is paired with, if any (a\npiece of the project by name, or its options); a shift of the galaxy\non the sky, if any (x, y; arcsec: e.g. as it is dragged in a\npicture; see Renders.observed); and what the galaxy is, for the\npages that show the renders that run long."
       },
       "PSFRequest": {
         "properties": {
@@ -5573,7 +5528,7 @@
           "axes"
         ],
         "title": "PSFViewInfo",
-        "description": "A PSF drawn on pixels (see Responses.psf): its values (rows of y,\nfrom the bottom; they sum to 1), the size of the pixels (x, y;\narcsec), the solid angle of its beam (arcsec^2) and the full width at\nhalf maximum of the circular Gaussian of that beam (arcsec; none for\na point), and its full widths at half maximum along its major and\nminor axes (arcsec) and the position angle of its major axis\n(degrees; none if round), as measured (none for a point)."
+        "description": "A PSF drawn on pixels (see Responses.psf): its values (rows of y,\nfrom the bottom; they sum to 1), the size of the pixels (x, y;\narcsec), the solid angle of its beam (arcsec^2) and the full width\nat half maximum of the circular Gaussian of that beam (arcsec; none\nfor a point), and its full widths at half maximum along its major\nand minor axes (arcsec) and the position angle of its major axis\n(degrees; none if round), as measured (none for a point)."
       },
       "PartRequest": {
         "properties": {
@@ -5603,7 +5558,7 @@
           "part"
         ],
         "title": "PartRequest",
-        "description": "A part that observations share to describe: the project of its piece,\nits family (a PSF, an LSF or a noise) and its options (its files\nrelative to the project)."
+        "description": "A part that observations share to describe: the project of its\npiece, its family (a PSF, an LSF or a noise) and its options (its\nfiles relative to the project)."
       },
       "PieceContent": {
         "properties": {
@@ -5709,7 +5664,7 @@
           "name"
         ],
         "title": "PieceRequest",
-        "description": "A piece (or a setup) to create: its project, its folder (e.g.\ngalaxies, psfs or setups), its name (its path in the folder, without\n.yaml), and its content (its options); by default, that of the\ntemplate of its folder."
+        "description": "A piece (or a setup) to create: its project, its folder\n(e.g. galaxies, psfs or setups), its name (its path in the folder,\nwithout .yaml), and its content (its options); by default, that of\nthe template of its folder."
       },
       "PlacementInfo": {
         "properties": {
@@ -5788,7 +5743,7 @@
           "in_channels"
         ],
         "title": "PlacementInfo",
-        "description": "Where a galaxy is for an observation (see Placement): its centre (x,\ny; arcsec), its position angle (degrees), its systemic velocity on\nthe channels (km/s), and whether they are in the field and in the\nchannels of the observation (null for what it or the galaxy has not)."
+        "description": "Where a galaxy is for an observation (see Placement): its centre (x,\ny; arcsec), its position angle (degrees), its systemic velocity on\nthe channels (km/s), and whether they are in the field and in the\nchannels of the observation (null for what it or the galaxy has\nnot)."
       },
       "PreferencesInfo": {
         "properties": {
@@ -5858,7 +5813,7 @@
           "time"
         ],
         "title": "PreparationInfo",
-        "description": "How a file of data was prepared by a job of prep: the task, its\noptions (their files: a path, or {file, hdu}; of moment maps, lists),\nthe files it prepared (by the options of their files, as those of a\njob), with their paths relative to the workspace, and when (ISO 8601,\nUTC)."
+        "description": "How a file of data was prepared by a job of prep: the task, its\noptions (their files: a path, or {file, hdu}; of moment maps,\nlists), the files it prepared (by the options of their files, as\nthose of a job), with their paths relative to the workspace, and\nwhen (ISO 8601, UTC)."
       },
       "Problem": {
         "properties": {
@@ -5896,7 +5851,7 @@
           "message"
         ],
         "title": "Problem",
-        "description": "A problem of the options of a piece (see gbkfit's ConfigProblem): an\nerror or a warning, the path of the option that fixes it ([] if none)\nand its message."
+        "description": "A problem of the options of a piece (see gbkfit's ConfigProblem): an\nerror or a warning, the path of the option that fixes it ([] if\nnone) and its message."
       },
       "ProfilesView": {
         "properties": {
@@ -5989,7 +5944,7 @@
           "unit"
         ],
         "title": "ProfilesView",
-        "description": "The global profiles of the data of an observation and its model (see\nProfiles): the sum of each in each channel over the npixels pixels of\nthe footprint of the signal of the data (none where it has none), and\nthe error of that of the data (none without errors); and the\ncoordinates of the channels and their unit (as SpectrumView)."
+        "description": "The global profiles of the data of an observation and its model\n(see Profiles): the sum of each in each channel over the npixels\npixels of the footprint of the signal of the data (none where it has\nnone), and the error of that of the data (none without errors); and\nthe coordinates of the channels and their unit (as SpectrumView)."
       },
       "ProjectInfo": {
         "properties": {
@@ -6065,7 +6020,7 @@
           "links"
         ],
         "title": "ProjectInfo",
-        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), the paths of its runs, and its links: each piece or\nsetup that names a piece, with the piece it names (see PieceLink).\nAlso whether it has notes (its README.md), the type of each piece that\nhas one (its option 'type'), by folder and name, when the file of each\npiece last changed (ISO 8601, UTC), by folder and name, and the status\nof the latest run of each setup that has run ('running', 'complete' or\n'failed'), by name."
+        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), the paths of its runs, and its links: each piece\nor setup that names a piece, with the piece it names\n(see PieceLink). Also whether it has notes (its README.md), the type\nof each piece that has one (its option 'type'), by folder and name,\nwhen the file of each piece last changed (ISO 8601, UTC), by folder\nand name, and the status of the latest run of each setup that has\nrun ('running', 'complete' or 'failed'), by name."
       },
       "ProjectRename": {
         "properties": {
@@ -6127,7 +6082,7 @@
           "elapsed"
         ],
         "title": "RenderInfo",
-        "description": "A render that runs long (see RenderPool): its id, what it renders\n(e.g. \"galaxy ngc2403\"), its kind ('galaxy', 'cube' or 'observed'),\nthe stage it has reached (e.g. 'evaluating') and the seconds since it\nstarted."
+        "description": "A render that runs long (see RenderPool): its id, what it renders\n(e.g. \"galaxy ngc2403\"), its kind ('galaxy', 'cube' or 'observed'),\nthe stage it has reached (e.g. 'evaluating') and the seconds since\nit started."
       },
       "RotationInfo": {
         "properties": {
@@ -6152,7 +6107,7 @@
           "velocities"
         ],
         "title": "RotationInfo",
-        "description": "The rotation of a galaxy along its major axis, as an observation sees\nit (see Rotation): at positions along the axis (arcsec from its\ncentre, positive towards its position angle), its systemic velocity\nand its rotation on the line of sight, where its lines land on the\nchannels (km/s)."
+        "description": "The rotation of a galaxy along its major axis, as an observation\nsees it (see Rotation): at positions along the axis (arcsec from its\ncentre, positive towards its position angle), its systemic velocity\nand its rotation on the line of sight, where its lines land on the\nchannels (km/s)."
       },
       "RunCurvesInfo": {
         "properties": {
@@ -6228,7 +6183,7 @@
           "problems"
         ],
         "title": "RunCurvesInfo",
-        "description": "The curves of the first galaxy of a run at its best fit, and their\nbands of its posterior (see RunCurves): 'radius' (arcsec) and each\ncurve, by name (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without a\nposterior); and the problems of the curves that failed."
+        "description": "The curves of the first galaxy of a run at its best fit, and their\nbands of its posterior (see RunCurves): 'radius' (arcsec) and each\ncurve, by name (none where not defined); the 16th and the 84th\npercentiles of each at its radii, of nsamples samples (none without\na posterior); and the problems of the curves that failed."
       },
       "RunCurvesRequest": {
         "properties": {
@@ -6434,7 +6389,7 @@
           "changed"
         ],
         "title": "SetupChange",
-        "description": "Whether the recipe of a setup changed since a run of it (see\nSetups.changed): None if either cannot be read."
+        "description": "Whether the recipe of a setup changed since a run of it\n(see Setups.changed): None if either cannot be read."
       },
       "SetupChangeRequest": {
         "properties": {
@@ -6488,7 +6443,7 @@
           "problems"
         ],
         "title": "SetupInfo",
-        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nitem, owner, properties, source}, in the order of the library; item\nthe name of the item they are of, '' for one galaxy without a name;\nowner the option of the setup that makes them, as a path; properties\nthose its layers give them, by key; source the file of the layer that\ngives them, relative to the project), its problems ({severity, path,\nmessage}; paths in the setup), and the sampling of each of its\nobservations as a fit makes it (the data win), in their order."
+        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nitem, owner, properties, source}, in the order of the library; item\nthe name of the item they are of, '' for one galaxy without a name;\nowner the option of the setup that makes them, as a path; properties\nthose its layers give them, by key; source the file of the layer\nthat gives them, relative to the project), its problems ({severity,\npath, message}; paths in the setup), and the sampling of each of its\nobservations as a fit makes it (the data win), in their order."
       },
       "SetupObservedRequest": {
         "properties": {
@@ -6519,7 +6474,7 @@
           "path"
         ],
         "title": "SetupObservedRequest",
-        "description": "A setup to observe at the starts of its parameters (see\nRenders.setup_observed): as SetupRequest (without its options, as its\nfile has it: e.g. the best fit of a run, its fit/best.yaml), with the\nindex of its observation that sees it."
+        "description": "A setup to observe at the starts of its parameters\n(see Renders.setup_observed): as SetupRequest (without its options,\nas its file has it: e.g. the best fit of a run, its fit/best.yaml),\nwith the index of its observation that sees it."
       },
       "SetupRequest": {
         "properties": {
@@ -6540,6 +6495,20 @@
         ],
         "title": "SetupRequest",
         "description": "A setup to describe: its path (of a project, relative to the\nworkspace) and its options (e.g. as it is edited, not saved yet)."
+      },
+      "SpectralKind": {
+        "type": "string",
+        "enum": [
+          "wavelength",
+          "air_wavelength",
+          "log_wavelength",
+          "log_air_wavelength",
+          "frequency",
+          "radio_velocity",
+          "optical_velocity"
+        ],
+        "title": "SpectralKind",
+        "description": "The kinds of the spectral axes of data: what their values are."
       },
       "SpectrumView": {
         "properties": {

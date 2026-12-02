@@ -40,38 +40,38 @@ __all__ = [
 class ObservationRegionSpectra(ObservationRegions):
     """
     Spectra in regions of the sky (e.g. fibres, apertures, bins, or the
-    whole field): the summed spectrum of each region. The spectra are the
-    sum of the cube of the model, seen through the instrument, in each
-    region (see Regions), in each channel; that of the whole field is an
-    integrated spectrum.
+    whole field): the summed spectrum of each region. The spectra are
+    the sum of the cube of the model, seen through the instrument, in
+    each region (see Regions), in each channel; that of the whole field
+    is an integrated spectrum.
 
-    The spatial axes of the cube are those of the regions if they are on a
-    grid (bins), or given (apertures). Its options are those below, then
-    those of every observation on the sky (see ObservationSky). Data it is
-    made for give its regions and its spectral axis, and regions on a grid
-    give the spatial grid (given too, they serve only without data);
-    without data, regions and spectral are required.
+    The spatial axes of the cube are those of the regions if they are on
+    a grid (bins), or given (apertures). Its options are those below,
+    then those of every observation on the sky (see ObservationSky).
+    Data it is made for give its regions and its spectral axis, and
+    regions on a grid give the spatial grid (given too, they serve only
+    without data); without data, regions and spectral are required.
 
     Parameters
     ----------
     regions : Regions, optional
         The regions.
     spectral : SpectralAxis, optional
-        The spectral axis of the cube: its size, its world coordinates and
-        the convention of its velocities (see make_cube_grid).
+        The spectral axis of the cube: its size, its world coordinates
+        and the convention of its velocities (see make_cube_grid).
     size, step, rpix, rval, rota : optional
-        The spatial grid of the cube (see make_grid), for
-        regions on the sky (apertures): size is then required. Regions on
-        a grid (bins) give it, and it must not be given.
+        The spatial grid of the cube (see make_grid), for regions on the
+        sky (apertures): size is then required. Regions on a grid (bins)
+        give it, and it must not be given.
 
     Raises
     ------
     ValueError
         If the spatial grid is given for regions on a grid, or not for
-        regions on the sky, the spectral axis is not valid (see
-        make_cube_grid), the valid pixels of the regions are not of its
-        channels, or an option of every observation on the sky is not
-        valid (see ObservationSky).
+        regions on the sky, the spectral axis is not valid
+        (see make_cube_grid), the valid pixels of the regions are not of
+        its channels, or an option of every observation on the sky is
+        not valid (see ObservationSky).
     """
 
     dataset_class = DatasetRegionSpectra
@@ -104,8 +104,8 @@ class ObservationRegionSpectra(ObservationRegions):
     def _options_from_data(
             cls, dataset: DatasetRegionSpectra, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (the regions, which give the spatial grid of regions on a grid,
-        # and the spectral axis)
+        # (the regions, which give the spatial grid of regions on a
+        # grid, and the spectral axis)
         return dict(
             regions=dataset.regions(),
             spectral=SpectralAxis.of(dataset.spectral_grid()))
@@ -208,10 +208,10 @@ class ObservationRegionSpectra(ObservationRegions):
 
     def _plan(
             self, driver: Driver, drawing: SkyDrawing
-    ) -> 'RegionSpectraPlan':
+    ) -> RegionSpectraPlan:
         options = self._sky_options
-        # The masking of ModelCube is disabled: every pixel of a region adds
-        # to its spectrum
+        # The masking of ModelCube is disabled: every pixel of a region
+        # adds to its spectrum
         model_cube = _model_cube.ModelCube(
             self._grid,
             oversampling=options.oversampling,
@@ -236,7 +236,7 @@ class RegionSpectraPlan(RegionsPlan):
 
     def __init__(
             self,
-            weights: 'scipy.sparse.csr_array',
+            weights: scipy.sparse.csr_array,
             valid: np.ndarray | None,
             model_cube: _model_cube.ModelCube,
             driver: Driver,

@@ -24,14 +24,14 @@ __all__ = [
 ]
 
 
-# The kinds of observations of a spectral axis, which saw lines (and with
-# continuum, the velocities of the continuum)
+# The kinds of observations of a spectral axis, which saw lines (and
+# with continuum, the velocities of the continuum)
 _SPECTRAL = (
     'pixel_moments', 'pixel_spectra', 'region_moments', 'region_spectra',
     'slit_spectra', 'slitless_spectra', 'visibilities')
 
-# The bands that GBKFIT knew (of SDSS, 2MASS and the IRAC channels 1 and 2
-# of Spitzer), by name: their effective wavelength
+# The bands that GBKFIT knew (of SDSS, 2MASS and the IRAC channels 1 and
+# 2 of Spitzer), by name: their effective wavelength
 _KNOWN_BANDS = {
     'sdss_u': '3551 Angstrom',
     'sdss_g': '4686 Angstrom',
@@ -59,16 +59,17 @@ def _galaxy_components(
 
 class ObservationTracer(Rule):
     """
-    An observation says what its data trace of the light (2026-11-26): its
-    option tracer, of the type lines (named lines, or all), continuum (in
-    a band) or losvd (the velocities of the stars, weighted by their light
-    in a band), in place of its options lines, continuum and band.
+    An observation says what its data trace of the light (2026-11-26):
+    its option tracer, of the type lines (named lines, or all),
+    continuum (in a band) or losvd (the velocities of the stars,
+    weighted by their light in a band), in place of its options lines,
+    continuum and band.
 
     An image of a band has the tracer continuum of the band; a spectral
     observation of named lines, the tracer lines of them; one of the
     continuum (continuum: true), the tracer losvd: if it saw lines too
-    (it did unless lines: []), they are to see by hand, in an observation
-    of their own, as one observation traces one thing.
+    (it did unless lines: []), they are to see by hand, in an
+    observation of their own, as one observation traces one thing.
     """
 
     @staticmethod
@@ -87,7 +88,8 @@ def _rewrite_observation(
 ) -> list[Change]:
     """
     Rewrite the options lines, continuum and band of an observation as
-    its tracer, in place (see ObservationTracer), and return the changes.
+    its tracer, in place (see ObservationTracer), and return the
+    changes.
     """
     if not any(k in observation for k in ('lines', 'continuum', 'band')):
         return []
@@ -129,8 +131,8 @@ class ComponentLight(Rule):
     """
     The emission of a component is its light (2026-11-26): the option
     emission is light, and its type band is continuum (a continuum, in
-    bands). A component with light cannot be dust (one density was both):
-    its dust is to make a component of its own, by hand.
+    bands). A component with light cannot be dust (one density was
+    both): its dust is to make a component of its own, by hand.
     """
 
     @staticmethod
@@ -165,8 +167,8 @@ class ComponentLight(Rule):
 class PointKinematics(Rule):
     """
     A point moves with kinematics (2026-11-26): its option kinematics
-    (kinematics: {type: gauss}: its systemic velocity vsys and dispersion
-    disp), which a point of emission lines had without it.
+    (kinematics: {type: gauss}: its systemic velocity vsys and
+    dispersion disp), which a point of emission lines had without it.
     """
 
     @staticmethod
@@ -194,8 +196,8 @@ class BandsDeclared(Rule):
     GBKFIT knows no bands (2026-11-26): the bands of SDSS, 2MASS and the
     IRAC channels 1 and 2 of Spitzer, which it knew, are declared in the
     section bands of the configurations that name them, with their
-    effective wavelengths. Pieces of a project that name them leave it to
-    the setups, by hand.
+    effective wavelengths. Pieces of a project that name them leave it
+    to the setups, by hand.
     """
 
     @staticmethod

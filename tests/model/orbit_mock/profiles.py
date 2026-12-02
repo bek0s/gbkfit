@@ -20,8 +20,9 @@ __all__ = [
 @dataclasses.dataclass(frozen=True)
 class Hernquist:
     """
-    The profile of Hernquist (1990), of total light (or mass) `total` and
-    scale radius `a` (kpc): the density total a / (2 pi r (r + a)^3).
+    The profile of Hernquist (1990), of total light (or mass) `total`
+    and scale radius `a` (kpc): the density total a / (2 pi r (r +
+    a)^3).
     """
     total: float
     a: float
@@ -62,8 +63,8 @@ class Hernquist:
         Return the mass model of stars of this light and of the mass-to-
         light ratio upsilon (Msun/Lsun), with a central black hole of
         bh_mass (Msun), and the values of its parameters: of the
-        components 'stars' (the Zhao profile of (alpha, beta, gamma) = (1,
-        4, 1), which is Hernquist's) and 'bh' (a point mass).
+        components 'stars' (the Zhao profile of (alpha, beta, gamma) =
+        (1, 4, 1), which is Hernquist's) and 'bh' (a point mass).
         """
         model = MassModel([
             Halo('stars', ProfileZhao(parameterisation='density_radius')),

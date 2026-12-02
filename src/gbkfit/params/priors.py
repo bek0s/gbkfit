@@ -1,7 +1,7 @@
 """
 The priors of the free elements of the parameters: one probability
-distribution for each free element, independent of the others (see
-FreeElement).
+distribution for each free element, independent of the others
+(see FreeElement).
 """
 
 import abc
@@ -46,15 +46,15 @@ def _check_range(min: float, max: float) -> None:
 
 class Prior(TypedSerializable, abc.ABC):
     """
-    The prior of a free element: a probability distribution of its value.
-    Priors are immutable, and take arrays of values.
+    The prior of a free element: a probability distribution of its
+    value. Priors are immutable, and take arrays of values.
 
     The support (see support) is where the density is positive; the
     finite differences of the uncertainty stay inside it. The nested
     samplers draw from the unit cube through ppf, the MCMC samplers add
     log_pdf to the log-likelihood, and the optimizers add chi2 to the
-    chi-square (least squares: residual to the residuals; see
-    FitProblem.cost).
+    chi-square (least squares: residual to the residuals;
+    see FitProblem.cost).
     """
 
     @abc.abstractmethod
@@ -117,15 +117,15 @@ class Prior(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def chi2(self, x: npt.ArrayLike) -> np.ndarray:
         """
-        Return the chi-square of the prior: -2 log_pdf(x) plus a constant
-        that makes it 0 at the most probable value (or at the mean of a
-        truncated Gaussian); inf outside the support.
+        Return the chi-square of the prior: -2 log_pdf(x) plus a
+        constant that makes it 0 at the most probable value (or at the
+        mean of a truncated Gaussian); inf outside the support.
         """
 
     def has_residual(self) -> bool:
         """
-        Return whether the prior has a residual for least squares (see
-        residual).
+        Return whether the prior has a residual for least squares
+        (see residual).
         """
         return False
 
@@ -285,7 +285,8 @@ class PriorLogUniform(Prior):
                 inside, -np.log(x) - math.log(self._log_ratio), -np.inf)
 
     def chi2(self, x: npt.ArrayLike) -> np.ndarray:
-        # (no residual: its square root has an infinite slope at minimum)
+        # (no residual: its square root has an infinite slope at
+        # minimum)
         x = np.asarray(x, dtype=float)
         inside = (x >= self._minimum) & (x <= self._maximum)
         with np.errstate(divide='ignore', invalid='ignore'):
@@ -308,8 +309,8 @@ class PriorSine(Prior):
     face-on).
 
     Its chi-square is -2 ln sin x, 0 at 90 degrees also when the range
-    ends before (as a truncated Gaussian's is 0 at its mean), so that the
-    residual, sign(x - 90) sqrt(chi2), is smooth everywhere.
+    ends before (as a truncated Gaussian's is 0 at its mean), so that
+    the residual, sign(x - 90) sqrt(chi2), is smooth everywhere.
 
     Parameters
     ----------
@@ -674,8 +675,8 @@ class PriorHalfCauchy(Prior):
 def _max_log_pdf(frozen: Any) -> float:
     """
     Return the largest log-density of a frozen distribution of
-    scipy.stats (at its most probable value): the largest on a grid of its
-    quantiles, refined between the neighbours of that point; or its
+    scipy.stats (at its most probable value): the largest on a grid of
+    its quantiles, refined between the neighbours of that point; or its
     log-density at its median, if that is infinite (an unbounded
     density).
     """
@@ -695,10 +696,10 @@ def _max_log_pdf(frozen: Any) -> float:
 class PriorScipy(Prior):
     """
     A prior of any continuous distribution of scipy.stats, given by its
-    name and the values of its parameters. The parameters are its shapes,
-    loc and scale, by name, as scipy.stats takes them (e.g. a log-normal
-    prior on a mass: the distribution 'lognorm', of the parameters s and
-    scale).
+    name and the values of its parameters. The parameters are its
+    shapes, loc and scale, by name, as scipy.stats takes them (e.g. a
+    log-normal prior on a mass: the distribution 'lognorm', of the
+    parameters s and scale).
 
     Its chi-square is 0 at its most probable value, which it finds
     numerically (or at its median, where its density is unbounded). It
@@ -714,8 +715,8 @@ class PriorScipy(Prior):
     Raises
     ------
     ValueError
-        If the distribution is not a continuous one of scipy.stats, or its
-        parameters are not valid for it.
+        If the distribution is not a continuous one of scipy.stats, or
+        its parameters are not valid for it.
     """
 
     @staticmethod

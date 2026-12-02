@@ -40,10 +40,10 @@ export function useResolved(kind: Kind, draft: Draft): Resolved {
   const cube = kind === 'cube';
   const [rest] = useDebouncedValue(cube ? restOf(draft.spectral) : null, TYPED_MS);
   const [units] = useDebouncedValue(JSON.stringify(items.map((item) => [item.files.data?.file ?? null, item.unit.trim() || null])), TYPED_MS);
-  const { convention, type, axisUnit } = draft.spectral;
+  const { convention, kind: spectralKind, axisUnit } = draft.spectral;
   const base = useMemo<Reading>(
-    () => ({ rest, velocity: convention, type: cube ? type : null, spectralUnit: cube ? axisUnit || null : null, dataUnit: null }),
-    [rest, convention, cube, type, axisUnit],
+    () => ({ rest, velocity: convention, kind: cube ? spectralKind : null, spectralUnit: cube ? axisUnit || null : null, dataUnit: null }),
+    [rest, convention, cube, spectralKind, axisUnit],
   );
   const unitOf = useMemo(() => new Map(JSON.parse(units) as [string | null, string | null][]), [units]);
   const readingOf = (path: string): Reading => ({ ...base, dataUnit: unitOf.get(path) ?? null });

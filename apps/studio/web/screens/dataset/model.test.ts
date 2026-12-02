@@ -30,7 +30,7 @@ function array(index: number, name: string, shape: number[], axes = ['RA---TAN',
 function resolve(kind: Kind, draft: Draft, files: Record<string, ArrayInfo[]>, stale: string[] = []): Resolved {
   const describe = (path: string) => ({ arrays: files[path], current: !stale.includes(path) });
   const ndim = kind === 'cube' ? 3 : 2;
-  const reading = { rest: null, velocity: null, type: null, spectralUnit: null, dataUnit: null };
+  const reading = { rest: null, velocity: null, kind: null, spectralUnit: null, dataUnit: null };
   return {
     kind,
     draft,
@@ -46,7 +46,7 @@ describe('a draft prepared and edited again', () => {
     const files = { 'p/data/cube.fits': [array(0, 'PRIMARY', [40, 30, 20]), { ...array(1, 'STAT', [40, 30, 20]), holds: 'variance' as const }] };
     const draft: Draft = {
       items: { cube: { files: { data: { file: 'p/data/cube.fits' }, error: { file: 'p/data/cube.fits', array: 'STAT' } }, errorValue: null, errorKind: null, maskKind: 'valid', unit: '' } },
-      spectral: { type: null, convention: 'radio', line: '', unit: '', redshift: '', axisUnit: '' },
+      spectral: { kind: null, convention: 'radio', line: '', unit: '', redshift: '', axisUnit: '' },
       edits: { ...NO_EDITS, x: ['2', '30'], channels: ['5', '14'], values: { cube: { below: '0.001', above: '', sigma: '' } }, regions: '1', minify: true },
     };
     const request = prepRequest(resolve('cube', draft, files), 'p');

@@ -1,9 +1,9 @@
 """
 The responses of instruments, to look at them as they are made: a PSF
-drawn on pixels, and an LSF on channels (see gbkfit.instrument), of their
-options as a piece of a project gives them (their files relative to it),
-with what they amount to: the solid angle of the beam of a PSF, and the
-full widths at half maximum of both.
+drawn on pixels, and an LSF on channels (see gbkfit.instrument), of
+their options as a piece of a project gives them (their files relative
+to it), with what they amount to: the solid angle of the beam of a PSF,
+and the full widths at half maximum of both.
 """
 
 import dataclasses
@@ -20,7 +20,8 @@ import gbkfit.units
 from gbkfit.config import (
     ConfigError, TypedParser, config_leaves, paths_relative_to)
 from gbkfit.grid.spectral import VelocityConvention, make_rest
-from gbkfit.instrument.lsfs import LSF, Channel, ChannelLSF, lsf_parser
+from gbkfit.instrument.lsfs import (
+    LSF, VelocityChannel, ChannelLSF, UnitChannel, lsf_parser)
 from gbkfit.instrument.psfs import PSF, psf_parser
 
 from .errors import Invalid
@@ -37,13 +38,14 @@ __all__ = [
 # The unit of an axis of velocities
 _KMS = u.km / u.s
 
-# The pixels (channels) across a response drawn at its own scale, and the
-# most drawn at a scale given (e.g. that of the data)
+# The pixels (channels) across a response drawn at its own scale, and
+# the most drawn at a scale given (e.g. that of the data)
 _ACROSS = 129
 _MOST = 1025
 
-# The most pixels across a PSF drawn at its own scale, of its core and as
-# much of its wings as they hold (a view, sent again as its options change)
+# The most pixels across a PSF drawn at its own scale, of its core and
+# as much of its wings as they hold (a view, sent again as its options
+# change)
 _OWN_MOST = 257
 
 # The fewest pixels across the core of a PSF (its region above half its
@@ -63,9 +65,9 @@ class PSFView:
     of the pixels (x, y; arcsec), the solid angle of its beam (arcsec^2)
     and the full width at half maximum of the circular Gaussian of that
     beam (arcsec; none for a point), and its full widths at half maximum
-    along its major and minor axes (arcsec) and the position angle of the
-    major axis (degrees, from north through east; none if it is round),
-    as measured (see _axes; none for a point).
+    along its major and minor axes (arcsec) and the position angle of
+    the major axis (degrees, from north through east; none if it is
+    round), as measured (see _axes; none for a point).
     """
     values: np.ndarray
     step: tuple[float, float]
@@ -107,9 +109,9 @@ class Responses:
             step: tuple[float, float] | None = None
     ) -> PSFView:
         """
-        Draw a PSF of the options of a piece of a project: on pixels of a
-        size (e.g. those of the data; arcsec), or of its own scale (see
-        _own_step).
+        Draw a PSF of the options of a piece of a project: on pixels of
+        a size (e.g. those of the data; arcsec), or of its own scale
+        (see _own_step).
 
         Raises
         ------
@@ -161,24 +163,24 @@ class Responses:
         """
         Draw an LSF of the options of a piece of a project: on channels
         of a width (e.g. those of the data), or of its own scale (about
-        _ACROSS channels across), of an axis of velocities (km/s), at the
-        rest of a line if given (e.g. '6562.8 Angstrom'; that of the data),
-        which its widths in a unit of wavelength or frequency need; or of
-        an axis of another unit, if given (e.g. 'Angstrom', or 'pix': of
-        channels of the data, each of width 1), which draws it as its
-        widths give it. Its widths in pixels and its Hanning smoothing are
-        of the channels of the data: of a width, if given (in the unit of
-        the axis; e.g. those of a dataset, it drawn on finer ones), or else
-        those it is drawn on.
+        _ACROSS channels across), of an axis of velocities (km/s), at
+        the rest of a line if given (e.g. '6562.8 Angstrom'; that of the
+        data), which its widths in a unit of wavelength or frequency
+        need; or of an axis of another unit, if given (e.g. 'Angstrom',
+        or 'pix': of channels of the data, each of width 1), which draws
+        it as its widths give it. Its widths in pixels and its Hanning
+        smoothing are of the channels of the data: of a width, if given
+        (in the unit of the axis; e.g. those of a dataset, it drawn on
+        finer ones), or else those it is drawn on.
 
         Raises
         ------
         Invalid
             If the options are not those of an LSF, or one that varies
             along the spectral axis, or it needs too many channels or a
-            rest that is not given, or the rest or the unit is not one, or
-            both are given, or a width of the channels is not positive or
-            is given of an axis of pixels.
+            rest that is not given, or the rest or the unit is not one,
+            or both are given, or a width of the channels is not
+            positive or is given of an axis of pixels.
         """
         lsf = self._load(lsf_parser, LSF, project, options, 'LSF')
         for width in (step, channel):
@@ -199,17 +201,21 @@ class Responses:
         # (drawn at 0 km/s, the velocity of the rest, on channels of the
         # data that it is drawn on: its widths in km/s of the light span
         # as many km/s there, and those in a unit of wavelength or
-        # frequency span km/s by the rest; or on an axis of their unit, as
-        # much as they are, or of channels of the data, each of width 1)
+        # frequency span km/s by the rest; or on an axis of their unit,
+        # as much as they are, or of channels of the data, each of width
+        # 1)
         data = 1.0 if axis == u.pix else channel
         def on(width: float) -> ChannelLSF:
-            return lsf.on(Channel(
-                0.0, width if data is None else data, convention, axis))
+            width = width if data is None else data
+            return lsf.on(
+                VelocityChannel(0.0, width, convention) if axis == _KMS
+                else UnitChannel(axis, width))
         try:
-            # (of its own scale, the first width below about 1/_ACROSS of
-            # it that it can be drawn on: round, or a whole part of the
-            # channels of the data, if given (e.g. a Hanning smoothing, only
-            # on channels of which its width is a multiple)
+            # (of its own scale, the first width below about 1/_ACROSS
+            # of it that it can be drawn on: round, or a whole part of
+            # the channels of the data, if given (e.g. a Hanning
+            # smoothing, only on channels of which its width is a
+            # multiple)
             if step is not None:
                 steps = [step]
             elif channel is not None:
@@ -244,15 +250,15 @@ class Responses:
             what: str
     ) -> Any:
         """
-        Load a response of a family (its parser and its base class) of the
-        options of a piece of a project, its files relative to the project
-        (and in the workspace).
+        Load a response of a family (its parser and its base class) of
+        the options of a piece of a project, its files relative to the
+        project (and in the workspace).
 
         Raises
         ------
         Invalid
-            If the options are invalid, a file is out of the workspace, or
-            it varies along the spectral axis.
+            If the options are invalid, a file is out of the workspace,
+            or it varies along the spectral axis.
         """
         folder = self._workspace.path(project)
         for leaf in config_leaves(options, base):
@@ -279,9 +285,10 @@ def _size_at_most(
         psf: Any, step: tuple[float, float], most: int = _MOST
 ) -> tuple[int, int]:
     """
-    Return the size of the array of a PSF on pixels of a size, cut to the
-    most pixels (odd, as its sizes are) along each axis: the heavy wings
-    of some (e.g. a Moffat of a small beta) reach far beyond its core.
+    Return the size of the array of a PSF on pixels of a size, cut to
+    the most pixels (odd, as its sizes are) along each axis: the heavy
+    wings of some (e.g. a Moffat of a small beta) reach far beyond its
+    core.
     """
     nx, ny = psf.size(step)
     return min(nx, most), min(ny, most)
@@ -299,12 +306,13 @@ def _core(values: np.ndarray) -> int:
 def _own_step(psf: Any) -> float:
     """
     Return the size of the pixels of a PSF at its own scale (arcsec):
-    those of the whole of it (its extent) across _ACROSS pixels, or finer,
-    so that its core is at least _CORE pixels across (e.g. a Moffat of a
-    small beta, whose wings reach far beyond its core: the whole of it on
-    _ACROSS pixels would put its core on one, or on a tiny part of one),
-    drawn then out to _OWN_MOST pixels. The core is measured on a window
-    about its centre, _ZOOM times finer while it is on one pixel.
+    those of the whole of it (its extent) across _ACROSS pixels, or
+    finer, so that its core is at least _CORE pixels across (e.g. a
+    Moffat of a small beta, whose wings reach far beyond its core: the
+    whole of it on _ACROSS pixels would put its core on one, or on a
+    tiny part of one), drawn then out to _OWN_MOST pixels. The core is
+    measured on a window about its centre, _ZOOM times finer while it is
+    on one pixel.
     """
     step = max(psf.size((1.0, 1.0))) / _ACROSS
     for _ in range(_TRIES):

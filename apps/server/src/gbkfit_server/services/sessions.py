@@ -142,8 +142,8 @@ class Sessions:
 
     async def open(self, config: str) -> Session:
         """
-        Open a session of a configuration: start its worker, and wait for
-        it to set the configuration up.
+        Open a session of a configuration: start its worker, and wait
+        for it to set the configuration up.
 
         Raises
         ------

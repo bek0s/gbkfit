@@ -14,8 +14,8 @@ from gbkfit.tasks import exit_on_user_errors, log_to_console, run
 _log = logging.getLogger(__name__)
 
 
-# The options of prep pixel_moments and region_moments with one value for
-# each moment order
+# The options of prep pixel_moments and region_moments with one value
+# for each moment order
 _MOMENT_OPTIONS = (
     'data_d', 'data_e', 'data_m', 'unit',
     'clip_min', 'clip_max', 'sclip_sigma', 'sclip_iters')
@@ -43,10 +43,10 @@ def _check_moment_counts(
 
 def _data_file(text: str) -> str | tuple[str, int | str]:
     """
-    Parse a file of data: a filename, or a filename and, in brackets, the
-    HDU of a FITS file (its index or its name) or the path of the array
-    in an ASDF file, as astropy writes them (e.g. 'muse.fits[STAT]',
-    'cube.fits[1]').
+    Parse a file of data: a filename, or a filename and, in brackets,
+    the HDU of a FITS file (its index or its name) or the path of the
+    array in an ASDF file, as astropy writes them
+    (e.g. 'muse.fits[STAT]', 'cube.fits[1]').
     """
     match = re.fullmatch(r'(.+)\[([^\[\]]+)\]', text)
     if match is None:
@@ -105,8 +105,8 @@ def _create_validator(
         ]]
 ) -> type[argparse.Action]:
     """
-    Creates a custom validator action for argparse that applies a list of
-    validation functions to the argument values.
+    Creates a custom validator action for argparse that applies a list
+    of validation functions to the argument values.
     """
     class Validator(argparse.Action):
         def __call__(
@@ -184,8 +184,8 @@ class _Parents(NamedTuple):
     """
     The arguments that the tasks share (see _make_parser): of every task
     (common), of the output of a task (output), of its results (results:
-    those of eval and fit, never overwritten by default, and whether they
-    have the extra outputs of the models), and of a configuration
+    those of eval and fit, never overwritten by default, and whether
+    they have the extra outputs of the models), and of a configuration
     (config).
     """
     common: argparse.ArgumentParser
@@ -205,8 +205,9 @@ def _make_parser() -> argparse.ArgumentParser:
     parser_common.add_argument(
         '--verbose', action='store_true', help="enable verbose logging")
 
-    # (the results of eval and fit are never overwritten by default; they
-    # go to the runs of their setup in a project, see gbkfit.project)
+    # (the results of eval and fit are never overwritten by default;
+    # they go to the runs of their setup in a project,
+    # see gbkfit.project)
     parser_common_output = _output_parser('overwrite')
     parser_results_output = _output_parser(
         'unique', None,
@@ -233,7 +234,7 @@ def _make_parser() -> argparse.ArgumentParser:
 
 
 def _add_eval(
-        parsers_task: 'argparse._SubParsersAction',
+        parsers_task: argparse._SubParsersAction,
         parents: _Parents
 ) -> None:
     """Add the parser of the task eval: evaluate a model."""
@@ -257,7 +258,7 @@ def _add_eval(
 
 
 def _add_prep(
-        parsers_task: 'argparse._SubParsersAction',
+        parsers_task: argparse._SubParsersAction,
         parents: _Parents
 ) -> None:
     """Add the parser of the task prep: prepare data for fitting."""
@@ -589,7 +590,7 @@ def _add_prep(
 
 
 def _add_fit(
-        parsers_task: 'argparse._SubParsersAction',
+        parsers_task: argparse._SubParsersAction,
         parents: _Parents
 ) -> None:
     """Add the parser of the task fit: fit a model to data."""
@@ -616,7 +617,7 @@ def _add_fit(
 
 
 def _add_plot(
-        parsers_task: 'argparse._SubParsersAction',
+        parsers_task: argparse._SubParsersAction,
         parents: _Parents
 ) -> None:
     """Add the parser of the task plot: plot the results of a fit."""
@@ -659,7 +660,7 @@ def _add_plot(
 
 
 def _add_migrate(
-        parsers_task: 'argparse._SubParsersAction',
+        parsers_task: argparse._SubParsersAction,
         parents: _Parents
 ) -> None:
     """
@@ -758,8 +759,8 @@ def _check_fit_arguments(
         parser.error(
             "give a configuration, or the output directory of a fit to "
             "resume (--resume), not both")
-    # A resumed or bootstrapped fit writes into its own directory, with its
-    # own log: these options would be taken and ignored
+    # A resumed or bootstrapped fit writes into its own directory, with
+    # its own log: these options would be taken and ignored
     ignored = [
         option for option, given in (
             ('--output-dir', args.output_dir is not None),

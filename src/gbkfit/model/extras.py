@@ -25,9 +25,10 @@ class Extra(NamedTuple):
     name : str
         What it is (e.g. 'vdata'; unique among those of the same ids).
     ids : dict of str to str
-        What it is of: e.g. 'observation', 'galaxy', 'group' (of galaxies
-        along the line of sight) and 'component', by their names (or their
-        positions: e.g. 'observation0', 'galaxy0', 'component0').
+        What it is of: e.g. 'observation', 'galaxy', 'group' (of
+        galaxies along the line of sight) and 'component', by their
+        names (or their positions: e.g. 'observation0', 'galaxy0',
+        'component0').
     value : Any
         Its value (e.g. data on a grid, an array, a table).
     title : str
@@ -44,14 +45,14 @@ class Extra(NamedTuple):
 
 class Extras:
     """
-    The extra outputs of an evaluation: values by name and the ids of what
-    they are of, with a title and a description (see Extra).
+    The extra outputs of an evaluation: values by name and the ids of
+    what they are of, with a title and a description (see Extra).
 
     Each part of the model adds its own outputs to a view of the extras
     scoped to the ids of what it evaluates (see scoped), which adds them
     to each output; e.g. the plan of an observation group gives each
-    observation extras.scoped(observation=...), and the observation gives
-    each of its galaxies a view scoped to it too.
+    observation extras.scoped(observation=...), and the observation
+    gives each of its galaxies a view scoped to it too.
 
     Each output holds what no other output of the evaluation holds, as
     they can be large (e.g. cubes of each component on a fine grid): a
@@ -72,10 +73,10 @@ class Extras:
             = {}
         self._scope: dict[str, str] = {}
 
-    def scoped(self, **ids: str) -> 'Extras':
+    def scoped(self, **ids: str) -> Extras:
         """
-        Return a view of the extras that adds the given ids (and those of
-        this view) to the outputs added to it.
+        Return a view of the extras that adds the given ids (and those
+        of this view) to the outputs added to it.
         """
         view = Extras.__new__(Extras)
         view._extras = self._extras
@@ -100,8 +101,8 @@ class Extras:
 
     def find(self, name: str | None = None, **ids: str) -> list[Extra]:
         """
-        Return the outputs of a name (any, if None) with the given ids (they
-        may have others), in the order they were added.
+        Return the outputs of a name (any, if None) with the given ids
+        (they may have others), in the order they were added.
         """
         return [
             extra for extra in self._extras.values()

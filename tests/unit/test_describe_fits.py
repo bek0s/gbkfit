@@ -105,9 +105,9 @@ def test_an_axis_of_a_type_fits_does_not_define_is_read_as_given(
     (hdu,) = describe_fits(filename, rest='6562.8 Angstrom')
     assert hdu.coords is None
     assert hdu.problems == (ConfigProblem(
-        'error', ['spectral', 'type'], "CTYPE3 'WAVELENGTH' not FITS"),)
+        'error', ['spectral', 'kind'], "CTYPE3 'WAVELENGTH' not FITS"),)
     (hdu,) = describe_fits(
-        filename, rest='6562.8 Angstrom', spectral_type='AWAV')
+        filename, rest='6562.8 Angstrom', spectral_kind='air_wavelength')
     assert hdu.problems == () and hdu.coords.medium == 'air'
     np.testing.assert_allclose(
         hdu.coords.step[2], 299792.458 * 2 / 6562.8, rtol=1e-6)
@@ -115,25 +115,25 @@ def test_an_axis_of_a_type_fits_does_not_define_is_read_as_given(
     with pytest.raises(ValueError, match="'WAVELENGTH' not FITS"):
         read_data(filename, rest='6562.8 Angstrom')
     _, coords = read_data(
-        filename, rest='6562.8 Angstrom', spectral_type='AWAV')
+        filename, rest='6562.8 Angstrom', spectral_kind='air_wavelength')
     np.testing.assert_allclose(coords.step[2], hdu.coords.step[2])
     with pytest.raises(ValueError, match="must be one of"):
-        read_data(filename, spectral_type='WAVELENGTH')
-    # (a header of FITS types is read as it is: the type is of an axis of
-    # a type FITS does not define)
+        read_data(filename, spectral_kind='WAVELENGTH')
+    # (a header of FITS types is read as it is: the type is of an axis
+    # of a type FITS does not define)
     header['CTYPE3'] = 'AWAV'
     fits.writeto(tmp_path / 'fits.fits', np.zeros((4, 3, 2)), header)
     (hdu,) = describe_fits(
         str(tmp_path / 'fits.fits'), rest='6562.8 Angstrom',
-        spectral_type='WAVE')
+        spectral_kind='wavelength')
     assert hdu.problems == () and hdu.coords.medium == 'air'
 
 
 def test_a_spectral_axis_of_no_type_is_read_as_given(tmp_path):
-    # The third axis of a cube of RA and Dec, without CTYPE3 (nor CUNIT3):
-    # refused, as nothing says what its values are (not taken as
-    # velocities in km/s); of the type given, in m/s (SI, as FITS reads
-    # them without a unit), or in the unit given
+    # The third axis of a cube of RA and Dec, without CTYPE3 (nor
+    # CUNIT3): refused, as nothing says what its values are (not taken
+    # as velocities in km/s); of the type given, in m/s (SI, as FITS
+    # reads them without a unit), or in the unit given
     header = fits.Header(REFERENCES | dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CUNIT1='deg',
         CTYPE2='DEC--TAN', CDELT2=1 / 3600, CUNIT2='deg',
@@ -142,28 +142,30 @@ def test_a_spectral_axis_of_no_type_is_read_as_given(tmp_path):
     filename = str(tmp_path / 'untyped.fits')
     (hdu,) = describe_fits(filename)
     assert hdu.problems == (
-        ConfigProblem('error', ['spectral', 'type'], 'CTYPE3 missing'),)
+        ConfigProblem('error', ['spectral', 'kind'], 'CTYPE3 missing'),)
     assert hdu.coords is None
     with pytest.raises(ValueError, match='CTYPE3 missing'):
         read_data(filename)
-    (hdu,) = describe_fits(filename, spectral_type='VRAD')
+    (hdu,) = describe_fits(filename, spectral_kind='radio_velocity')
     assert hdu.problems == (
         ConfigProblem('warning', ['spectral', 'unit'], 'CUNIT3 missing'),)
     assert hdu.coords.step[2] == pytest.approx(0.004)
     (hdu,) = describe_fits(
-        filename, spectral_type='VRAD', spectral_unit='km/s')
+        filename, spectral_kind='radio_velocity', spectral_unit='km/s')
     assert hdu.problems == ()
     assert (hdu.coords.step[2], hdu.coords.rval[2]) == (4, 200)
     _, coords = read_data(
-        filename, spectral_type='VRAD', spectral_unit='km/s')
+        filename, spectral_kind='radio_velocity', spectral_unit='km/s')
     assert (coords.step[2], coords.rval[2]) == (4, 200)
     # (of a unit in the header: read in it once a type is; of a type of
     # another kind, refused)
     header['CUNIT3'] = 'km/s'
     fits.writeto(tmp_path / 'kms.fits', np.zeros((5, 3, 2)), header)
-    (hdu,) = describe_fits(str(tmp_path / 'kms.fits'), spectral_type='VRAD')
+    (hdu,) = describe_fits(
+        str(tmp_path / 'kms.fits'), spectral_kind='radio_velocity')
     assert hdu.problems == () and hdu.coords.step[2] == 4
-    (hdu,) = describe_fits(str(tmp_path / 'kms.fits'), spectral_type='AWAV')
+    (hdu,) = describe_fits(
+        str(tmp_path / 'kms.fits'), spectral_kind='air_wavelength')
     assert hdu.problems == (ConfigProblem(
         'error', ['spectral', 'unit'], "CUNIT3 'km/s' not of AWAV"),)
 
@@ -205,9 +207,9 @@ def test_a_cube_of_wavelengths_is_described_in_velocities_of_a_rest(
 def test_a_spectral_axis_of_no_unit_or_a_bad_one_takes_one_given(
         tmp_path, caplog):
     # Velocities in km/s without a unit, which FITS reads in m/s (with a
-    # warning, where data are read); the same with a unit that is not one,
-    # refused; wavelengths in Angstrom without a unit; and velocities in
-    # m/s without a unit, read rightly: none guessed
+    # warning, where data are read); the same with a unit that is not
+    # one, refused; wavelengths in Angstrom without a unit; and
+    # velocities in m/s without a unit, read rightly: none guessed
     sky = dict(
         CTYPE1='RA---SIN', CRVAL1=150.0, CDELT1=-1 / 3600, CRPIX1=4,
         CTYPE2='DEC--SIN', CRVAL2=2.0, CDELT2=1 / 3600, CRPIX2=3)
@@ -258,7 +260,8 @@ def test_a_spectral_axis_of_no_unit_or_a_bad_one_takes_one_given(
         sky | cubes['kms'] | dict(CRPIX3=1, CUNIT3='km/s'))).writeto(
             tmp_path / 'given.f')
     assert described('given').problems == ()
-    # (a unit that is not of a spectral axis is a problem of the reading)
+    # (a unit that is not of a spectral axis is a problem of the
+    # reading)
     jansky = described('kms', spectral_unit='Jy')
     assert jansky.coords is None
     (problem,) = jansky.problems

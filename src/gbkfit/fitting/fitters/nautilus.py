@@ -29,9 +29,9 @@ __all__ = [
 class FitterNautilus(Fitter):
     """
     Nested sampling with nautilus (Lange 2023): importance nested
-    sampling with neural-network bounds. It gives the posterior (weighted
-    samples) and the evidence; its best solution is the sample with the
-    highest likelihood. Efficient up to about 50 free elements.
+    sampling with neural-network bounds. It gives the posterior
+    (weighted samples) and the evidence; its best solution is the sample
+    with the highest likelihood. Efficient up to about 50 free elements.
 
     The free elements take a prior (or min and max for a uniform prior;
     see FitParamPrior). The likelihood is evaluated in batches.
@@ -46,8 +46,8 @@ class FitterNautilus(Fitter):
         The number of likelihood evaluations per batch (by default,
         nautilus': 100).
     f_live : float, optional
-        The largest fraction of the evidence left in the live set when the
-        exploration ends.
+        The largest fraction of the evidence left in the live set when
+        the exploration ends.
     n_eff : int, optional
         The effective sample size at which sampling stops.
     n_like_max : int, optional
@@ -74,11 +74,14 @@ class FitterNautilus(Fitter):
         'nested', ('posterior', 'evidence'), min_free=2)
 
     config_titles = dict(
-        n_live='Live points', n_networks='Neural networks',
+        n_live='Live points',
+        n_networks='Neural networks',
         n_batch='Evaluations per batch',
-        f_live='Fraction of the evidence left', n_eff='Effective sample size',
+        f_live='Fraction of the evidence left',
+        n_eff='Effective sample size',
         n_like_max='Most evaluations',
-        discard_exploration='Discard the exploration', timeout='Time limit',
+        discard_exploration='Discard the exploration',
+        timeout='Time limit',
         verbose='Print the progress')
 
     requires = {'nautilus': "pip install 'gbkfit[nautilus]'"}
@@ -168,10 +171,11 @@ class FitterNautilus(Fitter):
             problem: FitProblem,
             log_likelihood: Callable[[np.ndarray], np.ndarray],
             rng: np.random.Generator
-    ) -> 'tuple[nautilus.Sampler, bool]':
+    ) -> tuple[nautilus.Sampler, bool]:
         """
-        Run the sampler on a log-likelihood (of points, one per row) over
-        the priors of the problem; return it, and whether it converged.
+        Run the sampler on a log-likelihood (of points, one per row)
+        over the priors of the problem; return it, and whether it
+        converged.
         """
         import nautilus
         sampler = nautilus.Sampler(

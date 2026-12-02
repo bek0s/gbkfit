@@ -1,6 +1,6 @@
 """
-Tests for the disks of clouds against the smooth disks (the configurations
-mcdisk and smdisk).
+Tests for the disks of clouds against the smooth disks (the
+configurations mcdisk and smdisk).
 """
 
 import os
@@ -37,14 +37,16 @@ def with_options(component, options):
     return component | options | parts
 
 
-# The parameters of a disk whose tail holds no flux that matters, for the
-# tests of the flux of all its clouds in the cube: its rings go to 16.7
-# scale lengths (the few clouds of a tail could land off the grid)
+# The parameters of a disk whose tail holds no flux that matters, for
+# the tests of the flux of all its clouds in the cube: its rings go to
+# 16.7 scale lengths (the few clouds of a tail could land off the grid)
 NO_TAIL = dict(rpt_s=1.2)
 
 
 def clouds(cflux, seed=0):
-    """The option clouds of a disk of clouds of the given cflux and seed."""
+    """
+    The option clouds of a disk of clouds of the given cflux and seed.
+    """
     return dict(clouds=dict(cflux=cflux, seed=seed))
 
 
@@ -52,9 +54,9 @@ def evaluate_disk(
         disk, driver_type, component=None, properties=None, out_extra=None):
     """
     Evaluate the 'mcdisk' or 'smdisk' configuration with the given
-    driver, and return its model cube. The options of the component (see
-    with_options) and the parameter properties of the configuration can
-    be overridden. The extra outputs go to out_extra, if given.
+    driver, and return its model cube. The options of the component
+    (see with_options) and the parameter properties of the configuration
+    can be overridden. The extra outputs go to out_extra, if given.
     """
     import gbkfit.params
     config = ruamel.yaml.YAML(typ='safe').load(CONFIG_DIR / f'{disk}.yaml')
@@ -95,7 +97,8 @@ def test_mcdisk_velocity_field_matches_smdisk(driver, posa):
         'mcdisk', driver.type(), clouds(2e-5), properties)
     smdisk_velocity, smdisk_intensity = velocity_field(smdisk)
     mcdisk_velocity, mcdisk_intensity = velocity_field(mcdisk)
-    # Compare where the disk is bright enough for little Monte Carlo noise
+    # Compare where the disk is bright enough for little Monte Carlo
+    # noise
     bright = smdisk_intensity > 0.05 * smdisk_intensity.max()
     difference = mcdisk_velocity[bright] - smdisk_velocity[bright]
     # The velocities span about +-18 channels; the noise is ~0.015
@@ -111,12 +114,12 @@ def test_mcdisk_velocity_field_matches_smdisk(driver, posa):
     ids=['exponential', 'gauss', 'sech2', 'ggauss', 'ggauss_heavy_tails',
          'moffat', 'moffat_heavy_tails'])
 def test_mcdisk_vertical_profile_matches_smdisk(driver, height, shape, zmax):
-    # An almost edge-on thick disk, with more clouds to reduce the noise.
-    # Its image does not depend on the velocity field, so it is not
-    # affected by the position angle bug. Its profile is cut at zmax: far
-    # (8 scale heights), or at 2 scale heights. The heavy tails of a
-    # ggauss of shape 0.6 and of a Moffat of shape 0.8 reach far beyond 5
-    # scale heights.
+    # An almost edge-on thick disk, with more clouds to reduce the
+    # noise. Its image does not depend on the velocity field, so it is
+    # not affected by the position angle bug. Its profile is cut at
+    # zmax: far (8 scale heights), or at 2 scale heights. The heavy
+    # tails of a ggauss of shape 0.6 and of a Moffat of shape 0.8 reach
+    # far beyond 5 scale heights.
     component = dict(rhtraits=dict(type=height, zmax=zmax))
     properties = dict(incl=85, rht_s=2) | shape
     mcdisk = evaluate_disk(
@@ -171,11 +174,11 @@ def test_mcdisk_flux_does_not_depend_on_height_profile(driver, height):
 
 
 def test_mcdisk_map_matches_smdisk(driver):
-    # A map of cells of both signs on top of the exponential: its clouds,
-    # drawn by cell and uniform in each, make the image of the smooth disk
-    # (to about 1.3%: the smooth disk takes the density at the centres of
-    # its 1 arcsec pixels, which blurs the edges of the cells; 0.25% with
-    # pixels of 0.5)
+    # A map of cells of both signs on top of the exponential: its
+    # clouds, drawn by cell and uniform in each, make the image of the
+    # smooth disk (to about 1.3%: the smooth disk takes the density at
+    # the centres of its 1 arcsec pixels, which blurs the edges of the
+    # cells; 0.25% with pixels of 0.5)
     rng = np.random.default_rng(5)
     density = dict(
         rptraits=[
@@ -241,8 +244,8 @@ def test_mcdisk_cflux_must_be_positive():
 
 
 def test_mcdisk_of_too_many_clouds_is_an_error(driver):
-    # The kernels count the clouds in int32: a disk that needs more (here
-    # about 1.6e11) is an error (it was an empty model)
+    # The kernels count the clouds in int32: a disk that needs more
+    # (here about 1.6e11) is an error (it was an empty model)
     with pytest.raises(ModelEvaluationError, match="larger cflux"):
         evaluate_disk('mcdisk', driver.type(), clouds(1e-9))
 
@@ -253,7 +256,8 @@ def test_mcdisk_without_clouds(driver):
 
 
 def test_mcdisk_seed(driver):
-    # The seed (0 by default) selects the random realisation of the clouds
+    # The seed (0 by default) selects the random realisation of the
+    # clouds
     default = evaluate_disk('mcdisk', driver.type(), properties=NO_TAIL)
     seed0 = evaluate_disk(
         'mcdisk', driver.type(), clouds(1e-4, seed=0), NO_TAIL)
@@ -269,7 +273,8 @@ def test_mcdisk_seed(driver):
 @pytest.mark.parametrize('order', [0, 2])
 def test_mcdisk_harmonic_brightness_matches_smdisk(driver, order, amplitude):
     # An exponential disk plus a harmonic of the given order (a ring for
-    # order 0). The clouds of a harmonic carry the sign of cos(k(t - p)).
+    # order 0). The clouds of a harmonic carry the sign of cos(k(t -
+    # p)).
     component = dict(
         clouds=dict(cflux=2e-5),
         rptraits=[
@@ -304,15 +309,15 @@ def test_mcdisk_spiral_wave_density_matches_smdisk(driver):
 
 @pytest.mark.parametrize('p', [0, 90, -90, 180, 270])
 def test_mcdisk_azimuthal_selection_matches_smdisk(driver, p):
-    # Only the azimuths within s / 2 of p are kept, for any p. A third of
-    # the disk is kept, so more clouds keep the noise down.
+    # Only the azimuths within s / 2 of p are kept, for any p. A third
+    # of the disk is kept, so more clouds keep the noise down.
     component = dict(sptraits=dict(type='azrange'))
     properties = dict(spt_p=p, spt_s=120)
     mcdisk = evaluate_disk(
         'mcdisk', driver.type(), component | clouds(1e-5), properties)
     smdisk = evaluate_disk('smdisk', driver.type(), component, properties)
-    # The smooth disk selects whole pixels at the edges of the range, which
-    # differs by about 2.5%; a wrong range gives 50-100%
+    # The smooth disk selects whole pixels at the edges of the range,
+    # which differs by about 2.5%; a wrong range gives 50-100%
     assert relative_difference(mcdisk.sum(0), smdisk.sum(0)) < 0.05
 
 
@@ -371,10 +376,10 @@ def test_mcdisk_harmonic_clouds_take_the_sign_of_the_harmonic(driver):
 
 def test_mcdisk_velocity_is_the_mean_of_the_clouds(driver):
     # The velocity of each voxel is the mean of those of its clouds,
-    # weighted by their flux. Without a PSF and an LSF, the spectrum of a
-    # spaxel is the sum of the lines of its clouds, so its first moment
-    # is the brightness-weighted mean of the velocity along z (the lines
-    # are within the spectral axis).
+    # weighted by their flux. Without a PSF and an LSF, the spectrum of
+    # a spaxel is the sum of the lines of its clouds, so its first
+    # moment is the brightness-weighted mean of the velocity along z
+    # (the lines are within the spectral axis).
     import gbkfit.params
     config = ruamel.yaml.YAML(typ='safe').load(CONFIG_DIR / 'mcdisk.yaml')
     config['driver'] = dict(type=driver.type())
@@ -411,8 +416,8 @@ BLOBS = dict(
     ('mixture_ggauss', 0.8), ('mixture_ggauss', 1.5),
     ('mixture_ggauss', 3.0), ('mixture_moffat', 2.5)])
 def test_mcdisk_mixture_brightness_matches_smdisk(driver, mixture, shape):
-    # Each cloud is drawn from a blob chosen by its flux, and carries the
-    # sign of its amplitude (the shapes of ggauss cover both ways of
+    # Each cloud is drawn from a blob chosen by its flux, and carries
+    # the sign of its amplitude (the shapes of ggauss cover both ways of
     # drawing its gamma variates: shape 2 / b above and below 1)
     component = dict(
         clouds=dict(cflux=1e-5), rptraits=dict(type=mixture, nblobs=2),
@@ -425,8 +430,8 @@ def test_mcdisk_mixture_brightness_matches_smdisk(driver, mixture, shape):
 
 
 def test_mcdisk_distortion_brightness_matches_smdisk(driver):
-    # A ring brighter around an azimuth: the clouds of each ring are drawn
-    # around it, within the arc length s
+    # A ring brighter around an azimuth: the clouds of each ring are
+    # drawn around it, within the arc length s
     component = dict(
         clouds=dict(cflux=1e-5),
         rptraits=[dict(type='exponential'), dict(type='nw_distortion')],

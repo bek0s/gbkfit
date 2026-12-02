@@ -19,8 +19,8 @@ if TYPE_CHECKING:
     from ..observation import DataProperties
 
 
-# The options of the axes on the sky of the grid of an observation (see
-# grid_options)
+# The options of the axes on the sky of the grid of an observation
+# (see grid_options)
 GRID_OPTIONS = ('size', 'step', 'rpix', 'rval', 'rota')
 
 # (the types of the options of the grids of observations on the sky are
@@ -49,9 +49,9 @@ def dump_grid(grid: Grid) -> dict[str, Any]:
 
 def in_files(value: Any) -> bool:
     """
-    Return whether the value of an option of the kind of an observation on
-    the sky that data give is in a file in its configuration (regions in
-    bins, and a UV coverage; see config_value).
+    Return whether the value of an option of the kind of an observation
+    on the sky that data give is in a file in its configuration (regions
+    in bins, and a UV coverage; see config_value).
     """
     return isinstance(value, (RegionsBins, UVCoverage))
 
@@ -62,10 +62,10 @@ def config_value(
     """
     Return the value of an option of the kind of an observation on the
     sky that data give (see ObservationSky.data_options) as a
-    configuration: a spectral axis, regions and a UV coverage dumped (the
-    files of those in files named with the prefix, which they need; see
-    in_files and Regions.dump), a tuple as a list, and others as they are
-    (numbers).
+    configuration: a spectral axis, regions and a UV coverage dumped
+    (the files of those in files named with the prefix, which they need;
+    see in_files and Regions.dump), a tuple as a list, and others as
+    they are (numbers).
     """
     if isinstance(value, SpectralAxis):
         return value.dump()
@@ -80,12 +80,12 @@ def config_value(
 
 
 def without_options_from_data(
-        info: dict[str, Any], properties: 'DataProperties | None'
+        info: dict[str, Any], properties: DataProperties | None
 ) -> dict[str, Any]:
     """
     Return the options of the kind of an observation (info, as dumped)
-    without those that the data it is made for gave (see DataProperties),
-    if it is made for data.
+    without those that the data it is made for gave
+    (see DataProperties), if it is made for data.
     """
     if properties is None:
         return info
@@ -94,9 +94,9 @@ def without_options_from_data(
 
 def check_median_size(median_size: int | None) -> None:
     """
-    Raise ValueError unless the size of a median filter (see
-    ModelCube.median_size) is an odd number of pixels (a window centred on
-    each pixel), or None.
+    Raise ValueError unless the size of a median filter
+    (see ModelCube.median_size) is an odd number of pixels (a window
+    centred on each pixel), or None.
     """
     if median_size is not None and median_size % 2 != 1:
         raise ValueError(
@@ -108,8 +108,8 @@ def warn_unsmoothed_weights(
         smooth_weights: bool, instrument: Instrument
 ) -> None:
     """
-    Warn if the weights are to be smoothed, but the instrument has no PSF
-    or LSF to smooth them with.
+    Warn if the weights are to be smoothed, but the instrument has no
+    PSF or LSF to smooth them with.
     """
     if smooth_weights and instrument.psf() is None \
             and instrument.lsf() is None:

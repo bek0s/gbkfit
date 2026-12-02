@@ -1,5 +1,6 @@
 """
-Tests of the screening of data for outliers (see Dataset.screen_outliers).
+Tests of the screening of data for outliers
+(see Dataset.screen_outliers).
 """
 
 import logging
@@ -16,8 +17,8 @@ from gbkfit.dataset import (
 
 
 def test_a_spike_in_a_velocity_map_is_masked_not_its_gradient():
-    # A rotating velocity map with noise of 2 km/s, a failed fit of 160
-    # km/s where its neighbours have about 100, and a masked pixel
+    # A rotating velocity map with noise of 2 km/s, a failed fit of
+    # 160 km/s where its neighbours have about 100, and a masked pixel
     j, i = np.indices((20, 30))
     velocity = 100 + 8 * (i - 15) + np.random.default_rng(1).normal(
         0, 2, (20, 30))

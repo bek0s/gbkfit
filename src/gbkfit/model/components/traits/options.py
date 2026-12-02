@@ -1,8 +1,8 @@
 """
 The options of the traits: small values that check themselves and give
-their configuration (see TraitOption), which the traits hold (see
-Trait). A configuration gives them as flat options of its trait (e.g.
-direction: tan, order: 1, sampling: subrings).
+their configuration (see TraitOption), which the traits hold
+(see Trait). A configuration gives them as flat options of its trait
+(e.g. direction: tan, order: 1, sampling: subrings).
 """
 
 import abc
@@ -65,7 +65,6 @@ DPT_DIRECTION_VER = 3
 SAMPLINGS = ('rings', 'subrings')
 SAMPLING_DEFAULT = 'rings'
 
-# The option of a sampling (see SAMPLINGS)
 SamplingChoice: TypeAlias = Annotated[Literal[SAMPLINGS], Choices(
     rings='At the rings', subrings='At the subrings')]
 # Where the values that the galaxy of a disk gives beyond its last ring
@@ -78,9 +77,9 @@ SAMPLING_TAIL = 'subrings_tail'
 @dataclasses.dataclass(frozen=True)
 class VPTDirection:
     """
-    A direction of the speeds of the velocity polar traits: its uid in the
-    native kernels, its title, and the name and the title of the speed
-    parameter of the traits along it.
+    A direction of the speeds of the velocity polar traits: its uid in
+    the native kernels, its title, and the name and the title of the
+    speed parameter of the traits along it.
     """
     uid: int
     title: str
@@ -88,8 +87,8 @@ class VPTDirection:
     speed_title: str
 
 
-# The directions of the speeds of the velocity polar traits, by name (see
-# the module docstring of the traits)
+# The directions of the speeds of the velocity polar traits, by name
+# (see the module docstring of the traits)
 VPT_DIRECTIONS = dict(
     tan=VPTDirection(VPT_DIRECTION_TAN, 'Tangential', 'vt', 'Rotation speed'),
     rad=VPTDirection(VPT_DIRECTION_RAD, 'Radial', 'vr', 'Radial speed'),
@@ -135,8 +134,8 @@ SpiralWavenumber: TypeAlias = Annotated[
 
 # The azimuthal means split the circles around narrow structure at
 # distances along them of at least this fraction of its size, and up to
-# this multiple of the larger of its size and its distance (see
-# splits_around)
+# this multiple of the larger of its size and its distance
+# (see splits_around)
 _SPLIT_FINEST = 2.0 ** -8
 _SPLIT_WIDEST = 8
 
@@ -146,16 +145,17 @@ def splits_around(
 ) -> np.ndarray:
     """
     Return the azimuths (degrees) at which the azimuthal means split the
-    circles of the radii r around structures at the azimuths t (degrees),
-    of the sizes size (arcsec, along the circles), whose centres are at
-    the distances distance (arcsec) from the circles: at t (where a cusp
-    can be), and on both sides at the distances along the circle (up to
-    half a turn) that double from the larger of the distance and
-    _SPLIT_FINEST times the size up to _SPLIT_WIDEST times the larger of
-    the size and the distance (on a circle, a structure varies on the
-    larger of its size and its distance). Between two, the structure is
-    smooth. t, size and distance are arrays of shape (len(r), n); the
-    result is of shape (len(r), m), NaN where a circle has fewer splits.
+    circles of the radii r around structures at the azimuths t
+    (degrees), of the sizes size (arcsec, along the circles), whose
+    centres are at the distances distance (arcsec) from the circles: at
+    t (where a cusp can be), and on both sides at the distances along
+    the circle (up to half a turn) that double from the larger of the
+    distance and _SPLIT_FINEST times the size up to _SPLIT_WIDEST times
+    the larger of the size and the distance (on a circle, a structure
+    varies on the larger of its size and its distance). Between two, the
+    structure is smooth. t, size and distance are arrays of shape
+    (len(r), n); the result is of shape (len(r), m), NaN where a circle
+    has fewer splits.
     """
     size = np.abs(size)
     finest = np.maximum(distance, _SPLIT_FINEST * size)
@@ -176,8 +176,8 @@ class TraitOption(abc.ABC):
     @abc.abstractmethod
     def dump(self) -> dict[str, Any]:
         """
-        Return its options in the configuration of its trait (none at its
-        default).
+        Return its options in the configuration of its trait (none at
+        its default).
         """
 
     def consts(self) -> tuple[float, ...]:
@@ -240,7 +240,9 @@ class DispersionDirection(TraitOption):
     name: str = DPT_DIRECTION_DEFAULT
 
     def uid(self) -> int:
-        """Return the identifier of the direction in the native kernels."""
+        """
+        Return the identifier of the direction in the native kernels.
+        """
         return DPT_DIRECTIONS[self.name]
 
     def dump(self) -> dict[str, Any]:
@@ -251,8 +253,8 @@ class DispersionDirection(TraitOption):
 @dataclasses.dataclass(frozen=True)
 class Sampling(TraitOption):
     """
-    The option sampling of a trait with node-wise parameters: where their
-    values are given (see SAMPLINGS; by default 'rings').
+    The option sampling of a trait with node-wise parameters: where
+    their values are given (see SAMPLINGS; by default 'rings').
 
     Raises
     ------
@@ -309,13 +311,19 @@ class Blobs(TraitOption):
     ) -> dict[str, ParamDesc]:
         """
         Return the parameters of the blobs: the columns of their table
-        (with the shape b of the 7-parameter mixtures, of the given valid
-        range, e.g. dict(min=0); None for none), of the amplitudes a of the
-        given unit (None for a density, whose component knows it).
+        (with the shape b of the 7-parameter mixtures, of the given
+        valid range, e.g. dict(min=0); None for none), of the amplitudes
+        a of the given unit (None for a density, whose component knows
+        it).
         """
         titles = dict(
-            r='Centre radius', t='Centre azimuth', a='Amplitude',
-            s='Scale length', b='Shape', q='Axis ratio', p='Orientation')
+            r='Centre radius',
+            t='Centre azimuth',
+            a='Amplitude',
+            s='Scale length',
+            b='Shape',
+            q='Axis ratio',
+            p='Orientation')
         descs = dict(
             r='the radius of the centre of each blob',
             t='the azimuth of the centre of each blob',
@@ -326,14 +334,24 @@ class Blobs(TraitOption):
             p='the angle of the major axis of each blob from the '
               'tangential direction')
         units = dict(
-            r='arcsec', t='deg', a=unit, s='arcsec', b='', q='', p='deg')
+            r='arcsec',
+            t='deg',
+            a=unit,
+            s='arcsec',
+            b='',
+            q='',
+            p='deg')
         # (amplitudes 0: those of the empty row, see Blobs)
         defaults = dict(r=1, t=0, a=0, s=0.2, b=2, q=1, p=0)
-        # (their valid ranges and periods: an elliptical blob is the same
-        # turned by 180 degrees)
+        # (their valid ranges and periods: an elliptical blob is the
+        # same turned by 180 degrees)
         valid = dict(
-            r=dict(min=0), t=dict(period=360), s=dict(min=0), b=shape,
-            q=dict(min=0), p=dict(period=180))
+            r=dict(min=0),
+            t=dict(period=360),
+            s=dict(min=0),
+            b=shape,
+            q=dict(min=0),
+            p=dict(period=180))
         names = ('r', 't', 'a', 's', 'b', 'q', 'p') if shape is not None \
             else ('r', 't', 'a', 's', 'q', 'p')
         return {
@@ -348,10 +366,10 @@ class Blobs(TraitOption):
             self, r: np.ndarray, params: dict[str, np.ndarray]
     ) -> np.ndarray:
         """
-        Return the azimuths at which the azimuthal means split the circles
-        of the radii r around the blobs (see PTrait.azimuthal_edges): by
-        the smaller scale of each, at the distance of its centre from each
-        circle.
+        Return the azimuths at which the azimuthal means split the
+        circles of the radii r around the blobs
+        (see PTrait.azimuthal_edges): by the smaller scale of each, at
+        the distance of its centre from each circle.
         """
         size = np.abs(params['s']) * np.minimum(1, np.abs(params['q']))
         shape = (len(r), self.nblobs)
@@ -365,8 +383,8 @@ class Blobs(TraitOption):
 class Harmonic(TraitOption):
     """
     The option order of a harmonic trait: the order m of its harmonic, a
-    cos(m (theta - p)), whose pattern repeats every 360 / m degrees (order
-    0: axisymmetric).
+    cos(m (theta - p)), whose pattern repeats every 360 / m degrees
+    (order 0: axisymmetric).
 
     Raises
     ------
@@ -383,16 +401,17 @@ class Harmonic(TraitOption):
 
     def params(self, nnodes: int, unit: str | None) -> dict[str, ParamDesc]:
         """
-        Return the node-wise parameters of the harmonic: a, the amplitude,
-        of the given unit (None for a density, whose component knows it),
-        and p (but for order 0), the azimuth of a maximum.
+        Return the node-wise parameters of the harmonic: a, the
+        amplitude, of the given unit (None for a density, whose
+        component knows it), and p (but for order 0), the azimuth of a
+        maximum.
         """
         params = dict(a=ParamVectorDesc(
             nnodes, title='Amplitude', desc='the amplitude of the harmonic',
             unit=unit, default=0))
         if self.order > 0:
-            # (the pattern repeats every 360 / m degrees: of a bisymmetric
-            # flow (m = 2), p and p + 180 are the same)
+            # (the pattern repeats every 360 / m degrees: of a
+            # bisymmetric flow (m = 2), p and p + 180 are the same)
             params.update(p=ParamVectorDesc(
                 nnodes, title='Phase', desc='the azimuth of a maximum',
                 unit='deg', default=0, period=360 / self.order))
@@ -400,7 +419,8 @@ class Harmonic(TraitOption):
 
 
 # The titles and the descriptions of the tables of the spiral density
-# waves, by name (see WaveInput, and the method wave of the spiral traits)
+# waves, by name (see WaveInput, and the method wave of the spiral
+# traits)
 _SPIRAL_TABLES = dict(
     a=('Density amplitude',
        'the amplitude of the density of the wave, e Sigma_0'),
@@ -415,29 +435,29 @@ _SPIRAL_TABLES = dict(
 class Spiral(TraitOption):
     """
     A spiral density wave of m arms (the option order) in the gas of a
-    disk: the options, parameters and wavenumber of the spiral traits (see
-    VPTraitSpiral and RPTraitSpiral).
+    disk: the options, parameters and wavenumber of the spiral traits
+    (see VPTraitSpiral and RPTraitSpiral).
 
     The wave is the response of a gas of the sound speed c to a
     perturbation of the relative density e (epsilon) rotating at the
     pattern speed o (Omega_p), in the rotation V(R) of the disk, in the
     linear theory of tightly wound arms (Davies et al. 2009, ApJ 702,
-    114, appendix). Its density is e rho_0 cos(phi), phi = m (theta - p) -
-    f(R), which peaks on the arms m (theta - p) = f(R) + 2 pi n: f(R) is
-    the integral from the first node of the radial wavenumber k = df/dR
-    of the arms, whose azimuth changes outwards by k / m (radians per
-    arcsec). Omega = V / R and kappa^2 = 2 (V / R) (dV/dR + V / R) are
-    the angular and the epicyclic frequency of the rotation.
+    114, appendix). Its density is e rho_0 cos(phi), phi = m (theta - p)
+    - f(R), which peaks on the arms m (theta - p) = f(R) + 2 pi n: f(R)
+    is the integral from the first node of the radial wavenumber k =
+    df/dR of the arms, whose azimuth changes outwards by k / m (radians
+    per arcsec). Omega = V / R and kappa^2 = 2 (V / R) (dV/dR + V / R)
+    are the angular and the epicyclic frequency of the rotation.
 
     k follows from the dispersion relation of a gas without its own
     gravity (the option wavenumber 'dispersion', the default), k^2 c^2 =
     m^2 (Omega - o)^2 - kappa^2: there is no wave where k^2 < 0 (between
-    the Lindblad resonances, m^2 (Omega - o)^2 < kappa^2), where the disk
-    does not rotate, and at its centre. The arms trail (the option
+    the Lindblad resonances, m^2 (Omega - o)^2 < kappa^2), where the
+    disk does not rotate, and at its centre. The arms trail (the option
     winding 'trailing', the default) or lead ('leading') the rotation of
     the disk: their outer parts lag behind it or run ahead of it, k of
-    the sign of -Omega or of Omega (theta increases in the direction of a
-    positive rotation). Or k is given (the wavenumber 'given'), of any
+    the sign of -Omega or of Omega (theta increases in the direction of
+    a positive rotation). Or k is given (the wavenumber 'given'), of any
     shape: a node-wise parameter at the subnodes (e.g. a formula of
     them: k = -m / (R tan(a)) winds trailing arms of the pitch angle a
     into a logarithmic spiral in a positive rotation), whose sign winds
@@ -459,15 +479,15 @@ class Spiral(TraitOption):
     (km/s, positive), with the wavenumber of the dispersion relation; e;
     o (km/s per arcsec, positive in the direction of a positive
     rotation), with the wavenumber of the dispersion relation or for the
-    velocities; and k (1/arcsec, node-wise at the subnodes), with a given
-    wavenumber. The tables of the wave are not parameters (see
-    WaveInput).
+    velocities; and k (1/arcsec, node-wise at the subnodes), with a
+    given wavenumber. The tables of the wave are not parameters
+    (see WaveInput).
 
     Raises
     ------
     ValueError
-        If the order is less than 1, the wavenumber or the winding is not
-        one of theirs, or a given wavenumber has a winding.
+        If the order is less than 1, the wavenumber or the winding is
+        not one of theirs, or a given wavenumber has a winding.
     """
     order: int
     winding: str | None = None
@@ -496,9 +516,9 @@ class Spiral(TraitOption):
 
     def params_sm(self, pattern_speed: bool) -> dict[str, ParamDesc]:
         """
-        Return its parameters that are not node-wise, p first (the kernels
-        read it there): c with the wavenumber of the dispersion relation,
-        and o with it or if pattern_speed.
+        Return its parameters that are not node-wise, p first (the
+        kernels read it there): c with the wavenumber of the dispersion
+        relation, and o with it or if pattern_speed.
         """
         dispersion = self.wavenumber == 'dispersion'
         # (m arms: the pattern repeats every 360 / m degrees)
@@ -551,9 +571,9 @@ class Spiral(TraitOption):
         """
         Return Omega, kappa^2 and k of the wave at the radii r (arcsec,
         increasing: the subnodes of its disk), in the rotation v of its
-        disk there (km/s) of the derivative dv (km/s per arcsec), for the
-        values of its parameters (c and o, or k), and where there is a
-        wave (k is 0 elsewhere).
+        disk there (km/s) of the derivative dv (km/s per arcsec), for
+        the values of its parameters (c and o, or k), and where there is
+        a wave (k is 0 elsewhere).
         """
         r = np.asarray(r, dtype=float)
         rotating = (r > 0) & (v != 0)
@@ -574,8 +594,8 @@ class Spiral(TraitOption):
     @staticmethod
     def phase(r: np.ndarray, k: np.ndarray) -> np.ndarray:
         """
-        Return f, the integral of k from the first of the radii r (arcsec,
-        increasing) to each, by the trapezoid rule.
+        Return f, the integral of k from the first of the radii r
+        (arcsec, increasing) to each, by the trapezoid rule.
         """
         steps = np.diff(r) * (k[1:] + k[:-1]) / 2
         return np.concatenate(([0], np.cumsum(steps)))

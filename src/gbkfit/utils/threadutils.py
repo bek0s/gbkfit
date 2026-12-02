@@ -20,8 +20,9 @@ __all__ = [
 @functools.cache
 def _blas_libraries() -> threadpoolctl.ThreadpoolController:
     """
-    Return the BLAS libraries loaded (e.g. the OpenBLAS of numpy and that
-    of scipy), found once: scanning the loaded libraries takes about 2 ms.
+    Return the BLAS libraries loaded (e.g. the OpenBLAS of numpy and
+    that of scipy), found once: scanning the loaded libraries takes
+    about 2 ms.
     """
     return threadpoolctl.ThreadpoolController().select(user_api='blas')
 
@@ -35,8 +36,8 @@ class _Limiter(Protocol):
 class _BlasLimits:
     """
     The contexts of blas_limit, one for all threads: the BLAS libraries
-    use the fewest threads of the contexts that threads are in, and their
-    own limits again once no thread is in one.
+    use the fewest threads of the contexts that threads are in, and
+    their own limits again once no thread is in one.
     """
 
     def __init__(self):
@@ -85,12 +86,12 @@ def blas_limit(threads: int) -> contextlib.AbstractContextManager:
     threads.
 
     The limit applies to the whole process while any thread is in the
-    context, because evaluations can run in several threads at once. When
-    threads are in several contexts at once, the smallest limit applies.
-    It covers the BLAS libraries loaded when it is first used (numpy's and
-    scipy's, which gbkfit loads at import). BLAS threads already spinning
-    from an earlier call keep spinning until they stop (see
-    single_threaded_blas).
+    context, because evaluations can run in several threads at once.
+    When threads are in several contexts at once, the smallest limit
+    applies. It covers the BLAS libraries loaded when it is first used
+    (numpy's and scipy's, which gbkfit loads at import). BLAS threads
+    already spinning from an earlier call keep spinning until they stop
+    (see single_threaded_blas).
 
     Parameters
     ----------
@@ -115,15 +116,15 @@ def blas_limit(threads: int) -> contextlib.AbstractContextManager:
 
 def single_threaded_blas() -> contextlib.AbstractContextManager:
     """
-    Return a context in which the BLAS libraries use one thread (see
-    blas_limit).
+    Return a context in which the BLAS libraries use one thread
+    (see blas_limit).
 
     GBKFIT evaluates models with BLAS calls on small arrays (e.g. the
     gravity of disks) between the OpenMP kernels of its host driver. The
-    threads of a multithreaded BLAS gain nothing there, and OpenBLAS keeps
-    them spinning for about 0.1 s after each call, on the cores that the
-    kernels need, which stalls the kernels. Their evaluations run in this
-    context.
+    threads of a multithreaded BLAS gain nothing there, and OpenBLAS
+    keeps them spinning for about 0.1 s after each call, on the cores
+    that the kernels need, which stalls the kernels. Their evaluations
+    run in this context.
 
     Returns
     -------

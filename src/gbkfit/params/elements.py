@@ -1,8 +1,8 @@
 """
 What sets the elements of the parameters of a space (see ParamSpace): a
 number, or an element of this module. A Python caller gives them, and
-the parsing of the properties of a configuration makes them (see
-ParamSpace.from_properties).
+the parsing of the properties of a configuration makes them
+(see ParamSpace.from_properties).
 """
 
 import dataclasses
@@ -54,8 +54,8 @@ class FreeElement:
         The width of the box around the value where the walkers of emcee
         and zeus start.
     n : int, optional
-        The number of values of a grid, evenly spaced from the minimum to
-        the maximum.
+        The number of values of a grid, evenly spaced from the minimum
+        to the maximum.
 
     Raises
     ------
@@ -66,7 +66,7 @@ class FreeElement:
     """
 
     @classmethod
-    def load(cls, info: Mapping[str, Any]) -> 'FreeElement':
+    def load(cls, info: Mapping[str, Any]) -> FreeElement:
         return cls(**parse_options_for_callable(
             dict(info), cls.__init__))
 
@@ -139,7 +139,7 @@ class FreeElement:
         options = ', '.join(f'{k}={v!r}' for k, v in self.dump().items())
         return f"FreeElement({options})"
 
-    def with_value(self, value: float | None) -> 'FreeElement':
+    def with_value(self, value: float | None) -> FreeElement:
         """Return a copy of it that starts at another value."""
         return FreeElement(**self._given | dict(value=value))
 
@@ -156,8 +156,8 @@ class FreeElement:
 
     def maximum(self) -> float:
         """
-        Return the highest value the fitters may try: the upper bound, or
-        that of the support of the prior, whichever is lower.
+        Return the highest value the fitters may try: the upper bound,
+        or that of the support of the prior, whichever is lower.
         """
         return self._maximum
 
@@ -167,8 +167,8 @@ class FreeElement:
 
     def proper_prior(self) -> Prior:
         """
-        Return the prior, or else the uniform prior of the bounds (of the
-        samplers, which need a proper one).
+        Return the prior, or else the uniform prior of the bounds (of
+        the samplers, which need a proper one).
 
         Raises
         ------
@@ -188,7 +188,9 @@ class FreeElement:
         return self._sigma
 
     def width(self) -> float | None:
-        """Return the width of the box of the starts of walkers, if any."""
+        """
+        Return the width of the box of the starts of walkers, if any.
+        """
         return self._width
 
     def n(self) -> int | None:
@@ -210,8 +212,8 @@ class Solved:
     """
     Elements solved at each evaluation of an objective, from the data,
     by a solve (see Solve), in the valid range of the parameter: only
-    those of parameters that the model is linear in can be (the objective
-    says which).
+    those of parameters that the model is linear in can be (the
+    objective says which).
     """
     solve: Solve
 
@@ -224,9 +226,9 @@ class Transformed:
 @dataclasses.dataclass(frozen=True)
 class DerivedValue:
     """
-    A derived value (see ParamSpace): its expression, and the unit of its
-    values (an astropy unit, or a label as those of parameters; see
-    ParamDesc), if any.
+    A derived value (see ParamSpace): its expression, and the unit of
+    its values (an astropy unit, or a label as those of parameters;
+    see ParamDesc), if any.
     """
     expr: str
     unit: ParamUnit | str | None = None

@@ -1,7 +1,7 @@
 """
-Tests for the extra outputs of the observations and their galaxies: those
-on a grid have its world coordinates, in the layout of the data of their
-observable.
+Tests for the extra outputs of the observations and their galaxies:
+those on a grid have its world coordinates, in the layout of the data of
+their observable.
 """
 
 import numpy as np
@@ -110,9 +110,9 @@ def test_dcube_extras_have_the_coordinates_of_the_observable(evaluate_cases):
 
 @pytest.mark.parametrize('name', CASES)
 def test_model_extras_are_on_the_sky(evaluate_cases, name):
-    # The extra outputs of a galaxy seen through a flat line of sight are
-    # images on the high-resolution grid, except for a long slit, which has
-    # no position on the sky
+    # The extra outputs of a galaxy seen through a flat line of sight
+    # are images on the high-resolution grid, except for a long slit,
+    # which has no position on the sky
     observable, galaxy, _, _ = CASES[name]
     case = flat_case(observable, galaxy)
     _, extra = evaluate_cases([case], galaxy_properties(name))
@@ -209,8 +209,8 @@ DUST_PROPERTIES = dict(
     (1, False), (1, True), (2, False), (2, True)])
 def test_a_galaxy_has_totals_only_of_several_emitters(
         evaluate_cases, emitters, dust):
-    # (a total of one would be its own light, again), and the light dimmed
-    # by its opacity only with dust (else it is the light)
+    # (a total of one would be its own light, again), and the light
+    # dimmed by its opacity only with dust (else it is the light)
     names = [f'gas{i}' for i in range(emitters)]
     components = [THICK_DISK | dict(name=name) for name in names]
     properties = {
@@ -269,7 +269,8 @@ def test_an_image_has_no_maps_of_velocities(
     assert not names & {'vdata', 'vxdata', 'vydata', 'vzdata', 'ddata'}
 
 
-# The maps of the motion of a component (on a spectral axis that sees it)
+# The maps of the motion of a component (on a spectral axis that sees
+# it)
 MOTION_MAPS = {'vdata', 'vxdata', 'vydata', 'vzdata', 'ddata'}
 
 
@@ -291,8 +292,8 @@ def few_particles(path):
 def test_points_and_particles_have_the_maps_of_the_disks(
         evaluate_cases, force_evaluation, tmp_path, evaluation, spectral):
     # (they are evaluated on the host): their light, and on a spectral
-    # axis their velocity, as a vector, and their dispersion; the light of
-    # the galaxy has theirs
+    # axis their velocity, as a vector, and their dispersion; the light
+    # of the galaxy has theirs
     force_evaluation(evaluation)
     components = [
         LINE_DISK | dict(name='disk'),
@@ -323,7 +324,8 @@ def test_points_and_particles_have_the_maps_of_the_disks(
 
 def test_the_maps_of_a_point(evaluate_cases):
     # Its light at the four pixels around it (flux over the area of a
-    # pixel), at its systemic velocity (a vector of 0) and its dispersion
+    # pixel), at its systemic velocity (a vector of 0) and its
+    # dispersion
     point = dict(type='line_point', kinematics=dict(type='gauss'))
     observation = CASES['pixel_spectra'][0] | dict(oversampling=[1, 1, 1])
     case = dict(

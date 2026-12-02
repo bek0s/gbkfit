@@ -45,17 +45,18 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 # The angle (degrees) between the plane of a part that the gravity takes
-# as in the plane of the mass and that plane (or without one, the plane of
-# the first), above which a warning says that the gravity takes the
+# as in the plane of the mass and that plane (or without one, the plane
+# of the first), above which a warning says that the gravity takes the
 # components too simply (see GalaxyStage.evaluate). Measured on an
 # exponential disk whose outer rings tilt: that makes their circular
-# velocity about 1% wrong (2026-10-14: 1% at a tilt of about 20 degrees).
+# velocity about 1% wrong (2026-10-14: 1% at a tilt of about 20
+# degrees).
 _MAX_TILT = 20.0
 
 # The largest difference (arcsec) between the centres of the components
-# that the mass moves, holds up or follows, and that of the mass where it
-# is laid out on the sky: centres tied or fixed at the same values are
-# equal to the last bits
+# that the mass moves, holds up or follows, and that of the mass where
+# it is laid out on the sky: centres tied or fixed at the same values
+# are equal to the last bits
 _CENTRE_TOLERANCE = 1e-9
 
 # The largest angle (degrees) between the planes of the components that
@@ -64,12 +65,12 @@ _CENTRE_TOLERANCE = 1e-9
 _PLANE_TOLERANCE = 1e-9
 
 # The largest change of the pdf of a balanced layer in its last pass,
-# relative to its peak, at which the layers have settled (see
-# GalaxyStage._balance). A stop at a tolerance leaves steps of up to
-# about 0.6 of it in the model, where the number of passes changes with
-# the parameters: a forward difference of a fitter (steps of 1.5e-8)
-# across one is off by 0.6 tolerance / 1.5e-8, 4e-5 at 1e-12, which
-# costs 1-2 passes more than 1e-10 (measured 2026-11-18)
+# relative to its peak, at which the layers have settled
+# (see GalaxyStage._balance). A stop at a tolerance leaves steps of up
+# to about 0.6 of it in the model, where the number of passes changes
+# with the parameters: a forward difference of a fitter (steps of
+# 1.5e-8) across one is off by 0.6 tolerance / 1.5e-8, 4e-5 at 1e-12,
+# which costs 1-2 passes more than 1e-10 (measured 2026-11-18)
 _BALANCE_TOLERANCE = 1e-12
 
 # The passes after which the layers have not settled: 8-17 settle them
@@ -82,10 +83,10 @@ _BALANCE_PASSES = 100
 class GalaxyEpoch:
     """
     The universe at the epoch of a galaxy, its redshift, in a cosmology
-    (see gbkfit.cosmology): its critical density (Msun/kpc^3), its matter
-    density parameter and its Ricci scalar (kpc^-2) then, its Ricci
-    scalar today, and the cosmic baryon fraction (None if the cosmology
-    has no Omega_b).
+    (see gbkfit.cosmology): its critical density (Msun/kpc^3), its
+    matter density parameter and its Ricci scalar (kpc^-2) then, its
+    Ricci scalar today, and the cosmic baryon fraction (None if the
+    cosmology has no Omega_b).
     """
     critical_density: float
     omega_m: float
@@ -94,7 +95,7 @@ class GalaxyEpoch:
     baryon_fraction: float | None
 
     @classmethod
-    def of(cls, cosmology: Cosmology, redshift: float) -> 'GalaxyEpoch':
+    def of(cls, cosmology: Cosmology, redshift: float) -> GalaxyEpoch:
         """Return the epoch of a redshift in a cosmology."""
         return cls(
             cosmology.critical_density(redshift),
@@ -105,16 +106,16 @@ class GalaxyEpoch:
 @dataclasses.dataclass(frozen=True)
 class GalaxyState:
     """
-    A galaxy in one evaluation, for all its observations (see
-    GalaxyStage.evaluate): its mass (None without mass), what it gives
-    each component that takes anything from it: its state, by the index
-    of the component (see ComponentStage.state), and its mass laid out on
-    the sky, for the lenses of its mass (see SkyMass; None if its stage
-    does not lay it out).
+    A galaxy in one evaluation, for all its observations
+    (see GalaxyStage.evaluate): its mass (None without mass), what it
+    gives each component that takes anything from it: its state, by the
+    index of the component (see ComponentStage.state), and its mass laid
+    out on the sky, for the lenses of its mass (see SkyMass; None if its
+    stage does not lay it out).
     """
     mass: GalaxyMass | None
-    states: dict[int, 'ComponentState']
-    sky: 'SkyMass | None' = None
+    states: dict[int, ComponentState]
+    sky: SkyMass | None = None
 
 
 class _ComponentParts(NamedTuple):
@@ -125,7 +126,7 @@ class _ComponentParts(NamedTuple):
     """
     light: StageCache[ParamValues]
     groundwork: StageCache[object]
-    state: StageCache['ComponentState | None']
+    state: StageCache[ComponentState | None]
 
 
 class GalaxyStage:
@@ -135,53 +136,55 @@ class GalaxyStage:
 
     1. the scale of the galaxy, from its distance (see GalaxyScale), if
        it has mass;
-    2. the light of each component that takes part (see
-       Component.plan_stage): the values of the parameters of its light,
-       with what it makes of them (e.g. the light of image traits; see
-       ComponentStage.values);
-    3. the mass of the galaxy (see mass): its context, with the densities
-       of the components it follows (of their light);
+    2. the light of each component that takes part
+       (see Component.plan_stage): the values of the parameters of its
+       light, with what it makes of them (e.g. the light of image
+       traits; see ComponentStage.values);
+    3. the mass of the galaxy (see mass): its context, with the
+       densities of the components it follows (of their light);
     4. its field, in the gravity of the galaxy (see Gravity.field);
     5. with the sky part (for the lenses of its mass; see the parameter
        sky_mass), its mass laid out on the sky (see SkyMass): where the
        mass is (see MassModel.place), and on the components that it
        follows (see SkyPlacement);
     6. what each component takes from the galaxy: the groundwork of its
-       state (see ComponentStage.groundwork; e.g. the forces in the Jeans
-       equations of a spheroid), and its state (see ComponentStage.state):
-       e.g. the rotation of a disk in the gravity of the mass, or the
-       dispersion of its vertical equilibrium.
+       state (see ComponentStage.groundwork; e.g. the forces in the
+       Jeans equations of a spheroid), and its state
+       (see ComponentStage.state): e.g. the rotation of a disk in the
+       gravity of the mass, or the dispersion of its vertical
+       equilibrium.
 
     Where the mass follows the layers of components whose thickness is
-    their vertical equilibrium in its field (balanced, see Balanced: e.g.
-    a gas disk of the equilibrium 'galaxy' that a traced disk follows),
-    the field sets the layers that the mass takes: the mass and its field
-    are one part (3 and 4), the fixed point of the layers, which those
-    components then draw (see _balance).
+    their vertical equilibrium in its field (balanced, see Balanced:
+    e.g. a gas disk of the equilibrium 'galaxy' that a traced disk
+    follows), the field sets the layers that the mass takes: the mass
+    and its field are one part (3 and 4), the fixed point of the layers,
+    which those components then draw (see _balance).
 
     Each part reads the values of the parameters it declares alone: the
     scale those of the distance, the mass those of the mass components
     (see MassModel.pdescs), the field those of the gravity, the sky
-    those of where the mass is (see MassModel.place_pdescs) and those that
-    place the components it follows (see Placed.placement_params), and
-    each part of a component those that its stage declares (see
-    ComponentStage); and it takes the parts before it that it uses (the
-    sky takes the mass, not its field). An evaluation computes a part
-    again only when the values it reads, or the parts it takes, change
-    (see StageCache and evaluate): e.g. a step in the position angle of a
-    spheroid of Jeans kinematics computes none of them again, a step in
-    the anisotropy of its stars not the groundwork of its state, a step in
-    a parameter of the gravity neither the mass nor the sky, and a step in
-    the centre of the mass the sky alone. A sky computed again of the same
-    layers as the last (e.g. after a step in the rotation of a disk that
-    the mass follows, which builds the mass again) is the last, of its
-    version (see StageCache: same): what takes it is not evaluated again
-    (e.g. the observations whose light its lenses bend).
+    those of where the mass is (see MassModel.place_pdescs) and those
+    that place the components it follows (see Placed.placement_params),
+    and each part of a component those that its stage declares
+    (see ComponentStage); and it takes the parts before it that it uses
+    (the sky takes the mass, not its field). An evaluation computes a
+    part again only when the values it reads, or the parts it takes,
+    change (see StageCache and evaluate): e.g. a step in the position
+    angle of a spheroid of Jeans kinematics computes none of them again,
+    a step in the anisotropy of its stars not the groundwork of its
+    state, a step in a parameter of the gravity neither the mass nor the
+    sky, and a step in the centre of the mass the sky alone. A sky
+    computed again of the same layers as the last (e.g. after a step in
+    the rotation of a disk that the mass follows, which builds the mass
+    again) is the last, of its version (see StageCache: same): what
+    takes it is not evaluated again (e.g. the observations whose light
+    its lenses bend).
 
     The components that the mass moves, holds up and follows are at one
-    centre, that of the mass where it is laid out on the sky (see
-    MassModel.place), and those that it follows in one plane, that of
-    the mass where it has one there: an evaluation where they are not
+    centre, that of the mass where it is laid out on the sky
+    (see MassModel.place), and those that it follows in one plane, that
+    of the mass where it has one there: an evaluation where they are not
     fails (see Placed.frames). The gravity takes their parts as in one
     plane, whatever their orientations (their rotation is then projected
     with their own orientations); with extra outputs, a warning says
@@ -198,31 +201,31 @@ class GalaxyStage:
     sky_origin : tuple of float, optional
         The RA and Dec (degrees) of the origin of the frame of the
         parameters of the galaxy (that of the first observation on the
-        sky; see ObservationGroup), which image traits need (see
-        ImageMaps).
+        sky; see ObservationGroup), which image traits need
+        (see ImageMaps).
     cosmology : Cosmology, optional
-        The cosmology of the galaxy, that of its setup: of its epoch, once
-        (see GalaxyEpoch), and its distance; Planck18 by default (see
-        gbkfit.cosmology.DEFAULT).
+        The cosmology of the galaxy, that of its setup: of its epoch,
+        once (see GalaxyEpoch), and its distance; Planck18 by default
+        (see gbkfit.cosmology.DEFAULT).
     sky_mass : bool, optional
         Whether it lays out the mass of the galaxy on the sky (the sky
-        part; for the lenses of its mass); not by default. Its values then
-        hold those of the parameters of where the mass is on the sky (see
-        Galaxy.sky_pdescs).
+        part; for the lenses of its mass); not by default. Its values
+        then hold those of the parameters of where the mass is on the
+        sky (see Galaxy.sky_pdescs).
 
     Raises
     ------
     ValueError
         If a component cannot plan its part (e.g. it has an image trait,
         but there is no sky origin), or its mass takes the cosmic baryon
-        fraction, which the cosmology lacks; or with the sky part, if the
-        galaxy cannot lay out its mass on the sky (see Galaxy.gives:
+        fraction, which the cosmology lacks; or with the sky part, if
+        the galaxy cannot lay out its mass on the sky (see Galaxy.gives:
         Capability.LENSING).
     """
 
     def __init__(
             self,
-            galaxy: 'Galaxy',
+            galaxy: Galaxy,
             driver: Driver,
             sky_origin: tuple[float, float] | None = None,
             cosmology: Cosmology | None = None,
@@ -244,7 +247,7 @@ class GalaxyStage:
             self._epoch = GalaxyEpoch.of(self._cosmology, redshift)
         # The part of each component that takes part, by its index, and
         # its label
-        self._stages: dict[int, 'ComponentStage'] = {}
+        self._stages: dict[int, ComponentStage] = {}
         self._labels: dict[int, str] = {}
         for i, component in enumerate(components):
             label = component.name() or f'component{i}'
@@ -253,16 +256,17 @@ class GalaxyStage:
             if stage is not None:
                 self._stages[i] = stage
                 self._labels[i] = label
-        # The components whose layers the mass follows and its field sets
-        # (see _balance), and the mass components that take those layers
+        # The components whose layers the mass follows and its field
+        # sets (see _balance), and the mass components that take those
+        # layers
         self._balanced = tuple(
             i for i, stage in self._stages.items()
             if isinstance(stage, Balanced) and stage.balanced())
         self._coupled = () if mass_model is None else _coupled(
             mass_model, {components[i].name() for i in self._balanced})
-        # The components that the mass follows, and the parts of those at
-        # the centre of the mass that say where they are, by index (see
-        # Galaxy.placed)
+        # The components that the mass follows, and the parts of those
+        # at the centre of the mass that say where they are, by index
+        # (see Galaxy.placed)
         self._followed = tuple(
             i for i in self._stages if components[i].name() in followed)
         self._placed: dict[int, Placed] = {}
@@ -275,8 +279,8 @@ class GalaxyStage:
                     f"not say where its parts are (see Placed)")
             self._placed[i] = stage
         # The caches of its parts (see evaluate): of its scale and its
-        # mass, if it has mass, and of each component that takes part, by
-        # its index; they read the parameters of the galaxy
+        # mass, if it has mass, and of each component that takes part,
+        # by its index; they read the parameters of the galaxy
         lights = {
             i: StageCache(mappings[i][p] for p in stage.light_params())
             for i, stage in self._stages.items()}
@@ -290,7 +294,8 @@ class GalaxyStage:
             followed_lights = tuple(lights[i] for i in self._followed)
             parts = mass_model.pdescs()
             if self._balanced:
-                # (the mass with its field, which sets the layers it takes)
+                # (the mass with its field, which sets the layers it
+                # takes)
                 self._mass_cache = StageCache(
                     (*parts, *galaxy.gravity().pdescs()),
                     (*scale, *followed_lights))
@@ -324,12 +329,13 @@ class GalaxyStage:
 
     def caches(self) -> dict[str, StageCache[Any]]:
         """
-        Return the caches of its parts (see evaluate), by name: 'scale', if
-        it has a distance, 'mass' and 'field', if it has mass ('mass'
-        alone, the mass with its field, with balanced layers), 'sky', with
-        the sky part, and '{component}.light', '{component}.groundwork' and
-        '{component}.state' of each component that takes part, by its name,
-        or its position (e.g. 'component0').
+        Return the caches of its parts (see evaluate), by name: 'scale',
+        if it has a distance, 'mass' and 'field', if it has mass ('mass'
+        alone, the mass with its field, with balanced layers), 'sky',
+        with the sky part, and '{component}.light',
+        '{component}.groundwork' and '{component}.state' of each
+        component that takes part, by its name, or its position
+        (e.g. 'component0').
         """
         caches: dict[str, StageCache[Any]] = {}
         if self._scale_cache is not None:
@@ -346,14 +352,14 @@ class GalaxyStage:
                 for name, cache in parts._asdict().items()}
         return caches
 
-    def state_cache(self, index: int) -> StageCache['ComponentState | None']:
+    def state_cache(self, index: int) -> StageCache[ComponentState | None]:
         """
-        Return the cache of the state of the component of the given index
-        (see evaluate), which takes part.
+        Return the cache of the state of the component of the given
+        index (see evaluate), which takes part.
         """
         return self._parts[index].state
 
-    def sky_cache(self) -> StageCache['SkyMass']:
+    def sky_cache(self) -> StageCache[SkyMass]:
         """
         Return the cache of its sky part (see evaluate), which it has.
 
@@ -375,24 +381,25 @@ class GalaxyStage:
     ) -> GalaxyState:
         """
         Evaluate the galaxy: its mass, and what it gives its components.
-        Each of its parts is that of its last evaluation if the values of
-        the parameters it reads, and the parts it takes, are the same (see
-        the class); with extra outputs, the states of the components are
-        evaluated again, for theirs.
+        Each of its parts is that of its last evaluation if the values
+        of the parameters it reads, and the parts it takes, are the same
+        (see the class); with extra outputs, the states of the
+        components are evaluated again, for theirs.
 
         Parameters
         ----------
         params : ParamValues
-            The values of the parameters of the galaxy (see Galaxy.pdescs).
+            The values of the parameters of the galaxy
+            (see Galaxy.pdescs).
         out_extra : Extras, optional
-            Where the extra outputs go, if wanted (those of the components,
-            with their name, or their position, as the id 'component', see
-            ComponentStage.state). With them and mass, a warning says where
-            the parts of the components it moves, holds up and follows
-            tilt from the plane of the mass (or without one, from the
-            plane of the first part of the first) by more than 20 degrees
-            (which makes their circular velocities about 1% wrong, or
-            more).
+            Where the extra outputs go, if wanted (those of the
+            components, with their name, or their position, as the id
+            'component', see ComponentStage.state). With them and mass,
+            a warning says where the parts of the components it moves,
+            holds up and follows tilt from the plane of the mass (or
+            without one, from the plane of the first part of the first)
+            by more than 20 degrees (which makes their circular
+            velocities about 1% wrong, or more).
 
         Returns
         -------
@@ -402,10 +409,10 @@ class GalaxyStage:
         Raises
         ------
         ModelEvaluationError
-            If the components that the mass moves, holds up or follows are
-            not at one centre, or those that it follows not in one plane
-            (see the class), or with the sky part, the mass cannot be laid
-            out on the sky (see SkyProjected).
+            If the components that the mass moves, holds up or follows
+            are not at one centre, or those that it follows not in one
+            plane (see the class), or with the sky part, the mass cannot
+            be laid out on the sky (see SkyProjected).
         """
         lights = {
             i: parts.light.evaluate(
@@ -442,10 +449,10 @@ class GalaxyStage:
 
     def mass(self, params: ParamValues) -> GalaxyMass | None:
         """
-        Return the mass of the galaxy at the values of its parameters (see
-        Galaxy.pdescs), computed anew (apart from its evaluations, see
-        evaluate): its mass model, the values of the parameters of the
-        mass and the gravity, its context (with the densities of the
+        Return the mass of the galaxy at the values of its parameters
+        (see Galaxy.pdescs), computed anew (apart from its evaluations,
+        see evaluate): its mass model, the values of the parameters of
+        the mass and the gravity, its context (with the densities of the
         components it follows) and the length of an arcsec in it; None
         without mass.
         """
@@ -461,12 +468,12 @@ class GalaxyStage:
             return built
         return self._field(self._field_cache.view(params), built)
 
-    def sky_mass(self, params: ParamValues) -> 'SkyMass':
+    def sky_mass(self, params: ParamValues) -> SkyMass:
         """
-        Return the mass of the galaxy laid out on the sky at the values of
-        its parameters (see Galaxy.pdescs), computed anew (apart from its
-        evaluations, see evaluate; e.g. at the reference values of the
-        parameters, see Reference).
+        Return the mass of the galaxy laid out on the sky at the values
+        of its parameters (see Galaxy.pdescs), computed anew (apart from
+        its evaluations, see evaluate; e.g. at the reference values of
+        the parameters, see Reference).
 
         Parameters
         ----------
@@ -483,9 +490,9 @@ class GalaxyStage:
         ValueError
             If it has no sky part (see the class: sky_mass).
         ModelEvaluationError
-            If the components that the mass moves, holds up or follows are
-            not at one centre, or those that it follows not in one plane,
-            or the mass cannot be laid out on the sky.
+            If the components that the mass moves, holds up or follows
+            are not at one centre, or those that it follows not in one
+            plane, or the mass cannot be laid out on the sky.
         """
         cache = self.sky_cache()
         lights = {
@@ -499,8 +506,8 @@ class GalaxyStage:
 
     def kpc_per_arcsec(self, params: ParamValues) -> float | None:
         """
-        Return the length of an arcsec in the galaxy (kpc) at the values of
-        its parameters, computed anew; None without a distance.
+        Return the length of an arcsec in the galaxy (kpc) at the values
+        of its parameters, computed anew; None without a distance.
         """
         if self._scale_cache is None:
             return None
@@ -511,12 +518,13 @@ class GalaxyStage:
             index: int,
             params: ParamValues,
             mass: GalaxyMass | None
-    ) -> 'ComponentState | None':
+    ) -> ComponentState | None:
         """
-        Return what the galaxy gives the component of the given index, its
-        state (see ComponentStage.state; none if it takes nothing), at the
-        values of the parameters of the galaxy, in its mass (see mass;
-        None without mass), computed anew and without extra outputs.
+        Return what the galaxy gives the component of the given index,
+        its state (see ComponentStage.state; none if it takes nothing),
+        at the values of the parameters of the galaxy, in its mass
+        (see mass; None without mass), computed anew and without extra
+        outputs.
         """
         parts = self._parts.get(index)
         if parts is None:
@@ -529,17 +537,17 @@ class GalaxyStage:
 
     def _scale(self, view: ParamView) -> float:
         """
-        Return the length of an arcsec in the galaxy (kpc), of the values
-        of the parameters of its distance.
+        Return the length of an arcsec in the galaxy (kpc), of the
+        values of the parameters of its distance.
         """
         return self._galaxy.distance().kpc_per_arcsec(
             view, self._redshift, self._cosmology)
 
     def _light(self, view: ParamView, index: int) -> ParamValues:
         """
-        Return the values of the parameters of the light of the component
-        of the given index (see ComponentStage.values), of the values of
-        those of the galaxy that it reads.
+        Return the values of the parameters of the light of the
+        component of the given index (see ComponentStage.values), of the
+        values of those of the galaxy that it reads.
         """
         stage = self._stages[index]
         return stage.values(self._own(view, index, stage.light_params()))
@@ -551,12 +559,12 @@ class GalaxyStage:
             lights: dict[int, ParamValues]
     ) -> GalaxyMass:
         """
-        Return the mass of the galaxy as it is built, without its field (see
-        _field), of the values of the parameters of its mass, the length of
-        an arcsec in it (kpc, see _scale; None without a distance), and the
-        light of each component that it follows (see _light), by its index;
-        with balanced layers, of those of its gravity too, with its field
-        and the layers (see _balance).
+        Return the mass of the galaxy as it is built, without its field
+        (see _field), of the values of the parameters of its mass, the
+        length of an arcsec in it (kpc, see _scale; None without a
+        distance), and the light of each component that it follows
+        (see _light), by its index; with balanced layers, of those of
+        its gravity too, with its field and the layers (see _balance).
         """
         galaxy = self._galaxy
         components = galaxy.components()
@@ -570,8 +578,8 @@ class GalaxyStage:
                 for i in self._followed},
             baryon_fraction=epoch.baryon_fraction, kpc_per_arcsec=scale)
         # (the thicknesses that the mass sets of the components that it
-        # follows, of the surface densities of their fluids, which do not
-        # take them: then the densities of those thicknesses)
+        # follows, of the surface densities of their fluids, which do
+        # not take them: then the densities of those thicknesses)
         built = GalaxyMass(mass_model, view, context, None)
         thicknesses = {
             i: stage.thickness(lights[i], built)
@@ -593,19 +601,20 @@ class GalaxyStage:
             lights: dict[int, ParamValues]
     ) -> GalaxyMass:
         """
-        Return the mass of the galaxy with its field, where the layers that
-        it follows and its field sets (of the balanced components, see
-        Balanced) are their vertical equilibrium in the field: the fixed
-        point of their unknowns (see BalancedLayer and fixed_point), from
-        uniform layers every time (so that the mass is a function of the
-        parameters alone), to _BALANCE_TOLERANCE of the peaks of their
-        pdfs. The mass is that as it is built (see _mass), with the
-        densities of the layers of the light of their components (by
-        index), in a galaxy of the given length of an arcsec (kpc). Where
-        the field adds up (Newtonian gravity, see Gravity.additive), that
-        of the mass that does not take the layers is computed once, and
-        each pass computes that of the rest (e.g. a table, see
-        TabulatedPotential); otherwise, each pass computes the field.
+        Return the mass of the galaxy with its field, where the layers
+        that it follows and its field sets (of the balanced components,
+        see Balanced) are their vertical equilibrium in the field: the
+        fixed point of their unknowns (see BalancedLayer and
+        fixed_point), from uniform layers every time (so that the mass
+        is a function of the parameters alone), to _BALANCE_TOLERANCE of
+        the peaks of their pdfs. The mass is that as it is built
+        (see _mass), with the densities of the layers of the light of
+        their components (by index), in a galaxy of the given length of
+        an arcsec (kpc). Where the field adds up (Newtonian gravity,
+        see Gravity.additive), that of the mass that does not take the
+        layers is computed once, and each pass computes that of the rest
+        (e.g. a table, see TabulatedPotential); otherwise, each pass
+        computes the field.
 
         Raises
         ------
@@ -696,10 +705,10 @@ class GalaxyStage:
 
     def _field(self, view: ParamView, mass: GalaxyMass) -> GalaxyMass:
         """
-        Return the mass of the galaxy with its field in the gravity of the
-        galaxy, of the values of the parameters of the gravity and the mass
-        as it is built (see _mass): with the values of the parameters of
-        both.
+        Return the mass of the galaxy with its field in the gravity of
+        the galaxy, of the values of the parameters of the gravity and
+        the mass as it is built (see _mass): with the values of the
+        parameters of both.
         """
         params = mass.params | view
         return dataclasses.replace(
@@ -711,15 +720,15 @@ class GalaxyStage:
             view: ParamView,
             mass: GalaxyMass,
             lights: dict[int, ParamValues]
-    ) -> 'SkyMass':
+    ) -> SkyMass:
         """
-        Return the mass of the galaxy laid out on the sky (see SkyMass), of
-        the values of the parameters of where the mass is (see
-        MassModel.place) and of those that place the components it follows
-        (see Placed.placement_params), the mass as it is built (see _mass)
-        and the light of each component that it follows (see _light), by
-        its index: each of them adds where it is to the placement (see
-        Placed.place and SkyPlacement).
+        Return the mass of the galaxy laid out on the sky (see SkyMass),
+        of the values of the parameters of where the mass is
+        (see MassModel.place) and of those that place the components it
+        follows (see Placed.placement_params), the mass as it is built
+        (see _mass) and the light of each component that it follows
+        (see _light), by its index: each of them adds where it is to the
+        placement (see Placed.place and SkyPlacement).
         """
         kpc_per_arcsec = mass.context.kpc_per_arcsec
         placement = _SkyPlacements()
@@ -745,8 +754,9 @@ class GalaxyStage:
     ) -> object:
         """
         Return the groundwork of the state of the component of the given
-        index (see ComponentStage.groundwork), of its light (see _light),
-        in the mass of the galaxy; it reads no parameters (view is empty).
+        index (see ComponentStage.groundwork), of its light
+        (see _light), in the mass of the galaxy; it reads no parameters
+        (view is empty).
         """
         return self._stages[index].groundwork(light, mass)
 
@@ -758,12 +768,12 @@ class GalaxyStage:
             groundwork: object,
             mass: GalaxyMass | None,
             out_extra: Extras | None
-    ) -> 'ComponentState | None':
+    ) -> ComponentState | None:
         """
-        Return the state of the component of the given index (see
-        ComponentStage.state), of the values of the parameters of the
-        galaxy that it reads, its light (see _light) and its groundwork,
-        in the mass of the galaxy.
+        Return the state of the component of the given index
+        (see ComponentStage.state), of the values of the parameters of
+        the galaxy that it reads, its light (see _light) and its
+        groundwork, in the mass of the galaxy.
         """
         stage = self._stages[index]
         own = self._own(view, index, stage.state_params())
@@ -782,24 +792,24 @@ class GalaxyStage:
 
     def _check_frames(self, params: ParamValues, warn: bool) -> None:
         """
-        Check where the gravity takes the components that the mass moves,
-        holds up or follows (see Placed.frames): at one centre, that of the
-        mass where it is laid out on the sky and has one (see
-        MassModel.place), else that of the first part of the first; and
-        those that it follows (mass, as the rest of it) in one plane, that
-        of the mass where it is laid out on the sky and has one, else that
-        of the first that has one, at the innermost ring of a disk (a warp
-        beyond it does not move it). With warn, log a warning where a part
-        of any of them tilts from that plane (or without one, from that of
-        the first part of the first) by more than _MAX_TILT: the gravity
-        takes them as in one plane (e.g. gas that the mass moves, tilted
-        from the plane of its stars).
+        Check where the gravity takes the components that the mass
+        moves, holds up or follows (see Placed.frames): at one centre,
+        that of the mass where it is laid out on the sky and has one
+        (see MassModel.place), else that of the first part of the first;
+        and those that it follows (mass, as the rest of it) in one
+        plane, that of the mass where it is laid out on the sky and has
+        one, else that of the first that has one, at the innermost ring
+        of a disk (a warp beyond it does not move it). With warn, log a
+        warning where a part of any of them tilts from that plane (or
+        without one, from that of the first part of the first) by more
+        than _MAX_TILT: the gravity takes them as in one plane (e.g. gas
+        that the mass moves, tilted from the plane of its stars).
 
         Raises
         ------
         ModelEvaluationError
-            If one is not at that centre, or one that the mass follows is
-            not in that plane.
+            If one is not at that centre, or one that the mass follows
+            is not in that plane.
         """
         frames = {
             i: stage.frames(self._own(params, i, stage.placement_params()))
@@ -864,9 +874,9 @@ class GalaxyStage:
 
 class _SkyPlacements:
     """
-    The placement of the mass of a galaxy on the sky as its components add
-    themselves to it (see SkyPlacements and Placed.place): the rings of
-    each disk and the axis of each spheroid, by name.
+    The placement of the mass of a galaxy on the sky as its components
+    add themselves to it (see SkyPlacements and Placed.place): the rings
+    of each disk and the axis of each spheroid, by name.
     """
 
     def __init__(self):
@@ -885,14 +895,14 @@ class _SkyPlacements:
             self, centre: tuple[float, float], plane: MassPlane | None
     ) -> SkyPlacement:
         """
-        Return the placement of the mass (see SkyPlacement) at its centre
-        (kpc) and in its plane (None if it has none), of the disks and the
-        spheroids added.
+        Return the placement of the mass (see SkyPlacement) at its
+        centre (kpc) and in its plane (None if it has none), of the
+        disks and the spheroids added.
         """
         return SkyPlacement(centre, plane, self._disks, self._spheroids)
 
 
-def _coupled(mass_model: 'MassModel', layers: set[str]) -> tuple[str, ...]:
+def _coupled(mass_model: MassModel, layers: set[str]) -> tuple[str, ...]:
     """
     Return the names of the mass components that take the layers of the
     components of the given names (see GalaxyStage._balance): those that
@@ -911,11 +921,12 @@ def _coupled(mass_model: 'MassModel', layers: set[str]) -> tuple[str, ...]:
         if component.name() in coupled)
 
 
-def _same_sky(new: 'SkyMass', last: 'SkyMass') -> bool:
+def _same_sky(new: SkyMass, last: SkyMass) -> bool:
     """
-    Check whether a mass on the sky is the last one (see StageCache: same):
-    of the same length of an arcsec, and part by part of layers of the
-    same unit shapes (see SkyLayer.same_shape) and the same scales.
+    Check whether a mass on the sky is the last one (see StageCache:
+    same): of the same length of an arcsec, and part by part of layers
+    of the same unit shapes (see SkyLayer.same_shape) and the same
+    scales.
     """
     if new.kpc_per_arcsec != last.kpc_per_arcsec \
             or list(new.parts) != list(last.parts):

@@ -147,14 +147,14 @@ export interface Item {
 
 export const EMPTY_ITEM: Item = { files: {}, errorValue: null, errorKind: null, maskKind: 'valid', unit: '' };
 
-// The spectral axis of a cube, as the user gives it: what the axis is
+// The spectral axis of a cube, as the user gives it: what its values are
 // where its header gives it a type FITS does not define (e.g. CALIFA's
-// WAVELENGTH: never taken from its name, see SPECTRAL_TYPES), the
+// WAVELENGTH: never taken from its name, see SPECTRAL_KINDS), the
 // convention of velocities a header leaves ambiguous, and the line (and
 // the redshift it is seen at) that makes channels of wavelengths or
 // frequencies velocities
 export interface Spectral {
-  type: SpectralType | null;
+  kind: SpectralKind | null;
   convention: Velocity | null;
   line: string;
   unit: string;
@@ -164,24 +164,23 @@ export interface Spectral {
   axisUnit: string;
 }
 
-export const NO_SPECTRAL: Spectral = { type: null, convention: null, line: '', unit: '', redshift: '', axisUnit: '' };
+export const NO_SPECTRAL: Spectral = { kind: null, convention: null, line: '', unit: '', redshift: '', axisUnit: '' };
 
-// What a spectral axis whose header gives it a type FITS does not define
-// can be said to be (the types of FITS that GBKFIT reads it as; see
-// gbkfit.grid.SPECTRAL_TYPES)
-export type SpectralType = 'WAVE' | 'AWAV' | 'WAVE-LOG' | 'AWAV-LOG' | 'FREQ' | 'VRAD' | 'VOPT';
-export const SPECTRAL_TYPES: { type: SpectralType; text: string }[] = [
-  { type: 'WAVE', text: 'Wavelengths in vacuum' },
-  { type: 'AWAV', text: 'Wavelengths in air' },
-  { type: 'WAVE-LOG', text: 'Logarithmic wavelengths in vacuum' },
-  { type: 'AWAV-LOG', text: 'Logarithmic wavelengths in air' },
-  { type: 'FREQ', text: 'Frequencies' },
-  { type: 'VRAD', text: 'Radio velocities' },
-  { type: 'VOPT', text: 'Optical velocities' },
+// What the values of a spectral axis whose header gives it a type FITS
+// does not define can be said to be (see gbkfit.grid.SPECTRAL_KINDS)
+export type SpectralKind = 'wavelength' | 'air_wavelength' | 'log_wavelength' | 'log_air_wavelength' | 'frequency' | 'radio_velocity' | 'optical_velocity';
+export const SPECTRAL_KINDS: { kind: SpectralKind; text: string }[] = [
+  { kind: 'wavelength', text: 'Wavelengths in vacuum' },
+  { kind: 'air_wavelength', text: 'Wavelengths in air' },
+  { kind: 'log_wavelength', text: 'Logarithmic wavelengths in vacuum' },
+  { kind: 'log_air_wavelength', text: 'Logarithmic wavelengths in air' },
+  { kind: 'frequency', text: 'Frequencies' },
+  { kind: 'radio_velocity', text: 'Radio velocities' },
+  { kind: 'optical_velocity', text: 'Optical velocities' },
 ];
 
-function spectralTypeOption(value: unknown): SpectralType | null {
-  return SPECTRAL_TYPES.find(({ type }) => type === value)?.type ?? null;
+function spectralKindOption(value: unknown): SpectralKind | null {
+  return SPECTRAL_KINDS.find(({ kind }) => kind === value)?.kind ?? null;
 }
 
 // A range typed (the first and the last, inclusive; blank: open)
@@ -362,10 +361,12 @@ export const LINE_UNITS: Record<Spectrum, string[]> = { wave: ['Angstrom', 'nm',
 
 // Whether the channels of an array are of wavelengths or frequencies,
 // which a rest makes velocities (null: velocities, no spectral axis, or
-// one of no type): by the type given (that of an axis whose own does not
-// say what it is), or else that of its header
-export function spectrumOf(array: ArrayInfo | undefined, type: SpectralType | null): Spectrum | null {
-  const axis = array && (type ?? keptAxes(array)[2])?.slice(0, 4);
+// one of no type): by the kind given (of an axis whose own type does not
+// say what it is), or else by the type of its header
+export function spectrumOf(array: ArrayInfo | undefined, kind: SpectralKind | null): Spectrum | null {
+  if (array === undefined) return null;
+  if (kind !== null) return kind.endsWith('wavelength') ? 'wave' : kind === 'frequency' ? 'freq' : null;
+  const axis = keptAxes(array)[2]?.slice(0, 4);
   return axis === 'WAVE' || axis === 'AWAV' ? 'wave' : axis === 'FREQ' ? 'freq' : null;
 }
 
@@ -381,10 +382,17 @@ export function restOf(spectral: Spectral): string | null {
   return `${Number(rest.toPrecision(10))} ${spectral.unit}`;
 }
 
-// The medium of the wavelengths of a spectral axis, by its type (FITS:
-// AWAV in air, WAVE in vacuum; as GBKFIT reads them); null for others
+// The medium of the wavelengths of a spectral axis, by the type of its
+// header (FITS: AWAV in air, WAVE in vacuum; as GBKFIT reads them); null
+// for others
 export function mediumOf(axis: string): 'air' | 'vacuum' | null {
   return axis.startsWith('AWAV') ? 'air' : axis.startsWith('WAVE') ? 'vacuum' : null;
+}
+
+// The medium of the wavelengths of a spectral axis of a kind; null for
+// others
+export function mediumOfKind(kind: SpectralKind): 'air' | 'vacuum' | null {
+  return kind.includes('air_') ? 'air' : kind.endsWith('wavelength') ? 'vacuum' : null;
 }
 
 // The size of each unit of a line (see LINE_UNITS), in m or Hz
@@ -410,10 +418,10 @@ export function catalogueLineOf(rests: { name: string; rest: string }[], line: s
 }
 
 // The spectral axis of a rest as GBKFIT writes it ('6628.43 Angstrom')
-function spectralOfRest(rest: unknown, convention: unknown, type: unknown, axisUnit: unknown = null): Spectral {
+function spectralOfRest(rest: unknown, convention: unknown, kind: unknown, axisUnit: unknown = null): Spectral {
   const [line = '', unit = ''] = typeof rest === 'string' ? rest.trim().split(/\s+/, 2) : [];
   return {
-    type: spectralTypeOption(type),
+    kind: spectralKindOption(kind),
     convention: convention === 'radio' || convention === 'optical' ? convention : null,
     line,
     unit,
@@ -710,9 +718,9 @@ export function datasetOptions(resolved: Resolved, project: string): Record<stri
   if (kind === 'cube') {
     const spectral: Record<string, unknown> = {};
     const data = arrays[key]?.found.data;
-    if (draft.spectral.type !== null) spectral.type = draft.spectral.type;
+    if (draft.spectral.kind !== null) spectral.kind = draft.spectral.kind;
     if (draft.spectral.convention !== null) spectral.convention = draft.spectral.convention;
-    const rest = spectrumOf(data, draft.spectral.type) !== null ? restOf(draft.spectral) : null;
+    const rest = spectrumOf(data, draft.spectral.kind) !== null ? restOf(draft.spectral) : null;
     if (rest !== null) spectral.rest = rest;
     if (Object.keys(spectral).length > 0) options.spectral = spectral;
   }
@@ -800,9 +808,9 @@ export function prepRequest({ kind, draft, arrays, footprint }: Resolved, projec
       file_e: own.file_e,
       error_kind: own.file_e === null ? 'sigma' : own.kind,
       roi_spec: channels && [channels[0], channels[1] + 1],
-      velocity_rest: spectrumOf(first, draft.spectral.type) !== null ? restOf(draft.spectral) : null,
+      velocity_rest: spectrumOf(first, draft.spectral.kind) !== null ? restOf(draft.spectral) : null,
       velocity: draft.spectral.convention,
-      spectral_type: draft.spectral.type,
+      spectral_kind: draft.spectral.kind,
       spectral_unit: draft.spectral.axisUnit || null,
       noise_error: noise,
       ...adding,
@@ -890,10 +898,10 @@ export function draftOfDataset(kind: Kind, options: Record<string, unknown>, pro
       if (item !== null && typeof item === 'object') items[slot.key] = itemOfOptions(item as Record<string, unknown>, project);
     }
   } else items[KINDS[kind].first[0]] = itemOfOptions(options, project);
-  const spectral = (options.spectral ?? {}) as { rest?: unknown; convention?: unknown; type?: unknown; unit?: unknown };
+  const spectral = (options.spectral ?? {}) as { rest?: unknown; convention?: unknown; kind?: unknown; unit?: unknown };
   return {
     items,
-    spectral: spectralOfRest(spectral.rest, spectral.convention, spectral.type, spectral.unit),
+    spectral: spectralOfRest(spectral.rest, spectral.convention, spectral.kind, spectral.unit),
     edits: NO_EDITS,
     footprint: fileArrayOf(options.footprint, (path) => inWorkspace(path, project)),
   };
@@ -961,7 +969,7 @@ export function draftOfPreparation(kind: Kind, dataset: Record<string, unknown>,
   const text = (value: unknown) => (typeof value === 'number' ? String(value) : '');
   return {
     items,
-    spectral: spectralOfRest(options.velocity_rest, options.velocity, options.spectral_type, options.spectral_unit),
+    spectral: spectralOfRest(options.velocity_rest, options.velocity, options.spectral_kind, options.spectral_unit),
     footprint: fileArrayOf(options.file_f, base),
     edits: {
       x: range(options.roi_spat, 0),
@@ -1011,8 +1019,8 @@ export function editsInWords(kind: Kind, draft: Draft): string[] {
   const rest = restOf(draft.spectral);
   if (rest) lines.push(`Velocities of the line at ${rest}`);
   if (draft.spectral.convention) lines.push(`Velocities read as ${draft.spectral.convention}`);
-  const said = SPECTRAL_TYPES.find(({ type }) => type === draft.spectral.type);
-  if (said) lines.push(`Spectral axis read as ${said.text.toLowerCase()} (${said.type})`);
+  const said = SPECTRAL_KINDS.find(({ kind }) => kind === draft.spectral.kind);
+  if (said) lines.push(`Spectral axis read as ${said.text.toLowerCase()}`);
   if (draft.spectral.axisUnit) lines.push(`Spectral axis read in ${draft.spectral.axisUnit}`);
   return lines;
 }

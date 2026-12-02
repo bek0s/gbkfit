@@ -100,8 +100,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Project
-         * @description Delete a project and all its files (its data and runs too); not while
-         *     jobs of it are queued or running.
+         * @description Delete a project and all its files (its data and runs too); not
+         *     while jobs of it are queued or running.
          */
         delete: operations["delete_project_api_v1_projects__path__delete"];
         options?: never;
@@ -123,7 +123,8 @@ export interface paths {
         };
         /**
          * References
-         * @description Return the pieces and setups of a project that name one of its pieces.
+         * @description Return the pieces and setups of a project that name one of its
+         *     pieces.
          */
         get: operations["references_api_v1_references__path__get"];
         put?: never;
@@ -165,9 +166,10 @@ export interface paths {
          * Describe
          * @description Describe a file of data from its headers, without reading its data:
          *     each of its arrays (see ArrayInfo), and what a dataset of it refuses
-         *     or needs given, its spectral axis and its unit read so (see _reading);
-         *     stated, the options of the grid that the dataset states (e.g. 'step',
-         *     'rpix' or 'spectral.rval'), which its headers need not have.
+         *     or needs given, its spectral axis and its unit read so
+         *     (see _reading); stated, the options of the grid that the dataset
+         *     states (e.g. 'step', 'rpix' or 'spectral.rval'), which its headers
+         *     need not have.
          */
         get: operations["describe_api_v1_describe__path__get"];
         put?: never;
@@ -190,9 +192,9 @@ export interface paths {
         /**
          * Check Dataset
          * @description Check how the files of a dataset of the options of a piece of a
-         *     project fit together, from their headers alone, without reading their
-         *     data (e.g. errors of another shape than their data): its problems,
-         *     each at the path of its option (see gbkfit's check_files).
+         *     project fit together, from their headers alone, without reading
+         *     their data (e.g. errors of another shape than their data): its
+         *     problems, each at the path of its option (see gbkfit's check_files).
          */
         post: operations["check_dataset_api_v1_datasets_check_post"];
         delete?: never;
@@ -211,8 +213,9 @@ export interface paths {
         /**
          * Fitted Runs
          * @description Return the runs of fits of a project that fitted a dataset of it (by
-         *     name), newest first, each with the observation paired with it (see
-         *     Comparisons.fitted): what a comparison of the dataset can compare.
+         *     name), newest first, each with the observation paired with it
+         *     (see Comparisons.fitted): what a comparison of the dataset can
+         *     compare.
          */
         get: operations["fitted_runs_api_v1_fitted__project__get"];
         put?: never;
@@ -235,8 +238,8 @@ export interface paths {
         /**
          * Dataset Picture
          * @description Draw a dataset of a project small (see Datasets.picture): of a cube,
-         *     its light summed over its channels; of maps, its velocities, if it has
-         *     them, else its first map.
+         *     its light summed over its channels; of maps, its velocities, if it
+         *     has them, else its first map.
          */
         post: operations["dataset_picture_api_v1_datasets_picture_post"];
         delete?: never;
@@ -279,8 +282,8 @@ export interface paths {
         put?: never;
         /**
          * Piece Text
-         * @description Return the text of a piece of its options (e.g. of a dataset, to copy
-         *     it), as a project writes it: YAML in block style.
+         * @description Return the text of a piece of its options (e.g. of a dataset, to
+         *     copy it), as a project writes it: YAML in block style.
          */
         post: operations["piece_text_api_v1_piece_text_post"];
         delete?: never;
@@ -299,8 +302,8 @@ export interface paths {
         /**
          * View Channel
          * @description Return a channel of a cube (an array of a file of data, in the
-         *     orientation of the model, its spectral axis read so, see _reading) as
-         *     a frame of one array (ny, nx), with the number of channels of the
+         *     orientation of the model, its spectral axis read so, see _reading)
+         *     as a frame of one array (ny, nx), with the number of channels of the
          *     cube, the coordinate of the channel along the spectral axis and its
          *     unit (null if unknown; see SpectrumView), the range of the values of
          *     the cube for colours, and the least and the greatest of its values
@@ -324,10 +327,10 @@ export interface paths {
         };
         /**
          * View Spectrum
-         * @description Return the spectrum of a pixel (x, y) of a cube, or its total spectrum
-         *     (the sum of its pixels in each channel): of all of them, or of a region
-         *     (x0 to x1, y0 to y1, inclusive); its spectral axis read so (see
-         *     _reading).
+         * @description Return the spectrum of a pixel (x, y) of a cube, or its total
+         *     spectrum (the sum of its pixels in each channel): of all of them, or
+         *     of a region (x0 to x1, y0 to y1, inclusive); its spectral axis read
+         *     so (see _reading).
          */
         get: operations["view_spectrum_api_v1_views_spectrum__path__get"];
         put?: never;
@@ -351,11 +354,11 @@ export interface paths {
          *     defined) as a frame of arrays (ny, nx), named so, of the voxels of
          *     the mask of its signal grown from seeds of signal-to-noise ratio snr
          *     (0: of all of them), or of that of the cube at the path mask, if
-         *     given (e.g. of the data, the moments of a model measured alike; see
-         *     Views.moments): measured as moments, its flux, velocity, dispersion,
-         *     skewness and kurtosis; or of a Gauss-Hermite series fitted to each
-         *     spectrum, its h3 and h4. Its spectral axis is read so (see _reading):
-         *     its channels must be velocities.
+         *     given (e.g. of the data, the moments of a model measured alike;
+         *     see Views.moments): measured as moments, its flux, velocity,
+         *     dispersion, skewness and kurtosis; or of a Gauss-Hermite series
+         *     fitted to each spectrum, its h3 and h4. Its spectral axis is read so
+         *     (see _reading): its channels must be velocities.
          */
         get: operations["view_moments_api_v1_views_moments__path__get"];
         put?: never;
@@ -377,10 +380,11 @@ export interface paths {
          * View Profiles
          * @description Return the global profiles of the data of an observation and its
          *     model, and the error of that of the data, if given: cubes of one
-         *     shape, each at its path (its array 0, e.g. of /views/setup-observed),
-         *     summed over the pixels of the footprint of the signal of the data
-         *     (its mask grown from seeds of signal-to-noise ratio snr, in any
-         *     channel; see Views.profiles), with the coordinates of the channels.
+         *     shape, each at its path (its array 0, e.g. of
+         *     /views/setup-observed), summed over the pixels of the footprint of
+         *     the signal of the data (its mask grown from seeds of signal-to-noise
+         *     ratio snr, in any channel; see Views.profiles), with the coordinates
+         *     of the channels.
          */
         get: operations["view_profiles_api_v1_views_profiles_get"];
         put?: never;
@@ -401,9 +405,9 @@ export interface paths {
         /**
          * View Fits
          * @description Return a cube kept of an array of an observation (e.g. the model of
-         *     /views/setup-observed) as a FITS file, as the observation records it,
-         *     with its world coordinates, and the provenance of a product of the
-         *     kind (see Views.fits).
+         *     /views/setup-observed) as a FITS file, as the observation records
+         *     it, with its world coordinates, and the provenance of a product of
+         *     the kind (see Views.fits).
          */
         get: operations["view_fits_api_v1_views_fits__path__get"];
         put?: never;
@@ -425,13 +429,13 @@ export interface paths {
          * View Pv
          * @description Return the position-velocity diagram of a cube along a slit through
          *     the pixel (x, y; by default its centre) at the position angle pa
-         *     (degrees, as the posa of the models), of the width (pixels; see
-         *     Views.pv): a frame of one array, 'pv' (channels, positions; NaN where
-         *     the slit has no pixel), whose header has the positions (pixels from
-         *     the centre, positive towards pa), the coordinates of the channels and
-         *     their unit (none without them), and the size of the pixels of the
-         *     cube (arcsec; none if not known); its spectral axis read so (see
-         *     _reading).
+         *     (degrees, as the posa of the models), of the width (pixels;
+         *     see Views.pv): a frame of one array, 'pv' (channels, positions; NaN
+         *     where the slit has no pixel), whose header has the positions (pixels
+         *     from the centre, positive towards pa), the coordinates of the
+         *     channels and their unit (none without them), and the size of the
+         *     pixels of the cube (arcsec; none if not known); its spectral axis
+         *     read so (see _reading).
          */
         get: operations["view_pv_api_v1_views_pv__path__get"];
         put?: never;
@@ -498,7 +502,8 @@ export interface paths {
         /**
          * Galaxy Parameters
          * @description Describe a galaxy of the options of a piece of a project, as the
-         *     library does without devices: the parameters it has, and its problems.
+         *     library does without devices: the parameters it has, and its
+         *     problems.
          */
         post: operations["galaxy_parameters_api_v1_parameters_post"];
         delete?: never;
@@ -518,8 +523,8 @@ export interface paths {
         put?: never;
         /**
          * Lens Parameters
-         * @description Describe a lens of the options of a piece of a project: its parameters
-         *     (by the names of the lens) and its problems.
+         * @description Describe a lens of the options of a piece of a project: its
+         *     parameters (by the names of the lens) and its problems.
          */
         post: operations["lens_parameters_api_v1_lenses_describe_post"];
         delete?: never;
@@ -539,11 +544,11 @@ export interface paths {
         put?: never;
         /**
          * Observation Problems
-         * @description Describe an observation of the options of a piece of a project alone,
-         *     without data, as the library does: its problems, each at the path of
-         *     its option (see gbkfit's describe_observation). Those of the data it
-         *     is paired with are of the setups that pair them (see
-         *     /setups/describe).
+         * @description Describe an observation of the options of a piece of a project
+         *     alone, without data, as the library does: its problems, each at the
+         *     path of its option (see gbkfit's describe_observation). Those of the
+         *     data it is paired with are of the setups that pair them
+         *     (see /setups/describe).
          */
         post: operations["observation_problems_api_v1_observations_describe_post"];
         delete?: never;
@@ -587,10 +592,10 @@ export interface paths {
         put?: never;
         /**
          * Observation Of Dataset
-         * @description Return what a dataset gives an observation of a type, to copy into it
-         *     (e.g. a mock observation like those data, without them): the options
-         *     of its sampling and the Gaussian of its beam (see
-         *     Observations.of_dataset).
+         * @description Return what a dataset gives an observation of a type, to copy into
+         *     it (e.g. a mock observation like those data, without them): the
+         *     options of its sampling and the Gaussian of its beam
+         *     (see Observations.of_dataset).
          */
         post: operations["observation_of_dataset_api_v1_observations_of_dataset_post"];
         delete?: never;
@@ -610,9 +615,9 @@ export interface paths {
         put?: never;
         /**
          * Part Problems
-         * @description Describe a part that observations share (a PSF, an LSF or a noise) of
-         *     the options of a piece of a project: its problems, each at the path of
-         *     its option.
+         * @description Describe a part that observations share (a PSF, an LSF or a noise)
+         *     of the options of a piece of a project: its problems, each at the
+         *     path of its option.
          */
         post: operations["part_problems_api_v1_observations_parts_describe_post"];
         delete?: never;
@@ -632,8 +637,8 @@ export interface paths {
          * Fitter Kinds
          * @description Return the kinds of fitters of the library, as each declares itself
          *     (see the library's FitterInfo): what it is and gives, what it needs,
-         *     whether it evaluates points in batches, and what the free elements of
-         *     its fits take.
+         *     whether it evaluates points in batches, and what the free elements
+         *     of its fits take.
          */
         get: operations["fitter_kinds_api_v1_fitters_get"];
         put?: never;
@@ -676,8 +681,8 @@ export interface paths {
         put?: never;
         /**
          * View Lens
-         * @description Return what a lens makes of a source behind it: its deflection over a
-         *     field, its critical curves and its caustics.
+         * @description Return what a lens makes of a source behind it: its deflection over
+         *     a field, its critical curves and its caustics.
          */
         post: operations["view_lens_api_v1_views_lens_post"];
         delete?: never;
@@ -728,8 +733,8 @@ export interface paths {
          * @description Render the light of a galaxy in 3d, face-on (see Renders.volume): a
          *     frame of one array, 'light' (nz, ny, nx), whose header has the size
          *     of its voxels across (step) and along z (depth_step; arcsec) and the
-         *     voxel of its plane (zero). The render is cancelled if the client goes
-         *     away (see RenderPool).
+         *     voxel of its plane (zero). The render is cancelled if the client
+         *     goes away (see RenderPool).
          */
         post: operations["view_galaxy_volume_api_v1_views_galaxy_volume_post"];
         delete?: never;
@@ -749,11 +754,12 @@ export interface paths {
         put?: never;
         /**
          * View Galaxy Extra
-         * @description Render an extra output of the evaluation of a galaxy (see
-         *     Renders.extra): a frame of one array, its values, whose header has its
-         *     name, ids, title, description and unit, and the size of its pixels
-         *     across (step) and along its depth (depth_step; null without one). The
-         *     render is cancelled if the client goes away (see RenderPool).
+         * @description Render an extra output of the evaluation of a galaxy
+         *     (see Renders.extra): a frame of one array, its values, whose header
+         *     has its name, ids, title, description and unit, and the size of its
+         *     pixels across (step) and along its depth (depth_step; null without
+         *     one). The render is cancelled if the client goes away
+         *     (see RenderPool).
          */
         post: operations["view_galaxy_extra_api_v1_views_galaxy_extra_post"];
         delete?: never;
@@ -773,10 +779,10 @@ export interface paths {
         put?: never;
         /**
          * View Galaxy Cube
-         * @description Render the cube of a galaxy (see Renders.cube), of its components that
-         *     emit lines, and keep it for the views of cubes (channel, spectrum and
-         *     moments) at the path returned. The render is cancelled if the client
-         *     goes away (see RenderPool).
+         * @description Render the cube of a galaxy (see Renders.cube), of its components
+         *     that emit lines, and keep it for the views of cubes (channel,
+         *     spectrum and moments) at the path returned. The render is cancelled
+         *     if the client goes away (see RenderPool).
          */
         post: operations["view_galaxy_cube_api_v1_views_galaxy_cube_post"];
         delete?: never;
@@ -799,10 +805,10 @@ export interface paths {
          * @description Evaluate a galaxy through an observation of its project (by name, or
          *     its options), paired with a dataset if given (see Renders.observed),
          *     and keep its arrays (the model of each item, and the data and errors
-         *     of the dataset, if any) for the views of cubes (channel, spectrum and
-         *     moments), each at the path returned; with where the galaxy is for the
-         *     observation. The render is cancelled if the client goes away (see
-         *     RenderPool).
+         *     of the dataset, if any) for the views of cubes (channel, spectrum
+         *     and moments), each at the path returned; with where the galaxy is
+         *     for the observation. The render is cancelled if the client goes away
+         *     (see RenderPool).
          */
         post: operations["view_observed_api_v1_views_observed_post"];
         delete?: never;
@@ -823,8 +829,9 @@ export interface paths {
         /**
          * View Run Curves
          * @description Return the curves of the first galaxy of a run at its best fit, and
-         *     their bands of its posterior, if it has one (see Renders.run_curves).
-         *     The render is cancelled if the client goes away (see RenderPool).
+         *     their bands of its posterior, if it has one
+         *     (see Renders.run_curves). The render is cancelled if the client goes
+         *     away (see RenderPool).
          */
         post: operations["view_run_curves_api_v1_views_run_curves_post"];
         delete?: never;
@@ -846,8 +853,8 @@ export interface paths {
          * Setup Description
          * @description Describe a setup of a project of the given options (e.g. as it is
          *     edited), as the library does without devices: its parameters, each
-         *     with the properties its layers give it and the file of the layer that
-         *     does, and its problems.
+         *     with the properties its layers give it and the file of the layer
+         *     that does, and its problems.
          */
         post: operations["setup_description_api_v1_setups_describe_post"];
         delete?: never;
@@ -867,8 +874,8 @@ export interface paths {
         put?: never;
         /**
          * Setup Changed
-         * @description Say whether the recipe of a setup (its file as saved, with the pieces
-         *     it names in place) differs from that of a run of it (its
+         * @description Say whether the recipe of a setup (its file as saved, with the
+         *     pieces it names in place) differs from that of a run of it (its
          *     configuration as it ran).
          */
         post: operations["setup_changed_api_v1_setups_changed_post"];
@@ -890,8 +897,8 @@ export interface paths {
         /**
          * View Setup Observed
          * @description Evaluate a setup of a project of the given options (or of its file)
-         *     at the starts of its parameters, as a fit evaluates it, through one of
-         *     its observations (see Renders.setup_observed): keep its arrays as
+         *     at the starts of its parameters, as a fit evaluates it, through one
+         *     of its observations (see Renders.setup_observed): keep its arrays as
          *     /views/observed does, and return them with its merits.
          */
         post: operations["view_setup_observed_api_v1_views_setup_observed_post"];
@@ -973,9 +980,9 @@ export interface paths {
         };
         /**
          * Catalogue Lines
-         * @description Return the emission lines of the catalogue of GBKFIT, which emissions
-         *     name and a spectral axis of wavelengths or frequencies takes the rest
-         *     of (in vacuum or in air, as its type says).
+         * @description Return the emission lines of the catalogue of GBKFIT, which
+         *     emissions name and a spectral axis of wavelengths or frequencies
+         *     takes the rest of (in vacuum or in air, as its type says).
          */
         get: operations["catalogue_lines_api_v1_lines_get"];
         put?: never;
@@ -996,10 +1003,11 @@ export interface paths {
         /**
          * Component Types
          * @description Return each type of component, by its type, in the order of the
-         *     library (see ComponentType): its parts, and the traits it takes (see
-         *     gbkfit.model.components.TRAIT_TABLES). The schema has the options of
-         *     each type, with their titles; and every type of each kind of trait,
-         *     as the library reads them, of which a component takes some.
+         *     library (see ComponentType): its parts, and the traits it takes
+         *     (see gbkfit.model.components.TRAIT_TABLES). The schema has the
+         *     options of each type, with their titles; and every type of each kind
+         *     of trait, as the library reads them, of which a component takes
+         *     some.
          */
         get: operations["component_types_api_v1_components_get"];
         put?: never;
@@ -1238,8 +1246,8 @@ export interface paths {
         put?: never;
         /**
          * Keep Job
-         * @description Keep the files of a preview of prep into the folder of its output_dir
-         *     (see JobRequest); the job then gives the files kept.
+         * @description Keep the files of a preview of prep into the folder of its
+         *     output_dir (see JobRequest); the job then gives the files kept.
          */
         post: operations["keep_job_api_v1_jobs__id___keep_post"];
         delete?: never;
@@ -1257,8 +1265,9 @@ export interface paths {
         };
         /**
          * Preparation
-         * @description Return how a file of data was prepared by a job of prep (see
-         *     PreparationInfo); null if it was not (e.g. a file imported as it is).
+         * @description Return how a file of data was prepared by a job of prep
+         *     (see PreparationInfo); null if it was not (e.g. a file imported as
+         *     it is).
          */
         get: operations["preparation_api_v1_preparations__path__get"];
         put?: never;
@@ -1394,8 +1403,8 @@ export interface paths {
         };
         /**
          * Info
-         * @description Return the name and version of the server, its API, and the pages
-         *     it serves.
+         * @description Return the name and version of the server, its API, and the
+         *     pages it serves.
          */
         get: operations["info_api_get"];
         put?: never;
@@ -1415,23 +1424,23 @@ export interface components {
          * @description An array of a file of data (e.g. an HDU of a FITS file), from its
          *     header: its index and name in the file, its shape and the types and
          *     units of its axes as written (CTYPE and CUNIT; '' none), in the
-         *     order of the model (x, y, then the spectral axis),
-         *     the unit of its values, the size of its pixels in that order (arcsec,
-         *     and km/s along a velocity axis; the spatial ones alone while its
-         *     spectral axis cannot be read, e.g. velocities of no convention or
-         *     wavelengths without a rest; none if its header has no coordinates on
-         *     the sky), the pixel (x, y; 0-based) that the model measures positions
-         *     on the sky from (its reference pixel; none without coordinates), its
-         *     beam (bmaj and bmin in arcsec, bpa in degrees; lists
-         *     for a beam of each channel), the noise of its values that its header
-         *     states (keyword RMS or NOISE), whether its header leaves it open
-         *     whether its velocities are radio or optical, its problems, each at
-         *     the option of a dataset of it that fixes it (see ArrayProblem), what
-         *     its values are as errors, if its header states it ('sigma',
-         *     'variance' or 'inverse_variance'; see gbkfit's
-         *     HDUDescription.error_kind), and the rest of its spectral axis (e.g.
-         *     '6562.8 Angstrom': its header's, RESTWAV or RESTFRQ, or that given;
-         *     none if none, or while the axis cannot be read).
+         *     order of the model (x, y, then the spectral axis), the unit of its
+         *     values, the size of its pixels in that order (arcsec, and km/s along
+         *     a velocity axis; the spatial ones alone while its spectral axis
+         *     cannot be read, e.g. velocities of no convention or wavelengths
+         *     without a rest; none if its header has no coordinates on the sky),
+         *     the pixel (x, y; 0-based) that the model measures positions on the
+         *     sky from (its reference pixel; none without coordinates), its beam
+         *     (bmaj and bmin in arcsec, bpa in degrees; lists for a beam of each
+         *     channel), the noise of its values that its header states (keyword
+         *     RMS or NOISE), whether its header leaves it open whether its
+         *     velocities are radio or optical, its problems, each at the option of
+         *     a dataset of it that fixes it (see ArrayProblem), what its values
+         *     are as errors, if its header states it ('sigma', 'variance' or
+         *     'inverse_variance'; see gbkfit's HDUDescription.error_kind), and the
+         *     rest of its spectral axis (e.g. '6562.8 Angstrom': its header's,
+         *     RESTWAV or RESTFRQ, or that given; none if none, or while the axis
+         *     cannot be read).
          */
         ArrayInfo: {
             /** Index */
@@ -1467,11 +1476,11 @@ export interface components {
         };
         /**
          * ArrayProblem
-         * @description A problem of an array of a file (see gbkfit's describe_fits): an error
-         *     (a dataset of it refuses it) or a warning (it is read as FITS says,
-         *     but may not be meant), the option of a dataset of it that fixes it
-         *     (e.g. ['spectral', 'unit']; [] if none) and its message (e.g. "CUNIT3
-         *     'KMS' invalid").
+         * @description A problem of an array of a file (see gbkfit's describe_fits): an
+         *     error (a dataset of it refuses it) or a warning (it is read as FITS
+         *     says, but may not be meant), the option of a dataset of it that
+         *     fixes it (e.g. ['spectral', 'unit']; [] if none) and its message
+         *     (e.g. "CUNIT3 'KMS' invalid").
          */
         ArrayProblem: {
             /**
@@ -1489,8 +1498,8 @@ export interface components {
          * @description An emission line of the catalogue of GBKFIT (see its LineCatalogue):
          *     its name, its rest as text (e.g. '6564.61 Angstrom', in vacuum), and
          *     as a number: its rest wavelength in vacuum (m) and in air (m; above
-         *     2000 Angstrom, where air wavelengths are used), or its rest frequency
-         *     (Hz), as the catalogue gives it.
+         *     2000 Angstrom, where air wavelengths are used), or its rest
+         *     frequency (Hz), as the catalogue gives it.
          */
         CatalogueLine: {
             /** Name */
@@ -1539,8 +1548,9 @@ export interface components {
         };
         /**
          * ComponentPartInfo
-         * @description A part of a type of component (see gbkfit's ComponentPart): its option,
-         *     and the option of the height traits paired with its traits, if any.
+         * @description A part of a type of component (see gbkfit's ComponentPart): its
+         *     option, and the option of the height traits paired with its traits,
+         *     if any.
          */
         ComponentPartInfo: {
             /** Option */
@@ -1551,13 +1561,13 @@ export interface components {
         /**
          * ComponentType
          * @description A type of component: its role and its shape, the two halves of its
-         *     type, with their titles (e.g. 'line', 'Lines'; 'thick_disk', 'Thick
-         *     disk'; see gbkfit's Component.role_name), its parts, in the order
-         *     people read them (see Component.parts; its other options are its
-         *     settings), and the traits it takes (see TraitTable), if it takes
-         *     traits: the types of its traits of each kind (e.g. 'vpt': ['uniform',
-         *     'arctan', ...]), and the directions of its velocity and dispersion
-         *     traits.
+         *     type, with their titles (e.g. 'line', 'Lines'; 'thick_disk',
+         *     'Thick disk'; see gbkfit's Component.role_name), its parts, in the
+         *     order people read them (see Component.parts; its other options are
+         *     its settings), and the traits it takes (see TraitTable), if it takes
+         *     traits: the types of its traits of each kind
+         *     (e.g. 'vpt': ['uniform', 'arctan', ...]), and the directions of its
+         *     velocity and dispersion traits.
          */
         ComponentType: {
             /** Role */
@@ -1582,12 +1592,12 @@ export interface components {
         /**
          * CubeRenderInfo
          * @description The cube of a galaxy rendered (see Renders.cube): the path the views
-         *     of cubes take it at (its array 0; kept for a while, see Views.put), its
-         *     shape in the order of the model (nx, ny, nchannels), the unit of the
-         *     coordinates of its channels (km/s), the size of its pixels (arcsec),
-         *     and how the velocities of the galaxy land on its channels (see
-         *     CubeAxis): the convention of their velocities ('optical', 'radio' or
-         *     'relativistic') and the 1 + z of its lines (shift).
+         *     of cubes take it at (its array 0; kept for a while, see Views.put),
+         *     its shape in the order of the model (nx, ny, nchannels), the unit of
+         *     the coordinates of its channels (km/s), the size of its pixels
+         *     (arcsec), and how the velocities of the galaxy land on its channels
+         *     (see CubeAxis): the convention of their velocities ('optical',
+         *     'radio' or 'relativistic') and the 1 + z of its lines (shift).
          */
         CubeRenderInfo: {
             /** Path */
@@ -1609,9 +1619,9 @@ export interface components {
         /**
          * DatasetGivesInfo
          * @description What a dataset gives an observation of a kind, to copy into it: the
-         *     options of its sampling, and its PSF (the Gaussian of the beam of the
-         *     data; null if they have none, or one for each channel, with why in
-         *     psf_note).
+         *     options of its sampling, and its PSF (the Gaussian of the beam of
+         *     the data; null if they have none, or one for each channel, with why
+         *     in psf_note).
          */
         DatasetGivesInfo: {
             /** Sampling */
@@ -1627,9 +1637,10 @@ export interface components {
         };
         /**
          * DatasetGivesRequest
-         * @description A dataset to copy into an observation of a type (see
-         *     Observations.of_dataset): the project, the type of the observation,
-         *     and the dataset (a piece of the project by name, or its options).
+         * @description A dataset to copy into an observation of a type
+         *     (see Observations.of_dataset): the project, the type of the
+         *     observation, and the dataset (a piece of the project by name, or its
+         *     options).
          */
         DatasetGivesRequest: {
             /** Project */
@@ -1643,10 +1654,10 @@ export interface components {
         };
         /**
          * DatasetPictureInfo
-         * @description A dataset drawn small (see DatasetPicture): the name of its map drawn,
-         *     what it is ('light' or 'velocity', centred on its median), its width
-         *     and height (pixels), and its values row by row (numpy order; null
-         *     where it has none).
+         * @description A dataset drawn small (see DatasetPicture): the name of its map
+         *     drawn, what it is ('light' or 'velocity', centred on its median),
+         *     its width and height (pixels), and its values row by row (numpy
+         *     order; null where it has none).
          */
         DatasetPictureInfo: {
             /** Key */
@@ -1666,8 +1677,8 @@ export interface components {
         /**
          * DatasetPictureRequest
          * @description A dataset of a project to draw small (see Datasets.picture): the
-         *     project, the dataset (a piece of the project by name, or its options)
-         *     and the most pixels across.
+         *     project, the dataset (a piece of the project by name, or its
+         *     options) and the most pixels across.
          */
         DatasetPictureRequest: {
             /** Project */
@@ -1712,11 +1723,11 @@ export interface components {
         };
         /**
          * FieldInfo
-         * @description The field of an observation on the sky (see Field): its centre (x, y;
-         *     arcsec, as the model measures positions, from its reference pixel,
-         *     which can be off the image), its width and height (arcsec), the
-         *     rotation of its pixels (degrees), and its pixels: how many across and
-         *     up, and their size (arcsec).
+         * @description The field of an observation on the sky (see Field): its centre (x,
+         *     y; arcsec, as the model measures positions, from its reference
+         *     pixel, which can be off the image), its width and height (arcsec),
+         *     the rotation of its pixels (degrees), and its pixels: how many
+         *     across and up, and their size (arcsec).
          */
         FieldInfo: {
             /** Centre */
@@ -1755,9 +1766,9 @@ export interface components {
         /**
          * FittedRunInfo
          * @description A run of a fit that fitted a dataset (see Comparisons.fitted): its
-         *     folder (relative to the workspace), its setup and number, the index of
-         *     its observation paired with the dataset, how many datasets it fitted,
-         *     its status, and when it was made.
+         *     folder (relative to the workspace), its setup and number, the index
+         *     of its observation paired with the dataset, how many datasets it
+         *     fitted, its status, and when it was made.
          */
         FittedRunInfo: {
             /** Run */
@@ -1778,11 +1789,11 @@ export interface components {
         /**
          * FitterKindInfo
          * @description A kind of fitter of the library (see the service's FitterKind): its
-         *     type, what it is (its family, and its title), what it gives besides its solutions
-         *     and their uncertainty, what it needs of the objective, whether it
-         *     evaluates points in batches, the fewest free elements it fits, and
-         *     the properties of the free elements it reads (null: those of the
-         *     fitter it runs).
+         *     type, what it is (its family, and its title), what it gives besides
+         *     its solutions and their uncertainty, what it needs of the objective,
+         *     whether it evaluates points in batches, the fewest free elements it
+         *     fits, and the properties of the free elements it reads (null: those
+         *     of the fitter it runs).
          */
         FitterKindInfo: {
             /** Type */
@@ -1834,8 +1845,8 @@ export interface components {
         /**
          * GalaxyExtraRequest
          * @description An extra output of a galaxy to render (see Renders.extra): as
-         *     GalaxyRenderRequest, with the name and the ids of the output (see the
-         *     list of a render of the galaxy).
+         *     GalaxyRenderRequest, with the name and the ids of the output
+         *     (see the list of a render of the galaxy).
          */
         GalaxyExtraRequest: {
             /** Project */
@@ -1896,14 +1907,15 @@ export interface components {
         };
         /**
          * GalaxyRenderRequest
-         * @description A galaxy to render (see Renders.galaxy): the project of its piece, its
-         *     options (its files relative to the project), the values of its
+         * @description A galaxy to render (see Renders.galaxy): the project of its piece,
+         *     its options (its files relative to the project), the values of its
          *     parameters (numbers, or lists of them for vectors; the defaults for
-         *     those not given), how it is seen ('sky', 'face-on' or 'edge-on'), the
-         *     pixels across, and the width and the centre of its field (arcsec; x
-         *     and y as the model measures them), if given (by default, about the
-         *     origin, as wide as the galaxy); and what it is, for the pages that
-         *     show the renders that run long (e.g. the name of its piece).
+         *     those not given), how it is seen ('sky', 'face-on' or 'edge-on'),
+         *     the pixels across, and the width and the centre of its field
+         *     (arcsec; x and y as the model measures them), if given (by default,
+         *     about the origin, as wide as the galaxy); and what it is, for the
+         *     pages that show the renders that run long (e.g. the name of its
+         *     piece).
          */
         GalaxyRenderRequest: {
             /** Project */
@@ -1955,8 +1967,8 @@ export interface components {
         };
         /**
          * GalaxyVolumeRequest
-         * @description A galaxy to render in 3d (see Renders.volume): as GalaxyRenderRequest,
-         *     but always face-on.
+         * @description A galaxy to render in 3d (see Renders.volume): as
+         *     GalaxyRenderRequest, but always face-on.
          */
         GalaxyVolumeRequest: {
             /** Project */
@@ -2049,17 +2061,17 @@ export interface components {
         };
         /**
          * JobRequest
-         * @description A job to run: its task, and the options of the task (see
-         *     gbkfit.tasks), with their paths relative to the workspace. eval and
-         *     fit need a configuration ('config'), and write their run in the runs
-         *     of its setup, unless they give its folder ('output_dir'); resume
-         *     needs the folder of the run of the fit ('output_dir'); prep needs the
-         *     folder of the prepared files ('output_dir'), where they are kept as
-         *     imported files are (an identical file is reused; a name taken is
-         *     numbered), and how they were prepared is recorded (see
-         *     PreparationInfo). A job of prep can be a preview: its files stay
-         *     apart, to be looked at, until kept (POST /jobs/{id}/keep); previews
-         *     not kept are removed in time.
+         * @description A job to run: its task, and the options of the task
+         *     (see gbkfit.tasks), with their paths relative to the workspace. eval
+         *     and fit need a configuration ('config'), and write their run in the
+         *     runs of its setup, unless they give its folder ('output_dir');
+         *     resume needs the folder of the run of the fit ('output_dir'); prep
+         *     needs the folder of the prepared files ('output_dir'), where they
+         *     are kept as imported files are (an identical file is reused; a name
+         *     taken is numbered), and how they were prepared is recorded
+         *     (see PreparationInfo). A job of prep can be a preview: its files
+         *     stay apart, to be looked at, until kept (POST /jobs/{id}/keep);
+         *     previews not kept are removed in time.
          */
         JobRequest: {
             /**
@@ -2083,14 +2095,14 @@ export interface components {
         /**
          * LSFRequest
          * @description An LSF to draw: the project of its piece, its options (its files
-         *     relative to the project), the width of the channels (none: of its own
-         *     scale), the rest of the line it is drawn at (e.g. '6562.8 Angstrom';
-         *     widths in a unit of wavelength or frequency need it), the unit of the
-         *     channels: km/s (velocities) by default, or another, which draws it as
-         *     its widths give it (e.g. 'Angstrom', or 'pix': channels of the data;
-         *     without a rest), and the width of the channels of the data, which its
-         *     widths in pixels and its Hanning smoothing are of (none: those it is
-         *     drawn on).
+         *     relative to the project), the width of the channels (none: of its
+         *     own scale), the rest of the line it is drawn at
+         *     (e.g. '6562.8 Angstrom'; widths in a unit of wavelength or frequency
+         *     need it), the unit of the channels: km/s (velocities) by default, or
+         *     another, which draws it as its widths give it (e.g. 'Angstrom', or
+         *     'pix': channels of the data; without a rest), and the width of the
+         *     channels of the data, which its widths in pixels and its Hanning
+         *     smoothing are of (none: those it is drawn on).
          */
         LSFRequest: {
             /** Project */
@@ -2111,8 +2123,8 @@ export interface components {
         /**
          * LSFViewInfo
          * @description An LSF drawn on channels (see Responses.lsf): its values (they sum
-         *     to 1), the width of the channels, its full width at half maximum (none
-         *     for a point), and the unit of both (e.g. 'km/s').
+         *     to 1), the width of the channels, its full width at half maximum
+         *     (none for a point), and the unit of both (e.g. 'km/s').
          */
         LSFViewInfo: {
             /** Values */
@@ -2155,11 +2167,12 @@ export interface components {
         };
         /**
          * LensViewInfo
-         * @description What a lens makes of a source behind it (see Lenses.view and LensView):
-         *     the half-width and the centre of the field (arcsec), the redshift of
-         *     the source it is of (None: at D_ls / D_s = 1), the points across it,
-         *     the deflection at each (arcsec, row-major, y up), the critical curves
-         *     and the caustics (lists of [x, y]), and the pieces left out of it.
+         * @description What a lens makes of a source behind it (see Lenses.view and
+         *     LensView): the half-width and the centre of the field (arcsec), the
+         *     redshift of the source it is of (None: at D_ls / D_s = 1), the
+         *     points across it, the deflection at each (arcsec, row-major, y up),
+         *     the critical curves and the caustics (lists of [x, y]), and the
+         *     pieces left out of it.
          */
         LensViewInfo: {
             /** Half */
@@ -2186,10 +2199,11 @@ export interface components {
         };
         /**
          * LensViewRequest
-         * @description A lens to view (see Lenses.view): as LensRequest, with the properties
-         *     of its parameters (by the names of the lens), the number of points
-         *     across the field, its half-width and its centre (x and y; arcsec; by
-         *     default, fitted to the lens), and the pieces hidden in it (by index).
+         * @description A lens to view (see Lenses.view): as LensRequest, with the
+         *     properties of its parameters (by the names of the lens), the number
+         *     of points across the field, its half-width and its centre (x and y;
+         *     arcsec; by default, fitted to the lens), and the pieces hidden in it
+         *     (by index).
          */
         LensViewRequest: {
             /** Project */
@@ -2235,8 +2249,8 @@ export interface components {
         };
         /**
          * ObservationMeritsInfo
-         * @description The merits of an observation of a setup evaluated: its label, and the
-         *     reduced chi-square of its data (null without data).
+         * @description The merits of an observation of a setup evaluated: its label, and
+         *     the reduced chi-square of its data (null without data).
          */
         ObservationMeritsInfo: {
             /** Label */
@@ -2247,8 +2261,8 @@ export interface components {
         /**
          * ObservationRequest
          * @description An observation to describe, alone (without data): the project of its
-         *     piece, and its options (the pieces it names, of the project; its files
-         *     relative to it).
+         *     piece, and its options (the pieces it names, of the project; its
+         *     files relative to it).
          */
         ObservationRequest: {
             /** Project */
@@ -2263,12 +2277,13 @@ export interface components {
          * @description An array of a galaxy observed: its kind ('model', 'data' or 'error',
          *     and of a setup 'residual' and 'wresidual': the data minus the model,
          *     and over the noise the fit counts), its item (e.g. 'spectra',
-         *     'brightness', 'moment1'), the path the views of cubes take it at (its
-         *     array 0; a map, a cube of one channel; kept for a while, see
-         *     Views.put; of a model, see /views/fits), its shape in the order of the
-         *     model (nx, ny, nchannels: 1 for a map), the unit of its values
-         *     ('' if unknown), and its pixels on the sky: their size (x, y; arcsec)
-         *     and the pixel (x, y; 0-based) that the model measures positions from.
+         *     'brightness', 'moment1'), the path the views of cubes take it at
+         *     (its array 0; a map, a cube of one channel; kept for a while,
+         *     see Views.put; of a model, see /views/fits), its shape in the order
+         *     of the model (nx, ny, nchannels: 1 for a map), the unit of its
+         *     values ('' if unknown), and its pixels on the sky: their size (x, y;
+         *     arcsec) and the pixel (x, y; 0-based) that the model measures
+         *     positions from.
          */
         ObservedArrayInfo: {
             /** Kind */
@@ -2289,13 +2304,13 @@ export interface components {
         /**
          * ObservedInfo
          * @description A galaxy as an observation of its project sees it: the type of the
-         *     observation (e.g. 'pixel_spectra'), its arrays (the model of each item,
-         *     and the data and errors of the data, if it has them), the warnings of
-         *     the library as it set them up, where the galaxy is for it (of a
-         *     setup, its first galaxy the observation sees; null without one), and
-         *     of a setup, the rotation of that galaxy along its major axis (null if
-         *     it has none) and its merits (null without data); and the velocities of
-         *     its channels (km/s; null without a spectral axis).
+         *     observation (e.g. 'pixel_spectra'), its arrays (the model of each
+         *     item, and the data and errors of the data, if it has them), the
+         *     warnings of the library as it set them up, where the galaxy is for
+         *     it (of a setup, its first galaxy the observation sees; null without
+         *     one), and of a setup, the rotation of that galaxy along its major
+         *     axis (null if it has none) and its merits (null without data); and
+         *     the velocities of its channels (km/s; null without a spectral axis).
          */
         ObservedInfo: {
             /** Type */
@@ -2312,15 +2327,15 @@ export interface components {
         };
         /**
          * ObservedRequest
-         * @description A galaxy to observe (see Renders.observed): the project of its piece,
-         *     its options and the values of its parameters (as a galaxy to render;
-         *     the defaults for those not given, also of the observation), the
-         *     observation of the project that sees it, by name, or its options
+         * @description A galaxy to observe (see Renders.observed): the project of its
+         *     piece, its options and the values of its parameters (as a galaxy to
+         *     render; the defaults for those not given, also of the observation),
+         *     the observation of the project that sees it, by name, or its options
          *     (e.g. as it is edited), and the dataset it is paired with, if any (a
          *     piece of the project by name, or its options); a shift of the galaxy
-         *     on the sky, if any (x, y; arcsec: e.g. as it is dragged in a picture;
-         *     see Renders.observed); and what the galaxy is, for the pages that
-         *     show the renders that run long.
+         *     on the sky, if any (x, y; arcsec: e.g. as it is dragged in a
+         *     picture; see Renders.observed); and what the galaxy is, for the
+         *     pages that show the renders that run long.
          */
         ObservedRequest: {
             /** Project */
@@ -2375,10 +2390,10 @@ export interface components {
          * PSFViewInfo
          * @description A PSF drawn on pixels (see Responses.psf): its values (rows of y,
          *     from the bottom; they sum to 1), the size of the pixels (x, y;
-         *     arcsec), the solid angle of its beam (arcsec^2) and the full width at
-         *     half maximum of the circular Gaussian of that beam (arcsec; none for
-         *     a point), and its full widths at half maximum along its major and
-         *     minor axes (arcsec) and the position angle of its major axis
+         *     arcsec), the solid angle of its beam (arcsec^2) and the full width
+         *     at half maximum of the circular Gaussian of that beam (arcsec; none
+         *     for a point), and its full widths at half maximum along its major
+         *     and minor axes (arcsec) and the position angle of its major axis
          *     (degrees; none if round), as measured (none for a point).
          */
         PSFViewInfo: {
@@ -2402,9 +2417,9 @@ export interface components {
         };
         /**
          * PartRequest
-         * @description A part that observations share to describe: the project of its piece,
-         *     its family (a PSF, an LSF or a noise) and its options (its files
-         *     relative to the project).
+         * @description A part that observations share to describe: the project of its
+         *     piece, its family (a PSF, an LSF or a noise) and its options (its
+         *     files relative to the project).
          */
         PartRequest: {
             /** Project */
@@ -2461,10 +2476,10 @@ export interface components {
         };
         /**
          * PieceRequest
-         * @description A piece (or a setup) to create: its project, its folder (e.g.
-         *     galaxies, psfs or setups), its name (its path in the folder, without
-         *     .yaml), and its content (its options); by default, that of the
-         *     template of its folder.
+         * @description A piece (or a setup) to create: its project, its folder
+         *     (e.g. galaxies, psfs or setups), its name (its path in the folder,
+         *     without .yaml), and its content (its options); by default, that of
+         *     the template of its folder.
          */
         PieceRequest: {
             /** Project */
@@ -2483,7 +2498,8 @@ export interface components {
          * @description Where a galaxy is for an observation (see Placement): its centre (x,
          *     y; arcsec), its position angle (degrees), its systemic velocity on
          *     the channels (km/s), and whether they are in the field and in the
-         *     channels of the observation (null for what it or the galaxy has not).
+         *     channels of the observation (null for what it or the galaxy has
+         *     not).
          */
         PlacementInfo: {
             /** Centre */
@@ -2517,10 +2533,10 @@ export interface components {
         /**
          * PreparationInfo
          * @description How a file of data was prepared by a job of prep: the task, its
-         *     options (their files: a path, or {file, hdu}; of moment maps, lists),
-         *     the files it prepared (by the options of their files, as those of a
-         *     job), with their paths relative to the workspace, and when (ISO 8601,
-         *     UTC).
+         *     options (their files: a path, or {file, hdu}; of moment maps,
+         *     lists), the files it prepared (by the options of their files, as
+         *     those of a job), with their paths relative to the workspace, and
+         *     when (ISO 8601, UTC).
          */
         PreparationInfo: {
             /** Task */
@@ -2539,8 +2555,8 @@ export interface components {
         /**
          * Problem
          * @description A problem of the options of a piece (see gbkfit's ConfigProblem): an
-         *     error or a warning, the path of the option that fixes it ([] if none)
-         *     and its message.
+         *     error or a warning, the path of the option that fixes it ([] if
+         *     none) and its message.
          */
         Problem: {
             /**
@@ -2555,11 +2571,11 @@ export interface components {
         };
         /**
          * ProfilesView
-         * @description The global profiles of the data of an observation and its model (see
-         *     Profiles): the sum of each in each channel over the npixels pixels of
-         *     the footprint of the signal of the data (none where it has none), and
-         *     the error of that of the data (none without errors); and the
-         *     coordinates of the channels and their unit (as SpectrumView).
+         * @description The global profiles of the data of an observation and its model
+         *     (see Profiles): the sum of each in each channel over the npixels
+         *     pixels of the footprint of the signal of the data (none where it has
+         *     none), and the error of that of the data (none without errors); and
+         *     the coordinates of the channels and their unit (as SpectrumView).
          */
         ProfilesView: {
             /** Data */
@@ -2578,13 +2594,13 @@ export interface components {
         /**
          * ProjectInfo
          * @description A project: its path, the names of its pieces and setups by folder
-         *     (e.g. 'galaxies'), the paths of its runs, and its links: each piece or
-         *     setup that names a piece, with the piece it names (see PieceLink).
-         *     Also whether it has notes (its README.md), the type of each piece that
-         *     has one (its option 'type'), by folder and name, when the file of each
-         *     piece last changed (ISO 8601, UTC), by folder and name, and the status
-         *     of the latest run of each setup that has run ('running', 'complete' or
-         *     'failed'), by name.
+         *     (e.g. 'galaxies'), the paths of its runs, and its links: each piece
+         *     or setup that names a piece, with the piece it names
+         *     (see PieceLink). Also whether it has notes (its README.md), the type
+         *     of each piece that has one (its option 'type'), by folder and name,
+         *     when the file of each piece last changed (ISO 8601, UTC), by folder
+         *     and name, and the status of the latest run of each setup that has
+         *     run ('running', 'complete' or 'failed'), by name.
          */
         ProjectInfo: {
             /** Path */
@@ -2648,8 +2664,8 @@ export interface components {
          * RenderInfo
          * @description A render that runs long (see RenderPool): its id, what it renders
          *     (e.g. "galaxy ngc2403"), its kind ('galaxy', 'cube' or 'observed'),
-         *     the stage it has reached (e.g. 'evaluating') and the seconds since it
-         *     started.
+         *     the stage it has reached (e.g. 'evaluating') and the seconds since
+         *     it started.
          */
         RenderInfo: {
             /** Id */
@@ -2665,8 +2681,8 @@ export interface components {
         };
         /**
          * RotationInfo
-         * @description The rotation of a galaxy along its major axis, as an observation sees
-         *     it (see Rotation): at positions along the axis (arcsec from its
+         * @description The rotation of a galaxy along its major axis, as an observation
+         *     sees it (see Rotation): at positions along the axis (arcsec from its
          *     centre, positive towards its position angle), its systemic velocity
          *     and its rotation on the line of sight, where its lines land on the
          *     channels (km/s).
@@ -2682,8 +2698,8 @@ export interface components {
          * @description The curves of the first galaxy of a run at its best fit, and their
          *     bands of its posterior (see RunCurves): 'radius' (arcsec) and each
          *     curve, by name (none where not defined); the 16th and the 84th
-         *     percentiles of each at its radii, of nsamples samples (none without a
-         *     posterior); and the problems of the curves that failed.
+         *     percentiles of each at its radii, of nsamples samples (none without
+         *     a posterior); and the problems of the curves that failed.
          */
         RunCurvesInfo: {
             /** Curves */
@@ -2799,8 +2815,8 @@ export interface components {
         };
         /**
          * SetupChange
-         * @description Whether the recipe of a setup changed since a run of it (see
-         *     Setups.changed): None if either cannot be read.
+         * @description Whether the recipe of a setup changed since a run of it
+         *     (see Setups.changed): None if either cannot be read.
          */
         SetupChange: {
             /** Changed */
@@ -2825,9 +2841,9 @@ export interface components {
          *     item, owner, properties, source}, in the order of the library; item
          *     the name of the item they are of, '' for one galaxy without a name;
          *     owner the option of the setup that makes them, as a path; properties
-         *     those its layers give them, by key; source the file of the layer that
-         *     gives them, relative to the project), its problems ({severity, path,
-         *     message}; paths in the setup), and the sampling of each of its
+         *     those its layers give them, by key; source the file of the layer
+         *     that gives them, relative to the project), its problems ({severity,
+         *     path, message}; paths in the setup), and the sampling of each of its
          *     observations as a fit makes it (the data win), in their order.
          */
         SetupInfo: {
@@ -2847,10 +2863,10 @@ export interface components {
         };
         /**
          * SetupObservedRequest
-         * @description A setup to observe at the starts of its parameters (see
-         *     Renders.setup_observed): as SetupRequest (without its options, as its
-         *     file has it: e.g. the best fit of a run, its fit/best.yaml), with the
-         *     index of its observation that sees it.
+         * @description A setup to observe at the starts of its parameters
+         *     (see Renders.setup_observed): as SetupRequest (without its options,
+         *     as its file has it: e.g. the best fit of a run, its fit/best.yaml),
+         *     with the index of its observation that sees it.
          */
         SetupObservedRequest: {
             /** Path */
@@ -2878,6 +2894,12 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * SpectralKind
+         * @description The kinds of the spectral axes of data: what their values are.
+         * @enum {string}
+         */
+        SpectralKind: "wavelength" | "air_wavelength" | "log_wavelength" | "log_air_wavelength" | "frequency" | "radio_velocity" | "optical_velocity";
         /**
          * SpectrumView
          * @description The spectrum of a pixel of a cube: its values (none where it has
@@ -3296,7 +3318,7 @@ export interface operations {
                 stated?: string[] | null;
                 rest?: string | null;
                 velocity?: ("radio" | "optical") | null;
-                spectral_type?: ("WAVE" | "AWAV" | "WAVE-LOG" | "AWAV-LOG" | "FREQ" | "VRAD" | "VOPT") | null;
+                spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;
             };
@@ -3500,7 +3522,7 @@ export interface operations {
                 channel: number;
                 rest?: string | null;
                 velocity?: ("radio" | "optical") | null;
-                spectral_type?: ("WAVE" | "AWAV" | "WAVE-LOG" | "AWAV-LOG" | "FREQ" | "VRAD" | "VOPT") | null;
+                spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;
             };
@@ -3544,7 +3566,7 @@ export interface operations {
                 y1?: number | null;
                 rest?: string | null;
                 velocity?: ("radio" | "optical") | null;
-                spectral_type?: ("WAVE" | "AWAV" | "WAVE-LOG" | "AWAV-LOG" | "FREQ" | "VRAD" | "VOPT") | null;
+                spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;
             };
@@ -3585,7 +3607,7 @@ export interface operations {
                 mask?: string | null;
                 rest?: string | null;
                 velocity?: ("radio" | "optical") | null;
-                spectral_type?: ("WAVE" | "AWAV" | "WAVE-LOG" | "AWAV-LOG" | "FREQ" | "VRAD" | "VOPT") | null;
+                spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;
             };
@@ -3694,7 +3716,7 @@ export interface operations {
                 width?: number;
                 rest?: string | null;
                 velocity?: ("radio" | "optical") | null;
-                spectral_type?: ("WAVE" | "AWAV" | "WAVE-LOG" | "AWAV-LOG" | "FREQ" | "VRAD" | "VOPT") | null;
+                spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;
             };

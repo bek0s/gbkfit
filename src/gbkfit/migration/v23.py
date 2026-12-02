@@ -17,8 +17,8 @@ __all__ = [
 ]
 
 
-# The options that are a PSF or an LSF, and the options of the terms of a
-# sum or a convolution of them
+# The options that are a PSF or an LSF, and the options of the terms of
+# a sum or a convolution of them
 _RESPONSES = ('psf', 'lsf', 'spatial_correlation', 'spectral_correlation')
 _TERMS = ('psfs', 'lsfs')
 
@@ -63,8 +63,9 @@ def _is_point(value: Any) -> bool:
 
 def _rewrite(value: Any, path: list[str | int]) -> list[Change]:
     """
-    Rewrite the points of the PSFs and LSFs of a value of a configuration
-    at a path, in place (see NoPointResponses), and return the changes.
+    Rewrite the points of the PSFs and LSFs of a value of a
+    configuration at a path, in place (see NoPointResponses), and return
+    the changes.
     """
     changes = []
     if isinstance(value, MutableMapping):

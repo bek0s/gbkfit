@@ -97,8 +97,8 @@ def observation(name=None):
 
 def group(galaxies, observations, seen=None):
     """
-    A group of galaxies and observations, which see what seen says (see
-    ObservationGroup; everything by default).
+    A group of galaxies and observations, which see what seen says
+    (see ObservationGroup; everything by default).
     """
     from gbkfit.observation import ObservationGroup, observation_parser
     return ObservationGroup(
@@ -187,7 +187,8 @@ def test_galaxy_names_prefix_the_extra_outputs():
 
 
 def test_each_parameter_has_the_option_that_makes_it():
-    # (for those who show the parameters with their options, e.g. Studio)
+    # (for those who show the parameters with their options, e.g.
+    # Studio)
     gas = dict(
         type='line_thick_disk', name='gas', rnodes=[0, 2, 4], **THICK,
         vptraits=[dict(type='arctan', direction='tan', name='rotation'),

@@ -20,9 +20,9 @@ from gbkfit.config import check_options
 from gbkfit.control import StopControl
 from gbkfit.driver import Driver
 from gbkfit.objective import Objective
-from ._detail import (
-    CopyParts, Drivers, Item, PolledFlag, Result, Worker, copy_parts,
-    dump_placements, objective_on, own_placement, placement_drivers)
+from ._workers import (
+    CopyParts, Drivers, PolledFlag, Worker, copy_parts, dump_placements,
+    objective_on, own_placement, placement_drivers)
 from .pool import Placement, Workers
 
 
@@ -42,10 +42,10 @@ class WorkersMPI(Workers):
 
     The ranks of the workers serve every pool of the program, each with
     its copy of the objective, which goes to it pickled (see Objective).
-    Like processes (see WorkersProcesses), they evaluate at the same time
-    the parts of the models that run in Python and models on the host,
-    and run stoppable functions at once (e.g. sub-fits), on the machines
-    of the job.
+    Like processes (see WorkersProcesses), they evaluate at the same
+    time the parts of the models that run in Python and models on the
+    host, and run stoppable functions at once (e.g. sub-fits), on the
+    machines of the job.
 
     Parameters
     ----------
@@ -53,8 +53,8 @@ class WorkersMPI(Workers):
         The placement of the copy of each worker (one per rank but the
         first); by default, the drivers of the objective.
     threads : int, optional
-        The threads of the host of each worker (of the kernels of the host
-        driver, and of BLAS); by default, those of its rank.
+        The threads of the host of each worker (of the kernels of the
+        host driver, and of BLAS); by default, those of its rank.
 
     Raises
     ------
@@ -96,8 +96,8 @@ class WorkersMPI(Workers):
 
     def check(self, objective: Objective) -> None:
         # The number of workers is that of the job, known only under its
-        # launcher, so that the configuration of a run on a cluster loads
-        # anywhere, e.g. to be evaluated on a login node
+        # launcher, so that the configuration of a run on a cluster
+        # loads anywhere, e.g. to be evaluated on a login node
         for placement in self._drivers or ():
             placement_drivers(objective, placement)
 
@@ -131,10 +131,10 @@ class WorkersMPI(Workers):
 _mpi_launched = False
 _mpi_pools = itertools.count()
 
-# The tags of the messages of MPI: of the first rank to a worker, and of a
-# worker to the first rank. As a function runs on a worker, the first rank
-# sends it stops, and the other pools of the program may send it messages
-# of their own (see _serve_mpi)
+# The tags of the messages of MPI: of the first rank to a worker, and of
+# a worker to the first rank. As a function runs on a worker, the first
+# rank sends it stops, and the other pools of the program may send it
+# messages of their own (see _serve_mpi)
 _MPI_TO_WORKER = 1
 _MPI_TO_FIRST = 2
 
@@ -144,9 +144,9 @@ _mpi_lock = threading.Lock()
 
 def _mpi_size() -> int:
     """
-    Return the number of ranks of the MPI job, or raise RuntimeError unless
-    the launcher of GBKFIT started the program, and the job has ranks of
-    workers.
+    Return the number of ranks of the MPI job, or raise RuntimeError
+    unless the launcher of GBKFIT started the program, and the job has
+    ranks of workers.
     """
     if not _mpi_launched:
         raise RuntimeError(
@@ -163,8 +163,8 @@ def _mpi_size() -> int:
 
 class _MPIWorker(Worker):
     """
-    A worker on a rank of an MPI job (see WorkersMPI): the first rank sends
-    it messages, and a thread of its own waits for its results.
+    A worker on a rank of an MPI job (see WorkersMPI): the first rank
+    sends it messages, and a thread of its own waits for its results.
     """
 
     def __init__(
@@ -183,7 +183,7 @@ class _MPIWorker(Worker):
             1, thread_name_prefix='gbkfit-mpi')
         self._send(('start', key, parts, placement, threads))
 
-    def submit(
+    def submit[Item, Result](
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
@@ -191,7 +191,7 @@ class _MPIWorker(Worker):
         return self._executor.submit(
             self._call, ('run', self._key, function, items))
 
-    def submit_controlled(
+    def submit_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item
@@ -237,8 +237,8 @@ class _MPIWorker(Worker):
 
 def _serve_mpi(comm: Any) -> None:
     """
-    Serve the workers of the pools of the program on a rank of an MPI job
-    (see WorkersMPI), until the first rank says to exit.
+    Serve the workers of the pools of the program on a rank of an MPI
+    job (see WorkersMPI), until the first rank says to exit.
 
     Every call gets a reply, so that the first rank never waits for a
     rank that failed: a copy that cannot be made fails the calls of its
@@ -280,7 +280,8 @@ def _serve_mpi(comm: Any) -> None:
             except Exception as e:
                 reply = (False, e)
             _mpi_reply(comm, reply)
-        # Else a stop that came after its function ended, which is dropped
+        # Else a stop that came after its function ended, which is
+        # dropped
 
 
 def _mpi_reply(comm: Any, reply: tuple[bool, Any]) -> None:

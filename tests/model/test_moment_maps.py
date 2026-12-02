@@ -18,9 +18,10 @@ def lines(velocities, flux, centre, sigma):
 
 @pytest.mark.parametrize('method', ['moments', 'gauss_fit'])
 def test_the_moment_maps_of_a_cube_are_its_lines(driver, method):
-    # Gaussian lines, on channels of decreasing velocity (as those of many
-    # radio cubes): the maps are their flux, centre and dispersion; a
-    # spectrum without flux is masked, and one blanked whole has no value
+    # Gaussian lines, on channels of decreasing velocity (as those of
+    # many radio cubes): the maps are their flux, centre and dispersion;
+    # a spectrum without flux is masked, and one blanked whole has no
+    # value
     rng = np.random.default_rng(5)
     flux = rng.uniform(1, 10, (3, 4))
     centre = rng.uniform(-100, 100, (3, 4))

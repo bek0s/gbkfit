@@ -84,7 +84,9 @@ class FlatComponents(Rule):
     def _density(
             component: MutableMapping[str, Any], path: list[str | int]
     ) -> list[Change]:
-        """Take the traits of the density of a component up, in place."""
+        """
+        Take the traits of the density of a component up, in place.
+        """
         density = component.get('density')
         if not isinstance(density, Mapping):
             return []
@@ -129,22 +131,27 @@ class TraitParameterNames(Rule):
     The parameters of traits are named after their kind, one code per
     kind (2026-11-11): those of the density traits rpt_* and rht_* (were
     pt_* and ht_*); unnamed traits are numbered from the second, so that
-    a trait added at the end renames none (rpt, rpt2, rpt3: were pt, pt1,
-    pt2); and named traits keep their kind (rpt_ring_*: was ring_*), so
-    that traits of other kinds can share a name. The coefficients of line
-    opacity are numbered so too (op, op2: were op, op1). In the params
-    sections of the configuration, the parameters are renamed in their
-    properties and modes and in expressions; a prefix that two galaxies
-    of a project rename in different ways is renamed by hand.
+    a trait added at the end renames none (rpt, rpt2, rpt3: were pt,
+    pt1, pt2); and named traits keep their kind (rpt_ring_*: was
+    ring_*), so that traits of other kinds can share a name. The
+    coefficients of line opacity are numbered so too (op, op2: were op,
+    op1). In the params sections of the configuration, the parameters
+    are renamed in their properties and modes and in expressions; a
+    prefix that two galaxies of a project rename in different ways is
+    renamed by hand.
     """
 
     # The options of the traits of the components (of version 8: this
     # rule comes after FlatComponents), and the old prefix of each kind
     _KINDS = dict(
-        rptraits=('rpt', 'pt'), rhtraits=('rht', 'ht'),
-        vptraits=('vpt', 'vpt'), vhtraits=('vht', 'vht'),
-        dptraits=('dpt', 'dpt'), dhtraits=('dht', 'dht'),
-        zptraits=('zpt', 'zpt'), sptraits=('spt', 'spt'))
+        rptraits=('rpt', 'pt'),
+        rhtraits=('rht', 'ht'),
+        vptraits=('vpt', 'vpt'),
+        vhtraits=('vht', 'vht'),
+        dptraits=('dpt', 'dpt'),
+        dhtraits=('dht', 'dht'),
+        zptraits=('zpt', 'zpt'),
+        sptraits=('spt', 'spt'))
     _NODAL = (
         'thin_disk', 'thick_disk', 'cone', 'spheroid', 'jeans_spheroid',
         'orbit_spheroid')
@@ -154,8 +161,8 @@ class TraitParameterNames(Rule):
         return 8
 
     def rewrite(self, config: MutableMapping[str, Any]) -> list[Change]:
-        # The renames of every galaxy, applied to every params section: a
-        # galaxy alone or with a name owns its parameters, and the
+        # The renames of every galaxy, applied to every params section:
+        # a galaxy alone or with a name owns its parameters, and the
         # galaxies of a project without names (whose params are in its
         # setups) are renamed alike, unless two of them rename a prefix
         # in different ways (which is changed by hand)
@@ -181,8 +188,9 @@ class TraitParameterNames(Rule):
 
     def _galaxy(self, galaxy: Mapping[str, Any]) -> dict[str, str]:
         """
-        Return the old and the new prefix of the parameters of each trait
-        of a galaxy whose name changes (e.g. 'disk_pt1_': 'disk_rpt2_').
+        Return the old and the new prefix of the parameters of each
+        trait of a galaxy whose name changes (e.g. 'disk_pt1_':
+        'disk_rpt2_').
         """
         galaxy_prefix = f"{galaxy['name']}_" if 'name' in galaxy else ''
         found = [c for _, c in components(galaxy)]
@@ -206,7 +214,9 @@ class TraitParameterNames(Rule):
 
 
 def _as_list(value: Any) -> list[Any]:
-    """Return the items of a list option (one item, or none, as a list)."""
+    """
+    Return the items of a list option (one item, or none, as a list).
+    """
     if value is None:
         return []
     return list(value) if isinstance(value, list) else [value]
@@ -216,10 +226,10 @@ def _trait_renames(
         value: Any, kind: str, old_kind: str, base: str, suffix: str = ''
 ) -> dict[str, str]:
     """
-    Return the old and the new prefix of the parameters of each trait of a
-    list option, of the given kind and old prefix, after the prefix base
-    (of the galaxy and the component) and with the given suffix (of a line
-    of line opacity).
+    Return the old and the new prefix of the parameters of each trait of
+    a list option, of the given kind and old prefix, after the prefix
+    base (of the galaxy and the component) and with the given suffix (of
+    a line of line opacity).
     """
     traits = _as_list(value)
     names = [t.get('name') if isinstance(t, Mapping) else None
@@ -235,8 +245,8 @@ def _trait_renames(
 
 def _opacity_renames(coefficients: Any, base: str) -> dict[str, str]:
     """
-    Return the renames of the coefficient traits of line opacity: those of
-    one line without a name, or of each line of a mapping.
+    Return the renames of the coefficient traits of line opacity: those
+    of one line without a name, or of each line of a mapping.
     """
     if isinstance(coefficients, Mapping):
         renames = {}
@@ -253,8 +263,8 @@ def _renamed_prefixes(
 ) -> list[Change]:
     """
     Rename the parameters of a params section of the given prefixes, in
-    place, at once (so that 'pt1_' -> 'rpt2_' and 'pt2_' -> 'rpt3_' do not
-    chain): the keys of its properties (e.g. pt_a, pt_a[1:]) and its
+    place, at once (so that 'pt1_' -> 'rpt2_' and 'pt2_' -> 'rpt3_' do
+    not chain): the keys of its properties (e.g. pt_a, pt_a[1:]) and its
     modes, and the names in its expressions; the function of its
     transforms is code, which the changes say to check by hand.
     """
@@ -292,9 +302,9 @@ class TracedMass(Rule):
     a mass disk whose surface density was that of a component (surface:
     {type: component, component: C, rstep}) is a traced_disk of the
     component C (with its rstep), in the layer of C unless its vertical
-    structure is another (a law, or the layer of another component, which
-    it keeps); and light_spheroid is traced_spheroid. A disk mass takes
-    surface laws only.
+    structure is another (a law, or the layer of another component,
+    which it keeps); and light_spheroid is traced_spheroid. A disk mass
+    takes surface laws only.
     """
 
     @staticmethod
@@ -327,9 +337,9 @@ class TracedMass(Rule):
         component = surface.get('component')
         rstep = surface.get('rstep')
         vertical = mass.get('vertical')
-        # (the layer of the same component, at the subnodes of the surface
-        # density: those of the vertical structure, if others, differed
-        # by little)
+        # (the layer of the same component, at the subnodes of the
+        # surface density: those of the vertical structure, if others,
+        # differed by little)
         own = isinstance(vertical, Mapping) \
             and vertical.get('type') == 'component' \
             and vertical.get('component') == component
@@ -462,8 +472,8 @@ def _added_names(
 def _halo_renames(
         mass: Mapping[str, Any], prefix: str) -> dict[str, str]:
     """
-    Return the renames of the parameters of a mass spheroid of v7 (see
-    Halos), of the prefix of its parameters.
+    Return the renames of the parameters of a mass spheroid of v7
+    (see Halos), of the prefix of its parameters.
     """
     renames = {}
     profile = mass.get('profile')
@@ -479,8 +489,8 @@ def _halo_renames(
 
 def _halo(mass: MutableMapping[str, Any], path: list) -> list[Change]:
     """
-    Rewrite a mass spheroid of v7 in place, as a halo if it is one (see
-    Halos), and return the changes.
+    Rewrite a mass spheroid of v7 in place, as a halo if it is one
+    (see Halos), and return the changes.
     """
     changes = []
     profile = mass.get('profile')
@@ -561,11 +571,11 @@ class Cosmologies(Rule):
       default); one whose galaxies have different cosmologies is refused
       (a ConfigError: give them one). Galaxy pieces leave theirs to the
       setups (see PiecesView).
-    - The distance direct is parameter, and redshift cosmological. One by
-      a redshift of its own is parameter, its value added to the params
-      sections that give the parameters of the galaxy, fixed at the
-      angular diameter distance of that redshift in the cosmology; its
-      epoch, that redshift, is now that of the galaxy.
+    - The distance direct is parameter, and redshift cosmological. One
+      by a redshift of its own is parameter, its value added to the
+      params sections that give the parameters of the galaxy, fixed at
+      the angular diameter distance of that redshift in the cosmology;
+      its epoch, that redshift, is now that of the galaxy.
     """
 
     @staticmethod
@@ -638,8 +648,8 @@ def _setup_cosmology(
 ) -> list[Change]:
     """
     Give a configuration of version 7 the cosmology of the distances of
-    its galaxies, of their paths by its name (see Cosmologies), in place,
-    and return the changes.
+    its galaxies, of their paths by its name (see Cosmologies), in
+    place, and return the changes.
 
     Raises
     ------
@@ -720,19 +730,22 @@ class VerticalBalance(Rule):
     {type, direction, mass}; a thin disk took none, and keeps it to be
     changed by hand, see v4) is its last dispersion trait, {type:
     equilibrium, gravity, direction}: jeans balances the gravity galaxy;
-    self_gravitating the sheet of the surface density of its fluid (fluid:
-    its mass); central its rotation, in a galaxy without mass (next to a
-    mass, the pull of a spherical mass of its rotation is not
-    expressible). The pressure support of its velocity trait 'mass' is an
-    option of the disk, and the mass of the support the fluid of the disk.
-    The self_gravitating support of a thin disk is the jeans support of
-    the disk in the sheet of its fluid (rhtraits: {type: equilibrium,
-    gravity: sheet}), which without a mass is that of the mass disks that
-    follow it; on a thick disk of fitted heights, it is not expressible.
+    self_gravitating the sheet of the surface density of its fluid
+    (fluid: its mass); central its rotation, in a galaxy without mass
+    (next to a mass, the pull of a spherical mass of its rotation is not
+    expressible). The pressure support of its velocity trait 'mass' is
+    an option of the disk, and the mass of the support the fluid of the
+    disk. The self_gravitating support of a thin disk is the jeans
+    support of the disk in the sheet of its fluid (rhtraits: {type:
+    equilibrium, gravity: sheet}), which without a mass is that of the
+    mass disks that follow it; on a thick disk of fitted heights, it is
+    not expressible.
     """
 
     _GRAVITIES = dict(
-        jeans='galaxy', self_gravitating='sheet', central='rotation')
+        jeans='galaxy',
+        self_gravitating='sheet',
+        central='rotation')
 
     @staticmethod
     def version() -> int:
@@ -762,9 +775,9 @@ class VerticalBalance(Rule):
         ------
         ConfigError
             If it is in the central equilibrium next to a mass, its
-            pressure support and its equilibrium take different masses, or
-            it is a thick disk of the self_gravitating support, or a thin
-            one of it without a mass disk.
+            pressure support and its equilibrium take different masses,
+            or it is a thick disk of the self_gravitating support, or a
+            thin one of it without a mass disk.
         """
         massive = bool(mass)
         changes = []

@@ -1,7 +1,7 @@
 """
-The velocity polar traits (vpt): speeds along their directions (see
-VPTrait), and how the rotation in the gravity of a galaxy is corrected
-for pressure (PressureSupport).
+The velocity polar traits (vpt): speeds along their directions
+(see VPTrait), and how the rotation in the gravity of a galaxy is
+corrected for pressure (PressureSupport).
 """
 
 import abc
@@ -71,9 +71,9 @@ def _splits_bar(r: np.ndarray, params: dict[str, np.ndarray]) -> np.ndarray:
     """
     Return the azimuths (degrees) at which the azimuthal means split the
     circles of the radii r across a flow along a bar (see VPTraitBar):
-    where they cross the edges of its strip, at p - a, p + a, p + 180 - a
-    and p + 180 + a (sin(a) = s / (2 r)), or within it, its axis (a = 90
-    degrees), where the flow turns.
+    where they cross the edges of its strip, at p - a, p + a, p + 180 -
+    a and p + 180 + a (sin(a) = s / (2 r)), or within it, its axis (a =
+    90 degrees), where the flow turns.
     """
     r = np.asarray(r, dtype=float)[:, None]
     p = params['p']
@@ -86,21 +86,22 @@ def _splits_bar(r: np.ndarray, params: dict[str, np.ndarray]) -> np.ndarray:
 class PressureSupport(TypedSerializable, abc.ABC):
     """
     How the rotation of a disk is corrected for its pressure (the option
-    pressure_support of a disk): that of its velocity trait 'mass' in the
-    gravity of its galaxy (see VPTraitMass), or without it, the sum of its
-    tangential velocity traits, taken as a fitted circular velocity v_c,
-    at each point, sign(v_c) sqrt(max(0, v_c^2 + P)), P the support at its
-    midplane at its subnodes, linear between them (the rotation that the
-    kernels draw). It takes the density of the disk, or that of its fluid,
-    the mass disks of its option fluid, whose densities add up (e.g. its
-    atomic and its molecular gas), with the dispersion of the disk. A disk
-    whose dispersion is not isotropic (see the package docstring) takes
-    the Jeans equation of its velocity ellipsoid: v^2 = v_c^2 + (R / rho)
-    d(rho sigma_R^2)/dR + sigma_R^2 - sigma_phi^2. The dispersion is that
-    of its dispersion traits, with that of its vertical equilibrium in
-    quadrature, if any (see DispersionEquilibrium); the azimuthal means are
-    those of mass.SurfaceComponent, and the derivative is by the
-    second-order three-point formula on the rings; NaN without density
+    pressure_support of a disk): that of its velocity trait 'mass' in
+    the gravity of its galaxy (see VPTraitMass), or without it, the sum
+    of its tangential velocity traits, taken as a fitted circular
+    velocity v_c, at each point, sign(v_c) sqrt(max(0, v_c^2 + P)), P
+    the support at its midplane at its subnodes, linear between them
+    (the rotation that the kernels draw). It takes the density of the
+    disk, or that of its fluid, the mass disks of its option fluid,
+    whose densities add up (e.g. its atomic and its molecular gas), with
+    the dispersion of the disk. A disk whose dispersion is not isotropic
+    (see the package docstring) takes the Jeans equation of its velocity
+    ellipsoid: v^2 = v_c^2 + (R / rho) d(rho sigma_R^2)/dR + sigma_R^2 -
+    sigma_phi^2. The dispersion is that of its dispersion traits, with
+    that of its vertical equilibrium in quadrature, if any
+    (see DispersionEquilibrium); the azimuthal means are those of
+    mass.SurfaceComponent, and the derivative is by the second-order
+    three-point formula on the rings; NaN without density
     (see _profiles.pressure_support).
     """
 
@@ -110,21 +111,21 @@ class PressureSupport(TypedSerializable, abc.ABC):
 
 class PressureSupportJeans(PressureSupport):
     """
-    The pressure support of an isotropic gas at the midplane of its disk,
-    the radial Jeans equation: v^2 = v_c^2 + (R / rho) d(rho sigma^2)/dR,
-    with the azimuthal means of the density rho at the midplane and of rho
-    sigma^2, sigma its velocity dispersion at the midplane. The density is
-    that of its fluid at their midplane, if it has one (as DysmalPy's
-    pressure support of type 3), or of the disk: its density traits times
-    its density height traits at z = 0; of a thin disk, its density
-    traits, the equation of a thin disk, times the density at its midplane
-    per unit surface density of its vertical equilibrium, if any (see
-    RHTraitEquilibrium). A thin disk in the equilibrium 'sheet' is then
-    the disk whose thickness its own gravity sets, rho ~ Sigma^2 /
-    sigma^2, so that v^2 = v_c^2 + 2 sigma^2 dln Sigma / dln R for an
-    axisymmetric disk of a uniform dispersion (Burkert et al. 2010;
-    DysmalPy's pressure support of types 1 and 2, for an exponential and
-    a Sersic Sigma). See PressureSupport.
+    The pressure support of an isotropic gas at the midplane of its
+    disk, the radial Jeans equation: v^2 = v_c^2 + (R / rho) d(rho
+    sigma^2)/dR, with the azimuthal means of the density rho at the
+    midplane and of rho sigma^2, sigma its velocity dispersion at the
+    midplane. The density is that of its fluid at their midplane, if it
+    has one (as DysmalPy's pressure support of type 3), or of the disk:
+    its density traits times its density height traits at z = 0; of a
+    thin disk, its density traits, the equation of a thin disk, times
+    the density at its midplane per unit surface density of its vertical
+    equilibrium, if any (see RHTraitEquilibrium). A thin disk in the
+    equilibrium 'sheet' is then the disk whose thickness its own gravity
+    sets, rho ~ Sigma^2 / sigma^2, so that v^2 = v_c^2 + 2 sigma^2 dln
+    Sigma / dln R for an axisymmetric disk of a uniform dispersion
+    (Burkert et al. 2010; DysmalPy's pressure support of types 1 and 2,
+    for an exponential and a Sersic Sigma). See PressureSupport.
     """
 
     @staticmethod
@@ -148,8 +149,8 @@ class VPTraitUniform(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -194,8 +195,8 @@ class VPTraitArctan(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -243,8 +244,8 @@ class VPTraitBoissier(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -287,14 +288,14 @@ class VPTraitBoissier(VPTrait):
 class VPTraitEpinat(VPTrait):
     """
     The profile of the rotation curves of Epinat et al. 2008: v (r /
-    rt)^g / (1 + (r / rt)^a). Its parameters: rt, the turnover radius, v,
-    the speed scale, a, the outer slope, and g, the inner slope.
+    rt)^g / (1 + (r / rt)^a). Its parameters: rt, the turnover radius,
+    v, the speed scale, a, the outer slope, and g, the inner slope.
 
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -350,8 +351,8 @@ class VPTraitLRamp(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -400,8 +401,8 @@ class VPTraitTanh(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -445,13 +446,14 @@ class VPTraitPolyex(VPTrait):
     """
     The polyex profile of the rotation curves of Giovanelli and Haynes
     (2002): v (1 - exp(-r / rt)) (1 + a r / rt). Its parameters: rt, the
-    scale radius, v, the speed scale, and a, the slope of its outer part.
+    scale radius, v, the speed scale, and a, the slope of its outer
+    part.
 
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -506,8 +508,8 @@ class VPTraitRix(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -564,8 +566,8 @@ class VPTraitCourteau(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -622,8 +624,8 @@ class VPTraitBrandt(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -676,8 +678,8 @@ class VPTraitIso(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -726,8 +728,8 @@ class VPTraitNFW(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -775,8 +777,8 @@ class VPTraitNWUniform(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     sampling : str, optional
         Where the values of its node-wise parameters are given: 'rings',
         at the radii of the rings, or 'subrings', at the rings it is
@@ -820,14 +822,14 @@ class VPTraitNWUniform(VPTrait):
 class VPTraitNWHarmonic(VPTrait):
     """
     A harmonic speed: a(r) cos(m (theta - p(r))), of the order m. Its
-    parameters, node-wise: a, the amplitude, and p (but for order 0), the
-    azimuth of a maximum.
+    parameters, node-wise: a, the amplitude, and p (but for order 0),
+    the azimuth of a maximum.
 
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     order : int
         The order m of the harmonic: the pattern repeats every 360 / m
         degrees, and order 0 is an axisymmetric a(r).
@@ -881,10 +883,10 @@ class VPTraitNWHarmonic(VPTrait):
 class VPTraitWedge(VPTrait):
     """
     A uniform speed within two opposite wedges of a disk, and 0 outside
-    them (e.g. a radial flow). As DysmalPy's UniformWedgeFlow, it is v at
-    the azimuths within s / 2 of p or of p + 180 degrees, |cos(theta - p)|
-    >= cos(s / 2), and 0 at the others. Its parameters: v, p (degrees)
-    and s (degrees, the full width of each wedge).
+    them (e.g. a radial flow). As DysmalPy's UniformWedgeFlow, it is v
+    at the azimuths within s / 2 of p or of p + 180 degrees, |cos(theta
+    - p)| >= cos(s / 2), and 0 at the others. Its parameters: v, p
+    (degrees) and s (degrees, the full width of each wedge).
 
     Its wedges have sharp edges, which p and s place: the model, which
     samples the wedges at points, does not change while an edge moves
@@ -895,8 +897,8 @@ class VPTraitWedge(VPTrait):
     Parameters
     ----------
     direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out' or 'los'
-        (see the package docstring).
+        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
+        or 'los' (see the package docstring).
     name : str, optional
         Its name, which prefixes its parameters (see Trait).
 
@@ -958,19 +960,19 @@ class VPTraitBar(VPTraitPlanar):
     """
     A uniform flow along a bar, in the plane of a disk, away from its
     centre on both sides (inwards if v < 0). As DysmalPy's
-    UniformBarFlow, it is the speed v along the axis of the bar within the
-    strip of the full width s along the axis, and 0 outside. The axis is
-    at the azimuth p (and p + 180 degrees); at the distance x along it
-    (positive towards p) and y across it, the velocity is v sign(x) along
-    the axis where |y| < s / 2, with v_y = v sign(x) sin(p). The strip
-    reaches the edge of the disk. Its parameters: v, p (degrees) and s
-    (arcsec).
+    UniformBarFlow, it is the speed v along the axis of the bar within
+    the strip of the full width s along the axis, and 0 outside. The
+    axis is at the azimuth p (and p + 180 degrees); at the distance x
+    along it (positive towards p) and y across it, the velocity is v
+    sign(x) along the axis where |y| < s / 2, with v_y = v sign(x)
+    sin(p). The strip reaches the edge of the disk. Its parameters: v, p
+    (degrees) and s (arcsec).
 
     Its strip has sharp edges, which s places: the model, which samples
     the strip at points, does not change while an edge moves between two
-    of them, so that fits by the slopes of the chi-square (least squares)
-    do not move s, and give it an error of 0. Fit it with a fitter that
-    takes no slopes (e.g. CMA-ES, or a sampler).
+    of them, so that fits by the slopes of the chi-square (least
+    squares) do not move s, and give it an error of 0. Fit it with a
+    fitter that takes no slopes (e.g. CMA-ES, or a sampler).
 
     Parameters
     ----------
@@ -1016,13 +1018,13 @@ class VPTraitBar(VPTraitPlanar):
 class VPTraitNWBar(VPTraitPlanar):
     """
     A flow along a bar whose speed is given at distances along it from
-    its centre. As DysmalPy's VariableXBarFlow, it is as VPTraitBar, with
-    the speed v(|x|) at the distance |x| from the centre along the axis,
-    of a value at each node (at the distances of the radii of the
+    its centre. As DysmalPy's VariableXBarFlow, it is as VPTraitBar,
+    with the speed v(|x|) at the distance |x| from the centre along the
+    axis, of a value at each node (at the distances of the radii of the
     nodes); 0 within the first or beyond the last (e.g. a bar of a
     length: speeds of 0 beyond it). Its parameters: p (degrees) and s
-    (arcsec); v, node-wise. Fit s with a fitter that takes no slopes (see
-    VPTraitBar).
+    (arcsec); v, node-wise. Fit s with a fitter that takes no slopes
+    (see VPTraitBar).
 
     Parameters
     ----------
@@ -1090,19 +1092,19 @@ class VPTraitSpiral(VPTraitPlanar):
     DysmalPy's SpiralDensityWave (see Spiral), they are the radial part
     v_R = -e m (Omega - o) / k cos(phi) and the tangential part v_t = e
     kappa^2 / (2 k Omega) sin(phi), 0 where there is no wave, where k is
-    0 or where the disk does not rotate. Towards the edges of the radii of
-    a wave of the dispersion relation, k tends to 0 and the velocity grows
-    without bound (v_R = -e c / eta, eta = k c / (m |Omega - o|)): the
-    linear theory does not hold there. Its density is the density trait
-    'spiral' (see RPTraitSpiral).
+    0 or where the disk does not rotate. Towards the edges of the radii
+    of a wave of the dispersion relation, k tends to 0 and the velocity
+    grows without bound (v_R = -e c / eta, eta = k c / (m |Omega - o|)):
+    the linear theory does not hold there. Its density is the density
+    trait 'spiral' (see RPTraitSpiral).
 
     Parameters
     ----------
     order : int
         The number m of arms, at least 1.
     winding : str, optional
-        How the arms wind with the wavenumber of the dispersion relation:
-        'trailing' (the default) or 'leading'.
+        How the arms wind with the wavenumber of the dispersion
+        relation: 'trailing' (the default) or 'leading'.
     wavenumber : str, optional
         Where the wavenumber comes from: 'dispersion' (the dispersion
         relation, the default) or 'given' (the parameter k).
@@ -1116,7 +1118,9 @@ class VPTraitSpiral(VPTraitPlanar):
     """
 
     config_titles = dict(
-        order='Arms', winding='Winding', wavenumber='Wavenumber')
+        order='Arms',
+        winding='Winding',
+        wavenumber='Wavenumber')
     config_start = dict(order=2)
 
     @staticmethod
@@ -1169,10 +1173,10 @@ class VPTraitSpiral(VPTraitPlanar):
             params: dict[str, np.ndarray]
     ) -> dict[str, np.ndarray]:
         """
-        Return the tables of the wave (see Spiral.wavenumber_at;
-        it does not take the density): the amplitudes of its radial and
-        tangential velocities ('ar' and 'at', km/s; v_R = ar cos(phi) and
-        v_t = at sin(phi)) and f ('f', radians), by name.
+        Return the tables of the wave (see Spiral.wavenumber_at; it does
+        not take the density): the amplitudes of its radial and
+        tangential velocities ('ar' and 'at', km/s; v_R = ar cos(phi)
+        and v_t = at sin(phi)) and f ('f', radians), by name.
         """
         spiral = self._option(Spiral)
         m, e, o = spiral.order, float(params['e']), float(params['o'])
@@ -1192,21 +1196,23 @@ class VPTraitMass(VPTrait):
     The rotation curve of the mass of its galaxy, which the galaxy
     computes at each evaluation, with or without pressure support. It is
     the circular velocity (see gbkfit.model.mass) at the rings it is
-    evaluated on, and beyond its last ring, at the radii of its tail (see
-    SAMPLING_TAIL; linear between them, and beyond the last, its value
-    there), from the parameters of the distance and the mass of its
-    galaxy, and with pressure support, the rotation of the gas of its
-    disk in that gravity; 0 where its square is negative (the mass pulls
-    outwards, e.g. inside a ring, or the pressure exceeds the gravity: no
-    rotation, as DysmalPy takes it), NaN where it is infinite (there is
-    no circular orbit, e.g. at a jump of the surface density of a thin
-    disk). A tangential speed (it has no option direction). It has no
-    parameters of its own, and its galaxy must have mass. With the
-    pressure support of its disk (see PressureSupport), the rotation of
-    the gas of the disk in that gravity.
+    evaluated on, and beyond its last ring, at the radii of its tail
+    (see SAMPLING_TAIL; linear between them, and beyond the last, its
+    value there), from the parameters of the distance and the mass of
+    its galaxy, and with pressure support, the rotation of the gas of
+    its disk in that gravity; 0 where its square is negative (the mass
+    pulls outwards, e.g. inside a ring, or the pressure exceeds the
+    gravity: no rotation, as DysmalPy takes it), NaN where it is
+    infinite (there is no circular orbit, e.g. at a jump of the surface
+    density of a thin disk). A tangential speed (it has no option
+    direction). It has no parameters of its own, and its galaxy must
+    have mass. With the pressure support of its disk
+    (see PressureSupport), the rotation of the gas of the disk in that
+    gravity.
 
-    The rotation is the same at every height, or with the velocity height
-    trait 'mass', that of the gravity at each height (see VHTraitMass).
+    The rotation is the same at every height, or with the velocity
+    height trait 'mass', that of the gravity at each height
+    (see VHTraitMass).
 
     Parameters
     ----------

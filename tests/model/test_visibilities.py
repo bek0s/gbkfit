@@ -33,11 +33,12 @@ DISK_PROPERTIES = dict(
 
 # The channels of 20 km/s from -160 km/s, of increasing frequency (so
 # against the cube, of increasing velocity); baselines of up to 15 km
-# (7e4 wavelengths) at a phase centre 3.6 arcsec from the reference pixel
+# (7e4 wavelengths) at a phase centre 3.6 arcsec from the reference
+# pixel
 VELOCITIES = 140 - 20 * np.arange(16)
 UVW = np.random.default_rng(1).uniform(-1, 1, (40, 3)) * [15e3, 15e3, 5e3]
 COVERAGE = UVCoverage(
-    UVW, HI * (1 - VELOCITIES * 1e3 / C), (150.001, -30.0005), 'LSRK',
+    UVW, HI * (1 - VELOCITIES * 1e3 / C), (150.001, -30.0005), 'lsrk',
     f'{HI} Hz')
 GRID = dict(fov=[32, 28], step=1, rval=[150, -30])
 
@@ -83,9 +84,9 @@ def phases(grid):
 
 
 def test_visibilities_are_the_transform_of_the_flux_of_the_cube(driver):
-    # The cube of pixel_spectra on the grid of the visibilities, from the
-    # highest frequency: V = sum of its surface brightness times the area
-    # of the pixels, at their directions
+    # The cube of pixel_spectra on the grid of the visibilities, from
+    # the highest frequency: V = sum of its surface brightness times the
+    # area of the pixels, at their directions
     from gbkfit.observation import ObservationVisibilities
     visibilities_ = ObservationVisibilities(coverage=COVERAGE, **GRID)
     grid = visibilities_.grid()
@@ -102,10 +103,10 @@ def test_visibilities_are_the_transform_of_the_flux_of_the_cube(driver):
 
 
 def test_a_point_source_is_its_flux_at_its_phase(driver):
-    # A point of flux 2 at the centre of the pixel (20, 10), x = 4.5 and y
-    # = -3.5 arcsec from the reference pixel: V = 2 exp(-2 pi i b . (s -
-    # p)), per km/s of the channel of 0 km/s (without a unit of the data),
-    # of the part of its line (of dispersion 5 km/s) in it
+    # A point of flux 2 at the centre of the pixel (20, 10), x = 4.5 and
+    # y = -3.5 arcsec from the reference pixel: V = 2 exp(-2 pi i b . (s
+    # - p)), per km/s of the channel of 0 km/s (without a unit of the
+    # data), of the part of its line (of dispersion 5 km/s) in it
     point = dict(components=[dict(
         type='line_point', kinematics=dict(type='gauss'))])
     result = visibilities(driver, point, dict(
@@ -145,9 +146,9 @@ def test_the_pixels_of_visibilities_are_not_oversampled(driver):
 
 def observation_of_data(driver, offset, noise=None):
     """
-    The plan of an observation group of visibilities whose data are those
-    of the model plus offset in each part, of error 1, and of the given
-    noise of mock data, if any, and its parameters.
+    The plan of an observation group of visibilities whose data are
+    those of the model plus offset in each part, of error 1, and of the
+    given noise of mock data, if any, and its parameters.
     """
     from gbkfit.dataset import Data, DatasetVisibilities
     from gbkfit.model import galaxy_parser
@@ -244,10 +245,10 @@ def test_the_default_step_samples_the_longest_baseline_five_times():
     (dict(fov=12), "edges of the field")])
 def test_the_first_evaluation_checks_the_sampling(
         driver, caplog, options, message):
-    # At half the step, the visibilities of the Nyquist step of the longest
-    # baseline change by 5%; a field that cuts the disk has flux at its
-    # edges (of 40 arcsec, 0.18% of the tail of its exponential of scale 4
-    # beyond its last ring)
+    # At half the step, the visibilities of the Nyquist step of the
+    # longest baseline change by 5%; a field that cuts the disk has flux
+    # at its edges (of 40 arcsec, 0.18% of the tail of its exponential
+    # of scale 4 beyond its last ring)
     COVERAGE.write('coverage.npz', overwrite=True)
     with caplog.at_level(logging.WARNING):
         evaluate(driver, DISK, dict(

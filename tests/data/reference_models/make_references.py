@@ -6,8 +6,8 @@ gbkfit that evaluated models end to end before the 2025 refactor, plus
 two small NumPy 2 fixes), from these configurations in the config format
 of that version. The configurations have since been converted to the
 current format. The references are used by
-tests/model/test_reference_models.py to check that the current code still
-produces the same models.
+tests/model/test_reference_models.py to check that the current code
+still produces the same models.
 
 Since then, the spectral lines are integrated over each channel instead
 of sampled at its centre, so the references were made again with the
@@ -30,16 +30,16 @@ the moments where moment 0 is above 1% of its peak: up to 2.6e-3 km/s
 in moment 2 against a float64 model (now 2.2e-5), reshuffled by any
 change of the model's values.
 
-They were made again (2026-10-31) when disks stopped ending at their last
-ring: beyond it, their density goes on as its tail (see
-traits.RPTrait.tail_scale), and their other node-wise values keep those
-of the last ring. Within the last ring the disks are the same (the
+They were made again (2026-10-31) when disks stopped ending at their
+last ring: beyond it, their density goes on as its tail
+(see traits.RPTrait.tail_scale), and their other node-wise values keep
+those of the last ring. Within the last ring the disks are the same (the
 kernels were checked to change only beyond it); the PSF spreads the
 light of the tails into the pixels near the last ring.
 
 They were made again (2026-11-07) when thick smooth disks took the mean
-of their height profiles over the heights that each voxel spans along the
-line of sight, instead of their value at its centre (so that a layer
+of their height profiles over the heights that each voxel spans along
+the line of sight, instead of their value at its centre (so that a layer
 thinner than a voxel keeps its light, see rh_trait_mean). The thick disk
 changed by at most 9.7e-4 of its peak; the thin ones not at all.
 
@@ -48,10 +48,11 @@ Usage:
     python make_references.py PYTHON
 
 where PYTHON is the interpreter of an environment with the version of
-gbkfit that makes the references (now the current code). Every <case>.yaml in this directory is
-evaluated by the eval task in mode model, and its FITS outputs are stored
-in <case>.npz, keyed by the file names of older versions:
-model_0_<item>_<d, m or w> (the model, its mask and its weights).
+gbkfit that makes the references (now the current code). Every
+<case>.yaml in this directory is evaluated by the eval task in mode
+model, and its FITS outputs are stored in <case>.npz, keyed by the file
+names of older versions: model_0_<item>_<d, m or w> (the model, its mask
+and its weights).
 """
 
 import json
@@ -66,16 +67,17 @@ from astropy.io import fits
 
 HERE = pathlib.Path(__file__).parent
 
-# The kinds of the products of the model, by their parts in the file names
-# of older versions
+# The kinds of the products of the model, by their parts in the file
+# names of older versions
 PARTS = dict(model='d', model_mask='m', model_weight='w')
 
 
 def eval_command(python, config):
     """
     Return the arguments of `python -m` that evaluate the model of a
-    configuration into output/, by the version of gbkfit of an interpreter:
-    its task runner, or the command-line tool of older versions.
+    configuration into output/, by the version of gbkfit of an
+    interpreter: its task runner, or the command-line tool of older
+    versions.
     """
     older = subprocess.run(
         [python, '-c', 'import gbkfit.apps.cli'], capture_output=True)
@@ -94,7 +96,8 @@ def evaluate_model(python, config, workdir):
         cwd=workdir, check=True, capture_output=True)
     manifest = workdir / 'output' / 'gbkfit.json'
     if manifest.exists():
-        # (newer versions write a run, whose manifest lists its products)
+        # (newer versions write a run, whose manifest lists its
+        # products)
         return {
             f"model_0_{p['ids']['item']}_{PARTS[p['kind']]}":
                 fits.getdata(workdir / 'output' / p['path'])

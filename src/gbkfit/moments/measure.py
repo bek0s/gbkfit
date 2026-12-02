@@ -34,17 +34,17 @@ FluxFloor: TypeAlias = Annotated[float, Ge(0), Lt(1)]
 
 class DeviceMomentMaps(NamedTuple):
     """
-    The moment maps of the spectra of a cube, measured on a driver (see
-    MomentsPlan).
+    The moment maps of the spectra of a cube, measured on a driver
+    (see MomentsPlan).
 
     Attributes
     ----------
     data : dict of str to DeviceArray
-        The map (ny, nx) of each order, by the name of its data item (see
-        moment_item); NaN where its spectrum is masked.
+        The map (ny, nx) of each order, by the name of its data item
+        (see moment_item); NaN where its spectrum is masked.
     mask : DeviceArray
-        Where the moments are measured (1) or the spectrum is masked (0),
-        shared by the maps.
+        Where the moments are measured (1) or the spectrum is masked
+        (0), shared by the maps.
     weights : DeviceArray
         The weights of the maps (of the weights of the cube, with the
         method moments; 1 otherwise), shared by them.
@@ -152,18 +152,18 @@ class MomentsPlan:
         # their own residual to the missing_residual of the likelihood
         # (about 1e3-2e4 in M83 of LVHIS, tilted rings, a brightness
         # falling to 0 at the edge of the data; least squares then
-        # rejected every step, 2026-10-11).
-        # Tested on a rebuilt M83 case (notes/library/f083-moment-floor/):
-        # the stall comes from float32 FFTs. Their round-off makes the
-        # chi-square noisy and spectra flicker across the floor. With
-        # float64 FFTs (fft_dtype, the default since 76e21762) the jumps
-        # remain, but the fit does not stall and ends best.
-        # A fade at the floor was built (two residuals per value, in the
-        # shared residual and likelihood kernels) and reverted: it was not
-        # needed with the default, its cost was not measured, and it put a
-        # non-standard construction in code that every observation uses.
-        # Revisit only if a real fit stalls with float64 FFTs, then with a
-        # comparison set fixed from the data, not a new residual.
+        # rejected every step, 2026-10-11). Tested on a rebuilt M83 case
+        # (notes/library/f083-moment-floor/): the stall comes from
+        # float32 FFTs. Their round-off makes the chi-square noisy and
+        # spectra flicker across the floor. With float64 FFTs
+        # (fft_dtype, the default since 76e21762) the jumps remain, but
+        # the fit does not stall and ends best. A fade at the floor was
+        # built (two residuals per value, in the shared residual and
+        # likelihood kernels) and reverted: it was not needed with the
+        # default, its cost was not measured, and it put a non-standard
+        # construction in code that every observation uses. Revisit only
+        # if a real fit stalls with float64 FFTs, then with a comparison
+        # set fixed from the data, not a new residual.
         flux = self._flux(step, zero, cube)
         failed = np.count_nonzero(np.isnan(flux))
         if failed:
@@ -254,10 +254,10 @@ class MomentMaps:
         The map (ny, nx) of each order, by name (moment0, moment1, ...;
         h3 and h4 of a Gauss-Hermite series, see moment_maps).
     mask : np.ndarray
-        Where the moments are measured (ny, nx): False where the spectrum
-        is masked, whose moments from order 1 are NaN (moment 0 keeps its
-        value, but is NaN where the spectrum has no value at all, and
-        with the method moments, where a channel has none).
+        Where the moments are measured (ny, nx): False where the
+        spectrum is masked, whose moments from order 1 are NaN (moment 0
+        keeps its value, but is NaN where the spectrum has no value at
+        all, and with the method moments, where a channel has none).
     """
     data: dict[str, np.ndarray]
     mask: np.ndarray
@@ -278,8 +278,8 @@ class MomentMaps:
 
     def kurtosis(self) -> np.ndarray:
         """
-        Return the map of the excess kurtosis of the spectra: moment 4 over
-        the dispersion (moment 2) to the power 4, less 3 (0 for a
+        Return the map of the excess kurtosis of the spectra: moment 4
+        over the dispersion (moment 2) to the power 4, less 3 (0 for a
         Gaussian); NaN where the dispersion is 0. Of maps measured as
         moments, as skewness.
 
@@ -311,13 +311,14 @@ def moment_maps(
         driver: Driver | None = None
 ) -> MomentMaps:
     """
-    Return the moment maps of a spectral cube, measured as the observation
-    of moment maps (ObservationPixelMoments) measures those of its models:
-    the moments of each spectrum (its flux, mean velocity, dispersion, and
-    central moments above 2), or those of a Gaussian or a Gauss-Hermite
-    series fitted to it. A channel without a value (NaN) is missing, not one
-    without flux: the fits leave it out, and the moments of a spectrum
-    with one are masked (NaN, moment 0 too).
+    Return the moment maps of a spectral cube, measured as the
+    observation of moment maps (ObservationPixelMoments) measures those
+    of its models: the moments of each spectrum (its flux, mean
+    velocity, dispersion, and central moments above 2), or those of a
+    Gaussian or a Gauss-Hermite series fitted to it. A channel without a
+    value (NaN) is missing, not one without flux: the fits leave it out,
+    and the moments of a spectrum with one are masked (NaN, moment 0
+    too).
 
     Parameters
     ----------
@@ -330,8 +331,9 @@ def moment_maps(
     method : str, optional
         How the maps are measured: 'moments'; 'gauss_fit' (the flux,
         centre and dispersion of a Gaussian fitted to each spectrum, for
-        the orders 0 to 2); or 'gauss_hermite' (of a Gauss-Hermite series,
-        for the orders 0 to 4: its flux, centre, dispersion, h3 and h4).
+        the orders 0 to 2); or 'gauss_hermite' (of a Gauss-Hermite
+        series, for the orders 0 to 4: its flux, centre, dispersion, h3
+        and h4).
     flux_floor : float, optional
         The spectra whose moment 0 is not above this fraction of the
         largest (in absolute value) are masked: from 0 to below 1.

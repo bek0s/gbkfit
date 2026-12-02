@@ -18,7 +18,9 @@ def transform(driver, nufft, data, shape):
 
 
 def modes(shape):
-    """Return the integer frequencies k = q - shape // 2 of each axis."""
+    """
+    Return the integer frequencies k = q - shape // 2 of each axis.
+    """
     return np.indices(shape) - np.array(shape)[:, None, None] // 2
 
 
@@ -40,9 +42,9 @@ def test_type3_is_the_direct_sum(driver):
 
 
 def test_type1_is_the_direct_sum(driver):
-    # An image of 5 x 8 pixels (odd and even axes): f[q] at the modes
-    # k = q - shape // 2, a column of the points for each axis; two sets of
-    # values at once
+    # An image of 5 x 8 pixels (odd and even axes): f[q] at the modes k
+    # = q - shape // 2, a column of the points for each axis; two sets
+    # of values at once
     rng = np.random.default_rng(2)
     shape = (5, 8)
     points = rng.uniform(-0.5, 0.5, (300, 2))

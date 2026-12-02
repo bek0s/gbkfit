@@ -9,8 +9,8 @@ import numpy as np
 
 def ggauss_fwhm_to_alpha(fwhm: float, beta: float) -> float:
     """
-    Return the scale of a generalised Gaussian, exp(-(|x| / alpha)^beta),
-    of the given full width at half maximum.
+    Return the scale of a generalised Gaussian, exp(-(|x| /
+    alpha)^beta), of the given full width at half maximum.
     """
     return fwhm / (2 * np.log(2) ** (1 / beta))
 
@@ -25,8 +25,8 @@ def moffat_fwhm_to_alpha(fwhm: float, beta: float) -> float:
 
 def gauss_1d_fun(x: np.ndarray, a: float, b: float, c: float) -> np.ndarray:
     """
-    Return a Gaussian of amplitude a, centre b and standard deviation c at
-    each value of x: a exp(-(x - b)^2 / (2 c^2)).
+    Return a Gaussian of amplitude a, centre b and standard deviation c
+    at each value of x: a exp(-(x - b)^2 / (2 c^2)).
     """
     return a * np.exp(- (x - b) * (x - b) / (2 * c * c))
 
@@ -53,7 +53,7 @@ def moffat_1d_fun(
         x: np.ndarray, a: float, b: float, c: float, d: float
 ) -> np.ndarray:
     """
-    Return a Moffat profile of amplitude a, centre b, scale c and power d
-    at each value of x: a (1 + ((x - b) / c)^2)^-d.
+    Return a Moffat profile of amplitude a, centre b, scale c and power
+    d at each value of x: a (1 + ((x - b) / c)^2)^-d.
     """
     return a * np.power(1 + np.power((x - b) / c, 2), -d)

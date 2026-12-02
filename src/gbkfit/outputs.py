@@ -1,16 +1,16 @@
 """
 The outputs of GBKFIT: each run of a task writes a directory of standard
-files (FITS, ECSV, JSON and YAML) and a manifest, gbkfit.json, which lists
-every product with its kind (e.g. 'model', 'residual', 'samples') and the
-ids of what it is of (e.g. the observation and the data item). Readers
-look products up by kind and ids, never by file name (see open); tasks
-write them with a RunWriter (see create and reopen), or as outputs (see
-Output and write_outputs; e.g. those of an evaluation of a setup, see
-gbkfit.setup.evaluation_outputs).
+files (FITS, ECSV, JSON and YAML) and a manifest, gbkfit.json, which
+lists every product with its kind (e.g. 'model', 'residual', 'samples')
+and the ids of what it is of (e.g. the observation and the data item).
+Readers look products up by kind and ids, never by file name (see open);
+tasks write them with a RunWriter (see create and reopen), or as outputs
+(see Output and write_outputs; e.g. those of an evaluation of a setup,
+see gbkfit.setup.evaluation_outputs).
 
-The manifest is rewritten (atomically, as every file) after each product,
-so a reader always sees a consistent run, also while it is running (its
-status is then 'running').
+The manifest is rewritten (atomically, as every file) after each
+product, so a reader always sees a consistent run, also while it is
+running (its status is then 'running').
 """
 
 import dataclasses
@@ -57,9 +57,9 @@ __all__ = [
 ]
 
 
-# The name and the version of the format of the manifest: additive changes
-# (new kinds, ids or fields) keep the version, so that readers of older
-# versions still read newer runs
+# The name and the version of the format of the manifest: additive
+# changes (new kinds, ids or fields) keep the version, so that readers
+# of older versions still read newer runs
 FORMAT = 'gbkfit-run'
 FORMAT_VERSION = 1
 
@@ -70,8 +70,13 @@ Status = Literal['running', 'complete', 'failed']
 
 # The formats of the products, by file extension
 _FORMATS = {
-    '.fits': 'fits', '.ecsv': 'ecsv', '.json': 'json', '.yaml': 'yaml',
-    '.png': 'png', '.pdf': 'pdf', '.svg': 'svg'}
+    '.fits': 'fits',
+    '.ecsv': 'ecsv',
+    '.json': 'json',
+    '.yaml': 'yaml',
+    '.png': 'png',
+    '.pdf': 'pdf',
+    '.svg': 'svg'}
 
 # The formats of figures, written as the bytes of their files
 _FIGURES = ('png', 'pdf', 'svg')
@@ -95,8 +100,8 @@ class Product:
     ids : dict of str to str
         What it is of (e.g. observation, galaxy, component, item).
     format : str
-        The format of its file ('fits', 'ecsv', 'json', 'yaml', or that of
-        a file written by other code, e.g. 'log').
+        The format of its file ('fits', 'ecsv', 'json', 'yaml', or that
+        of a file written by other code, e.g. 'log').
     unit : str or None
         The unit of its values, if it has one (the columns of a table
         carry their own).
@@ -122,8 +127,8 @@ class Product:
 
     def matches(self, kind: str | None, ids: Mapping[str, str]) -> bool:
         """
-        Return whether it is of the given kind (any, if None) and has the
-        given ids (it may have others).
+        Return whether it is of the given kind (any, if None) and has
+        the given ids (it may have others).
         """
         return (kind is None or self.kind == kind) and all(
             self.ids.get(name) == value for name, value in ids.items())
@@ -139,7 +144,7 @@ class Product:
         return {key: x for key, x in info.items() if x is not None}
 
     @classmethod
-    def load(cls, info: Mapping[str, Any]) -> 'Product':
+    def load(cls, info: Mapping[str, Any]) -> Product:
         """Return the product of an entry of a manifest."""
         shape, sources = info.get('shape'), info.get('sources')
         return cls(
@@ -189,8 +194,8 @@ class Run:
             **ids: str
     ) -> list[Product]:
         """
-        Return its products of a kind (any, by default) and with the given
-        ids, in the order they were written.
+        Return its products of a kind (any, by default) and with the
+        given ids, in the order they were written.
 
         Examples
         --------
@@ -221,9 +226,10 @@ class Run:
     def read(self, product: Product) -> Any:
         """
         Return a product, as astropy and Python objects: a FITS file as
-        its primary HDU (with its data in memory; its header has the world
-        coordinates and the unit), an ECSV file as an astropy Table (with
-        the units of its columns), and a JSON or YAML file as its values.
+        its primary HDU (with its data in memory; its header has the
+        world coordinates and the unit), an ECSV file as an astropy
+        Table (with the units of its columns), and a JSON or YAML file
+        as its values.
 
         Raises
         ------
@@ -311,7 +317,7 @@ class RunWriter:
         self._lock = threading.Lock()
         self._write_manifest()
 
-    def __enter__(self) -> 'RunWriter':
+    def __enter__(self) -> RunWriter:
         return self
 
     def __exit__(
@@ -341,14 +347,14 @@ class RunWriter:
         The extension of the path gives the format, which must suit the
         value:
 
-        - .fits: data on a grid (GridData) or spectra (SpectraData), with
-          their world coordinates and unit, or another array (with the
-          given unit); the header has provenance cards (ORIGIN, DATE,
-          GBKFVER, GBKFTASK and GBKFKIND);
+        - .fits: data on a grid (GridData) or spectra (SpectraData),
+          with their world coordinates and unit, or another array (with
+          the given unit); the header has provenance cards (ORIGIN,
+          DATE, GBKFVER, GBKFTASK and GBKFKIND);
         - .ecsv: an astropy Table, with the units of its columns and the
           provenance in its metadata;
-        - .json and .yaml: numbers, strings, lists and dicts (strict JSON:
-          NaN and infinities are null);
+        - .json and .yaml: numbers, strings, lists and dicts (strict
+          JSON: NaN and infinities are null);
         - .png, .pdf and .svg: the bytes of a figure (e.g. from
           matplotlib's savefig).
 
@@ -383,8 +389,8 @@ class RunWriter:
         ValueError
             If the path is invalid, or its extension is not of a format.
         TypeError
-            If the value does not suit the format, or a unit is given for
-            a value that carries its own.
+            If the value does not suit the format, or a unit is given
+            for a value that carries its own.
         """
         path = _check_path(path)
         format_ = _FORMATS.get(PurePosixPath(path).suffix)
@@ -422,8 +428,8 @@ class RunWriter:
 
     def filename(self, path: str) -> str:
         """
-        Return the absolute path of a file of the run (by its path in the
-        run), and create its directory.
+        Return the absolute path of a file of the run (by its path in
+        the run), and create its directory.
         """
         filename = os.path.join(self.path, *PurePosixPath(path).parts)
         os.makedirs(os.path.dirname(filename), exist_ok=True)
@@ -527,9 +533,9 @@ def create(
         The task (e.g. 'eval', 'fit', 'plot').
     exists : {'terminate', 'overwrite', 'unique'}
         What to do if the directory exists: raise an error, use it (its
-        manifest is replaced; files of the earlier run that this one does
-        not rewrite stay, but are not in the manifest), or create the
-        first free path with a numeric suffix (e.g. 'out_2').
+        manifest is replaced; files of the earlier run that this one
+        does not rewrite stay, but are not in the manifest), or create
+        the first free path with a numeric suffix (e.g. 'out_2').
     options : Mapping, optional
         The options of the task that tell its products apart (JSON
         values; e.g. the mode of eval).
@@ -542,8 +548,8 @@ def create(
     Raises
     ------
     FileExistsError
-        If the directory exists and exists is 'terminate', or the path is
-        a file.
+        If the directory exists and exists is 'terminate', or the path
+        is a file.
     """
     return RunWriter(
         make_directory(path, exists), task, options or {}, _now(), ())
@@ -601,8 +607,8 @@ def make_directory(
     Raises
     ------
     FileExistsError
-        If the directory exists and exists is 'terminate', or the path is
-        a file.
+        If the directory exists and exists is 'terminate', or the path
+        is a file.
     """
     path_obj = Path(path).absolute()
     try:
@@ -628,9 +634,9 @@ def make_directory(
 
 class Output(NamedTuple):
     """
-    An output to write as a product of a run (see write_outputs): its path
-    in the run, kind, value and ids, and its title and description, if
-    any.
+    An output to write as a product of a run (see write_outputs): its
+    path in the run, kind, value and ids, and its title and description,
+    if any.
     """
     path: str
     kind: str
@@ -642,10 +648,10 @@ class Output(NamedTuple):
 
 def product_extension(value: Any) -> str:
     """
-    Return the extension of the file of a product of a value, by its type:
-    FITS for arrays (data on a grid and spectra with world coordinates),
-    ECSV for tables, and JSON for other values (numbers, strings, lists
-    and dicts).
+    Return the extension of the file of a product of a value, by its
+    type: FITS for arrays (data on a grid and spectra with world
+    coordinates), ECSV for tables, and JSON for other values (numbers,
+    strings, lists and dicts).
 
     Raises
     ------
@@ -665,9 +671,9 @@ def product_extension(value: Any) -> str:
 
 def provenance_cards(task: str, kind: str) -> dict[str, str]:
     """
-    Return the provenance cards of a product of a kind (e.g. 'model') of a
-    task (e.g. 'fit'), as FITS files of products carry them: who wrote it,
-    when (UTC), its version of gbkfit, the task and the kind.
+    Return the provenance cards of a product of a kind (e.g. 'model') of
+    a task (e.g. 'fit'), as FITS files of products carry them: who wrote
+    it, when (UTC), its version of gbkfit, the task and the kind.
     """
     # (the FITS DATE is in UTC, without a time zone)
     date = datetime.datetime.now(datetime.timezone.utc).strftime(
@@ -687,10 +693,10 @@ def write_fits(
         overwrite: bool = False
 ) -> None:
     """
-    Write a value of a product to a FITS file, as a run writes it: data on
-    a grid or spectra of regions with their world coordinates and their
-    unit (see write_data and write_spectra), or an array, in the unit
-    given (see write_image).
+    Write a value of a product to a FITS file, as a run writes it: data
+    on a grid or spectra of regions with their world coordinates and
+    their unit (see write_data and write_spectra), or an array, in the
+    unit given (see write_image).
 
     Raises
     ------
@@ -753,14 +759,14 @@ def _check_path(path: str) -> str:
 
 def _write_atomic(filename: str, write: Callable[[str], None]) -> None:
     """
-    Write a file atomically: write it to a temporary file next to it, then
-    rename that, so that readers see the old file or the new one, never a
-    part.
+    Write a file atomically: write it to a temporary file next to it,
+    then rename that, so that readers see the old file or the new one,
+    never a part.
     """
     directory, name = os.path.split(filename)
     os.makedirs(directory, exist_ok=True)
-    # (a unique name, rather than a tempfile, whose files only their owner
-    # can read)
+    # (a unique name, rather than a tempfile, whose files only their
+    # owner can read)
     temporary = os.path.join(directory, f'.{name}.{uuid.uuid4().hex}.tmp')
     try:
         write(temporary)
@@ -789,5 +795,7 @@ def _now() -> str:
 
 
 def _unit_text(unit: gbkfit.units.AnyUnit | None) -> str | None:
-    """Return a unit as the manifest of a run writes it (see Product)."""
+    """
+    Return a unit as the manifest of a run writes it (see Product).
+    """
     return None if unit is None else gbkfit.units.format_unit(unit)

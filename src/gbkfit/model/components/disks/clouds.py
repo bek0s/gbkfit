@@ -33,24 +33,25 @@ class Clouds(Serializable):
     """
     The clouds of a disk made of clouds (see Disk): drawn at random from
     its density, each of the flux cflux, with the random numbers of the
-    given seed: a sample of the smooth disk of the same parts. The clouds
-    of the density polar traits that the disk draws as a whole (see
-    RPTrait.has_analytical_integral; e.g. the uniform one and the mixtures
-    of blobs) follow them exactly; those of the others are drawn ring by
-    ring (subrings of width rstep): each ring has the flux of the trait
-    over it (its integral, see RPTrait.cloud_flux), and its clouds are at
-    radii drawn from the trait across it, and at azimuths drawn from the
-    trait at their radii. The tail of a trait beyond the last ring (see
-    RPTrait.tail_scale) has its clouds too, drawn from it exactly. A disk
-    of clouds converges to the smooth disk as its clouds get more
-    (smaller cflux).
+    given seed: a sample of the smooth disk of the same parts. The
+    clouds of the density polar traits that the disk draws as a whole
+    (see RPTrait.has_analytical_integral; e.g. the uniform one and the
+    mixtures of blobs) follow them exactly; those of the others are
+    drawn ring by ring (subrings of width rstep): each ring has the flux
+    of the trait over it (its integral, see RPTrait.cloud_flux), and its
+    clouds are at radii drawn from the trait across it, and at azimuths
+    drawn from the trait at their radii. The tail of a trait beyond the
+    last ring (see RPTrait.tail_scale) has its clouds too, drawn from it
+    exactly. A disk of clouds converges to the smooth disk as its clouds
+    get more (smaller cflux).
 
     Parameters
     ----------
     cflux : float
         The flux (density) of each cloud.
     seed : int, optional
-        The seed of the random numbers of the clouds, from 0 to 2^32 - 1.
+        The seed of the random numbers of the clouds, from 0 to 2^32 -
+        1.
 
     Raises
     ------
@@ -65,9 +66,9 @@ class Clouds(Serializable):
         return dict(cflux=self._cflux, seed=self._seed)
 
     def __init__(self, cflux: Annotated[float, Gt(0)], seed: Seed = 0):
-        # (the kernels take an unsigned 32-bit seed, as Seed is: a larger
-        # one failed at the first evaluation, with a TypeError that ends a
-        # fit)
+        # (the kernels take an unsigned 32-bit seed, as Seed is: a
+        # larger one failed at the first evaluation, with a TypeError
+        # that ends a fit)
         check_options(Clouds.__init__, locals())
         self._cflux = float(cflux)
         self._seed = seed
@@ -138,14 +139,14 @@ class CloudDiskPlan(_nodal.DiskPlan):
             opacity_rows: Sequence[int] | None = None
     ):
         super().__init__(disk, driver, nlines, dtype, opacity_rows)
-        # The clouds are made in pools, of each density trait: one for the
-        # disk within its last ring with an analytical integral, or else
-        # one for each ring (the rings are centred on the subnodes between
-        # the first and the last, the centre and the last node), and one
-        # for its tail beyond, if it has one. For each pool: the cumulative
-        # number of clouds, and the (signed) flux of each of its clouds.
-        # Also, for each density trait, whether it has an analytical
-        # integral.
+        # The clouds are made in pools, of each density trait: one for
+        # the disk within its last ring with an analytical integral, or
+        # else one for each ring (the rings are centred on the subnodes
+        # between the first and the last, the centre and the last node),
+        # and one for its tail beyond, if it has one. For each pool: the
+        # cumulative number of clouds, and the (signed) flux of each of
+        # its clouds. Also, for each density trait, whether it has an
+        # analytical integral.
         rptraits = disk.traits('rpt')
         analytical = [t.has_analytical_integral() for t in rptraits]
         self._s_has_analytical_integral = driver.mem_alloc_s(
@@ -161,8 +162,8 @@ class CloudDiskPlan(_nodal.DiskPlan):
         self._s_cloud_flux = driver.mem_alloc_s(npools, dtype)
 
     def fields_layout(self) -> FieldsLayout:
-        # (j, v, s, its line opacity and the scratch of the moments of the
-        # clouds)
+        # (j, v, s, its line opacity and the scratch of the moments of
+        # the clouds)
         nk = self._fields_lines()
         return FieldsLayout(layer=False, nslots=4 + nk, line_opacity=nk > 0)
 
@@ -176,9 +177,9 @@ class CloudDiskPlan(_nodal.DiskPlan):
         disk = self._disk
         driver = self._driver
 
-        # The flux of each pool: of each trait (see RPTrait.cloud_flux), of
-        # its parameters by their names in it (the node-wise ones at the
-        # subnodes)
+        # The flux of each pool: of each trait (see RPTrait.cloud_flux),
+        # of its parameters by their names in it (the node-wise ones at
+        # the subnodes)
         pool_flux = []
         subrnodes = np.asarray(disk.subrnodes(), dtype=float)
         for trait, pnames in zip(

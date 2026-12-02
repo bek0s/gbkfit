@@ -1,7 +1,8 @@
 """
 The pages that the server serves (e.g. the Studio): those installed,
-which declare themselves by entry points of the group gbkfit_server.pages
-(their name, and a function that returns the folder of their built page).
+which declare themselves by entry points of the group
+gbkfit_server.pages (their name, and a function that returns the folder
+of their built page).
 """
 
 import logging

@@ -97,8 +97,9 @@ def test_circular_velocity_of_the_mass():
 
 def test_density_slopes_of_the_mass():
     # Of a halo, the slope of its density: -1 - 2 x / (1 + x) of an NFW
-    # halo (x = r / r_s); of a point mass, none (no density away from it);
-    # of both, that of the halo (the point mass adds mass, not density)
+    # halo (x = r / r_s); of a point mass, none (no density away from
+    # it); of both, that of the halo (the point mass adds mass, not
+    # density)
     mass = [MASS[0], dict(
         type='halo', name='halo',
         profile=dict(type='nfw', parameterisation='density_radius'))]
@@ -119,11 +120,11 @@ def test_density_slopes_of_the_mass():
 
 def test_rotation_and_dispersion_as_the_gravity_gives_them():
     # At the subnodes, the rotation of the disk is that of its rotation
-    # table (with pressure support), and its dispersion is its dispersion
-    # traits with that of its equilibrium in quadrature; between them,
-    # both are interpolated linearly, as the disk is evaluated (in a halo
-    # alone, at 100 Mpc: next to a black hole, the pressure exceeds the
-    # gravity at a subnode, whose rotation is NaN)
+    # table (with pressure support), and its dispersion is its
+    # dispersion traits with that of its equilibrium in quadrature;
+    # between them, both are interpolated linearly, as the disk is
+    # evaluated (in a halo alone, at 100 Mpc: next to a black hole, the
+    # pressure exceeds the gravity at a subnode, whose rotation is NaN)
     galaxy = gas_galaxy(mass=[copy.deepcopy(MASS[1])])
     params = PARAMS | dict(distance=100)
     bound = galaxy.plan_functions().bind(params)
@@ -151,10 +152,10 @@ def test_rotation_and_dispersion_as_the_gravity_gives_them():
 
 
 def test_pressure_support_of_the_velocity_ellipsoid():
-    # The radial Jeans equation of the velocity ellipsoid: the pressure of
-    # sigma_R, and sigma_R^2 - sigma_phi^2 (each with the dispersion of the
-    # equilibrium in quadrature), at the subnodes; the same dispersion
-    # along every direction is isotropic
+    # The radial Jeans equation of the velocity ellipsoid: the pressure
+    # of sigma_R, and sigma_R^2 - sigma_phi^2 (each with the dispersion
+    # of the equilibrium in quadrature), at the subnodes; the same
+    # dispersion along every direction is isotropic
     def with_dispersion(dptraits):
         gas = copy.deepcopy(GAS)
         gas['dptraits'] = dptraits
@@ -195,8 +196,8 @@ def test_pressure_support_of_the_velocity_ellipsoid():
 
 
 def test_functions_of_a_disk_without_mass():
-    # Its functions are named after no component; its rotation is that of
-    # its traits at any radius
+    # Its functions are named after no component; its rotation is that
+    # of its traits at any radius
     galaxy = galaxy_parser.load(dict(components=[copy.deepcopy(DISK)]))
     functions = galaxy.plan_functions()
     assert functions.names() == (
@@ -439,8 +440,8 @@ def test_derived_values_of_a_group():
         float(bound['rotation_gas'](10) / bound['dispersion_gas'](10)),
         rel=1e-12)
     # (the constants of the epoch: a concentration of the relation of
-    # Dutton & Maccio at the redshift of the galaxy, in its cosmology; its
-    # redshift at the systemic velocity of its disk)
+    # Dutton & Maccio at the redshift of the galaxy, in its cosmology;
+    # its redshift at the systemic velocity of its disk)
     from gbkfit import relations
     params = param_space_parser.load(
         dict(properties=PARAMS, derived=dict(

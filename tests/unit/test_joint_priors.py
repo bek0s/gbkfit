@@ -62,8 +62,8 @@ def smooth2d_residuals(cells, **options):
 
 
 def test_smooth2d_penalises_jumps_or_bends_of_a_map():
-    # c = i^2 + 2 j: along x first differences 2 i + 1 and second ones 2,
-    # along y 2 and 0, across 0
+    # c = i^2 + 2 j: along x first differences 2 i + 1 and second ones
+    # 2, along y 2 and 0, across 0
     j, i = np.indices((3, 4))
     cells = i ** 2 + 2 * j
     np.testing.assert_allclose(

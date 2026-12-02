@@ -1,7 +1,7 @@
 """
-Tests of the velocity dispersion along the directions of a disk (see
-traits): the velocity ellipsoid of sigma_R, sigma_phi and sigma_z seen on
-the line of sight, and the configurations it refuses.
+Tests of the velocity dispersion along the directions of a disk
+(see traits): the velocity ellipsoid of sigma_R, sigma_phi and sigma_z
+seen on the line of sight, and the configurations it refuses.
 """
 
 import copy
@@ -55,8 +55,8 @@ def case(driver, galaxy):
 def test_dispersion_is_the_velocity_ellipsoid_on_the_line_of_sight(
         driver, evaluate_cases, thick, incl):
     # sigma_R = 10 + 20, sigma_phi = 10 + 5 and sigma_z = 10 (of the
-    # isotropic trait alone); the azimuth of each voxel from its velocity,
-    # vt cos(theta) sin(incl)
+    # isotropic trait alone); the azimuth of each voxel from its
+    # velocity, vt cos(theta) sin(incl)
     dptraits = [
         dict(type='uniform'), dict(type='uniform', direction='rad'),
         dict(type='uniform', direction='tan')]

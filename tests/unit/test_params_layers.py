@@ -1,8 +1,9 @@
 """
-Tests of the parameters of the items of a setup: the params of an item in
-its own names, which its prefix makes those of the setup (see
-prefixed_params), the pieces that the items of a setup use under its
-names, and the layers of params of an item (see gbkfit.project.resolve).
+Tests of the parameters of the items of a setup: the params of an item
+in its own names, which its prefix makes those of the setup
+(see prefixed_params), the pieces that the items of a setup use under
+its names, and the layers of params of an item
+(see gbkfit.project.resolve).
 """
 
 from pathlib import Path
@@ -65,15 +66,15 @@ def test_the_params_of_an_item_take_its_prefix():
         derived=dict(
             d_vmax='np.max(d_gas_vpt_vt)', d_twice=dict(expr='2 * d_vmax')),
         priors=[dict(type='joint', expr='d_gas_incl - d_bulge_posa')])
-    # (their transforms are code, which names the parameters of the whole
-    # group)
+    # (their transforms are code, which names the parameters of the
+    # whole group)
     with pytest.raises(ValueError, match='transforms'):
         prefixed_params(dict(transforms=dict(file='t.py')), 'd_')
 
 
 def test_the_items_of_a_setup_use_pieces_under_its_names(study):
-    # (one galaxy, the deflector of a lens in one setup and the source in
-    # another, from one piece without a name)
+    # (one galaxy, the deflector of a lens in one setup and the source
+    # in another, from one piece without a name)
     config = resolved(study, dict(galaxies=[
         dict(name='source', use='ngc1'), dict(name='deflector', use='ngc1')]))
     assert [g['name'] for g in config.config['galaxies']] == [
@@ -89,8 +90,8 @@ def test_the_items_of_a_setup_use_pieces_under_its_names(study):
 
 
 def test_the_params_of_an_item_are_in_its_own_names(study):
-    # (from a piece, or in place; in order with the layers of the names of
-    # the setup, e.g. ties across galaxies; their sources)
+    # (from a piece, or in place; in order with the layers of the names
+    # of the setup, e.g. ties across galaxies; their sources)
     config = resolved(study, dict(
         galaxies=[dict(name='source', use='ngc1'),
                   dict(name='deflector', use='ngc1')],

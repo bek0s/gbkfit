@@ -40,8 +40,8 @@ def read_table(file: DataFile, format_: str | None = None) -> Table:
     Parameters
     ----------
     file : DataFile
-        The file, and of a FITS file the HDU of the table, by index or by
-        name (by default, its first HDU of a table).
+        The file, and of a FITS file the HDU of the table, by index or
+        by name (by default, its first HDU of a table).
     format_ : str, optional
         The format of the file (e.g. 'ascii.csv'); by default, the one
         astropy tells from the file.

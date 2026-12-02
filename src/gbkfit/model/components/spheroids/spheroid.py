@@ -7,32 +7,21 @@ shape, whose type says how its stars move: as traits give, or not at all
 """
 
 import abc
-import functools
 from collections.abc import Callable, Sequence
 from typing import Annotated, Any, Literal, TypeAlias
 
-from annotated_types import Ge, Gt
+from annotated_types import Gt
 from pydantic import FiniteFloat
 
 import astropy.units
 import numpy as np
 import numpy.typing as npt
-import scipy.special
 
-from gbkfit.config import (
-    Choices, Seed, TypedParser, TypedSerializable, Unit, check_options)
+from gbkfit.config import Choices, Seed, Unit, check_options
 from gbkfit.driver import DeviceArray, Driver
-from gbkfit.params import (
-    ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues,
-    ParamVectorDesc, pdescs_with_units)
-from ...mass._numerics import (
-    sersic_b, sersic_density_table, sersic_tables)
-from ...mass import FollowedDensity, SpheroidDensity, projected_ratio
-from ...mass._nodewise import NodewiseSigma
-from ...mass.profiles import (
-    ProfileGauss, ProfileNodewise, ProfileSersic, SpheroidProfile)
-from ...mass.shapes import (
-    ShapeFlattened, ShapeSphere, SpheroidShape, spheroid_shape_parser)
+from gbkfit.params import ParamDesc, ParamValues, pdescs_with_units
+from ...mass import FollowedDensity, SpheroidDensity
+from ...mass.shapes import ShapeSphere, SpheroidShape, spheroid_shape_parser
 from .. import traits
 from .._common import Interp, RNodes, RStep, dump_name
 from .._needs import Need
@@ -59,7 +48,8 @@ from ._anisotropy import (
     AnisotropyFormula, JeansAnisotropy, jeans_anisotropy_parser)
 from ._jeans_cyl import CylindricalJeans
 from ._jeans_sph import SphericalJeans
-from ._light import NodewiseLight, SpheroidLight, TermsLight
+from ._light import SpheroidLight
+from .light_profiles import LightProfile, light_profile_parser
 from ._motion import TRAIT_KINDS, SpheroidMotion, TraitsMotion
 from ._profiles import (
     JeansSpheroidProfiles, SpheroidProfiles, TraitSpheroidProfiles,
@@ -69,25 +59,20 @@ from ._stage import SpheroidStage
 
 
 __all__ = [
+    'JEANS_ALIGNMENTS',
     'AnisotropyFormula',
     'ContinuumJeansSpheroid',
     'ContinuumOrbitSpheroid',
     'ContinuumSpheroid',
     'DustSpheroid',
-    'JEANS_ALIGNMENTS',
     'JeansAnisotropy',
     'JeansSpheroid',
-    'LightMGE',
-    'LightNodewise',
-    'LightProfile',
-    'LightSersic',
     'LineJeansSpheroid',
     'LineSpheroid',
     'OrbitSpheroid',
     'Spheroid',
     'TraitSpheroid',
-    'jeans_anisotropy_parser',
-    'light_profile_parser'
+    'jeans_anisotropy_parser'
 ]
 
 
@@ -95,670 +80,9 @@ __all__ = [
 RMax: TypeAlias = Annotated[FiniteFloat, Gt(0), Unit('arcsec')]
 
 
-class LightProfile(TypedSerializable, abc.ABC):
-    """
-    The light profile of a spheroid (see Spheroid): its density as a sum
-    of terms, each a function of its own spheroidal radius m, m^2 = R^2 +
-    z^2 / q^2 (R the distance from the axis of the spheroid and z the
-    height along it, arcsec; q the axis ratio of the term, its height over
-    its width): an amplitude times f(m / s), of the scale s, f(u) =
-    exp(T(ln u) - c u^p), with c and p of the profile (see function) and
-    T its table (see table), or 0 without one. Seen on the sky, a term
-    projects to a term of the axis ratio q' (see projected_terms) of the
-    function exp(-c u^p): its profile is a sum of Sersic profiles.
-
-    A profile given at the nodes of its spheroid (see takes_nodes, e.g.
-    LightNodewise) has one term instead, of the scale 1, whose function
-    is the exact deprojection of its face-on surface density, a
-    polynomial between each two nodes (see pieces); seen on the sky, that
-    surface density, of the projected axis ratio.
-    """
-
-    def dump(self) -> dict[str, Any]:
-        return dict(type=self.type())
-
-    @abc.abstractmethod
-    def pdescs(self) -> dict[str, ParamDesc]:
-        """Return its parameters, by name."""
-        pass
-
-    @abc.abstractmethod
-    def amplitudes(self) -> tuple[str, ...]:
-        """
-        Return its parameters whose elements are the amplitudes of its
-        terms: its light is linear in them (see Component.linear_params).
-        """
-        pass
-
-    def amplitudes_nonlinear(self) -> str | None:
-        """
-        Return why its light is not linear in its amplitudes (see
-        amplitudes), if it is not: e.g. an interpolation between nodes
-        that is not linear in the values at them. None by default.
-        """
-        return None
-
-    @abc.abstractmethod
-    def takes_shape(self) -> bool:
-        """
-        Check whether it is laid out in a shape (see Spheroid), or has the
-        axis ratios of its terms itself.
-        """
-        pass
-
-    @abc.abstractmethod
-    def nterms(self) -> int:
-        """Return the number of its terms."""
-        pass
-
-    @abc.abstractmethod
-    def ntable(self) -> int:
-        """
-        Return the number of points of the table of its function (see
-        table); 0 without one.
-        """
-        pass
-
-    @abc.abstractmethod
-    def function(self, params: ParamValues) -> tuple[float, float]:
-        """
-        Return c and p of the function of its terms at the values of its
-        parameters (see LightProfile).
-        """
-        pass
-
-    @abc.abstractmethod
-    def terms(self, params: ParamValues, q: float) -> np.ndarray:
-        """
-        Return its terms at the values of its parameters, laid out in a
-        shape of the axis ratio q (1 for a sphere; ignored by a profile
-        that does not take a shape): the amplitude (the density, in the
-        unit of the light per arcsec), the scale (arcsec) and the axis
-        ratio of each, an array of shape (nterms, 3); NaN for a term of a
-        scale or an axis ratio that is not greater than zero.
-        """
-        pass
-
-    @abc.abstractmethod
-    def projected_terms(
-            self, params: ParamValues, q: float, incl: float
-    ) -> np.ndarray:
-        """
-        Return the terms of its projection on the sky at the inclination
-        incl (degrees; see terms): the amplitude (the surface density, in
-        the unit of the light), the scale and the projected axis ratio
-        q' of each, q'^2 = cos^2(incl) + q^2 sin^2(incl), of the function
-        exp(-c u^p) (without the table).
-        """
-        pass
-
-    @abc.abstractmethod
-    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
-        """
-        Return the share of its light that the sphere of radius rmax
-        (arcsec) around its centre cuts (see Spheroid), at the values of
-        its parameters, laid out in a shape of axis ratio q (see terms):
-        that of each term beyond its spheroidal radius rmax / max(1, q).
-        """
-        pass
-
-    @abc.abstractmethod
-    def mass_terms(
-            self,
-            params: ParamValues,
-            shape: SpheroidShape | None,
-            kpc_per_arcsec: float
-    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        """
-        Return the terms of its density that the mass of the galaxy
-        follows (see mass.SpheroidDensity), at the values of its
-        parameters, laid out in the given shape (none for a profile that
-        takes none), in a galaxy of the given length of an arcsec (kpc):
-        the shape, the profile and the values of their parameters of each,
-        of the total mass of its light (that times kpc^2), to any radius.
-        """
-        pass
-
-    def table(self, params: ParamValues) -> tuple[np.ndarray, np.ndarray]:
-        """
-        Return the table T of its function at the values of its
-        parameters (see the native SpheroidArgs::table): T at ln u = zero
-        + i * step for the ntable points i, and the range (zero, step,
-        slope), where slope is that of T in ln u below the first point.
-
-        Raises
-        ------
-        NotImplementedError
-            If it has no table (see ntable).
-        """
-        raise NotImplementedError(
-            f"the light profile '{self.type()}' has no table")
-
-    def takes_nodes(self) -> bool:
-        """
-        Check whether it is given at the nodes of its spheroid (see
-        on_nodes); not by default.
-        """
-        return False
-
-    def on_nodes(self, radii: np.ndarray, interp: str) -> 'LightProfile':
-        """
-        Return it on the nodes of its spheroid (see Spheroid): their radii
-        (arcsec, from 0) and the interpolation between them; itself unless
-        it is given at nodes (see takes_nodes).
-        """
-        return self
-
-    def npieces(self) -> int:
-        """
-        Return the number of the pieces of its surface density (see
-        pieces); 0 without them.
-        """
-        return 0
-
-    def pieces(self, params: ParamValues) -> np.ndarray:
-        """
-        Return the pieces of its face-on surface density at the values of
-        its parameters (see the native SpheroidArgs::pieces): of each, its
-        inner and outer radius (arcsec) and the coefficients of the powers
-        3, 2, 1 and 0 of the radius minus the inner one, one piece after
-        the other.
-
-        Raises
-        ------
-        NotImplementedError
-            If it has none (see npieces).
-        """
-        raise NotImplementedError(
-            f"the light profile '{self.type()}' has no pieces")
-
-    def light(self, params: ParamValues, q: float) -> SpheroidLight:
-        """
-        Return its light at the values of its parameters, laid out in a
-        shape of the axis ratio q (see terms), as the motion of the stars
-        of its spheroid takes it (see SpheroidLight): that of its terms,
-        their function and its table.
-        """
-        return TermsLight(
-            self.terms(params, q), self.function(params),
-            self.table(params) if self.ntable() else None)
-
-    def projected_density(
-            self,
-            params: ParamValues,
-            q: float,
-            incl: float,
-            major: np.ndarray,
-            minor: np.ndarray
-    ) -> np.ndarray:
-        """
-        Return the surface density of its projection at the inclination
-        incl (degrees; see projected_terms), at the values of its
-        parameters, laid out in a shape of the axis ratio q, at the points
-        of the sky (major, minor) along the major and the minor axis of
-        the projection (arcsec from its centre), as its images have it:
-        the sum of the terms of the projection.
-        """
-        c, power = self.function(params)
-        density = np.zeros(np.broadcast(major, minor).shape)
-        for amplitude, scale, qp in self.projected_terms(params, q, incl):
-            m = np.sqrt(major ** 2 + (minor / qp) ** 2)
-            density += amplitude * np.exp(-c * (m / scale) ** power)
-        return density
-
-
-class LightSersic(LightProfile):
-    """
-    A Sersic profile, deprojected and laid out in a shape: seen face-on,
-    its surface brightness is a Sersic profile. It is the spherical
-    deprojection of the surface brightness ie exp(-b ((R / re)^(1/n) - 1))
-    of a sphere, of its brightness ie at the effective radius re (arcsec;
-    within which half of its light is) and the index n, with b(n) exact,
-    laid out in a shape (see Spheroid). Its density, infinite at the
-    centre for n > 1, is computed numerically (see
-    mass._numerics.sersic_density_table), for n in [0.3, 12]: f(u) =
-    exp(T(ln u) - b u^(1/n)), the table T of ln f + b u^(1/n) is smooth.
-    Its projection is exact.
-    """
-
-    @staticmethod
-    def type() -> str:
-        return 'sersic'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Sersic'
-
-    def pdescs(self) -> dict[str, ParamDesc]:
-        return dict(
-            ie=ParamScalarDesc(
-                title='Effective surface brightness',
-                desc="the surface brightness at the effective radius, "
-                     "face-on", default=1),
-            re=ParamScalarDesc(
-                title='Effective radius', desc="the effective radius",
-                min=0, min_exclusive=True, unit='arcsec', default=1),
-            n=ParamScalarDesc(
-                title='Sersic index', desc="the Sersic index", min=0.3,
-                max=12, unit='', default=4))
-
-    def amplitudes(self) -> tuple[str, ...]:
-        return ('ie',)
-
-    def takes_shape(self) -> bool:
-        return True
-
-    def nterms(self) -> int:
-        return 1
-
-    def ntable(self) -> int:
-        return _SERSIC_TABLE_SIZE
-
-    def function(self, params: ParamValues) -> tuple[float, float]:
-        n = float(params['n'])
-        return sersic_b(n), 1 / n
-
-    def terms(self, params: ParamValues, q: float) -> np.ndarray:
-        # The face-on surface brightness ie at re is that of the density
-        # ie / re f(r / re), with f the deprojection of exp(-b (u^(1/n) -
-        # 1)); squashed into the axis ratio q, its density is that / q
-        re, q = np.float64(params['re']), np.float64(q)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return _checked_terms(
-                np.array([[params['ie'] / (re * q), re, q]]))
-
-    def projected_terms(
-            self, params: ParamValues, q: float, incl: float
-    ) -> np.ndarray:
-        # ie exp(-b (u^(1/n) - 1)) = ie e^b exp(-b u^(1/n)), of q' (the
-        # projection of rho_sph(m) / q is Sigma_sph(m') / q')
-        b = sersic_b(float(params['n']))
-        qp = projected_ratio(q, incl)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return _checked_terms(np.array([[
-                params['ie'] * np.exp(b) / qp, params['re'], qp]]))
-
-    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
-        tables = sersic_tables(float(params['n']))
-        scale = max(1.0, q) * np.float64(params['re'])
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return float(1 - tables.mass(rmax / scale))
-
-    def mass_terms(
-            self,
-            params: ParamValues,
-            shape: SpheroidShape | None,
-            kpc_per_arcsec: float
-    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        # (a Sersic profile of the mass of its light, 2 pi n re^2 ie e^b
-        # b^-2n Gamma(2n), in kpc)
-        n, re = float(params['n']), params['re']
-        b = sersic_b(n)
-        light = 2 * np.pi * n * re ** 2 * params['ie'] * np.exp(b) \
-            * b ** (-2 * n) * scipy.special.gamma(2 * n)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            log_m = np.log10(light * kpc_per_arcsec ** 2)
-        values = dict(log_m=log_m, re=re * kpc_per_arcsec, n=n) \
-            | {name: params[name] for name in shape.pdescs()}
-        return [(shape, ProfileSersic(), values)]
-
-    def table(self, params: ParamValues) -> tuple[np.ndarray, np.ndarray]:
-        return _sersic_table(float(params['n']))
-
-
-# The number of points of the tables of the Sersic profiles (see
-# mass._numerics.sersic_density_table)
-_SERSIC_TABLE_SIZE = 512
-
-
-@functools.lru_cache(maxsize=64)
-def _sersic_table(n: float) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the table of the Sersic profile of index n (see table): ln f
-    + b u^(1/n), of f its deprojection (see
-    mass._numerics.sersic_density_table).
-    """
-    log_f, (zero, step, _) = sersic_density_table(n, _SERSIC_TABLE_SIZE)
-    u = np.exp(zero + step * np.arange(len(log_f)))
-    table = log_f + sersic_b(n) * u ** (1 / n)
-    return table, np.array([zero, step, (table[1] - table[0]) / step])
-
-
-class LightMGE(LightProfile):
-    """
-    A multi-Gaussian expansion (MGE): a sum of ngauss flattened Gaussians,
-    each of its own axis ratio. Gaussian k is, seen face-on, of the peak
-    surface brightness i0[k] and the dispersion sigma[k] (arcsec), with
-    the intrinsic axis ratio q[k] (its height over its width, flattened
-    for q < 1): the density i0 / (sqrt(2 pi) sigma q) exp(-m^2 / (2
-    sigma^2)), m^2 = R^2 + z^2 / q^2, of the total light 2 pi i0 sigma^2,
-    exactly (the voxels sample it, see Spheroid: a Gaussian much thinner
-    than a voxel needs finer ones). It has its own axis ratios: it takes
-    no shape. Its parameters are vectors of ngauss elements.
-
-    Parameters
-    ----------
-    ngauss : int
-        The number of its Gaussians.
-
-    Raises
-    ------
-    ValueError
-        If ngauss is not a positive integer.
-    """
-
-    config_titles = dict(ngauss='Gaussians')
-    config_start = dict(ngauss=3)
-
-    @staticmethod
-    def type() -> str:
-        return 'mge'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Multi-Gaussian expansion'
-
-    def dump(self) -> dict[str, Any]:
-        return super().dump() | dict(ngauss=self._ngauss)
-
-    def __init__(self, ngauss: Annotated[int, Ge(1)]):
-        check_options(LightMGE.__init__, locals())
-        self._ngauss = ngauss
-
-    def ngauss(self) -> int:
-        """Return the number of its Gaussians."""
-        return self._ngauss
-
-    def pdescs(self) -> dict[str, ParamDesc]:
-        n = self._ngauss
-        return dict(
-            i0=ParamVectorDesc(
-                n, title='Peak surface brightness',
-                desc="the peak surface brightness of each Gaussian, "
-                     "face-on", default=1),
-            sigma=ParamVectorDesc(
-                n, title='Width', desc="the dispersion of each Gaussian",
-                min=0, min_exclusive=True, unit='arcsec', default=1),
-            q=ParamVectorDesc(
-                n, title='Axis ratio',
-                desc="the intrinsic axis ratio of each Gaussian (height "
-                     "over width)", min=0, min_exclusive=True, unit='',
-                default=0.8))
-
-    def amplitudes(self) -> tuple[str, ...]:
-        return ('i0',)
-
-    def takes_shape(self) -> bool:
-        return False
-
-    def nterms(self) -> int:
-        return self._ngauss
-
-    def ntable(self) -> int:
-        return 0
-
-    def function(self, params: ParamValues) -> tuple[float, float]:
-        return 0.5, 2.0
-
-    def terms(self, params: ParamValues, q: float) -> np.ndarray:
-        i0, sigma, ratio = (
-            np.asarray(params[name], dtype=float)
-            for name in ('i0', 'sigma', 'q'))
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return _checked_terms(np.stack(
-                (i0 / (np.sqrt(2 * np.pi) * sigma * ratio), sigma, ratio),
-                axis=-1))
-
-    def projected_terms(
-            self, params: ParamValues, q: float, incl: float
-    ) -> np.ndarray:
-        i0, sigma, ratio = (
-            np.asarray(params[name], dtype=float)
-            for name in ('i0', 'sigma', 'q'))
-        qp = projected_ratio(ratio, incl)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return _checked_terms(
-                np.stack((i0 / qp, sigma, qp), axis=-1))
-
-    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
-        # The share of the light of a 3d Gaussian beyond x dispersions,
-        # 1 - erf(x / sqrt(2)) + sqrt(2 / pi) x exp(-x^2 / 2), of each
-        # Gaussian, weighted by its light
-        i0, sigma, ratio = (
-            np.asarray(params[name], dtype=float)
-            for name in ('i0', 'sigma', 'q'))
-        with np.errstate(divide='ignore', invalid='ignore'):
-            x = rmax / (np.maximum(1, ratio) * sigma)
-            beyond = scipy.special.erfc(x / np.sqrt(2)) \
-                + np.sqrt(2 / np.pi) * x * np.exp(-x ** 2 / 2)
-            light = i0 * sigma ** 2
-            return float(np.sum(light * beyond) / np.sum(light))
-
-    def mass_terms(
-            self,
-            params: ParamValues,
-            shape: SpheroidShape | None,
-            kpc_per_arcsec: float
-    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        # (a flattened spherical Gaussian of the mass of its light, 2 pi i0
-        # sigma^2, in kpc, of each)
-        flattened, gaussian = ShapeFlattened(), ProfileGauss()
-        terms = []
-        for i0, sigma, q in zip(*(
-                np.asarray(params[name], dtype=float)
-                for name in ('i0', 'sigma', 'q'))):
-            with np.errstate(divide='ignore', invalid='ignore'):
-                log_m = np.log10(
-                    2 * np.pi * i0 * (sigma * kpc_per_arcsec) ** 2)
-            terms.append((flattened, gaussian, dict(
-                log_m=log_m, sigma=sigma * kpc_per_arcsec, q=q)))
-        return terms
-
-
-class LightNodewise(LightProfile):
-    """
-    A profile given at the nodes of its spheroid (its rnodes, see
-    Spheroid), laid out in a shape: seen face-on, its surface brightness
-    is the parameter i at each node but the last, where it is 0,
-    interpolated between them as the spheroid says (its interp: linear,
-    or a cubic, akima or pchip), and 0 beyond the last node; e.g. the
-    measured profile of a bulge, or a free one. Its density is the exact
-    spherical deprojection of that, laid out in the shape (see
-    mass._nodewise.NodewiseSigma; a logarithmic cusp at the centre, where
-    the brightness falls), and its projection is exact. A brightness that
-    rises outward too steeply has a negative density, of no model: an
-    error (ModelEvaluationError).
-    """
-
-    @staticmethod
-    def type() -> str:
-        return 'nodewise'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Nodewise'
-
-    def __init__(self):
-        check_options(LightNodewise.__init__, locals())
-        self._radii: np.ndarray | None = None
-        self._interp = 'linear'
-
-    def takes_nodes(self) -> bool:
-        return True
-
-    def on_nodes(self, radii: np.ndarray, interp: str) -> 'LightNodewise':
-        profile = LightNodewise()
-        profile._radii = np.asarray(radii, dtype=float)
-        profile._interp = interp
-        return profile
-
-    def pdescs(self) -> dict[str, ParamDesc]:
-        return dict(i=ParamVectorDesc(
-            len(self._placed_radii()) - 1, title='Surface brightness',
-            desc="the surface brightness at each node but the last, "
-                 "face-on", default=1))
-
-    def amplitudes(self) -> tuple[str, ...]:
-        return ('i',)
-
-    def amplitudes_nonlinear(self) -> str | None:
-        # (a cubic between the nodes is not linear in the values at them)
-        if self._interp == 'linear':
-            return None
-        return (f"its interpolation '{self._interp}' between its nodes is "
-                f"not linear in the values at them")
-
-    def takes_shape(self) -> bool:
-        return True
-
-    def nterms(self) -> int:
-        return 1
-
-    def ntable(self) -> int:
-        return 0
-
-    def npieces(self) -> int:
-        return len(self._placed_radii()) - 1
-
-    def function(self, params: ParamValues) -> tuple[float, float]:
-        # (unused: its pieces are its function)
-        return 0.0, 1.0
-
-    def terms(self, params: ParamValues, q: float) -> np.ndarray:
-        # (the density of the sphere, of its pieces, squashed into the
-        # axis ratio q: that / q)
-        q = np.float64(q)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return _checked_terms(np.array([[1 / q, 1.0, q]]))
-
-    def projected_terms(
-            self, params: ParamValues, q: float, incl: float
-    ) -> np.ndarray:
-        # (the projection of rho_sph(m) / q is Sigma_sph(m') / q')
-        qp = projected_ratio(q, incl)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            return _checked_terms(np.array([[1 / qp, 1.0, qp]]))
-
-    def pieces(self, params: ParamValues) -> np.ndarray:
-        sigma = self._sigma(params)
-        nodes = sigma.nodes()
-        return np.column_stack(
-            (nodes[:-1], nodes[1:], sigma.local_pieces().T)).ravel()
-
-    def light(self, params: ParamValues, q: float) -> SpheroidLight:
-        return NodewiseLight(self._sigma(params), q)
-
-    def projected_density(
-            self,
-            params: ParamValues,
-            q: float,
-            incl: float,
-            major: np.ndarray,
-            minor: np.ndarray
-    ) -> np.ndarray:
-        amplitude, _, qp = self.projected_terms(params, q, incl)[0]
-        m = np.sqrt(major ** 2 + (minor / qp) ** 2)
-        return amplitude * self._sigma(params).surface_density(m)
-
-    def cut(self, params: ParamValues, q: float, rmax: float) -> float:
-        sigma = self._sigma(params)
-        total = sigma.total()
-        if not total > 0:
-            return 0.0
-        return float(1 - sigma.enclosed(rmax / max(1.0, q)) / total)
-
-    def mass_terms(
-            self,
-            params: ParamValues,
-            shape: SpheroidShape | None,
-            kpc_per_arcsec: float
-    ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        # (the nodewise profile of the mass of its light, in kpc: its
-        # surface brightness per arcsec^2, of the radii in arcsec, is the
-        # projected density per kpc^2 of the mass of the light times kpc^2,
-        # of the radii in kpc)
-        radii = self._placed_radii()
-        with np.errstate(divide='ignore', invalid='ignore'):
-            log_sigma = np.log10(np.asarray(params['i'], dtype=float))
-        values = dict(log_sigma=log_sigma) \
-            | {name: params[name] for name in shape.pdescs()}
-        return [(shape, ProfileNodewise(
-            (radii * kpc_per_arcsec).tolist(), self._interp), values)]
-
-    def _placed_radii(self) -> np.ndarray:
-        """
-        Return the radii of its nodes (arcsec), those of its spheroid.
-
-        Raises
-        ------
-        RuntimeError
-            If it is not on the nodes of a spheroid (see on_nodes).
-        """
-        if self._radii is None:
-            raise RuntimeError(
-                "a nodewise light profile is on the nodes of its spheroid: "
-                "see LightProfile.on_nodes")
-        return self._radii
-
-    def _sigma(self, params: ParamValues) -> NodewiseSigma:
-        """
-        Return its face-on surface brightness at the values of its
-        parameters, with an error where its density is negative.
-
-        Raises
-        ------
-        ModelEvaluationError
-            If its density is negative somewhere.
-        """
-        radii = self._placed_radii()
-        values = np.append(np.asarray(params['i'], dtype=float), 0.0)
-        sigma = NodewiseSigma(radii, values, self._interp)
-        # (where the brightness rises, its density can be negative: checked
-        # at the nodes and at points between them)
-        check = np.union1d(radii[1:-1], np.linspace(
-            0, radii[-1], 8 * len(radii) + 1)[1:-1])
-        with np.errstate(divide='ignore', invalid='ignore'):
-            density = sigma.density(check)
-        if np.any(density < 0):
-            raise ModelEvaluationError(
-                f"the nodewise light profile has a negative density: its "
-                f"surface brightness (i {np.round(values[:-1], 4).tolist()}) "
-                f"rises outward too steeply")
-        return sigma
-
-
-def _checked_terms(terms: np.ndarray) -> np.ndarray:
-    """
-    Return the terms of a light profile (see LightProfile.terms), checked:
-    a scale or an axis ratio that is not greater than zero (e.g. of a tie,
-    since their parameters are) gives no light.
-
-    Raises
-    ------
-    ModelEvaluationError
-        If a scale or an axis ratio is not greater than zero.
-    """
-    # (an error, not NaN light: a comparison would score a model of NaN
-    # as one without values there, a flat chi-square that can beat a real
-    # fit; a fitter takes the error as a point it cannot evaluate: audit
-    # 2026-10-31 #8)
-    invalid = ~((terms[:, 1] > 0) & (terms[:, 2] > 0))
-    if invalid.any():
-        scale, ratio = terms[invalid][0, 1:]
-        raise ModelEvaluationError(
-            f"the light of the spheroid needs scales and axis ratios above "
-            f"0; one is {scale:g} with the axis ratio {ratio:g}")
-    return terms
-
-
-light_profile_parser = TypedParser(LightProfile, [
-    LightSersic,
-    LightMGE,
-    LightNodewise], family='light_profile')
-
 # The geometric parameters of a spheroid: its centre, the orientation of
-# its axis unless it is a sphere without kinematics, and with kinematics,
-# its systemic velocity
+# its axis unless it is a sphere without kinematics, and with
+# kinematics, its systemic velocity
 GEOMETRY_PDESCS = {
     name: geometry_pdesc(name)
     for name in ('xpos', 'ypos', 'posa', 'incl', 'vsys')}
@@ -767,46 +91,46 @@ GEOMETRY_PDESCS = {
 class Spheroid(Component, abc.ABC):
     """
     A spheroid of stars (e.g. a bulge, or an elliptical galaxy): a light
-    profile laid out in a shape, whose stars move as its type says (see
-    TraitSpheroid, JeansSpheroid and OrbitSpheroid). It is the density of
-    its light profile, laid out in its shape (unless the profile has its
-    own axis ratios, see LightMGE), and the motion of its stars, if they
-    move (its kinematics, see SpheroidMotion; with a systemic velocity
-    vsys). Its axis is the spin axis of a disk of its posa and incl; a
-    sphere without kinematics has none (no posa or incl). Its light is a
-    continuum (its stars: seen in images, and with kinematics, by the
-    tracer losvd, the velocities of the stars), or with kinematics,
-    emission lines (e.g. a halo of gas, or planetary nebulae of the stars
-    of the Jeans equations; not of stars on orbits, which are recorded
-    for the tracer losvd only).
+    profile laid out in a shape, whose stars move as its type says
+    (see TraitSpheroid, JeansSpheroid and OrbitSpheroid). It is the
+    density of its light profile, laid out in its shape (unless the
+    profile has its own axis ratios, see LightMGE), and the motion of
+    its stars, if they move (its kinematics, see SpheroidMotion; with a
+    systemic velocity vsys). Its axis is the spin axis of a disk of its
+    posa and incl; a sphere without kinematics has none (no posa or
+    incl). Its light is a continuum (its stars: seen in images, and with
+    kinematics, by the tracer losvd, the velocities of the stars), or
+    with kinematics, emission lines (e.g. a halo of gas, or planetary
+    nebulae of the stars of the Jeans equations; not of stars on orbits,
+    which are recorded for the tracer losvd only).
 
     The stars of a spheroid of traits or of the Jeans equations move, at
-    each point, with a Gaussian distribution of velocities, of a mean and
-    a dispersion on the line of sight: the systemic velocity vsys and a
-    rotation around its axis, and a velocity ellipsoid, aligned with
-    spheres (of traits; see TraitSpheroid) or with cylinders (of the
-    Jeans equations), its radial, tangential and vertical dispersions
-    those of the cylinder at the midplane. The mean and the dispersion of
-    the velocities of a line
-    of sight (or of a bin) are then those of its stars, but not the shape
-    of their distribution, which a Gaussian at each point does not give:
-    its h3, h4 and the sigma of a Gauss-Hermite series fitted to it (e.g.
-    by pPXF) are not those of the stars (a sigma 5% low, in a test of an
-    isotropic Hernquist sphere). Fit their mean and dispersion:
-    observations of moments of the method 'moments', with the data of
-    pPXF converted (see gbkfit.moments.gauss_hermite_moments). The orbits
-    of an OrbitSpheroid give the shape of the distribution as well (see
-    SchwarzschildMotion).
+    each point, with a Gaussian distribution of velocities, of a mean
+    and a dispersion on the line of sight: the systemic velocity vsys
+    and a rotation around its axis, and a velocity ellipsoid, aligned
+    with spheres (of traits; see TraitSpheroid) or with cylinders (of
+    the Jeans equations), its radial, tangential and vertical
+    dispersions those of the cylinder at the midplane. The mean and the
+    dispersion of the velocities of a line of sight (or of a bin) are
+    then those of its stars, but not the shape of their distribution,
+    which a Gaussian at each point does not give: its h3, h4 and the
+    sigma of a Gauss-Hermite series fitted to it (e.g. by pPXF) are not
+    those of the stars (a sigma 5% low, in a test of an isotropic
+    Hernquist sphere). Fit their mean and dispersion: observations of
+    moments of the method 'moments', with the data of pPXF converted
+    (see gbkfit.moments.gauss_hermite_moments). The orbits of an
+    OrbitSpheroid give the shape of the distribution as well
+    (see SchwarzschildMotion).
 
     On a grid without a depth axis (e.g. the line of sight flat), it is
-    its projection on the sky, exactly, to any radius; its kinematics need
-    one. On a grid with a depth axis (where dust can dim it, or for its
-    kinematics), it is evaluated at every voxel,
-    within the sphere of radius rmax around its centre: each term of the
-    profile (see LightProfile) up to its spheroidal radius m = rmax /
-    max(1, q), the largest spheroid of its axis ratio q in the sphere; a
-    warning says when that cuts more than 1% of its light. The voxels
-    (or pixels) near its centre hold the mean of its density over them
+    its projection on the sky, exactly, to any radius; its kinematics
+    need one. On a grid with a depth axis (where dust can dim it, or for
+    its kinematics), it is evaluated at every voxel, within the sphere
+    of radius rmax around its centre: each term of the profile
+    (see LightProfile) up to its spheroidal radius m = rmax / max(1, q),
+    the largest spheroid of its axis ratio q in the sphere; a warning
+    says when that cuts more than 1% of its light. The voxels (or
+    pixels) near its centre hold the mean of its density over them
     (where it can be infinite, e.g. a Sersic profile of n > 1), the
     others the density at their centre.
 
@@ -821,17 +145,18 @@ class Spheroid(Component, abc.ABC):
         (arcsec) of the sphere around its centre that holds its light
         there, which sets the depth axis (see Bounded).
     shape : SpheroidShape, optional
-        Its shape (see mass.shapes): a sphere (the default), or flattened
-        of the axis ratio q (a parameter), with the face-on projection of
-        the sphere; none for a profile with its own axis ratios.
+        Its shape (see mass.shapes): a sphere (the default), or
+        flattened of the axis ratio q (a parameter), with the face-on
+        projection of the sphere; none for a profile with its own axis
+        ratios.
     rnodes : Nodes or Sequence of float, optional
         The radii of its nodes (arcsec), from 0 to rmax at least; by
         default 0 and rmax. They are radii on its midplane, where the
-        distance from the axis and the spheroidal radius are one: each of
-        its parts given at nodes takes them along its own radius, a
+        distance from the axis and the spheroidal radius are one: each
+        of its parts given at nodes takes them along its own radius, a
         profile given at nodes (see LightNodewise) along the spheroidal
-        radius m (its shells), and its traits along the distance from the
-        axis R (cylinders; see TraitSpheroid).
+        radius m (its shells), and its traits along the distance from
+        the axis R (cylinders; see TraitSpheroid).
     interp : str, optional
         How the values at its nodes are interpolated between them:
         'linear', 'akima' or 'pchip'.
@@ -843,13 +168,16 @@ class Spheroid(Component, abc.ABC):
     ValueError
         If rmax is not a finite number greater than zero, the light is
         not in bands, the profile has its own axis ratios and a shape is
-        given, the nodes are not valid or not from 0 to rmax at least, or
-        nodes are given and none of its parts are given at nodes.
+        given, the nodes are not valid or not from 0 to rmax at least,
+        or nodes are given and none of its parts are given at nodes.
     """
 
     config_titles = dict(
-        profile='Profile', shape='Shape', rmax='Largest radius',
-        rnodes='Nodes', interp='Interpolation')
+        profile='Profile',
+        shape='Shape',
+        rmax='Largest radius',
+        rnodes='Nodes',
+        interp='Interpolation')
     config_start = dict(profile=dict(type='sersic'), rmax=10)
 
     shape_parts = (
@@ -891,11 +219,11 @@ class Spheroid(Component, abc.ABC):
             interp: Interp = 'linear'
     ):
         """
-        motion is how its stars move, if they do, of its rmax: that of its
-        type, which the constructor of the subclass makes, once it has
-        checked the options (rmax among them; with its nodes, for its
-        traits); opacity its dust or its line opacity, if any (see
-        TraitSpheroid).
+        motion is how its stars move, if they do, of its rmax: that of
+        its type, which the constructor of the subclass makes, once it
+        has checked the options (rmax among them; with its nodes, for
+        its traits); opacity its dust or its line opacity, if any
+        (see TraitSpheroid).
         """
         if not profile.takes_shape() and shape is not None:
             raise ValueError(
@@ -970,8 +298,8 @@ class Spheroid(Component, abc.ABC):
 
     def opacity_lines(self) -> tuple[int, ...]:
         """
-        Return the line of each trait of its line opacity (see
-        opacity_traits): its index among the lines of its light.
+        Return the line of each trait of its line opacity
+        (see opacity_traits): its index among the lines of its light.
         """
         return ()
 
@@ -981,8 +309,9 @@ class Spheroid(Component, abc.ABC):
 
     def axis_ratio(self, params: ParamValues) -> float:
         """
-        Return the axis ratio of its shape at the values of its parameters
-        (1 for a sphere, or a profile with its own axis ratios).
+        Return the axis ratio of its shape at the values of its
+        parameters (1 for a sphere, or a profile with its own axis
+        ratios).
         """
         shape = self._shape
         return params['q'] if shape is not None and not shape.spherical() \
@@ -999,8 +328,8 @@ class Spheroid(Component, abc.ABC):
     def light_density(self, params: ParamValues) -> SpheroidLight:
         """
         Return its light at the values of its parameters, as its motion
-        takes it (see SpheroidLight): that of its profile, laid out in its
-        shape.
+        takes it (see SpheroidLight): that of its profile, laid out in
+        its shape.
         """
         return self._profile.light(params, self.axis_ratio(params))
 
@@ -1008,11 +337,11 @@ class Spheroid(Component, abc.ABC):
             self, params: ParamValues, x: np.ndarray, y: np.ndarray
     ) -> np.ndarray:
         """
-        Return its surface density (its projection on the sky, in the unit
-        of its light, itself per area of the sky) at the values of its
-        parameters, at the points (x, y) of the sky from its centre
-        (arcsec, as xpos and ypos): that of its profile (see
-        LightProfile.projected_density), as its images have it.
+        Return its surface density (its projection on the sky, in the
+        unit of its light, itself per area of the sky) at the values of
+        its parameters, at the points (x, y) of the sky from its centre
+        (arcsec, as xpos and ypos): that of its profile
+        (see LightProfile.projected_density), as its images have it.
         """
         p = np.radians(params.get('posa', 0.0))
         major = -x * np.sin(p) + y * np.cos(p)
@@ -1022,10 +351,10 @@ class Spheroid(Component, abc.ABC):
             major, minor)
 
     def linear_params(self) -> dict[str, Additive | Orbits | str]:
-        # (the amplitudes of the terms of its profile; its motion can take
-        # its light, e.g. the density of the Jeans equations; and the
-        # weights of the orbits of its stars, if they move on orbits whose
-        # weights are solved)
+        # (the amplitudes of the terms of its profile; its motion can
+        # take its light, e.g. the density of the Jeans equations; and
+        # the weights of the orbits of its stars, if they move on orbits
+        # whose weights are solved)
         reason = self._profile.amplitudes_nonlinear()
         if self._motion is not None and self._motion.takes_light():
             reason = f"its {self._motion.kind()} kinematics take its light"
@@ -1043,8 +372,8 @@ class Spheroid(Component, abc.ABC):
         return SpheroidProfiles(self)
 
     def needs_depth(self, view: View) -> bool:
-        # (an image is its projection; in a spectral view, its velocities
-        # change along the line of sight)
+        # (an image is its projection; in a spectral view, its
+        # velocities change along the line of sight)
         return view.spectral
 
     def moves(self) -> bool:
@@ -1069,8 +398,8 @@ class Spheroid(Component, abc.ABC):
         return self._pdescs
 
     def param_owners(self) -> dict[str, tuple[str | int, ...]]:
-        # Its profile and its shape; those of its motion are its own (see
-        # TraitSpheroid)
+        # Its profile and its shape; those of its motion are its own
+        # (see TraitSpheroid)
         owners = super().param_owners()
         parts = [(('profile',), self._profile.pdescs())]
         if self._shape is not None:
@@ -1085,16 +414,17 @@ class Spheroid(Component, abc.ABC):
 
     def extent_cut(self, params: ParamValues) -> tuple[str, float]:
         """
-        Return its rmax, which sets its sphere, and the share of its light
-        that it cuts at the values of its parameters (see Bounded).
+        Return its rmax, which sets its sphere, and the share of its
+        light that it cuts at the values of its parameters
+        (see Bounded).
         """
         return 'rmax', self._profile.cut(
             params, self.axis_ratio(params), self._rmax)
 
     def followed_density(self) -> FollowedDensity:
         """
-        Return what the mass can follow of its density (see Followable): a
-        spheroid, which has a height.
+        Return what the mass can follow of its density (see Followable):
+        a spheroid, which has a height.
         """
         return FollowedDensity(SpheroidDensity, thick=True)
 
@@ -1105,8 +435,8 @@ class Spheroid(Component, abc.ABC):
             links: ComponentLinks,
             label: str
     ) -> SpheroidStage | None:
-        # (it has a part when the mass follows it, or for its kinematics in
-        # the gravity)
+        # (it has a part when the mass follows it, or for its kinematics
+        # in the gravity)
         if not links.followed and not self.needs(links):
             return None
         return SpheroidStage(self, mass_per_unit(self.light()))
@@ -1132,15 +462,16 @@ class Spheroid(Component, abc.ABC):
 class TraitSpheroid(Spheroid, abc.ABC):
     """
     A spheroid whose stars move as traits give, or do not move (without
-    traits; e.g. a bulge seen only by images; see TraitsMotion): the base
-    of the spheroids of lines (LineSpheroid), of a continuum
-    (ContinuumSpheroid) and of dust (DustSpheroid). Its stars
-    rotate around its axis, as velocity traits of the distance from the
-    axis give, times height traits (cylinders, as the rotation of a boxy
-    bulge), with a velocity ellipsoid aligned with spheres, as dispersion
-    traits of the spherical radius give. Its traits take its nodes, radii
-    on its midplane. Its stars take neither the mass of their galaxy nor
-    its gravity. See Spheroid for the options it shares.
+    traits; e.g. a bulge seen only by images; see TraitsMotion): the
+    base of the spheroids of lines (LineSpheroid), of a continuum
+    (ContinuumSpheroid) and of dust (DustSpheroid). Its stars rotate
+    around its axis, as velocity traits of the distance from the axis
+    give, times height traits (cylinders, as the rotation of a boxy
+    bulge), with a velocity ellipsoid aligned with spheres, as
+    dispersion traits of the spherical radius give. Its traits take its
+    nodes, radii on its midplane. Its stars take neither the mass of
+    their galaxy nor its gravity. See Spheroid for the options it
+    shares.
 
     Parameters
     ----------
@@ -1150,18 +481,18 @@ class TraitSpheroid(Spheroid, abc.ABC):
         The velocity polar traits (parameters 'vpt_*'), around the axis
         ('tan'). A spheroid with vptraits and dptraits moves.
     dptraits : DPTrait or Sequence of DPTrait, optional
-        The velocity dispersion polar traits (parameters 'dpt_*'), of the
-        spherical radius and the azimuth: isotropic, or each along a
+        The velocity dispersion polar traits (parameters 'dpt_*'), of
+        the spherical radius and the azimuth: isotropic, or each along a
         direction of the sphere ('rad' along the radius, 'tan' along the
         azimuth, 'ver' along the polar angle: the directions of the
         cylinder at the midplane).
     vhtraits : optional
-        The velocity height traits, one for each velocity polar trait (of
-        the factor one where none are given).
+        The velocity height traits, one for each velocity polar trait
+        (of the factor one where none are given).
     rnodes, interp :
-        As those of Spheroid: its velocity traits take its nodes along the
-        distance from the axis, its dispersion traits along the spherical
-        radius.
+        As those of Spheroid: its velocity traits take its nodes along
+        the distance from the axis, its dispersion traits along the
+        spherical radius.
     rstep : float, optional
         The width of the rings its traits are evaluated on, at most half
         the smallest separation of its radii; by default that, or 1 if
@@ -1170,9 +501,9 @@ class TraitSpheroid(Spheroid, abc.ABC):
     Raises
     ------
     ValueError
-        As Spheroid, or if the traits are not valid (see
-        parts.KinematicTraits) or a spheroid does not take one of them
-        (see SPHEROID_TRAITS), or rstep is given without traits.
+        As Spheroid, or if the traits are not valid
+        (see parts.KinematicTraits) or a spheroid does not take one of
+        them (see SPHEROID_TRAITS), or rstep is given without traits.
     """
 
     shape_name = 'spheroid'
@@ -1205,11 +536,12 @@ class TraitSpheroid(Spheroid, abc.ABC):
             opacity: Opacity | None = None,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass, which
-        # passes those of its type by name: the others are those of other
-        # spheroids, e.g. the kinematics of one that emits)
+        # (the options are checked by the constructor of the subclass,
+        # which passes those of its type by name: the others are those
+        # of other spheroids, e.g. the kinematics of one that emits)
         kinematics = kinematic_traits(vptraits, dptraits, vhtraits, None)
-        # (the nodes in the form they were given in, for its configuration)
+        # (the nodes in the form they were given in, for its
+        # configuration)
         nodes = None if rnodes is None else as_nodes(rnodes)
         motion = None
         if kinematics is not None:
@@ -1226,8 +558,8 @@ class TraitSpheroid(Spheroid, abc.ABC):
         self._kinematics = kinematics
         self._traits_motion = motion
         self._rstep = rstep
-        # Its line opacity, if any: the coefficient traits of each line, on
-        # the nodes of its traits (it emits lines, so it moves)
+        # Its line opacity, if any: the coefficient traits of each line,
+        # on the nodes of its traits (it emits lines, so it moves)
         opacity_traits, prefixes, lines, places = line_opacity_traits(
             opacity, light)
         self._opacity_traits = None
@@ -1272,8 +604,8 @@ class TraitSpheroid(Spheroid, abc.ABC):
 
     def _moving_traits(self) -> TraitsMotion | None:
         """
-        Return the motion of its traits, if they move it (it has velocity
-        or dispersion traits).
+        Return the motion of its traits, if they move it (it has
+        velocity or dispersion traits).
         """
         motion = self._traits_motion
         moves = motion is not None \
@@ -1293,12 +625,12 @@ class JeansSpheroid(Spheroid, abc.ABC):
     A spheroid whose stars are in a steady state in the gravity of its
     galaxy (the base of the Jeans spheroids of lines, LineJeansSpheroid,
     e.g. planetary nebulae, and of a continuum, ContinuumJeansSpheroid),
-    by the Jeans equations, of their velocity ellipsoid aligned
-    with spheres (see SphericalJeans: JAM 9, Cappellari 2026; of its
-    anisotropy, any beta(r, theta), and the parameters gamma and kappa of
-    its rotation) or with cylinders (see CylindricalJeans: JAM_cyl,
-    Cappellari 2008; of the parameters beta_z, its anisotropy, and kappa).
-    See Spheroid for the other options.
+    by the Jeans equations, of their velocity ellipsoid aligned with
+    spheres (see SphericalJeans: JAM 9, Cappellari 2026; of its
+    anisotropy, any beta(r, theta), and the parameters gamma and kappa
+    of its rotation) or with cylinders (see CylindricalJeans: JAM_cyl,
+    Cappellari 2008; of the parameters beta_z, its anisotropy, and
+    kappa). See Spheroid for the other options.
 
     Parameters
     ----------
@@ -1308,9 +640,9 @@ class JeansSpheroid(Spheroid, abc.ABC):
         What its velocity ellipsoid is aligned with: 'spherical' (the
         default) or 'cylindrical'.
     anisotropy : JeansAnisotropy, optional
-        Its anisotropy beta(r, theta) = 1 - sigma_theta^2 / sigma_r^2, of
-        a velocity ellipsoid aligned with spheres (see AnisotropyFormula):
-        isotropic (0) by default.
+        Its anisotropy beta(r, theta) = 1 - sigma_theta^2 / sigma_r^2,
+        of a velocity ellipsoid aligned with spheres
+        (see AnisotropyFormula): isotropic (0) by default.
 
     Raises
     ------
@@ -1387,9 +719,9 @@ class OrbitSpheroid(Spheroid, abc.ABC):
     """
     A spheroid whose stars are in a steady state in the gravity of its
     galaxy (the base of ContinuumOrbitSpheroid), as a superposition of
-    orbits (Schwarzschild 1979; see
-    SchwarzschildMotion), whose weights (the parameter 'weights') an
-    objective solves. See Spheroid for the options it shares.
+    orbits (Schwarzschild 1979; see SchwarzschildMotion), whose weights
+    (the parameter 'weights') an objective solves. See Spheroid for the
+    options it shares.
 
     Parameters
     ----------
@@ -1406,8 +738,8 @@ class OrbitSpheroid(Spheroid, abc.ABC):
     Raises
     ------
     ValueError
-        As Spheroid, or if norbits is not a positive integer, turns not a
-        positive number, or seed not a non-negative integer.
+        As Spheroid, or if norbits is not a positive integer, turns not
+        a positive number, or seed not a non-negative integer.
     """
 
     shape_name = 'orbit_spheroid'
@@ -1447,9 +779,9 @@ class OrbitSpheroid(Spheroid, abc.ABC):
 
 class LineSpheroid(SelfAbsorbingRole, TraitSpheroid):
     """
-    A spheroid that emits lines, and can absorb them (e.g. a halo of gas,
-    of HI; the coefficients of its self-absorption are traits of the
-    spherical radius and the azimuth on its nodes, as its dispersion
+    A spheroid that emits lines, and can absorb them (e.g. a halo of
+    gas, of HI; the coefficients of its self-absorption are traits of
+    the spherical radius and the azimuth on its nodes, as its dispersion
     traits). It moves as its velocity and dispersion traits give, as a
     spectral axis and its self-absorption need; still, images see it.
 
@@ -1565,8 +897,8 @@ class DustSpheroid(DustRole, TraitSpheroid):
 
 class LineJeansSpheroid(LineRole, JeansSpheroid):
     """
-    A spheroid that emits lines and moves in the gravity of its galaxy by
-    the Jeans equations (e.g. the planetary nebulae of its stars).
+    A spheroid that emits lines and moves in the gravity of its galaxy
+    by the Jeans equations (e.g. the planetary nebulae of its stars).
 
     See JeansSpheroid and LineRole.
     """
@@ -1601,8 +933,8 @@ class LineJeansSpheroid(LineRole, JeansSpheroid):
 
 class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
     """
-    A spheroid of stars, seen in a continuum, that move in the gravity of
-    its galaxy by the Jeans equations.
+    A spheroid of stars, seen in a continuum, that move in the gravity
+    of its galaxy by the Jeans equations.
 
     See JeansSpheroid and ContinuumRole.
     """
@@ -1637,9 +969,10 @@ class ContinuumJeansSpheroid(ContinuumRole, JeansSpheroid):
 
 class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):
     """
-    A spheroid of stars, seen in a continuum, on orbits in the gravity of
-    its galaxy (Schwarzschild), whose weights a fit solves; its orbits are
-    recorded with the velocities of its continuum (the tracer losvd).
+    A spheroid of stars, seen in a continuum, on orbits in the gravity
+    of its galaxy (Schwarzschild), whose weights a fit solves; its
+    orbits are recorded with the velocities of its continuum (the tracer
+    losvd).
 
     See OrbitSpheroid and ContinuumRole.
     """
@@ -1676,12 +1009,12 @@ class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):
 class SpheroidPlan(NativePlan):
     """
     The evaluation of a Spheroid on a driver and dtype: its native
-    description, and the values of its geometric parameters, of the terms
-    of its profile and their function (and table or pieces, if any), and
-    of the motion of its kinematics, if any (see SpheroidMotion), in one
-    buffer (see ParamBuffer), written at each evaluation: those of its
-    density on a grid with a depth axis, and those of its projection on a
-    grid without one.
+    description, and the values of its geometric parameters, of the
+    terms of its profile and their function (and table or pieces, if
+    any), and of the motion of its kinematics, if any
+    (see SpheroidMotion), in one buffer (see ParamBuffer), written at
+    each evaluation: those of its density on a grid with a depth axis,
+    and those of its projection on a grid without one.
     """
 
     def __init__(
@@ -1695,7 +1028,8 @@ class SpheroidPlan(NativePlan):
         among them (-1 for a line it does not evaluate; see LightSetup).
         """
         # The groups of the buffer: those of the density, those of the
-        # motion, if any, those of its line opacity, if any, and the lines
+        # motion, if any, those of its line opacity, if any, and the
+        # lines
         profile = spheroid.profile()
         motion = spheroid.motion()
         opacity = spheroid.opacity_traits()
@@ -1744,8 +1078,8 @@ class SpheroidPlan(NativePlan):
             image_scale: float = 1.0,
             state: ComponentState | None = None
     ) -> None:
-        # (without a depth axis, the z axis of the grid has size 1 and step
-        # 0, see NativeGrid)
+        # (without a depth axis, the z axis of the grid has size 1 and
+        # step 0, see NativeGrid)
         projected = grid['spat_step'][2] == 0
         self._write_params(params, projected, lines, state)
         moves = self._spheroid.moves()
@@ -1757,8 +1091,8 @@ class SpheroidPlan(NativePlan):
             velocity=moves, dispersion=moves)
 
     def fields_layout(self) -> FieldsLayout:
-        # (a spheroid fills the voxels with j, v, s and its line opacity: a
-        # field of each line it evaluates)
+        # (a spheroid fills the voxels with j, v, s and its line
+        # opacity: a field of each line it evaluates)
         nk = self._nlines if self._spheroid.opacity_traits() is not None \
             else 0
         return FieldsLayout(layer=False, nslots=3 + nk, line_opacity=nk > 0)
@@ -1774,9 +1108,9 @@ class SpheroidPlan(NativePlan):
         Write the parameter values into the host memory: the geometry (a
         sphere without kinematics has posa and incl 0), the terms of the
         profile, or of its projection, their function and table (or its
-        pieces), the values
-        of the lines, if given, and those of the motion of its kinematics,
-        if any (with its state), and copy them to the device at once.
+        pieces), the values of the lines, if given, and those of the
+        motion of its kinematics, if any (with its state), and copy them
+        to the device at once.
         """
         buffer = self._buffer
         spheroid = self._spheroid
@@ -1805,10 +1139,10 @@ class SpheroidPlan(NativePlan):
 
 class TraitSpheroidPlan(SpheroidPlan):
     """
-    The evaluation of a TraitSpheroid whose stars move as its traits give
-    (see TraitsMotion), on a driver and dtype, which also evaluates its
-    traits at points, as it is evaluated (see profiles.TraitsPlan), but
-    adds no lines to spectral cubes.
+    The evaluation of a TraitSpheroid whose stars move as its traits
+    give (see TraitsMotion), on a driver and dtype, which also evaluates
+    its traits at points, as it is evaluated (see profiles.TraitsPlan),
+    but adds no lines to spectral cubes.
     """
 
     def __init__(
@@ -1828,10 +1162,10 @@ class TraitSpheroidPlan(SpheroidPlan):
         """
         Evaluate each polar trait of one kind ('vpt' or 'dpt') of the
         spheroid at points of its midplane, as it is evaluated: r the
-        distance (arcsec) from its axis, and theta the azimuth (degrees);
-        the velocity traits give their speeds, each along its direction. A
-        row for each trait, of the shape of the points (see
-        profiles.TraitsPlan).
+        distance (arcsec) from its axis, and theta the azimuth
+        (degrees); the velocity traits give their speeds, each along its
+        direction. A row for each trait, of the shape of the points
+        (see profiles.TraitsPlan).
         """
         r, theta = np.broadcast_arrays(r, theta)
         return self._evaluate_traits(

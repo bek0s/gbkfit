@@ -29,12 +29,12 @@ def density_needs(
         fluid: bool = False
 ) -> list[Need]:
     """
-    Return the needs of the densities of mass components (by name), or of
-    their surface densities as self-gravitating sheets in Newtonian
+    Return the needs of the densities of mass components (by name), or
+    of their surface densities as self-gravitating sheets in Newtonian
     gravity (none: the surface densities of the sheets only, e.g. of the
     disk itself), of what takes them (e.g. "the hydrostatic pressure
-    support of the component 'gas'"), and whether they are its fluid (see
-    Need).
+    support of the component 'gas'"), and whether they are its fluid
+    (see Need).
     """
     kind = 'surface density' if surface else 'density'
     needs = [Need(
@@ -73,9 +73,9 @@ def check_needs(
         has_distance: bool = True
 ) -> None:
     """
-    Check that a galaxy of a mass model (None without mass), a gravity and
-    a distance or not gives what its components need (see galaxy_gives
-    and check_given).
+    Check that a galaxy of a mass model (None without mass), a gravity
+    and a distance or not gives what its components need
+    (see galaxy_gives and check_given).
 
     Raises
     ------
@@ -92,11 +92,11 @@ def check_given(
         mass_model: MassModel | None
 ) -> None:
     """
-    Check that a galaxy of a mass model (None without mass) that gives the
-    capabilities given (of each, None if it gives it, or else why not; see
-    galaxy_gives) gives what needs need. Without mass, only the needs of
-    the mass alone fail: those of the rest of what the mass gives come
-    with them.
+    Check that a galaxy of a mass model (None without mass) that gives
+    the capabilities given (of each, None if it gives it, or else why
+    not; see galaxy_gives) gives what needs need. Without mass, only the
+    needs of the mass alone fail: those of the rest of what the mass
+    gives come with them.
 
     Raises
     ------
@@ -123,8 +123,9 @@ def check_given(
 
 def check_densities(needs: Iterable[Need], mass_model: MassModel) -> None:
     """
-    Check that the mass components whose densities (or surface densities)
-    needs take give them, in their galaxy (see MassModel.gives_density and
+    Check that the mass components whose densities (or surface
+    densities) needs take give them, in their galaxy
+    (see MassModel.gives_density and
     MassComponent.gives_surface_density).
 
     Raises
@@ -132,8 +133,8 @@ def check_densities(needs: Iterable[Need], mass_model: MassModel) -> None:
     ValueError
         If one does not, saying what takes it.
     """
-    # (at load, not as an error of the first evaluation, which would end a
-    # fit: audit 2026-10-31 #30a)
+    # (at load, not as an error of the first evaluation, which would end
+    # a fit: audit 2026-10-31 #30a)
     for need in needs:
         kind = 'surface density' if need.surface else 'density'
         for name in need.densities:

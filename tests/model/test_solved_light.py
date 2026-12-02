@@ -53,8 +53,8 @@ def image_data(data):
 
 def observation(size, data=None):
     """
-    An image of size pixels of 0.5 arcsec, or made for the given data, if
-    any (see image_data).
+    An image of size pixels of 0.5 arcsec, or made for the given data,
+    if any (see image_data).
     """
     if data is None:
         return ObservationPixelBrightness(size=size, step=(0.5, 0.5))
@@ -71,7 +71,9 @@ def models(driver, sizes, values, galaxy=(CORE, ENVELOPE)):
 
 
 def with_amplitudes(values, amplitudes):
-    """The values with the amplitudes (see AMPLITUDES) at the given ones."""
+    """
+    The values with the amplitudes (see AMPLITUDES) at the given ones.
+    """
     values = copy.deepcopy(values)
     values['core_i0'] = list(amplitudes[:2])
     values['envelope_ie'] = float(amplitudes[2])
@@ -81,9 +83,9 @@ def with_amplitudes(values, amplitudes):
 def test_solved_amplitudes_are_the_least_squares_of_their_parts(driver):
     # Two images (e.g. of two instruments) of the core and the envelope:
     # the three amplitudes of the light, of two components, fall on the
-    # same pixels of both images, so they are solved together, from both:
-    # those of the bounded least squares of the parts of the model (the
-    # image of each amplitude alone), of the data and the prior
+    # same pixels of both images, so they are solved together, from
+    # both: those of the bounded least squares of the parts of the model
+    # (the image of each amplitude alone), of the data and the prior
     sizes = ((32, 32), (24, 28))
     rng = np.random.default_rng(3)
     data = [m + ERROR * rng.normal(size=m.shape)
