@@ -2,6 +2,7 @@
 The dynesty nested samplers: static and dynamic.
 """
 
+import abc
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
@@ -80,7 +81,49 @@ def _fit_run(
         raw=results)
 
 
-class FitterDynestyStatic(Fitter):
+class _FitterDynesty(Fitter, abc.ABC):
+    """
+    A nested sampler of dynesty (static or dynamic, see _run_sampler):
+    run on the likelihood over the priors and, of a problem with joint
+    priors, on their density alone, for their normalisation.
+    """
+
+    requires = {'dynesty': "pip install 'gbkfit[dynesty]'"}
+
+    @staticmethod
+    def fit_param_class() -> FitParamClass:
+        return FitParamPrior
+
+    def libraries(self) -> tuple[str, ...]:
+        return ('dynesty',)
+
+    def _run(
+            self,
+            problem: FitProblem,
+            fit_params: list[FitParam],
+            rng: np.random.Generator
+    ) -> FitRun:
+        sampler = self._run_sampler(
+            problem, problem.nested_log_likelihood, rng)
+        normalisation = self._run_sampler(
+            problem, problem.joint_prior_log_density, rng) \
+            if problem.has_joint_priors() else None
+        return _fit_run(sampler, self._maxcall, normalisation)
+
+    @abc.abstractmethod
+    def _run_sampler(
+            self,
+            problem: FitProblem,
+            log_likelihood: Callable[[np.ndarray], float],
+            rng: np.random.Generator
+    ) -> _Sampler:
+        """
+        Run the sampler on a log-likelihood over the priors of the
+        problem.
+        """
+
+
+class FitterDynestyStatic(_FitterDynesty):
     """
     Static nested sampling with dynesty (Speagle 2020): a fixed number
     of live points. It gives the posterior (weighted samples) and the
@@ -129,8 +172,6 @@ class FitterDynestyStatic(Fitter):
         maxcall='Most evaluations',
         verbose='Print the progress')
 
-    requires = {'dynesty': "pip install 'gbkfit[dynesty]'"}
-
     @staticmethod
     def type() -> str:
         return 'dynesty.static'
@@ -138,13 +179,6 @@ class FitterDynestyStatic(Fitter):
     @staticmethod
     def type_title() -> str:
         return 'Dynesty (static)'
-
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamPrior
-
-    def libraries(self) -> tuple[str, ...]:
-        return ('dynesty',)
 
     def dump(self) -> dict[str, Any]:
         return dict(
@@ -172,19 +206,6 @@ class FitterDynestyStatic(Fitter):
         self._maxcall = maxcall
         self._verbose = verbose
 
-    def _run(
-            self,
-            problem: FitProblem,
-            fit_params: list[FitParam],
-            rng: np.random.Generator
-    ) -> FitRun:
-        sampler = self._run_sampler(
-            problem, problem.nested_log_likelihood, rng)
-        normalisation = self._run_sampler(
-            problem, problem.joint_prior_log_density, rng) \
-            if problem.has_joint_priors() else None
-        return _fit_run(sampler, self._maxcall, normalisation)
-
     def _run_sampler(
             self,
             problem: FitProblem,
@@ -206,7 +227,7 @@ class FitterDynestyStatic(Fitter):
         return sampler
 
 
-class FitterDynestyDynamic(Fitter):
+class FitterDynestyDynamic(_FitterDynesty):
     """
     Dynamic nested sampling with dynesty (Speagle 2020): live points are
     added where the posterior is. After a first run, batches of live
@@ -261,8 +282,6 @@ class FitterDynestyDynamic(Fitter):
         maxcall='Most evaluations',
         verbose='Print the progress')
 
-    requires = {'dynesty': "pip install 'gbkfit[dynesty]'"}
-
     @staticmethod
     def type() -> str:
         return 'dynesty.dynamic'
@@ -270,13 +289,6 @@ class FitterDynestyDynamic(Fitter):
     @staticmethod
     def type_title() -> str:
         return 'Dynesty (dynamic)'
-
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamPrior
-
-    def libraries(self) -> tuple[str, ...]:
-        return ('dynesty',)
 
     def dump(self) -> dict[str, Any]:
         return dict(
@@ -306,19 +318,6 @@ class FitterDynestyDynamic(Fitter):
         self._n_effective = n_effective
         self._maxcall = maxcall
         self._verbose = verbose
-
-    def _run(
-            self,
-            problem: FitProblem,
-            fit_params: list[FitParam],
-            rng: np.random.Generator
-    ) -> FitRun:
-        sampler = self._run_sampler(
-            problem, problem.nested_log_likelihood, rng)
-        normalisation = self._run_sampler(
-            problem, problem.joint_prior_log_density, rng) \
-            if problem.has_joint_priors() else None
-        return _fit_run(sampler, self._maxcall, normalisation)
 
     def _run_sampler(
             self,

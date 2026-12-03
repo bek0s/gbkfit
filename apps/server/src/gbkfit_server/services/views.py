@@ -55,7 +55,7 @@ _MADE_BYTES = 2 ** 29
 MADE_PREFIX = '@render/'
 
 # The units of the spectral axes shown, by the kind of their coordinates
-# The first four letters of their type
+# (the first four letters of their type)
 _SPECTRAL_UNITS = dict(
     VELO='km/s',
     VRAD='km/s',

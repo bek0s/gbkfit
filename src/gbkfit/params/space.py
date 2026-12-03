@@ -174,7 +174,7 @@ def _dump_transforms(transforms: Transforms) -> dict[str, str]:
     TypeError for another function, which has no configuration.
     """
     # The function itself, of the wrapper of a function of a file
-    # See load_function_from_file
+    # (see load_function_from_file)
     transforms = inspect.unwrap(transforms)
     code = getattr(transforms, '__code__', None)
     name = getattr(transforms, '__name__', None)

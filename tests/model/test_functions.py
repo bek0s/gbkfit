@@ -314,7 +314,7 @@ def test_functions_of_a_spheroid_of_traits():
 def test_functions_of_a_spheroid_of_jeans_kinematics():
     # Those of its Jeans tables at its midplane: it rotates, as kappa
     # says, and has no other speed; its dispersion is along a direction
-    # sigma_R = sigma_z where beta_z = 0
+    # (sigma_R = sigma_z where beta_z = 0)
     bulge = copy.deepcopy(SPHEROID) | dict(
         type='continuum_jeans_spheroid', name='bulge',
         shape=dict(type='flattened'),

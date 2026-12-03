@@ -236,7 +236,7 @@ def test_primary_beam_image_is_placed_by_its_ra_and_dec():
 def test_observation_dumps_the_image_of_its_primary_beam(tmp_path):
     # The image of the primary beam of an observation goes to a file
     # named with the prefix of the dump, which can be dumped again
-    # Overwrite
+    # (overwrite)
     from gbkfit.instrument import PrimaryBeamImage
     from gbkfit.observation import (
         ObservationPixelBrightness,

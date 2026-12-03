@@ -23,7 +23,6 @@ import logging
 import os
 import pickle
 import sys
-from typing import BinaryIO
 
 from gbkfit_server.services import frames
 
@@ -45,13 +44,13 @@ def main() -> None:
     logger.setLevel(logging.INFO)
     logger.addHandler(log_handler())
     renders = Renders(Workspace(sys.argv[1]))
-    _write(out, frames.encode(dict(type='ready')))
+    frames.write(out, frames.encode(dict(type='ready')))
     while (frame := frames.read(sys.stdin.buffer)) is not None:
         header, _ = frame
         id_ = header['id']
 
         def progress(stage: str, id_: str = id_) -> None:
-            _write(out, frames.encode(
+            frames.write(out, frames.encode(
                 dict(type='progress', id=id_, stage=stage)))
         try:
             result = getattr(renders, header['kind'])(
@@ -59,7 +58,7 @@ def main() -> None:
         # Named by its class of errors, which the pool knows, not by
         # its own, e.g. of the galaxy without light of renders
         except (Invalid, NotFound) as e:
-            _write(out, frames.encode(dict(
+            frames.write(out, frames.encode(dict(
                 type='error', id=id_,
                 error='Invalid' if isinstance(e, Invalid) else 'NotFound',
                 message=str(e))))
@@ -68,17 +67,11 @@ def main() -> None:
         # logged with its traceback, and the worker goes on
         except Exception as e:
             logger.exception("the render %s failed", header['kind'])
-            _write(out, frames.encode(dict(
+            frames.write(out, frames.encode(dict(
                 type='error', id=id_, error='Failed', message=str(e))))
             continue
-        _write(out, frames.encode(
+        frames.write(out, frames.encode(
             dict(type='result', id=id_), pickle.dumps(result)))
-
-
-def _write(out: BinaryIO, frame: bytes) -> None:
-    """Write a frame, at once."""
-    out.write(frame)
-    out.flush()
 
 
 if __name__ == '__main__':

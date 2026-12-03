@@ -553,8 +553,8 @@ def test_regions_are_fluxes():
     (dict(type='line_point'), None)])
 def test_the_mass_of_a_unit_of_light(info, expected):
     # Msun/kpc^2 per unit of the density, for the mass that follows it
-    # To 0.2%: the textbook's 1.249e20 rounds 1.2477e20, of the masses
-    # of the Sun and of the H atom today
+    # (to 0.2%: the textbook's 1.249e20 rounds 1.2477e20, of the masses
+    # of the Sun and of the H atom today)
     mass = mass_per_unit(emission(info))
     assert mass == (None if expected is None
                     else pytest.approx(expected, rel=2e-3))

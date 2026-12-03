@@ -177,7 +177,7 @@ def test_model(driver, name, evaluate_cases, ndarrays_regression):
     data, extra = evaluate_cases([case], properties, MODES.get(name))
     # The extra outputs on a grid are compared by their data, named
     # after their ids and names
-    # E.g. 'observation0.galaxy0.disk1.vdata'
+    # (e.g. 'observation0.galaxy0.disk1.vdata')
     outputs = {
         f'data_{key}': data_[key].data
         for data_ in data for key in data_} | {

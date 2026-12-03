@@ -248,7 +248,7 @@ def insert_first(
         mapping.update([(key, value)] + pairs)
 
 
-def like(sequence: list[Any], items: list[Any]) -> list[Any]:
+def like[T](sequence: list[Any], items: list[T]) -> list[T]:
     """
     Return items as a list of the style of a sequence (of YAML: flow or
     block).
@@ -292,11 +292,11 @@ def flow(mapping: dict[str, Any]) -> CommentedMap:
     return result
 
 
-def replaced(
-        value: Any,
+def replaced[T](
+        value: T,
         pattern: re.Pattern,
         new: str | Callable[[re.Match], str]
-) -> tuple[Any, bool]:
+) -> tuple[T, bool]:
     """
     Return a value with the matches of a pattern replaced in its strings
     and those of its items (in place for lists and dictionaries), and

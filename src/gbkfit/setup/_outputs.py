@@ -26,7 +26,7 @@ __all__ = [
 
 
 # The folders of the extra outputs by their ids, in this order
-# See _extra_output
+# (see _extra_output)
 _EXTRA_FOLDERS = dict(
     observation='observations',
     plane='planes',

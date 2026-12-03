@@ -532,14 +532,14 @@ class ComparisonGauss(Comparison):
     def _reset_memory(self) -> None:
         super()._reset_memory()
         # The data and errors of the data items on the device, by name
-        # Errors only of the items that have them
+        # (errors only of the items that have them)
         self._d_data: dict[str, DeviceArray] = {}
         self._d_error: dict[str, DeviceArray] = {}
         # The footprints of upper limits, by name
         self._d_footprints: dict[str, DeviceArray] = {}
         # Data of 0 of each item, by name, allocated on first use: the
         # weighted residual of a piece of the model p is W p
-        # See weighted_pieces
+        # (see weighted_pieces)
         self._d_zeros: dict[str, DeviceArray] = {}
         # The sums of each item and axis of scales (A and B;
         # see scale_sums), allocated on first use
@@ -560,7 +560,7 @@ class ComparisonGauss(Comparison):
         # The share of its values that each data item whose noise is
         # fitted counts in its noise residual: 1, but the independent
         # values they are worth over their number for correlated noise
-        # See LikelihoodGauss
+        # (see LikelihoodGauss)
         self._noise_shares: np.ndarray | None = None
 
     def counted(self) -> np.ndarray:

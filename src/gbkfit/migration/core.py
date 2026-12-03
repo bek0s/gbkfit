@@ -17,6 +17,7 @@ import ruamel.yaml
 from ruamel.yaml.comments import CommentedMap
 
 from gbkfit.config import FORMAT_VERSION, ConfigError
+from gbkfit.utils.iterutils import listify
 import gbkfit.project
 from . import (
     v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16,
@@ -216,8 +217,8 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
     # The galaxy, observation and lens pieces as they were, by name, for
     # the setups that name them; and the galaxies and observations
     # inline in the setups, whose parameters the params pieces can have
-    # Rules that rename or add parameters take the galaxies, the
-    # observations and the lenses they are with: see _setup_view
+    # (rules that rename or add parameters take the galaxies, the
+    # observations and the lenses they are with: see _setup_view)
     originals = {
         section: dict(zip(
             project.names(gbkfit.project.piece_folder(section)),
@@ -279,9 +280,7 @@ def _listed(config: Any, section: str) -> list[Any]:
     """Return the items of a section of a configuration, as a list."""
     if not isinstance(config, Mapping):
         return []
-    value = config.get(section)
-    return value if isinstance(value, list) else [] if value is None \
-        else [value]
+    return listify(config.get(section))
 
 
 def _setup_view(

@@ -849,7 +849,7 @@ def test_the_vertical_balance_is_stated_once():
     # Version 8: the equilibrium of a thick disk is its last dispersion
     # trait, its mass the fluid of the disk; the pressure support of its
     # velocity trait 'mass' is an option of the disk
-    # Of lines: of the types line_*, of version 27
+    # (of lines: of the types line_*, of version 27)
     def thick(equilibrium, **options):
         return dict(
             type='thick_disk', rptraits=dict(type='exponential'),

@@ -13,6 +13,7 @@ from typing import Any
 from gbkfit.config import config_leaves
 from gbkfit.model import Galaxy, MassComponent
 from gbkfit.setup import describe_galaxy
+from gbkfit.utils.iterutils import listify
 
 from .workspace import Workspace
 
@@ -103,8 +104,8 @@ def _parameters_by_part(
     of a part that is not made are not known. A component keeps its name
     on its own, and so the names of its parameters.
     """
-    components = _listed(galaxy.get('components'))
-    mass = _listed(galaxy.get('mass'))
+    components = listify(galaxy.get('components'))
+    mass = listify(galaxy.get('mass'))
     names = [component.get('name') for component in components]
     broken = {
         p.path[1] for p in problems
@@ -163,13 +164,6 @@ def _made_part(
     part.pop('gravity', None)
     made = describe_galaxy(part, root).galaxy
     return None if made is None else _parameters(made)
-
-
-def _listed(value: Any) -> list[Any]:
-    """Return the items of an option of one item or a list of them."""
-    if value is None:
-        return []
-    return list(value) if isinstance(value, list) else [value]
 
 
 def _followed(part: Any) -> set[str]:

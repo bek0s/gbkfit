@@ -45,7 +45,7 @@ _AMPLITUDES = dict(opt=Amplitude(
 
 
 # The most traits of one kind that the native kernels take
-# TRAIT_NUM_MAX in constants.hpp
+# (TRAIT_NUM_MAX in constants.hpp)
 MAX_TRAITS = 16
 
 

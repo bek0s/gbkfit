@@ -34,7 +34,7 @@ __all__ = [
 # The kinds of traits of a cone: density (r), velocity (v) and
 # dispersion (d) polar (p) and height (h) traits, selection (s) polar
 # traits, and the polar traits of the coefficients of its line opacity
-# o
+# (o)
 TRAIT_KINDS = ('rpt', 'rht', 'vpt', 'vht', 'dpt', 'dht', 'spt', 'opt')
 
 # The sides that a cone can have: both, or the positive one (along the

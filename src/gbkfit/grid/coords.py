@@ -202,6 +202,46 @@ class Grid(NamedTuple):
             (self.size[axis],), self.coords.axes(axis)._replace(rota=0), 0)
 
 
+class GridData(NamedTuple):
+    """
+    Data on a grid with world coordinates.
+
+    Attributes
+    ----------
+    data : ndarray
+        The data.
+    coords : Coords
+        The world coordinates of its axes, in FITS order.
+    spectral_axis : int or None
+        The index of its spectral axis (FITS order), if any.
+    unit : AnyUnit or None
+        The unit of its values, if known.
+    """
+    data: np.ndarray
+    coords: Coords
+    spectral_axis: int | None
+    unit: gbkfit.units.AnyUnit | None = None
+
+
+class SpectraData(NamedTuple):
+    """
+    Spectra of regions of the sky, with the world coordinates of their
+    spectral axis.
+
+    Attributes
+    ----------
+    data : ndarray
+        The spectra, of shape (nchannels, nregions).
+    coords : Coords
+        The world coordinates of the spectral axis (one axis).
+    unit : AnyUnit or None
+        The unit of the spectra, if known.
+    """
+    data: np.ndarray
+    coords: Coords
+    unit: gbkfit.units.AnyUnit | None = None
+
+
 def per_axis[T](
         option: str,
         value: T | Sequence[T],
@@ -215,14 +255,14 @@ def per_axis[T](
     ----------
     option : str
         The name of the option, for messages.
-    value : Any or Sequence
+    value : T or Sequence of T
         One value, or one for each axis.
     naxes : int
         The number of axes.
 
     Returns
     -------
-    tuple
+    tuple of T
         The value of each axis.
 
     Raises
@@ -402,16 +442,13 @@ def grid_options(grid: Grid, sizes: bool = True) -> dict[str, Any]:
         axes on the sky (before the spectral axis), rota and, of a grid
         with a spectral axis, spectral, its SpectralAxis.
     """
-    coords = grid.coords
-    axis = grid.spectral_axis
-    # The axes on the sky: all of them without a spectral axis
-    sky = slice(axis)
+    sky = grid.spatial()
     options = dict(
-        size=grid.size[sky], step=coords.step[sky], rpix=coords.rpix[sky],
-        rval=coords.rval[sky], rota=coords.rota)
+        size=sky.size, step=sky.coords.step, rpix=sky.coords.rpix,
+        rval=sky.coords.rval, rota=sky.coords.rota)
     if not sizes:
         del options['size']
-    if axis is not None:
+    if grid.spectral_axis is not None:
         spectral = SpectralAxis.of(grid)
         if not sizes:
             spectral = SpectralAxis(**{
@@ -525,6 +562,10 @@ def _to_sky(
     Return the RA and Dec (radians) of positions in the frame of a grid
     (arcsec; see sky_positions) with the reference RA and Dec rval
     (degrees), as a gnomonic (TAN) projection.
+
+    It is written out, not that of astropy.wcs, which gives the same
+    (see test_grid) but takes 2.5 times as long: the map traits and the
+    deflection maps of lenses project on every evaluation.
     """
     ra0, dec0 = np.radians(rval[:2])
     east = -np.asarray(x) / ARCSEC_PER_RADIAN
@@ -646,43 +687,3 @@ def check_overlap(grid: Grid, other: Grid, desc: str) -> None:
             f"their RA and Dec, its reference pixel is at x = {x:.6g}, "
             f"y = {y:.6g} arcsec from theirs; check the world coordinates "
             f"of both, or give its rval")
-
-
-class GridData(NamedTuple):
-    """
-    Data on a grid with world coordinates (see write_data).
-
-    Attributes
-    ----------
-    data : ndarray
-        The data.
-    coords : Coords
-        The world coordinates of its axes, in FITS order.
-    spectral_axis : int or None
-        The index of its spectral axis (FITS order), if any.
-    unit : AnyUnit or None
-        The unit of its values, if known.
-    """
-    data: np.ndarray
-    coords: Coords
-    spectral_axis: int | None
-    unit: gbkfit.units.AnyUnit | None = None
-
-
-class SpectraData(NamedTuple):
-    """
-    Spectra of regions of the sky, with the world coordinates of their
-    spectral axis (see write_spectra).
-
-    Attributes
-    ----------
-    data : ndarray
-        The spectra, of shape (nchannels, nregions).
-    coords : Coords
-        The world coordinates of the spectral axis (one axis).
-    unit : AnyUnit or None
-        The unit of the spectra, if known.
-    """
-    data: np.ndarray
-    coords: Coords
-    unit: gbkfit.units.AnyUnit | None = None

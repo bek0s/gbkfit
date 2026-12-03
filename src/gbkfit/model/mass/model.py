@@ -580,13 +580,12 @@ class MassModel(Serializable):
             lambda component, own, ctx: component.sky_layers(
                 own, ctx, placement), params, context))
 
-    def _each(
+    def _each[T](
             self,
-            function: Callable[
-                [MassComponent, ParamValues, MassContext], Any],
+            function: Callable[[MassComponent, ParamValues, MassContext], T],
             params: ParamValues,
             context: MassContext
-    ) -> dict[str, Any]:
+    ) -> dict[str, T]:
         """
         Return the result of a function of each component, the values of
         its own parameters and its context (that of the model, with the

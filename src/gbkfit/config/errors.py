@@ -40,7 +40,30 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 
-class ConfigError(Exception):
+class _AtPath(Exception):
+    """
+    An error at a path of a configuration (see ConfigError and
+    InputError): its message, the path (option names and list indices)
+    and the type of the part at it, if any.
+    """
+
+    def __init__(
+            self,
+            message: str,
+            path: Sequence[str | int] = (),
+            context: str | None = None
+    ):
+        super().__init__(message)
+        self.message = message
+        self.config_path = list(path)
+        self.config_context = context
+
+    def __str__(self):
+        where = format_location(self.config_path, self.config_context)
+        return f'{where}: {self.message}' if where else self.message
+
+
+class ConfigError(_AtPath):
     """
     An error in a configuration, as its parsing finds it: an unknown or
     missing option, an option of the wrong form, type or range, an
@@ -66,20 +89,6 @@ class ConfigError(Exception):
         The type of that part (e.g. 'disk'), if any.
     """
 
-    def __init__(
-            self,
-            message: str,
-            path: Sequence[str | int] = (),
-            context: str | None = None
-    ):
-        super().__init__(message)
-        self.message = message
-        self.config_path = list(path)
-        self.config_context = context
-
-    def __str__(self):
-        where = format_location(self.config_path, self.config_context)
-        return f'{where}: {self.message}' if where else self.message
 
 
 class UnknownNamesError(ConfigError):
@@ -89,7 +98,7 @@ class UnknownNamesError(ConfigError):
     """
 
 
-class InputError(ValueError):
+class InputError(_AtPath, ValueError):
     """
     An error of what a user gives a valid configuration: a file of data
     that cannot be read as it is (e.g. a header without the convention
@@ -108,14 +117,7 @@ class InputError(ValueError):
     """
 
     def __init__(self, message: str, path: Sequence[str | int] = ()):
-        super().__init__(message)
-        self.message = message
-        self.config_path = list(path)
-        self.config_context = None
-
-    def __str__(self):
-        where = format_location(self.config_path, self.config_context)
-        return f'{where}: {self.message}' if where else self.message
+        super().__init__(message, path)
 
 
 # The errors that a user fixes (see user_problems)
@@ -399,7 +401,7 @@ def _locate(error: BaseException) -> None:
 
 
 # Whether unknown options are errors (strict, the default) or warnings
-# Lenient
+# (lenient)
 _strict: contextvars.ContextVar[bool] = \
     contextvars.ContextVar('strict', default=True)
 

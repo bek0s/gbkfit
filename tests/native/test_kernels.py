@@ -205,7 +205,7 @@ def test_mmaps_moments(driver, zero):
     expected = [m0, m1, np.sqrt(central[2]), central[3], central[4]]
     expected_w = np.sum(weights * cube, axis=0) * step / m0
     # The faint lines are masked: 0 in the mask, and NaN from moment 1
-    # Moment 0, their flux, keeps its value
+    # (moment 0, their flux, keeps its value)
     valid = m0 > 0.1
     assert valid.sum() == valid.size - SPECTRA_SHAPE[1]
     np.testing.assert_array_equal(memory.to_host(mmaps_m), valid)
@@ -234,7 +234,7 @@ def test_mmaps_moments(driver, zero):
 def test_mmaps_moments_mask_negative_variances(driver, orders, masked):
     # A spectrum whose variance is negative (e.g. the faint ringing of a
     # convolution) has no dispersion: it is masked if the orders need it
-    # NaN from order 1; moment 0, its flux, keeps its value
+    # (NaN from order 1; moment 0, its flux, keeps its value)
     memory = Memory(driver)
     dmodel = driver.native_class('DModel', DTYPE)()
     cube = np.array([[[1, -1]], [[2, 3]], [[1, -1]]], DTYPE)

@@ -25,7 +25,7 @@ __all__ = [
 
 
 # The likelihood of an observation with data that gives none
-# See Likelihoods
+# (see Likelihoods)
 _DEFAULT = {'type': 'gauss'}
 
 

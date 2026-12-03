@@ -63,7 +63,22 @@ class InterpolatorLinear(Interpolator):
         return np.stack((zeros, zeros, slopes, self._y[:-1]))
 
 
-class InterpolatorAkima(Interpolator):
+class _PiecewiseCubic(Interpolator, abc.ABC):
+    """
+    An interpolator of piecewise cubics of scipy (a PPoly, whose
+    coefficients are its pieces).
+    """
+
+    _interp: scipy.interpolate.PPoly
+
+    def __call__(self, x: npt.ArrayLike) -> np.ndarray:
+        return self._interp(x)
+
+    def pieces(self) -> np.ndarray:
+        return np.array(self._interp.c)
+
+
+class InterpolatorAkima(_PiecewiseCubic):
 
     @staticmethod
     def type() -> str:
@@ -72,14 +87,8 @@ class InterpolatorAkima(Interpolator):
     def __init__(self, x: npt.ArrayLike, y: npt.ArrayLike):
         self._interp = scipy.interpolate.Akima1DInterpolator(x, y)
 
-    def __call__(self, x: npt.ArrayLike) -> np.ndarray:
-        return self._interp(x)
 
-    def pieces(self) -> np.ndarray:
-        return np.array(self._interp.c)
-
-
-class InterpolatorPCHIP(Interpolator):
+class InterpolatorPCHIP(_PiecewiseCubic):
 
     @staticmethod
     def type() -> str:
@@ -87,12 +96,6 @@ class InterpolatorPCHIP(Interpolator):
 
     def __init__(self, x: npt.ArrayLike, y: npt.ArrayLike):
         self._interp = scipy.interpolate.PchipInterpolator(x, y)
-
-    def __call__(self, x: npt.ArrayLike) -> np.ndarray:
-        return self._interp(x)
-
-    def pieces(self) -> np.ndarray:
-        return np.array(self._interp.c)
 
 
 # The interpolators, by the name of their kind

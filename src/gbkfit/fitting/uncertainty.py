@@ -435,9 +435,9 @@ def covariance(
         name for name, error in zip(names, std) if not np.isfinite(error))
     # The errors of all elements and of the derived values: J_e cov
     # J_e^T, with J_e the Jacobian of their values by the free values
-    # Of those that have a value at the solution: the solved elements,
+    # (of those that have a value at the solution: the solved elements,
     # and derived values that cannot be evaluated there, are NaN in the
-    # samples, and have NaN errors
+    # samples, and have NaN errors)
     element_names = list(params.element_values(params.evaluate(x)))
     valued = np.isfinite(sample_values(problem, x, derived))
     jac_elements = jacobian(

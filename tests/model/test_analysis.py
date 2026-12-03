@@ -222,7 +222,7 @@ def test_the_geometry_of_a_model_is_found(driver):
     np.testing.assert_allclose(rings.pa, 40, atol=1)
     np.testing.assert_allclose(rings.q, 0.5, atol=0.03)
     # On a map rotated on the sky, at the sky positions of its pixels
-    # In its pixel axes, 25 degrees less
+    # (in its pixel axes, 25 degrees less)
     from gbkfit.grid import sky_positions
     observation = plan.group().observations()[0]
     rotated = group_plan([dict(

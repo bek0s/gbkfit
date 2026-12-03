@@ -414,7 +414,7 @@ def test_the_outputs_show_the_orbits_in_pixels_and_cells(driver):
     # spectrum of the bin (of a symmetric PSF), so its moments are the
     # model of the bins without data; the cells hold most of the light
     # of the orbits; the tables have a row per cell, shell and orbit
-    # And its twin, of the opposite angular momentum
+    # (and its twin, of the opposite angular momentum)
     from gbkfit.model import Extras
     from gbkfit.moments import MomentsPlan
     moments = obs = without_data(observation(bins()))

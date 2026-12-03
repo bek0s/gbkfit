@@ -2,7 +2,7 @@
 The spectral axes of grids: their channels, of velocities of a
 convention, and what light is at each velocity: the rest wavelength or
 frequency that the velocities refer to, the medium of the wavelengths,
-and the frame of rest.
+and the rest frame.
 """
 
 import dataclasses
@@ -144,13 +144,17 @@ def make_convention(
 ) -> DopplerConvention | None:
     """
     Make the convention of the velocities of a spectral axis of the
-    given rest (see make_rest and VelocityConvention): of a rest
-    wavelength w0, 'optical', c (w / w0 - 1), the default, or 'log', c
-    ln(w / w0) (exactly linear on an axis uniform in ln w, as FITS
-    WAVE-LOG); of a rest frequency, 'radio', c (1 - f / f0). Without a
-    rest, any of DopplerConvention, or 'relativistic', the true radial
-    velocities: each maps velocities to 1 + z by itself; none if not
-    given (relativistic too, or an axis that is not spectral).
+    given rest (see make_rest and VelocityConvention).
+
+    The conventions of each rest:
+
+    - a rest wavelength w0: 'optical', c (w / w0 - 1), the default, or
+      'log', c ln(w / w0) (exactly linear on an axis uniform in ln w,
+      as FITS WAVE-LOG);
+    - a rest frequency f0: 'radio', c (1 - f / f0);
+    - no rest: any of DopplerConvention, each of which maps velocities
+      to 1 + z by itself; none if not given (relativistic too, or an
+      axis that is not spectral).
 
     Parameters
     ----------
@@ -338,7 +342,7 @@ def rest_of_convention(
         rest: astropy.units.Quantity | None,
         medium: str | None,
         convention: str
-) -> tuple[astropy.units.Quantity | None, str | None]:
+) -> tuple[astropy.units.Quantity | None, Medium | None]:
     """
     Return the rest of a line for velocities of a convention
     (see make_convention), and the medium of its wavelength: a rest
@@ -361,9 +365,9 @@ def rest_of_convention(
     -------
     Quantity or None
         The rest, in m or Hz.
-    str or None
-        The medium of its wavelength ('vacuum' or 'air'), or None for a
-        frequency or no rest.
+    Medium or None
+        The medium of its wavelength, or None for a frequency or no
+        rest.
     """
     if rest is None or convention == DopplerConvention.RELATIVISTIC:
         return None, None
@@ -377,7 +381,7 @@ def rest_of_convention(
         return (wavelength * astropy.units.m).to(
             astropy.units.Hz, astropy.units.spectral()), None
     if is_wavelength:
-        return rest, medium
+        return rest, None if medium is None else Medium(medium)
     return rest.to(astropy.units.m, astropy.units.spectral()), Medium.VACUUM
 
 
@@ -448,10 +452,11 @@ _FORMULAS = {
 class VelocityConvention:
     """
     The convention of the velocities of a spectral axis, with the rest
-    they refer to and the medium of its wavelengths (see Coords): which
-    light is at each velocity. A velocity v of the axis is that of light
-    of 1 + z = D (its wavelength over the rest wavelength, or the rest
-    frequency over its frequency), by the convention:
+    they refer to and the medium of its wavelengths
+    (see SpectralCoords): which light is at each velocity. A velocity v
+    of the axis is that of light of 1 + z = D (its wavelength over the
+    rest wavelength, or the rest frequency over its frequency), by the
+    convention:
 
     - 'optical' (of a rest wavelength, if any): v = c (D - 1);
     - 'log' (of a rest wavelength, if any; an axis uniform in ln w, as
@@ -489,6 +494,16 @@ class VelocityConvention:
         """
         Return the convention of the spectral axis of coordinates (of
         none known, without a rest).
+
+        Parameters
+        ----------
+        coords : Coords
+            The world coordinates.
+
+        Returns
+        -------
+        VelocityConvention
+            The convention.
         """
         spectral = coords.spectral
         if spectral is None:
@@ -507,7 +522,7 @@ class VelocityConvention:
         self._formulas = _FORMULAS[
             self._name or DopplerConvention.RELATIVISTIC]
         # The rest frequency (Hz, in vacuum), and the rest wavelength
-        # m, in the medium; of a rest frequency, in vacuum
+        # (m, in the medium; of a rest frequency, in vacuum)
         self._rest_frequency = self._rest_wavelength = None
         if rest is not None:
             self._rest_frequency = rest.to_value(
@@ -536,14 +551,15 @@ class VelocityConvention:
             f"VelocityConvention(rest={rest!r}, medium={medium!r}, "
             f"convention={name!r})")
 
-    def _key(self) -> tuple[str | None, str | None, float | None]:
+    def _key(
+            self
+    ) -> tuple[DopplerConvention | None, Medium | None, float | None]:
         """Return what makes it the convention it is."""
         return self._name, self._medium, self._rest_frequency
 
-    def name(self) -> str | None:
+    def name(self) -> DopplerConvention | None:
         """
-        Return its name: 'optical', 'log', 'radio', or 'relativistic'
-        (or None: relativistic too, not given).
+        Return its name, if given (None: relativistic too).
         """
         return self._name
 
@@ -553,21 +569,51 @@ class VelocityConvention:
 
     def factor(self, velocity: npt.ArrayLike) -> np.ndarray:
         """
-        Return the 1 + z of the light at velocities of the axis (km/s).
+        Return the 1 + z of the light at velocities of the axis.
+
+        Parameters
+        ----------
+        velocity : array_like
+            The velocities of the axis (km/s).
+
+        Returns
+        -------
+        ndarray
+            The 1 + z of each.
         """
         return self._formulas.factor(np.asarray(velocity, dtype=float))
 
     def velocity(self, factor: npt.ArrayLike) -> np.ndarray:
         """
-        Return the velocities of the axis (km/s) of light of 1 + z.
+        Return the velocities of the axis of light of 1 + z.
+
+        Parameters
+        ----------
+        factor : array_like
+            The 1 + z of the light.
+
+        Returns
+        -------
+        ndarray
+            The velocities of the axis (km/s).
         """
         return self._formulas.velocity(np.asarray(factor, dtype=float))
 
     def log_slope(self, velocity: npt.ArrayLike) -> np.ndarray:
         """
-        Return d ln D / dv at velocities of the axis (1 / (km/s)): the
-        relative change of the wavelength (or of the frequency, with the
-        sign changed) per km/s of the axis.
+        Return d ln D / dv at velocities of the axis: the relative
+        change of the wavelength (or of the frequency, with the sign
+        changed) per km/s of the axis.
+
+        Parameters
+        ----------
+        velocity : array_like
+            The velocities of the axis (km/s).
+
+        Returns
+        -------
+        ndarray
+            The slope at each (1 / (km/s)).
         """
         return self._formulas.log_slope(np.asarray(velocity, dtype=float))
 
@@ -577,6 +623,16 @@ class VelocityConvention:
         of the light) spans at velocities of the axis: 1 + v / c
         (optical), 1 (log), 1 - v / c (radio), or 1 - (v / c)^2
         (relativistic).
+
+        Parameters
+        ----------
+        velocity : array_like
+            The velocities of the axis (km/s).
+
+        Returns
+        -------
+        ndarray
+            The stretch at each.
         """
         return 1 / (C_KMS * self.log_slope(velocity))
 
@@ -620,7 +676,7 @@ class VelocityConvention:
             relative = width.to_value(_KMS) / C_KMS
         elif unit.is_equivalent(astropy.units.m, astropy.units.spectral()):
             # The light at the velocities, in the unit of the width
-            # E.g. its frequency, for a width in kHz
+            # (e.g. its frequency, for a width in kHz)
             light = (self.wavelength(v) * astropy.units.m).to_value(
                 unit, astropy.units.spectral())
             relative = width.value / light
@@ -706,6 +762,11 @@ class VelocityConvention:
         axis and wavelengths or frequencies (those of the rest, ignoring
         the medium: e.g. the points of a table of a varying PSF).
 
+        Returns
+        -------
+        Equivalency
+            The equivalency.
+
         Raises
         ------
         ValueError
@@ -767,36 +828,34 @@ class SpectralAxis(Serializable):
     step : float, optional
         The width of the channels (km/s).
     rpix : float, optional
-        The channel of rval (from 0); by default, the centre.
+        The reference channel (from 0); by default, the centre.
     rval : float, optional
-        The velocity of the channel rpix (km/s).
-    convention : str, optional
-        The convention of the velocities (see make_convention):
-        'optical', 'log' (as pPXF), 'radio' or 'relativistic'; that of
+        The velocity at the reference channel (km/s).
+    convention : DopplerConvention, optional
+        The convention of the velocities (see make_convention); that of
         the rest by default.
     rest : str or Quantity, optional
         The rest wavelength or frequency of the velocities
         (see make_rest): where the wavelengths or frequencies of the
         channels are needed (e.g. of lines of other rests, or of the
         medium air).
-    medium : str, optional
+    medium : Medium, optional
         The medium of the wavelengths of a rest wavelength
         (see make_medium).
-    frame : str, optional
-        The rest frame of the velocities (see RestFrame): velocities of
-        one galaxy in two frames differ (by up to some 30 km/s), which a
-        joint fit of them must know (see ObservationGroup).
-    kind : str, optional
-        What the values of the spectral axis of data are
-        (see SpectralKind: e.g. 'air_wavelength', linear wavelengths in
-        air), where their file does not say (e.g. a FITS header of
-        CTYPE3 = 'WAVELENGTH', which FITS does not define, as CALIFA
-        writes): data whose file does not say are not read without it
-        (see gbkfit.io.model_header).
+    frame : RestFrame, optional
+        The rest frame of the velocities: velocities of one galaxy in
+        two frames differ (by up to some 30 km/s), which a joint fit of
+        them must know.
+    kind : SpectralKind, optional
+        What the values of the spectral axis of data are (e.g.
+        'air_wavelength', linear wavelengths in air), where their file
+        does not say (e.g. a FITS header of CTYPE3 = 'WAVELENGTH', which
+        FITS does not define, as CALIFA writes): data whose file does
+        not say are not read without it.
     unit : str, optional
         The unit of the spectral axis of data, where their file gives
         none or one that is not valid (e.g. 'KMS'): e.g. 'km/s' or
-        'Angstrom' (see gbkfit.io.model_header).
+        'Angstrom'.
 
     Raises
     ------
@@ -821,17 +880,32 @@ class SpectralAxis(Serializable):
     @classmethod
     def of(cls, grid: Grid) -> SpectralAxis:
         """
-        Return the spectral axis of a grid (that of a spectral axis).
+        Return the spectral axis of a grid.
+
+        Parameters
+        ----------
+        grid : Grid
+            The grid.
+
+        Returns
+        -------
+        SpectralAxis
+            Its spectral axis.
+
+        Raises
+        ------
+        ValueError
+            If the grid has no spectral axis.
         """
-        axis = grid.spectral_axis
-        coords = grid.coords
-        spectral = coords.spectral
-        known = {} if spectral is None else dict(
-            convention=spectral.convention, rest=spectral.rest,
-            medium=spectral.medium, frame=spectral.frame)
+        axis = grid.spectral()
+        coords = axis.coords
+        known = {} if coords.spectral is None else dict(
+            convention=coords.spectral.convention,
+            rest=coords.spectral.rest, medium=coords.spectral.medium,
+            frame=coords.spectral.frame)
         return cls(
-            size=grid.size[axis], step=coords.step[axis],
-            rpix=coords.rpix[axis], rval=coords.rval[axis], **known)
+            size=axis.size[0], step=coords.step[0], rpix=coords.rpix[0],
+            rval=coords.rval[0], **known)
 
     def dump(self) -> dict[str, Any]:
         options = dict(
@@ -859,6 +933,8 @@ class SpectralAxis(Serializable):
     ):
         check_options(SpectralAxis.__init__, locals())
         self._rest = make_rest(rest)
+        # The medium and the convention are checked against the rest,
+        # and kept as given (not with the defaults of the rest)
         make_medium(medium, self._rest)
         make_convention(convention, self._rest)
         self._size = None if size is None else int(size)
@@ -872,9 +948,7 @@ class SpectralAxis(Serializable):
         self._unit = None if unit is None else spectral_unit(unit)
 
     def __eq__(self, other: object) -> bool:
-        # An axis is its options, those given; e.g. the copies of an
-        # observation with other data share its plan if their spectral
-        # axes are equal, see ObservationSky.same_plan
+        # An axis is its options, those given
         return isinstance(other, SpectralAxis) and self.dump() == other.dump()
 
     def __hash__(self) -> int:
@@ -889,11 +963,13 @@ class SpectralAxis(Serializable):
         return self._step
 
     def rpix(self) -> float | None:
-        """Return the channel of rval, if given."""
+        """Return the reference channel, if given."""
         return self._rpix
 
     def rval(self) -> float | None:
-        """Return the velocity of the channel rpix (km/s), if given."""
+        """
+        Return the velocity at the reference channel (km/s), if given.
+        """
         return self._rval
 
     def convention(self) -> DopplerConvention | None:
@@ -935,9 +1011,9 @@ class SpectralAxis(Serializable):
         return SpectralAxis(**self.dump() | other.dump())
 
 
-def _member[E: enum.Enum](kind: type[E], value: Any) -> E | None:
+def _member[E: enum.Enum](enum_type: type[E], value: Any) -> E | None:
     """Return the member of an enum of a value, or None for None."""
-    return None if value is None else kind(value)
+    return None if value is None else enum_type(value)
 
 
 spectral_axis_parser = BasicParser(SpectralAxis)

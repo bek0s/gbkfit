@@ -56,7 +56,7 @@ MAPS = {
 # The diverging colour maps, blue below the middle and red above it as
 # the light of what comes nearer and goes away is, in every theme: about
 # a dark middle by night (Crameri's berlin), about a light one by day
-# vik
+# (vik)
 DIVERGING = dict(dark='cmc.berlin', light='cmc.vik')
 
 # The choices of the themes, the first the default; for each: its tint

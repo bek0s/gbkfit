@@ -14,7 +14,7 @@ from gbkfit.model import DataUnit, LightUnit
 
 
 # The unit and the beam of each item of data, by name
-# See DataProperties.units
+# (see DataProperties.units)
 ItemUnits = Mapping[str, tuple[astropy.units.UnitBase | None, Beam | None]]
 
 

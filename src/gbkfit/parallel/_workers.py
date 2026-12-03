@@ -31,7 +31,7 @@ POLL_INTERVAL = 0.2
 
 
 # The drivers of a copy: of each galaxy and of each observation
-# See place_drivers
+# (see place_drivers)
 Drivers: TypeAlias = tuple[tuple[Driver, ...], tuple[Driver, ...]]
 
 

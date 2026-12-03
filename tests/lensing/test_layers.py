@@ -169,8 +169,8 @@ def _elliptical(q, values, r_end=3.0):
 def test_elliptical_against_one_band(q):
     # A quadratic surface density to the end of its table, by Keeton's
     # integral, against the band of it in closed form: inside and out
-    # To about 1e-7, the tanh-sinh quadrature of 52 nodes; 4e-7 at q =
-    # 0.02
+    # (to about 1e-7, the tanh-sinh quadrature of 52 nodes; 4e-7 at q =
+    # 0.02)
     n = 400
     start = math.log(3.0) - math.log(10) / 64 * (n - 1)
     R = np.exp(start + math.log(10) / 64 * np.arange(n))

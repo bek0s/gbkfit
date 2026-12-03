@@ -322,7 +322,7 @@ def test_an_image_of_the_sky_is_read_on_the_pixels_of_the_data(
 
 def test_spectral_axis_is_read_last():
     # e.g. a long slit (position, velocity) given as
-    # Velocity, position
+    # (velocity, position)
     header = dict(
         CTYPE1='VRAD', CUNIT1='km/s', CDELT1=10.0, CTYPE2='LINEAR',
         CDELT2=1.0)

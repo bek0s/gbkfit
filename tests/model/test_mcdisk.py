@@ -379,7 +379,7 @@ def test_mcdisk_velocity_is_the_mean_of_the_clouds(driver):
     # weighted by their flux. Without a PSF and an LSF, the spectrum of
     # a spaxel is the sum of the lines of its clouds, so its first
     # moment is the brightness-weighted mean of the velocity along z
-    # The lines are within the spectral axis.
+    # (the lines are within the spectral axis).
     import gbkfit.params
     config = ruamel.yaml.YAML(typ='safe').load(CONFIG_DIR / 'mcdisk.yaml')
     config['driver'] = dict(type=driver.type())

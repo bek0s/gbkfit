@@ -146,7 +146,7 @@ def test_lsf_only_keeps_the_image_on_a_non_square_cube(driver):
             fft_dtype=np.float64)
         plan = model_cube.plan(driver, has_weights=False)
         # The same line in every case, in the pixels of the output cube
-        # The high-resolution cube may be padded for the convolution
+        # (the high-resolution cube may be padded for the convolution)
         z, y, x = np.indices(plan.high_res_grid().size[::-1])
         z = z - plan.high_res_edge()[2]
         line = np.exp(-0.5 * ((z - 20 - 0.1 * x) / 3) ** 2)

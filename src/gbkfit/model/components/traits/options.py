@@ -88,7 +88,7 @@ class VPTDirection:
 
 
 # The directions of the speeds of the velocity polar traits, by name
-# See the module docstring of the traits
+# (see the module docstring of the traits)
 VPT_DIRECTIONS = dict(
     tan=VPTDirection(VPT_DIRECTION_TAN, 'Tangential', 'vt', 'Rotation speed'),
     rad=VPTDirection(VPT_DIRECTION_RAD, 'Radial', 'vr', 'Radial speed'),
@@ -135,7 +135,7 @@ SpiralWavenumber: TypeAlias = Annotated[
 # The azimuthal means split the circles around narrow structure at
 # distances along them of at least this fraction of its size, and up to
 # this multiple of the larger of its size and its distance
-# See splits_around
+# (see splits_around)
 _SPLIT_FINEST = 2.0 ** -8
 _SPLIT_WIDEST = 8
 

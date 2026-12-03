@@ -25,7 +25,7 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 # The sections (or options) of the configurations that name the pieces
 # of a folder; the pieces of the options of observations are only read
-# See _uses
+# (see _uses)
 _SECTIONS = dict(
     galaxies='galaxies',
     observations='observations',

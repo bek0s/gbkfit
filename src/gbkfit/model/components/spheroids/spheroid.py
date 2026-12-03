@@ -400,7 +400,7 @@ class Spheroid(Component, abc.ABC):
 
     def param_owners(self) -> dict[str, tuple[str | int, ...]]:
         # Its profile and its shape; those of its motion are its own
-        # See TraitSpheroid
+        # (see TraitSpheroid)
         owners = super().param_owners()
         parts = [(('profile',), self._profile.pdescs())]
         if self._shape is not None:

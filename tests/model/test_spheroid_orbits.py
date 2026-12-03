@@ -20,7 +20,7 @@ from gbkfit.model.mass import (
 # A Hernquist spheroid (the Zhao profile of (alpha, beta, gamma) = (1,
 # 4, 1)) of the scale radius A (kpc) and the mass M (Msun), round or
 # flattened, and a black hole of the mass BH (Msun), at 1 kpc per arcsec
-# Lengths in kpc and in arcsec the same
+# (lengths in kpc and in arcsec the same)
 A = 1.5
 M = 1e11
 BH = 5e8
@@ -120,7 +120,7 @@ def test_the_orbits_of_a_scaled_potential_are_recorded_again(driver):
     # The orbits of s Phi from the velocities sqrt(s) v are those of Phi
     # from v, faster: recorded again with their velocities times
     # sqrt(s), without integrating them, they are those integrated anew
-    # Audit 2026-10-31 #9
+    # (audit 2026-10-31 #9)
     rng = np.random.default_rng(3)
     x = random_points(rng, 50, (0.5, 5))
     table = potential_of()

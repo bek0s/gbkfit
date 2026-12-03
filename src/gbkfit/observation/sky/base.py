@@ -430,7 +430,7 @@ class ObservationSky(Observation, abc.ABC):
         """
 
     # The entries of the option oversampling that oversample the sky
-    # Those of x and y; see model_sky_sampling
+    # (those of x and y; see model_sky_sampling)
     sky_oversampling: ClassVar[tuple[int, ...]] = (0, 1)
 
     def model_sky_sampling(

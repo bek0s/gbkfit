@@ -1070,12 +1070,10 @@ def _from_axes(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Return a deflection along the axes of a shape of position angle posa
-    (degrees) along x and y.
+    (degrees) along x and y: the map of _on_axes, which is its own
+    inverse.
     """
-    posa = math.radians(posa)
-    sin_pa, cos_pa = math.sin(posa), math.cos(posa)
-    return (-sin_pa * alpha_u + cos_pa * alpha_v,
-            cos_pa * alpha_u + sin_pa * alpha_v)
+    return _on_axes(alpha_u, alpha_v, posa)
 
 
 def _read_map(

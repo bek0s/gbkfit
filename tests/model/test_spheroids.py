@@ -176,7 +176,7 @@ def test_without_a_depth_axis_a_spheroid_is_its_exact_projection(
 def test_with_and_without_a_depth_axis_a_spheroid_agrees(
         driver, evaluate_cases, force_evaluation):
     # Its voxels, summed along the line of sight, and its projection
-    # That of an image of it alone
+    # (that of an image of it alone)
     spheroid = dict(
         type='continuum_spheroid', profile=dict(type='sersic'),
         shape=dict(type='flattened'), rmax=21)
@@ -1081,8 +1081,8 @@ def test_a_cube_of_stars_sees_their_spherical_jeans_ellipsoid(
     # over r, theta and phi, n = (0, sin i, cos i) in the frame of the
     # spheroid, whose x axis is the major axis of the sky (of posa 0,
     # along y); up to the channels (their width^2 / 12) and the pixels
-    # 0.2% far out, 1.3% within 7 arcsec of the centre, whatever the
-    # voxels in depth
+    # (0.2% far out, 1.3% within 7 arcsec of the centre, whatever the
+    # voxels in depth)
     q, incl = 0.6, 60.0
     spheroid = JEANS_SPHERICAL | dict(
         anisotropy=dict(type='formula', expr=EQ37))

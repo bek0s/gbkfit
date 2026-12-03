@@ -50,7 +50,7 @@ __all__ = [
 _X_SERIES = 1e-3
 
 # Below this |y|, expm1(y) / y is taken as its series
-# See _power_integral
+# (see _power_integral)
 _Y_SERIES = 1e-8
 
 

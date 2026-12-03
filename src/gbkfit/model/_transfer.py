@@ -40,7 +40,7 @@ _log = logging.getLogger(__name__)
 _MAX_EMITTERS = 16
 
 # The most sub-channels of a channel that the march takes
-# TRANSFER_SUBCHANNEL_NUM_MAX in constants.hpp
+# (TRANSFER_SUBCHANNEL_NUM_MAX in constants.hpp)
 MAX_SUBCHANNELS = 64
 
 # The resolution of line opacity (see LineResolution): checked where the

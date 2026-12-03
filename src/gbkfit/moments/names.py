@@ -33,7 +33,7 @@ __all__ = [
 # the central moments of the orders 0 to 7 (moment0, the flux; moment1,
 # the mean velocity; moment2, the dispersion; moment3 and up, in
 # (km/s)^k), and the coefficients h3 and h4 of a Gauss-Hermite series
-# Dimensionless, as pPXF names them: not central moments
+# (dimensionless, as pPXF names them: not central moments)
 MOMENT_ORDERS = tuple(range(8))
 HERMITE_ORDERS = (3, 4)
 MOMENTS = tuple(f'moment{order}' for order in MOMENT_ORDERS)

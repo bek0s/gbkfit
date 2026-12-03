@@ -9,6 +9,7 @@ mass_incl if one lies in it.
 from collections.abc import Iterator, Mapping, MutableMapping, Sequence
 from typing import Any
 
+from gbkfit.utils.iterutils import listify
 from .rules import Change, Rule, components, items
 
 
@@ -62,7 +63,7 @@ class MassPlace(Rule):
         # in its setups, see migrate_project
         lensing = {
             piece['galaxy'] for _, lens in items(config, 'lenses')
-            for piece in _listed(lens.get('pieces'))
+            for piece in listify(lens.get('pieces'))
             if isinstance(piece, Mapping) and piece.get('type') == 'mass'}
         places: dict[str, tuple[Any, str]] = {}
         for _, galaxy in items(config, 'galaxies'):
@@ -163,7 +164,7 @@ def _moved(component: Mapping[str, Any]) -> bool:
     return any(
         isinstance(trait, Mapping) and trait.get('type') == 'mass'
         for option in ('vptraits', 'vhtraits')
-        for trait in _listed(component.get(option)))
+        for trait in listify(component.get(option)))
 
 
 def _centred(part: Mapping[str, Any]) -> bool:
@@ -190,13 +191,6 @@ def _planar(part: Mapping[str, Any]) -> bool:
     shape = part.get('shape')
     return kind in ('halo', 'spheroid') and isinstance(shape, Mapping) \
         and shape.get('type') == 'flattened'
-
-
-def _listed(value: Any) -> list[Any]:
-    """Return an option of one item or several as a list."""
-    if isinstance(value, Sequence) and not isinstance(value, str):
-        return list(value)
-    return [] if value is None else [value]
 
 
 def _label(named: Sequence[Mapping[str, Any]], index: int) -> str:

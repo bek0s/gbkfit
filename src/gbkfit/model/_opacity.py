@@ -33,7 +33,7 @@ __all__ = [
 
 
 # The most cubes of opacity that the native kernels read
-# OPACITY_NUM_MAX in constants.hpp
+# (OPACITY_NUM_MAX in constants.hpp)
 _MAX_OPACITY_CUBES = 4
 
 

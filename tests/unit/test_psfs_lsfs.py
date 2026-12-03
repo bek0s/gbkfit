@@ -181,7 +181,7 @@ def test_images_in_sums_and_convolutions_have_their_own_files():
 
 def test_kernels_of_too_heavy_wings_are_an_error():
     # No finite array holds 99% of the flux of a Moffat LSF of beta 0.6
-    # Its extent divides by 0
+    # (its extent divides by 0)
     with (pytest.raises(RuntimeError, match="wings are too heavy"),
           np.errstate(divide='ignore')):
         LSFMoffat(kms(1), 0.6).on(AT).size(1)

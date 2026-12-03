@@ -23,7 +23,7 @@ __all__ = [
 
 
 # The options of the steps and references of the axes on the sky
-# See blocks_reading
+# (see blocks_reading)
 _SKY_OPTIONS = (['step'], ['rpix'], ['rval'])
 
 

@@ -154,8 +154,8 @@ def test_mocks_have_the_unit_beam_and_correlation_of_their_data(driver):
     # A mock of an observation of data in Jy/beam with a beam, of noise
     # correlated by the PSF of the instrument, has that unit and beam
     # and declares the correlation: a fit of it whitens its residuals
-    # The observation with the data keeps its noise, rather than that
-    # of the errors of the data, which declare none
+    # (the observation with the data keeps its noise, rather than that
+    # of the errors of the data, which declare none)
     from gbkfit.dataset import Data
     from gbkfit.objective import Likelihoods, Objective
     plan = plan_of(driver, dict(

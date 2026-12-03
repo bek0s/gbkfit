@@ -81,7 +81,7 @@ def is_sequence_or_mapping(x: Any) -> bool:
     return is_sequence(x) or is_mapping(x)
 
 
-def listify(x: Any) -> list[Any]:
+def listify[T](x: T | Sequence[T] | None) -> list[T]:
     """
     Return an object as a list.
 
@@ -101,7 +101,7 @@ def listify(x: Any) -> list[Any]:
     return list(x) if is_sequence(x) else [x]
 
 
-def tuplify(x: Any) -> tuple[Any, ...]:
+def tuplify[T](x: T | Sequence[T] | None) -> tuple[T, ...]:
     """
     Return an object as a tuple (see listify).
 
@@ -119,7 +119,7 @@ def tuplify(x: Any) -> tuple[Any, ...]:
     return tuple(listify(x))
 
 
-def setify(x: Any) -> set[Any]:
+def setify[T](x: T | Iterable[T] | None) -> set[T]:
     """
     Return an object as a set (see listify).
 
@@ -214,7 +214,7 @@ def is_ascending(x: Sequence[Any]) -> bool:
     return is_sorted(x, ascending=True)
 
 
-def duplicates(x: Iterable[Any]) -> set[Any]:
+def duplicates[T](x: Iterable[T]) -> set[T]:
     """
     Return the items that appear more than once in an iterable.
 

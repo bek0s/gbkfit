@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 # The options of the axes on the sky of the grid of an observation
-# See grid_options
+# (see grid_options)
 GRID_OPTIONS = ('size', 'step', 'rpix', 'rval', 'rota')
 
 # The types of the options of the grids of observations on the sky are

@@ -45,7 +45,7 @@ _ON_THE_HIGH_RES = (
     "convolution.")
 
 # The titles and the descriptions of the extra outputs of ModelCube
-# See ModelCubePlan.evaluate
+# (see ModelCubePlan.evaluate)
 _CUBE_EXTRAS = dict(
     dcube_lo=(
         "Model cube",
@@ -103,7 +103,7 @@ def plain_extra(data: np.ndarray, grid: Grid) -> np.ndarray:
     return data
 
 
-def _distinct(items: Sequence[Any]) -> list[Any]:
+def _distinct[T](items: Sequence[T]) -> list[T]:
     """Return the distinct objects of a list (by identity), in order."""
     return list({id(item): item for item in items}.values())
 
@@ -417,7 +417,7 @@ class ModelCubePlan:
         # with an image for each channel, and the LSF along z
         # (see _separable_padding and _separable_kernels); so are
         # constant ones on drivers whose FFT does it faster
-        # See DriverFFT.separable
+        # (see DriverFFT.separable)
         varies = bool(psf and psf.varies()) or model_cube.lsf_varies()
         separable = varies or (backend_fft.separable and bool(psf or lsf))
         if separable:
@@ -475,7 +475,7 @@ class ModelCubePlan:
             self._lsf_size_high_res = lsf_size_high_res
 
         # Otherwise, the convolution by the PSF/LSF cube
-        # See _kernel_cube
+        # (see _kernel_cube)
         self._convolution = None
         if (psf or lsf) and not separable:
             self._convolution = backend_fft.convolution(

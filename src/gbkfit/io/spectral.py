@@ -805,7 +805,7 @@ def _velocity_axis(
     kind = ctype[:4]
     if ctype in _MEDIUMS_OF_LOG_TYPES:
         # Read as the log velocities of the rest
-        # See coords_from_header
+        # (see coords_from_header)
         log_medium = _MEDIUMS_OF_LOG_TYPES[ctype]
         _set_rest(wcs, wavelength=rest_wavelength, medium=log_medium)
         wcs.wcs.set()

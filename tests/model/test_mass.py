@@ -997,7 +997,7 @@ def test_responding_halos_have_their_density_and_potential(responses):
     # the mass of an SIDM core, some 1e-5); their potential, whose
     # gradient is v^2 / r (to some 3e-6 of SIDM, of the edge of its core
     # on the grid of the integral), and that far out of the halo before
-    # 0 at infinity, or at the centre for the pseudo-isothermal halo
+    # (0 at infinity, or at the centre for the pseudo-isothermal halo)
     model = mass_model(BARYONS + [responding_halo(**responses)])
     halo = model.component('halo')
     values = BARYON_VALUES | {
@@ -1710,7 +1710,7 @@ SHEET = dict(
 def test_the_mass_of_a_galaxy_is_of_its_epoch():
     # The critical density that defines its halos is that of its
     # redshift (5.5 times that of today at z = 1.5), in its cosmology
-    # Planck18 by default
+    # (Planck18 by default)
     galaxy = galaxy_parser.load(dict(
         components=[DISK | dict(
             type='line_thin_disk', vptraits=dict(type='mass'),

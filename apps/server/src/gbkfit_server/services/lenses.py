@@ -35,7 +35,7 @@ _ROUND_FIELDS = (1, 1.5, 2, 3, 4, 6, 8)
 
 # The rays the Einstein radius of a lens is found along
 # (see _einstein_radius): their number, and the distances along them
-# arcsec
+# (arcsec)
 _RAYS = 16
 _RADII = np.geomspace(1e-3, 1e3, 241)
 

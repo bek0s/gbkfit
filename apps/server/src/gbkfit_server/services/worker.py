@@ -18,7 +18,7 @@ import logging
 import os
 import sys
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, BinaryIO
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -59,10 +59,10 @@ def main() -> None:
     except Exception as e:
         if user_problems(e) is None:
             logger.exception("the configuration cannot be evaluated")
-        _write(out, frames.encode(
+        frames.write(out, frames.encode(
             dict(type='error', message=error_message(e))))
         sys.exit(1)
-    _write(out, frames.array_frame(
+    frames.write(out, frames.array_frame(
         dict(type='ready', free=free, data=objective is not None),
         _arrays(outputs, _DATA)))
     while (frame := frames.read(sys.stdin.buffer)) is not None:
@@ -77,10 +77,10 @@ def main() -> None:
             outputs = setup.outputs(evaluation)
             chi2 = None if evaluation.objective is None \
                 else evaluation.objective.merits.chi2
-            _write(out, frames.array_frame(
+            frames.write(out, frames.array_frame(
                 dict(type='result', chi2=chi2), _arrays(outputs, _RESULT)))
         except Exception as e:
-            _write(out, frames.encode(dict(type='error', message=str(e))))
+            frames.write(out, frames.encode(dict(type='error', message=str(e))))
 
 
 def _start_values(params: ParamSpace) -> dict[str, float]:
@@ -119,12 +119,6 @@ def _arrays(
                 dict(kind=output.kind, title=output.title, **output.ids),
                 data))
     return arrays
-
-def _write(out: BinaryIO, frame: bytes) -> None:
-    """Write a frame, at once."""
-    out.write(frame)
-    out.flush()
-
 
 if __name__ == '__main__':
     main()

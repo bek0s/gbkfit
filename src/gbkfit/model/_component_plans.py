@@ -36,7 +36,7 @@ _log = logging.getLogger(__name__)
 
 # The share of the light of a component beyond its extent above which a
 # warning says that the extent shapes it
-# See ComponentPlans.warn_truncation
+# (see ComponentPlans.warn_truncation)
 _MAX_CUT = 0.01
 
 # The voxels whose light the resolution of the light checks: those with
@@ -45,7 +45,7 @@ _MAX_CUT = 0.01
 _BRIGHT = 0.05
 
 # Where the grid of the extra outputs of the components is
-# See ComponentPlans.extra
+# (see ComponentPlans.extra)
 _ON_THE_GRID = (
     "On the pixels of the observation (finer by its option oversampling), "
     "along the line of sight if it has a depth axis (z = 0 at the plane of "
@@ -70,7 +70,7 @@ _DIMENSIONLESS = astropy.units.dimensionless_unscaled
 # The titles, the descriptions and the units (None for the light, whose
 # unit the plans do not know) of the extra outputs of each component, by
 # name, and of their totals over the components of a galaxy
-# See ComponentPlans.add_extras
+# (see ComponentPlans.add_extras)
 _COMPONENT_EXTRAS = dict(
     bdata=(
         "Brightness",

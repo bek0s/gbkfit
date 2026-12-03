@@ -53,7 +53,7 @@ class Serializable(abc.ABC):
     # The constructors that configurations call, by name: '__init__' or
     # named ones (e.g. 'from_file'). A configuration has the options of
     # one of them, which it is the only one to have
-    # See config_constructor
+    # (see config_constructor)
     config_constructors: tuple[str, ...] = ('__init__',)
 
     # The options of its configurations that are not those of its

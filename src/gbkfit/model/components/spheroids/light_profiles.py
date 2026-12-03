@@ -352,7 +352,7 @@ class LightSersic(LightProfile):
 
 
 # The number of points of the tables of the Sersic profiles
-# See mass._numerics.sersic_density_table
+# (see mass._numerics.sersic_density_table)
 _SERSIC_TABLE_SIZE = 512
 
 

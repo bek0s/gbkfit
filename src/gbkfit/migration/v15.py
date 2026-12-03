@@ -11,6 +11,7 @@ from typing import Any
 from ruamel.yaml.comments import CommentedSeq
 
 from gbkfit.config import ConfigError
+from gbkfit.utils.iterutils import listify
 from .rules import (
     EXPRESSIONS, Change, PiecesView, Rule, ViewedPiece, flow, items, rename,
     replaced)
@@ -146,9 +147,9 @@ def _merged_lens(
         If the lenses differ, or a multipole is tied to no shape.
     """
     first_path, _, first = lensed[0]
-    masses = _listed(first.get('masses'))
+    masses = listify(first.get('masses'))
     for path, _, lens in lensed[1:]:
-        if _listed(lens.get('masses')) != masses:
+        if listify(lens.get('masses')) != masses:
             raise ConfigError(
                 f"the observations have different lenses (their masses "
                 f"differ from those of {_shown(first_path)}): a lens is now "
@@ -399,7 +400,7 @@ def _common_redshift(
             seen += galaxies[:1] if len(galaxies) == 1 else [None]
         else:
             by_name = {g.get('name'): g for g in galaxies}
-            seen += [by_name.get(name) for name in _listed(names)]
+            seen += [by_name.get(name) for name in listify(names)]
     redshifts = {
         None if galaxy is None else galaxy.get('redshift')
         for galaxy in seen}
@@ -413,11 +414,6 @@ def _flow_list(values: list[Any]) -> CommentedSeq:
     result = CommentedSeq(values)
     result.fa.set_flow_style()
     return result
-
-
-def _listed(value: Any) -> list[Any]:
-    """Return a value as a list (a list, or one item)."""
-    return list(value) if isinstance(value, list) else [value]
 
 
 def _shown(path: Sequence[str | int]) -> str:

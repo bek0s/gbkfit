@@ -155,7 +155,7 @@ class SpheroidMotion(abc.ABC):
 
 # The kinds of the traits of TraitsMotion: velocity (v) and dispersion
 # (d) polar (p) and height (h) traits, which name their parameters
-# See _nodal.trait_prefixes
+# (see _nodal.trait_prefixes)
 TRAIT_KINDS = ('vpt', 'vht', 'dpt', 'dht')
 
 # The traits that the stars of a spheroid take (see TraitsMotion): the

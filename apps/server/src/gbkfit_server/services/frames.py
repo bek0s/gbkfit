@@ -74,6 +74,12 @@ def arrays(header: dict[str, Any], data: bytes) -> list[np.ndarray]:
         for info in header['arrays']]
 
 
+def write(stream: BinaryIO, frame: bytes) -> None:
+    """Write a frame to a stream, at once (flushed)."""
+    stream.write(frame)
+    stream.flush()
+
+
 def read(stream: BinaryIO) -> tuple[dict[str, Any], bytes] | None:
     """Read a frame from a stream; None at its end."""
     prefix = stream.read(_LENGTH.size)

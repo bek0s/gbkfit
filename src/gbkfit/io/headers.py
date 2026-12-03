@@ -317,7 +317,7 @@ def parse_wcs(source: str, header: astropy.io.fits.Header) -> astropy.wcs.WCS:
 # The lines of wcslib that say where it failed (e.g. "ERROR 4 in
 # wcs_types() at line 3121 of file cextern/wcslib/C/wcs.c:"), and the
 # failures it says after them that have short messages
-# See _wcs_failure
+# (see _wcs_failure)
 _WCSLIB_WHERE = re.compile(r'ERROR \d+ in \w+\(\) at line \d+ of file .*')
 _WCSLIB_FAILURES = (
     (re.compile(r'.*matrix is singular'), 'singular'),
@@ -405,8 +405,8 @@ def ignoring_wcs_fixes() -> Iterator[None]:
     """
     # That changes the warning filters of the whole process for a
     # moment, which can only show or hide a warning of another thread
-    # See the type adapters of options, gbkfit.config.types, for the
-    # fix: context-aware warnings
+    # (see the type adapters of options, gbkfit.config.types, for the
+    # fix: context-aware warnings)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', astropy.wcs.FITSFixedWarning)
         yield

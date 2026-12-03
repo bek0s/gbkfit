@@ -34,7 +34,7 @@ def _load_make_golden():
 make_golden = _load_make_golden()
 
 # The floating types in which the drivers are compared
-# See test_drivers_and_dtypes_agree
+# (see test_drivers_and_dtypes_agree)
 DTYPES = ('float32', 'float64')
 
 # The relative tolerance of float32 against float64: the rounding of the
@@ -70,8 +70,8 @@ def test_golden(case, driver):
 def test_drivers_and_dtypes_agree(case):
     # Each case on the host and on CUDA, in float32 and in float64: the
     # drivers agree at the tolerance of CUDA, and float32 with float64
-    # But the cases that differ by design, see Case.per_driver and
-    # Case.per_dtype of make_golden.py
+    # (but the cases that differ by design, see Case.per_driver and
+    # Case.per_dtype of make_golden.py)
     cupy = pytest.importorskip('cupy')
     if not cupy.cuda.is_available():
         pytest.skip("no CUDA GPU")

@@ -10,7 +10,8 @@ import pytest
 
 from gbkfit.grid import (
     DopplerConvention, Grid, VelocityConvention, check_overlap,
-    make_convention, make_grid, make_rest, pixels_on, x_axis_pa, x_axis_rota)
+    frame_to_pixels, make_convention, make_grid, make_rest, pixels_on,
+    x_axis_pa, x_axis_rota)
 from gbkfit.io import coords_from_header, read_data, write_data
 
 
@@ -162,3 +163,30 @@ def test_logarithmic_wavelengths_are_log_velocities(tmp_path):
     assert air.rval[2] == pytest.approx(coords.rval[2], rel=1e-12)
     assert out['CRVAL3'] == pytest.approx(crval, rel=1e-12)
     assert out['CDELT3'] == pytest.approx(cdelt, rel=1e-12)
+
+
+@pytest.mark.parametrize('reference, other', [
+    ((150.0, 2.0), (150.01, 2.005)),
+    # (across RA 0, and near the poles)
+    ((359.999, -30.0), (0.002, -30.001)),
+    ((10.0, 89.99), (190.0, 89.995)),
+    ((45.0, -89.9), (50.0, -89.91))],
+    ids=['near', 'ra wrap', 'north pole', 'south pole'])
+def test_positions_are_placed_by_the_gnomonic_projection_of_astropy(
+        reference, other):
+    # Positions in the frame of one RA and Dec (arcsec, +x to the west),
+    # on the pixels of a grid of another (1 arcsec, rota 0): those of
+    # the TAN projection of astropy.wcs
+    def frame_wcs(rval):
+        wcs = astropy.wcs.WCS(naxis=2)
+        wcs.wcs.ctype = ['RA---TAN', 'DEC--TAN']
+        wcs.wcs.crval = rval
+        wcs.wcs.crpix = [1, 1]
+        wcs.wcs.cdelt = [-1 / 3600, 1 / 3600]
+        return wcs
+    x, y = np.random.default_rng(1).uniform(-600, 600, (2, 20, 30))
+    grid = make_grid((1, 1), step=1, rpix=0, rval=other)
+    pixels = frame_to_pixels(x, y, reference, grid)
+    ra, dec = frame_wcs(reference).wcs_pix2world(x, y, 0)
+    expected = frame_wcs(other).wcs_world2pix(ra, dec, 0)
+    np.testing.assert_allclose(pixels, expected, rtol=0, atol=1e-8)

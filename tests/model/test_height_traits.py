@@ -182,7 +182,7 @@ def test_selections_keep_what_every_trait_selects(driver):
 def test_height_traits_at_each_height(driver, height, values, factor):
     # A face-on thick disk, whose voxels are at the height of their z:
     # its dispersion is 20, plus 5 times the factor of the height trait
-    # The velocity height traits have the same factors
+    # (the velocity height traits have the same factors)
     component, properties = with_second(
         'd', dict(type='uniform'), height, dict(dpt2_a=5), values)
     plan = observe(driver, component)

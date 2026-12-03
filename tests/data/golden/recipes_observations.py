@@ -133,7 +133,7 @@ def _small_cube(**options: Any) -> dict[str, Any]:
 
 
 # A grism of one pixel (1 arcsec) along x per channel of 30 km/s at 4 um
-# A channel spans 4 um * 30 / c
+# (a channel spans 4 um * 30 / c)
 _GRISM = dict(
     spectral=dict(size=21, step=30, rest='4 um'), step=[1, 1],
     trace=dict(type='polynomial', wave='4 um', dx=[0, _C_KMS / (4 * 30)]))

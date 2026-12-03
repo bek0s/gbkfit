@@ -26,7 +26,7 @@ _SERIES_TERMS = 10
 # Below this d at the end of the integrals of a sheet, they are split
 # there, and beyond, of Gauss-Legendre nodes in ln d, this many per
 # e-fold, in panels of this many nodes at most
-# See gbkfit::lens_elliptical_slice
+# (see gbkfit::lens_elliptical_slice)
 _LINE_D = 1e-4
 _LINE_DENSITY = 4
 _LINE_PANEL = 32

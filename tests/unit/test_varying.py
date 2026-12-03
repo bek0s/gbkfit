@@ -74,7 +74,7 @@ def test_beams_vary_with_frequency():
 def test_lsf_widths_keep_the_unit_of_their_table():
     # Interpolated in Angstrom, a width that spans c dw / rest km/s of
     # an axis of optical velocities at each channel
-    # See VelocityChannel.span
+    # (see VelocityChannel.span)
     from gbkfit.instrument import VelocityChannel
     lsf = lsf_parser.load(dict(type='gauss', sigma=dict(
         points=dict(value=[-100, 100], unit='km/s'), values=[1.0, 2.0],

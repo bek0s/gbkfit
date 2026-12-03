@@ -28,7 +28,7 @@ __all__ = [
 
 
 # Where the errors of the visibilities of a measurement set come from
-# See read_measurement_set
+# (see read_measurement_set)
 MSErrorSource: TypeAlias = Annotated[
     Literal['weights', 'scatter'],
     Choices(weights='From the weights', scatter='From the scatter')]

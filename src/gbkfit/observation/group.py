@@ -224,7 +224,7 @@ class ObservationGroup:
             [galaxy.constants() for galaxy in self._galaxies], self._prefixes)
         # The ids of the galaxies and of the observations in the extra
         # outputs: their names, or their positions if they have none
-        # E.g. 'galaxy0', 'observation0'
+        # (e.g. 'galaxy0', 'observation0')
         self._galaxy_labels = [
             f'galaxy{i}' if name is None else name
             for i, name in enumerate(galaxy_names)]
@@ -233,7 +233,7 @@ class ObservationGroup:
             for i, name in enumerate(observation_names)]
         # The paths of the light of the planes through the lenses, if
         # any, and the galaxies whose masses pieces of them are
-        # See _check_masses
+        # (see _check_masses)
         self._tracer = None
         self._lensing: tuple[int, ...] = ()
         if self._lenses:

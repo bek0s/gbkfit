@@ -42,6 +42,7 @@ import ruamel.yaml
 from gbkfit.config import (
     FORMAT_VERSION, ConfigError, config_path, plain_values)
 from gbkfit.params import merge_layers, prefixed_params
+from gbkfit.utils.iterutils import listify
 
 
 __all__ = [
@@ -935,13 +936,8 @@ def _prefixes(config: Mapping[str, Any]) -> dict[str, str]:
     return {
         item['name']: f"{item['name']}_"
         for section in ('galaxies', 'lenses', 'observations')
-        for item in _listed_items(config.get(section))
+        for item in listify(config.get(section))
         if isinstance(item, Mapping) and isinstance(item.get('name'), str)}
-
-
-def _listed_items(value: Any) -> list[Any]:
-    """Return the items of a section: a list, or one item."""
-    return value if isinstance(value, list) else [value]
 
 
 def _layers(

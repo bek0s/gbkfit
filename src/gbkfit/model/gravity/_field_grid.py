@@ -29,7 +29,7 @@ CellMasses = Callable[[np.ndarray, np.ndarray], np.ndarray]
 
 # The cells of the grids: log-spaced in radius from the inner radius
 # (kpc); in latitude, from the plane to the pole, finer near the plane
-# b_k = pi/2 sinh(beta k / n) / sinh(beta)
+# (b_k = pi/2 sinh(beta k / n) / sinh(beta))
 _RMIN = 0.01
 _BETA = 5.0
 

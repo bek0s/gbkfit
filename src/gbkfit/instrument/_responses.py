@@ -645,7 +645,7 @@ class SpreadFunctionTables(VaryingSpreadFunction):
         types = option_types(func)
         # The options that are Quantities, whose values are in the units
         # of their tables, and the unit of the values of the others
-        # That of their annotations
+        # (that of their annotations)
         self._quantities = set()
         self._units = {}
         for name, table in tables.items():

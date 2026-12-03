@@ -266,7 +266,7 @@ class GalaxyStage:
             mass_model, {components[i].name() for i in self._balanced})
         # The components that the mass follows, and the parts of those
         # at the centre of the mass that say where they are, by index
-        # See Galaxy.placed
+        # (see Galaxy.placed)
         self._followed = tuple(
             i for i in self._stages if components[i].name() in followed)
         self._placed: dict[int, Placed] = {}

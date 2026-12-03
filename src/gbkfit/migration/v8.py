@@ -11,6 +11,7 @@ import astropy.cosmology
 from ruamel.yaml.comments import CommentedMap
 
 from gbkfit.config import ConfigError
+from gbkfit.utils.iterutils import listify
 from .rules import (
     EXPRESSIONS, Change, PiecesView, Rule, components, items, rename,
     renamed_params, replaced)
@@ -213,15 +214,6 @@ class TraitParameterNames(Rule):
         return {old: new for old, new in renames.items() if old != new}
 
 
-def _as_list(value: Any) -> list[Any]:
-    """
-    Return the items of a list option (one item, or none, as a list).
-    """
-    if value is None:
-        return []
-    return list(value) if isinstance(value, list) else [value]
-
-
 def _trait_renames(
         value: Any, kind: str, old_kind: str, base: str, suffix: str = ''
 ) -> dict[str, str]:
@@ -231,7 +223,7 @@ def _trait_renames(
     base (of the galaxy and the component) and with the given suffix (of
     a line of line opacity).
     """
-    traits = _as_list(value)
+    traits = listify(value)
     names = [t.get('name') if isinstance(t, Mapping) else None
              for t in traits]
     if names and all(names):
