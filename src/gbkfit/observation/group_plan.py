@@ -17,6 +17,7 @@ from gbkfit.config import config_path
 from gbkfit.constants import G
 from gbkfit.dataset import Dataset
 from gbkfit.driver import DeviceArray, Driver
+from gbkfit.driver.drivers import DriverHost
 from gbkfit.model import (
     Extras, GalaxyFunctions, GalaxyState, Reference, SceneState)
 from gbkfit.params import (
@@ -853,8 +854,6 @@ def place_drivers(
         label that is of a galaxy and of an observation.
     """
     if driver is None:
-        # Imported here: the host driver needs its native module
-        from gbkfit.driver.drivers.host import DriverHost
         driver = DriverHost()
     placement = dict(placement or {})
     galaxy_labels = [

@@ -32,7 +32,8 @@ from .._scene import SeenScenes, make_scenes
 from ..depth import Depth, check_scene
 from ..noise import Noise, noise_parser
 from ..observation import (
-    DataProperties, Observation, SeenGalaxies, SkyFrame, needed_without_data)
+    DataProperties, Observation, SeenGalaxies, SkyFrame, needed_without_data,
+    observation_parser)
 from ..plan import FluxScale, Linearity, ObservationPlan
 from ..weights import Weights, weights_geometry
 from ._checks import (
@@ -1153,8 +1154,6 @@ class ObservationSky(Observation, abc.ABC):
             If it cannot.
         """
         if scenes.orbit_emitters() and self.orbit_stars is None:
-            # The registered kinds of observations on the sky
-            from ..observation import observation_parser
             seeing = sorted(
                 f"{type_} (their {cls.orbit_stars})" for type_, cls
                 in observation_parser.registered_classes().items()

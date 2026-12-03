@@ -6,18 +6,16 @@ JWST NIRSpec, from the products of its pipeline: those of each exposure
 
 import dataclasses
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import astropy.coordinates
 import astropy.units
 import numpy as np
 import numpy.typing as npt
 
+from gbkfit.dataset import Data, DatasetSlitlessSpectra
 from gbkfit.instrument import SlitMaskShutters, TraceTable
-
-if TYPE_CHECKING:
-    from gbkfit.dataset import DatasetSlitlessSpectra
-    from gbkfit.observation import Exposure
+from gbkfit.observation import Exposure
 
 
 __all__ = [
@@ -268,8 +266,6 @@ def nirspec_msa_rectified(
         bar shadows were corrected, or a slitlet has closed shutters
         between open ones or no shutter of the source.
     """
-    from gbkfit.dataset import Data, DatasetSlitlessSpectra
-    from gbkfit.observation import Exposure
     from stdatamodels.jwst import datamodels
     with datamodels.open(cal_filename) as cal, \
             datamodels.open(s2d_filename) as s2d:
@@ -356,8 +352,6 @@ def _slitlet_spectra(
     NIRSpec (see nirspec_msa_spectra), of the exposure of the given
     index among those of the geometries of slitlets.
     """
-    from gbkfit.dataset import Data, DatasetSlitlessSpectra
-    from gbkfit.observation import Exposure
     slitlet = slitlets[index]
     data, error = exposure.data.copy(), exposure.err.copy()
     if undo_corrections:

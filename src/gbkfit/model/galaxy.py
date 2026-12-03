@@ -12,6 +12,7 @@ from gbkfit.config import (
     check_options)
 from gbkfit.cosmology import Cosmology
 from gbkfit.driver import Driver
+from gbkfit.driver.drivers import DriverHost
 from gbkfit.params import ParamDesc
 from gbkfit.utils import iterutils
 from ._capabilities import Capability, Need
@@ -572,6 +573,4 @@ def _or_host(driver: Driver | None) -> Driver:
     """Return the driver, or the host driver if None."""
     if driver is not None:
         return driver
-    # Imported here: the host driver needs its native module
-    from gbkfit.driver.drivers.host import DriverHost
     return DriverHost()

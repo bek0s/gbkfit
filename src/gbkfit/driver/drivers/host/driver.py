@@ -11,6 +11,7 @@ import scipy.ndimage
 
 from gbkfit.driver.base import (
     DeviceArray, Driver, DriverFFT, DriverNUFFT, Shape, check_array_size)
+from ._fft import DriverFFTHost
 
 
 __all__ = [
@@ -144,7 +145,6 @@ class DriverHost(Driver):
         return _host
 
     def fft(self, dtype: npt.DTypeLike) -> DriverFFT:
-        from ._fft import DriverFFTHost
         return DriverFFTHost(self.native_module(), dtype)
 
     def nufft(self) -> DriverNUFFT:

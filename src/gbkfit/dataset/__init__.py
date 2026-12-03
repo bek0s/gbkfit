@@ -52,19 +52,14 @@ __all__ += slitless_spectra.__all__
 __all__ += visibilities.__all__
 
 
-def _register_datasets() -> None:
-    from .base import dataset_parser as abstract_parser
-    abstract_parser.register([
-        DatasetPixelBrightness,
-        DatasetPixelMoments,
-        DatasetPixelSpectra,
-        DatasetProfile,
-        DatasetRegionMoments,
-        DatasetRegionSpectra,
-        DatasetSlitSpectra,
-        DatasetSlitlessSpectra,
-        DatasetVisibilities
-    ])
-
-
-_register_datasets()
+dataset_parser.register([
+    DatasetPixelBrightness,
+    DatasetPixelMoments,
+    DatasetPixelSpectra,
+    DatasetProfile,
+    DatasetRegionMoments,
+    DatasetRegionSpectra,
+    DatasetSlitSpectra,
+    DatasetSlitlessSpectra,
+    DatasetVisibilities
+])

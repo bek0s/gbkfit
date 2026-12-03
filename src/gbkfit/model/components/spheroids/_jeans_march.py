@@ -15,6 +15,7 @@ import types
 
 import numpy as np
 
+from gbkfit.driver.drivers import DriverHost
 from ...gravity import GravityField
 from ._jeans import SPHERICAL_TABLE_SHAPE
 from ._light import SpheroidLight
@@ -132,8 +133,6 @@ def _host_module() -> types.ModuleType:
     Return the native host module, which integrates the pressure (in
     float64 on the host, whatever the driver of the model).
     """
-    # Imported here: the host driver needs its native module
-    from gbkfit.driver.drivers.host import DriverHost
     return DriverHost().native_module()
 
 

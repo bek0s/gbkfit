@@ -29,6 +29,7 @@ import gbkfit.model
 import gbkfit.observation
 import gbkfit.project
 from gbkfit.driver import Driver, driver_by_name, driver_parser
+from gbkfit.driver.drivers import DriverHost
 from gbkfit.fitting import BootstrapOptions, Fitter, fitter_parser
 from gbkfit.objective import Likelihood, Likelihoods, check_solves
 from gbkfit.observation import DepthGroup, MockOptions, ObservationGroup
@@ -658,8 +659,6 @@ def _load_sections(
         The sections.
     """
     sections = _Sections() if sections is None else sections
-    # Imported here: the host driver needs its native module
-    from gbkfit.driver.drivers.host import DriverHost
     host = DriverHost()
     _log.info("setting up galaxies and observations...")
     group, datasets = _load_observation_group(cfg)
@@ -903,9 +902,9 @@ def _load_observation_group(
     driver places them on a driver of the configuration
     (see _load_placement).
     """
-    catalogue = gbkfit.model.LineCatalogue(cfg.get('lines'), cfg.get('bands'))
+    lines = gbkfit.model.LineCatalogue(cfg.get('lines'), cfg.get('bands'))
     infos = _without_driver(cfg['observations'])
-    with gbkfit.model.lines_from(catalogue):
+    with gbkfit.model.lines_from(lines):
         with config_path('galaxies'):
             galaxies = gbkfit.model.galaxy_parser.load(
                 _without_driver(cfg['galaxies']))

@@ -41,20 +41,14 @@ __all__ += sky.__all__
 __all__ += weights.__all__
 
 
-def _register_observations() -> None:
-    from gbkfit.observation.observation import (
-        observation_parser as abstract_parser)
-    abstract_parser.register([
-        ObservationPixelBrightness,
-        ObservationPixelMoments,
-        ObservationPixelSpectra,
-        ObservationProfile,
-        ObservationRegionMoments,
-        ObservationRegionSpectra,
-        ObservationSlitSpectra,
-        ObservationSlitlessSpectra,
-        ObservationVisibilities
-    ])
-
-
-_register_observations()
+observation_parser.register([
+    ObservationPixelBrightness,
+    ObservationPixelMoments,
+    ObservationPixelSpectra,
+    ObservationProfile,
+    ObservationRegionMoments,
+    ObservationRegionSpectra,
+    ObservationSlitSpectra,
+    ObservationSlitlessSpectra,
+    ObservationVisibilities
+])

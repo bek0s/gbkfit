@@ -606,7 +606,7 @@ class NodalTraits:
 def native_traits(
         driver: Driver,
         dtype: np.dtype,
-        traits: NodalTraits,
+        nodal_traits: NodalTraits,
         buffer: ParamBuffer
 ) -> dict[str, Any]:
     """
@@ -624,9 +624,9 @@ def native_traits(
 
     trait_set_class = driver.native_class('TraitSet', dtype)
     result = {}
-    for kind in traits.kinds():
-        if traits.traits(kind):
-            uids, cvalues, ccounts, pcounts = traits.constants(kind)
+    for kind in nodal_traits.kinds():
+        if nodal_traits.traits(kind):
+            uids, cvalues, ccounts, pcounts = nodal_traits.constants(kind)
             result[kind] = trait_set_class(
                 uids=to_device(uids, np.int32),
                 cvalues=to_device(cvalues, dtype),
@@ -635,13 +635,13 @@ def native_traits(
                 pcounts=to_device(pcounts, np.int32))
     if 'vpt' in result:
         result['vpt_directions'] = to_device(
-            [trait.direction_uid() for trait in traits.traits('vpt')],
+            [trait.direction_uid() for trait in nodal_traits.traits('vpt')],
             np.int32)
     if 'dpt' in result and any(
             trait.direction() != DPT_DIRECTION_DEFAULT
-            for trait in traits.traits('dpt')):
+            for trait in nodal_traits.traits('dpt')):
         result['dpt_directions'] = to_device(
-            [trait.direction_uid() for trait in traits.traits('dpt')],
+            [trait.direction_uid() for trait in nodal_traits.traits('dpt')],
             np.int32)
     return result
 

@@ -274,11 +274,12 @@ def _typed_error(value: Any, members: tuple[Any, ...]) -> TypeError | None:
     """
     if not all(isinstance(x, type) and member_of(x) for x in members):
         return None
-    types = ', '.join(repr(x.type()) for x in members)
+    expected = ', '.join(repr(x.type()) for x in members)
     shown = repr(
         value.type() if isinstance(value, TypedSerializable) else value)
     plural = 's' if len(members) > 1 else ''
-    return TypeError(f"must be of the type{plural} {types}; it is {shown}")
+    return TypeError(
+        f"must be of the type{plural} {expected}; it is {shown}")
 
 
 def _unmarked(type_: Any) -> Any:
