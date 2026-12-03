@@ -190,8 +190,8 @@ def jacobian(
         room_up = upper[i] - x[i]
         room_down = x[i] - lower[i]
         if h > room_up and h > room_down:
-            # (the bounds are narrower than the step: step to the bound
-            # with more room)
+            # The bounds are narrower than the step: step to the bound
+            # with more room
             h = max(room_up, room_down)
         up, down = x.copy(), x.copy()
         up[i] += h
@@ -297,6 +297,20 @@ def sample_values(
     solves them at each point, or integrates them out (see Objective),
     and the samples do not keep them.
 
+    Parameters
+    ----------
+    problem : FitProblem
+        The problem.
+    x : ndarray
+        The free values.
+    derived : Sequence of str, optional
+        The elements of the derived values.
+
+    Returns
+    -------
+    ndarray
+        The values of the sample.
+
     Raises
     ------
     ParamEvaluationError
@@ -385,8 +399,8 @@ def covariance(
     params = problem.params()
     nevals = 0
 
-    # (with those of the priors: the covariance of the posterior; on the
-    # pool of the problem, if any)
+    # With those of the priors: the covariance of the posterior; on the
+    # pool of the problem, if any
     def residuals(points: np.ndarray) -> list[np.ndarray]:
         nonlocal nevals
         nevals += len(points)
@@ -411,8 +425,8 @@ def covariance(
     scaled = options.scale() and np.isfinite(reduced_chi2)
     if scaled:
         matrix *= reduced_chi2
-    # (the values along the directions the data do not constrain, of the
-    # free values scaled by norms, are not constrained: infinite errors)
+    # The values along the directions the data do not constrain, of the
+    # free values scaled by norms, are not constrained: infinite errors
     std = np.where(
         _along(np.diag(1 / norms), vt[~keep]), np.inf,
         np.sqrt(np.diag(matrix)))
@@ -421,9 +435,9 @@ def covariance(
         name for name, error in zip(names, std) if not np.isfinite(error))
     # The errors of all elements and of the derived values: J_e cov
     # J_e^T, with J_e the Jacobian of their values by the free values
-    # (of those that have a value at the solution: the solved elements,
+    # Of those that have a value at the solution: the solved elements,
     # and derived values that cannot be evaluated there, are NaN in the
-    # samples, and have NaN errors)
+    # samples, and have NaN errors
     element_names = list(params.element_values(params.evaluate(x)))
     valued = np.isfinite(sample_values(problem, x, derived))
     jac_elements = jacobian(

@@ -285,8 +285,8 @@ class PriorLogUniform(Prior):
                 inside, -np.log(x) - math.log(self._log_ratio), -np.inf)
 
     def chi2(self, x: npt.ArrayLike) -> np.ndarray:
-        # (no residual: its square root has an infinite slope at
-        # minimum)
+        # No residual: its square root has an infinite slope at
+        # minimum
         x = np.asarray(x, dtype=float)
         inside = (x >= self._minimum) & (x <= self._maximum)
         with np.errstate(divide='ignore', invalid='ignore'):
@@ -343,7 +343,7 @@ class PriorSine(Prior):
         _check_range(min, max)
         self._minimum = float(min)
         self._maximum = float(max)
-        # (the cosines of the ends, whose difference normalises it)
+        # The cosines of the ends, whose difference normalises it
         self._cos_min = math.cos(math.radians(self._minimum))
         self._cos_max = math.cos(math.radians(self._maximum))
 
@@ -353,7 +353,7 @@ class PriorSine(Prior):
     def log_pdf(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.asarray(x, dtype=float)
         inside = (x >= self._minimum) & (x <= self._maximum)
-        # (a density per degree)
+        # A density per degree
         norm = math.log(math.radians(1) / (self._cos_min - self._cos_max))
         with np.errstate(divide='ignore', invalid='ignore'):
             return np.where(
@@ -498,7 +498,7 @@ class PriorGaussTrunc(Prior):
         self._std = float(std)
         self._minimum = float(min)
         self._maximum = float(max)
-        # (scipy's truncnorm keeps the tails far from the mean accurate)
+        # scipy's truncnorm keeps the tails far from the mean accurate
         self._dist = scipy.stats.truncnorm(
             (min - mean) / std, (max - mean) / std, mean, std)
 

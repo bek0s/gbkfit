@@ -121,7 +121,7 @@ def gauss_hermite_moments(
     v, sigma, h3, h4 = (
         np.asarray(value, dtype=float) for value in (v, sigma, h3, h4))
     a = 27 / np.sqrt(24)
-    # (the derivative of the normalisation by h4)
+    # The derivative of the normalisation by h4
     b = _norm_term(4)
     c = np.sqrt(3)
     norm = gauss_hermite_norm({4: h4})
@@ -132,8 +132,8 @@ def gauss_hermite_moments(
         dispersion = sigma * root
         if v_error is None or sigma_error is None:
             return GaussHermiteMoments(mean, dispersion)
-        # (the derivatives of the mean and the dispersion by v, sigma,
-        # h3 and h4, and the errors of those)
+        # The derivatives of the mean and the dispersion by v, sigma,
+        # h3 and h4, and the errors of those
         errors = [
             np.asarray(error, dtype=float) if error is not None else 0.0
             for error in (v_error, sigma_error, h3_error, h4_error)]

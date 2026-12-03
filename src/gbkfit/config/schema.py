@@ -41,7 +41,7 @@ from .serializable import (
     Serializable, is_record, option_titles, start_config)
 from .types import (
     Choices, DataFile, FilePath, LabelledEnum, config_form, describe_type,
-    option_types, unit_kinds_of, unit_of, varying_table)
+    inclusive_bound, option_types, unit_kinds_of, unit_of, varying_table)
 
 
 __all__ = [
@@ -83,8 +83,8 @@ def class_schema(cls: type[Serializable]) -> dict[str, Any]:
         If the class has no configurations.
     """
     writer = SchemaWriter()
-    # (a member of a family: its own options, as its load reads them; an
-    # option of the type of members reads their type, see option)
+    # A member of a family: its own options, as its load reads them; an
+    # option of the type of members reads their type, see option
     schema = writer.own(cls) if member_of(cls) else writer.option(cls)
     return writer.document(cls.__qualname__, schema)
 
@@ -254,8 +254,8 @@ class SchemaWriter:
         """Return the schema of an Annotated annotation."""
         inner, *metadata = typing.get_args(type_)
         if config_form(type_) == 'quantity':
-            # (its text, with the units of its kinds, e.g. for the units
-            # a form suggests; its bounds are checked when it is read)
+            # Its text, with the units of its kinds, e.g. for the units
+            # a form suggests; its bounds are checked when it is read
             schema = {'type': 'string', 'format': 'quantity'}
             if (kinds := unit_kinds_of(type_)) is not None:
                 schema['unit_kinds'] = {
@@ -263,6 +263,8 @@ class SchemaWriter:
             return schema
         schema = self.option(inner)
         for marker in metadata:
+            if inner is int:
+                marker = inclusive_bound(marker)
             if (bound := _BOUNDS.get(type(marker))) is not None:
                 keyword, attribute = bound
                 schema[keyword] = getattr(marker, attribute)
@@ -355,8 +357,8 @@ class SchemaWriter:
                 others = schema
                 continue
             if (table := varying_table(hints.get(name))) is not None:
-                # (an option that varies along the spectral axis is
-                # given as a table of its values too, see Varying)
+                # An option that varies along the spectral axis is
+                # given as a table of its values too, see Varying
                 schema = {'anyOf': [schema, self.option(table)]}
             if (unit := unit_of(hints.get(name))) is not None:
                 schema['unit'] = unit
@@ -371,8 +373,8 @@ class SchemaWriter:
             elif (default := _json(param.default)) is not _NO_JSON:
                 schema['default'] = default
             properties[name] = schema
-        # (the options of configurations in other forms, or that are not
-        # parameters; see Serializable.config_options)
+        # The options of configurations in other forms, or that are not
+        # parameters; see Serializable.config_options
         for name, type_ in getattr(owner, 'config_options', {}).items():
             kept = {key: value for key, value in properties.get(
                 name, {}).items()
@@ -476,7 +478,7 @@ def _param_docs(cls: type, func: Callable | None) -> dict[str, str]:
     does not describe.
     """
     docs: dict[str, str] = {}
-    # (from the most basic class, so that each class describes its own)
+    # From the most basic class, so that each class describes its own
     for owner in reversed(cls.__mro__):
         docs |= _docstring_params(owner)
     if func is not None:

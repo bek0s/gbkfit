@@ -186,11 +186,11 @@ class FitProblem:
             self._priors = None
         self._joint = joint_prior_residuals(
             params, objective.group_plan().functions())
-        # (what the cost of optimizers is: the chi-square, or else a
-        # cost of its own, see cost)
+        # What the cost of optimizers is: the chi-square, or else a
+        # cost of its own, see cost
         self._cost_merit = 'chi2' if merit == 'chi2' \
             and self._priors is None and not self._joint else 'cost'
-        # (what the chi-squares recorded are, see FitProgress.merit)
+        # What the chi-squares recorded are, see FitProgress.merit
         self._recorded = 'chi2'
         self._precision = max(
             float(np.finfo(obs.dtype()).eps)
@@ -198,16 +198,16 @@ class FitProblem:
         self._nevals = 0
         self._nan_nevals = 0
         self._failed_nevals = 0
-        # (the number of residuals, once a point was evaluated:
-        # see residuals_batch)
+        # The number of residuals, once a point was evaluated:
+        # see residuals_batch
         self._nresiduals: int | None = None
         self._best_x: np.ndarray | None = None
         self._best_chi2 = math.inf
         self._observers = tuple(observers)
         self._interval = interval
         self._stage = 'fit'
-        # (how far the fitter is, of one of a fixed length: done, total
-        # and unit; see set_done)
+        # How far the fitter is, of one of a fixed length: done, total
+        # and unit; see set_done
         self._done: tuple[int, int, str] | None = None
         self._start = time.perf_counter()
         self._last_chi2 = math.inf
@@ -404,8 +404,8 @@ class FitProblem:
             if self._priors is not None or self._joint:
                 residuals = np.concatenate(
                     [residuals, self.prior_residuals(x, strict=True)])
-            # (a multithreaded dot product leaves the BLAS threads
-            # spinning into the next evaluation)
+            # A multithreaded dot product leaves the BLAS threads
+            # spinning into the next evaluation
             with threadutils.single_threaded_blas():
                 cost = float(residuals @ residuals)
             if math.isnan(cost):
@@ -790,8 +790,8 @@ class FitProblem:
         Stopped
             If the fit was asked to stop.
         """
-        # (the log replays the first points of a batch at most: its
-        # replay ends at the first point it does not have)
+        # The log replays the first points of a batch at most: its
+        # replay ends at the first point it does not have
         new = []
         for x in xs:
             logged = None if self._log is None else self._log.replay(x)

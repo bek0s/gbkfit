@@ -129,11 +129,11 @@ class LogTable:
                    -(t + 1) * t * (t - 2) / 2, (t + 1) * t * (t - 1) / 6)
 
         def at(k: npt.ArrayLike) -> np.ndarray:
-            # (the values, logarithms, at the indices k, of the shape of
-            # R)
+            # The values, logarithms, at the indices k, of the shape of
+            # R
             return np.take(self.values, np.broadcast_to(k, x.shape), axis=-1)
         cubic = sum(w * at(index + k - 1) for k, w in enumerate(weights))
-        # (beyond the ends: the power laws of the two last radii)
+        # Beyond the ends: the power laws of the two last radii
         first = at(0) + x * (at(1) - at(0))
         last = at(n - 1) + (x - n + 1) * (at(n - 1) - at(n - 2))
         return np.exp(np.where(x < 0, first, np.where(x > n - 1, last, cubic)))
@@ -335,8 +335,8 @@ class BandLayer:
     scale : float
         Its scale (see the module).
     centres : np.ndarray
-        The centre of each band (kpc, see the module): of shape (bands,
-        2).
+        The centre of each band (kpc, see the module): of shape
+        (bands, 2).
     posa : np.ndarray
         The position angle (degrees) of the major axis of each band.
     stretch : np.ndarray
@@ -961,15 +961,15 @@ def band_layer(
     if heights is None or len(heights.knots) == 1:
         parts = (at, np.zeros_like(at))
     else:
-        # (the shapes at the knots around each band, linear between
-        # them)
+        # The shapes at the knots around each band, linear between
+        # them
         knots = heights.knots
         below = np.clip(np.searchsorted(knots, middle, side='right') - 1,
                         0, len(knots) - 2).astype(np.int32)
         k = np.tile(below, 3)
         t = np.clip((radii - knots[k]) / (knots[k + 1] - knots[k]), 0, 1)
         parts = (at * (1 - t), at * t)
-    # (the quadratic through the values at R_in, R_mid and R_out)
+    # The quadratic through the values at R_in, R_mid and R_out
     width = outer - inner
     coefficients = []
     for values in parts:

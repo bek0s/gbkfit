@@ -85,7 +85,7 @@ class OrbitBlock(BasisBlock):
         self._recording = recording
         self._comparisons = tuple(
             comparisons[i] for i in recording.observations())
-        # (the data of each observation, 0 where missing, by key)
+        # The data of each observation, 0 where missing, by key
         self._data = tuple(
             {key: np.nan_to_num(np.asarray(dataset[key].data(), float))
              for key in dataset}

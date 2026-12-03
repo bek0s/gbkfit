@@ -43,8 +43,8 @@ class PalatiniAlpha(Rule):
         return 16
 
     def rewrite(self, config: MutableMapping[str, Any]) -> list[Change]:
-        # (once each: a project sees a galaxy piece and the copies of it
-        # in its setups, see migrate_project)
+        # Once each: a project sees a galaxy piece and the copies of it
+        # in its setups, see migrate_project
         names = list(dict.fromkeys(
             (f"{galaxy['name']}_" if 'name' in galaxy else '')
             + 'gravity_alpha'
@@ -100,7 +100,7 @@ def _negated(value: Any) -> tuple[Any, str | None]:
     what is to be negated by hand, if anything.
     """
     if value is None:
-        # (of the transforms function, see _negated_params)
+        # Of the transforms function, see _negated_params
         return value, None
     if isinstance(value, (int, float)):
         return -value, None

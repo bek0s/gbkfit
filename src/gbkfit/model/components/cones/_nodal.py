@@ -34,7 +34,7 @@ __all__ = [
 # The kinds of traits of a cone: density (r), velocity (v) and
 # dispersion (d) polar (p) and height (h) traits, selection (s) polar
 # traits, and the polar traits of the coefficients of its line opacity
-# (o)
+# o
 TRAIT_KINDS = ('rpt', 'rht', 'vpt', 'vht', 'dpt', 'dht', 'spt', 'opt')
 
 # The sides that a cone can have: both, or the positive one (along the
@@ -194,8 +194,8 @@ class SmoothConePlan(NativePlan):
             dispersion=bool(self._cone.traits('dpt')))
 
     def fields_layout(self) -> FieldsLayout:
-        # (a cone fills the voxels with j, v, s and its line opacity: a
-        # field of each line it evaluates)
+        # A cone fills the voxels with j, v, s and its line opacity: a
+        # field of each line it evaluates
         nk = self._nlines if self._cone.traits('opt') else 0
         return FieldsLayout(layer=False, nslots=3 + nk, line_opacity=nk > 0)
 
@@ -252,7 +252,7 @@ class SmoothConePlan(NativePlan):
         at points (see _nodal.evaluate_native_traits), of the values of
         the parameters of the cone.
         """
-        # (an unknown kind has no rows: the native function says so)
+        # An unknown kind has no rows: the native function says so
         ntraits = len(self._cone.traits(kind)) if kind in TRAIT_KINDS else 0
         self._write_params(params, None)
         return evaluate_native_traits(

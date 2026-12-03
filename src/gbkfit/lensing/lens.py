@@ -143,8 +143,8 @@ class Lens(Serializable):
             raise ValueError(
                 f"the pieces {unquoted} of lens {name!r} are not quoted for "
                 f"a source; their source_redshift says nothing")
-        # (the quoted pieces of no source_redshift of their own: of that
-        # of the lens)
+        # The quoted pieces of no source_redshift of their own: of that
+        # of the lens
         if (taking := [
                 piece.name() for piece in quoted
                 if piece.source_redshift() is None]) \
@@ -173,8 +173,8 @@ class Lens(Serializable):
         self._redshift = redshift
         self._pieces = pieces
         self._source_redshift = source_redshift
-        # (each prefixed by its name, one alone too: adding a piece
-        # leaves the names of the others as they were)
+        # Each prefixed by its name, one alone too: adding a piece
+        # leaves the names of the others as they were
         self._prefixes = [f'{piece_name}_' for piece_name in names]
         self._pdescs, self._mappings = iterutils.merge_with_prefixes(
             [piece.pdescs() for piece in pieces], self._prefixes)
@@ -336,6 +336,20 @@ def quoted_factor(
     Return the factor that turns a deflection quoted for a source at a
     redshift into that of D_ls / D_s = 1, of a plane at another, in
     front of it: D_s / D_ls (see Lens.quoted_factors).
+
+    Parameters
+    ----------
+    redshift : float
+        The redshift of the plane.
+    source_redshift : float
+        The redshift of the source the deflection is quoted for.
+    cosmology : Cosmology
+        The cosmology.
+
+    Returns
+    -------
+    float
+        The factor.
     """
     return cosmology.angular_diameter_distance(source_redshift) \
         / cosmology.angular_diameter_distance_between(

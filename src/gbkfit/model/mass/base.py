@@ -52,6 +52,20 @@ def forces_in_plane(
     mass (labelled label in errors), -vcirc2(R) / R and 0, at the points
     (R, z), broadcast together.
 
+    Parameters
+    ----------
+    R, z : array_like
+        The points (kpc).
+    vcirc2 : Callable
+        The squared circular velocity, of R.
+    label : str
+        The mass, for errors.
+
+    Returns
+    -------
+    tuple of ndarray
+        The radial and vertical forces.
+
     Raises
     ------
     NotImplementedError
@@ -74,6 +88,18 @@ def height_integral(z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     heights z (increasing from 0), and the matrix of the trapezoid rule
     that takes it to the potential at z: Phi(z) - Phi(0) = -int_0^z F_z
     dz' = matrix @ F_z (an array of shape (len(z), len(fine))).
+
+    Parameters
+    ----------
+    z : ndarray
+        The heights (kpc, increasing from 0).
+
+    Returns
+    -------
+    ndarray
+        The heights of the force.
+    ndarray
+        The matrix of the trapezoid rule.
     """
     steps = np.arange(_HEIGHT_STEPS * (len(z) - 1) + 1) / _HEIGHT_STEPS
     fine = np.interp(steps, np.arange(len(z)), z)
@@ -94,6 +120,20 @@ def height_potential(
     together): -int_0^z F_z dz', by the trapezoid rule on heights
     _HEIGHT_STEPS times finer (see height_integral); an array of shape
     (len(R), len(z)).
+
+    Parameters
+    ----------
+    force : Callable
+        The vertical force, of R and z.
+    R : ndarray
+        The radii (kpc).
+    z : ndarray
+        The heights (kpc, increasing from 0).
+
+    Returns
+    -------
+    ndarray
+        The height potential, of shape (len(R), len(z)).
     """
     fine, matrix = height_integral(z)
     return force(*np.broadcast_arrays(
@@ -687,8 +727,8 @@ class MassSpherical(MassComponent, abc.ABC):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (of its enclosed mass: the share of a shell between the
-        # latitudes b1 < |b| < b2 is sin(b2) - sin(b1))
+        # Of its enclosed mass: the share of a shell between the
+        # latitudes b1 < |b| < b2 is sin(b2) - sin(b1)
         return np.outer(
             np.diff(self.enclosed_mass(r_edges, params, context)),
             np.diff(np.sin(b_edges)))

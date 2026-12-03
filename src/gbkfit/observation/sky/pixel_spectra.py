@@ -169,14 +169,14 @@ class ObservationPixelSpectra(ObservationSky):
         return ('spectra',)
 
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
-        # (each spectrum runs along the first axis, at each pixel)
+        # Each spectrum runs along the first axis, at each pixel
         nspectra = self.size()[0] * self.size()[1]
         return super().flux_scale_kinds() \
             | dict(per_spectrum=FluxScale(('spectra',), 0, nspectra))
 
     def linear_in_light(self) -> bool:
-        # (its spectra of the light, through its instrument: linear; not
-        # through a median filter, which does not add)
+        # Its spectra of the light, through its instrument: linear; not
+        # through a median filter, which does not add
         return self._median_size is None
 
     def model_can_have_missing_values(self) -> bool:
@@ -203,8 +203,8 @@ class ObservationPixelSpectra(ObservationSky):
 class PixelSpectraPlan(CubePlan):
 
     def has_exact_errors(self) -> bool:
-        # (but through a median filter, whose noise no formula gives:
-        # then the scatter of draws)
+        # But through a median filter, whose noise no formula gives:
+        # then the scatter of draws
         return self._model_cube.median_size() is None
 
     def _exact_errors(
@@ -214,7 +214,7 @@ class PixelSpectraPlan(CubePlan):
             return None
         return dict(spectra=noise.sigma(self._model_cube.grid(), recorded))
 
-    # (its model data are the low-resolution cubes)
+    # Its model data are the low-resolution cubes
     _extra_lo = None
 
     def _measure(self) -> ModelData:

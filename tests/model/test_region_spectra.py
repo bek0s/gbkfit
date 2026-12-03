@@ -275,7 +275,7 @@ def test_region_spectra_options_replace_the_spectral_axis_of_files(tmp_path):
         info | dict(spectral=dict(step=5, rpix=6))).spectral_grid().coords
     np.testing.assert_allclose(coords.step, [5])
     np.testing.assert_allclose(coords.rpix, [6])
-    # (the velocity of the header at the channel rpix)
+    # The velocity of the header at the channel rpix
     np.testing.assert_allclose(coords.rval, [1520])
 
 
@@ -301,15 +301,15 @@ def test_region_spectra_observation_from_data(tmp_path):
         observation, prefix=str(tmp_path / 'dump_'))
     assert {'size', 'step', 'rpix', 'rval', 'rota'} <= set(dumped)
     assert not {'regions', 'spectral'} & set(dumped)
-    # (given too, they serve only without data)
+    # Given too, they serve only without data
     assert observation_parser.load(
         info | dict(spectral=dict(step=10)), dataset=loaded
     ).spectral_grid() == dataset.spectral_grid()
 
 
 def test_other_region_spectra_give_their_spectral_axis():
-    # (a copy with other data, e.g. mock data, is the same observation;
-    # the data win: their spectral axis is that of the copy)
+    # A copy with other data, e.g. mock data, is the same observation;
+    # the data win: their spectral axis is that of the copy
     case = aspec_of_apertures(APERTURES)
     dataset = DatasetRegionSpectra(
         Data(np.ones((51, 3))), observation_of(case).regions(),

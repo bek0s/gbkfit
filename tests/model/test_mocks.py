@@ -123,8 +123,8 @@ def test_recorded_data_have_the_noise_as_their_error(driver, name):
 
 def test_setups_mock_observations_for_fits_under_their_likelihoods(
         driver):
-    # (the likelihoods of a setup without data are those of the fits of
-    # its mocks, as a configuration of them takes them)
+    # The likelihoods of a setup without data are those of the fits of
+    # its mocks, as a configuration of them takes them
     from gbkfit import Setup
     from gbkfit.dataset import Dataset
     from gbkfit.objective import LikelihoodGauss, Likelihoods
@@ -154,8 +154,8 @@ def test_mocks_have_the_unit_beam_and_correlation_of_their_data(driver):
     # A mock of an observation of data in Jy/beam with a beam, of noise
     # correlated by the PSF of the instrument, has that unit and beam
     # and declares the correlation: a fit of it whitens its residuals
-    # (the observation with the data keeps its noise, rather than that
-    # of the errors of the data, which declare none)
+    # The observation with the data keeps its noise, rather than that
+    # of the errors of the data, which declare none
     from gbkfit.dataset import Data
     from gbkfit.objective import Likelihoods, Objective
     plan = plan_of(driver, dict(
@@ -289,9 +289,9 @@ def test_the_errors_of_moments_are_their_scatter(driver, method):
     bright = model['moment0'] > 0.2 * model['moment0'].max()
     assert bright.sum() > 30
     for key in ('moment0', 'moment1'):
-        # (the error of a value is missing where it is; the moments of
+        # The error of a value is missing where it is; the moments of
         # orders 1 and above of a noisy spectrum often are, where its
-        # variance is negative)
+        # variance is negative
         values, errors = (
             np.stack([getattr(mock[key], kind)()[bright] for mock in mocks])
             for kind in ('data', 'error'))
@@ -333,18 +333,18 @@ def test_mocks_of_moments_miss_the_spectra_the_noise_blanks(driver, method):
      "unknown options: 'likelihood'"),
     (dict(noise=dict(type='gauss', rms=1)), "unknown options: 'noise'")])
 def test_mock_options_are_checked_as_they_load(options, message):
-    # (they were checked only by the task eval, after it evaluated the
+    # They were checked only by the task eval, after it evaluated the
     # model: audit 2026-10-31 #42; the fits of mocks take the
     # likelihoods of the setup, and the noise of each observation is its
-    # own)
+    # own
     with pytest.raises((ConfigError, ValueError)) as error:
         MockOptions.load(options)
     assert str(error.value).startswith(message)
 
 
 def test_each_observation_has_its_own_noise(driver):
-    # (they were given in the options of mock data, one for all or by
-    # observation name)
+    # They were given in the options of mock data, one for all or by
+    # observation name
     from gbkfit.model import galaxy_parser
     from gbkfit.observation import ObservationGroup, observation_parser
     image = dict(type='pixel_brightness') | RECORDED['pixel_brightness']
@@ -399,7 +399,7 @@ def test_mocks_need_a_noise_the_data_cannot_give(
     model, _, params = evaluate(plan)
     data = None
     if errors is not None:
-        # (its model as its data, with errors of 1 or without errors)
+        # Its model as its data, with errors of 1 or without errors
         observation = plan.group().observations()[0]
         data = observation.make_dataset({
             key: Data(value, error=np.ones_like(value) if errors else None)
@@ -437,9 +437,9 @@ def test_the_noise_of_an_observation_dumps_and_loads(tmp_path):
 
 @pytest.mark.parametrize('name', ['pixel_brightness', 'pixel_spectra'])
 def test_mocks_of_an_observation_without_data_share_its_plan(driver, name):
-    # (its plan takes nothing of mock data without a unit: the light of
+    # Its plan takes nothing of mock data without a unit: the light of
     # the components as it is, as without data;
-    # see Observation.same_plan)
+    # see Observation.same_plan
     plan = plan_of(
         driver, dict(type=name, noise=NoiseGauss(rms=0.01)) | RECORDED[name])
     model, _, params = evaluate(plan)
@@ -452,8 +452,8 @@ def test_mocks_of_an_observation_without_data_share_its_plan(driver, name):
 
 
 def test_data_without_a_unit_take_no_light_of_a_unit(driver):
-    # (checked with the observation, also of a copy that shares its
-    # plan)
+    # Checked with the observation, also of a copy that shares its
+    # plan
     image = dict(type='pixel_brightness') | RECORDED['pixel_brightness']
     plan = plan_of(driver, image | dict(noise=NoiseGauss(rms=0.01)))
     _, _, params = evaluate(plan)

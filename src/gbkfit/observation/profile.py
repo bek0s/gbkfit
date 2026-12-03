@@ -13,6 +13,7 @@ from astropy.table import Table
 
 import gbkfit.units
 from gbkfit.config import Unit, check_options
+from gbkfit.cosmology import Distance
 from gbkfit.dataset import Data, Dataset, DatasetProfile, check_profile_radii
 from gbkfit.driver import Driver
 from gbkfit.grid import make_grid
@@ -205,7 +206,7 @@ class ObservationProfile(Observation):
             functions: Sequence[str] | None = None,
             radii: u.Quantity | None = None,
             assumed_distance:
-            Annotated[float, Gt(0), Unit('Mpc')] | None = None,
+            Distance | None = None,
             inclination:
             Annotated[float, Gt(0), Le(90), Unit('deg')] | None = None,
             noise: Noise | None = None,
@@ -249,7 +250,7 @@ class ObservationProfile(Observation):
         self._assumed_distance = assumed_distance
         self._inclination = None if inclination is None \
             else float(inclination)
-        # (slopes have no values where the galaxy has no density)
+        # Slopes have no values where the galaxy has no density
         super().__init__(
             keys, noise, name,
             model_can_have_missing_values=any(
@@ -315,14 +316,14 @@ class ObservationProfile(Observation):
         return np.dtype(np.float64)
 
     def check_dataset(self, dataset: Dataset) -> None:
-        # (also a table of its functions at its radii and distance, in
-        # units of the kinds of theirs, see _checked_data)
+        # Also a table of its functions at its radii and distance, in
+        # units of the kinds of theirs, see _checked_data
         super().check_dataset(dataset)
         self._in_units_of_functions(dataset)
 
     def _data_properties_of(self, dataset: Dataset) -> DataProperties:
-        # (of the data in the units of its functions, which its model
-        # takes, see compared_data)
+        # Of the data in the units of its functions, which its model
+        # takes, see compared_data
         return super()._data_properties_of(
             self._in_units_of_functions(dataset))
 
@@ -361,7 +362,7 @@ class ObservationProfile(Observation):
         if not isinstance(other, ObservationProfile) \
                 or not super().same_plan(other, seen):
             return False
-        # (the radii as the plan takes them: in arcsec, or in kpc)
+        # The radii as the plan takes them: in arcsec, or in kpc
         return self.keys() == other.keys() \
             and all(_same_radii(a, b) for a, b in zip(
                 self._radii_of(), other._radii_of())) \
@@ -599,7 +600,7 @@ class _ProfilePlan(ObservationPlan):
         size = (arcsec if kpc is None else kpc).size
         self._model = {
             key: driver.mem_alloc_d(size, np.float64) for key in keys}
-        # (the grid of the noise of mock data)
+        # The grid of the noise of mock data
         self._noise_grid = make_grid((size,), (1,), (0,), (0,))
 
     def evaluate(

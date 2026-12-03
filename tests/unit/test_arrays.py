@@ -85,7 +85,7 @@ def test_a_mask_marks_the_valid_or_the_invalid_values(
     arrays = read_arrays(
         str(tmp_path / 'data.fits'), mask=str(tmp_path / 'mask.fits'),
         mask_kind=kind)
-    # (the first channel of the file is the last of the model)
+    # The first channel of the file is the last of the model
     assert bool(arrays.mask[-1, 0, 0]) == valid[0]
     assert bool(arrays.mask[0, 0, 0]) == valid[1]
     assert np.isnan(arrays.data[-1, 0, 0]) != valid[0]
@@ -125,7 +125,7 @@ def test_a_footprint_follows_the_data(tmp_path):
 
 
 def test_a_footprint_is_inside_where_it_is_finite_and_not_0(tmp_path):
-    # (e.g. the number of fibres on each pixel; NaN where none)
+    # E.g. the number of fibres on each pixel; NaN where none
     write(tmp_path / 'data.fits', np.ones((3, 4)))
     write(tmp_path / 'fibres.fits', [[0] * 4, [0.5, 1, 2, 9], [np.nan] * 4])
     read = read_footprint(
@@ -134,8 +134,8 @@ def test_a_footprint_is_inside_where_it_is_finite_and_not_0(tmp_path):
 
 
 def test_the_footprint_of_a_cube_can_be_of_its_sky(tmp_path):
-    # (of every channel: as that of the cube of it in each, on the
-    # pixels of the data)
+    # Of every channel: as that of the cube of it in each, on the
+    # pixels of the data
     write(tmp_path / 'data.fits', np.ones(SHAPE), CUBE)
     sky = np.zeros(SHAPE[1:])
     sky[0, :2] = 1
@@ -234,7 +234,7 @@ def test_the_beams_follow_the_channels_past_an_axis_of_stokes(tmp_path):
 
 def test_a_bunit_that_is_not_a_unit_is_an_error_unless_a_unit_is_given(
         tmp_path):
-    # (the errors are then in the unit given, as without BUNIT)
+    # The errors are then in the unit given, as without BUNIT
     for name in ('data', 'error'):
         write(tmp_path / f'{name}.fits', np.ones(SHAPE),
               CUBE | dict(BUNIT='Jy/bm'))
@@ -290,8 +290,8 @@ def test_an_array_to_look_at_reads_its_spectral_axis_as_given(tmp_path):
         spectral_points(wcs, 5).to_value('km/s'), [960, 970, 980, 990, 1000])
     with pytest.raises(ValueError, match='Jy'):
         read_oriented(filename, spectral_unit='Jy')
-    # (a unit given of another kind than the axis: refused, at its
-    # option)
+    # A unit given of another kind than the axis: refused, at its
+    # option
     with pytest.raises(ValueError, match="not of VRAD") as caught:
         read_oriented(filename, spectral_unit='Angstrom')
     assert caught.value.config_path == ['spectral', 'unit']
@@ -407,7 +407,7 @@ def test_asdf_files_read_as_their_fits_twins(tmp_path, kind):
         for arrays in (from_fits, from_asdf)]
     np.testing.assert_allclose(coords[1].step, coords[0].step, rtol=1e-6)
     assert coords[1].rota == pytest.approx(coords[0].rota)
-    assert coords[1].convention == coords[0].convention
+    assert coords[1].spectral.convention == coords[0].spectral.convention
 
 
 def test_asdf_files_off_a_grid_are_refused(tmp_path):

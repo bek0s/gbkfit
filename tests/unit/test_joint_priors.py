@@ -13,7 +13,7 @@ from gbkfit.params import ParamScalarDesc, ParamSpace, ParamVectorDesc
 
 PDESCS = dict(a=ParamScalarDesc(), b=ParamScalarDesc(), v=ParamVectorDesc(5))
 PROPERTIES = dict(a=1, b=2, v=0)
-# (v = k^2: first differences 1, 3, 5, 7, second differences 2)
+# v = k^2: first differences 1, 3, 5, 7, second differences 2
 VALUES = dict(a=1.0, b=2.0, v=np.array([0.0, 1.0, 4.0, 9.0, 16.0]))
 
 
@@ -40,7 +40,7 @@ def test_smooth_penalises_jumps_or_bends_however_the_points_are_spaced():
     np.testing.assert_allclose(
         residuals(smooth | dict(order=1)), [0.5, 1.5, 2.5, 3.5])
     np.testing.assert_allclose(residuals(smooth | dict(order=2)), [1, 1, 1])
-    # (evenly spaced positions change nothing)
+    # Evenly spaced positions change nothing
     np.testing.assert_allclose(residuals(
         smooth | dict(order=2, positions='r'), dict(r=[0, 10, 20, 30, 40])),
         [1, 1, 1])
@@ -87,7 +87,7 @@ def test_smooth2d_needs_a_value_per_cell():
 
 
 def test_bound_penalises_only_beyond_its_bounds():
-    # (differences 1, 3, 5, 7: one below 2, one above 6, each by 1)
+    # Differences 1, 3, 5, 7: one below 2, one above 6, each by 1
     np.testing.assert_allclose(residuals(dict(
         type='bound', expr='np.diff(v)', lower=2, upper=6, std=0.5)),
         [2, 0, 0, 0, 0, 0, 0, 2])

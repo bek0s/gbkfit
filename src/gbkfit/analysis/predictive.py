@@ -158,6 +158,18 @@ def compare(a: PredictiveScore, b: PredictiveScore) -> tuple[float, float]:
     points (a - b; positive: a predicts better), and its standard error,
     from the differences of their points.
 
+    Parameters
+    ----------
+    a, b : PredictiveScore
+        The scores of the two fits.
+
+    Returns
+    -------
+    float
+        The difference of their elpd.
+    float
+        Its standard error.
+
     Raises
     ------
     ValueError
@@ -224,7 +236,7 @@ def _smoothed_log_weights(
             quantiles = sigma * np.expm1(-k * np.log1p(-p)) / k \
                 if k != 0 else -sigma * np.log1p(-p)
             log_ratios[in_tail] = np.log(quantiles + np.exp(cutoff))
-            # (none above the largest ratio)
+            # None above the largest ratio
             log_ratios = np.minimum(log_ratios, 0)
     return log_ratios - scipy.special.logsumexp(log_ratios), float(k)
 

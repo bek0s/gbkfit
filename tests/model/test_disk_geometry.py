@@ -252,8 +252,8 @@ def test_a_layer_thinner_than_a_voxel_keeps_its_light(
             xpos=0, ypos=0, posa=30, incl=incl, rpt_a=1, rpt_s=6, rht_s=0.25))
         return data[0]['brightness'].data
     coarse, fine = image(1.0), image(0.02)
-    # (but at the cusp of the exponential at the centre, where a voxel
-    # of an inclined disk spans radii as well as heights)
+    # But at the cusp of the exponential at the centre, where a voxel
+    # of an inclined disk spans radii as well as heights
     bright = fine > 0.05 * fine.max()
     bright[19:22, 19:22] = False
     np.testing.assert_allclose(coarse[bright], fine[bright], rtol=1e-2)
@@ -315,7 +315,7 @@ def test_a_warped_disk_keeps_the_flux_of_its_rings(
     flat = properties | dict(posa=posa[0], incl=incl[0])
     data, _ = evaluate_cases([case], properties)
     flux = data[0]['brightness'].data.sum() * 0.5 ** 2
-    # (the flat disk: the same field and sampling, to compare with)
+    # The flat disk: the same field and sampling, to compare with
     data, _ = evaluate_cases([case], flat)
     flux_flat = data[0]['brightness'].data.sum() * 0.5 ** 2
     assert flux_flat == pytest.approx(2 * np.pi * 4 ** 2, rel=2e-3)

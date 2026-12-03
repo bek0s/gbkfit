@@ -8,11 +8,12 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Annotated, Any, TypeAlias
 
 from annotated_types import Ge, Len
+from pydantic import PositiveInt
 
 from gbkfit.config import warn
 from gbkfit.dataset import (
     Regions, RegionsBins, UVCoverage, regions_parser)
-from gbkfit.grid import Count, Grid, SpectralAxis, grid_options
+from gbkfit.grid import Grid, SpectralAxis, grid_options
 from gbkfit.instrument import Instrument
 
 if TYPE_CHECKING:
@@ -20,17 +21,17 @@ if TYPE_CHECKING:
 
 
 # The options of the axes on the sky of the grid of an observation
-# (see grid_options)
+# See grid_options
 GRID_OPTIONS = ('size', 'step', 'rpix', 'rval', 'rota')
 
-# (the types of the options of the grids of observations on the sky are
-# those of every grid on the sky: see gbkfit.grid.options)
+# The types of the options of the grids of observations on the sky are
+# those of every grid on the sky: see gbkfit.grid.options
 
 # How many times the model is oversampled along each axis of the data
 # (see ObservationSky), of data of two axes (an image, moment maps,
 # spectra along a slit, a dispersed image) or of three (a cube)
-Oversampling2: TypeAlias = Annotated[Sequence[Count], Len(2, 2)]
-Oversampling3: TypeAlias = Annotated[Sequence[Count], Len(3, 3)]
+Oversampling2: TypeAlias = Annotated[Sequence[PositiveInt], Len(2, 2)]
+Oversampling3: TypeAlias = Annotated[Sequence[PositiveInt], Len(3, 3)]
 
 # The size of a median filter (see check_median_size)
 MedianSize: TypeAlias = Annotated[int, Ge(3)]

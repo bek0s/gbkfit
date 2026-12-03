@@ -58,7 +58,7 @@ def test_the_catalogue_has_the_bands_of_the_user_only():
     catalogue = LineCatalogue(bands={'mine': '5000 Angstrom'})
     assert catalogue.band('mine').wavelength().to_value('um') \
         == pytest.approx(0.5)
-    # (GBKFIT knows no bands of surveys)
+    # GBKFIT knows no bands of surveys
     with pytest.raises(ValueError, match="there is no band 'sdss_r'"):
         catalogue.band('sdss_r')
 

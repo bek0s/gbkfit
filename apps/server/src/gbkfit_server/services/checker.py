@@ -25,7 +25,7 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
 # The sections (or options) of the configurations that name the pieces
 # of a folder; the pieces of the options of observations are only read
-# (see _uses)
+# See _uses
 _SECTIONS = dict(
     galaxies='galaxies',
     observations='observations',
@@ -107,14 +107,14 @@ def _uses(setup: Path, section: str, name: str) -> list[list[str | int]]:
         return []
     if section in ('fitter', 'params') and (
             value == name or isinstance(value, list) and name in value):
-        # (the layers of params are merged: their paths are those of
-        # all)
+        # The layers of params are merged: their paths are those of
+        # all
         return [[section]]
     if isinstance(value, str):
         value = [value]
     if not isinstance(value, list):
         return []
-    # (by name, or under a name of the setup: {name, use})
+    # By name, or under a name of the setup: {name, use}
     return [
         [section, i] for i, item in enumerate(value)
         if item == name or isinstance(item, dict) and item.get('use') == name]

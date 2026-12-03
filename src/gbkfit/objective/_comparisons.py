@@ -432,9 +432,9 @@ class Comparison(abc.ABC):
             return 1.0
         driver = self._driver
         flat = weights.reshape(-1)
-        # (the weights where the data do not mask them, in the residuals
+        # The weights where the data do not mask them, in the residuals
         # of the item, which take the type of the model: no array of its
-        # size allocated at each evaluation)
+        # size allocated at each evaluation
         unmasked = driver.math_mul(
             flat, self._d_mask[key].reshape(-1),
             out=self._d_residual_nddata[key].reshape(-1))
@@ -532,14 +532,14 @@ class ComparisonGauss(Comparison):
     def _reset_memory(self) -> None:
         super()._reset_memory()
         # The data and errors of the data items on the device, by name
-        # (errors only of the items that have them)
+        # Errors only of the items that have them
         self._d_data: dict[str, DeviceArray] = {}
         self._d_error: dict[str, DeviceArray] = {}
         # The footprints of upper limits, by name
         self._d_footprints: dict[str, DeviceArray] = {}
         # Data of 0 of each item, by name, allocated on first use: the
         # weighted residual of a piece of the model p is W p
-        # (see weighted_pieces)
+        # See weighted_pieces
         self._d_zeros: dict[str, DeviceArray] = {}
         # The sums of each item and axis of scales (A and B;
         # see scale_sums), allocated on first use
@@ -560,7 +560,7 @@ class ComparisonGauss(Comparison):
         # The share of its values that each data item whose noise is
         # fitted counts in its noise residual: 1, but the independent
         # values they are worth over their number for correlated noise
-        # (see LikelihoodGauss)
+        # See LikelihoodGauss
         self._noise_shares: np.ndarray | None = None
 
     def counted(self) -> np.ndarray:
@@ -664,8 +664,8 @@ class ComparisonGauss(Comparison):
                 self._d_footprints[key] = driver.mem_copy_h2d(
                     self._footprints[key].astype(dtype))
             if key in self._shared:
-                # (dropped once taken: the whitener of the other holds
-                # residuals of its own, which this one does not need)
+                # Dropped once taken: the whitener of the other holds
+                # residuals of its own, which this one does not need
                 whitener, nindependent = self._shared.pop(key)
                 self._whiteners[key] = whitener.shared()
                 self._nindependent[key] = nindependent
@@ -726,7 +726,7 @@ class ComparisonGauss(Comparison):
                 *self._noise_values(key, params),
                 residual)
             if key in self._d_footprints:
-                # (the limits count nothing outside the footprint)
+                # The limits count nothing outside the footprint
                 driver.math_mul(
                     residual, self._d_footprints[key], out=residual)
             if key in self._whiteners:
@@ -752,7 +752,7 @@ class ComparisonGauss(Comparison):
             mask = np.asarray(item.mask(), np.float64)
             error = None if item.error() is None \
                 else np.asarray(item.error(), np.float64)
-            # (the errors are NaN where the data mask the values)
+            # The errors are NaN where the data mask the values
             factors[key] = np.where(
                 mask != 0,
                 self._weights[key] * mask
@@ -765,9 +765,9 @@ class ComparisonGauss(Comparison):
             params: ParamValues,
             out: DeviceArray
     ) -> None:
-        # (W p is the residual of p of data 0, without upper limits or a
+        # W p is the residual of p of data 0, without upper limits or a
         # residual of values missing from the model, which W leaves
-        # out)
+        # out
         driver = self._driver
         keys = self._observation.keys()
         if not self._d_zeros:
@@ -838,14 +838,14 @@ class ComparisonGauss(Comparison):
         return weight * h_sums[0], weight * h_sums[1]
 
     def noise_constant(self) -> float:
-        # (the noise residual of a fitted scale is sum c^2 ln(sigma^2 /
+        # The noise residual of a fitted scale is sum c^2 ln(sigma^2 /
         # (f_ref e)^2), f_ref = min(f_min, 1), for least squares never
         # negative, and those of the values missing from the model c^2
         # ln(1 / f_ref^2): its part sum c^2 ln(f_ref^2), with sum c^2
         # over the values compared (the pixel weights normalised to
         # their number; fewer independent values of correlated noise),
         # is a constant of scale_min alone, which -2 ln L and the AICp
-        # must not hold)
+        # must not hold
         return float(sum(
             self._weights[key] ** 2 * self._nunmasked[key] * share
             * 2 * np.log(min(noise.scale_min, 1.0))
@@ -912,9 +912,9 @@ class ComparisonGauss(Comparison):
                 noise.scale_min,
                 self._d_noise_sums[j:j + 1])
         driver.mem_copy_d2h(self._d_noise_sums, self._h_noise_sums)
-        # (each term is at least 0, but rounding can leave a sum of
+        # Each term is at least 0, but rounding can leave a sum of
         # terms of 0, at the smallest scale and no jitter, a hair below
-        # it)
+        # it
         self._noise_residuals[...] = np.sqrt(
             np.maximum(self._h_noise_sums, 0) * self._noise_shares)
 
@@ -980,8 +980,8 @@ class ComparisonUser(Comparison):
                 residuals[...] = 0
                 continue
             if (weights := model[key].weights) is not None:
-                # (normalised as those of every comparison, before the
-                # residuals of the item are written: see _pixel_weight)
+                # Normalised as those of every comparison, before the
+                # residuals of the item are written: see _pixel_weight
                 result = result * self._pixel_weight(model, key) \
                     * np.asarray(driver.mem_copy_d2h(weights), float)
             residuals[...] = np.where(mask != 0, result * mask, 0)

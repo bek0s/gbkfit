@@ -17,8 +17,8 @@ import gbkfit.units
 from gbkfit.config import (
     BasicParser, ConfigError, Serializable, check_name, check_options)
 from gbkfit.grid import (
-    Grid, RestValue, VelocityConvention, air_refractive_index, doppler,
-    make_rest)
+    Grid, Medium, RestValue, SpectralCoords, VelocityConvention,
+    air_refractive_index, doppler, make_rest)
 from gbkfit.params.pdescs import ParamScalarDesc
 
 
@@ -59,6 +59,11 @@ _CATALOGUE_LINES = {
     'co21': '230.538 GHz',
     'co32': '345.7959899 GHz',
     'cii158': '1900.5369 GHz'}
+
+
+def _velocities(spectral: Grid) -> SpectralCoords:
+    """Return what the velocities of a spectral axis are."""
+    return spectral.coords.spectral or SpectralCoords()
 
 class Line(Serializable):
     """
@@ -432,7 +437,7 @@ class Lines:
         """
         if self._lines is None:
             return np.ones(1)
-        rest = spectral.coords.rest
+        rest = _velocities(spectral).rest
         if rest is None:
             raise ValueError(
                 "the lines of a component need the rest wavelength or "
@@ -440,18 +445,18 @@ class Lines:
                 "to: RESTWAV or RESTFRQ in the header of the data, or the "
                 "rest of the spectral axis of the observation (spectral: "
                 "{rest: ...})")
-        # (wavelengths in vacuum, but that of a rest wavelength in air)
+        # Wavelengths in vacuum, but that of a rest wavelength in air
         emitted = np.array([
             line.rest().to_value(astropy.units.m, astropy.units.spectral())
             for line in self._lines])
         factors = emitted * (1 + redshift) \
             / rest.to_value(astropy.units.m, astropy.units.spectral())
-        if spectral.coords.medium == 'air':
+        if _velocities(spectral).medium == Medium.AIR:
             convention = VelocityConvention.of(spectral.coords)
             centre = spectral.zero()[0] \
                 + (spectral.size[0] - 1) / 2 * spectral.coords.step[0]
-            # (1 + v / c of the galaxy at the velocity v at which its
-            # first line is at the centre of the axis)
+            # 1 + v / c of the galaxy at the velocity v at which its
+            # first line is at the centre of the axis
             shift = convention.factor(centre) / factors[0]
             factors = factors / np.array([
                 air_refractive_index(w * (1 + redshift) * shift)
@@ -478,17 +483,17 @@ class Lines:
             return np.array([
                 line.rest().to_value(astropy.units.Hz, astropy.units.spectral())
                 for line in self._lines])
-        # (with a redshift, the rest of the axis can be that of the line
+        # With a redshift, the rest of the axis can be that of the line
         # as emitted or as observed, and nothing tells which: the
         # frequency would be off by 1 + z, and the light dimmed by up to
-        # (1 + z)^5; refused rather than guessed)
+        # (1 + z)^5; refused rather than guessed
         if redshift != 0:
             raise ValueError(
                 "a line without a name cannot have a unit in a galaxy with "
                 "a redshift: the rest of the spectral axis may be that of "
                 "the line as emitted or as observed, which the unit needs; "
                 "name the line (e.g. lines: [hi21])")
-        rest = spectral.coords.rest
+        rest = _velocities(spectral).rest
         if rest is None:
             raise ValueError(
                 "a line without a name is at the rest of the spectral axis, "
@@ -496,7 +501,7 @@ class Lines:
                 "of the data, or the rest of the spectral axis of the "
                 "observation (spectral: {rest: ...})")
         frequency = rest.to_value(astropy.units.Hz, astropy.units.spectral())
-        if spectral.coords.medium == 'air':
+        if _velocities(spectral).medium == Medium.AIR:
             frequency /= air_refractive_index(
                 rest.to_value(astropy.units.m))
         return np.array([frequency * (1 + redshift)])
@@ -519,7 +524,7 @@ class LinePlacement:
     rest wavelength, the axis uniform in ln w), c (1 - 1 / D) on one of
     radio velocities (a rest frequency), and c (D^2 - 1) / (D^2 + 1) on
     an axis without a rest, whose velocities are relativistic, as those
-    of the galaxy (VELO); the convention of the axis says which
+    of the galaxy; the convention of the axis says which
     (see VelocityConvention). So one systemic velocity places a galaxy
     alike on axes of every convention (e.g. its cubes of HI and of
     Halpha; read in the convention of each axis, as an optical velocity

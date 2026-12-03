@@ -150,9 +150,9 @@ def test_a_uniform_wall_is_a_hard_cone(driver, evaluate_cases):
     r = np.sqrt(x ** 2 + y ** 2 + z ** 2)
     theta = np.degrees(np.arctan2(np.hypot(x, y), np.abs(z)))
     inside = (r > 3.5) & (r < 10.5) & (theta > 20) & (theta < 40)
-    # (but where the voxels are on the edges, to rounding, and within a
+    # But where the voxels are on the edges, to rounding, and within a
     # subring, 0.25 arcsec, of the shells 3.5 and 10.5, where the
-    # density, linear between the subnodes, is not quite 0)
+    # density, linear between the subnodes, is not quite 0
     clear = (np.abs(theta - 20) > 0.1) & (np.abs(theta - 40) > 0.1) \
         & (np.abs(r - 3.5) > 0.25) & (np.abs(r - 10.5) > 0.25)
     assert inside.sum() > 1000

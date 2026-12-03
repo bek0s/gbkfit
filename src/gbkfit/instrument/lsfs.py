@@ -156,7 +156,7 @@ class VelocityChannel:
             the axis has no rest.
         """
         if width.unit.is_equivalent(u.pix):
-            # (pixels times the width of the channel)
+            # Pixels times the width of the channel
             return float(width.to_value(u.pix)) * self.width
         if (self.convention.rest() is None
                 and not width.unit.is_equivalent(_KMS)):
@@ -212,7 +212,7 @@ class UnitChannel:
             If the width is in neither the unit of the axis nor pixels.
         """
         if width.unit.is_equivalent(u.pix):
-            # (pixels times the width of the channel)
+            # Pixels times the width of the channel
             return float(width.to_value(u.pix)) * self.width
         if not width.unit.is_equivalent(self.unit):
             raise ValueError(
@@ -483,8 +483,8 @@ class LSFGauss(_AnalyticLSF):
         return cls(fwhm * gaussian_fwhm_to_sigma)._given_as(fwhm=fwhm)
 
     def _wings(self) -> float:
-        # (the flux of a Gaussian within |v| < w is erf(w / sqrt(2)
-        # sigma))
+        # The flux of a Gaussian within |v| < w is erf(w / sqrt(2)
+        # sigma)
         return np.sqrt(2) * scipy.special.erfinv(1 - WING_FLUX)
 
     def _profile(self, v: np.ndarray, scale: float) -> np.ndarray:
@@ -556,9 +556,9 @@ class LSFGGauss(_AnalyticLSF):
         return cls(alpha, beta)._given_as(fwhm=fwhm, beta=beta)
 
     def _wings(self) -> float:
-        # (the flux of a ggauss within |v| < w is P(1 / beta, (w /
+        # The flux of a ggauss within |v| < w is P(1 / beta, (w /
         # alpha)^ beta), P the regularized lower incomplete gamma
-        # function)
+        # function
         return scipy.special.gammaincinv(
             1 / self._beta, 1 - WING_FLUX) ** (1 / self._beta)
 
@@ -618,8 +618,8 @@ class LSFLorentz(_AnalyticLSF):
         return cls(fwhm / 2)._given_as(fwhm=fwhm)
 
     def _wings(self) -> float:
-        # (the flux of a Lorentzian within |v| < w is 2 / pi arctan(w /
-        # gamma))
+        # The flux of a Lorentzian within |v| < w is 2 / pi arctan(w /
+        # gamma)
         return np.tan(np.pi / 2 * (1 - WING_FLUX))
 
     def _profile(self, v: np.ndarray, scale: float) -> np.ndarray:
@@ -691,9 +691,9 @@ class LSFMoffat(_AnalyticLSF):
         return cls(alpha, beta)._given_as(fwhm=fwhm, beta=beta)
 
     def _wings(self) -> float:
-        # (the flux of a Moffat within |v| < w is I_u(1/2, beta - 1/2),
+        # The flux of a Moffat within |v| < w is I_u(1/2, beta - 1/2),
         # I the regularized incomplete beta function and u = w^2 /
-        # (alpha^2 + w^2))
+        # (alpha^2 + w^2)
         return np.sqrt(1 / (1 - scipy.special.betaincinv(
             0.5, self._beta - 0.5, 1 - WING_FLUX)) - 1)
 
@@ -765,8 +765,8 @@ class LSFProfile(LSF):
         """
         check_options(LSFProfile.from_file, locals())
         filename, data, _, step = _read_profiles(file, step)
-        # (axes of length 1 left out, as the constructor does: e.g. a
-        # profile written as an image of one row)
+        # Axes of length 1 left out, as the constructor does: e.g. a
+        # profile written as an image of one row
         data = np.squeeze(data)
         if data.ndim != 1:
             raise ValueError(
@@ -921,8 +921,8 @@ class LSFHanning(LSF):
         """
         spacing = channel.span(self._channels * u.pix) / step
         if abs(spacing - round(spacing)) > 1e-6 * spacing:
-            # (whole on channels of the data divided by a multiple of
-            # the denominator of the channels)
+            # Whole on channels of the data divided by a multiple of
+            # the denominator of the channels
             factor = fractions.Fraction(
                 self._channels).limit_denominator(1000).denominator
             unit = gbkfit.units.format_unit(channel.unit)
@@ -974,8 +974,8 @@ def _read_profiles(
     if unit.is_equivalent(_KMS) or unit.is_equivalent(u.m):
         against = axis_step.value < 0
     else:
-        # (frequencies, energies and wave numbers fall as velocities
-        # rise)
+        # Frequencies, energies and wave numbers fall as velocities
+        # rise
         against = axis_step.value > 0 and unit.is_equivalent(
             u.Hz, u.spectral())
     if step is None:

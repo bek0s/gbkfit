@@ -9,10 +9,10 @@ from collections.abc import Sequence
 from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
-from annotated_types import Gt, Len
+from annotated_types import Len
 
 from gbkfit.config import Choices, Serializable, Unit, check_options
-from gbkfit.grid import Grid, make_grid
+from gbkfit.grid import Grid, Length, make_grid
 
 
 __all__ = [
@@ -63,9 +63,6 @@ STRETCH_QUANTILE = 0.95
 _Auto: TypeAlias = Annotated[Literal['auto'], Choices(
     auto='From the rays of the data')]
 
-# A length on the sky
-_Length: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
-
 
 class SourceGrid(Serializable):
     """
@@ -109,7 +106,7 @@ class SourceGrid(Serializable):
 
     def __init__(
             self,
-            step: _Auto | _Length = 'auto',
+            step: _Auto | Length = 'auto',
             extent: _Auto | Annotated[
                 Sequence[float], Len(4, 4), Unit('arcsec')] = 'auto'
     ):
@@ -199,7 +196,7 @@ def source_step(substep: float, stretch: np.ndarray) -> float:
     float
         The size of the pixels (arcsec).
     """
-    # (a stretch of the rays, not between two: infinite ones interpolate
-    # to NaN)
+    # A stretch of the rays, not between two: infinite ones interpolate
+    # to NaN
     high = float(np.quantile(stretch, STRETCH_QUANTILE, method='higher'))
     return substep / min(max(high, 1.0), MAX_STRETCH)

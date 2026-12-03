@@ -25,7 +25,7 @@ USER_PARAMS = dict(user_likelihoods=['cube_s', 'maps_nu', 'jittered_jitter'])
     'path', sorted(GOLDEN_DIR.glob('*/config.yaml')),
     ids=lambda path: path.parent.name)
 def test_models_evaluate_at_the_defaults(path):
-    # (those of the likelihoods too, which the models do not read)
+    # Those of the likelihoods too, which the models do not read
     description = describe(str(path))
     pdescs = description.group.pdescs()
     assert [name for name, pdesc in (

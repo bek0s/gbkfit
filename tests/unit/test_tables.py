@@ -58,7 +58,7 @@ def test_a_table_of_a_format_astropy_cannot_tell_needs_its_format(tmp_path):
 
 
 def test_the_units_of_a_fits_table_are_read_by_the_fits_standard(tmp_path):
-    # (astropy alone reads 'Jy/beam km/s' as Jy / (beam km s)); a unit
+    # astropy alone reads 'Jy/beam km/s' as Jy / (beam km s); a unit
     # that is not one is an error
     path = str(tmp_path / 'table.fits')
     columns = [fits.Column('m0', 'D', unit='Jy/beam km/s', array=[1.0]),
@@ -74,7 +74,7 @@ def test_the_units_of_a_fits_table_are_read_by_the_fits_standard(tmp_path):
 
 
 def test_the_hdu_of_a_fits_table_must_hold_a_table(tmp_path):
-    # (astropy reads the first table in place of an HDU that holds none)
+    # astropy reads the first table in place of an HDU that holds none
     path = str(tmp_path / 'table.fits')
     table = fits.BinTableHDU.from_columns(
         [fits.Column('v', 'D', unit='km/s', array=[2.0])], name='KIN')
@@ -88,7 +88,7 @@ def test_the_hdu_of_a_fits_table_must_hold_a_table(tmp_path):
 
 
 def test_the_units_of_an_ecsv_file_are_read_by_the_fits_standard(tmp_path):
-    # (astropy alone reads 'Jy/beam km/s' as Jy / (beam km s))
+    # astropy alone reads 'Jy/beam km/s' as Jy / (beam km s)
     path = tmp_path / 'table.ecsv'
     header = ('# %ECSV 1.0\n# ---\n# datatype:\n'
               '# - {name: m0, unit: Jy/beam km/s, datatype: float64}\n')
@@ -103,9 +103,9 @@ def test_the_units_of_an_ecsv_file_are_read_by_the_fits_standard(tmp_path):
 
 
 def test_astropy_does_not_warn_of_the_units_it_does_not_read(tmp_path):
-    # (astropy warns that 'erg/s/cm2' has two '/', and of a FITS unit it
+    # astropy warns that 'erg/s/cm2' has two '/', and of a FITS unit it
     # cannot read, e.g. '(Jy/beam) (km/s)'; the warnings are recorded,
-    # as astropy reads a unit another way where they are errors)
+    # as astropy reads a unit another way where they are errors
     ecsv = tmp_path / 'table.ecsv'
     ecsv.write_text(
         '# %ECSV 1.0\n# ---\n# datatype:\n'
@@ -132,8 +132,8 @@ def test_the_format_of_a_table_must_be_one_astropy_reads(tmp_path):
 
 
 def test_an_ecsv_header_is_read_as_astropy_reads_it(tmp_path):
-    # (a blank line in it is skipped; one that lists no columns is an
-    # error, on which astropy fails with a TypeError)
+    # A blank line in it is skipped; one that lists no columns is an
+    # error, on which astropy fails with a TypeError
     path = tmp_path / 'table.ecsv'
     path.write_text(
         '# %ECSV 1.0\n# ---\n# datatype:\n\n'
@@ -146,13 +146,13 @@ def test_an_ecsv_header_is_read_as_astropy_reads_it(tmp_path):
 
 
 def test_a_column_of_complex_numbers_is_refused():
-    # (its imaginary part was dropped)
+    # Its imaginary part was dropped
     with pytest.raises(ValueError, match="of complex numbers"):
         read_column(Table(dict(c=[1 + 2j])), 'c', None)
 
 
 def test_the_columns_of_a_qtable_are_read_in_their_units():
-    # (Quantities, masked or not, whose unit was applied twice)
+    # Quantities, masked or not, whose unit was applied twice
     table = QTable(dict(v=[1.0, 2.0] * u.km / u.s), masked=True)
     table['v'].mask = [False, True]
     values = read_column(table, 'v', 'm/s')

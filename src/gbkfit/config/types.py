@@ -44,6 +44,7 @@ __all__ = [
     'Varying',
     'config_form',
     'describe_type',
+    'inclusive_bound',
     'is_asdf_file',
     'is_quantity',
     'matches_type',
@@ -115,8 +116,8 @@ class UnitKinds:
 
     def described(self) -> str:
         """
-        Return the kinds with their units, e.g. 'wavelength (Angstrom,
-        nm) or frequency (kHz, MHz)'.
+        Return the kinds with their units, e.g. 'wavelength
+        (Angstrom, nm) or frequency (kHz, MHz)'.
         """
         return _either([
             f"{name} ({', '.join(units)})" for name, units in self.kinds])
@@ -214,6 +215,16 @@ def config_form(type_: Any) -> str | None:
     Return the name of the form of their own that configurations give
     the values of an annotation in (e.g. 'path', of FilePath;
     see _ConfigForm), or None if none.
+
+    Parameters
+    ----------
+    type_ : Any
+        The type annotation.
+
+    Returns
+    -------
+    str or None
+        The name of its form, if any.
     """
     if typing.get_origin(type_) is not Annotated:
         return None
@@ -276,7 +287,19 @@ class Column(NamedTuple):
 
 
 def is_asdf_file(filename: str) -> bool:
-    """Return whether a file of data is an ASDF file (see DataFile)."""
+    """
+    Return whether a file of data is an ASDF file (see DataFile).
+
+    Parameters
+    ----------
+    filename : str
+        The filename.
+
+    Returns
+    -------
+    bool
+        Whether it is an ASDF file (by its extension).
+    """
     return filename.lower().endswith('.asdf')
 
 
@@ -284,6 +307,19 @@ def split_data_file(file: DataFile) -> tuple[str, int | str | None]:
     """
     Return the filename of a file of data (see DataFile) and where the
     data are in it, None if not given (the first of the format).
+
+    Parameters
+    ----------
+    file : DataFile
+        The file.
+
+    Returns
+    -------
+    str
+        The filename.
+    int or str or None
+        Where the data are: the HDU of a FITS file or the path of an
+        ASDF file; None if not given.
     """
     return (file, None) if isinstance(file, str) else (file[0], file[1])
 
@@ -293,6 +329,9 @@ def split_data_file(file: DataFile) -> tuple[str, int | str | None]:
 _BOUNDS = (
     annotated_types.Gt, annotated_types.Ge, annotated_types.Lt,
     annotated_types.Le, annotated_types.Len, pydantic.AllowInfNan(False))
+
+# The origins of the annotations of sequences (e.g. Sequence[float])
+_SEQUENCES = (list, tuple, collections.abc.Sequence)
 
 
 @functools.cache
@@ -342,7 +381,7 @@ def _lax_enums(type_: Any) -> Any:
         return Annotated[_lax_enums(args[0]), *args[1:]]
     if origin in (typing.Union, types.UnionType):
         return typing.Union[tuple(_lax_enums(x) for x in args)]
-    if args and origin in (list, tuple, collections.abc.Sequence):
+    if args and origin in _SEQUENCES:
         return origin[tuple(
             x if x is Ellipsis else _lax_enums(x) for x in args)]
     return type_
@@ -401,9 +440,9 @@ def describe_type(type_: typing.Any) -> str:
     if len(members := union_members(type_)) > 1:
         return ' | '.join(describe_type(x) for x in members)
     origin, args = typing.get_origin(type_), typing.get_args(type_)
-    if origin in (list, tuple, collections.abc.Sequence) and args:
-        # (of its items without their markers, e.g. Sequence[int], not
-        # Sequence[Annotated[int, Ge(ge=1)]])
+    if origin in _SEQUENCES and args:
+        # Of its items without their markers, e.g. Sequence[int], not
+        # Sequence[Annotated[int, Ge(ge=1)]]
         type_ = origin[tuple(
             typing.get_args(x)[0] if typing.get_origin(x) is Annotated
             else x for x in args)]
@@ -444,6 +483,16 @@ def union_members(type_: Any) -> tuple[Any, ...]:
     """
     Return the members of a union annotation (e.g. ``int | None``), or
     the annotation itself.
+
+    Parameters
+    ----------
+    type_ : Any
+        The type annotation.
+
+    Returns
+    -------
+    tuple
+        Its members, or the annotation alone.
     """
     if typing.get_origin(type_) in (typing.Union, types.UnionType):
         return typing.get_args(type_)
@@ -469,15 +518,41 @@ def _is_bound(x: Any) -> bool:
         else isinstance(x, bound) for bound in _BOUNDS)
 
 
+def inclusive_bound(bound: Any) -> Any:
+    """
+    Return a bound of a range of integers as inclusive: Gt(0) as Ge(1)
+    (a positive integer is at least 1), Lt(10) as Le(9); another bound
+    as it is.
+
+    Parameters
+    ----------
+    bound : Any
+        The bound (e.g. Gt(0)).
+
+    Returns
+    -------
+    Any
+        The bound, inclusive.
+    """
+    match bound:
+        case annotated_types.Gt(gt=b):
+            return annotated_types.Ge(math.floor(b) + 1)
+        case annotated_types.Lt(lt=b):
+            return annotated_types.Le(math.ceil(b) - 1)
+    return bound
+
+
 def _split_bounds(type_: Any) -> tuple[Any, list[Any]]:
     """
     Return an annotation without the bounds of its range (those of an
-    Annotated, see _BOUNDS), and the bounds.
+    Annotated, see _BOUNDS), and the bounds (of an integer, inclusive).
     """
     if typing.get_origin(type_) is not Annotated:
         return type_, []
     inner, *metadata = typing.get_args(type_)
     bounds = [x for x in metadata if _is_bound(x)]
+    if inner is int:
+        bounds = [inclusive_bound(x) for x in bounds]
     others = [x for x in metadata if not _is_bound(x)]
     return (Annotated[inner, *others] if others else inner), bounds
 
@@ -573,7 +648,7 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
             return ValueError(f"must be one of {listed}; it is {value!r}")
         if (item := _item_error(value, _unmarked(type_))) is not None:
             return item
-        # (a list of a given length, as such)
+        # A list of a given length, as such
         if any(isinstance(x, annotated_types.Len) for x in bounds):
             return TypeError(
                 f"must be {_describe_member(Annotated[type_, *bounds])}; "
@@ -584,7 +659,10 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
             f"must be of type {describe_type(type_)}; it is {value!r}")
     bounds = [_bound(x) for x in bounds]
     if not all(check(value) for _, check in bounds):
-        within = ' and '.join(words for words, _ in bounds)
+        # The whole range; "finite" only if the value is not
+        within = ' and '.join(
+            words for words, check in bounds
+            if words != 'finite' or not check(value))
         return ValueError(f"must be {within}; it is {_shown(value)}")
     if kinds is not None and isinstance(value, astropy.units.Quantity) \
             and not kinds.admits(value.unit):
@@ -600,7 +678,7 @@ def _typed_error(value: Any, members: tuple[Any, ...]) -> TypeError | None:
     types, and that of the value, if it is of one; None for another
     annotation.
     """
-    # (serializable and families import this module)
+    # serializable and families import this module
     from .families import member_of
     from .serializable import TypedSerializable
     if not all(isinstance(x, type) and member_of(x) for x in members):
@@ -634,8 +712,7 @@ def _member_of_form(value: Any, members: tuple[Any, ...]) -> Any:
         inner = _split_bounds(member)[0]
         if typing.get_origin(inner) is Annotated:
             inner = typing.get_args(inner)[0]
-        if typing.get_origin(inner) in (
-                list, tuple, collections.abc.Sequence):
+        if typing.get_origin(inner) in _SEQUENCES:
             return 'sequence'
         if inner in (int, float):
             return 'number'
@@ -682,8 +759,7 @@ def _item_error(value: Any, type_: Any) -> TypeError | ValueError | None:
         value = value.tolist()
     origin = typing.get_origin(type_)
     args = typing.get_args(type_)
-    if not isinstance(value, list | tuple) or origin not in (
-            list, tuple, collections.abc.Sequence):
+    if not isinstance(value, list | tuple) or origin not in _SEQUENCES:
         return None
     # Of the tuples, only those of any length (e.g. tuple[int, ...])
     if origin is tuple and (len(args) != 2 or args[1] is not Ellipsis):
@@ -722,19 +798,21 @@ def _describe_member(type_: Any) -> str:
         return ', '.join(repr(x) for x in choices)
     inner, bounds = _split_bounds(type_)
     lengths = [x for x in bounds if isinstance(x, annotated_types.Len)]
-    # (a list of a given length: its length and its items, e.g. "a list
-    # of 2 values of type int at least 1")
-    # (of the sequence under its other markers, e.g. a unit)
+    # A list of a given length: its length and its items, e.g. "a list
+    # of 2 values of type int at least 1"
+    # Of the sequence under its other markers, e.g. a unit
     base = typing.get_args(inner)[0] \
         if typing.get_origin(inner) is Annotated else inner
     args = typing.get_args(base)
-    if lengths and args and typing.get_origin(base) in (
-            list, tuple, collections.abc.Sequence):
+    if lengths and args and typing.get_origin(base) in _SEQUENCES:
         length = lengths[0]
         return f"{_length_words(length.min_length, length.max_length)} " \
             f"{_describe_member(args[0])}"
-    within = ' and '.join(_bound(x)[0] for x in bounds)
-    return f"of type {describe_type(inner)}" + (f" {within}" if within else "")
+    # Finite before the type: "of type finite float greater than 0"
+    finite = pydantic.AllowInfNan(False)
+    within = ' and '.join(_bound(x)[0] for x in bounds if x != finite)
+    kind = ('finite ' if finite in bounds else '') + describe_type(inner)
+    return f"of type {kind}" + (f" {within}" if within else "")
 
 
 def _bound(bound: Any) -> tuple[str, Callable[[Any], bool]]:
@@ -776,6 +854,16 @@ def unit_kinds_of(type_: Any) -> UnitKinds | None:
     Return the kinds of unit of an option of a type annotation (its
     UnitKinds marker; that of the annotation without None), or None if
     it has none.
+
+    Parameters
+    ----------
+    type_ : Any
+        The type annotation.
+
+    Returns
+    -------
+    UnitKinds or None
+        Its kinds of unit, if any.
     """
     type_ = _without_none(type_)
     if typing.get_origin(type_) is not Annotated:
@@ -786,20 +874,60 @@ def unit_kinds_of(type_: Any) -> UnitKinds | None:
 
 def unit_of(type_: Any) -> str | None:
     """
-    Return the unit of an option of a type annotation (its Unit marker;
-    that of the annotation without None), or None if it has none.
+    Return the unit of an option of a type annotation, or None if it has
+    none: that of the Unit markers of the annotation and of the types
+    it is made of (the members of a union, the items of a sequence), so
+    that a list of lengths, or 'auto' or a length, has the unit of a
+    length.
+
+    Parameters
+    ----------
+    type_ : Any
+        The type annotation.
+
+    Returns
+    -------
+    str or None
+        Its unit, if any.
+
+    Raises
+    ------
+    TypeError
+        If the markers give more than one unit.
     """
-    type_ = _without_none(type_)
-    if typing.get_origin(type_) is not Annotated:
-        return None
-    units = [x.unit for x in type_.__metadata__ if isinstance(x, Unit)]
-    return units[0] if units else None
+    units = _units(type_)
+    if len(units) > 1:
+        raise TypeError(f"an option of more than one unit: {sorted(units)}")
+    return units.pop() if units else None
+
+
+def _units(type_: Any) -> set[str]:
+    """Return the units of the Unit markers in an annotation."""
+    origin = typing.get_origin(type_)
+    if origin is Annotated:
+        inner, *metadata = typing.get_args(type_)
+        return _units(inner) | {
+            x.unit for x in metadata if isinstance(x, Unit)}
+    if origin in (typing.Union, types.UnionType) or origin in _SEQUENCES:
+        return set().union(*(
+            _units(x) for x in typing.get_args(type_) if x is not Ellipsis))
+    return set()
 
 
 def is_quantity(type_: Any) -> bool:
     """
     Return whether an option of a type annotation is a Quantity (e.g. a
     ScalarQuantity, whose configurations give its text).
+
+    Parameters
+    ----------
+    type_ : Any
+        The type annotation.
+
+    Returns
+    -------
+    bool
+        Whether the option is a Quantity.
     """
     return any(
         x is astropy.units.Quantity
@@ -812,6 +940,16 @@ def varying_table(type_: Any) -> type | None:
     Return the class of the tables of the values of an option of a type
     annotation that can vary along the spectral axis (of its Varying
     marker; see Varying), or None if it cannot.
+
+    Parameters
+    ----------
+    type_ : Any
+        The type annotation.
+
+    Returns
+    -------
+    type or None
+        The class of its tables, if it can vary.
     """
     type_ = _without_none(type_)
     if typing.get_origin(type_) is not Annotated:
@@ -825,6 +963,16 @@ def varying_options(func: Callable) -> tuple[str, ...]:
     Return the names of the parameters of a callable
     (e.g. ``cls.__init__``) that can vary along the spectral axis
     (see Varying).
+
+    Parameters
+    ----------
+    func : Callable
+        The callable.
+
+    Returns
+    -------
+    tuple of str
+        The names of the parameters that can vary.
     """
     return tuple(
         name for name, type_ in option_types(func).items()

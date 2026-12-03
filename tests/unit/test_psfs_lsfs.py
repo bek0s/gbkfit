@@ -147,7 +147,7 @@ def test_psf_profiles(psf, profile):
 def test_psf_image_round_trip():
     image = np.exp(-np.add.outer(np.arange(-4, 5) ** 2, np.arange(-3, 4) ** 2))
     psf = PSFImage(image, step=(0.2, 0.3))
-    # (through json, as configurations are: the step becomes a list)
+    # Through json, as configurations are: the step becomes a list
     loaded = psf_parser.load(json.loads(json.dumps(psf_parser.dump(psf))))
     np.testing.assert_allclose(loaded._step, (0.2, 0.3), rtol=1e-12)
     np.testing.assert_array_equal(loaded._data, psf._data)
@@ -181,7 +181,7 @@ def test_images_in_sums_and_convolutions_have_their_own_files():
 
 def test_kernels_of_too_heavy_wings_are_an_error():
     # No finite array holds 99% of the flux of a Moffat LSF of beta 0.6
-    # (its extent divides by 0)
+    # Its extent divides by 0
     with (pytest.raises(RuntimeError, match="wings are too heavy"),
           np.errstate(divide='ignore')):
         LSFMoffat(kms(1), 0.6).on(AT).size(1)
@@ -457,8 +457,8 @@ def test_lsf_hanning():
         LSFHanning(0.5).on(data).asarray(5.0), [0.25, 0.5, 0.25])
     with pytest.raises(RuntimeError, match="not a whole number of them"):
         LSFHanning().on(data).asarray(3.0)
-    # (of 1.5 channels, on channels of the data divided by a multiple of
-    # 2; as the noise draws it, on those of the data)
+    # Of 1.5 channels, on channels of the data divided by a multiple of
+    # 2; as the noise draws it, on those of the data
     with pytest.raises(RuntimeError, match="divided by a multiple of 2"):
         LSFHanning(1.5).on(data).asarray(10.0)
 
@@ -474,8 +474,8 @@ def test_an_lsf_is_drawn_on_an_axis_of_the_unit_of_its_widths():
         LSFGauss.from_fwhm(2.5 * KMS).on(AT).asarray(0.1, 101))
     with pytest.raises(ValueError, match="spans no length of an axis"):
         LSFGauss(kms(10.0)).on(angstrom).asarray(0.1)
-    # (on one of channels of the data, each of width 1, a width in
-    # pixels is as many channels)
+    # On one of channels of the data, each of width 1, a width in
+    # pixels is as many channels
     channels = UnitChannel(u.pix, 1.0)
     np.testing.assert_allclose(
         LSFGauss.from_fwhm(2 * u.pix).on(channels).asarray(0.1, 101),
@@ -563,7 +563,7 @@ def test_psf_beam_from_a_header(tmp_path):
         np.testing.assert_allclose(
             beam.asarray((0.2, 0.2), rota=rota),
             gauss.asarray((0.2, 0.2), rota=rota), rtol=1e-12)
-    # (dumped as its beam)
+    # Dumped as its beam
     dumped = psf_parser.dump(beam)
     assert dumped['type'] == 'gauss' and dumped['bpa'] == 30
     np.testing.assert_allclose([dumped['bmaj'], dumped['bmin']], [3, 1.5])
@@ -582,8 +582,8 @@ def test_psf_beam_options_are_checked(info, message):
 
 @pytest.mark.parametrize('parser', [psf_parser, lsf_parser])
 def test_a_point_is_not_a_type_of_psf_or_lsf(parser):
-    # (alone, it was no PSF or LSF; in a sum, a sharp core is a narrow
-    # Gaussian of its real width)
+    # Alone, it was no PSF or LSF; in a sum, a sharp core is a narrow
+    # Gaussian of its real width
     with pytest.raises(ConfigError, match="unknown type 'point'"):
         parser.load(dict(type='point'))
 
@@ -652,7 +652,7 @@ def test_a_psf_image_after_an_empty_primary_hdu_is_read(tmp_path):
     PSFSum([PSFGauss(1.0), PSFGauss(2.0)], [0.3, 0.7]),
     PSFConvolution([PSFGauss(1.0), PSFMoffat(1.0, 3.0)])])
 def test_the_beam_area_is_the_integral_over_the_peak(psf):
-    # (of the PSF drawn finely, which sums to 1)
+    # Of the PSF drawn finely, which sums to 1
     step = 0.02
     assert psf.beam_area() == pytest.approx(
         step ** 2 / psf.asarray((step, step)).max(), rel=2e-3)
@@ -730,8 +730,8 @@ def test_lsf_profiles_run_along_the_velocities_of_the_light(tmp_path):
 
 def test_an_lsf_profile_of_one_row_is_read_as_the_constructor_takes_it(
         tmp_path):
-    # (a profile written as an image of one row, e.g. by numpy from an
-    # array of shape (1, n))
+    # A profile written as an image of one row, e.g. by numpy from an
+    # array of shape (1, n)
     from astropy.io import fits
     profile = np.array([[0.0, 1.0, 4.0, 2.0, 1.0, 0.5, 0.0]])
     fits.writeto(tmp_path / 'lsf.fits', profile, fits.Header(dict(

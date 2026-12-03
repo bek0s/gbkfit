@@ -167,8 +167,8 @@ class _Arrays(NamedTuple):
         # with a finite, positive error
         total_mask = np.isfinite(data) & (mask != 0)
         if error is not None:
-            # (negative errors are refused only where the values count:
-            # an error map can mark the others with one, e.g. -1)
+            # Negative errors are refused only where the values count:
+            # an error map can mark the others with one, e.g. -1
             negative = total_mask & (error < 0)
             if np.any(negative):
                 raise ValueError(
@@ -182,8 +182,8 @@ class _Arrays(NamedTuple):
         return cls(data, total_mask.astype(data.dtype), error)
 
 
-# (of Data.then: the unit of what a change makes, if it does not change
-# it)
+# Of Data.then: the unit of what a change makes, if it does not change
+# it
 _SAME: Any = object()
 
 
@@ -464,7 +464,7 @@ class Data:
             raise ValueError(
                 "the error must be a number or a file; it is a bool")
         if isinstance(error, (int, float)):
-            # (an error that is not positive would mask every value)
+            # An error that is not positive would mask every value
             if not error > 0:
                 raise ValueError(f"the error must be positive; it is {error}")
             if error_kind != 'sigma':
@@ -706,8 +706,8 @@ class Data:
         return item
 
     def __copy__(self) -> Data:
-        # (its values not read for it: a pickle reads them,
-        # see __getstate__)
+        # Its values not read for it: a pickle reads them,
+        # see __getstate__
         item = Data.__new__(Data)
         item.__dict__.update(self.__dict__)
         return item

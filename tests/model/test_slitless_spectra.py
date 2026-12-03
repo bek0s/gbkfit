@@ -73,8 +73,8 @@ def test_pixel_footprint_of_a_slanted_segment_matches_sampling():
 
 
 def test_pixel_footprint_of_a_box_matches_sampling():
-    # (a part of a pixel: e.g. the part of a pixel of the sky open in a
-    # shutter)
+    # A part of a pixel: e.g. the part of a pixel of the sky open in a
+    # shutter
     start, end, size = (0.2, 0.1), (3.7, 0.9), (0.3, 0.6)
     p, q, weights = pixel_footprint(start, end, size)
     assert weights.sum() == pytest.approx(1)
@@ -128,8 +128,8 @@ def test_slitless_spectra_are_the_cube_dispersed(driver, psf):
     for k in range(NZ):
         m = k - (NZ - 1) // 2
         for s, weight in ((-1, 1 / 8), (0, 3 / 4), (1, 1 / 8)):
-            # (the detector pixel x gets the sky pixel x + reach - m -
-            # s)
+            # The detector pixel x gets the sky pixel x + reach - m -
+            # s
             start = reach - m - s
             expected += weight * STEP * cube[k, :, start:start + width]
     assert image.shape == (height, width)
@@ -147,7 +147,7 @@ def test_slitless_spectra_objective_residual(driver):
     model = evaluate(driver, SLITLESS)
     dataset = DatasetSlitlessSpectra(
         Data(model + 1, error=np.full_like(model, 2)))
-    # (on the grid of the data, that of SLITLESS)
+    # On the grid of the data, that of SLITLESS
     observation = observation_parser.load(
         copy.deepcopy(SLITLESS)).for_data(dataset)
     group = ObservationGroup(
@@ -222,7 +222,7 @@ def test_grismconf_traces_from_files(tmp_path):
     path.write_text("# Wavelength unit: Angstrom\nBEAM_+1\n")
     with pytest.raises(ValueError, match="not micron"):
         TraceGrismConf.from_file(str(path))
-    # (a comment of the unit without a space after the '#')
+    # A comment of the unit without a space after the '#'
     path.write_text("#wavelength unit: nm\nBEAM_+1\n")
     with pytest.raises(ValueError, match="not micron"):
         TraceGrismConf.from_file(str(path))
@@ -254,7 +254,7 @@ def test_traces_that_vary_across_the_detector_move_each_pixel():
     offset, size = observable._sky(edges)
     matrix = observable._dispersion(edges, size, offset).tocsc()
     nx, ny = size
-    # (channels about -16 and +16 pixels, of places that land inside)
+    # Channels about -16 and +16 pixels, of places that land inside
     for channel, x0, j in ((0, 25, 2), (2, 10, 3)):
         i = x0 - offset[0]
         column = matrix[:, [channel * nx * ny + j * nx + i]].toarray()[:, 0]
@@ -283,7 +283,7 @@ def test_slitless_spectra_have_flux_scales_per_row(driver):
     error = 1e-3
     dataset = DatasetSlitlessSpectra(Data(
         model * scales[:, None], error=np.full_like(model, error)))
-    # (on the grid of the data, that of SLITLESS)
+    # On the grid of the data, that of SLITLESS
     observation = observation_parser.load(copy.deepcopy(SLITLESS) | dict(
         flux_scale='per_row', name='grism')).for_data(dataset)
     assert observation.flux_scale_kinds()['per_row'].axis == 1
@@ -421,7 +421,7 @@ def test_a_slit_mask_lets_the_spectrograph_blur_the_spectra(driver):
 
 
 def test_resampled_spectra_spread_the_light_by_a_pixel_more(driver):
-    # (of the same light in total, of a galaxy within the image)
+    # Of the same light in total, of a galaxy within the image
     compact = PROPERTIES | dict(rpt_s=1, vpt_vt=60)
     plain = evaluate(driver, SLITLESS, compact)
     resampled = evaluate(driver, SLITLESS | dict(resampled=True), compact)
@@ -461,8 +461,8 @@ def test_trace_tables_interpolate_their_nodes():
     wave = np.linspace(3.99e-6, 4.01e-6, 9)
     table = polynomial_table(
         wave, np.arange(-5.0, 25), np.arange(-5.0, 20), dy=1e-3)
-    # (at the nodes, between them, and beyond the places: those of the
-    # edge)
+    # At the nodes, between them, and beyond the places: those of the
+    # edge
     dx, dy = table.offsets(wave[[2, 2]], [3.0, 3.5], [4.0, 4.5])
     np.testing.assert_allclose(
         dx, 2.99792458e5 / (4 * STEP) * (wave[2] - 4e-6) / 1e-6, atol=1e-9)

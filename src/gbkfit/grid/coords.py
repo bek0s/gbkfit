@@ -19,7 +19,9 @@ import numpy.typing as npt
 import gbkfit.units
 from gbkfit.config import InputError
 from gbkfit.constants import ARCSEC_PER_RADIAN
-from .spectral import SpectralAxis, make_convention, make_medium, make_rest
+from .spectral import (
+    DopplerConvention, Medium, RestFrame, SpectralAxis, make_convention,
+    make_frame, make_medium, make_rest)
 
 
 __all__ = [
@@ -27,6 +29,7 @@ __all__ = [
     'Grid',
     'GridData',
     'SpectraData',
+    'SpectralCoords',
     'check_overlap',
     'frame_to_pixels',
     'grid_options',
@@ -39,6 +42,36 @@ __all__ = [
     'x_axis_pa',
     'x_axis_rota'
 ]
+
+
+class SpectralCoords(NamedTuple):
+    """
+    What velocities mean: the light at each, and their rest frame.
+
+    The light at each velocity is set by the rest, the medium of its
+    wavelengths and the convention (see VelocityConvention). The
+    velocities are those of a spectral axis, or the values of data
+    without one (e.g. a velocity map).
+
+    Attributes
+    ----------
+    rest : Quantity or None
+        The rest wavelength or frequency that the velocities refer to
+        (in m or Hz; see make_rest).
+    medium : Medium or None
+        The medium of the wavelengths of the velocities and of their
+        rest (see make_medium); None without a rest wavelength.
+    convention : DopplerConvention or None
+        The convention of the velocities (see make_convention); None:
+        the default of the rest (optical of a rest wavelength, radio of
+        a rest frequency, or relativistic without a rest).
+    frame : RestFrame or None
+        The rest frame of the velocities, if known.
+    """
+    rest: astropy.units.Quantity | None = None
+    medium: Medium | None = None
+    convention: DopplerConvention | None = None
+    frame: RestFrame | None = None
 
 
 class Coords(NamedTuple):
@@ -56,36 +89,22 @@ class Coords(NamedTuple):
     rpix : tuple of float
         The reference pixel (0-based).
     rval : tuple of float
-        The world position at rpix: RA and Dec (degrees) and the
-        velocity (km/s). The model measures the x and y axes from rpix.
+        The world position at the reference pixel: RA and Dec
+        (degrees) and the velocity (km/s). The model measures the x and
+        y axes from the reference pixel.
     rota : float
         The rotation of the pixel grid on the sky: the position angle
         (degrees, north through east) of the +y axis.
-    rest : Quantity or None
-        The rest wavelength or frequency that the velocities of the
-        spectral axis refer to (in m or Hz; see make_rest).
-    medium : str or None
-        The medium of the wavelengths of the velocities and of their
-        rest: 'vacuum' or 'air' (see make_medium); None without a rest
-        wavelength.
-    convention : str or None
-        The convention of the velocities of the spectral axis
-        (see make_convention): 'optical' (VOPT), 'log' (WAVE-LOG),
-        'radio' (VRAD) or 'relativistic' (VELO); None: the default of
-        the rest (optical of a rest wavelength, radio of a rest
-        frequency, or relativistic without a rest).
-    frame : str or None
-        The rest frame of the velocities (see RestFrame; e.g.
-        'barycentric' or 'lsrk'), if known.
+    spectral : SpectralCoords or None
+        What the velocities of the data are: of their spectral axis, or
+        of their values without one (e.g. a map of velocities); None if
+        nothing is known.
     """
     step: tuple[float, ...]
     rpix: tuple[float, ...]
     rval: tuple[float, ...]
     rota: float
-    rest: astropy.units.Quantity | None = None
-    medium: str | None = None
-    convention: str | None = None
-    frame: str | None = None
+    spectral: SpectralCoords | None = None
 
     def axes(self, *indices: int) -> Coords:
         """
@@ -99,8 +118,8 @@ class Coords(NamedTuple):
         Returns
         -------
         Coords
-            The world coordinates of the axes, with the same rota, rest
-            and medium.
+            The world coordinates of the axes, with the same rotation
+            and spectral coordinates.
         """
         def pick(values: tuple[float, ...]) -> tuple[float, ...]:
             return tuple(values[i] for i in indices)
@@ -137,24 +156,30 @@ class Grid(NamedTuple):
             world value there.
         """
         step, rpix, rval = self.coords.step, self.coords.rpix, self.coords.rval
-        return tuple(
-            (rval[axis] if axis == self.spectral_axis else 0)
-            - rpix[axis] * step[axis]
-            for axis in range(len(self.size)))
+        zero = []
+        for axis in range(len(self.size)):
+            # The model measures the axes on the sky from the reference
+            # pixel, and the spectral axis in world values
+            reference = rval[axis] if axis == self.spectral_axis else 0
+            zero.append(reference - rpix[axis] * step[axis])
+        return tuple(zero)
 
     def spatial(self) -> Grid:
         """
-        Return the grid of the x and y axes.
+        Return the grid of the axes on the sky: all but the spectral
+        axis (e.g. x and y of a cube, or the axis along a slit).
 
         Returns
         -------
         Grid
             The grid, without a spectral axis.
         """
+        sky = [
+            axis for axis in range(len(self.size))
+            if axis != self.spectral_axis]
         return Grid(
-            self.size[:2],
-            self.coords.axes(0, 1)._replace(
-                rest=None, medium=None, convention=None), None)
+            tuple(self.size[axis] for axis in sky),
+            self.coords.axes(*sky)._replace(spectral=None), None)
 
     def spectral(self) -> Grid:
         """
@@ -164,8 +189,15 @@ class Grid(NamedTuple):
         -------
         Grid
             The grid of one axis, not rotated.
+
+        Raises
+        ------
+        ValueError
+            If the grid has no spectral axis.
         """
         axis = self.spectral_axis
+        if axis is None:
+            raise ValueError("the grid has no spectral axis")
         return Grid(
             (self.size[axis],), self.coords.axes(axis)._replace(rota=0), 0)
 
@@ -229,8 +261,8 @@ def make_grid(
         The number of pixels of each axis, in FITS order.
     step, rpix, rval : float or Sequence of float, optional
         The world coordinates (see Coords): a value for all axes, or one
-        for each. By default, step 1, the reference pixel at the centre
-        and reference value 0.
+        for each. By default, a step of 1, the reference pixel at the
+        centre and a reference value of 0.
     rota : float, optional
         The rotation of the grid on the sky (see Coords); by default 0.
     spectral_axis : int, optional
@@ -244,7 +276,7 @@ def make_grid(
         The convention of the velocities of the rest
         (see make_convention).
     frame : str, optional
-        The frame of rest of the velocities (see Coords).
+        The rest frame of the velocities (see make_frame).
 
     Returns
     -------
@@ -257,8 +289,8 @@ def make_grid(
         If the sizes are not positive integers, the world coordinates do
         not have a value for each axis, a step is not positive, or the
         spectral axis is not an axis of the grid, if a grid without a
-        spectral axis has a rest, or if the medium or the convention is
-        not valid.
+        spectral axis has a rest, a medium, a convention or a frame, or
+        if one of them is not valid.
     """
     ndim = len(size)
     if not all(isinstance(n, numbers.Integral) and not isinstance(n, bool)
@@ -274,23 +306,27 @@ def make_grid(
         rval = 0
     if rota is None:
         rota = 0
-    step, rpix, rval = (
-        per_axis(name, value, ndim)
-        for name, value in dict(step=step, rpix=rpix, rval=rval).items())
+    step = per_axis('step', step, ndim)
+    rpix = per_axis('rpix', rpix, ndim)
+    rval = per_axis('rval', rval, ndim)
     if not all(value > 0 for value in step):
         raise ValueError(f"step must be positive; it is {step}")
     if spectral_axis is not None and spectral_axis not in range(ndim):
         raise ValueError(
             f"the grid has {ndim} axes; its spectral axis cannot be "
             f"{spectral_axis}")
-    if rest is not None and spectral_axis is None:
-        raise ValueError("a grid without a spectral axis has no rest")
+    if spectral_axis is None:
+        if any(x is not None for x in (rest, medium, convention, frame)):
+            raise ValueError(
+                "a grid without a spectral axis has no rest, medium, "
+                "convention or frame")
+        return Grid(tuple(size), Coords(step, rpix, rval, rota), None)
     rest = make_rest(rest)
+    spectral = SpectralCoords(
+        rest, make_medium(medium, rest), make_convention(convention, rest),
+        make_frame(frame))
     return Grid(
-        tuple(size),
-        Coords(step, rpix, rval, rota, rest, make_medium(medium, rest),
-               make_convention(convention, rest), frame),
-        spectral_axis)
+        tuple(size), Coords(step, rpix, rval, rota, spectral), spectral_axis)
 
 
 def make_cube_grid(
@@ -299,12 +335,12 @@ def make_cube_grid(
         rpix: float | Sequence[float] | None,
         rval: float | Sequence[float] | None,
         rota: float | None,
-        spectral: SpectralAxis | None
+        spectral: SpectralAxis
 ) -> Grid:
     """
     Make a grid of axes on the sky (as make_grid) and a spectral axis
-    after them: of the spectral axis, step 1, rval 0 and rpix the centre
-    by default.
+    after them: by default, of a step of 1, a reference value of 0 and
+    its reference pixel at the centre.
 
     Parameters
     ----------
@@ -324,16 +360,13 @@ def make_cube_grid(
 
     Raises
     ------
-    InputError
-        If the spectral axis is not given or has no size (at the option
-        that gives it: spectral, or its size; data give them).
     ValueError
-        If the grid is not valid (see make_grid).
+        If the spectral axis has no size, or the grid is not valid
+        (see make_grid).
     """
-    if spectral is None or spectral.size() is None:
-        raise InputError(
-            "needed without data; give it, or pair the observation with "
-            "data", ['spectral'] + ([] if spectral is None else ['size']))
+    if spectral.size() is None:
+        raise ValueError(
+            "the spectral axis of a cube grid needs its number of channels")
     coords = make_grid(tuple(size), step, rpix, rval, rota).coords
     nchannels = spectral.size()
     return make_grid(
@@ -371,7 +404,7 @@ def grid_options(grid: Grid, sizes: bool = True) -> dict[str, Any]:
     """
     coords = grid.coords
     axis = grid.spectral_axis
-    # (the axes on the sky: all of them without a spectral axis)
+    # The axes on the sky: all of them without a spectral axis
     sky = slice(axis)
     options = dict(
         size=grid.size[sky], step=coords.step[sky], rpix=coords.rpix[sky],
@@ -394,7 +427,7 @@ def sky_positions(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
 
     The positions are in the frame of the model: arcsec from the
     reference pixel, with x and y like xpos and ypos (+y to the north,
-    +x to the west), so the pixel grid is rotated in it by rota
+    +x to the west), so the pixel grid is rotated in it by its rotation
     (see Coords).
 
     Parameters
@@ -405,8 +438,8 @@ def sky_positions(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
     Returns
     -------
     tuple of ndarray
-        The x and y of the centres of the pixels, each of shape (ny,
-        nx).
+        The x and y of the centres of the pixels, each of shape
+        (ny, nx).
     """
     size_x, size_y = grid.size[:2]
     zero_x, zero_y = grid.zero()[:2]
@@ -446,20 +479,41 @@ def sky_to_pixel(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
 
 def x_axis_rota(position_angle: float) -> float:
     """
-    Return the rotation (rota, the position angle of its +y axis;
-    see Coords) of a grid whose +x axis is at the given position angle
-    (degrees, north through east; e.g. a slit along x, whose position
-    angle is quoted so): 90 degrees more, as +x is 90 degrees clockwise
-    of +y on a sky of north up and east to the left (west, of a grid of
-    rota 0; see sky_positions).
+    Return the rotation of a grid whose +x axis is at a position angle
+    (e.g. that of a slit along x, which is quoted so).
+
+    The rotation (see Coords) is the position angle of the +y axis. On
+    a sky of north up and east to the left, +x is 90 degrees clockwise
+    of +y (to the west, at a rotation of 0; see sky_positions), so the
+    rotation is 90 degrees more than the position angle of +x.
+
+    Parameters
+    ----------
+    position_angle : float
+        The position angle of the +x axis (degrees, north through east).
+
+    Returns
+    -------
+    float
+        The rotation of the grid (degrees).
     """
     return position_angle + 90
 
 
 def x_axis_pa(rota: float) -> float:
     """
-    Return the position angle (degrees, north through east) of the +x
-    axis of a grid of the given rotation (see x_axis_rota).
+    Return the position angle of the +x axis of a grid of a rotation
+    (the inverse of x_axis_rota).
+
+    Parameters
+    ----------
+    rota : float
+        The rotation of the grid (degrees; see Coords).
+
+    Returns
+    -------
+    float
+        The position angle of its +x axis (degrees, north through east).
     """
     return rota - 90
 
@@ -623,8 +677,7 @@ class SpectraData(NamedTuple):
     Attributes
     ----------
     data : ndarray
-        The spectra, of shape (nchannels, nregions): in FITS, the
-        regions along x and the velocity along y.
+        The spectra, of shape (nchannels, nregions).
     coords : Coords
         The world coordinates of the spectral axis (one axis).
     unit : AnyUnit or None

@@ -278,7 +278,7 @@ class Tracer:
         deflections = {}
         for q in range(upto + 1):
             rays.append(self.ray(q, points, deflections))
-            # (the deflection of the farthest plane bends no ray traced)
+            # The deflection of the farthest plane bends no ray traced
             if self._planes[q].lenses and q < upto:
                 deflections[q] = self.deflection(
                     q, rays[q], values, driver, galaxies)

@@ -6,9 +6,10 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Annotated, Any, TypeAlias
 
 import numpy as np
-from annotated_types import Ge, Gt, Len
+from annotated_types import Ge, Len
 
 from gbkfit.config import Unit
+from gbkfit.grid import Length
 from gbkfit.math.interpolation import Interp  # noqa: F401 (the components take it from here)
 from gbkfit.params import ParamValues
 from ._units import BandFactors, LineFactors
@@ -21,11 +22,11 @@ if TYPE_CHECKING:
 # shells; see nodes.Nodes) and of its subnodes (rstep), as the
 # components take them, with the interpolation between them (Interp, of
 # math.interpolation): one definition of each
-RnMax: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
-RnSep: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
+RnMax: TypeAlias = Length
+RnSep: TypeAlias = Length
 RNodes: TypeAlias = Annotated[
     Sequence[Annotated[float, Ge(0)]], Len(2), Unit('arcsec')]
-RStep: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
+RStep: TypeAlias = Length
 
 
 def disk_to_sky(

@@ -131,7 +131,7 @@ def _host_module():
     Return the native host module, which integrates the pressure (in
     float64 on the host, whatever the driver of the model).
     """
-    # (imported here: the host driver needs its native module)
+    # Imported here: the host driver needs its native module
     from gbkfit.driver.drivers.host import DriverHost
     return DriverHost().native_module()
 

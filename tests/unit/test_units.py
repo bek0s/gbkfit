@@ -6,7 +6,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 
-from gbkfit.grid import Coords, Grid
+from gbkfit.grid import Coords, Grid, SpectralCoords
 from gbkfit.model import component_parser
 from gbkfit.model.components._units import (
     BandFactors, DataUnit, LineFactors, line_factors, mass_per_unit)
@@ -122,9 +122,9 @@ def test_real_texts_that_are_not_units_are_refused(text):
     ('Jy/beam km/s', u.Jy * u.km / u.s / u.beam),
     ('Jy/beam.km/s', u.Jy * u.km / u.s / u.beam),
     ('Jy/beam*km/s', u.Jy * u.km / u.s / u.beam),
-    # (a '.' after a digit separates terms too, as one after a letter)
+    # A '.' after a digit separates terms too, as one after a letter
     ('W/m2.Hz', u.W * u.Hz / u.m ** 2),
-    # (spaces around a '/' do not separate terms)
+    # Spaces around a '/' do not separate terms
     ('Jy/beam km / s', u.Jy * u.km / u.s / u.beam),
     ('Jy / beam km/s', u.Jy * u.km / u.s / u.beam),
     ('Jy beam-1 km s-1', u.Jy * u.km / u.s / u.beam),
@@ -144,7 +144,7 @@ def test_real_texts_that_are_not_units_are_refused(text):
     ('adu', u.adu),
     # A text that starts with a '/', as the FITS standard allows ('/m3')
     ('/s', 1 / u.s),
-    # (as format_unit writes a dimensionless unit)
+    # As format_unit writes a dimensionless unit
     ('', u.dimensionless_unscaled),
     # astropy's own forms, with spaces around a '/' and brackets
     ('Jy / beam', u.Jy / u.beam),
@@ -191,8 +191,8 @@ def test_what_is_not_a_unit_is_an_error():
 
 
 def test_names_followed_by_brackets_are_read_by_astropy():
-    # (the functions of astropy, which format_unit writes without a '/',
-    # but not those of the FITS standard that astropy refuses)
+    # The functions of astropy, which format_unit writes without a '/',
+    # but not those of the FITS standard that astropy refuses
     assert parse_unit('dex(solMass)') == u.dex(u.Msun)
     assert parse_unit('mag(ct/s)') == u.mag(u.ct / u.s)
     unit = u.dex(u.Msun / u.kpc ** 2)
@@ -203,7 +203,7 @@ def test_names_followed_by_brackets_are_read_by_astropy():
 
 
 def test_a_number_only_comes_first():
-    # (it scales the whole unit)
+    # It scales the whole unit
     assert parse_unit('30 Jy') == u.Unit(30 * u.Jy)
     assert parse_unit('1e-17 erg/s') == u.Unit(1e-17 * u.erg / u.s)
     for text in ('Jy 30', 'erg/s 1e-17', 'Jy (30)'):
@@ -220,7 +220,7 @@ def test_names_are_read_as_the_units_they_name():
 
 
 def test_a_unit_that_is_refused_raises_no_warnings():
-    # (astropy warns of several '/' when it reads the text as a whole)
+    # astropy warns of several '/' when it reads the text as a whole
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
         with pytest.raises(ValueError, match="is not a valid unit"):
@@ -247,7 +247,7 @@ def test_a_power_that_is_not_an_integer_is_written_in_brackets():
 
 
 def test_units_are_written_as_both_parse_unit_and_astropy_read_them():
-    # (each term with its power, and no '/')
+    # Each term with its power, and no '/'
     units = (
         u.Jy * u.km / u.beam / u.s, u.Hz ** 0.5 / u.m ** (1 / 3),
         u.Msun / u.pc ** 2, u.percent, u.dimensionless_unscaled,
@@ -283,8 +283,8 @@ def test_what_light_is_per(text, spatial):
 
 
 def test_light_per_anything_else_is_an_error():
-    # (per an angle, not a solid angle; times a beam, a pixel or an
-    # area; per a beam squared; per two things)
+    # Per an angle, not a solid angle; times a beam, a pixel or an
+    # area; per a beam squared; per two things
     for text in ('Jy/arcsec', 'Jy beam', 'Jy pix', 'Jy arcsec2', 'Jy/beam2',
                  'Jy/beam/arcsec2', 'Jy/beam/pix'):
         with pytest.raises(ValueError, match="is not light per beam"):
@@ -351,7 +351,7 @@ def test_emission_refuses_units_of_other_kinds(info, message):
 
 
 def test_a_line_has_one_unit_in_a_galaxy():
-    # (hi21 beside halpha, in a component of the unit of halpha)
+    # hi21 beside halpha, in a component of the unit of halpha
     from gbkfit.model import galaxy_parser
     disk = dict(type='line_thin_disk', rnodes=[0, 1, 2],
                 rptraits=dict(type='exponential'),
@@ -390,11 +390,11 @@ def factors(
     and the convention.
     """
     spectral = Grid((11,), Coords(
-        (10,), (5,), (0,), 0, rest, None, convention), 0)
+        (10,), (5,), (0,), 0, SpectralCoords(rest, None, convention)), 0)
     lines = np.array(lines, dtype=float)
-    # (the frequency at which the galaxy emits each line: 1 + redshift
+    # The frequency at which the galaxy emits each line: 1 + redshift
     # times that of the line on the axis, the rest frequency of the axis
-    # over its 1 + z)
+    # over its 1 + z
     frequencies = None
     if rest is not None:
         frequencies = rest.to_value(u.Hz, u.spectral()) / lines \
@@ -469,9 +469,9 @@ def test_lines_at_a_redshift_by_the_textbook():
     omega = (BEAM * u.arcsec ** 2).to_value(u.sr)
     assert co(0) == pytest.approx(
         omega * 1e12 * (230.538 / 2.5) ** 2 / (3.25e7 * 2.5), rel=2e-3)
-    # (on an axis of log velocities, a km/s of the galaxy spans one km/s
+    # On an axis of log velocities, a km/s of the galaxy spans one km/s
     # of the axis, not 2.5: the line is 2.5 times narrower in its km/s,
-    # of 1 / 2.5 the light per km/s, the same per Angstrom)
+    # of 1 / 2.5 the light per km/s, the same per Angstrom
     for convention, stretch in (('optical', 2.5), ('log', 1)):
         halpha = factors(
             '1e-17 erg/s/cm2/arcsec2', '1e-20 erg/s/cm2/Angstrom', HALPHA,
@@ -485,14 +485,14 @@ def test_the_beam_of_each_channel_at_the_line():
     channels = factors(
         'Jy km/s/arcsec2', 'Jy/beam', beam=np.array([100.0, 200.0]),
         beam_spectral=[0, 100] * u.km / u.s)
-    # (the beam at the line, at the radio velocity of vsys)
+    # The beam at the line, at the radio velocity of vsys
     centre = C * (1 - 1 / doppler(50))
     assert channels(50) == pytest.approx(
         (100 + centre) * doppler(50) ** -4, rel=1e-12)
 
 
 def test_light_with_a_unit_needs_the_rest_of_the_axis():
-    # (the data see it dimmed by the redshift of each line)
+    # The data see it dimmed by the redshift of each line
     with pytest.raises(ValueError, match="needs its rest"):
         factors('Jy km/s/arcsec2', 'Jy/beam', None, beam=BEAM)
 
@@ -532,7 +532,7 @@ def test_data_must_tell_their_unit_and_beam(target, message):
         line_factors(
             parse_unit('K km/s'), target, np.ones(1),
             Grid((11,), Coords(
-                (10,), (5,), (0,), 0, HI), 0),
+                (10,), (5,), (0,), 0, SpectralCoords(HI)), 0),
             np.array([HI.to_value(u.Hz)]))
 
 
@@ -543,8 +543,8 @@ def test_regions_are_fluxes():
 
 
 @pytest.mark.parametrize('info, expected', [
-    # (HI: its own mass, 1.249e20 H atoms per cm^2 in 1 Msun/pc^2, so
-    # 1.823e18 / 1.249e20 Msun/pc^2 per K km/s; others: 1 Msun/pc^2)
+    # HI: its own mass, 1.249e20 H atoms per cm^2 in 1 Msun/pc^2, so
+    # 1.823e18 / 1.249e20 Msun/pc^2 per K km/s; others: 1 Msun/pc^2
     (dict(type='line_point', lines=['hi21'], unit='Msun/pc2'), 1e6),
     (dict(type='line_point', lines=['hi21'], unit='K km/s'),
      1.823e18 / 1.249e20 * 1e6),
@@ -553,14 +553,14 @@ def test_regions_are_fluxes():
     (dict(type='line_point'), None)])
 def test_the_mass_of_a_unit_of_light(info, expected):
     # Msun/kpc^2 per unit of the density, for the mass that follows it
-    # (to 0.2%: the textbook's 1.249e20 rounds 1.2477e20, of the masses
-    # of the Sun and of the H atom today)
+    # To 0.2%: the textbook's 1.249e20 rounds 1.2477e20, of the masses
+    # of the Sun and of the H atom today
     mass = mass_per_unit(emission(info))
     assert mass == (None if expected is None
                     else pytest.approx(expected, rel=2e-3))
 
 
 def test_data_per_pixel_named_so():
-    # (e.g. BUNIT Jy/pixel): the light of a pixel, as without the name
+    # E.g. BUNIT Jy/pixel: the light of a pixel, as without the name
     assert factors('Jy km/s/arcsec2', 'Jy/pixel')(470) \
         == pytest.approx(PIXEL * doppler(470) ** -4, rel=1e-12)

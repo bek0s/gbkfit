@@ -151,7 +151,7 @@ def test_the_multipoles_of_an_sie_are_those_of_an_isothermal_epl(order):
 
 
 def test_the_multipole_of_order_1_is_continuous_at_the_isothermal_slope():
-    # (its potential is a log at slope 2 exactly, a power elsewhere)
+    # Its potential is a log at slope 2 exactly, a power elsewhere
     params = ELLIPSE | dict(theta_e=1.3, a1=0.05, posa1=30)
     exact = deflect(LensEPL(multipoles=[1]), **params | dict(slope=2))
     for slope in (2 - 1e-7, 2 + 1e-7):
@@ -172,7 +172,7 @@ def test_the_position_angle_of_a_multipole_repeats_every_360_over_m(order):
 
 
 def test_a_multipole_of_order_2_about_a_uniform_sheet_has_no_deflection():
-    # (no power of r is a solution there: slope 1 is a uniform sheet)
+    # No power of r is a solution there: slope 1 is a uniform sheet
     params = ELLIPSE | dict(theta_e=1.3, slope=1, a2=0.05, posa2=0)
     with pytest.raises(ModelEvaluationError, match="order 2"):
         deflect(LensEPL(multipoles=[2]), **params)
@@ -245,7 +245,7 @@ def test_a_map_far_from_the_origin_of_the_frame_is_turned_into_it():
     from astropy.wcs import WCS
 
     def tangent(ra, dec):
-        # (pixels of 1 arcsec, x to the west, 0 at the reference)
+        # Pixels of 1 arcsec, x to the west, 0 at the reference
         wcs = WCS(naxis=2)
         wcs.wcs.ctype = ['RA---TAN', 'DEC--TAN']
         wcs.wcs.crval = [ra, dec]
@@ -269,15 +269,15 @@ def test_a_map_far_from_the_origin_of_the_frame_is_turned_into_it():
     deflection = deflect(piece, SkyPoints(x, y, origin))
     np.testing.assert_allclose(
         np.stack([d.ravel() for d in deflection], -1), expected, atol=1e-8)
-    # (that it is turned, and by about that much)
+    # That it is turned, and by about that much
     assert np.abs(expected - alpha).max() > 0.03
 
 
 def test_a_map_has_no_deflection_off_its_pixels():
     piece = LensDeflectionMap(
         np.ones((4, 5)), np.ones((4, 5)), step=1, rval=ORIGIN)
-    # (the span of the centres of its pixels: -2 to 2 along x, -1.5 to
-    # 1.5 along y)
+    # The span of the centres of its pixels: -2 to 2 along x, -1.5 to
+    # 1.5 along y
     inside = SkyPoints(np.array([-2.0, 2.0]), np.array([-1.5, 1.5]), ORIGIN)
     deflect(piece, inside)
     outside = SkyPoints(np.array([0.0, 2.2]), np.array([0.0, 0.0]), ORIGIN)

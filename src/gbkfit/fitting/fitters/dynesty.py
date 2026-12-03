@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 from annotated_types import Gt
+from pydantic import PositiveInt
 
 from gbkfit.config import Choices, Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
@@ -153,11 +154,11 @@ class FitterDynestyStatic(Fitter):
 
     def __init__(
             self,
-            nlive: Annotated[int, Gt(0)] = 500,
+            nlive: PositiveInt = 500,
             bound: _Bound = 'multi',
             sample: _Sample = 'auto',
             dlogz: Annotated[float, Gt(0)] | None = None,
-            maxcall: Annotated[int, Gt(0)] | None = None,
+            maxcall: PositiveInt | None = None,
             verbose: bool = False,
             seed: Seed = 0,
             uncertainty: UncertaintyOptions | None = None
@@ -286,12 +287,12 @@ class FitterDynestyDynamic(Fitter):
 
     def __init__(
             self,
-            nlive: Annotated[int, Gt(0)] = 500,
+            nlive: PositiveInt = 500,
             bound: _Bound = 'multi',
             sample: _Sample = 'auto',
             dlogz_init: Annotated[float, Gt(0)] | None = None,
-            n_effective: Annotated[int, Gt(0)] | None = None,
-            maxcall: Annotated[int, Gt(0)] | None = None,
+            n_effective: PositiveInt | None = None,
+            maxcall: PositiveInt | None = None,
             verbose: bool = False,
             seed: Seed = 0,
             uncertainty: UncertaintyOptions | None = None

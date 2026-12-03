@@ -25,7 +25,9 @@ import gbkfit.units
 from gbkfit.config import InputError, warn
 from gbkfit.constants import C_KMS
 from gbkfit.grid import (
-    Coords, Medium, Rest, RestFrame, SpectralKind, air_refractive_index,
+    Coords, DopplerConvention, Medium, Rest, RestFrame, SpectralCoords,
+    SpectralKind,
+    air_refractive_index,
     make_convention, make_medium, make_rest, spectral_unit,
     vacuum_wavelength)
 from .headers import (
@@ -49,21 +51,21 @@ _VELOCITY_TYPES = ('VRAD', 'VOPT', 'VELO')
 # as logarithmic wavelengths, or without a rest wavelength as a linear
 # axis of the type VLOG, which FITS does not define)
 _CONVENTIONS_OF_TYPES = dict(
-    VRAD='radio',
-    VOPT='optical',
-    VELO='relativistic',
-    VLOG='log')
+    VRAD=DopplerConvention.RADIO,
+    VOPT=DopplerConvention.OPTICAL,
+    VELO=DopplerConvention.RELATIVISTIC,
+    VLOG=DopplerConvention.LOG)
 _TYPES_OF_CONVENTIONS = {
     convention: type_ for type_, convention in _CONVENTIONS_OF_TYPES.items()}
 
 # The types of spectral axes of logarithmic wavelengths (FITS WCS Paper
 # III) by the medium of their wavelengths, and the medium of each
-_LOG_TYPES = dict(vacuum='WAVE-LOG', air='AWAV-LOG')
+_LOG_TYPES = {Medium.VACUUM: 'WAVE-LOG', Medium.AIR: 'AWAV-LOG'}
 _MEDIUMS_OF_LOG_TYPES = {type_: medium for medium, type_ in _LOG_TYPES.items()}
 
 # The values of the header keyword AIRORVAC of each medium of
 # wavelengths, as make_medium names them, and the medium of each
-_HEADER_MEDIUMS = dict(vacuum='vac', air='air')
+_HEADER_MEDIUMS = {Medium.VACUUM: 'vac', Medium.AIR: 'air'}
 _MEDIUMS_OF_HEADER = {
     value: medium for medium, value in _HEADER_MEDIUMS.items()}
 
@@ -161,8 +163,8 @@ def unstated_spectral_axis(
         with ignoring_wcs_fixes():
             wcs = astropy.wcs.WCS(header)
     except ValueError:
-        # (the errors of astropy's WCS: the world coordinates are
-        # reported as invalid where they are read, see parse_wcs)
+        # The errors of astropy's WCS: the world coordinates are
+        # reported as invalid where they are read, see parse_wcs
         return None
     typed, untyped, unknown = [], [], []
     for axis in range(wcs.naxis):
@@ -182,7 +184,7 @@ def unstated_spectral_axis(
             unknown.append((axis, ctype))
         elif any(unit.is_equivalent(of) for of in _SPECTRAL_UNITS):
             return axis, ctype
-    # (a spectral axis of a type FITS defines, of a length above 1)
+    # A spectral axis of a type FITS defines, of a length above 1
     if wcs.wcs.spec in typed:
         return None
     if unknown:
@@ -246,6 +248,18 @@ def spectral_axis_index(
     a spectral axis without one, or with one that is not valid, is found
     (see _with_spectral_unit); axes of length 1 of an array of the given
     shape (numpy order) are not.
+
+    Parameters
+    ----------
+    header : Header
+        The header.
+    shape : tuple of int, optional
+        The shape of the array (numpy order).
+
+    Returns
+    -------
+    int or None
+        The spectral axis, if any.
     """
     naxis = int(header.get('WCSAXES', header.get('NAXIS', 0)) or 0)
     for axis in range(naxis):
@@ -486,6 +500,16 @@ def velocity_is_ambiguous(header: astropy.io.fits.Header) -> bool:
     be radio or optical: an axis of the AIPS convention (VELO-LSR,
     VELO-HEL or VELO-OBS) without the keyword VELREF that states which
     (see _with_velocity_convention).
+
+    Parameters
+    ----------
+    header : Header
+        The header.
+
+    Returns
+    -------
+    bool
+        Whether its velocities may be radio or optical.
     """
     return _aips_frame(header) is not None and 'VELREF' not in header
 
@@ -521,7 +545,7 @@ def _stated_header(
         if spectral_axis_index(header, shape) is None:
             return header
         header = _with_spectral_unit(source, header, shape, spectral_unit)
-        # (a type or a unit given must fit the axis, as of data)
+        # A type or a unit given must fit the axis, as of data
         if spectral_kind is not None or spectral_unit is not None:
             _check_spectral_unit(source, header, shape)
         if velocity is not None:
@@ -781,7 +805,7 @@ def _velocity_axis(
     kind = ctype[:4]
     if ctype in _MEDIUMS_OF_LOG_TYPES:
         # Read as the log velocities of the rest
-        # (see coords_from_header)
+        # See coords_from_header
         log_medium = _MEDIUMS_OF_LOG_TYPES[ctype]
         _set_rest(wcs, wavelength=rest_wavelength, medium=log_medium)
         wcs.wcs.set()
@@ -809,8 +833,8 @@ def _velocity_axis(
         crval, scale = _radio_velocities(crval, unit, rest_frequency)
         kind = 'VRAD'
     else:
-        # (the rest of the axis, if any, in the medium of its
-        # wavelengths)
+        # The rest of the axis, if any, in the medium of its
+        # wavelengths
         current = _rest_in_medium(_spectral_rest(source, wcs, None), medium)
         crval, scale = (None, None) if current is None else _velocities_of(
             kind, crval, unit, current.value / (
@@ -941,7 +965,7 @@ def _log_velocity_axis(
     return wcs, log_medium
 
 
-def _spectral_convention(wcs: astropy.wcs.WCS) -> str | None:
+def _spectral_convention(wcs: astropy.wcs.WCS) -> DopplerConvention | None:
     """
     Return the convention of the velocities of the spectral axis
     (see Coords) of its type: radio (VRAD), optical (VOPT), relativistic
@@ -976,7 +1000,7 @@ def _spectral_rest(
             raise _relativistic_rest_error(source)
         return None
     if rest is None:
-        # (of a WCS with both, that of the convention of the axis)
+        # Of a WCS with both, that of the convention of the axis
         rest = _header_rest(wcs)
     if rest is None:
         return None
@@ -991,12 +1015,12 @@ def _spectral_terms(
         rest: Rest,
         medium: str | None,
         log: str | None
-) -> tuple[u.Quantity | None, str | None, str | None, str | None]:
+) -> SpectralCoords | None:
     """
-    Return the rest, the medium of the wavelengths, the convention of
-    the velocities and the frame of rest of the spectral axis of the
-    world coordinates of a header in the orientation of the model
-    (see Coords, and coords_from_header): the rest given, or that of the
+    Return what the velocities of the world coordinates of a header in
+    the orientation of the model are (see SpectralCoords, and
+    coords_from_header), None if nothing is known: the rest given, or
+    that of the
     header (RESTWAV, in vacuum, in the medium of the axis); the medium
     given, or that the header states (log: that of the type of an axis
     of logarithmic wavelengths, see _log_velocity_axis; or AIRORVAC), in
@@ -1022,13 +1046,15 @@ def _spectral_terms(
         elif stated is not None and wavelengths != stated:
             raise _medium_contradiction(source, wavelengths, stated)
     if given is None:
-        # (the rest of the header, RESTWAV, is in vacuum)
+        # The rest of the header, RESTWAV, is in vacuum
         rest = _rest_in_medium(rest, wavelengths)
-    convention = 'log' if log else _spectral_convention(wcs)
-    return rest, wavelengths, convention, _frame(source, wcs)
+    convention = DopplerConvention.LOG if log else _spectral_convention(wcs)
+    known = SpectralCoords(
+        rest, wavelengths, convention, _frame(source, wcs))
+    return None if known == SpectralCoords() else known
 
 
-def _frame(source: str, wcs: astropy.wcs.WCS) -> str | None:
+def _frame(source: str, wcs: astropy.wcs.WCS) -> RestFrame | None:
     """
     Return the rest frame of the velocities of a WCS (see RestFrame, of
     its SPECSYS), if it gives one of FITS; a warning says when it gives
@@ -1050,7 +1076,7 @@ def specsys(frame: RestFrame) -> str:
 def _header_medium(
         source: str,
         header: astropy.io.fits.Header
-) -> str | None:
+) -> Medium | None:
     """
     Return the medium of the wavelengths of a header (its keyword
     AIRORVAC, in any case, see make_medium), if it has one.
@@ -1070,7 +1096,7 @@ def _stated_medium(
         source: str,
         header: astropy.io.fits.Header,
         medium: str | None = None
-) -> str | None:
+) -> Medium | None:
     """
     Return the medium of the wavelengths of optical velocities of a
     header and of their rest: that its keyword AIRORVAC states
@@ -1092,7 +1118,7 @@ def _stated_medium(
             f"{medium!r}")
     if stated is not None:
         raise _medium_contradiction(source, medium, stated)
-    return medium
+    return Medium(medium)
 
 
 def _medium_contradiction(source: str, given: str, stated: str) -> ValueError:
@@ -1105,13 +1131,13 @@ def _medium_contradiction(source: str, given: str, stated: str) -> ValueError:
         f"the one the header states ({stated}); leave it out")
 
 
-def _type_medium(ctype: str) -> str | None:
+def _type_medium(ctype: str) -> Medium | None:
     """
     Return the medium of the wavelengths of a spectral axis of a type
     (CTYPE), as FITS defines it: 'air' for AWAV (and AWAV-LOG), 'vacuum'
     for WAVE (and WAVE-LOG); None for others.
     """
-    return dict(WAVE='vacuum', AWAV='air').get(ctype[:4])
+    return dict(WAVE=Medium.VACUUM, AWAV=Medium.AIR).get(ctype[:4])
 
 
 def _check_header_medium(source: str, header: astropy.io.fits.Header) -> None:
@@ -1238,9 +1264,11 @@ def _velocity_axis_keywords(
     (RESTWAV), whatever the medium of the axis (AIRORVAC).
     """
     index = n - 1 if index is None else index
-    rest = coords.rest
-    medium = make_medium(coords.medium, rest)
-    convention = make_convention(coords.convention, rest) or 'relativistic'
+    spectral = coords.spectral or SpectralCoords()
+    rest = spectral.rest
+    medium = make_medium(spectral.medium, rest)
+    convention = make_convention(spectral.convention, rest) \
+        or DopplerConvention.RELATIVISTIC
     vacuum = None if medium is None else (
         vacuum_wavelength(rest.value) if medium == 'air' else rest.value)
     if convention == 'log' and rest is not None:

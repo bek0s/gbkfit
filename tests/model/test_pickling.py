@@ -21,7 +21,7 @@ GOLDEN_DIR = pathlib.Path(__file__).parents[1] / 'data' / 'golden'
 
 @pytest.fixture(scope='module')
 def executor():
-    # (spawn: a fresh process, which has only what the copies bring)
+    # Spawn: a fresh process, which has only what the copies bring
     context = multiprocessing.get_context('spawn')
     with concurrent.futures.ProcessPoolExecutor(
             1, mp_context=context) as executor:
@@ -54,6 +54,6 @@ def test_copies_in_other_processes_evaluate_as_the_originals(executor, path):
         here = merits(setup.objective(), setup.params())
         there = executor.submit(
             merits, setup.objective(), setup.params()).result()
-    # (to the rounding of sums in parallel, whose order varies)
+    # To the rounding of sums in parallel, whose order varies
     assert there[0] == pytest.approx(here[0], rel=1e-12)
     assert there[1] == pytest.approx(here[1], rel=1e-12)

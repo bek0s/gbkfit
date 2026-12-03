@@ -296,7 +296,7 @@ def piece_text(request: PieceContent) -> str:
     return gbkfit.project.piece_text(request.content)
 
 
-# (the responses of frames of arrays)
+# The responses of frames of arrays
 _FRAME = {200: {'content': {'application/octet-stream': {}}}}
 
 
@@ -1089,8 +1089,8 @@ async def update_preferences(
     Set preferences of the user (a value of null removes one), keeping
     the others; the clients are told (the event 'preferences').
     """
-    # (in the event loop, so that the changes and their events are in
-    # the order they came; the file is small)
+    # In the event loop, so that the changes and their events are in
+    # the order they came; the file is small
     values = server.preferences.update(changes)
     server.events.publish('preferences', dict(values=values))
     return PreferencesInfo(file=str(server.preferences.file), values=values)
@@ -1104,8 +1104,8 @@ async def events(server: ServerDep) -> AsyncIterator[ServerSentEvent]:
     report of the progress of a fit) and 'preferences' (the preferences
     of the user, all of them, as they changed).
     """
-    # (a comment first, which clients pass over: the response starts
-    # with it, so that they know they are connected before any event)
+    # A comment first, which clients pass over: the response starts
+    # with it, so that they know they are connected before any event
     yield ServerSentEvent(comment='connected')
     async for event in server.events.subscribe():
         yield ServerSentEvent(event=event.kind, data=event.data)

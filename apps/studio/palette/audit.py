@@ -111,7 +111,7 @@ def audit(theme: dict[str, Any]) -> list[Finding]:
 
 
 def _selected(s: dict[str, str]) -> str:
-    # (a selection as shown over a panel)
+    # A selection as shown over a panel
     red, green, blue, opacity = re.fullmatch(
         r'rgba\((\d+), (\d+), (\d+), ([\d.]+)\)', s['sel']).groups()
     colour = f'#{int(red):02x}{int(green):02x}{int(blue):02x}'
@@ -144,9 +144,9 @@ def _audit(theme: dict[str, Any], kind: str) -> list[Finding]:
            least(lambda x: contrast(s[name], x)), floor=4.5)
     at('fg: WCAG on the window (not too sharp)',
        contrast(s['fg'], s['bg']), ceiling=16)
-    # (the fills of the states, and the marks of the accent; not its
+    # The fills of the states, and the marks of the accent; not its
     # fills, which their text and shape show, bright by day in some
-    # themes)
+    # themes
     for name in ('accent', 'ok-fill', 'warn-fill', 'err-fill'):
         at(f'{name}: WCAG as a fill or mark on the surfaces',
            least(lambda x: contrast(s[name], x)), floor=3)

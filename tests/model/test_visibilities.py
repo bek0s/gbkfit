@@ -119,7 +119,7 @@ def test_a_point_source_is_its_flux_at_its_phase(driver):
 
 
 def test_visibilities_have_no_psf():
-    # (their instrument is that of an interferometer)
+    # Their instrument is that of an interferometer
     from gbkfit.config import ConfigError
     from gbkfit.instrument import Instrument, PSFGauss
     from gbkfit.observation import (

@@ -86,6 +86,20 @@ def with_files(
     Return a copy of the configuration of an option of a type annotation
     with the filenames that it gives changed (e.g. made relative to
     another directory; see config_leaves).
+
+    Parameters
+    ----------
+    value : Any
+        The configuration of the option.
+    type_ : Any
+        The type annotation of the option.
+    change : Callable
+        The change of a filename: from it to the new one.
+
+    Returns
+    -------
+    Any
+        The copy, with the filenames changed.
     """
     result = copy.deepcopy(value)
     for leaf in config_leaves(value, type_):

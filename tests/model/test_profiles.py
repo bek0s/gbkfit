@@ -112,10 +112,10 @@ def test_profile_of_a_table_file(tmp_path):
     assert observation.keys() == ('vcirc',)
     np.testing.assert_array_equal(observation.radii(), [1, 2, 4] * u.kpc)
     assert observation.assumed_distance() == 20 * u.Mpc
-    # (a value without an error is left out)
+    # A value without an error is left out
     np.testing.assert_array_equal(data['vcirc'].mask(), [1, 1, 0])
-    # (the dump of an observation of data leaves out what they give, and
-    # the data)
+    # The dump of an observation of data leaves out what they give, and
+    # the data
     assert observation_parser.dump(observation) == dict(
         type='profile', name='rc')
     dumped = dataset_parser.load(
@@ -126,13 +126,13 @@ def test_profile_of_a_table_file(tmp_path):
     np.testing.assert_array_equal(
         again.compared_data(dumped)['vcirc'].data(), data['vcirc'].data())
     assert again.assumed_distance() == observation.assumed_distance()
-    # (and that of the observation alone, of the options of the data)
+    # And that of the observation alone, of the options of the data
     alone = observation_parser.load(dict(
         type='profile', name='rc') | ObservationProfile.data_options(data))
     np.testing.assert_array_equal(alone.radii(), observation.radii())
     assert alone.keys() == observation.keys()
     assert alone.assumed_distance() == observation.assumed_distance()
-    # (one error for all the values must be positive, not a bool)
+    # One error for all the values must be positive, not a bool
     for error, message in ((0, "greater than 0; it is 0"), (True, "is True")):
         info['vcirc']['error'] = error
         with pytest.raises((ConfigError, ValueError), match=message):
@@ -223,8 +223,8 @@ def test_profiles_refuse_what_they_cannot_measure():
     with pytest.raises(ValueError, match="in a unit of km / s"):
         ObservationProfile.from_data(DatasetProfile(
             {'vcirc': Data(np.ones(2), unit='kpc')}, radii))
-    # (a galaxy of mass alone needs no distance for radii in kpc; at
-    # radii in angles, or lengths measured at a distance, it does)
+    # A galaxy of mass alone needs no distance for radii in kpc; at
+    # radii in angles, or lengths measured at a distance, it does
     alone = galaxy_parser.load(dict(mass=copy.deepcopy(MASS)))
     params = {k: v for k, v in PARAMS.items() if k != 'distance'}
     group = ObservationGroup(alone, ObservationProfile(['vcirc'], radii))
@@ -278,7 +278,7 @@ def test_plans_with_other_data_evaluate_profiles_at_their_radii():
 
 
 def test_a_profile_of_data_takes_their_functions_and_radii():
-    # (those given serve only without data)
+    # Those given serve only without data
     radii = [1.0, 3.0] * u.kpc
     data = DatasetProfile({'vcirc': Data([100.0, 150.0])}, radii, 10)
     for functions, profile_radii, distance in (
@@ -293,7 +293,7 @@ def test_a_profile_of_data_takes_their_functions_and_radii():
 
 
 def test_profile_data_in_another_unit_are_converted():
-    # (to the unit of the function: m/s to km/s, values and errors)
+    # To the unit of the function: m/s to km/s, values and errors
     radii = [1.0, 3.0] * u.kpc
     data = DatasetProfile({'vcirc': Data(
         [1e5, 2e5], error=[5e3, 5e3], unit='m/s')}, radii)
@@ -310,7 +310,7 @@ def test_outputs_of_profiles_are_tables():
         [100.0, 150.0], error=[5.0, 5.0], unit='km/s')})
     group = ObservationGroup(mass_galaxy(), observation.for_data(data))
     plan = group.plan()
-    # (with the extra outputs of the gravity of a galaxy of mass alone)
+    # With the extra outputs of the gravity of a galaxy of mass alone
     outputs = gbkfit.setup.evaluation_outputs(
         plan, [data], Objective(plan, Likelihoods(group, [data])), PARAMS,
         True, True)

@@ -1,7 +1,8 @@
 """
-Tests for the rests of spectral axes that their headers state (RESTFRQ,
-RESTWAV), and for axes of optical velocities linear in frequency
-(FELO-HEL of AIPS, VOPT-F2W of FITS), read as radio velocities.
+Tests for the rests of spectral axes that their headers state
+(RESTFRQ, RESTWAV), and for axes of optical velocities linear in
+frequency (FELO-HEL of AIPS, VOPT-F2W of FITS), read as radio
+velocities.
 """
 
 import os
@@ -47,12 +48,12 @@ def freq_cube(**keywords):
 
 
 def test_the_rest_frequency_of_the_header_makes_velocities(tmp_path):
-    # (radio velocities c (1 - f / f0), increasing: the axis is
-    # reversed)
+    # Radio velocities c (1 - f / f0), increasing: the axis is
+    # reversed
     path = write_cube(tmp_path / 'cube.fits', freq_cube(RESTFRQ=HI))
     coords = read_data(path)[1]
-    assert coords.convention == 'radio'
-    assert coords.rest.to_value(u.Hz) == pytest.approx(HI)
+    assert coords.spectral.convention == 'radio'
+    assert coords.spectral.rest.to_value(u.Hz) == pytest.approx(HI)
     assert coords.step[2] == pytest.approx(C * 2.5e4 / HI)
     assert coords.rval[2] + (0 - coords.rpix[2]) * coords.step[2] \
         == pytest.approx(C * (1 - 1.415e9 / HI))
@@ -60,13 +61,13 @@ def test_the_rest_frequency_of_the_header_makes_velocities(tmp_path):
 
 def test_the_old_keyword_of_the_rest_frequency_too(tmp_path):
     path = write_cube(tmp_path / 'cube.fits', freq_cube(RESTFREQ=HI))
-    assert read_data(path)[1].rest.to_value(u.Hz) == pytest.approx(HI)
+    assert read_data(path)[1].spectral.rest.to_value(u.Hz) == pytest.approx(HI)
 
 
 def test_a_stated_rest_wins_over_that_of_the_header(tmp_path):
     path = write_cube(tmp_path / 'cube.fits', freq_cube(RESTFRQ=HI))
     coords = read_data(path, rest='1.415 GHz')[1]
-    assert coords.rest.to_value(u.GHz) == pytest.approx(1.415)
+    assert coords.spectral.rest.to_value(u.GHz) == pytest.approx(1.415)
     assert coords.rval[2] == pytest.approx(0, abs=1e-6)
 
 
@@ -80,8 +81,8 @@ def test_a_rest_wavelength_of_the_header_is_in_vacuum(tmp_path):
         CTYPE3='AWAV', CUNIT3='m', CRVAL3=halpha_air, CDELT3=1e-10,
         CRPIX3=1, RESTWAV=halpha_vacuum))
     coords = read_data(path)[1]
-    assert coords.medium == 'air'
-    assert coords.rest.to_value(u.m) == pytest.approx(halpha_air, rel=1e-12)
+    assert coords.spectral.medium == 'air'
+    assert coords.spectral.rest.to_value(u.m) == pytest.approx(halpha_air, rel=1e-12)
     assert coords.rval[2] == pytest.approx(0, abs=1e-6)
 
 
@@ -112,8 +113,8 @@ def test_felo_axes_are_the_radio_velocities_of_their_frequencies():
     header = freq_cube(RESTFRQ=HI, NAXIS=3, NAXIS1=24, NAXIS2=20, NAXIS3=30)
     expected = header_coords(header)
     coords = header_coords(felo_of(header))
-    assert coords.convention == 'radio'
-    assert coords.rest.to_value(u.Hz) == pytest.approx(HI)
+    assert coords.spectral.convention == 'radio'
+    assert coords.spectral.rest.to_value(u.Hz) == pytest.approx(HI)
     np.testing.assert_allclose(coords.step, expected.step, rtol=1e-12)
     np.testing.assert_allclose(coords.rpix, expected.rpix, atol=1e-9)
     np.testing.assert_allclose(coords.rval, expected.rval, rtol=1e-12)
@@ -149,8 +150,8 @@ def test_the_header_of_a_things_cube():
     # channels written as FELO-HEL: the same radio velocities
     header = fits.getheader(THINGS)
     coords = header_coords(header)
-    assert coords.convention == 'radio'
-    assert coords.rest.to_value(u.Hz) == pytest.approx(HI)
+    assert coords.spectral.convention == 'radio'
+    assert coords.spectral.rest.to_value(u.Hz) == pytest.approx(HI)
     assert coords.step[2] == pytest.approx(C * 24414.0625 / HI, rel=1e-9)
     felo = header_coords(felo_of(header))
     np.testing.assert_allclose(felo.step, coords.step, rtol=1e-12)

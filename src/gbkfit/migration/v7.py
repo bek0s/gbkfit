@@ -136,7 +136,7 @@ class LSFWidths(_LSFRule):
             elif isinstance(value, MutableMapping) and 'points' in value \
                     and 'unit' not in value:
                 if 'file' in value:
-                    # (of a column with a unit in the file, or in units)
+                    # Of a column with a unit in the file, or in units
                     column = value.get('column')
                     if column not in (value.get('units') or {}):
                         changes.append(Change(

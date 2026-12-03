@@ -70,9 +70,9 @@ def test_images_are_read_by_the_kernels_of_maps(tmp_path):
 def test_a_thin_disk_of_an_image_is_the_image(tmp_path, incl):
     # At its own inclination, and at any other (seen from below beyond
     # 90 degrees: its light was negative there): the light is the image
-    # (to the cells of 0.1 arcsec, finer than the pixels, at the centre
+    # To the cells of 0.1 arcsec, finer than the pixels, at the centre
     # of the exponential; the cells cover the image deprojected, to
-    # which the tail of the exponential goes on beyond its last ring)
+    # which the tail of the exponential goes on beyond its last ring
     truth = write_truth(tmp_path / 'truth.fits')
     trait = dict(
         type='image', file=str(tmp_path / 'truth.fits'), size=[260, 260],

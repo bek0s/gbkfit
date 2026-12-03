@@ -476,7 +476,7 @@ class AdditiveScenePlan(ScenePlan):
     ):
         target = scene.target(driver, grid, dtype, smoothing)
         super().__init__(scene, grid, target)
-        # (the dust of each galaxy alone, see opacity_cubes)
+        # The dust of each galaxy alone, see opacity_cubes
         cubes = [
             opacity_cubes(
                 [galaxy], [emitters], target.view, dtype)[0]
@@ -521,7 +521,7 @@ class AdditiveScenePlan(ScenePlan):
             extras: list[Extras] | None,
             group_extras: Extras | None
     ) -> None:
-        # (the dust of each galaxy, of its systemic velocities)
+        # The dust of each galaxy, of its systemic velocities
         for g, dust in enumerate(self._dust):
             if dust is not None:
                 dust.update([params[g]])
@@ -609,8 +609,8 @@ class TransferScenePlan(ScenePlan):
         cubes = opacity_cubes(
             scene._galaxies, scene._emitters, target.view,
             dtype, behind)
-        # (the dust of all the galaxies, which dims the light of those
-        # behind it: one model, see opacity_cubes)
+        # The dust of all the galaxies, which dims the light of those
+        # behind it: one model, see opacity_cubes
         self._dust = cubes[0].model
         members = [
             TransferMember(galaxy, tuple(emitters), galaxy_cubes, depth)
@@ -622,7 +622,7 @@ class TransferScenePlan(ScenePlan):
                 subchannels)
             for unit in scene._order)
         self._subchannels = subchannels
-        # (that of every galaxy)
+        # That of every galaxy
         self._depth_step = members[0].depth.step
         # The state of the march from one unit to the next: the optical
         # depth of the dust in front, in each cube of opacity, and with
@@ -740,7 +740,7 @@ def _behind_wavelengths(
     convention = VelocityConvention.of(spectral.coords)
     if convention.rest() is None:
         return (None,) * size
-    # (from the frequencies, in vacuum whatever the medium of the axis)
+    # From the frequencies, in vacuum whatever the medium of the axis
     wavelengths = C_MS / convention.frequency(velocities)
     return tuple(float(w) * 1e6 for w in wavelengths)
 
@@ -768,6 +768,18 @@ def named_components(
     Return the indices of the galaxy and of the component of each named
     component of galaxies drawn together, by its name
     ('galaxy.component' when there are several galaxies).
+
+    Parameters
+    ----------
+    galaxies : Sequence of Galaxy
+        The galaxies.
+    names : Sequence of str
+        The names of the components.
+
+    Returns
+    -------
+    dict of str to (int, int)
+        The indices of each, by its name.
 
     Raises
     ------

@@ -190,7 +190,7 @@ class NoiseOfDispersion(Noise):
                 raise ValueError("the error map has negative values")
         self._rms = rms
         self._error = error
-        # (of an error map read from a file; see _of_error_file)
+        # Of an error map read from a file; see _of_error_file
         self._error_grid: Grid | None = None
 
     def rms(self) -> float | None:
@@ -236,8 +236,8 @@ class NoiseOfDispersion(Noise):
         if grid is None:
             write_image(filename, self._error, overwrite=overwrite)
         else:
-            # (with the world coordinates of its file, which loading it
-            # checks again)
+            # With the world coordinates of its file, which loading it
+            # checks again
             write_data(
                 filename, self._error, grid.coords, grid.spectral_axis,
                 overwrite=overwrite)
@@ -266,8 +266,8 @@ class NoiseGauss(NoiseOfDispersion):
     an error map. It is independent from value to value, unless
     correlated on the sky or along the spectral axis.
 
-    The correlation of the noise of two values at the separation (dx,
-    dy) on the sky and dz along the spectral axis is C_xy(dx, dy)
+    The correlation of the noise of two values at the separation
+    (dx, dy) on the sky and dz along the spectral axis is C_xy(dx, dy)
     C_z(dz): the shapes of the PSF spatial_correlation and of the LSF
     spectral_correlation, divided by their values at their centres. The
     PSF of the instrument ('instrument') is the correlation of the noise
@@ -671,8 +671,8 @@ def _read_error(file: DataFile) -> tuple[np.ndarray, Grid | None]:
     wcs = parse_wcs(split_data_file(file)[0], header)
     if not wcs.has_celestial:
         return error, None
-    # (the orientation of the model puts a spectral axis last, and drops
-    # it if it is of one pixel)
+    # The orientation of the model puts a spectral axis last, and drops
+    # it if it is of one pixel
     spectral_axis = 2 if error.ndim == 3 and wcs.wcs.spec >= 0 else None
     return error, Grid(error.shape[::-1], coords, spectral_axis)
 
@@ -734,8 +734,8 @@ def _correlated(
     """
     shape = white.shape[-naxes:]
     axes = tuple(range(-naxes, 0))
-    # (the power spectrum of a correlation is not negative, but rounding
-    # can leave values a hair below 0)
+    # The power spectrum of a correlation is not negative, but rounding
+    # can leave values a hair below 0
     power = np.maximum(scipy.fft.rfftn(
         periodic_correlation(correlation, shape), axes=axes).real, 0)
     return scipy.fft.irfftn(

@@ -45,7 +45,7 @@ _ON_THE_HIGH_RES = (
     "convolution.")
 
 # The titles and the descriptions of the extra outputs of ModelCube
-# (see ModelCubePlan.evaluate)
+# See ModelCubePlan.evaluate
 _CUBE_EXTRAS = dict(
     dcube_lo=(
         "Model cube",
@@ -196,8 +196,8 @@ def _separable_kernels(
     velocities = grid_high_res.zero()[2] + step[2] * np.arange(size[2])
     psf_images = None
     if psf is not None:
-        # (like the PSF/LSF cube of ModelCubePlan: an even size puts the
-        # centre one pixel before the middle)
+        # Like the PSF/LSF cube of ModelCubePlan: an even size puts the
+        # centre one pixel before the middle
         offset = numutils.is_odd(size[:2]) - 1
         psfs = psf.at(velocities * _KMS, convention) if psf.varies() \
             else [psf]
@@ -229,7 +229,7 @@ def _kernel_cube(
     offset = numutils.is_odd(size) - 1
     psf_args = (step[:2], size[:2], offset[:2], grid_high_res.coords.rota)
     lsf_args = (step[2], size[2], offset[2])
-    # (rolled before their product, which is then the only cube made)
+    # Rolled before their product, which is then the only cube made
     psf_image = DriverFFT.fft_convolution_shift(
         (psf or PSFPoint()).asarray(*psf_args))
     lsf_profile = DriverFFT.fft_convolution_shift(
@@ -417,7 +417,7 @@ class ModelCubePlan:
         # with an image for each channel, and the LSF along z
         # (see _separable_padding and _separable_kernels); so are
         # constant ones on drivers whose FFT does it faster
-        # (see DriverFFT.separable)
+        # See DriverFFT.separable
         varies = bool(psf and psf.varies()) or model_cube.lsf_varies()
         separable = varies or (backend_fft.separable and bool(psf or lsf))
         if separable:
@@ -475,7 +475,7 @@ class ModelCubePlan:
             self._lsf_size_high_res = lsf_size_high_res
 
         # Otherwise, the convolution by the PSF/LSF cube
-        # (see _kernel_cube)
+        # See _kernel_cube
         self._convolution = None
         if (psf or lsf) and not separable:
             self._convolution = backend_fft.convolution(
@@ -740,7 +740,7 @@ class ModelCubePlan:
             add('dcube_lo', light(lo(cube_lo)))
             if has_weights:
                 add('wcube_lo', lo(weights_lo))
-        # (without oversampling and padding, the cubes are one)
+        # Without oversampling and padding, the cubes are one
         if cube_high_res is not cube_lo:
             add('dcube_hi', light(hi(cube_high_res)))
         if has_weights and weights_high_res is not weights_lo:
@@ -755,8 +755,8 @@ class ModelCubePlan:
             if lsf_kernels is not None:
                 add('lsf_hi', lsf_kernels)
         else:
-            # (those of the high-resolution grid are those of the data
-            # without oversampling)
+            # Those of the high-resolution grid are those of the data
+            # without oversampling
             if psf:
                 add('psf_lo', psf.asarray(step_lo[:2], rota=rota))
                 if step_high_res[:2] != step_lo[:2]:
@@ -766,7 +766,7 @@ class ModelCubePlan:
                 if step_high_res[2] != step_lo[2]:
                     add('lsf_hi', lsf.asarray(step_high_res[2]))
             if psf or lsf:
-                # (made again: it is not kept)
+                # Made again: it is not kept
                 add('pcube_hi', _kernel_cube(
                     model_cube, self._grid_high_res).astype(
                         model_cube.fft_dtype(), copy=False))

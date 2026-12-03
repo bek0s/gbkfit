@@ -155,7 +155,7 @@ class SpheroidMotion(abc.ABC):
 
 # The kinds of the traits of TraitsMotion: velocity (v) and dispersion
 # (d) polar (p) and height (h) traits, which name their parameters
-# (see _nodal.trait_prefixes)
+# See _nodal.trait_prefixes
 TRAIT_KINDS = ('vpt', 'vht', 'dpt', 'dht')
 
 # The traits that the stars of a spheroid take (see TraitsMotion): the
@@ -238,9 +238,9 @@ class TraitsMotion(SpheroidMotion):
             rstep: RStep | None = None,
             interp: Interp = 'linear'
     ):
-        # (the dispersion traits are on spheres: their height traits are
+        # The dispersion traits are on spheres: their height traits are
         # those of the factor one, which the kernels take at the
-        # midplane)
+        # midplane
         traits_: dict[str, Sequence[Trait]] = dict(
             vpt=kinematics.vptraits(), dpt=kinematics.dptraits(),
             vht=with_default_height_traits(
@@ -253,7 +253,7 @@ class TraitsMotion(SpheroidMotion):
         self._radii = radii
         self._interp = nodes['interp']
         self._subrnodes = subring_radii(radii, nodes['rstep'])
-        # (no density traits: no units of densities)
+        # No density traits: no units of densities
         self._traits = NodalTraits(
             TRAIT_KINDS, traits_, {}, {}, radii, self._subrnodes,
             self._interp)
@@ -331,6 +331,6 @@ class TraitsMotion(SpheroidMotion):
             params: ParamValues,
             state: ComponentState | None
     ) -> None:
-        # (fill replaces the node-wise values in the parameters it is
-        # given)
+        # Fill replaces the node-wise values in the parameters it is
+        # given
         self._traits.fill(buffer, dict(params))

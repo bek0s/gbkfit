@@ -114,6 +114,16 @@ def nativify(x: Any) -> Any:
 def is_odd(x: npt.ArrayLike) -> np.ndarray:
     """
     Return whether each value of x, truncated to an integer, is odd.
+
+    Parameters
+    ----------
+    x : array_like
+        The values.
+
+    Returns
+    -------
+    ndarray of bool
+        Whether each is odd.
     """
     return np.trunc(np.asarray(x)).astype(int) % 2 != 0
 
@@ -121,17 +131,51 @@ def is_odd(x: npt.ArrayLike) -> np.ndarray:
 def is_even(x: npt.ArrayLike) -> np.ndarray:
     """
     Return whether each value of x, truncated to an integer, is even.
+
+    Parameters
+    ----------
+    x : array_like
+        The values.
+
+    Returns
+    -------
+    ndarray of bool
+        Whether each is even.
     """
     return np.trunc(np.asarray(x)).astype(int) % 2 == 0
 
 
 def roundu_even(x: npt.ArrayLike) -> np.ndarray:
-    """Return each value of x rounded up to an even number."""
+    """
+    Return each value of x rounded up to an even number.
+
+    Parameters
+    ----------
+    x : array_like
+        The values.
+
+    Returns
+    -------
+    ndarray
+        The values, rounded up.
+    """
     return 2 * np.ceil(0.5 * np.asarray(x))
 
 
 def roundu_odd(x: float) -> float:
-    """Return x rounded up to an odd number."""
+    """
+    Return x rounded up to an odd number.
+
+    Parameters
+    ----------
+    x : float
+        The value.
+
+    Returns
+    -------
+    float
+        The value, rounded up.
+    """
     x_even = roundu_even(x)
     return x_even + 1 if x_even - 1 < x else x_even - 1
 
@@ -139,6 +183,18 @@ def roundu_odd(x: float) -> float:
 def roundu_multiple(x: float, multiple: float) -> float:
     """
     Return x rounded up to a multiple of multiple.
+
+    Parameters
+    ----------
+    x : float
+        The value.
+    multiple : float
+        The multiple.
+
+    Returns
+    -------
+    float
+        The value, rounded up.
 
     Raises
     ------
@@ -161,7 +217,16 @@ def _roundu_po2(x: float) -> int:
 
 def roundu_po2(x: npt.ArrayLike) -> np.ndarray:
     """
-    Return the smallest power of 2 at or above each value of x (at least
-    1).
+    Return the smallest power of 2 at or above each value of x.
+
+    Parameters
+    ----------
+    x : array_like
+        The values.
+
+    Returns
+    -------
+    ndarray
+        The powers of 2 (at least 1).
     """
     return np.vectorize(_roundu_po2)(x)

@@ -29,7 +29,7 @@ CellMasses = Callable[[np.ndarray, np.ndarray], np.ndarray]
 
 # The cells of the grids: log-spaced in radius from the inner radius
 # (kpc); in latitude, from the plane to the pole, finer near the plane
-# (b_k = pi/2 sinh(beta k / n) / sinh(beta))
+# b_k = pi/2 sinh(beta k / n) / sinh(beta)
 _RMIN = 0.01
 _BETA = 5.0
 
@@ -64,11 +64,11 @@ class FieldGrid:
         cubes = np.diff(self.r_edges ** 3)
         sines = np.diff(np.sin(self.b_edges))
         self.volumes = 2 * np.pi / 3 * np.outer(cubes, sines)
-        # (the areas of the edges: of the spheres between the radii, 2
+        # The areas of the edges: of the spheres between the radii, 2
         # pi r^2 (sin b2 - sin b1), from the inner edge to the outer, of
         # shape (nr + 1, nlat); of the cones between the latitudes, 2 pi
         # cos(b) r (r2 - r1), from the plane to the pole, of shape (nr,
-        # nlat + 1))
+        # nlat + 1)
         self.radial_areas = 2 * np.pi * self.r_edges[:, None] ** 2 * sines
         self.polar_areas = 2 * np.pi * np.cos(self.b_edges) * (
             self.r * np.diff(self.r_edges))[:, None]
@@ -84,9 +84,9 @@ class FieldGrid:
         """
         nr, nb = self.shape
         index = np.arange(nr * nb).reshape(nr, nb)
-        # (the areas of the edges between the cells, over the distances
+        # The areas of the edges between the cells, over the distances
         # between their centres: along the radius, and along the
-        # latitude, of the gradient dw / (r db))
+        # latitude, of the gradient dw / (r db)
         radial = self.radial_areas[1:-1] / np.diff(self.r)[:, None]
         polar = (self.polar_areas[:, 1:-1]
                  / (self.r[:, None] * np.diff(self.b)))
@@ -131,22 +131,22 @@ class FieldGrid:
 
     def gradient(self, w: np.ndarray, w_out: np.ndarray) -> FieldGradient:
         """
-        Return the gradient of a field (dw/dR, dw/dz) at any points (R,
-        z), from its values at the centres of the cells and at the outer
-        edge: linear between the centres (from 0 at the centre of the
-        galaxy, and in the plane and at the pole as the mirror images
-        give), 0 beyond the outer edge.
+        Return the gradient of a field (dw/dR, dw/dz) at any points
+        (R, z), from its values at the centres of the cells and at the
+        outer edge: linear between the centres (from 0 at the centre of
+        the galaxy, and in the plane and at the pole as the mirror
+        images give), 0 beyond the outer edge.
         """
         nr, nb = self.shape
-        # (at the centres, the means of the gradients across their
-        # edges)
+        # At the centres, the means of the gradients across their
+        # edges
         radial, polar = self.edge_gradients(w, w_out)
         dr = (radial[1:] + radial[:-1]) / 2
         db = (polar[:, 1:] + polar[:, :-1]) / 2
         cos, sin = np.cos(self.b), np.sin(self.b)
         grad_R = cos * dr - sin * db
         grad_z = sin * dr + cos * db
-        # (nodes: the centre of the galaxy, the plane and the pole)
+        # Nodes: the centre of the galaxy, the plane and the pole
         nodes_R = np.zeros((nr + 1, nb + 2))
         nodes_z = np.zeros((nr + 1, nb + 2))
         nodes_R[1:, 1:-1], nodes_z[1:, 1:-1] = grad_R, grad_z

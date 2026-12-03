@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from typing import Annotated, Any
 
 from annotated_types import Ge, Gt
+from pydantic import PositiveInt
 
 from gbkfit.config import check_options
 from gbkfit.control import StopControl
@@ -64,11 +65,11 @@ class WorkersRay(Workers):
 
     def __init__(
             self,
-            count: Annotated[int, Ge(1)],
+            count: PositiveInt,
             address: str | None = None,
             cpus: Annotated[float, Gt(0)] = 1.0,
             gpus: Annotated[float, Ge(0)] = 0.0,
-            threads: Annotated[int, Ge(1)] | None = None
+            threads: PositiveInt | None = None
     ):
         check_options(WorkersRay.__init__, locals())
         self._count = count

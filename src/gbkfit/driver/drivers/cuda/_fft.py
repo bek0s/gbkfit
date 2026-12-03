@@ -18,8 +18,8 @@ __all__ = [
 class DriverFFTCuda(DriverFFT):
     """The FFT of the cuda driver: cuFFT, through CuPy, on its GPU."""
 
-    # (measured 2026-10-15 with float64 FFTs: 6-35% faster than the 3D
-    # FFT, and less memory; on the host, the 3D FFT is faster)
+    # Measured 2026-10-15 with float64 FFTs: 6-35% faster than the 3D
+    # FFT, and less memory; on the host, the 3D FFT is faster
     separable = True
 
     def __init__(self, dtype: npt.DTypeLike, device: cp.cuda.Device):
@@ -87,8 +87,8 @@ class _FFTConvolutionCuda(FFTConvolution):
                 self._r2c, self._c2r = _in_place_plans(shape, axes, fft_dtype)
 
     def __call__(self, cube: DeviceArray) -> None:
-        # (the kernel is broadcast if it has one image for all channels;
-        # cuFFT overwrites the input of a c2r transform)
+        # The kernel is broadcast if it has one image for all channels;
+        # cuFFT overwrites the input of a c2r transform
         spectrum = self._spectrum
         with self._device:
             if self._padded is None:

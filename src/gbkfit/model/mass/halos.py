@@ -50,7 +50,7 @@ __all__ = [
 _X_SERIES = 1e-3
 
 # Below this |y|, expm1(y) / y is taken as its series
-# (see _power_integral)
+# See _power_integral
 _Y_SERIES = 1e-8
 
 
@@ -647,7 +647,7 @@ class ProfileCoreNFW(ScaledHaloProfile):
 
     def _scaling_mass(
             self, c: float, params: ParamValues, r_s: float) -> float:
-        # (that of the NFW halo it cores)
+        # That of the NFW halo it cores
         return float(_nfw_mass_shape(np.array(c, dtype=float)))
 
     def _shape_pdescs(self) -> dict[str, ParamScalarDesc]:
@@ -669,7 +669,7 @@ class ProfileCoreNFW(ScaledHaloProfile):
         if xc == 0:
             return _nfw_density_shape(x)
         t = np.tanh(x / xc)
-        # (m_NFW(x) / x^2, 1 / 2 at the centre)
+        # m_NFW(x) / x^2, 1 / 2 at the centre
         mass = np.divide(
             _nfw_mass_shape(x), x ** 2, out=np.full_like(x, 0.5),
             where=x > 0)
@@ -712,7 +712,7 @@ class ProfileTruncatedNFW(ScaledHaloProfile):
 
     def _scaling_mass(
             self, c: float, params: ParamValues, r_s: float) -> float:
-        # (that of the NFW halo it truncates)
+        # That of the NFW halo it truncates
         return float(_nfw_mass_shape(np.array(c, dtype=float)))
 
     def _shape_pdescs(self) -> dict[str, ParamScalarDesc]:
@@ -735,7 +735,7 @@ class ProfileTruncatedNFW(ScaledHaloProfile):
         closed = ((1 + a) * np.exp(a) * (
             scipy.special.exp1(a) - scipy.special.exp1(a * (1 + x_safe)))
             - 1 + np.exp(-a * x_safe) / (1 + x_safe))
-        # (the integral of t (1 - (2 + a) t + (3 + 2 a + a^2 / 2) t^2))
+        # The integral of t (1 - (2 + a) t + (3 + 2 a + a^2 / 2) t^2)
         series = (x ** 2 / 2 - (2 + a) * x ** 3 / 3
                   + (3 + 2 * a + a ** 2 / 2) * x ** 4 / 4)
         return np.where(x < _X_SERIES, series, closed)
@@ -897,8 +897,8 @@ class _NodewiseHalo(SphericalHalo):
         return G * (outer - inner)
 
     def zero_at_infinity(self) -> bool:
-        # (of a finite potential at infinity: beyond its last node, a
-        # density that falls more steeply than r^-2)
+        # Of a finite potential at infinity: beyond its last node, a
+        # density that falls more steeply than r^-2
         return self._k[-1] < -2
 
     def _spans(

@@ -283,7 +283,7 @@ def test_evaluations_skip_what_reads_no_changed_parameter(driver):
         np.testing.assert_array_equal(got, want)
     np.testing.assert_array_equal(after[0], before[0])
     assert not np.array_equal(after[1], before[1])
-    # (the disk moves them all; extra outputs evaluate all, as NaN does)
+    # The disk moves them all; extra outputs evaluate all, as NaN does
     plan.model_h(moved | dict(rpt_s=3))
     assert counts == dict(a=2, b=3)
     from gbkfit.model import Extras
@@ -360,7 +360,7 @@ def test_an_error_on_one_of_two_drivers_is_raised(driver, monkeypatch):
 
     def failing(*args):
         raise RuntimeError("b failed")
-    # (undone at the end of the block, also if it fails)
+    # Undone at the end of the block, also if it fails
     with monkeypatch.context() as patch:
         patch.setattr(plan._plans[1], 'evaluate', failing)
         with pytest.raises(RuntimeError, match="b failed"):

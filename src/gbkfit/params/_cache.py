@@ -60,8 +60,8 @@ class StageCache[Output]:
     takes : Iterable of StageCache, optional
         The caches of the stages whose outputs it takes.
     same : callable, optional
-        Whether a new output of the stage is the same as the last (new,
-        last); none by default: every output evaluated is new.
+        Whether a new output of the stage is the same as the last
+        (new, last); none by default: every output evaluated is new.
     """
 
     def __init__(

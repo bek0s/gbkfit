@@ -166,8 +166,8 @@ class DatasetPixelSpectra(DatasetGrid):
     @classmethod
     def file_problems(
             cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
-        # (of the files of its one item, and its footprint, read as the
-        # spectral axis says)
+        # Of the files of its one item, and its footprint, read as the
+        # spectral axis says
         references = _grids.file_references(
             2, options.get('rpix'), options.get('rval'),
             options.get('spectral'))

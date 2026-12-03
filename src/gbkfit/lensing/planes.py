@@ -188,7 +188,7 @@ def _check_order(
     the planes.
     """
     plane_of = {g: p for p, plane in enumerate(planes) for g in plane.galaxies}
-    # (the galaxy of the farthest plane so far)
+    # The galaxy of the farthest plane so far
     farthest = None
     for item in items:
         p = plane_of[names.index(item[0])]

@@ -70,7 +70,7 @@ def path_of_tests() -> str:
 
 @pytest.fixture
 def tests_importable(monkeypatch):
-    # (for the processes of the clusters, which this process starts)
+    # For the processes of the clusters, which this process starts
     monkeypatch.setenv('PYTHONPATH', path_of_tests())
 
 
@@ -113,7 +113,7 @@ print('workers of MPI: ok')
 
 
 def test_workers_of_mpi(tmp_path):
-    # (a job of 3 ranks: the program and 2 workers)
+    # A job of 3 ranks: the program and 2 workers
     pytest.importorskip('mpi4py')
     if shutil.which('mpiexec') is None:
         pytest.skip("needs mpiexec")
@@ -210,8 +210,8 @@ def test_a_rank_sends_an_error_for_a_result_it_cannot_send():
 
 
 def test_workers_of_mpi_are_made_outside_their_job():
-    # (the configuration of a cluster fit is evaluated anywhere; the job
-    # is needed on first use: audit 2026-10-31 #28)
+    # The configuration of a cluster fit is evaluated anywhere; the job
+    # is needed on first use: audit 2026-10-31 #28
     from gbkfit.parallel import WorkersMPI
     pool = WorkersMPI().start(mock_objective(DriverHost()))
     with pytest.raises(RuntimeError, match="launcher of GBKFIT"):

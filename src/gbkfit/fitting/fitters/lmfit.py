@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 from annotated_types import Gt
+from pydantic import PositiveInt
 
 from gbkfit.config import Choices, Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
@@ -105,7 +106,7 @@ class FitterLMFitLeastSquares(Fitter):
     def __init__(
             self,
             method: _Method = 'leastsq',
-            max_nfev: Annotated[int, Gt(0)] | None = None,
+            max_nfev: PositiveInt | None = None,
             ftol: Annotated[float, Gt(0)] | None = None,
             xtol: Annotated[float, Gt(0)] | None = None,
             gtol: Annotated[float, Gt(0)] | None = None,

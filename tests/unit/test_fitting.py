@@ -85,7 +85,7 @@ def bounded_properties():
 
 
 def test_fitter_configs_round_trip():
-    # (the fitters whose libraries are installed)
+    # The fitters whose libraries are installed
     from gbkfit.fitting import fitter_parser
     for type_ in fitter_parser.registered_classes():
         info = dict(type=type_)
@@ -96,8 +96,8 @@ def test_fitter_configs_round_trip():
 
 
 def test_fitters_say_what_they_are_give_and_need():
-    # (asked of their classes; the properties they read are those of
-    # free elements, and their fits check what they need)
+    # Asked of their classes; the properties they read are those of
+    # free elements, and their fits check what they need
     from gbkfit.fitting import FitterInfo, fitter_parser
     known = set(inspect.signature(FreeElement).parameters)
     for cls in fitter_parser.registered_classes().values():
@@ -125,8 +125,8 @@ def test_fitters_say_what_they_are_give_and_need():
     PriorTruncated(PriorGauss(1, 2), 0, math.inf),
     PriorTruncated(PriorSine(0, 90), 30, 60)])
 def test_priors_are_normalised_and_ppf_inverts_their_cdf(prior):
-    # (over the whole support: the half-Cauchy has 1% of its mass beyond
-    # 60 scales)
+    # Over the whole support: the half-Cauchy has 1% of its mass beyond
+    # 60 scales
     lo, hi = prior.support()
     total, _ = scipy.integrate.quad(
         lambda x: math.exp(prior.log_pdf(x)), lo, hi)
@@ -141,8 +141,8 @@ def test_priors_are_normalised_and_ppf_inverts_their_cdf(prior):
 
 
 def test_the_residual_of_the_sine_prior_is_smooth_through_edge_on():
-    # (its square is the chi-square, and it changes sign at 90 degrees
-    # without a corner, as least squares need)
+    # Its square is the chi-square, and it changes sign at 90 degrees
+    # without a corner, as least squares need
     prior = PriorSine(0, 180)
     x = np.array([30, 89.9, 90, 90.1, 150])
     np.testing.assert_allclose(prior.residual(x) ** 2, prior.chi2(x))
@@ -152,9 +152,9 @@ def test_the_residual_of_the_sine_prior_is_smooth_through_edge_on():
 @pytest.mark.parametrize('prior, slope', [
     (PriorHalfGauss(2), 0.5), (PriorHalfCauchy(0.5), math.sqrt(2) / 0.5)])
 def test_the_residuals_of_half_priors_have_a_slope_at_0(prior, slope):
-    # (their squares are the chi-square, and they leave 0 with a finite
+    # Their squares are the chi-square, and they leave 0 with a finite
     # slope, as least squares need; that of a log-uniform prior would be
-    # infinite)
+    # infinite
     x = np.array([0, 0.3, 1, 5, 50])
     np.testing.assert_allclose(prior.residual(x) ** 2, prior.chi2(x))
     assert prior.residual(1e-6) / 1e-6 == pytest.approx(slope, rel=1e-6)
@@ -219,7 +219,7 @@ def test_free_elements_mean_the_same_for_every_fitter():
 
 
 def test_the_tuning_of_an_element_or_else_of_its_fitter():
-    # (each fitter reads its own; the others ignore it)
+    # Each fitter reads its own; the others ignore it
     from gbkfit.fitting.fitters.cmaes import FitParamCMAES
     from gbkfit.fitting.fitters.grid import FitParamGrid
     element = FreeElement.load(dict(value=1, min=0, max=4, sigma=0.3))
@@ -227,13 +227,13 @@ def test_the_tuning_of_an_element_or_else_of_its_fitter():
     assert FitParamGrid.of(element, dict(n=5)).values().size == 5
     with pytest.raises(ValueError, match="a grid needs option 'n'"):
         FitParamGrid.of(element, {})
-    # (the width of the walkers of the fitter, for the elements with a
-    # value only: the others start from their prior)
+    # The width of the walkers of the fitter, for the elements with a
+    # value only: the others start from their prior
     from gbkfit.fitting.fitparams import FitParamWalkers
     unstarted = FreeElement.load(dict(min=0, max=4))
     assert FitParamWalkers.of(element, dict(width=0.5)).width() == 0.5
     assert FitParamWalkers.of(unstarted, dict(width=0.5)).width() is None
-    # (a property of another fitter is known; a typo is not)
+    # A property of another fitter is known; a typo is not
     with pytest.raises(
             ConfigError, match=r"'sigmaa' \(did you mean 'sigma'\?\)"):
         ParamSpace.from_properties(
@@ -286,7 +286,7 @@ def test_least_squares_fit_the_scale_of_the_errors(driver):
 
 
 def test_a_point_where_the_model_fails_does_not_end_the_fit(monkeypatch):
-    # (e.g. a solve that does not converge there): it is a point that
+    # E.g. a solve that does not converge there: it is a point that
     # cannot be evaluated, counted, and the fit goes on
     from gbkfit.fitting import fitter_parser
     from gbkfit.params import ModelEvaluationError
@@ -340,7 +340,7 @@ def test_the_jacobian_steps_to_the_side_the_function_takes():
     from gbkfit.params import ModelEvaluationError
 
     def function(xs):
-        # (not defined above x0 = 1)
+        # Not defined above x0 = 1
         return [np.array([x[0] ** 2, 3 * x[1]]) if x[0] <= 1
                 else np.full(2, np.inf) for x in xs]
     x, steps = np.array([1.0, 0.0]), np.array([1e-4, 1e-4])
@@ -357,7 +357,7 @@ def test_the_jacobian_steps_to_the_side_the_function_takes():
 
 
 def test_minpack_refuses_points_the_objective_cannot_evaluate():
-    # (it cannot take residuals that are not finite)
+    # It cannot take residuals that are not finite
     from gbkfit.fitting.fitters._detail import LeastSquaresFunctions
     from gbkfit.params import ModelEvaluationError
     functions = LeastSquaresFunctions(
@@ -368,7 +368,7 @@ def test_minpack_refuses_points_the_objective_cannot_evaluate():
 
 
 def test_a_prior_chosen_by_the_aicp_needs_fits_of_the_aicp():
-    # (a fit of the chi-square would minimise a mix of both)
+    # A fit of the chi-square would minimise a mix of both
     from gbkfit.fitting import fitter_parser
     mocked = mock_objective(
         DriverHost(), name='obs', flux_scale='one')
@@ -494,9 +494,9 @@ def test_optimizers_with_a_gaussian_prior_find_the_maximum_a_posteriori(
     dict(type='lmfit.least_squares'), dict(type='cmaes')])
 def test_a_prior_on_an_expression_acts_as_the_prior_of_an_element(
         fitter, expr, derived):
-    # (a Gaussian prior on the expression 'incl', as the prior of incl
+    # A Gaussian prior on the expression 'incl', as the prior of incl
     # in the test above: it moves incl halfway, with an error s /
-    # sqrt(2); the same on a derived value of it)
+    # sqrt(2); the same on a derived value of it
     pytest.importorskip('cma')
     pytest.importorskip('lmfit')
     from gbkfit.fitting import fitter_parser
@@ -606,7 +606,7 @@ def test_a_fit_resumed_from_its_log_is_the_fit_that_did_not_stop(tmp_path):
     assert log.nreplayed() == 500
     assert resumed.free == whole.free
     assert resumed.chi2 == pytest.approx(whole.chi2, rel=1e-12)
-    # (not a fit of other data, whose merits it does not have)
+    # Not a fit of other data, whose merits it does not have
     other = [
         dataset.with_data({key: 2 * dataset[key].data() for key in dataset})
         for dataset in objective.datasets()]
@@ -646,8 +646,8 @@ def two_workers(kind, driver):
 
 @pytest.mark.parametrize('kind', ['threads', 'processes'])
 def test_workers_evaluate_batches_as_the_objective_does(driver, kind):
-    # (copies on one device: the chi-squares differ at rounding, their
-    # sums being in the order of the threads of each copy)
+    # Copies on one device: the chi-squares differ at rounding, their
+    # sums being in the order of the threads of each copy
     objective = mock_objective(driver)
     params = ParamSpace.from_properties(
         objective.pdescs(), bounded_properties())
@@ -666,8 +666,8 @@ def test_workers_evaluate_batches_as_the_objective_does(driver, kind):
 
 
 def test_workers_take_placements_of_their_copies(driver):
-    # (one of other drivers of its observation, by its name, gives the
-    # same values)
+    # One of other drivers of its observation, by its name, gives the
+    # same values
     objective = mock_objective(driver, name='image')
     params = ParamSpace.from_properties(
         objective.pdescs(), bounded_properties())
@@ -702,8 +702,8 @@ def test_a_fit_with_workers_is_the_fit_without(driver, fitter, kind):
 
 
 def test_a_fit_with_workers_logs_its_evaluations_in_order(tmp_path):
-    # (a fit that resumes from its log without workers replays all of
-    # it)
+    # A fit that resumes from its log without workers replays all of
+    # it
     pytest.importorskip('cma')
     from gbkfit.fitting.fitters.cmaes import FitterCMAES
     driver = DriverHost()
@@ -790,8 +790,8 @@ def test_evaluations_that_are_not_numbers_are_outside(tmp_path, caplog):
     assert problem.cost_batch(xs)[1] == np.inf
     assert problem.log_likelihood_batch(xs)[1] == -np.inf
     assert problem.nan_nevals() == 3
-    # (without residuals, a fit has no covariance by default, and one
-    # asked for is refused before the fit, not after it)
+    # Without residuals, a fit has no covariance by default, and one
+    # asked for is refused before the fit, not after it
     fitter = dict(type='emcee', nwalkers=16, nsteps=20, burnin=10)
     with pytest.raises(ValueError, match="has no residuals"):
         fitter_parser.load(fitter | dict(
@@ -850,7 +850,7 @@ def test_a_stopped_zeus_keeps_its_chain_so_far(tmp_path):
 
 
 def test_zeus_is_seeded_and_leaves_the_global_random_numbers_alone():
-    # (zeus draws the global random numbers of NumPy and of random)
+    # zeus draws the global random numbers of NumPy and of random
     pytest.importorskip('zeus')
     import random
     from gbkfit.fitting.fitters.zeus import FitterZeus
@@ -875,8 +875,8 @@ def test_zeus_is_seeded_and_leaves_the_global_random_numbers_alone():
 
 
 def test_a_grid_maps_the_chi2_of_two_free_elements():
-    # (the others fixed at the truth, which is on the grid: its lowest
-    # point, to the noise)
+    # The others fixed at the truth, which is on the grid: its lowest
+    # point, to the noise
     from gbkfit.fitting.fitters.grid import FitterGrid
     objective = mock_objective(DriverHost())
     properties = TRUE | dict(
@@ -895,8 +895,8 @@ def test_a_grid_maps_the_chi2_of_two_free_elements():
 
 
 def test_fitters_of_a_fixed_length_say_how_far_they_are():
-    # (a grid in points, emcee in steps: their ends reported, then the
-    # uncertainty without them)
+    # A grid in points, emcee in steps: their ends reported, then the
+    # uncertainty without them
     from gbkfit.fitting.fitters.grid import FitterGrid
     objective = mock_objective(DriverHost())
     properties = TRUE | dict(
@@ -965,7 +965,7 @@ def test_optimizers_of_the_aicp_minimise_it():
     objective = Objective(plan, mocked.likelihoods(), params.solves())
     reports = []
     result = FitterGrid(merit='aicp').fit(objective, params, [reports.append])
-    # (its progress reports its cost, not a chi-square)
+    # Its progress reports its cost, not a chi-square
     assert reports[-1].merit == 'cost'
     grid = result.diagnostics['grid']
     merits = objective.merits(params.evaluate([grid['axes'][0][1]]))
@@ -1127,8 +1127,8 @@ def test_a_bootstrap_refits_the_model_plus_its_residuals_redrawn():
 
 @pytest.mark.parametrize('kind', ['threads', 'processes'])
 def test_a_bootstrap_on_workers_is_the_bootstrap_without(kind):
-    # (each refit draws its residuals with a stream of its own: on
-    # workers, in any order, it refits the same data)
+    # Each refit draws its residuals with a stream of its own: on
+    # workers, in any order, it refits the same data
     from gbkfit.fitting import (
         BootstrapBlocks, BootstrapOptions, fitter_parser, run_bootstrap)
     driver = DriverHost()
@@ -1162,8 +1162,8 @@ class StopAfterOutcomes(SubFitLog):
 
 
 def test_a_stopped_bootstrap_resumes_from_its_log(tmp_path):
-    # (stopped after two refits, it resumes with them, and ends as the
-    # bootstrap that did not stop)
+    # Stopped after two refits, it resumes with them, and ends as the
+    # bootstrap that did not stop
     from gbkfit.fitting import (
         BootstrapGauss, BootstrapOptions, fitter_parser, run_bootstrap)
     objective = mock_objective(DriverHost())
@@ -1204,8 +1204,8 @@ def test_workers_stop_their_sub_fits(kind):
         with pytest.raises(Stopped):
             pool.map_lazily(
                 run_until_stopped, lambda i: i, 10, control=control)
-        # (processes take seconds to start; the sub-fits would never
-        # end)
+        # Processes take seconds to start; the sub-fits would never
+        # end
         assert time.perf_counter() - begin < 30
 
 
@@ -1219,8 +1219,8 @@ def _failing_at_zero(copy, item, control):
 
 
 def test_a_bug_in_an_item_stops_the_other_workers():
-    # (the other feeders went on with the rest of the items, e.g. ~150
-    # refits of a bootstrap of 200: audit 2026-10-31 #80)
+    # The other feeders went on with the rest of the items, e.g. ~150
+    # refits of a bootstrap of 200: audit 2026-10-31 #80
     driver = DriverHost()
     made = []
 
@@ -1272,8 +1272,8 @@ def test_a_bootstrap_keeps_refits_that_do_not_converge():
 
 
 def test_a_bootstrap_refits_fits_of_solved_values():
-    # (the refits start at copies of the parameters, whose solves are
-    # equal to those of the objective)
+    # The refits start at copies of the parameters, whose solves are
+    # equal to those of the objective
     from gbkfit.fitting import (
         BootstrapGauss, BootstrapOptions, fitter_parser, run_bootstrap)
     mocked = mock_objective(
@@ -1304,7 +1304,7 @@ def test_a_bootstrap_refits_fits_of_solved_values():
 ])
 def test_bootstrap_options_that_do_not_suit_the_fit_refused(
         name, scheme, message):
-    # (one scheme for all, or by observation name)
+    # One scheme for all, or by observation name
     from gbkfit.fitting import BootstrapOptions, fitter_parser, run_bootstrap
     objective = mock_objective(DriverHost(), name=name)
     params = ParamSpace.from_properties(
@@ -1324,8 +1324,8 @@ def test_bootstrap_blocks_have_sizes_above_0():
 
 
 def test_bootstrap_schemes_by_name_are_of_the_observations_with_data():
-    # (and those of the observations without data, which it does not
-    # refit, are taken as given: e.g. of the fit a mock setup prepares)
+    # And those of the observations without data, which it does not
+    # refit, are taken as given: e.g. of the fit a mock setup prepares
     from gbkfit.fitting import BootstrapGauss, BootstrapOptions
     likelihoods = mock_objective(DriverHost(), name='mock').likelihoods()
     options = BootstrapOptions.load(dict(nsamples=5, scheme=dict(
@@ -1423,8 +1423,8 @@ def test_least_squares_move_values_from_awkward_starts(fitter):
     properties['rpt_s'] |= dict(value=1, min=1)
     params = ParamSpace.from_properties(objective.pdescs(), properties)
     result = fitter_parser.load(fitter).fit(objective, params)
-    # (with float64 FFTs, scipy's 'lm' stops 1.4e-5 above the others,
-    # where its xtol is met with the default step)
+    # With float64 FFTs, scipy's 'lm' stops 1.4e-5 above the others,
+    # where its xtol is met with the default step
     assert result.best().chi2 == pytest.approx(local.chi2, rel=1e-4)
 
 
@@ -1461,7 +1461,7 @@ def test_a_fit_beyond_the_valid_range_of_a_parameter_fails():
 
 @pytest.mark.parametrize('kind', ['threads', 'processes'])
 def test_multistart_on_workers_is_multistart_without(kind):
-    # (each start is a fit of its own, with its own random stream)
+    # Each start is a fit of its own, with its own random stream
     pytest.importorskip('cma')
     from gbkfit.fitting import fitter_parser
     driver = DriverHost()
@@ -1491,8 +1491,8 @@ class LogStoppingAfterStarts(EvaluationLog):
 
 
 def test_a_stopped_multistart_resumes_from_the_starts_of_its_log(tmp_path):
-    # (stopped after two starts, it resumes with them, and runs the
-    # others)
+    # Stopped after two starts, it resumes with them, and runs the
+    # others
     pytest.importorskip('cma')
     from gbkfit.fitting import fitter_parser
     objective = mock_objective(DriverHost())
@@ -1590,7 +1590,7 @@ def test_bootstrap_errors_take_the_noise_the_beam_correlates():
     fits = []
     for [mock] in draw_mocks(
             group(blank, noise), values, MockOptions(nmocks=41, seed=5)):
-        # (without the correlation that mocks declare)
+        # Without the correlation that mocks declare
         dataset = DatasetPixelBrightness(Data(
             mock['brightness'].data(), error=mock['brightness'].error()))
         plan = group(dataset)
@@ -1679,7 +1679,7 @@ def test_dynesty_posterior_agrees_with_the_covariance():
 
 
 def test_a_nested_evidence_of_profiled_solves_says_it_is_not_one(caplog):
-    # (the likelihood takes their best values, not their integral)
+    # The likelihood takes their best values, not their integral
     pytest.importorskip('dynesty')
     from gbkfit.fitting.fitters.dynesty import FitterDynestyStatic
     mocked = mock_objective(
@@ -1813,7 +1813,7 @@ def test_fits_report_their_progress():
     best = [report.best_chi2 for report in reports]
     assert nevals == sorted(nevals) and best == sorted(best, reverse=True)
     assert set(reports[-1].best) == set(result.best().free)
-    # (of least squares without priors: the chi-square)
+    # Of least squares without priors: the chi-square
     assert {report.merit for report in reports} == {'chi2'}
 
 
@@ -1862,7 +1862,7 @@ def test_summaries_show_the_free_elements_decoded():
     line = next(line for line in result.summary().split('\n')
                 if line.startswith('v[1] '))
     assert line.split()[1:] == ['105', '1.25', 'km', '/', 's']
-    # (the tables of samples have the units of their columns)
+    # The tables of samples have the units of their columns
     table = result._with_units(Table({'v[0]': [1.0]}))
     assert table['v[0]'].unit == 'km / s'
 
@@ -1949,9 +1949,9 @@ def test_the_information_criteria_take_solved_values_by_their_likelihood():
 
 
 def test_periodic_elements_are_summarised_on_the_circle():
-    # (a posa near 0: samples near 0 and 360 had a median near 180 and a
+    # A posa near 0: samples near 0 and 360 had a median near 180 and a
     # 68% range over the circle, refits at 1 and 359 a std of ~180;
-    # audit 2026-10-31 #40)
+    # audit 2026-10-31 #40
     from gbkfit.fitting.result import Bootstrap, Posterior
     rng = np.random.default_rng(1)
     posa = np.mod(rng.normal(2, 3, 4000), 360)
@@ -1961,7 +1961,7 @@ def test_periodic_elements_are_summarised_on_the_circle():
     low, median, high = posterior.summary()['posa']
     assert median == pytest.approx(362, abs=0.3)
     assert high - low == pytest.approx(6, abs=0.5)
-    # (the same samples taken as linear: a range over the circle)
+    # The same samples taken as linear: a range over the circle
     low, _, high = posterior.summary()['x']
     assert high - low > 300
     refits = Bootstrap(
@@ -1971,7 +1971,7 @@ def test_periodic_elements_are_summarised_on_the_circle():
 
 
 def test_the_bootstrap_std_of_a_value_missing_in_a_refit():
-    # (of the refits that have it; it was NaN: audit 2026-10-31 #78)
+    # Of the refits that have it; it was NaN: audit 2026-10-31 #78
     from gbkfit.fitting.result import Bootstrap
     refits = Bootstrap(
         ('a', 'v'), np.array([[1.0, 2.0], [2.0, np.nan], [3.0, 4.0]]),
@@ -1980,9 +1980,9 @@ def test_the_bootstrap_std_of_a_value_missing_in_a_refit():
 
 
 def test_samples_without_rows_are_summarised_as_nan():
-    # (Laplace samples that all fell outside the bounds: the summary
+    # Laplace samples that all fell outside the bounds: the summary
     # failed to reshape them, and the fit failed to write its result
-    # after 67 minutes; TNG 371330, 2026-11-02)
+    # after 67 minutes; TNG 371330, 2026-11-02
     from gbkfit.fitting.result import Posterior
     posterior = Posterior(
         ('posa', 'x'), np.empty((0, 2)), None, False, periods=dict(posa=360))
@@ -2005,7 +2005,7 @@ SEEDED = [
     (dict(type='emcee', nwalkers=16, nsteps=5, seed=3), 'emcee', True),
     (dict(type='multistart', nstarts=3, seed=3,
           local=dict(type='scipy.least_squares')), None, False),
-    # (its networks take some 15 s to train)
+    # Its networks take some 15 s to train
     pytest.param(dict(type='nautilus', n_live=40, n_like_max=500, seed=3),
                  'nautilus', True, marks=pytest.mark.slow, id='nautilus'),
     (dict(type='scipy.least_squares', seed=3), None, False),

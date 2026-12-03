@@ -223,7 +223,7 @@ class RenderPool:
                 render.result.set_exception(e)
             return
         if render.result.done():
-            # (cancelled while it waited)
+            # Cancelled while it waited
             self._idle.put_nowait(worker)
             return
         worker.render = render
@@ -332,7 +332,7 @@ class RenderPool:
                 self._idle.put_nowait(worker)
         except (asyncio.IncompleteReadError, ConnectionError):
             pass
-        # (the worker ended: stopped, or it failed)
+        # The worker ended: stopped, or it failed
         await self._end(worker)
         render = worker.render
         if render is not None and not render.result.done():

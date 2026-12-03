@@ -379,7 +379,7 @@ def test_mcdisk_velocity_is_the_mean_of_the_clouds(driver):
     # weighted by their flux. Without a PSF and an LSF, the spectrum of
     # a spaxel is the sum of the lines of its clouds, so its first
     # moment is the brightness-weighted mean of the velocity along z
-    # (the lines are within the spectral axis).
+    # The lines are within the spectral axis.
     import gbkfit.params
     config = ruamel.yaml.YAML(typ='safe').load(CONFIG_DIR / 'mcdisk.yaml')
     config['driver'] = dict(type=driver.type())
@@ -473,7 +473,7 @@ def test_mcdisk_dispersion_directions_match_smdisk(driver):
 
 
 def test_mcdisk_moffat_blobs_need_a_finite_flux(driver):
-    # (b > 1 is their valid range: b <= 1 is refused before the model)
+    # b > 1 is their valid range: b <= 1 is refused before the model
     component = dict(rptraits=dict(type='mixture_moffat', nblobs=2),
                      rhtraits=dict(type='sech2', zmax=8))
     with pytest.raises(ConfigError, match=r"'rpt_b\[1\]' is 0.9, outside"):

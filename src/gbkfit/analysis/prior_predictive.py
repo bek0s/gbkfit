@@ -97,8 +97,8 @@ def prior_predictive(
     for k in range(ndraws):
         x = np.array([float(p.ppf(rng.uniform())) for p in priors])
         try:
-            # (the models at the solved values that the chi-square
-            # takes)
+            # The models at the solved values that the chi-square
+            # takes
             evaluation = objective.evaluate(params.evaluate(x))
             models = objective.model_h(params.evaluate(x, evaluation.solved))
         except EvaluationError:

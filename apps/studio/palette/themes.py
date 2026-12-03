@@ -56,7 +56,7 @@ MAPS = {
 # The diverging colour maps, blue below the middle and red above it as
 # the light of what comes nearer and goes away is, in every theme: about
 # a dark middle by night (Crameri's berlin), about a light one by day
-# (vik)
+# vik
 DIVERGING = dict(dark='cmc.berlin', light='cmc.vik')
 
 # The choices of the themes, the first the default; for each: its tint
@@ -77,10 +77,10 @@ DIVERGING = dict(dark='cmc.berlin', light='cmc.vik')
 # opposite the tint of the greys stands out most, e.g. amber on blue
 # greys; near it, it is calmer, e.g. cyan on sea greys.)
 CHOICES: list[dict[str, Any]] = [
-    # (the first look of the Studio: blue greys, amber; by day its fills
+    # The first look of the Studio: blue greys, amber; by day its fills
     # the amber of the night, with dark text, its marks a deeper amber
     # and its text an ochre; its warning towards red, deeper by day, its
-    # error crimson; inferno, by day amp)
+    # error crimson; inferno, by day amp
     dict(
         id='amber', label='Amber',
         tint=dict(dark=(255, 0.022), light=(255, 0.009)),
@@ -91,10 +91,10 @@ CHOICES: list[dict[str, Any]] = [
             'accent-text': dict(light=8.5), 'err': dict(dark=4.6, light=11.5),
             'warn-fill': dict(light=6.5)},
         map=dict(dark='inferno', light='cmo.amp'), hue=80),
-    # (warm greys: a charcoal by night, ivory by day; terracotta, its
+    # Warm greys: a charcoal by night, ivory by day; terracotta, its
     # warning a yellow green gold and its error crimson, away from it;
     # by night its fills standing out from its lighter greys; turbid, a
-    # map of sediment, by day bilbao)
+    # map of sediment, by day bilbao
     dict(
         id='clay', label='Clay',
         tint=dict(dark=(95, 0.006), light=(95, 0.012)), lift=0.07,
@@ -106,22 +106,22 @@ CHOICES: list[dict[str, Any]] = [
             'err': dict(dark=4.6, light=13), 'ok-fill': dict(dark=5.5),
             'warn-fill': dict(dark=5.5, light=5.5), 'err-fill': dict(dark=5.5)},
         map=dict(dark='cmo.turbid', light='cmc.bilbao'), hue=40),
-    # (violet greys, lavender; magma, by day acton)
+    # Violet greys, lavender; magma, by day acton
     dict(
         id='nebula', label='Nebula',
         tint=dict(dark=(290, 0.03), light=(290, 0.012)),
         accent=dict(hue=(288, 0.16)),
         map=dict(dark='magma', light='cmc.acton'), hue=290, line=225),
-    # (sea greys, cyan; by day success darker, away from the cyan; ice)
+    # Sea greys, cyan; by day success darker, away from the cyan; ice
     dict(
         id='glacier', label='Glacier',
         tint=dict(dark=(225, 0.026), light=(225, 0.0105)),
         accent=dict(hue=(220, 0.12)),
         targets={'ok': dict(light=7), 'err': dict(light=11.5)},
         map='cmo.ice', hue=215, line=315),
-    # (plain greys, white or black: colour only for states and data;
+    # Plain greys, white or black: colour only for states and data;
     # white by night, the warning less light; black by day, the error
-    # less dark; Oslo, blue greys)
+    # less dark; Oslo, blue greys
     dict(
         id='graphite', label='Graphite',
         tint=dict(dark=(260, 0.004), light=(260, 0.002)),
@@ -208,9 +208,9 @@ def _text_on(fill: str, dark: str) -> str:
 
 
 def _hovered(fill: str) -> str:
-    # (a fill as hovered: a step further from the text on it, lighter
+    # A fill as hovered: a step further from the text on it, lighter
     # under dark text, darker under white, so that its text stands out
-    # the more)
+    # the more
     light, chroma, hue = lch(fill)
     step = 0.05 if luminance(fill) > DARK_ON else -0.05
     return oklch(min(0.985, max(0.05, light + step)), chroma, hue)
@@ -218,9 +218,9 @@ def _hovered(fill: str) -> str:
 
 def _fit(kind: str, hue: tuple[float, float], surfaces: list[str],
          meets: Meets) -> str:
-    # (the colour of a hue at the lightness at which it first meets a
+    # The colour of a hue at the lightness at which it first meets a
     # test on every surface: the least light by night, the least dark by
-    # day)
+    # day
     h, c = hue
     test = lambda light: all(meets(oklch(light, c, h), s) for s in surfaces)  # noqa: E731
     light = solve(0.35, 0.99, test) if kind == 'dark' else solve(0.75, 0.08, test)
@@ -237,9 +237,9 @@ def _by_lightness(target: float) -> Meets:
 
 
 def _sampled(name: str, rising: bool | None = None) -> list[str]:
-    # (a colour map of Matplotlib in steps, from its low end to its high
+    # A colour map of Matplotlib in steps, from its low end to its high
     # one; or, of a sequential map, from dark to light, or the other way
-    # round; the grey of the Studio from black to white)
+    # round; the grey of the Studio from black to white
     if name == 'grey':
         colours = [mix('#000000', '#ffffff', k / (STEPS - 1))
                    for k in range(STEPS)]
@@ -262,13 +262,13 @@ def maps() -> dict[str, dict[str, Any]]:
 
 
 def _categories(kind: str, hue: float, panel: str, lift: float) -> list[str]:
-    # (the colours of things told apart: six hues 60 degrees apart,
+    # The colours of things told apart: six hues 60 degrees apart,
     # within the band of lightness in which a mark reads on the panel,
     # at two lightnesses by turns, the first of the hue of the theme,
     # the others in the order that keeps neighbours, in the order and
     # round it, the most apart: the least of their chroma, their
     # contrast with the panel, and their differences from their
-    # neighbours, over the floors of the audit)
+    # neighbours, over the floors of the audit
     high, low, chroma = (0.655, 0.555 + lift, 0.16) if kind == 'dark' \
         else (0.62, 0.48, 0.16)
     hues = [hue + 60 * k for k in range(6)]
@@ -302,8 +302,8 @@ def _scheme(choices: dict[str, Any], kind: str) -> dict[str, str]:
         return choices.get('targets', {}).get(name, {}).get(
             kind, TARGETS[name][kind])
 
-    # (the accent, as a mark and as a fill, and a selection of its fill
-    # over a panel, as much from it as its target, and as hovered)
+    # The accent, as a mark and as a fill, and a selection of its fill
+    # over a panel, as much from it as its target, and as hovered
     accent_hue = choices['accent']['hue']
     given = choices['accent'].get('lightness')
     dark_text = oklch(0.2, 0.03, accent_hue[0])
@@ -328,9 +328,9 @@ def _scheme(choices: dict[str, Any], kind: str) -> dict[str, str]:
     sel, sel_hover = opacity('sel'), opacity('sel-hover')
     surfaces = [*plain, over(panel, accent_fill, sel)]
 
-    # (the text, of the tint but less, as legible as its target on every
+    # The text, of the tint but less, as legible as its target on every
     # surface; the accent as text, the accent itself if it is as
-    # legible)
+    # legible
     def text(meets):
         return _fit(kind, (hue, chroma * 0.6), surfaces, meets)
 
@@ -349,9 +349,9 @@ def _scheme(choices: dict[str, Any], kind: str) -> dict[str, str]:
 
     ok_fill, warn_fill, err_fill = fill('ok'), fill('warn'), fill('err')
 
-    # (the ramps: the colour map of the theme, by night from dark to
+    # The ramps: the colour map of the theme, by night from dark to
     # light, by day from light to dark; and the diverging one of the
-    # scheme)
+    # scheme
     chosen = choices['map']
     seq = _sampled(chosen if isinstance(chosen, str) else chosen[kind],
                    kind == 'dark')
@@ -386,8 +386,8 @@ def _scheme(choices: dict[str, Any], kind: str) -> dict[str, str]:
         'sel-hover': see_through(accent_fill, round(sel_hover, 3)),
         'shadow': 'rgba(0, 0, 0, .5)' if kind == 'dark'
         else see_through(oklch(0.25, chroma, hue), 0.2),
-        # (the dimming and the hints are dark in both schemes: they lie
-        # over maps)
+        # The dimming and the hints are dark in both schemes: they lie
+        # over maps
         'dim': see_through(dark_bg, 0.55),
         'hint-bg': see_through(dark_bg, 0.72),
         'hint-fg': '#ffffff',
@@ -403,9 +403,9 @@ def _scheme(choices: dict[str, Any], kind: str) -> dict[str, str]:
 
 
 def _shades(dark: str, light: str) -> list[str]:
-    # (the ten shades of a colour that Mantine needs, from light to
+    # The ten shades of a colour that Mantine needs, from light to
     # dark: that of the dark scheme the fifth, that of the light one the
-    # eighth)
+    # eighth
     return [
         mix('#ffffff', dark, 0.1), mix('#ffffff', dark, 0.22),
         mix('#ffffff', dark, 0.45), mix('#ffffff', dark, 0.72), dark,

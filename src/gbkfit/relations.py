@@ -46,6 +46,18 @@ def dz_a(s1: npt.ArrayLike, c2: npt.ArrayLike) -> np.ndarray:
     density at 0.01 R_vir and of the concentration c2 = R_vir / r_-2
     (r_-2 where its slope is -2; Freundlich et al. 2020, Eq. 14):
     (1.5 s1 - 2 k) / (1.5 - k), with k = 0.1 (3.5 - s1) c2^(1/2).
+
+    Parameters
+    ----------
+    s1 : array_like
+        The logarithmic slope of the density at 0.01 R_vir.
+    c2 : array_like
+        The concentration R_vir / r_-2.
+
+    Returns
+    -------
+    ndarray
+        The inner slope a.
     """
     s1, c2 = np.asarray(s1, dtype=float), np.asarray(c2, dtype=float)
     k = 0.1 * (3.5 - s1) * np.sqrt(c2)
@@ -57,6 +69,18 @@ def dz_c(s1: npt.ArrayLike, c2: npt.ArrayLike) -> np.ndarray:
     Return the concentration c = R_vir / r_s of the Dekel-Zhao halo of
     s1 and c2 (see dz_a; Freundlich et al. 2020, Eq. 15): ((s1 - 2) /
     (0.1 (3.5 - s1) - 1.5 c2^(-1/2)))^2.
+
+    Parameters
+    ----------
+    s1 : array_like
+        The logarithmic slope of the density at 0.01 R_vir.
+    c2 : array_like
+        The concentration R_vir / r_-2.
+
+    Returns
+    -------
+    ndarray
+        The concentration c.
     """
     s1, c2 = np.asarray(s1, dtype=float), np.asarray(c2, dtype=float)
     return ((s1 - 2) / (0.1 * (3.5 - s1) - 1.5 / np.sqrt(c2))) ** 2
@@ -88,6 +112,20 @@ def c200_dutton14(
     Return the concentration c_200c of dark-matter-only NFW halos of the
     mass M_200c at the redshift z (Dutton & Maccio 2014, Eqs. 7, 10, 11;
     Planck cosmology, h = 0.671, for z from 0 to 5).
+
+    Parameters
+    ----------
+    log_m200 : array_like
+        The log10 of the mass M_200c (Msun).
+    z : array_like
+        The redshift.
+    h : float, optional
+        The Hubble constant over 100 km/s/Mpc.
+
+    Returns
+    -------
+    ndarray
+        The concentration c_200c.
     """
     return _dutton14(
         log_m200, z, (0.520, 0.905, 0.617, 1.21), (-0.101, 0.026), h)
@@ -102,6 +140,20 @@ def cvir_dutton14(
     12, 13; their virial overdensity is that of Mainini et al. 2003,
     104.2 times the critical density at z = 0, close to that of Bryan &
     Norman 1998; Planck cosmology, h = 0.671, for z from 0 to 5).
+
+    Parameters
+    ----------
+    log_mvir : array_like
+        The log10 of the mass M_vir (Msun).
+    z : array_like
+        The redshift.
+    h : float, optional
+        The Hubble constant over 100 km/s/Mpc.
+
+    Returns
+    -------
+    ndarray
+        The concentration c_vir.
     """
     return _dutton14(
         log_mvir, z, (0.537, 1.025, 0.718, 1.08), (-0.097, 0.024), h)
@@ -128,6 +180,21 @@ def dz_s1(
     0.32 log10(1 + y), y = (x / 1.30e-3)^2.86, and s_DMO = (1 + 0.03
     c_DMO) / (1 + 0.01 c_DMO), the slope at 0.01 R_vir of the NFW halo
     of the concentration c_DMO = cvir_dutton14(log_mvir, z, h).
+
+    Parameters
+    ----------
+    log_mstar, log_mvir : array_like
+        The log10 of the stellar and virial masses (Msun).
+    z : array_like, optional
+        The redshift (of the concentration of the halo without the
+        galaxy, see cvir_dutton14).
+    h : float, optional
+        The Hubble constant over 100 km/s/Mpc.
+
+    Returns
+    -------
+    ndarray
+        The inner slope s1.
     """
     y = _dz_ratio_x(log_mstar, log_mvir, 1.30e-3, 2.86)
     c_dmo = cvir_dutton14(log_mvir, z, h)
@@ -146,6 +213,21 @@ def dz_c2(
     the stellar mass M_star and the virial mass M_vir (see dz_s1;
     Freundlich et al. 2020): c_DMO (c2 / c_DMO)(x), with (c2 / c_DMO)(x)
     = 1.14 (1 + (x / 2.43e-2)^1.37) - x^0.142.
+
+    Parameters
+    ----------
+    log_mstar, log_mvir : array_like
+        The log10 of the stellar and virial masses (Msun).
+    z : array_like, optional
+        The redshift (of the concentration of the halo without the
+        galaxy, see cvir_dutton14).
+    h : float, optional
+        The Hubble constant over 100 km/s/Mpc.
+
+    Returns
+    -------
+    ndarray
+        The concentration c2.
     """
     x = 10 ** (np.asarray(log_mstar, dtype=float)
                - np.asarray(log_mvir, dtype=float))
@@ -161,6 +243,16 @@ def dz_s1_apostle(
     respond (Bose et al. 2019: no cores), in the fit of Jiang et al.
     (2021, SatGen): log10(20 + (x / 8.77e-3)^1.66) + 0.158, x = M_star /
     M_vir.
+
+    Parameters
+    ----------
+    log_mstar, log_mvir : array_like
+        The log10 of the stellar and virial masses (Msun).
+
+    Returns
+    -------
+    ndarray
+        The inner slope s1.
     """
     x = 10 ** (np.asarray(log_mstar, dtype=float)
                - np.asarray(log_mvir, dtype=float))
@@ -178,6 +270,21 @@ def dz_c2_apostle(
     the stellar mass M_star and the virial mass M_vir as halos of
     APOSTLE respond (see dz_s1_apostle): c_DMO (1 + 227 x^1.45), x =
     M_star / M_vir, with c_DMO = cvir_dutton14(log_mvir, z, h).
+
+    Parameters
+    ----------
+    log_mstar, log_mvir : array_like
+        The log10 of the stellar and virial masses (Msun).
+    z : array_like, optional
+        The redshift (of the concentration of the halo without the
+        galaxy, see cvir_dutton14).
+    h : float, optional
+        The Hubble constant over 100 km/s/Mpc.
+
+    Returns
+    -------
+    ndarray
+        The concentration c2.
     """
     x = 10 ** (np.asarray(log_mstar, dtype=float)
                - np.asarray(log_mvir, dtype=float))
@@ -196,8 +303,17 @@ def dc14_alpha(
     Return alpha of the Zhao halo (see mass.ProfileZhao) of a galaxy of
     the stellar mass M_star and the virial mass M_vir (DC14: Di Cintio
     et al. 2014, Eq. 3; for X = log10(M_star / M_vir) in [-4.1, -1.3]):
-    2.94
-    - log10((10^(X + 2.33))^-1.08 + (10^(X + 2.33))^2.29).
+    2.94 - log10((10^(X + 2.33))^-1.08 + (10^(X + 2.33))^2.29).
+
+    Parameters
+    ----------
+    log_mstar, log_mvir : array_like
+        The log10 of the stellar and virial masses (Msun).
+
+    Returns
+    -------
+    ndarray
+        The alpha of the halo.
     """
     y = 10 ** (_dc14_x(log_mstar, log_mvir) + 2.33)
     return 2.94 - np.log10(y ** -1.08 + y ** 2.29)
@@ -208,6 +324,16 @@ def dc14_beta(
     """
     Return beta of the Zhao halo of a galaxy (see dc14_alpha): 4.23 +
     1.34 X + 0.26 X^2.
+
+    Parameters
+    ----------
+    log_mstar, log_mvir : array_like
+        The log10 of the stellar and virial masses (Msun).
+
+    Returns
+    -------
+    ndarray
+        The beta of the halo.
     """
     x = _dc14_x(log_mstar, log_mvir)
     return 4.23 + 1.34 * x + 0.26 * x ** 2
@@ -218,6 +344,16 @@ def dc14_gamma(
     """
     Return gamma of the Zhao halo of a galaxy (see dc14_alpha): -0.06 +
     log10((10^(X + 2.56))^-0.68 + 10^(X + 2.56)).
+
+    Parameters
+    ----------
+    log_mstar, log_mvir : array_like
+        The log10 of the stellar and virial masses (Msun).
+
+    Returns
+    -------
+    ndarray
+        The gamma of the halo.
     """
     y = 10 ** (_dc14_x(log_mstar, log_mvir) + 2.56)
     return -0.06 + np.log10(y ** -0.68 + y)
@@ -236,6 +372,21 @@ def dc14_c(
     exp(3.4 (X + 4.5))) (Di Cintio et al. 2014, Eq. 6), with c_DMO =
     cvir_dutton14(log_mvir, z, h), times r_-2 / r_s = ((2 - gamma) /
     (beta - 2))^(1 / alpha).
+
+    Parameters
+    ----------
+    log_mstar, log_mvir : array_like
+        The log10 of the stellar and virial masses (Msun).
+    z : array_like, optional
+        The redshift (of the concentration of the halo without the
+        galaxy, see cvir_dutton14).
+    h : float, optional
+        The Hubble constant over 100 km/s/Mpc.
+
+    Returns
+    -------
+    ndarray
+        The concentration c.
     """
     x = _dc14_x(log_mstar, log_mvir)
     alpha = dc14_alpha(log_mstar, log_mvir)
@@ -279,7 +430,7 @@ def _log_mstar_behroozi13(
     gamma = 0.316 + (1.319 * (a - 1) + 0.279 * z) * nu
 
     def f(x: np.ndarray) -> np.ndarray:
-        # (exp(10^-x) overflows far below M1, where the term is 0)
+        # exp(10^-x) overflows far below M1, where the term is 0
         with np.errstate(over='ignore'):
             return -np.log10(10 ** (alpha * x) + 1) + delta * np.log10(
                 1 + np.exp(x)) ** gamma / (1 + np.exp(10.0 ** -x))
@@ -313,6 +464,18 @@ def log_mhalo_moster13(
     Return log10 M_200c of the halo of a galaxy of the stellar mass
     M_star at the redshift z: the mean stellar-to-halo mass relation of
     Moster et al. (2013) inverted (to the precision of floats).
+
+    Parameters
+    ----------
+    log_mstar : array_like
+        The log10 of the stellar mass (Msun).
+    z : array_like
+        The redshift.
+
+    Returns
+    -------
+    ndarray
+        The log10 of the mass M_200c of the halo (Msun).
     """
     return _inverse(_log_mstar_moster13, log_mstar, z)
 
@@ -324,5 +487,17 @@ def log_mhalo_behroozi13(
     galaxy of the stellar mass M_star at the redshift z: the median
     stellar mass-halo mass relation of Behroozi et al. (2013; h = 0.7)
     inverted (to the precision of floats).
+
+    Parameters
+    ----------
+    log_mstar : array_like
+        The log10 of the stellar mass (Msun).
+    z : array_like
+        The redshift.
+
+    Returns
+    -------
+    ndarray
+        The log10 of the virial mass of the halo (Msun).
     """
     return _inverse(_log_mstar_behroozi13, log_mstar, z)

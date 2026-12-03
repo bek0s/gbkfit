@@ -357,9 +357,9 @@ _DUST_EXTINCTION_BAND = dict(
     observations=[_image(
         [32, 32], [0.5, 0.5], tracer=dict(type='continuum', band='sdss_r'))],
     sections=dict(bands=dict(sdss_r='6166 Angstrom')),
-    # (the mock data are in the unit of the stars, but read as data in
+    # The mock data are in the unit of the stars, but read as data in
     # uJy/arcsec2: 1 MJy/sr emitted at z = 0.25 is 12.03 uJy/arcsec2 of
-    # the data, hence rpt_a near 1 / 12.03 at the trial values)
+    # the data, hence rpt_a near 1 / 12.03 at the trial values
     data_options=[dict(unit='uJy/arcsec2')],
     truth=_prefixed('stars', _STARS_TRUTH) | _prefixed('dust', _DUST_TRUTH),
     trial=_prefixed('stars', _STARS_TRUTH | dict(

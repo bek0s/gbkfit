@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 import numpy as np
 from annotated_types import Gt
+from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
@@ -113,12 +114,12 @@ class FitterNautilus(Fitter):
 
     def __init__(
             self,
-            n_live: Annotated[int, Gt(0)] = 2000,
-            n_networks: Annotated[int, Gt(0)] = 4,
-            n_batch: Annotated[int, Gt(0)] | None = None,
+            n_live: PositiveInt = 2000,
+            n_networks: PositiveInt = 4,
+            n_batch: PositiveInt | None = None,
             f_live: Annotated[float, Gt(0)] = 0.01,
-            n_eff: Annotated[int, Gt(0)] = 10000,
-            n_like_max: Annotated[int, Gt(0)] | None = None,
+            n_eff: PositiveInt = 10000,
+            n_like_max: PositiveInt | None = None,
             discard_exploration: bool = False,
             timeout: Annotated[float, Gt(0)] | None = None,
             verbose: bool = False,

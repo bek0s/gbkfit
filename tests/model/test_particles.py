@@ -143,7 +143,7 @@ def test_particles_go_to_their_planes_in_slabs(
     particles = dict(components=[dict(
         type='line_particles',
         file=disk_particles(tmp_path / 'disk.npz', n=20_000))])
-    # (by radiative transfer, which alone marches in slabs)
+    # By radiative transfer, which alone marches in slabs
     force_evaluation('transfer')
     whole = evaluate(driver, particles, GEOMETRY)
     slabs = evaluate(driver, particles, GEOMETRY, dict(slab=2))
@@ -169,7 +169,7 @@ def test_a_fit_to_mock_data_of_particles_recovers_their_disk(tmp_path):
     values = gbkfit.params.ParamSpace.from_properties(
         plan.group().pdescs(), GEOMETRY).evaluate()
     peak = plan.model_h(values)[0]['spectra'].data.max()
-    # (the same observation, with the noise of its mock data)
+    # The same observation, with the noise of its mock data
     noisy = group_plan([dict(
         driver=dict(type='host'), galaxy=particles,
         observation=CUBE | dict(noise=NoiseGauss(rms=0.01 * peak)))])

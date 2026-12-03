@@ -10,6 +10,7 @@ from typing import Annotated, Any
 
 import numpy as np
 from annotated_types import Ge
+from pydantic import PositiveInt
 
 from gbkfit.config import TypedParser, TypedSerializable, check_options
 from gbkfit.params.pdescs import ParamDesc, ParamScalarDesc, ParamVectorDesc
@@ -876,7 +877,7 @@ class VPTraitNWHarmonic(VPTrait):
         return self._option(Harmonic).params(nnodes, unit='km/s')
 
     def axisymmetric(self) -> bool:
-        # (a harmonic of order 0 is uniform)
+        # A harmonic of order 0 is uniform
         return self._option(Harmonic).order == 0
 
 
@@ -1137,7 +1138,7 @@ class VPTraitSpiral(VPTraitPlanar):
 
     def __init__(
             self,
-            order: Annotated[int, Ge(1)],
+            order: PositiveInt,
             winding: SpiralWinding | None = None,
             wavenumber: SpiralWavenumber = 'dispersion',
             name: str | None = None

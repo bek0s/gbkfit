@@ -164,10 +164,10 @@ class OrbitRecording:
         self._galaxy = galaxy
         self._component = component
         self._spheroid = spheroid
-        # (the names of the parameters of the spheroid that its records
+        # The names of the parameters of the spheroid that its records
         # read, its frame and its light, by its own names: an orbit
         # spheroid moves, and has a centre, a systemic velocity and an
-        # axis)
+        # axis
         names = galaxy_.component_param_names(component, mapping)
         self._frame = frame = spheroid.frame_params()
         self._names = {
@@ -187,14 +187,14 @@ class OrbitRecording:
         self._order = max(data.order for data in self._data)
         self._grids = tuple(
             observation.orbit_sky_grid() for observation in observed)
-        # (and those of the offsets of the frames of its observations)
+        # And those of the offsets of the frames of its observations
         self._reads = tuple(dict.fromkeys((*self._names.values(), *(
             name for observation in observed
             for name in observation.sky_frame().offsets
             if name is not None))))
         self._integrator: OrbitIntegrator | None = None
-        # (whether it warned of orbits cut by the most steps, and of
-        # those whose energy drifted: once each)
+        # Whether it warned of orbits cut by the most steps, and of
+        # those whose energy drifted: once each
         self._cut_warned = False
         self._drift_warned = False
 
@@ -297,8 +297,8 @@ class OrbitRecording:
             series)
         if not self._cut_warned \
                 and (cut := int(np.sum(records.steps >= state.max_steps()))):
-            # (an orbit cut by the most steps records its samples only
-            # up to there, and loses the light of the rest of its time)
+            # An orbit cut by the most steps records its samples only
+            # up to there, and loses the light of the rest of its time
             _log.warning(
                 f"{cut} orbits of the spheroid {self._spheroid.name()!r} "
                 f"took the most steps of their integration "
@@ -306,7 +306,7 @@ class OrbitRecording:
                 f"light of the rest of it is left out")
             self._cut_warned = True
         if not self._drift_warned:
-            # (an orbit whose energy drifts is recorded as other orbits)
+            # An orbit whose energy drifts is recorded as other orbits
             start, end = records.energies.astype(np.float64).T
             drift = np.abs(end - start) / np.abs(start)
             if drifted := int(np.sum(drift > _ENERGY_DRIFT)):
@@ -403,7 +403,7 @@ class _BinsData:
     ):
         orders = observation.orders()
         self.order = len(orders)
-        # (the Gauss-Hermite series of the stars: V, sigma, h3 ... hM)
+        # The Gauss-Hermite series of the stars: V, sigma, h3 ... hM
         self.keys = {m: moment_item(m, 'gauss_hermite') for m in orders}
         self.values = {
             key: np.asarray(dataset[key].data(), float)
@@ -417,15 +417,15 @@ class _BinsData:
                 f"sigma)")
         self.seen = masks[0]
         self.nbins = len(self.seen)
-        # (the series of a bin is about its sigma, which scales it: a
+        # The series of a bin is about its sigma, which scales it: a
         # sigma of 0 made every evaluation NaN, with a message of no
-        # use)
+        # use
         if not np.all(self.values['moment2'][self.seen] > 0):
             raise ValueError(
                 f"the bins of observation {index}, of stars on orbits, have "
                 f"a positive sigma (the series of each bin is about its V "
                 f"and sigma); mask those that do not")
-        # (the h_m of the masked bins, NaN, add nothing to their N_b)
+        # The h_m of the masked bins, NaN, add nothing to their N_b
         self.norms = np.broadcast_to(gauss_hermite_norm({
             m: np.nan_to_num(self.values[self.keys[m]])
             for m in orders if m >= 3}), self.nbins)
@@ -499,7 +499,7 @@ def _cells_integral(
     nodes, weights = (nodes + 1) / 2, weights / 2
 
     def rule(x: np.ndarray, y: np.ndarray, size: float) -> np.ndarray:
-        # (the integral over each square of the given corners and size)
+        # The integral over each square of the given corners and size
         u = x[:, None, None] + size * nodes[None, :, None]
         v = y[:, None, None] + size * nodes[None, None, :]
         u, v = np.broadcast_arrays(u, v)
@@ -514,13 +514,13 @@ def _cells_integral(
     size = 1.0
     for depth in range(_CELL_DEPTH):
         size /= 2
-        # (each square in four: the corners of its quarters)
+        # Each square in four: the corners of its quarters
         x = (x[:, None] + size * np.array([0, 1, 0, 1])).ravel()
         y = (y[:, None] + size * np.array([0, 0, 1, 1])).ravel()
         quarters = rule(x, y, size)
         split = quarters.reshape(-1, 4).sum(axis=1)
-        # (a profile narrower than the nodes shows its peak only once
-        # split, so the brightest light found so far sets the tolerance)
+        # A profile narrower than the nodes shows its peak only once
+        # split, so the brightest light found so far sets the tolerance
         brightest = max(brightest, np.max(np.abs(split), initial=0.0))
         done = np.abs(split - whole) <= _CELL_TOLERANCE * brightest
         if depth == _CELL_DEPTH - 1:

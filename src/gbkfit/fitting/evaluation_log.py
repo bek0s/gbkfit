@@ -368,6 +368,16 @@ def fingerprint(datasets: Sequence[Dataset]) -> str:
     Return the fingerprint of the data of a fit (see EvaluationLog): of
     the arrays of each data item of each dataset (values, mask, errors
     and the footprint of the dataset on them).
+
+    Parameters
+    ----------
+    datasets : Sequence of Dataset
+        The datasets of the fit.
+
+    Returns
+    -------
+    str
+        The fingerprint (a SHA-256 digest, in hexadecimal).
     """
     digest = hashlib.sha256()
     for dataset in datasets:
@@ -471,7 +481,7 @@ class SubFitLog:
         """
         with self._lock:
             if self._file is None:
-                # (anew, with the outcomes of the log it resumes)
+                # Anew, with the outcomes of the log it resumes
                 self._file = open(self._filename, 'w')
                 self._file.write(json.dumps(_SUBFITS_HEADER) + '\n')
                 for i, previous in self._outcomes.items():
@@ -509,7 +519,7 @@ def _read_subfits(filename: str) -> dict[int, dict[str, Any]]:
         try:
             record = json.loads(line)
         except json.JSONDecodeError:
-            # (cut short, or the empty end)
+            # Cut short, or the empty end
             continue
         outcomes[int(record['index'])] = record['outcome']
     return outcomes

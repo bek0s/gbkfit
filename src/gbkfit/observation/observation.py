@@ -301,8 +301,8 @@ class Observation(TypedSerializable, abc.ABC):
         keys = tuple(keys)
         check_name(name)
         self._keys = keys
-        # (what the data it is made for say of how they were measured,
-        # if any: see from_data)
+        # What the data it is made for say of how they were measured,
+        # if any: see from_data
         self._data_properties: DataProperties | None = None
         self._noise = noise
         self._name = name
@@ -886,7 +886,7 @@ class Observation(TypedSerializable, abc.ABC):
         return {}
 
 
-def needed_without_data(names: Sequence[str]) -> None:
+def needed_without_data(names: Sequence[str | Sequence[str]]) -> None:
     """
     Raise the errors of the options that an observation needs without
     data and is not given, if any: each at its option (see raise_all).
@@ -894,8 +894,9 @@ def needed_without_data(names: Sequence[str]) -> None:
 
     Parameters
     ----------
-    names : Sequence of str
-        The names of the options not given.
+    names : Sequence of str or of Sequence of str
+        The names of the options not given, or their paths
+        (e.g. ('spectral', 'size')).
 
     Raises
     ------
@@ -905,7 +906,8 @@ def needed_without_data(names: Sequence[str]) -> None:
     raise_all(
         [InputError(
             "needed without data; give it, or pair the observation with "
-            "data", [name]) for name in names],
+            "data", [name] if isinstance(name, str) else list(name))
+         for name in names],
         "options needed without data")
 
 

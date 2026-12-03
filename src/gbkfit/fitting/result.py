@@ -56,8 +56,8 @@ def weighted_quantiles(
     """
     q = np.atleast_1d(np.asarray(q, dtype=float))
     samples = np.asarray(samples, dtype=float)
-    # (a table keeps its columns without rows, e.g. Laplace samples that
-    # all fell outside the bounds)
+    # A table keeps its columns without rows, e.g. Laplace samples that
+    # all fell outside the bounds
     if samples.ndim == 1:
         samples = samples[:, None]
     elif samples.ndim > 2:

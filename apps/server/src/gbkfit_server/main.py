@@ -80,7 +80,7 @@ def main() -> None:
         f"gbkfit-server {version('gbkfit-server')}: serving "
         f"{server.workspace.root}\n    {link}", file=sys.stderr, flush=True)
     if args.open:
-        # (once the server listens)
+        # Once the server listens
         threading.Timer(1.0, webbrowser.open, [link]).start()
     uvicorn.run(
         create_app(server, token), host=args.ip, port=args.port,

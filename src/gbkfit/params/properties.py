@@ -44,6 +44,16 @@ Property: TypeAlias = (
 def is_list(value: Any) -> bool:
     """
     Check whether a property or an element is a list, one per element.
+
+    Parameters
+    ----------
+    value : Any
+        The property or element.
+
+    Returns
+    -------
+    bool
+        Whether it is a list.
     """
     return isinstance(value, (list, tuple)) or (
         isinstance(value, np.ndarray) and value.ndim == 1)
@@ -52,6 +62,16 @@ def is_list(value: Any) -> bool:
 def problems_text(problems: Sequence[str]) -> str:
     """
     Return the problems of the parameters as the message of an error.
+
+    Parameters
+    ----------
+    problems : Sequence of str
+        The problems.
+
+    Returns
+    -------
+    str
+        The message.
     """
     return "invalid parameter properties:\n- " + "\n- ".join(problems)
 
@@ -190,6 +210,16 @@ def dump_elements(elements: Elements) -> dict[str, Property]:
     elements of the same options as one dict, of the options that they
     share and of those that they do not spread over them
     (e.g. '*value').
+
+    Parameters
+    ----------
+    elements : Elements
+        The elements, as given.
+
+    Returns
+    -------
+    dict
+        The properties.
     """
     return {key: _dump_property(value) for key, value in elements.items()}
 
@@ -233,6 +263,16 @@ def parse_derived(
     """
     Parse the derived values of a configuration (see ParamSpace): each
     an expression, or {expr, unit}.
+
+    Parameters
+    ----------
+    derived : Mapping
+        The derived values of the configuration.
+
+    Returns
+    -------
+    dict
+        The expression of each, or its DerivedValue.
 
     Raises
     ------
@@ -459,6 +499,18 @@ def renamed_expression(expression: str, names: Mapping[str, str]) -> str:
     Return an expression with names renamed, its text otherwise as it is
     (see renamed_params); a string that does not parse is returned as it
     is, for its parsing to report.
+
+    Parameters
+    ----------
+    expression : str
+        The expression.
+    names : Mapping of str to str
+        The new name of each name.
+
+    Returns
+    -------
+    str
+        The expression, renamed.
     """
     try:
         tree = ast.parse(expression, mode='eval')

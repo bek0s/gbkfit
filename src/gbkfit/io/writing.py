@@ -119,7 +119,24 @@ def spectra_header(
     it (e.g. of logarithmic wavelengths, WAVE-LOG), with its rest, its
     frame and the medium of its wavelengths.
 
-    Raise ValueError if the data have no spectral axis.
+    Parameters
+    ----------
+    source : str
+        The file of the header, for messages.
+    header : Header
+        The header of the data.
+    nregions : int
+        The number of regions.
+
+    Returns
+    -------
+    Header
+        The header of the spectra.
+
+    Raises
+    ------
+    ValueError
+        If the data have no spectral axis.
     """
     wcs = parse_wcs(source, header)
     if wcs.wcs.spec < 0:
@@ -199,8 +216,8 @@ def _with_frame(
     Return a header with the frame of the velocities of world
     coordinates (SPECSYS), if they have one.
     """
-    if coords.frame is not None:
-        header['SPECSYS'] = specsys(coords.frame)
+    if coords.spectral is not None and coords.spectral.frame is not None:
+        header['SPECSYS'] = specsys(coords.spectral.frame)
     return header
 
 

@@ -140,8 +140,8 @@ class LocalExecutor:
         gpu = self._free_gpus.pop(0) if self._free_gpus else None
         if gpu is not None:
             env['CUDA_VISIBLE_DEVICES'] = gpu
-        # (in a session of its own: the Ctrl-C of the server's terminal
-        # is not the task's)
+        # In a session of its own: the Ctrl-C of the server's terminal
+        # is not the task's
         process = await asyncio.create_subprocess_exec(
             sys.executable, '-m', 'gbkfit.tasks', task, json.dumps(options),
             cwd=cwd, env=env, stdin=asyncio.subprocess.DEVNULL,

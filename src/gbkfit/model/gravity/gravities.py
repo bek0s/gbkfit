@@ -236,7 +236,7 @@ class GravityNewton(Gravity):
         return True
 
     def gives(self, mass_model: MassModel) -> dict[Capability, str | None]:
-        # (the potential of the mass, wherever it gives its forces)
+        # The potential of the mass, wherever it gives its forces
         forces = _forces_of_components(mass_model)
         return {
             Capability.FORCES: forces, Capability.POTENTIAL: forces,
@@ -274,7 +274,7 @@ class _NewtonField(GravityField):
             R, z, self._params, self._context)
 
     def height_potential(self, R: np.ndarray, z: np.ndarray) -> np.ndarray:
-        # (that of each component, e.g. of a table, see MassModel)
+        # That of each component, e.g. of a table, see MassModel
         return self._mass_model.height_potential(
             R, z, self._params, self._context)
 
@@ -393,7 +393,7 @@ class GravityMOND(Gravity):
             return newton
 
         def boost(size: np.ndarray) -> np.ndarray:
-            # (nu - 1, 0 where g_N = 0, where (nu - 1) g_N is 0)
+            # Nu - 1, 0 where g_N = 0, where (nu - 1) g_N is 0
             with np.errstate(divide='ignore'):
                 return np.where(size > 0, nu(size / a0) - 1, 0.0)
 
@@ -459,8 +459,8 @@ class _MONDField(GravityField):
     def vcirc2(self, R: npt.ArrayLike) -> np.ndarray:
         R = np.asarray(R, dtype=float)
         v2 = self._newton.vcirc2(R)
-        # (y = |g_N| / a0 is infinite at the centre and with a0 = 0,
-        # where nu is 1; where g_N = 0, nu v_N^2 is 0)
+        # y = |g_N| / a0 is infinite at the centre and with a0 = 0,
+        # where nu is 1; where g_N = 0, nu v_N^2 is 0
         scale = R * self._a0
         y = np.divide(
             np.abs(v2), scale, out=np.full_like(v2, np.inf), where=scale > 0)
@@ -614,8 +614,8 @@ class GravityHuSawicki(Gravity):
         a = ricci / (3 * background)
         b = 8 * np.pi * G / (3 * C_KMS ** 2 * background)
         compton = np.sqrt((n + 1) / a)
-        # (of the uniform sphere of the environment: Phi(0) = -2 pi G
-        # rho lambda_C^2)
+        # Of the uniform sphere of the environment: Phi(0) = -2 pi G
+        # rho lambda_C^2
         environment = 0.0
         if self._environment:
             environment = (
@@ -660,7 +660,7 @@ class GravityHuSawicki(Gravity):
                 f"(e.g. tables or user components): screen them")
 
     def gives(self, mass_model: MassModel) -> dict[Capability, str | None]:
-        # (the forces of the Newtonian forces of all the mass)
+        # The forces of the Newtonian forces of all the mass
         return {
             Capability.FORCES: _forces_of_components(mass_model),
             Capability.POTENTIAL:
@@ -678,12 +678,12 @@ class GravityHuSawicki(Gravity):
 class _GradientField(GravityField):
     """
     The field of a mass model of its Newtonian field, plus the force
-    -scale grad(w) of a field w, of the gradient of w at any points (R,
-    z): in GravityHuSawicki, the fifth force of w = f_R / fbar_R (scale
-    = c^2 |fbar_R| / 2, (km/s)^2, kpc^-1); in GravityPalatini, of the
-    density of the mass (scale = -8 pi G alpha, see _density_gradient);
-    in GravityMOND, the gravity of the phantom of QUMOND, of its
-    potential (scale = 1, see _qumond).
+    -scale grad(w) of a field w, of the gradient of w at any points
+    (R, z): in GravityHuSawicki, the fifth force of w = f_R / fbar_R
+    (scale = c^2 |fbar_R| / 2, (km/s)^2, kpc^-1); in GravityPalatini, of
+    the density of the mass (scale = -8 pi G alpha,
+    see _density_gradient); in GravityMOND, the gravity of the phantom
+    of QUMOND, of its potential (scale = 1, see _qumond).
     """
 
     def __init__(
@@ -712,8 +712,8 @@ class _GradientField(GravityField):
         return self.forces(R, z)[1]
 
     def height_potential(self, R: np.ndarray, z: np.ndarray) -> np.ndarray:
-        # (the Newtonian one, as its field gives it, and of -scale grad
-        # w)
+        # The Newtonian one, as its field gives it, and of -scale grad
+        # w
         return self._newton.height_potential(R, z) + height_potential(
             lambda r, h: -self._scale * self._gradient(r, h)[1], R, z)
 
@@ -834,7 +834,7 @@ class GravityPalatini(Gravity):
                 f"that respond to their baryons)")
 
     def gives(self, mass_model: MassModel) -> dict[Capability, str | None]:
-        # (the forces of the Newtonian forces of all the mass)
+        # The forces of the Newtonian forces of all the mass
         return {
             Capability.FORCES: _forces_of_components(mass_model),
             Capability.POTENTIAL:

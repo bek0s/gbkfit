@@ -219,8 +219,8 @@ class TracePlan:
             def deflect(view: ParamView, p: int = p) -> tuple[
                     np.ndarray, np.ndarray]:
                 return self._deflect(p, view, deflections, masses)
-            # (the masses of its last evaluation are held: their objects
-            # are never those of others)
+            # The masses of its last evaluation are held: their objects
+            # are never those of others
             last = self._held.get(p)
             if last is not None and all(
                     new is old for new, old in zip(held, last, strict=True)):
@@ -275,8 +275,8 @@ class TracePlan:
         x, y = self._rays[plane]
         dx_dj, dx_di = np.gradient(x)
         dy_dj, dy_di = np.gradient(y)
-        # (the pixels of the image span step_x step_y arcsec^2, whatever
-        # their rotation)
+        # The pixels of the image span step_x step_y arcsec^2, whatever
+        # their rotation
         step_x, step_y = self._spatial.coords.step[:2]
         with np.errstate(divide='ignore', invalid='ignore'):
             return step_x * step_y / (dx_di * dy_dj - dx_dj * dy_di)
@@ -357,7 +357,7 @@ class TracePlan:
         points = self._group_points(shift)
         lenses = [i for plane in tracer.planes() for i in plane.lenses]
         values = self._values(reference.values, lenses)
-        # (deflected once each: their layers kept for no evaluation)
+        # Deflected once each: their layers kept for no evaluation
         galaxies = {
             name: MassBending(mass, MassDeflections(self._driver))
             for name, mass in reference.masses.items()}

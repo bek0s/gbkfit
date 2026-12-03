@@ -75,8 +75,8 @@ def test_exponential_disk_is_its_potential():
     sigma0 = 10 ** log_m / (2 * np.pi * rd ** 2)
 
     def vcirc2(r):
-        # (integrated between the zeros of J1, up to where the rest of
-        # the integral is negligible)
+        # Integrated between the zeros of J1, up to where the rest of
+        # the integral is negligible
         if r == 0:
             return 0
         edges = np.concatenate(([0], scipy.special.jn_zeros(1, 500) / r))
@@ -96,9 +96,9 @@ def test_exponential_disk_is_its_potential():
 
 @pytest.mark.parametrize('vertical', ['exponential', 'sech2', 'sech', 'gauss'])
 def test_thick_disks_of_vanishing_thickness_are_thin(vertical):
-    # (the numerical integral of a thick disk against Freeman's closed
+    # The numerical integral of a thick disk against Freeman's closed
     # form; the transforms and shares of the vertical laws against their
-    # densities)
+    # densities
     radius = np.concatenate(([0], np.geomspace(1e-3, 1e3, 61)))
     thin = exponential_disk().vcirc2(
         radius, dict(log_m=10, rd=3), CONTEXT)
@@ -160,7 +160,7 @@ def test_nodewise_disk_is_the_integral_of_its_rings():
         return NODEWISE_DISK.surface().surface_density(a, params, CONTEXT)
 
     def pull(a, R):
-        # (with 1 - m = ((a - R) / (a + R))^2, which keeps K finite)
+        # With 1 - m = ((a - R) / (a + R))^2, which keeps K finite
         p = ((a - R) / (a + R)) ** 2
         return a * scipy.special.ellipkm1(p) / (a + R) \
             - (a * scipy.special.ellipe(1 - p) - R) / (a - R)
@@ -205,7 +205,7 @@ def test_disks_far_away_are_their_multipoles(vertical):
     mass = 2 * np.pi * scipy.integrate.quad(
         lambda a: a * disk.surface().surface_density(a, params, CONTEXT),
         0, nodes[-1], points=nodes, epsabs=0, epsrel=1e-13)[0]
-    # (the moments of sech^2(z / hz) / (2 hz))
+    # The moments of sech^2(z / hz) / (2 hz)
     z2, z4 = (np.pi ** 2 * hz ** 2 / 12, 7 * np.pi ** 4 * hz ** 4 / 240) \
         if vertical == 'sech2' else (0, 0)
     radius = np.array([200.0, 1000.0])
@@ -400,8 +400,8 @@ def test_unresolved_heights_are_errors():
 @pytest.mark.parametrize('nodes, message', [
     ([1], "a list of at least 2 values"),
     ([0, 2, 1], "the nodes of a nodewise surface density must be increasing"),
-    ([-1, 1], r"item \[0\] must be finite and at least 0"),
-    ([0, np.inf], r"item \[1\] must be finite and at least 0")])
+    ([-1, 1], r"item \[0\] must be at least 0"),
+    ([0, np.inf], r"item \[1\] must be finite")])
 def test_nodes_of_nodewise_disks_are_checked(nodes, message):
     with pytest.raises(ValueError, match=message):
         SurfaceNodewise(nodes)
@@ -461,7 +461,7 @@ class Layers:
         return None
 
     def height_cuts(self):
-        # (its layers are not cut)
+        # Its layers are not cut
         return ()
 
 
@@ -486,8 +486,8 @@ def test_the_heights_of_a_thick_disk_are_split_where_its_pdfs_end():
 
 
 def test_the_weights_of_disks_are_cached_by_their_bytes():
-    # (the cache is bounded by the bytes of its entries, so that each of
-    # them must count those it holds)
+    # The cache is bounded by the bytes of its entries, so that each of
+    # them must count those it holds
     knots = np.linspace(0, 10, 11)
     radius = np.linspace(0.5, 10, 20)
     R, z = np.meshgrid(radius, np.linspace(0, 1, 5), indexing='ij')
@@ -520,7 +520,7 @@ def test_the_bytes_of_an_entry_are_those_of_its_arrays():
 
 
 def test_mass_disks_follow_one_component_or_two():
-    # (e.g. H2 of a CO surface density in the layer of the HI)
+    # E.g. H2 of a CO surface density in the layer of the HI
     disk = MassDisk('d', SurfaceExponential(), VerticalComponent('hi'))
     assert disk.followed_components() == ('hi',)
     assert TracedDisk('gas', 'hi').followed_components() == ('hi',)
@@ -560,7 +560,7 @@ def test_a_traced_disk_in_its_layer_has_the_density_of_its_gravity():
         np.trapezoid(disk.density(R, heights, params, context), heights),
         disk.surface_density(R, params, context), rtol=1e-6)
     assert np.all(disk.density(11.0, z, params, context) == 0)
-    # (its mass within a height: that of the same interpolant)
+    # Its mass within a height: that of the same interpolant
     within = disk._column_within(np.array([R]), np.array([0.7]), params,
                                  context)
     inside = np.linspace(-0.7, 0.7, 2001)
@@ -577,7 +577,7 @@ def test_a_traced_disk_in_the_layer_of_another_component():
     h2 = TracedDisk('h2', 'co', vertical=VerticalComponent('hi'))
     params = dict(upsilon=1.0)
     knots = co.knots(None)
-    # (a node-wise surface of the same values, 0 just beyond the last)
+    # A node-wise surface of the same values, 0 just beyond the last
     nodewise = MassDisk(
         'n', SurfaceNodewise([*knots, knots[-1] + 1e-6]),
         VerticalComponent('hi'))
@@ -608,7 +608,7 @@ def test_vertical_structure_of_a_component():
     total = sigmas.sum(axis=0)
     full = np.einsum('tk,tkz->kz', sigmas, pdfs) \
         / np.where(total > 0, total, 1)[:, None]
-    # (the subnode 5.0 is empty, between 4.5 and 5.5)
+    # The subnode 5.0 is empty, between 4.5 and 5.5
     np.testing.assert_allclose(
         knots[[0, 8, 9, 10, 19]], [0.5, 4.5, 5, 5.5, 10])
     np.testing.assert_allclose(shapes[0], full[0])
@@ -797,12 +797,12 @@ def test_nodewise_halos_are_power_laws_between_their_nodes():
     assert mass_component_parser.dump(loaded)['profile'] == info['profile']
     assert loaded.pdescs()['log_rho'].size() == 4
     for nodes, message in (
-            ([0, 1], r"item \[0\] must be finite and greater than 0"),
+            ([0, 1], r"item \[0\] must be greater than 0"),
             ([2, 1], "the nodes of a nodewise halo must be increasing"),
             ([1], "a list of at least 2 values")):
         with pytest.raises(ValueError, match=message):
             ProfileNodewiseHalo(nodes)
-    # (a density that falls as r^-3 or steeper has no finite mass)
+    # A density that falls as r^-3 or steeper has no finite mass
     with pytest.raises(ModelEvaluationError, match="infinite mass"):
         profile.at(dict(log_rho=[9, 5, 4, 3]), DENSITY_200C)
 
@@ -902,9 +902,9 @@ def test_nodewise_spheroids_load_and_check_their_nodes():
 
 
 def test_flattened_spheroids_of_axis_ratio_1_are_spheres():
-    # (to 1e-11 for the halos; the tables of the Sersic profile, of its
+    # To 1e-11 for the halos; the tables of the Sersic profile, of its
     # density and of its mass, agree to about 2e-8; the kinks of the
-    # nodewise halo at its nodes, to some 1e-3)
+    # nodewise halo at its nodes, to some 1e-3
     radius = np.array([0.01, 0.3, 2, 15, 120])
     for profile, params in SPHERES:
         sphere = spheroid(profile)
@@ -997,7 +997,7 @@ def test_responding_halos_have_their_density_and_potential(responses):
     # the mass of an SIDM core, some 1e-5); their potential, whose
     # gradient is v^2 / r (to some 3e-6 of SIDM, of the edge of its core
     # on the grid of the integral), and that far out of the halo before
-    # (0 at infinity, or at the centre for the pseudo-isothermal halo)
+    # 0 at infinity, or at the centre for the pseudo-isothermal halo
     model = mass_model(BARYONS + [responding_halo(**responses)])
     halo = model.component('halo')
     values = BARYON_VALUES | {
@@ -1023,8 +1023,8 @@ def test_responding_halos_have_their_density_and_potential(responses):
     np.testing.assert_allclose(
         pull, halo.vcirc2(r, params, context) / r,
         rtol=1e-5 if halo.sidm() else 1e-6)
-    # (0 at infinity: far out, where the halo barely responds; from the
-    # centre, that far out differs by the integral of the difference)
+    # 0 at infinity: far out, where the halo barely responds; from the
+    # centre, that far out differs by the integral of the difference
     if at(halo.profile(), params).zero_at_infinity():
         far = np.array([1e4])
         assert potential(far)[0] == pytest.approx(
@@ -1067,7 +1067,7 @@ def test_spheroid_shapes_load_and_dump():
 
 
 def test_halos_and_spheroids_take_their_own_profiles():
-    # (no NFW bulge, no Sersic halo)
+    # No NFW bulge, no Sersic halo
     with pytest.raises(ConfigError, match="unknown type 'nfw'"):
         mass_component_parser.load(
             dict(type='spheroid', name='b', profile=dict(type='nfw')))
@@ -1193,14 +1193,14 @@ def test_gnedin_and_cautun_contractions(a0, w):
     np.testing.assert_allclose(
         parts['cautun20']['halo'],
         before * (0.45 + 0.38 * (eta + 1.16) ** 0.53), rtol=1e-10)
-    # (of a cosmology of Omega_b: when the galaxy is planned)
+    # Of a cosmology of Omega_b: when the galaxy is planned
     galaxy = galaxy_parser.load(dict(
         mass=BARYONS + [responding_halo(contraction=dict(type='cautun20'))],
         distance=dict(type='parameter')))
     with pytest.raises(ValueError, match="take the cosmic baryon fraction"):
         galaxy.plan_stage(
             cosmology=gbkfit.cosmology.CosmologyFlatLambdaCDM(70, 0.3))
-    # (any parameterisation: the virial radius is that of the profile)
+    # Any parameterisation: the virial radius is that of the profile
     Halo('h', ProfileNFW('density_radius'), baryons=['stars'],
          contraction=ContractionGnedin04())
 
@@ -1224,8 +1224,8 @@ def test_dark_fractions_set_the_scale_of_the_halo(
     parts = model.vcirc2_components(np.array([5.0]), params, CONTEXT)
     v2, baryon_v2 = parts['halo'][0], parts['stars'][0] + parts['bulge'][0]
     assert v2 / (v2 + baryon_v2) == pytest.approx(0.3, rel=1e-10)
-    # (where no halo gives it, no model: a point fitters cannot
-    # evaluate)
+    # Where no halo gives it, no model: a point fitters cannot
+    # evaluate
     for fdm in (0.0, 1.0):
         with pytest.raises(ModelEvaluationError, match=r"within \(0, 1\)"):
             model.vcirc2(
@@ -1233,8 +1233,8 @@ def test_dark_fractions_set_the_scale_of_the_halo(
 
 
 def test_responding_halos_are_checked(tmp_path):
-    # (of baryons that give their masses within spheres: not those of
-    # user components without a function of it, nor tables)
+    # Of baryons that give their masses within spheres: not those of
+    # user components without a function of it, nor tables
     (tmp_path / 'curve.py').write_text(
         "def vcirc2(R, params):\n    return 100 * R\n")
     with pytest.raises(ValueError, match=r"\['mine'\] do not give them"):
@@ -1260,7 +1260,7 @@ def test_responding_halos_are_checked(tmp_path):
                             contraction=dict(type='blumenthal86')),
             responding_halo(name='b', baryons=['a'],
                             contraction=dict(type='blumenthal86'))])
-    # (baryons that nothing uses)
+    # Baryons that nothing uses
     with pytest.raises(ValueError, match="it has none of these"):
         Halo('h', ProfileNFW(), baryons=['stars'])
 
@@ -1269,7 +1269,7 @@ def test_responding_halos_are_checked(tmp_path):
             return dict(c=ProfileNFW().pdescs()['c'])
     with pytest.raises(ValueError, match=r"repeat: \['c'\]"):
         Halo('h', ProfileNFW(), baryons=['stars'], contraction=Clash())
-    # (SIDM of dark matter alone)
+    # SIDM of dark matter alone
     assert 'sigma_m' in Halo('h', ProfileNFW(), sidm=True).pdescs()
     info = responding_halo(
         profile=dict(type='nfw',
@@ -1399,7 +1399,7 @@ def test_halos_have_their_mass_and_concentration(halo_class, overdensity):
         by_velocity.vcirc2(
             radius, dict(v=np.sqrt(G * mass / r_d), c=9) | shape, CONTEXT),
         halo.vcirc2(radius, params, CONTEXT), rtol=1e-10)
-    # (an overdensity for every parameterisation)
+    # An overdensity for every parameterisation
     assert Halo('h', halo_class('density_radius'), overdensity=overdensity
                 ).overdensity().density(CONTEXT) == pytest.approx(density)
 
@@ -1436,7 +1436,7 @@ def test_halo_options_are_checked():
         ProfileNFW(parameterisation='mass')
     with pytest.raises(ValueError, match="overdensity must be"):
         Halo('h', ProfileNFW(), overdensity='200x')
-    # (a dark fraction is the halo's to solve)
+    # A dark fraction is the halo's to solve
     with pytest.raises(ValueError, match="solved for by its halo"):
         ProfileNFW('dark_fraction_radius').at(
             dict(fdm=0.5, rfdm=5, rs=10), DENSITY_200C)
@@ -1631,7 +1631,7 @@ def test_distances_give_the_length_of_an_arcsec():
     distance = astropy.cosmology.WMAP9.angular_diameter_distance(0.5)
     assert cosmological.kpc_per_arcsec({}, 0.5, wmap) == pytest.approx(
         distance.to_value('kpc') * np.pi / (180 * 3600))
-    # (of a galaxy without a redshift, or blueshifted: no length)
+    # Of a galaxy without a redshift, or blueshifted: no length
     for redshift in ({}, dict(redshift=-0.001)):
         with pytest.raises(ValueError, match="needs the galaxy to have"):
             galaxy_parser.load(dict(
@@ -1659,7 +1659,7 @@ def test_cosmologies_give_their_epochs():
     reference = astropy.cosmology.FlatLambdaCDM(H0=70, Om0=0.3)
     assert flat.angular_diameter_distance(0.5) == pytest.approx(
         reference.angular_diameter_distance(0.5).to_value('Mpc'))
-    # (8 pi G (rho_m + 4 rho_Lambda) / c^2, of Lambda-CDM)
+    # 8 pi G (rho_m + 4 rho_Lambda) / c^2, of Lambda-CDM
     density = reference.critical_density(0.5).to_value('solMass / kpc3') * (
         reference.Om(0.5) + 4 * reference.Ode(0.5))
     assert flat.ricci_scalar(0.5) == pytest.approx(
@@ -1710,7 +1710,7 @@ SHEET = dict(
 def test_the_mass_of_a_galaxy_is_of_its_epoch():
     # The critical density that defines its halos is that of its
     # redshift (5.5 times that of today at z = 1.5), in its cosmology
-    # (Planck18 by default)
+    # Planck18 by default
     galaxy = galaxy_parser.load(dict(
         components=[DISK | dict(
             type='line_thin_disk', vptraits=dict(type='mass'),
@@ -1721,13 +1721,13 @@ def test_the_mass_of_a_galaxy_is_of_its_epoch():
     planck = astropy.cosmology.Planck18
     assert mass.context.critical_density == pytest.approx(
         planck.critical_density(1.5).to_value('solMass / kpc3'))
-    # (Omega_m with the massive neutrinos, as Planck's: 0.3111 today)
+    # Omega_m with the massive neutrinos, as Planck's: 0.3111 today
     assert mass.context.omega_m == pytest.approx(
         planck.Om(1.5) + planck.Onu(1.5))
     assert planck.Om0 + planck.Onu0 == pytest.approx(0.3111, abs=1e-4)
     assert mass.context.baryon_fraction == pytest.approx(
         planck.Ob0 / (planck.Om0 + planck.Onu0))
-    # (in the cosmology of its setup)
+    # In the cosmology of its setup
     wmap = gbkfit.cosmology.CosmologyPublished('WMAP9')
     mass = galaxy.plan_stage(cosmology=wmap).mass(
         DISK_PROPERTIES | MASS_PROPERTIES)
@@ -1863,7 +1863,7 @@ def test_a_distance_is_needed_where_arcsec_meet_kpc():
     assert 'distance' not in alone.pdescs()
     values = {k: v for k, v in MASS_PROPERTIES.items() if k != 'distance'}
     radius = np.array([0.5, 1.0])
-    # (of a halo of no overdensity: any epoch)
+    # Of a halo of no overdensity: any epoch
     np.testing.assert_allclose(
         alone.plan_functions().bind(values)['vcirc'](radius),
         np.sqrt(mass_model(MASS).vcirc2(radius, values, CONTEXT)),
@@ -1873,8 +1873,8 @@ def test_a_distance_is_needed_where_arcsec_meet_kpc():
 
 
 def test_mass_trait_mass_and_distance():
-    # (mass that no component uses is for profiles or derived values:
-    # see ObservationGroup, which warns of it unused)
+    # Mass that no component uses is for profiles or derived values:
+    # see ObservationGroup, which warns of it unused
     with pytest.raises(ValueError, match="need the mass of their galaxy"):
         disk_galaxy('smooth', dict(type='mass'))
     assert not disk_galaxy(
@@ -1882,9 +1882,9 @@ def test_mass_trait_mass_and_distance():
     ).components_use_mass()
     with pytest.raises(ValueError, match="moves in the mass of its galaxy"):
         disk_galaxy('smooth', dict(type='mass'), MASS)
-    # (a distance without mass gives the length of an arcsec to the
+    # A distance without mass gives the length of an arcsec to the
     # derived values, e.g. of an arctan disk at z ~ 1.5: audit
-    # 2026-10-31 #49)
+    # 2026-10-31 #49
     galaxy = disk_galaxy(
         'smooth', dict(type='arctan', direction='tan'), distance=DISTANCE)
     functions = galaxy.plan_functions((0.0, 0.0)).bind(dict(distance=10))
@@ -2163,7 +2163,7 @@ def test_disk_follows_a_component_without_light():
             type='nodewise', nodes=(subrnodes * KPC_PER_ARCSEC).tolist()),
         vertical=dict(type='thin'))])
     sigma = upsilon * np.interp(subrnodes[:-1], rnodes, opacity)
-    # (at the subnodes; then at the radii of the tail)
+    # At the subnodes; then at the radii of the tail
     rotation = galaxy.plan_stage().evaluate(params).states[0].rotation
     np.testing.assert_allclose(
         rotation['vpt_vt'][:len(subrnodes)],
@@ -2258,8 +2258,8 @@ def test_mass_trait_with_pressure_support(driver, thickness):
     rnodes = list(range(0, 21, 2))
     flaring = np.linspace(0.5, 2, 11)
     disk = with_traits(DISK, dptraits=dict(type='exponential'))
-    # (a disk of no light that matters beyond its last ring, where the
-    # one given at the subnodes keeps its last value)
+    # A disk of no light that matters beyond its last ring, where the
+    # one given at the subnodes keeps its last value
     properties = DISK_PROPERTIES | dict(rpt_s=1.2, dpt_a=30, dpt_s=10)
     subrnodes = np.array(subring_radii(rnodes, DISK['rstep']))
     density = np.exp(-subrnodes / 1.2)
@@ -2351,7 +2351,7 @@ def test_the_rotation_function_is_corrected_for_the_pressure():
 
 
 def test_a_fluid_needs_the_mass():
-    # (as the pressure of a fitted curve, which needs no mass, takes it)
+    # As the pressure of a fitted curve, which needs no mass, takes it
     with pytest.raises(ValueError, match="it needs the mass of its galaxy"):
         disk_galaxy(
             'smooth', dict(type='uniform', direction='tan'),
@@ -2486,9 +2486,9 @@ def test_pressure_density_is_a_mass_component_that_gives_it():
             pressure_support=dict(type='jeans'), fluid=fluid)
     with pytest.raises(ValueError, match="'dust' is no mass component"):
         galaxy('dust')
-    # (a thin mass disk has no density at its midplane, which the
+    # A thin mass disk has no density at its midplane, which the
     # pressure of a thick disk takes: refused at load, not at the first
-    # evaluation of a fit, audit 2026-10-31 #30a)
+    # evaluation of a fit, audit 2026-10-31 #30a
     with pytest.raises(
             ValueError, match="takes the density of the mass component "
             "'stars', which does not give its density"):
@@ -2517,10 +2517,10 @@ def rotation_at_heights(mass, params, **options):
     ('halo', "names mass disks; 'halo' is a halo"),
     ('bulge', "names mass disks; 'bulge' is a spheroid")])
 def test_the_fluid_is_of_mass_disks(fluid, message):
-    # (the fluid whose surface density the pressure takes is gas: a
+    # The fluid whose surface density the pressure takes is gas: a
     # halo, e.g. an NFW one without a surface density, or a spheroid is
     # refused at load, not at the first evaluation of a fit: audit
-    # 2026-10-31 #30a)
+    # 2026-10-31 #30a
     disk = with_traits(
         DISK, vptraits=dict(type='mass'),
         pressure_support=dict(type='jeans'), fluid=fluid) | dict(name='gas')
@@ -2534,9 +2534,9 @@ def test_the_fluid_is_of_mass_disks(fluid, message):
 
 
 def test_the_table_of_rotation_at_heights_stays_within_the_density():
-    # (above the zmax of the density height traits, pressure support
+    # Above the zmax of the density height traits, pressure support
     # divided by a density of 0: the table was NaN there, and the disk
-    # with it)
+    # with it
     disk = with_traits(
         DISK, vptraits=dict(type='mass'), pressure_support=dict(type='jeans'),
         rhtraits=dict(type='sech2', zmax=6))
@@ -2665,7 +2665,7 @@ def test_rotation_at_each_height_option():
     assert traits.vht_parser.dump(trait) == dict(type='mass', zmax=3.0)
     assert trait.from_galaxy().heights[-1] == 3.0
     with pytest.raises(
-            ValueError, match="zmax: must be finite and greater than 0"):
+            ValueError, match="zmax: must be greater than 0"):
         traits.VHTraitMass(0)
 
 
@@ -2696,7 +2696,7 @@ def test_observations_of_a_galaxy_share_its_gravity(driver, monkeypatch):
         calls.append(params)
         return evaluate_stage(self, params, *args)
     monkeypatch.setattr(GalaxyStage, 'evaluate', counted)
-    # (pressure support samples the profiles of the disk on that driver)
+    # Pressure support samples the profiles of the disk on that driver
     galaxy = disk_galaxy(
         'smooth', dict(type='mass'), MASS, DISTANCE,
         pressure_support=dict(type='jeans'))
@@ -2778,7 +2778,7 @@ def test_the_gravity_writes_the_rotation_it_gives():
     assert table.colnames == [
         'radius', 'radius_kpc', 'vcirc_stars', 'vcirc_gas', 'vcirc_halo',
         'vnewton', 'vcirc', 'pressure', 'vrot']
-    # (at the subnodes, and beyond, at the radii of the tail)
+    # At the subnodes, and beyond, at the radii of the tail
     subrnodes = galaxy.components()[0].density_disk().subrnodes()
     np.testing.assert_allclose(
         table['radius'], subrnodes + tail_radii(subrnodes))
@@ -2790,9 +2790,9 @@ def test_the_gravity_writes_the_rotation_it_gives():
         np.sign(table['vcirc']) * table['vcirc'] ** 2, vcirc2, rtol=1e-12)
     np.testing.assert_array_equal(table['vnewton'], table['vcirc'])
     np.testing.assert_allclose(table['vrot'], states[0].rotation['vpt_vt'])
-    # (0 where the pressure exceeds the gravity: far in the tail, where
+    # 0 where the pressure exceeds the gravity: far in the tail, where
     # the density falls and the dispersion keeps its value at the last
-    # ring)
+    # ring
     np.testing.assert_allclose(
         table['vrot'] ** 2, np.maximum(vcirc2 + table['pressure'], 0),
         rtol=1e-9)

@@ -450,7 +450,7 @@ class LineFactors:
             frequencies: np.ndarray
     ):
         coords = spectral.coords
-        if coords.rest is None:
+        if coords.spectral is None or coords.spectral.rest is None:
             raise ValueError(
                 f"the light of the component in "
                 f"{gbkfit.units.format_unit(source)!r} is that of the galaxy "
@@ -460,8 +460,8 @@ class LineFactors:
                 f"...}})")
         self._convention = VelocityConvention.of(coords)
         self._placement = LinePlacement(redshifts, spectral)
-        # (the velocity of each line on the axis at the systemic
-        # velocity 0)
+        # The velocity of each line on the axis at the systemic
+        # velocity 0
         self._offsets = self._convention.velocity(redshifts)
         self._emitted = np.array(frequencies, dtype=float)
         self._beam = _BeamCurve(target, self._convention)
@@ -663,8 +663,8 @@ def _band_factor(
     with the galaxy at the given 1 + z.
     """
     try:
-        # (the intensity of the galaxy where it emits the light, and
-        # that which the image sees)
+        # The intensity of the galaxy where it emits the light, and
+        # that which the image sees
         emitted = frequency * one_plus_z
         light = 1 * source
         if source.is_equivalent(u.K):
@@ -752,8 +752,8 @@ def _axis_integral(light: u.Quantity, frame: LineFrame) -> u.Quantity:
     the velocity of the spectral axis (Jy km/s/sr), at the given frame
     (see line_factor).
     """
-    # (as the galaxy emits it: its intensity integrated over the
-    # velocity of the component, at the frequency emitted)
+    # As the galaxy emits it: its intensity integrated over the
+    # velocity of the component, at the frequency emitted
     if light.unit.is_equivalent(u.Msun / u.pc ** 2):
         light = (light / _H_MASS).to(u.cm ** -2)
     if light.unit.is_equivalent(u.cm ** -2):
@@ -766,8 +766,8 @@ def _axis_integral(light: u.Quantity, frame: LineFrame) -> u.Quantity:
         light = temperature.to(
             _INTENSITY, u.brightness_temperature(frame.emitted)) \
             * (u.km / u.s)
-    # (as seen: dimmed by the redshift, each km/s of the component
-    # spanning scale km/s of the axis)
+    # As seen: dimmed by the redshift, each km/s of the component
+    # spanning scale km/s of the axis
     dimming = float((frame.frequency / frame.emitted).decompose()) ** 3
     return light.to(_INTEGRATED) * dimming * frame.scale
 

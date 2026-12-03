@@ -122,8 +122,8 @@ def kinematic_pa(
         np.sum(((f[good] - symmetrised(angle)) / e[good]) ** 2)
         for angle in angles])
     best = int(np.argmin(chi2))
-    # (a parabola through the least and its neighbours, round 180
-    # degrees)
+    # A parabola through the least and its neighbours, round 180
+    # degrees
     lo, mid, hi = chi2[best - 1], chi2[best], chi2[(best + 1) % len(chi2)]
     curvature = lo - 2 * mid + hi
     shift = 0.5 * (lo - hi) / curvature if curvature > 0 else 0.0
@@ -131,7 +131,7 @@ def kinematic_pa(
     n = int(good.sum())
     scaled = (chi2 - chi2.min()) * n / max(chi2.min(), np.finfo(float).tiny)
     inside = angles[scaled <= 9 + 3 * math.sqrt(2 * n)]
-    # (the half-width of the angles inside, about the best, round 180)
+    # The half-width of the angles inside, about the best, round 180
     offsets = (inside - angles[best] + 90) % 180 - 90
     error = max((offsets.max() - offsets.min()) / 2 / 3, step / 2)
     major, _ = galaxy_axes(angle)

@@ -46,8 +46,8 @@ COMPONENTS = dict(
     cloud_disk=(
         disk(THICK, clouds=dict(cflux=1e-3)),
         dict(rpt_a=1, rpt_s=3, rht_s=1, dpt_a=10) | SPEED_VALUES),
-    # (the pressure support corrects the rotation of the tangential
-    # trait)
+    # The pressure support corrects the rotation of the tangential
+    # trait
     thin_disk_pressure=(
         disk(dict(rptraits=dict(type='exponential')),
              pressure_support=PRESSURE),
@@ -103,7 +103,7 @@ def vectors(extra):
 @pytest.mark.parametrize('name', COMPONENTS)
 def test_the_vector_along_the_line_of_sight_is_the_velocity(
         driver, evaluate_cases, force_evaluation, name):
-    # (on a depth axis: the velocity of each voxel)
+    # On a depth axis: the velocity of each voxel
     force_evaluation('depth')
     component, values = COMPONENTS[name]
     _, extra = evaluate_cases([case(driver, component)], GEOMETRY | values)
@@ -147,7 +147,7 @@ def test_a_flow_along_a_bar_is_in_the_plane(driver, evaluate_cases):
 
 
 def test_a_galaxy_of_one_component_has_no_totals(driver, evaluate_cases):
-    # (they would be the outputs of the component, again)
+    # They would be the outputs of the component, again
     component, values = COMPONENTS['thick_disk']
     _, extra = evaluate_cases([case(driver, component)], GEOMETRY | values)
     assert extra.find('vxdata', component='component0')

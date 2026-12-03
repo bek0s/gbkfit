@@ -70,7 +70,7 @@ def main() -> None:
         try:
             if unknown := set(header['values']) - set(free):
                 raise ValueError(f"no free elements {sorted(unknown)}")
-            # (a value it refuses does not stay for the next frames)
+            # A value it refuses does not stay for the next frames
             changed = values | header['values']
             evaluation = setup.evaluate(changed)
             values = changed

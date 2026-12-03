@@ -144,7 +144,7 @@ def test_logarithmic_wavelengths_are_log_velocities(tmp_path):
         CDELT3=cdelt, RESTWAV=rest))
     fits.writeto(tmp_path / 'cube.fits', np.zeros((9, 5, 5)), header)
     data, coords = read_data(str(tmp_path / 'cube.fits'))
-    assert coords.convention == 'log'
+    assert coords.spectral.convention == 'log'
     assert coords.step[2] == pytest.approx(c * cdelt / crval, rel=1e-12)
     assert coords.rpix[2] == pytest.approx(4)
     assert coords.rval[2] == pytest.approx(c * np.log(crval / rest),
@@ -152,12 +152,13 @@ def test_logarithmic_wavelengths_are_log_velocities(tmp_path):
     write_data(str(tmp_path / 'out.fits'), data, coords, 2)
     out = fits.getheader(tmp_path / 'out.fits')
     assert out['CTYPE3'] == 'WAVE-LOG'
-    # (in air, AWAV-LOG, as FITS has it)
+    # In air, AWAV-LOG, as FITS has it
     write_data(
-        str(tmp_path / 'air.fits'), data, coords._replace(medium='air'), 2)
+        str(tmp_path / 'air.fits'), data,
+        coords._replace(spectral=coords.spectral._replace(medium='air')), 2)
     assert fits.getheader(tmp_path / 'air.fits')['CTYPE3'] == 'AWAV-LOG'
     _, air = read_data(str(tmp_path / 'air.fits'))
-    assert (air.convention, air.medium) == ('log', 'air')
+    assert (air.spectral.convention, air.spectral.medium) == ('log', 'air')
     assert air.rval[2] == pytest.approx(coords.rval[2], rel=1e-12)
     assert out['CRVAL3'] == pytest.approx(crval, rel=1e-12)
     assert out['CDELT3'] == pytest.approx(cdelt, rel=1e-12)

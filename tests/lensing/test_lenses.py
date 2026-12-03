@@ -22,7 +22,7 @@ POINTS = SkyPoints(
 
 SIE = dict(theta_e=1.3, q=0.7, posa=20, xpos=0.1, ypos=-0.2)
 
-# (the driver of the deflections: the host)
+# The driver of the deflections: the host
 HOST = DriverHost()
 
 
@@ -36,7 +36,7 @@ def test_the_parameters_of_a_lens():
     alone = Lens('lens', 0.35, LensSIE(name='main'), source_redshift=2.1)
     assert list(alone.pdescs()) == [
         'main_theta_e', 'main_q', 'main_posa', 'main_xpos', 'main_ypos']
-    # (named after their types by default)
+    # Named after their types by default
     unnamed = Lens('lens', 0.35, [LensSIE(), LensShear()], source_redshift=2.1)
     assert list(unnamed.pdescs()) == [
         'sie_theta_e', 'sie_q', 'sie_posa', 'sie_xpos', 'sie_ypos',
@@ -68,7 +68,7 @@ def test_the_source_redshift_is_that_of_quoted_pieces():
     Lens('cluster', 0.35, for_one, source_redshift=2.1)
     with pytest.raises(ValueError, match="deflection_map"):
         Lens('cluster', 0.35, for_one)
-    # (behind the plane of the lens, not within it)
+    # Behind the plane of the lens, not within it
     with pytest.raises(ValueError, match="behind its plane"):
         Lens('lens', 0.35, LensSIE(), source_redshift=0.355)
 
@@ -83,7 +83,7 @@ def test_the_quoted_factor_is_d_s_over_d_ls_of_the_source():
     lens = Lens('lens', 0.35, LensSIE(), source_redshift=2.1)
     assert lens.quoted_factors(0.35, DEFAULT) == pytest.approx(
         (_quoted(0.35, 2.1),))
-    # (of the distance of its plane)
+    # Of the distance of its plane
     assert lens.quoted_factors(0.36, DEFAULT) == pytest.approx(
         (_quoted(0.36, 2.1),))
     with pytest.raises(ValueError, match="not behind"):
@@ -94,7 +94,7 @@ def test_the_quoted_factor_is_d_s_over_d_ls_of_the_source():
 
 
 def test_a_piece_can_be_quoted_for_its_own_source():
-    # (the others of the source of the lens; a map at D_ls / D_s = 1)
+    # The others of the source of the lens; a map at D_ls / D_s = 1
     deflection = LensDeflectionMap(np.zeros((3, 3)), np.zeros((3, 3)))
     lens = Lens(
         'lens', 0.35,
@@ -104,7 +104,7 @@ def test_a_piece_can_be_quoted_for_its_own_source():
         (_quoted(0.35, 3.0), _quoted(0.35, 2.1), 1.0))
     assert [lens.source_redshift_of(p) for p in lens.pieces()] \
         == [3.0, 2.1, None]
-    # (each of its own: the lens needs none, and then has none)
+    # Each of its own: the lens needs none, and then has none
     own = Lens('lens', 0.35, [
         LensSIE(source_redshift=3.0), LensShear(source_redshift=2.1)])
     assert own.source_redshift() is None

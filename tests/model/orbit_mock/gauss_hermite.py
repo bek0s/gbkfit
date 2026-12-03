@@ -168,7 +168,7 @@ def hermite_weights(
     v = centres[:, None] + halves[:, None] * nodes
     w = (v - mean[..., None, None]) / sigma[..., None, None]
     integrand = _alpha(w) * hermite_polynomials(w, order)
-    # (the average over a bin is the half-sum of the node weights)
+    # The average over a bin is the half-sum of the node weights
     averages = integrand @ node_weights / 2
     return 2 * np.sqrt(np.pi) * np.moveaxis(averages, 0, -1)
 

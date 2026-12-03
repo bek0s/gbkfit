@@ -20,11 +20,11 @@ from gbkfit.model.mass import (
 # A Hernquist spheroid (the Zhao profile of (alpha, beta, gamma) = (1,
 # 4, 1)) of the scale radius A (kpc) and the mass M (Msun), round or
 # flattened, and a black hole of the mass BH (Msun), at 1 kpc per arcsec
-# (lengths in kpc and in arcsec the same)
+# Lengths in kpc and in arcsec the same
 A = 1.5
 M = 1e11
 BH = 5e8
-# (the context is not used by these mass models)
+# The context is not used by these mass models
 CONTEXT = MassContext(
     critical_density=1.0, omega_m=0.3, ricci_scalar=0.0, ricci_scalar_today=0.0)
 # The geometry of the spheroid on the sky (see test_spheroids)
@@ -120,7 +120,7 @@ def test_the_orbits_of_a_scaled_potential_are_recorded_again(driver):
     # The orbits of s Phi from the velocities sqrt(s) v are those of Phi
     # from v, faster: recorded again with their velocities times
     # sqrt(s), without integrating them, they are those integrated anew
-    # (audit 2026-10-31 #9)
+    # Audit 2026-10-31 #9
     rng = np.random.default_rng(3)
     x = random_points(rng, 50, (0.5, 5))
     table = potential_of()
@@ -145,15 +145,15 @@ def test_the_orbits_of_a_scaled_potential_are_recorded_again(driver):
         scaled, np.hstack((x, 1.2 * v)), 3, (30, 60), edges, light=light)
     anew = integrator().integrate(
         scaled, np.hstack((x, 1.2 * v)), 3, (30, 60), edges, light=light)
-    # (the moments of the cells: the light, 3 means of velocities and 5
-    # of their squares)
+    # The moments of the cells: the light, 3 means of velocities and 5
+    # of their squares
     powers = 1.2 ** np.array([0, 1, 1, 1, 2, 2, 2, 2, 2])
     np.testing.assert_allclose(
         again.cell_moments, first.cell_moments * powers, rtol=1e-12)
     np.testing.assert_allclose(
         again.energies, first.energies * 1.44, rtol=1e-12)
-    # (integrated anew: the same to the tolerance of the steps, but for
-    # samples within it of the edge of a cell, which change cells)
+    # Integrated anew: the same to the tolerance of the steps, but for
+    # samples within it of the edge of a cell, which change cells
     np.testing.assert_allclose(
         again.cell_moments.sum(axis=(0, 1)),
         anew.cell_moments.sum(axis=(0, 1)), rtol=1e-4)
@@ -178,8 +178,8 @@ def test_an_orbit_is_seen_in_the_geometry_of_its_spheroid(driver):
         cells=np.array([[1, 0, -zero[0]], [0, 1, -zero[1]]]) / step,
         shape=(size, size),
         shares=scipy.sparse.identity(size * size, format='csr'))
-    # (the azimuth of the point of the plane seen at each cell:
-    # see test_spheroids.spheroid_frame)
+    # The azimuth of the point of the plane seen at each cell:
+    # see test_spheroids.spheroid_frame
     x, y = np.meshgrid(*(
         (np.arange(size) + 0.5) * step + zero[k] for k in (0, 1)))
     p, i = np.radians(GEOMETRY['posa']), np.radians(GEOMETRY['incl'])

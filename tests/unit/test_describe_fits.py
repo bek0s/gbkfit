@@ -46,7 +46,7 @@ def test_fits_files_are_described_from_their_headers(tmp_path):
     assert (first.unit, first.rms, first.problems) == ('Jy/beam', 0.002, ())
     np.testing.assert_allclose(first.beam[:3], (2, 1, 30))
     np.testing.assert_allclose(first.coords.step, (1, 1, 10))
-    assert first.coords.convention == 'radio'
+    assert first.coords.spectral.convention == 'radio'
     assert (second.shape, second.unit, second.rms, second.problems) == (
         (7, 6), 'km/s', None, ())
     assert third.shape == (7, 6, 1, 5) and third.coords is None
@@ -56,15 +56,15 @@ def test_fits_files_are_described_from_their_headers(tmp_path):
         'error', ['beam'], 'BMAJ, BMIN missing (BUNIT Jy/beam)')
     assert third.problems == (ConfigProblem(
         'error', ['spectral', 'convention'], 'VELREF missing'), beam)
-    # (its convention given, its velocities are read)
+    # Its convention given, its velocities are read
     third = describe_fits(str(tmp_path / 'f.fits'), velocity='radio')[2]
-    assert third.coords.convention == 'radio'
+    assert third.coords.spectral.convention == 'radio'
     assert third.problems == (beam,)
 
 
 def test_an_array_of_no_light_is_described(tmp_path):
-    # (e.g. the coordinates of each pixel, in arcsec, of the maps of
-    # MaNGA: an array of the file, not of light per beam)
+    # E.g. the coordinates of each pixel, in arcsec, of the maps of
+    # MaNGA: an array of the file, not of light per beam
     fits.HDUList([
         fits.PrimaryHDU(np.zeros((4, 5), np.float32),
                         fits.Header(dict(BUNIT='Jy/beam'))),
@@ -78,8 +78,8 @@ def test_an_array_of_no_light_is_described(tmp_path):
 
 def test_what_errors_hold_is_described_as_their_header_states_it(
         tmp_path):
-    # (as ESO's science data products state it: MUSE, MaNGA; a header
-    # that does not, nothing)
+    # As ESO's science data products state it: MUSE, MaNGA; a header
+    # that does not, nothing
     data = fits.PrimaryHDU(np.zeros((3, 4, 5), np.float32))
     hdus = [data] + [
         fits.ImageHDU(np.zeros((3, 4, 5), np.float32), fits.Header(
@@ -94,8 +94,8 @@ def test_what_errors_hold_is_described_as_their_header_states_it(
 
 def test_an_axis_of_a_type_fits_does_not_define_is_read_as_given(
         tmp_path):
-    # (as CALIFA writes its cubes: CTYPE3 = 'WAVELENGTH', which says
-    # nothing of air or vacuum, or of linear or logarithmic wavelengths)
+    # As CALIFA writes its cubes: CTYPE3 = 'WAVELENGTH', which says
+    # nothing of air or vacuum, or of linear or logarithmic wavelengths
     header = fits.Header(REFERENCES | dict(
         CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
         CDELT2=1 / 3600, CTYPE3='WAVELENGTH', CRVAL3=6500, CDELT3=2,
@@ -108,10 +108,10 @@ def test_an_axis_of_a_type_fits_does_not_define_is_read_as_given(
         'error', ['spectral', 'kind'], "CTYPE3 'WAVELENGTH' not FITS"),)
     (hdu,) = describe_fits(
         filename, rest='6562.8 Angstrom', spectral_kind='air_wavelength')
-    assert hdu.problems == () and hdu.coords.medium == 'air'
+    assert hdu.problems == () and hdu.coords.spectral.medium == 'air'
     np.testing.assert_allclose(
         hdu.coords.step[2], 299792.458 * 2 / 6562.8, rtol=1e-6)
-    # (read as data, as describe reads them; a type not of FITS refused)
+    # Read as data, as describe reads them; a type not of FITS refused
     with pytest.raises(ValueError, match="'WAVELENGTH' not FITS"):
         read_data(filename, rest='6562.8 Angstrom')
     _, coords = read_data(
@@ -119,14 +119,14 @@ def test_an_axis_of_a_type_fits_does_not_define_is_read_as_given(
     np.testing.assert_allclose(coords.step[2], hdu.coords.step[2])
     with pytest.raises(ValueError, match="must be one of"):
         read_data(filename, spectral_kind='WAVELENGTH')
-    # (a header of FITS types is read as it is: the type is of an axis
-    # of a type FITS does not define)
+    # A header of FITS types is read as it is: the type is of an axis
+    # of a type FITS does not define
     header['CTYPE3'] = 'AWAV'
     fits.writeto(tmp_path / 'fits.fits', np.zeros((4, 3, 2)), header)
     (hdu,) = describe_fits(
         str(tmp_path / 'fits.fits'), rest='6562.8 Angstrom',
         spectral_kind='wavelength')
-    assert hdu.problems == () and hdu.coords.medium == 'air'
+    assert hdu.problems == () and hdu.coords.spectral.medium == 'air'
 
 
 def test_a_spectral_axis_of_no_type_is_read_as_given(tmp_path):
@@ -157,8 +157,8 @@ def test_a_spectral_axis_of_no_type_is_read_as_given(tmp_path):
     _, coords = read_data(
         filename, spectral_kind='radio_velocity', spectral_unit='km/s')
     assert (coords.step[2], coords.rval[2]) == (4, 200)
-    # (of a unit in the header: read in it once a type is; of a type of
-    # another kind, refused)
+    # Of a unit in the header: read in it once a type is; of a type of
+    # another kind, refused
     header['CUNIT3'] = 'km/s'
     fits.writeto(tmp_path / 'kms.fits', np.zeros((5, 3, 2)), header)
     (hdu,) = describe_fits(
@@ -171,16 +171,16 @@ def test_a_spectral_axis_of_no_type_is_read_as_given(tmp_path):
 
 
 @pytest.mark.parametrize('cards, unstated', [
-    # (no axis of a type: of pixels alone, read as it is)
+    # No axis of a type: of pixels alone, read as it is
     (dict(CDELT1=1.0, CDELT2=1.0, CDELT3=4.0), None),
-    # (an axis of no type beside a spectral one: a position, as read)
+    # An axis of no type beside a spectral one: a position, as read
     (dict(CDELT1=1.0, CTYPE2='OFFSET', CDELT2=1.0, CTYPE3='VRAD',
           CUNIT3='km/s', CDELT3=4.0), None),
-    # (a type FITS does not define, of no unit and no spectral axis)
+    # A type FITS does not define, of no unit and no spectral axis
     (dict(CTYPE1='RA---TAN', CDELT1=-1 / 3600, CTYPE2='DEC--TAN',
           CDELT2=1 / 3600, CTYPE3='VELOCITY', CDELT3=4.0), (2, 'VELOCITY')),
-    # (one of a unit of angles: a position, and the axis of no type the
-    # spectral one)
+    # One of a unit of angles: a position, and the axis of no type the
+    # spectral one
     (dict(CTYPE1='ANGLE', CUNIT1='deg', CDELT1=1 / 3600, CTYPE2='LINEAR',
           CDELT2=1.0, CDELT3=4.0), (2, None))])
 def test_which_axis_does_not_say_what_it_is(cards, unstated):
@@ -255,13 +255,13 @@ def test_a_spectral_axis_of_no_unit_or_a_bad_one_takes_one_given(
     ms = described('ms')
     assert ms.problems == (missing,)
     assert ms.coords.step[2] == pytest.approx(4)
-    # (a unit the header gives, as written)
+    # A unit the header gives, as written
     fits.PrimaryHDU(np.zeros((5, 6, 7), np.float32), fits.Header(
         sky | cubes['kms'] | dict(CRPIX3=1, CUNIT3='km/s'))).writeto(
             tmp_path / 'given.f')
     assert described('given').problems == ()
-    # (a unit that is not of a spectral axis is a problem of the
-    # reading)
+    # A unit that is not of a spectral axis is a problem of the
+    # reading
     jansky = described('kms', spectral_unit='Jy')
     assert jansky.coords is None
     (problem,) = jansky.problems

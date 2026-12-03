@@ -87,8 +87,8 @@ def _rewrite_pieces(view: PiecesView) -> list[Change]:
         changes.append(Change(path + ['dataset'], (
             f"removed (was {shown}): -> the section datasets of the setups "
             f"that name the piece")))
-        # (of the pieces; not of the copies of observations of setups,
-        # whose changes are not kept)
+        # Of the pieces; not of the copies of observations of setups,
+        # whose changes are not kept
         if path[1] < len(names):
             changes += _sampled(view, path, names[path[1]], observation,
                                 dataset)
@@ -127,8 +127,8 @@ def _sampled(
         return _by_hand(path, name, f"its data do not give them: {e}")
     copied = _with_options(observation, options)
     unit = copied.pop('unit', None)
-    # (with the unit of its data, if it stands alone with it: one per
-    # beam needs a PSF)
+    # With the unit of its data, if it stands alone with it: one per
+    # beam needs a PSF
     for candidate in ([copied | dict(unit=unit)] if unit else []) + [copied]:
         try:
             with paths_relative_to(project.path):
@@ -261,19 +261,19 @@ def _rewrite_setup(config: MutableMapping[str, Any]) -> list[Change]:
         else [] if value is None else [value]
     datasets = []
     for observation in observations:
-        # (of an observation in place, or a piece as the setup sees it;
-        # the pieces the rules do not see are not known)
+        # Of an observation in place, or a piece as the setup sees it;
+        # the pieces the rules do not see are not known
         dataset = observation.pop('dataset', None) \
             if isinstance(observation, MutableMapping) else None
         if _type_of(observation) == 'profile' \
                 and isinstance(dataset, MutableMapping) \
                 and 'type' not in dataset:
-            # (that of a profile, whose observation gave its type)
+            # That of a profile, whose observation gave its type
             insert_first(dataset, 'type', 'profile')
         datasets.append(dataset)
     if all(dataset is None for dataset in datasets):
         return []
-    # (names of pieces on one line, datasets in place one under another)
+    # Names of pieces on one line, datasets in place one under another
     section = CommentedSeq(datasets)
     if all(not isinstance(dataset, Mapping) for dataset in datasets):
         section.fa.set_flow_style()

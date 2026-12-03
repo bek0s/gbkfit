@@ -9,10 +9,9 @@ import dataclasses
 from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
-from annotated_types import Gt
-from pydantic import FiniteFloat
 
-from gbkfit.config import Choices, Serializable, Unit, check_options
+from gbkfit.config import Choices, Serializable, check_options
+from gbkfit.grid import Length
 from gbkfit.params.pdescs import ParamDesc, ParamVectorDesc
 from .base import HeightInput, RHTrait
 from .heights import (
@@ -145,9 +144,9 @@ class RHTraitEquilibrium(RHTrait):
     (that of its dispersion traits, isothermal in z: its dispersion
     height traits are 'one'). By gravity:
     - 'galaxy': the profile of the vertical force of all the mass of its
-      galaxy, rho(z) ~ exp(-(Phi(R, z) - Phi(R, 0)) / sigma_z^2), Phi(R,
-      z) - Phi(R, 0) = -int_0^z F_z dz' (Olling 1995; Bacchini et al.
-      2019), tabulated at RHT_TABLE_NHEIGHTS heights from 0 to zmax,
+      galaxy, rho(z) ~ exp(-(Phi(R, z) - Phi(R, 0)) / sigma_z^2),
+      Phi(R, z) - Phi(R, 0) = -int_0^z F_z dz' (Olling 1995; Bacchini et
+      al. 2019), tabulated at RHT_TABLE_NHEIGHTS heights from 0 to zmax,
       linear between them. It needs the forces of the gravity off the
       plane. A mass disk can follow its layer: the mass then takes the
       thickness that its own field sets, and the galaxy solves the two
@@ -197,8 +196,8 @@ class RHTraitEquilibrium(RHTrait):
         return 'Vertical equilibrium'
 
     def uid(self) -> int:
-        # (the kernels draw its profile, of the scale its galaxy gives,
-        # or its table)
+        # The kernels draw its profile, of the scale its galaxy gives,
+        # or its table
         return RHT_UID_TABLE if self._profile is None \
             else self._profile.uid()
 
@@ -213,12 +212,12 @@ class RHTraitEquilibrium(RHTrait):
     def __init__(
             self,
             gravity: BalanceGravityChoice,
-            zmax: Annotated[FiniteFloat, Gt(0), Unit('arcsec')] | None = None,
+            zmax: Length | None = None,
             name: str | None = None
     ):
         check_options(RHTraitEquilibrium.__init__, locals())
-        # (node-wise, of values at each subnode, which its galaxy gives;
-        # its zmax, if not drawn, any)
+        # Node-wise, of values at each subnode, which its galaxy gives;
+        # its zmax, if not drawn, any
         super().__init__(
             BalanceGravity(gravity), Zmax(1.0 if zmax is None else zmax),
             Nodewise(True), Sampling('subrings'), name=name)
@@ -258,7 +257,7 @@ class RHTraitEquilibrium(RHTrait):
 
     def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
         if self._profile is None:
-            # (its table lies within zmax)
+            # Its table lies within zmax
             return np.where(np.asarray(z) < 0, 0.0, 1.0)
         return self._profile.cdf(z, *params)
 

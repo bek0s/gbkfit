@@ -81,7 +81,7 @@ def test_tables_of_one_value_are_the_constant_psf_and_lsf(
 
 def test_constant_psfs_and_lsfs_convolved_separately_or_not_agree(
         driver, monkeypatch):
-    # (each driver does one of the two: see DriverFFT.separable)
+    # Each driver does one of the two: see DriverFFT.separable
     psf = dict(type='gauss', sigma=1.3)
     lsf = dict(type='gauss', sigma=kms(17))
     fft_class = type(driver.fft(np.float64))
@@ -101,8 +101,8 @@ def test_each_channel_has_its_psf(driver):
         scipy.signal.fftconvolve(
             image, PSFGauss(s).asarray((1, 1)), mode='same')
         for image, s in zip(plain, sigma)])
-    # (but within the reach of the PSF from the edges, where the light
-    # of the tail of the disk beyond the image spreads in)
+    # But within the reach of the PSF from the edges, where the light
+    # of the tail of the disk beyond the image spreads in
     inner = (slice(None), slice(6, -6), slice(6, -6))
     np.testing.assert_allclose(
         varying[inner], expected[inner], atol=2e-6 * np.abs(varying).max())
@@ -179,8 +179,8 @@ def test_points_in_wavelength_on_axes_of_log_velocities():
 
 @pytest.mark.parametrize('sigma', [0.4, table(0.4, 0.5)])
 def test_a_psf_narrower_than_a_pixel_is_warned_of(driver, caplog, sigma):
-    # (sampled at the centres of the pixels of the model, it smooths it
-    # too little: raise the oversampling, which then resolves it)
+    # Sampled at the centres of the pixels of the model, it smooths it
+    # too little: raise the oversampling, which then resolves it
     psf = dict(type='gauss', sigma=sigma)
     spectra(driver, psf=psf)
     assert any('narrower than the pixels' in r.message for r in caplog.records)

@@ -1,26 +1,28 @@
 """
-The types of the options of grids on the sky (see make_grid and Coords),
-which the configurations of everything on a grid share (e.g. the
-observations, the datasets, the images of PSFs and of primary beams, the
-deflection maps of lenses): their numbers of pixels and their reference
-pixels (in pixels), their lengths (arcsec), their reference positions
-and their rotations (degrees). An option of the two axes on the sky (x,
-y) is one value for both, or one for each; one of a grid of one axis on
-the sky (along a slit) is one value, or a list of one.
+The types of the options of grids on the sky (see make_grid and Coords).
+
+The configurations of everything on a grid share them
+(e.g. observations, datasets, images of PSFs and of primary beams,
+deflection maps of lenses). An option of the two axes on the sky (x, y)
+is one value for both, or one for each; an option of a single axis
+(along a slit) is one value, or a list of one. Their parts (a length, an
+offset and an angle on the sky) are the types of other options too.
 """
 
 from collections.abc import Sequence
 from typing import Annotated, TypeAlias
 
-from annotated_types import Ge, Gt, Len
+from annotated_types import Gt, Len
+from pydantic import FiniteFloat, PositiveInt
 
 from gbkfit.config import Unit
 
 
 __all__ = [
-    'Count',
+    'Angle',
     'Length',
     'Lengths',
+    'Offset',
     'Rota',
     'Rpix',
     'Rval',
@@ -34,28 +36,24 @@ __all__ = [
 ]
 
 
-# A number of pixels (or of cells), and a length on the sky (arcsec)
-Count: TypeAlias = Annotated[int, Ge(1)]
-Length: TypeAlias = Annotated[float, Gt(0)]
+# A length, an offset and an angle on the sky
+Length: TypeAlias = Annotated[FiniteFloat, Gt(0), Unit('arcsec')]
+Offset: TypeAlias = Annotated[float, Unit('arcsec')]
+Angle: TypeAlias = Annotated[float, Unit('deg')]
 
 # Of the two axes on the sky
-Size: TypeAlias = Count | Annotated[Sequence[Count], Len(2, 2)]
-Lengths: TypeAlias = Annotated[
-    Length | Annotated[Sequence[Length], Len(2, 2)], Unit('arcsec')]
+Size: TypeAlias = PositiveInt | Annotated[Sequence[PositiveInt], Len(2, 2)]
+Lengths: TypeAlias = Length | Annotated[Sequence[Length], Len(2, 2)]
 Step: TypeAlias = Lengths
 Rpix: TypeAlias = float | Annotated[Sequence[float], Len(2, 2)]
-Rval: TypeAlias = Annotated[
-    float | Annotated[Sequence[float], Len(2, 2)], Unit('deg')]
-Rota: TypeAlias = Annotated[float, Unit('deg')]
+Rval: TypeAlias = Angle | Annotated[Sequence[Angle], Len(2, 2)]
+Rota: TypeAlias = Angle
 
 # Of one axis on the sky (along a slit)
-SlitSize: TypeAlias = Count | Annotated[Sequence[Count], Len(1, 1)]
-SlitStep: TypeAlias = Annotated[
-    Length | Annotated[Sequence[Length], Len(1, 1)], Unit('arcsec')]
+SlitSize: TypeAlias = PositiveInt | Annotated[Sequence[PositiveInt], Len(1, 1)]
+SlitStep: TypeAlias = Length | Annotated[Sequence[Length], Len(1, 1)]
 SlitRpix: TypeAlias = float | Annotated[Sequence[float], Len(1, 1)]
-SlitRval: TypeAlias = Annotated[
-    float | Annotated[Sequence[float], Len(1, 1)], Unit('deg')]
+SlitRval: TypeAlias = Angle | Annotated[Sequence[Angle], Len(1, 1)]
 
 # A position on the sky: its RA and Dec (degrees)
-SkyPosition: TypeAlias = Annotated[
-    Annotated[Sequence[float], Len(2, 2)], Unit('deg')]
+SkyPosition: TypeAlias = Annotated[Sequence[Angle], Len(2, 2)]

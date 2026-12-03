@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 import numpy as np
 from annotated_types import Ge
+from pydantic import PositiveInt
 
 from gbkfit.config import Seed, Serializable, check_options, config_path
 from gbkfit.dataset import Data, Dataset
@@ -74,7 +75,7 @@ class MockOptions(Serializable):
 
     def __init__(
             self,
-            nmocks: Annotated[int, Ge(1)] = 1,
+            nmocks: PositiveInt = 1,
             nsamples: Annotated[int, Ge(2)] = 100,
             seed: Seed | None = None
     ):
@@ -114,6 +115,20 @@ def noise_of(
     correlations, if its data are what its instrument records plus the
     noise (exact errors, see ObservationPlan.has_exact_errors; e.g.
     spectra, an image), in one item, with errors.
+
+    Parameters
+    ----------
+    observation : Observation
+        The observation.
+    dataset : Dataset or None
+        Its data, if any.
+    exact : bool
+        Whether the errors of its data are exact.
+
+    Returns
+    -------
+    Noise
+        The noise.
 
     Raises
     ------
@@ -277,8 +292,8 @@ def _data_options(
     """
     spatial, spectral = noise.correlations() if exact else (None, None)
     if spatial == INSTRUMENT:
-        # (only observations on the sky have an instrument, and draw
-        # noise correlated by it; see Noise.draw)
+        # Only observations on the sky have an instrument, and draw
+        # noise correlated by it; see Noise.draw
         if not isinstance(observation, ObservationSky):
             raise ValueError(
                 f"the spatial correlation of the noise is '{INSTRUMENT}', "

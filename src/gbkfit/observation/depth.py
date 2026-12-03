@@ -13,12 +13,13 @@ from typing import Annotated, Any, Literal, TypeAlias
 
 import astropy.units
 import numpy as np
-from annotated_types import Ge, Gt, Le
+from annotated_types import Ge, Le
+from pydantic import PositiveInt
 
-from gbkfit.config import Choices, Serializable, Unit, check_options, warn
+from gbkfit.config import Choices, Serializable, check_options, warn
 from gbkfit.constants import C_MS
 from gbkfit.driver import Driver
-from gbkfit.grid import Grid, VelocityConvention
+from gbkfit.grid import Grid, Length, VelocityConvention
 from gbkfit.lensing import (
     LensedPlane, LensedScene, SceneDrawing, SourceGrid, TracePlan)
 from gbkfit.model import (
@@ -32,9 +33,6 @@ __all__ = [
     'Depth'
 ]
 
-
-# A length on the sky
-_Length: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
 
 # The extents of a depth axis that are not lengths (see Depth)
 _Extent: TypeAlias = Annotated[
@@ -104,9 +102,9 @@ class Depth(Serializable):
 
     def __init__(
             self,
-            extent: _Extent | _Length = 'galaxy',
-            step: _Length | None = None,
-            slab: Annotated[int, Gt(0)] | None = None,
+            extent: _Extent | Length = 'galaxy',
+            step: Length | None = None,
+            slab: PositiveInt | None = None,
             subchannels: Annotated[int, Ge(1), Le(MAX_SUBCHANNELS)] = 1
     ):
         check_options(Depth.__init__, locals())
@@ -158,8 +156,8 @@ class Depth(Serializable):
         DepthAxis
             The axis.
         """
-        # (the longer axis in arcsec, which pixels that are not square
-        # can make the one of fewer pixels)
+        # The longer axis in arcsec, which pixels that are not square
+        # can make the one of fewer pixels
         lengths = [n * abs(d) for n, d in zip(grid.size, grid.coords.step)]
         longest = int(lengths[0] < lengths[1])
         step = self._step if self._step is not None \

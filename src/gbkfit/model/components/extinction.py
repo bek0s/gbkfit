@@ -38,8 +38,8 @@ class ExtinctionLaw(TypedSerializable, abc.ABC):
         return isinstance(other, ExtinctionLaw) and self.dump() == other.dump()
 
     def __hash__(self) -> int:
-        # (equal laws are of the same type; __eq__ tells laws of a type
-        # apart)
+        # Equal laws are of the same type; __eq__ tells laws of a type
+        # apart
         return hash(self.type())
 
     @abc.abstractmethod

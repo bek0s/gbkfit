@@ -284,8 +284,8 @@ def check_beams(
                     beam.spectral,
                     VelocityConvention.of(observation.grid().coords))
             except ValueError:
-                # (points of the PSF that the spectral axis cannot
-                # place; the model says so)
+                # Points of the PSF that the spectral axis cannot
+                # place; the model says so
                 continue
         differ = [
             i for i, (x, y) in enumerate(zip(psfs, beams))

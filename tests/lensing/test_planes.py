@@ -49,7 +49,7 @@ def test_neighbours_link_as_friends_of_friends():
     galaxies = [(f'g{i}', zi) for i, zi in enumerate(z)]
     planes = plane_layout(galaxies, [('lens', 0.2)])
     assert [plane.galaxies for plane in planes] == [(), (0, 1, 2, 3)]
-    # (just beyond the velocity, apart)
+    # Just beyond the velocity, apart
     far = redshift_behind(0.4, PLANE_LINKING_VELOCITY * 1.001)
     planes = plane_layout([('a', 0.4), ('b', far)], [('lens', 0.2)])
     assert [plane.galaxies for plane in planes] == [(), (0,), (1,)]

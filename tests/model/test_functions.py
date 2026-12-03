@@ -82,7 +82,7 @@ def test_circular_velocity_of_the_mass():
     np.testing.assert_allclose(
         bound['mass'](R), bound['mass_bh'](R) + bound['mass_halo'](R),
         rtol=1e-12)
-    # (a number gives an array of no dimensions)
+    # A number gives an array of no dimensions
     assert bound['vcirc'](2.0).shape == ()
     # The same as the rotation table of the gravity
     extra = Extras()
@@ -141,7 +141,7 @@ def test_rotation_and_dispersion_as_the_gravity_gives_them():
         bound['rotation_gas'](middle),
         (rotation['vrot'].value[1:] + rotation['vrot'].value[:-1]) / 2,
         rtol=1e-12)
-    # (the equilibrium at the subnodes, the first radii of the rotation)
+    # The equilibrium at the subnodes, the first radii of the rotation
     sigma = extra.get('equilibrium', component='gas')['sigma'].value
     subrnodes, middle = radii[:len(sigma)], middle[:len(sigma) - 1]
     np.testing.assert_allclose(
@@ -209,14 +209,14 @@ def test_functions_of_a_disk_without_mass():
         bound['rotation'](R), 200 * 2 / np.pi * np.arctan(R / 3),
         rtol=1e-12)
     np.testing.assert_allclose(bound['dispersion'](R), 20, rtol=1e-12)
-    # (its speed along a direction: its rotation along the tangent, none
-    # along others it has no traits along; its density, its exponential)
+    # Its speed along a direction: its rotation along the tangent, none
+    # along others it has no traits along; its density, its exponential
     np.testing.assert_allclose(
         bound['speed'](R, 'tan'), bound['rotation'](R), rtol=1e-12)
     np.testing.assert_array_equal(bound['speed'](R, 'rad'), 0)
     np.testing.assert_allclose(
         bound['density'](R), np.exp(-R / 4), rtol=1e-12)
-    # (its orientation, the same at every radius)
+    # Its orientation, the same at every radius
     np.testing.assert_array_equal(bound['orientation'](R, 'posa'), 30)
     np.testing.assert_array_equal(bound['orientation'](R, 'incl'), 60)
     with pytest.raises(ValueError, match="'posa' or 'incl'"):
@@ -295,11 +295,11 @@ def test_functions_of_a_spheroid_of_traits():
     np.testing.assert_allclose(bound['dispersion'](R), 20, rtol=1e-12)
     np.testing.assert_allclose(bound['density'](4.0), 2.5, rtol=1e-9)
     assert np.all(np.diff(bound['density'](R)) < 0)
-    # (its motion within its rmax, where it has stars)
+    # Its motion within its rmax, where it has stars
     assert galaxy.function_radius_range('rotation') == (0.0, 30)
     assert galaxy.function_radius_range('density') == (0.0, np.inf)
     assert np.isnan(bound['rotation'](31.0))
-    # (the names of the functions of its component, by family)
+    # The names of the functions of its component, by family
     assert galaxy.component_function(0, 'rotation') == 'rotation'
     # Without kinematics, its density alone
     galaxy = galaxy_parser.load(dict(components=[copy.deepcopy(SPHEROID)]))
@@ -314,7 +314,7 @@ def test_functions_of_a_spheroid_of_traits():
 def test_functions_of_a_spheroid_of_jeans_kinematics():
     # Those of its Jeans tables at its midplane: it rotates, as kappa
     # says, and has no other speed; its dispersion is along a direction
-    # (sigma_R = sigma_z where beta_z = 0)
+    # sigma_R = sigma_z where beta_z = 0
     bulge = copy.deepcopy(SPHEROID) | dict(
         type='continuum_jeans_spheroid', name='bulge',
         shape=dict(type='flattened'),
@@ -347,8 +347,8 @@ def test_functions_of_a_spheroid_of_jeans_kinematics():
 
 
 def test_the_speeds_of_a_disk_are_along_each_direction():
-    # (an inflow along the radius beside its rotation, which the speed
-    # along the radius gives alone)
+    # An inflow along the radius beside its rotation, which the speed
+    # along the radius gives alone
     disk = copy.deepcopy(DISK) | dict(vptraits=[
         dict(type='arctan', direction='tan'),
         dict(type='uniform', direction='rad')])
@@ -383,7 +383,7 @@ def test_functions_of_a_galaxy_of_mass_alone():
             galaxy,
             ObservationPixelBrightness(size=(4, 4))
         ).plan()
-    # (a mistake of the configuration, at its components)
+    # A mistake of the configuration, at its components
     with pytest.raises(ConfigError, match="at least one component, or mass"):
         galaxy_parser.load(dict())
 
@@ -439,9 +439,9 @@ def test_derived_values_of_a_group():
     assert derived['v_sigma'] == pytest.approx(
         float(bound['rotation_gas'](10) / bound['dispersion_gas'](10)),
         rel=1e-12)
-    # (the constants of the epoch: a concentration of the relation of
+    # The constants of the epoch: a concentration of the relation of
     # Dutton & Maccio at the redshift of the galaxy, in its cosmology;
-    # its redshift at the systemic velocity of its disk)
+    # its redshift at the systemic velocity of its disk
     from gbkfit import relations
     params = param_space_parser.load(
         dict(properties=PARAMS, derived=dict(

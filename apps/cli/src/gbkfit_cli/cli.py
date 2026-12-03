@@ -142,7 +142,7 @@ def _number_range(
         except ValueError:
             raise argparse.ArgumentTypeError(
                 f"must be of type {type_.__name__}")
-        # (NaN fails both comparisons below)
+        # NaN fails both comparisons below
         if num != num:
             raise argparse.ArgumentTypeError("must be a number")
         if min_ is not None and num < min_:
@@ -205,9 +205,9 @@ def _make_parser() -> argparse.ArgumentParser:
     parser_common.add_argument(
         '--verbose', action='store_true', help="enable verbose logging")
 
-    # (the results of eval and fit are never overwritten by default;
+    # The results of eval and fit are never overwritten by default;
     # they go to the runs of their setup in a project,
-    # see gbkfit.project)
+    # see gbkfit.project
     parser_common_output = _output_parser('overwrite')
     parser_results_output = _output_parser(
         'unique', None,

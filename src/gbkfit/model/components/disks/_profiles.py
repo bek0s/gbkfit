@@ -127,14 +127,14 @@ class _VerticalProfile:
     """
     The vertical profile of a thick disk at given radii (arcsec): the
     heights above its midplane (z, arcsec) and their weights, and the
-    density at the radii and the heights (density, shape (radii,
-    heights)), sum_i S_i p_i(z), over its density polar traits (S_i,
-    their azimuthal means where its selection traits keep it) and their
-    density height traits (pdfs, as the disk evaluates them: truncated
-    at their zmax), with their integrals over z (mass, of shape (traits,
-    radii); 0 for a pdf of less than 0.001 of its profile within zmax).
-    By Gauss-Legendre quadrature on panels of geometric widths up to the
-    zmax of each height trait.
+    density at the radii and the heights (density, shape
+    (radii, heights)), sum_i S_i p_i(z), over its density polar traits
+    (S_i, their azimuthal means where its selection traits keep it) and
+    their density height traits (pdfs, as the disk evaluates them:
+    truncated at their zmax), with their integrals over z (mass, of
+    shape (traits, radii); 0 for a pdf of less than 0.001 of its profile
+    within zmax). By Gauss-Legendre quadrature on panels of geometric
+    widths up to the zmax of each height trait.
     """
     z: np.ndarray
     weights: np.ndarray
@@ -232,7 +232,7 @@ def rms_heights(
         cut, such as that of a uniform height trait, below its zmax).
     """
     profile = _VerticalProfile.of(disk, plan, params, radii)
-    # (both sides of the midplane)
+    # Both sides of the midplane
     total = np.sum(profile.surfaces * profile.mass(), axis=0)
     moment = 2 * profile.density() @ (profile.weights * profile.z ** 2)
     return np.sqrt(np.divide(
@@ -560,8 +560,8 @@ def pressure_support(
     params = _with_inputs(disk, params)
     r = np.asarray(radii, dtype=float)[:, None]
     z = np.zeros(1) if heights is None else np.asarray(heights, dtype=float)
-    # (the height traits before the azimuths: of shape (traits, heights,
-    # radii, 1))
+    # The height traits before the azimuths: of shape (traits, heights,
+    # radii, 1)
     density_heights = at_heights(disk, plan, params, 'rht', r, z)
     dispersion_heights = at_heights(disk, plan, params, 'dht', r, z)
     given = None if density is None \
@@ -576,7 +576,7 @@ def pressure_support(
     directions = ('iso',) if isotropic else ('rad', 'tan', 'ver')
 
     def values(theta: np.ndarray) -> np.ndarray:
-        # (sigma_R, sigma_phi and sigma_z, the same if isotropic)
+        # sigma_R, sigma_phi and sigma_z, the same if isotropic
         sigmas = _dispersions(
             disk,
             plan.evaluate_polar_traits(params, 'dpt', r, theta)[:, None]
@@ -597,7 +597,7 @@ def pressure_support(
         if not isotropic:
             rows += (own * tangential ** 2,)
         rows = np.stack(rows)
-        # (the heights in the rows of the azimuthal means)
+        # The heights in the rows of the azimuthal means
         return rows.reshape(-1, *rows.shape[2:])
     kinds = ('rpt', 'spt', 'dpt') if density is None else ('dpt',)
     density, pressure, *tangential = azimuthal_mean(
@@ -607,7 +607,7 @@ def pressure_support(
     gradient = np.gradient(pressure, r[:, 0], axis=-1, edge_order=2)
     support = r[:, 0] * gradient
     if not isotropic:
-        # (rho (sigma_R^2 - sigma_phi^2))
+        # Rho (sigma_R^2 - sigma_phi^2)
         support = support + (pressure - tangential[0])
     support = np.divide(
         support, density, out=np.full_like(density, np.nan),

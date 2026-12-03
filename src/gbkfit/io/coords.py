@@ -127,7 +127,7 @@ def coords_from_header(
     step, rpix, rval, rota = _grid_of_wcs(source, wcs, rpix=rpix, rval=rval)
     return Coords(
         step, rpix, rval, rota,
-        *_spectral_terms(source, header, wcs, rest, medium, log))
+        _spectral_terms(source, header, wcs, rest, medium, log))
 
 
 def _grid_of_wcs(
@@ -170,7 +170,7 @@ def _grid_of_wcs(
     if lng >= 0:
         _check_celestial_pairs(source, rpix, rval, lng, lat)
         if given_rval[lng]:
-            # (a given position is of ICRS; the WCS is of its own frame)
+            # A given position is of ICRS; the WCS is of its own frame
             native[lng], native[lat] = _from_icrs(
                 source, wcs, rval[lng], rval[lat])
     header_rpix = wcs.wcs.crpix - 1

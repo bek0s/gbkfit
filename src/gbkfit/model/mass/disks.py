@@ -145,8 +145,8 @@ class MassDisk(MassComponent):
         super().__init__(name)
         self._surface = surface
         self._vertical = vertical
-        # (the components it follows, by its surface density and by its
-        # vertical structure: one, two, or none)
+        # The components it follows, by its surface density and by its
+        # vertical structure: one, two, or none
         self._followed = tuple(dict.fromkeys(
             c for c in (surface.followed_component(),
                         vertical.followed_component()) if c is not None))
@@ -194,7 +194,7 @@ class MassDisk(MassComponent):
             * self._vertical.height_pdf(R, z, params, context)
 
     def gives_density(self, followed: Mapping[str, FollowedDensity]) -> bool:
-        # (a thin disk has a surface density only)
+        # A thin disk has a surface density only
         return not self._vertical.thin_given(followed)
 
     def gives_surface_density(self) -> bool:
@@ -217,9 +217,9 @@ class MassDisk(MassComponent):
     ) -> np.ndarray:
         if not self._vertical.thin(context):
             return super().cell_masses(r_edges, b_edges, params, context)
-        # (thin: all the mass in the plane, in the cells next to it:
+        # Thin: all the mass in the plane, in the cells next to it:
         # that of the rings between the radii, by 4-point Gauss-Legendre
-        # in R)
+        # in R
         r_edges = np.asarray(r_edges, dtype=float)
         nodes, weights = np.polynomial.legendre.leggauss(4)
         middle, half = (r_edges[1:] + r_edges[:-1]) / 2, np.diff(r_edges) / 2
@@ -262,14 +262,14 @@ class MassDisk(MassComponent):
         if self._vertical.thin(context):
             edges = _panel_edges(radii.max(), np.concatenate(
                 [radii[inside], self._surface.knots(context)]))
-            # (each panel alone: the masses between the edges)
+            # Each panel alone: the masses between the edges
             R, weights = _panel_nodes(
                 np.stack([edges[:-1], edges[1:]], axis=1))
             masses = np.concatenate([[0], np.cumsum(2 * np.pi * np.sum(
                 weights * R * self._surface.surface_density(
                     R, params, context), axis=1))])
             return masses[np.searchsorted(edges, radii)].reshape(r.shape)
-        # (the knots beyond a radius cut it at pi/2: panels of no width)
+        # The knots beyond a radius cut it at pi/2: panels of no width
         radius = radii[inside, None]
         quarter = _panel_edges(np.pi / 4, np.empty(0))
         common = np.union1d(quarter, np.pi / 2 - quarter)
@@ -307,8 +307,8 @@ class MassDisk(MassComponent):
             params: ParamValues,
             context: MassContext
     ) -> tuple[np.ndarray, np.ndarray]:
-        # (the radial force in its plane by its circular velocity,
-        # exactly as it rotates there; off it, by the pull of its rings)
+        # The radial force in its plane by its circular velocity,
+        # exactly as it rotates there; off it, by the pull of its rings
         R, z = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(z, dtype=float))
         force_R, force_z = np.empty_like(R), np.zeros_like(R)
@@ -345,8 +345,8 @@ class MassDisk(MassComponent):
             R, z, self._vertical, params, context)
 
     def takes_mass_centre(self) -> bool:
-        # (a disk of the surface density of a component lies on its
-        # rings)
+        # A disk of the surface density of a component lies on its
+        # rings
         return self._surface.followed_component() is None
 
     def takes_mass_plane(self) -> bool:
@@ -374,7 +374,7 @@ class MassDisk(MassComponent):
         posa, stretch, normal = plane_stretch(plane)
         scale, unit = 1.0, params
         if 'log_m' in surface.pdescs():
-            # (its mass, which scales it alone)
+            # Its mass, which scales it alone
             scale, unit = 10.0 ** params['log_m'], dict(params) | dict(
                 log_m=0.0)
         heights = self._vertical.height_profile(params, context)
@@ -469,7 +469,7 @@ class TracedDisk(MassDisk):
     config_titles = dict(component='Component', rstep='Ring width')
     config_references = dict(component='components')
 
-    # (the layer of its component, not the thin one of a mass disk)
+    # The layer of its component, not the thin one of a mass disk
     config_start = dict(vertical=None)
 
     @staticmethod
@@ -524,8 +524,8 @@ class TracedDisk(MassDisk):
     ) -> np.ndarray:
         if not self._own_layer:
             return super().density(R, z, params, context)
-        # (each term of the component, its surface density times the pdf
-        # of its height, summed at the subnodes)
+        # Each term of the component, its surface density times the pdf
+        # of its height, summed at the subnodes
         density, knots, sigmas, upsilon = self._knots(params, context)
 
         def at(k: int, heights: np.ndarray) -> np.ndarray:
@@ -544,8 +544,8 @@ class TracedDisk(MassDisk):
     ) -> np.ndarray:
         if not self._own_layer:
             return super()._column_within(R, h, params, context)
-        # (that of its density: of each subnode by adaptive quadrature,
-        # to 1e-10, and linear between them; the pdfs are even in z)
+        # That of its density: of each subnode by adaptive quadrature,
+        # to 1e-10, and linear between them; the pdfs are even in z
         density, knots, sigmas, upsilon = self._knots(params, context)
 
         def at(k: int, heights: np.ndarray) -> np.ndarray:

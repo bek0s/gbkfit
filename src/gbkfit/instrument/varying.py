@@ -215,7 +215,7 @@ class SpectralPoints:
         if np.unique(points).size != points.size:
             raise ValueError(f"the points of {desc} must be distinct")
         self._points = points
-        # (the order of the points along their axis, and they in it)
+        # The order of the points along their axis, and they in it
         self._order = np.argsort(points.value)
         self._sorted = points.value[self._order]
 
@@ -408,7 +408,7 @@ class SpectralTable(Serializable):
                     f"the values of a table are in "
                     f"'{gbkfit.units.format_unit(values.unit)}', and its unit "
                     f"is '{gbkfit.units.format_unit(unit)}'")
-            # (dimensionless values are in the units of the option)
+            # Dimensionless values are in the units of the option
             unit = (None if values.unit == u.dimensionless_unscaled
                     else values.unit)
             values = values.value

@@ -48,8 +48,8 @@ def test_transforms_are_the_visibilities_that_casa_predicts(driver, name):
 
 
 def test_the_errors_of_casa_weights_are_those_of_stokes_i():
-    # (CASA writes weights 1 / sigma^2 of each part: 1 for XX and YY,
-    # so sigma = sqrt(1 + 1) / 2 for I)
+    # CASA writes weights 1 / sigma^2 of each part: 1 for XX and YY,
+    # so sigma = sqrt(1 + 1) / 2 for I
     dataset = DatasetVisibilities.from_ms(str(MS), rest=REST)
     np.testing.assert_allclose(dataset['re'].error(), np.sqrt(2) / 2)
     assert dataset.coverage().frame() == 'lsrk'

@@ -34,9 +34,9 @@ def test_a_stage_is_evaluated_again_when_what_it_reads_changes():
 
 
 def test_an_output_the_same_as_the_last_keeps_its_version():
-    # (an output of the same parity is the same: a step in what the
+    # An output of the same parity is the same: a step in what the
     # stage reads that leaves it so evaluates the stage, not those that
-    # take it)
+    # take it
     first = StageCache(['a'], same=lambda new, last: new % 2 == last % 2)
     second = StageCache([], (first,))
     stage, calls = counted(lambda view: int(view['a']))
@@ -47,8 +47,8 @@ def test_an_output_the_same_as_the_last_keeps_its_version():
         assert first.version() == version
         assert len(taken) == version
     assert len(calls) == 4
-    # (the values read are those of the last evaluation, kept or not)
+    # The values read are those of the last evaluation, kept or not
     assert first.evaluate(dict(a=6), stage) == 4 and len(calls) == 4
-    # (forgotten, its next output is new)
+    # Forgotten, its next output is new
     first.forget()
     assert first.evaluate(dict(a=6), stage) == 6 and first.version() == 4

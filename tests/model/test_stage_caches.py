@@ -45,8 +45,8 @@ def _declared(plan: GroupPlan, name: str) -> set[str]:
     group = plan.group()
     labels = [group.galaxy_label(g) for g in range(len(group.galaxies()))]
     caches = plan.stage_caches()
-    # (the names of the parameters that each reads, in the group: those
-    # of the parts of a galaxy are its own)
+    # The names of the parameters that each reads, in the group: those
+    # of the parts of a galaxy are its own
     reads = {}
     for label, cache in caches.items():
         kind, _, rest = label.partition('.')

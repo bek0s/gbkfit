@@ -82,7 +82,7 @@ def placed(properties, convention, offset):
     ('330.587965 GHz',
      [dict(name='co13', rest='330.587965 GHz'),
       dict(name='c18o', rest='329.330553 GHz')], 'radio'),
-    # (rests given as frequencies on a wavelength axis, and the reverse)
+    # Rests given as frequencies on a wavelength axis, and the reverse
     ('6562.8 Angstrom',
      [dict(name='ha', rest='6562.8 Angstrom'),
       dict(name='nii6583', rest='455.37287896 THz')], 'optical'),
@@ -300,8 +300,8 @@ def test_unknown_lines_are_errors(driver, lines, message):
 
 
 def test_a_component_without_the_named_lines_is_not_seen(driver):
-    # (its light is not in the data: e.g. a disk of CO beside the gas of
-    # an Halpha cube)
+    # Its light is not in the data: e.g. a disk of CO beside the gas of
+    # an Halpha cube
     co_lines = [dict(name='co32', rest='345.79599 GHz')]
     galaxy = dict(components=[
         with_lines(COMPONENT, LINES) | dict(name='gas'),
@@ -316,7 +316,7 @@ def test_a_component_without_the_named_lines_is_not_seen(driver):
         driver, galaxy, scube('6562.8 Angstrom'), properties,
         seen=['gas'], tracer=tracer)
     np.testing.assert_array_equal(both['spectra'], gas['spectra'])
-    # (choosing it for the observation is an error)
+    # Choosing it for the observation is an error
     with pytest.raises(Exception, match="does not see it"):
         evaluate_observation(
             driver, galaxy, scube('6562.8 Angstrom'), properties,

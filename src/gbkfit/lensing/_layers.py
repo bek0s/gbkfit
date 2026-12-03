@@ -158,7 +158,7 @@ def unit_deflection(
         case RoundLayer():
             return _radial(layer.centre, x, y, layer.mass)
         case EllipticalLayer():
-            # (of the convergence pi K Sigma, per kpc)
+            # Of the convergence pi K Sigma, per kpc
             table = layer.sigma
             kappa = LogTable(
                 table.start, table.step, table.values + math.log(math.pi * K))
@@ -223,8 +223,8 @@ def elliptical_convergence(
     sigma1, sigma2 = frame.stretch
     q = sigma2 / sigma1
     p = math.radians(frame.posa)
-    # (of the points within the tables, d and the weights over sqrt(d)
-    # of the quadrature over all of [0, 1], see gbkfit::LensNodes)
+    # Of the points within the tables, d and the weights over sqrt(d)
+    # of the quadrature over all of [0, 1], see gbkfit::LensNodes
     d = q * q + (1 - q * q) * _ONE_MINUS_NODES
     nodes = np.stack([
         _NODES, _ONE_MINUS_NODES, _WEIGHTS, 1 / d, _WEIGHTS / np.sqrt(d)])
@@ -272,10 +272,10 @@ def _bands(
     and outside, alpha* = alpha_u - i alpha_v = K dm / S(a), S(a) =
     sqrt(z^2 - e^2 a^2), z = u + i v, e^2 = 1 - q^2 (S on the branch of
     z at infinity, cut on the segment between its foci). Of a band, dm =
-    2 pi q Sigma_sky(a) a da from a_in = sigma1 R_in to min(a_out,
-    a_ray), a_ray the ellipse of the point: alpha* = 2 pi K sum_m d_m
-    J_(m+1), of q Sigma_sky(a) = sum_m d_m a^m (d_m = c_m / sigma1^(m +
-    2)) and J_n = int a^n / S da, in closed form,
+    2 pi q Sigma_sky(a) a da from a_in = sigma1 R_in to
+    min(a_out, a_ray), a_ray the ellipse of the point: alpha* = 2 pi K
+    sum_m d_m J_(m+1), of q Sigma_sky(a) = sum_m d_m a^m (d_m = c_m /
+    sigma1^(m + 2)) and J_n = int a^n / S da, in closed form,
 
         J_1 = (a2^2 - a1^2) / (S1 + S2),
         J_2 = z^2 / (2 e^3) (-i) ln((S2 + i e a2) / (S1 + i e a1))
@@ -352,8 +352,8 @@ def _heights_on_device(
 
 def _on_device(driver: Driver, *arrays: np.ndarray) -> list[DeviceArray]:
     """
-    Return arrays of the host on the device of a driver (contiguous,
-    float64).
+    Return arrays of the host on the device of a driver
+    (contiguous, float64).
     """
     return [
         driver.mem_copy_h2d(np.ascontiguousarray(array, dtype=np.float64))

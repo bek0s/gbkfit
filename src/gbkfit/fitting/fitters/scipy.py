@@ -6,6 +6,7 @@ import typing
 from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
+from pydantic import PositiveInt
 import scipy.optimize
 from annotated_types import Gt
 
@@ -169,7 +170,7 @@ class FitterScipyLeastSquares(Fitter):
             x_scale: Annotated[float, Gt(0)] | _XScale | None = None,
             loss: _Loss = 'linear',
             f_scale: Annotated[float, Gt(0)] = 1.0,
-            max_nfev: Annotated[int, Gt(0)] | None = None,
+            max_nfev: PositiveInt | None = None,
             ftol: Annotated[float, Gt(0)] = 1e-8,
             xtol: Annotated[float, Gt(0)] = 1e-8,
             gtol: Annotated[float, Gt(0)] = 1e-8,

@@ -305,7 +305,7 @@ class _UVTransformGrid(UVTransform):
             north[self._shape[0] // 2, self._shape[1] // 2]])
         steps = _steps(grid)
         w_max = max(np.abs(b[:, 2]).max(initial=0) for b, _ in self._baselines)
-        # (n - 1 = sqrt(1 - r^2) - 1, without cancellation)
+        # n - 1 = sqrt(1 - r^2) - 1, without cancellation
         w_term = self._w_term(-r2 / (1 + np.sqrt(1 - r2)), w_max, eps)
         # The points of each channel: the phases per unit of the modes
         # of the y and x axes; the coefficients: the phase of the
@@ -539,8 +539,8 @@ def _steps(grid: Grid) -> np.ndarray:
     of the pixels of a grid along x and along y, as the columns of a
     matrix.
     """
-    # (those of the pixels of a grid of 2 x 2 of the same world
-    # coordinates)
+    # Those of the pixels of a grid of 2 x 2 of the same world
+    # coordinates
     east, north = _offsets(grid._replace(size=(2, 2)))
     return np.array([
         [east[0, 1] - east[0, 0], east[1, 0] - east[0, 0]],
@@ -557,8 +557,8 @@ def _chebyshev_terms(a: float, eps: float) -> int:
         return 1
     nterms = 1
     while True:
-        # (the rest is at most its first term over 1 - the ratio of the
-        # terms, once that ratio is below 1)
+        # The rest is at most its first term over 1 - the ratio of the
+        # terms, once that ratio is below 1
         ratio = a / 2 / (nterms + 1)
         if ratio < 1:
             first = 2 * math.exp(

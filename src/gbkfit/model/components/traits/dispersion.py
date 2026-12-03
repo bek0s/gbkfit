@@ -6,6 +6,7 @@ direction of a disk (see DPTrait).
 from typing import Annotated
 
 from annotated_types import Ge
+from pydantic import PositiveInt
 
 from gbkfit.config import check_options
 from .base import DPTrait
@@ -269,7 +270,7 @@ class DPTraitMixtureExponential(MixtureExponentialShape, DPTrait):
 
     def __init__(
             self,
-            nblobs: Annotated[int, Ge(1)],
+            nblobs: PositiveInt,
             direction: DPTDirectionChoice = DPT_DIRECTION_DEFAULT,
             name: str | None = None
     ):
@@ -306,7 +307,7 @@ class DPTraitMixtureGauss(MixtureGaussShape, DPTrait):
 
     def __init__(
             self,
-            nblobs: Annotated[int, Ge(1)],
+            nblobs: PositiveInt,
             direction: DPTDirectionChoice = DPT_DIRECTION_DEFAULT,
             name: str | None = None
     ):
@@ -343,7 +344,7 @@ class DPTraitMixtureGGauss(MixtureGGaussShape, DPTrait):
 
     def __init__(
             self,
-            nblobs: Annotated[int, Ge(1)],
+            nblobs: PositiveInt,
             direction: DPTDirectionChoice = DPT_DIRECTION_DEFAULT,
             name: str | None = None
     ):
@@ -380,7 +381,7 @@ class DPTraitMixtureMoffat(MixtureMoffatShape, DPTrait):
 
     def __init__(
             self,
-            nblobs: Annotated[int, Ge(1)],
+            nblobs: PositiveInt,
             direction: DPTDirectionChoice = DPT_DIRECTION_DEFAULT,
             name: str | None = None
     ):

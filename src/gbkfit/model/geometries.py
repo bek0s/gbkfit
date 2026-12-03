@@ -61,6 +61,20 @@ def geometry_pdesc(
     nnodes rings) if nnodes is given, of the description of a component,
     or the one given (e.g. of the centre of the mass). The position
     angle repeats every 360 degrees.
+
+    Parameters
+    ----------
+    name : str
+        The parameter (e.g. 'posa').
+    nnodes : int, optional
+        The number of rings, if node-wise.
+    desc : str, optional
+        Its description, if not that of a component.
+
+    Returns
+    -------
+    ParamDesc
+        The description.
     """
     title, desc = _TITLES[name], _DESCS[name] if desc is None else desc
     options: dict[str, Any] = dict(

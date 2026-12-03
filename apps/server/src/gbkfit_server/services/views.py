@@ -55,7 +55,7 @@ _MADE_BYTES = 2 ** 29
 MADE_PREFIX = '@render/'
 
 # The units of the spectral axes shown, by the kind of their coordinates
-# (the first four letters of their type)
+# The first four letters of their type
 _SPECTRAL_UNITS = dict(
     VELO='km/s',
     VRAD='km/s',
@@ -191,14 +191,14 @@ class Views:
         self._workspace = workspace
         self._cubes: collections.OrderedDict[tuple, Cube] = \
             collections.OrderedDict()
-        # (the moment maps of the cubes kept, by their signal-to-noise
+        # The moment maps of the cubes kept, by their signal-to-noise
         # ratios, methods and the cubes of their masks; and the masks of
-        # their signal, by their signal-to-noise ratios)
+        # their signal, by their signal-to-noise ratios
         self._moments: dict[
             tuple, dict[tuple, dict[str, np.ndarray]]] = {}
         self._masks: dict[tuple, dict[float, np.ndarray]] = {}
         self._lock = threading.Lock()
-        # (the cubes made here, by their paths, and how many were made)
+        # The cubes made here, by their paths, and how many were made
         self._made: collections.OrderedDict[str, Cube] = \
             collections.OrderedDict()
         self._count = 0
@@ -421,8 +421,8 @@ class Views:
                     f"the cube of the mask, {mask}, is of the shape "
                     f"{signal.shape}, not that of '{path}', "
                     f"{cube.values.shape}")
-            # (a voxel left out has no flux: a missing value (NaN) would
-            # mask the moments of its whole spectrum; see moment_maps);
+            # A voxel left out has no flux: a missing value (NaN) would
+            # mask the moments of its whole spectrum; see moment_maps;
             # the pixels with none kept have no moments
             values = np.where(signal, cube.values, 0)
             blank = ~signal.any(axis=0)
@@ -530,8 +530,8 @@ def _read(filename: str, hdu: int, reading: Reading) -> Cube:
         values, wcs = read_oriented(
             (filename, hdu), **dataclasses.asdict(reading))
     except ValueError as e:
-        # (of what the header says, or the reading: as the library says
-        # it, e.g. "CUNIT3 'km s-1' not of AWAV"; each of several)
+        # Of what the header says, or the reading: as the library says
+        # it, e.g. "CUNIT3 'km s-1' not of AWAV"; each of several
         problems = user_problems(e) or []
         raise Invalid('; '.join(
             p.message.removeprefix(f"{filename}: ") for p in problems)
@@ -588,11 +588,11 @@ def cube_extent(values: np.ndarray) -> tuple[float, float] | None:
     (None if it has none).
     """
     with warnings.catch_warnings():
-        # (of no values: NaN)
+        # Of no values: NaN
         warnings.simplefilter('ignore', RuntimeWarning)
         low, high = np.nanmin(values), np.nanmax(values)
     if not (np.isfinite(low) and np.isfinite(high)):
-        # (no values, or infinities among them: of the finite ones)
+        # No values, or infinities among them: of the finite ones
         finite = values[np.isfinite(values)]
         if finite.size == 0:
             return None

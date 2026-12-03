@@ -53,7 +53,7 @@ class Serializable(abc.ABC):
     # The constructors that configurations call, by name: '__init__' or
     # named ones (e.g. 'from_file'). A configuration has the options of
     # one of them, which it is the only one to have
-    # (see config_constructor)
+    # See config_constructor
     config_constructors: tuple[str, ...] = ('__init__',)
 
     # The options of its configurations that are not those of its
@@ -149,7 +149,7 @@ class Serializable(abc.ABC):
         ...     dict(type='gauss', sigma=0.6), PSF.schema())
         >>> jsonschema.validate(dict(sigma=0.6), PSFGauss.schema())
         """
-        # (the schema imports this module)
+        # The schema imports this module
         from .schema import class_schema
         return class_schema(cls)
 
@@ -244,7 +244,7 @@ def _is_installed(module: str) -> bool:
     try:
         return importlib.util.find_spec(module) is not None
     except ModuleNotFoundError:
-        # (a missing package of the module)
+        # A missing package of the module
         return False
 
 
@@ -451,8 +451,8 @@ def parse_options_for_callable(
     if unknown := ignore_params - set(required) - set(optional):
         raise RuntimeError(
             f"{func.__qualname__} has no parameters {quoted_names(unknown)}")
-    # (object.__init__, of a class without options, refuses the **kwargs
-    # of its signature)
+    # Object.__init__, of a class without options, refuses the **kwargs
+    # of its signature
     others = None if func is object.__init__ else next((
         p.name for p in inspect.signature(func).parameters.values()
         if p.kind is inspect.Parameter.VAR_KEYWORD), None)
@@ -504,8 +504,8 @@ def from_config(value: Any, type_: Any) -> Any:
     ConfigError
         If the value is in a form of its own and invalid.
     """
-    # (an object given in Python, which may be a mapping, e.g. a
-    # Dataset)
+    # An object given in Python, which may be a mapping, e.g. a
+    # Dataset
     if isinstance(value, Serializable):
         return value
     members = tuple(
@@ -648,7 +648,7 @@ def _family_parser(type_: Any) -> TypedParser | None:
     """
     if not (isinstance(type_, type) and issubclass(type_, TypedSerializable)):
         return None
-    # (families imports this module)
+    # Families imports this module
     from .families import family_of, member_of
     family = family_of(type_)
     if family is None and (found := member_of(type_)) is not None:
@@ -660,6 +660,16 @@ def is_record(type_: Any) -> bool:
     """
     Return whether a type annotation is a record (a NamedTuple, e.g.
     Column), which configurations give as a dict of its fields.
+
+    Parameters
+    ----------
+    type_ : Any
+        The type annotation.
+
+    Returns
+    -------
+    bool
+        Whether it is a record.
     """
     return isinstance(type_, type) and issubclass(type_, tuple) \
         and hasattr(type_, '_fields')

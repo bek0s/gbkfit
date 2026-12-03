@@ -77,7 +77,7 @@ def _merge_option(key: str, merged: Any, value: Any) -> Any:
         return value
     if not isinstance(value, Mapping):
         raise ConfigError("must be a dictionary")
-    # (the properties of a parameter go by its name, without subscripts)
+    # The properties of a parameter go by its name, without subscripts
     name_of = _parameter if key == 'properties' else str
     replaced = {name_of(name) for name in value}
     kept = {

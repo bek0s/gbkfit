@@ -182,7 +182,7 @@ def test_selections_keep_what_every_trait_selects(driver):
 def test_height_traits_at_each_height(driver, height, values, factor):
     # A face-on thick disk, whose voxels are at the height of their z:
     # its dispersion is 20, plus 5 times the factor of the height trait
-    # (the velocity height traits have the same factors)
+    # The velocity height traits have the same factors
     component, properties = with_second(
         'd', dict(type='uniform'), height, dict(dpt2_a=5), values)
     plan = observe(driver, component)
@@ -194,8 +194,8 @@ def test_height_traits_at_each_height(driver, height, values, factor):
     coords = ddata.coords
     nz = ddata.data.shape[0]
     z = coords.rval[2] + (np.arange(nz) - coords.rpix[2]) * coords.step[2]
-    # (the spaxel nearest the centre of the disk, at pixel (15.8, 19.4),
-    # where it has density: within zmax of its plane)
+    # The spaxel nearest the centre of the disk, at pixel (15.8, 19.4),
+    # where it has density: within zmax of its plane
     centre = ddata.data[:, 19, 16]
     within = np.abs(z) < DISK['rhtraits']['zmax']
     np.testing.assert_allclose(
@@ -274,7 +274,7 @@ def test_the_cdf_of_each_density_height_trait(driver, trait, values):
     args = [params['rht_s']] + ([params['rht_b']] if 'rht_b' in values else [])
     cdf = trait_.cdf(z, *args)
     expected = (cdf - cdf[0]) / (cdf[-1] - cdf[0])
-    # (the trapezoids are off by about 2e-4 at the steps of uniform)
+    # The trapezoids are off by about 2e-4 at the steps of uniform
     np.testing.assert_allclose(integral, expected, atol=1e-3)
 
 
@@ -342,7 +342,7 @@ def test_outward_speeds_of_a_thin_disk_are_radial(driver):
         disk = thin | dict(
             vptraits=dict(type='uniform', direction=direction))
         return evaluate(driver, disk, properties | {speed: 40})
-    # (to rounding: r / sqrt(r^2) is not 1 in floats)
+    # To rounding: r / sqrt(r^2) is not 1 in floats
     np.testing.assert_allclose(
         cube('out', 'vpt_vo'), cube('rad', 'vpt_vr'), rtol=1e-4, atol=1e-9)
 
@@ -364,8 +364,8 @@ def test_outward_speeds_of_a_thick_disk_leave_both_faces(driver):
     coords = vdata.coords
     nz = vdata.data.shape[0]
     z = coords.rval[2] + (np.arange(nz) - coords.rpix[2]) * coords.step[2]
-    # (the spaxel (20, 19), 4.2 and 0.4 arcsec from the centre of the
-    # disk, at the pixel (15.8, 19.4); within zmax of its plane)
+    # The spaxel (20, 19), 4.2 and 0.4 arcsec from the centre of the
+    # disk, at the pixel (15.8, 19.4); within zmax of its plane
     R = np.hypot(20 - 15.8, 19 - 19.4)
     within = np.abs(z) < DISK['rhtraits']['zmax']
     np.testing.assert_allclose(

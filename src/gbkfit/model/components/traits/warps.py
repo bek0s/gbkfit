@@ -6,10 +6,10 @@ of a disk along z (see ZPTrait).
 
 
 from typing import Annotated
-from annotated_types import Ge, Gt
-from pydantic import FiniteFloat
+from annotated_types import Ge
 
-from gbkfit.config import Unit, check_options
+from gbkfit.config import check_options
+from gbkfit.grid import Length
 from gbkfit.params.pdescs import ParamDesc
 from .base import ZPTrait
 from .options import (
@@ -60,7 +60,7 @@ class ZPTraitNWUniform(ZPTrait):
 
     def __init__(
             self,
-            zmax: Annotated[FiniteFloat, Gt(0), Unit('arcsec')],
+            zmax: Length,
             sampling: SamplingChoice = SAMPLING_DEFAULT,
             name: str | None = None
     ):
@@ -121,7 +121,7 @@ class ZPTraitNWHarmonic(ZPTrait):
     def __init__(
             self,
             order: Annotated[int, Ge(0)],
-            zmax: Annotated[FiniteFloat, Gt(0), Unit('arcsec')],
+            zmax: Length,
             sampling: SamplingChoice = SAMPLING_DEFAULT,
             name: str | None = None
     ):

@@ -28,8 +28,8 @@ class TableFiles(Rule):
         return 6
 
     def rewrite(self, config: MutableMapping[str, Any]) -> list[Change]:
-        # (in any section: the tables of observations, and those of the
-        # pieces of PSFs and LSFs of projects)
+        # In any section: the tables of observations, and those of the
+        # pieces of PSFs and LSFs of projects
         changes = []
         for key, value in config.items():
             changes += self._walk(value, [key])

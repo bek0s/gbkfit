@@ -1,13 +1,13 @@
 """
-The forces of axisymmetric mass disks anywhere, the radial force F_R(R,
-z) = -dPhi/dR and the vertical force F_z(R, z) = -dPhi/dz (for the
-vertical equilibrium 'galaxy' of the disks of a galaxy,
+The forces of axisymmetric mass disks anywhere, the radial force
+F_R(R, z) = -dPhi/dR and the vertical force F_z(R, z) = -dPhi/dz (for
+the vertical equilibrium 'galaxy' of the disks of a galaxy,
 see traits.DispersionEquilibrium), from the pull of their rings off
 their plane, as their circular velocity in it (see _disk_gravity).
 
-A disk is a stack of thin sheets, at the heights h of its density rho(a,
-h): F(R, z) = int F_s[rho(., h)](R, z - h) dh, with the field of a sheet
-of the surface density sigma(a)
+A disk is a stack of thin sheets, at the heights h of its density
+rho(a, h): F(R, z) = int F_s[rho(., h)](R, z - h) dh, with the field of
+a sheet of the surface density sigma(a)
 
     F_s,R(R, zeta) = -G / R int sigma(a) 2 a / D [K(m) - E(m) (a^2 - R^2
                      + zeta^2) / ((a - R)^2 + zeta^2)] da,
@@ -219,7 +219,7 @@ def _sheet_weights(
                     'n,nz,nq->qz', w, values, basis)
         means[j] = _mean_basis(panels, npoints, R)
         if axis == 'z':
-            # (C: the jump of the sheet taken out, above it)
+            # C: the jump of the sheet taken out, above it
             weights[j] += 2 * np.pi * means[j][:, None]
     return _SheetWeights(
         np.ascontiguousarray(weights.transpose(0, 2, 1)), means)
@@ -314,9 +314,9 @@ def _thick_plan(
                 np.repeat(np.arange(npoints), nheights * 4),
                 (rows * nheights + np.arange(nheights)[:, None]).ravel())),
             shape=(npoints, len(_ZETAS) * nheights)))
-    # (without the edges, one interval [0, |z|] far wider than the disk
+    # Without the edges, one interval [0, |z|] far wider than the disk
     # missed its density: e.g. 4778 for -2.97 (km/s)^2/kpc at one outer
-    # radius above the centre of a disk of hz / R_out = 1 / 400)
+    # radius above the centre of a disk of hz / R_out = 1 / 400
     edges, at = np.unique(
         np.concatenate((heights.edges, np.abs(z))), return_inverse=True)
     lo, hi = edges[:-1, None], edges[1:, None]
@@ -649,7 +649,7 @@ def _potential_maps(
     grid = _height_grid(grid_key)
     weights = _sheet_weights(knots_key, radii_key, degree, 'z')
     fine, integral = height_integral(heights)
-    # (the heights of the force are those of every radius: one plan)
+    # The heights of the force are those of every radius: one plan
     plan = _thick_plan(
         np.round(fine * _KEY_RESOLUTION).tobytes(), True, grid_key)
     # The sheets: the map of the tables C at the heights of the grid to
@@ -754,8 +754,8 @@ class TabulatedPotential:
         nheights = maps.slab.shape[0]
         density = np.einsum('ti,til->il', sigmas, _at_nodes(pdfs))
         sheets = (maps.sheets @ density.ravel()).reshape(-1, nheights)
-        # (of the slab: the mean surface densities of the terms, times
-        # their pdfs at the nodes, at each radius)
+        # Of the slab: the mean surface densities of the terms, times
+        # their pdfs at the nodes, at each radius
         at = np.broadcast_to(
             pdfs_at(self._R, self.heights),
             (len(sigmas), len(self._R), len(self.heights)))
@@ -826,7 +826,7 @@ def _exponential_tables(axis: Axis) -> np.ndarray:
     """
     knots = np.arange(0, _EXP_EXTENT + 0.25, 0.5)
     geometry = _Geometry.from_knots(knots, _EXP_X, 8)
-    # (its weights once, uncached: about 200 MB)
+    # Its weights once, uncached: about 200 MB
     weights = _sheet_weights.__wrapped__(
         geometry.knots_key, geometry.radii_key, 8, axis)
     sigma = np.exp(-geometry.points) / (2 * np.pi)
@@ -844,7 +844,7 @@ def _exponential_table(x: float, axis: Axis) -> np.ndarray:
         k = 0 if x <= _EXP_X[1] else 1
         t = (x - _EXP_X[k]) / (_EXP_X[k + 1] - _EXP_X[k])
         return tables[k] + (tables[k + 1] - tables[k]) * t
-    # (the rows of x > 0 are on a uniform grid of ln x, from row 1)
+    # The rows of x > 0 are on a uniform grid of ln x, from row 1
     step = _LN_EXP_X[1] - _LN_EXP_X[0]
     u = (np.log(x) - _LN_EXP_X[0]) / step + 1
     i = int(np.clip(np.floor(u), 2, len(_EXP_X) - 3))

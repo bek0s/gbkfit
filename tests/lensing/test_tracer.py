@@ -17,7 +17,7 @@ from gbkfit.lensing import (
 
 ORIGIN = (150.0, 2.0)
 
-# (the driver of the deflections: the host)
+# The driver of the deflections: the host
 HOST = DriverHost()
 
 
@@ -72,7 +72,7 @@ def test_the_distance_between_two_redshifts():
         == pytest.approx(distance(0.5, 2.0), rel=1e-12)
     assert DEFAULT.angular_diameter_distance_between(0.5, 0.5) == 0
     flat = CosmologyFlatLambdaCDM(70, 0.3)
-    # (a flat universe: D_12 = (D_M2 - D_M1) / (1 + z2))
+    # A flat universe: D_12 = (D_M2 - D_M1) / (1 + z2)
     cosmology = flat.astropy_cosmology()
     expected = (cosmology.comoving_transverse_distance(2.0)
                 - cosmology.comoving_transverse_distance(0.5)).value / 3
@@ -92,7 +92,7 @@ def test_an_isothermal_sphere_makes_an_einstein_ring():
     assert len(rays) == 2
     np.testing.assert_allclose(rays[1].x, 0.1, atol=1e-12)
     np.testing.assert_allclose(rays[1].y, -0.2, atol=1e-12)
-    # (and the deflector, of the plane of the lens, is not lensed)
+    # And the deflector, of the plane of the lens, is not lensed
     np.testing.assert_array_equal(rays[0].x, circle(1.2, (0.1, -0.2)).x)
     assert not tracer.lensed(0) and tracer.lensed(1)
 
@@ -154,7 +154,7 @@ def test_the_lenses_of_one_plane_add_up():
     points = SkyPoints(*np.mgrid[-2:2:5j, -2:2:4j], ORIGIN)
     values = [sphere(0.8, (0.3, 0)), sphere(0.5, (-0.4, 0.2))]
     both = tracer.trace(points, list(map(lens_values, values)), HOST)[-1]
-    # (each at the distance of the plane, their mean redshift)
+    # Each at the distance of the plane, their mean redshift
     z = 0.4005
     expected_x, expected_y = points.x.copy(), points.y.copy()
     for lens, value in zip(lenses, values):
@@ -200,8 +200,8 @@ def test_two_planes_make_the_ring_of_their_sum():
 
 
 def test_the_lens_of_a_farther_plane_bends_rays_where_they_cross_it():
-    # (recursive, not a sum: the second sphere, off the axis, deflects
-    # at the points of the rays on its plane)
+    # Recursive, not a sum: the second sphere, off the axis, deflects
+    # at the points of the rays on its plane
     tracer, units = two_planes()
     centre = np.array([0.3, 0.1])
     points = SkyPoints(*np.mgrid[-2:2:6j, -2:2:5j] + 0.01, ORIGIN)
@@ -223,7 +223,7 @@ def test_the_lens_of_a_farther_plane_bends_rays_where_they_cross_it():
         rays[2].x, points.x - f13 * a1[0] - f23 * a2[0], atol=1e-12)
     np.testing.assert_allclose(
         rays[2].y, points.y - f13 * a1[1] - f23 * a2[1], atol=1e-12)
-    # (to a plane, and from deflections given)
+    # To a plane, and from deflections given
     assert len(tracer.trace(points, [sis_values(0.9), {}], HOST, upto=1)) == 2
     deflections = {
         0: tracer.deflection(0, rays[0], [sis_values(0.9), {}], HOST)}
@@ -251,7 +251,7 @@ def test_the_jacobian_of_an_isothermal_sphere():
 
 
 def test_the_stretch_is_that_of_the_smallest_singular_value():
-    # (a Jacobian of several planes need not be symmetric)
+    # A Jacobian of several planes need not be symmetric
     angle = np.radians(30)
     rotation = np.array([
         [np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
@@ -265,6 +265,6 @@ def test_the_planes_of_a_tracer():
         Tracer([Plane(2.1, (0,), ()), Plane(0.35, (), (0,))], [lens], DEFAULT)
     with pytest.raises(ValueError, match="once"):
         Tracer([Plane(0.35, (), ()), Plane(2.1, (0,), ())], [lens], DEFAULT)
-    # (a lens quoting a source in front of its plane)
+    # A lens quoting a source in front of its plane
     with pytest.raises(ValueError, match="not behind"):
         Tracer([Plane(2.2, (), (0,))], [lens], DEFAULT)

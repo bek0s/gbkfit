@@ -139,8 +139,8 @@ def _declarations():
     'node, where', [pytest.param(*x, id=x[1]) for x in _declarations()])
 def test_every_parameter_has_a_title_and_a_description(node, where):
     keywords = {k.arg: k.value for k in node.keywords}
-    # (desc is the first positional of a scalar, after the size of a
-    # vector)
+    # desc is the first positional of a scalar, after the size of a
+    # vector
     position = 0 if getattr(
         node.func, 'id', getattr(node.func, 'attr', None)) \
         == 'ParamScalarDesc' else 1
@@ -171,8 +171,8 @@ def _untitled_options(node, defs, seen, where):
             seen.add(name)
             yield from _untitled_options(defs[name], defs, seen, name)
     for key, option in node.get('properties', {}).items():
-        # (the type of a member of a family is named by its type's
-        # title)
+        # The type of a member of a family is named by its type's
+        # title
         if key != 'type' and (problem := _title_problem(option.get('title'))):
             yield f"{where}.{key}", problem
     for key, value in node.items():
@@ -202,8 +202,8 @@ def test_every_option_of_a_fitter_has_a_title():
 
 
 def test_the_titles_of_the_options_of_a_class_are_those_of_its_bases_too():
-    # (a cone gives its nodes a title of its own, over that of the
-    # components, and takes theirs for its velocity)
+    # A cone gives its nodes a title of its own, over that of the
+    # components, and takes theirs for its velocity
     titles = option_titles(gbkfit.model.components.Cone)
     assert titles['rnodes'] == 'Shells'
     assert titles['vptraits'] == 'Velocity'

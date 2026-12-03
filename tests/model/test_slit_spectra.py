@@ -71,7 +71,7 @@ def test_a_slit_sees_the_rotation_along_its_position_angle(
     spectra = plan.model_h(params.evaluate())[0]['spectra'].data
     velocities = (np.arange(51) - 25) * 10
     centroid = velocities @ spectra / spectra.sum(axis=0)
-    # (the positions beyond 3 arcsec of the centre, at +x)
+    # The positions beyond 3 arcsec of the centre, at +x
     ahead = centroid[20:]
     if side:
         assert np.all(side * ahead > 50)

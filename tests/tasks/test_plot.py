@@ -34,7 +34,7 @@ def write_run(directory, task, with_posterior=False):
             run.write(
                 f'observations/observation0/{kind}/{key}.fits', kind, value,
                 observation='observation0', item=key)
-    # (and a profile, as a table of the values at radii)
+    # And a profile, as a table of the values at radii
     radii = np.linspace(1, 10, 8)
     for kind, value in (
             ('data', 150 * radii / (radii + 2)), ('error', np.full(8, 5.0)),

@@ -97,7 +97,7 @@ def test_a_file_is_migrated_in_place_with_its_comments(tmp_path):
         "  properties:\n"
         "    vsys: 0\n"
         "    kmos_flux_scale: {value: 1, min: 0.5, max: 2}   # free\n")
-    # (a configuration of the current version is left as it is)
+    # A configuration of the current version is left as it is
     assert migration.migrate_file(str(filename)) == []
 
 
@@ -165,8 +165,8 @@ def test_the_old_disk_types_are_migrated():
 
 
 @pytest.mark.parametrize('components, owns', [
-    # (several components, a named one, a warped one; not one of the
-    # galaxy alone, whose parameters keep their names)
+    # Several components, a named one, a warped one; not one of the
+    # galaxy alone, whose parameters keep their names
     ([dict(type='disk', name='a'), dict(type='point', name='b')],
      [True, True]),
     ([dict(type='disk', name='a')], [True]),
@@ -187,7 +187,7 @@ def test_components_of_version_2_keep_the_geometry_of_their_galaxy():
 
 
 def test_observations_without_a_type_are_migrated_to_the_sky():
-    # (and then of the type of their observable, see version 12)
+    # And then of the type of their observable, see version 12
     observation = dict(observable=dict(type='pixel_brightness'))
     migration.migrate(dict(observations=[observation, 'named']), 1)
     assert observation == dict(type='pixel_brightness')
@@ -209,7 +209,7 @@ def test_kinematics_are_migrated_to_typed_ones():
         dict(type='cone', kinematics=dict(vptraits=dict(type='uniform'))),
         dict(type='spheroid', kinematics=dict(type='jeans'))]
     migration.migrate(dict(galaxies=[dict(components=components)]), 2)
-    # (and then on the components: see test_components_are_flat)
+    # And then on the components: see test_components_are_flat
     assert components == [
         dict(type='thin_disk', vptraits=dict(type='mass'), equilibrium=dict(
             type='self_gravitating', mass='gas', direction='ver')),
@@ -232,7 +232,7 @@ def test_spectral_axes_are_migrated_to_one_option():
     assert moments == dict(
         type='pixel_moments', size=[8, 8], spectral=dict(
             step=10, convention='log', rest='5000 Angstrom'))
-    # (an axis without a rest had relativistic velocities)
+    # An axis without a rest had relativistic velocities
     assert cube == dict(
         type='pixel_spectra', size=[8, 8], step=[1, 1],
         spectral=dict(size=20, step=10, convention='relativistic'))
@@ -247,7 +247,7 @@ def test_the_field_of_visibilities_is_migrated_to_an_angle():
     changes = migration.migrate(dict(observations=[
         dict(observable=given), dict(observable=default)]), 2)
     assert given == dict(type='visibilities', fov=[16.0, 14.0], step=0.5)
-    # (the default step depends on the coverage: the field is by hand)
+    # The default step depends on the coverage: the field is by hand
     assert default == dict(type='visibilities')
     assert any(c.message.startswith("by hand: give fov") for c in changes)
 
@@ -401,14 +401,14 @@ def test_rings_from_the_centre_lose_rnmin():
 
 
 def test_datasets_have_the_types_of_their_observations():
-    # (on which the migration of the data of observations relies)
+    # On which the migration of the data of observations relies
     for type_, cls in observation_parser.registered_classes().items():
         if type_ != 'profile':
             assert cls.dataset_class.type() == type_
 
 
 def test_gauss_hermite_moments_are_migrated_to_h3_and_h4():
-    # (they were moment3 and moment4, the names of the central moments)
+    # They were moment3 and moment4, the names of the central moments
     data = dict(type='pixel_moments', moment1='v.fits', moment3='h3.fits',
                 moment4='h4.fits')
     hermite = dict(observable=dict(type='pixel_moments',
@@ -611,7 +611,7 @@ THICK_DENSITY = THIN_DENSITY | dict(htraits=dict(type='sech2', zmax=8))
     (THIN_DENSITY | dict(htraits=None), 'thin_disk'),
     (THICK_DENSITY, 'thick_disk')])
 def test_disks_are_thin_or_thick_by_their_type(density, new):
-    # (of lines: of the type line_{new}, of version 27)
+    # Of lines: of the type line_{new}, of version 27
     disk = dict(
         type='disk', name='gas', density=copy.deepcopy(density),
         emission=dict(type='lines'))
@@ -621,7 +621,7 @@ def test_disks_are_thin_or_thick_by_their_type(density, new):
     expected = THICK_DENSITY if new == 'thick_disk' else THIN_DENSITY
     assert disk == dict(type=f'line_{new}', name='gas') | {
         f'r{key}': value for key, value in expected.items()}
-    # (the mass disk is of another family)
+    # The mass disk is of another family
     assert mass['type'] == 'disk'
     assert not any(c.message.startswith('by hand') for c in changes)
 
@@ -646,7 +646,7 @@ def test_a_thin_disk_loses_the_options_of_a_thick_disk_that_are_none():
 
 
 def test_the_options_of_a_thick_disk_on_a_thin_one_are_changed_by_hand():
-    # (they were errors: a disk with them needed density height traits)
+    # They were errors: a disk with them needed density height traits
     disk = dict(
         type='disk', density=copy.deepcopy(THIN_DENSITY),
         opacity=dict(type='dust'), clouds=dict(cflux=1e-3),
@@ -665,10 +665,10 @@ def test_the_options_of_a_thick_disk_on_a_thin_one_are_changed_by_hand():
         (path, ' a thin disk takes no opacity'),
         (path, ' a thin disk takes no clouds'),
         (path + ['kinematics'], ' a thin disk takes no equilibrium')]
-    # (and of version 27: there is no type of a thin disk of dust)
+    # And of version 27: there is no type of a thin disk of dust
     [(where, message)] = by_hand[3:]
     assert where == path and 'dust_{shape}' in message
-    # (left as they were, and then on the disk)
+    # Left as they were, and then on the disk
     assert disk['opacity'] == dict(type='dust')
     assert disk['equilibrium'] == dict(type='central')
 
@@ -682,7 +682,7 @@ def test_the_hdu_of_the_file_of_a_table_is_in_the_file():
     assert alpha == dict(
         file=dict(file='psf.fits', hdu=1), points='wavelength',
         column='alpha')
-    # (a table without an HDU, or with none, keeps its file as it is)
+    # A table without an HDU, or with none, keeps its file as it is
     assert beta == dict(file='psf.ecsv', points='wavelength', column='beta')
     assert [c.path for c in changes if c.path != ['version']] == [
         ['observations', 0, 'instrument', 'psf', 'alpha']]
@@ -707,21 +707,21 @@ def test_the_widths_of_lsfs_get_their_unit():
     assert table['unit'] == 'km/s'
     hanning, gauss = noise['spectral_correlation']['lsfs']
     assert hanning == dict(type='hanning')
-    # (the unit of the column of a file is not known: by hand, if none;
-    # one given in units is that of the column)
+    # The unit of the column of a file is not known: by hand, if none;
+    # one given in units is that of the column
     assert gauss['sigma'] == filed and 'unit' not in filed
     with_units = dict(type='gauss', sigma=filed | dict(units=dict(
         sigma='km/s')))
     assert migration.migrate(dict(observations=[dict(instrument=dict(
         lsf=with_units))]), 6) == migration.migrate(dict(), 6)
-    # (of version 18, the noise moves into the observation)
+    # Of version 18, the noise moves into the observation
     assert [c.path[-1] for c in changes if c.path != ['version']
             and c.path[-1] != 'noise'] == ['sigma', 'alpha', 'width', 'sigma']
 
 
 def test_the_lsfs_of_a_project_are_migrated(tmp_path):
-    # (and so are its pieces of datasets, PSFs and noise, which earlier
-    # migrations left as they were)
+    # And so are its pieces of datasets, PSFs and noise, which earlier
+    # migrations left as they were
     study = project.create(str(tmp_path / 'study'))
     yaml.dump(
         dict(format=project.FORMAT, version=6),
@@ -748,7 +748,7 @@ def test_gaussian_beams_are_gaussians():
     changes = migration.migrate(config, 6)
     assert beam == dict(type='gauss', bmaj=6, bmin=3, bpa=30)
     assert psf['psfs'][0] == dict(type='gauss', file='cube.fits')
-    # (of version 18, the noise of every observation is its own)
+    # Of version 18, the noise of every observation is its own
     noises = [o['noise'] for o in config['observations']]
     assert [n['spatial_correlation']['type'] for n in noises] \
         == ['gauss', 'gauss']
@@ -771,7 +771,7 @@ def test_measured_lsfs_are_profiles():
     changes = migration.migrate(config, 6)
     assert one == dict(type='profile', file='lsf.fits', step='5 km/s')
     assert lsf['lsfs'][0] == dict(type='profiles', file='lsfs.fits')
-    # (of version 18, the noise of every observation is its own)
+    # Of version 18, the noise of every observation is its own
     assert config['observations'][0]['noise']['spectral_correlation'][
         'type'] == 'profile'
     assert psf['type'] == 'image'
@@ -780,7 +780,7 @@ def test_measured_lsfs_are_profiles():
 
 
 def test_tables_of_pieces_of_projects_have_their_hdu_in_their_file(tmp_path):
-    # (a table of a piece of an LSF of a project of version 5)
+    # A table of a piece of an LSF of a project of version 5
     study = project.create(str(tmp_path / 'study'))
     yaml.dump(
         dict(format=project.FORMAT, version=5),
@@ -809,8 +809,8 @@ def test_components_are_flat():
         emission=dict(type='lines'))
 
     def spheroid(name, **options):
-        # (of starlight, in a band: of the types continuum_*, of version
-        # 27)
+        # Of starlight, in a band: of the types continuum_*, of version
+        # 27
         return dict(
             type='spheroid', name=name, emission=dict(type='band')) | options
     spheroids = [
@@ -823,14 +823,14 @@ def test_components_are_flat():
         spheroid('e', kinematics=None)]
     config = dict(galaxies=[dict(components=[thick, *spheroids])])
     changes = migration.migrate(config, 7)
-    # (in the order of the options they replace; its light its type, of
-    # version 27)
+    # In the order of the options they replace; its light its type, of
+    # version 27
     assert list(thick) == [
         'type', 'name', 'rptraits', 'rhtraits', 'vptraits', 'dptraits',
         'equilibrium']
     assert thick['rhtraits'] == dict(type='sech2', zmax=8)
-    # (and its equilibrium its option equilibrium:
-    # see test_the_vertical_balance_is_stated_once)
+    # And its equilibrium its option equilibrium:
+    # see test_the_vertical_balance_is_stated_once
     assert thick['dptraits'] == [dict(type='uniform')]
     assert thick['equilibrium'] == dict(gravity='galaxy')
     assert spheroids == [
@@ -849,7 +849,7 @@ def test_the_vertical_balance_is_stated_once():
     # Version 8: the equilibrium of a thick disk is its last dispersion
     # trait, its mass the fluid of the disk; the pressure support of its
     # velocity trait 'mass' is an option of the disk
-    # (of lines: of the types line_*, of version 27)
+    # Of lines: of the types line_*, of version 27
     def thick(equilibrium, **options):
         return dict(
             type='thick_disk', rptraits=dict(type='exponential'),
@@ -871,8 +871,8 @@ def test_the_vertical_balance_is_stated_once():
     massive = dict(components=disks, mass=[dict(type='point', name='bh')])
     central = dict(components=[thick(dict(type='central'))])
     changes = migration.migrate(dict(galaxies=[massive, central]), 7)
-    # (version 14: the equilibrium is the option equilibrium of the
-    # disk, without the name of the trait it was)
+    # Version 14: the equilibrium is the option equilibrium of the
+    # disk, without the name of the trait it was
     fitted = dict(type='uniform')
     assert [disk['dptraits'] for disk in disks[:3]] == [
         [fitted], [fitted], [dict(type='uniform', name='floor')]]
@@ -881,14 +881,14 @@ def test_the_vertical_balance_is_stated_once():
         dict(gravity='sheet')]
     assert [disk.get('fluid') for disk in disks] == [
         None, 'hi', ['hi', 'h2'], ['hi', 'h2']]
-    # (the self-gravitating support of a thin disk is that of jeans in
-    # the sheet of its fluid)
+    # The self-gravitating support of a thin disk is that of jeans in
+    # the sheet of its fluid
     assert [disk.get('pressure_support') for disk in disks] == [
         None, dict(type='jeans'), None, dict(type='jeans')]
     assert disks[3]['rhtraits'] == dict(type='equilibrium', gravity='sheet')
     assert disks[1]['vptraits'] == [dict(type='mass')]
     assert 'equilibrium' not in disks[3]
-    # (without mass, the central equilibrium is that of its rotation)
+    # Without mass, the central equilibrium is that of its rotation
     assert central['components'][0]['equilibrium'] == dict(
         gravity='rotation')
     assert not any(c.message.startswith('by hand') for c in changes)
@@ -954,11 +954,11 @@ def test_flat_components_keep_their_comments(tmp_path):
         '      bands: [r]\n')
     migration.migrate_file(str(path))
     text = path.read_text()
-    # (of the type continuum_thin_disk, of version 27)
+    # Of the type continuum_thin_disk, of version 27
     assert 'type: continuum_thin_disk # the gas' in text
     assert 'rptraits:\n' in text and 'density' not in text
-    # (and the comment of a renamed option, emission -> light, on its
-    # options, the component's own of version 27)
+    # And the comment of a renamed option, emission -> light, on its
+    # options, the component's own of version 27
     assert 'light:' not in text and 'bands: [r] # its light' in text
 
 
@@ -998,8 +998,8 @@ def test_trait_parameters_are_named_after_their_kind():
 
 
 def test_trait_parameters_of_the_galaxies_of_a_project_are_renamed():
-    # (their params are in the setups: renamed alike, unless two
-    # galaxies rename a prefix in different ways)
+    # Their params are in the setups: renamed alike, unless two
+    # galaxies rename a prefix in different ways
     def galaxy(*rptraits):
         return dict(components=[dict(
             type='thin_disk', name='disk',
@@ -1015,8 +1015,8 @@ def test_trait_parameters_of_the_galaxies_of_a_project_are_renamed():
     config = dict(galaxies=[galaxy(one), galaxy(two)], params=params)
     changes = migration.migrate(config, 7)
     assert params == dict(properties=dict(disk_rpt_a=1, disk_rpt_ring_a=2))
-    # (a conflict: the same old prefix renamed in two ways, here by a
-    # trait named pt)
+    # A conflict: the same old prefix renamed in two ways, here by a
+    # trait named pt
     tied = dict(type='uniform', name='pt')
     params = dict(properties=dict(disk_pt_a=1))
     config = dict(galaxies=[galaxy(one), galaxy(tied)], params=params)
@@ -1086,7 +1086,7 @@ def test_halos_are_renamed():
     migration.migrate(config, 7)
     assert mass[0] == dict(
         type='halo', name='a', profile=dict(type='truncated_nfw'))
-    # (baryons that nothing used)
+    # Baryons that nothing used
     assert 'baryons' not in mass[3] and mass[2]['baryons'] == ['a']
     assert params == dict(
         properties=dict(
@@ -1147,8 +1147,8 @@ def test_spheroids_of_dark_matter_are_halos():
     assert not any(c.message.startswith('by hand') for c in changes)
     from gbkfit.model import mass_component_parser
     mass_component_parser.load(mass)
-    # (a dark fraction of another parameter, or a luminous spheroid that
-    # responds: by hand)
+    # A dark fraction of another parameter, or a luminous spheroid that
+    # responds: by hand
     mass = [
         dict(type='spheroid', name='a', profile=dict(type='einasto'),
              baryons=['b'], dark_fraction=dict(solve='alpha', bounds=[0, 1])),
@@ -1222,13 +1222,13 @@ def test_the_cosmology_of_distances_is_that_of_the_configuration():
     assert params['properties']['c_distance'] == pytest.approx(
         distance.to_value('Mpc'), rel=1e-6)
     assert not any(c.message.startswith('by hand') for c in changes)
-    # (Planck18, the default: no section)
+    # Planck18, the default: no section
     config = dict(galaxies=[dict(
         mass=[dict(type='point', name='bh')],
         distance=dict(type='direct', cosmology='Planck18'))])
     migration.migrate(config, 7)
     assert 'cosmology' not in config
-    # (galaxies of different cosmologies: refused)
+    # Galaxies of different cosmologies: refused
     galaxies = [
         dict(name='a', distance=dict(type='direct', cosmology='WMAP9')),
         dict(name='b', distance=dict(type='direct'))]
@@ -1363,8 +1363,8 @@ def test_the_fitted_noise_of_a_likelihood_is_fitted_noise():
     assert likelihood['fitted_noise'] == noise
     assert migration.Change(
         ['mock', 'likelihood'], "noise -> fitted_noise") in changes
-    # (of version 10: the mock likelihood, unlike that of the fit, is to
-    # be given by hand; of version 18, the noise is the observation's)
+    # Of version 10: the mock likelihood, unlike that of the fit, is to
+    # be given by hand; of version 18, the noise is the observation's
     assert config['mock'] == {}
     assert config['observations'][0]['noise'] == dict(type='gauss', rms=1)
     assert any(
@@ -1418,7 +1418,7 @@ def test_slits_are_oriented_by_their_position_angle():
     assert pieces['datasets'] == [
         dict(type='slit_spectra', data='slit.fits', slit_pa=-90),
         dict(type='pixel_spectra', data='cube.fits', rota=0)]
-    # (an angle that is not a number is changed by hand)
+    # An angle that is not a number is changed by hand
     config = dict(observations=[dict(type='sky', observable=dict(
         type='slit_spectra', size=[40], rota='30'))])
     changes = migration.migrate(config, 8)
@@ -1525,8 +1525,8 @@ def test_the_lens_parameters_of_a_project_are_renamed_with_its_pieces(
     yaml.dump(dict(observations=[hst | dict(name='alma')], params='alma'),
               tmp_path / 'study' / 'setups' / 'inline.yaml')
     changes = migration.migrate_project(study.path)
-    # (of version 19, the parameters of the lens of one piece are named
-    # after the piece too)
+    # Of version 19, the parameters of the lens of one piece are named
+    # after the piece too
     assert study.piece('params', 'hst') == dict(
         properties=dict(lens_sie_xpos=0, lens_sie_posa=30))
     assert study.piece('params', 'alma') == dict(
@@ -1593,11 +1593,11 @@ def test_the_likelihoods_leave_the_observations_for_their_setup():
         in changes
     assert migration.Change(
         ['likelihoods'], "one likelihood for every observation") in changes
-    # (none given: none, the default)
+    # None given: none, the default
     config = dict(observations=[with_data(), without_data()])
     migration.migrate(config, 9)
     assert 'likelihoods' not in config
-    # (a default and another: by name, of those given)
+    # A default and another: by name, of those given
     config = dict(observations=[
         with_data('hi', likelihood=dict(type='gauss')),
         with_data('ha', likelihood=MOMENTS), with_data('co')])
@@ -1606,8 +1606,8 @@ def test_the_likelihoods_leave_the_observations_for_their_setup():
 
 
 def test_observations_without_names_are_named_by_their_labels():
-    # (likelihoods by name need names, which are all or none: every
-    # observation is named, by its label, the id of its outputs)
+    # Likelihoods by name need names, which are all or none: every
+    # observation is named, by its label, the id of its outputs
     config = dict(observations=[
         with_data(likelihood=MOMENTS), with_data(), without_data()])
     changes = migration.migrate(config, 9)
@@ -1618,7 +1618,7 @@ def test_observations_without_names_are_named_by_their_labels():
     assert migration.Change(['observations', 2], (
         "name observation2 (its label, the id of its outputs), for the "
         "likelihood given by observation name")) in changes
-    # (which the configuration then loads)
+    # Which the configuration then loads
     from gbkfit.setup import _config
     observations = config['observations']
     likelihoods = _config._load_likelihoods(
@@ -1645,7 +1645,7 @@ def _group_of(observations):
 
 
 def test_the_mock_likelihood_of_a_setup_without_data_is_its_likelihoods():
-    # (that of the fits of the mocks it draws; null: the default)
+    # That of the fits of the mocks it draws; null: the default
     config = dict(
         observations=[without_data(), without_data()],
         mock=dict(noise=dict(type='gauss', rms=1), likelihood=MOMENTS))
@@ -1671,18 +1671,18 @@ def test_the_mock_likelihood_of_a_setup_without_data_is_its_likelihoods():
 
 
 @pytest.mark.parametrize('observations, mock, by_hand', [
-    # (the same as the fit: dropped)
+    # The same as the fit: dropped
     ([with_data(likelihood=MOMENTS)], MOMENTS, False),
     ([with_data(likelihood=MOMENTS)], [None], False),
     ([with_data()], dict(type='gauss'), False),
-    # (another: dropped, by hand)
+    # Another: dropped, by hand
     ([with_data(likelihood=MOMENTS)], dict(type='gauss'), True),
     ([with_data('a'), without_data('b')], [None, MOMENTS], True),
     ([with_data()], [MOMENTS, MOMENTS], True)])
 def test_the_mock_likelihood_of_a_setup_with_data_is_dropped(
         observations, mock, by_hand):
-    # (the fits of the mocks take the likelihoods of the setup, which
-    # are those of its data)
+    # The fits of the mocks take the likelihoods of the setup, which
+    # are those of its data
     config = dict(observations=observations, mock=dict(
         noise=dict(type='gauss', rms=1), likelihood=mock))
     changes = migration.migrate(config, 9)
@@ -1700,8 +1700,8 @@ def test_options_of_each_observation_are_by_observation_name(
     first, second = dict(type='gauss', rms=1), dict(type='gauss', rms=2)
 
     def given(config):
-        # (of version 18: the noise of mock data is that of each
-        # observation)
+        # Of version 18: the noise of mock data is that of each
+        # observation
         if section == 'mock':
             return [o[option] for o in config['observations']]
         return config[section][option]
@@ -1723,7 +1723,7 @@ def test_options_of_each_observation_are_by_observation_name(
         [section, option], "by observation name, not by position") \
         in changes
     assert config['observations'][1]['name'] == 'observation1'
-    # (a list of another length is refused, to rewrite by hand)
+    # A list of another length is refused, to rewrite by hand
     config = {
         'observations': [with_data('hi')],
         section: {option: [first, second]}}
@@ -1788,8 +1788,8 @@ def test_the_likelihoods_of_observation_pieces_move_into_their_setups(
         migration.Change(['dataset'], (
             "removed (was in place): -> the section datasets of the "
             "setups that name the piece"))]
-    # (its data, image.fits, are not in the project: its grid is to be
-    # given by hand)
+    # Its data, image.fits, are not in the project: its grid is to be
+    # given by hand
     assert changes['observations/hi.yaml'][3].message.startswith(
         "by hand: give the piece the options its data gave it")
     joint = yaml.load(setups / 'joint.yaml')
@@ -1805,7 +1805,7 @@ def test_the_likelihoods_of_observation_pieces_move_into_their_setups(
         "by hand: name the observation piece 'unnamed' (e.g. "
         "'observation0'), and give its likelihood by that name")) \
         in changes['setups/by_hand.yaml']
-    # (the datasets of version 21, by position)
+    # The datasets of version 21, by position
     assert by_hand['observations'][0] == 'unnamed'
     assert by_hand['datasets'] == [DATA, DATA]
 
@@ -1837,7 +1837,7 @@ def test_the_line_of_sight_leaves_for_the_depth_of_the_observation(
     assert any(
         change.path == ['observations', 0, 'line_of_sight']
         for change in changes)
-    # (the migrated configuration loads)
+    # The migrated configuration loads
     group_of_config = setup._config._load_observation_group
     group_of_config(config | dict(galaxies=[dict(components=[dict(
         type='continuum_thin_disk', rnodes=[0, 1, 2],
@@ -1854,7 +1854,7 @@ def test_a_migrated_line_of_sight_keeps_the_comments(tmp_path):
         "  line_of_sight: {type: grid, depth: {step: 0.5}}  # fine\n"
         "  observable: {type: pixel_brightness, size: [8, 8]}\n")
     migration.migrate_file(str(path))
-    # (the comment after it stays in its column)
+    # The comment after it stays in its column
     lines = path.read_text().splitlines()
     assert lines[:4] == [
         f"version: {VERSION}", "observations:", "- type: pixel_brightness",
@@ -1882,8 +1882,8 @@ def test_the_data_of_an_observation_are_its_dataset():
     assert 'dataset' not in mock and 'data' not in mock
     assert migration.Change(['observations', 0, 'data'], "-> dataset") \
         in changes
-    # (version 21: the datasets of the observations are those of the
-    # section datasets, in their order, null for one without data)
+    # Version 21: the datasets of the observations are those of the
+    # section datasets, in their order, null for one without data
     rewritten(config, 12, VERSION)
     assert config['datasets'] == [
         dict(type='pixel_brightness', data='image.fits'), 'rotation_curve',
@@ -1913,7 +1913,7 @@ def test_the_observable_of_an_observation_is_merged_into_it(tmp_path):
     assert migration.Change(
         ['observations', 0, 'observable'],
         "merged: type sky -> pixel_spectra") in changes
-    # (with the comments of YAML)
+    # With the comments of YAML
     path = tmp_path / 'fit.yaml'
     path.write_text(
         "version: 11\n"
@@ -1974,7 +1974,7 @@ def test_the_dispersion_equilibrium_is_an_option_of_the_disk():
         dptraits=dict(type='equilibrium', gravity='sheet', name='eq'))
     changes = migration.migrate(
         dict(version=13, galaxies=dict(components=[beside, alone])))
-    # (its light its type, of version 27)
+    # Its light its type, of version 27
     assert list(beside) == ['type', 'dptraits', 'equilibrium']
     assert beside['dptraits'] == [dict(type='uniform')]
     assert beside['equilibrium'] == dict(gravity='galaxy', direction='ver')
@@ -2042,7 +2042,7 @@ def test_a_multipole_is_an_option_of_the_shape_it_is_tied_to():
             hst_lens_m4_ypos=' hst_lens_main_ypos', hst_lens_m4_a=0.02,
             hst_lens_m4_posa='hst_lens_main_posa + 45')))
     changes = rewritten(config, 14, 15)
-    # (one piece, whose parameters are those of the lens; no redshifts)
+    # One piece, whose parameters are those of the lens; no redshifts
     assert config['lenses'] == [dict(name='lens', pieces=dict(
         name='main', type='epl', multipoles=[4]))]
     assert config['params']['properties'] == dict(
@@ -2345,7 +2345,7 @@ def test_the_dataset_of_an_observation_pairs_it_in_its_setup():
     assert config['likelihoods'] == dict(type='gauss', missing_residual=3)
     assert changes == [migration.Change(['datasets'], (
         "the datasets of the observations, in their order, from them"))]
-    # (an observation without data is paired with none)
+    # An observation without data is paired with none
     config = dict(observations=[dict(type='pixel_brightness', size=8)])
     assert rewritten(config, 20, 21) == []
     assert config == dict(observations=[
@@ -2421,8 +2421,8 @@ def test_the_datasets_of_observation_pieces_pair_them_in_their_setups(
         study.piece('observations', 'hi')).size() == (8, 6)
     assert migration.Change(['size'], "from its data") \
         in changes['observations/hi.yaml']
-    # (the data of the profile are missing: the piece is as it was, but
-    # its dataset, and the change is to make by hand)
+    # The data of the profile are missing: the piece is as it was, but
+    # its dataset, and the change is to make by hand
     assert study.piece('observations', 'rc') == dict(
         type='profile', name='rc')
     [by_hand] = [
@@ -2446,7 +2446,7 @@ def test_the_datasets_of_observation_pieces_pair_them_in_their_setups(
         observations=[dict(name='other', use='hi'), 'rc'],
         datasets=['hi', 'rc'])
     assert project.open(study.path).version() == VERSION
-    # (whose pieces the setups then have in place, in their order)
+    # Whose pieces the setups then have in place, in their order
     config, sources = project.resolve(
         yaml.load(setups / 'renamed.yaml'), str(setups / 'renamed.yaml'),
         study)
@@ -2479,8 +2479,8 @@ def test_what_an_observation_sees_moves_into_the_section_seen():
     assert changes == [migration.Change(['seen'], (
         "what each observation sees of the galaxies, in their order, from "
         "their options galaxies and components"))]
-    # (of one galaxy, the components stay alone; a setup whose
-    # observations see everything has no section seen)
+    # Of one galaxy, the components stay alone; a setup whose
+    # observations see everything has no section seen
     config = dict(
         galaxies=dict(components=[]),
         observations=dict(type='pixel_brightness', components=['bulge']))
@@ -2545,7 +2545,7 @@ def test_a_point_psf_or_lsf_is_none():
         dict(type='gauss', sigma=1)]
     assert config['datasets'][0] == dict(
         type='pixel_spectra', data='cube.fits')
-    # (point components are not PSFs)
+    # Point components are not PSFs
     assert config['galaxies'] == [
         dict(components=[dict(type='point', name='bh')])]
     [by_hand] = [c for c in changes if c.message.startswith('by hand')]
@@ -2585,8 +2585,8 @@ def test_the_light_options_of_observations_become_their_tracer():
     assert not any(
         key in o for o in config['observations']
         for key in ('lines', 'continuum', 'band'))
-    # (one that saw the lines too sees them by hand, in an observation
-    # of their own)
+    # One that saw the lines too sees them by hand, in an observation
+    # of their own
     [by_hand] = [c for c in changes if c.message.startswith('by hand')]
     assert by_hand.path == ['observations', 4, 'tracer']
 

@@ -54,14 +54,14 @@ class _Solver:
         self.grid = FieldGrid(_RMAX, _DLNR, _NLAT)
         matrix, self.boundary = self.grid.flux_matrix()
         self._factors = scipy.sparse.linalg.splu(matrix.tocsc())
-        # (its factors are not safe to solve with in two threads at
-        # once)
+        # Its factors are not safe to solve with in two threads at
+        # once
         self._lock = threading.Lock()
 
     def solve(self, integrals: np.ndarray) -> np.ndarray:
         """
-        Return the field at the centres of the cells, of shape (nr,
-        nlat), of the integrals of its laplacian over them, of that
+        Return the field at the centres of the cells, of shape
+        (nr, nlat), of the integrals of its laplacian over them, of that
         shape.
         """
         with self._lock:
@@ -102,8 +102,8 @@ def phantom_gradient(
     cells = masses(edges, grid.b_edges)
     inner, cells = cells[0], cells[1:]
     total = inner.sum() + cells.sum()
-    # (the integral of the laplacian of the Newtonian potential over a
-    # cell above the plane, 4 pi G times half its mass at both sides)
+    # The integral of the laplacian of the Newtonian potential over a
+    # cell above the plane, 4 pi G times half its mass at both sides
     cells[0] += inner
     phi_out = -G * total / _RMAX
     newton = solver.solve(
@@ -112,20 +112,20 @@ def phantom_gradient(
     radial, polar = grid.edge_gradients(
         newton, np.full(grid.shape[1], phi_out))
     radial[0] = G * inner.sum() / grid.r_edges[0] ** 2
-    # (the size of the gravity at the edges: across them, and along
-    # them, the mean of that at the centres of the cells at their sides)
+    # The size of the gravity at the edges: across them, and along
+    # them, the mean of that at the centres of the cells at their sides
     along_radial = _means(_centres(polar, axis=1), axis=0)
     along_polar = _means(_centres(radial, axis=0), axis=1)
     flux_radial = grid.radial_areas * radial * boost(
         np.hypot(radial, along_radial))
     flux_polar = grid.polar_areas * polar * boost(
         np.hypot(polar, along_polar))
-    # (none through the inner edge, the plane and the pole: there, the
-    # phantom has the flux of its source, or none by symmetry)
+    # None through the inner edge, the plane and the pole: there, the
+    # phantom has the flux of its source, or none by symmetry
     flux_radial[0] = 0
     sources = np.diff(flux_radial, axis=0) + np.diff(flux_polar, axis=1)
-    # (of the gravity g_N = -grad(Phi_N): laplacian(Phi_ph) = div[(nu -
-    # 1) grad(Phi_N)])
+    # Of the gravity g_N = -grad(Phi_N): laplacian(Phi_ph) = div[(nu -
+    # 1) grad(Phi_N)]
     phantom = solver.solve(sources)
     inside = grid.gradient(phantom, np.zeros(grid.shape[1]))
 

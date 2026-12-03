@@ -52,13 +52,13 @@ def test_products_are_found_by_kind_and_ids_and_read_back():
 
     rotation = run.read(run.product('rotation_curve', component='disk'))
     assert rotation['v'].unit == u.km / u.s
-    # (strict JSON: NaN is null)
+    # Strict JSON: NaN is null
     assert run.read(run.product('params')) == dict(vsys=1.0, bad=None)
 
 
 def test_values_are_written_as_fits_as_a_run_writes_them(tmp_path):
-    # (data on a grid with their coordinates and unit, an array in the
-    # unit given, with the provenance of a product; nothing else)
+    # Data on a grid with their coordinates and unit, an array in the
+    # unit given, with the provenance of a product; nothing else
     filename = str(tmp_path / 'vlos.fits')
     outputs.write_fits(
         filename, GridData(np.ones((20, 24)), COORDS, None, u.km / u.s),

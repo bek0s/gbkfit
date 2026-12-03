@@ -102,12 +102,12 @@ def dump_disk_component(
         interp=disk.interp().type(),
         rptraits=traits.rpt_parser.dump(list(disk.traits('rpt'))))
     if disk.traits('rht'):
-        # (a shared height trait once)
+        # A shared height trait once
         count = 1 if disk.shared('rht') else None
         info.update(rhtraits=traits.rht_parser.dump(
             list(disk.traits('rht')[:count])))
     elif (height := disk.height_equilibrium()) is not None:
-        # (of a thin disk, not drawn)
+        # Of a thin disk, not drawn
         info.update(rhtraits=traits.rht_parser.dump(height))
     if kinematics is not None:
         info.update(kinematics.dump())
@@ -165,8 +165,8 @@ def make_disk(
         light=light, zptraits=zptraits, sptraits=sptraits, thick=thick)
     (THICK_DISK_TRAITS if thick else THIN_DISK_TRAITS).check(traits_)
     _check_waves(traits_)
-    # (not the coefficients of line opacity: a uniform one is common,
-    # e.g. one spin temperature)
+    # Not the coefficients of line opacity: a uniform one is common,
+    # e.g. one spin temperature
     check_traits_common(sum(traits_.values(), ()))
     opacity_traits, opacity_prefixes, opacity_lines, opacity_places = \
         line_opacity_traits(opacity, light)
@@ -232,14 +232,14 @@ def _disk_traits(
         rpt=rptraits, rht=rhtraits, zpt=zptraits, spt=sptraits)
     if kinematics is None:
         return result
-    # (the kernels evaluate the dispersion traits; its galaxy derives
-    # the dispersion of the equilibrium)
+    # The kernels evaluate the dispersion traits; its galaxy derives
+    # the dispersion of the equilibrium
     result.update(vpt=kinematics.vptraits(), dpt=kinematics.dptraits())
     if not thick:
         return result
     vhtraits, dhtraits = kinematics.vhtraits(), kinematics.dhtraits()
-    # (above the density, pressure support divides by a density of 0:
-    # the table of a mass trait above it was NaN, and its disk with it)
+    # Above the density, pressure support divides by a density of 0:
+    # the table of a mass trait above it was NaN, and its disk with it
     zmax = max(trait.zmax() for trait in result['rht'])
     for trait in vhtraits or ():
         if isinstance(trait, traits.VHTraitMass) and trait.zmax() > zmax:
@@ -361,7 +361,7 @@ def _height_cuts(
     """
     radii = np.asarray(disk.rnodes())
     trait_params = disk.trait_params('rht')
-    # (a shared height trait once)
+    # A shared height trait once
     count = 1 if disk.shared('rht') else None
     cuts = []
     for index, (trait, names) in enumerate(zip(
@@ -394,8 +394,8 @@ def _limited_displacements(
     limited = []
     for index, (trait, values) in enumerate(zip(
             disk.traits('zpt'), displacements)):
-        # (a limited displacement is zmax, in the precision of the
-        # kernels)
+        # A limited displacement is zmax, in the precision of the
+        # kernels
         zmax = values.dtype.type(trait.zmax())
         rings = np.flatnonzero((np.abs(values) >= zmax).any(axis=1))
         if rings.size:

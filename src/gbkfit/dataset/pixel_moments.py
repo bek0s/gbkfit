@@ -138,8 +138,8 @@ class DatasetPixelMoments(DatasetGrid):
     @classmethod
     def file_problems(
             cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
-        # (of the files of each map, each on the pixels of the first
-        # map, and the footprint on them)
+        # Of the files of each map, each on the pixels of the first
+        # map, and the footprint on them
         problems = []
         first = None
         for name in MOMENT_ITEMS:

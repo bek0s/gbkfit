@@ -95,9 +95,9 @@ class ObservationRegions(ObservationSky):
 
     config_titles = dict(regions='Regions')
 
-    # (data give its regions; regions on the sky need the size of the
+    # Data give its regions; regions on the sky need the size of the
     # grid of the cube, which regions on a grid give,
-    # see spatial_grid_of_regions)
+    # see spatial_grid_of_regions
     required_without_data = ('regions',)
     defaults_without_data = {}
 
@@ -161,7 +161,7 @@ class ObservationRegions(ObservationSky):
         return {key: options[key] for key in GRID_OPTIONS}
 
     def _measured_pixels(self) -> np.ndarray:
-        # (the pixels of its regions)
+        # The pixels of its regions
         size = self._grid.size
         counted = np.asarray(abs(self._flux_weights).sum(axis=0)) > 0
         return counted.reshape(size[1], size[0])

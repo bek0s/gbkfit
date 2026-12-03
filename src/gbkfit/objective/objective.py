@@ -226,7 +226,7 @@ class Objective:
         self._prepared = False
 
     def __reduce__(self) -> tuple[type, tuple]:
-        # (copies make their memory again)
+        # Copies make their memory again
         return Objective, (self._group_plan, self._likelihoods, self._solves)
 
     def observations(self) -> tuple[int, ...]:
@@ -455,8 +455,8 @@ class Objective:
         prior_chi2 = float(sum(
             np.sum(residuals ** 2) for residuals in self._solve_residuals()))
         chi2 = data_chi2 + prior_chi2
-        # (the noise residuals of fitted scales hold a constant of their
-        # scale_min, which the log-likelihood and the AICp leave out)
+        # The noise residuals of fitted scales hold a constant of their
+        # scale_min, which the log-likelihood and the AICp leave out
         constant = float(sum(c.noise_constant() for c in comparisons))
         log_likelihood = -0.5 * (chi2 + constant) + float(sum(
             solution.log_term for solution in self._solutions.values()))
@@ -510,7 +510,7 @@ class Objective:
         self.require_residuals()
         self._update_residual_h(params, out_extra)
         comparisons = self._comparisons.values()
-        # (joined from the memory of the comparisons into a new array)
+        # Joined from the memory of the comparisons into a new array
         vectors = [c.residual_vector_h() for c in comparisons]
         noise = [c.noise_residuals() for c in comparisons]
         return np.concatenate(
@@ -703,7 +703,7 @@ class Objective:
         the residuals of censored values, nor those of the priors of
         solved values, which are not of the data.
         """
-        # (of the data alone: the residuals of the priors of solved
+        # Of the data alone: the residuals of the priors of solved
         # values are not of the data, as the degrees of freedom leave
         # out their nnuisance, nor the noise residuals of a fitted
         # noise; with them, it was ~13 for ~2.5 in a Schwarzschild fit,
@@ -711,7 +711,7 @@ class Objective:
         # probabilities of being below their limits, ~0 well below them,
         # which with a degree of freedom each made a fit of a moment map
         # with upper limits look of errors overestimated, 0.72, for
-        # errors underestimated, 1.32)
+        # errors underestimated, 1.32
         return float(sum(
             c.chi2() - np.sum(c.noise_residuals() ** 2) - c.censored_chi2()
             for c in comparisons))

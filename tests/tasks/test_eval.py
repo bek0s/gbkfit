@@ -114,7 +114,7 @@ def test_objective_residuals(tmp_path):
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     model_run = run_eval('model', config, tmp_path / 'model')
     model = array(model_run, 'model')
-    # (without extra outputs, unless asked for)
+    # Without extra outputs, unless asked for
     assert not model_run.products('extra')
     fits.writeto(tmp_path / 'data.fits', model + 1)
     observation = config['observations'][0]
@@ -122,7 +122,7 @@ def test_objective_residuals(tmp_path):
         data=str(tmp_path / 'data.fits'), error=2.0)
         | data_grid(observation))
     config['likelihoods'] = dict(type='gauss', weights=0.5)
-    # (a configuration of a fit evaluates too: its fitter is left)
+    # A configuration of a fit evaluates too: its fitter is left
     config['fitter'] = dict(type='scipy.least_squares')
     run = run_eval(
         'objective', config, tmp_path / 'objective', extra_outputs=True)
@@ -159,7 +159,7 @@ def test_profiling_writes_the_timings(tmp_path, mode):
     run = run_eval(mode, config, tmp_path / mode, profile_iters=3)
     timings = run.read(run.product('timings'))
     assert timings['model_eval']['count'] == 3
-    # (and the log of the run has the messages of the task)
+    # And the log of the run has the messages of the task
     log = pathlib.Path(run.filename(run.product('log'))).read_text()
     assert 'running performance test...' in log
 
@@ -193,7 +193,7 @@ def test_profiling_evaluates_at_new_values(tmp_path, monkeypatch):
 
 
 def test_profiling_needs_free_parameters(tmp_path):
-    # (the evaluations at the values of the last would time its cache)
+    # The evaluations at the values of the last would time its cache
     result = run_task(tmp_path, 'eval', eval_options(
         'model', REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml', 3))
     assert result.returncode == 1
@@ -246,7 +246,7 @@ def test_rotation_curve_from_radial_nodes(tmp_path):
 
 
 def test_a_configuration_loads_to_evaluate_it_in_python(tmp_path):
-    # (at the values of its parameters here, as the task does)
+    # At the values of its parameters here, as the task does
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     setup = gbkfit.load(str(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml'))
     assert setup.objective() is None
@@ -297,7 +297,7 @@ def test_a_setup_of_a_project_runs_in_its_runs(tmp_path):
     options = eval_options('objective', 'study/setups/disk/cube.yaml')
     result = run_task(tmp_path, 'eval', options | dict(output_dir=None))
     assert result.returncode == 0, result.stderr
-    # (the first run of the setup, numbered)
+    # The first run of the setup, numbered
     run = outputs.open(study / 'runs/disk/cube/1')
     np.testing.assert_allclose(array(run, 'residual'), 1, rtol=1e-5)
     setup = run.read(run.product('setup'))
@@ -355,7 +355,7 @@ def test_region_spectra_outputs_and_residuals(tmp_path):
     model = array(run, 'model')
     assert model.shape == (50, 2)
     header = run.read(run.product('model')).header
-    # (of the relativistic velocities of the model)
+    # Of the relativistic velocities of the model
     assert header['CTYPE2'] == 'VELO'
     assert header['CDELT2'] == 10
     fits.writeto(tmp_path / 'data.fits', model + 1, header)
@@ -388,7 +388,7 @@ def test_one_galaxy_seen_by_two_observations(tmp_path):
 
 @pytest.mark.parametrize('incl, message', [
     ('nonsense +', "error: params"),
-    # (a configuration of a sampler: evaluations are at the values)
+    # A configuration of a sampler: evaluations are at the values
     (dict(min=20, max=80), r"these have none: \['incl'\]")])
 def test_configuration_errors_are_reported_without_a_traceback(
         tmp_path, incl, message):

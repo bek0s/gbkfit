@@ -329,8 +329,8 @@ class PointPlan(ComponentPlan):
                 transmission = np.exp(-self._opacity_ratios @ _optical_depths(
                     columns, depth, grid))
             if maps is not None:
-                # (its light after the opacity: that of its first line,
-                # as the kernels have it)
+                # Its light after the opacity: that of its first line,
+                # as the kernels have it
                 light = brightness * weight
                 maps.add(
                     x, y, depth, light,
@@ -409,7 +409,7 @@ class Point(Component, abc.ABC):
             depth: bool,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass)
+        # The options are checked by the constructor of the subclass
         super().__init__(name=name, light=light)
         self._kinematics = kinematics
         self._depth = depth
@@ -455,9 +455,9 @@ class Point(Component, abc.ABC):
                 "a point behind a gravitational lens is not supported: its "
                 "images need the lens equation solved for it; leave it out "
                 "of the components the observation sees")
-        # (it always emits: it has no opacity, so that a plan of it that
+        # It always emits: it has no opacity, so that a plan of it that
         # does not emit, which would take no unit of the data, is not
-        # made)
+        # made
         setup = target.view.setup(
             self.light(), target.spectral, target.data_unit, redshift)
         return PointPlan(

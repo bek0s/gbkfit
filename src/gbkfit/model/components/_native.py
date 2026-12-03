@@ -202,9 +202,9 @@ class NativeComponentPlan(ComponentPlan):
         self._plan = plan
         self._fluxes = light.fluxes
         self._opacity_scales = light.opacity_scales
-        # (the ratios of its rows follow the systemic velocities: their
+        # The ratios of its rows follow the systemic velocities: their
         # host array changes in place at each evaluation,
-        # see opacity_cubes)
+        # see opacity_cubes
         self._opacity_ratios_h = opacity_ratios
         self._opacity_ratios = None
         if opacity_ratios is not None:
@@ -264,8 +264,8 @@ class NativeComponentPlan(ComponentPlan):
             params, grid, dict(fields=fields), out_extra, 'bdata',
             state=state)
         if self._opacity_scales is not None:
-            # (the fields of line opacity follow those of the light, its
-            # velocity and its dispersion: one for each line)
+            # The fields of line opacity follow those of the light, its
+            # velocity and its dispersion: one for each line
             scales = self._opacity_scales(systemic_velocity(params))
             for row, scale in enumerate(scales):
                 slot = fields[3 + row]

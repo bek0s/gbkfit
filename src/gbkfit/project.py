@@ -96,6 +96,16 @@ def piece_folder(section: str) -> str:
     configurations that name them (e.g. 'lsfs', of 'lsf'; see the
     module).
 
+    Parameters
+    ----------
+    section : str
+        The section or option (e.g. 'lsf').
+
+    Returns
+    -------
+    str
+        The folder.
+
     Raises
     ------
     KeyError
@@ -127,6 +137,16 @@ def piece_text(content: Mapping[str, Any]) -> str:
     options), as a project writes it (see create_piece): YAML in block
     style, with lists and dictionaries of plain values on one line
     (e.g. data: {file: data/cube.fits, hdu: SCI}).
+
+    Parameters
+    ----------
+    content : Mapping
+        The options of the piece.
+
+    Returns
+    -------
+    str
+        The text.
     """
     stream = io.StringIO()
     _yaml_out().dump(dict(content), stream)
@@ -465,9 +485,9 @@ class Project:
             old = _yaml_rt().load(text)
         except ruamel.yaml.YAMLError:
             old = None
-        # (the comment of its template, which says what it is, e.g.
+        # The comment of its template, which says what it is, e.g.
         # 'here a Gaussian of dispersion 1.5 arcsec', goes as it
-        # changes)
+        # changes
         header = _header(TEMPLATES.get(folder, ''))
         if isinstance(old, Mapping) and header and text.startswith(header) \
                 and plain_values(old) != dict(content):
@@ -685,6 +705,16 @@ def find(path: str) -> Project | None:
     Return the project of a file or a folder: of the nearest folder with
     the marker of a project, from it up; None if there is none.
 
+    Parameters
+    ----------
+    path : str
+        The file or folder.
+
+    Returns
+    -------
+    Project or None
+        The project, if any.
+
     Raises
     ------
     ValueError
@@ -777,8 +807,8 @@ def resolve(
 
     for section in _LISTED:
         items = config.get(section)
-        # (one item: a name, or a dictionary but of params, whose one
-        # dictionary is the section itself)
+        # One item: a name, or a dictionary but of params, whose one
+        # dictionary is the section itself
         if isinstance(items, str) or (
                 section != 'params' and isinstance(items, Mapping)):
             items = [items]
@@ -804,7 +834,7 @@ def resolve(
                     sources[key] = [found.get(key) for _, found in parts]
         config[section] = loaded
     if (datasets := config.get('datasets')) is not None:
-        # (one, or one for each observation, None for one without data)
+        # One, or one for each observation, None for one without data
         if not isinstance(datasets, list):
             datasets = [datasets]
         config['datasets'] = [
@@ -1035,8 +1065,8 @@ def _named(folder: str, content: Any) -> Iterator[tuple[Any, Any, str]]:
                 if isinstance(item, str):
                     yield value, i, target
                 elif isinstance(item, Mapping):
-                    # (a piece under a name of the setup, or parameters
-                    # of an item from pieces: see resolve)
+                    # A piece under a name of the setup, or parameters
+                    # of an item from pieces: see resolve
                     yield from names(item, 'use', target)
 
     def observation(options: Any) -> Iterator[Any]:

@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     import cupy
 
 
-# (a driver, or what stands for it, see driver_by_name)
+# A driver, or what stands for it, see driver_by_name
 
 __all__ = [
     'MAX_ARRAY_SIZE',
@@ -58,6 +58,11 @@ def check_array_size(shape: Shape) -> None:
     """
     Check that the native kernels can index an array of the given shape:
     that it has at most MAX_ARRAY_SIZE values.
+
+    Parameters
+    ----------
+    shape : Shape
+        The shape.
 
     Raises
     ------
@@ -183,8 +188,8 @@ class DriverFFT(abc.ABC):
         shape : tuple of int
             The shape of the cubes.
         axes : tuple of int, optional
-            The axes of the convolution: (0, 1, 2) (by default), or (1,
-            2).
+            The axes of the convolution: (0, 1, 2) (by default), or
+            (1, 2).
         dtype : dtype, optional
             The floating type of the cubes: that of the FFT by default.
 

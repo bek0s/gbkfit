@@ -95,9 +95,9 @@ def _kind(type_: str, cls: type[Fitter]) -> FitterKind:
     Return the kind of fitter of a class of fitters (see FitterKind).
     """
     info = cls.info
-    # (the class of the options of the free elements is the fitter's
+    # The class of the options of the free elements is the fitter's
     # own, of its class, but for a fitter that runs another, whose fits
-    # take those of the other: an instance's)
+    # take those of the other: an instance's
     own = isinstance(
         inspect.getattr_static(cls, 'fit_param_class'), staticmethod)
     return FitterKind(

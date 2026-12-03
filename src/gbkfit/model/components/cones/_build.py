@@ -135,7 +135,7 @@ def make_cone(
             dht=with_default_height_traits(
                 kinematics.dhtraits(), traits.DHTraitOne))
     CONE_TRAITS.check(traits_)
-    # (its line opacity, if any: its coefficient traits, of its shells)
+    # Its line opacity, if any: its coefficient traits, of its shells
     opacity_traits, opacity_prefixes, opacity_lines, opacity_places = \
         line_opacity_traits(opacity, light)
     if opacity_traits:

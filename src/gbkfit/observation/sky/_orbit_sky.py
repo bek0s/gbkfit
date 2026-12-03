@@ -56,7 +56,7 @@ def _psf_cells(
     kernel = np.ones((1, 1)) if psf is None else psf.asarray(
         (step[0] / fx, step[1] / fy), rota=grid.coords.rota)
     my, mx = kernel.shape[0] // 2, kernel.shape[1] // 2
-    # (pixel p covers [p - 1/2, p + 1/2), and f cells along each axis)
+    # Pixel p covers [p - 1/2, p + 1/2), and f cells along each axis
     matrix, offset = sky_to_pixel(grid)
     f = np.array([fx, fy], dtype=float)
     to_cells = np.column_stack(
@@ -160,9 +160,10 @@ class PixelCube:
     def cube(self, spectra: np.ndarray) -> np.ndarray:
         """
         Return the cube (nchannels, ny, nx) of the pixels of the spectra
-        of the targets of its grid (an array of shape (nchannels,
-        ncells)): convolved with the PSF, summed over the cells of each
-        pixel, and per arcsec^2 (as the model cubes of other stars).
+        of the targets of its grid (an array of shape
+        (nchannels, ncells)): convolved with the PSF, summed over the
+        cells of each pixel, and per arcsec^2 (as the model cubes of
+        other stars).
         """
         (ny, nx), (fy, fx), (my, mx) = \
             self.shape, self._oversampling, self._margins

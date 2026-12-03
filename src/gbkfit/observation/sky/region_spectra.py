@@ -104,8 +104,8 @@ class ObservationRegionSpectra(ObservationRegions):
     def _options_from_data(
             cls, dataset: DatasetRegionSpectra, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (the regions, which give the spatial grid of regions on a
-        # grid, and the spectral axis)
+        # The regions, which give the spatial grid of regions on a
+        # grid, and the spectral axis
         return dict(
             regions=dataset.regions(),
             spectral=SpectralAxis.of(dataset.spectral_grid()))
@@ -180,14 +180,14 @@ class ObservationRegionSpectra(ObservationRegions):
         return ('spectra',)
 
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
-        # (each spectrum runs along the first axis, of each region)
+        # Each spectrum runs along the first axis, of each region
         nregions = self._regions.nregions()
         return super().flux_scale_kinds() \
             | dict(per_spectrum=FluxScale(('spectra',), 0, nregions))
 
     def linear_in_light(self) -> bool:
-        # (the sums of its spectra of the light, through its instrument:
-        # linear)
+        # The sums of its spectra of the light, through its instrument:
+        # linear
         return True
 
     def model_can_have_missing_values(self) -> bool:
@@ -252,7 +252,7 @@ class RegionSpectraPlan(RegionsPlan):
     def _measure(self) -> ModelData:
         cube = self._model_cube_plan.cube()
         if self._valid is not None:
-            # (on any driver: its arrays take the ufuncs of numpy)
+            # On any driver: its arrays take the ufuncs of numpy
             np.multiply(cube, self._valid, out=self._valid_cube)
             cube = self._valid_cube
         return dict(spectra=ModelItem(self._sum_regions(cube)))

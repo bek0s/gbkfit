@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 from annotated_types import Ge, Gt
-from pydantic import FiniteFloat
+from pydantic import FiniteFloat, PositiveInt
 
 from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
@@ -118,10 +118,10 @@ class FitterEmcee(Fitter):
 
     def __init__(
             self,
-            nwalkers: Annotated[int, Gt(0)] | None = None,
-            nsteps: Annotated[int, Gt(0)] = 5000,
+            nwalkers: PositiveInt | None = None,
+            nsteps: PositiveInt = 5000,
             burnin: Annotated[int, Ge(0)] | None = None,
-            thin: Annotated[int, Gt(0)] = 1,
+            thin: PositiveInt = 1,
             moves: _Moves = 'de',
             width: Annotated[FiniteFloat, Gt(0)] | None = None,
             seed: Seed = 0,

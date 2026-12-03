@@ -40,7 +40,7 @@ def test_the_file_of_a_dataset_is_the_dataset():
 
 
 def test_the_parts_keep_their_own_errors_and_masks_in_the_file():
-    # (e.g. errors estimated from the scatter of each part)
+    # E.g. errors estimated from the scatter of each part
     dataset = visibilities()
     error = 2 * dataset['re'].error()
     error[1, 2] = np.nan
@@ -159,7 +159,7 @@ def test_errors_can_be_estimated_from_the_scatter_of_the_data():
         10.0 * np.arange(ntimes) + 1000 * (np.arange(ntimes) >= 50), 3)[order]
     sigma = np.array([0.5, 1, 2])[baseline]
     shape = (3 * ntimes, nchannels, 2)
-    # (each hand of noise sqrt(2) sigma, of their mean I of sigma)
+    # Each hand of noise sqrt(2) sigma, of their mean I of sigma
     data = 1 + 0.5j + np.sqrt(2) * sigma[:, None, None] * (
         rng.standard_normal(shape) + 1j * rng.standard_normal(shape))
     write_ms(

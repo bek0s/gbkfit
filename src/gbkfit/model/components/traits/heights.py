@@ -4,15 +4,13 @@ the velocity dispersion (dht).
 """
 
 import abc
-from typing import Annotated
 
 import numpy as np
 import scipy.ndimage
 import scipy.special
-from annotated_types import Gt
-from pydantic import FiniteFloat
 
-from gbkfit.config import Unit, check_options
+from gbkfit.config import check_options
+from gbkfit.grid import Length
 from gbkfit.params.pdescs import ParamDesc, ParamScalarDesc, ParamVectorDesc
 from .base import DHTrait, RHTrait, RotationFactorsInput, VHTrait
 from .shapes import (
@@ -84,7 +82,7 @@ class RHTraitP1(RHTrait, abc.ABC):
 
     def __init__(
             self,
-            zmax: Annotated[FiniteFloat, Gt(0), Unit('arcsec')],
+            zmax: Length,
             nodewise: bool = False,
             sampling: SamplingChoice = SAMPLING_DEFAULT,
             name: str | None = None
@@ -117,7 +115,7 @@ class RHTraitP2(RHTrait, abc.ABC):
 
     def __init__(
             self,
-            zmax: Annotated[FiniteFloat, Gt(0), Unit('arcsec')],
+            zmax: Length,
             nodewise: bool = False,
             sampling: SamplingChoice = SAMPLING_DEFAULT,
             name: str | None = None
@@ -388,7 +386,7 @@ class RHTraitMoffat(RHTraitP2):
         If an option is not valid.
     """
 
-    # (its normalisation, Gamma(b - 1/2), needs b > 1/2)
+    # Its normalisation, Gamma(b - 1/2), needs b > 1/2
     _B_MIN = 0.5
 
     @staticmethod
@@ -404,7 +402,7 @@ class RHTraitMoffat(RHTraitP2):
         return RHT_UID_MOFFAT
 
     def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
-        # (the share beyond |z|, of the incomplete beta function)
+        # The share beyond |z|, of the incomplete beta function
         s, b = params
         u2 = (z / s) ** 2
         beyond = scipy.special.betainc(b - 0.5, 0.5, 1 / (1 + u2))
@@ -517,7 +515,7 @@ class VHTraitMass(VHTrait):
 
     def __init__(
             self,
-            zmax: Annotated[FiniteFloat, Gt(0), Unit('arcsec')],
+            zmax: Length,
             name: str | None = None
     ):
         check_options(VHTraitMass.__init__, locals())
@@ -528,7 +526,7 @@ class VHTraitMass(VHTrait):
         return self._option(Zmax).value
 
     def nodewise(self) -> bool:
-        # (node-wise always: its table at each subnode)
+        # Node-wise always: its table at each subnode
         return True
 
     def sampling(self) -> str:

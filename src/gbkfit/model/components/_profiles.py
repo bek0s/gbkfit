@@ -256,7 +256,7 @@ def azimuthal_edges(
             r, values, traited.subrnodes())) is not None]
     if not edges:
         return None
-    # (without the columns of no edge at any radius, which cost points)
+    # Without the columns of no edge at any radius, which cost points
     edges = np.sort(np.concatenate(edges, axis=1), axis=1)
     return edges[:, :np.max(np.sum(~np.isnan(edges), axis=1), initial=0)]
 
@@ -362,7 +362,7 @@ def trait_speed(
         speeds = plan.evaluate_polar_traits(params, 'vpt', r, theta) \
             * heights
         return np.sum(speeds[along], axis=0, keepdims=True, dtype=float)
-    # (the other traits, e.g. a spiral wave, do not make its sum vary)
+    # The other traits, e.g. a spiral wave, do not make its sum vary
     smooth = all(
         trait.axisymmetric()
         for trait, kept in zip(traited.traits('vpt'), along) if kept)

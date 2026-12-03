@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Annotated
 
 import numpy as np
+from pydantic import PositiveInt
 import scipy.ndimage
 import scipy.special
 from annotated_types import Ge
@@ -247,8 +248,8 @@ def _ptrait_integrate_mixture_moffat(
 def _ptrait_cloud_flux_nw_uniform(
         trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray
 ) -> np.ndarray:
-    # (|a| over each ring and the tail; the kernel gives each cloud the
-    # sign of a)
+    # |a| over each ring and the tail; the kernel gives each cloud the
+    # sign of a
     a = np.asarray(params['a'], dtype=float)
     return _with_tail(
         2 * np.pi * _nodewise_moments(a, subrnodes), trait, params,
@@ -301,7 +302,7 @@ def _ptrait_integrate_nw_distortion(
             * np.where(sr > 0, sr * erf, 0)
 
     def integral(r0: np.ndarray, r1: np.ndarray) -> np.ndarray:
-        # (split where a crosses 0, at its kink)
+        # Split where a crosses 0, at its kink
         a0 = np.interp(r0, subrnodes, a)
         a1 = np.interp(r1, subrnodes, a)
         crosses = a0 * a1 < 0
@@ -316,8 +317,8 @@ def _ptrait_integrate_nw_distortion(
         return total
     rl = subrnodes[-1]
     h = trait.tail_scale(params, subrnodes)
-    # (of x = h y beyond rl: h times the integral of exp(-y)
-    # integrand(rl + h y))
+    # Of x = h y beyond rl: h times the integral of exp(-y)
+    # integrand(rl + h y)
     tail = h * _TAIL_WEIGHTS @ integrand(rl + h * _TAIL_NODES) \
         if h > 0 else 0.0
     return np.append(
@@ -559,7 +560,7 @@ class RPTraitMixtureExponential(MixtureExponentialShape, RPTrait):
         If an option is not valid.
     """
 
-    def __init__(self, nblobs: Annotated[int, Ge(1)], name: str | None = None):
+    def __init__(self, nblobs: PositiveInt, name: str | None = None):
         check_options(RPTraitMixtureExponential.__init__, locals())
         super().__init__(Blobs(nblobs), name=name)
 
@@ -598,7 +599,7 @@ class RPTraitMixtureGauss(MixtureGaussShape, RPTrait):
         If an option is not valid.
     """
 
-    def __init__(self, nblobs: Annotated[int, Ge(1)], name: str | None = None):
+    def __init__(self, nblobs: PositiveInt, name: str | None = None):
         check_options(RPTraitMixtureGauss.__init__, locals())
         super().__init__(Blobs(nblobs), name=name)
 
@@ -637,7 +638,7 @@ class RPTraitMixtureGGauss(MixtureGGaussShape, RPTrait):
         If an option is not valid.
     """
 
-    def __init__(self, nblobs: Annotated[int, Ge(1)], name: str | None = None):
+    def __init__(self, nblobs: PositiveInt, name: str | None = None):
         check_options(RPTraitMixtureGGauss.__init__, locals())
         super().__init__(Blobs(nblobs), name=name)
 
@@ -677,12 +678,12 @@ class RPTraitMixtureMoffat(MixtureMoffatShape, RPTrait):
         If an option is not valid.
     """
 
-    def __init__(self, nblobs: Annotated[int, Ge(1)], name: str | None = None):
+    def __init__(self, nblobs: PositiveInt, name: str | None = None):
         check_options(RPTraitMixtureMoffat.__init__, locals())
         super().__init__(Blobs(nblobs), name=name)
 
     def params_sm(self) -> dict[str, ParamDesc]:
-        # (b > 1: the flux of a blob is infinite otherwise)
+        # b > 1: the flux of a blob is infinite otherwise
         return self._option(Blobs).params(
             shape=dict(min=1, min_exclusive=True), unit=None)
 
@@ -892,7 +893,7 @@ class RPTraitSpiral(RPTrait):
 
     def __init__(
             self,
-            order: Annotated[int, Ge(1)],
+            order: PositiveInt,
             winding: SpiralWinding | None = None,
             wavenumber: SpiralWavenumber = 'dispersion',
             name: str | None = None

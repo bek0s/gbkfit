@@ -166,8 +166,8 @@ class MassUser(MassComponent):
         self._forces = forces
         self._mass = mass
         self._params = tuple(params)
-        # (the file and the names of the functions, of one made from a
-        # file: its configuration; see from_file and dump)
+        # The file and the names of the functions, of one made from a
+        # file: its configuration; see from_file and dump
         self._source: tuple[str, str, str | None, str | None] | None = None
 
     def pdescs(self) -> dict[str, ParamDesc]:

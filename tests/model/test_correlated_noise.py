@@ -103,8 +103,8 @@ def test_cubes_of_correlated_noise_keep_whole_spectra(driver):
 
 
 def test_whole_spectra_leave_out_the_channels_masked_everywhere(driver):
-    # (a plane blank in every spectrum, e.g. flagged for RFI, masked
-    # every spectrum, and so the whole cube)
+    # A plane blank in every spectrum, e.g. flagged for RFI, masked
+    # every spectrum, and so the whole cube
     rng = np.random.default_rng(10)
     mask = np.ones(SIZE[::-1])
     mask[5] = 0
@@ -119,7 +119,7 @@ def test_whole_spectra_leave_out_the_channels_masked_everywhere(driver):
 
 
 def test_noise_correlated_along_the_channels_alone_has_no_limit_of_pixels():
-    # (the limit is of the dense matrix of a correlation on the sky)
+    # The limit is of the dense matrix of a correlation on the sky
     mask = np.ones((5, 150, 200))
     shape = np.array([0, 0, 0.1, 0.5, 1, 0.5, 0.1, 0, 0])
     spectral = whitening('spectra', mask, NoiseCorrelation(None, shape), 0.01)
@@ -198,8 +198,8 @@ def check_spectral_chi2(obj, params, data):
 @pytest.mark.parametrize('blank', [[], [0, 17]])
 def test_slit_spectra_have_the_chi2_of_their_spectral_correlation(
         driver, blank):
-    # (the positions along a slit, which has no pixels across it, are
-    # not correlated)
+    # The positions along a slit, which has no pixels across it, are
+    # not correlated
     from gbkfit.dataset import DatasetSlitSpectra
     from gbkfit.observation import ObservationSlitSpectra
     data = noisy_spectra(np.random.default_rng(11), 14, blank)
@@ -214,7 +214,7 @@ def test_slit_spectra_have_the_chi2_of_their_spectral_correlation(
 @pytest.mark.parametrize('blank', [[], [0, 17]])
 def test_region_spectra_have_the_chi2_of_their_spectral_correlation(
         driver, blank):
-    # (regions, which are not pixels of the sky, are not correlated)
+    # Regions, which are not pixels of the sky, are not correlated
     from gbkfit.dataset import DatasetRegionSpectra, regions_parser
     from gbkfit.observation import ObservationRegionSpectra
     regions = regions_parser.load(dict(type='apertures', apertures=[
@@ -230,9 +230,9 @@ def test_region_spectra_have_the_chi2_of_their_spectral_correlation(
 
 
 def test_spectra_of_correlated_noise_keep_whole_spectra(tmp_path):
-    # (as cubes do: the option of the files masks a spectrum with a
+    # As cubes do: the option of the files masks a spectrum with a
     # masked channel, and is read from a dump with the correlation;
-    # their likelihoods check it)
+    # their likelihoods check it
     from gbkfit.dataset import DatasetSlitSpectra, dataset_parser
     from gbkfit.observation import ObservationSlitSpectra
 
@@ -259,13 +259,13 @@ def test_spectra_of_correlated_noise_keep_whole_spectra(tmp_path):
 
 
 def test_only_data_with_a_spectral_axis_have_a_spectral_correlation():
-    # (refused with the data, e.g. moment maps, not when compared)
+    # Refused with the data, e.g. moment maps, not when compared
     from gbkfit.dataset import DatasetPixelMoments, DatasetSlitSpectra
     lsf = LSFGauss(25 * u.km / u.s)
     with pytest.raises(ValueError, match="have no spectral axis"):
         DatasetPixelMoments(
             {1: Data(np.ones((8, 8)), spectral_correlation=lsf)})
-    # (and spectra along a slit have no correlation on the sky)
+    # And spectra along a slit have no correlation on the sky
     dataset = DatasetSlitSpectra(
         Data(np.ones((SIZE[2], 14)), spatial_correlation=PSFGauss(1.5)),
         spectral=SPECTRAL)

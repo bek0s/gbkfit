@@ -133,7 +133,7 @@ def _small_cube(**options: Any) -> dict[str, Any]:
 
 
 # A grism of one pixel (1 arcsec) along x per channel of 30 km/s at 4 um
-# (a channel spans 4 um * 30 / c)
+# A channel spans 4 um * 30 / c
 _GRISM = dict(
     spectral=dict(size=21, step=30, rest='4 um'), step=[1, 1],
     trace=dict(type='polynomial', wave='4 um', dx=[0, _C_KMS / (4 * 30)]))
@@ -169,7 +169,7 @@ def _write_voronoi_bins(folder: pathlib.Path) -> None:
         xx[..., None] - radius * np.cos(angle),
         yy[..., None] - radius * np.sin(angle)), axis=-1)
     inside = np.hypot(xx, yy) <= 5.5
-    # (the bins numbered from 0 without gaps)
+    # The bins numbered from 0 without gaps
     index = np.where(
         inside, np.searchsorted(np.unique(index[inside]), index), -1)
     write_data(

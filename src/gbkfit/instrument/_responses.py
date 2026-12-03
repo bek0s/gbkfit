@@ -476,8 +476,8 @@ class SpreadFunctionTerms(SpreadFunction):
             self, prefix: str = '', dump_path: bool = True,
             overwrite: bool = False
     ) -> dict[str, Any]:
-        # (the files of each term are named with its own prefix: term0_,
-        # term1_, ...)
+        # The files of each term are named with its own prefix: term0_,
+        # term1_, ...
         terms = [
             term.dump(f'{prefix}term{i}_', dump_path, overwrite)
             for i, term in enumerate(self._terms)]
@@ -645,7 +645,7 @@ class SpreadFunctionTables(VaryingSpreadFunction):
         types = option_types(func)
         # The options that are Quantities, whose values are in the units
         # of their tables, and the unit of the values of the others
-        # (that of their annotations)
+        # That of their annotations
         self._quantities = set()
         self._units = {}
         for name, table in tables.items():
@@ -699,8 +699,8 @@ class SpreadFunctionTables(VaryingSpreadFunction):
             points: u.Quantity,
             convention: VelocityConvention | None
     ) -> list[SpreadFunction]:
-        # (one of the class at each point, of the values of the tables
-        # there)
+        # One of the class at each point, of the values of the tables
+        # there
         values = {
             name: self._values_at(name, points, convention)
             for name in self._tables}
@@ -734,7 +734,7 @@ class SpreadFunctionTables(VaryingSpreadFunction):
     def velocity_range(
             self, convention: VelocityConvention | None = None
     ) -> tuple[float, float]:
-        # (where all the tables are)
+        # Where all the tables are
         return _common_range([
             table.velocity_range(convention)
             for table in self._tables.values()])
@@ -770,7 +770,7 @@ class SpreadFunctionImages(VaryingSpreadFunction):
             raise ValueError(
                 f"{desc} must each hold light; that at "
                 f"{gbkfit.units.format_quantity(point)} holds none")
-        # (each image holds all the light)
+        # Each image holds all the light
         self._data = data / light
 
     @abc.abstractmethod
@@ -788,7 +788,7 @@ class SpreadFunctionImages(VaryingSpreadFunction):
             points: u.Quantity,
             convention: VelocityConvention | None
     ) -> list[SpreadFunction]:
-        # (one image for each blend)
+        # One image for each blend
         blends = self._points.blend(points, convention)
         images = {
             (i, j, t): self._of_image(

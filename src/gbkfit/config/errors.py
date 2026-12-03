@@ -134,7 +134,7 @@ class _Several:
         return super().__new__(cls, message, list(errors))
 
     def __init__(self, message: str, errors: Sequence[Exception]):
-        # (the message is that of the group)
+        # The message is that of the group
         self.config_path = []
         self.config_context = None
 
@@ -164,6 +164,20 @@ def raise_all(errors: Sequence[Exception], message: str) -> None:
     of them): as an error of their type, if they are all ConfigErrors
     (ConfigErrors) or all InputErrors (InputErrors), so that the code
     that catches one catches them; else as an ExceptionGroup.
+
+    Parameters
+    ----------
+    errors : Sequence of Exception
+        The errors.
+    message : str
+        The message of several together (e.g. the file of them).
+
+    Raises
+    ------
+    Exception
+        The error, if one.
+    ConfigErrors, InputErrors or ExceptionGroup
+        The errors, if several.
     """
     if len(errors) == 1:
         raise errors[0]
@@ -204,8 +218,19 @@ def user_problems(error: BaseException) -> list[ConfigProblem] | None:
     (InputError) or of files and folders (OSError); or of each of a
     group of them (see raise_all), after the path of the group. None if
     it is another (e.g. a bug, which keeps its traceback).
+
+    Parameters
+    ----------
+    error : BaseException
+        The error.
+
+    Returns
+    -------
+    list of ConfigProblem or None
+        The problems, or None if the error is not one that a user
+        fixes.
     """
-    # (a group first: those of one type are of that type too)
+    # A group first: those of one type are of that type too
     if not isinstance(error, ExceptionGroup):
         return [_problem('error', error)] \
             if isinstance(error, _USER_ERRORS) else None
@@ -374,7 +399,7 @@ def _locate(error: BaseException) -> None:
 
 
 # Whether unknown options are errors (strict, the default) or warnings
-# (lenient)
+# Lenient
 _strict: contextvars.ContextVar[bool] = \
     contextvars.ContextVar('strict', default=True)
 

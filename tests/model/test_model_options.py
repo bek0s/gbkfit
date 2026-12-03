@@ -107,8 +107,8 @@ def load_error(info):
 def galaxy_error(info):
     """
     The error message of loading a bad galaxy: of a mistake that the
-    parsing finds (ConfigError), or a constructor (ValueError,
-    TypeError).
+    parsing finds (ConfigError), or a constructor
+    (ValueError, TypeError).
     """
     with pytest.raises((ConfigError, ValueError, TypeError)) as error:
         galaxy_parser.load(info)
@@ -219,15 +219,15 @@ def test_opacity_cannot_be_selected(kind):
 
 @pytest.mark.parametrize('kind', OBSERVATIONS)
 def test_depth_options_are_taken(kind):
-    # (those of an observation that needs no depth axis apply to
-    # nothing)
+    # Those of an observation that needs no depth axis apply to
+    # nothing
     config_group_plan(config(kind, depth=DEPTH | dict(slab=2)))
     config_group_plan(config(kind, with_dust(kind), DEPTH))
 
 
 @pytest.mark.parametrize('options, message', [
-    (dict(extent=-1), "extent: must be 'galaxy', 'legacy' or of type float "
-                      "greater than 0"),
+    (dict(extent=-1), "extent: must be 'galaxy', 'legacy' or of type "
+                      "finite float greater than 0"),
     (dict(extent='half'), "extent: must be 'galaxy', 'legacy' or"),
     (dict(step=0), "step: must be greater than 0")])
 def test_invalid_depths_are_rejected(options, message):
@@ -253,7 +253,7 @@ def test_depth_axis(depth, axis, caplog):
         (8, 12), Coords((1, 0.5), (3.5, 5.5), (0, 0), 0), None)
     caplog.set_level(logging.WARNING)
     assert depth.axis(grid, 5) == axis
-    # (legacy is shorter than the diagonal by choice: no warning)
+    # Legacy is shorter than the diagonal by choice: no warning
     assert 'shorter than the galaxies need' not in caplog.text
 
 
@@ -275,8 +275,8 @@ def test_unknown_options_are_warnings_in_lenient_mode(name, caplog):
 
 
 def test_trait_names_prefix_their_parameters():
-    # (after their kind, in place of their position, which an inserted
-    # trait moves)
+    # After their kind, in place of their position, which an inserted
+    # trait moves
     inflow = dict(type='uniform', direction='rad', name='inflow')
     rotation = ARCTAN | dict(name='rot')
     info = dict(components=[
@@ -290,7 +290,7 @@ def test_trait_names_prefix_their_parameters():
 
 
 def test_unnamed_traits_are_numbered_from_the_second():
-    # (a trait added at the end renames none of the others)
+    # A trait added at the end renames none of the others
     info = dict(components=[LINES_THIN | dict(
         rptraits=[EXPONENTIAL, EXPONENTIAL, EXPONENTIAL],
         vptraits=[ARCTAN, dict(type='uniform', direction='rad')],
@@ -321,7 +321,7 @@ def test_trait_names_are_all_or_none_and_unique_in_a_list(vptraits, message):
 
 
 @pytest.mark.parametrize('rnmax, rnsep, nodes', [
-    # (0.2 * 11 rounds above 2.2: np.arange to 2.4 added a node)
+    # 0.2 * 11 rounds above 2.2: np.arange to 2.4 added a node
     (2.2, 0.2, 12), (9.0, 0.3, 31), (2, 0.25, 9),
     # Not a multiple: to the first node beyond max
     (10, 3, 5)])
@@ -346,7 +346,7 @@ def test_radial_nodes_start_at_the_centre():
 @pytest.mark.parametrize('rnodes, message', [
     (None, "rnodes must be given"),
     (dict(max=4), "it has none of them"),
-    # (one form only: the other would be ignored silently)
+    # One form only: the other would be ignored silently
     (dict(max=4, sep=1, len=3), "it has those of several"),
     (dict(max=4, sep=5), "sep must be at most max"),
     (dict(max=4, sep=0), "sep: must be greater than 0"),
@@ -367,7 +367,7 @@ def test_radial_nodes_keep_their_form(rnodes):
 
 
 def test_radial_step_can_be_half_the_node_separation():
-    # (half of 0.19999999999999996, the separation as it rounds)
+    # Half of 0.19999999999999996, the separation as it rounds
     args = parse_component_rnode_args(
         Nodes([0, 0.2, 0.4, 0.6, 0.8, 1.0]), 0.1, 'linear')
     assert args['rstep'] == 0.1
@@ -382,8 +382,8 @@ def test_discouraged_traits_are_warnings_with_the_path(caplog):
 
 
 def test_the_azimuths_of_patterns_of_m_arms_repeat_every_360_over_m():
-    # (an m = 2 harmonic declared 360: p and p + 180 are the same
-    # pattern, audit 2026-10-31 #40)
+    # An m = 2 harmonic declared 360: p and p + 180 are the same
+    # pattern, audit 2026-10-31 #40
     from gbkfit.model.components.traits.options import Harmonic, Spiral
     assert Harmonic(order=2).params(3, 'km/s')['p'].period() == 180
     assert Spiral(order=3).params_sm(False)['p'].period() == 120

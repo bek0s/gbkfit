@@ -45,8 +45,8 @@ def test_the_moment_maps_of_a_cube_are_its_lines(driver, method):
 
 @pytest.mark.parametrize('method', ['gauss_fit', 'gauss_hermite'])
 def test_the_fits_leave_missing_channels_out(driver, method):
-    # (audit 2026-10-31 #20: zeroed, two missing channels at the peak
-    # moved the centre by 4.5 km/s and the dispersion by 34)
+    # Audit 2026-10-31 #20: zeroed, two missing channels at the peak
+    # moved the centre by 4.5 km/s and the dispersion by 34
     velocities = np.arange(-300, 301, 30.0)
     cube = lines(velocities, np.full((1, 2), 5.0), 40.0, 90.0)
     cube[[11, 12], 0, 1] = np.nan
@@ -70,8 +70,8 @@ def test_the_moments_of_a_spectrum_with_a_missing_channel_are_masked(
 @pytest.mark.parametrize('method', ['gauss_fit', 'gauss_hermite'])
 def test_the_fits_of_faint_lines_in_float32_are_those_of_bright_ones(
         driver, method):
-    # (audit 2026-10-31 #21: in float32, the Gaussian fit of a line of
-    # 1e-20, as in flux-calibrated cubes, returned its start)
+    # Audit 2026-10-31 #21: in float32, the Gaussian fit of a line of
+    # 1e-20, as in flux-calibrated cubes, returned its start
     velocities = np.arange(-600, 601, 30.0)
     cube = lines(velocities, np.ones((1, 1)), 40.0, 90.0)
     cube += 0.1 * np.exp(-0.5 * ((velocities[:, None, None] - 200) / 60) ** 2)
@@ -87,8 +87,8 @@ def test_the_fits_of_faint_lines_in_float32_are_those_of_bright_ones(
 
 
 def test_the_skewness_and_kurtosis_of_lines():
-    # (of a skew-normal line, and 0 of a Gaussian one; audit 2026-10-31
-    # #86)
+    # Of a skew-normal line, and 0 of a Gaussian one; audit 2026-10-31
+    # #86
     import scipy.stats
     velocities = np.arange(-600, 601, 5.0)
     skewed = scipy.stats.skewnorm(4, scale=60).pdf(velocities)

@@ -173,13 +173,13 @@ class Galaxy(Serializable):
         self._distance = distance
         self._mass_model = mass_model = MassModel(
             mass, followed_densities(components)) if mass else None
-        # (as given, for its configuration; and the gravity of its mass)
+        # As given, for its configuration; and the gravity of its mass
         self._gravity = gravity
         self._field_gravity = GravityNewton() if gravity is None else gravity
         self._params, self._links = link(
             components, distance, mass_model, gravity)
-        # (a cosmological distance of a galaxy without a redshift, or
-        # blueshifted, was of 0, or negative, silently)
+        # A cosmological distance of a galaxy without a redshift, or
+        # blueshifted, was of 0, or negative, silently
         if distance is not None and distance.needs_redshift() \
                 and not (redshift or 0) > 0:
             raise ValueError(
@@ -572,6 +572,6 @@ def _or_host(driver: Driver | None) -> Driver:
     """Return the driver, or the host driver if None."""
     if driver is not None:
         return driver
-    # (imported here: the host driver needs its native module)
+    # Imported here: the host driver needs its native module
     from gbkfit.driver.drivers.host import DriverHost
     return DriverHost()

@@ -152,8 +152,8 @@ def alignments(
                 f"RA and Dec of their reference pixels) are {separation:g} "
                 f"deg apart: check their coordinates")
         elif separation > 0:
-            # (the convergence of the meridians: the bearing from the
-            # origin to the first, less the bearing back, less 180 deg)
+            # The convergence of the meridians: the bearing from the
+            # origin to the first, less the bearing back, less 180 deg
             bearings = origin.position_angle(first) \
                 - first.position_angle(origin)
             rotation = bearings.to_value('deg') % 360 - 180

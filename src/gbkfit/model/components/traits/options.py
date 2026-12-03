@@ -88,7 +88,7 @@ class VPTDirection:
 
 
 # The directions of the speeds of the velocity polar traits, by name
-# (see the module docstring of the traits)
+# See the module docstring of the traits
 VPT_DIRECTIONS = dict(
     tan=VPTDirection(VPT_DIRECTION_TAN, 'Tangential', 'vt', 'Rotation speed'),
     rad=VPTDirection(VPT_DIRECTION_RAD, 'Radial', 'vr', 'Radial speed'),
@@ -135,7 +135,7 @@ SpiralWavenumber: TypeAlias = Annotated[
 # The azimuthal means split the circles around narrow structure at
 # distances along them of at least this fraction of its size, and up to
 # this multiple of the larger of its size and its distance
-# (see splits_around)
+# See splits_around
 _SPLIT_FINEST = 2.0 ** -8
 _SPLIT_WIDEST = 8
 
@@ -341,10 +341,10 @@ class Blobs(TraitOption):
             b='',
             q='',
             p='deg')
-        # (amplitudes 0: those of the empty row, see Blobs)
+        # Amplitudes 0: those of the empty row, see Blobs
         defaults = dict(r=1, t=0, a=0, s=0.2, b=2, q=1, p=0)
-        # (their valid ranges and periods: an elliptical blob is the
-        # same turned by 180 degrees)
+        # Their valid ranges and periods: an elliptical blob is the
+        # same turned by 180 degrees
         valid = dict(
             r=dict(min=0),
             t=dict(period=360),
@@ -410,8 +410,8 @@ class Harmonic(TraitOption):
             nnodes, title='Amplitude', desc='the amplitude of the harmonic',
             unit=unit, default=0))
         if self.order > 0:
-            # (the pattern repeats every 360 / m degrees: of a
-            # bisymmetric flow (m = 2), p and p + 180 are the same)
+            # The pattern repeats every 360 / m degrees: of a
+            # bisymmetric flow (m = 2), p and p + 180 are the same
             params.update(p=ParamVectorDesc(
                 nnodes, title='Phase', desc='the azimuth of a maximum',
                 unit='deg', default=0, period=360 / self.order))
@@ -521,7 +521,7 @@ class Spiral(TraitOption):
         relation, and o with it or if pattern_speed.
         """
         dispersion = self.wavenumber == 'dispersion'
-        # (m arms: the pattern repeats every 360 / m degrees)
+        # m arms: the pattern repeats every 360 / m degrees
         params = dict(p=ParamScalarDesc(
             title='Arm azimuth', desc='the azimuth of the arms where f = 0',
             unit='deg', default=0, period=360 / self.order))

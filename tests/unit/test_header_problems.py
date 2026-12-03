@@ -69,7 +69,7 @@ def test_a_step_or_reference_left_out_is_an_error_at_its_option(
     path = write(tmp_path / 'cube.fits', without(SKY | SPECTRAL, *left_out))
     assert problems(path) == expected
     assert describe_fits(path)[0].coords is None
-    # (read as describe says it)
+    # Read as describe says it
     assert raised(path, lambda: Data.from_files(path, spectral_axis=2)) \
         == expected
 
@@ -85,8 +85,8 @@ def test_a_step_stated_is_no_error(tmp_path):
 
 def test_a_reference_stated_alone_needs_the_other_of_a_header_without_one(
         tmp_path):
-    # (the one stated alone takes the other from the header, which
-    # cannot without both)
+    # The one stated alone takes the other from the header, which
+    # cannot without both
     path = write(tmp_path / 'cube.fits', without(SKY | SPECTRAL, 'CRPIX1'))
     assert problems(path, stated={'rpix'}) == [(['rval'], 'CRPIX1 missing')]
     assert problems(path, stated={'rval'}) == [(['rpix'], 'CRPIX1 missing')]
@@ -108,8 +108,8 @@ def test_a_dataset_states_its_steps_and_references(tmp_path):
 
 
 def test_a_cd_matrix_with_cdelt_is_an_error_unless_they_agree(tmp_path):
-    # (CDELTn of 1, or of CDn_n, agree with the matrix, as CALIFA writes
-    # them; another is read by some tools, and left out by FITS)
+    # CDELTn of 1, or of CDn_n, agree with the matrix, as CALIFA writes
+    # them; another is read by some tools, and left out by FITS
     cd = dict(CD1_1=-1 / 3600, CD2_2=1 / 3600, CD3_3=10.0)
     agreed = without(SKY | SPECTRAL, 'CDELT1', 'CDELT2', 'CDELT3') | cd \
         | dict(CDELT1=1.0, CDELT2=1.0, CDELT3=10.0)
@@ -123,7 +123,7 @@ def test_a_cd_matrix_with_cdelt_is_an_error_unless_they_agree(tmp_path):
 
 
 def test_axes_of_length_1_are_not_looked_at(tmp_path):
-    # (e.g. the spectral axis of one pixel left in a moment map)
+    # E.g. the spectral axis of one pixel left in a moment map
     path = write(
         tmp_path / 'map.fits',
         without(SKY | SPECTRAL, 'CDELT3', 'CRVAL3', 'CRPIX3'), (1, 6, 7))
@@ -184,7 +184,7 @@ def test_the_data_of_a_truncated_file_are_an_error_of_the_file():
 
 
 def test_a_unit_that_is_not_of_fits_is_refused_alike_everywhere(tmp_path):
-    # (no legacy spelling is read: 'JY/BEAM' is not Jy/beam)
+    # No legacy spelling is read: 'JY/BEAM' is not Jy/beam
     header = SKY | SPECTRAL | dict(BUNIT='JY/BEAM')
     path = write(tmp_path / 'cube.fits', header)
     message = "BUNIT 'JY/BEAM' invalid"
@@ -206,15 +206,15 @@ def test_a_stated_unit_replaces_bunit(tmp_path):
     with pytest.raises(InputError, match="^unit: unit 'Jy/bm' invalid$"):
         read_oriented(path, unit='Jy/bm')
     assert read_oriented(path, unit='Jy/beam')[0].shape == (5, 6, 7)
-    # (the beam of a unit per beam stated)
+    # The beam of a unit per beam stated
     path = write(tmp_path / 'nobeam.fits', SKY | SPECTRAL)
     assert describe_fits(path, unit='Jy/beam')[0].problems == (ConfigProblem(
         'error', ['beam'], 'BMAJ, BMIN missing (unit Jy/beam)'),)
 
 
 def test_prep_reads_at_its_options(tmp_path):
-    # (the options of a dataset are those of prep: velocity, not
-    # spectral.convention)
+    # The options of a dataset are those of prep: velocity, not
+    # spectral.convention
     header = SKY | SPECTRAL | dict(CTYPE3='VELO-HEL', BUNIT='JY/BEAM')
     path = write(tmp_path / 'cube.fits', header)
     with pytest.raises(ExceptionGroup) as e:

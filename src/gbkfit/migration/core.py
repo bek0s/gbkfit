@@ -216,8 +216,8 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
     # The galaxy, observation and lens pieces as they were, by name, for
     # the setups that name them; and the galaxies and observations
     # inline in the setups, whose parameters the params pieces can have
-    # (rules that rename or add parameters take the galaxies, the
-    # observations and the lenses they are with: see _setup_view)
+    # Rules that rename or add parameters take the galaxies, the
+    # observations and the lenses they are with: see _setup_view
     originals = {
         section: dict(zip(
             project.names(gbkfit.project.piece_folder(section)),
@@ -237,9 +237,9 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
            for section in _VIEWED})
     for change in _rewrite(view, version):
         section, index, *rest = change.path
-        # (not the copies of the viewed pieces of the setups;
+        # Not the copies of the viewed pieces of the setups;
         # those beyond the files of other sections are pieces that the
-        # rules added, new files of their names)
+        # rules added, new files of their names
         if index < len(files[section]) or section not in _VIEWED:
             by_piece.setdefault((section, index), []).append(
                 Change(rest, change.message))
@@ -265,8 +265,8 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
         if setup_changes:
             rewritten[file] = setup
             changes[file] = setup_changes
-    # (written only once all are rewritten: a rule that refuses one
-    # leaves the project as it was)
+    # Written only once all are rewritten: a rule that refuses one
+    # leaves the project as it was
     for file, config in rewritten.items():
         _write(file, config)
     _mark_current(project.path)
@@ -355,15 +355,15 @@ def _write_back(
     for position, (key, value) in enumerate(view.items()):
         if key in named:
             continue
-        # (a piece that the rules named, as the setup sees it, by its
+        # A piece that the rules named, as the setup sees it, by its
         # name: see ViewedPiece; other lists stay as they are, of their
-        # style)
+        # style
         if isinstance(value, list) and any(
                 isinstance(item, ViewedPiece) for item in value):
             value = like(value, [
                 item.piece if isinstance(item, ViewedPiece) else item
                 for item in value])
-        # (a new section where the rules put it, e.g. after another)
+        # A new section where the rules put it, e.g. after another
         if key not in setup and isinstance(setup, CommentedMap):
             setup.insert(position, key, value)
         else:
@@ -457,10 +457,10 @@ def _replacing(path: str) -> Generator[TextIO]:
     leaves the file as it was (a migration rewrites the files of users).
     """
     folder, name = os.path.split(os.path.abspath(path))
-    # (a new file of its own name, with the permissions of a new file:
+    # A new file of its own name, with the permissions of a new file:
     # os.open applies the umask of the process to them, which cannot be
     # read without setting it for every thread; a file replaced keeps
-    # its own, below)
+    # its own, below
     temp = os.path.join(folder, f'.{name}.{secrets.token_hex(8)}')
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     try:

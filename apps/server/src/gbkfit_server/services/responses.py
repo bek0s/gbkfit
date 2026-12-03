@@ -136,15 +136,15 @@ class Responses:
                         f"{step[0]:g} x {step[1]:g} arcsec; at most {_MOST}")
             values = psf.asarray(step, size)
         except (RuntimeError, OverflowError) as e:
-            # (an overflow: the extent of wings far too heavy, e.g. of a
-            # Moffat of a beta very close to 1)
+            # An overflow: the extent of wings far too heavy, e.g. of a
+            # Moffat of a beta very close to 1
             raise Invalid(f"cannot draw the PSF: {e}") from e
         try:
             beam_area = psf.beam_area()
         # A point has none
         except ValueError:
             beam_area = None
-        # (that of the round Gaussian beam of the solid angle)
+        # That of the round Gaussian beam of the solid angle
         fwhm = None if beam_area is None \
             else float(np.sqrt(beam_area / gbkfit.io.beam_area(1, 1)))
         return PSFView(
@@ -198,12 +198,12 @@ class Responses:
         if axis == u.pix and channel is not None:
             raise Invalid("the channels of an axis of pixels are of width 1")
         unit = unit or 'km/s'
-        # (drawn at 0 km/s, the velocity of the rest, on channels of the
+        # Drawn at 0 km/s, the velocity of the rest, on channels of the
         # data that it is drawn on: its widths in km/s of the light span
         # as many km/s there, and those in a unit of wavelength or
         # frequency span km/s by the rest; or on an axis of their unit,
         # as much as they are, or of channels of the data, each of width
-        # 1)
+        # 1
         data = 1.0 if axis == u.pix else channel
         def on(width: float) -> ChannelLSF:
             width = width if data is None else data
@@ -340,8 +340,8 @@ def _axes(psf: Any, own: float) -> tuple[float, float, float | None]:
     xs, ys = x[half] * step, y[half] * step
     variances, vectors = np.linalg.eigh(np.cov(np.vstack([xs, ys]), bias=True))
     major, minor = 4 * np.sqrt(np.maximum(variances[::-1], 0))
-    # (the angle of the major axis on the array, from x, is that of the
-    # position angle from north plus 90)
+    # The angle of the major axis on the array, from x, is that of the
+    # position angle from north plus 90
     angle = np.degrees(np.arctan2(vectors[1, 1], vectors[0, 1]))
     posa = None if major - minor < 0.01 * major else float((angle - 90) % 180)
     return float(major), float(minor), posa

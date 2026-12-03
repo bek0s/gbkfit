@@ -269,7 +269,7 @@ class _Panels:
             pieces = [(R, lo - R), (R, hi - R)]
         quadrature = []
         for end, length in pieces:
-            # (from the end, over the signed length)
+            # From the end, over the signed length
             offset = _NEAR_T * length
             a = end + offset
             quadrature.append((

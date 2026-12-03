@@ -40,8 +40,7 @@ class DatasetRegionSpectra(Dataset):
     Parameters
     ----------
     spectra : Data
-        The spectra, of shape (nchannels, nregions) (in FITS, the
-        regions along x and the velocity along y).
+        The spectra, of shape (nchannels, nregions).
     regions : Regions
         The regions.
     spectral : SpectralAxis, optional
@@ -57,7 +56,7 @@ class DatasetRegionSpectra(Dataset):
 
     ndim = 2
 
-    # (the velocity along FITS y)
+    # The velocity along FITS y
     spectral_axis = 1
 
     # The axes of its blocks of residuals (see resample_blocks): runs of
@@ -175,8 +174,8 @@ class DatasetRegionSpectra(Dataset):
             regions=regions_parser.dump(
                 self._regions, prefix=prefix, dump_path=dump_path,
                 overwrite=overwrite),
-            # (the convention of the velocities is in the header of the
-            # file)
+            # The convention of the velocities is in the header of the
+            # file
             spectral={
                 key: value for key, value in SpectralAxis.of(
                     self._spectral_grid).dump().items()

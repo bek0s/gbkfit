@@ -247,7 +247,7 @@ def test_what_mond_does_not_give_refused(disk, mass, message):
     with pytest.raises(ValueError, match=message):
         galaxy(disk, mass=mass, distance=DISTANCE,
                gravity=dict(type='mond', interpolation='simple'))
-    # (Newtonian gravity gives them)
+    # Newtonian gravity gives them
     galaxy(disk, mass=mass, distance=DISTANCE)
 
 
@@ -302,7 +302,7 @@ SPAM_V5 = {
 
 @pytest.mark.parametrize('log_fr0, log_phi_ext', SPAM_V5)
 def test_hu_sawicki_as_spam(log_fr0, log_phi_ext):
-    # (to the precision of its solver: some 1% of v5^2)
+    # To the precision of its solver: some 1% of v5^2
     model = MassModel.load(dict(components=[copy.deepcopy(HALO)]))
     params = dict(mass_halo_log_rho=7, mass_halo_rs=10,
                   gravity_log_fr0=log_fr0, gravity_log_phi_ext=log_phi_ext)
@@ -464,7 +464,7 @@ def test_palatini_needs_the_density(tmp_path, disk, mass, message):
 
 
 def test_palatini_takes_newtonian_shares():
-    # (those of the dark fraction)
+    # Those of the dark fraction
     with pytest.raises(ValueError, match="dark fraction"):
         galaxy(mass=[THICK[0], dict(
             type='halo', name='halo', profile=dict(

@@ -117,9 +117,9 @@ def test_the_parts_of_a_type_of_component_are_options_of_it(cls):
         + [part.heights for part in cls.parts() if part.heights]
     assert set(named) <= options
     assert len(set(named)) == len(named)
-    # (heights are paired with the polar traits of their kind; every
+    # Heights are paired with the polar traits of their kind; every
     # type has the part of its role: its lines, its bands or its dust
-    # law)
+    # law
     pairs = {
         (TRAIT_OPTIONS[polar][0], TRAIT_OPTIONS[height][0])
         for height, polar in HEIGHT_KINDS.items()}
@@ -240,8 +240,8 @@ def test_a_thin_disk_takes_no_options_of_a_thick_disk(option, value):
 
 
 def test_a_thin_disk_takes_no_heights_but_its_equilibrium():
-    # (a thin disk takes one density height trait: its vertical
-    # equilibrium, which it does not draw; see test_equilibrium)
+    # A thin disk takes one density height trait: its vertical
+    # equilibrium, which it does not draw; see test_equilibrium
     message = component_error('lines_smdisk_thin', rhtraits=SECH2)
     assert "a thin disk takes one density height trait" in message
 
@@ -261,8 +261,8 @@ def test_a_lenient_thin_disk_leaves_out_the_options_of_a_thick_disk(caplog):
 
 @pytest.mark.parametrize('name', LINE_COMPONENTS)
 def test_a_disk_of_lines_without_kinematics_is_still(name):
-    # (an image sees it; a spectral axis refuses it,
-    # see test_component_types)
+    # An image sees it; a spectral axis refuses it,
+    # see test_component_types
     galaxy = galaxy_parser.load(dict(components=[
         component_info(name, vptraits=..., dptraits=...)]))
     assert not galaxy.components()[0].moves()
@@ -282,8 +282,8 @@ def test_a_component_has_the_light_or_the_dust_of_its_type(name):
     ('light', dict(type='continuum'))])
 @pytest.mark.parametrize('name', DUST_COMPONENTS)
 def test_dust_takes_no_light(name, option, value):
-    # (one density cannot be its light in a unit and the optical depth
-    # of its dust: the dust is a component of its own)
+    # One density cannot be its light in a unit and the optical depth
+    # of its dust: the dust is a component of its own
     message = component_error(name, **{option: value})
     assert f"unknown options: '{option}'" in message
 
@@ -350,4 +350,4 @@ def test_orders_and_blobs_are_checked(trait, message):
 def test_zmax_must_be_a_positive_length(zmax):
     message = load_error(component_info(
         'band_smdisk_thick', rhtraits=dict(type='sech2', zmax=zmax)))
-    assert "zmax: must be finite and greater than 0" in message
+    assert "zmax: must be greater than 0" in message

@@ -90,7 +90,7 @@ class GalaxyPlan:
         if out_extra is not None and len(plans.emitters) > 1:
             bdata = driver.mem_alloc_d(shape, dtype)
             driver.mem_fill(bdata, 0)
-            # (without opacity, the dimmed light is the light)
+            # Without opacity, the dimmed light is the light
             if odata is not None:
                 obdata = driver.mem_alloc_d(shape, dtype)
                 driver.mem_fill(obdata, 0)

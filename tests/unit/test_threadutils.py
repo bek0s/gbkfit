@@ -45,7 +45,7 @@ def test_the_limit_lasts_while_any_thread_is_in_the_context():
     thread.start()
     entered.wait()
     with threadutils.single_threaded_blas():
-        # (the other thread leaves first)
+        # The other thread leaves first
         leave.set()
         thread.join()
         assert blas_threads() == [1] * len(before)

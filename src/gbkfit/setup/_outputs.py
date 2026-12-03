@@ -26,7 +26,7 @@ __all__ = [
 
 
 # The folders of the extra outputs by their ids, in this order
-# (see _extra_output)
+# See _extra_output
 _EXTRA_FOLDERS = dict(
     observation='observations',
     plane='planes',
@@ -177,7 +177,7 @@ def evaluation_outputs(
         raise ValueError("the residuals need an objective")
     outputs = []
     extras = Extras() if extra else None
-    # (as the objective compares them, if any)
+    # As the objective compares them, if any
     models = [] if not (model or residuals) \
         else objective.model_h(values, extras) if objective is not None \
         else group_plan.model_h(values, extras)
@@ -231,8 +231,8 @@ def _residual_outputs(
     """
     group = objective.group()
     outputs = []
-    # (the residuals of the fit, of one evaluation of the objective, if
-    # an item needs them; each is read once, into an output of its own)
+    # The residuals of the fit, of one evaluation of the objective, if
+    # an item needs them; each is read once, into an output of its own
     fit = None
     for k, i in enumerate(objective.observations()):
         observation, model = group.observations()[i], models[i]
@@ -253,7 +253,7 @@ def _residual_outputs(
             if _fit_residual_differs(likelihood, data, item):
                 if fit is None:
                     fit = objective.residual_nddata_h(values)
-                # (the fit takes model - data)
+                # The fit takes model - data
                 outputs.append(_observation_output(
                     name, 'chi2_residual', key,
                     observation.output(-fit[k][key])))
@@ -318,8 +318,8 @@ def _images(
         _observation_output(name, 'model_image', image, x, 'image')
         for image, x in observation.images(
             driver, model, weights, units).items()]
-    # (an observation that makes no images of its model makes none of
-    # the residual either)
+    # An observation that makes no images of its model makes none of
+    # the residual either
     if images and dataset is not None:
         residual = {key: dataset[key].data() - model[key] for key in model}
         images += [

@@ -94,7 +94,7 @@ def test_the_data_of_an_observation_are_screened_as_they_are_read(
         outliers=dict(size=[3, 3], nsigma=6))
     with caplog.at_level(logging.INFO):
         dataset = dataset_parser.load(data)
-        # (screened as the values are first used)
+        # Screened as the values are first used
         assert "outliers masked" not in caplog.text
         observation_parser.load(dict(type='pixel_brightness'), dataset=dataset)
         screened = dataset['brightness'].data()

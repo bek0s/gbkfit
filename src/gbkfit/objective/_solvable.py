@@ -191,9 +191,9 @@ def _solved(
     objective solves only without problems.
     """
     pdescs = group.pdescs() | likelihoods.pdescs()
-    # (the indices of the solved elements of each parameter with some,
+    # The indices of the solved elements of each parameter with some,
     # None for a scalar, in the order of the parameters and their
-    # elements)
+    # elements
     indices: dict[str, list[int | None]] = {}
     for param, pdesc in pdescs.items():
         all_ = None if pdesc.is_scalar() else range(pdesc.size())
@@ -252,7 +252,7 @@ def _solved(
             f"{other} cannot be solved with the solved flux scale of "
             f"observation {i} ({param}): the model is not linear in both"
             for other in taken]
-        # (the elements of each solve: a block each)
+        # The elements of each solve: a block each
         of_solve: dict[int, tuple[Solve, list[int | None]]] = {}
         for index in indices[param]:
             solve = solves[element_name(param, index)]

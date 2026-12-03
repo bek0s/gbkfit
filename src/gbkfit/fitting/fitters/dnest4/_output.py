@@ -100,7 +100,7 @@ def posterior(
             u_min = np.exp(log_x_min - log_x_max)
             u = np.linspace(1, len(which), len(which)) / (len(which) + 1) \
                 if rng is None else rng.uniform(size=len(which))
-            # (in order of likelihood, decreasing log X)
+            # In order of likelihood, decreasing log X
             log_x = np.sort(log_x_max + np.log(u_min + (1 - u_min) * u))[::-1]
             right = np.concatenate([[log_x_max], log_x[:-1]])
             left = np.concatenate([log_x[1:], [log_x_min]])

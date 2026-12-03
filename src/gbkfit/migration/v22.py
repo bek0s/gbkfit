@@ -79,16 +79,16 @@ def _rewrite_setup(config: MutableMapping[str, Any]) -> list[Change]:
     galaxies = config.get('galaxies')
     galaxies = galaxies if isinstance(galaxies, list) \
         else [] if galaxies is None else [galaxies]
-    # (the names of the galaxies; those of pieces that the rules do not
-    # see are not known)
+    # The names of the galaxies; those of pieces that the rules do not
+    # see are not known
     names = [
         galaxy.get('name') if isinstance(galaxy, Mapping) else None
         for galaxy in galaxies]
     seen = []
     changes = []
     for i, observation in enumerate(observations):
-        # (of an observation in place, or a piece as the setup sees it;
-        # the pieces the rules do not see are not known)
+        # Of an observation in place, or a piece as the setup sees it;
+        # the pieces the rules do not see are not known
         if not isinstance(observation, MutableMapping):
             seen.append(None)
             continue
@@ -120,8 +120,8 @@ def _seen(
     if components is None:
         return (None if galaxies is None else list(galaxies)), None
     components = list(components)
-    # (components alone of one galaxy seen, 'galaxy.component' of
-    # several)
+    # Components alone of one galaxy seen, 'galaxy.component' of
+    # several
     seen = list(galaxies) if galaxies is not None else names
     if len(seen) != 1:
         return components, None

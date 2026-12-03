@@ -53,6 +53,22 @@ def reference_errors(
     reading leaves them out. A step stated is that of the grid of the
     dataset; the header gives the direction of its axis (that of FITS
     without CDELTn).
+
+    Parameters
+    ----------
+    source : str
+        The file of the header, for messages.
+    header : Header
+        The header.
+    shape : tuple of int
+        The shape of the array (numpy order).
+    stated : Collection of str, optional
+        The options that the dataset states.
+
+    Returns
+    -------
+    list of InputError
+        The errors.
     """
     naxis = int(header.get('WCSAXES', header.get('NAXIS', 0)) or 0)
 
@@ -113,8 +129,8 @@ def _axis_errors(
     if is_stated('step'):
         pass
     elif cd and cdelt is not None and cdelt not in (1, diagonal):
-        # (wcslib leaves CDELTn out, as FITS says; other tools read it:
-        # of 1, or of the diagonal of the matrix, they agree)
+        # wcslib leaves CDELTn out, as FITS says; other tools read it:
+        # of 1, or of the diagonal of the matrix, they agree
         errors.append(error(
             f"CDELT{n} {cdelt:g} with CD{n}_{n} {diagonal:g}", 'step'))
     elif cd and cdelt is None \

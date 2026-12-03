@@ -431,19 +431,19 @@ def run_bootstrap(
     options.check(objective.likelihoods(), params)
     refitter = (options.fitter() or fitter).without_uncertainty()
     seed = refitter.seed() if options.seed() is None else options.seed()
-    # (of the draws of the data of each refit, and of its fitter, of
-    # streams of their own)
+    # Of the draws of the data of each refit, and of its fitter, of
+    # streams of their own
     root = np.random.SeedSequence(seed)
     seeds = root.spawn(options.nsamples())
     fitter_seeds = [
         int(child.generate_state(1)[0])
         for child in root.spawn(options.nsamples())]
     start_params = params.with_values(start)
-    # (the model that the objective compares with the data: with the
-    # values of the solved elements that it solves there)
+    # The model that the objective compares with the data: with the
+    # values of the solved elements that it solves there
     evaluation = objective.evaluate(start_params.evaluate())
     values = start_params.evaluate(solved=evaluation.solved)
-    # (of the observations that the objective compares, those with data)
+    # Of the observations that the objective compares, those with data
     observed = objective.observations()
     by_index = options.schemes(objective.likelihoods())
     schemes = [by_index[i] for i in observed]
@@ -540,11 +540,11 @@ def _refit(
     Stopped
         If the control stopped it.
     """
-    # (the refits share its whitening of correlated noise;
-    # see with_datasets)
+    # The refits share its whitening of correlated noise;
+    # see with_datasets
     objective.prepare()
     try:
-        # (closed after the refit: the fitter can keep it alive)
+        # Closed after the refit: the fitter can keep it alive
         with objective.with_datasets(refit.datasets) as refit_objective:
             result = refit.fitter.fit(
                 refit_objective, refit.params, control=control)
@@ -552,7 +552,7 @@ def _refit(
         if control.stopped():
             raise Stopped("the bootstrap was asked to stop") from e
         return dict(error=str(e))
-    # (a fit asked to stop ends with what it has: not a refit)
+    # A fit asked to stop ends with what it has: not a refit
     if control.stopped():
         raise Stopped("the bootstrap was asked to stop")
     # A refit whose fitter reports no success (e.g. stopped by its

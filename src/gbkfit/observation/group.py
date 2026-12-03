@@ -224,7 +224,7 @@ class ObservationGroup:
             [galaxy.constants() for galaxy in self._galaxies], self._prefixes)
         # The ids of the galaxies and of the observations in the extra
         # outputs: their names, or their positions if they have none
-        # (e.g. 'galaxy0', 'observation0')
+        # E.g. 'galaxy0', 'observation0'
         self._galaxy_labels = [
             f'galaxy{i}' if name is None else name
             for i, name in enumerate(galaxy_names)]
@@ -233,14 +233,14 @@ class ObservationGroup:
             for i, name in enumerate(observation_names)]
         # The paths of the light of the planes through the lenses, if
         # any, and the galaxies whose masses pieces of them are
-        # (see _check_masses)
+        # See _check_masses
         self._tracer = None
         self._lensing: tuple[int, ...] = ()
         if self._lenses:
             self._tracer = Tracer(
                 self._plane_layout(), self._lenses, self._cosmology)
             self._lensing = self._check_masses()
-        # (the origin of the frame of the parameters of the galaxies)
+        # The origin of the frame of the parameters of the galaxies
         frames = [observation.sky_frame() for observation in observations]
         first = first_on_sky(frames)
         self._sky_origin = None if first is None else frames[first].origin
@@ -506,9 +506,9 @@ class ObservationGroup:
             galaxies = sorted(g for plane in merged for g in plane)
             if not galaxies:
                 continue
-            # (the planes by redshift, near to far, and the galaxies of
+            # The planes by redshift, near to far, and the galaxies of
             # each by the depth order, which leaves out those it does
-            # not place)
+            # not place
             units = []
             for plane in merged:
                 if len(plane) == 1:
@@ -703,9 +703,9 @@ class ObservationGroup:
             members[i] = members[i]._replace(observation=new)
         group = copy.copy(self)
         group._members = tuple(members)
-        # (what an observation can see may depend on the data it is made
+        # What an observation can see may depend on the data it is made
         # for: e.g. the radii of a profile are those of its data, and
-        # radii in angles need a galaxy with a distance)
+        # radii in angles need a galaxy with a distance
         group._check_observations()
         return group
 

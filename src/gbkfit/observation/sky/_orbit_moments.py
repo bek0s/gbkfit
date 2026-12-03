@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from gbkfit.driver import Driver
-from gbkfit.grid import Coords, Grid, GridData
+from gbkfit.grid import Coords, Grid, GridData, SpectralCoords
 from gbkfit.model import Extras, SceneState, orbit_weights
 from gbkfit.model.components.spheroids import OrbitIntegrator
 from gbkfit.moments import MomentsPlan
@@ -44,8 +44,8 @@ def check_orbits(
     or dust, which the recording of the orbits does not apply.
     """
     instrument = options.instrument
-    # (refused here, before the plan: it ignored them, or failed on a
-    # varying PSF before the objective refused it)
+    # Refused here, before the plan: it ignored them, or failed on a
+    # varying PSF before the objective refused it
     for applies, what in (
             (instrument.lsf() is not None,
              "an LSF (pPXF takes it out of their kinematics)"),
@@ -142,10 +142,10 @@ class OrbitMomentsPlan(ObservationPlan):
         self._names = scene.component_names(galaxy, component)
         spheroid = scene.component(galaxy, component)
         self._weights = orbit_weights(spheroid)
-        # (an orbit spheroid moves, and has a centre, a systemic
-        # velocity and an axis)
+        # An orbit spheroid moves, and has a centre, a systemic
+        # velocity and an axis
         self._frame = spheroid.frame_params()
-        # (the ids of the extra outputs of the component)
+        # The ids of the extra outputs of the component
         self._ids = dict(
             galaxy=scene.galaxy_label(galaxy),
             component=spheroid.name() or f'component{component}')
@@ -154,8 +154,8 @@ class OrbitMomentsPlan(ObservationPlan):
         self._dtype = dtype
         nregions = moments.regions().nregions()
         self._nregions = nregions
-        # (the spectral axis: its channels, their width, and the
-        # velocity of the centre of the first)
+        # The spectral axis: its channels, their width, and the
+        # velocity of the centre of the first
         spectral = moments.spectral()
         self._nchannels = spectral.size()
         self._step = spectral.step()
@@ -178,7 +178,9 @@ class OrbitMomentsPlan(ObservationPlan):
             coords.step[:2] + (self._step,),
             coords.rpix[:2] + (spectral.rpix(),),
             coords.rval[:2] + (spectral.rval(),), coords.rota,
-            spectral.rest(), spectral.medium(), spectral.convention())
+            SpectralCoords(
+                spectral.rest(), spectral.medium(), spectral.convention(),
+                spectral.frame()))
         self._map_coords = coords
         self._cube_grid = Grid(
             (shape[1], shape[0], self._nchannels), self._cube_coords, 2)
@@ -221,8 +223,8 @@ class OrbitMomentsPlan(ObservationPlan):
         frame = self._frame
         centre = [values[frame.x], values[frame.y]]
         geometry = (values[frame.posa], values[frame.incl])
-        # (channel j holds the velocities vsys + v from zero + (j - 1/2)
-        # step to zero + (j + 1/2) step)
+        # Channel j holds the velocities vsys + v from zero + (j - 1/2)
+        # step to zero + (j + 1/2) step
         channels = (1 / self._step,
                     (values[frame.vsys] - self._zero) / self._step + 0.5)
         if pixels:
@@ -332,12 +334,12 @@ class OrbitMomentsPlan(ObservationPlan):
             rng: np.random.Generator,
             ndraws: int
     ) -> tuple[list[HostModelData], dict[str, np.ndarray] | None]:
-        # (the cube of the pixels, plus the noise of each draw, summed
-        # over the pixels of each bin: as RegionMomentsPlan does)
+        # The cube of the pixels, plus the noise of each draw, summed
+        # over the pixels of each bin: as RegionMomentsPlan does
         library = state.galaxies[self._galaxy].states[self._component]
         records, _, _ = self._record(params, library, True)
         recorded = self._pixels.cube(records.spectra[:, self._nregions:])
-        # (a model that failed raises here, not in the draws)
+        # A model that failed raises here, not in the draws
         self._measure(records.spectra[:, :self._nregions])
         draws = []
         for _ in range(ndraws):

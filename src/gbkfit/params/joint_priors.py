@@ -10,8 +10,8 @@ from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import scipy.linalg
-from annotated_types import Ge, Gt, Len
-from pydantic import FiniteFloat
+from annotated_types import Gt, Len
+from pydantic import FiniteFloat, PositiveInt
 
 from ._errors import ParamEvaluationError
 from .space import ParamFunctions, ParamSpace, ParamValues
@@ -254,9 +254,9 @@ class JointPriorSmooth(JointPrior):
                 f"needs more than {self._order} values; there are {len(x)}")
         slope = np.diff(x) / h
         if self._order == 1:
-            # (x' at the middle of each interval, of length h)
+            # x' at the middle of each interval, of length h
             return slope * np.sqrt(h)
-        # (x'' at each inner element, over half the intervals around it)
+        # x'' at each inner element, over half the intervals around it
         width = (h[1:] + h[:-1]) / 2
         return np.diff(slope) / width * np.sqrt(width)
 
@@ -310,7 +310,7 @@ class JointPriorSmooth2D(JointPrior):
     def __init__(
             self,
             expr: str,
-            size: Annotated[Sequence[Annotated[int, Ge(1)]], Len(2, 2)],
+            size: Annotated[Sequence[PositiveInt], Len(2, 2)],
             order: _Order,
             std: _Std
     ):
@@ -527,6 +527,18 @@ def joint_prior_residuals(
     a parameter space (its priors: see ParamSpace), in order, with the
     functions of the models that the derived values they read call
     (see ParamSpace.derived_values).
+
+    Parameters
+    ----------
+    params : ParamSpace
+        The parameter space.
+    functions : ParamFunctions, optional
+        The functions of the models.
+
+    Returns
+    -------
+    list of Residuals
+        The residual function of each prior.
 
     Raises
     ------

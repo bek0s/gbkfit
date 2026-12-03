@@ -71,7 +71,7 @@ def bar_flow(speed, p, s):
 
 
 def test_a_bar_flows_along_its_axis(driver):
-    # (inwards, along an axis 30 degrees from the major axis)
+    # Inwards, along an axis 30 degrees from the major axis
     values = dict(v=-90, p=30, s=4)
     np.testing.assert_allclose(
         seen(driver, dict(type='bar'), values),
@@ -136,9 +136,9 @@ def davies(r, v, m, c, e, o, sense):
 
 
 def test_the_tables_of_a_spiral_wave_are_those_of_davies():
-    # (in the example of Davies et al.: 3 arms, c = 50, e = 0.1, flat
+    # In the example of Davies et al.: 3 arms, c = 50, e = 0.1, flat
     # rotation of 100 km/s: v_R = 5.7 cos(phi) and v_t = -1.9 sin(phi)
-    # for trailing arms, k = -sqrt(7) Omega / c)
+    # for trailing arms, k = -sqrt(7) Omega / c
     r = np.linspace(0, 12, 25)
     v = np.full_like(r, 100.0)
     values = dict(c=50, e=0.1, o=0)
@@ -207,7 +207,7 @@ def test_the_density_of_a_spiral_wave(driver):
 
 
 def test_the_gravity_takes_no_density_of_a_spiral_wave(driver):
-    # (its azimuthal mean is 0, whatever its tables)
+    # Its azimuthal mean is 0, whatever its tables
     wave_disk = disk(WAVE_VPTRAITS, WAVE_PTRAITS)
     density = NodalDiskDensity(
         wave_disk, wave_disk.plan(driver, 0, np.float64), WAVE_VALUES, 1.0)
@@ -289,7 +289,7 @@ def test_the_parameters_of_the_wavenumbers():
 
 
 def test_a_disk_takes_as_many_velocity_traits_as_the_kernels_do(driver):
-    # (e.g. TiRiFiC's 16 velocity terms): 16 tangential speeds of
+    # E.g. TiRiFiC's 16 velocity terms: 16 tangential speeds of
     # 10 km/s are seen as one of 160 km/s
     from gbkfit.model.components._nodal import MAX_TRAITS
     many = disk([dict(type='uniform', direction='tan')] * MAX_TRAITS)

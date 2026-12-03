@@ -36,7 +36,7 @@ _log = logging.getLogger(__name__)
 
 # The share of the light of a component beyond its extent above which a
 # warning says that the extent shapes it
-# (see ComponentPlans.warn_truncation)
+# See ComponentPlans.warn_truncation
 _MAX_CUT = 0.01
 
 # The voxels whose light the resolution of the light checks: those with
@@ -45,7 +45,7 @@ _MAX_CUT = 0.01
 _BRIGHT = 0.05
 
 # Where the grid of the extra outputs of the components is
-# (see ComponentPlans.extra)
+# See ComponentPlans.extra
 _ON_THE_GRID = (
     "On the pixels of the observation (finer by its option oversampling), "
     "along the line of sight if it has a depth axis (z = 0 at the plane of "
@@ -70,7 +70,7 @@ _DIMENSIONLESS = astropy.units.dimensionless_unscaled
 # The titles, the descriptions and the units (None for the light, whose
 # unit the plans do not know) of the extra outputs of each component, by
 # name, and of their totals over the components of a galaxy
-# (see ComponentPlans.add_extras)
+# See ComponentPlans.add_extras
 _COMPONENT_EXTRAS = dict(
     bdata=(
         "Brightness",
@@ -260,7 +260,7 @@ class ComponentPlans:
         self.plans |= {
             i: components[i].plan(target, False, None, redshift)
             for i in absorbers if i not in self.plans}
-        # (and those of the absorbers again, as what they are)
+        # And those of the absorbers again, as what they are
         self._absorbing: dict[int, Absorbing] = {}
         for i in absorbers:
             if not isinstance(plan := self.plans[i], Absorbing):
@@ -449,8 +449,7 @@ class ComponentPlans:
             step=tuple(coords.step) + tuple(spectral.step),
             rpix=tuple(coords.rpix) + tuple(spectral.rpix),
             rval=tuple(coords.rval) + tuple(spectral.rval),
-            rest=spectral.rest, medium=spectral.medium,
-            convention=spectral.convention), 2, unit)
+            spectral=spectral.spectral), 2, unit)
 
 
 def _label(components: Sequence[Component], index: int) -> str:

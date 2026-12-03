@@ -18,8 +18,8 @@ def test_a_contracting_map_settles_on_its_fixed_point():
 
 
 def test_a_map_that_does_not_contract_settles_where_picard_diverges():
-    # (a slope of -1.5: Picard oscillates and grows; the secant does
-    # not)
+    # A slope of -1.5: Picard oscillates and grows; the secant does
+    # not
     def g(x):
         return 1 - 1.5 * x
     result = fixed_point(g, np.zeros(2), largest, 1e-12, 100)
@@ -37,7 +37,7 @@ def test_the_fixed_point_is_the_same_every_time():
 
 
 def test_a_map_without_a_fixed_point_does_not_settle():
-    # (x = x + 1 + x^2 has no real solution)
+    # x = x + 1 + x^2 has no real solution
     def g(x):
         return x + 1 + x ** 2
     result = fixed_point(g, np.zeros(1), largest, 1e-12, 50)

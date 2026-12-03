@@ -269,17 +269,17 @@ class LinesTracer(Tracer):
                     "unit (its density is then in the unit of the image), "
                     "or see the lines in a spectral cube")
             return LightSetup(fluxes=Fluxes(len(selected), ratios))
-        # (and the row of the line of each trait of line opacity among
-        # the lines it evaluates)
+        # And the row of the line of each trait of line opacity among
+        # the lines it evaluates
         opacity_rows = [
             selected.index(line) if line in selected else -1
             for line in opacity_lines]
         factors = lines.factors(axis, redshift)[list(selected)]
-        # (with a unit, the frequency at which the galaxy emits each
-        # line)
+        # With a unit, the frequency at which the galaxy emits each
+        # line
         frequencies = None if unit is None \
             else lines.frequencies(axis, redshift)[list(selected)]
-        # (with a unit, the coefficients of line opacity are 1/S in 1/K)
+        # With a unit, the coefficients of line opacity are 1/S in 1/K
         opacity_scales = None
         if opacity_lines and unit is not None:
             opacity_scales = OpacityScales(
@@ -294,7 +294,7 @@ class LinesTracer(Tracer):
             self, light: Light, spectral: bool, redshift: float
     ) -> tuple[float | None, ...]:
         lines = light.lines()
-        # (one line at the velocity of the spectral axis: whatever line)
+        # One line at the velocity of the spectral axis: whatever line
         if lines.lines() is None:
             return (None,)
         rests = tuple(
@@ -303,8 +303,8 @@ class LinesTracer(Tracer):
             for i in lines.select(self._lines))
         if spectral:
             return rests
-        # (an image dims its light at one wavelength: that of one line;
-        # several have none, which dust of an extinction law needs)
+        # An image dims its light at one wavelength: that of one line;
+        # several have none, which dust of an extinction law needs
         return rests if len(rests) == 1 else (None,)
 
     def rows(self, light: Light, spectral: bool) -> tuple[str | None, ...]:
@@ -484,7 +484,7 @@ class LosvdTracer(_BandTracer):
             redshift: float,
             opacity_lines: Sequence[int] = ()
     ) -> LightSetup:
-        # (one row without a rest, at the velocities of the component)
+        # One row without a rest, at the velocities of the component
         return LightSetup(
             nlines=1, fluxes=self._fluxes(light, data_unit, redshift),
             lines=LinePlacement(np.ones(1), axis))

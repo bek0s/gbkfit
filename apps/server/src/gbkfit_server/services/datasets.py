@@ -79,10 +79,10 @@ class Datasets:
         values = data[key].data()
         kind: Literal['light', 'velocity'] = 'light'
         with warnings.catch_warnings():
-            # (of pixels of no value: NaN, as meant)
+            # Of pixels of no value: NaN, as meant
             warnings.simplefilter('ignore', RuntimeWarning)
             if values.ndim == 3:
-                # (the spectral axis of the grid, in numpy order)
+                # The spectral axis of the grid, in numpy order
                 axis = values.ndim - 1 - data.grid().spectral_axis
                 values = np.nansum(values, axis=axis) \
                     * np.where(np.isfinite(values).any(axis=axis), 1, np.nan)

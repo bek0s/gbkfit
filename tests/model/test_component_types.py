@@ -75,7 +75,7 @@ def expected_options(type_: str) -> set[str]:
 def test_the_types_are_those_of_the_roles_and_shapes():
     classes = component_parser.registered_classes()
     assert sorted(classes) == sorted(ALL)
-    # (each the type of its role and its shape, which have titles)
+    # Each the type of its role and its shape, which have titles
     for type_, cls in classes.items():
         assert type_ == f'{cls.role_name}_{cls.shape_name}'
         assert cls.role_title and cls.shape_title
@@ -114,8 +114,8 @@ def test_the_start_of_each_type_loads_and_dumps_as_it_loads(type_):
     component = component_parser.load(schema['examples'][0])
     dumped = component.dump()
     assert component_parser.load(dumped).dump() == dumped
-    # (lines move, a continuum or dust do not, but Jeans and orbit
-    # stars)
+    # Lines move, a continuum or dust do not, but Jeans and orbit
+    # stars
     moves = type_.startswith('line_') or 'jeans' in type_ or 'orbit' in type_
     assert component.moves() == moves
 
@@ -129,7 +129,7 @@ SELF_ABSORBING_DISK = dict(
 
 
 def test_no_type_needs_kinematics():
-    # (lines move as a spectral axis sees them; images see them still)
+    # Lines move as a spectral axis sees them; images see them still
     for item in gbkfit.schema()['$defs']['component']['oneOf']:
         assert not {'vptraits', 'dptraits', 'kinematics'} \
             & set(item.get('required', ()))
@@ -205,7 +205,7 @@ def test_dust_moves_only_for_the_equilibrium_of_its_thickness():
             DUST | dict(rhtraits=dict(type='sech2', zmax=2)) | kinematics)
     balanced = component_parser.load(DUST | dict(rhtraits=dict(
         type='equilibrium', gravity='rotation', zmax=2)) | kinematics)
-    # (its dispersion holds it up; it has no systemic velocity)
+    # Its dispersion holds it up; it has no systemic velocity
     assert {'vpt_vt', 'dpt_a'} <= set(balanced.pdescs())
     assert 'vsys' not in balanced.pdescs()
 
@@ -227,9 +227,9 @@ def test_a_thin_disk_does_not_absorb_its_lines():
 
 
 def test_the_coefficients_of_self_absorption_are_owned_where_they_are():
-    # (in their place in the configuration: of one line without a name,
+    # In their place in the configuration: of one line without a name,
     # or of each named line, each trait by its index among those of its
-    # line)
+    # line
     unnamed = component_parser.load(
         {k: v for k, v in SELF_ABSORBING_DISK.items() if k != 'lines'}
         | dict(self_absorption=dict(coefficients=[

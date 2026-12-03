@@ -11,24 +11,24 @@ from the pull of their rings there (see _disk_forces).
 
 import abc
 import functools
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from typing import Annotated, Any
 
 import numpy as np
 import numpy.typing as npt
 import scipy.interpolate
 import scipy.special
-from annotated_types import Ge, Gt, Len
-from pydantic import FiniteFloat
+from annotated_types import Gt
 from astropy.stats import gaussian_fwhm_to_sigma
 
 from gbkfit.config import (
-    TypedParser, TypedSerializable, Unit, check_name,
+    TypedParser, TypedSerializable, check_name,
     check_options)
 from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import _disk_forces, _disk_gravity, _numerics
+from ._nodewise import Nodes
 from .base import ComponentDensity, MassContext, height_potential
 from .vertical import DiskVertical, VerticalComponent, VerticalLaw
 
@@ -94,7 +94,7 @@ def _ring_vcirc2(
     a = (((a1 - a0) * _RING_X + a1 + a0) / 2).reshape(len(R), -1)
     w = ((a1 - a0) * _RING_W / 2).reshape(len(R), -1)
     d = a - r
-    # (points that round to R, of no weight, are left out)
+    # Points that round to R, of no weight, are left out
     used = d != 0
     d_safe = np.where(used, d, 1)
     density = surface(a)
@@ -590,8 +590,7 @@ class SurfaceNodewise(DiskSurface):
 
     def __init__(
             self,
-            nodes: Annotated[
-                Sequence[Annotated[FiniteFloat, Ge(0)]], Len(2), Unit('kpc')]
+            nodes: Nodes
     ):
         check_options(SurfaceNodewise.__init__, locals())
         nodes = np.asarray(nodes, dtype=float)
@@ -609,7 +608,7 @@ class SurfaceNodewise(DiskSurface):
         return self._nodes
 
     def linear_knots(self) -> np.ndarray:
-        # (it is linear between its nodes: see sky.LinearBetweenKnots)
+        # It is linear between its nodes: see sky.LinearBetweenKnots
         return self._nodes
 
     def pdescs(self) -> dict[str, ParamDesc]:
@@ -742,7 +741,7 @@ class SurfaceComponent(DiskSurface):
         return self._component
 
     def knots(self, context: MassContext) -> np.ndarray:
-        # (the radii it takes the density at, linear between them)
+        # The radii it takes the density at, linear between them
         return context.density(self._component).knots(self._rstep)
 
     def pdescs(self) -> dict[str, ParamDesc]:
@@ -760,8 +759,8 @@ class SurfaceComponent(DiskSurface):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (at the subnodes, linear between them, and 0 beyond the edges
-        # of the component, as its gravity takes it)
+        # At the subnodes, linear between them, and 0 beyond the edges
+        # of the component, as its gravity takes it
         density = context.density(self._component)
         knots = density.knots(self._rstep)
         return self._upsilon(density, params) * np.interp(
@@ -790,8 +789,8 @@ class SurfaceComponent(DiskSurface):
                 upsilon * density.surface_densities(gravity.radii),
                 density.height_pdfs(gravity.radii, gravity.heights)
             ).reshape(R.shape)
-        # (its surface density as its gravity takes it, linear between
-        # its subnodes: see surface_density)
+        # Its surface density as its gravity takes it, linear between
+        # its subnodes: see surface_density
         return vertical.vcirc2(
             knots, R,
             lambda radii: self.surface_density(radii, params, context),
@@ -812,7 +811,7 @@ class SurfaceComponent(DiskSurface):
         R, z = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(z, dtype=float))
         if self._own_layer(vertical, context):
-            # (in the thick layer of the same component: each term)
+            # In the thick layer of the same component: each term
             force = _disk_forces.disk_force(
                 axis, np.union1d(knots, vertical.knots(context)), R, z,
                 cuts=vertical.height_cuts(context))
@@ -844,8 +843,8 @@ class SurfaceComponent(DiskSurface):
         if nodes is None:
             return super().height_potential(
                 R, z, vertical, params, context)
-        # (in the thick layer of the same component, a table: each term,
-        # as its force, see TabulatedPotential)
+        # In the thick layer of the same component, a table: each term,
+        # as its force, see TabulatedPotential
         potential = _disk_forces.tabulated_potential(
             np.union1d(knots, vertical.knots(context)), R, z, nodes,
             cuts=vertical.height_cuts(context))

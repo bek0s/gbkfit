@@ -148,8 +148,8 @@ def kinemetry(
     n = np.arange(1, nterms + 1)
     design = np.column_stack(
         [np.ones_like(psi), np.sin(np.outer(psi, n)), np.cos(np.outer(psi, n))])
-    # (the terms that the best ellipse makes least: A1, A3, B3 of an odd
-    # map, A1, B1, A2, B2 of an even one; columns of the design)
+    # The terms that the best ellipse makes least: A1, A3, B3 of an odd
+    # map, A1, B1, A2, B2 of an even one; columns of the design
     least = [1, 3, nterms + 3] if odd else [1, nterms + 1, 2, nterms + 2]
 
     def expansion(
@@ -191,7 +191,7 @@ def kinemetry(
         if coefficients is None:
             rows.append(None)
             continue
-        # (an odd map: the receding side, where B1 > 0)
+        # An odd map: the receding side, where B1 > 0
         if odd and coefficients[nterms + 1] < 0:
             pa += 180
             coefficients, coverage = expansion(radius, pa, q)

@@ -11,11 +11,11 @@ import astropy.units as u
 import numpy as np
 import numpy.typing as npt
 import scipy.interpolate
-from annotated_types import Gt
 
 import gbkfit.units
 from .._capabilities import Need
 from gbkfit.config import Column, FilePath, Unit, check_options
+from gbkfit.cosmology import Distance
 from gbkfit.io import read_column, read_table
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
@@ -115,7 +115,7 @@ class MassTable(MassComponent):
             velocity: Column,
             format: str | None = None,
             assumed_distance:
-            Annotated[float, Gt(0), Unit('Mpc')] | None = None
+            Distance | None = None
     ) -> Self:
         """
         Read a mass table from a table file (see read_table).
@@ -165,7 +165,7 @@ class MassTable(MassComponent):
             radii: u.Quantity,
             velocities: Annotated[Sequence[float] | np.ndarray, Unit('km/s')],
             assumed_distance:
-            Annotated[float, Gt(0), Unit('Mpc')] | None = None
+            Distance | None = None
     ):
         check_options(MassTable.__init__, locals())
         super().__init__(name)
@@ -238,8 +238,8 @@ class MassTable(MassComponent):
     ) -> np.ndarray:
         R = np.asarray(R, dtype=float)
         x, scale = self._table_radii(R, context)
-        # (radii of the table that the distances turned into others
-        # round off: the last one can come out a hair beyond itself)
+        # Radii of the table that the distances turned into others
+        # round off: the last one can come out a hair beyond itself
         last = self._spline.x[-1]
         if np.any(x > last * (1 + _RADIUS_ROUNDING)):
             raise ValueError(
@@ -276,13 +276,13 @@ class MassTable(MassComponent):
         arcsec = R / kpc_per_arcsec
         scale = 1.0
         if self._assumed_distance is not None:
-            # (D/D0, of the lengths of an arcsec at D and D0)
+            # D/D0, of the lengths of an arcsec at D and D0
             scale = kpc_per_arcsec / (
                 self._assumed_distance * u.Mpc * u.arcsec).to_value(
                     u.kpc, u.dimensionless_angles())
         if angles:
             return arcsec / self._radii.unit.to(u.arcsec), scale
-        # (the lengths of the table, at D0, of those angles)
+        # The lengths of the table, at D0, of those angles
         lengths = (arcsec * u.arcsec * self._assumed_distance * u.Mpc).to(
             self._radii.unit, u.dimensionless_angles())
         return lengths.value, scale

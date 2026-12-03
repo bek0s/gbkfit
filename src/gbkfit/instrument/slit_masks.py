@@ -13,10 +13,12 @@ from collections.abc import Sequence
 from typing import Annotated, Any
 
 import numpy as np
-from annotated_types import Ge, Gt, Len
+from annotated_types import Gt, Len
+from pydantic import PositiveInt
 
 from gbkfit.config import (
     TypedParser, TypedSerializable, Unit, check_options)
+from gbkfit.grid import Length, Offset
 
 
 __all__ = [
@@ -137,10 +139,9 @@ class SlitMaskShutters(SlitMask):
             self,
             size: Annotated[
                 Sequence[Annotated[float, Gt(0)]], Len(2, 2), Unit('arcsec')],
-            pitch: Annotated[float, Gt(0), Unit('arcsec')] | None = None,
-            count: Annotated[int, Ge(1)] = 1,
-            centre: Annotated[
-                Sequence[float], Len(2, 2), Unit('arcsec')] = (0, 0)
+            pitch: Length | None = None,
+            count: PositiveInt = 1,
+            centre: Annotated[Sequence[Offset], Len(2, 2)] = (0, 0)
     ):
         check_options(SlitMaskShutters.__init__, locals())
         size = tuple(float(value) for value in size)

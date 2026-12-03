@@ -25,7 +25,7 @@ __all__ = [
 
 
 # The likelihood of an observation with data that gives none
-# (see Likelihoods)
+# See Likelihoods
 _DEFAULT = {'type': 'gauss'}
 
 
@@ -186,7 +186,7 @@ class ObservationLikelihoods(Rule):
             if isinstance(observation, MutableMapping) \
                     and 'likelihood' in observation:
                 likelihood = observation.pop('likelihood')
-                # (not of the pieces, whose changes are their own)
+                # Not of the pieces, whose changes are their own
                 if not isinstance(observation, ViewedPiece):
                     changes.append(Change(
                         path + ['likelihood'], "-> section likelihoods"))
@@ -194,8 +194,8 @@ class ObservationLikelihoods(Rule):
                     given[i] = likelihood
         if not given:
             return changes
-        # (the likelihood of each observation with data: given, or the
-        # default; those given by name need a name of each)
+        # The likelihood of each observation with data: given, or the
+        # default; those given by name need a name of each
         fitted = {
             i: given.get(i, _DEFAULT)
             for i, (_, observation) in enumerate(observations)
@@ -257,7 +257,7 @@ class MockLikelihood(Rule):
                 continue
             option = mock.pop('likelihood')
             path = path + ['likelihood']
-            # (one, or one (or null) for each observation)
+            # One, or one (or null) for each observation
             if isinstance(option, list):
                 if len(option) != len(observations):
                     changes.append(Change(path, (
@@ -275,9 +275,9 @@ class MockLikelihood(Rule):
                     and 'likelihoods' not in config:
                 changes += self._as_likelihoods(config, per, path)
                 continue
-            # (the likelihood of the fit of each mock that it gave: its
+            # The likelihood of the fit of each mock that it gave: its
             # own, or else that of the data of the observation, which
-            # the setup now gives, or the default without data)
+            # the setup now gives, or the default without data
             fitted = _fitted(config, len(observations))
             mocked = {
                 i: value if value is not None

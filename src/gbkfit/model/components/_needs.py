@@ -133,8 +133,8 @@ def check_densities(needs: Iterable[Need], mass_model: MassModel) -> None:
     ValueError
         If one does not, saying what takes it.
     """
-    # (at load, not as an error of the first evaluation, which would end
-    # a fit: audit 2026-10-31 #30a)
+    # At load, not as an error of the first evaluation, which would end
+    # a fit: audit 2026-10-31 #30a
     for need in needs:
         kind = 'surface density' if need.surface else 'density'
         for name in need.densities:

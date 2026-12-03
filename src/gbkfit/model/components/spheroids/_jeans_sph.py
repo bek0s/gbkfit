@@ -68,7 +68,7 @@ class SphericalTables(JeansTables):
         return self.vphi, self.sigma_r, self.sigma_phi, self.sigma_theta
 
     def midplane(self, R: np.ndarray) -> np.ndarray:
-        # (at the last angle, the midplane, where r = R)
+        # At the last angle, the midplane, where r = R
         return linear_in_log(
             np.stack(self.planes())[:, :, -1], self.lnr_zero, self.lnr_step,
             R)

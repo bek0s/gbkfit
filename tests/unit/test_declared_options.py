@@ -52,7 +52,7 @@ def constructors():
     for cls in classes:
         for name in cls.config_constructors:
             func = cls.__init__ if name == '__init__' else getattr(cls, name)
-            # (a class without options of its own has that of object)
+            # A class without options of its own has that of object
             if func is not object.__init__:
                 yield pytest.param(func, id=f'{cls.__qualname__}.{name}')
 

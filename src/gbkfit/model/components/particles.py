@@ -157,10 +157,10 @@ def _optical_depths(
 ) -> np.ndarray:
     """
     Return the optical depth in each cube of opacity from the viewer to
-    the given depths on the lines of sight of the given pixels (ncubes,
-    n), from that from the viewer to the far side of each voxel (odata,
-    of shape (ncubes, nz, ny, nx)), with the absorbers of each voxel
-    spread along it (as the point component,
+    the given depths on the lines of sight of the given pixels
+    (ncubes, n), from that from the viewer to the far side of each voxel
+    (odata, of shape (ncubes, nz, ny, nx)), with the absorbers of each
+    voxel spread along it (as the point component,
     see points._optical_depths).
     """
     size, step, zero = (
@@ -229,8 +229,8 @@ class ParticlesPlan(ComponentPlan):
             cdf = 0.5 * (1 + scipy.special.erf(np.stack(
                 [lower - centres[:, None],
                  lower + step - centres[:, None]]) / scaled))
-        # (a line of no dispersion: a step at its centre, in the channel
-        # that holds it)
+        # A line of no dispersion: a step at its centre, in the channel
+        # that holds it
         cdf = np.where(
             sigmas[:, None] > 0, cdf,
             np.stack([lower, lower + step]) > centres[:, None])
@@ -277,8 +277,8 @@ class ParticlesPlan(ComponentPlan):
                     self._opacity_ratios @ _optical_depths(
                         odata, xs, ys, depth[points], grid)).T)
             if maps is not None:
-                # (its light after the opacity: that of its first row,
-                # as the kernels have it)
+                # Its light after the opacity: that of its first row,
+                # as the kernels have it
                 maps.add(
                     xs, ys, depth[points], light,
                     light * transmission[:, 0],
@@ -365,7 +365,7 @@ class ParticlesPlan(ComponentPlan):
                 maps.add(
                     xs, ys, depth[points], chunk['flux'][points] / area,
                     **self._motion(chunk, params, grid, points, velocity))
-            # (the plane of each in the slab of the grid)
+            # The plane of each in the slab of the grid
             zs = depth_planes(depth[points], grid)
             kept = (zs >= 0) & (zs < size_z)
             index = (zs[kept] * size_y + ys[kept]) * size_x + xs[kept]
@@ -482,10 +482,10 @@ class Particles(Component, abc.ABC):
             light: Light,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass)
+        # The options are checked by the constructor of the subclass
         super().__init__(name=name, light=light)
-        # (the file of those made from a file: their configuration;
-        # see from_file and dump)
+        # The file of those made from a file: their configuration;
+        # see from_file and dump
         self._file: str | None = None
         self._particles = _columns(particles)
         names = ('xpos', 'ypos', 'posa', 'incl', 'vsys')
@@ -506,7 +506,7 @@ class Particles(Component, abc.ABC):
         return False
 
     def moves(self) -> bool:
-        # (every particle moves at its velocity)
+        # Every particle moves at its velocity
         return True
 
     def frame_params(self) -> FrameParams:
@@ -535,9 +535,9 @@ class Particles(Component, abc.ABC):
             opacity_ratios: np.ndarray | None,
             redshift: float
     ) -> ParticlesPlan:
-        # (it always emits: it has no opacity, so that a plan of it that
+        # It always emits: it has no opacity, so that a plan of it that
         # does not emit, which would take no unit of the data, is not
-        # made)
+        # made
         setup = target.view.setup(
             self.light(), target.spectral, target.data_unit, redshift)
         return ParticlesPlan(

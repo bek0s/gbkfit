@@ -16,8 +16,8 @@ from annotated_types import Gt
 from gbkfit.config import (
     DataFile, TypedParser, Unit, check_options, split_data_file)
 from gbkfit.grid import (
-    Grid, Rota, Rpix, Rval, Step, VelocityConvention, check_overlap,
-    make_grid, pixels_on, sky_positions)
+    Grid, Length, Offset, Rota, Rpix, Rval, Step, VelocityConvention,
+    check_overlap, make_grid, pixels_on, sky_positions)
 from gbkfit.io import header_shape, read_data, read_header, write_data
 from . import _responses, varying
 
@@ -112,9 +112,9 @@ class _RadialPrimaryBeam(PrimaryBeam):
 
     def __init__(
             self,
-            fwhm: Annotated[float, Gt(0), Unit('arcsec')],
-            x: Annotated[float, Unit('arcsec')] = 0,
-            y: Annotated[float, Unit('arcsec')] = 0,
+            fwhm: Length,
+            x: Offset = 0,
+            y: Offset = 0,
             frequency: Annotated[float, Gt(0), Unit('Hz')] | None = None
     ):
         check_options(_RadialPrimaryBeam.__init__, locals())
@@ -131,7 +131,7 @@ class _RadialPrimaryBeam(PrimaryBeam):
             points: u.Quantity,
             convention: VelocityConvention | None
     ) -> list[PrimaryBeam]:
-        # (of a width inversely proportional to the frequency)
+        # Of a width inversely proportional to the frequency
         return [
             type(self)(self._fwhm * self._frequency / frequency, self._x,
                        self._y)

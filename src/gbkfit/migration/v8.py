@@ -195,8 +195,8 @@ class TraitParameterNames(Rule):
         galaxy_prefix = f"{galaxy['name']}_" if 'name' in galaxy else ''
         found = [c for _, c in components(galaxy)]
         names = [c.get('name') for c in found]
-        # (of version 7: the first unnamed component has no prefix, the
-        # others cmp1, cmp2, ...; all or none have names)
+        # Of version 7: the first unnamed component has no prefix, the
+        # others cmp1, cmp2, ...; all or none have names
         prefixes = [f'{n}_' for n in names] if all(names) else [
             f'cmp{i}_' if i else '' for i in range(len(found))]
         renames = {}
@@ -269,7 +269,7 @@ def _renamed_prefixes(
     transforms is code, which the changes say to check by hand.
     """
     changes = []
-    # (the longest prefix first: 'pt_ring_' before 'pt_')
+    # The longest prefix first: 'pt_ring_' before 'pt_'
     olds = sorted(renames, key=len, reverse=True)
     for option in ('properties', 'modes'):
         mapping = params.get(option)
@@ -337,9 +337,9 @@ class TracedMass(Rule):
         component = surface.get('component')
         rstep = surface.get('rstep')
         vertical = mass.get('vertical')
-        # (the layer of the same component, at the subnodes of the
+        # The layer of the same component, at the subnodes of the
         # surface density: those of the vertical structure, if others,
-        # differed by little)
+        # differed by little
         own = isinstance(vertical, Mapping) \
             and vertical.get('type') == 'component' \
             and vertical.get('component') == component
@@ -503,7 +503,7 @@ def _halo(mass: MutableMapping[str, Any], path: list) -> list[Change]:
             path + ['profile'], "type nfw_truncated -> truncated_nfw"))
     response = mass.get('response')
     dark_fraction = mass.get('dark_fraction')
-    # (baryons that nothing used, which are an error now)
+    # Baryons that nothing used, which are an error now
     if mass.get('baryons') and response is None and dark_fraction is None:
         del mass['baryons']
         changes.append(Change(path, (
@@ -630,8 +630,8 @@ def _angular_diameter_distance(name: str, redshift: float) -> float:
     ValueError
         If the name is not that of a realization.
     """
-    # (the realizations of astropy themselves, not gbkfit.cosmology: a
-    # rule must not change with the library)
+    # The realizations of astropy themselves, not gbkfit.cosmology: a
+    # rule must not change with the library
     available = astropy.cosmology.realizations.available
     if name not in available:
         choices = ', '.join(repr(x) for x in available)
@@ -702,8 +702,8 @@ class AssumedDistances(Rule):
             data = observation.get('data')
             if isinstance(data, MutableMapping):
                 changes += _assumed(data, path + ['data'])
-        # (the dataset pieces of a project, of their type: the section
-        # datasets of its pieces, see PiecesView)
+        # The dataset pieces of a project, of their type: the section
+        # datasets of its pieces, see PiecesView
         for path, data in items(config, 'datasets'):
             if data.get('type') == 'profile':
                 changes += _assumed(data, path)
@@ -828,7 +828,7 @@ class VerticalBalance(Rule):
             dptraits = disk.get('dptraits')
             dptraits = list(dptraits) if isinstance(dptraits, list) \
                 else [dptraits]
-            # (the traits of a list are named all or none)
+            # The traits of a list are named all or none
             if any(isinstance(item, Mapping) and 'name' in item
                    for item in dptraits):
                 trait['name'] = 'equilibrium'

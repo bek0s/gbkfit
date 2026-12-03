@@ -329,7 +329,7 @@ def _write_user_mass(root: pathlib.Path) -> None:
 # The options that members need over those they start with (e.g. a
 # width that has no default)
 OPTIONS: dict[str, dict[str, Any]] = {
-    # (PSFs of 3 pixels, whose shapes show; they start at 1)
+    # PSFs of 3 pixels, whose shapes show; they start at 1
     'psf.gauss': dict(fwhm=3),
     'psf.ggauss': dict(fwhm=3, beta=1.3),
     'psf.moffat': dict(fwhm=3, beta=3),
@@ -398,8 +398,8 @@ MEMBER_SLOTS: dict[str, Callable[[dict], dict]] = {
         [_line_disk(name='gas', vptraits=[dict(type='mass')]),
          _component('continuum_spheroid', name='bulge')], _CUBE,
         mass=[info | dict(name='bulge', component='bulge')]),
-    # (Palatini gravity takes the density of every mass, which a thin
-    # disk does not give)
+    # Palatini gravity takes the density of every mass, which a thin
+    # disk does not give
     'gravity.palatini': lambda info: _seen(
         [_line_disk(vptraits=[dict(type='mass')])], _CUBE,
         mass=[_disk_mass(vertical=dict(type='exponential'))], gravity=info),
@@ -448,18 +448,18 @@ PARAMS: dict[str, dict[str, Any]] = {
     'zpt.nw_uniform': {'zpt_a': [0.5 * f for f in _RISING]},
     'spt.nw_azrange': {'spt_s': [60.0, 70.0, 80.0, 90.0, 100.0, 110.0]},
     'halo_profile.truncated_nfw': {'mass_halo_rt': 1.0},
-    # (dust thick enough to dim the stars well)
+    # Dust thick enough to dim the stars well
     **{f'extinction_law.{member}': {'dust_rpt_a': 3.0}
        for member in ('calzetti', 'ccm', 'table')},
-    # (a light disk, of small accelerations, where gravities differ)
+    # A light disk, of small accelerations, where gravities differ
     **{f'gravity.{member}': {'mass_disk_log_m': 9.0}
        for member in ('newton', 'mond')},
     'gravity.hu_sawicki': {'mass_disk_log_m': 9.0, 'gravity_log_fr0': -5.0},
-    # (alpha in kpc^2: of order rd hz / 10, a tenth of the speed
-    # squared)
+    # Alpha in kpc^2: of order rd hz / 10, a tenth of the speed
+    # squared
     'gravity.palatini': {'mass_disk_log_m': 9.0, 'gravity_alpha': 0.1},
-    # (a thick disk smaller than the gas, whose rotation then shows its
-    # vertical law)
+    # A thick disk smaller than the gas, whose rotation then shows its
+    # vertical law
     **{f'disk_vertical.{member}': {'mass_disk_rd': 1.0, 'mass_disk_hz': 0.5}
        for member in ('exponential', 'gauss', 'sech', 'sech2')},
     'halo_profile.zhao': {'mass_halo_alpha': 2.0, 'mass_halo_gamma': 0.5},
@@ -599,8 +599,8 @@ def values(case: Case, driver: str) -> dict[str, Any]:
             case.files(pathlib.Path(root))
         config = copy.deepcopy(case.config) | dict(
             version=FORMAT_VERSION, root=root, driver=dict(type=driver))
-        # (described without values, for the descriptions of the
-        # parameters: the problems of their missing values aside)
+        # Described without values, for the descriptions of the
+        # parameters: the problems of their missing values aside
         described = gbkfit.describe(config | dict(params=dict(properties={})))
         errors = [p for p in described.problems if p.severity == 'error'
                   and not (p.path and p.path[0] == 'params')]

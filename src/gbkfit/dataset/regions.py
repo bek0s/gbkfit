@@ -184,10 +184,10 @@ class RegionsBins(Regions):
             The bins.
         """
         check_options(RegionsBins.from_file, locals())
-        # (read_data takes one value for both axes, or one for each)
+        # read_data takes one value for both axes, or one for each
         index, coords = read_data(file, rpix=rpix, rval=rval)
         if valid is not None:
-            # (read when first used: a cube)
+            # Read when first used: a cube
             opened, _ = open_data(valid)
             valid = Deferred(opened.shape(), opened.read)
         return cls(
@@ -211,8 +211,8 @@ class RegionsBins(Regions):
             rval=coords.rval,
             rota=coords.rota)
         if self._valid is not None:
-            # (an array without world coordinates, in the orientation of
-            # the model: the bins give them)
+            # An array without world coordinates, in the orientation of
+            # the model: the bins give them
             valid = f'{prefix}bins_valid.fits'
             write_image(valid, self.valid(), overwrite=overwrite)
             info['valid'] = valid if dump_path else os.path.basename(valid)
@@ -233,8 +233,8 @@ class RegionsBins(Regions):
             raise ValueError(
                 f"the bins of the pixels must be an image; they have "
                 f"{index.ndim} axes")
-        # (maps of bins, e.g. made from the tables of VorBin or GIST,
-        # often mark the pixels in no bin with NaN)
+        # Maps of bins, e.g. made from the tables of VorBin or GIST,
+        # often mark the pixels in no bin with NaN
         index = np.where(np.isfinite(index), index, -1)
         if np.any(index != np.round(index)):
             raise ValueError("the bins of the pixels must be integers")

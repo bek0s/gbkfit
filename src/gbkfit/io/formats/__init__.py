@@ -45,6 +45,18 @@ def read_image(file: DataFile) -> tuple[np.ndarray, astropy.io.fits.Header]:
     of what the file states of it (see DataFile: by default, of a FITS
     file, its first HDU with an image).
 
+    Parameters
+    ----------
+    file : DataFile
+        The file.
+
+    Returns
+    -------
+    ndarray
+        The array.
+    Header
+        Its header.
+
     Raises
     ------
     ValueError
@@ -59,6 +71,16 @@ def read_header(file: DataFile) -> astropy.io.fits.Header:
     """
     Read the FITS header of what a file states of its array
     (see read_image), without the array where the format can.
+
+    Parameters
+    ----------
+    file : DataFile
+        The file.
+
+    Returns
+    -------
+    Header
+        The header.
     """
     filename, key = split_data_file(file)
     return _format(filename).read_header(filename, key)

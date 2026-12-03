@@ -60,7 +60,7 @@ HALO = dict(
 
 RHO_S, R_S = 3e6, 20.0
 
-# (the mass at the centre of the components of the galaxies here)
+# The mass at the centre of the components of the galaxies here
 HALO_PARAMS = dict(
     mass_xpos=0.1, mass_ypos=-0.05, mass_halo_log_rho=math.log10(RHO_S),
     mass_halo_rs=R_S)
@@ -136,7 +136,7 @@ def test_the_mass_of_a_halo_lenses_as_the_nfw_lens(driver, components):
     d_ls = 1e3 * cosmology.angular_diameter_distance_between(
         LENS_Z, SOURCE_Z)
     kpc_per_arcsec = d_l / ARCSEC
-    # (the deflector of the NFW lens is not its mass: no place of it)
+    # The deflector of the NFW lens is not its mass: no place of it
     halo = {k: v for k, v in HALO_PARAMS.items()
             if k not in ('mass_xpos', 'mass_ypos')}
     nfw = ObservationGroup(
@@ -187,7 +187,7 @@ def test_the_components_of_a_lens_are_at_its_mass_and_in_its_plane():
         stage.evaluate(values | dict(mass_xpos=0.3))
     with pytest.raises(ModelEvaluationError, match="lies in one plane"):
         stage.evaluate(values | dict(bulge_incl=50))
-    # (without the sky, of the stars and the bulge alone)
+    # Without the sky, of the stars and the bulge alone
     plain = galaxy.plan_stage()
     plain.evaluate(values)
     with pytest.raises(ModelEvaluationError, match="lies in one plane"):
@@ -238,7 +238,7 @@ def test_the_rays_of_a_galaxy_of_stars_and_a_halo(driver):
     shear = LensShear().deflection(
         points, dict(gamma=0.05, posa=10), driver)
     factor = group.tracer().factor(0, 1)
-    # (of the shear, its second piece)
+    # Of the shear, its second piece
     quoted = group.lenses()[0].quoted_factors(LENS_Z, group.cosmology())[1]
     np.testing.assert_allclose(
         rays['ray_x'].data,
@@ -282,11 +282,11 @@ def test_deflections_are_kept_layer_by_layer(monkeypatch):
         images = [model['brightness'].data.copy()
                   for model in plan.model_h(stepped)]
         assert sorted(calls) == again, name
-        # (the sky is laid out again only for the parameters of the
-        # deflector that move its mass)
+        # The sky is laid out again only for the parameters of the
+        # deflector that move its mass
         assert (sky.version() != version) == name.startswith('deflector'), \
             name
-        # (a plan of no last evaluation, of grids at the same reference)
+        # A plan of no last evaluation, of grids at the same reference
         fresh = group.plan(driver, reference=values).model_h(stepped)
         for image_, expected in zip(images, fresh):
             np.testing.assert_allclose(
@@ -407,8 +407,8 @@ WARPED = dict(
     zptraits=[dict(type='nw_uniform', zmax=2),
               dict(type='nw_harmonic', order=1, zmax=2)])
 
-# (linear in the radius, as the interpolations of the disk give them at
-# any radius)
+# Linear in the radius, as the interpolations of the disk give them at
+# any radius
 WARPED_PARAMS = dict(
     xpos=0.1, ypos=-0.05, posa=[30, 33, 36, 39], incl=[60, 61, 62, 63],
     rpt_a=1, rpt_s=1, rht_s=0.1, zpt_a=[0, 0.05, 0.1, 0.15],
@@ -467,7 +467,7 @@ def test_the_rings_of_a_warped_disk_as_it_draws_them():
                                rtol=1e-10, atol=1e-14)
     np.testing.assert_allclose(rings.tilt_y, a * np.sin(p) / radii,
                                rtol=1e-10, atol=1e-14)
-    # (no tilt at the centre, a ring of no radius)
+    # No tilt at the centre, a ring of no radius
     centre = ring_placement(stage, own, kpc).rings(np.zeros(1))
     assert centre.tilt_x[0] == 0 and centre.tilt_y[0] == 0
 

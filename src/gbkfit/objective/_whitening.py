@@ -175,8 +175,8 @@ class Whitener:
         self._spatial = spatial
         self._spectral = spectral
         self._dtype = dtype
-        # (the channels by the positions; one channel without a spectral
-        # axis)
+        # The channels by the positions; one channel without a spectral
+        # axis
         size = (nchannels, pixels.size)
         self._values = driver.mem_alloc_d(size, dtype)
         self._products = driver.mem_alloc_d(size, dtype)

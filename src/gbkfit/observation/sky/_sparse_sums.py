@@ -57,8 +57,8 @@ class SparseSumsPlan:
                 to_device(weights.indices, np.int32),
                 to_device(weights.data, dtype))]
             return
-        # (the chunks of row i are bounds[i] to bounds[i + 1]; chunk k
-        # of a row starts k _CHUNK pixels after it)
+        # The chunks of row i are bounds[i] to bounds[i + 1]; chunk k
+        # of a row starts k _CHUNK pixels after it
         bounds = np.concatenate(([0], np.cumsum(counts)))
         nchunks = int(bounds[-1])
         chunk_starts = np.repeat(starts, counts) + _CHUNK * (

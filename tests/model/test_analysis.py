@@ -19,8 +19,8 @@ PA, INCL, VSYS, VMAX, RT = 130.0, 55.0, 1200.0, 200.0, 3.0
 
 def disk_field(x, y, centre=(20, 20)):
     """
-    The velocity field of a disk of PA (as posa: receding towards (-sin,
-    cos) of it) and INCL, rotating with an arctan curve.
+    The velocity field of a disk of PA (as posa: receding towards
+    (-sin, cos) of it) and INCL, rotating with an arctan curve.
     """
     angle, incl = np.radians(PA), np.radians(INCL)
     dx, dy = x - centre[0], y - centre[1]
@@ -45,8 +45,8 @@ def test_a_rotating_disk_is_symmetric_and_its_geometry_is_found():
     found = kinematic_pa(v, x, y, (20, 20))
     assert found.pa == pytest.approx(PA, abs=0.5)
     assert found.systemic == pytest.approx(VSYS, abs=0.5)
-    # (0 but for the linear interpolation between the pixels, largest at
-    # the centre, where the rotation rises steeply)
+    # 0 but for the linear interpolation between the pixels, largest at
+    # the centre, where the rotation rises steeply
     asymmetry = asymmetry_maps(v, x, y, (20, 20), PA, systemic=VSYS)
     for name in ('major', 'minor', 'rotation'):
         assert np.nanmax(np.abs(getattr(asymmetry, name))) < 0.02 * VMAX
@@ -125,7 +125,7 @@ def test_the_rotation_is_traced_on_position_velocity_diagrams():
 
 
 def test_a_terminal_velocity_next_to_a_masked_channel_is_a_number():
-    # (the crossing interpolated with a channel that is NaN: inf / inf)
+    # The crossing interpolated with a channel that is NaN: inf / inf
     from gbkfit.analysis.pv import _terminal_velocity
     velocities = np.arange(6) * 10.0
     spectrum = np.array([1.0, 1.0, 1.0, 1.0, np.nan, 0.0])
@@ -222,7 +222,7 @@ def test_the_geometry_of_a_model_is_found(driver):
     np.testing.assert_allclose(rings.pa, 40, atol=1)
     np.testing.assert_allclose(rings.q, 0.5, atol=0.03)
     # On a map rotated on the sky, at the sky positions of its pixels
-    # (in its pixel axes, 25 degrees less)
+    # In its pixel axes, 25 degrees less
     from gbkfit.grid import sky_positions
     observation = plan.group().observations()[0]
     rotated = group_plan([dict(

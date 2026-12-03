@@ -89,7 +89,7 @@ def test_a_job_runs_a_setup_into_its_runs(root, setup):
                 if event.kind == 'job':
                     states.append(event.data['state'])
         following = asyncio.create_task(follow())
-        await asyncio.sleep(0)  # (it subscribes)
+        await asyncio.sleep(0)  # It subscribes
         options = dict(mode='model', config=setup, profile_iters=0)
         first = await ended(server.jobs.submit('eval', options))
         second = await ended(server.jobs.submit('eval', options))
@@ -168,8 +168,8 @@ def test_a_session_evaluates_its_model_at_new_values(root, setup):
 
 def test_a_session_of_a_sampler_starts_at_the_median_of_the_priors(
         root, setup):
-    # (free elements without a value: the session failed to open; and a
-    # value it refuses does not stay for the next evaluations)
+    # Free elements without a value: the session failed to open; and a
+    # value it refuses does not stay for the next evaluations
     params = pathlib.Path(root, 'study/params/disk.yaml')
     properties = yaml.load(params)
     properties['properties']['incl'] = dict(min=0, max=90)
@@ -231,11 +231,11 @@ def test_preferences_are_kept_in_the_folder_of_the_user(user_home):
     preferences = Preferences()
     assert user_folder() == user_home
     assert preferences.file == user_home / 'preferences.json'
-    # (none until one is set; the folder is made then)
+    # None until one is set; the folder is made then
     assert preferences.read() == {} and not user_home.exists()
     assert preferences.update(dict(theme='clay', scheme='dark')) \
         == dict(theme='clay', scheme='dark')
-    # (others are kept; null removes one)
+    # Others are kept; null removes one
     assert preferences.update(dict(theme='glacier', scheme=None)) \
         == dict(theme='glacier')
     assert Preferences().read() == dict(theme='glacier')

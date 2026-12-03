@@ -109,12 +109,12 @@ def test_traits_evaluated_apart_are_sampled_as_by_their_disk(driver):
     at = interpolation.InterpolatorAkima(rnodes, curve)(subrnodes)
     r = np.concatenate(
         (subrnodes, (subrnodes[1:] + subrnodes[:-1]) / 2, [20.5]))
-    # (beyond, of the log-slope of the last subring, at most its radius)
+    # Beyond, of the log-slope of the last subring, at most its radius
     scale = min(at[-1] * (subrnodes[-1] - subrnodes[-2]) / (at[-2] - at[-1]),
                 subrnodes[-1])
     tail = at[-1] * np.exp(-0.5 / scale)
     expected = np.concatenate((at, (at[1:] + at[:-1]) / 2, [tail]))
-    # (r and theta broadcast together)
+    # r and theta broadcast together
     values = plan.evaluate_polar_traits(params, 'rpt', r[:, None], [0, 90])
     assert values.shape == (1, r.size, 2)
     np.testing.assert_allclose(
@@ -161,8 +161,8 @@ def test_an_expression_of_the_subnodes_follows_the_curve(
         [case(analytical)], PROPERTIES | dict(vpt_vt=vmax, vpt_rt=rt))
     expected = extra.get('vdata', component='component0').data
     actual = evaluate_curve(at_subnodes, dict(vmax=vmax, rt=rt))
-    # (within the last node: beyond it, the curve at the subnodes keeps
-    # its value there, and the analytical one goes on)
+    # Within the last node: beyond it, the curve at the subnodes keeps
+    # its value there, and the analytical one goes on
     y, x = np.indices(expected.shape) - 15.5
     p, i = np.radians(PROPERTIES['posa']), np.radians(PROPERTIES['incl'])
     radius = np.hypot(

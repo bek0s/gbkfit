@@ -81,8 +81,8 @@ class OrbitLibraryState(ComponentState):
     spheroid) and its share of the light of the spheroid (they sum to 1;
     its twin has the same), the edges of the cells of the spheroid
     (radii, arcsec, and angles from the plane, radians) and the light in
-    each cell (of both sides of the plane; an array of shape (ncell_r,
-    ncell_b)), how long the orbits are integrated
+    each cell (of both sides of the plane; an array of shape
+    (ncell_r, ncell_b)), how long the orbits are integrated
     (see SchwarzschildMotion), the kpc of an arcsec at the galaxy, and
     how (see OrbitIntegrator): the tolerance of the steps, the records
     of each orbit in time and its turned copies on the sky.
@@ -259,7 +259,7 @@ def _start_speeds(
         log_sigma2 = np.log(pressure / nu)
     finite = np.isfinite(log_sigma2)
     sigma = np.exp(np.interp(lnr, nodes[finite], log_sigma2[finite]) / 2)
-    # (the potential in the plane, and its limit beyond the table)
+    # The potential in the plane, and its limit beyond the table
     plane = table.values[:, 0, :2]
     limit = plane[-1, 0] + plane[-1, 1]
     escape = np.sqrt(2 * np.maximum(
@@ -281,7 +281,7 @@ def _cell_light(
     sin_edges = np.sin(b_edges)
 
     def points(edges: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        # (the nodes of each interval, and their weights)
+        # The nodes of each interval, and their weights
         half = np.diff(edges)[:, None] / 2
         centre = edges[:-1, None] + half
         return centre + half * nodes, half * node_weights

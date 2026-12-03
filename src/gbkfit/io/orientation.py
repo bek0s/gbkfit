@@ -248,9 +248,9 @@ def model_shape(
     ndim = None if spectral_axis is None else spectral_axis + 1
     if not has_wcs(header):
         return tuple(shape[axis] for axis in _own_axes(shape, ndim))
-    # (the fixes astropy makes to a header that states nothing, e.g. of
+    # The fixes astropy makes to a header that states nothing, e.g. of
     # an axis of velocities of AIPS read as optical, change no type of
-    # axis: what they say is said as the header is read for its values)
+    # axis: what they say is said as the header is read for its values
     with ignoring_wcs_fixes():
         wcs, full = _file_wcs(source, header, shape)
     wcs, kept = _own_wcs(wcs, full, ndim)
@@ -435,7 +435,7 @@ def _own_axes(
     own = [axis for axis, size in enumerate(shape) if size > 1]
     if not own:
         return list(range(len(shape)))
-    # (from the first in FITS order: the last in numpy order)
+    # From the first in FITS order: the last in numpy order
     flat = [
         axis for axis in reversed(range(len(shape)))
         if axis not in own and axis not in others]
@@ -497,8 +497,8 @@ def _squeezed_wcs(
         crpix = wcs.wcs.crpix.copy()
         crpix[kept] -= shift
         wcs.wcs.crpix = crpix
-        # (the coupling, now in the reference pixel, left out: wcslib
-        # takes no axes out of a matrix that couples them to others)
+        # The coupling, now in the reference pixel, left out: wcslib
+        # takes no axes out of a matrix that couples them to others
         matrix = (
             wcs.wcs.cd.copy() if wcs.wcs.has_cd()
             else wcs.wcs.get_pc().copy())

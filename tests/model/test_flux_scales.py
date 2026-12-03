@@ -182,21 +182,21 @@ def test_solved_scales_take_the_brightness_of_each_spectrum(driver):
     found = solved(obj, params)
     np.testing.assert_allclose(
         found, best_scales(spectra, spectra * scales, error), rtol=1e-5)
-    # (where the data decide the scales: the prior pulls them by less
-    # than 1e-3, 1 / (a SIGMA^2) of a = sum m^2 / e^2)
+    # Where the data decide the scales: the prior pulls them by less
+    # than 1e-3, 1 / (a SIGMA^2) of a = sum m^2 / e^2
     lit = (spectra ** 2).sum(axis=0) / error ** 2 * SIGMA ** 2 > 1e3
     np.testing.assert_allclose(found[lit], scales[lit], rtol=1e-3)
     assert chi2 == pytest.approx(
         np.sum(((found - 1) / SIGMA) ** 2), rel=1e-3)
-    # (each scale counts by how much its data decide it, a / (a +
+    # Each scale counts by how much its data decide it, a / (a +
     # 1/s^2), a = sum m^2 / e^2: about 1 where the spectrum has light, 0
-    # where not)
+    # where not
     a = (spectra ** 2).sum(axis=0) / error ** 2
     assert obj.evaluate(params.evaluate()).nnuisance == pytest.approx(
         np.sum(a / (a + 1 / SIGMA ** 2)), rel=1e-4)
     fixed, params = objective(driver, spectra * scales, error, scale=1)
     assert fixed.chi2(params.evaluate()) > 1e3
-    # (fitted, the same scales give the same model as solved)
+    # Fitted, the same scales give the same model as solved
     values = params.evaluate() | dict(obs_flux_scale=found.ravel())
     np.testing.assert_allclose(
         fixed.group_plan().model_h(values)[0]['spectra'].data,
@@ -260,7 +260,7 @@ def test_the_log_likelihood_integrates_the_solved_scales(driver):
 
 
 def test_a_likelihood_of_no_weight_has_no_terms_of_solved_scales(driver):
-    # (an item of weight 0 counts nothing, not NaN)
+    # An item of weight 0 counts nothing, not NaN
     spectra = model(driver)
     obj, params = objective(
         driver, spectra, 1e-3 * spectra.max(),
@@ -297,7 +297,7 @@ def test_only_linear_parameters_of_gaussian_likelihoods_are_solved(
         str(tmp_path / 'like.py'), 'like', 'residuals')
     with pytest.raises(ValueError, match="not known to be linear"):
         objective(driver, spectra, 1.0, likelihood=user)
-    # (and a fit needs an objective that solves those of its parameters)
+    # And a fit needs an objective that solves those of its parameters
     obj, params = objective(driver, spectra, 1.0, vsys=dict(value=0))
     with pytest.raises(ValueError, match="must solve the solved elements"):
         FitProblem(
@@ -305,7 +305,7 @@ def test_only_linear_parameters_of_gaussian_likelihoods_are_solved(
 
 
 def test_mocks_take_flux_scales_per_spectrum_of_1_only(driver):
-    # (of the noise of the errors of the data, 1)
+    # Of the noise of the errors of the data, 1
     from gbkfit.observation import MockOptions, draw_mocks
     obj, params = objective(driver, np.zeros(SIZE[::-1]), 1.0, scale=1)
     options = MockOptions(nsamples=2, seed=1)
@@ -332,8 +332,8 @@ def test_the_outputs_have_the_solved_scales(driver):
         outputs['model'].data, spectra * scales, rtol=1e-5,
         atol=1e-6 * spectra.max())
     np.testing.assert_allclose(outputs['flux_scale'], scales, rtol=1e-6)
-    # (where the data decide the scales: the prior pulls them by less
-    # than 1e-3, 1 / (a SIGMA^2) of a = sum m^2 / e^2)
+    # Where the data decide the scales: the prior pulls them by less
+    # than 1e-3, 1 / (a SIGMA^2) of a = sum m^2 / e^2
     lit = (spectra ** 2).sum(axis=0) / error ** 2 * SIGMA ** 2 > 1e3
     np.testing.assert_allclose(outputs['flux_scale'][lit], 2, rtol=1e-3)
 

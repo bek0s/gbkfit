@@ -57,7 +57,7 @@ def face_on_disk(driver, evaluate_cases, key, trait):
 @pytest.mark.parametrize('trait', list(PROFILES))
 def test_polar_profiles(driver, evaluate_cases, key, trait):
     data, radius = face_on_disk(driver, evaluate_cases, key, trait)
-    # (inside the last node, away from its edge)
+    # Inside the last node, away from its edge
     inside = radius < 8.5
     np.testing.assert_allclose(
         data[inside], PROFILES[trait](radius[inside]), rtol=1e-5)

@@ -115,9 +115,9 @@ class LensesSection(Rule):
                 for path, note in notes]
         if all(isinstance(observation, ViewedPiece)
                for _, observation, _ in lensed):
-            # (the lens piece, which the pieces of the project give: as
+            # The lens piece, which the pieces of the project give: as
             # the setup sees it, for the rules after this one; written
-            # as its name)
+            # as its name
             _insert_after(
                 config, 'galaxies', 'lenses', [ViewedPiece(_LENS, lens)])
             return changes + [Change(
@@ -156,8 +156,8 @@ def _merged_lens(
                 f"them one by hand", path + ['foreground', 'lens'])
     names = [m.get('name') if isinstance(m, Mapping) else None
              for m in masses]
-    # (the prefixes of their parameters of version 14: their names if
-    # all have names, else 'mass{i}', none for the first)
+    # The prefixes of their parameters of version 14: their names if
+    # all have names, else 'mass{i}', none for the first
     old = [f'{n}_' for n in names] if all(names) else [
         f'mass{i}_' if i else '' for i in range(len(masses))]
     params = _all_properties(config)
@@ -208,7 +208,7 @@ def _merged_lens(
     notes.append((['redshift'], (
         "by hand: give the lens its redshift (redshift): that of its plane, "
         "which orders it among the galaxies")))
-    # (every piece is quoted, for the galaxies it bent)
+    # Every piece is quoted, for the galaxies it bent
     redshift = _common_redshift(config, [obs for _, obs, _ in lensed])
     if redshift is not None:
         lens['source_redshift'] = redshift
@@ -345,8 +345,8 @@ def _renamed(
             targets.setdefault(
                 renames.get(name, name) + key[len(name):], []).append(key)
         for new, keys in targets.items():
-            # (a tie of one observation to the other is the one
-            # parameter)
+            # A tie of one observation to the other is the one
+            # parameter
             values = [
                 k for k in keys
                 if not (isinstance(mapping[k], str)

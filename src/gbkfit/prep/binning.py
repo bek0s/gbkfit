@@ -111,8 +111,8 @@ def voronoi_bins(
         raise ValueError(
             f"no bin of the accretion reaches "
             f"{_VORONOI_KEPT_FRACTION:.0%} of the target ({target})")
-    # (np.argwhere goes through the pixels in the order of
-    # labels[valid])
+    # np.argwhere goes through the pixels in the order of
+    # labels[valid]
     points = np.argwhere(valid).astype(float)
     labels = labels[valid]
     lost = ~kept[labels]
@@ -155,10 +155,10 @@ def _voronoi_accretion(
         sum_noise2 = noise[tuple(start)] ** 2
         sn = sum_signal / np.sqrt(sum_noise2)
         centre = members[0].copy()
-        # (no pixel brings a bin at the target closer to it)
+        # No pixel brings a bin at the target closer to it
         while sn < target:
-            # (a pixel next to the bin is within r_max + 1 of its
-            # centre)
+            # A pixel next to the bin is within r_max + 1 of its
+            # centre
             radius = np.sqrt(np.max(
                 np.sum((members[:size] - centre) ** 2, axis=1))) + 1.5
             pixel = _nearest_free(labels, centre, radius)
@@ -232,21 +232,21 @@ def _voronoi_tessellation(
     changing; of the signal and noise squared of the points.
     """
     tiny = np.finfo(float).tiny
-    # (of a centroidal tessellation of density rho, rho A^2 is about the
+    # Of a centroidal tessellation of density rho, rho A^2 is about the
     # same for every bin of area A; so with rho = (S/N)^4 per pixel, so
-    # is the (S/N)^2 of the bins, Cappellari & Copin 2003, Sect. 4)
+    # is the (S/N)^2 of the bins, Cappellari & Copin 2003, Sect. 4
     density = (np.maximum(signal ** 4 / noise2 ** 2, tiny)
                if tessellation == 'cvt' else np.ones(len(points)))
     for iteration in range(1, _VORONOI_MAX_ITERATIONS + 1):
         generators = _centroids(points, labels, density)
         scales = np.ones(len(generators))
         if tessellation == 'wvt':
-            # (Diehl & Statler 2006, eq. 4)
+            # Diehl & Statler 2006, eq. 4
             sn = (np.bincount(labels, signal)
                   / np.sqrt(np.bincount(labels, noise2)))
             scales = np.sqrt(np.bincount(labels) / np.maximum(sn, tiny))
         nearest = _nearest_generators(points, generators, scales)
-        # (without the bins left empty)
+        # Without the bins left empty
         nearest = np.unique(nearest, return_inverse=True)[1]
         if np.array_equal(nearest, labels):
             _log.info(f"the Voronoi bins converged in {iteration} iterations")
@@ -295,9 +295,9 @@ def _nearest_generators(
         which[todo] = nearest[rows, best]
         if k == len(generators):
             break
-        # (the others are at least the kth distance away: in distance
+        # The others are at least the kth distance away: in distance
         # over scale, at least that over the largest scale; else, search
-        # more)
+        # more
         sure = scaled[rows, best] <= distances[:, -1] / scales.max()
         todo = todo[~sure]
         k *= 4
@@ -333,6 +333,20 @@ def bin_values(index: np.ndarray, nbins: int, data: np.ndarray) -> np.ndarray:
     """
     Return the value of each bin of a map whose pixels hold the value of
     their bin (NaN for a bin without finite pixels).
+
+    Parameters
+    ----------
+    index : ndarray
+        The bin of each pixel.
+    nbins : int
+        The number of bins.
+    data : ndarray
+        The map.
+
+    Returns
+    -------
+    ndarray
+        The value of each bin.
 
     Raises
     ------
@@ -408,7 +422,7 @@ def pixel_fluxes(
     wcs = astropy.wcs.WCS(header).celestial
     pixel = astropy.wcs.utils.proj_plane_pixel_area(wcs) * u.deg ** 2
     if spatial == u.sr:
-        # (the angles of the unit, e.g. 1/arcsec^2)
+        # The angles of the unit, e.g. 1/arcsec^2
         angles = u.dimensionless_unscaled
         for base, power in zip(unit.bases, unit.powers):
             if base.physical_type in ('solid angle', 'angle'):

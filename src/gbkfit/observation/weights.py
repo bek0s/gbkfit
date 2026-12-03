@@ -89,8 +89,8 @@ class WeightAzimuthPower(WeightTrait):
         self._axis = axis
 
     def weight(self, theta: np.ndarray) -> np.ndarray:
-        # (the cosine is 0 on the minor axis, the sine on the major
-        # axis)
+        # The cosine is 0 on the minor axis, the sine on the major
+        # axis
         along = np.cos(theta) if self._axis == 'minor' else np.sin(theta)
         return np.abs(along) ** self._power
 
@@ -276,8 +276,8 @@ class WeightsPlan:
     def evaluate(self, params: ParamValues, wcube: DeviceArray) -> None:
         """Write the weights of the pixels to every channel of wcube."""
         self._weight_cache.evaluate(params, self._weigh)
-        # (wcube is written each time: an evaluation can smooth it in
-        # place, see ModelCube: smooth_weights)
+        # wcube is written each time: an evaluation can smooth it in
+        # place, see ModelCube: smooth_weights
         self._driver.mem_fill(wcube, 1)
         self._driver.math_mul(wcube, self._weight_d[None], out=wcube)
 
@@ -290,8 +290,8 @@ class WeightsPlan:
             name: params[full] for name, full in self._geometry.items()}
         geometry = {
             name: float(np.mean(value)) for name, value in values.items()}
-        # (the mean of the position angles of the nodes of a warp is
-        # that of their directions: 0 of 350 and 10 degrees, not 180)
+        # The mean of the position angles of the nodes of a warp is
+        # that of their directions: 0 of 350 and 10 degrees, not 180
         geometry['posa'] = float(
             scipy.stats.circmean(values['posa'], high=360))
         weight = self._weights.weight(geometry, self._x, self._y)

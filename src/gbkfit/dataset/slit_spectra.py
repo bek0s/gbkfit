@@ -174,8 +174,8 @@ class DatasetSlitSpectra(DatasetGrid):
             stated=_grids.stated_options(step, rpix, rval, spectral))
         _grids.check_axes(item.shape(), cls.ndim)
         options = _grids.cube_coords(coords, step, None, spectral)
-        # (the slit along the x axis of the files, unless its angle is
-        # given)
+        # The slit along the x axis of the files, unless its angle is
+        # given
         rota = options.pop('rota')
         dataset = cls(
             item, **options,
@@ -190,7 +190,7 @@ class DatasetSlitSpectra(DatasetGrid):
     ) -> dict[str, Any]:
         options = _grids.dump_grid_dataset(
             self, prefix, dump_path, overwrite)
-        # (oriented by its slit, in place of the rotation of its grid)
+        # Oriented by its slit, in place of the rotation of its grid
         options = dict(
             ('slit_pa', self._slit_pa) if key == 'rota' else (key, value)
             for key, value in options.items())

@@ -129,9 +129,9 @@ class ObservationRegionMoments(ObservationRegions):
     def _options_from_data(
             cls, dataset: DatasetRegionMoments, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (the regions, which give the spatial grid of regions on a
+        # The regions, which give the spatial grid of regions on a
         # grid, the orders, and the spectral axis of the cube, as that
-        # of ObservationPixelMoments)
+        # of ObservationPixelMoments
         return dict(regions=dataset.regions(), orders=dataset.orders()) \
             | _moments.covered(options.get('spectral'), dataset)
 
@@ -247,7 +247,7 @@ class ObservationRegionMoments(ObservationRegions):
         return ('moment0',) if 0 in self._orders else ()
 
     def model_can_have_missing_values(self) -> bool:
-        # (moment 0, the flux, always has a value)
+        # Moment 0, the flux, always has a value
         return any(order >= 1 for order in self._orders)
 
     def _check_options(self, options: SkyOptions) -> None:
@@ -317,7 +317,7 @@ class RegionMomentsPlan(RegionsPlan):
             moments.method(), options.dtype)
 
     def _measure(self, draw: bool = False) -> ModelData:
-        # (of the model, or of a mock draw: data, see _measure_draw)
+        # Of the model, or of a mock draw: data, see _measure_draw
         self._sum_regions(self._model_cube_plan.cube())
         grid = self._model_cube.grid()
         measure = self._moments.measure if draw else self._moments.evaluate

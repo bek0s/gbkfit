@@ -59,7 +59,7 @@ def evaluate(driver, case, dtype, fft_dtype='float64'):
     group = ObservationGroup([galaxy_parser.load(galaxy)], [
         observation_parser.load(observable | dict(
             instrument=instrument, dtype=dtype, fft_dtype=fft_dtype))])
-    # (the disk on a grid is thick: it has a scale height)
+    # The disk on a grid is thick: it has a scale height
     properties = PROPERTIES | (dict(rht_s=0.5) if '3d' in case else {})
     params = gbkfit.params.ParamSpace.from_properties(
         group.pdescs(), properties).evaluate()
@@ -69,8 +69,8 @@ def evaluate(driver, case, dtype, fft_dtype='float64'):
 
 @pytest.mark.parametrize('case', CASES)
 def test_float64_models_agree_with_float32_models(driver, case):
-    # (compared where there is flux; the faint values are compared by
-    # test_float64_ffts_keep_the_faint_values_of_float32_models)
+    # Compared where there is flux; the faint values are compared by
+    # test_float64_ffts_keep_the_faint_values_of_float32_models
     single = evaluate(driver, case, 'float32')
     double = evaluate(driver, case, 'float64')
     flux = double.get('moment0')

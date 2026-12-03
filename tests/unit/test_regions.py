@@ -164,7 +164,7 @@ def test_bins_are_checked(index, message):
 
 
 def test_pixels_of_no_bin_can_be_nan():
-    # (as maps of bins made from the tables of VorBin or GIST)
+    # As maps of bins made from the tables of VorBin or GIST
     bins = RegionsBins(np.array([[0, np.nan], [1, 0]]))
     np.testing.assert_array_equal(bins.index(), [[0, -1], [1, 0]])
     assert bins.nregions() == 2
@@ -214,6 +214,6 @@ def test_aperture_position_angle_is_north_through_east():
     grid = _grid((9, 9), (1, 1))
     weights = RegionsApertures([ApertureRectangle(0, 0, 6, 0.2, 45)]).weights(
         grid).toarray().reshape(9, 9)
-    # (rows are y, columns x, the centre is pixel 4)
+    # Rows are y, columns x, the centre is pixel 4
     assert weights[4 + 2, 4 - 2] > 0 and weights[4 - 2, 4 + 2] > 0
     assert weights[4 + 2, 4 + 2] == 0 and weights[4 - 2, 4 - 2] == 0

@@ -6,15 +6,27 @@ within spheres and the outer part of its potential, each in closed form
 on each piece between two nodes.
 """
 
+from collections.abc import Sequence
+from typing import Annotated, TypeAlias
+
 import numpy as np
 import numpy.typing as npt
+from annotated_types import Ge, Len
+from pydantic import FiniteFloat
 
+from gbkfit.config import Unit
 from gbkfit.math.interpolation import INTERPOLATORS
 
 
 __all__ = [
+    'Nodes',
     'NodewiseSigma'
 ]
+
+
+# The radial nodes of a nodewise mass part (kpc), two at least
+Nodes: TypeAlias = Annotated[
+    Sequence[Annotated[FiniteFloat, Ge(0)]], Len(2), Unit('kpc')]
 
 
 class NodewiseSigma:
@@ -73,8 +85,8 @@ class NodewiseSigma:
         p2 = d2 - 3 * d3 * a
         p1 = d1 - 2 * d2 * a + 3 * d3 * a ** 2
         p0 = d0 - d1 * a + d2 * a ** 2 - d3 * a ** 3
-        # (S' at the end of each piece, and its jump there, to that of
-        # the next piece, or to 0 beyond the last node)
+        # S' at the end of each piece, and its jump there, to that of
+        # the next piece, or to 0 beyond the last node
         h = b - a
         end_slopes = d1 + 2 * d2 * h + 3 * d3 * h ** 2
         self._nodes = nodes
@@ -161,12 +173,12 @@ class NodewiseSigma:
         r = np.asarray(r, dtype=float)[..., None]
         a, b = self._a, self._b
         alpha, beta, gamma = self._slope_powers()
-        # (within r: I = pi R^2 / 4)
+        # Within r: I = pi R^2 / 4
         top = np.minimum(b, r)
         inner = sum(
             c * (top ** (n + 3) - np.minimum(a, r) ** (n + 3)) / (n + 3)
             for n, c in enumerate((alpha, beta, gamma))) * np.pi / 4
-        # (beyond r: the antiderivatives of R^n I(R, r), n = 0, 1, 2)
+        # Beyond r: the antiderivatives of R^n I(R, r), n = 0, 1, 2
         lower = np.maximum(a, r)
         with np.errstate(divide='ignore', invalid='ignore'):
             outer = sum(
@@ -220,7 +232,7 @@ def _k_terms(
     s = np.sqrt(np.maximum(R ** 2 - r ** 2, 0))
     k = [np.log(R + s), s]
     for m in range(2, n + 1):
-        # (the term of r^2 is 0 at r = 0, where K_0 can be infinite)
+        # The term of r^2 is 0 at r = 0, where K_0 can be infinite
         k.append(R ** (m - 1) * s / m + np.where(
             r > 0, (m - 1) / m * r ** 2 * k[m - 2], 0.0))
     return k

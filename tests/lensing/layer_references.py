@@ -26,7 +26,7 @@ _SERIES_TERMS = 10
 # Below this d at the end of the integrals of a sheet, they are split
 # there, and beyond, of Gauss-Legendre nodes in ln d, this many per
 # e-fold, in panels of this many nodes at most
-# (see gbkfit::lens_elliptical_slice)
+# See gbkfit::lens_elliptical_slice
 _LINE_D = 1e-4
 _LINE_DENSITY = 4
 _LINE_PANEL = 32
@@ -274,7 +274,7 @@ def _elliptical(
     w_top = 1 - s_top
 
     def weighted(dw, d, a):
-        # (the terms of J_0, of the weights dw in w)
+        # The terms of J_0, of the weights dw in w
         with np.errstate(divide='ignore', invalid='ignore'):
             R = np.where(a > 0, a, 1) / sigma1
             sigma = np.where(
@@ -349,8 +349,8 @@ def _band_slice(
     q = sigma2 / sigma1
     e2 = 1 - q * q
     u, v = _frame(dx, dy, posa)
-    # (the ellipse of the point; of a band seen edge-on, q = 0, that of
-    # a point off its line is infinite)
+    # The ellipse of the point; of a band seen edge-on, q = 0, that of
+    # a point off its line is infinite
     a_ray = np.sqrt(u * u + np.divide(
         v * v, q * q, out=np.where(v == 0, 0.0, np.inf), where=q > 0))
     a1 = sigma1 * inner

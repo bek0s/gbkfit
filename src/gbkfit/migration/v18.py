@@ -37,8 +37,8 @@ class ObservationNoise(Rule):
         if not isinstance(mock, MutableMapping) or 'noise' not in mock:
             return []
         noise = mock['noise']
-        # (by observation name: a dictionary without a type,
-        # see ObservationGroup.per_observation)
+        # By observation name: a dictionary without a type,
+        # see ObservationGroup.per_observation
         by_name = isinstance(noise, Mapping) and 'type' not in noise
         changes = []
         for path, observation in items(config, 'observations'):

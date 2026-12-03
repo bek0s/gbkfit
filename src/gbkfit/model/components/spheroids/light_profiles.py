@@ -7,11 +7,11 @@ its shape (see Spheroid).
 
 import abc
 import functools
-from typing import Annotated, Any
+from typing import Any
 
-from annotated_types import Ge
 
 import numpy as np
+from pydantic import PositiveInt
 import scipy.special
 
 from gbkfit.config import (
@@ -335,8 +335,8 @@ class LightSersic(LightProfile):
             shape: SpheroidShape | None,
             kpc_per_arcsec: float
     ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        # (a Sersic profile of the mass of its light, 2 pi n re^2 ie e^b
-        # b^-2n Gamma(2n), in kpc)
+        # A Sersic profile of the mass of its light, 2 pi n re^2 ie e^b
+        # b^-2n Gamma(2n), in kpc
         n, re = float(params['n']), params['re']
         b = sersic_b(n)
         light = 2 * np.pi * n * re ** 2 * params['ie'] * np.exp(b) \
@@ -352,7 +352,7 @@ class LightSersic(LightProfile):
 
 
 # The number of points of the tables of the Sersic profiles
-# (see mass._numerics.sersic_density_table)
+# See mass._numerics.sersic_density_table
 _SERSIC_TABLE_SIZE = 512
 
 
@@ -407,7 +407,7 @@ class LightMGE(LightProfile):
     def dump(self) -> dict[str, Any]:
         return super().dump() | dict(ngauss=self._ngauss)
 
-    def __init__(self, ngauss: Annotated[int, Ge(1)]):
+    def __init__(self, ngauss: PositiveInt):
         check_options(LightMGE.__init__, locals())
         self._ngauss = ngauss
 
@@ -486,8 +486,8 @@ class LightMGE(LightProfile):
             shape: SpheroidShape | None,
             kpc_per_arcsec: float
     ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        # (a flattened spherical Gaussian of the mass of its light, 2 pi
-        # i0 sigma^2, in kpc, of each)
+        # A flattened spherical Gaussian of the mass of its light, 2 pi
+        # i0 sigma^2, in kpc, of each
         flattened, gaussian = ShapeFlattened(), ProfileGauss()
         terms = []
         for i0, sigma, q in zip(*(
@@ -548,8 +548,8 @@ class LightNodewise(LightProfile):
         return ('i',)
 
     def amplitudes_nonlinear(self) -> str | None:
-        # (a cubic between the nodes is not linear in the values at
-        # them)
+        # A cubic between the nodes is not linear in the values at
+        # them
         if self._interp == 'linear':
             return None
         return (f"its interpolation '{self._interp}' between its nodes is "
@@ -568,12 +568,12 @@ class LightNodewise(LightProfile):
         return len(self._placed_radii()) - 1
 
     def function(self, params: ParamValues) -> tuple[float, float]:
-        # (unused: its pieces are its function)
+        # Unused: its pieces are its function
         return 0.0, 1.0
 
     def terms(self, params: ParamValues, q: float) -> np.ndarray:
-        # (the density of the sphere, of its pieces, squashed into the
-        # axis ratio q: that / q)
+        # The density of the sphere, of its pieces, squashed into the
+        # axis ratio q: that / q
         q = np.float64(q)
         with np.errstate(divide='ignore', invalid='ignore'):
             return _checked_terms(np.array([[1 / q, 1.0, q]]))
@@ -581,7 +581,7 @@ class LightNodewise(LightProfile):
     def projected_terms(
             self, params: ParamValues, q: float, incl: float
     ) -> np.ndarray:
-        # (the projection of rho_sph(m) / q is Sigma_sph(m') / q')
+        # The projection of rho_sph(m) / q is Sigma_sph(m') / q'
         qp = projected_ratio(q, incl)
         with np.errstate(divide='ignore', invalid='ignore'):
             return _checked_terms(np.array([[1 / qp, 1.0, qp]]))
@@ -620,10 +620,10 @@ class LightNodewise(LightProfile):
             shape: SpheroidShape | None,
             kpc_per_arcsec: float
     ) -> list[tuple[SpheroidShape, SpheroidProfile, ParamValues]]:
-        # (the nodewise profile of the mass of its light, in kpc: its
+        # The nodewise profile of the mass of its light, in kpc: its
         # surface brightness per arcsec^2, of the radii in arcsec, is
         # the projected density per kpc^2 of the mass of the light times
-        # kpc^2, of the radii in kpc)
+        # kpc^2, of the radii in kpc
         radii = self._placed_radii()
         with np.errstate(divide='ignore', invalid='ignore'):
             log_sigma = np.log10(np.asarray(params['i'], dtype=float))
@@ -660,8 +660,8 @@ class LightNodewise(LightProfile):
         radii = self._placed_radii()
         values = np.append(np.asarray(params['i'], dtype=float), 0.0)
         sigma = NodewiseSigma(radii, values, self._interp)
-        # (where the brightness rises, its density can be negative:
-        # checked at the nodes and at points between them)
+        # Where the brightness rises, its density can be negative:
+        # checked at the nodes and at points between them
         check = np.union1d(radii[1:-1], np.linspace(
             0, radii[-1], 8 * len(radii) + 1)[1:-1])
         with np.errstate(divide='ignore', invalid='ignore'):
@@ -685,10 +685,10 @@ def _checked_terms(terms: np.ndarray) -> np.ndarray:
     ModelEvaluationError
         If a scale or an axis ratio is not greater than zero.
     """
-    # (an error, not NaN light: a comparison would score a model of NaN
+    # An error, not NaN light: a comparison would score a model of NaN
     # as one without values there, a flat chi-square that can beat a
     # real fit; a fitter takes the error as a point it cannot evaluate:
-    # audit 2026-10-31 #8)
+    # audit 2026-10-31 #8
     invalid = ~((terms[:, 1] > 0) & (terms[:, 2] > 0))
     if invalid.any():
         scale, ratio = terms[invalid][0, 1:]

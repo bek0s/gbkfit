@@ -83,7 +83,7 @@ def test_offsets_are_parameters_of_named_observations():
 
 
 def test_a_galaxy_needs_an_observation_without_offsets():
-    # (offsets alone would move its centre with nothing to place it)
+    # Offsets alone would move its centre with nothing to place it
     observations = [
         ObservationPixelMoments(
             size=(8, 8),
@@ -96,8 +96,8 @@ def test_a_galaxy_needs_an_observation_without_offsets():
 
 
 def test_observations_in_two_frames_of_rest_are_warned_of(caplog):
-    # (their velocities differ by up to some 30 km/s: all but one need
-    # an offset of velocity)
+    # Their velocities differ by up to some 30 km/s: all but one need
+    # an offset of velocity
     def observations(offsets):
         return [
             ObservationPixelMoments(
@@ -132,7 +132,7 @@ def test_observations_are_aligned_by_their_coordinates(driver):
 
 
 def test_frames_far_apart_are_warned_of(driver, caplog):
-    # (e.g. data without coordinates, at RA and Dec 0, with real ones)
+    # E.g. data without coordinates, at RA and Dec 0, with real ones
     moments(driver, origin=(0, 0))
     assert "deg apart: check their coordinates" in caplog.text
 

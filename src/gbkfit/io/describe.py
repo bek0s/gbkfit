@@ -165,9 +165,9 @@ def describe_fits(
     OSError
         If the file cannot be read as a FITS file.
     """
-    # (the file is read once: its headers are described as they are
+    # The file is read once: its headers are described as they are
     # read, each of its HDUs then in memory; a compressed file is read
-    # from its start each time it is opened)
+    # from its start each time it is opened
     with open_fits(filename) as hdus:
         headers = [
             (index, hdu.name, hdu.header.copy())
@@ -210,8 +210,8 @@ def _describe(
     problems: list[ConfigProblem] = []
 
     def problem(error: ValueError, severity: str = 'error') -> None:
-        # (at the option of the error, if any; of this file, unnamed;
-        # once)
+        # At the option of the error, if any; of this file, unnamed;
+        # once
         found = ConfigProblem(
             severity, list(getattr(error, 'config_path', [])),
             getattr(error, 'message', str(error)).removeprefix(
@@ -221,8 +221,8 @@ def _describe(
 
     order = _model_order(filename, header)
     file_shape = header_shape(header)
-    # (world axes beyond those of the array are of length 1,
-    # see model_header)
+    # World axes beyond those of the array are of length 1,
+    # see model_header
     sizes = file_shape[::-1]
     sizes += (1,) * (len(order) - len(sizes))
     shape = tuple(sizes[axis] for axis in order)
@@ -242,7 +242,7 @@ def _describe(
             coords = coords_from_header(filename, model)
         except ValueError as e:
             problem(e)
-    # (of coordinates unread, those of the axes but the spectral one)
+    # Of coordinates unread, those of the axes but the spectral one
     if coords is None and not any(
             blocks_reading(error, sky=True) for error in errors):
         for error in _sky_errors(filename, header, file_shape):
@@ -252,7 +252,7 @@ def _describe(
             missing = _missing_unit(
                 filename, header, file_shape, reading['spectral_kind'])
         except ValueError:
-            # (of a type not given: a problem of the coords)
+            # Of a type not given: a problem of the coords
             missing = None
         if missing is not None:
             problems.append(ConfigProblem(
@@ -267,7 +267,7 @@ def _describe(
     try:
         values_unit = data_unit(filename, header, unit)
     except InputError:
-        # (a problem of the statements)
+        # A problem of the statements
         values_unit = None
     if values_unit is not None and beam is None and _per_beam(values_unit):
         said = f"unit {unit}" if unit is not None \
@@ -336,8 +336,8 @@ def _model_order(
     invalid (a problem reported with the coords).
     """
     try:
-        # (the fixes of astropy to the header are reported with the
-        # coords)
+        # The fixes of astropy to the header are reported with the
+        # coords
         with ignoring_wcs_fixes():
             return model_axis_order(parse_wcs(filename, header))
     except ValueError:

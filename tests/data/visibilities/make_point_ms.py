@@ -77,8 +77,8 @@ def main():
     sm.predict(complist='point.cl')
     sm.close()
     shutil.rmtree('point.cl')
-    # (the predicted visibilities are in DATA; the copies are not
-    # needed)
+    # The predicted visibilities are in DATA; the copies are not
+    # needed
     tb = casatools.table()
     tb.open('point.ms', nomodify=False)
     tb.removecols(['MODEL_DATA', 'CORRECTED_DATA'])

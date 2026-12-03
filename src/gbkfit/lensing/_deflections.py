@@ -175,14 +175,14 @@ def multipole_deflection(
     centre = r == 0
     r = np.where(centre, 1, r)
     cos_phi, sin_phi = x / r, y / r
-    # (the angle from +x of the position angle is 90 degrees more)
+    # The angle from +x of the position angle is 90 degrees more
     angle = m * (np.arctan2(y, x) - math.radians(posa + 90))
     k = a / 2 * theta_e ** t
     power = r ** (1 - t)
     if m == 1:
         e = 1 - t
         log_r = np.log(r / theta_e)
-        # ((r^e - theta_e^e) / e, exact as e goes to 0)
+        # (r^e - theta_e^e) / e, exact as e goes to 0
         g = log_r if e == 0 else theta_e ** e * np.expm1(e * log_r) / e
         scale = 2 * k / (3 - t)
         alpha_r = scale * (g + power) * np.cos(angle)

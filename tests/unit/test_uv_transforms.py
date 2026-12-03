@@ -102,7 +102,7 @@ def test_transforms_with_the_w_term_are_the_direct_sums(
 def test_the_flat_transform_is_the_direct_sum_without_the_w_term(driver):
     expected = direct_sums(sin_directions(), w_term=False)
     assert relative_error(transform(driver, 'flat'), expected) < ERROR
-    # (which matters here)
+    # Which matters here
     assert relative_error(expected, direct_sums(sin_directions())) > 1e-2
 
 

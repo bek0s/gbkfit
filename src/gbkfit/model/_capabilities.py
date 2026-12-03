@@ -38,7 +38,7 @@ class Capability(enum.Enum):
     # Newtonian gravity (h ~ sigma^2 / (G Sigma))
     SHEETS = 'sheets'
     # The shares of the components in the squared circular velocity
-    # (they add up to that of the mass)
+    # They add up to that of the mass
     SHARES = 'shares'
     # The bending of light by the mass as its gravity bends it: as its
     # Newtonian mass, projected on the sky (see mass.SkyProjected)

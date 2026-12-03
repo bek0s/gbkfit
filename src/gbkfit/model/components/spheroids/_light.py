@@ -78,10 +78,10 @@ class TermsLight(SpheroidLight):
         self._table = table
 
     def extent(self) -> float:
-        # (its terms have light at any radius: the end of a table, where
+        # Its terms have light at any radius: the end of a table, where
         # f is 0, is far below what any model sees, e.g. a surface
         # density of e^-40 that of the effective radius of a Sersic
-        # profile)
+        # profile
         return math.inf
 
     def __call__(
@@ -150,7 +150,7 @@ class NodewiseLight(SpheroidLight):
         self._q = float(q)
 
     def extent(self) -> float:
-        # (at its last node on its midplane, or q times it on its axis)
+        # At its last node on its midplane, or q times it on its axis
         return float(self._sigma.nodes()[-1]) * max(1.0, self._q)
 
     def __call__(

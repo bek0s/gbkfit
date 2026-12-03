@@ -25,7 +25,7 @@ def disk(dptraits, thick=False):
         dptraits=dptraits)
 
 
-# (off the centre of a pixel, where the azimuth is undefined)
+# Off the centre of a pixel, where the azimuth is undefined
 PROPERTIES = dict(
     xpos=0.25, ypos=-0.25, posa=30, vsys=0, rpt_a=1, rpt_s=5, vpt_vt=150)
 
@@ -122,7 +122,7 @@ def test_a_cone_has_isotropic_dispersion_only():
 
 
 def test_dispersion_directions_are_dumped():
-    # (but the isotropic ones, by default)
+    # But the isotropic ones, by default
     equilibrium = dict(gravity='rotation', direction='ver')
     info = kinematics(
         dptraits=[dict(type='uniform')] + DIRECTIONS[:1],

@@ -100,7 +100,7 @@ class Likelihood(TypedSerializable, abc.ABC):
     (see Likelihoods).
     """
 
-    # (the start of the names of its parameters)
+    # The start of the names of its parameters
     _prefix: str = ''
 
     def with_prefix(self, prefix: str) -> Self:
@@ -532,10 +532,10 @@ class LikelihoodGauss(Likelihood):
     def linear_form(
             self, keys: Collection[str], data: Dataset | None
     ) -> str | None:
-        # (not of a data item with an upper limit, whose residuals of
+        # Not of a data item with an upper limit, whose residuals of
         # the values below it are not linear; the residual of a value
         # missing from the model is a constant: models linear in the
-        # light have every value, see ObservationSky.linear_in_light)
+        # light have every value, see ObservationSky.linear_in_light
         for key in keys:
             if key in self._upper_limits:
                 return (
@@ -546,8 +546,8 @@ class LikelihoodGauss(Likelihood):
     def pointwise_form(
             self, keys: Collection[str], data: Dataset | None
     ) -> str | None:
-        # (nor of a data item with correlated noise, whose whitened
-        # residuals mix the values)
+        # Nor of a data item with correlated noise, whose whitened
+        # residuals mix the values
         if (reason := self.linear_form(keys, data)) is not None:
             return reason
         for key in keys:
@@ -587,6 +587,18 @@ def channel_mask(dataset: Dataset, key: str) -> np.ndarray:
     data in numpy order; one for data without a spectral axis, e.g. an
     image) by its positions (the others: the pixels of the sky, the
     positions along a slit, or the regions).
+
+    Parameters
+    ----------
+    dataset : Dataset
+        The dataset.
+    key : str
+        The data item.
+
+    Returns
+    -------
+    ndarray
+        The mask.
     """
     mask = dataset[key].mask()
     return mask if dataset.spectral_axis is not None else mask[None]
@@ -819,8 +831,8 @@ class LikelihoodUser(Likelihood):
         self._func_name = getattr(func, '__name__', repr(func))
         self._form = form
         self._params = tuple(params)
-        # (the file and the name of the function of one made from a
-        # file: its configuration; see from_file and dump)
+        # The file and the name of the function of one made from a
+        # file: its configuration; see from_file and dump
         self._source: tuple[str, str] | None = None
 
     def form(self) -> str:
@@ -1005,13 +1017,13 @@ class Likelihoods:
                 f"the group has {len(observations)} observations, and there "
                 f"are {len(datasets)} datasets: give one for each, in their "
                 f"order (None for one without data)")
-        # (the data of each, as its model is compared with them)
+        # The data of each, as its model is compared with them
         self._datasets = tuple(
             None if dataset is None else observation.compared_data(dataset)
             for observation, dataset in zip(observations, datasets))
-        # (the observations compared: with data, or all of a setup of
+        # The observations compared: with data, or all of a setup of
         # mock data, whose fits compare its mock data of every
-        # observation)
+        # observation
         compared = tuple(range(len(observations))) if mocked \
             else self._with_data()
         by_name = isinstance(likelihoods, Mapping)
@@ -1027,8 +1039,8 @@ class Likelihoods:
         for i, observation in enumerate(observations):
             if i not in given and i not in compared:
                 continue
-            # (the errors of one given by name are at its name; those of
-            # the others name their observation)
+            # The errors of one given by name are at its name; those of
+            # the others name their observation
             named = by_name and i in given
             with config_path(*((observation.name(),) if named else ())):
                 self._likelihoods[i] = _bound(

@@ -48,7 +48,7 @@ def test_eval_writes_a_run(tmp_path):
     run = outputs.open(tmp_path / 'output')
     assert (run.task, run.status) == ('eval', 'complete')
     assert run.product('model').shape == (12, 16)
-    # (with the extra outputs of the model only if asked for)
+    # With the extra outputs of the model only if asked for
     assert not run.products('extra')
     result = run_cli(
         tmp_path, 'eval', 'model', 'config.json', '--extra-outputs',
@@ -78,7 +78,7 @@ def test_prep_writes_to_the_output_directory(tmp_path):
 
 
 def test_prep_adds_noise_to_data_without_it(tmp_path):
-    # (of a seed, the same from run to run; its errors, its dispersion)
+    # Of a seed, the same from run to run; its errors, its dispersion
     write_image(tmp_path / 'image.fits')
     runs = []
     for out in ('a', 'b'):
@@ -93,7 +93,7 @@ def test_prep_adds_noise_to_data_without_it(tmp_path):
 
 
 def test_prep_reads_the_hdu_in_brackets(tmp_path):
-    # (e.g. the errors of a MUSE cube, in its HDU STAT)
+    # E.g. the errors of a MUSE cube, in its HDU STAT
     write_image(tmp_path / 'image.fits')
     with fits.open(tmp_path / 'image.fits', mode='append') as hdus:
         hdus.append(fits.ImageHDU(
@@ -107,7 +107,7 @@ def test_prep_reads_the_hdu_in_brackets(tmp_path):
 
 
 def test_prep_takes_the_moments_of_a_table_of_kinematics(tmp_path):
-    # (a series without h3 and h4 is a Gaussian: its V and sigma)
+    # A series without h3 and h4 is a Gaussian: its V and sigma
     from astropy.table import Table
     Table(dict(V=[10.0], S=[120.0], H3=[0.0], H4=[0.0])).write(
         tmp_path / 'kinematics.ecsv')
@@ -161,7 +161,7 @@ def errors(result):
 
 
 def test_a_bad_header_is_reported_one_line_per_problem(tmp_path):
-    # (each at the option of prep that fixes it, without a traceback)
+    # Each at the option of prep that fixes it, without a traceback
     fits.writeto(
         tmp_path / 'cube.fits', np.ones((3, 20, 24), np.float32),
         bad_header(CTYPE3='VELO-HEL', CRVAL3=0.0, CRPIX3=1, CDELT3=1e4,
@@ -173,7 +173,7 @@ def test_a_bad_header_is_reported_one_line_per_problem(tmp_path):
         "error: velocity: cube.fits: VELREF missing",
         "error: rpix: cube.fits: CRPIX1 missing",
         "error: unit: cube.fits: BUNIT 'JY/BEAM' invalid"]
-    # (a unit stated replaces BUNIT)
+    # A unit stated replaces BUNIT
     result = run_cli(
         tmp_path, 'prep', 'pixel_spectra', '--data-d', 'cube.fits',
         '--velocity', 'radio', '--unit', 'Jy/beam')

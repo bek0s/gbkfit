@@ -59,12 +59,12 @@ def trait_configs(parser):
     """
     configs = []
     for type_, cls in parser.registered_classes().items():
-        # (the traits mass have no parameters: their values come from
+        # The traits mass have no parameters: their values come from
         # the mass of their galaxy, see test_mass; the spiral waves take
         # the rotation of other traits, see test_flows; the images are
         # files, whose light their galaxy makes, see test_image_light;
         # and the vertical equilibrium of the thickness has no
-        # parameters: its galaxy derives it, see test_equilibrium)
+        # parameters: its galaxy derives it, see test_equilibrium
         if cls in (
                 traits.VPTraitMass, traits.VHTraitMass,
                 traits.VPTraitSpiral, traits.RPTraitSpiral,
@@ -84,8 +84,8 @@ def trait_configs(parser):
             configs += [
                 config | dict(nodewise=False), config | dict(nodewise=True)]
         elif 'direction' in options and issubclass(cls, traits.VPTrait):
-            # (the dispersion traits isotropic, by default;
-            # see test_dispersion_directions)
+            # The dispersion traits isotropic, by default;
+            # see test_dispersion_directions
             configs += [
                 config | dict(direction=direction)
                 for direction in traits.VPT_DIRECTIONS]

@@ -155,7 +155,7 @@ class FittedNoiseOption(Rule):
 
     def rewrite(self, config: MutableMapping[str, Any]) -> list[Change]:
         changes = []
-        # (of version 9: this rule comes after GaussTypes)
+        # Of version 9: this rule comes after GaussTypes
         for path, likelihood in _likelihoods(config):
             if likelihood.get('type') == 'gauss' and 'noise' in likelihood:
                 rename(likelihood, 'noise', 'fitted_noise')
@@ -211,8 +211,8 @@ class SlitPositionAngles(Rule):
                 if isinstance(options, MutableMapping) \
                         and options.get('type') == 'slit_spectra':
                     changes += _slit_pa(options, path + [key])
-        # (the dataset pieces of a project, of their type: the section
-        # datasets of its pieces, see PiecesView)
+        # The dataset pieces of a project, of their type: the section
+        # datasets of its pieces, see PiecesView
         for path, data in items(config, 'datasets'):
             if data.get('type') == 'slit_spectra':
                 changes += _slit_pa(data, path)
@@ -229,7 +229,7 @@ def _slit_pa(
     if 'rota' not in options:
         return []
     rota = options['rota']
-    # (null: that of the files of data)
+    # Null: that of the files of data
     if rota is None:
         rename(options, 'rota', 'slit_pa')
         return [Change(path, "rota -> slit_pa")]
@@ -289,7 +289,7 @@ def _lens_renames(observation: Mapping[str, Any]) -> dict[str, str]:
     foreground = observation.get('foreground')
     lens = foreground.get('lens') if isinstance(foreground, Mapping) \
         else None
-    # (an observation of a lens of parameters has a name)
+    # An observation of a lens of parameters has a name
     if name is None or not isinstance(lens, Mapping):
         return {}
     masses = lens.get('masses')

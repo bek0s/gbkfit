@@ -5,15 +5,15 @@ rotation curve).
 
 import os.path
 from collections.abc import Mapping
-from typing import Annotated, Any
+from typing import Any
 
 import astropy.units as u
 import numpy as np
-from annotated_types import Gt
 from astropy.table import Table
 
 from gbkfit.config import (
-    Column, FilePath, Unit, check_options, config_path)
+    Column, FilePath, check_options, config_path)
+from gbkfit.cosmology import Distance
 from gbkfit.io import read_column, read_table
 from . import _tables
 from .base import Dataset
@@ -31,10 +31,28 @@ def check_profile_radii(
 ) -> tuple[u.Quantity, u.Quantity | None]:
     """
     Return the radii of a profile (see DatasetProfile) and their
-    distance, as 1d arrays of floats and a length; or raise ValueError
-    if the radii are not angles or lengths, finite and at least 0, or
-    the distance is not a positive length, or is given for radii in
-    angles.
+    distance, as 1d arrays of floats and a length.
+
+    Parameters
+    ----------
+    radii : Quantity
+        The radii.
+    distance : Quantity or None
+        Their distance, if any.
+
+    Returns
+    -------
+    Quantity
+        The radii.
+    Quantity or None
+        The distance, if any.
+
+    Raises
+    ------
+    ValueError
+        If the radii are not angles or lengths, finite and at least 0,
+        or the distance is not a positive length, or is given for radii
+        in angles.
     """
     if not isinstance(radii, u.Quantity) or radii.ndim != 1 \
             or not (radii.unit.is_equivalent(u.arcsec)
@@ -119,7 +137,7 @@ class DatasetProfile(Dataset):
             radius: Column,
             format: str | None = None,
             assumed_distance:
-            Annotated[float, Gt(0), Unit('Mpc')] | None = None,
+            Distance | None = None,
             **items: DataColumns
     ) -> DatasetProfile:
         """
@@ -196,7 +214,7 @@ class DatasetProfile(Dataset):
             items: Mapping[str, Data],
             radii: u.Quantity,
             assumed_distance:
-            Annotated[float, Gt(0), Unit('Mpc')] | None = None
+            Distance | None = None
     ):
         check_options(DatasetProfile.__init__, locals())
         super().__init__(items)

@@ -50,7 +50,7 @@ def neighbour_stats(
     absolute deviation from their median), and their number.
     """
     with warnings.catch_warnings():
-        # (the values with no neighbours, which are kept)
+        # The values with no neighbours, which are kept
         warnings.simplefilter('ignore', RuntimeWarning)
         median = np.nanmedian(neighbours, axis=1)
         scatter = MAD_TO_STD * np.nanmedian(
@@ -118,8 +118,8 @@ def grid_outliers(
     nslab = int(np.prod(values.shape[1:]))
     median, scatter = np.empty(values.size), np.empty(values.size)
     count = np.empty(values.size, dtype=int)
-    # (in slabs along the first axis, to bound the copies of the
-    # windows)
+    # In slabs along the first axis, to bound the copies of the
+    # windows
     step = max(1, _CHUNK // (nwindow * nslab))
     for start in range(0, len(values), step):
         neighbours = np.delete(
@@ -178,7 +178,7 @@ def region_outliers(
     nneighbourhood = window * (nnearest + 1)
     median, scatter = np.empty(values.size), np.empty(values.size)
     count = np.empty(values.size, dtype=int)
-    # (in slabs of channels, to bound the copies of the neighbourhoods)
+    # In slabs of channels, to bound the copies of the neighbourhoods
     step = max(1, _CHUNK // (nneighbourhood * nregions))
     for start in range(0, nchannels, step):
         channels = np.arange(start, min(start + step, nchannels))[:, None] \

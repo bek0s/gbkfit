@@ -364,7 +364,7 @@ class ShapeFlattened(SpheroidShape):
         weights = _FLATTENED_WEIGHTS * sin ** 2 * cos
         radii, heights = R.ravel(), z.ravel()
         force_R, force_z = np.zeros_like(radii), np.zeros_like(radii)
-        # (no force at the centre)
+        # No force at the centre
         off = (radii > 0) | (heights != 0)
         m = sin * np.sqrt(
             radii[off, None] ** 2 + heights[off, None] ** 2 / squashed)

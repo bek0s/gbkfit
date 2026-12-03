@@ -35,7 +35,7 @@ _ROUND_FIELDS = (1, 1.5, 2, 3, 4, 6, 8)
 
 # The rays the Einstein radius of a lens is found along
 # (see _einstein_radius): their number, and the distances along them
-# (arcsec)
+# arcsec
 _RAYS = 16
 _RADII = np.geomspace(1e-3, 1e3, 241)
 
@@ -141,7 +141,7 @@ class Lenses:
             raise Invalid(error_message(e)) from None
         values = {
             name: float(np.ravel(values[name])[0]) for name in made.pdescs()}
-        # (a piece hidden deflects nothing)
+        # A piece hidden deflects nothing
         factors = [
             0.0 if i in hidden else factor for i, factor in enumerate(
                 made.quoted_factors(made.redshift(), DEFAULT))]
@@ -158,7 +158,7 @@ class Lenses:
         def deflection(
                 x: np.ndarray, y: np.ndarray
         ) -> tuple[np.ndarray, np.ndarray]:
-            # (at the source of the view: alpha-hat D_ls / D_s)
+            # At the source of the view: alpha-hat D_ls / D_s
             ax, ay = made.deflection(
                 SkyPoints(x, y, (0.0, 0.0)), values, factors, driver)
             return np.asarray(ax) / view, np.asarray(ay) / view
@@ -173,12 +173,12 @@ class Lenses:
         try:
             ax, ay = deflection(x.ravel(), y.ravel())
         except ModelEvaluationError as e:
-            # (e.g. deflection maps that do not cover the field)
+            # E.g. deflection maps that do not cover the field
             raise Invalid(error_message(e)) from None
         ax, ay = ax.reshape(x.shape), ay.reshape(x.shape)
-        # (the critical curves: where the determinant of the Jacobian of
+        # The critical curves: where the determinant of the Jacobian of
         # the lens mapping, beta = theta - alpha, is 0; the caustics,
-        # those points mapped to the source plane)
+        # those points mapped to the source plane
         step = axis_x[1] - axis_x[0]
         daxdy, daxdx = np.gradient(ax, step)
         daydy, daydx = np.gradient(ay, step)
@@ -229,7 +229,7 @@ def _fitted_half(
     half = _FIELD if radius is None else _FIELD_IN_EINSTEIN_RADII * radius
     for x, y in centres:
         half = max(half, 1.25 * math.hypot(x - centre[0], y - centre[1]))
-    # (the field, whose corners are within the reach of the deflection)
+    # The field, whose corners are within the reach of the deflection
     largest = 2 * reach / math.sqrt(2)
     field = _round_field(2 * half, up=True)
     if field > largest:
@@ -259,14 +259,14 @@ def _einstein_radius(
             ax, ay = deflection(x.ravel(), y.ravel())
             break
         except ModelEvaluationError:
-            # (closer, by halves)
+            # Closer, by halves
             radii = radii[radii <= radii[-1] / 2]
             if len(radii) < 2:
                 return None, float(_RADII[0])
     outwards = (ax.reshape(x.shape) * np.cos(angles)
                 + ay.reshape(y.shape) * np.sin(angles))
-    # (along each ray, the distance past the last that the deflection
-    # reaches beyond, of the rays it falls short of in the end)
+    # Along each ray, the distance past the last that the deflection
+    # reaches beyond, of the rays it falls short of in the end
     reaches = outwards > radii
     found = [
         radii[min(np.flatnonzero(ray)[-1] + 1, len(radii) - 1)]

@@ -249,13 +249,13 @@ class GroupPlan:
             self._stages[g].sky_cache() for g in group.bending_masses(index)))
 
     def __reduce__(self) -> tuple[type, tuple]:
-        # (pickled copies make their memory, lock and threads again)
+        # Pickled copies make their memory, lock and threads again
         return GroupPlan, (
             self._group, self._galaxy_drivers, self._observation_drivers,
             self._reference)
 
     def __copy__(self) -> Self:
-        # (shallow copies share them, see for_datasets)
+        # Shallow copies share them, see for_datasets
         copied = object.__new__(type(self))
         copied.__dict__.update(self.__dict__)
         return copied
@@ -476,8 +476,8 @@ class GroupPlan:
             try:
                 yield self._plans
             finally:
-                # (their evaluations overwrite the model data of the
-                # observations)
+                # Their evaluations overwrite the model data of the
+                # observations
                 for cache in self._model_caches:
                     cache.forget()
 
@@ -610,8 +610,8 @@ class GroupPlan:
             pieces = _alloc_pieces(driver, model, size)
             self._pieces[index] = pieces
         for key, item in model.items():
-            # (each array of the item: the values, the mask and the
-            # weights)
+            # Each array of the item: the values, the mask and the
+            # weights
             for array, base in zip(item, pieces.base[key]):
                 if array is not None:
                     driver.mem_copy_d2d(array, base)
@@ -665,7 +665,7 @@ class GroupPlan:
             observation=group.observation_label(index))
 
         def model(view: ParamView) -> ModelData:
-            # (of the values of the parameters it reads)
+            # Of the values of the parameters it reads
             return plan.evaluate(group.moved(index, view), seen, extra)
         evaluate = cache.evaluate if extra is None else cache.refresh
         self._d_model_data[index] = evaluate(params, model)
@@ -740,6 +740,18 @@ def models_to_host(
     observations on their drivers (e.g. those of GroupPlan.model_d,
     which the next evaluation overwrites): each array of each item (its
     values, its mask and its weights).
+
+    Parameters
+    ----------
+    models : Sequence of ModelData
+        The model data.
+    drivers : Sequence of Driver
+        The driver of each.
+
+    Returns
+    -------
+    list of HostModelData
+        The copies.
     """
     return [
         {key: ModelItem._make(
@@ -841,7 +853,7 @@ def place_drivers(
         label that is of a galaxy and of an observation.
     """
     if driver is None:
-        # (imported here: the host driver needs its native module)
+        # Imported here: the host driver needs its native module
         from gbkfit.driver.drivers.host import DriverHost
         driver = DriverHost()
     placement = dict(placement or {})

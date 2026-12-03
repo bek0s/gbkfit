@@ -11,10 +11,10 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
-from typing import Annotated, Any
+from typing import Any
 
+from pydantic import PositiveInt
 import threadpoolctl
-from annotated_types import Ge
 
 from gbkfit.config import check_options
 from gbkfit.control import StopControl
@@ -78,7 +78,7 @@ class WorkersMPI(Workers):
     def __init__(
             self,
             drivers: Sequence[Placement] | None = None,
-            threads: Annotated[int, Ge(1)] | None = None
+            threads: PositiveInt | None = None
     ):
         check_options(WorkersMPI.__init__, locals())
         if drivers is not None and not drivers:

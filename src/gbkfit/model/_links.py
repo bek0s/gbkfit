@@ -159,9 +159,9 @@ def _with_mass(
     gravity = GravityNewton() if gravity is None else gravity
     if mass_model is None:
         _check_needs(components, MassLinks(), mass_model, gravity)
-        # (a distance without mass gives the length of an arcsec to the
+        # A distance without mass gives the length of an arcsec to the
         # derived values, e.g. radii in kpc of a disk of an arctan
-        # curve)
+        # curve
         return (params if distance is None
                 else _with_params(params, distance.pdescs())), MassLinks()
     check_needs(

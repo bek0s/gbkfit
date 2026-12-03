@@ -20,7 +20,7 @@ from orbit_mock.profiles import Hernquist
 LIGHT = Hernquist(total=2.5e10, a=1.5)
 UPSILON = 4.0
 BH_MASS = 5e8
-# (the context is not used by these mass models)
+# The context is not used by these mass models
 CONTEXT = MassContext(
     critical_density=1.0, omega_m=0.3, ricci_scalar=0.0, ricci_scalar_today=0.0)
 
@@ -53,8 +53,8 @@ def test_gauss_hermite_series_are_recovered():
     cumulative = scipy.integrate.cumulative_trapezoid(losvd, v, initial=0)
     histogram = np.diff(np.interp(edges, v, cumulative))
     sums = histogram @ hermite_weights(edges, 40.0, 200.0, 4) / 3.0
-    # (to ~ (bin / sigma)^2 / 12, as the contents of a bin are spread
-    # uniformly over it)
+    # To ~ (bin / sigma)^2 / 12, as the contents of a bin are spread
+    # uniformly over it
     assert sums == pytest.approx([1, 0, 0, 0.05, -0.04], abs=3e-4)
 
 
@@ -77,7 +77,7 @@ def test_mock_losvds_project_the_light(bh_mass):
     galaxy = MockGalaxy(LIGHT, UPSILON, bh_mass)
     R = np.array([1e-2, 0.2, 1.0, 5.0])
     v = np.arange(0, 3000.1, 2.0)
-    # (trapezoids over v >= 0, doubled)
+    # Trapezoids over v >= 0, doubled
     weights = np.full(v.size, 4.0)
     weights[[0, -1]] = 2.0
     losvds = galaxy.losvd(R, v)

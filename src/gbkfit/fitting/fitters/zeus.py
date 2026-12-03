@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 from annotated_types import Ge, Gt
-from pydantic import FiniteFloat
+from pydantic import FiniteFloat, PositiveInt
 
 from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
@@ -147,10 +147,10 @@ class FitterZeus(Fitter):
 
     def __init__(
             self,
-            nwalkers: Annotated[int, Gt(0)] | None = None,
-            nsteps: Annotated[int, Gt(0)] = 2000,
+            nwalkers: PositiveInt | None = None,
+            nsteps: PositiveInt = 2000,
             burnin: Annotated[int, Ge(0)] | None = None,
-            thin: Annotated[int, Gt(0)] = 1,
+            thin: PositiveInt = 1,
             moves: _Moves = 'differential',
             light_mode: bool = False,
             width: Annotated[FiniteFloat, Gt(0)] | None = None,
@@ -246,9 +246,9 @@ class FitterZeus(Fitter):
                     break
                 coords = sampler.get_last_sample()
                 log_prob = sampler.get_last_log_prob()
-        # (a fit stopped within the burn-in keeps half of its chain)
+        # A fit stopped within the burn-in keeps half of its chain
         burnin = self._burnin if self._burnin < nsteps else nsteps // 2
-        # (the steps of the burn-in in the chain of the last stage)
+        # The steps of the burn-in in the chain of the last stage
         discard = max(0, burnin - (nsteps - sampler.iteration))
         if sampler.iteration - discard < 1:
             raise Stopped("zeus was stopped before its first steps")

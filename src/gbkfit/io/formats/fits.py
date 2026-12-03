@@ -31,6 +31,21 @@ def open_fits(filename: str) -> Iterator[astropy.io.fits.HDUList]:
     Open a FITS file, as astropy does, but with the failures of astropy
     to read it as OSErrors of short messages: a file that is not FITS,
     or one empty or truncated (also as its data are read, in the block).
+
+    Parameters
+    ----------
+    filename : str
+        The file.
+
+    Yields
+    ------
+    HDUList
+        The HDUs of the file.
+
+    Raises
+    ------
+    OSError
+        If the file is not FITS, or is empty or truncated.
     """
     try:
         with astropy.io.fits.open(filename) as hdus:
@@ -42,7 +57,7 @@ def open_fits(filename: str) -> Iterator[astropy.io.fits.HDUList]:
             raise OSError(f"{filename}: empty or truncated") from None
         raise
     except TypeError as e:
-        # (of the data of a truncated file, as numpy reads them)
+        # Of the data of a truncated file, as numpy reads them
         if 'buffer is too small' in str(e):
             raise OSError(f"{filename}: truncated") from None
         raise
@@ -79,8 +94,8 @@ def read_channel_beams(
     given header, if the file has a table of them (BEAMS, of CASA;
     see casa_beam_table).
     """
-    # (the file opened once: of a compressed file, each opening reads it
-    # through to the table, at its end)
+    # The file opened once: of a compressed file, each opening reads it
+    # through to the table, at its end
     with open_fits(filename) as hdus:
         if 'BEAMS' not in hdus:
             return None
@@ -102,7 +117,7 @@ def _image_hdu(
         If the file has no such HDU, or it is not an image (e.g. a
         table), or it has no data.
     """
-    # (by their headers, so that the data of the HDUs are not read)
+    # By their headers, so that the data of the HDUs are not read
     if key is None:
         found = next((
             hdu for hdu in hdus

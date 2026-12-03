@@ -66,7 +66,7 @@ class SpheroidProfiles(ComponentProfiles):
         self._spheroid = spheroid
 
     def density(self, params: ParamValues, R: np.ndarray) -> np.ndarray:
-        # (seen face-on: neither inclined nor turned)
+        # Seen face-on: neither inclined nor turned
         face_on = dict(params) | dict(posa=0.0, incl=0.0)
         return self._spheroid.surface_density(face_on, np.zeros_like(R), R)
 

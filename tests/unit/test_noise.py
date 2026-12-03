@@ -108,7 +108,7 @@ def test_poisson_noise_over_a_background():
         sigma[0, 0], np.sqrt(4 * (signal[0, 0] + 10)) / 4)
     assert sigma.min() == pytest.approx(np.sqrt(40) / 4)
     np.testing.assert_allclose(data.std(axis=(0, 1)), sigma[0, 0], rtol=0.03)
-    # (within 5 standard errors of the mean of the draws of each value)
+    # Within 5 standard errors of the mean of the draws of each value
     np.testing.assert_allclose(
         data.mean(axis=(0, 1)), signal[0, 0], rtol=0, atol=0.25)
     info = dict(type='poisson', gain=4, background=10)
@@ -152,14 +152,14 @@ def test_an_error_map_is_drawn_on_the_pixels_of_its_file(tmp_path, kind):
         for each in (noise, loaded):
             with pytest.raises(ValueError, match="not on the pixels"):
                 each.sigma(other, SIGNAL)
-    # (on the sky alone: not on visibilities, whatever their shape)
+    # On the sky alone: not on visibilities, whatever their shape
     rows = make_grid((128, 128), (1, 10), (0, 0), (0, 0), 0, 1)
     with pytest.raises(ValueError, match="the data are not on the sky"):
         noise.sigma(rows, SIGNAL[0])
 
 
 def test_an_error_cube_is_drawn_on_the_pixels_of_its_file(tmp_path):
-    # (its spectral axis kept, once dumped)
+    # Its spectral axis kept, once dumped
     error = np.broadcast_to(np.linspace(1, 3, 128), (64, 128, 128))
     noise = NoiseGauss.from_file(write_error(tmp_path, error, GRID.coords))
     np.testing.assert_array_equal(noise.sigma(GRID, SIGNAL), error)
@@ -225,8 +225,8 @@ def test_what_the_noise_refuses(options, psf, message):
 
 
 def test_a_spectral_correlation_is_drawn_on_the_channels_of_the_data():
-    # (a Hanning smoothing of half a channel is not: it needs channels
-    # of the data divided by 2, as of a model)
+    # A Hanning smoothing of half a channel is not: it needs channels
+    # of the data divided by 2, as of a model
     with pytest.raises(RuntimeError, match="the spectral correlation of the "
                                            "noise is drawn on the channels"):
         NoiseGauss(rms=1, spectral_correlation=LSFHanning(0.5)).draw(

@@ -14,11 +14,11 @@ import abc
 import copy
 import dataclasses
 from collections.abc import Mapping
-from typing import Annotated, Any, NamedTuple, Self, TypeAlias
+from typing import Any, NamedTuple, Self, TypeAlias
 
 import astropy.units
 import numpy as np
-from annotated_types import Ge
+from pydantic import PositiveInt
 
 import gbkfit.units
 from gbkfit.config import (
@@ -116,7 +116,7 @@ class ValidRange(NamedTuple):
         return bool(inside) if inside.ndim == 0 else inside
 
     def __str__(self) -> str:
-        # (as in mathematics: open at an exclusive or infinite end)
+        # As in mathematics: open at an exclusive or infinite end
         low = self.min_exclusive or not np.isfinite(self.min)
         high = self.max_exclusive or not np.isfinite(self.max)
         return (
@@ -404,7 +404,7 @@ class ParamVectorDesc(ParamDesc):
 
     def __init__(
             self,
-            size: Annotated[int, Ge(1)],
+            size: PositiveInt,
             desc: str | None = None,
             min: float | None = None,
             max: float | None = None,
@@ -575,8 +575,22 @@ def make_param_unit(
         unit: str | ParamUnit | None
 ) -> ParamUnit | None:
     """
-    Return the unit of the values of a parameter (see ParamDesc). Raise
-    ConfigError if it is not a unit.
+    Return the unit of the values of a parameter (see ParamDesc).
+
+    Parameters
+    ----------
+    unit : str or ParamUnit or None
+        The unit, if any.
+
+    Returns
+    -------
+    ParamUnit or None
+        The unit, if any.
+
+    Raises
+    ------
+    ValueError
+        If it is not a unit.
     """
     if unit is None:
         return None

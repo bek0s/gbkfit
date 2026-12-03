@@ -53,9 +53,9 @@ OTHER_FAMILIES = {
     'solve': ('model/test_solved_light.py', 'model/test_flux_scales.py'),
     'likelihood': ('model/test_golden.py', 'unit/test_objective.py'),
     'noise': ('unit/test_noise.py', 'model/test_mocks.py'),
-    # (the kinds of observation and of data, their regions, slits and
+    # The kinds of observation and of data, their regions, slits and
     # lenses, are checked end to end by the golden cases, and alone by
-    # these)
+    # these
     'observation': ('model/test_golden.py',),
     'dataset': ('model/test_golden.py', 'unit/test_dataset.py'),
     'regions': ('unit/test_regions.py',),
@@ -157,8 +157,8 @@ def test_every_member_is_checked(monkeypatch):
     assert not unchecked, (
         "members that no case checks (add a slot or an entry of "
         "make_members.py): " + ', '.join(unchecked))
-    # (the members said to be checked elsewhere are: by a golden case,
-    # or by tests that exist)
+    # The members said to be checked elsewhere are: by a golden case,
+    # or by tests that exist
     for name, reason in make_members.NO_CASE.items():
         files = [w for w in reason.split() if w.startswith('tests/')]
         assert name in named or (

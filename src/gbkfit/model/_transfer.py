@@ -40,7 +40,7 @@ _log = logging.getLogger(__name__)
 _MAX_EMITTERS = 16
 
 # The most sub-channels of a channel that the march takes
-# (TRANSFER_SUBCHANNEL_NUM_MAX in constants.hpp)
+# TRANSFER_SUBCHANNEL_NUM_MAX in constants.hpp
 MAX_SUBCHANNELS = 64
 
 # The resolution of line opacity (see LineResolution): checked where the
@@ -229,12 +229,12 @@ class TransferPlan:
             for member in members)
         self._driver = driver
         self._dtype = dtype
-        # (that of the model of the observation, if known)
+        # That of the model of the observation, if known
         self._light_unit = None if data_unit is None \
             else data_unit.cube_unit()
         self._subchannels = subchannels
         self._smoothing = target.smoothing
-        # (that of every galaxy: the cubes hold the dust of the scene)
+        # That of every galaxy: the cubes hold the dust of the scene
         self._ncubes = self._plans[0].ncubes
         native_grid = self._plans[0].native_grid
         # The slabs: their first plane and their number of planes
@@ -362,8 +362,8 @@ class TransferPlan:
             extras = [{} for _ in self._plans]
             for plans, galaxy_values in zip(self._plans, values):
                 plans.warn_truncation(galaxy_values)
-        # (those of the volumes and the absorbers of each slab, by
-        # galaxy)
+        # Those of the volumes and the absorbers of each slab, by
+        # galaxy
         slab_extras = []
 
         # The lines of the emitters, and the fields of the layers
@@ -434,7 +434,7 @@ class TransferPlan:
             return None
         light = 0.0
         for m, plans in enumerate(self._plans):
-            # (the extras of the slabs, along the depth axis)
+            # The extras of the slabs, along the depth axis
             for i in slab_extras[0][m]:
                 extras[m].setdefault(i, {}).update({
                     key: np.concatenate(
@@ -586,8 +586,8 @@ def _placement(
     """
     step = axes[0].step
     placed = [float(position) for position in positions]
-    # (the depths of the first and the last voxel of each axis, in the
-    # frame of its galaxy)
+    # The depths of the first and the last voxel of each axis, in the
+    # frame of its galaxy
     lows = [axis.zero for axis in axes]
     highs = [axis.zero + (axis.size - 1) * step for axis in axes]
     # Front to back, each galaxy moves forward by the stretches left out
@@ -624,7 +624,7 @@ class _ResolutionTracker:
         self._channel = channel
         self._spectral = np.zeros(shape)
         self._depth = np.zeros(shape)
-        # (the last plane of the previous slab of each volume)
+        # The last plane of the previous slab of each volume
         self._last = {}
 
     def add(self, index: int, fields: np.ndarray, scales: np.ndarray) -> None:

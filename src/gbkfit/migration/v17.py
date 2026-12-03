@@ -58,8 +58,8 @@ class MassPlace(Rule):
         return 17
 
     def rewrite(self, config: MutableMapping[str, Any]) -> list[Change]:
-        # (once each: a project sees a galaxy piece and the copies of it
-        # in its setups, see migrate_project)
+        # Once each: a project sees a galaxy piece and the copies of it
+        # in its setups, see migrate_project
         lensing = {
             piece['galaxy'] for _, lens in items(config, 'lenses')
             for piece in _listed(lens.get('pieces'))

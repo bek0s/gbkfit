@@ -102,7 +102,7 @@ _C1_GAS = _disk(
         dict(type='uniform', direction='tan'),
         dict(type='uniform', direction='ver')])
 
-# (thick: a thin disk pulls infinitely at the edge of the gas)
+# Thick: a thin disk pulls infinitely at the edge of the gas
 _C1_MASS = [
     dict(type='traced_disk', name='gas', component='gas',
          vertical=dict(type='sech2')),
@@ -147,8 +147,8 @@ _C2_GAS = _thick(
         pressure_support=dict(type='jeans')),
     vhtraits=dict(type='mass', zmax=6))
 
-# (a Sersic bulge, not an exponential disk, whose forces off its plane
-# cost some 9 s of tables in each process)
+# A Sersic bulge, not an exponential disk, whose forces off its plane
+# cost some 9 s of tables in each process
 _BULGE = dict(type='spheroid', name='bulge', profile=dict(type='sersic'))
 
 _EQUILIBRIUM_HEIGHTS_MOND = dict(
@@ -402,7 +402,7 @@ _PARAMS_FEATURES = dict(
     trial=dict(
         cold_xpos=0.2, cold_ypos=-0.3,
         cold_vsys=dict(value=12, min=-50, max=50),
-        # (the first ring, and the offsets of the others from it)
+        # The first ring, and the offsets of the others from it
         cold_posa=[dict(value=42, min=0, max=90)] + [
             dict(value=offset, min=-30, max=30)
             for offset in (1, 2, 4, 8, 12, 16)],

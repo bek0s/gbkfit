@@ -48,8 +48,8 @@ def imported_names(path):
 
 
 def test_packages_do_not_import_the_private_parts_of_others():
-    # (audit 2026-10-31 #54; the modules at the root of the library are
-    # one package, e.g. the schema reads the sections of the setup)
+    # Audit 2026-10-31 #54; the modules at the root of the library are
+    # one package, e.g. the schema reads the sections of the setup
     for path in SOURCE.rglob('*.py'):
         own = path.relative_to(SOURCE).parts[0].removesuffix('.py')
         for name in imported_names(path):

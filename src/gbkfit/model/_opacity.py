@@ -33,7 +33,7 @@ __all__ = [
 
 
 # The most cubes of opacity that the native kernels read
-# (OPACITY_NUM_MAX in constants.hpp)
+# OPACITY_NUM_MAX in constants.hpp
 _MAX_OPACITY_CUBES = 4
 
 
@@ -153,8 +153,8 @@ class _DustModel:
         self.ratios = [np.ones((len(rows.wavelengths), len(kinds)), dtype)
                        for rows in light]
         self.behind = self.ratios[-1] if behind else None
-        # (at rest until the first evaluation; and here the errors of
-        # light of no known wavelength)
+        # At rest until the first evaluation; and here the errors of
+        # light of no known wavelength
         self._velocities = collections.defaultdict(float)
         self._fill(self._velocities)
 
@@ -185,7 +185,7 @@ class _DustModel:
             self.scales[:] = [
                 dust.ratios(first, velocities)[0] for dust in self._dust]
             return
-        # (each kind, at all the rows of light of a frame at once)
+        # Each kind, at all the rows of light of a frame at once
         for ratios, rows in zip(self.ratios, self._light):
             for k, kind in enumerate(self._kinds):
                 ratios[:, k] = kind.ratios(rows, velocities)
@@ -240,7 +240,7 @@ def opacity_cubes(
     # The dust of each absorber, and the light of each line (or band) of
     # each emitter of each galaxy, then the light from behind
     dust = _scene_dust(galaxies, absorbers)
-    # (the band of an image: its wavelength, as observed)
+    # The band of an image: its wavelength, as observed
     at_band = not view.spectral and view.band() is not None
     light = {}
     for g, (galaxy, galaxy_emitters) in enumerate(zip(galaxies, emitters)):
@@ -306,8 +306,8 @@ def _scene_dust(
     for g, (galaxy, galaxy_absorbers) in enumerate(zip(galaxies, absorbers)):
         for i in galaxy_absorbers:
             law = galaxy.components()[i].opacity().law()
-            # (dust is at rest in its galaxy: it has no systemic
-            # velocity)
+            # Dust is at rest in its galaxy: it has no systemic
+            # velocity
             dust.append(_GREY if law is None else _Dust(
                 law, _Frame(galaxy.redshift(), None)))
     return dust

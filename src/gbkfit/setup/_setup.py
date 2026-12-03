@@ -168,8 +168,8 @@ class Setup:
             fitter.check(params, likelihoods)
         if bootstrap_options is not None and likelihoods.observations():
             bootstrap_options.check(likelihoods, params)
-        # (the grids of the planes behind lenses are laid out at the
-        # reference values of the parameters: e.g. the start of a fit)
+        # The grids of the planes behind lenses are laid out at the
+        # reference values of the parameters: e.g. the start of a fit
         self._group_plan = group.plan(
             driver, placement,
             params.reference() if group.lenses() else None)
@@ -187,8 +187,8 @@ class Setup:
                     self._group_plan, likelihoods, params.solves())
             if workers is not None and self._objective is not None:
                 self._pool = workers.start(self._objective)
-        # (of any kind, e.g. an interrupt: no one can close a setup that
-        # was not made, and the plan holds the memory of devices)
+        # Of any kind, e.g. an interrupt: no one can close a setup that
+        # was not made, and the plan holds the memory of devices
         except BaseException:
             self.close()
             raise

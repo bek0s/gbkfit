@@ -83,8 +83,8 @@ def correlation_matrix(
     """
     n = len(points)
     matrix = np.empty((n, n))
-    # (in blocks of rows: the separations of all pairs at once would
-    # take gigabytes for tens of thousands of points)
+    # In blocks of rows: the separations of all pairs at once would
+    # take gigabytes for tens of thousands of points
     rows = max(1, 2 ** 22 // max(n, 1))
     for start in range(0, n, rows):
         block = points[start:start + rows, None, :] - points[None, :, :]
@@ -127,6 +127,6 @@ def whitening_matrix(matrix: np.ndarray, white_floor: float) -> np.ndarray:
     factor = np.linalg.cholesky(floored)
     if np.min(np.diag(factor), initial=1) ** 2 < MIN_CONDITIONAL_VARIANCE:
         raise np.linalg.LinAlgError("the matrix is nearly singular")
-    # (the inverse of a triangular matrix, n^3 / 3 operations)
+    # The inverse of a triangular matrix, n^3 / 3 operations
     inverse, _ = scipy.linalg.lapack.dtrtri(factor, lower=1)
     return inverse

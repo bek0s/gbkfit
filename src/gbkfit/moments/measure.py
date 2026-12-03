@@ -105,8 +105,8 @@ class MomentsPlan:
         driver.mem_fill(self._mmaps_d, np.nan)
         driver.mem_fill(self._mmaps_m, 0)
         driver.mem_fill(self._mmaps_w, 1)
-        # (the map of moment 0 that gives the floor: its own order, mask
-        # and weights)
+        # The map of moment 0 that gives the floor: its own order, mask
+        # and weights
         self._flux_o = driver.mem_alloc_d(1, np.int32)
         self._flux_d = driver.mem_alloc_d((1,) + tuple(size)[::-1], dtype)
         self._flux_m = driver.mem_alloc_d(tuple(size)[::-1], dtype)
@@ -369,7 +369,7 @@ def moment_maps(
         raise ValueError(
             f"the flux floor must be from 0 to below 1; it is {flux_floor}")
     orders = check_moment_orders(orders, method)
-    # (the velocities from the lowest, so that moment 0 is positive)
+    # The velocities from the lowest, so that moment 0 is positive
     if steps[0] < 0:
         cube, velocities = cube[::-1], velocities[::-1]
     dtype = np.float32 if cube.dtype == np.float32 else np.float64

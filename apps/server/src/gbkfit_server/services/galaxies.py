@@ -111,8 +111,8 @@ def _parameters_by_part(
         if p.path[:1] == ['mass'] and len(p.path) > 1}
 
     def kept(made: set[str]) -> list[int]:
-        # (the parts of the mass with no problem that follow only the
-        # components made)
+        # The parts of the mass with no problem that follow only the
+        # components made
         return [
             j for j, part in enumerate(mass)
             if j not in broken and _followed(part) <= made]

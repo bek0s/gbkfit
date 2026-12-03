@@ -70,7 +70,7 @@ class ExtraMaps:
         self._driver = driver
         self._density = zeros() if density else None
         self._velocity = zeros() if velocity else None
-        # (its parts along the x and y axes and the line of sight)
+        # Its parts along the x and y axes and the line of sight
         self._vector = zeros((3,)) if velocity else None
         self._dispersion = zeros() if dispersion else None
         self._weight = zeros() if velocity or dispersion else None
@@ -145,8 +145,8 @@ class HostMaps:
         nvoxels = int(np.prod(self._shape))
         self._light = np.zeros(nvoxels)
         self._dimmed = np.zeros(nvoxels) if dimmed else None
-        # (the weighted sums of the velocity, its parts along the axes
-        # and the dispersion, and the sum of the weights)
+        # The weighted sums of the velocity, its parts along the axes
+        # and the dispersion, and the sum of the weights
         self._motion = np.zeros((6, nvoxels)) if moves else None
 
     def add(

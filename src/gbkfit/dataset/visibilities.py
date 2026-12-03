@@ -324,8 +324,8 @@ class DatasetVisibilities(Dataset):
             If an array is missing (see the class).
         """
         check_options(DatasetVisibilities.from_file, locals())
-        # (the arrays of the coverage now, the visibilities when first
-        # used: an npz file reads each array apart)
+        # The arrays of the coverage now, the visibilities when first
+        # used: an npz file reads each array apart
         with np.load(file) as arrays:
             names = set(arrays.files)
             missing = {'data', 'error'} - names
@@ -447,15 +447,15 @@ class DatasetVisibilities(Dataset):
     ) -> dict[str, Any]:
         filename = f'{prefix}visibilities.npz'
         re, im = self['re'], self['im']
-        # (each part set apart: re + 1j im is NaN in both where either
-        # is)
+        # Each part set apart: re + 1j im is NaN in both where either
+        # is
         data = re.data().astype(complex)
         data.imag = im.data()
         arrays = dict(
             data=data, error=re.error(), mask=re.mask(),
             **self._coverage.arrays())
-        # (those of the imaginary parts, if they are not those of the
-        # real ones; see from_file)
+        # Those of the imaginary parts, if they are not those of the
+        # real ones; see from_file
         if not np.array_equal(im.error(), re.error(), equal_nan=True):
             arrays['error_im'] = im.error()
         if not np.array_equal(im.mask(), re.mask()):
@@ -542,13 +542,13 @@ class DatasetVisibilities(Dataset):
             key: np.where(np.isfinite(r), r[:, source], np.nan)
             for key, r in residuals.items()}
 
-    # (Visibilities do not screen their outliers
+    # Visibilities do not screen their outliers
     # (see Dataset.screen_outliers), on purpose: those of visibilities
     # are interference, which varies with time and frequency on each
     # baseline, and these rows have no time. CASA's flagdata flags it
     # per baseline (e.g. its modes rflag and tfcrop), and from_ms reads
     # those flags; a screening in cells of the uv plane would be cruder,
-    # and duplicate it.)
+    # and duplicate it.
 
 
 def _uv_cell(size: Sequence[float]) -> float:

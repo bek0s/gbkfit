@@ -172,7 +172,7 @@ class _ShapedMass(MassComponent, abc.ABC):
         return True
 
     def takes_mass_plane(self) -> bool:
-        # (a flattened spheroid lies in the plane of the mass)
+        # A flattened spheroid lies in the plane of the mass
         return not self._shape.spherical()
 
     def sky_layers(
@@ -287,8 +287,8 @@ class MassSpheroid(_ShapedMass):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (that of its profile, whatever its shape: squashing a sphere
-        # with the mass of each shell kept keeps its face-on projection)
+        # That of its profile, whatever its shape: squashing a sphere
+        # with the mass of each shell kept keeps its face-on projection
         return self._profile.surface_density(R, params, context)
 
     def _profile_at(
@@ -297,8 +297,8 @@ class MassSpheroid(_ShapedMass):
         return self._profile
 
     def _sky_scale(self, params: ParamValues) -> tuple[float, ParamValues]:
-        # (the mass of its profile, if it has one, which scales it
-        # alone)
+        # The mass of its profile, if it has one, which scales it
+        # alone
         if 'log_m' not in self._profile.pdescs():
             return 1.0, params
         return 10.0 ** params['log_m'], dict(params) | dict(log_m=0.0)
@@ -312,9 +312,9 @@ class MassSpheroid(_ShapedMass):
             unit: ParamValues,
             context: MassContext
     ) -> SkyLayer:
-        # (bands, exactly, of a profile linear between knots; else
+        # Bands, exactly, of a profile linear between knots; else
         # elliptical, of its projected density, or of its density, by
-        # the Abel integral)
+        # the Abel integral
         profile = self._profile
 
         def sigma(R: np.ndarray) -> np.ndarray:
@@ -501,8 +501,8 @@ class Halo(_ShapedMass):
         return self._baryons
 
     def needs(self) -> tuple[Need, ...]:
-        # (a dark fraction takes the shares of the components in the
-        # squared circular velocity, which the gravity must give)
+        # A dark fraction takes the shares of the components in the
+        # squared circular velocity, which the gravity must give
         if self._profile.parameterisation() not in DARK_FRACTIONS:
             return super().needs()
         return (*super().needs(), Need(
@@ -547,7 +547,7 @@ class Halo(_ShapedMass):
     ) -> np.ndarray:
         if not self._responds():
             return super().enclosed_mass(r, params, context)
-        # (spherical: the mass of its circular velocity, v^2 r / G)
+        # Spherical: the mass of its circular velocity, v^2 r / G
         r = np.asarray(r, dtype=float)
         return self.vcirc2(r, params, context) * r / G
 
@@ -578,8 +578,8 @@ class Halo(_ShapedMass):
     ) -> np.ndarray:
         if not self._responds():
             return super().cell_masses(r_edges, b_edges, params, context)
-        # (spherical: of its enclosed mass, as
-        # MassSpherical.cell_masses)
+        # Spherical: of its enclosed mass, as
+        # MassSpherical.cell_masses
         return np.outer(
             np.diff(self.enclosed_mass(r_edges, params, context)),
             np.diff(np.sin(b_edges)))
@@ -593,7 +593,7 @@ class Halo(_ShapedMass):
     ) -> tuple[np.ndarray, np.ndarray]:
         if not self._responds():
             return super().forces(R, z, params, context)
-        # (spherical: the pull of its mass within the spherical radius)
+        # Spherical: the pull of its mass within the spherical radius
         R, z = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(z, dtype=float))
         r = np.hypot(R, z)
@@ -611,8 +611,8 @@ class Halo(_ShapedMass):
     ) -> np.ndarray:
         if not self._responds():
             return super().potential(R, z, params, context)
-        # (spherical: that of the halo before, plus the integral of the
-        # difference of v^2 / r from it, see the class docstring)
+        # Spherical: that of the halo before, plus the integral of the
+        # difference of v^2 / r from it, see the class docstring
         r = np.hypot(R, z)
         halo = self._profile_at(params, context)
         radii = _POTENTIAL_RADII
@@ -640,7 +640,7 @@ class Halo(_ShapedMass):
         return self._profile.at(params, self._overdensity.density(context))
 
     def _sky_scale(self, params: ParamValues) -> tuple[float, ParamValues]:
-        # (no parameter scales a halo alone in every parameterisation)
+        # No parameter scales a halo alone in every parameterisation
         return 1.0, params
 
     def _flattened_layer(
@@ -652,8 +652,8 @@ class Halo(_ShapedMass):
             unit: ParamValues,
             context: MassContext
     ) -> SkyLayer:
-        # (of the Abel integral of its density; a flattened halo does
-        # not respond, see the class)
+        # Of the Abel integral of its density; a flattened halo does
+        # not respond, see the class
         halo = self._profile_at(unit, context)
         return elliptical_layer(
             centre, scale, posa, stretch,
@@ -889,8 +889,8 @@ class TracedSpheroid(MassComponent):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (that of the profile of each term, whatever its shape,
-        # see MassSpheroid.surface_density)
+        # That of the profile of each term, whatever its shape,
+        # see MassSpheroid.surface_density
         return self._sum(
             lambda shape, profile, values: profile.surface_density(
                 R, values, context), params, context)
@@ -921,7 +921,7 @@ class TracedSpheroid(MassComponent):
                 R, z, profile, values, context), params, context)
 
     def takes_mass_centre(self) -> bool:
-        # (the spheroid it traces places it)
+        # The spheroid it traces places it
         return False
 
     def takes_mass_plane(self) -> bool:

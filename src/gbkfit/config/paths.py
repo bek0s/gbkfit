@@ -52,6 +52,16 @@ def resolve_path(path: str) -> str:
     Return a path of a configuration: a relative path is relative to the
     directory of paths_relative_to, if any (and to the current directory
     otherwise).
+
+    Parameters
+    ----------
+    path : str
+        The path, as the configuration gives it.
+
+    Returns
+    -------
+    str
+        The path, absolute or relative to the current directory.
     """
     base = _base_dir.get()
     if base is None or os.path.isabs(path):
@@ -91,6 +101,16 @@ def dump_data_file(file: DataFile) -> str | dict[str, Any]:
     parse_data_file reads it: its filename, or a dict with the filename
     and the HDU of a FITS file or the path of the array in the tree of
     an ASDF file.
+
+    Parameters
+    ----------
+    file : DataFile
+        The file.
+
+    Returns
+    -------
+    str or dict
+        Its configuration.
     """
     filename, key = split_data_file(file)
     if key is None:

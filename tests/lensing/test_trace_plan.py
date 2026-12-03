@@ -26,8 +26,8 @@ FOOTPRINT = np.ones((20, 24), dtype=bool)
 
 SIE = dict(theta_e=1.1, q=0.7, posa=30, xpos=0.1, ypos=-0.2)
 
-# (the parameters of the lens: those of its SIE, prefixed by the name of
-# the piece, after its type; and their names among those of the scene)
+# The parameters of the lens: those of its SIE, prefixed by the name of
+# the piece, after its type; and their names among those of the scene
 LENS = {f'sie_{name}': value for name, value in SIE.items()}
 
 NAMES = {name: f'lens_{name}' for name in LENS}
@@ -83,7 +83,7 @@ def test_the_rays_in_the_pixels_of_the_grid_of_a_plane(driver):
         positions[1], matrix[1, 0] * x + matrix[1, 1] * y + offset[1],
         atol=1e-9)
     np.testing.assert_allclose(plan.rays(1), [x, y], atol=1e-12)
-    # (the grid holds them, with its margin)
+    # The grid holds them, with its margin
     assert plan.off_grid(1) == 0
     assert positions[0].min() > 0 and positions[0].max() < \
         plan.grid(1).size[0] - 1
@@ -138,8 +138,8 @@ def test_the_magnification_of_an_isothermal_sphere(driver):
     r = np.hypot(x, y)
     inner = (slice(2, -2), slice(2, -2))
     expected = 1 / (1 - 1.1 / r)
-    # (by differences between pixels, outside the ring, where they are
-    # small against the radius)
+    # By differences between pixels, outside the ring, where they are
+    # small against the radius
     smooth = r[inner] > 1.6
     np.testing.assert_allclose(
         plan.magnification(1)[inner][smooth], expected[inner][smooth],

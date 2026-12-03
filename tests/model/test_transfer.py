@@ -225,8 +225,8 @@ def of_model(cases, properties):
 
 
 def assert_same_model(actual, desired):
-    # (to 1e-5 of the peak: on a grid, the lines of a point have tails
-    # beyond the 5 dispersions where the march, as the disks, cuts them)
+    # To 1e-5 of the peak: on a grid, the lines of a point have tails
+    # beyond the 5 dispersions where the march, as the disks, cuts them
     np.testing.assert_allclose(
         actual, desired, rtol=1e-5, atol=1e-5 * np.abs(desired).max())
 
@@ -373,7 +373,7 @@ def _prefixed(params):
     ids=['cone', 'spheroid'])
 def test_the_fields_of_line_opacity_are_the_light_times_the_coefficient(
         driver, component, params):
-    # (one field of line opacity after j, v and s, of the one line)
+    # One field of line opacity after j, v and s, of the one line
     coefficient = 0.25
     (j, _, _, k), extra = evaluate_fields(
         driver, line_opacity(component, dict(type='uniform')),
@@ -439,7 +439,7 @@ def test_named_lines_take_a_coefficient_each(driver, evaluate_cases):
 
 
 def test_a_uniform_coefficient_is_not_discouraged(caplog):
-    # (unlike a uniform density: one source function is common)
+    # Unlike a uniform density: one source function is common
     import logging
     caplog.set_level(logging.WARNING)
     galaxy_parser.load(dict(components=[
@@ -457,7 +457,7 @@ def test_a_uniform_coefficient_is_not_discouraged(caplog):
     (line_opacity(THIN_GAS, dict(type='uniform')),
      r"options of a thick disk \(e\.g\. type: line_thick_disk\), which a "
      r"thin disk does not take: 'self_absorption'"),
-    # (a continuum has no lines to absorb)
+    # A continuum has no lines to absorb
     (line_opacity(
         GAS | dict(type='continuum_thick_disk'), dict(type='uniform')),
      "unknown options: 'self_absorption'"),
@@ -840,7 +840,7 @@ def test_a_coarse_depth_axis_warns_about_the_light(
     # instrument smooths it; face-on, each line of sight has one
     # velocity
     import logging
-    # (on a depth axis: gas without opacity)
+    # On a depth axis: gas without opacity
     case = transfer_case(driver, [GAS])
     if depth_step is not None:
         case['depth'] = dict(step=depth_step)

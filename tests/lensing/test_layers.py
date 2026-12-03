@@ -30,7 +30,7 @@ from layer_references import (
 
 K = _layers.K
 
-# (the driver of the deflections but where a test gives one: the host)
+# The driver of the deflections but where a test gives one: the host
 HOST = DriverHost()
 
 # The arcsec of a radian
@@ -91,7 +91,7 @@ def _band(q, density, centre=(0.3, -0.2), posa=35.0, sigma1=1.3,
 @pytest.mark.parametrize('density', [
     (1.0, 0.0, 0.0), (2.0, -0.3, 0.0), (1.0, 0.2, -0.05)])
 def test_band_against_brute_force(q, density):
-    # (points off the band, where the brute force converges)
+    # Points off the band, where the brute force converges
     layer = _band(q, density)
     x, y = _points(60, 6)
     alpha = np.array(_layers.unit_deflection(layer, x, y, HOST))
@@ -114,7 +114,7 @@ def test_band_against_brute_force(q, density):
 def test_band_is_zero_inside():
     layer = _band(0.4, (1.0, 0.3, -0.02))
     p = np.radians(35.0)
-    # (points within the inner ellipse, a < 0.7 * 1.3)
+    # Points within the inner ellipse, a < 0.7 * 1.3
     a = np.linspace(0, 0.9, 7)
     angle = np.linspace(0, 2 * np.pi, 11)
     A, T = np.meshgrid(a, angle)
@@ -142,9 +142,9 @@ def test_uniform_ellipse_against_brute_force(q):
     np.testing.assert_allclose(
         alpha[:, outside], reference[:, outside], rtol=0,
         atol=1e-12 * np.abs(reference).max())
-    # (inside, of the convergence pi K Sigma_sky, Sigma_sky = sigma / q:
+    # Inside, of the convergence pi K Sigma_sky, Sigma_sky = sigma / q:
     # alpha_u = 2 pi K Sigma_sky q u / (1 + q), alpha_v = 2 pi K
-    # Sigma_sky v / (1 + q))
+    # Sigma_sky v / (1 + q)
     inside = np.hypot(u, v / q) < 1.9
     alpha_u = -alpha[0] * np.sin(p) + alpha[1] * np.cos(p)
     alpha_v = -alpha[0] * np.cos(p) - alpha[1] * np.sin(p)
@@ -169,8 +169,8 @@ def _elliptical(q, values, r_end=3.0):
 def test_elliptical_against_one_band(q):
     # A quadratic surface density to the end of its table, by Keeton's
     # integral, against the band of it in closed form: inside and out
-    # (to about 1e-7, the tanh-sinh quadrature of 52 nodes; 4e-7 at q =
-    # 0.02)
+    # To about 1e-7, the tanh-sinh quadrature of 52 nodes; 4e-7 at q =
+    # 0.02
     n = 400
     start = math.log(3.0) - math.log(10) / 64 * (n - 1)
     R = np.exp(start + math.log(10) / 64 * np.arange(n))
@@ -188,7 +188,7 @@ def test_elliptical_against_one_band(q):
 
 
 def test_host_against_numpy():
-    # (thin: the numpy references of the kernels, to the last digits)
+    # Thin: the numpy references of the kernels, to the last digits
     x, y = _points(500, 8, seed=5)
     rng = np.random.default_rng(6)
     n = 300
@@ -211,7 +211,7 @@ def test_host_against_numpy():
         np.stack([rng.uniform(-0.1, 1, (nb, 3)) * np.array([1, 0.3, 0.05]),
                   np.zeros((nb, 3))], axis=1),
         np.zeros((nb, 2), dtype=np.int32), None, np.zeros((nb, 2)))
-    # (bands of eccentricities on both sides of the series)
+    # Bands of eccentricities on both sides of the series
     bands.stretch[0, 1] = bands.stretch[0, 0] * 0.999
     bands.stretch[1, 1] = bands.stretch[1, 0] * 0.995
     np.testing.assert_allclose(
@@ -249,8 +249,8 @@ def test_isothermal_sphere_gives_the_sis_ring():
         np.sqrt(1 + (R / rc) ** 2) - 1) * rc / R
     np.testing.assert_allclose(alpha_x, expected, rtol=5e-8)
     np.testing.assert_array_equal(alpha_y, 0)
-    # (far from the core: the Einstein radius of the SIS, 4 pi sigma^2 /
-    # c^2, sigma^2 = v^2 / 2)
+    # Far from the core: the Einstein radius of the SIS, 4 pi sigma^2 /
+    # c^2, sigma^2 = v^2 / 2
     assert alpha_x[-1] == pytest.approx(
         4 * math.pi * v2 / 2 / c ** 2, rel=2 * rc / R[-1])
 
@@ -263,8 +263,8 @@ def test_nfw_halo_as_the_nfw_lens():
         params, _context(), SkyPlacement((0.5, 0.0)))
     x, y = _points(200, 100, seed=7)
     alpha = np.array(layers_deflection(mass, x, y, HOST))
-    # (LensNFW: kappa_s = rho_s r_s / Sigma_cr, in units of radians with
-    # 1 / Sigma_cr = 4 pi G / c^2 = pi K per kpc)
+    # LensNFW: kappa_s = rho_s r_s / Sigma_cr, in units of radians with
+    # 1 / Sigma_cr = 4 pi G / c^2 = pi K per kpc
     reference = np.array(nfw_round_deflection(
         x - 0.5, y, math.pi * K * rho_s * rs, rs))
     np.testing.assert_allclose(alpha, reference, rtol=1e-8, atol=1e-12)
@@ -303,9 +303,9 @@ def _disk_brute_force(
     """
     Return the deflection at points of a thin disk of the surface
     density sigma(R), of rings of the geometry of rings (see _Rings) at
-    each radius, as the disk is drawn: each point of its plane (R,
-    theta) on the sky where the geometry of its radius puts it, by a 2D
-    sum.
+    each radius, as the disk is drawn: each point of its plane
+    (R, theta) on the sky where the geometry of its radius puts it, by a
+    2D sum.
     """
     nodes, weights = np.polynomial.legendre.leggauss(nr)
     R = (edges[1] - edges[0]) / 2 * nodes + (edges[1] + edges[0]) / 2
@@ -373,9 +373,9 @@ def test_inclined_thin_disk_against_direct_integration():
         lambda R: 1e10 / (2 * np.pi) * np.exp(-R), rings, (0, 28), x, y)
     np.testing.assert_allclose(
         alpha, reference, rtol=0, atol=1e-6 * np.abs(reference).max())
-    # (within it: the elliptical layer against the bands of a fine
+    # Within it: the elliptical layer against the bands of a fine
     # nodewise disk of the same density, to the error of their linear
-    # profile)
+    # profile
     knots = np.concatenate(
         [np.linspace(0, 4, 801), np.linspace(4.01, 30, 2600)])
     traced = TracedDisk('traced', 'gas')
@@ -464,7 +464,7 @@ def _layers_of_every_kind():
         rng.uniform(0, 1, (nb, 2, 3)) * [1, 0.2, 0.02],
         np.column_stack([np.arange(nb), np.arange(1, nb + 1)]).astype(
             np.int32), flaring, rng.uniform(-0.5, 0.5, (nb, 2)))
-    # (of one plane)
+    # Of one plane
     flat = BandLayer(
         1.0, np.tile([0.1, -0.1], (nb, 1)), np.full(nb, 40.0),
         np.tile([1.0, 0.05], (nb, 1)), bands.edges, bands.density,
@@ -479,8 +479,8 @@ def _layers_of_every_kind():
 @pytest.mark.parametrize(
     'kind', ['thin', 'thick', 'bands', 'flat', 'point', 'round'])
 def test_driver_against_host(driver, kind):
-    # (the kernels of the driver, the rays and deflections on the host)
-    # (to 1e-12 of the largest: the device rounds and fuses differently)
+    # The kernels of the driver, the rays and deflections on the host
+    # To 1e-12 of the largest: the device rounds and fuses differently
     layer = _layers_of_every_kind()[kind]
     x, y = _points(3000, 8, seed=13)
     reference = np.array(_layers.unit_deflection(layer, x, y, HOST))
@@ -490,7 +490,7 @@ def test_driver_against_host(driver, kind):
 
 
 def test_elliptical_nfw_lens_on_the_driver(driver):
-    # (its convergence on the kernels of the driver, as on the host)
+    # Its convergence on the kernels of the driver, as on the host
     params = dict(kappa_s=0.3, r_s=1.5, q=0.6, posa=25.0, xpos=0.2, ypos=-0.1)
     points = SkyPoints(*_points(2000, 20, seed=9), (0.0, 0.0))
     reference = np.array(LensNFW().deflection(points, params, HOST))
@@ -548,8 +548,8 @@ def test_thick_elliptical_disk_to_edge_on(incl, vertical):
 
 @pytest.mark.parametrize('incl', [60.0, 90.0])
 def test_thick_bands_to_edge_on(incl):
-    # (a nodewise disk, of bands in the plane of the mass, linear
-    # between its nodes)
+    # A nodewise disk, of bands in the plane of the mass, linear
+    # between its nodes
     disk = MassDisk('disk', SurfaceNodewise([0, 2, 5, 9, 14]),
                     VerticalSech2())
     placement = SkyPlacement(
@@ -598,9 +598,9 @@ class _ThickDensity:
 
 
 def test_thick_disk_in_the_layer_of_a_component():
-    # (an elliptical layer whose shape changes with radius, of terms of
+    # An elliptical layer whose shape changes with radius, of terms of
     # their own cuts; edge-on as the others, of the same quadrature of
-    # the height)
+    # the height
     incl = 60.0
     disk = MassDisk('disk', SurfaceExponential(), VerticalComponent('gas'))
     density = _ThickDensity(np.linspace(0, 12, 13))
@@ -624,15 +624,15 @@ def test_warped_thick_disk_through_edge_on():
     (layer,) = MassModel(TracedDisk('traced', 'gas')).sky_mass(
         {'mass_traced_upsilon': 1.0}, _context(gas=density),
         placement).layers()
-    # (its bands from 0.08 to 0.009 in axis ratio, and back, edge-on)
+    # Its bands from 0.08 to 0.009 in axis ratio, and back, edge-on
     ratio = layer.stretch[:, 1] / layer.stretch[:, 0]
     assert ratio.min() < 0.01 and ratio[0] > 0.07 and ratio[-1] > 0.04
     _against_heights(layer, *_rays(3), band_deflection)
 
 
 def test_thin_band_seen_edge_on_near_its_line():
-    # (q = cos(90 deg): S + i e a cancels near the line, where it takes
-    # z^2 / (S - i e a))
+    # q = cos(90 deg): S + i e a cancels near the line, where it takes
+    # z^2 / (S - i e a)
     q = math.cos(math.radians(90.0))
     layer = _band(q, (1.0, 0.2, -0.03), centre=(0.0, 0.0), posa=0.0)
     u = np.concatenate([np.linspace(-0.01, 0.01, 21), [0.0, 1e-9]])

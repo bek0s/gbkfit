@@ -202,7 +202,7 @@ class LeastSquaresFunctions:
                 f"them as bad steps")
         self._last_x = np.array(x, dtype=float)
         self._last_residuals = residuals
-        # (see FitProblem.residuals)
+        # See FitProblem.residuals
         with threadutils.single_threaded_blas():
             cost = float(residuals @ residuals)
         if cost < self._best_cost:

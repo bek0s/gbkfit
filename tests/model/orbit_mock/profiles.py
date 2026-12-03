@@ -50,7 +50,7 @@ class Hernquist:
             outside = np.arccos(1 / s) / np.sqrt(s ** 2 - 1)
             x = np.where(s < 1, inside, outside)
             sigma = ((2 + s ** 2) * x - 3) / (1 - s ** 2) ** 2
-        # (near s = 1, where the terms cancel, its Taylor series)
+        # Near s = 1, where the terms cancel, its Taylor series
         e = s - 1
         sigma = np.where(
             np.abs(e) < 1e-3, 4 / 15 - 16 / 35 * e + 8 / 15 * e ** 2, sigma)

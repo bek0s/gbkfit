@@ -170,7 +170,7 @@ class GalaxyFunctions:
         self._families = {
             i: tuple(components[i].profile_families())
             for i in self._suffixes}
-        # (the components of the suffixes have profiles)
+        # The components of the suffixes have profiles
         self._profiles = {
             i: typing.cast(
                 'ComponentProfiles', components[i].profiles(driver))

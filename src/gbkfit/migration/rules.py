@@ -151,6 +151,18 @@ def items(
     Yield the dictionaries of a section of a configuration with their
     paths: the section itself, if a dictionary, or each of its items
     that is one (not the names of pieces).
+
+    Parameters
+    ----------
+    config : Mapping
+        The configuration.
+    section : str
+        The name of the section.
+
+    Yields
+    ------
+    (list, MutableMapping)
+        The path of each dictionary, and the dictionary.
     """
     value = config.get(section)
     if isinstance(value, MutableMapping):
@@ -167,6 +179,16 @@ def components(
     """
     Yield the components of a galaxy that are dictionaries, with their
     paths in it.
+
+    Parameters
+    ----------
+    galaxy : Mapping
+        The configuration of the galaxy.
+
+    Yields
+    ------
+    (list, MutableMapping)
+        The path of each component, and the component.
     """
     components = galaxy.get('components')
     if isinstance(components, MutableMapping):
@@ -181,6 +203,13 @@ def rename(mapping: MutableMapping[str, Any], old: str, new: str) -> None:
     """
     Rename a key of a dictionary in place, at its position (with its
     comments, of YAML).
+
+    Parameters
+    ----------
+    mapping : MutableMapping
+        The dictionary.
+    old, new : str
+        The key, and its new name.
     """
     position = list(mapping).index(old)
     value = mapping.pop(old)
@@ -198,7 +227,18 @@ def rename(mapping: MutableMapping[str, Any], old: str, new: str) -> None:
 def insert_first(
         mapping: MutableMapping[str, Any], key: str, value: Any
 ) -> None:
-    """Set a key of a dictionary in place, as its first one."""
+    """
+    Set a key of a dictionary in place, as its first one.
+
+    Parameters
+    ----------
+    mapping : MutableMapping
+        The dictionary.
+    key : str
+        The key.
+    value : Any
+        Its value.
+    """
     mapping.pop(key, None)
     if isinstance(mapping, CommentedMap):
         mapping.insert(0, key, value)
@@ -212,6 +252,18 @@ def like(sequence: list[Any], items: list[Any]) -> list[Any]:
     """
     Return items as a list of the style of a sequence (of YAML: flow or
     block).
+
+    Parameters
+    ----------
+    sequence : list
+        The sequence whose style the items take.
+    items : list
+        The items.
+
+    Returns
+    -------
+    list
+        The items, in a list of that style.
     """
     if not isinstance(sequence, CommentedSeq):
         return items
@@ -222,7 +274,19 @@ def like(sequence: list[Any], items: list[Any]) -> list[Any]:
 
 
 def flow(mapping: dict[str, Any]) -> CommentedMap:
-    """Return a dictionary as one of the flow style of YAML."""
+    """
+    Return a dictionary as one of the flow style of YAML.
+
+    Parameters
+    ----------
+    mapping : dict
+        The dictionary.
+
+    Returns
+    -------
+    CommentedMap
+        The dictionary, of the flow style.
+    """
     result = CommentedMap(mapping)
     result.fa.set_flow_style()
     return result
@@ -237,6 +301,22 @@ def replaced(
     Return a value with the matches of a pattern replaced in its strings
     and those of its items (in place for lists and dictionaries), and
     whether any was.
+
+    Parameters
+    ----------
+    value : Any
+        The value.
+    pattern : re.Pattern
+        The pattern.
+    new : str or Callable
+        The replacement (see re.sub).
+
+    Returns
+    -------
+    Any
+        The value, replaced.
+    bool
+        Whether any match was replaced.
     """
     if isinstance(value, str):
         result = pattern.sub(new, value)
@@ -266,6 +346,22 @@ def renamed_params(
     function of its transforms is code, which the changes say to rename
     by hand. The changes of the expressions say whose parameters were
     renamed (what, e.g. 'halos').
+
+    Parameters
+    ----------
+    params : MutableMapping
+        The params section.
+    path : list
+        Its path in the configuration, for the changes.
+    renames : Mapping of str to str
+        The new name of each parameter.
+    what : str
+        Whose parameters they are, for the changes.
+
+    Returns
+    -------
+    list of Change
+        The changes.
     """
     changes = []
     for option in ('properties', 'modes'):

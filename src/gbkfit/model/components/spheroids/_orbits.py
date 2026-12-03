@@ -97,13 +97,13 @@ def potential_table(
     b = np.linspace(0, np.pi / 2, nb)
     r = np.exp(lnr)[:, None]
     k = kpc_per_arcsec
-    # (the forces per arcsec)
+    # The forces per arcsec
     force_R, force_z = (
         force * k for force in field.forces(
             r * np.cos(b) * k, r * np.sin(b) * k))
     phi_u = -r * (force_R * np.cos(b) + force_z * np.sin(b))
     phi_b = r * (force_R * np.sin(b) - force_z * np.cos(b))
-    # (0 in the plane and on the axis, by symmetry)
+    # 0 in the plane and on the axis, by symmetry
     phi_b[:, [0, -1]] = 0
     phi_ub = scipy.interpolate.CubicSpline(lnr, phi_b, axis=0)(lnr, 1)
     outer = -phi_u[-1, 0] + scipy.interpolate.CubicSpline(
@@ -305,14 +305,14 @@ class OrbitIntegrator:
                 self._spectra = driver.mem_alloc_d(
                     (nchannels, ntargets), dtype)
 
-        # (the potential, the starts and the turns of the last
-        # integration, on the host, see _velocity_scale)
+        # The potential, the starts and the turns of the last
+        # integration, on the host, see _velocity_scale
         self._last: tuple[PotentialTable, np.ndarray, float] | None = None
         self._steps = driver.mem_alloc_d((norbits,), np.int32)
         self._energies = driver.mem_alloc_d((norbits, 2), dtype)
-        # (the samples of the orbits, from their integration to their
+        # The samples of the orbits, from their integration to their
         # recording: of all of them, or as many as _SAMPLES_MEMORY
-        # holds)
+        # holds
         nchunk = _SAMPLES_MEMORY // (nsamples * 6 * self._dtype.itemsize)
         self._samples = driver.mem_alloc_d(
             (min(norbits, max(nchunk, 1)), nsamples, 6), dtype)
@@ -399,7 +399,7 @@ class OrbitIntegrator:
             'grid_sizes', 'grids', 'grid_cells', 'offsets', 'targets',
             'shares', 'target_v', 'target_s', 'light'))
         if self._sky is not None:
-            # (the maps of the grids from the centre of the spheroid)
+            # The maps of the grids from the centre of the spheroid
             grids = [
                 np.column_stack((
                     cells[:, :2], cells[:, 2] + cells[:, :2] @ centre))
@@ -436,8 +436,8 @@ class OrbitIntegrator:
 
         def host(array: DeviceArray | None) -> np.ndarray | None:
             return None if array is None else driver.mem_copy_d2h(array)
-        # (the energies of the orbits recorded again: those of their
-        # integration times the factor of the potential)
+        # The energies of the orbits recorded again: those of their
+        # integration times the factor of the potential
         return OrbitRecords(
             cells=host(self._cells), moments=host(self._moments),
             spectra=host(self._spectra), steps=host(self._steps),
@@ -464,9 +464,9 @@ class OrbitIntegrator:
                 or table.values.shape != last_table.values.shape
                 or not np.array_equal(starts[:, :3], last_starts[:, :3])):
             return None
-        # (the factor of least squares of the tables; each of their four
+        # The factor of least squares of the tables; each of their four
         # quantities within the tolerance of its largest value: some are
-        # rounding about 0, e.g. the derivatives along b of a sphere)
+        # rounding about 0, e.g. the derivatives along b of a sphere
         last = last_table.values.ravel()
         s = float(np.dot(table.values.ravel(), last) / np.dot(last, last))
         expected = s * last_table.values

@@ -121,11 +121,11 @@ def test_the_primary_beam_of_a_dish_scales_with_the_wavelength():
     responses = [x.response(grid)[0, 0]
                  for x in beam.at([1.4e9, 0.7e9] * u.Hz)]
     np.testing.assert_allclose(responses, [1 / 16, 1 / 2])
-    # (it is drawn as it is at each channel, not itself: it was at
-    # 1.4 GHz)
+    # It is drawn as it is at each channel, not itself: it was at
+    # 1.4 GHz
     with pytest.raises(RuntimeError, match="as it is at each point"):
         beam.response(grid)
-    # (and at radio velocities, of a rest frequency)
+    # And at radio velocities, of a rest frequency
     half, = beam.at(
         [C / 2] * u.km / u.s, VelocityConvention(1.4e9 * u.Hz))
     assert half.response(grid)[0, 0] == pytest.approx(1 / 2)
@@ -168,8 +168,8 @@ def test_primary_beam_points_at_its_position():
     assert (i, j) == (13, 8)
 
 def test_a_primary_beam_of_each_channel_is_not_read_yet(tmp_path):
-    # (a cube, e.g. a CASA .pb cube: its spectral axis was read, and of
-    # one of frequencies, the rest was asked for)
+    # A cube, e.g. a CASA .pb cube: its spectral axis was read, and of
+    # one of frequencies, the rest was asked for
     from astropy.io import fits
     from gbkfit.instrument import PrimaryBeamImage
     header = fits.Header(dict(
@@ -195,10 +195,10 @@ def test_primary_beam_from_an_image(tmp_path):
         type='image', file=str(tmp_path / 'pb.fits')))
     assert isinstance(image, PrimaryBeamImage)
     grid = make_grid((20, 20), 0.5)
-    # (bilinear interpolation of pixels of 0.25 arcsec)
+    # Bilinear interpolation of pixels of 0.25 arcsec
     np.testing.assert_allclose(
         image.response(grid), gauss.response(grid), atol=5e-3)
-    # (pixels at the centre, and beyond the image)
+    # Pixels at the centre, and beyond the image
     beyond = make_grid((2, 1), 30, rpix=(0, 0))
     response = image.response(beyond)
     assert response[0, 0] > 0 and response[0, 1] == 0
@@ -236,7 +236,7 @@ def test_primary_beam_image_is_placed_by_its_ra_and_dec():
 def test_observation_dumps_the_image_of_its_primary_beam(tmp_path):
     # The image of the primary beam of an observation goes to a file
     # named with the prefix of the dump, which can be dumped again
-    # (overwrite)
+    # Overwrite
     from gbkfit.instrument import PrimaryBeamImage
     from gbkfit.observation import (
         ObservationPixelBrightness,
@@ -254,7 +254,7 @@ def test_observation_dumps_the_image_of_its_primary_beam(tmp_path):
 
 
 def test_primary_beam_image_options_are_checked(tmp_path):
-    # (an option of a wrong type is an error with its path when loaded)
+    # An option of a wrong type is an error with its path when loaded
     from gbkfit.instrument import primary_beam_parser
     write_data(
         str(tmp_path / 'pb.fits'), np.ones((4, 4)),

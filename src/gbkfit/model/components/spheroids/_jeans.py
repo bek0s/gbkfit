@@ -136,7 +136,7 @@ def split_rotation(
     # float32, far below the range of any data; e.g. of a Gaussian
     # profile far within a large rmax, whose steep fall outweighs the
     # gravity there) moves with neither rotation nor dispersion there
-    # (see the maximums).
+    # See the maximums.
     lit = nu > np.finfo(np.float32).eps * np.max(nu, initial=0)
     unsolved = lit & ~(vphi2 >= 0)
     if unsolved.any():
@@ -145,8 +145,8 @@ def split_rotation(
             f"{values}: <v_phi^2> is negative at "
             f"{np.count_nonzero(unsolved)} of the points of its tables with "
             f"light (the pressure outweighs the gravity there)")
-    # (the maximum takes the round-off of the cap, which can leave
-    # sigma_phi^2 a hair below 0)
+    # The maximum takes the round-off of the cap, which can leave
+    # sigma_phi^2 a hair below 0
     sphi = np.sqrt(np.maximum(vphi2 - vphi ** 2, 0))
     return vphi, sphi
 

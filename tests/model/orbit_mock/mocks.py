@@ -165,7 +165,7 @@ class MockGalaxy:
         """Return d^2 nu / dPsi^2 of its light nu at the radii r."""
         a = self.light.a
         nu = self.light.density(r)
-        # (the log-derivative of nu, and the derivatives of Psi)
+        # The log-derivative of nu, and the derivatives of Psi
         slope = -1 / r - 3 / (r + a)
         dnu = nu * slope
         d2nu = nu * (slope ** 2 + 1 / r ** 2 + 3 / (r + a) ** 2)
@@ -263,8 +263,8 @@ def _eddington(galaxy: MockGalaxy, energy: float) -> float:
 
     def integrand(s: float) -> float:
         r = r_e * np.exp(s ** 2)
-        # (E - Psi(r) = r_e expm1(s^2) gap; 2 s r ds = dr, and the s of
-        # sqrt(expm1(s^2)) taken out)
+        # E - Psi(r) = r_e expm1(s^2) gap; 2 s r ds = dr, and the s of
+        # sqrt(expm1(s^2)) taken out
         gap = A / ((r_e + a) * (r + a)) + B / (r_e * r)
         ratio = np.expm1(s ** 2) / s ** 2 if s > 0 else 1.0
         return float(galaxy._second_derivative(r)

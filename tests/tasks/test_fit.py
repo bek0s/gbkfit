@@ -69,8 +69,8 @@ def test_fit_recovers_the_parameters_of_noiseless_data(tmp_path):
         vpt_vt=dict(value=150, min=50, max=300))
     config['fitter'] = dict(type='lmfit.least_squares')
     yaml.dump(config, tmp_path / 'fit.yaml')
-    # (from another directory: the paths of a configuration are relative
-    # to its own directory)
+    # From another directory: the paths of a configuration are relative
+    # to its own directory
     (tmp_path / 'run').mkdir()
     run_task(
         tmp_path / 'run', 'fit', config='../fit.yaml', output_dir='../fit',
@@ -94,7 +94,7 @@ def test_fit_recovers_the_parameters_of_noiseless_data(tmp_path):
         assert run.product(kind, solution='0')
     for kind in ('data', 'model', 'residual', 'wresidual'):
         assert run.product(kind, observation='observation0', item='spectra')
-    # (without the extra outputs of the model, unless asked for)
+    # Without the extra outputs of the model, unless asked for
     assert not run.products('extra')
     # A configuration that starts another fit at the best fit
     restart_file = pathlib.Path(run.filename(run.product('restart_config')))
@@ -166,7 +166,7 @@ def test_a_fit_resumes_from_its_output_directory(tmp_path):
     run_task(tmp_path, 'resume', output_dir='fit', extra_outputs=True)
     resumed = read(tmp_path / 'fit', 'fit_result')
     assert resumed['solutions'][0]['free'] == first['solutions'][0]['free']
-    # (with the extra outputs of the model at the best fit, asked for)
+    # With the extra outputs of the model at the best fit, asked for
     assert outputs.open(tmp_path / 'fit').products(
         'extra', component='component0', name='bdata')
 

@@ -200,7 +200,7 @@ def bootstrap(output_dir: str, config: str) -> None:
         config, ('bootstrap',), ()).config
     result = gbkfit.fitting.FitResult.read(gbkfit.outputs.open(output_dir))
     best = result.best()
-    # (the configuration of the fit, with the section of the bootstrap)
+    # The configuration of the fit, with the section of the bootstrap
     with gbkfit.setup.load(
             file._replace(config=file.config | bootstrap_cfg)) as setup:
         with gbkfit.outputs.reopen(output_dir) as run, _runs.run_log(run):
@@ -298,7 +298,7 @@ def _bootstrap_summary(
     lines = [
         f"{'name':<16} {'best':>12} {'bootstrap std':>13} "
         f"{'bootstrap 16/50/84':>38}"]
-    # (the free elements decoded, as the bootstrap gives them)
+    # The free elements decoded, as the bootstrap gives them
     free = {name: solution.elements[name] for name in solution.free}
     for name, value in (free | solution.derived).items():
         q = quantiles.get(name, (math.nan,) * 3)
@@ -326,9 +326,9 @@ def _fit(
     _log.info("model-fitting started")
 
     def write_best(free: dict[str, float]) -> None:
-        # (the free values of the progress are coded for the parameters
+        # The free values of the progress are coded for the parameters
         # with a mode; the configuration starts at those of the
-        # elements)
+        # elements
         elements = params.element_values(params.evaluate(free))
         _write_config(
             run, 'fit/best.yaml', 'best_config', cfg, root, params, elements)

@@ -65,7 +65,7 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
 
     spectral_axis: int | None = None
 
-    # (None: not cut along its axes; see check_blocks)
+    # None: not cut along its axes; see check_blocks
     block_axes: tuple[str, ...] | None = None
 
     # The titles of the options of several kinds: those of the files of
@@ -520,12 +520,12 @@ class DatasetGrid(Dataset):
         else:
             self._grid = _grids.cube_grid(
                 self, step, rpix, rval, rota, spectral)
-        # (made when first asked for, see counted_pixels)
+        # Made when first asked for, see counted_pixels
         self._counted: Deferred | None = None
 
     def __copy__(self) -> Self:
-        # (copies are made to change the values of the items,
-        # see with_data: the pixels they count are made again)
+        # Copies are made to change the values of the items,
+        # see with_data: the pixels they count are made again
         copied = object.__new__(type(self))
         copied.__dict__.update(self.__dict__)
         copied._counted = None

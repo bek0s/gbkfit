@@ -263,7 +263,7 @@ def likelihoods_section(
     for observation, label in zip(observations, labels):
         if 'name' not in observation:
             observation['name'] = label
-            # (first, as of a dump)
+            # First, as of a dump
             observation_items = list(observation.items())
             observation.clear()
             observation.update(
@@ -292,15 +292,15 @@ def make_data(case: Case, folder: pathlib.Path) -> None:
     if case.prepare is not None:
         case.prepare(folder)
     sections = dict(galaxies=case.galaxies) | case.sections
-    # (the labels of the observations, which name those without names
+    # The labels of the observations, which name those without names
     # where their options are by name, e.g. their likelihoods;
-    # see likelihoods_section)
+    # see likelihoods_section
     labels = [
         observation.get('name', f'observation{i}')
         for i, observation in enumerate(case.observations)]
     given = case.datasets or [None] * len(case.observations)
-    # (the observations of the mock data have their noise; those of the
-    # configuration, which fits them, do not)
+    # The observations of the mock data have their noise; those of the
+    # configuration, which fits them, do not
     setup = _load(
         sections | dict(
             galaxies=case.mock_galaxies or case.galaxies,
@@ -311,9 +311,9 @@ def make_data(case: Case, folder: pathlib.Path) -> None:
             params=dict(properties=case.truth)), folder, 'host')
     group_plan, params = setup.group_plan(), setup.params()
     likelihoods = case.likelihoods or [None] * len(case.observations)
-    # (their files, e.g. regions or the modules of user likelihoods, are
-    # in the folder of the case)
-    # (in the lines and bands of the configuration)
+    # Their files, e.g. regions or the modules of user likelihoods, are
+    # in the folder of the case
+    # In the lines and bands of the configuration
     catalogue = LineCatalogue(sections.get('lines'), sections.get('bands'))
     with paths_relative_to(str(folder)), lines_from(catalogue):
         fitted = observation_parser.load(case.observations, dataset=[
@@ -337,7 +337,7 @@ def make_data(case: Case, folder: pathlib.Path) -> None:
         data.append(_compacted(_rebased(dataset_parser.dump(
             datasets[i], f'{prefix}{labels[i]}_', overwrite=True),
             prefix), folder) | data_options[i])
-    # (what the observations see after them, as their datasets)
+    # What the observations see after them, as their datasets
     seen = {key: value for key, value in sections.items() if key == 'seen'}
     config = dict(version=FORMAT_VERSION, driver=dict(type='host')) \
         | {key: value for key, value in sections.items() if key not in seen} \
@@ -449,8 +449,8 @@ def golden_values(
             nresiduals=objective.nresiduals(),
             nindependent=objective.nindependent(),
             nnuisance=evaluation.nnuisance,
-            # (of each observation: those of a user likelihood of the
-            # log-likelihood are 0, and the objective has no residuals)
+            # Of each observation: those of a user likelihood of the
+            # log-likelihood are 0, and the objective has no residuals
             residuals=[
                 summary(r) for r in objective.residual_vector_h(values)],
             solved=summary(list(evaluation.solved.values()))
@@ -494,8 +494,8 @@ def _compare_summary(
     problems = [
         f"{path}.{key}: {actual[key]} != {golden[key]}"
         for key in ('size', 'finite') if actual[key] != golden[key]]
-    # (sums of finite values at a relative tolerance of their scales; a
-    # floor for arrays of zeros)
+    # Sums of finite values at a relative tolerance of their scales; a
+    # floor for arrays of zeros
     floor = 1e-300
     for key, scale in (('sum', 'abs'), ('abs', 'abs'), ('sumsq', 'sumsq'),
                        ('checksum', 'scale'), ('scale', 'scale')):

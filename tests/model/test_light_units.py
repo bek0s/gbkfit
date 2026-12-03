@@ -151,7 +151,7 @@ def test_a_line_without_a_name_has_no_unit_with_a_redshift(driver):
         if key != 'lines'}
     with pytest.raises(ValueError, match="a line without a name"):
         model(driver, [unnamed], 'K', redshift=0.02)
-    # (a named line is fine; at this redshift it is off the axis)
+    # A named line is fine; at this redshift it is off the axis
     model(driver, [disk('K km/s')], 'K', redshift=0.02)
 
 

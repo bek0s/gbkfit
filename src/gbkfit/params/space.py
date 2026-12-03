@@ -152,8 +152,8 @@ class ParamSpaceConfig(NamedTuple):
     properties: Mapping[str, Property]
     modes: Mapping[str, ParamMode] | None = None
     transforms: _FunctionFile | None = None
-    # (by its path, which the schema resolves: joint_priors imports this
-    # module)
+    # By its path, which the schema resolves: joint_priors imports this
+    # module
     priors: Sequence[gbkfit.params.joint_priors.JointPrior] | None = None
     derived: Mapping[str, str | Mapping[str, str]] | None = None
 
@@ -174,7 +174,7 @@ def _dump_transforms(transforms: Transforms) -> dict[str, str]:
     TypeError for another function, which has no configuration.
     """
     # The function itself, of the wrapper of a function of a file
-    # (see load_function_from_file)
+    # See load_function_from_file
     transforms = inspect.unwrap(transforms)
     code = getattr(transforms, '__code__', None)
     name = getattr(transforms, '__name__', None)

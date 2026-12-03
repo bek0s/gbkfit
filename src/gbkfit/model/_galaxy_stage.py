@@ -266,7 +266,7 @@ class GalaxyStage:
             mass_model, {components[i].name() for i in self._balanced})
         # The components that the mass follows, and the parts of those
         # at the centre of the mass that say where they are, by index
-        # (see Galaxy.placed)
+        # See Galaxy.placed
         self._followed = tuple(
             i for i in self._stages if components[i].name() in followed)
         self._placed: dict[int, Placed] = {}
@@ -294,8 +294,8 @@ class GalaxyStage:
             followed_lights = tuple(lights[i] for i in self._followed)
             parts = mass_model.pdescs()
             if self._balanced:
-                # (the mass with its field, which sets the layers it
-                # takes)
+                # The mass with its field, which sets the layers it
+                # takes
                 self._mass_cache = StageCache(
                     (*parts, *galaxy.gravity().pdescs()),
                     (*scale, *followed_lights))
@@ -304,7 +304,7 @@ class GalaxyStage:
                     parts, (*scale, *followed_lights))
                 self._field_cache = StageCache(
                     galaxy.gravity().pdescs(), (self._mass_cache,))
-        # (a sky of the same layers is not new, see the class)
+        # A sky of the same layers is not new, see the class
         self._sky_cache: StageCache[SkyMass] | None = None
         if sky_mass:
             if (gap := galaxy.gives()[Capability.LENSING]) is not None:
@@ -315,7 +315,7 @@ class GalaxyStage:
                     mappings[i][p] for i in self._followed
                     for p in self._placed[i].placement_params())),
                 (self._mass_cache,), _same_sky)
-        # (what the components take of the mass: its field)
+        # What the components take of the mass: its field
         field = () if mass_model is None else (
             self._mass_cache if self._field_cache is None
             else self._field_cache,)
@@ -577,9 +577,9 @@ class GalaxyStage:
                     lights[i], scale)
                 for i in self._followed},
             baryon_fraction=epoch.baryon_fraction, kpc_per_arcsec=scale)
-        # (the thicknesses that the mass sets of the components that it
+        # The thicknesses that the mass sets of the components that it
         # follows, of the surface densities of their fluids, which do
-        # not take them: then the densities of those thicknesses)
+        # not take them: then the densities of those thicknesses
         built = GalaxyMass(mass_model, view, context, None)
         thicknesses = {
             i: stage.thickness(lights[i], built)
@@ -647,8 +647,8 @@ class GalaxyStage:
                 names[i]: table for i, table in tables.items()})
 
         if gravity.additive():
-            # (that of the mass that does not take the layers, the same
-            # in every pass)
+            # That of the mass that does not take the layers, the same
+            # in every pass
             fixed = [c.name() for c in model.components()
                      if c.name() not in self._coupled]
             start = mass_of(np.zeros(ends[-1])).context
@@ -678,7 +678,7 @@ class GalaxyStage:
                 for i, potential in found.items()])
 
         def changes(x: np.ndarray, mapped: np.ndarray) -> tuple:
-            # (the largest of the layers: its size, radius and name)
+            # The largest of the layers: its size, radius and name
             new = split(mapped)
             return max(
                 (*layers[i].change(unknown, new[i]), names[i])
@@ -734,8 +734,8 @@ class GalaxyStage:
         placement = _SkyPlacements()
         for i in self._followed:
             stage = self._placed[i]
-            # (all the values of the component: its light reads those of
-            # a disk, which its rings take, and those that place it)
+            # All the values of the component: its light reads those of
+            # a disk, which its rings take, and those that place it
             values = lights[i] | self._own(view, i, stage.placement_params())
             stage.place(self._labels[i], values, kpc_per_arcsec, placement)
         place = mass.model.place(view)
@@ -816,7 +816,7 @@ class GalaxyStage:
             for i, stage in self._placed.items()}
         parts = [(self._labels[i], frame)
                  for i, own in frames.items() for frame in own]
-        # (a galaxy of mass alone has none)
+        # A galaxy of mass alone has none
         if not parts:
             return
         place = MassPlace(None, None) if self._sky_cache is None \

@@ -110,7 +110,19 @@ class Overdensity:
 
 def parameterisation_pdescs(
         parameterisation: str) -> dict[str, ParamScalarDesc]:
-    """Return the parameters of a parameterisation, by name."""
+    """
+    Return the parameters of a parameterisation, by name.
+
+    Parameters
+    ----------
+    parameterisation : str
+        The parameterisation.
+
+    Returns
+    -------
+    dict of str to ParamScalarDesc
+        The parameters.
+    """
     c = ParamScalarDesc(
         title='Concentration', desc="the concentration, r_D / r_s", min=0,
         unit='', default=10)
@@ -160,6 +172,22 @@ def halo_scales(
     its parameterisation (not of a dark fraction, see DARK_FRACTIONS), D
     rho_ref (Msun/kpc^3; None for 'density_radius', which needs none),
     and m(x), its mass shape (see the module docstring).
+
+    Parameters
+    ----------
+    parameterisation : str
+        The parameterisation.
+    params : ParamValues
+        The values of its parameters.
+    overdensity_density : float or None
+        D rho_ref (Msun/kpc^3).
+    mass_shape : Callable
+        The mass shape m(x).
+
+    Returns
+    -------
+    tuple of float
+        rho_s (Msun/kpc^3) and r_s (kpc).
     """
     if parameterisation == 'density_radius':
         return 10 ** params['log_rho'], params['rs']
@@ -179,6 +207,20 @@ def halo_scale_radius(
     Return r_s (kpc) of a halo from the values of the parameters of its
     parameterisation, and D rho_ref (see halo_scales): it does not
     depend on the shape of its profile.
+
+    Parameters
+    ----------
+    parameterisation : str
+        The parameterisation.
+    params : ParamValues
+        The values of its parameters.
+    overdensity_density : float or None
+        D rho_ref (Msun/kpc^3).
+
+    Returns
+    -------
+    float
+        r_s (kpc).
     """
     if parameterisation == 'density_radius':
         return params['rs']

@@ -100,7 +100,7 @@ class AnisotropyFormula(JeansAnisotropy):
 
     def __init__(self, expr: str):
         check_options(AnisotropyFormula.__init__, locals())
-        # (its names but those of the points: its parameters)
+        # Its names but those of the points: its parameters
         try:
             names = [
                 name for name in expression_names(expr)

@@ -24,13 +24,13 @@ def test_the_problems_of_a_configuration_have_their_paths(tmp_path):
     filename = tmp_path / 'config.yaml'
     yaml.dump(config, filename)
     path = ['galaxies', 0, 'components', 0]
-    # (an unknown option is an error, and the description goes on past
-    # it)
+    # An unknown option is an error, and the description goes on past
+    # it
     (unknown, error) = describe(str(filename)).problems
     assert (unknown.severity, unknown.path) == ('error', path)
     assert "'rnode' (did you mean 'rnodes'?)" in unknown.message
     assert (error.severity, error.path) == ('error', path)
-    # (a text in place of the file: fixed, and then without problems)
+    # A text in place of the file: fixed, and then without problems
     component['rnodes'] = component.pop('rnode')
     text = filename.read_text()
     yaml.dump(config, filename)
@@ -40,8 +40,8 @@ def test_the_problems_of_a_configuration_have_their_paths(tmp_path):
 
 
 def test_the_mock_and_bootstrap_sections_are_described_too(tmp_path):
-    # (the mock data of eval, the bootstrap of fit: their errors showed
-    # only when the task ran)
+    # The mock data of eval, the bootstrap of fit: their errors showed
+    # only when the task ran
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
     config['observations'][0]['noise'] = dict(type='gauss', rms=1)
     config['mock'] = dict(nmock=2)
@@ -54,9 +54,9 @@ def test_the_mock_and_bootstrap_sections_are_described_too(tmp_path):
 
 def test_the_files_of_the_noise_of_mock_data_are_those_of_the_root(
         tmp_path, monkeypatch):
-    # (the error map of the noise of an observation, next to the
+    # The error map of the noise of an observation, next to the
     # configuration, checked from another directory: it was looked for
-    # there, audit 2026-10-31 #33)
+    # there, audit 2026-10-31 #33
     import astropy.io.fits
     import numpy as np
     config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
@@ -95,8 +95,8 @@ def test_the_templates_of_a_project_make_a_setup_without_problems(tmp_path):
         'fitters')
     for folder in folders:
         study.create_piece(folder, 'first')
-    # (the observation names the PSF, the LSF and the noise of the
-    # project)
+    # The observation names the PSF, the LSF and the noise of the
+    # project
     observation = pathlib.Path(study.piece_file('observations', 'first'))
     named = observation.read_text() \
         .replace('psf: {type: gauss, sigma: 1.5}', 'psf: first') \

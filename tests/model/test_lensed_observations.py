@@ -88,7 +88,7 @@ def test_an_einstein_ring_is_the_analytic_image(driver):
     [image] = evaluate(group, disk_params('arc_disk') | LENS_PARAMS, driver)
     r = radius()
     ring = np.exp(-(r - THETA_E) ** 2 / (2 * SIGMA ** 2))
-    # (not at the singular centre of the lens)
+    # Not at the singular centre of the lens
     beyond = r > STEP
     np.testing.assert_allclose(image[beyond], ring[beyond], atol=2e-4)
 
@@ -137,7 +137,7 @@ def test_the_offsets_of_an_observation_move_its_lenses_too(driver):
         group, disk_params('arc_disk') | LENS_PARAMS
         | dict(second_dx=10 * STEP, second_dy=0), driver)
     assert np.max(np.abs(first)) > 0.5
-    # (but at the singular centre of the lens)
+    # But at the singular centre of the lens
     beyond = radius()[:, :-10] > STEP
     np.testing.assert_allclose(
         second[:, 10:][beyond], first[:, :-10][beyond], atol=1e-12)
@@ -211,8 +211,8 @@ def test_the_grid_of_the_source_is_laid_out_once(driver, extent):
 
 
 def test_a_point_behind_a_lens_is_refused(driver):
-    # (its flux would fall in one pixel of the source grid, which the
-    # rays of the image sample or miss at random)
+    # Its flux would fall in one pixel of the source grid, which the
+    # rays of the image sample or miss at random
     source = galaxy_parser.load(dict(
         name='arc', redshift=SOURCE_REDSHIFT, components=[
             gauss_disk('disk'),
@@ -274,9 +274,9 @@ def lensed_kind(kind):
 
 @pytest.mark.parametrize('kind', ['visibilities', 'slitless_spectra'])
 def test_visibilities_and_slitless_spectra_see_lensed_light(driver, kind):
-    # (their footprints are their whole fields; the visibilities check
+    # Their footprints are their whole fields; the visibilities check
     # their sampling with a plan at half their step, of its own rays, at
-    # their first evaluation)
+    # their first evaluation
     source = galaxy_parser.load(dict(
         redshift=SOURCE_REDSHIFT, components=[LINE_DISK]))
     lens = Lens('lens', LENS_REDSHIFT, LensSIE(), SOURCE_REDSHIFT)
@@ -294,7 +294,7 @@ def test_visibilities_and_slitless_spectra_see_lensed_light(driver, kind):
         totals.append(sum(
             np.sum(np.abs(item.data)) for item in models.values()))
     lensed, plain = totals
-    # (magnified)
+    # Magnified
     assert lensed > 1.2 * plain
 
 
@@ -319,8 +319,8 @@ def test_workers_evaluate_lensed_models_as_the_objective_does(driver):
             arc_disk_rpt_s=dict(value=SIGMA, min=0.1, max=0.2)))
     plan = group.plan(driver, reference=params.evaluate())
     objective = Objective(plan, Likelihoods(group, [dataset]))
-    # (the free elements in their order: the dispersion, then the
-    # Einstein radius; the truth in the middle)
+    # The free elements in their order: the dispersion, then the
+    # Einstein radius; the truth in the middle
     assert list(params.free_properties()) == [
         'arc_disk_rpt_s', 'lens_sie_theta_e']
     xs = [[0.14, 0.45], [SIGMA, THETA_E], [0.16, 0.55]]
@@ -352,7 +352,7 @@ def test_dust_in_front_of_lensed_light_beyond_its_law_is_refused(driver):
                 xpos=0, ypos=0, posa=0, incl=30, rpt_a=1, rpt_s=1,
                 rht_s=0.2).items()}
     for galaxies in (['deflector', 'arc'], ['arc']):
-        # (CO 3-2 at z = 2)
+        # CO 3-2 at z = 2
         cube = observation_parser.load(dict(
             type='pixel_spectra', size=[24, 24], step=[0.5, 0.5],
             spectral=dict(size=20, step=30,

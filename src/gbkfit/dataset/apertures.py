@@ -9,12 +9,11 @@ from collections.abc import Sequence
 from typing import Annotated, Any
 
 import numpy as np
-from annotated_types import Gt
 
 from gbkfit.config import (
     TypedParser, TypedSerializable, Unit, check_options,
     make_typed_desc)
-from gbkfit.grid import Grid, sky_to_pixel
+from gbkfit.grid import Angle, Grid, Length, Offset, sky_to_pixel
 from gbkfit.math import overlap
 
 
@@ -29,10 +28,6 @@ __all__ = [
 ]
 
 
-# A position or a length on the sky, and a position angle
-_Arcsec = Annotated[float, Unit('arcsec')]
-_Length = Annotated[float, Gt(0), Unit('arcsec')]
-_Angle = Annotated[float, Unit('deg')]
 
 # The smallest overlap of a pixel with an aperture that counts, as a
 # fraction of the pixel (smaller ones are rounding errors of zero)
@@ -69,7 +64,7 @@ def _pixels_in_box(
     i_max = min(size_x - 1, int(np.ceil(upper[0] - 0.5)))
     j_min = max(0, int(np.floor(lower[1] + 0.5)))
     j_max = min(size_y - 1, int(np.ceil(upper[1] - 0.5)))
-    # (none, for a box outside the grid)
+    # None, for a box outside the grid
     i_max = max(i_max, i_min - 1)
     j_max = max(j_max, j_min - 1)
     j, i = np.mgrid[j_min:j_max + 1, i_min:i_max + 1]
@@ -178,8 +173,8 @@ class ApertureEllipse(Aperture):
             posa=self._posa)
 
     def __init__(
-            self, x: _Arcsec, y: _Arcsec, a: _Length, b: _Length,
-            posa: _Angle = 0):
+            self, x: Offset, y: Offset, a: Length, b: Length,
+            posa: Angle = 0):
         check_options(ApertureEllipse.__init__, locals())
         self._x = x
         self._y = y
@@ -221,7 +216,7 @@ class ApertureCircle(Aperture):
         return dict(
             type=self.type(), x=self._x, y=self._y, radius=self._radius)
 
-    def __init__(self, x: _Arcsec, y: _Arcsec, radius: _Length):
+    def __init__(self, x: Offset, y: Offset, radius: Length):
         check_options(ApertureCircle.__init__, locals())
         self._x = x
         self._y = y
@@ -345,8 +340,8 @@ class ApertureRectangle(Aperture):
             width=self._width, posa=self._posa)
 
     def __init__(
-            self, x: _Arcsec, y: _Arcsec, length: _Length, width: _Length,
-            posa: _Angle = 0):
+            self, x: Offset, y: Offset, length: Length, width: Length,
+            posa: Angle = 0):
         check_options(ApertureRectangle.__init__, locals())
         self._x = x
         self._y = y

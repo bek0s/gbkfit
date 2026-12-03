@@ -128,7 +128,7 @@ def test_arrays_are_checked(driver):
 
 
 def test_arrays_on_another_device_are_rejected(driver):
-    # (apart from the other checks, which do not need cupy on the host)
+    # Apart from the other checks, which do not need cupy on the host
     memory = Memory(driver)
     dmodel = driver.native_class('DModel', DTYPE)()
     cube_hi = memory.to_device(smooth_cube((40, 60, 80)))
@@ -205,7 +205,7 @@ def test_mmaps_moments(driver, zero):
     expected = [m0, m1, np.sqrt(central[2]), central[3], central[4]]
     expected_w = np.sum(weights * cube, axis=0) * step / m0
     # The faint lines are masked: 0 in the mask, and NaN from moment 1
-    # (moment 0, their flux, keeps its value)
+    # Moment 0, their flux, keeps its value
     valid = m0 > 0.1
     assert valid.sum() == valid.size - SPECTRA_SHAPE[1]
     np.testing.assert_array_equal(memory.to_host(mmaps_m), valid)
@@ -234,7 +234,7 @@ def test_mmaps_moments(driver, zero):
 def test_mmaps_moments_mask_negative_variances(driver, orders, masked):
     # A spectrum whose variance is negative (e.g. the faint ringing of a
     # convolution) has no dispersion: it is masked if the orders need it
-    # (NaN from order 1; moment 0, its flux, keeps its value)
+    # NaN from order 1; moment 0, its flux, keeps its value
     memory = Memory(driver)
     dmodel = driver.native_class('DModel', DTYPE)()
     cube = np.array([[[1, -1]], [[2, 3]], [[1, -1]]], DTYPE)
@@ -251,7 +251,7 @@ def test_mmaps_moments_mask_negative_variances(driver, orders, masked):
 
 
 def test_mmaps_moments_need_weight_maps_with_weights(driver):
-    # (else the weights of the moments would be written to no array)
+    # Else the weights of the moments would be written to no array
     memory = Memory(driver)
     dmodel = driver.native_class('DModel', DTYPE)()
     cube = memory.to_device(smooth_cube(SPECTRA_SHAPE))
@@ -304,7 +304,7 @@ def bilinear(data, x, y, outside):
     shape (ny, nx)), with the value outside off the grid: (n, ny, nx).
     """
     n, sy, sx = data.shape
-    # (a point far off the grid has the value just off it)
+    # A point far off the grid has the value just off it
     x, y = np.clip(x, -2, sx + 1), np.clip(y, -2, sy + 1)
     x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
     fx, fy = x - x0, y - y0
@@ -735,7 +735,7 @@ def evaluate_smdisk(driver, thick):
 
     # A disk without height traits is evaluated as a thin disk
     heights = dict(
-        # (zmax far beyond the grid: the profile is not truncated)
+        # zmax far beyond the grid: the profile is not truncated
         rht=trait_set(traits.RHTraitSech2(zmax=100), (1.0,)),
         vht=trait_set(traits.VHTraitOne()),
         dht=trait_set(traits.DHTraitOne())) if thick else {}
@@ -751,7 +751,7 @@ def evaluate_smdisk(driver, thick):
         vpt_directions=_directions(memory, arctan),
         dpt=trait_set(traits.DPTraitUniform(), (25.0,)),
         **heights)
-    # (a thin disk is on the plane of the sky: no depth axis, of step 0)
+    # A thin disk is on the plane of the sky: no depth axis, of step 0
     driver.native_class('GModel', DTYPE).smdisk_evaluate(
         disk,
         spat_size=spat_size,
@@ -888,7 +888,7 @@ def test_disk_traits_are_those_the_disk_kernels_evaluate(driver):
         disk, spat_size=(48, 48, 1), spat_step=(1.0, 1.0, 1.0),
         spat_zero=(-24.0, -24.0, 0.0), spat_rota=0,
         spec_size=1, spec_step=1.0, spec_zero=0.0, image=image)
-    # (at posa 0 and incl 0, the azimuth is atan2(-dx, dy))
+    # At posa 0 and incl 0, the azimuth is atan2(-dx, dy)
     y, x = np.indices((48, 48)) - 24.0
     dx, dy = x - 0.5, y + 1.0
     r, theta = np.hypot(dx, dy), np.degrees(np.arctan2(-dx, dy))
@@ -897,7 +897,7 @@ def test_disk_traits_are_those_the_disk_kernels_evaluate(driver):
         disk, 'rpt', memory.to_device(r.ravel().astype(DTYPE)),
         memory.to_device(theta.ravel().astype(DTYPE)), out)
     values = memory.to_host(out).reshape(3, 48, 48)
-    # (beyond the last node too, with the tails of the traits)
+    # Beyond the last node too, with the tails of the traits
     np.testing.assert_allclose(
         values.sum(axis=0), memory.to_host(image), rtol=1e-5, atol=1e-5)
 

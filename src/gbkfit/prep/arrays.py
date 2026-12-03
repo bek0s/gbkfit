@@ -151,7 +151,7 @@ class FitsArrays(Arrays):
             footprints = None if footprint is None \
                 else read_footprint(footprint, data, **reading)
         header = arrays.header
-        # (a header without world coordinates has no spectral axis)
+        # A header without world coordinates has no spectral axis
         if rest is not None and astropy.wcs.WCS(header).wcs.spec < 0:
             raise ValueError(
                 f"the data have no spectral axis to give the rest {rest}")
@@ -197,7 +197,7 @@ class FitsArrays(Arrays):
             error=None if self.error is None else self.error[slices],
             mask=self.mask[slices], header=shifted_header(self.header, offset),
             beam=self._channels(lambda values: values[slices[0]]),
-            # (of the sky of a cube, its slices on the sky)
+            # Of the sky of a cube, its slices on the sky
             footprint=None if self.footprint is None
             else self.footprint[slices[-self.footprint.ndim:]],
             orientation=None)
@@ -220,8 +220,8 @@ class FitsArrays(Arrays):
         """
         def pad(array: np.ndarray, value: float) -> np.ndarray:
             return np.pad(array, size, 'constant', constant_values=value)
-        # (the beams of the channels padded with those of the end
-        # channels, of the invalid pixels)
+        # The beams of the channels padded with those of the end
+        # channels, of the invalid pixels
         return dataclasses.replace(
             self, data=pad(self.data, np.nan),
             error=None if self.error is None else pad(self.error, np.nan),
@@ -268,8 +268,8 @@ class FitsArrays(Arrays):
         dtype : DTypeLike, optional
             The type of the values.
         """
-        # (each file is of one array, which an HDU name of the input,
-        # e.g. SCI, would misname)
+        # Each file is of one array, which an HDU name of the input,
+        # e.g. SCI, would misname
         header = self.header.copy()
         header.remove('EXTNAME', ignore_missing=True)
         for filename, array, unit in (

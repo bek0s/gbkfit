@@ -72,7 +72,7 @@ def structure_function(
     ny, nx = values.shape
     mask = np.isfinite(values).astype(float)
     v = np.where(mask > 0, values, 0.0)
-    # (padded, so that the correlations do not wrap around)
+    # Padded, so that the correlations do not wrap around
     shape = (2 * ny, 2 * nx)
 
     def correlation(f: np.ndarray, g: np.ndarray) -> np.ndarray:

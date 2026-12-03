@@ -189,9 +189,9 @@ class Disk(Component, abc.ABC):
             clouds: Clouds | None = None,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass,
+        # The options are checked by the constructor of the subclass,
         # which passes those of its type by name: the others are those
-        # of other disks, e.g. the clouds of a thick one)
+        # of other disks, e.g. the clouds of a thick one
         super().__init__(name=name, light=light, opacity=opacity)
         thick = self.has_height()
         rptraits, rhtraits, height = density_traits(
@@ -227,7 +227,7 @@ class Disk(Component, abc.ABC):
         """
 
     def check_psf(self, psf: PSF | None) -> None:
-        # (the light of its image traits is blurred by their own PSFs)
+        # The light of its image traits is blurred by their own PSFs
         for trait in self._disk.traits('rpt'):
             if isinstance(trait, traits.RPTraitImage):
                 trait.check_psf(psf)
@@ -305,7 +305,7 @@ class Disk(Component, abc.ABC):
     def needs(
             self, links: ComponentLinks = ComponentLinks()
     ) -> tuple[Need, ...]:
-        # (its vertical balance, against the mass of its galaxy)
+        # Its vertical balance, against the mass of its galaxy
         label = f' {self.name()!r}' if self.name() is not None else ''
         gravity = self.balance_gravity()
         if links.mass and gravity == 'rotation':

@@ -8,11 +8,11 @@ import dataclasses
 import logging
 import os
 from collections.abc import Iterator, Mapping, Sequence
-from typing import Annotated, Any, NamedTuple
+from typing import Any, NamedTuple
 
 import astropy.units
+from pydantic import PositiveInt
 import ruamel.yaml
-from annotated_types import Ge
 
 from gbkfit.config import (
     FORMAT_VERSION, ConfigError, ConfigLeaf, ConfigProblem, Family,
@@ -80,7 +80,7 @@ _LIKELIHOODS = Likelihood | Mapping[str, Likelihood]
 # The sections of configurations, by name
 _SECTIONS = dict(
     version=_Section(
-        Annotated[int, Ge(1)],
+        PositiveInt,
         "The version of the format (see gbkfit.config.FORMAT_VERSION)."),
     root=_Section(
         str,
@@ -167,7 +167,7 @@ def catalogue() -> dict[str, Family]:
     dict
         The families, by name, in the order of their names.
     """
-    # (this module imports the whole library, and so every family)
+    # This module imports the whole library, and so every family
     return families()
 
 
@@ -396,16 +396,16 @@ def describe(
         problems.
     """
     file = None
-    # (filled as they load: those before an error are described)
+    # Filled as they load: those before an error are described
     sections = _Sections()
-    # (lenient, to list every unknown name)
+    # Lenient, to list every unknown name
     with strict_mode(False), \
             collect_problems() as problems:
         file = read_config(config, texts=texts) if isinstance(config, str) \
             else _config_file(config)
         with paths_relative_to(file.root):
-            # (the names of the drivers, checked against the
-            # configurations of those declared)
+            # The names of the drivers, checked against the
+            # configurations of those declared
             _load_sections(
                 file.config, _declared_drivers(file.config), described=True,
                 sections=sections)
@@ -653,7 +653,7 @@ def _load_sections(
         The sections.
     """
     sections = _Sections() if sections is None else sections
-    # (imported here: the host driver needs its native module)
+    # Imported here: the host driver needs its native module
     from gbkfit.driver.drivers.host import DriverHost
     host = DriverHost()
     _log.info("setting up galaxies and observations...")
@@ -665,9 +665,9 @@ def _load_sections(
     params = sections.params = _load_params(
         cfg, group.pdescs() | likelihoods.pdescs(), group.constants(),
         group.function_names())
-    # (the rules of the solved elements, as the objective of
+    # The rules of the solved elements, as the objective of
     # observations compared checks them, but before any plan;
-    # see check_solves)
+    # see check_solves
     if likelihoods.observations():
         with config_path('params'):
             raise_all(
@@ -676,8 +676,8 @@ def _load_sections(
                 "problems of the solved elements")
     fitter = sections.fitter = _load_fitter(cfg)
     if fitter is not None:
-        # (the rules of the start of a fit, at the paths of the options
-        # they are about: of the parameters or of the fitter)
+        # The rules of the start of a fit, at the paths of the options
+        # they are about: of the parameters or of the fitter
         fitter.check(params, likelihoods)
         if described and not likelihoods.observations():
             with config_path('fitter'):
@@ -787,7 +787,7 @@ def _prepare_config(
     if missing := [s for s in required if s not in config]:
         raise ConfigError(
             f"the configuration needs the sections {missing}")
-    # (empty sections are loaded as such, for clearer messages)
+    # Empty sections are loaded as such, for clearer messages
     config = {s: {} if v is None else v for s, v in config.items()}
     for s in ('driver', 'drivers', 'lines', 'bands', 'pdescs', 'params',
               'likelihoods', 'fitter', 'workers'):
@@ -989,8 +989,8 @@ def _load_datasets(
                 continue
             with config_path(i):
                 dataset = dataset_parser.load(info)
-                # (of an observation of a known type; the others have
-                # the errors of their types)
+                # Of an observation of a known type; the others have
+                # the errors of their types
                 type_ = observation.get('type') \
                     if isinstance(observation, dict) else None
                 if isinstance(type_, str) \
@@ -1074,7 +1074,7 @@ def _load_placement[T](
     def place(section: str, index: int, owner: str, label: str) -> None:
         info = cfg[section][index]
         with config_path(section, index, 'driver'):
-            # (also when left out: it may be required)
+            # Also when left out: it may be required
             driver = driver_by_name(info.get('driver'), drivers, owner)
         if 'driver' in info:
             placement[label] = host if driver is None else driver
@@ -1084,7 +1084,7 @@ def _load_placement[T](
     for g, info in enumerate(cfg['galaxies']):
         if 'driver' in info or not group.follows_observations(g):
             place('galaxies', g, 'galaxy', group.galaxy_label(g))
-    # (of those that name none: the only driver, or else the host)
+    # Of those that name none: the only driver, or else the host
     driver = next(iter(drivers.values())) if len(drivers) == 1 else host
     return driver, placement
 
@@ -1174,7 +1174,7 @@ def _load_workers(
 
     def load_driver(item: Any) -> Any:
         if isinstance(item, str):
-            # (checks the name)
+            # Checks the name
             driver = driver_by_name(item, drivers, 'workers')
             return driver if stand_in is None else stand_in
         return driver_parser.load(item) if stand_in is None else stand_in

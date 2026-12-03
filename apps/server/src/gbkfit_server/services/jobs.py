@@ -316,7 +316,7 @@ class Jobs:
         self._processes[job.id] = process
         job.state, job.started = 'running', _now()
         self._publish(job)
-        # (prep makes no run to watch)
+        # Prep makes no run to watch
         watching = asyncio.create_task(self._watch(job)) if job.run else None
         job.status = await process.wait()
         if watching is not None:
@@ -357,8 +357,8 @@ class Jobs:
                         f"the files of {key} of {job.task} are a list, one "
                         f"for each map; not {files!r}")
                 options[key] = files and [self._fits_file(f) for f in files]
-            # (prep writes into a folder of its own, whose files are
-            # kept as it ends; see _keep_prepared)
+            # Prep writes into a folder of its own, whose files are
+            # kept as it ends; see _keep_prepared
             return options | dict(
                 output_dir=str(self._prep_folder(job)),
                 output_dir_mode='overwrite')
@@ -428,8 +428,8 @@ class Jobs:
                         return self._workspace.relative(output)
                     return self._workspace.keep_data(output, target)
                 if job.task in _PREPARE_MAPS:
-                    # (of each map, its files; those of a role, a list;
-                    # the footprint, one for all, after the first)
+                    # Of each map, its files; those of a role, a list;
+                    # the footprint, one for all, after the first
                     nmaps = len(options['file_d'])
                     footprint = options.get(_FOOTPRINT)
                     outputs = [
@@ -445,8 +445,8 @@ class Jobs:
                     if footprint is not None:
                         job.files[_FOOTPRINT] = keep(outputs[0][3])
                 else:
-                    # (of the errors that the preparation makes: of the
-                    # noise of the data, or of the noise it adds)
+                    # Of the errors that the preparation makes: of the
+                    # noise of the data, or of the noise it adds
                     outputs = gbkfit.tasks.prep.output_files(
                         folder, *(options[key] for key in _MAP_FILES),
                         options.get('noise_error', False)

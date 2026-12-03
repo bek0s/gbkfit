@@ -24,7 +24,7 @@ from gbkfit.params import ModelEvaluationError
 _J1_NINTERVALS = 160
 _J1_NNODES = 12
 _J1_NPANELS = 40
-# (the partial sums averaged repeatedly, for the alternating tail)
+# The partial sums averaged repeatedly, for the alternating tail
 _J1_NAVERAGE = 12
 
 
@@ -208,7 +208,7 @@ def sersic_tables(n: float) -> SphericalTables:
     sigma = sigma_e * np.exp(-b * ((r[:, None] * cosh_t) ** (1 / n) - 1))
     integral = np.sum(w / 2 * t_max * sigma * cosh_t ** (1 / n - 1), axis=1)
     density = b / (n * np.pi) * r ** (1 / n - 1) * integral
-    # (keep the radii where the density has not underflowed)
+    # Keep the radii where the density has not underflowed
     keep = density > 0
     return _spherical_tables(r[keep], density[keep])
 
@@ -383,8 +383,8 @@ def abel_projection(
         _ABEL_FIRST_EDGES[:-1], (len(radii), len(_ABEL_FIRST_EDGES) - 1)),
         first + (end - first) * np.linspace(0, 1, _ABEL_PANELS + 1)), axis=1)
     u, weights = _gauss_legendre(edges, _ABEL_NODES)
-    # (and of no weight, a point before the end and the end, of the
-    # power law beyond)
+    # And of no weight, a point before the end and the end, of the
+    # power law beyond
     u = np.concatenate((u, end - 0.4, end), axis=1)
     r = radii[:, None] * np.cosh(u)
     rho = density(r.ravel()).reshape(r.shape)

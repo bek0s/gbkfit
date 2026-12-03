@@ -394,9 +394,9 @@ class DiskStage(ComponentStage):
         disk = self._disk
         if out_extra is not None and self._images is not None:
             self._images.warn_inclination(values)
-        # (the thickness before the rotation, whose pressure takes it:
+        # The thickness before the rotation, whose pressure takes it:
         # drawn at the subnodes, or of a thin disk, at the radii of the
-        # pressure)
+        # pressure
         heights = {}
         if disk.height_params():
             heights = self._heights(values, mass, out_extra)
@@ -778,7 +778,7 @@ class DiskStage(ComponentStage):
         if gravity == 'sheet':
             surface = _fluid_surface_density(
                 mass, self._fluid, radii)
-            # (z0 = sigma^2 / (pi G Sigma), kpc)
+            # z0 = sigma^2 / (pi G Sigma), kpc
             scale = np.divide(
                 sigma ** 2, np.pi * G * surface,
                 out=np.full_like(sigma, np.inf), where=surface > 0) \
@@ -800,8 +800,8 @@ class DiskStage(ComponentStage):
         _check_solved(
             solved, lit, radii, "the vertical equilibrium of the thickness",
             f"{why}, or its vertical dispersion is 0")
-        # (no light there: any scale, of a profile that the kernels can
-        # draw)
+        # No light there: any scale, of a profile that the kernels can
+        # draw
         scale = np.where(solved, scale, np.max(scale[solved], initial=1.0))
         if out_extra is not None:
             out_extra.add(
@@ -894,8 +894,8 @@ def _galaxy_dispersion(
 ) -> np.ndarray:
     """
     Return the dispersion (km/s) of the equilibrium 'galaxy'
-    (see traits.DispersionEquilibrium) of a disk at its subnodes (radii,
-    arcsec), in the vertical force of the mass of its galaxy
+    (see traits.DispersionEquilibrium) of a disk at its subnodes
+    (radii, arcsec), in the vertical force of the mass of its galaxy
     (see jeans_dispersions); at the centre, the value at the next
     subnode.
     """
@@ -1040,8 +1040,8 @@ class _GalaxyLayer:
             "the vertical equilibrium 'galaxy' of the thickness",
             "its vertical dispersion is not positive, or the force of the "
             "mass gives no profile")
-        # (no light there: any table the kernels can draw, a uniform
-        # one)
+        # No light there: any table the kernels can draw, a uniform
+        # one
         unknown[~solved] = 0.0
         return unknown
 
@@ -1093,10 +1093,10 @@ def _check_solved(
     ModelEvaluationError
         If it has none at a radius with light, with the first and why.
     """
-    # (an error, not NaN tables: a comparison would score a model of NaN
+    # An error, not NaN tables: a comparison would score a model of NaN
     # as one without values there, a flat chi-square that can beat a
     # real fit; a fitter takes the error as a point it cannot evaluate:
-    # audit 2026-10-31 #8)
+    # audit 2026-10-31 #8
     unsolved = ~solved.reshape(len(solved), -1).all(axis=1)
     if unsolved.any():
         unsolved &= lit()

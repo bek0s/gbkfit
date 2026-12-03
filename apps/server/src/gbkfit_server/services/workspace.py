@@ -28,6 +28,7 @@ import ruamel.yaml
 from astropy.io import fits
 
 import gbkfit.dataset
+import gbkfit.grid
 import gbkfit.io
 import gbkfit.outputs
 from gbkfit.config import (
@@ -138,8 +139,8 @@ class Workspace:
         self._root = os.path.realpath(root)
         if not os.path.isdir(self._root):
             raise NotADirectoryError(f"{root} is not a folder")
-        # (the records of preparations are read and written one at a
-        # time)
+        # The records of preparations are read and written one at a
+        # time
         self._records = threading.Lock()
 
     @property
@@ -553,7 +554,7 @@ class Workspace:
                  unit=_readable_unit(hdu.unit),
                  step=_spatial_step(path, hdu.index) if hdu.coords is None
                  else [float(step) for step in hdu.coords.step],
-                 # (the pixel the model measures x and y from: 0-based)
+                 # The pixel the model measures x and y from: 0-based
                  rpix=None if hdu.coords is None
                  else [float(r) for r in hdu.coords.rpix[:2]],
                  beam=None if hdu.beam is None else dict(
@@ -561,15 +562,14 @@ class Workspace:
                      bmin=np.asarray(hdu.beam.bmin).tolist(),
                      bpa=np.asarray(hdu.beam.bpa).tolist()),
                  rms=hdu.rms, ambiguous_velocity=hdu.ambiguous_velocity,
-                 # (the paths of files in the problems: in the
-                 # workspace)
+                 # The paths of files in the problems: in the
+                 # workspace
                  problems=[
                      dict(severity=p.severity, path=p.path,
                           message=p.message.replace(path, relative))
                      for p in hdu.problems],
                  holds=hdu.error_kind,
-                 rest=None if hdu.coords is None or hdu.coords.rest is None
-                 else rest_text(hdu.coords.rest))
+                 rest=_rest_text(hdu.coords))
             for hdu in hdus]
 
     def check_dataset(
@@ -932,6 +932,14 @@ class Workspace:
         return np.ascontiguousarray(data, dtype=np.float32)
 
 
+def _rest_text(coords: gbkfit.grid.Coords | None) -> str | None:
+    """Return the text of the rest of world coordinates, if any."""
+    if coords is None or coords.spectral is None \
+            or coords.spectral.rest is None:
+        return None
+    return rest_text(coords.spectral.rest)
+
+
 def _studio_file(project: str, folder: str, name: str) -> Path:
     """
     Return the file of a piece of the Studio of a project (absolute) by
@@ -1136,7 +1144,7 @@ def _spatial_step(path: str, index: int) -> list[float] | None:
                     scale, unit or astropy.units.deg).to_value('arcsec'))
                 for scale, unit in zip(scales, celestial.wcs.cunit)]
     except Exception:
-        # (any error of astropy: no size)
+        # Any error of astropy: no size
         return None
 
 

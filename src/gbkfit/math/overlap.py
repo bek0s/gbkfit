@@ -17,6 +17,16 @@ def polygon_area(vertices: np.ndarray) -> float:
     """
     The signed area of a polygon (vertices of shape (n, 2)): positive if
     its vertices go counterclockwise.
+
+    Parameters
+    ----------
+    vertices : ndarray
+        The vertices, of shape (n, 2).
+
+    Returns
+    -------
+    float
+        The signed area.
     """
     x, y = np.asarray(vertices, float).T
     return 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
@@ -25,12 +35,24 @@ def polygon_area(vertices: np.ndarray) -> float:
 def polygon_pixel_overlaps(
         vertices: np.ndarray, i: np.ndarray, j: np.ndarray) -> np.ndarray:
     """
-    The areas of the overlaps of a simple polygon (vertices of shape (n,
-    2), in either order; it can be concave) with the pixels (i, j)
+    The areas of the overlaps of a simple polygon (vertices of shape
+    (n, 2), in either order; it can be concave) with the pixels (i, j)
     (integer arrays of one shape). The area of a polygon in a pixel is
     that below and to the left of the pixel's top right corner, less
     those below and to the left of its top left and bottom right
     corners, plus that below and to the left of its bottom left corner.
+
+    Parameters
+    ----------
+    vertices : ndarray
+        The vertices, of shape (n, 2).
+    i, j : ndarray
+        The pixels (integers, of one shape).
+
+    Returns
+    -------
+    ndarray
+        The area of the overlap with each pixel.
     """
     vertices = np.asarray(vertices, float)
     i = np.asarray(i, float)
@@ -94,6 +116,20 @@ def ellipse_pixel_overlaps(
     the ellipse to the unit disk and each pixel to a parallelogram; the
     area of the disk inside a parallelogram, a sum over its edges, is
     divided by the area of the parallelogram (|det matrix|).
+
+    Parameters
+    ----------
+    matrix : ndarray
+        The map of the ellipse to the unit disk, of shape (2, 2).
+    offset : ndarray
+        The offset of the map, of shape (2,).
+    i, j : ndarray
+        The pixels (integers, of one shape).
+
+    Returns
+    -------
+    ndarray
+        The area of the overlap with each pixel.
     """
     matrix = np.asarray(matrix, float)
     offset = np.asarray(offset, float)

@@ -33,7 +33,7 @@ __all__ = [
 # the central moments of the orders 0 to 7 (moment0, the flux; moment1,
 # the mean velocity; moment2, the dispersion; moment3 and up, in
 # (km/s)^k), and the coefficients h3 and h4 of a Gauss-Hermite series
-# (dimensionless, as pPXF names them: not central moments)
+# Dimensionless, as pPXF names them: not central moments
 MOMENT_ORDERS = tuple(range(8))
 HERMITE_ORDERS = (3, 4)
 MOMENTS = tuple(f'moment{order}' for order in MOMENT_ORDERS)
@@ -67,6 +67,18 @@ def moment_item(order: int, method: str) -> str:
     moments (the flux, the mean velocity, the dispersion, and above in
     (km/s)^k), but the coefficients h3 and h4 of a Gauss-Hermite series
     (gauss_hermite; dimensionless, as pPXF names them).
+
+    Parameters
+    ----------
+    order : int
+        The order.
+    method : str
+        The method.
+
+    Returns
+    -------
+    str
+        The name.
     """
     if method == 'gauss_hermite' and order > 2:
         return f'h{order}'
@@ -78,6 +90,16 @@ def moment_orders(keys: Iterable[str]) -> tuple[int, ...]:
     Return the orders of the data items of moments of the given names
     (e.g. the keys of a dataset), central moments and coefficients of a
     Gauss-Hermite series (see MOMENT_ITEMS), sorted.
+
+    Parameters
+    ----------
+    keys : Iterable of str
+        The names.
+
+    Returns
+    -------
+    tuple of int
+        The orders.
     """
     return tuple(sorted(
         int(key.removeprefix('moment').removeprefix('h')) for key in keys))
@@ -90,6 +112,18 @@ def split_moments[T](
     Return the central moments and the Gauss-Hermite coefficients among
     items by name (see MOMENT_ITEMS), by order, as datasets of moments
     take them.
+
+    Parameters
+    ----------
+    items : Mapping
+        The items, by name.
+
+    Returns
+    -------
+    dict of int
+        The central moments, by order.
+    dict of int
+        The Gauss-Hermite coefficients, by order.
     """
     moments = {
         int(name.removeprefix('moment')): item
@@ -138,11 +172,23 @@ def check_moment_orders(
 
 def check_moment_items(keys: Iterable[str], method: str) -> None:
     """
-    Raise ValueError if data items of moments of the given names
-    (e.g. the keys of a dataset) are not all measured by a method: the
-    coefficients h3 and h4 of a Gauss-Hermite series without the method
-    gauss_hermite, or central moments of the orders 3 and 4 with it
-    (see moment_item: of the same order, they are other numbers).
+    Check that data items of moments of the given names (e.g. the keys
+    of a dataset) are all measured by a method: no coefficients h3 and
+    h4 of a Gauss-Hermite series without the method gauss_hermite, and
+    no central moments of the orders 3 and 4 with it (see moment_item:
+    of the same order, they are other numbers).
+
+    Parameters
+    ----------
+    keys : Iterable of str
+        The names of the data items.
+    method : str
+        The method (see MOMENT_METHODS).
+
+    Raises
+    ------
+    ValueError
+        If an item is not measured by the method.
     """
     hermite = method == 'gauss_hermite'
     for key in keys:

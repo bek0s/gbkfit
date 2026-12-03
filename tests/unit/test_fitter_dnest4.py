@@ -106,8 +106,8 @@ def test_posterior_of_the_number_of_rows_and_the_evidence(tmp_path):
 
 
 def test_samplers_run_in_several_threads_at_once(tmp_path):
-    # (each waits for the other at its first evaluation: both run at
-    # once)
+    # Each waits for the other at its first evaluation: both run at
+    # once
     started = set()
     both_started = threading.Event()
 

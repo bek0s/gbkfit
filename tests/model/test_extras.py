@@ -92,9 +92,9 @@ def test_a_model_that_is_its_cube_has_no_cube_extras_of_the_data(
 
 
 def test_dcube_extras_have_the_coordinates_of_the_observable(evaluate_cases):
-    # (the cube of moments, which their model data are measured from; on
+    # The cube of moments, which their model data are measured from; on
     # a grid without oversampling and padding, the high-resolution cube
-    # is the same)
+    # is the same
     _, extra = evaluate_cases(
         [flat_case(MOMENTS, dict(components=[LINE_DISK]))], PROPERTIES)
     dcube_lo = extra.get('dcube_lo')
@@ -123,9 +123,9 @@ def test_model_extras_are_on_the_sky(evaluate_cases, name):
     dcube_hi = extra.get('dcube_hi')
     assert isinstance(bdata, GridData)
     assert bdata.data.ndim == 2 and bdata.spectral_axis is None
-    # (the sky of the cube, without the convention of its spectral axis)
+    # The sky of the cube, without the convention of its spectral axis
     assert bdata.coords == dcube_hi.coords.axes(0, 1)._replace(
-        convention=None)
+        spectral=None)
 
 
 def test_extras_carry_their_units(evaluate_cases):
@@ -143,7 +143,7 @@ def test_extras_carry_their_units(evaluate_cases):
 
 
 def test_the_cube_of_moments_is_per_km_s_of_their_unit():
-    # (moment 0 is the cube integrated over the velocities)
+    # Moment 0 is the cube integrated over the velocities
     import astropy.units as u
     from gbkfit.model import DataUnit
     unit = DataUnit(u.Jy / u.beam * u.km / u.s, 1.0, 2.0, integrated=True)
@@ -164,7 +164,7 @@ def test_grid_extras_have_a_line_of_sight_axis(evaluate_cases):
     _, extra = evaluate_cases([case], PROPERTIES | dict(rht_s=1))
     bdata = extra.get('bdata', component='component0')
     assert bdata.data.shape[0] == 10 and bdata.spectral_axis is None
-    sky = extra.get('dcube_hi').coords.axes(0, 1)._replace(convention=None)
+    sky = extra.get('dcube_hi').coords.axes(0, 1)._replace(spectral=None)
     assert bdata.coords.axes(0, 1) == sky
     assert bdata.coords.axes(2) == Coords((0.5,), (4.5,), (0.0,), 0)
 
@@ -209,7 +209,7 @@ DUST_PROPERTIES = dict(
     (1, False), (1, True), (2, False), (2, True)])
 def test_a_galaxy_has_totals_only_of_several_emitters(
         evaluate_cases, emitters, dust):
-    # (a total of one would be its own light, again), and the light
+    # A total of one would be its own light, again, and the light
     # dimmed by its opacity only with dust (else it is the light)
     names = [f'gas{i}' for i in range(emitters)]
     components = [THICK_DISK | dict(name=name) for name in names]
@@ -254,8 +254,8 @@ SPHEROID_PROPERTIES = dict(
 def test_an_image_has_no_maps_of_velocities(
         evaluate_cases, force_evaluation, component, properties, tracer,
         depth):
-    # (of components that move, with or without a depth axis: an image
-    # sees no velocities)
+    # Of components that move, with or without a depth axis: an image
+    # sees no velocities
     if depth:
         force_evaluation('depth')
     case = dict(
@@ -291,7 +291,7 @@ def few_particles(path):
 @pytest.mark.parametrize('spectral', [True, False])
 def test_points_and_particles_have_the_maps_of_the_disks(
         evaluate_cases, force_evaluation, tmp_path, evaluation, spectral):
-    # (they are evaluated on the host): their light, and on a spectral
+    # They are evaluated on the host: their light, and on a spectral
     # axis their velocity, as a vector, and their dispersion; the light
     # of the galaxy has theirs
     force_evaluation(evaluation)

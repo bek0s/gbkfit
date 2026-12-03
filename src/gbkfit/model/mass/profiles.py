@@ -5,22 +5,19 @@ enclosed masses; the profiles of halos are in halos.
 """
 
 import abc
-from collections.abc import Sequence
-from typing import Annotated, Any, Protocol
+from typing import Any, Protocol
 
 import numpy as np
-from annotated_types import Ge, Len
-from pydantic import FiniteFloat
 import numpy.typing as npt
 import scipy.special
 
-from gbkfit.config import TypedSerializable, Unit, check_options
+from gbkfit.config import TypedSerializable, check_options
 from gbkfit.constants import G
 from gbkfit.math.interpolation import Interp
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import _numerics
-from ._nodewise import NodewiseSigma
+from ._nodewise import Nodes, NodewiseSigma
 from .base import MassContext
 
 
@@ -299,7 +296,7 @@ class ProfileGauss(SpheroidProfile):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (at r = 0, its limit -G M sqrt(2 / pi) / sigma)
+        # At r = 0, its limit -G M sqrt(2 / pi) / sigma
         mass, sigma = 10 ** params['log_m'], params['sigma']
         r = np.asarray(r, dtype=float)
         inner = np.divide(
@@ -361,8 +358,7 @@ class ProfileNodewise(SpheroidProfile):
 
     def __init__(
             self,
-            nodes: Annotated[
-                Sequence[Annotated[FiniteFloat, Ge(0)]], Len(2), Unit('kpc')],
+            nodes: Nodes,
             interp: Interp = 'linear'
     ):
         check_options(ProfileNodewise.__init__, locals())
@@ -383,8 +379,8 @@ class ProfileNodewise(SpheroidProfile):
         return self._interp
 
     def linear_knots(self) -> np.ndarray | None:
-        # (its projected density is linear between its nodes when it is
-        # interpolated linearly: see sky.LinearBetweenKnots)
+        # Its projected density is linear between its nodes when it is
+        # interpolated linearly: see sky.LinearBetweenKnots
         return self._nodes if self._interp == 'linear' else None
 
     def pdescs(self) -> dict[str, ParamDesc]:
@@ -457,8 +453,8 @@ def _non_negative(
     ModelEvaluationError
         If one is negative.
     """
-    # (an error, not a negative mass, which the model would take
-    # silently: audit 2026-10-31 #8, #30c)
+    # An error, not a negative mass, which the model would take
+    # silently: audit 2026-10-31 #8, #30c
     if np.any(values < 0):
         log_sigma = np.round(np.asarray(params['log_sigma']), 3).tolist()
         raise ModelEvaluationError(

@@ -89,7 +89,7 @@ class CubePlan(ObservationPlan):
         self._dtype = dtype
         self._model_cube = model_cube
         self._flux_scale_param = options.flux_scale_param
-        # (the unit of the light of the model, if known)
+        # The unit of the light of the model, if known
         data_unit = scenes.data_unit()
         self._light_unit = None if data_unit is None \
             else data_unit.cube_unit()
@@ -101,8 +101,8 @@ class CubePlan(ObservationPlan):
             self._weights_plan = plan_weights(
                 options.pixel_weights, scenes.seen,
                 model_cube_plan.high_res_grid().spatial(), driver, dtype)
-        # (the smoothing of the spectra checks the resolution of the
-        # light; an image has none)
+        # The smoothing of the spectra checks the resolution of the
+        # light; an image has none
         smoothing = None if grid.spectral_axis is None \
             else model_cube.spectral_smoothing()
         self._model_plan = plan_scenes(
@@ -158,7 +158,7 @@ class CubePlan(ObservationPlan):
         model_cube_plan = self._model_cube_plan
         model_cube_plan.record(self._flux_scale(params))
         recorded = self._driver.mem_copy_d2h(model_cube_plan.cube())
-        # (a model that failed raises here, not in the draws)
+        # A model that failed raises here, not in the draws
         self._measure()
         draws = [self._mock_once(recorded, noise, rng) for _ in range(ndraws)]
         return draws, self._exact_errors(noise, recorded)
@@ -216,7 +216,7 @@ class CubePlan(ObservationPlan):
             rng, model_cube.grid(), model_cube.psf(), recorded)
         self._driver.mem_copy_h2d(
             noisy.astype(self._dtype), self._model_cube_plan.cube())
-        # (the data are smoothed with their noise)
+        # The data are smoothed with their noise
         self._model_cube_plan.smooth()
         return self._to_host(self._measure_draw())
 

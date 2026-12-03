@@ -91,7 +91,7 @@ class Setups:
         options = _options(group) if group is not None else {}
         parameters = []
         for name, desc in pdescs.items():
-            # (the keys of its properties: its name, or with elements)
+            # The keys of its properties: its name, or with elements
             keys = [
                 key for key in properties
                 if key.split('[', 1)[0].strip() == name]
@@ -127,7 +127,7 @@ class Setups:
             gbkfit.migration.migrate(ran)
         except (ConfigError, OSError, LookupError, ValueError):
             return None
-        # (its version and root are of its file, not of the recipe)
+        # Its version and root are of its file, not of the recipe
         ran = {k: v for k, v in ran.items() if k not in ('version', 'root')}
         return _plain(ran) != _plain(now)
 

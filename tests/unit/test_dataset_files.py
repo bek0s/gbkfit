@@ -25,7 +25,7 @@ def write(tmp_path, name, shape, header=None):
 
 
 def test_the_files_of_a_flux_map_are_on_the_pixels_of_its_data(tmp_path):
-    # (each file that is not: its own problem, at its option)
+    # Each file that is not: its own problem, at its option
     config = dict(
         type='pixel_brightness', data=write(tmp_path, 'data', (4, 5)),
         error=write(tmp_path, 'error', (5, 6)),
@@ -47,8 +47,8 @@ def test_the_data_have_the_axes_of_their_type(tmp_path):
 
 
 def test_maps_of_moments_are_on_the_pixels_of_the_first(tmp_path):
-    # (by their shape, and by their world coordinates; and the files of
-    # each on the pixels of its own data)
+    # By their shape, and by their world coordinates; and the files of
+    # each on the pixels of its own data
     config = dict(
         type='pixel_moments',
         moment0=dict(data=write(tmp_path, 'm0', (4, 5), SKY)),
@@ -70,7 +70,7 @@ def test_maps_of_moments_are_on_the_pixels_of_the_first(tmp_path):
 
 
 def test_errors_on_other_pixels_of_the_sky_are_found(tmp_path):
-    # (by their own world coordinates, as they are read)
+    # By their own world coordinates, as they are read
     config = dict(
         type='pixel_brightness', data=write(tmp_path, 'data', (4, 5), SKY),
         error=write(tmp_path, 'error', (4, 5), SKY | dict(CRVAL1=10.1)))
@@ -90,7 +90,7 @@ def test_the_footprint_of_a_cube_can_be_of_its_sky(tmp_path):
 
 
 def test_files_that_cannot_be_read_are_not_problems_of_the_check(tmp_path):
-    # (they are of the files themselves: see describe_fits)
+    # They are of the files themselves: see describe_fits
     config = dict(
         type='pixel_brightness', data=write(tmp_path, 'data', (4, 5)),
         error=str(tmp_path / 'none.fits'))
@@ -100,8 +100,8 @@ def test_files_that_cannot_be_read_are_not_problems_of_the_check(tmp_path):
 
 
 def test_a_type_without_a_check_of_its_files_has_none():
-    # (its files are checked as they are read; the configuration itself
-    # is checked)
+    # Its files are checked as they are read; the configuration itself
+    # is checked
     assert check_files(dict(
         type='profile', file='none.ecsv',
         radius=dict(column='r', unit='kpc'))) == ()
@@ -111,7 +111,7 @@ def test_a_type_without_a_check_of_its_files_has_none():
 
 
 def test_the_errors_of_reading_the_files_are_at_their_options(tmp_path):
-    # (as the check finds them)
+    # As the check finds them
     config = dict(
         type='pixel_moments',
         moment0=dict(data=write(tmp_path, 'm0', (4, 5))),
@@ -124,11 +124,11 @@ def test_the_errors_of_reading_the_files_are_at_their_options(tmp_path):
 
 
 def test_the_shapes_are_checked_before_the_velocities_are_stated(tmp_path):
-    # (they do not depend on how the velocities of the data are read: of
+    # They do not depend on how the velocities of the data are read: of
     # a cube of MIRIAD without VELREF, the shapes of its errors and its
     # footprint are checked, from the types of the axes; their world
     # coordinates are once the convention of the data is stated; that it
-    # is not stated is a problem of the data, not of the check)
+    # is not stated is a problem of the data, not of the check
     cube = SKY | dict(
         CTYPE3='VELO-HEL', CRVAL3=1e6, CDELT3=1e4, CRPIX3=1, CUNIT3='m/s')
     config = dict(
@@ -153,8 +153,8 @@ def test_the_shapes_are_checked_before_the_velocities_are_stated(tmp_path):
 
 
 def test_the_shape_of_an_array_in_the_model_needs_nothing_stated():
-    # (the axes of a cube of MIRIAD without VELREF, in the order of the
-    # model: the sky first, whatever the order of the file)
+    # The axes of a cube of MIRIAD without VELREF, in the order of the
+    # model: the sky first, whatever the order of the file
     from gbkfit.io import model_shape
     header = fits.Header(SKY | dict(
         CTYPE3='VELO-HEL', CRVAL3=1e6, CDELT3=1e4, CRPIX3=1, CUNIT3='m/s'))

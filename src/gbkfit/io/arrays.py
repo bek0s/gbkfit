@@ -236,8 +236,8 @@ class OpenedArrays:
     beam: Beam | None
     error_kind: ErrorKind
     mask_kind: MaskKind
-    # (the factor of the errors to the unit of their kind of that of the
-    # values, see _error_scale)
+    # The factor of the errors to the unit of their kind of that of the
+    # values, see _error_scale
     error_scale: float = dataclasses.field(repr=False)
 
     def header(self) -> astropy.io.fits.Header:
@@ -385,6 +385,13 @@ def open_data(
     Coords
         Their world coordinates.
 
+    Parameters
+    ----------
+    file, rpix, rval, rest, velocity
+        See read_data.
+    spectral_kind, spectral_unit, medium, spectral_axis
+        See read_data.
+
     Raises
     ------
     ValueError
@@ -464,8 +471,8 @@ def read_oriented(
         filename, header, data.shape, spectral_kind, velocity,
         spectral_unit, unstated='keep')
     try:
-        # (the fixes of astropy to the header are not of the
-        # orientation)
+        # The fixes of astropy to the header are not of the
+        # orientation
         with ignoring_wcs_fixes():
             header, orientation = _oriented_header(
                 filename, header, data.shape, rest, medium)
@@ -600,6 +607,15 @@ def open_arrays(
     OpenedArrays
         The arrays, opened.
 
+    Parameters
+    ----------
+    data, error, mask, error_kind, mask_kind, unit
+        See read_arrays.
+    rest, velocity, spectral_kind, spectral_unit, medium
+        See read_arrays.
+    spectral_axis, stated
+        See read_arrays.
+
     Raises
     ------
     ValueError
@@ -700,6 +716,18 @@ def open_footprint(
     Open a footprint from the headers of its file and of the file of its
     data alone, as read_footprint reads it (the same options), to read
     it after (see OpenedFootprint).
+
+    Parameters
+    ----------
+    file, data, rest, velocity
+        See read_footprint.
+    spectral_kind, spectral_unit, medium, spectral_axis
+        See read_footprint.
+
+    Returns
+    -------
+    OpenedFootprint
+        The footprint, opened.
 
     Raises
     ------

@@ -374,7 +374,7 @@ class NWHarmonicShape(_Shape):
         return PT_UID_NW_HARMONIC
 
     def axisymmetric(self) -> bool:
-        # (a harmonic of order 0 is uniform)
+        # A harmonic of order 0 is uniform
         return self._option(Harmonic).order == 0
 
     def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:

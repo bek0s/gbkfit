@@ -21,7 +21,7 @@ from gbkfit.config import (
     describe_type, describe_unknown, error_location, error_message,
     item_prefixes, matches_type, missing_modules, parse_options,
     parse_options_for_callable, paths_relative_to, strict_mode,
-    type_problem, warn)
+    type_problem, unit_of, warn)
 
 
 def test_config_error_paths():
@@ -110,7 +110,7 @@ def test_unknown_types_suggest_similar_ones():
 
 
 class Square(Shape):
-    # (of a module that is not installed)
+    # Of a module that is not installed
     requires = {'missing_package': "pip install missing_package"}
 
     @staticmethod
@@ -273,8 +273,8 @@ _PER_AXIS = _COUNT | Annotated[Sequence[_COUNT], Len(2, 2)]
 @pytest.mark.parametrize('value, type_, message', [
     ([1, 2], _PER_AXIS, None),
     (3, _PER_AXIS, None),
-    # (of the form of the value: a list's items and length, a number's
-    # range)
+    # Of the form of the value: a list's items and length, a number's
+    # range
     ([0, 2], _PER_AXIS, "item [0] must be at least 1; it is 0"),
     ([1, 2, 3], _PER_AXIS, "must be a list of 2 values; it is [1, 2, 3]"),
     (-1, _PER_AXIS, "must be at least 1; it is -1"),
@@ -287,8 +287,8 @@ _PER_AXIS = _COUNT | Annotated[Sequence[_COUNT], Len(2, 2)]
      "must be a list of 3 values of type int at least 1; it is 2"),
     ([], Annotated[Sequence[int], Len(1)],
      "must be a list of at least 1 value; it is []"),
-    # (of a union in an Annotated with a unit, e.g. lengths in arcsec,
-    # as of one without)
+    # Of a union in an Annotated with a unit, e.g. lengths in arcsec,
+    # as of one without
     ([1, 2, 3], Annotated[_PER_AXIS, Unit('arcsec')],
      "must be a list of 2 values; it is [1, 2, 3]"),
     ([1, 0], Annotated[_PER_AXIS, Unit('arcsec')],
@@ -350,8 +350,8 @@ class _Medium(enum.StrEnum):
 
 
 def test_enum_options_take_the_values_of_their_members():
-    # (a configuration gives the value of a member, e.g. 'air', which
-    # the option takes, as it takes the member itself; nothing else)
+    # A configuration gives the value of a member, e.g. 'air', which
+    # the option takes, as it takes the member itself; nothing else
     medium = Annotated[_Medium, Choices(vacuum='Vacuum', air='Air')] | None
     assert type_problem('air', medium) is None
     assert type_problem(_Medium.VACUUM, medium) is None
@@ -367,8 +367,8 @@ class _Frame(LabelledEnum):
 
 
 def test_the_members_of_a_labelled_enum_carry_their_labels():
-    # (each is its value, as a configuration gives it, with its label;
-    # the schema titles its choices so)
+    # Each is its value, as a configuration gives it, with its label;
+    # the schema titles its choices so
     assert _Frame('lsrk') is _Frame.LSRK and _Frame.LSRK == 'lsrk'
     assert _Frame.LSRK.label == 'Kinematic LSR'
     assert type_problem('lsrk', _Frame) is None
@@ -450,8 +450,8 @@ def test_options_must_be_a_dictionary(info):
 
 
 def test_problems_are_collected_per_thread():
-    # (two threads that collect at once: each saw the problems of both,
-    # audit 2026-10-31 #32)
+    # Two threads that collect at once: each saw the problems of both,
+    # audit 2026-10-31 #32
     import threading
     barrier = threading.Barrier(2)
     seen = {}
@@ -468,3 +468,28 @@ def test_problems_are_collected_per_thread():
     for thread in threads:
         thread.join()
     assert seen == {'a': ["warning of a"], 'b': ["warning of b"]}
+
+
+_LENGTH = Annotated[float, Gt(0), Unit('arcsec')]
+
+
+@pytest.mark.parametrize('type_, unit', [
+    (_LENGTH, 'arcsec'),
+    (_LENGTH | None, 'arcsec'),
+    # A list of lengths, one or a list, 'auto' or one: of a length
+    (Annotated[Sequence[_LENGTH], Len(2, 2)], 'arcsec'),
+    (_LENGTH | Annotated[Sequence[_LENGTH], Len(2, 2)], 'arcsec'),
+    (Literal['auto'] | _LENGTH, 'arcsec'),
+    (Annotated[Sequence[float], Unit('deg')], 'deg'),
+    (Annotated[float, Gt(0)], None),
+    (Literal['auto'] | int, None)], ids=[
+    'length', 'length or none', 'list of lengths', 'one or a list',
+    'auto or a length', 'list in degrees', 'no unit', 'no unit in union'])
+def test_the_unit_of_an_option_is_that_of_the_types_it_is_made_of(
+        type_, unit):
+    assert unit_of(type_) == unit
+
+
+def test_an_option_of_two_units_is_an_error():
+    with pytest.raises(TypeError, match='more than one unit'):
+        unit_of(Annotated[Sequence[_LENGTH], Unit('deg')])

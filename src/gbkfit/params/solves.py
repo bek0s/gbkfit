@@ -302,8 +302,8 @@ class SolveGauss(Solve):
         return -math.inf if self._minimum is None else self._minimum, math.inf
 
     def default(self) -> float:
-        # (the mean, at least the minimum, at any sigma: no need to
-        # choose one by AICp)
+        # The mean, at least the minimum, at any sigma: no need to
+        # choose one by AICp
         return self._mean if self._minimum is None \
             else max(self._mean, self._minimum)
 
@@ -324,9 +324,9 @@ class SolveGauss(Solve):
         precision = 1 / sigma ** 2
         a_prior, b_prior = a + precision, b + mean * precision
         values = b_prior / a_prior
-        # (the effective number of each value: the share of a_prior of
+        # The effective number of each value: the share of a_prior of
         # its data, a / a_prior; none at its minimum, which its data do
-        # not set)
+        # not set
         free = np.ones(values.shape, dtype=bool)
         if minimum is not None:
             free = values > minimum
@@ -364,9 +364,9 @@ class SolveGauss(Solve):
         return self._sigma_aicp
 
     def merit(self) -> str | None:
-        # (a prior chosen by the AICp at each evaluation is consistent
+        # A prior chosen by the AICp at each evaluation is consistent
         # only in a fit that minimises the AICp: with the chi-square, a
-        # fit would minimise a mix of both)
+        # fit would minimise a mix of both
         return None if self._sigma_aicp is None else 'aicp'
 
     def minimum(self) -> float | None:
@@ -386,10 +386,22 @@ class SolveGauss(Solve):
 
 def check_together(solves: Sequence[Solve], sizes: Sequence[int]) -> None:
     """
-    Raise ValueError unless values of the given solves, the given number
-    of each, can be solved together (see solve_together): of Gaussian
-    priors and one likelihood, and 'profiled' if more than one value has
-    a minimum (their integral has no exact formula).
+    Check that values of the given solves, the given number of each, can
+    be solved together (see solve_together): of Gaussian priors and one
+    likelihood, and 'profiled' if more than one value has a minimum
+    (their integral has no exact formula).
+
+    Parameters
+    ----------
+    solves : Sequence of Solve
+        The solves.
+    sizes : Sequence of int
+        The number of values of each.
+
+    Raises
+    ------
+    ValueError
+        If they cannot be solved together.
     """
     priors = [_prior(solve) for solve in solves]
     likelihoods = {solve.likelihood() for solve in solves}
@@ -420,15 +432,29 @@ def solve_together(
     Return the values of the given solves solved together, the given
     number of each in their order, of the sums of their values
     (see Solve.solve_coupled), each of the Gaussian prior of its solve
-    (mean mu, standard deviation s, minimum c): with N' = N +
-    diag(1/s^2) and b' = b + mu/s^2, without a minimum, the best values
-    solve N' x = b', the integral is -chi2 / 2 at them - log det(N') / 2
-    - sum log(s), and their effective number is the trace of N'^-1 N;
-    with a minimum, the best values are those of the least squares of N'
-    and b' above it (bounded variables), their effective number that
-    trace over those above it, and they are profiled
-    (see check_together). One value alone takes the formulas of
-    SolveGauss.
+    (mean mu, standard deviation s, minimum c): with
+    N' = N + diag(1/s^2) and b' = b + mu/s^2, without a minimum, the
+    best values solve N' x = b', the integral is
+    -chi2 / 2 at them - log det(N') / 2 - sum log(s), and their
+    effective number is the trace of N'^-1 N; with a minimum, the best
+    values are those of the least squares of N' and b' above it (bounded
+    variables), their effective number that trace over those above it,
+    and they are profiled (see check_together). One value alone takes
+    the formulas of SolveGauss.
+
+    Parameters
+    ----------
+    solves : Sequence of Solve
+        The solves.
+    sizes : Sequence of int
+        The number of values of each.
+    normal, rhs : ndarray
+        The normal matrix N and the right-hand side b of their sums.
+
+    Returns
+    -------
+    Solution
+        The values solved.
 
     Raises
     ------
@@ -468,15 +494,15 @@ def _together_with(
             log_term = -float(np.sum(np.log(np.diag(factor[0])))) \
                 - float(np.sum(np.log(sigma)))
     else:
-        # (the least squares of R x = t, R^T R = N' and R^T t = b',
-        # whose chi-square is that of the values but a constant)
+        # The least squares of R x = t, R^T R = N' and R^T t = b',
+        # whose chi-square is that of the values but a constant
         upper = scipy.linalg.cholesky(normal_prior)
         target = scipy.linalg.solve_triangular(upper, rhs_prior, trans='T')
         values = scipy.optimize.lsq_linear(
             upper, target, bounds=(lower, np.inf), method='bvls').x
         free = values > lower
-    # (the effective number of the values: the trace of N'^-1 N over
-    # those above their minimum, which their data set)
+    # The effective number of the values: the trace of N'^-1 N over
+    # those above their minimum, which their data set
     normal_free = normal[np.ix_(free, free)]
     m_eff = float(np.trace(np.linalg.solve(
         normal_free + np.diag(precision[free]), normal_free))) \
@@ -590,19 +616,19 @@ class _RowsSolver:
         """
         rows, target = self._rows, self._target
         mean, sigmas, lower = _priors(self._solves, self._sizes, sigma)
-        # (the variances: scale times those of a scale of 1, base)
-        # (exactly 1 with one standard deviation of all priors, so that
-        # the matrix of all values is made once for all of them)
+        # The variances: scale times those of a scale of 1, base
+        # Exactly 1 with one standard deviation of all priors, so that
+        # the matrix of all values is made once for all of them
         scale = 1.0 if sigma is None else sigma ** 2
         base = sigmas ** 2 if sigma is None else np.ones(len(sigmas))
         variance = scale * base
 
         def dual(y: np.ndarray) -> tuple[float, np.ndarray]:
-            # (the dual, as a minimum, and the values of y: ||y||^2 / 2
+            # The dual, as a minimum, and the values of y: ||y||^2 / 2
             # + sum G_k((A^T y)_k) - t^T y, G_k(s) = max over u >= c_k
             # of u s
             # - (u - mu_k)^2 / (2 s_k^2), convex, whose derivative is
-            # u_k(s))
+            # u_k(s)
             slopes = rows.T @ y
             values = np.maximum(lower, mean + variance * slopes)
             conjugates = \
@@ -614,14 +640,14 @@ class _RowsSolver:
         if sigma is not None and self._last is not None:
             y, free, gram = self._last
         else:
-            # (from the solution without the minimum, all values free)
+            # From the solution without the minimum, all values free
             free = np.ones(len(mean), dtype=bool)
             gram = self._all_matrix(base).copy()
             factor = scipy.linalg.cho_factor(identity + scale * gram)
             y = scipy.linalg.cho_solve(factor, target - rows @ mean)
         value, values = dual(y)
         for _ in range(_ROWS_MAX_STEPS):
-            # (the Newton matrix of the values F above their minimum)
+            # The Newton matrix of the values F above their minimum
             changed = free != (values > lower)
             free = values > lower
             if changed.any():
@@ -629,14 +655,14 @@ class _RowsSolver:
                 factor = None
             if factor is None:
                 factor = scipy.linalg.cho_factor(identity + scale * gram)
-            # (at the solution, the gradient of the dual is 0, to
-            # rounding)
+            # At the solution, the gradient of the dual is 0, to
+            # rounding
             gradient = y + rows @ values - target
             if np.linalg.norm(gradient) \
                     <= 1e-12 * (1 + np.linalg.norm(target)):
                 break
             step = -scipy.linalg.cho_solve(factor, gradient)
-            # (backtracking, over the kinks of max)
+            # Backtracking, over the kinks of max
             slope = float(step @ gradient)
             length = 1.0
             while True:
@@ -644,9 +670,9 @@ class _RowsSolver:
                 if trial <= value + 1e-4 * length * slope or length < 1e-10:
                     break
                 length /= 2
-            # (the solution to rounding: a full step that keeps F, or no
+            # The solution to rounding: a full step that keeps F, or no
             # step that lowers the dual beyond rounding, e.g. of a value
-            # at its minimum, in F and out of it from step to step)
+            # at its minimum, in F and out of it from step to step
             stalled = not value - trial > _ROWS_ROUNDING * abs(value)
             if not stalled:
                 y, value, values = y + length * step, trial, trial_values
@@ -662,8 +688,8 @@ class _RowsSolver:
         log_term = 0.0
         if self._solves[0].likelihood() == 'integrated':
             log_term = -float(np.sum(np.log(np.diag(factor[0]))))
-        # (the diagonal of H^-1, of the inverse of its Cholesky factor:
-        # H = U^T U, or L L^T)
+        # The diagonal of H^-1, of the inverse of its Cholesky factor:
+        # H = U^T U, or L L^T
         triangle, lower = factor
         trtri, = scipy.linalg.get_lapack_funcs(('trtri',), (triangle,))
         inverse, info = trtri(triangle, lower=lower)

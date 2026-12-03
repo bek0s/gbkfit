@@ -261,6 +261,39 @@ def prep_pixel_brightness(
     (see read_footprint; cropped and padded as the data); the prepared
     errors are standard deviations.
 
+    Parameters
+    ----------
+    file_d, file_e, file_m : DataFile
+        The data, and their errors and mask, if any.
+    roi_spat : sequence of int, optional
+        The pixels on the sky to crop to: from and to, on each axis.
+    clip_min, clip_max : float, optional
+        The values below and above which the data are invalid.
+    ccl_lcount, ccl_pcount, ccl_lratio : optional
+        Connected component labelling: the most labels, the fewest
+        pixels of one, and the smallest area of one over that of the
+        largest.
+    sclip_sigma, sclip_iters : optional
+        Sigma clipping: the standard deviations at which it rejects
+        values, and the most iterations.
+    minify : bool
+        Whether to crop to the valid pixels.
+    nanpad : int, optional
+        The invalid pixels to pad with, along every axis.
+    dtype : dtype
+        The data type of the files written.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
+    error_kind, mask_kind : str, optional
+        What the errors hold and what the mask marks (see read_arrays).
+    add_noise, seed : optional
+        The dispersion of Gaussian noise to add, and its seed.
+    unit : str, optional
+        The unit of the data, which replaces BUNIT.
+    file_f : DataFile, optional
+        Where the instrument looked (see read_footprint).
+
     Raises
     ------
     ConfigError
@@ -329,6 +362,44 @@ def prep_slit_spectra(
     unit the unit of the data, which replaces their BUNIT, and file_f
     the file of where the instrument looked (see FitsArrays.read); the
     prepared errors are standard deviations.
+
+    Parameters
+    ----------
+    file_d, file_e, file_m : DataFile
+        The data, and their errors and mask, if any.
+    roi_spat : sequence of int, optional
+        The pixels on the sky to crop to: from and to, on each axis.
+    roi_spec : sequence of int, optional
+        The channels to crop to: from and to.
+    clip_min, clip_max : float, optional
+        The values below and above which the data are invalid.
+    ccl_lcount, ccl_pcount, ccl_lratio : optional
+        Connected component labelling: the most labels, the fewest
+        pixels of one, and the smallest area of one over that of the
+        largest.
+    sclip_sigma, sclip_iters : optional
+        Sigma clipping: the standard deviations at which it rejects
+        values, and the most iterations.
+    minify : bool
+        Whether to crop to the valid pixels.
+    nanpad : int, optional
+        The invalid pixels to pad with, along every axis.
+    dtype : dtype
+        The data type of the files written.
+    velocity_rest : str, optional
+        The rest of the velocities to convert the spectral axis to.
+    velocity, spectral_kind, spectral_unit : str, optional
+        What the header of the spectral axis does not say: the
+        convention of its velocities, its kind and its unit.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
+    error_kind, mask_kind : str, optional
+        What the errors hold and what the mask marks (see read_arrays).
+    unit : str, optional
+        The unit of the data, which replaces BUNIT.
+    file_f : DataFile, optional
+        Where the instrument looked (see read_footprint).
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     arrays = FitsArrays.read(
@@ -400,6 +471,49 @@ def prep_pixel_spectra(
     which is then its errors (of a seed, the same from run to run;
     see output_files for the names of the prepared files).
 
+    Parameters
+    ----------
+    file_d, file_e, file_m : DataFile
+        The data, and their errors and mask, if any.
+    roi_spat : sequence of int, optional
+        The pixels on the sky to crop to: from and to, on each axis.
+    roi_spec : sequence of int, optional
+        The channels to crop to: from and to.
+    clip_min, clip_max : float, optional
+        The values below and above which the data are invalid.
+    ccl_lcount, ccl_pcount, ccl_lratio : optional
+        Connected component labelling: the most labels, the fewest
+        pixels of one, and the smallest area of one over that of the
+        largest.
+    sclip_sigma, sclip_iters : optional
+        Sigma clipping: the standard deviations at which it rejects
+        values, and the most iterations.
+    minify : bool
+        Whether to crop to the valid pixels.
+    nanpad : int, optional
+        The invalid pixels to pad with, along every axis.
+    dtype : dtype
+        The data type of the files written.
+    velocity_rest : str, optional
+        The rest of the velocities to convert the spectral axis to.
+    velocity, spectral_kind, spectral_unit : str, optional
+        What the header of the spectral axis does not say: the
+        convention of its velocities, its kind and its unit.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
+    noise_error : bool, optional
+        Whether the errors are the noise of each channel (see
+        prep.noise_errors).
+    error_kind, mask_kind : str, optional
+        What the errors hold and what the mask marks (see read_arrays).
+    add_noise, seed : optional
+        The dispersion of Gaussian noise to add, and its seed.
+    unit : str, optional
+        The unit of the data, which replaces BUNIT.
+    file_f : DataFile, optional
+        Where the instrument looked (see read_footprint).
+
     Raises
     ------
     ConfigError
@@ -420,7 +534,7 @@ def prep_pixel_spectra(
         channels = slice(*roi_spec)
     arrays = arrays.crop((channels, ys, xs))
     if noise_error:
-        # (of the noise before the clipping, which masks some of it)
+        # Of the noise before the clipping, which masks some of it
         arrays = dataclasses.replace(
             arrays, error=prep.noise_errors(arrays.data, arrays.mask))
     if add_noise is not None:
@@ -468,6 +582,37 @@ def prep_pixel_moments(
     each map, which replaces its BUNIT (None: none for that map), and
     file_f the file of where the instrument looked, one for all the maps
     (read on the pixels of the first, and written after it).
+
+    Parameters
+    ----------
+    file_d, file_e, file_m : DataFile
+        The data, and their errors and mask, if any.
+    roi_spat : sequence of int, optional
+        The pixels on the sky to crop to: from and to, on each axis.
+    clip_min, clip_max : float, optional
+        The values below and above which the data are invalid.
+    ccl_lcount, ccl_pcount, ccl_lratio : optional
+        Connected component labelling: the most labels, the fewest
+        pixels of one, and the smallest area of one over that of the
+        largest.
+    sclip_sigma, sclip_iters : optional
+        Sigma clipping: the standard deviations at which it rejects
+        values, and the most iterations.
+    minify : bool
+        Whether to crop to the valid pixels.
+    nanpad : int, optional
+        The invalid pixels to pad with, along every axis.
+    dtype : dtype
+        The data type of the files written.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
+    error_kind, mask_kind : str, optional
+        What the errors hold and what the mask marks (see read_arrays).
+    unit : str, optional
+        The unit of the data, which replaces BUNIT.
+    file_f : DataFile, optional
+        Where the instrument looked (see read_footprint).
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     nmaps = len(file_d)
@@ -476,7 +621,7 @@ def prep_pixel_moments(
     units = unit or [None] * nmaps
     if np.ndim(sclip_iters) == 0:
         sclip_iters = [sclip_iters] * nmaps
-    # (the footprint, one for all, with the first map)
+    # The footprint, one for all, with the first map
     footprints = [file_f] + [None] * (nmaps - 1)
     outputs = [
         output_files(
@@ -572,6 +717,24 @@ def prep_region_moments(
     NaN, and of their errors, standard deviations
     (prep_<map>_error.fits), in the unit of the map (BUNIT), if it has
     one.
+
+    Parameters
+    ----------
+    file_bins : DataFile
+        The map of the bin of each pixel.
+    file_d, file_e, file_m : DataFile
+        The data, and their errors and mask, if any.
+    dtype : dtype
+        The data type of the files written.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
+    error_kind, mask_kind : str, optional
+        What the errors hold and what the mask marks (see read_arrays).
+    bins_plane : int, optional
+        The plane of the map of the bins, of a file of several.
+    unit : str, optional
+        The unit of the data, which replaces BUNIT.
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     nmaps = len(file_d)
@@ -596,7 +759,7 @@ def prep_region_moments(
                 f"pixels of {file_d[0]}")
     _write_bins(bins_header, index, file_bins, output_dir)
     for i, arrays in enumerate(maps):
-        # (the errors are in the unit of the map, see read_arrays)
+        # The errors are in the unit of the map, see read_arrays
         for filename, data, role in (
                 (file_d[i], arrays.data, ''),
                 (file_e[i], arrays.error, 'error')):
@@ -655,6 +818,31 @@ def prep_region_spectra(
     a unit (BUNIT), the sums are fluxes, in their unit: the values of
     pixels per solid angle or per beam become the fluxes of the pixels
     (see prep.pixel_fluxes).
+
+    Parameters
+    ----------
+    file_bins : DataFile
+        The map of the bin of each pixel.
+    file_d, file_e, file_m : DataFile
+        The data, and their errors and mask, if any.
+    roi_spec : sequence of int, optional
+        The channels to crop to: from and to.
+    dtype : dtype
+        The data type of the files written.
+    velocity_rest : str, optional
+        The rest of the velocities to convert the spectral axis to.
+    velocity, spectral_kind, spectral_unit : str, optional
+        What the header of the spectral axis does not say: the
+        convention of its velocities, its kind and its unit.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
+    error_kind, mask_kind : str, optional
+        What the errors hold and what the mask marks (see read_arrays).
+    bins_plane : int, optional
+        The plane of the map of the bins, of a file of several.
+    unit : str, optional
+        The unit of the data, which replaces BUNIT.
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     _check_distinct(
@@ -672,8 +860,8 @@ def prep_region_spectra(
             fluxes = (fluxes[0][slice(*roi_spec)], fluxes[1])
     spectra, errors = prep.bin_spectra(index, nbins, cube)
     header = spectra_header(split_data_file(file_d)[0], cube.header, nbins)
-    # (the sums of the fluxes of the pixels: the values of the pixels
-    # per solid angle or per beam become theirs, see prep.pixel_fluxes)
+    # The sums of the fluxes of the pixels: the values of the pixels
+    # per solid angle or per beam become theirs, see prep.pixel_fluxes
     unit = None
     if fluxes is not None:
         factor = np.reshape(fluxes[0], (-1, 1))
@@ -778,9 +966,17 @@ def prep_psf_muse(
     Write the PSF of a MUSE cube (from its header) as a table of the
     options fwhm and beta of a Moffat PSF against wavelength
     (see gbkfit.prep.muse_psf_table).
+
+    Parameters
+    ----------
+    file : str
+        The file.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
     """
-    # (MUSE writes its PSF in the primary header of its cubes, of no
-    # array: a header of keywords, not that of data)
+    # MUSE writes its PSF in the primary header of its cubes, of no
+    # array: a header of keywords, not that of data
     table = prep.muse_psf_table(fits.getheader(file, 0))
     output_dir = _output_dir(output_dir, output_dir_mode)
     filename = _write_table(table, output_dir, 'psf')
@@ -797,6 +993,12 @@ def prep_lsf_muse(
     """
     Write the LSF of MUSE as a table of its FWHM against wavelength
     (see gbkfit.prep.muse_lsf_table).
+
+    Parameters
+    ----------
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     filename = _write_table(prep.muse_lsf_table(), output_dir, 'lsf')
@@ -823,6 +1025,20 @@ def prep_lsf_resolving_power(
     The points are those of a column of wavelengths, frequencies or
     velocities; their unit is that of the column, or points_unit if it
     has none (e.g. of a CSV file).
+
+    Parameters
+    ----------
+    file : str
+        The file.
+    points, column : str
+        The columns of the points and of the resolving powers.
+    points_unit : str, optional
+        The unit of the points, if their column has none.
+    format_ : str, optional
+        The format of the table file, if not of its extension.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
     """
     table = read_table(file, format_)
     point_values = read_column(table, points, points_unit)
@@ -853,9 +1069,17 @@ def prep_lsf_kmos3d(
     Write the LSF of a cube of KMOS3D (from the resolving power of its
     primary header) as a table of its FWHM against wavelength
     (see gbkfit.prep.kmos3d_lsf_table).
+
+    Parameters
+    ----------
+    file : str
+        The file.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
     """
-    # (KMOS3D writes its resolving power in the primary header, of no
-    # array, and its cube of the flux in the HDU after it)
+    # KMOS3D writes its resolving power in the primary header, of no
+    # array, and its cube of the flux in the HDU after it
     table = prep.kmos3d_lsf_table(
         fits.getheader(file, 0), read_header((file, 1)))
     output_dir = _output_dir(output_dir, output_dir_mode)
@@ -874,9 +1098,17 @@ def prep_psf_kmos3d(
     Write the PSF of a cube of KMOS3D, the Moffat fitted to the image of
     its PSF (see gbkfit.prep.kmos3d_psf), as the configuration of the
     PSF (prep_psf.yaml, e.g. a piece of the PSFs of a project).
+
+    Parameters
+    ----------
+    file : str
+        The file.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
     """
-    # (KMOS3D writes the image of the PSF in an HDU of its own, named
-    # for the object, e.g. 'U3_10584 PSF')
+    # KMOS3D writes the image of the PSF in an HDU of its own, named
+    # for the object, e.g. 'U3_10584 PSF'
     with fits.open(file) as hdus:
         headers = [x.header for x in hdus if x.name.endswith(' PSF')]
     if not headers:
@@ -901,6 +1133,14 @@ def prep_psf_casa_beams(
     """
     Write the beams of the channels of a cube of CASA as a table of the
     options of a Gaussian beam PSF (see casa_beam_table).
+
+    Parameters
+    ----------
+    file : str
+        The file.
+    output_dir, output_dir_mode : str, optional
+        The folder of the files written, and what to do if it exists:
+        'terminate', 'overwrite' or 'unique'.
     """
     output_dir = _output_dir(output_dir, output_dir_mode)
     table = casa_beam_table(file)

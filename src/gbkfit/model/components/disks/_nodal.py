@@ -287,8 +287,8 @@ class NodalDisk(NodalComponent):
                 f"needs the mass of its galaxy"))
         if (support := self._pressure_support) is not None \
                 and self._fluid:
-            # (of a thin disk, the surface density of its fluid, as its
-            # own, see DiskStage)
+            # Of a thin disk, the surface density of its fluid, as its
+            # own, see DiskStage
             surface = not self.traits('rht')
             kind = 'surface density' if surface else 'density'
             needs.append(Need(
@@ -633,11 +633,11 @@ class DiskPlan(NativePlan):
         native function checks the arguments (e.g. that the disk has
         traits of the kind: with none, the output has no rows).
         """
-        # (an unknown kind has no rows: the native function says so)
+        # An unknown kind has no rows: the native function says so
         ntraits = len(self._disk.traits(kind)) if kind in TRAIT_KINDS else 0
-        # (the values that the galaxy gives, if not in params: no
+        # The values that the galaxy gives, if not in params: no
         # profile of the traits depends on them,
-        # see NodalDisk.trait_inputs)
+        # see NodalDisk.trait_inputs
         self._write_params(self._disk.trait_inputs(None) | dict(params))
         return evaluate_native_traits(
             self._driver, self._dtype, function, self._native_disk, ntraits,

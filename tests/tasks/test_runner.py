@@ -29,8 +29,8 @@ def test_a_task_runs_with_its_options():
 
 
 @pytest.mark.parametrize('args, status, message', [
-    # (options that are not the task's are an error of the user's input,
-    # as one of a configuration; an invalid command line is argparse's)
+    # Options that are not the task's are an error of the user's input,
+    # as one of a configuration; an invalid command line is argparse's
     (['prep_lsf_muse', '{"directory": "x"}'], 1,
      "unexpected keyword argument 'directory'"),
     (['eval', '{}'], 1, "missing a required argument: 'mode'"),
@@ -42,6 +42,6 @@ def test_invalid_tasks_and_options_are_rejected(args, status, message):
 
 
 def test_every_prep_task_is_a_task():
-    # (prep exports helpers too, e.g. output_files)
+    # Prep exports helpers too, e.g. output_files
     assert {name for name in TASKS if name.startswith('prep_')} == {
         name for name in prep.__all__ if name.startswith('prep_')}

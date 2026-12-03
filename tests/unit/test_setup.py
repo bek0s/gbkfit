@@ -52,7 +52,7 @@ def test_the_front_door_is_gbkfit_load():
 
 
 def test_a_configuration_with_data_sets_up_its_objective(tmp_path):
-    # (a dictionary: its paths are relative to its section 'root')
+    # A dictionary: its paths are relative to its section 'root'
     config = dict(
         version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
         observations=[imaged()],
@@ -67,9 +67,9 @@ def test_a_configuration_with_data_sets_up_its_objective(tmp_path):
 
 
 def test_the_solves_are_checked_before_any_plan(tmp_path):
-    # (describe gives the problems of the solved elements at the
+    # Describe gives the problems of the solved elements at the
     # parameters, as the objective would raise them; without data there
-    # is no objective, and nothing to check)
+    # is no objective, and nothing to check
     properties = PARAMS['properties'] | dict(
         rpt_a=dict(solve=dict(type='gauss', mean=1, sigma=1)))
     config = dict(
@@ -87,8 +87,8 @@ def test_the_solves_are_checked_before_any_plan(tmp_path):
 
 
 def test_a_setup_in_python_is_that_of_its_configuration(tmp_path):
-    # (of the objects of the sections of the configuration: the group of
-    # its galaxies and observations, and its parameters)
+    # Of the objects of the sections of the configuration: the group of
+    # its galaxies and observations, and its parameters
     from gbkfit.dataset import dataset_parser
     from gbkfit.model import galaxy_parser
     from gbkfit.objective import Likelihoods
@@ -105,7 +105,7 @@ def test_a_setup_in_python_is_that_of_its_configuration(tmp_path):
         galaxy_parser.load(GALAXY), observation_parser.load(
             imaged(), dataset=dataset))
     params = ParamSpace.from_properties(group.pdescs(), PARAMS['properties'])
-    # (to rounding: the host kernels sum in no fixed order)
+    # To rounding: the host kernels sum in no fixed order
     with gbkfit.Setup(
             group, params, Likelihoods(group, [dataset])) as built:
         assert tuple(built.evaluate().objective.merits) == pytest.approx(
@@ -138,8 +138,8 @@ def noisy_image(path, seed=1):
 
 
 def test_the_likelihoods_are_one_for_all_or_by_observation_name(tmp_path):
-    # (of the section likelihoods: Gaussian by default; one for all; or
-    # by observation name, the Gaussian for the others)
+    # Of the section likelihoods: Gaussian by default; one for all; or
+    # by observation name, the Gaussian for the others
     observations = [imaged('a'), imaged('b')]
     datasets = [
         noisy_image(tmp_path / 'a.fits', 1),
@@ -158,8 +158,8 @@ def test_the_likelihoods_are_one_for_all_or_by_observation_name(tmp_path):
         == pytest.approx(default + 3 * chi2(
             observations=[observations[1]], datasets=[datasets[1]]),
             rel=1e-6)
-    # (a fitted noise of one is a parameter, named after it, of the
-    # data's unit)
+    # A fitted noise of one is a parameter, named after it, of the
+    # data's unit
     with gbkfit.load(config | dict(
             likelihoods=dict(a=dict(type='gauss', fitted_noise=dict(
                 brightness=dict(scale=True, scale_min=0.1)))),
@@ -221,14 +221,14 @@ def test_a_fit_fits_the_observations_with_data(tmp_path):
         assert kinds['prediction'] == {'model'}
         assert {'model', 'data', 'residual', 'wresidual'} \
             <= kinds['image']
-        # (a bootstrap refits the data alone, as the fit)
+        # A bootstrap refits the data alone, as the fit
         bootstrap = loaded.bootstrap(best.elements)
         assert len(bootstrap.samples) == 3 and not bootstrap.failures
 
 
 def test_a_setup_without_data_states_the_likelihoods_of_its_fit():
-    # (e.g. a setup of mock data: checked against the observations, they
-    # compare nothing until the observations have data)
+    # E.g. a setup of mock data: checked against the observations, they
+    # compare nothing until the observations have data
     loaded = gbkfit.load(dict(
         version=VERSION, galaxies=[GALAXY],
         observations=[observation(name='image')], params=PARAMS,
@@ -244,9 +244,9 @@ def test_a_setup_without_data_states_the_likelihoods_of_its_fit():
 
 def test_an_observation_of_mocks_is_paired_with_data_in_one_line(
         tmp_path):
-    # (its grid serves without data, e.g. to draw mocks; paired with
+    # Its grid serves without data, e.g. to draw mocks; paired with
     # data, that of the data: one configuration of an observation draws
-    # mocks and fits data of any grid)
+    # mocks and fits data of any grid
     fits.writeto(tmp_path / 'image.fits', np.zeros((8, 8)))
     data = dict(type='pixel_brightness', data='image.fits')
     config = dict(
@@ -282,8 +282,8 @@ def test_a_setup_takes_likelihoods_of_its_group():
 
 
 def test_the_outputs_of_an_evaluation_are_its_own():
-    # (the plan reuses its arrays of the models: the outputs of a second
-    # evaluation must not overwrite those of the first)
+    # The plan reuses its arrays of the models: the outputs of a second
+    # evaluation must not overwrite those of the first
     loaded = gbkfit.load(dict(
         version=VERSION, galaxies=[GALAXY], observations=[observation()],
         params=PARAMS))
@@ -295,7 +295,7 @@ def test_the_outputs_of_an_evaluation_are_its_own():
 
 
 def test_the_extra_outputs_of_planes_behind_lenses_are_in_their_folders():
-    # (two planes have outputs of the same names, e.g. their light)
+    # Two planes have outputs of the same names, e.g. their light
     from gbkfit.model import Extra
     from gbkfit.setup._outputs import _extra_output
     paths = {
@@ -324,9 +324,9 @@ def test_a_configuration_without_data_cannot_fit():
     assert model['brightness'].data.sum() > 0
     with pytest.raises(ValueError, match="a fit needs a fitter"):
         loaded.fit()
-    # (a configuration of a fit, with workers even of MPI outside a job,
+    # A configuration of a fit, with workers even of MPI outside a job,
     # loads without data, e.g. to draw mocks, but does not fit: audit
-    # 2026-10-31 #27, #28)
+    # 2026-10-31 #27, #28
     loaded = gbkfit.load(dict(
         version=VERSION, galaxies=[GALAXY], observations=[observation()],
         params=PARAMS, fitter=dict(type='scipy.least_squares'),
@@ -349,8 +349,8 @@ def test_the_drivers_given_replace_those_of_the_configuration():
 
 
 def test_configs_resolve_relative_paths_against_their_root(tmp_path):
-    # (their directory, or their section 'root', relative to it, or the
-    # folder of their project)
+    # Their directory, or their section 'root', relative to it, or the
+    # folder of their project
     config = tmp_path / 'configs' / 'fit.yaml'
     config.parent.mkdir()
     config.write_text(f"version: {VERSION}\ngalaxies: {{}}\nroot: ../data\n")
@@ -417,7 +417,7 @@ CUBE = dict(
 
 
 def test_galaxies_with_mass_use_the_drivers_of_the_configuration():
-    # (for their stage, as observations do for their models)
+    # For their stage, as observations do for their models
     def drivers(galaxy, **sections):
         plan = load_plan(galaxy, **sections)
         return plan.galaxy_drivers()[0], plan.observation_drivers()[0]
@@ -453,9 +453,9 @@ def test_galaxies_without_mass_follow_their_observations():
 
 
 def test_a_setup_in_python_places_its_galaxies_as_its_configuration():
-    # (the rule of the galaxies without mass was the loader's alone: in
+    # The rule of the galaxies without mass was the loader's alone: in
     # Python, one went on the host while its observation ran on another
-    # driver, a copy at every evaluation; audit 2026-11-11 g#1)
+    # driver, a copy at every evaluation; audit 2026-11-11 g#1
     from gbkfit.driver.drivers.host import DriverHost
     from gbkfit.params import ParamSpace
     cpu1, cpu2 = DriverHost(), DriverHost()
@@ -463,9 +463,9 @@ def test_a_setup_in_python_places_its_galaxies_as_its_configuration():
     config = dict(
         version=VERSION, drivers=dict(cpu1=HOST, cpu2=HOST),
         galaxies=[
-            # (with mass: its own driver; without: that of the
+            # With mass: its own driver; without: that of the
             # observations that see it, if they share one, else the
-            # host)
+            # host
             GALAXY | mass | dict(name='m', driver='cpu2'),
             GALAXY | dict(name='a'),
             GALAXY | dict(name='b'),
@@ -504,8 +504,8 @@ def test_a_setup_in_python_places_its_galaxies_as_its_configuration():
      "unknown driver 'cpu'"),
     (dict(driver=HOST, drivers=dict(cpu=HOST), observations=[observation()]),
      "not both"),
-    # (the form of configurations before drivers were declared at the
-    # top)
+    # The form of configurations before drivers were declared at the
+    # top
     (dict(observations=[observation(driver=HOST)]),
      "declares at its top level"),
 ])
@@ -562,15 +562,15 @@ def test_a_configuration_is_described_without_devices(tmp_path):
 
 
 def test_the_front_door_lists_its_names():
-    # (ConfigError was only at gbkfit.utils.parseutils, and dir(gbkfit)
-    # did not list load: audit 2026-10-31 #60)
+    # ConfigError was only at gbkfit.utils.parseutils, and dir(gbkfit)
+    # did not list load: audit 2026-10-31 #60
     assert gbkfit.ConfigError is ConfigError
     assert {'load', 'describe', 'ConfigError'} <= set(dir(gbkfit))
 
 
 def test_describe_checks_the_rules_of_a_fit():
-    # (an optimizer without a start passed describe, and failed at load:
-    # audit 2026-10-31 #26)
+    # An optimizer without a start passed describe, and failed at load:
+    # audit 2026-10-31 #26
     params = dict(properties=PARAMS['properties'] | dict(
         rpt_s=dict(min=1, max=4)))
     description = gbkfit.describe(dict(
@@ -593,8 +593,8 @@ def two_galaxies(**sections):
 
 
 def test_the_section_seen_says_what_each_observation_sees():
-    # (one item for each observation, in their order: null for
-    # everything, or names of galaxies, one or a list of them)
+    # One item for each observation, in their order: null for
+    # everything, or names of galaxies, one or a list of them
     group, _ = _config._load_observation_group(
         two_galaxies(seen=[None, 'b']))
     assert group.seen_galaxies(0) == (0, 1)
@@ -618,12 +618,12 @@ def test_the_section_seen_is_checked_at_its_path(seen, path, message):
 
 
 @pytest.mark.parametrize('properties, path, message', [
-    # (of the fitter: at the root in describe, and with no path at load,
-    # which checked it in Setup; audit 2026-11-11 g#5)
+    # Of the fitter: at the root in describe, and with no path at load,
+    # which checked it in Setup; audit 2026-11-11 g#5
     (dict(rpt_a=dict(solve=dict(
         type='gauss', mean=1, sigma_aicp=[0.1, 10], likelihood='profiled'))),
      ['fitter'], "need a fit that minimises the aicp"),
-    # (of the parameters)
+    # Of the parameters
     (dict(rpt_s=dict(min=1, max=4)),
      ['params', 'properties', 'rpt_s'], "needs option 'value'"),
 ])
@@ -644,8 +644,8 @@ def test_the_rules_of_a_fit_are_at_the_options_they_are_about(
 
 
 def test_a_setup_that_fails_closes_what_it_made(tmp_path, monkeypatch):
-    # (its plan and its objective, which hold the memory of devices:
-    # close never runs for a setup that was not made)
+    # Its plan and its objective, which hold the memory of devices:
+    # close never runs for a setup that was not made
     from gbkfit.observation import GroupPlan
     from gbkfit.parallel import WorkersThreads
     closed = []
@@ -674,7 +674,7 @@ def test_a_setup_that_fails_closes_what_it_made(tmp_path, monkeypatch):
 
 
 def test_describe_checks_the_names_of_the_drivers():
-    # (load refused a name that describe let through)
+    # Load refused a name that describe let through
     (problem,) = gbkfit.describe(dict(
         version=VERSION, galaxies=[GALAXY],
         observations=[observation(driver='gpu 0')], params=PARAMS,
@@ -684,8 +684,8 @@ def test_describe_checks_the_names_of_the_drivers():
 
 
 def test_configurations_in_python_take_quantities_and_numpy_values():
-    # (a round trip through JSON refused them, though the options take
-    # them)
+    # A round trip through JSON refused them, though the options take
+    # them
     import astropy.units as u
     size = np.array([8, 8])
     config = dict(
@@ -701,8 +701,8 @@ def test_configurations_in_python_take_quantities_and_numpy_values():
 
 
 def test_the_units_of_a_configuration_are_read_as_fits_reads_them(tmp_path):
-    # (several '/', which the FITS standard allows; names are not
-    # corrected)
+    # Several '/', which the FITS standard allows; names are not
+    # corrected
     import astropy.units as u
     data = image(tmp_path / 'image.fits')
     config = dict(
@@ -720,8 +720,8 @@ def test_the_units_of_a_configuration_are_read_as_fits_reads_them(tmp_path):
 
 
 def test_the_datasets_of_a_setup_are_those_of_its_observations(tmp_path):
-    # (one for each observation, in their order, null for one without
-    # data; of the kind of its observation: errors at the dataset)
+    # One for each observation, in their order, null for one without
+    # data; of the kind of its observation: errors at the dataset
     config = dict(
         version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
         observations=[observation(name='a'), imaged('b')], params=PARAMS)
@@ -738,7 +738,7 @@ def test_the_datasets_of_a_setup_are_those_of_its_observations(tmp_path):
     with pytest.raises(ValueError, match="data of pixel moments") as error:
         gbkfit.load(config | dict(datasets=[maps, None]))
     assert error.value.config_path == ['datasets', 0]
-    # (described: an observation without its grid has no data)
+    # Described: an observation without its grid has no data
     described = gbkfit.describe(config | dict(datasets=[None, None]))
     assert [(p.path, p.message) for p in described.problems] == [
         (['observations', 1, 'size'],

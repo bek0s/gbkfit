@@ -60,14 +60,14 @@ def test_totals_agree_with_the_residuals(driver):
         np.sum(residuals ** 2), rel=1e-5)
     assert objective.log_likelihood(params) == pytest.approx(
         -0.5 * objective.chi2(params))
-    # (nothing solved: the AICp is the chi-square)
+    # Nothing solved: the AICp is the chi-square
     chi2, _, aicp = objective.merits(params)
     assert aicp == chi2
 
 
 def test_what_is_returned_on_the_host_is_the_callers(driver):
-    # (new arrays on every call: a later evaluation leaves those of an
-    # earlier one as they were; the memory on the devices is lent)
+    # New arrays on every call: a later evaluation leaves those of an
+    # earlier one as they were; the memory on the devices is lent
     rng = np.random.default_rng(1)
     data = Data(rng.normal(0.1, 1, (24, 32)), error=np.full((24, 32), 0.5))
     objective, params = make_objective(driver, data)
@@ -87,10 +87,10 @@ def test_what_is_returned_on_the_host_is_the_callers(driver):
 
 
 def test_the_log_likelihoods_of_the_points_sum_to_it(driver):
-    # (and the samples of a fit give them, one evaluation each; not with
-    # a fitted noise, whose terms are sums over the points)
+    # And the samples of a fit give them, one evaluation each; not with
+    # a fitted noise, whose terms are sums over the points
     from gbkfit.analysis import pointwise_log_likelihoods
-    # (the points the data mask are no points: LOO and WAIC count them)
+    # The points the data mask are no points: LOO and WAIC count them
     rng = np.random.default_rng(1)
     data = Data(
         rng.normal(0.1, 1, (24, 32)), error=np.full((24, 32), 0.5),
@@ -140,7 +140,7 @@ def test_prior_predictive_checks_tell_priors_that_reach_the_data(driver):
 
 def test_a_prior_predictive_check_leaves_out_draws_whose_model_fails(
         driver, monkeypatch):
-    # (as a fit leaves out the points where the model or a solve fails)
+    # As a fit leaves out the points where the model or a solve fails
     from gbkfit.analysis import prior_predictive
     from gbkfit.params import ModelEvaluationError
     data = Data(np.ones((24, 32)), error=np.full((24, 32), 0.1))
@@ -162,7 +162,7 @@ def test_a_prior_predictive_check_leaves_out_draws_whose_model_fails(
 
 
 def test_residuals_are_a_new_array_on_every_call(driver):
-    # (scipy's least_squares keeps the arrays of earlier calls)
+    # scipy's least_squares keeps the arrays of earlier calls
     data = Data(np.ones((24, 32)))
     objective, params = make_objective(driver, data)
     first = objective.residuals(params)
@@ -173,8 +173,8 @@ def test_residuals_are_a_new_array_on_every_call(driver):
 
 
 def test_objectives_evaluate_in_several_threads_at_once(driver):
-    # (as copies of an objective on several devices do; here they share
-    # one)
+    # As copies of an objective on several devices do; here they share
+    # one
     data = Data(np.random.default_rng(2).normal(0.1, 1, (24, 32)))
     (objective1, params), (objective2, _) = \
         make_objective(driver, data), make_objective(driver, data)
@@ -192,8 +192,8 @@ def test_objectives_evaluate_in_several_threads_at_once(driver):
 
 
 def test_copies_with_other_data_evaluate_in_two_threads_at_once(driver):
-    # (they share the plans of the models and their memory, and so their
-    # lock: each evaluation, from the models to the residuals, is whole)
+    # They share the plans of the models and their memory, and so their
+    # lock: each evaluation, from the models to the residuals, is whole
     rng = np.random.default_rng(4)
     objective, params = make_objective(
         driver, Data(rng.normal(0.1, 1, (24, 32))))
@@ -201,7 +201,7 @@ def test_copies_with_other_data_evaluate_in_two_threads_at_once(driver):
         dict(brightness=rng.normal(0.1, 1, (24, 32))))
     copy = objective.with_datasets([other])
     assert copy.group_plan().lock() is objective.group_plan().lock()
-    # (without it, a few of 20 points mix the models of the two)
+    # Without it, a few of 20 points mix the models of the two
     points = [params | dict(incl=incl) for incl in (30, 45, 60, 75)] * 5
 
     def evaluate(objective_):
@@ -254,7 +254,7 @@ def test_masked_values_with_an_upper_limit_are_non_detections(driver):
         residuals[:, :8], np.sqrt(-2 * scipy.special.log_ndtr(z)),
         rtol=1e-5, atol=1e-7)
     assert objective.nresiduals() == 24 * 32
-    # (they are censored: apart in the reduced chi-square of a fit)
+    # They are censored: apart in the reduced chi-square of a fit
     objective.evaluate(params)
     assert objective.ncensored() == 24 * 8
     assert objective.censored_chi2() == pytest.approx(
@@ -278,7 +278,7 @@ def test_upper_limits_count_within_their_footprint(driver):
     np.testing.assert_array_equal(residuals[:, :4], 0)
     assert np.all(residuals[:, 4:8] > 0)
     assert objective.nresiduals() == 24 * 28
-    # (values outside it are masked: nothing was observed there)
+    # Values outside it are masked: nothing was observed there
     outside = DatasetPixelBrightness(
         Data(np.ones((2, 2))), footprint=np.array([[1, 0], [1, 1]]))
     np.testing.assert_array_equal(
@@ -361,8 +361,8 @@ def test_an_objective_needs_an_observation_with_data(driver):
 
 
 def test_an_objective_compares_the_observations_with_data(driver):
-    # (and evaluates the others alongside: their models are those of the
-    # same values, but compare nothing)
+    # And evaluates the others alongside: their models are those of the
+    # same values, but compare nothing
     rng = np.random.default_rng(2)
     data = Data(rng.normal(0.1, 1, (24, 32)), error=np.full((24, 32), 0.5))
     dataset = DatasetPixelBrightness(data)
@@ -382,7 +382,7 @@ def test_an_objective_compares_the_observations_with_data(driver):
     models = objective.group_plan().model_h(params)
     np.testing.assert_array_equal(
         models[0]['brightness'].data, models[1]['brightness'].data)
-    # (its copies with other data take data of those it compares)
+    # Its copies with other data take data of those it compares
     other = dataset.with_data(dict(brightness=rng.normal(0, 1, (24, 32))))
     copy = objective.with_datasets([other])
     assert copy.group().observations()[0].data_properties() is None
@@ -392,9 +392,9 @@ def test_an_objective_compares_the_observations_with_data(driver):
 
 
 def test_the_reduced_chi2_of_all_and_of_each_observation(driver):
-    # (of the data alone: per independent residual of each observation,
+    # Of the data alone: per independent residual of each observation,
     # and of all, over the degrees of freedom of a fit of the values
-    # fitted)
+    # fitted
     rng = np.random.default_rng(3)
     first = Data(rng.normal(0, 1, (24, 32)), error=np.full((24, 32), 0.5))
     second = Data(rng.normal(0, 1, (12, 16)), error=np.full((12, 16), 2.0))
@@ -604,9 +604,9 @@ def test_the_residual_products_of_correlated_noise(driver):
 
 
 def test_the_residuals_of_the_fit_are_written_where_they_differ(driver):
-    # (of independent noise, without pixel weights, the residuals of the
+    # Of independent noise, without pixel weights, the residuals of the
     # fit are the wresidual, times the weight of the item; with pixel
-    # weights, they are times them)
+    # weights, they are times them
     from gbkfit.observation import WeightAzimuthPower, Weights
     rng = np.random.default_rng(3)
     data = Data(rng.normal(0.1, 1, (24, 32)), error=np.full((24, 32), 0.5))
@@ -631,7 +631,7 @@ def test_the_residuals_of_the_fit_are_written_where_they_differ(driver):
 
 
 def test_correlated_noise_is_in_float64_by_default():
-    # (the whitening magnifies the rounding of float32 models)
+    # The whitening magnifies the rounding of float32 models
     from gbkfit.instrument import PSFGauss
     data = correlated_data(np.random.default_rng(6), PSFGauss(2))
     objective, _ = make_objective(DriverHost(), data)
@@ -646,8 +646,8 @@ def test_correlated_noise_goes_without_upper_limits_and_a_floor_of_0():
     with pytest.raises(ValueError, match="does not go with upper limits"):
         make_objective(DriverHost(), data, LikelihoodGauss(
             upper_limits=dict(brightness=UpperLimit(limit=0.01, error=0.2))))
-    # (a Gaussian beam of sigma 4 pixels alone is singular on them: its
-    # power at the shortest wavelength, of 2 pixels, is exp(-8 pi^2))
+    # A Gaussian beam of sigma 4 pixels alone is singular on them: its
+    # power at the shortest wavelength, of 2 pixels, is exp(-8 pi^2)
     objective, params = make_objective(
         DriverHost(), data, LikelihoodGauss(white_floor=0))
     with pytest.raises(ValueError, match="singular"):
@@ -657,8 +657,8 @@ def test_correlated_noise_goes_without_upper_limits_and_a_floor_of_0():
 @pytest.mark.parametrize('mean, sigma, minimum', [
     (1.0, 0.5, 0.0), (1.3, 0.4, 0.2), (-0.5, 2.0, None)])
 def test_solved_values_are_the_best_and_integrate_out(mean, sigma, minimum):
-    # (sums of a value that the data pull below its minimum, one near
-    # its mean, and one whose values do not count)
+    # Sums of a value that the data pull below its minimum, one near
+    # its mean, and one whose values do not count
     a, b = np.array([4.0, 9.0, 0.0]), np.array([-3.0, 11.0, 0.0])
     solution = SolveGauss(mean, sigma, minimum).solve(a, b)
     lower = -np.inf if minimum is None else minimum
@@ -678,13 +678,13 @@ def test_solved_values_are_the_best_and_integrate_out(mean, sigma, minimum):
         assert solution.values[k] == pytest.approx(best, abs=1e-3)
         integral = np.trapezoid(
             np.exp(-0.5 * (a[k] * x ** 2 - 2 * b[k] * x)) * prior(x), x)
-        # (the log of the integral, beyond -chi2 / 2 at the best value)
+        # The log of the integral, beyond -chi2 / 2 at the best value
         log_terms += np.log(integral) + 0.5 * chi2(solution.values[k], k)
     assert solution.log_term == pytest.approx(log_terms, rel=1e-8)
     np.testing.assert_allclose(
         solution.residuals, (solution.values - mean) / sigma)
-    # (the effective number of each value: A / (A + 1/sigma^2), none at
-    # the minimum; profiled, the same values without the integral)
+    # The effective number of each value: A / (A + 1/sigma^2), none at
+    # the minimum; profiled, the same values without the integral
     free = (b + mean / sigma ** 2) / (a + 1 / sigma ** 2) > lower
     assert solution.m_eff == pytest.approx(
         np.sum(np.where(free, a / (a + 1 / sigma ** 2), 0)))
@@ -850,7 +850,7 @@ def test_invalid_sigmas_chosen_by_aicp_are_refused(options, message):
 @pytest.mark.parametrize('sigma', [dict(sigma=2.0), dict(sigma_aicp=[0.1, 10])])
 def test_the_value_of_a_solve_without_data_is_its_mean(
         mean, minimum, default, sigma):
-    # (at least its minimum, whatever its sigma)
+    # At least its minimum, whatever its sigma
     solve = SolveGauss(mean, min=minimum, likelihood='profiled', **sigma)
     assert solve.default() == default
     assert solve.solve(np.zeros(1), np.zeros(1)).values[0] == default
@@ -867,8 +867,8 @@ def test_a_closed_objective_releases_its_memory_and_evaluates_again(driver):
 
 
 def test_copies_with_other_data_share_the_whitening_of_their_masks(driver):
-    # (a bootstrap works it out once; a copy whose mask differs works
-    # out its own)
+    # A bootstrap works it out once; a copy whose mask differs works
+    # out its own
     from gbkfit.instrument import PSFGauss
     rng = np.random.default_rng(11)
     data = correlated_data(rng, PSFGauss(2))
@@ -889,8 +889,8 @@ def test_copies_with_other_data_share_the_whitening_of_their_masks(driver):
 
 
 def test_copies_with_other_data_release_the_whitening_they_share(driver):
-    # (a copy kept the whitening of the original, and its memory, past
-    # its own close)
+    # A copy kept the whitening of the original, and its memory, past
+    # its own close
     from gbkfit.instrument import PSFGauss
     data = correlated_data(np.random.default_rng(11), PSFGauss(2))
     objective, params = make_objective(driver, data)
@@ -905,8 +905,8 @@ def test_copies_with_other_data_release_the_whitening_they_share(driver):
 
 
 def test_copies_with_other_data_share_the_plans_of_the_models(driver):
-    # (the models do not depend on the values of the data: a bootstrap
-    # makes them once)
+    # The models do not depend on the values of the data: a bootstrap
+    # makes them once
     rng = np.random.default_rng(12)
     data = Data(rng.normal(0, 1, (24, 32)))
     objective, params = make_objective(driver, data)
@@ -939,7 +939,7 @@ def cauchy_residuals(item, data, model, error, mask, params):
 
 
 def user_data():
-    # (a third of the pixels masked)
+    # A third of the pixels masked
     rng = np.random.default_rng(1)
     mask = np.ones((24, 32))
     mask[:8] = 0
@@ -977,7 +977,7 @@ def test_user_likelihoods_of_gaussian_noise_are_the_gaussian(
 
 def test_user_likelihoods_take_parameters_of_their_observation(
         driver, tmp_path):
-    # (Cauchy noise of the scale s: -2 log L = sum 2 log(1 + x^2))
+    # Cauchy noise of the scale s: -2 log L = sum 2 log(1 + x^2)
     from gbkfit.objective import LikelihoodUser
     file = tmp_path / 'likelihoods.py'
     file.write_text(USER_LIKELIHOODS)
@@ -996,8 +996,8 @@ def test_user_likelihoods_take_parameters_of_their_observation(
 
 
 def test_user_likelihoods_cannot_change_the_data(driver):
-    # (a function that changed them in place, e.g. data -= 1, changed
-    # the data of every later evaluation)
+    # A function that changed them in place, e.g. data -= 1, changed
+    # the data of every later evaluation
     from gbkfit.objective import LikelihoodUser
     writeable = []
 
@@ -1011,8 +1011,8 @@ def test_user_likelihoods_cannot_change_the_data(driver):
 
 
 def test_the_pointwise_factors_are_exact_in_float64(driver):
-    # (the weights of orbits took them from the residuals of the model
-    # d + 1, in the type of the data: in float32, 0 or 2 above 2^24)
+    # The weights of orbits took them from the residuals of the model
+    # d + 1, in the type of the data: in float32, 0 or 2 above 2^24
     mask = np.ones((24, 32))
     mask[:3] = 0
     data = Data(np.full((24, 32), 3e7, np.float32), mask=mask,
@@ -1028,8 +1028,8 @@ def test_the_pointwise_factors_are_exact_in_float64(driver):
 
 
 def test_the_log_likelihood_of_a_fitted_scale_is_free_of_its_minimum(driver):
-    # (the noise residual holds sum ln f_min^2, a constant of the option
-    # scale_min alone: the log-likelihood and the AICp leave it out)
+    # The noise residual holds sum ln f_min^2, a constant of the option
+    # scale_min alone: the log-likelihood and the AICp leave it out
     rng = np.random.default_rng(1)
     data = Data(rng.normal(0.1, 1, (24, 32)), error=np.full((24, 32), 0.5))
     merits = []
@@ -1046,8 +1046,8 @@ def test_the_log_likelihood_of_a_fitted_scale_is_free_of_its_minimum(driver):
 
 
 def test_an_objective_evaluates_only_the_observations_it_compares(driver):
-    # (of a fit: the model of an observation without data, e.g. a
-    # prediction, is evaluated by the outputs, not at each step)
+    # Of a fit: the model of an observation without data, e.g. a
+    # prediction, is evaluated by the outputs, not at each step
     rng = np.random.default_rng(13)
     dataset = DatasetPixelBrightness(Data(rng.normal(0, 1, (24, 32))))
     observed = ObservationPixelBrightness.from_data(
@@ -1069,6 +1069,6 @@ def test_an_objective_evaluates_only_the_observations_it_compares(driver):
     for incl in (50, 60, 70):
         objective.evaluate(params | dict(incl=incl))
     assert counts == [3, 0]
-    # (the outputs, of the group plan, evaluate both)
+    # The outputs, of the group plan, evaluate both
     plan.model_h(params)
     assert counts == [4, 1]

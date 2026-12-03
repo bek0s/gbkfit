@@ -99,7 +99,7 @@ def _solve(
     """
     power = -1 / (n + 1)
     matrix, boundary = grid.flux_matrix()
-    # (the masses at both sides of the plane, the volumes above it)
+    # The masses at both sides of the plane, the volumes above it
     density = masses(grid.r_edges, grid.b_edges) / (2 * grid.volumes)
     w_out = (1 + b * density[-1] / a) ** -(n + 1)
     boundary = boundary * np.tile(w_out, grid.shape[0])

@@ -74,7 +74,19 @@ def _option_error(message: str, *path: str) -> InputError:
 
 
 def has_wcs(header: astropy.io.fits.Header) -> bool:
-    """Return whether a header has world coordinates."""
+    """
+    Return whether a header has world coordinates.
+
+    Parameters
+    ----------
+    header : Header
+        The header.
+
+    Returns
+    -------
+    bool
+        Whether it has world coordinates.
+    """
     return any(_WCS_KEYWORDS.fullmatch(key) for key in header)
 
 
@@ -100,6 +112,16 @@ def header_shape(header: astropy.io.fits.Header) -> tuple[int, ...]:
     """
     Return the shape of the data of a FITS header (in the order of
     numpy: NAXISn first).
+
+    Parameters
+    ----------
+    header : Header
+        The header.
+
+    Returns
+    -------
+    tuple of int
+        The shape.
     """
     ndim = header.get('NAXIS', 0)
     return tuple(header.get(f'NAXIS{i}', 0) for i in range(ndim, 0, -1))
@@ -109,8 +131,18 @@ def header_unit(header: astropy.io.fits.Header) -> str | None:
     """
     Return the unit of the data of a header, as it gives it (BUNIT), if
     it does.
+
+    Parameters
+    ----------
+    header : Header
+        The header.
+
+    Returns
+    -------
+    str or None
+        The unit, as written, if any.
     """
-    # (a BUNIT without a value is None)
+    # A BUNIT without a value is None
     unit = str(header.get('BUNIT') or '').strip()
     return unit or None
 
@@ -126,6 +158,20 @@ def data_unit(
     of the header (BUNIT), if any. Units are read as FITS writes them
     (see gbkfit.units.parse_unit), never their legacy spellings
     (e.g. 'JY/BEAM').
+
+    Parameters
+    ----------
+    source : str
+        The file of the header, for messages.
+    header : Header
+        The header.
+    unit : str, optional
+        The unit given.
+
+    Returns
+    -------
+    AnyUnit or None
+        The unit, if any.
 
     Raises
     ------
@@ -186,6 +232,18 @@ def shifted_header(
     Return the header of data whose first pixel is the pixel at the
     given offset (on each numpy axis) of the data of a header: positive
     where the data are cropped, negative where they are padded.
+
+    Parameters
+    ----------
+    header : Header
+        The header.
+    offset : Sequence of int
+        The offset of the new first pixel (numpy order).
+
+    Returns
+    -------
+    Header
+        The header of the shifted data.
     """
     if not has_wcs(header):
         return header
@@ -221,6 +279,24 @@ def parse_wcs(source: str, header: astropy.io.fits.Header) -> astropy.wcs.WCS:
     not text (e.g. the number 0, of the PSF images of KMOS3D) is no
     unit: astropy leaves it out, with a warning, as an axis without a
     unit.
+
+    Parameters
+    ----------
+    source : str
+        The file of the header, for messages.
+    header : Header
+        The header.
+
+    Returns
+    -------
+    WCS
+        The world coordinates.
+
+    Raises
+    ------
+    InputError
+        If a unit is not valid, or wcslib cannot read the world
+        coordinates.
     """
     for key in filter(_CUNIT_KEYWORDS.fullmatch, header):
         value = header[key]
@@ -241,7 +317,7 @@ def parse_wcs(source: str, header: astropy.io.fits.Header) -> astropy.wcs.WCS:
 # The lines of wcslib that say where it failed (e.g. "ERROR 4 in
 # wcs_types() at line 3121 of file cextern/wcslib/C/wcs.c:"), and the
 # failures it says after them that have short messages
-# (see _wcs_failure)
+# See _wcs_failure
 _WCSLIB_WHERE = re.compile(r'ERROR \d+ in \w+\(\) at line \d+ of file .*')
 _WCSLIB_FAILURES = (
     (re.compile(r'.*matrix is singular'), 'singular'),
@@ -329,8 +405,8 @@ def ignoring_wcs_fixes() -> Iterator[None]:
     """
     # That changes the warning filters of the whole process for a
     # moment, which can only show or hide a warning of another thread
-    # (see the type adapters of options, gbkfit.config.types, for the
-    # fix: context-aware warnings)
+    # See the type adapters of options, gbkfit.config.types, for the
+    # fix: context-aware warnings
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', astropy.wcs.FITSFixedWarning)
         yield

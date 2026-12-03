@@ -26,18 +26,18 @@ def test_members_of_families_have_their_options():
     writer = SchemaWriter()
     assert writer.option(PSF | None) == {
         'anyOf': [{'$ref': '#/$defs/psf'}, {'type': 'null'}]}
-    # (a member is named by the title of its type)
+    # A member is named by the title of its type
     gauss = next(
         x for x in writer.defs()['psf']['oneOf']
         if x['title'] == PSFGauss.type_title())
-    # (a member is described by the first paragraph of the docstring of
-    # its class, in a line)
+    # A member is described by the first paragraph of the docstring of
+    # its class, in a line
     assert gauss['description'] == (
         'A Gaussian, round or elliptical: by its sigma, its full width at '
         'half maximum, or those of its axes, as of radio beams (also of '
         'the header of a file).')
-    # (a member of several forms has one for each of its constructors,
-    # those named described by their docstrings: e.g. a beam by a file)
+    # A member of several forms has one for each of its constructors,
+    # those named described by their docstrings: e.g. a beam by a file
     by_sigma, by_fwhm, by_beam, by_file = gauss['oneOf']
     assert by_sigma['required'] == ['type', 'sigma']
     assert by_sigma['additionalProperties'] is False
@@ -46,8 +46,8 @@ def test_members_of_families_have_their_options():
     assert by_fwhm['required'] == ['type', 'fwhm']
     assert by_beam['required'] == ['type', 'bmaj', 'bmin']
     assert by_file['description'].startswith('Read the beam of a file')
-    # (a number, or a table of the values along the spectral axis;
-    # see PSF.varying)
+    # A number, or a table of the values along the spectral axis;
+    # see PSF.varying
     sigma = by_sigma['properties']['sigma']
     number, table = sigma['anyOf']
     assert (number, table) == (
@@ -59,8 +59,8 @@ def test_members_of_families_have_their_options():
 
 
 def test_lists_of_a_length_have_their_bounds():
-    # (one value for both axes, or one for each: their range, and the
-    # length of the list; see gbkfit.grid.Size)
+    # One value for both axes, or one for each: their range, and the
+    # length of the list; see gbkfit.grid.Size
     from gbkfit.grid import Size
     from gbkfit.observation.sky._options import Oversampling3
     writer = SchemaWriter()
@@ -80,7 +80,7 @@ def test_options_have_titles_and_say_what_they_name():
     traced = next(
         x for x in writer.defs()['mass_component']['oneOf']
         if x['title'] == 'Traced spheroid')
-    # (the component that it follows is one of those of its galaxy)
+    # The component that it follows is one of those of its galaxy
     component = traced['properties']['component']
     assert component['title'] == 'Component'
     assert component['references'] == 'components'
@@ -153,8 +153,8 @@ def validator():
     'path', sorted(GOLDEN_DIR.glob('*/config.yaml')),
     ids=lambda path: path.parent.name)
 def test_golden_configurations_are_valid(validator, path):
-    # (the configurations that the golden cases dump, of every kind of
-    # option: the schema must describe what the loader reads)
+    # The configurations that the golden cases dump, of every kind of
+    # option: the schema must describe what the loader reads
     config = ruamel.yaml.YAML(typ='safe').load(path)
     errors = [
         f"{'/'.join(map(str, e.absolute_path))}: {e.message[:200]}"
@@ -163,8 +163,8 @@ def test_golden_configurations_are_valid(validator, path):
 
 
 def test_the_schema_takes_the_section_root(validator):
-    # (which load reads, and editors that validate against the schema
-    # flagged)
+    # Which load reads, and editors that validate against the schema
+    # flagged
     path = sorted(GOLDEN_DIR.glob('*/config.yaml'))[0]
     config = ruamel.yaml.YAML(typ='safe').load(path)
     assert not list(validator.iter_errors(config | dict(root='data')))
@@ -172,8 +172,8 @@ def test_the_schema_takes_the_section_root(validator):
 
 
 def test_classes_have_the_schemas_of_their_configurations():
-    # (a family's have the type, as its parser reads them; a member's
-    # are its own options, as its load reads them)
+    # A family's have the type, as its parser reads them; a member's
+    # are its own options, as its load reads them
     psf = dict(type='gauss', sigma=0.6)
     jsonschema.validate(psf, PSF.schema())
     jsonschema.validate(dict(sigma=0.6), PSFGauss.schema())
@@ -220,9 +220,9 @@ def test_a_new_member_of_a_family_of_a_galaxy_starts_valid(name, member):
     schema = SchemaWriter().constructors(member.cls)
     assert schema['examples'] == [start]
     assert start['type'] == member.type
-    # (it has every option it requires, but those that only a
+    # It has every option it requires, but those that only a
     # configuration can give: its name, the names of other things, and a
-    # file with what is in it; with the names, it loads)
+    # file with what is in it; with the names, it loads
     for form in schema.get('oneOf', [schema]):
         lacks = {
             key: form['properties'][key] for key in form['required']
@@ -240,7 +240,7 @@ def test_a_new_member_of_a_family_of_a_galaxy_starts_valid(name, member):
 
 
 @pytest.mark.parametrize('path, keyword, value', [
-    # (the grids on the sky share the types of those of observations)
+    # The grids on the sky share the types of those of observations
     (('dataset', 'pixel_brightness', 'step'), 'exclusiveMinimum', 0),
     (('dataset', 'pixel_brightness', 'rval'), 'maxItems', 2),
     (('regions', 'bins', 'step'), 'exclusiveMinimum', 0),
@@ -258,8 +258,8 @@ def test_a_new_member_of_a_family_of_a_galaxy_starts_valid(name, member):
     (('component', 'line_thin_disk', 'rstep'), 'exclusiveMinimum', 0),
     (('component', 'line_thin_disk', 'rnodes'), 'minItems', 2)])
 def test_ranges_and_lengths_reach_the_schema(path, keyword, value):
-    # (somewhere in the schema of the option: of its numbers, or of its
-    # items)
+    # Somewhere in the schema of the option: of its numbers, or of its
+    # items
     family, member, option = path
     schema = gbkfit.schema()
     node = next(

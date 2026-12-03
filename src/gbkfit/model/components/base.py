@@ -228,7 +228,7 @@ class Component(TypedSerializable, abc.ABC):
         light nor opacity.
     """
 
-    # (the titles of the options of its types, those that several share)
+    # The titles of the options of its types, those that several share
     config_titles = dict(
         name='Name',
         rnodes='Rings',
@@ -291,8 +291,8 @@ class Component(TypedSerializable, abc.ABC):
         check_name(name)
         if light is None and opacity is None:
             raise ValueError("a component needs light or opacity")
-        # (one density cannot be both: its light in a unit, and the
-        # optical depth of its dust, of none)
+        # One density cannot be both: its light in a unit, and the
+        # optical depth of its dust, of none
         if light is not None and opacity is not None \
                 and opacity.dims_others():
             raise ValueError(
@@ -635,8 +635,8 @@ class BalancedLayer(Protocol):
     """
     The layer of a component in one evaluation, whose thickness is its
     vertical equilibrium in the field of the mass of its galaxy, while
-    the mass follows it (see Balanced): of its height potential Phi(R,
-    z) - Phi(R, 0) at the points of a grid (see grid), through a
+    the mass follows it (see Balanced): of its height potential
+    Phi(R, z) - Phi(R, 0) at the points of a grid (see grid), through a
     dimensionless unknown, e.g. that divided by the square of the
     vertical dispersion (see unknown), which a sum of such unknowns
     keeps a layer.

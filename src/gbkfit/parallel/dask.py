@@ -5,9 +5,9 @@ Workers in actors of a Dask cluster.
 import concurrent.futures
 import uuid
 from collections.abc import Callable, Sequence
-from typing import Annotated, Any
+from typing import Any
 
-from annotated_types import Ge
+from pydantic import PositiveInt
 
 from gbkfit.config import check_options
 from gbkfit.control import StopControl
@@ -61,9 +61,9 @@ class WorkersDask(Workers):
 
     def __init__(
             self,
-            count: Annotated[int, Ge(1)],
+            count: PositiveInt,
             address: str | None = None,
-            threads: Annotated[int, Ge(1)] | None = None
+            threads: PositiveInt | None = None
     ):
         check_options(WorkersDask.__init__, locals())
         self._count = count

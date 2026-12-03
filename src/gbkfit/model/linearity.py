@@ -50,6 +50,16 @@ def orbit_weights(component: Component) -> str | None:
     solved, or None. Its part in the stage of its galaxy does not read
     them: only the observations of the orbits weigh the orbits by them
     (see OrbitMomentsPlan, and objective.OrbitBlock).
+
+    Parameters
+    ----------
+    component : Component
+        The component.
+
+    Returns
+    -------
+    str or None
+        The parameter, if any.
     """
     return next((
         name for name, form in component.linear_params().items()

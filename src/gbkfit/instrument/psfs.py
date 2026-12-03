@@ -163,8 +163,8 @@ class PSF(_responses.SpreadFunction):
         ValueError
             If it has no beam (see beam_area).
         """
-        # (the solid angle of a round Gaussian beam is beam_area(1, 1)
-        # fwhm^2)
+        # The solid angle of a round Gaussian beam is beam_area(1, 1)
+        # fwhm^2
         fwhm = float(np.sqrt(self.beam_area() / beam_area(1, 1)))
         return Beam(fwhm, fwhm)
 
@@ -497,12 +497,12 @@ class PSFGauss(_AnalyticPSF):
         return self.beam()
 
     def _beam_area_impl(self) -> float:
-        # (2 pi sigma^2 times the axis ratio)
+        # 2 pi sigma^2 times the axis ratio
         return 2 * np.pi * self._scale ** 2 * self._ratio
 
     def _wings(self) -> float:
-        # (the wings of a 2D Gaussian beyond r hold exp(-r^2 / 2
-        # sigma^2))
+        # The wings of a 2D Gaussian beyond r hold exp(-r^2 / 2
+        # sigma^2)
         return np.sqrt(-2 * np.log(WING_FLUX))
 
     def _profile(self, r: np.ndarray, scale: float) -> np.ndarray:
@@ -588,14 +588,14 @@ class PSFGGauss(_AnalyticPSF):
             fwhm=fwhm, beta=beta, ratio=ratio, posa=posa)
 
     def _beam_area_impl(self) -> float:
-        # (2 pi alpha^2 Gamma(2 / beta) / beta times the axis ratio)
+        # 2 pi alpha^2 Gamma(2 / beta) / beta times the axis ratio
         return float(
             2 * np.pi * self._scale ** 2 * scipy.special.gamma(2 / self._beta)
             / self._beta * self._ratio)
 
     def _wings(self) -> float:
-        # (the flux of a 2D ggauss within r is P(2 / beta, (r / alpha)^
-        # beta), P the regularized lower incomplete gamma function)
+        # The flux of a 2D ggauss within r is P(2 / beta, (r / alpha)^
+        # beta), P the regularized lower incomplete gamma function
         return scipy.special.gammaincinv(
             2 / self._beta, 1 - WING_FLUX) ** (1 / self._beta)
 
@@ -683,12 +683,12 @@ class PSFMoffat(_AnalyticPSF):
             fwhm=fwhm, beta=beta, ratio=ratio, posa=posa)
 
     def _beam_area_impl(self) -> float:
-        # (pi alpha^2 / (beta - 1) times the axis ratio)
+        # Pi alpha^2 / (beta - 1) times the axis ratio
         return np.pi * self._scale ** 2 / (self._beta - 1) * self._ratio
 
     def _wings(self) -> float:
-        # (the wings of a 2D Moffat beyond r hold (1 + (r / alpha)^2)^(1
-        # - beta))
+        # The wings of a 2D Moffat beyond r hold (1 + (r / alpha)^2)^(1
+        # - beta)
         return np.sqrt(WING_FLUX ** (1 / (1 - self._beta)) - 1)
 
     def _profile(self, r: np.ndarray, scale: float) -> np.ndarray:
@@ -829,7 +829,7 @@ class PSFImage(PSF):
         self._step = _as_step(step)
 
     def _beam_area_impl(self) -> float:
-        # (the sum of its pixels times their area, over its peak)
+        # The sum of its pixels times their area, over its peak
         return float(
             np.sum(self._data) * self._step[0] * self._step[1]
             / np.max(self._data))
@@ -987,8 +987,8 @@ class PSFSum(_responses.SpreadFunctionSum, PSF):
         super().__init__(psfs, weights, "a sum of PSFs")
 
     def _beam_area_impl(self) -> float:
-        # (its terms, each of an integral of 1, peak at 1 over their
-        # beam areas)
+        # Its terms, each of an integral of 1, peak at 1 over their
+        # beam areas
         return float(np.sum(self._weights) / sum(
             weight / psf.beam_area()
             for weight, psf in zip(self._weights, self._terms)))

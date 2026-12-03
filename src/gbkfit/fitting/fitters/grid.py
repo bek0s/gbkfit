@@ -8,7 +8,8 @@ from collections.abc import Mapping
 from typing import Annotated, Any, Self
 
 import numpy as np
-from annotated_types import Ge, Gt
+from annotated_types import Ge
+from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
@@ -171,8 +172,8 @@ class FitterGrid(Fitter):
 
     def __init__(
             self,
-            batch: Annotated[int, Gt(0)] = 1000,
-            max_points: Annotated[int, Gt(0)] = 1_000_000,
+            batch: PositiveInt = 1000,
+            max_points: PositiveInt = 1_000_000,
             n: Annotated[int, Ge(2)] | None = None,
             merit: MeritChoice = 'chi2',
             seed: Seed = 0,

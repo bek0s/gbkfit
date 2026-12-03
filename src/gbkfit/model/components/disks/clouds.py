@@ -66,9 +66,9 @@ class Clouds(Serializable):
         return dict(cflux=self._cflux, seed=self._seed)
 
     def __init__(self, cflux: Annotated[float, Gt(0)], seed: Seed = 0):
-        # (the kernels take an unsigned 32-bit seed, as Seed is: a
+        # The kernels take an unsigned 32-bit seed, as Seed is: a
         # larger one failed at the first evaluation, with a TypeError
-        # that ends a fit)
+        # that ends a fit
         check_options(Clouds.__init__, locals())
         self._cflux = float(cflux)
         self._seed = seed
@@ -162,8 +162,8 @@ class CloudDiskPlan(_nodal.DiskPlan):
         self._s_cloud_flux = driver.mem_alloc_s(npools, dtype)
 
     def fields_layout(self) -> FieldsLayout:
-        # (j, v, s, its line opacity and the scratch of the moments of
-        # the clouds)
+        # j, v, s, its line opacity and the scratch of the moments of
+        # the clouds
         nk = self._fields_lines()
         return FieldsLayout(layer=False, nslots=4 + nk, line_opacity=nk > 0)
 

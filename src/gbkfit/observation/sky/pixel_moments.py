@@ -137,10 +137,10 @@ class ObservationPixelMoments(ObservationSky):
     def _options_from_data(
             cls, dataset: DatasetPixelMoments, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (the grid and the orders of the maps, and the spectral axis of
+        # The grid and the orders of the maps, and the spectral axis of
         # the cube, if given, which covers the velocities of the data
         # unless its size and rval are given,
-        # see _moments.spectral_axis)
+        # see _moments.spectral_axis
         return grid_options(dataset.grid()) \
             | dict(orders=dataset.orders()) \
             | _moments.covered(options.get('spectral'), dataset)
@@ -226,7 +226,7 @@ class ObservationPixelMoments(ObservationSky):
         return ('moment0',) if 0 in self._orders else ()
 
     def model_can_have_missing_values(self) -> bool:
-        # (moment 0, the flux, always has a value)
+        # Moment 0, the flux, always has a value
         return any(order >= 1 for order in self._orders)
 
     def orders(self) -> tuple[int, ...]:

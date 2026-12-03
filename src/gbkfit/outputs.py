@@ -474,7 +474,7 @@ class RunWriter:
             table.meta.update({key.lower(): v for key, v in cards.items()})
             return (lambda f: table.write(
                 f, format='ascii.ecsv', overwrite=True), None, (len(table),))
-        # (data on a grid and spectra are tuples, but not plain values)
+        # Data on a grid and spectra are tuples, but not plain values
         if format_ in ('json', 'yaml') and isinstance(value, _PLAIN) \
                 and not carries_unit:
             values = _strict(numutils.nativify(value))
@@ -653,6 +653,16 @@ def product_extension(value: Any) -> str:
     coordinates), ECSV for tables, and JSON for other values (numbers,
     strings, lists and dicts).
 
+    Parameters
+    ----------
+    value : Any
+        The value.
+
+    Returns
+    -------
+    str
+        The extension (e.g. '.fits').
+
     Raises
     ------
     TypeError
@@ -674,8 +684,20 @@ def provenance_cards(task: str, kind: str) -> dict[str, str]:
     Return the provenance cards of a product of a kind (e.g. 'model') of
     a task (e.g. 'fit'), as FITS files of products carry them: who wrote
     it, when (UTC), its version of gbkfit, the task and the kind.
+
+    Parameters
+    ----------
+    task : str
+        The task (e.g. 'fit').
+    kind : str
+        The kind of the product (e.g. 'model').
+
+    Returns
+    -------
+    dict of str to str
+        The cards.
     """
-    # (the FITS DATE is in UTC, without a time zone)
+    # The FITS DATE is in UTC, without a time zone
     date = datetime.datetime.now(datetime.timezone.utc).strftime(
         '%Y-%m-%dT%H:%M:%S')
     return dict(
@@ -697,6 +719,21 @@ def write_fits(
     on a grid or spectra of regions with their world coordinates and
     their unit (see write_data and write_spectra), or an array, in the
     unit given (see write_image).
+
+    Parameters
+    ----------
+    filename : str
+        The file.
+    value : GridData or SpectraData or ndarray
+        The value.
+    unit : AnyUnit, optional
+        The unit of an array.
+    cards : Mapping, optional
+        Header cards to add (e.g. those of provenance_cards).
+    checksum : bool, optional
+        Whether to write the checksums of the HDUs.
+    overwrite : bool, optional
+        Whether to overwrite the file.
 
     Raises
     ------
@@ -730,7 +767,16 @@ def write_outputs(
         run: RunWriter,
         outputs: Mapping[str, Output]
 ) -> None:
-    """Write outputs as products of a run (see RunWriter.write)."""
+    """
+    Write outputs as products of a run (see RunWriter.write).
+
+    Parameters
+    ----------
+    run : RunWriter
+        The writer of the run.
+    outputs : Mapping of str to Output
+        The outputs.
+    """
     for output in outputs.values():
         run.write(
             output.path, output.kind, output.value, title=output.title,
@@ -765,8 +811,8 @@ def _write_atomic(filename: str, write: Callable[[str], None]) -> None:
     """
     directory, name = os.path.split(filename)
     os.makedirs(directory, exist_ok=True)
-    # (a unique name, rather than a tempfile, whose files only their
-    # owner can read)
+    # A unique name, rather than a tempfile, whose files only their
+    # owner can read
     temporary = os.path.join(directory, f'.{name}.{uuid.uuid4().hex}.tmp')
     try:
         write(temporary)

@@ -442,8 +442,8 @@ class Renders:
             depth_step, zero = step, 0.0
             light = np.zeros((1, size, size))
         if planes:
-            # (without a depth axis, e.g. thin disks seen only in bands:
-            # their light face-on, in the plane)
+            # Without a depth axis, e.g. thin disks seen only in bands:
+            # their light face-on, in the plane
             _, _, flat, _, _ = self._evaluate(
                 project, options, properties, 'face-on', size, tell)
             plane = int(round(min(max(zero, 0), len(light) - 1)))
@@ -641,17 +641,17 @@ class Renders:
         tell('setting up')
         root = self._workspace.path(project)
         notes: list[str] = []
-        # (the dataset at the place of the observation, as a setup pairs
-        # them: the pieces resolved in place)
+        # The dataset at the place of the observation, as a setup pairs
+        # them: the pieces resolved in place
         config: dict[str, Any] = dict(observations=[
             observation if isinstance(observation, str)
             else dict(observation)])
         if dataset is not None:
             config['datasets'] = [dataset]
         try:
-            # (the notes of the picture: not those of the observation
+            # The notes of the picture: not those of the observation
             # and its data alone, which are their own problems,
-            # see Observations.describe)
+            # see Observations.describe
             resolved = gbkfit.project.resolve(
                 config, os.path.join(root, 'observe.yaml'),
                 gbkfit.project.open(root))
@@ -731,7 +731,7 @@ class Renders:
                 with evaluated:
                     tell('evaluating')
                     evaluation = evaluated.evaluate(space.free_reference())
-                    # (of this evaluation, the last of its objective)
+                    # Of this evaluation, the last of its objective
                     merits = _merits(evaluated, evaluation)
                     outputs = evaluated.outputs(evaluation, data=True)
         except (ConfigError, ValueError, TypeError, RuntimeError) as e:
@@ -741,8 +741,8 @@ class Renders:
             seen, outputs, group.observation_label(observation), notes)
         observed.merits = merits
         if galaxies := group.seen_galaxies(observation):
-            # (its values as the observation sees them, by its own
-            # names)
+            # Its values as the observation sees them, by its own
+            # names
             first = galaxies[0]
             moved = group.moved(observation, evaluation.values)
             values = {
@@ -793,7 +793,7 @@ class Renders:
             galaxy, mapping = group.galaxies()[0], group.mappings()[0]
 
             def own(values: Mapping[str, Any]) -> dict[str, Any]:
-                # (the values of the galaxy, by its own names)
+                # The values of the galaxy, by its own names
                 return {
                     o: values[n] for o, n in mapping.items() if n in values}
             radius = _radius(galaxy)
@@ -851,7 +851,7 @@ def _driver() -> Driver:
     try:
         from gbkfit.driver.drivers.cuda import DriverCuda
         return DriverCuda()
-    except Exception as e:  # (no CuPy, no GPU, or no CUDA module built)
+    except Exception as e:  # No CuPy, no GPU, or no CUDA module built
         _log.info(f"renders on the host: no GPU ({e})")
         return DriverHost()
 
@@ -1177,8 +1177,8 @@ def _observed(
         item = output.ids.get('item')
         if output.kind in _OBSERVED_KINDS and item \
                 and isinstance(data, np.ndarray) and data.ndim in (2, 3):
-            # (the residuals over the noise have no unit; the value
-            # given holds the values kept, not a copy of its own)
+            # The residuals over the noise have no unit; the value
+            # given holds the values kept, not a copy of its own
             values = np.asarray(data, dtype=np.float32)
             record = output.value._replace(data=values) \
                 if isinstance(output.value, (GridData, SpectraData)) else None
@@ -1190,7 +1190,7 @@ def _observed(
     velocities = None if spectral is None or spectral.size() is None \
         else spectral.rval() + spectral.step() * (
             np.arange(spectral.size()) - spectral.rpix())
-    # (a model with no light at all: say where it may have gone)
+    # A model with no light at all: say where it may have gone
     models = [a.values for a in arrays if a.kind == 'model']
     if models and not any(np.nanmax(np.abs(m), initial=0) > 0
                           for m in models):
@@ -1222,7 +1222,7 @@ def _placement(
     frame = (oriented or frames or [None])[0]
 
     def first(name: str | None) -> float | None:
-        # (the value of a parameter, the first of a vector)
+        # The value of a parameter, the first of a vector
         if name is None:
             return None
         return float(np.ravel(np.asarray(values[name], dtype=float))[0])
@@ -1275,8 +1275,8 @@ def _major_rotation(
     if rotation is None or orientation is None:
         return None
     try:
-        # (to the largest radius of its rotation, within that of the
-        # galaxy: that of a disk is of any radius)
+        # To the largest radius of its rotation, within that of the
+        # galaxy: that of a disk is of any radius
         reach = min(
             galaxy.function_radius_range(rotation)[1], _radius(galaxy))
         bound = galaxy.plan_functions().bind(values)
@@ -1308,8 +1308,8 @@ def _merits(
     if objective is None or evaluation.objective is None:
         return None
     group = setup.group()
-    # (its free elements are fitted, and its solved values count by how
-    # much the data decide them, as in the solutions of a fit)
+    # Its free elements are fitted, and its solved values count by how
+    # much the data decide them, as in the solutions of a fit
     nfitted = len(setup.params().free_elements()) \
         + evaluation.objective.nnuisance
     each = objective.observation_reduced_chi2()
@@ -1335,8 +1335,8 @@ def _values(
         properties are not valid (see ParamSpace).
     """
     pdescs = group.pdescs()
-    # (the parameter of each key: its name, without the elements it
-    # selects)
+    # The parameter of each key: its name, without the elements it
+    # selects
     named = {key.split('[', 1)[0].strip() for key in properties}
     if unknown := sorted(named - set(pdescs)):
         raise ConfigError(f"unknown parameters: {unknown}")
@@ -1426,8 +1426,8 @@ def _turn(
     reference = _plane_frames(*(
         np.ravel(np.asarray(values[name], dtype=float))[0]
         for name in oriented[0]))
-    # (sky to plane: frame @ sky, so the frame of a plane turned is
-    # frame @ turn.T)
+    # Sky to plane: frame @ sky, so the frame of a plane turned is
+    # frame @ turn.T
     return _plane_frames(*_ORIENTATIONS[view]).T @ reference
 
 
@@ -1502,7 +1502,7 @@ def _turned(
     step = np.asarray(coords.step[:3], dtype=float)
     rpix = np.asarray(coords.rpix[:3], dtype=float)
     shape = cube.shape[::-1]
-    # (the positions of the voxels, x, y and z, from the centre)
+    # The positions of the voxels, x, y and z, from the centre
     axes = [(np.arange(n) - rpix[a]) * step[a] - centre[a]
             for a, n in enumerate(shape)]
     x, y, z = np.meshgrid(*axes, indexing='ij')
@@ -1527,8 +1527,8 @@ def _maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:
     weights = None
     total = None
     for i, component in enumerate(galaxy.components()):
-        # (the label of the component in the extras: its name, or its
-        # position, e.g. 'component0')
+        # The label of the component in the extras: its name, or its
+        # position, e.g. 'component0'
         name = component.name() or f'component{i}'
         own = {}
         for key, extra in _MAPS.items():
@@ -1616,7 +1616,7 @@ def _bands(
                     [np.nan if v is None else v for v in sample[name]])
     low, high = {}, {}
     with warnings.catch_warnings():
-        # (of a radius without values in any sample: NaN, then none)
+        # Of a radius without values in any sample: NaN, then none
         warnings.simplefilter('ignore', RuntimeWarning)
         for name, stack in stacks.items():
             if stack:
@@ -1675,16 +1675,16 @@ def _curves(
                 except (ValueError, TypeError, RuntimeError) as e:
                     problems.append(f"{name}: {error_message(e)}")
                     break
-                # (of the directions it moves along, where it is
-                # defined)
+                # Of the directions it moves along, where it is
+                # defined
                 if np.any((result != 0) & np.isfinite(result)):
                     curves[f'{name}:{direction}'] = _listed(result)
             continue
         try:
             result = np.asarray(function(at), dtype=float)
         except ValueError as e:
-            # (the dispersion of a disk that is not isotropic, along
-            # each direction)
+            # The dispersion of a disk that is not isotropic, along
+            # each direction
             if family != 'dispersion':
                 problems.append(f"{name}: {error_message(e)}")
                 continue
@@ -1740,5 +1740,5 @@ def _current_texts(filename: str) -> dict[str, str] | None:
             or config.get('version') in (None, FORMAT_VERSION):
         return None
     gbkfit.migration.migrate(config)
-    # (as plain values: the rules may give sequences of their own)
+    # As plain values: the rules may give sequences of their own
     return {filename: setup_text(json.loads(json.dumps(config)))}

@@ -188,7 +188,7 @@ class Fitter(TypedSerializable, abc.ABC):
     # What it is and gives, and what it needs
     info: ClassVar[FitterInfo]
 
-    # (the titles of the options of every fitter; each adds its own)
+    # The titles of the options of every fitter; each adds its own
     config_titles = dict(
         seed='Random seed',
         uncertainty='Uncertainty',
@@ -208,7 +208,7 @@ class Fitter(TypedSerializable, abc.ABC):
                 "merit 'aicp' have no covariance; give uncertainty "
                 "covariance false")
         self._seed = seed
-        # (None: each fit takes its default, see _fit_uncertainty)
+        # None: each fit takes its default, see _fit_uncertainty
         self._uncertainty = uncertainty
         self._merit = merit
 
@@ -425,13 +425,13 @@ class Fitter(TypedSerializable, abc.ABC):
             fit_params = self.load_fit_params(params)
         with config_path('params'):
             joint_prior_residuals(params)
-        # (of the observations with data: the others are not fitted)
+        # Of the observations with data: the others are not fitted
         without = [
             likelihoods.group().observation_label(i)
             for i, likelihood in likelihoods.items()
             if not likelihood.gives_residuals()]
-        # (each rule at the options it is about, as describe and load
-        # report it)
+        # Each rule at the options it is about, as describe and load
+        # report it
         with config_path('fitter'):
             if 'residuals' in self.info.needs and without:
                 raise ValueError(
@@ -602,11 +602,11 @@ class Fitter(TypedSerializable, abc.ABC):
         x = np.asarray(x, dtype=float)
         evaluation = objective.evaluate(params.evaluate(x))
         merits = evaluation.merits
-        # (of this evaluation, the last of the objective)
+        # Of this evaluation, the last of the objective
         nfitted = problem.ndim() + evaluation.nnuisance
         dof = objective.dof(nfitted)
         reduced_chi2 = objective.reduced_chi2(nfitted)
-        # (with the values of the solved elements there)
+        # With the values of the solved elements there
         values = params.evaluate(x, evaluation.solved)
         problems = []
         try:
@@ -679,7 +679,7 @@ def _profiled(objective: Objective) -> list[str]:
     Return the parameters whose solved elements the log-likelihood takes
     at their best values (likelihood 'profiled'; see Solve).
     """
-    # (element names are 'name' or 'name[i]', see element_name)
+    # Element names are 'name' or 'name[i]', see element_name
     return sorted({
         name.split('[')[0] for name, solve in objective.solves().items()
         if solve.likelihood() == 'profiled'})

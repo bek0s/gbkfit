@@ -32,7 +32,7 @@ CURVES = dict(
     polyex=(
         dict(rt=3.0, vt=180.0, a=0.05),
         lambda r, rt, vt, a: vt * (1 - np.exp(-r / rt)) * (1 + a * r / rt)),
-    # (Rix et al. 1997, eq. 8)
+    # Rix et al. 1997, eq. 8
     rix=(
         dict(rt=3.0, vt=180.0, b=0.2, g=2.0),
         lambda r, rt, vt, b, g:
@@ -127,7 +127,7 @@ def test_rotation_curves_near_the_centre(driver, trait, evaluate_cases):
 
 @pytest.mark.parametrize('trait, values', [
     (dict(type='uniform', direction='tan'), dict(vt=150)),
-    # (a speed that is not 0 at the centre)
+    # A speed that is not 0 at the centre
     (dict(type='epinat', direction='tan'), dict(rt=3, vt=150, a=1, g=0)),
     (dict(type='uniform', direction='rad'), dict(vr=150))])
 def test_the_centre_does_not_move(driver, evaluate_cases, trait, values):
@@ -144,6 +144,6 @@ def test_the_centre_does_not_move(driver, evaluate_cases, trait, values):
         vsys=0, xpos=0, ypos=0, posa=0, incl=60, rpt_a=1, rpt_s=4,
         dpt_a=20) | {f'vpt_{k}': v for k, v in values.items()})
     velocity = extra.get('vdata', component='component0').data
-    # (the centre is the pixel 16, 16; the pixels on its diagonals move)
+    # The centre is the pixel 16, 16; the pixels on its diagonals move
     assert velocity[16, 16] == 0
     assert np.all(velocity[[15, 15, 17, 17], [15, 17, 15, 17]] != 0)

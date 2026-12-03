@@ -67,8 +67,8 @@ def cell_tables(
     """
     radii, angles = state.cell_edges
     k = state.kpc_per_arcsec
-    # (the volume of each cell, both sides of the plane: 4 pi / 3 (r_1^3
-    # - r_0^3) (sin b_1 - sin b_0))
+    # The volume of each cell, both sides of the plane: 4 pi / 3 (r_1^3
+    # - r_0^3) (sin b_1 - sin b_0)
     volume = 4 * np.pi / 3 * np.outer(
         np.diff(radii ** 3), np.diff(np.sin(angles)))
     r0, b0 = np.meshgrid(radii[:-1], angles[:-1], indexing='ij')
@@ -103,8 +103,8 @@ def _add_moments(table: Table, sums: np.ndarray, volume: np.ndarray) -> None:
     with np.errstate(divide='ignore', invalid='ignore'):
         mean = sums[:, 1:] / light[:, None]
     vr, vR, vphi, vr2, vtheta2, vphi2, vR2, vz2 = mean.T
-    # (rounding can leave the variances of cold cells, <v^2> - <v>^2,
-    # slightly negative; the NaN of cells without light stay)
+    # Rounding can leave the variances of cold cells, <v^2> - <v>^2,
+    # slightly negative; the NaN of cells without light stay
     sigma_r2 = np.maximum(vr2 - vr ** 2, 0)
     sigma_phi2 = np.maximum(vphi2 - vphi ** 2, 0)
     sigma_R2 = np.maximum(vR2 - vR ** 2, 0)
@@ -136,10 +136,10 @@ def orbit_table(
     starts = state.starts
     k = state.kpc_per_arcsec
     lz = starts[:, 0] * starts[:, 4] - starts[:, 1] * starts[:, 3]
-    # (the circular orbit of each energy in the plane: of the radius
+    # The circular orbit of each energy in the plane: of the radius
     # where Phi + v_c^2 / 2 is the energy, v_c^2 = dPhi / d(ln r);
     # linear in the energy between the radii of the table, those of its
-    # ends beyond)
+    # ends beyond
     table = state.potential
     plane = table.values[:, 0]
     lnr = table.lnr_zero + table.lnr_step * np.arange(len(plane))

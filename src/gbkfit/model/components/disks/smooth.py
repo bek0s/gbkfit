@@ -38,9 +38,9 @@ class SmoothDiskPlan(_nodal.DiskPlan):
     """The evaluation of a SmoothDisk."""
 
     def fields_layout(self) -> FieldsLayout:
-        # (a thin disk is a layer where its plane crosses each line of
+        # A thin disk is a layer where its plane crosses each line of
         # sight; a thick one fills the voxels with j, v, s and its line
-        # opacity)
+        # opacity
         if self._disk.traits('rht'):
             nk = self._fields_lines()
             return FieldsLayout(

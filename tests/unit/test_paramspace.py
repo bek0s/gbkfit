@@ -157,8 +157,8 @@ def test_dump_keeps_the_transforms(tmp_path):
 
 
 def test_dump_gives_prior_objects_as_configurations():
-    # (Python callers can give a Prior object; result.json needs its
-    # configuration, which loads back)
+    # Python callers can give a Prior object; result.json needs its
+    # configuration, which loads back
     import json
     from gbkfit.params import PriorGauss
     pdescs = make_pdescs(a=S, v=2)
@@ -172,7 +172,7 @@ def test_dump_gives_prior_objects_as_configurations():
 
 
 def test_the_schema_of_configurations_has_the_options_that_load_reads():
-    # (the schema of the section 'params' was kept apart, in setup)
+    # The schema of the section 'params' was kept apart, in setup
     import inspect
     from gbkfit.params import ParamSpaceConfig
     given = {'pdescs', 'constants', 'function_names'}
@@ -431,7 +431,7 @@ def test_solved_elements_take_their_values_without_data_or_given():
     assert list(solves) == ['s', 'v[0]', 'v[1]']
     assert solves['v[0]'] is solves['v[1]']
     assert params.free_properties() == {}
-    # (without data, the mean, or the minimum below it)
+    # Without data, the mean, or the minimum below it
     values = params.evaluate()
     assert values['s'] == 1
     np.testing.assert_array_equal(values['v'], [0, 0, 2])
@@ -447,7 +447,7 @@ def test_solved_elements_take_their_values_without_data_or_given():
 @pytest.mark.parametrize('properties, modes, pattern', [
     (dict(s=dict(solve=SOLVE, value=1)), {}, r"its 'solve' alone"),
     (dict(s=dict(solve=dict(type='gauss', mean=1, sigma=0))), {},
-     "sigma: must be finite and greater than 0"),
+     "sigma: must be greater than 0"),
     (dict(s=dict(solve=SOLVE | dict(min=-1))), {},
      r"gives values in \[-1.0, inf\], outside its valid range"),
     (dict(s=dict(solve=dict(type='gauss', mean=1, sigma=1))), {},
@@ -506,7 +506,7 @@ def test_valid_ranges():
 
 
 def test_with_values_starts_the_free_elements_there():
-    # (e.g. at the solution of a fit, to start another one): through
+    # E.g. at the solution of a fit, to start another one: through
     # every form of key, leaving the fixed and tied elements alone
     pdescs = make_pdescs(a=None, b=None, v=4, w=3)
     params = ParamSpace.from_properties(pdescs, {
@@ -614,8 +614,8 @@ def test_derived_values_refused(derived, properties, message):
 
 
 def test_expressions_read_derived_values():
-    # (as the priors on several parameters: not the functions, and the
-    # derived values they read must be finite)
+    # As the priors on several parameters: not the functions, and the
+    # derived values they read must be finite
     params = derived_params(dict(v='vcirc(b)', w='v * np.nan'))
     values = params.evaluate()
     np.testing.assert_array_equal(
@@ -679,7 +679,7 @@ def test_invalid_elements_in_python_are_value_errors():
 
 
 def test_options_spread_over_elements_dump_as_given():
-    # (each element its own free element, in Python)
+    # Each element its own free element, in Python
     pdescs = make_pdescs(v=3)
     properties = {'v': {'*value': [1, 2, 3], '*min': [0, -1, -2], 'max': 5}}
     params = ParamSpace.from_properties(pdescs, properties)

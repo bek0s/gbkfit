@@ -202,7 +202,7 @@ def test_flattened_sersic_spheroid_against_lines_of_sight():
     expected = _line_of_sight(
         lambda R, z: bulge.density(R, z, params, _context()), x, y,
         (0.4, -0.3), 30.0, 50.0)
-    # (the density of the deprojected tables, to about 1e-6)
+    # The density of the deprojected tables, to about 1e-6
     np.testing.assert_allclose(_sky_density(layer, x, y), expected,
                                rtol=1e-5)
 
@@ -231,7 +231,7 @@ def test_thin_disk_inclined():
     assert isinstance(layer, EllipticalLayer)
     assert layer.stretch == pytest.approx((1.0, math.cos(math.radians(50))))
     assert layer.posa == 30.0 and layer.scale == 1e10
-    # (its mass: that of its table, to the tail it drops)
+    # Its mass: that of its table, to the tail it drops
     R = sky.table_radii()[:len(layer.sigma.values)]
     mass = scipy.integrate.trapezoid(
         2 * np.pi * R ** 2 * layer.sigma(R), np.log(R))
@@ -256,7 +256,7 @@ def test_thick_disk_profile():
     np.testing.assert_allclose(
         heights.pdfs[0, 0], 1 / (2 * 0.4 * np.cosh(z / 0.4) ** 2),
         rtol=1e-14)
-    # (of its table, which grades the quadrature of its height)
+    # Of its table, which grades the quadrature of its height
     assert heights.scales[0] == pytest.approx(
         0.4 * np.arctanh(0.5) / np.log(2), rel=1e-3)
     p = np.radians(30.0)
@@ -291,8 +291,8 @@ class _DiskDensity:
     def __init__(self, knots, sigmas, heights=None, cut=None):
         self._knots = np.asarray(knots, dtype=float)
         self._sigmas = np.atleast_2d(sigmas)
-        # (the scale height of a sech2 profile of each term, at each
-        # knot)
+        # The scale height of a sech2 profile of each term, at each
+        # knot
         self._heights = heights
         self._cut = cut
 
@@ -332,7 +332,7 @@ def test_traced_thin_disk_as_bands_on_its_rings():
                        _context(gas=density), placement)
     assert isinstance(layer, BandLayer) and layer.scale == 6.0
     np.testing.assert_array_equal(layer.edges[:, 0], knots[:-1])
-    # (each band of the inclination of the ring at its middle)
+    # Each band of the inclination of the ring at its middle
     np.testing.assert_allclose(
         layer.stretch[:, 1], np.cos(np.radians(30 + 4 * (knots[:-1] + 0.5))))
     np.testing.assert_allclose(
@@ -363,7 +363,7 @@ def test_traced_thick_disk_profile_of_each_term():
     np.testing.assert_array_equal(layer.edges[:, 0], knots[:-1])
     np.testing.assert_array_equal(
         layer.knots, np.column_stack([np.arange(20), np.arange(1, 21)]))
-    # (at each edge, the shape of its knot alone)
+    # At each edge, the shape of its knot alone
     inner, outer = layer.edges[:, 0], layer.edges[:, 1]
     below, above = layer.density[:, 0], layer.density[:, 1]
 
@@ -425,9 +425,9 @@ def test_traced_spheroid_terms():
 
 
 def test_the_mass_plane_is_its_own():
-    # (a disk of its own surface density lies in the plane of the mass,
+    # A disk of its own surface density lies in the plane of the mass,
     # not on the rings of a component; a mass without a plane has none
-    # to give it)
+    # to give it
     disk = MassDisk('disk', SurfaceExponential(), VerticalThin())
     rings = {'gas': _Rings(posa=10.0, incl=20.0)}
     (layer,) = _layers(
@@ -438,7 +438,7 @@ def test_the_mass_plane_is_its_own():
     with pytest.raises(ValueError, match='which has none'):
         _layers(disk, dict(log_m=10.0, rd=3.0),
                 placement=SkyPlacement((0.0, 0.0), disks=rings))
-    # (a part on the rings of its component, or spherical, needs none)
+    # A part on the rings of its component, or spherical, needs none
     knots = np.linspace(0, 5, 6)
     _layers(TracedDisk('traced', 'gas'), dict(upsilon=1.0),
             _context(gas=_DiskDensity(knots, 1 - knots / 5)),
@@ -471,7 +471,7 @@ def test_the_place_of_the_mass():
 
 
 def test_projection_gaps():
-    # (tables and functions of the user do not say where their mass is)
+    # Tables and functions of the user do not say where their mass is
     model = MassModel([
         MassPoint('bh'), MassUser('user', lambda R, params: R * 0)])
     assert "['user']" in model.projection_gaps()
@@ -515,8 +515,8 @@ def test_a_scale_keeps_the_unit_shape():
 
 
 def test_layer_scale():
-    # (the scale height of an exponential pdf, and of sech2 its median
-    # height over ln 2)
+    # The scale height of an exponential pdf, and of sech2 its median
+    # height over ln 2
     z = np.linspace(0, 20, 20001)
     assert sky.layer_scale(z, np.exp(-z / 0.4) / 0.8) == pytest.approx(
         0.4, rel=1e-6)
@@ -526,8 +526,8 @@ def test_layer_scale():
 
 @pytest.mark.parametrize('incl', [70.0, 89.0, 90.0])
 def test_thick_disks_are_laid_out_edge_on_too(incl):
-    # (of the normal of their plane, of length sin(i); seen edge-on, of
-    # the stretch 0 across it)
+    # Of the normal of their plane, of length sin(i); seen edge-on, of
+    # the stretch 0 across it
     thick = MassDisk('disk', SurfaceExponential(), VerticalSech2())
     (layer,) = _layers(thick, dict(log_m=10.0, rd=3.0, hz=0.4),
                        placement=_plane(incl=incl))
@@ -544,8 +544,8 @@ def test_thick_disks_are_laid_out_edge_on_too(incl):
 
 
 def test_planes():
-    # (the angle between planes, exact near 0; a plane of its normal
-    # flipped, posa + 180 and -incl, is the same)
+    # The angle between planes, exact near 0; a plane of its normal
+    # flipped, posa + 180 and -incl, is the same
     assert sky.plane_tilt((30.0, 50.0), (30.0, 50.0)) == 0
     assert sky.plane_tilt((0.0, 30.0), (180.0, -30.0)) == pytest.approx(
         0, abs=1e-12)

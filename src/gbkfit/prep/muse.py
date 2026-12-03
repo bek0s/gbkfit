@@ -30,6 +30,16 @@ def muse_psf_table(header: fits.Header) -> astropy.table.QTable:
     options fwhm and beta of a Moffat PSF against wavelength
     (see PSFMoffat.from_fwhm).
 
+    Parameters
+    ----------
+    header : Header
+        The header of the cube.
+
+    Returns
+    -------
+    QTable
+        The PSF.
+
     Raises
     ------
     ValueError
@@ -49,9 +59,9 @@ def muse_psf_table(header: fits.Header) -> astropy.table.QTable:
         fwhm = header[f'{key}FWA'] + header[f'{key}FWB'] * wavelengths
         beta = np.full_like(wavelengths, header[f'{key}BET'])
     else:
-        # (polynomials of the wavelength normalised to [-0.5, 0.5] in
+        # Polynomials of the wavelength normalised to [-0.5, 0.5] in
         # the range FSFLB1 to FSFLB2, the coefficient of the highest
-        # power first)
+        # power first
         lb1, lb2 = header['FSFLB1'], header['FSFLB2']
         x = (wavelengths - lb1) / (lb2 - lb1) - 0.5
         fwhm = np.polyval([

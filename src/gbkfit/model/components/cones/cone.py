@@ -148,9 +148,9 @@ class Cone(Component, abc.ABC):
             interp: Interp,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass,
+        # The options are checked by the constructor of the subclass,
         # which passes those of its type by name: the others are those
-        # of other cones, e.g. the kinematics of one that emits)
+        # of other cones, e.g. the kinematics of one that emits
         super().__init__(name=name, light=light, opacity=opacity)
         rptraits, rhtraits, _ = density_traits(rptraits, rhtraits, True)
         self._kinematics = kinematics = kinematic_traits(
@@ -204,8 +204,8 @@ class Cone(Component, abc.ABC):
             rnodes=self._cone.rnodes(), subrnodes=self._cone.subrnodes())
 
     def profile_families(self) -> dict[str, tuple[float, float]]:
-        # (along the distance from its apex, at the mid-surface of its
-        # walls: those of its traits)
+        # Along the distance from its apex, at the mid-surface of its
+        # walls: those of its traits
         return traited_families(self._cone)
 
     def profiles(self, driver: Driver) -> ComponentProfiles:

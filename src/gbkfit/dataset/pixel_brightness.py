@@ -139,7 +139,7 @@ class DatasetPixelBrightness(DatasetGrid):
     @classmethod
     def file_problems(
             cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
-        # (of the files of its one item, and its footprint)
+        # Of the files of its one item, and its footprint
         files = DataFiles(
             options['data'], options.get('mask'), options.get('error'))
         problems, _ = _grids.item_file_problems(files, cls.ndim, {})

@@ -47,7 +47,7 @@ class SpheroidStage(ComponentStage):
             if name is not None)
 
     def frames(self, values: ParamValues) -> list[Frame]:
-        # (one part: its centre, and its axis, if it has one)
+        # One part: its centre, and its axis, if it has one
         frame = self._spheroid.frame_params()
         angles = [
             None if name is None else float(values[name])

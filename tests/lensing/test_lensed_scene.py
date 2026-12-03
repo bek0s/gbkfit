@@ -180,7 +180,7 @@ def test_planes_behind_line_opacity_are_drawn_on_its_sub_channels():
     fine = made[1].grid
     assert fine.size[2] == 6
     assert fine.coords.step[2] == pytest.approx(10.0)
-    # (the sub-channels of each channel about its centre)
+    # The sub-channels of each channel about its centre
     zero = CUBE.zero()[2]
     np.testing.assert_allclose(
         fine.zero()[2] + fine.coords.step[2] * np.arange(6),
@@ -220,7 +220,7 @@ VALUES = [
     dict(xpos=0.3, ypos=-0.2, posa=40, incl=50, rpt_a=1, rpt_s=0.8),
     dict(xpos=0.0, ypos=0.0, posa=10, incl=30, rpt_a=2, rpt_s=0.3)]
 
-# (and the lens of no deflection)
+# And the lens of no deflection
 PARAMS = {
     f'{galaxy.name()}_{name}': value
     for galaxy, values in zip(GALAXIES, VALUES)
@@ -238,7 +238,7 @@ def scene_of(indices, behind):
 
 
 def plan_scene(scene, driver, grid):
-    # (thin disks without opacity are drawn on the plane of the sky)
+    # Thin disks without opacity are drawn on the plane of the sky
     assert scene.evaluation() is SceneEvaluation.PLANE
     return AdditiveScenePlan(scene, driver, grid, None, np.float64, None)
 
@@ -316,7 +316,7 @@ def test_an_isothermal_sphere_makes_an_einstein_ring(driver, caplog):
         assert (name, 'plane1') in names
     source = extras.get('source_cube', plane='plane1')
     assert source.coords == trace.grid(1).coords
-    # (the galaxy's own extras, on the grid of its plane)
+    # The galaxy's own extras, on the grid of its plane
     assert ('bdata', 'plane1') in names
     assert 'border of its grid' not in caplog.text
 
@@ -363,7 +363,7 @@ class DepthPlanner(Planner):
 
 
 def test_the_memory_of_a_plane_is_that_of_its_depth_axis(driver, caplog):
-    # (the axis planned, and the fields its extra outputs would hold)
+    # The axis planned, and the fields its extra outputs would hold
     lensed = LensedScene([LensedPlane(scene_of([1], False), (1,), 1)])
     with caplog.at_level(logging.INFO):
         lensed.plan(
@@ -380,7 +380,7 @@ def test_the_extra_outputs_of_a_scene_hold_fields_of_each_component():
     one = scene_of([1], False).extra_fields()
     assert one == galaxy_extra_fields(1)
     assert scene_of([0, 1], False).extra_fields() == 2 * one
-    # (a galaxy of several also has their totals)
+    # A galaxy of several also has their totals
     assert galaxy_extra_fields(2) > 2 * one
 
 

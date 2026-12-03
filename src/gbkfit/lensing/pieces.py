@@ -38,8 +38,9 @@ from typing import (
 
 import numpy as np
 import numpy.typing as npt
+from pydantic import PositiveInt
 import scipy.ndimage
-from annotated_types import Ge, Gt
+from annotated_types import Gt
 
 from gbkfit.config import (
     Choices, DataFile, TypedSerializable, Unit, check_name,
@@ -83,7 +84,7 @@ _MapUnit: TypeAlias = Annotated[
         arcsec='Arcseconds', pixel='Pixels of the maps')]
 
 # The orders of the multipoles of a shape
-_Orders: TypeAlias = Sequence[Annotated[int, Ge(1)]]
+_Orders: TypeAlias = Sequence[PositiveInt]
 
 # The table of the convergence of an elliptical NFW halo (see LensNFW):
 # from this share of its scale radius (or closer, of the points), at
@@ -649,7 +650,7 @@ class LensShear(LensPiece):
             driver: Driver
     ) -> tuple[np.ndarray, np.ndarray]:
         x, y = points.x, points.y
-        # (the angle from +x of the position angle is 90 degrees more)
+        # The angle from +x of the position angle is 90 degrees more
         angle = 2 * math.radians(params['posa'] + 90)
         gamma1 = params['gamma'] * math.cos(angle)
         gamma2 = params['gamma'] * math.sin(angle)
@@ -845,8 +846,8 @@ class LensDeflectionMap(LensPiece):
             raise ValueError(
                 "the deflection maps have different world coordinates")
         step = coords.step if step is None else step
-        # (the size of the pixels along each axis of the model, which
-        # turns deflections in pixels into arcsec)
+        # The size of the pixels along each axis of the model, which
+        # turns deflections in pixels into arcsec
         scales = np.abs(np.broadcast_to(step, (2,))) if unit == 'pixel' \
             else np.ones(2)
         along = _along_model_axes(
@@ -861,9 +862,9 @@ class LensDeflectionMap(LensPiece):
             overwrite: bool = False
     ) -> dict[str, Any]:
         info = super().dump()
-        # (the files give the deflection along their pixel axes, which
+        # The files give the deflection along their pixel axes, which
         # are those of the maps, turned by their rotation;
-        # see from_files)
+        # see from_files
         along = _rotated(
             self._alpha_x, self._alpha_y, -self._grid.coords.rota)
         for key, data in zip(('alpha_x', 'alpha_y'), along):
@@ -913,8 +914,8 @@ class LensDeflectionMap(LensPiece):
         self._alpha_y = alpha_y
         self._grid = make_grid(
             alpha_x.shape[::-1], step, rpix, rval, rota)
-        # (the projection of the maps, by its positions in arcsec, and
-        # their pixels in it)
+        # The projection of the maps, by its positions in arcsec, and
+        # their pixels in it
         self._projection = _projection(self._grid.coords.rval[:2])
         self._matrix, self._offset = sky_to_pixel(self._grid)
         self._shifted = shifted
@@ -1026,7 +1027,7 @@ def _theta_e_pdesc() -> ParamScalarDesc:
 def _ellipse_pdescs() -> dict[str, ParamScalarDesc]:
     """Return the parameters of the shape of an elliptical mass."""
     return dict(
-        # (q > 0 keeps the deflection finite)
+        # q > 0 keeps the deflection finite
         q=ParamScalarDesc(
             "the axis ratio", title='Axis ratio', min=1e-3, max=1, unit='',
             default=0.8),

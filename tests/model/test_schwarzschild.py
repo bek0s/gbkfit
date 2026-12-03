@@ -80,7 +80,7 @@ def moments_data(regions, data=None):
 
     def item(m):
         return Data(np.asarray(data[m], float), error=np.full(n, errors[m]))
-    # (V and sigma, and the coefficients h3 and h4)
+    # V and sigma, and the coefficients h3 and h4
     return DatasetRegionMoments(
         {m: item(m) for m in (1, 2)}, regions, {m: item(m) for m in (3, 4)})
 
@@ -146,14 +146,14 @@ def test_a_schwarzschild_spheroid_round_trips():
     assert dumped['type'] == 'continuum_orbit_spheroid'
     assert (dumped['norbits'], dumped['turns'], dumped['seed']) \
         == (200, 20.0, 0)
-    # (an element for each orbit and its twin)
+    # An element for each orbit and its twin
     assert loaded.pdescs()['stars_weights'].size() == 400
     assert orbit_weights(loaded.components()[0]) == 'weights'
 
 
 @pytest.mark.parametrize('options, message', [
-    (dict(norbits=0), "norbits: must be greater than 0"),
-    (dict(turns=-1), "turns: must be finite and greater than 0"),
+    (dict(norbits=0), "norbits: must be at least 1"),
+    (dict(turns=-1), "turns: must be greater than 0"),
     (dict(seed=-1), "seed: must be at least 0"),
 ])
 def test_invalid_schwarzschild_kinematics_are_refused(options, message):
@@ -163,8 +163,8 @@ def test_invalid_schwarzschild_kinematics_are_refused(options, message):
 
 
 def test_orbits_take_the_forces_of_a_potential():
-    # (the algebraic form of MOND gives the plane only: off it, the
-    # Newtonian forces times its function have curl; QUMOND is a field)
+    # The algebraic form of MOND gives the plane only: off it, the
+    # Newtonian forces times its function have curl; QUMOND is a field
     with pytest.raises(ValueError, match="in the plane only"):
         galaxy(gravity=dict(
             type='mond', interpolation='simple', form='algebraic'))
@@ -172,8 +172,8 @@ def test_orbits_take_the_forces_of_a_potential():
 
 
 def test_what_orbits_need_and_gravities_give_can_be_asked():
-    # (as data, before a galaxy of them is made: e.g. the gravities that
-    # give the orbits what they need)
+    # As data, before a galaxy of them is made: e.g. the gravities that
+    # give the orbits what they need
     from gbkfit.model import Capability, GravityMOND, GravityNewton
     loaded = galaxy()
     spheroid, = loaded.components()
@@ -208,8 +208,8 @@ def test_spectral_cubes_do_not_see_stars_on_orbits(driver):
             size=16, step=20, convention='relativistic'),
         depth=Depth(step=2),
         tracer=LosvdTracer())
-    # (the message names those that see them;
-    # see Observable.orbit_stars)
+    # The message names those that see them;
+    # see Observable.orbit_stars
     with pytest.raises(ValueError, match=(
             r"seen by pixel_brightness \(their light\), region_moments "
             r"\(their moments\); pixel_spectra does not see them")):
@@ -217,8 +217,8 @@ def test_spectral_cubes_do_not_see_stars_on_orbits(driver):
 
 
 def test_orbits_are_seen_without_what_their_recording_ignores(driver):
-    # (an LSF here; and a varying PSF, a primary beam, a lens, dust:
-    # refused when the observation is planned, not ignored)
+    # An LSF here; and a varying PSF, a primary beam, a lens, dust:
+    # refused when the observation is planned, not ignored
     from gbkfit.instrument import LSFGauss
     seen = observation(bins())
     with_lsf = moments_of(
@@ -232,7 +232,7 @@ def test_orbits_are_seen_without_what_their_recording_ignores(driver):
 
 
 def test_an_image_sees_the_light_of_stars_on_orbits(driver):
-    # (as that of any component: it is no observation of their orbits)
+    # As that of any component: it is no observation of their orbits
     from gbkfit.dataset import DatasetPixelBrightness
     from gbkfit.observation import ObservationPixelBrightness
     dataset = DatasetPixelBrightness(
@@ -297,7 +297,7 @@ def test_the_weights_are_solved_again_when_their_noise_moves(
 
 
 def test_bins_of_stars_on_orbits_have_a_positive_sigma(driver):
-    # (each series is about the sigma of its bin: 0 gave NaN models)
+    # Each series is about the sigma of its bin: 0 gave NaN models
     n = bins().nregions()
     data = {1: np.zeros(n), 2: np.full(n, 150.0), 3: np.zeros(n),
             4: np.zeros(n)}
@@ -314,7 +314,7 @@ def test_bins_of_stars_on_orbits_have_a_positive_sigma(driver):
 
 def test_orbits_cut_by_the_most_steps_are_warned_of(
         driver, monkeypatch, caplog):
-    # (they lose the light of the rest of their time, which was silent)
+    # They lose the light of the rest of their time, which was silent
     from gbkfit.model.components.spheroids import OrbitLibraryState
     monkeypatch.setattr(OrbitLibraryState, 'max_steps', lambda self: 10)
     group = ObservationGroup([galaxy()], [observation(bins())])
@@ -414,7 +414,7 @@ def test_the_outputs_show_the_orbits_in_pixels_and_cells(driver):
     # spectrum of the bin (of a symmetric PSF), so its moments are the
     # model of the bins without data; the cells hold most of the light
     # of the orbits; the tables have a row per cell, shell and orbit
-    # (and its twin, of the opposite angular momentum)
+    # And its twin, of the opposite angular momentum
     from gbkfit.model import Extras
     from gbkfit.moments import MomentsPlan
     moments = obs = without_data(observation(bins()))
@@ -480,7 +480,7 @@ def test_mock_data_of_orbits_are_the_model_plus_noise(driver):
     extras = Extras()
     model = plan.model_h(values, extras)[0]
     rms = extras.get('cube').data.max()
-    # (the same observation, with the noise of its mock data)
+    # The same observation, with the noise of its mock data
     noisy = ObservationGroup([galaxy()], [without_data(
         observation(bins()), NoiseGauss(rms=rms))]).plan(driver)
     [[dataset]] = draw_mocks(
@@ -665,7 +665,7 @@ def test_schwarzschild_models_recover_the_exact_mock(driver):
             residuals = objective.residual_vector_h(params.evaluate())
             chi2[bh_mass, factor] = float(np.sum(residuals[0] ** 2))
     assert min(chi2, key=chi2.get) == (bh, 1.0)
-    # (about one per residual)
+    # About one per residual
     assert chi2[bh, 1.0] < 1.2 * objective.nresiduals()
 
 
@@ -677,9 +677,9 @@ def test_schwarzschild_models_of_jeans_data_find_their_mass(driver):
     # PSF: fitted by Schwarzschild models in that mass scaled by 0.8, 1
     # and 1.25 (a weak prior of the weights), the chi-square of the data
     # is the least at the truth, and their rotation is that of the data.
-    # (Their sigma and h4 are not quite: a Gaussian at each point, as
+    # Their sigma and h4 are not quite: a Gaussian at each point, as
     # the Jeans kinematics take, is not the distribution of a steady
-    # state of orbits; 6 to 20 km/s in sigma, of 60 to 80)
+    # state of orbits; 6 to 20 km/s in sigma, of 60 to 80
     pixels = (np.arange(40) - 19.5) * 0.5
     x, y = np.meshgrid(pixels, pixels)
     r, theta = np.hypot(x, y), np.arctan2(y, x)

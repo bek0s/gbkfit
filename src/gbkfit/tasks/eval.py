@@ -163,8 +163,8 @@ def _eval(
             raise ConfigError(
                 "the profile times evaluations at new values of the free "
                 "parameters, as those of a fit; there are none: free one")
-    # (in the other modes, the solved elements take their values without
-    # data)
+    # In the other modes, the solved elements take their values without
+    # data
     evaluation = setup.evaluate() if objective is not None \
         else SetupEvaluation(params.evaluate(), None)
     param_values = evaluation.values
@@ -288,14 +288,14 @@ def _write_mocks(
             folder = f'mocks/{k}/observations/{name}'
             directory = os.path.join(run.path, *folder.split('/'))
             os.makedirs(directory, exist_ok=True)
-            # (the paths of the files of the data are relative to the
+            # The paths of the files of the data are relative to the
             # root of the configuration, as its other paths; they are
             # of this run, whose earlier files a run into the same
-            # directory replaces)
+            # directory replaces
             prefix = directory + os.sep
             new_prefix = os.path.relpath(directory, root) + os.sep
-            # (the observation made for its mock data, whose dump leaves
-            # out the options that the data give)
+            # The observation made for its mock data, whose dump leaves
+            # out the options that the data give
             dumped = _rebased(
                 observation_parser.dump(
                     observation.for_data(dataset), prefix, overwrite=True),
@@ -308,12 +308,12 @@ def _write_mocks(
                     f'{folder}/{filename}', 'mock_data',
                     os.path.splitext(filename)[1].lstrip('.'),
                     mock=str(k), observation=name)
-            # (the driver of an observation is the name of one of those
-            # of the configuration)
+            # The driver of an observation is the name of one of those
+            # of the configuration
             driver = {} if info.get('driver') is None \
                 else dict(driver=info['driver'])
             observations.append(driver | dumped)
-        # (its datasets after its observations)
+        # Its datasets after its observations
         config = {}
         for key, value in sections.items():
             if key == 'observations':

@@ -19,10 +19,10 @@ __all__ = [
 class JeansSpheroidAlignment(Rule):
     """
     A Jeans spheroid chooses the alignment of its velocity ellipsoid
-    (2026-11-26): with spheres (JAM 9, of any anisotropy beta(r,
-    theta)), the default, or with cylinders (JAM_cyl, of the parameter
-    beta_z), as all were before. Those without one are given alignment:
-    cylindrical, as they were.
+    (2026-11-26): with spheres (JAM 9, of any anisotropy
+    beta(r, theta)), the default, or with cylinders (JAM_cyl, of the
+    parameter beta_z), as all were before. Those without one are given
+    alignment: cylindrical, as they were.
     """
 
     @staticmethod

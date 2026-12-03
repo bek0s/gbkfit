@@ -11,14 +11,15 @@ from collections.abc import Callable, Sequence
 from typing import Annotated, Any, Literal, TypeAlias
 
 from annotated_types import Gt
-from pydantic import FiniteFloat
+from pydantic import FiniteFloat, PositiveInt
 
 import astropy.units
 import numpy as np
 import numpy.typing as npt
 
-from gbkfit.config import Choices, Seed, Unit, check_options
+from gbkfit.config import Choices, Seed, check_options
 from gbkfit.driver import DeviceArray, Driver
+from gbkfit.grid import Length
 from gbkfit.params import ParamDesc, ParamValues, pdescs_with_units
 from ...mass import FollowedDensity, SpheroidDensity
 from ...mass.shapes import ShapeSphere, SpheroidShape, spheroid_shape_parser
@@ -77,7 +78,7 @@ __all__ = [
 
 
 # The largest radius of a spheroid
-RMax: TypeAlias = Annotated[FiniteFloat, Gt(0), Unit('arcsec')]
+RMax: TypeAlias = Length
 
 
 # The geometric parameters of a spheroid: its centre, the orientation of
@@ -261,8 +262,8 @@ class Spheroid(Component, abc.ABC):
             if name in ('xpos', 'ypos')
             or (name in ('posa', 'incl') and axis)
             or (name == 'vsys' and motion is not None)}
-        # (the amplitudes of the profile in the unit of its light, or of
-        # the optical depth of its dust)
+        # The amplitudes of the profile in the unit of its light, or of
+        # the optical depth of its dust
         amplitudes = pdescs_with_units(
             profile.pdescs(),
             dict.fromkeys(profile.amplitudes(), density_unit(light)))
@@ -351,10 +352,10 @@ class Spheroid(Component, abc.ABC):
             major, minor)
 
     def linear_params(self) -> dict[str, Additive | Orbits | str]:
-        # (the amplitudes of the terms of its profile; its motion can
+        # The amplitudes of the terms of its profile; its motion can
         # take its light, e.g. the density of the Jeans equations; and
         # the weights of the orbits of its stars, if they move on orbits
-        # whose weights are solved)
+        # whose weights are solved
         reason = self._profile.amplitudes_nonlinear()
         if self._motion is not None and self._motion.takes_light():
             reason = f"its {self._motion.kind()} kinematics take its light"
@@ -372,8 +373,8 @@ class Spheroid(Component, abc.ABC):
         return SpheroidProfiles(self)
 
     def needs_depth(self, view: View) -> bool:
-        # (an image is its projection; in a spectral view, its
-        # velocities change along the line of sight)
+        # An image is its projection; in a spectral view, its
+        # velocities change along the line of sight
         return view.spectral
 
     def moves(self) -> bool:
@@ -399,7 +400,7 @@ class Spheroid(Component, abc.ABC):
 
     def param_owners(self) -> dict[str, tuple[str | int, ...]]:
         # Its profile and its shape; those of its motion are its own
-        # (see TraitSpheroid)
+        # See TraitSpheroid
         owners = super().param_owners()
         parts = [(('profile',), self._profile.pdescs())]
         if self._shape is not None:
@@ -435,8 +436,8 @@ class Spheroid(Component, abc.ABC):
             links: ComponentLinks,
             label: str
     ) -> SpheroidStage | None:
-        # (it has a part when the mass follows it, or for its kinematics
-        # in the gravity)
+        # It has a part when the mass follows it, or for its kinematics
+        # in the gravity
         if not links.followed and not self.needs(links):
             return None
         return SpheroidStage(self, mass_per_unit(self.light()))
@@ -536,12 +537,12 @@ class TraitSpheroid(Spheroid, abc.ABC):
             opacity: Opacity | None = None,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass,
+        # The options are checked by the constructor of the subclass,
         # which passes those of its type by name: the others are those
-        # of other spheroids, e.g. the kinematics of one that emits)
+        # of other spheroids, e.g. the kinematics of one that emits
         kinematics = kinematic_traits(vptraits, dptraits, vhtraits, None)
-        # (the nodes in the form they were given in, for its
-        # configuration)
+        # The nodes in the form they were given in, for its
+        # configuration
         nodes = None if rnodes is None else as_nodes(rnodes)
         motion = None
         if kinematics is not None:
@@ -585,7 +586,7 @@ class TraitSpheroid(Spheroid, abc.ABC):
         return info
 
     def param_owners(self) -> dict[str, tuple[str | int, ...]]:
-        # (those of its traits, as those of a disk)
+        # Those of its traits, as those of a disk
         owners = super().param_owners()
         if self._traits_motion is not None:
             owners.update(self._traits_motion.trait_owners())
@@ -671,7 +672,7 @@ class JeansSpheroid(Spheroid, abc.ABC):
             interp: Interp,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass)
+        # The options are checked by the constructor of the subclass
         if alignment == 'spherical':
             motion = SphericalJeans(float(rmax), anisotropy)
         elif anisotropy is not None:
@@ -711,7 +712,7 @@ class JeansSpheroid(Spheroid, abc.ABC):
 
 # The number of the orbits of an OrbitSpheroid, and how long each is
 # integrated (in periods of the circular orbit of its energy)
-Norbits: TypeAlias = Annotated[int, Gt(0)]
+Norbits: TypeAlias = PositiveInt
 Turns: TypeAlias = Annotated[FiniteFloat, Gt(0)]
 
 
@@ -761,7 +762,7 @@ class OrbitSpheroid(Spheroid, abc.ABC):
             interp: Interp,
             name: str | None
     ):
-        # (the options are checked by the constructor of the subclass)
+        # The options are checked by the constructor of the subclass
         motion = SchwarzschildMotion(norbits, float(turns), seed, float(rmax))
         super().__init__(
             profile=profile, rmax=rmax, light=light, shape=shape,
@@ -1078,8 +1079,8 @@ class SpheroidPlan(NativePlan):
             image_scale: float = 1.0,
             state: ComponentState | None = None
     ) -> None:
-        # (without a depth axis, the z axis of the grid has size 1 and
-        # step 0, see NativeGrid)
+        # Without a depth axis, the z axis of the grid has size 1 and
+        # step 0, see NativeGrid
         projected = grid['spat_step'][2] == 0
         self._write_params(params, projected, lines, state)
         moves = self._spheroid.moves()
@@ -1091,8 +1092,8 @@ class SpheroidPlan(NativePlan):
             velocity=moves, dispersion=moves)
 
     def fields_layout(self) -> FieldsLayout:
-        # (a spheroid fills the voxels with j, v, s and its line
-        # opacity: a field of each line it evaluates)
+        # A spheroid fills the voxels with j, v, s and its line
+        # opacity: a field of each line it evaluates
         nk = self._nlines if self._spheroid.opacity_traits() is not None \
             else 0
         return FieldsLayout(layer=False, nslots=3 + nk, line_opacity=nk > 0)
@@ -1202,7 +1203,7 @@ class TraitSpheroidPlan(SpheroidPlan):
         at points (see _nodal.evaluate_native_traits), of the values of
         the parameters of the spheroid.
         """
-        # (an unknown kind has no rows: the native function says so)
+        # An unknown kind has no rows: the native function says so
         ntraits = len(self._motion.traits(kind)) \
             if kind in TRAIT_KINDS else 0
         self._write_params(params, False, None, None)

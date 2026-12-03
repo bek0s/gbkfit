@@ -62,6 +62,16 @@ def beam_area(
     Return the solid angle of a Gaussian beam of the full widths at half
     maximum bmaj and bmin: pi / (4 ln 2) bmaj bmin, in the square of
     their unit.
+
+    Parameters
+    ----------
+    bmaj, bmin : float or ndarray
+        The full widths at half maximum.
+
+    Returns
+    -------
+    float or ndarray
+        The solid angle.
     """
     return np.pi / (4 * np.log(2)) * np.multiply(bmaj, bmin)
 
@@ -80,6 +90,19 @@ def header_beam(
       the channels of the file, with their spectral points;
     - the last that AIPS wrote in the history of the header
       (see _AIPS_BEAM).
+
+    Parameters
+    ----------
+    header : Header
+        The header.
+    filename : str or None
+        The file of the header, for the table of the beams of the
+        channels.
+
+    Returns
+    -------
+    Beam or None
+        The beam, if any.
     """
     if 'BMAJ' in header and 'BMIN' in header:
         return Beam(
@@ -101,6 +124,16 @@ def casa_beam_table(file: DataFile) -> astropy.table.QTable:
     bmin, bpa) against the points of its spectral axis (frequency,
     wavelength or velocity), in the order of its channels. Only the
     first polarisation is used.
+
+    Parameters
+    ----------
+    file : DataFile
+        The file of the cube.
+
+    Returns
+    -------
+    QTable
+        The beams of the channels.
 
     Raises
     ------
@@ -144,7 +177,7 @@ def _oriented_beam(
     # once the Stokes axis of 1 is dropped).
     axis = astropy.wcs.WCS(model).wcs.spec
     if axis < 0:
-        # (a spectral axis of one channel, left out: the beam of it)
+        # A spectral axis of one channel, left out: the beam of it
         if len(beam.bmaj) != 1:
             raise InputError(
                 f"{filename}: the cube has 1 channel, but its table BEAMS "

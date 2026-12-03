@@ -157,8 +157,8 @@ class _NirspecSlitlet:
         self.from_world = wcs.get_transform('world', 'slit_frame')
         self.to_detector = wcs.get_transform('slit_frame', 'detector')
         self.to_msa = wcs.get_transform('slit_frame', 'msa_frame')
-        # (the wavelengths of the cutout, but of its last columns: the
-        # light from across the shutters lands beyond them)
+        # The wavelengths of the cutout, but of its last columns: the
+        # light from across the shutters lands beyond them
         ny, nx = exposure.data.shape
         y, x = np.mgrid[:ny, _NIRSPEC_END_COLUMNS:nx - _NIRSPEC_END_COLUMNS]
         wave = wcs.get_transform('detector', 'slit_frame')(x, y)[2]
@@ -167,7 +167,7 @@ class _NirspecSlitlet:
         ra, dec, self.world_wave = self.to_world(0.0, 0.0, self.wave_ref)
         self.origin = astropy.coordinates.SkyCoord(
             ra * astropy.units.deg, dec * astropy.units.deg)
-        # (the arcsec of a unit of x and of y of the slit frame)
+        # The arcsec of a unit of x and of y of the slit frame
         self.axes = np.column_stack(
             [self.sky(1.0, 0.0), self.sky(0.0, 1.0)])
         self.state = exposure.shutter_state
@@ -203,8 +203,8 @@ class _NirspecSlitlet:
     def msa_to_slit(self, msa: np.ndarray) -> np.ndarray:
         """
         Return the places of the slit frame of places in the plane of
-        the shutters (of the affine map between them), of shape (2,
-        ...).
+        the shutters (of the affine map between them), of shape
+        (2, ...).
         """
         corners = [np.array(self.to_msa(x, y, self.wave_ref)[:2])
                    for x, y in ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0))]
@@ -298,7 +298,7 @@ def nirspec_msa_rectified(
 
         def rectified(x: npt.ArrayLike, y: npt.ArrayLike,
                       wave: npt.ArrayLike) -> tuple[np.ndarray, np.ndarray]:
-            # (of places of the slit frame of the first exposure)
+            # Of places of the slit frame of the first exposure
             detector = first.to_detector(*np.broadcast_arrays(x, y, wave))
             return to_s2d(*from_detector(*detector))
         geometry = _nirspec_image(first, rectified)
@@ -465,7 +465,7 @@ def _nirspec_trace(
     nx = shape[1]
     wave = np.linspace(
         *slitlet.wave, max(4, nx // _NIRSPEC_WAVE_NODE_PIXELS))
-    # (the places of the open shutters, and a margin)
+    # The places of the open shutters, and a margin
     rectangles = slit_mask.rectangles()
     x, y = (
         np.arange(np.floor(rpix[axis] + edges.min() / step[axis])
@@ -477,7 +477,7 @@ def _nirspec_trace(
     yy, xx = np.meshgrid(y, x, indexing='ij')
     slit_x, slit_y = slitlet.slit(_on_sky(np.stack(
         [(xx - rpix[0]) * step[0], (yy - rpix[1]) * step[1]]), rota))
-    # (the transforms of jwst take inputs of one shape)
+    # The transforms of jwst take inputs of one shape
     image_x, image_y = to_image(*np.broadcast_arrays(
         slit_x[None], slit_y[None], wave[:, None, None]))
     dx, dy = np.asarray(image_x) - xx, np.asarray(image_y) - yy

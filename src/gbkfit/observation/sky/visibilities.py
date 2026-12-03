@@ -142,8 +142,8 @@ class ObservationVisibilities(ObservationSky):
 
     spectral_view = True
 
-    # (a field of view, and no instrument: its LSF is that of its
-    # correlator; see ObservationSky.config_start)
+    # A field of view, and no instrument: its LSF is that of its
+    # correlator; see ObservationSky.config_start
     config_start = dict(fov=[48, 48], instrument=None)
     orbit_stars = None
 
@@ -180,9 +180,9 @@ class ObservationVisibilities(ObservationSky):
     def _dump_kind(
             self, prefix: str, dump_path: bool, overwrite: bool
     ) -> dict[str, Any]:
-        # (the dump of the coverage writes a file: only without data,
+        # The dump of the coverage writes a file: only without data,
         # which give it; the grid is that of the field, without its
-        # size)
+        # size
         info = {}
         if self._data_properties is None:
             info.update(coverage=self._coverage.dump(
@@ -236,8 +236,8 @@ class ObservationVisibilities(ObservationSky):
         if step is None:
             step = _default_step(coverage)
         step = (step,) * 2 if np.ndim(step) == 0 else tuple(step)
-        # (the pixels that cover the field, of rounding of the ratio
-        # left out, so that a dump loads to the same)
+        # The pixels that cover the field, of rounding of the ratio
+        # left out, so that a dump loads to the same
         size = tuple(
             max(1, int(np.ceil(np.round(f / s, 9))))
             for f, s in zip(fov, step))
@@ -280,7 +280,7 @@ class ObservationVisibilities(ObservationSky):
         return self._eps
 
     def _measured_pixels(self) -> np.ndarray:
-        # (every pixel of its field gives every visibility)
+        # Every pixel of its field gives every visibility
         return np.ones(self._grid.size[1::-1], dtype=bool)
 
     def keys(self) -> tuple[str, ...]:
@@ -294,16 +294,16 @@ class ObservationVisibilities(ObservationSky):
             units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
-        # (the visibilities are sums of the flux of the pixels: of their
-        # surface brightness times their area, see VisibilitiesPlan)
+        # The visibilities are sums of the flux of the pixels: of their
+        # surface brightness times their area, see VisibilitiesPlan
         return flux_data_unit(units, 're', False, light)
 
     def light_items(self) -> tuple[str, ...]:
         return ('re', 'im')
 
     def linear_in_light(self) -> bool:
-        # (the Fourier transforms of its images of the light, through
-        # its instrument: linear)
+        # The Fourier transforms of its images of the light, through
+        # its instrument: linear
         return True
 
     def model_can_have_missing_values(self) -> bool:
@@ -339,7 +339,7 @@ class ObservationVisibilities(ObservationSky):
             weights: Mapping[str, np.ndarray] | None,
             units: Mapping[str, astropy.units.UnitBase | None] | None
     ) -> dict[str, GridData]:
-        # (of visibilities in Jy, a dirty image is in Jy/beam)
+        # Of visibilities in Jy, a dirty image is in Jy/beam
         image = self._dirty_image(
             driver, values['re'] + 1j * values['im'], weights)
         unit = None if units is None else units['re']
@@ -352,7 +352,7 @@ class ObservationVisibilities(ObservationSky):
             driver: Driver,
             weights: Mapping[str, np.ndarray] | None
     ) -> dict[str, GridData]:
-        # (the dirty image of a point of 1 at the phase centre)
+        # The dirty image of a point of 1 at the phase centre
         shape = (self._coverage.nchannels(), self._coverage.nrows())
         return dict(dirty_beam=self._dirty_image(
             driver, np.ones(shape, complex), weights))
@@ -378,7 +378,7 @@ class ObservationVisibilities(ObservationSky):
         transform, increasing_frequency = self._make_transform(
             driver, np.dtype(np.float64))
         if increasing_frequency:
-            # (the channels of the grid are from the highest frequency)
+            # The channels of the grid are from the highest frequency
             weighted, w = weighted[::-1], w[::-1]
         images = driver.mem_alloc_d(self.size()[::-1], np.complex128)
         transform.adjoint(
@@ -390,14 +390,14 @@ class ObservationVisibilities(ObservationSky):
 
     def _plan(self, driver: Driver, drawing: SkyDrawing) -> VisibilitiesPlan:
         options = self._sky_options
-        # (of the same field at half the step, with the same reference
-        # point, for the check of the first evaluation)
+        # Of the same field at half the step, with the same reference
+        # point, for the check of the first evaluation
         refined = ObservationVisibilities(
             self._fov, self._coverage, tuple(x / 2 for x in self.step()[:2]),
             tuple(2 * x + 0.5 for x in self.rpix()[:2]), self.rval()[:2],
             self.rota(), self._transform, self._eps)
-        # (whose cube is of its own pixels, from which the rays through
-        # lenses are traced)
+        # Whose cube is of its own pixels, from which the rays through
+        # lenses are traced
         refined_drawing = drawing._replace(measured=refined._measured_pixels)
         return self._plan_checked(
             driver, drawing, options,
@@ -485,8 +485,8 @@ class VisibilitiesPlan(CubePlan):
             options: SkyOptions,
             refinement: Callable[[], VisibilitiesPlan] | None = None
     ):
-        # (without pixel weights, which
-        # ObservationVisibilities._check_options refuses)
+        # Without pixel weights, which
+        # ObservationVisibilities._check_options refuses
         super().__init__(model_cube, driver, drawing, options)
         self._refinement = refinement
         self._transform = transform
@@ -496,7 +496,7 @@ class VisibilitiesPlan(CubePlan):
         spectral = model_cube.grid().spectral().coords
         self._noise_grid = make_grid(
             shape[::-1], (1, spectral.step[0]), (0, 0), (0, spectral.rval[0]),
-            spectral_axis=1, rest=spectral.rest)
+            spectral_axis=1, rest=spectral.spectral.rest)
         self._visibilities = driver.mem_alloc_d(shape, np.complex128)
         self._re = driver.mem_alloc_d(shape, options.dtype)
         self._im = driver.mem_alloc_d(shape, options.dtype)

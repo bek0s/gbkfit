@@ -100,7 +100,21 @@ def dump_traits(
         parser: TypedParser,
         value: tuple[traits.Trait | None, ...] | None
 ) -> list[dict[str, Any] | None] | None:
-    """Return the configuration of traits (None items as None)."""
+    """
+    Return the configuration of traits (None items as None).
+
+    Parameters
+    ----------
+    parser : TypedParser
+        The parser of the traits.
+    value : tuple of Trait, or None
+        The traits.
+
+    Returns
+    -------
+    list or None
+        Their configurations.
+    """
     if value is None:
         return None
     return [parser.dump(trait) for trait in value]
@@ -121,6 +135,24 @@ def density_traits(
     for a thin one); and its vertical equilibrium, if any
     (see traits.RHTraitEquilibrium): the one height trait that they all
     share, drawn by a thick component, and on a thin one not drawn.
+
+    Parameters
+    ----------
+    rptraits : RPTrait or Sequence of RPTrait
+        The polar traits.
+    rhtraits : RHTrait or Sequence of RHTrait, or None
+        The height traits.
+    thick : bool
+        Whether the component is thick.
+
+    Returns
+    -------
+    tuple of RPTrait
+        The polar traits.
+    tuple of RHTrait
+        The height traits.
+    RHTraitEquilibrium or None
+        The vertical equilibrium, if any.
 
     Raises
     ------
@@ -184,6 +216,20 @@ def kinematic_traits(
     None if it has none: a component without velocity traits and a
     dispersion (its dispersion traits, or the vertical equilibrium of a
     thick disk) does not move (e.g. one seen only by images).
+
+    Parameters
+    ----------
+    vptraits, dptraits : optional
+        The polar traits of the velocity and of the dispersion.
+    vhtraits, dhtraits : optional
+        Their height traits.
+    equilibrium : DispersionEquilibrium, optional
+        The vertical equilibrium of the dispersion, if any.
+
+    Returns
+    -------
+    KinematicTraits or None
+        The kinematic traits, if any.
 
     Raises
     ------
@@ -289,7 +335,7 @@ class KinematicTraits:
             _check_dispersion_directions(self._dptraits)
         self._vhtraits = _height_traits(
             'vhtraits', vhtraits, len(self._vptraits), 'vptraits')
-        # (a shared height trait pairs with every velocity trait)
+        # A shared height trait pairs with every velocity trait
         vhtraits = self._vhtraits or ()
         if len(vhtraits) == 1:
             vhtraits *= len(self._vptraits)

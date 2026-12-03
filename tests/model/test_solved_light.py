@@ -118,12 +118,12 @@ def test_solved_amplitudes_are_the_least_squares_of_their_parts(driver):
 
 
 @pytest.mark.parametrize('change, message', [
-    # (the Jeans kinematics take the light: the stars move with it)
+    # The Jeans kinematics take the light: the stars move with it
     (dict(type='continuum_jeans_spheroid'),
      "jeans kinematics take its light"),
-    # (a mass follows the light: it moves the gravity)
+    # A mass follows the light: it moves the gravity
     (dict(mass=True), "a mass follows the light"),
-    # (moments are ratios of sums of the light)
+    # Moments are ratios of sums of the light
     (dict(moments=True), "not linear in the light"),
 ])
 def test_amplitudes_of_models_not_linear_in_them_are_refused(
@@ -164,7 +164,7 @@ def test_amplitudes_of_models_not_linear_in_them_are_refused(
 
 
 def test_amplitudes_with_a_solved_flux_scale_are_refused(driver):
-    # (the model is the scale times the amplitudes: not linear in both)
+    # The model is the scale times the amplitudes: not linear in both
     data = np.zeros((16, 16))
     dataset = DatasetPixelBrightness(Data(data, error=data + 1))
     obs = ObservationPixelBrightness.from_data(

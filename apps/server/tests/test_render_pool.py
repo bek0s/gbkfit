@@ -65,8 +65,8 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
         try:
             slow = asyncio.create_task(pool.render(
                 'galaxy', render_args(SLOW, SLOW_VALUES), 'galaxy slow'))
-            # (announced, and running: not waiting for its worker to
-            # start)
+            # Announced, and running: not waiting for its worker to
+            # start
             await until(lambda: any(
                 r['stage'] == 'evaluating' for r in pool.running()))
             info, = pool.running()
@@ -75,7 +75,7 @@ def test_a_long_render_is_announced_and_can_be_stopped(root):
             with pytest.raises(Cancelled):
                 await slow
             assert pool.running() == []
-            # (its worker was stopped: another renders the next)
+            # Its worker was stopped: another renders the next
             result = await pool.render(
                 'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk')
             assert 'light' in result.maps
@@ -98,8 +98,8 @@ def test_a_waiting_render_is_dropped_when_its_client_goes(root):
 
             async def gone():
                 return True
-            # (the one worker renders the slow one: this one waits, and
-            # its client has gone)
+            # The one worker renders the slow one: this one waits, and
+            # its client has gone
             with pytest.raises(Cancelled):
                 await pool.render(
                     'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk',
@@ -119,7 +119,7 @@ def test_the_errors_of_a_render_are_its_own(root):
                 await pool.render(
                     'galaxy', render_args(dict(components=[]), {}),
                     'galaxy empty')
-            # (the worker goes on)
+            # The worker goes on
             result = await pool.render(
                 'galaxy', render_args(DISK, DISK_VALUES), 'galaxy disk')
             assert 'light' in result.maps

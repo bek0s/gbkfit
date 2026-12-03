@@ -160,7 +160,7 @@ def spectral_forces(
     force_R, force_z = field.forces(R * k, z * k)
     source = -r * k * force_z
     dphi_dlnr = -(R * force_R + z * force_z) * k
-    # (the slopes at the outer radius along ln r, C26 eq 21)
+    # The slopes at the outer radius along ln r, C26 eq 21
     with np.errstate(divide='ignore', invalid='ignore'):
         delta = -(d_lnr @ np.log(np.maximum(dphi_dlnr, 1e-300)))[-1]
     gamma = -dlnnu_dlnr[-1]

@@ -288,7 +288,7 @@ class VerticalLaw(DiskVertical, abc.ABC):
     def height_profile(
             self, params: ParamValues, context: MassContext
     ) -> HeightProfile | None:
-        # (its pdf, to where its tails hold _PROFILE_TAILS of its mass)
+        # Its pdf, to where its tails hold _PROFILE_TAILS of its mass
         hz = params['hz']
         z = hz * np.arange(0, _PROFILE_EXTENT + _PROFILE_STEP / 2,
                            _PROFILE_STEP)
@@ -305,7 +305,7 @@ class VerticalLaw(DiskVertical, abc.ABC):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (the same pdf at every radius)
+        # The same pdf at every radius
         gravity = _disk_gravity.thick_disk_gravity(knots, R.ravel())
         return gravity.vcirc2(
             sigma(gravity.radii)[None],
@@ -497,7 +497,7 @@ class VerticalSech(VerticalLaw):
 
     @staticmethod
     def pdf(z: npt.ArrayLike, h: float) -> np.ndarray:
-        # (sech(x) = 2 e^-x / (1 + e^-2x), for x >= 0)
+        # sech(x) = 2 e^-x / (1 + e^-2x), for x >= 0
         x = np.abs(np.asarray(z, dtype=float)) / h
         return 2 * np.exp(-x) / (1 + np.exp(-2 * x)) / (np.pi * h)
 
@@ -629,7 +629,7 @@ class VerticalComponent(DiskVertical):
         left, right, t = _between(R, knots)
 
         def at(nodes: np.ndarray) -> np.ndarray:
-            # (the shape at the subnodes of the given indices, at z)
+            # The shape at the subnodes of the given indices, at z
             out = np.empty(R.shape)
             for k in np.unique(nodes):
                 points = nodes == k
@@ -678,8 +678,8 @@ class VerticalComponent(DiskVertical):
     def height_profile(
             self, params: ParamValues, context: MassContext
     ) -> HeightProfile | None:
-        # (each term of the component, of its share of the shape at the
-        # subnodes with density)
+        # Each term of the component, of its share of the shape at the
+        # subnodes with density
         if self.thin(context):
             return None
         density, knots, sigmas, total = self._shape_knots(context)
@@ -688,7 +688,7 @@ class VerticalComponent(DiskVertical):
             lambda z: density.height_pdfs(knots, z))
 
     def height_cuts(self, context: MassContext) -> tuple[float, ...]:
-        # (those of the density height traits of the component)
+        # Those of the density height traits of the component
         if self.thin(context):
             return ()
         return context.density(self._component).height_cuts()
@@ -701,8 +701,8 @@ class VerticalComponent(DiskVertical):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (its shape at each radius, on its subnodes too, of quadratic
-        # panels, cut where its component ends in height)
+        # Its shape at each radius, on its subnodes too, of quadratic
+        # panels, cut where its component ends in height
         gravity = _disk_gravity.thick_disk_gravity(
             np.union1d(knots, self.knots(context)), R.ravel(), degree=2,
             cuts=self.height_cuts(context))
@@ -743,8 +743,8 @@ class VerticalComponent(DiskVertical):
         if nodes is None:
             return super().height_potential(
                 knots, R, z, sigma, params, context)
-        # (of a table, its shape linear between its nodes too, as its
-        # force: see TabulatedPotential)
+        # Of a table, its shape linear between its nodes too, as its
+        # force: see TabulatedPotential
         potential = _disk_forces.tabulated_potential(
             np.union1d(knots, self.knots(context)), R, z, nodes, degree=2,
             cuts=self.height_cuts(context))

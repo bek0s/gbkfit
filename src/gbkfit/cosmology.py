@@ -28,9 +28,13 @@ __all__ = [
     'Cosmology',
     'CosmologyFlatLambdaCDM',
     'CosmologyPublished',
+    'Distance',
     'cosmology_parser'
 ]
 
+
+# A distance (e.g. of a galaxy)
+Distance: TypeAlias = Annotated[float, Gt(0), Unit('Mpc')]
 
 _PUBLISHED = tuple(astropy.cosmology.realizations.available)
 
@@ -137,7 +141,7 @@ class Cosmology(TypedSerializable, abc.ABC):
         at every epoch; None if it has no Omega_b), of Omega_m with the
         massive neutrinos (see omega_m).
         """
-        # (astropy has 0 or None of none, by its version)
+        # astropy has 0 or None of none, by its version
         baryons = self.astropy_cosmology().Ob0
         return float(baryons / self.omega_m(0.0)) if baryons else None
 

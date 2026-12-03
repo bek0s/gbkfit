@@ -85,8 +85,8 @@ TRAIT_PARSERS = {
     name: getattr(traits, name)
     for name in dir(traits) if name.endswith('_parser')}
 
-# (the light and the dust of components are options of their types;
-# see test_component_types)
+# The light and the dust of components are options of their types;
+# see test_component_types
 OTHER_PARSERS = dict(
     psf=gbkfit.instrument.psf_parser,
     lsf=gbkfit.instrument.lsf_parser,
@@ -105,7 +105,7 @@ def schema_defs():
     'parser, cls', registered_types(TRAIT_PARSERS | OTHER_PARSERS))
 def test_type_roundtrip(parser, cls, schema_defs):
     dumped = roundtrip(parser, sample_info(cls))
-    # (the dump is a configuration of its family, see gbkfit.schema)
+    # The dump is a configuration of its family, see gbkfit.schema
     family = family_of(parser.cls())
     jsonschema.validate(
         dumped, {'$ref': f'#/$defs/{family.name}', '$defs': schema_defs})
@@ -128,8 +128,8 @@ def test_config_roundtrip(config):
     from gbkfit.model import galaxy_parser
     from gbkfit.observation import observation_parser
     info = ruamel.yaml.YAML(typ='safe').load(config)
-    # (the dump of an observation has no driver, which configurations
-    # declare at their top level)
+    # The dump of an observation has no driver, which configurations
+    # declare at their top level
     dumped = dict(
         driver=info['driver'],
         galaxies=roundtrip(galaxy_parser, info['galaxies']),
@@ -154,7 +154,7 @@ def test_config_roundtrip(config):
 
 
 GAUSS = dict(type='gauss', sigma=1)
-# (in the form of its dump: km/s as gbkfit writes it)
+# In the form of its dump: km/s as gbkfit writes it
 GAUSS_LSF = dict(type='gauss', sigma='1.0 km s-1')
 
 # Each type of observable, in an observation with every option set to a

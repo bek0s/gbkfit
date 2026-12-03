@@ -52,9 +52,9 @@ def resolved(study, setup):
 
 
 def test_the_params_of_an_item_take_its_prefix():
-    # (every name of it: keys, ties, derived values and their names, the
+    # Every name of it: keys, ties, derived values and their names, the
     # expressions of priors; not the names that expressions reserve, nor
-    # attributes, e.g. the sin of np.sin)
+    # attributes, e.g. the sin of np.sin
     params = dict(
         properties={'gas_posa': 30, 'gas_incl[1:]': 'gas_posa[0] + 1',
                     'bulge_posa': 'np.sin(abs(mass_xpos))'},
@@ -66,21 +66,21 @@ def test_the_params_of_an_item_take_its_prefix():
         derived=dict(
             d_vmax='np.max(d_gas_vpt_vt)', d_twice=dict(expr='2 * d_vmax')),
         priors=[dict(type='joint', expr='d_gas_incl - d_bulge_posa')])
-    # (their transforms are code, which names the parameters of the
-    # whole group)
+    # Their transforms are code, which names the parameters of the
+    # whole group
     with pytest.raises(ValueError, match='transforms'):
         prefixed_params(dict(transforms=dict(file='t.py')), 'd_')
 
 
 def test_the_items_of_a_setup_use_pieces_under_its_names(study):
-    # (one galaxy, the deflector of a lens in one setup and the source
-    # in another, from one piece without a name)
+    # One galaxy, the deflector of a lens in one setup and the source
+    # in another, from one piece without a name
     config = resolved(study, dict(galaxies=[
         dict(name='source', use='ngc1'), dict(name='deflector', use='ngc1')]))
     assert [g['name'] for g in config.config['galaxies']] == [
         'source', 'deflector']
     assert config.sources['galaxies'] == ['galaxies/ngc1.yaml'] * 2
-    # (a piece of a name of its own is used by it only)
+    # A piece of a name of its own is used by it only
     write(study, 'galaxies/named', GALAXY | dict(name='ngc'))
     with pytest.raises(ConfigError, match="is named 'ngc'"):
         resolved(study, dict(galaxies=[dict(name='source', use='named')]))
@@ -90,8 +90,8 @@ def test_the_items_of_a_setup_use_pieces_under_its_names(study):
 
 
 def test_the_params_of_an_item_are_in_its_own_names(study):
-    # (from a piece, or in place; in order with the layers of the names
-    # of the setup, e.g. ties across galaxies; their sources)
+    # From a piece, or in place; in order with the layers of the names
+    # of the setup, e.g. ties across galaxies; their sources
     config = resolved(study, dict(
         galaxies=[dict(name='source', use='ngc1'),
                   dict(name='deflector', use='ngc1')],
@@ -124,7 +124,7 @@ def test_the_params_of_an_item_are_of_one_of_the_setup(study, tmp_path):
         resolved(study, dict(
             galaxies=[dict(name='front', use='ngc1')],
             params=[dict(of='front', use='ngc1', properties=dict(a=1))]))
-    # (in place, they are of a configuration outside a project too)
+    # In place, they are of a configuration outside a project too
     config = project.resolve(dict(
         galaxies=[GALAXY | dict(name='front')],
         params=[dict(of='front', properties=dict(gas_xpos=1))]),
@@ -133,7 +133,7 @@ def test_the_params_of_an_item_are_of_one_of_the_setup(study, tmp_path):
 
 
 def test_the_pieces_that_items_use_are_named_by_the_setup(study):
-    # (as the setup names them: their links, and their renames)
+    # As the setup names them: their links, and their renames
     write(study, 'setups/lensed', dict(
         galaxies=[dict(name='deflector', use='ngc1')],
         params=[dict(of='deflector', use='ngc1')]))

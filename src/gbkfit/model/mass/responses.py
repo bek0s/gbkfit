@@ -253,7 +253,7 @@ class ContractionCautun20(Contraction):
             context: MassContext
     ) -> np.ndarray:
         fraction = context.baryon_fraction
-        # (G M / r of both)
+        # G M / r of both
         halo = halo_vcirc2(R)
         with np.errstate(divide='ignore', invalid='ignore'):
             baryons = G * baryons_mass(R) / R
@@ -320,6 +320,22 @@ def sidm_vcirc2(
     some 1e-6) and matched by Newton iterations (to 1e-10, from a grid
     search of the lowest density that matches); some 0.1 s.
 
+    Parameters
+    ----------
+    R : ndarray
+        The radii (kpc; 1-D).
+    halo_vcirc2 : Callable
+        The squared circular velocity of the halo before, of the radius.
+    baryons_mass : Callable
+        The mass of the baryons within spheres, of the radius.
+    params : ParamValues
+        The values of the parameters of the halo.
+
+    Returns
+    -------
+    ndarray
+        The squared circular velocity ((km/s)^2).
+
     Raises
     ------
     ValueError
@@ -342,6 +358,16 @@ def sidm_core(
     """
     Return the isothermal core of a halo of SIDM (see sidm_vcirc2 for
     the arguments); None without scatterings within the age of the halo.
+
+    Parameters
+    ----------
+    halo_vcirc2, baryons_mass, params
+        See sidm_vcirc2.
+
+    Returns
+    -------
+    SIDMCore or None
+        The core, if any.
 
     Raises
     ------
@@ -377,14 +403,14 @@ def _sidm_core(
     mass = scipy.interpolate.CubicSpline(lnr, before(radii) * radii / G)
     baryons = baryons_mass(radii)
     density = mass(lnr, 1) / (4 * np.pi * radii ** 3)
-    # (rho v^2 = int_r^inf rho G (M + M_b) / r'^2 dr', in ln r')
+    # Rho v^2 = int_r^inf rho G (M + M_b) / r'^2 dr', in ln r'
     integrand = density * G * (mass(lnr) + baryons) / radii
     pressure = scipy.integrate.cumulative_trapezoid(
         integrand[::-1], -lnr[::-1], initial=0)[::-1]
     with np.errstate(invalid='ignore', divide='ignore'):
         dispersion = np.sqrt(pressure / density)
     scatterings = rate * density * dispersion
-    # (r1: the outermost radius of one scattering in the age)
+    # r1: the outermost radius of one scattering in the age
     once = np.flatnonzero(scatterings >= 1)
     if once.size == 0:
         return None
@@ -416,7 +442,7 @@ class _IsothermalCore:
 
     def __init__(self, r1: float, baryons_mass: _Mass):
         nsteps = int(np.ceil(-np.log(_SIDM_START) / _SIDM_STEP))
-        # (the radii of the steps and of their middles)
+        # The radii of the steps and of their middles
         self.radii = r1 * np.exp(np.linspace(
             np.log(_SIDM_START), 0, 2 * nsteps + 1))
         self.baryons = baryons_mass(self.radii)
@@ -434,11 +460,11 @@ class _IsothermalCore:
         def slopes(
                 i: int, y: np.ndarray, m: np.ndarray
         ) -> tuple[np.ndarray, np.ndarray]:
-            # (y = (Phi - Phi(0)) / v0^2, m the mass of the core)
+            # y = (Phi - Phi(0)) / v0^2, m the mass of the core
             return (G * (m + mb[i]) / (r[i] * v0 ** 2),
                     4 * np.pi * r[i] ** 3 * rho0 * np.exp(-y))
 
-        # (uniform within the first radius: Phi - Phi(0) = G M / (2 r))
+        # Uniform within the first radius: Phi - Phi(0) = G M / (2 r)
         m = 4 * np.pi / 3 * rho0 * r[0] ** 3
         y = G * (m + mb[0]) / (2 * r[0] * v0 ** 2)
         masses = [m]
@@ -522,8 +548,8 @@ def _sidm_match(
     t = mass[j] / (mass[j] - mass[j + 1])
     x = np.array([ln_rho[j] + t * (ln_rho[j + 1] - ln_rho[j]),
                   matched[j] + t * (matched[j + 1] - matched[j])])
-    # (Newton, of the Jacobian by forward differences, in one
-    # integration)
+    # Newton, of the Jacobian by forward differences, in one
+    # integration
     h = 1e-6
     for _ in range(_SIDM_ITERATIONS):
         f = misfits(x[0] + np.array([0, h, 0]), x[1] + np.array([0, 0, h]))
@@ -593,13 +619,13 @@ def _contracted(
     out = np.zeros_like(R)
     valid = R > 0
     averaged = R[valid]
-    # (G M of both)
+    # G M of both
     baryons = G * baryons_mass(averaged)
     virial = np.array([r_vir])
     halo_vir = float(halo_vcirc2(virial)[0]) * r_vir
     baryons_vir = G * float(baryons_mass(virial)[0])
     keep = 1 - baryons_vir / (baryons_vir + halo_vir)
-    # (the radius of the shell whose orbit-averaged radius is R)
+    # The radius of the shell whose orbit-averaged radius is R
     r = r_vir * (averaged / (a0 * r_vir)) ** (1 / w)
     lo = np.log(r)
     hi = lo + _CONTRACTION_RANGE

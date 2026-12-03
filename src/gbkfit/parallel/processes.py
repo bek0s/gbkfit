@@ -5,10 +5,10 @@ Workers in processes of this machine.
 import concurrent.futures
 import multiprocessing
 from collections.abc import Callable, Sequence
-from typing import Annotated, Any
+from typing import Any
 
+from pydantic import PositiveInt
 import threadpoolctl
-from annotated_types import Ge
 
 from gbkfit.config import check_options
 from gbkfit.control import StopControl, StopFlag
@@ -72,9 +72,9 @@ class WorkersProcesses(Workers):
 
     def __init__(
             self,
-            count: Annotated[int, Ge(1)] | None = None,
+            count: PositiveInt | None = None,
             drivers: Sequence[Placement] | None = None,
-            threads: Annotated[int, Ge(1)] | None = None
+            threads: PositiveInt | None = None
     ):
         check_options(WorkersProcesses.__init__, locals())
         if (count is None) == (drivers is None):

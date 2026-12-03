@@ -165,7 +165,7 @@ def test_region_moments_observation_from_data(tmp_path):
         observation, prefix=str(tmp_path / 'dump_'))
     assert 'regions' not in dumped
     assert 'size' not in dumped
-    # (given too, they serve only without data)
+    # Given too, they serve only without data
     assert observation_parser.load(
         info | dict(size=[5, 5]), dataset=loaded).size() == (3, 2)
 
@@ -274,8 +274,8 @@ def test_errors_of_a_table_without_a_unit_are_in_that_of_the_values(
 def test_the_moments_above_2_are_those_of_the_method(method, other, message):
     # h3 of a Gauss-Hermite series and the central moment of order 3 are
     # items of their own: the method that measures the other refuses one
-    # (audit 2026-10-31 #12: they were both moment3, picked by the
-    # method)
+    # Audit 2026-10-31 #12: they were both moment3, picked by the
+    # method
     from gbkfit.observation import ObservationRegionMoments
     regions = RegionsBins(np.array([[0, 1]]))
     observation = ObservationRegionMoments(

@@ -365,7 +365,7 @@ class ObservationSky(Observation, abc.ABC):
         kwargs = dict(prefix=prefix, dump_path=dump_path, overwrite=overwrite)
         options = self._sky_options
         name = dict(name=self._name) if self._name is not None else {}
-        # (only a tracer other than that of the kind by default)
+        # Only a tracer other than that of the kind by default
         tracer = tracer_parser.dump(self._tracer)
         tracer = {} if tracer == self.tracer_types()[0]().dump() \
             else dict(tracer=tracer)
@@ -379,8 +379,8 @@ class ObservationSky(Observation, abc.ABC):
             unit=gbkfit.units.format_unit(self._light.unit))
         noise = {} if self._noise is None else dict(
             noise=noise_parser.dump(self._noise, **kwargs))
-        # (only a given dtype: one the data chose is chosen again by the
-        # data it is loaded with, e.g. mock data of correlated noise)
+        # Only a given dtype: one the data chose is chosen again by the
+        # data it is loaded with, e.g. mock data of correlated noise
         dtype = {} if self._given_dtype is None else dict(
             dtype=self._given_dtype)
         return dict(type=self.type()) | name \
@@ -430,7 +430,7 @@ class ObservationSky(Observation, abc.ABC):
         """
 
     # The entries of the option oversampling that oversample the sky
-    # (those of x and y; see model_sky_sampling)
+    # Those of x and y; see model_sky_sampling
     sky_oversampling: ClassVar[tuple[int, ...]] = (0, 1)
 
     def model_sky_sampling(
@@ -564,14 +564,18 @@ class ObservationSky(Observation, abc.ABC):
         rpix, rval, rota; rpix is the centre if None), and of a kind
         with a spectral axis (see spectral_axis), the spectral axis
         after them (see make_cube_grid), whose velocities need their
-        convention (see check_convention).
+        convention (see check_convention); without data, the spectral
+        axis and its size are needed (data give them).
         """
-        # (the axes on the sky are those before the spectral axis, or
-        # without one, those of an image)
+        # The axes on the sky are those before the spectral axis, or
+        # without one, those of an image
         naxes = 2 if cls.spectral_axis is None else cls.spectral_axis
         size = per_axis('size', size, naxes)
         if cls.spectral_axis is None:
             return make_grid(size, step, rpix, rval, rota)
+        if spectral is None or spectral.size() is None:
+            needed_without_data([
+                'spectral' if spectral is None else ('spectral', 'size')])
         check_convention(spectral)
         return make_cube_grid(size, step, rpix, rval, rota, spectral)
 
@@ -606,8 +610,8 @@ class ObservationSky(Observation, abc.ABC):
         offsets = check_offsets(offsets, name)
         if instrument is None:
             instrument = self.instrument_type()()
-        # (one value per axis, of at least 1, as its kind's annotation
-        # gives it)
+        # One value per axis, of at least 1, as its kind's annotation
+        # gives it
         oversampling = tuple(oversampling)
         self._tracer = tracer
         self._flux_scale = flux_scale
@@ -615,15 +619,15 @@ class ObservationSky(Observation, abc.ABC):
         super().__init__(
             self.keys(), noise, name,
             self.model_can_have_missing_values())
-        # (as given, for copies made for other data and dumps: by
-        # default, the data choose it, see _take_data_properties)
+        # As given, for copies made for other data and dumps: by
+        # default, the data choose it, see _take_data_properties
         self._given_dtype = dtype
         dtype = np.dtype('float32' if dtype is None else dtype)
         fft_dtype = np.dtype(fft_dtype)
         _check_fft_dtype(dtype, fft_dtype)
-        # (a flux scale of one value scales the flux of the model where
+        # A flux scale of one value scales the flux of the model where
         # it records it; one of several values, its items of light,
-        # see plan)
+        # see plan
         scale = self.flux_scale()
         one = scale is not None and scale[1].axis is None
         self._sky_options = SkyOptions(
@@ -635,8 +639,8 @@ class ObservationSky(Observation, abc.ABC):
             flux_scale_param=scale[0] if one else None)
         self._check_options(self._sky_options)
         check_psf_sampling(self, instrument.psf())
-        # (the unit of the model without data, and its beam, of a unit
-        # per beam: those of data of the model, e.g. mock data)
+        # The unit of the model without data, and its beam, of a unit
+        # per beam: those of data of the model, e.g. mock data
         self._light, self._light_beam = (None, None) if unit is None \
             else light_unit(unit, self, instrument)
 
@@ -898,7 +902,7 @@ class ObservationSky(Observation, abc.ABC):
                 f"{desc} has the data items {sorted(self.keys())}, but the "
                 f"data have {sorted(dataset.keys())}")
         self._check_dataset_coordinates(dataset)
-        # (the correlation of the noise of each item, once it has them)
+        # The correlation of the noise of each item, once it has them
         super().check_dataset(dataset)
 
     def _check_dataset_coordinates(self, dataset: Dataset) -> None:
@@ -1091,9 +1095,9 @@ class ObservationSky(Observation, abc.ABC):
         return self._sky_options.fft_dtype
 
     def linear_params(self, seen: SeenGalaxies) -> dict[str, Linearity]:
-        # (those of the components whose light it sees; the weights of
+        # Those of the components whose light it sees; the weights of
         # orbits only of those whose stars it sees on them,
-        # see orbit_stars; and its flux scale)
+        # see orbit_stars; and its flux scale
         scenes = self._scenes(seen)
         orbits = set(scenes.orbit_emitters())
         linear = self.linear_in_light()
@@ -1126,8 +1130,8 @@ class ObservationSky(Observation, abc.ABC):
         scenes = self._scenes(seen)
         options = self._sky_options
         for scene in scenes.scenes:
-            # (the light of an image is blurred by its PSF and again by
-            # ours)
+            # The light of an image is blurred by its PSF and again by
+            # ours
             scene.check_psf(options.instrument.psf())
             check_scene(scene)
         if options.pixel_weights is not None:
@@ -1154,7 +1158,7 @@ class ObservationSky(Observation, abc.ABC):
             If it cannot.
         """
         if scenes.orbit_emitters() and self.orbit_stars is None:
-            # (the registered kinds of observations on the sky)
+            # The registered kinds of observations on the sky
             from ..observation import observation_parser
             seeing = sorted(
                 f"{type_} (their {cls.orbit_stars})" for type_, cls
@@ -1203,8 +1207,8 @@ class ObservationSky(Observation, abc.ABC):
         """
         plan = self._plan(driver, SkyDrawing(
             self._scenes(seen), reference, self._measured_pixels))
-        # (its kind applies a flux scale of one value, see __init__; one
-        # of several values multiplies the items of light of its plan)
+        # Its kind applies a flux scale of one value, see __init__; one
+        # of several values multiplies the items of light of its plan
         scale = self.flux_scale()
         if scale is None or scale[1].axis is None:
             return plan

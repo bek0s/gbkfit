@@ -8,13 +8,14 @@ from collections.abc import Sequence
 from typing import Annotated, Any, TypeAlias
 
 import numpy as np
+from pydantic import PositiveInt
 import scipy.ndimage
 import scipy.special
-from annotated_types import Ge, Gt, Len
+from annotated_types import Len
 
 from gbkfit.config import (
-    DataFile, Unit, check_options, dump_data_file, warn)
-from gbkfit.grid import Coords, frame_to_pixels, make_grid
+    DataFile, check_options, dump_data_file, warn)
+from gbkfit.grid import Coords, Length, frame_to_pixels, make_grid
 from gbkfit.instrument import PSF, psf_parser
 from gbkfit.io import read_data
 from gbkfit.params.pdescs import ParamDesc, ParamScalarDesc, ParamVectorDesc
@@ -35,8 +36,8 @@ RPT_UID_MAP = 202
 
 # The grid of a map trait (see RPTraitMap): its numbers of cells along x
 # and y, and the side of its cells (arcsec)
-_MapSize: TypeAlias = Annotated[Sequence[Annotated[int, Ge(1)]], Len(2, 2)]
-_MapStep: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
+_MapSize: TypeAlias = Annotated[Sequence[PositiveInt], Len(2, 2)]
+_MapStep: TypeAlias = Length
 
 
 def _map_grid(
@@ -54,8 +55,20 @@ def map_cell_centres(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the centres (x, y; arcsec in the plane of the disk) of the
-    cells of the grid of a map trait of the given numbers of cells (nx,
-    ny) and side (see RPTraitMap), each of shape (ny, nx).
+    cells of the grid of a map trait of the given numbers of cells
+    (nx, ny) and side (see RPTraitMap), each of shape (ny, nx).
+
+    Parameters
+    ----------
+    size : tuple of int
+        The numbers of cells (nx, ny).
+    step : float
+        The side of the cells (arcsec).
+
+    Returns
+    -------
+    tuple of ndarray
+        The x and y of the centres.
     """
     nx, ny = size
     j, i = np.mgrid[0:ny, 0:nx]
@@ -277,8 +290,8 @@ class RPTraitImage(RPTrait):
 
     @staticmethod
     def uid() -> int:
-        # (the kernels of the map, which read its cells, its first
-        # parameters)
+        # The kernels of the map, which read its cells, its first
+        # parameters
         return RPT_UID_MAP
 
     def dump(self) -> dict[str, Any]:
@@ -359,8 +372,8 @@ class RPTraitImage(RPTrait):
                 f"larger than the pixels of its image ({pixel:g} arcsec): "
                 f"they take the image at their centres, and miss its "
                 f"light between them")
-        # (the file of one made from a file: its configuration;
-        # see from_file and dump)
+        # The file of one made from a file: its configuration;
+        # see from_file and dump
         self._file: DataFile | None = None
         self._psf = psf
         self._offsets = bool(offsets)
@@ -384,7 +397,7 @@ class RPTraitImage(RPTrait):
         return False
 
     def params_sm(self) -> dict[str, ParamDesc]:
-        # (a has no unit: that of the image is not known)
+        # A has no unit: that of the image is not known
         nx, ny = self._size
         params = dict(
             m=ParamVectorDesc(
@@ -407,7 +420,7 @@ class RPTraitImage(RPTrait):
         return params
 
     def amplitudes(self) -> tuple[str, ...]:
-        # (the light of the cells, m; a is per unit of the image)
+        # The light of the cells, m; a is per unit of the image
         return ('m',)
 
     def from_galaxy(self) -> ImageInput:
@@ -422,7 +435,7 @@ class RPTraitImage(RPTrait):
     def cloud_flux(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
     ) -> np.ndarray:
-        # (as that of a map, of the cells m)
+        # As that of a map, of the cells m
         return np.sum(np.abs(params['m'])) * self._step ** 2
 
     def azimuthal_edges(
@@ -468,8 +481,8 @@ class RPTraitImage(RPTrait):
             x - dx, y - dy, origin, self._grid)
         image = scipy.ndimage.map_coordinates(
             self._data, [py, px], order=1, mode='constant', cval=0)
-        # (|cos|, as the thin disk kernel divides by: beyond 90 degrees
-        # the disk is seen from below, and its light is not negative)
+        # |cos|, as the thin disk kernel divides by: beyond 90 degrees
+        # the disk is seen from below, and its light is not negative
         return (params['a'] * image * np.abs(np.cos(np.radians(incl)))).ravel()
 
     def check_coverage(

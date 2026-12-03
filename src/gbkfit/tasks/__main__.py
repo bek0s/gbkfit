@@ -20,7 +20,7 @@ from typing import Any
 
 from gbkfit.tasks import TASKS, exit_on_user_errors, log_to_console, run
 
-# (not __name__, which is __main__, outside the logger 'gbkfit')
+# Not __name__, which is __main__, outside the logger 'gbkfit'
 _log = logging.getLogger('gbkfit.tasks')
 
 

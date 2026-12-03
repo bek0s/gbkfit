@@ -109,12 +109,12 @@ def test_dataset_items_must_have_the_same_world_coordinates(tmp_path):
 
 
 @pytest.mark.parametrize('moment1, same', [
-    # (a step written to 8 digits: 8e-10 of it apart)
+    # A step written to 8 digits: 8e-10 of it apart
     (dict(CDELT1=float(f'{-1 / 3600:.8E}')), True),
-    # (the spectral axis of one channel of a cube, of another frame)
+    # The spectral axis of one channel of a cube, of another frame
     (dict(NAXIS=3, CTYPE3='VRAD', CUNIT3='km/s', CDELT3=5.0, CRPIX3=1,
           CRVAL3=0.0, RESTFRQ=1.420405752e9, SPECSYS='BARYCENT'), True),
-    # (half a pixel away)
+    # Half a pixel away
     (dict(CRPIX1=3.5), False)])
 def test_maps_of_moments_on_the_same_pixels_are_one_grid(
         tmp_path, moment1, same):
@@ -157,7 +157,7 @@ def test_dataset_reference_pixel_from_fits_header(tmp_path):
 
 
 def test_a_dataset_reads_a_mask_of_bad_pixels(tmp_path):
-    # (e.g. CALIFA's BADPIX: nonzero where the values are bad)
+    # E.g. CALIFA's BADPIX: nonzero where the values are bad
     fits.writeto(tmp_path / 'data.fits', np.ones((8, 20)))
     bad = np.zeros((8, 20))
     bad[0, :5] = 1
@@ -221,7 +221,7 @@ def test_a_footprint_is_of_the_items_or_of_the_sky_of_a_cube():
 
 
 def test_a_footprint_is_inside_where_it_is_not_0():
-    # (e.g. the number of fibres on each pixel)
+    # E.g. the number of fibres on each pixel
     dataset = DatasetPixelBrightness(
         Data(np.zeros((2, 2))), footprint=np.array([[0, 3], [0.5, 0]]))
     np.testing.assert_array_equal(dataset.footprint(), [[0, 1], [1, 0]])
@@ -283,8 +283,8 @@ def test_dataset_options_replace_the_world_coordinates_of_files(tmp_path):
         rval=(150, 2), spectral=dict(rval=1520))).grid().coords
     np.testing.assert_allclose(coords.rpix, (3, 4, 4), atol=1e-6)
     np.testing.assert_allclose(coords.rval, (150, 2, 1520))
-    # (the reference pixel of the sky and the value of the spectral
-    # axis)
+    # The reference pixel of the sky and the value of the spectral
+    # axis
     coords = dataset_parser.load(info | dict(
         rpix=(5, 6), spectral=dict(rval=1520))).grid().coords
     np.testing.assert_allclose(coords.rpix, (5, 6, 4), atol=1e-6)
@@ -324,7 +324,7 @@ def test_files_of_errors_and_masks_without_coordinates_follow_the_data(
     np.testing.assert_array_equal(data.data()[:3, 0, 0], [3, 2, 1])
     np.testing.assert_array_equal(data.error()[:3, 0, 0], [4, 3, 2])
     np.testing.assert_array_equal(data.mask()[:, 0, 0], [1, 1, 1, 0])
-    # (they must be of the shape of the data, in the axes of its file)
+    # They must be of the shape of the data, in the axes of its file
     fits.writeto(tmp_path / 'bad.fits', np.ones((3, 3, 4)))
     with pytest.raises(
             ValueError, match="errors 4×3×3 · must match the data, 3×3×4"):
@@ -341,7 +341,7 @@ def test_data_does_not_change_the_callers_arrays():
 
 
 def test_data_mask_errors_of_0_and_reject_negative_ones():
-    # (0 is common for blank pixels of error maps; negative is wrong)
+    # 0 is common for blank pixels of error maps; negative is wrong
     error = np.ones((2, 3))
     error[0, 0] = 0
     error[0, 1] = np.nan
@@ -382,7 +382,7 @@ def test_data_keep_their_precision(tmp_path):
 
 
 def test_observations_have_their_own_dtype(tmp_path):
-    # (the data are converted to it when they are sent to the device)
+    # The data are converted to it when they are sent to the device
     from gbkfit.observation import observation_parser
     fits.writeto(tmp_path / 'image.fits', np.ones((8, 20), np.float64))
     dataset = dataset_parser.load(dict(
@@ -436,7 +436,7 @@ def test_datasets_read_ambiguous_velocities_by_their_convention(tmp_path):
         dataset_parser.load(info)
     dataset = dataset_parser.load(
         info | dict(spectral=dict(convention='radio')))
-    assert dataset.grid().coords.convention == 'radio'
+    assert dataset.grid().coords.spectral.convention == 'radio'
 
 
 def test_a_convention_other_than_that_of_the_data_warns(tmp_path, caplog):
@@ -454,17 +454,17 @@ def test_a_convention_other_than_that_of_the_data_warns(tmp_path, caplog):
     with caplog.at_level(logging.WARNING):
         dataset = dataset_parser.load(
             info | dict(spectral=dict(convention='optical')))
-    assert dataset.grid().coords.convention == 'optical'
+    assert dataset.grid().coords.spectral.convention == 'optical'
     assert "states velocities of the convention 'radio'" in caplog.text
 
 
 @pytest.mark.parametrize('rest, convention, relabelled', [
-    # (the same line: its wavelength in vacuum, c / f0, and its
-    # frequency)
+    # The same line: its wavelength in vacuum, c / f0, and its
+    # frequency
     (dict(RESTFRQ=1.420405752e9), 'optical', (0.21106114 * u.m, 'vacuum')),
     (dict(RESTWAV=0.21106114), 'radio', (1.420405752e9 * u.Hz, None)),
-    # (velocities of a wavelength in air: that in vacuum gives the
-    # frequency)
+    # Velocities of a wavelength in air: that in vacuum gives the
+    # frequency
     (dict(RESTWAV=6564.614e-10, AIRORVAC='air'), 'radio',
      (4.566795e14 * u.Hz, None)),
     (dict(RESTFRQ=1.420405752e9), 'relativistic', (None, None))])
@@ -483,15 +483,15 @@ def test_relabelled_velocities_keep_the_line_of_their_rest(
     coords = dataset_parser.load(dict(
         type='pixel_spectra', data=str(tmp_path / 'cube.fits'),
         spectral=dict(convention=convention))).grid().coords
-    assert coords.convention == convention
+    assert coords.spectral.convention == convention
     np.testing.assert_allclose(coords.rval[2], 5000)
     expected, medium = relabelled
-    assert coords.medium == medium
+    assert coords.spectral.medium == medium
     if expected is None:
-        assert coords.rest is None
+        assert coords.spectral.rest is None
     else:
-        assert coords.rest.unit == expected.unit
-        assert coords.rest.value == pytest.approx(expected.value, rel=1e-5)
+        assert coords.spectral.rest.unit == expected.unit
+        assert coords.spectral.rest.value == pytest.approx(expected.value, rel=1e-5)
 
 
 def test_observation_grid_comes_from_the_data(tmp_path):
@@ -521,8 +521,8 @@ def test_observation_grid_comes_from_the_data(tmp_path):
 
 
 def test_other_data_of_an_observation_give_it_their_grid():
-    # (a copy with other data, e.g. mock data, is the same observation;
-    # the data win: data of another grid give it theirs)
+    # A copy with other data, e.g. mock data, is the same observation;
+    # the data win: data of another grid give it theirs
     from gbkfit.observation import ObservationPixelBrightness
     data = DatasetPixelBrightness(Data(np.ones((8, 20))), rota=30)
     moments = DatasetPixelMoments({0: Data(np.ones((8, 20)))})
@@ -548,14 +548,14 @@ def test_pixel_spectra_rest_comes_from_the_data(tmp_path):
     data_info = dataset.dump(prefix=str(tmp_path / ''))
     data_info.pop('type')
     loaded = dataset_parser.load(dict(type='pixel_spectra') | dict(data_info))
-    assert loaded.grid().coords.rest == dataset.grid().coords.rest
+    rest = dataset.grid().coords.spectral.rest
+    assert loaded.grid().coords.spectral.rest == rest
     observation = observation_parser.load(
         dict(type='pixel_spectra'), dataset=loaded)
-    assert observation.spectral().rest() \
-        == dataset.grid().coords.rest
+    assert observation.spectral().rest() == rest
     assert observation_parser.load(
         dict(type='pixel_spectra', spectral=dict(rest='5006.8 Angstrom')),
-        dataset=loaded).spectral().rest() == dataset.grid().coords.rest
+        dataset=loaded).spectral().rest() == rest
 
 
 def test_pixel_brightness_has_no_rest(tmp_path):
@@ -568,7 +568,7 @@ def test_pixel_brightness_has_no_rest(tmp_path):
 
 
 def test_data_error_is_a_number_or_a_file():
-    # (a bool is an int in Python, but not an error)
+    # A bool is an int in Python, but not an error
     fits.writeto('data.fits', np.ones((4, 4), np.float32))
     assert Data.from_files('data.fits', error=2)[0].error()[0, 0] == 2
     with pytest.raises(Exception, match="a number or a file"):
@@ -589,7 +589,7 @@ def test_data_items_are_mappings_or_null():
 
 
 def test_data_mask_values_that_are_not_finite():
-    # (their residual would be NaN, or infinite)
+    # Their residual would be NaN, or infinite
     data = Data(np.array([[np.nan, 1.0], [np.inf, 2.0]]))
     np.testing.assert_array_equal(data.mask(), [[0, 1], [0, 1]])
 
@@ -660,8 +660,8 @@ def test_data_have_the_unit_and_beam_of_their_header(tmp_path):
 
 
 def test_data_of_a_bunit_that_is_not_a_unit_need_a_unit(tmp_path):
-    # (any data, not only velocities, which would be taken to be in
-    # km/s); a unit given replaces it
+    # Any data, not only velocities, which would be taken to be in
+    # km/s; a unit given replaces it
     header = fits.Header(dict(BUNIT='counts per banana'))
     for name in ('moment0', 'moment1'):
         fits.writeto(tmp_path / f'{name}.fits', np.ones((8, 20)), header)
@@ -678,7 +678,7 @@ def test_data_of_a_bunit_that_is_not_a_unit_need_a_unit(tmp_path):
 
 
 def test_moments_of_velocity_are_in_km_s():
-    # (e.g. maps of BUNIT m/s): the velocity and the dispersion in km/s,
+    # E.g. maps of BUNIT m/s: the velocity and the dispersion in km/s,
     # the central moment of order 3 in (km/s)^3, or h3 of a
     # Gauss-Hermite series dimensionless; a unit of another kind is an
     # error
@@ -700,8 +700,8 @@ def test_moments_of_velocity_are_in_km_s():
     assert hermite['h3'].unit() == u.dimensionless_unscaled
     with pytest.raises(ValueError, match="not a unit of velocity"):
         DatasetPixelMoments({1: Data(np.ones((4, 4)), unit='Jy')})
-    # (h3 has no unit, and the central moment of order 3 one of
-    # velocity)
+    # h3 has no unit, and the central moment of order 3 one of
+    # velocity
     with pytest.raises(ValueError, match="is the item h3"):
         DatasetPixelMoments({3: Data(np.ones((4, 4)), unit='%')})
     with pytest.raises(ValueError, match="it is dimensionless"):
@@ -758,7 +758,7 @@ def test_noise_correlations_only_where_the_data_have_them(tmp_path):
             type='pixel_brightness', data=str(tmp_path / 'data.fits'),
             spectral_correlation=dict(
                 type='gauss', sigma='10 km/s')))
-    # (nor can its data have one: refused with them)
+    # Nor can its data have one: refused with them
     with pytest.raises(ValueError, match="no spectral axis"):
         DatasetPixelBrightness(
             Data(np.ones((8, 20)),

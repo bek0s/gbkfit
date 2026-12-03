@@ -17,8 +17,8 @@ from gbkfit.config import (
     ConfigProblem, DataFile, InputError, error_location, split_data_file,
     user_problems, warn)
 from gbkfit.grid import (
-    Coords, Grid, SpectralAxis, grid_options, make_cube_grid, make_grid,
-    per_axis, rest_of_convention)
+    Coords, Grid, SpectralAxis, SpectralCoords, grid_options,
+    make_cube_grid, make_grid, per_axis, rest_of_convention)
 from gbkfit.instrument import LSF, VelocityChannel
 from gbkfit.io import (
     check_companion, check_footprint, header_shape, model_header,
@@ -192,7 +192,7 @@ def item_file_problems(
     problems = problems_of(check_axes, shape, ndim)
     for role, name in (('error', 'errors'), ('mask', 'mask')):
         file = getattr(files, role)
-        # (one error for all the values has no file)
+        # One error for all the values has no file
         if file is not None and not isinstance(file, (int, float)):
             problems += problems_of(
                 check_companion, file, data, name=name, path=[role],
@@ -228,8 +228,8 @@ def problems_of(
     except OSError:
         return []
     except ValueError as e:
-        # (of a header that is not one of the data, e.g. of other world
-        # coordinates, as it is: see describe_fits)
+        # Of a header that is not one of the data, e.g. of other world
+        # coordinates, as it is: see describe_fits
         return user_problems(e) or [
             ConfigProblem('error', error_location(e)[0], str(e))]
     return []
@@ -247,7 +247,7 @@ def cube_coords(
     its files, with the steps, rota, and the convention and the frame of
     its velocities, if given, instead (see file_references for the
     others). A convention or a frame given for files that state another
-    (e.g. optical for VRAD, radio velocities) relabels their velocities,
+    (e.g. optical for radio velocities) relabels their velocities,
     without converting them: for a header that states the wrong one; a
     warning says so (see warn), as a convention copied by mistake puts
     the lines off (by 3.4% at 5000 km/s), and a frame the velocities (by
@@ -256,20 +256,21 @@ def cube_coords(
     wavelength of a rest frequency).
     """
     spectral = spectral or SpectralAxis()
-    given, stated = spectral.convention(), coords.convention
+    known = coords.spectral or SpectralCoords()
+    given, stated = spectral.convention(), known.convention
     if given is not None and stated is not None and given != stated:
         warn(
             f"the spectral axis of the data states velocities of the "
-            f"convention {stated!r}; they are taken as given, of the "
-            f"convention {given!r}, without converting them")
+            f"convention '{stated}'; they are taken as given, of the "
+            f"convention '{given}', without converting them")
     frame = spectral.frame()
-    if frame is not None and coords.frame is not None \
-            and frame != coords.frame:
+    if frame is not None and known.frame is not None \
+            and frame != known.frame:
         warn(
             f"the spectral axis of the data states velocities in the frame "
-            f"{coords.frame!r}; they are taken as given, in the frame "
-            f"{frame!r}, without converting them")
-    rest, medium = coords.rest, coords.medium
+            f"'{known.frame}'; they are taken as given, in the frame "
+            f"'{frame}', without converting them")
+    rest, medium = known.rest, known.medium
     if given is not None:
         rest, medium = rest_of_convention(rest, medium, given)
     nspatial = len(coords.step) - 1
@@ -282,7 +283,7 @@ def cube_coords(
             step=spectral.step() or coords.step[nspatial],
             rpix=coords.rpix[nspatial], rval=coords.rval[nspatial],
             convention=given or stated, rest=rest, medium=medium,
-            frame=frame or coords.frame))
+            frame=frame or known.frame))
 
 
 def dataset_grid(
@@ -438,7 +439,7 @@ def _spectral_shape(key: str, spectral: LSF, grid: Grid) -> np.ndarray:
     item key on the channels of the spectral axis of a grid
     (see grid_noise_correlation).
     """
-    # (drawn at the middle channel, of the widths of the light there)
+    # Drawn at the middle channel, of the widths of the light there
     channel = VelocityChannel.middle(grid)
     try:
         shape = spectral.asarray(

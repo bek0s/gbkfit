@@ -451,8 +451,8 @@ class LensedScenePlan:
                 continue
             extras = out_extra.scoped(plane=plane.label)
             light = self._driver.mem_copy_d2h(plane.emission)
-            # (an image is one channel, of a grid without a spectral
-            # axis)
+            # An image is one channel, of a grid without a spectral
+            # axis
             cube = light if plane.grid.spectral_axis is not None \
                 else light[0]
             extras.add(
@@ -497,15 +497,14 @@ def _plane_grid(spatial: Grid, grid: Grid, per_channel: int) -> Grid:
     axis = grid.spectral_axis
     coords = grid.coords
     step = coords.step[axis] / per_channel
-    # (the centre of sub-channel s of channel c is at c + (s + 1/2) /
-    # per_channel - 1/2 pixels of the grid)
+    # The centre of sub-channel s of channel c is at c + (s + 1/2) /
+    # per_channel - 1/2 pixels of the grid
     rpix = coords.rpix[axis] * per_channel + (per_channel - 1) / 2
     return Grid(
         spatial.size + (grid.size[axis] * per_channel,),
         Coords(
             spatial.coords.step + (step,), spatial.coords.rpix + (rpix,),
-            spatial.coords.rval + (coords.rval[axis],), 0, coords.rest,
-            coords.medium, coords.convention, coords.frame),
+            spatial.coords.rval + (coords.rval[axis],), 0, coords.spectral),
         2)
 
 

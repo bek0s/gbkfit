@@ -366,8 +366,8 @@ def test_the_sheet_of_a_thin_disk_is_its_own_gravity(fluid):
         table['pressure'],
         r * np.gradient(surface ** 2, r, edge_order=2) * sigma ** 2
         / surface ** 2, rtol=1e-8, atol=1e-8)
-    # (and its scale heights at the subnodes, z0 = sigma^2 / (pi G
-    # Sigma))
+    # And its scale heights at the subnodes, z0 = sigma^2 / (pi G
+    # Sigma)
     heights = extra.get('equilibrium', component='gas')
     radii = np.asarray(heights['radius'])
     sigma = np.interp(radii, THIN['rnodes'], THIN_PROPERTIES['gas_dpt_a'])
@@ -515,7 +515,7 @@ def test_a_thick_disk_draws_its_profile_in_the_force_of_the_mass(
     # its rings far from it (here R > 10 arcsec: h / R < 0.04)
     info = dict(mass=[dict(type='point', name='bh')],
                 distance=dict(type='parameter'))
-    # (of no light within 8 arcsec)
+    # Of no light within 8 arcsec
     disk = unbalanced(DISK, dict(type='uniform')) | dict(
         rnodes=list(range(0, 31, 2)), rptraits=dict(type='nw_uniform'))
     if disk_type == 'clouds':
@@ -548,9 +548,9 @@ def test_a_thick_disk_draws_its_profile_in_the_force_of_the_mass(
         np.testing.assert_allclose(
             drawn, gaussian, atol=3e-2 * gaussian.max())
     else:
-        # (clouds drawn by other draws: within the noise of the sampling
+        # Clouds drawn by other draws: within the noise of the sampling
         # of the Gaussian clouds, about their smooth disk, in their maps
-        # of the sum over the channels)
+        # of the sum over the channels
         smooth = {key: value for key, value in given.dump().items()}
         smooth['components'][0].pop('clouds')
         mean = evaluate(

@@ -60,8 +60,8 @@ class TableLayout:
     ) -> np.ndarray:
         """
         Return the vector of the free elements: the given values of
-        those that are always used, and of the rows of each table (rows,
-        columns) in its first rows; fill in its other rows.
+        those that are always used, and of the rows of each table
+        (rows, columns) in its first rows; fill in its other rows.
         """
         values = np.full(self.ndim, fill)
         values[self.fixed] = fixed
@@ -135,7 +135,7 @@ def table_layout(
             continue
         size = params.pdescs()[next(iter(columns.values()))].size()
         empty = table.empty()
-        # (as ParamSpace names the elements)
+        # As ParamSpace names the elements
         cells = {c: [f'{name}[{i}]' for i in range(size)]
                  for c, name in columns.items()}
         free = tuple(c for c in columns if cells[c][0] in index)
@@ -153,8 +153,8 @@ def table_layout(
             raise ValueError(
                 f"option 'min_rows' asks for {least} rows of table "
                 f"'{name}', which has {size}")
-        # (the rows always used of those varied: the fixed elements have
-        # them)
+        # The rows always used of those varied: the fixed elements have
+        # them
         pinned = max(0, least - (size - len(varied)))
         if pinned == len(varied):
             continue

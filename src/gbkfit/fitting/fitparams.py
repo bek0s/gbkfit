@@ -294,8 +294,8 @@ class FitParamPrior(FitParam):
 
 class FitParamWalkers(FitParamPrior):
     """
-    The options of a free element for an ensemble of walkers (emcee,
-    zeus): its prior, and where the walkers start.
+    The options of a free element for an ensemble of walkers
+    (emcee, zeus): its prior, and where the walkers start.
 
     The walkers start uniformly in a box of the given width around the
     value, if a width is given, or else from the prior.
@@ -323,8 +323,8 @@ class FitParamWalkers(FitParamPrior):
     def of(
             cls, element: FreeElement, defaults: Mapping[str, Any]
     ) -> Self:
-        # (the width of the fitter, for the elements with a value only:
-        # the others start from their prior)
+        # The width of the fitter, for the elements with a value only:
+        # the others start from their prior
         width = element.width()
         if width is None and element.value() is not None:
             width = defaults.get('width')

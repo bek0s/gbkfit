@@ -136,7 +136,7 @@ def pv_diagram(
     py = centre[1] + positions[:, None] * major[1] + offsets * minor[1]
     data = np.empty((len(velocities), len(positions)))
     with warnings.catch_warnings():
-        # (the mean of a position beyond the cube is NaN)
+        # The mean of a position beyond the cube is NaN
         warnings.simplefilter('ignore', RuntimeWarning)
         for k, channel in enumerate(cube):
             values = scipy.ndimage.map_coordinates(
@@ -245,10 +245,10 @@ def _terminal_velocity(
     v, s = velocities[order], np.nan_to_num(spectrum[order], nan=-np.inf)
     above = np.flatnonzero(s >= threshold)
     first = int(above[0])
-    # (without a channel outside to interpolate with: at the edge, or
-    # one not a number, which gave inf / inf)
+    # Without a channel outside to interpolate with: at the edge, or
+    # one not a number, which gave inf / inf
     if first == 0 or not np.isfinite(s[first - 1]):
         return float(v[first])
-    # (between the channel outside and the first inside)
+    # Between the channel outside and the first inside
     fraction = (threshold - s[first - 1]) / (s[first] - s[first - 1])
     return float(v[first - 1] + fraction * (v[first] - v[first - 1]))

@@ -30,8 +30,8 @@ def test_device_arrays_are_copied_in_the_type_of_the_target(driver):
 
 
 def test_unknown_driver_options_are_reported():
-    # (they were dropped: e.g. a device, which the host driver does not
-    # take)
+    # They were dropped: e.g. a device, which the host driver does not
+    # take
     from gbkfit.driver import driver_parser
     from gbkfit.config import ConfigError
     with pytest.raises(ConfigError, match="device"):

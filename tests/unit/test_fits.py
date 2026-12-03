@@ -11,7 +11,8 @@ import numpy as np
 import pytest
 
 from gbkfit.grid import (
-    Coords, Grid, air_refractive_index, make_convention, make_grid, make_rest)
+    Coords, Grid, SpectralCoords, air_refractive_index, make_convention,
+    make_grid, make_rest)
 from gbkfit.io import (
     Beam, casa_beam_table, model_header, read_arrays, read_data, read_image,
     read_oriented, read_sky_map, spectra_header, write_data, write_image,
@@ -77,7 +78,7 @@ def test_write_and_read_back_long_slit():
     # The position along the slit is an offset from its reference pixel
     coords = Coords(
         (2.0, 10.0), (15.5, 5.0), (0.0, 1500.0), 0.0,
-        convention='relativistic')
+        SpectralCoords(convention='relativistic'))
     write_data(
         'data.fits', np.ones((11, 32), np.float32), coords, spectral_axis=1)
     _, coords_read = read_data('data.fits')
@@ -165,8 +166,8 @@ def test_velocity_axes_are_in_km_s(cunit, cdelt, step):
 
 
 def test_axes_without_a_type_are_as_given():
-    # (the world position of the second axis at the reference pixel of
-    # FITS, 0, 1-based)
+    # The world position of the second axis at the reference pixel of
+    # FITS, 0, 1-based
     coords = write(dict(CDELT1=2.0, CDELT2=3.0, CRPIX1=4.0, CRVAL2=7.0))
     assert coords == Coords((2.0, 3.0), (3.0, -1.0), (0.0, 7.0), 0.0)
 
@@ -320,8 +321,8 @@ def test_an_image_of_the_sky_is_read_on_the_pixels_of_the_data(
 
 
 def test_spectral_axis_is_read_last():
-    # e.g. a long slit (position, velocity) given as (velocity,
-    # position)
+    # e.g. a long slit (position, velocity) given as
+    # Velocity, position
     header = dict(
         CTYPE1='VRAD', CUNIT1='km/s', CDELT1=10.0, CTYPE2='LINEAR',
         CDELT2=1.0)
@@ -340,7 +341,7 @@ def test_axes_of_length_1_of_the_data_are_kept(stokes_axis):
     axes = [dict(CTYPE='LINEAR', CDELT=1.0),
             dict(CTYPE='VRAD', CUNIT='km/s', CDELT=10.0, CRPIX=1.0)]
     axes.insert(stokes_axis - 1, dict(CTYPE='STOKES', CRVAL=1.0))
-    # (8 channels along the axis of VRAD; numpy order)
+    # 8 channels along the axis of VRAD; numpy order
     vrad = [axis['CTYPE'] for axis in axes].index('VRAD')
     shape = [1, 1, 1]
     shape[2 - vrad] = 8
@@ -403,9 +404,9 @@ def test_a_missing_reference_pixel():
 
 
 def test_the_frame_of_rest_of_the_velocities():
-    # (SPECSYS, read and written back)
+    # SPECSYS, read and written back
     coords = write(_spectral_header('VRAD', SPECSYS='LSRK'), shape=(6, 20, 24))
-    assert coords.frame == 'lsrk'
+    assert coords.spectral.frame == 'lsrk'
     write_data('out.fits', np.zeros((6, 20, 24)), coords, 2)
     assert fits.getheader('out.fits')['SPECSYS'] == 'LSRK'
 
@@ -430,10 +431,10 @@ def _spectral_header(ctype, **rest):
 def test_rest_of_the_spectral_axis(ctype, keywords, rest):
     coords = write(_spectral_header(ctype, **keywords), shape=(6, 20, 24))
     if rest is None:
-        assert coords.rest is None
+        assert coords.spectral.rest is None
     else:
-        assert coords.rest.unit == rest.unit
-        np.testing.assert_allclose(coords.rest.value, rest.value, rtol=1e-12)
+        assert coords.spectral.rest.unit == rest.unit
+        np.testing.assert_allclose(coords.spectral.rest.value, rest.value, rtol=1e-12)
 
 
 def test_rest_can_be_given():
@@ -444,11 +445,11 @@ def test_rest_can_be_given():
                  fits.Header(_spectral_header('VOPT', RESTWAV=1e-7)))
     coords = read_data('data.fits', rest='1420.405752 MHz')[1]
     np.testing.assert_allclose(
-        coords.rest.to_value(u.m), (1420.405752 * u.MHz).to_value(
+        coords.spectral.rest.to_value(u.m), (1420.405752 * u.MHz).to_value(
             u.m, u.spectral()), rtol=1e-12)
     fits.writeto('plain.fits', np.zeros((6, 20, 24), np.float32))
     coords = read_data('plain.fits', rest='6562.8 Angstrom')[1]
-    assert coords.rest == 6562.8 * u.Angstrom
+    assert coords.spectral.rest == 6562.8 * u.Angstrom
     with pytest.raises(ValueError, match="takes no rest"):
         fits.writeto('velo.fits', np.zeros((6, 20, 24), np.float32),
                      fits.Header(_spectral_header('VELO')))
@@ -459,7 +460,7 @@ def test_rest_can_be_given():
     ('6562.8 Angstrom', None, 'VOPT', 'RESTWAV'),
     ('1420.405752 MHz', None, 'VRAD', 'RESTFRQ'),
     (None, None, 'VELO', None),
-    # (conventions without a rest; log velocities as a linear axis)
+    # Conventions without a rest; log velocities as a linear axis
     (None, 'radio', 'VRAD', None),
     (None, 'optical', 'VOPT', None),
     (None, 'log', 'VLOG', None)])
@@ -473,15 +474,15 @@ def test_rest_round_trip(rest, convention, ctype, keyword):
     assert header['CTYPE3'] == ctype
     assert keyword is None or keyword in header
     coords = read_data('data.fits')[1]
-    assert coords.convention == (
-        make_convention(convention, coords.rest) or 'relativistic')
+    assert coords.spectral.convention == (
+        make_convention(convention, coords.spectral.rest) or 'relativistic')
     if rest is None:
-        assert coords.rest is None
+        assert coords.spectral.rest is None
     else:
         # FITS keeps about 16 significant digits
-        assert coords.rest.unit == grid.coords.rest.unit
+        assert coords.spectral.rest.unit == grid.coords.spectral.rest.unit
         np.testing.assert_allclose(
-            coords.rest.value, grid.coords.rest.value, rtol=1e-14)
+            coords.spectral.rest.value, grid.coords.spectral.rest.value, rtol=1e-14)
 
 
 @pytest.mark.parametrize('ctype, keywords, medium, expected', [
@@ -502,7 +503,7 @@ def test_medium_of_the_wavelengths(ctype, keywords, medium, expected):
             read_data('data.fits', medium=medium)
         return
     coords = read_data('data.fits', medium=medium)[1]
-    assert coords.medium == expected
+    assert coords.spectral.medium == expected
 
 
 def test_medium_round_trip():
@@ -511,7 +512,7 @@ def test_medium_round_trip():
         medium='air')
     write_data('data.fits', np.zeros((6, 20, 24)), grid.coords, 2)
     assert fits.getheader('data.fits')['AIRORVAC'] == 'air'
-    assert read_data('data.fits')[1].medium == 'air'
+    assert read_data('data.fits')[1].spectral.medium == 'air'
 
 
 @pytest.mark.parametrize('rest, medium, message', [
@@ -541,8 +542,8 @@ def test_nonlinear_velocity_axes_are_rejected():
 
 
 def test_read_array_of_maps_cubes_and_stale_axes(tmp_path):
-    # (a map whose header keeps the keywords of a third axis, as tools
-    # write moment maps; audit 2026-10-31 #86, of item 18)
+    # A map whose header keeps the keywords of a third axis, as tools
+    # write moment maps; audit 2026-10-31 #86, of item 18
     header = fits.Header(dict(
         CTYPE1='RA---TAN', CTYPE2='DEC--TAN', CRVAL1=10.0, CRVAL2=-20.0,
         CRPIX1=1.0, CRPIX2=1.0, CDELT1=-1 / 3600, CDELT2=1 / 3600,
@@ -631,15 +632,15 @@ AIR_CUBE = SKY | dict(
 def test_a_medium_given_that_the_header_contradicts_is_refused(tmp_path):
     path = write_map(tmp_path / 'cube.fits', AIR_CUBE, (30, 20, 24))
     rest = '6562.8 Angstrom'
-    assert read_data(path, rest=rest)[1].medium == 'air'
-    assert read_data(path, rest=rest, medium='air')[1].medium == 'air'
+    assert read_data(path, rest=rest)[1].spectral.medium == 'air'
+    assert read_data(path, rest=rest, medium='air')[1].spectral.medium == 'air'
     with pytest.raises(ValueError, match="not the one the header states"):
         read_data(path, rest=rest, medium='vacuum')
-    # (an axis of optical velocities does not state it)
+    # An axis of optical velocities does not state it
     velocities = write_map(tmp_path / 'velocities.fits', SKY | dict(
         CTYPE3='VOPT', CUNIT3='km/s', CRVAL3=0.0, CDELT3=10.0, CRPIX3=1,
         RESTWAV=6.5628e-7), (30, 20, 24))
-    assert read_data(velocities, medium='air')[1].medium == 'air'
+    assert read_data(velocities, medium='air')[1].spectral.medium == 'air'
 
 
 def test_a_rest_in_the_medium_given_is_the_line_of_the_header(tmp_path):
@@ -658,8 +659,8 @@ def test_a_rest_in_the_medium_given_is_the_line_of_the_header(tmp_path):
         coords = read(path, rest=air, medium='air')[1]
         np.testing.assert_allclose(coords.rval, plain.rval, rtol=1e-12)
         np.testing.assert_allclose(coords.step, plain.step, rtol=1e-12)
-        assert (coords.medium, coords.rest) == ('air', air)
-    # (a medium that AIRORVAC contradicts is refused)
+        assert (coords.spectral.medium, coords.spectral.rest) == ('air', air)
+    # A medium that AIRORVAC contradicts is refused
     stated = write_map(tmp_path / 'stated.fits', SKY | dict(
         CTYPE3='VOPT', CUNIT3='km/s', CRVAL3=1000.0, CDELT3=50.0, CRPIX3=1,
         RESTWAV=vacuum, AIRORVAC='vac'), (30, 20, 24))
@@ -705,8 +706,8 @@ def test_distortions_are_left_out_with_a_warning(tmp_path, caplog):
 
 
 def test_the_beam_of_aips_is_read_from_the_history(tmp_path):
-    # (as AIPS writes it, e.g. in the maps and cubes of THINGS: in
-    # degrees, the last of its cleanings)
+    # As AIPS writes it, e.g. in the maps and cubes of THINGS: in
+    # degrees, the last of its cleanings
     header = fits.Header(SKY)
     header.add_history('AIPS   CLEAN BMAJ=  1.0000E-03 BMIN=  1.0000E-03 '
                        'BPA=   0.00')
@@ -804,7 +805,7 @@ def test_a_rest_for_a_map_of_one_velocity_of_no_rest(tmp_path):
         (1, 20, 24))
     data, coords = read_data(path, rest='1420.405752 MHz')
     assert data.shape == (20, 24)
-    assert coords.rest.to_value(u.MHz) == pytest.approx(1420.405752)
+    assert coords.spectral.rest.to_value(u.MHz) == pytest.approx(1420.405752)
 
 
 def test_the_keywords_of_a_rest_wavelength_without_a_medium(tmp_path):
@@ -812,10 +813,10 @@ def test_the_keywords_of_a_rest_wavelength_without_a_medium(tmp_path):
     # make_medium, vacuum) are written, and read back in vacuum
     coords = Coords(
         (10.0, 10.0, 10.0), (11.5, 9.5, 0.0), (150.0, 2.0, 0.0), 0.0,
-        make_rest('6564.61 Angstrom'), None, 'optical')
+        SpectralCoords(make_rest('6564.61 Angstrom'), None, 'optical'))
     path = str(tmp_path / 'cube.fits')
     write_data(path, np.zeros((30, 20, 24), np.float32), coords, 2)
-    assert read_data(path)[1].medium == 'vacuum'
+    assert read_data(path)[1].spectral.medium == 'vacuum'
 
 
 
@@ -834,14 +835,14 @@ def test_a_rest_in_air_is_in_vacuum_in_headers(tmp_path):
     assert in_air(model['RESTWAV']) == pytest.approx(
         rest.to_value(u.m), rel=1e-12)
     data, coords = read_data(path, rest=rest)
-    assert (coords.medium, coords.rest) == ('air', rest)
+    assert (coords.spectral.medium, coords.spectral.rest) == ('air', rest)
     copy = str(tmp_path / 'copy.fits')
     write_data(copy, data, coords, 2)
     assert fits.getheader(copy)['RESTWAV'] == pytest.approx(
         model['RESTWAV'], rel=1e-12)
     back = read_data(copy)[1]
-    assert back.medium == 'air'
-    assert back.rest.to_value(u.m) == pytest.approx(
+    assert back.spectral.medium == 'air'
+    assert back.spectral.rest.to_value(u.m) == pytest.approx(
         rest.to_value(u.m), rel=1e-12)
     np.testing.assert_allclose(back.rval, coords.rval, rtol=1e-12)
 
@@ -856,15 +857,15 @@ def test_logarithmic_wavelengths_in_air_of_a_rest_in_vacuum(tmp_path):
         CDELT3=halpha * 30 / 299792.458, CRPIX3=1, RESTWAV=6564.61e-10),
         (30, 20, 24))
     coords = read_data(path)[1]
-    assert coords.medium == 'air'
-    assert coords.rest.to_value(u.m) == pytest.approx(halpha, abs=1e-14)
+    assert coords.spectral.medium == 'air'
+    assert coords.spectral.rest.to_value(u.m) == pytest.approx(halpha, abs=1e-14)
     assert coords.rval[2] == pytest.approx(0, abs=1e-3)
 
 
 def test_the_coordinates_of_a_map_have_the_rest_given(tmp_path):
     path = write_map(tmp_path / 'map.fits', SKY)
     rest = make_rest('6562.80 Angstrom')
-    assert read_data(path, rest=rest)[1].rest == rest
+    assert read_data(path, rest=rest)[1].spectral.rest == rest
 
 
 def test_the_rest_of_the_kind_of_the_axis_comes_first(tmp_path):
@@ -885,7 +886,7 @@ def test_airorvac_in_any_case(tmp_path, value, medium):
     path = write_map(tmp_path / 'cube.fits', SKY | dict(
         CTYPE3='VOPT', CUNIT3='km/s', CRVAL3=0.0, CDELT3=10.0, CRPIX3=1,
         RESTWAV=6.5628e-7, AIRORVAC=value), (30, 20, 24))
-    assert read_data(path)[1].medium == medium
+    assert read_data(path)[1].spectral.medium == medium
 
 
 def test_the_type_of_the_axis_states_its_medium(tmp_path, caplog):
@@ -896,7 +897,7 @@ def test_the_type_of_the_axis_states_its_medium(tmp_path, caplog):
         CRPIX3=1, AIRORVAC='air'), (30, 20, 24))
     with caplog.at_level('WARNING'):
         coords = read_data(path, rest='6564.61 Angstrom')[1]
-    assert coords.medium == 'vacuum'
+    assert coords.spectral.medium == 'vacuum'
     assert "AIRORVAC says" in caplog.text
 
 
@@ -913,5 +914,5 @@ def test_an_axis_of_length_1_keeps_its_coupling(tmp_path):
     sky = astropy.wcs.WCS(model).celestial.pixel_to_world(5, 4)
     ra, dec, _ = full.wcs_pix2world([[5, 4, 0]], 0)[0]
     assert abs(sky.ra.deg - ra) < 1e-10 and abs(sky.dec.deg - dec) < 1e-10
-    # (at the reference pixel of the third axis, the sky is elsewhere)
+    # At the reference pixel of the third axis, the sky is elsewhere
     assert abs(full.wcs_pix2world([[5, 4, 2]], 0)[0][0] - ra) > 1e-4

@@ -28,7 +28,7 @@ __all__ = [
 
 
 # Where the errors of the visibilities of a measurement set come from
-# (see read_measurement_set)
+# See read_measurement_set
 MSErrorSource: TypeAlias = Annotated[
     Literal['weights', 'scatter'],
     Choices(weights='From the weights', scatter='From the scatter')]
@@ -185,8 +185,8 @@ class OpenedMeasurementSet:
     phase_centre: np.ndarray
     frame: str
     rest: str | astropy.units.Quantity
-    # (the set, the query of its rows, the column of the visibilities,
-    # the products of a row and the source of the errors)
+    # The set, the query of its rows, the column of the visibilities,
+    # the products of a row and the source of the errors
     ms: str = dataclasses.field(repr=False)
     query: str = dataclasses.field(repr=False)
     column: str = dataclasses.field(repr=False)
@@ -225,8 +225,8 @@ class OpenedMeasurementSet:
         if self.error == 'scatter':
             sigma_re, sigma_im = _scatter_errors(
                 np.where(mask, stokes, np.nan), *baselines, *times)
-        # (read by row, as the set stores them; returned by channel, of
-        # shape (nchannels, nrows), as gbkfit holds visibilities)
+        # Read by row, as the set stores them; returned by channel, of
+        # shape (nchannels, nrows), as gbkfit holds visibilities
         return MSVisibilities(
             stokes.T, mask.T, sigma_re.T, sigma_im.T, self.uvw,
             self.frequencies, self.phase_centre, self.frame, self.rest)
@@ -247,6 +247,16 @@ def open_measurement_set(
     visibilities are measured (its subtables and the baselines of its
     rows), and every check of them, without reading the visibilities,
     which are read after (see OpenedMeasurementSet.read).
+
+    Parameters
+    ----------
+    ms, field, spw, column, rest, error, frames
+        See read_measurement_set.
+
+    Returns
+    -------
+    OpenedMeasurementSet
+        The field, opened.
 
     Raises
     ------

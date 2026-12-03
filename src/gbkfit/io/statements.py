@@ -23,7 +23,7 @@ __all__ = [
 
 
 # The options of the steps and references of the axes on the sky
-# (see blocks_reading)
+# See blocks_reading
 _SKY_OPTIONS = (['step'], ['rpix'], ['rval'])
 
 
@@ -54,6 +54,24 @@ def statement_errors(
       'spectral.rval').
     - The unit of its values (see data_unit): the one given, or else
       BUNIT.
+
+    Parameters
+    ----------
+    source : str
+        The file of the header, for messages.
+    header : Header
+        The header.
+    shape : tuple of int
+        The shape of the array (numpy order).
+    rest, velocity, spectral_kind, spectral_unit, unit
+        What is stated of it (see read_data).
+    stated : Collection of str, optional
+        The options of the grid that the dataset states.
+
+    Returns
+    -------
+    list of InputError
+        The errors.
     """
     errors = _statement_errors(
         source, header, shape, spectral_kind, velocity, spectral_unit)
@@ -77,6 +95,18 @@ def blocks_reading(error: InputError, sky: bool = False) -> bool:
     takes for what is missing, or not at all): all but that of the unit
     of its values; of those of the axes on the sky alone (sky,
     see describe_fits), those of their steps and references.
+
+    Parameters
+    ----------
+    error : InputError
+        The error.
+    sky : bool, optional
+        Whether only the axes on the sky are read.
+
+    Returns
+    -------
+    bool
+        Whether it leaves the world coordinates unread.
     """
     if sky:
         return error.config_path in _SKY_OPTIONS

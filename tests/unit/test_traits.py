@@ -30,12 +30,12 @@ def kernel_consts_cases():
         zpt=traits.zpt_parser, spt=traits.spt_parser)
     for kind, parser in parsers.items():
         for type_, cls in parser.registered_classes().items():
-            # (an image is a file; its constants are those of the map,
-            # see test_image_light)
+            # An image is a file; its constants are those of the map,
+            # see test_image_light
             if cls is traits.RPTraitImage:
                 continue
             if kind == 'rht' and type_ == 'equilibrium':
-                # (node-wise: its scale heights at the subnodes)
+                # Node-wise: its scale heights at the subnodes
                 options, consts = dict(gravity='sheet', zmax=5.0), (5.0, True)
             elif kind == 'rht':
                 options, consts = dict(zmax=5.0, nodewise=True), (5.0, True)
@@ -102,7 +102,7 @@ def test_the_equilibrium_is_drawn_as_its_profile():
 
 @pytest.mark.parametrize('kind', PARSERS)
 def test_each_type_of_a_family_has_a_uid_of_its_own(kind):
-    # (the kernels take an image as a map, of its uid)
+    # The kernels take an image as a map, of its uid
     uids = [cls.uid() for cls in kernel_classes(kind).values()
             if cls is not traits.RPTraitImage]
     assert len(set(uids)) == len(uids), sorted(uids)
@@ -130,8 +130,8 @@ def test_velocity_traits_name_their_speed_after_their_direction():
 
 
 def test_harmonic_orders_are_integers():
-    # (a configuration is checked against the annotation; the Python API
-    # by the trait)
+    # A configuration is checked against the annotation; the Python API
+    # by the trait
     with pytest.raises(TypeError, match="order: must be of type int"):
         traits.RPTraitNWHarmonic(order=1.5)
 
@@ -205,8 +205,8 @@ def test_the_rings_of_clouds_have_the_flux_of_the_profile_over_them(
 
 
 def test_the_rings_of_clouds_of_node_wise_traits_have_their_flux():
-    # (of |the trait|: the clouds take its sign, which a changes in a
-    # ring; |cos(2 (t - p))| integrates to 4 over a turn, whatever p)
+    # Of |the trait|: the clouds take its sign, which a changes in a
+    # ring; |cos(2 (t - p))| integrates to 4 over a turn, whatever p
     a = np.array([1, 0.5, -0.5, 0.2, 1, 0.3])
     p = np.array([0, 10, 20, 30, 40, 50])
     s = np.array([0.5, 1, 1.5, 0.5, 2, 1])
@@ -215,8 +215,8 @@ def test_the_rings_of_clouds_of_node_wise_traits_have_their_flux():
     def at(values, r):
         return np.interp(r, SUBRNODES, values)
 
-    # (beyond the last subnode: a times its tail, of the log-slope of
-    # its last interval)
+    # Beyond the last subnode: a times its tail, of the log-slope of
+    # its last interval
     scale = tail_scale(
         (a[-1] - a[-2]) / ((SUBRNODES[-1] - SUBRNODES[-2]) * a[-1]))
 

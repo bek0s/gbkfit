@@ -65,7 +65,7 @@ def test_the_parameters_of_a_lens_are_prefixed_by_its_name():
             'lens_shear_posa'} <= names
     assert group.lens_mappings() == ({
         name: f'lens_{name}' for name in lens().pdescs()},)
-    # (its model reads them: they bend the light of the arc)
+    # Its model reads them: they bend the light of the arc
     assert 'lens_main_theta_e' in group.model_params(0)
 
 
@@ -100,8 +100,8 @@ def test_an_observation_sees_the_image_plane_and_those_behind_lenses():
     seen = group.seen_by(0)
     tracer = group.tracer()
     assert [plane.redshift for plane in tracer.planes()] == [0.1, 0.3, 2.0]
-    # (the galaxies by their positions among those it sees: arc,
-    # deflector, near; those of the image plane near to far)
+    # The galaxies by their positions among those it sees: arc,
+    # deflector, near; those of the image plane near to far
     assert [(plane.galaxies, plane.traced) for plane in seen.planes] == [
         ((1, 2), None), ((0,), 2)]
     assert [[unit.galaxies for unit in plane.order]
@@ -136,7 +136,7 @@ def test_the_depth_order_orders_the_galaxies_of_a_plane():
 
 
 def test_profiles_are_never_lensed():
-    # (a profile is of the galaxy itself, not of its light on the sky)
+    # A profile is of the galaxy itself, not of its light on the sky
     arc = galaxy_parser.load(dict(
         name='arc', redshift=2.0, components=[disk()],
         mass=[dict(type='halo', name='halo', profile=dict(type='nfw'))],
@@ -174,15 +174,15 @@ def test_pixel_weights_of_a_lensed_disk_are_refused():
     weights = Weights('arc.disk', WeightAzimuthPower(2))
     with pytest.raises(ValueError, match="whose light no lens bends"):
         lensed_group([image(name='hst', pixel_weights=weights)])
-    # (those of the disk of the deflector are in the plane of the image)
+    # Those of the disk of the deflector are in the plane of the image
     lensed_group([image(
         name='hst',
         pixel_weights=Weights('deflector.disk', WeightAzimuthPower(2)))])
 
 
 def test_galaxies_behind_a_lens_whose_light_is_not_seen_are_refused():
-    # (an image that sees none of the light behind the lens, an arc of
-    # lines, draws the image plane alone, of the galaxies there)
+    # An image that sees none of the light behind the lens, an arc of
+    # lines, draws the image plane alone, of the galaxies there
     with pytest.raises(ValueError, match="sees none of the light of"):
         ObservationGroup(
             [galaxy('deflector', 0.3), galaxy('arc', 2.0, components=[disk(
@@ -304,8 +304,8 @@ def test_the_mass_of_a_galaxy_bends_what_does_not_see_it():
 
 
 def test_a_galaxy_whose_mass_only_lenses_is_not_warned_of(caplog):
-    # (a galaxy of no 'mass' traits whose mass is that of a lens: its
-    # mass is used; its stars place it, followed by its mass)
+    # A galaxy of no 'mass' traits whose mass is that of a lens: its
+    # mass is used; its stars place it, followed by its mass
     stars = disk('stars')
     galaxy = galaxy_parser.load(dict(
         name='deflector', redshift=0.3, components=[stars],
@@ -387,7 +387,7 @@ def test_a_mass_in_its_plane_has_a_plane_of_its_own():
         vertical=dict(type='sech2'))])
     mass_group(galaxy)
     assert {'mass_posa', 'mass_incl'} <= galaxy.sky_pdescs().keys()
-    # (a halo has none)
+    # A halo has none
     galaxy = deflector(components=[spheroid], mass=[traced, HALO])
     mass_group(galaxy)
     assert 'mass_posa' not in galaxy.sky_pdescs()
@@ -395,8 +395,8 @@ def test_a_mass_in_its_plane_has_a_plane_of_its_own():
 
 @pytest.mark.parametrize('gravity', ['hu_sawicki', 'palatini'])
 def test_f_r_gravity_bends_light_as_its_mass(gravity):
-    # (Hu-Sawicki: Zhao, Li & Koyama 2011; Palatini: Toniato et al.
-    # 2020)
+    # Hu-Sawicki: Zhao, Li & Koyama 2011; Palatini: Toniato et al.
+    # 2020
     galaxy = deflector(gravity=dict(type=gravity))
     assert mass_group(galaxy).lensing_galaxies() == (0,)
 

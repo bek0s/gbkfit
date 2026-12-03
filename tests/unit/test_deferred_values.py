@@ -52,13 +52,13 @@ def _cube(tmp_path, **options):
 def test_a_loaded_dataset_reads_its_values_when_first_used(tmp_path, reads):
     config, values = _cube(tmp_path)
     dataset = dataset_parser.load(config)
-    # (its grid, shape and unit from the headers alone)
+    # Its grid, shape and unit from the headers alone
     assert reads == []
     assert dataset.grid().size == (20, 8, 6)
     assert dataset['spectra'].shape() == (6, 8, 20)
     assert dataset['spectra'].has_error()
     assert not dataset['spectra'].is_read()
-    # (read once, with the footprint that masks them)
+    # Read once, with the footprint that masks them
     spectra = dataset['spectra'].data()
     assert sorted(reads) == sorted(
         ['cube_spectra_d.fits', 'cube_spectra_e.fits',
@@ -99,8 +99,8 @@ def test_describing_a_setup_reads_no_values(tmp_path, monkeypatch):
     described = describe(setup)
     assert not [p for p in described.problems if p.severity == 'error']
     assert described.likelihoods.datasets()[0] is not None
-    # (of data of another kind, the problem is of the dataset of the
-    # observation)
+    # Of data of another kind, the problem is of the dataset of the
+    # observation
     described = describe(setup | dict(
         observations=[dict(type='pixel_brightness')]))
     assert described.group is None
@@ -163,7 +163,7 @@ def test_changes_of_items_not_read_are_made_as_they_are_read():
     assert str(masked.unit()) == 'km / s'
     np.testing.assert_allclose(
         masked.data(), [[0, np.nan, 0.002], [0.003, 0.004, 0.005]])
-    # (what it is made of is not kept: it is read again if asked for)
+    # What it is made of is not kept: it is read again if asked for
     assert not data.is_read()
 
 

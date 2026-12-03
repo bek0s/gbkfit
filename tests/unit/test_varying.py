@@ -24,7 +24,7 @@ def alpha_table(tmp_path, source):
         return dict(
             points=dict(value=WAVELENGTHS, unit='Angstrom'), values=ALPHAS)
     if source == 'csv':
-        # (a plain CSV file has no units)
+        # A plain CSV file has no units
         path = tmp_path / 'psf.csv'
         path.write_text('wavelength,alpha\n' + ''.join(
             f'{w},{a}\n' for w, a in zip(WAVELENGTHS, ALPHAS)))
@@ -51,7 +51,7 @@ def test_psf_options_vary_with_wavelength(tmp_path, source):
         [p.dump()['alpha'] for p in psfs],
         np.interp(wavelengths, WAVELENGTHS, ALPHAS), rtol=1e-9)
     assert {p.dump()['beta'] for p in psfs} == {2.5}
-    # (the first and the last are beyond the table: its nearest values)
+    # The first and the last are beyond the table: its nearest values
     assert [psfs[0].dump()['alpha'], psfs[-1].dump()['alpha']] == [
         ALPHAS[0], ALPHAS[-1]]
 
@@ -74,7 +74,7 @@ def test_beams_vary_with_frequency():
 def test_lsf_widths_keep_the_unit_of_their_table():
     # Interpolated in Angstrom, a width that spans c dw / rest km/s of
     # an axis of optical velocities at each channel
-    # (see VelocityChannel.span)
+    # See VelocityChannel.span
     from gbkfit.instrument import VelocityChannel
     lsf = lsf_parser.load(dict(type='gauss', sigma=dict(
         points=dict(value=[-100, 100], unit='km/s'), values=[1.0, 2.0],
@@ -118,7 +118,7 @@ def test_varying_psfs_round_trip():
     psf = psf_parser.load(dict(info))
     dumped = psf_parser.dump(psf)
     assert psf_parser.dump(psf_parser.load(dict(dumped))) == dumped
-    # (an angle in radians is converted to the degrees of posa)
+    # An angle in radians is converted to the degrees of posa
     np.testing.assert_allclose(
         psf.at([10] * KMS, VelocityConvention(6000 * u.AA))[0].dump()[
             'posa'],
@@ -146,9 +146,9 @@ def kms(values):
      ConfigError, "sigma.points: must be of type Quantity"),
     (dict(type='gauss', sigma=dict(points=kms([0, 0]), values=[1, 1])),
      ValueError, "must be distinct"),
-    # (a unit that the option cannot be in: refused as the LSF is made,
+    # A unit that the option cannot be in: refused as the LSF is made,
     # though its points are velocities and wavelengths, which only the
-    # data put together)
+    # data put together
     (dict(type='moffat',
           alpha=dict(points=kms([0, 100]), values=[1, 2], unit='km/s'),
           beta=dict(points=dict(value=[6000, 7000], unit='Angstrom'),
@@ -269,14 +269,14 @@ def test_varying_psfs_in_python(tmp_path):
     convention = VelocityConvention(6000 * u.AA)
     assert psf.at([velocity], convention)[0].dump()['alpha'] == (
         pytest.approx(0.7))
-    # (only the analytic ones vary by tables of their options)
+    # Only the analytic ones vary by tables of their options
     assert not hasattr(PSFImage, 'varying')
     with pytest.raises(ValueError, match="none of the options of PSFMoffat"):
         PSFMoffat.varying(alpha=0.7, beta=2.5)
 
 
 def test_widths_of_a_table_file_need_the_unit_of_its_column(tmp_path):
-    # (in units, by the column: the option unit is of inline tables)
+    # In units, by the column: the option unit is of inline tables
     path = tmp_path / 'lsf.csv'
     path.write_text('wavelength,sigma\n6000,1.0\n7000,2.0\n')
     table = dict(file=str(path), points='wavelength', column='sigma')
@@ -288,7 +288,7 @@ def test_widths_of_a_table_file_need_the_unit_of_its_column(tmp_path):
 
 
 def test_tables_of_quantities_keep_their_unit():
-    # (values in degrees were taken as the arcsec of alpha)
+    # Values in degrees were taken as the arcsec of alpha
     from gbkfit.instrument import PSFMoffat, SpectralTable
     table = SpectralTable([6000, 7000] * u.AA, [0.5, 0.7] * u.deg)
     assert table.unit() == u.deg
@@ -308,7 +308,7 @@ def test_spectral_tables_from_files(tmp_path):
 
 
 def test_a_masked_value_of_a_table_file_is_refused(tmp_path):
-    # (it was read as 0)
+    # It was read as 0
     from gbkfit.instrument import SpectralTable
     table = astropy.table.Table(dict(wavelength=WAVELENGTHS * u.AA))
     table['alpha'] = astropy.table.MaskedColumn(
@@ -321,8 +321,8 @@ def test_a_masked_value_of_a_table_file_is_refused(tmp_path):
 
 def test_the_columns_of_a_table_file_are_named_by_the_configuration(
         tmp_path):
-    # (any name, e.g. of FITS in capitals; the unit says what the points
-    # are, and they need one)
+    # Any name, e.g. of FITS in capitals; the unit says what the points
+    # are, and they need one
     from gbkfit.instrument import SpectralTable
     path = str(tmp_path / 'psf.fits')
     astropy.table.QTable(dict(

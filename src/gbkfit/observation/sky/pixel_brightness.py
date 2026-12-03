@@ -77,7 +77,7 @@ class ObservationPixelBrightness(ObservationSky):
 
     spectral_view = False
 
-    # (its instrument, of a PSF alone: see ObservationSky.config_start)
+    # Its instrument, of a PSF alone: see ObservationSky.config_start
     config_start = dict(instrument=dict(psf=dict(type='gauss', sigma=1.5)))
     orbit_stars = 'light'
 
@@ -163,8 +163,8 @@ class ObservationPixelBrightness(ObservationSky):
         return ('brightness',)
 
     def linear_in_light(self) -> bool:
-        # (its images of the light, through its instrument: linear; not
-        # through a median filter, which does not add)
+        # Its images of the light, through its instrument: linear; not
+        # through a median filter, which does not add
         return self._median_size is None
 
     def model_can_have_missing_values(self) -> bool:
@@ -198,8 +198,8 @@ class PixelBrightnessPlan(CubePlan):
         return self._model_cube_plan.high_res_grid().spatial()
 
     def has_exact_errors(self) -> bool:
-        # (but through a median filter, whose noise no formula gives:
-        # then the scatter of draws)
+        # But through a median filter, whose noise no formula gives:
+        # then the scatter of draws
         return self._model_cube.median_size() is None
 
     def _exact_errors(
@@ -210,7 +210,7 @@ class PixelBrightnessPlan(CubePlan):
         return dict(
             brightness=noise.sigma(self._model_cube.grid(), recorded)[0])
 
-    # (its model data are the images of the low-resolution cubes)
+    # Its model data are the images of the low-resolution cubes
     _extra_lo = None
     _extra_high_res = staticmethod(_image_extra)
 

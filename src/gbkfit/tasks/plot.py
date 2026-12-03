@@ -192,7 +192,7 @@ def _fit_figures(source: Run) -> list[_Figure]:
         if (data := _find(source, 'data', **ids)) is None:
             continue
         error = _find(source, 'error', **ids)
-        # (in the noise of the data, of which a residual is a deviation)
+        # In the noise of the data, of which a residual is a deviation
         residual = _find(source, 'wresidual', **ids)
         psf = _find(source, 'extra', observation=observation, name='psf_lo')
         figure = _fit_figure(

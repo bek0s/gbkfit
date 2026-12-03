@@ -96,8 +96,8 @@ def evaluate_model(python, config, workdir):
         cwd=workdir, check=True, capture_output=True)
     manifest = workdir / 'output' / 'gbkfit.json'
     if manifest.exists():
-        # (newer versions write a run, whose manifest lists its
-        # products)
+        # Newer versions write a run, whose manifest lists its
+        # products
         return {
             f"model_0_{p['ids']['item']}_{PARTS[p['kind']]}":
                 fits.getdata(workdir / 'output' / p['path'])

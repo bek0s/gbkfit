@@ -118,7 +118,7 @@ class ImageMaps:
         image says little of the face-on light, which the deprojection
         stretches by 1 / cos(incl) along the minor axis.
         """
-        # (the nearest to edge-on, from either side)
+        # The nearest to edge-on, from either side
         incls = np.atleast_1d(params[self._disk.frame_params().incl])
         cosines = np.abs(np.cos(np.radians(incls)))
         if np.min(cosines) < np.cos(np.radians(_EDGE_ON_WARNING)):

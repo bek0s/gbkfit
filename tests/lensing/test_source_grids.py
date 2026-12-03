@@ -29,12 +29,12 @@ def test_an_automatic_extent_is_the_box_of_the_rays_and_a_margin():
     along_x, along_y = centres(grid)
     assert grid.coords.rval == ORIGIN and grid.coords.rota == 0
     np.testing.assert_allclose(np.diff(along_x), 0.1)
-    # (centred on the box, covering it and its margins)
+    # Centred on the box, covering it and its margins
     np.testing.assert_allclose(along_x.mean(), 0.5)
     np.testing.assert_allclose(along_y.mean(), 0.8)
     assert along_x[0] <= -1.0 - MARGIN * 3 and along_x[-1] >= 2.0 + MARGIN * 3
     assert along_x[0] > -1.0 - MARGIN * 3 - 0.1
-    # (a margin of at least some pixels, about a narrow box)
+    # A margin of at least some pixels, about a narrow box
     narrow = SourceGrid().layout(
         np.array([0.0, 0.01]), np.array([0.0, 0.0]), 0.1, ORIGIN)
     assert narrow.size[1] == 2 * MIN_MARGIN_STEPS + 1

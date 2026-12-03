@@ -134,7 +134,7 @@ def make_scenes(
     kind = f"of the tracer {tracer.type()!r}"
     emitters = _select_emitters(seen, view, kind)
     if not any(emitters):
-        # (why, if its tracer can say it: e.g. a line no component has)
+        # Why, if its tracer can say it: e.g. a line no component has
         tracer.check([
             component.light() for galaxy in galaxies
             for component in galaxy.components()
@@ -147,9 +147,9 @@ def make_scenes(
     _check_redshifts(galaxies, emitters, view)
     if data_unit is None:
         _check_one_unit(galaxies, emitters)
-    # (here, before any plan: the copies of an observation with other
+    # Here, before any plan: the copies of an observation with other
     # data, which can share its plan, are checked again,
-    # see Observation.same_plan)
+    # see Observation.same_plan
     for galaxy, galaxy_emitters in zip(galaxies, emitters):
         for i in galaxy_emitters:
             component = galaxy.components()[i]
@@ -169,8 +169,8 @@ def make_scenes(
     left = [
         galaxies[g].name() for plane in seen.planes
         if plane not in drawn_planes for g in plane.galaxies]
-    # (the one scene of an image without planes behind lenses takes the
-    # states of all the galaxies the observation sees)
+    # The one scene of an image without planes behind lenses takes the
+    # states of all the galaxies the observation sees
     if left and all(plane.traced is None for plane in drawn_planes):
         raise ValueError(
             f"the observation sees none of the light of the galaxies {left} "

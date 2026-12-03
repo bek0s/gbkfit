@@ -83,8 +83,8 @@ def test_a_setup_has_its_pieces_in_place(study):
 
 
 def test_observations_name_their_parts(study):
-    # (their noise, PSF and LSF; the noise of mock data was in the
-    # section mock, one for all or by observation name); the datasets of
+    # Their noise, PSF and LSF; the noise of mock data was in the
+    # section mock, one for all or by observation name; the datasets of
     # a setup, one for each observation (null for one without data),
     # name pieces too
     path = Path(study.path)
@@ -107,8 +107,8 @@ def test_observations_name_their_parts(study):
             OBSERVATION, dict(OBSERVATION, noise=in_place)],
         datasets=[DATASET, None, DATASET],
         mock=dict(seed=1))
-    # (the parts in place are from the files of their observations, and
-    # the datasets in place from the setup)
+    # The parts in place are from the files of their observations, and
+    # the datasets in place from the setup
     assert sources['datasets'] == [
         'datasets/ngc1313/hi.yaml', None, 'setups/mock.yaml']
     assert sources['noise'] == ['noise/radio.yaml', None, 'setups/mock.yaml']
@@ -149,8 +149,8 @@ def test_pieces_need_a_project(tmp_path):
     with pytest.raises(ConfigError, match="not in one"):
         project.resolve(
             dict(galaxies=['arctan']), str(tmp_path / 'fit.yaml'), None)
-    # (in place, and in layers, they do not; one item in place is a list
-    # of it, as one named)
+    # In place, and in layers, they do not; one item in place is a list
+    # of it, as one named
     config, _ = project.resolve(
         dict(galaxies=GALAXY, params=[dict(properties=dict(a=1))]),
         str(tmp_path / 'fit.yaml'), None)
@@ -169,8 +169,8 @@ def test_a_project_is_found_above_its_files(study, tmp_path):
 
 
 def test_the_runs_of_a_setup_are_numbered(study):
-    # (the next is one more than the greatest; folders of other names,
-    # e.g. of the setups of a folder of setups, are not runs of it)
+    # The next is one more than the greatest; folders of other names,
+    # e.g. of the setups of a folder of setups, are not runs of it
     runs = Path(study.runs_path('disk'))
     assert study.next_run_path('disk') == str(runs / '1')
     for name in ('1', '2', '7', 'warp'):
@@ -218,8 +218,8 @@ def test_pieces_are_renamed_with_the_names_of_them(study):
         ('observations', 'ngc1313/hi'), ('setups', 'fit')]
     assert study.references('galaxies', 'arctan') == [('setups', 'fit')]
     assert study.references('datasets', 'other') == []
-    # (all of them at once, each once: the setup names the dataset
-    # twice)
+    # All of them at once, each once: the setup names the dataset
+    # twice
     assert study.links() == [
         (('observations', 'ngc1313/hi'), ('psfs', 'beam')),
         (('setups', 'fit'), ('galaxies', 'arctan')),
@@ -230,7 +230,7 @@ def test_pieces_are_renamed_with_the_names_of_them(study):
         (('setups', 'fit'), ('psfs', 'beam')),
         (('setups', 'fit'), ('datasets', 'ngc1313/hi')),
         (('setups', 'fit'), ('fitters', 'nautilus'))]
-    # (renamed, the names of it follow; comments and layout stay)
+    # Renamed, the names of it follow; comments and layout stay
     target = study.rename_piece('datasets', 'ngc1313/hi', 'hi')
     assert target == str(path / 'datasets/hi.yaml')
     assert not (path / 'datasets/ngc1313').exists()
@@ -241,7 +241,7 @@ def test_pieces_are_renamed_with_the_names_of_them(study):
         "fitter: nautilus\n")
     study.rename_piece('observations', 'ngc1313/hi', 'hi')
     assert yaml.load(path / 'setups/fit.yaml')['observations'][0] == 'hi'
-    # (and of the noises of observations, where they are names)
+    # And of the noises of observations, where they are names
     write(path / 'noise/radio.yaml', NOISE)
     study.rename_piece('noise', 'radio', 'beam_noise')
     assert yaml.load(path / 'setups/fit.yaml')['observations'][1:] == [
@@ -253,7 +253,7 @@ def test_pieces_are_renamed_with_the_names_of_them(study):
         study.rename_piece('galaxies', 'nothing', 'other')
     with pytest.raises(ValueError, match="must be a path in galaxies/"):
         study.rename_piece('galaxies', 'arctan', '../arctan')
-    # (deleted, the names of it stay)
+    # Deleted, the names of it stay
     study.delete_piece('psfs', 'beam')
     assert not (path / 'psfs/beam.yaml').exists()
     assert study.references('psfs', 'beam') == [
@@ -266,8 +266,8 @@ def test_pieces_are_renamed_with_the_names_of_them(study):
 
 def test_pieces_are_updated_in_place(study):
     path = study.create_piece('psfs', 'beam')
-    # (the comment of the template, which says what it is, goes as it
-    # changes; others stay, as do the options that do not change)
+    # The comment of the template, which says what it is, goes as it
+    # changes; others stay, as do the options that do not change
     study.update_piece('psfs', 'beam', dict(type='gauss', sigma=1.5))
     assert Path(path).read_text().startswith('# A PSF')
     study.update_piece('psfs', 'beam', dict(type='gauss', sigma=2.0))

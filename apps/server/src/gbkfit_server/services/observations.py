@@ -179,7 +179,7 @@ class Observations:
         could make it (see describe_observation).
         """
         resolved = None
-        # (the pieces it names, in place: as the observation of a setup)
+        # The pieces it names, in place: as the observation of a setup
         with collect_problems() as problems:
             resolved = gbkfit.project.resolve(
                 dict(observations=[dict(observation)]),
@@ -223,7 +223,7 @@ def field_of(observation: Any) -> Field | None:
     if spatial[:2] != [0, 1]:
         return None
     x, y = sky_positions(grid)
-    # (the middle of the first and the last pixels: that of the field)
+    # The middle of the first and the last pixels: that of the field
     centre = (float(x[0, 0] + x[-1, -1]) / 2, float(y[0, 0] + y[-1, -1]) / 2)
     nx, ny = grid.size[:2]
     step = (abs(float(grid.coords.step[0])), abs(float(grid.coords.step[1])))

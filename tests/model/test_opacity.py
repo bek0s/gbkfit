@@ -498,9 +498,9 @@ def test_dust_reads_its_law_in_its_frame():
 
 
 def test_dust_of_each_law_and_redshift_is_a_kind():
-    # (several wavelengths: a cube of each kind of dust, at most 4; dust
+    # Several wavelengths: a cube of each kind of dust, at most 4; dust
     # has no systemic velocity, so a law is of one kind in each galaxy,
-    # and of several in galaxies of several redshifts)
+    # and of several in galaxies of several redshifts
     from gbkfit.model._opacity import opacity_cubes
     gas = dict(THIN_GAS, lines=['halpha', 'nii6583'])
     view = gbkfit.model.View(True, gbkfit.model.LinesTracer())

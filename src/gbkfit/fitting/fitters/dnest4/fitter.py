@@ -11,6 +11,7 @@ from typing import Annotated, Any
 
 import numpy as np
 from annotated_types import Ge, Gt
+from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options, config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
@@ -139,7 +140,7 @@ class FitterDNest4(Fitter):
         return FitParamPrior
 
     def libraries(self) -> tuple[str, ...]:
-        # (DNest4 is built into gbkfit)
+        # DNest4 is built into gbkfit
         return ()
 
     def dump(self) -> dict[str, Any]:
@@ -154,14 +155,14 @@ class FitterDNest4(Fitter):
 
     def __init__(
             self,
-            particles: Annotated[int, Gt(0)] = 5,
-            new_level_interval: Annotated[int, Gt(0)] = 5000,
-            save_interval: Annotated[int, Gt(0)] = 500,
-            thread_steps: Annotated[int, Gt(0)] = 100,
+            particles: PositiveInt = 5,
+            new_level_interval: PositiveInt = 5000,
+            save_interval: PositiveInt = 500,
+            thread_steps: PositiveInt = 100,
             max_levels: Annotated[int, Ge(0)] = 0,
             backtracking: Annotated[float, Gt(0)] = 10.0,
             beta: Annotated[float, Ge(0)] = 100.0,
-            max_saves: Annotated[int, Gt(0)] = 4000,
+            max_saves: PositiveInt = 4000,
             min_rows: Mapping[str, int] | None = None,
             verbose: bool = False,
             seed: Seed = 0,
@@ -201,8 +202,8 @@ class FitterDNest4(Fitter):
             progress = _Progress(
                 problem, files, layout, self._max_saves, self._verbose)
 
-            # (of the coordinates of the fixed elements, and of the rows
-            # used of each table)
+            # Of the coordinates of the fixed elements, and of the rows
+            # used of each table
             def log_likelihood(
                     fixed: np.ndarray,
                     rows: list[np.ndarray]
@@ -293,8 +294,8 @@ class _Progress:
         self._problem.set_done(len(output.info), self._max_saves, 'saves')
         if not self._verbose:
             return
-        # (the weights at even steps of log X: no random numbers of the
-        # fit are used)
+        # The weights at even steps of log X: no random numbers of the
+        # fit are used
         post = posterior(output, None)
         _, counts = _coordinates(self._layout, output.samples)
         rows = ', '.join(

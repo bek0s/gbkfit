@@ -9,6 +9,7 @@ from typing import Annotated, Any
 
 import numpy as np
 from annotated_types import Gt
+from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
@@ -129,11 +130,11 @@ class FitterUltraNest(Fitter):
 
     def __init__(
             self,
-            min_num_live_points: Annotated[int, Gt(0)] = 400,
+            min_num_live_points: PositiveInt = 400,
             dlogz: Annotated[float, Gt(0)] = 0.5,
             frac_remain: Annotated[float, Gt(0)] = 0.01,
-            min_ess: Annotated[int, Gt(0)] = 400,
-            max_ncalls: Annotated[int, Gt(0)] | None = None,
+            min_ess: PositiveInt = 400,
+            max_ncalls: PositiveInt | None = None,
             verbose: bool = False,
             seed: Seed = 0,
             uncertainty: UncertaintyOptions | None = None

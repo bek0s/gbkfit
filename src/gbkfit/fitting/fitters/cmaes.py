@@ -9,7 +9,7 @@ from typing import Annotated, Any, Self
 
 import numpy as np
 from annotated_types import Ge, Gt
-from pydantic import FiniteFloat
+from pydantic import FiniteFloat, PositiveInt
 
 from gbkfit.config import Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
@@ -188,10 +188,10 @@ class FitterCMAES(Fitter):
 
     def __init__(
             self,
-            popsize: Annotated[int, Gt(0)] | None = None,
+            popsize: PositiveInt | None = None,
             restarts: Annotated[int, Ge(0)] = 0,
             bipop: bool = False,
-            maxfevals: Annotated[int, Gt(0)] | None = None,
+            maxfevals: PositiveInt | None = None,
             tolfun: Annotated[float, Gt(0)] = 0.01,
             tolx: Annotated[float, Gt(0)] = 1e-6,
             sigma: Annotated[FiniteFloat, Gt(0)] | None = None,

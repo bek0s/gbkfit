@@ -68,7 +68,7 @@ class CylindricalTables(JeansTables):
         return self.vphi, self.sigma_r, self.sigma_phi, self.sigma_z
 
     def midplane(self, R: np.ndarray) -> np.ndarray:
-        # (the row of the lowest height)
+        # The row of the lowest height
         return linear_in_log(
             np.stack(self.planes())[:, :, 0], self.lnr_zero, self.lnr_step,
             R)
@@ -139,17 +139,17 @@ def cylindrical_forces(
     (-F_z) dz' + nu F_R + int_z^inf (dnu/dz') F_R dz'].
     """
     lnr = np.linspace(np.log(rmax / _TABLE_SPAN), np.log(rmax), _TABLE_SIZE)
-    # (the heights of the tables, every _SUBSTEPS of those of the
-    # integrals, which go on beyond rmax at the same step)
+    # The heights of the tables, every _SUBSTEPS of those of the
+    # integrals, which go on beyond rmax at the same step
     step = (lnr[1] - lnr[0]) / _SUBSTEPS
     nz = (_TABLE_SIZE + _TAIL_SIZE - 1) * _SUBSTEPS + 1
     lnz = lnr[0] + step * np.arange(nz)
     heights = slice(0, _TABLE_SIZE * _SUBSTEPS, _SUBSTEPS)
     R, z = np.meshgrid(np.exp(lnr), np.exp(lnz), indexing='ij')
     nu, nu_R, nu_z = light(R, z)
-    # (in kpc: the forces, at every _SUBSTEPS height and between them by
+    # In kpc: the forces, at every _SUBSTEPS height and between them by
     # interpolation, smooth where nu can fall steeply; and the
-    # derivatives of nu per kpc)
+    # derivatives of nu per kpc
     k = kpc_per_arcsec
     nodes = slice(None, None, _SUBSTEPS)
     force_R, force_z = (

@@ -45,7 +45,7 @@ _AMPLITUDES = dict(opt=Amplitude(
 
 
 # The most traits of one kind that the native kernels take
-# (TRAIT_NUM_MAX in constants.hpp)
+# TRAIT_NUM_MAX in constants.hpp
 MAX_TRAITS = 16
 
 
@@ -573,7 +573,7 @@ class NodalTraits:
             fill_param_values(
                 values, params, trait_params.pdescs, trait_params.sampling,
                 self._rnodes, self._subrnodes, self._interp)
-            # (a shared height trait: the same values for each copy)
+            # A shared height trait: the same values for each copy
             if count := self._shared.get(kind):
                 one = len(values) // count
                 values[one:] = np.tile(values[:one], count - 1)
@@ -637,9 +637,9 @@ def parse_component_rnode_args(
     nodes = rnodes.radii()
     step = rstep
     if step is None:
-        # (a float, as configurations take it)
+        # A float, as configurations take it
         step = float(min(1, min(np.diff(nodes)) / 2))
-    # (half the difference is allowed, also as it rounds)
+    # Half the difference is allowed, also as it rounds
     if step <= 0 or step > min(np.diff(nodes)) / 2 * (1 + 1e-9):
         raise ValueError(
             "rstep must be greater than zero and less than half the "

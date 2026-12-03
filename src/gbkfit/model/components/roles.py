@@ -202,8 +202,8 @@ class ContinuumLight(Light):
         return self._bands
 
     def needs_velocities(self) -> bool:
-        # (an image sees it at rest; the tracer losvd sees its
-        # velocities only if its component moves)
+        # An image sees it at rest; the tracer losvd sees its
+        # velocities only if its component moves
         return False
 
 
@@ -275,6 +275,18 @@ def role_options(
     Return the options of the roles of a component, its light and its
     opacity, as its configuration has them (e.g. lines, unit and
     self_absorption of a component of lines).
+
+    Parameters
+    ----------
+    light : Light or None
+        Its light.
+    opacity : Opacity or None
+        Its opacity.
+
+    Returns
+    -------
+    dict
+        The options.
     """
     return (light.role_options() if light is not None else {}) \
         | (opacity.role_options() if opacity is not None else {})
@@ -385,7 +397,7 @@ class ContinuumRole:
     config_titles = dict(bands='Bands', unit='Unit')
     role_name = 'continuum'
     role_title = 'Continuum'
-    # (still, in images, unless given kinematics)
+    # Still, in images, unless given kinematics
     config_start = dict(vptraits=None, dptraits=None, kinematics=None)
     light_parts = ('bands',)
 

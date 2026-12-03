@@ -32,6 +32,18 @@ def range_mask(
     """
     Return the mask of the values in a range (True where kept); NaN
     values are left to the other masks (kept here).
+
+    Parameters
+    ----------
+    data : ndarray
+        The values.
+    minimum, maximum : float, optional
+        The range.
+
+    Returns
+    -------
+    ndarray of bool
+        The mask.
     """
     with np.errstate(invalid='ignore'):
         kept = np.ones(data.shape, bool)
@@ -52,6 +64,22 @@ def sigma_clip_mask(
     Return the mask of the values that sigma clipping keeps (True where
     kept), of those a mask keeps (the others do not count in its
     statistics, and are not kept).
+
+    Parameters
+    ----------
+    data : ndarray
+        The values.
+    mask : ndarray
+        The mask of the values that count (nonzero).
+    sigma : float
+        The standard deviations at which values are rejected.
+    maxiters : int or None, optional
+        The most iterations (None: until none is rejected).
+
+    Returns
+    -------
+    ndarray of bool
+        The mask.
     """
     kept = np.ma.masked_array(data, mask=(mask == 0))
     return ~astropy.stats.sigma_clip(
@@ -104,6 +132,18 @@ def grown_mask(
     masks of SoFiA, 3D Barolo or qubefit keep faint emission next to
     bright emission and drop isolated noise. Of a map or a cube (or any
     number of axes); NaN values are not kept.
+
+    Parameters
+    ----------
+    snr : ndarray
+        The signal-to-noise of each value.
+    seed, grow : float
+        The signal-to-noise of the seeds, and of the values grown.
+
+    Returns
+    -------
+    ndarray of bool
+        The mask.
 
     Raises
     ------
@@ -201,12 +241,12 @@ def subtract_continuum(
             "least 0")
     nz = data.shape[0]
     spectra = data.reshape(nz, -1)
-    # (the channels about the middle, for a well-conditioned fit)
+    # The channels about the middle, for a well-conditioned fit
     z = np.arange(nz) - (nz - 1) / 2
     design = np.vander(z, degree + 1)
     continuum = np.full(spectra.shape, np.nan)
     usable = ~line[:, None] & np.isfinite(spectra)
-    # (the spectra of the same usable channels share one fit)
+    # The spectra of the same usable channels share one fit
     patterns, which = np.unique(usable.T, axis=0, return_inverse=True)
     for k, pattern in enumerate(patterns):
         columns = np.flatnonzero(which.ravel() == k)
@@ -230,12 +270,28 @@ def largest_regions_mask(
     of the pixels a mask keeps: the count largest, those of at least
     min_pixels pixels, and those at least min_ratio times the largest
     (each criterion if given).
+
+    Parameters
+    ----------
+    mask : ndarray
+        The mask (nonzero where kept).
+    count : int, optional
+        The number of regions kept.
+    min_pixels : int, optional
+        The fewest pixels of a region kept.
+    min_ratio : float, optional
+        The smallest area of a region kept over that of the largest.
+
+    Returns
+    -------
+    ndarray of bool
+        The mask.
     """
-    # (pixels connected through their sides or corners)
+    # Pixels connected through their sides or corners
     labels, nregions = scipy.ndimage.label(
         mask != 0, structure=np.ones((3,) * mask.ndim))
     areas = np.bincount(labels.ravel(), minlength=nregions + 1)[1:]
-    # (the largest first; of equal areas, in the order of their labels)
+    # The largest first; of equal areas, in the order of their labels
     order = np.argsort(-areas, kind='stable')
     if count is not None:
         order = order[:count]
@@ -250,6 +306,16 @@ def bounding_box(mask: np.ndarray) -> tuple[slice, ...]:
     """
     Return the smallest ranges of pixels (one slice per axis) that hold
     the pixels a mask keeps.
+
+    Parameters
+    ----------
+    mask : ndarray
+        The mask (nonzero where kept).
+
+    Returns
+    -------
+    tuple of slice
+        The ranges.
 
     Raises
     ------

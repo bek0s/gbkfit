@@ -3,16 +3,15 @@ The observation of spectra along a long slit.
 """
 
 from collections.abc import Mapping
-from typing import Annotated, Any, TypeAlias
+from typing import Any, TypeAlias
 
 import numpy as np
-from annotated_types import Gt
 
-from gbkfit.config import Unit, check_options
+from gbkfit.config import check_options
 from gbkfit.dataset import Data, Dataset, DatasetSlitSpectra
 from gbkfit.driver import Driver
 from gbkfit.grid import (
-    Grid, GridData, Rota, SkyPosition, SlitRpix, SlitRval, SlitSize,
+    Grid, GridData, Length, Rota, SkyPosition, SlitRpix, SlitRval, SlitSize,
     SlitStep, SpectralAxis, grid_options, x_axis_rota)
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
@@ -33,7 +32,7 @@ __all__ = [
 
 
 # The width of a slit
-_Width: TypeAlias = Annotated[float, Gt(0), Unit('arcsec')]
+_Width: TypeAlias = Length
 
 
 def _slit_grid_options(grid: Grid, sizes: bool = True) -> dict[str, Any]:
@@ -122,7 +121,7 @@ class ObservationSlitSpectra(ObservationSky):
 
     required_without_data = ('size', 'spectral')
 
-    # (pixels along its slit alone: see ObservationSky.config_start)
+    # Pixels along its slit alone: see ObservationSky.config_start
     config_start = dict(size=48, step=1)
     defaults_without_data = dict(step=(1,), rval=(0,), slit_pa=-90)
 
@@ -130,22 +129,22 @@ class ObservationSlitSpectra(ObservationSky):
     def _options_from_data(
             cls, dataset: DatasetSlitSpectra, options: dict[str, Any]
     ) -> dict[str, Any]:
-        # (oriented by the slit of the data, not the rotation of its
-        # grid)
+        # Oriented by the slit of the data, not the rotation of its
+        # grid
         return _slit_grid_options(dataset.grid()) \
             | dict(slit_pa=dataset.slit_pa())
 
     @classmethod
     def sampling_from_data(cls, dataset: Dataset) -> tuple[str, ...]:
-        # (the orientation of the slit, in place of the rotation of the
-        # grid)
+        # The orientation of the slit, in place of the rotation of the
+        # grid
         return tuple(
             'slit_pa' if option == 'rota' else option
             for option in super().sampling_from_data(dataset))
 
     def _dump_grid(self) -> dict[str, Any]:
-        # (the orientation of the slit, in place of the rotation of the
-        # grid, at its place)
+        # The orientation of the slit, in place of the rotation of the
+        # grid, at its place
         return dict(
             ('slit_pa', self._slit_pa) if key == 'rota' else (key, value)
             for key, value in super()._dump_grid().items())
@@ -223,7 +222,7 @@ class ObservationSlitSpectra(ObservationSky):
         return self._sky_rval
 
     def _data_pixels_shape(self) -> tuple[int, int]:
-        # (the cube of a slit is one pixel across it, see _plan)
+        # The cube of a slit is one pixel across it, see _plan
         return 1, self._grid.size[0]
 
     def keys(self) -> tuple[str, ...]:
@@ -239,8 +238,8 @@ class ObservationSlitSpectra(ObservationSky):
             units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
-        # (a pixel spans the step along the slit and the width of the
-        # slit)
+        # A pixel spans the step along the slit and the width of the
+        # slit
         return data_unit(
             units, 'spectra', abs(self.step()[0]) * self._slit_width,
             False, light)
@@ -249,13 +248,13 @@ class ObservationSlitSpectra(ObservationSky):
         return ('spectra',)
 
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
-        # (each spectrum runs along the first axis, at each position
-        # along the slit)
+        # Each spectrum runs along the first axis, at each position
+        # along the slit
         return super().flux_scale_kinds() \
             | dict(per_spectrum=FluxScale(('spectra',), 0, self.size()[0]))
 
     def linear_in_light(self) -> bool:
-        # (its spectra of the light, through its instrument: linear)
+        # Its spectra of the light, through its instrument: linear
         return True
 
     def model_can_have_missing_values(self) -> bool:
@@ -264,8 +263,8 @@ class ObservationSlitSpectra(ObservationSky):
     def _check_options(self, options: SkyOptions) -> None:
         warn_unsmoothed_weights(self._smooth_weights, options.instrument)
 
-    # (the oversampling along the slit; that across it follows,
-    # see model_sky_sampling)
+    # The oversampling along the slit; that across it follows,
+    # see model_sky_sampling
     sky_oversampling = (0,)
 
     def model_sky_sampling(

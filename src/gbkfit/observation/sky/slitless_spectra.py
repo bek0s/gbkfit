@@ -12,16 +12,16 @@ import astropy.units
 import numpy as np
 import numpy.typing as npt
 import scipy.sparse
-from annotated_types import Ge, Len
-from pydantic import FiniteFloat
+from annotated_types import Len
+from pydantic import FiniteFloat, PositiveInt
 
 from gbkfit.config import (
-    BasicParser, Serializable, Unit, check_options)
+    BasicParser, Serializable, check_options)
 from gbkfit.constants import C_KMS
 from gbkfit.dataset import Data, DatasetSlitlessSpectra
 from gbkfit.driver import Driver
 from gbkfit.grid import (
-    Grid, Rota, Rpix, Rval, Size, SpectralAxis, Step, grid_options,
+    Grid, Offset, Rota, Rpix, Rval, Size, SpectralAxis, Step, grid_options,
     make_convention, make_cube_grid, vacuum_wavelength)
 from gbkfit.instrument import (
     Instrument, SlitMask, Trace, slit_mask_parser, trace_parser)
@@ -193,7 +193,7 @@ def _footprints(
     ax, ay = starts[:, 0:1], starts[:, 1:2]
     lx, ly = ends[:, 0:1] - ax, ends[:, 1:2] - ay
     wx, wy = sizes[:, 0:1], sizes[:, 1:2]
-    # (the pixels within w / 2 of the segment and the response)
+    # The pixels within w / 2 of the segment and the response
     reach = sizes / 2 + max(knots)
     corner = np.floor(np.minimum(starts, ends) - reach)
     span = (np.ceil(np.maximum(starts, ends) + reach) + 1 - corner).max(
@@ -201,8 +201,8 @@ def _footprints(
     ox, oy = (o.ravel() for o in np.meshgrid(
         np.arange(span[0]), np.arange(span[1])))
     p, q = corner[:, 0:1] + ox, corner[:, 1:2] + oy
-    # (the kinks: p - x(t) or q - y(t) at a knot of the response, less
-    # or plus w / 2)
+    # The kinks: p - x(t) or q - y(t) at a knot of the response, less
+    # or plus w / 2
     breaks = [np.zeros_like(p), np.ones_like(p)]
     for pixel, origin, length, width in (
             (p, ax, lx, wx), (q, ay, ly, wy)):
@@ -220,14 +220,14 @@ def _footprints(
                            wy[..., None], response))
     t0, t1 = t[..., :-1], t[..., 1:]
     if degree == 1:
-        # (Simpson's rule on each interval, of the values at the breaks
-        # shared by the intervals on either side)
+        # Simpson's rule on each interval, of the values at the breaks
+        # shared by the intervals on either side
         at_breaks = overlap(t)
         weights = np.sum((t1 - t0) / 6 * (
             at_breaks[..., :-1] + 4 * overlap((t0 + t1) / 2)
             + at_breaks[..., 1:]), axis=-1)
     else:
-        # (that of Gauss and Legendre of 3 nodes, exact for quintics)
+        # That of Gauss and Legendre of 3 nodes, exact for quintics
         weights = sum(
             weight * np.sum((t1 - t0) / 2 * overlap(
                 (t0 + t1) / 2 + node * (t1 - t0) / 2), axis=-1)
@@ -255,7 +255,7 @@ def _unique_rows(rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 # An offset on the sky or on the detector (x, y; arcsec)
-_Offset: TypeAlias = Annotated[Sequence[float], Len(2, 2), Unit('arcsec')]
+_Offset: TypeAlias = Annotated[Sequence[Offset], Len(2, 2)]
 
 
 class Exposure(Serializable):
@@ -334,10 +334,10 @@ class ObservationSlitlessSpectra(ObservationSky):
     through the instrument (its PSF, which can vary with wavelength), of
     the channels of its spectral axis (km/s, whose wavelengths are rest
     (1 + v / c), or rest exp(v / c) of log velocities). Each of its
-    pixels and channels lands on the detector moved by the trace (dx,
-    dy) of the wavelengths of the channel: its light is spread evenly
-    from the position of the start of the channel to that of its end
-    (see pixel_footprint). The image is the light (integrated over
+    pixels and channels lands on the detector moved by the trace
+    (dx, dy) of the wavelengths of the channel: its light is spread
+    evenly from the position of the start of the channel to that of its
+    end (see pixel_footprint). The image is the light (integrated over
     velocity, as moment 0) that lands on each pixel.
 
     The grid of the image is that of the detector, with the world
@@ -479,7 +479,7 @@ class ObservationSlitlessSpectra(ObservationSky):
             rota: Rota | None = None,
             slit_mask: SlitMask | None = None,
             exposures: Exposure | Sequence[Exposure] | None = None,
-            sky_sampling: Annotated[int, Ge(1)] = 1,
+            sky_sampling: PositiveInt = 1,
             resampled: bool = False,
             source_grid: SourceGrid | None = None,
             instrument: Instrument | None = None,
@@ -546,8 +546,8 @@ class ObservationSlitlessSpectra(ObservationSky):
         return self._resampled
 
     def _measured_pixels(self) -> np.ndarray:
-        # (the light of every pixel of the sky it sees is dispersed
-        # across the image, see _plan)
+        # The light of every pixel of the sky it sees is dispersed
+        # across the image, see _plan
         _, size = self._sky(self._channel_edges())
         k = self._sky_sampling
         return np.ones((size[1] * k, size[0] * k), dtype=bool)
@@ -559,14 +559,14 @@ class ObservationSlitlessSpectra(ObservationSky):
         return ('spectra',)
 
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
-        # (each line of the image along the dispersion, that over which
+        # Each line of the image along the dispersion, that over which
         # the trace moves the most across the channels at the centre of
-        # the image: x, the last axis of the image, or y)
+        # the image: x, the last axis of the image, or y
         edges = self._channel_edges()[[0, -1], [0, 1]]
         centre = (np.array(self.size()) - 1) / 2
         dx, dy = self._trace.offsets(edges, *centre)
         axis = 1 if abs(dx[1] - dx[0]) >= abs(dy[1] - dy[0]) else 0
-        # (the image is of the shape (y, x): a line along x at each y)
+        # The image is of the shape (y, x): a line along x at each y
         nrows = self.size()[1] if axis == 1 else self.size()[0]
         return super().flux_scale_kinds() \
             | dict(per_row=FluxScale(('spectra',), axis, nrows))
@@ -583,15 +583,15 @@ class ObservationSlitlessSpectra(ObservationSky):
             units: ItemUnits | None,
             light: LightUnit | None
     ) -> DataUnit | None:
-        # (the light of a pixel is integrated over the lines, as moment
-        # 0)
+        # The light of a pixel is integrated over the lines, as moment
+        # 0
         return data_unit(
             units, 'spectra', abs(self.step()[0] * self.step()[1]), True,
             light)
 
     def linear_in_light(self) -> bool:
-        # (its dispersed spectra of the light, through its instrument:
-        # linear)
+        # Its dispersed spectra of the light, through its instrument:
+        # linear
         return True
 
     def model_can_have_missing_values(self) -> bool:
@@ -610,8 +610,8 @@ class ObservationSlitlessSpectra(ObservationSky):
     def model_sky_sampling(
             self
     ) -> tuple[tuple[float, float], tuple[int, int]]:
-        # (the sky in sub-pixels, sky_sampling of them across a pixel of
-        # the image)
+        # The sky in sub-pixels, sky_sampling of them across a pixel of
+        # the image
         step, k = self.step(), self._sky_sampling
         oversampling = self._sky_options.oversampling
         return (step[0] / k, step[1] / k), (oversampling[0], oversampling[1])
@@ -624,8 +624,8 @@ class ObservationSlitlessSpectra(ObservationSky):
         offset, size = self._sky(edges)
         rpix, k = self.rpix(), self._sky_sampling
         pixels, _ = self.model_sky_sampling()
-        # (the centre of sub-pixel i of the sky is at offset - 1/2 + (i
-        # + 1/2) / k pixels of the image)
+        # The centre of sub-pixel i of the sky is at offset - 1/2 + (i
+        # + 1/2) / k pixels of the image
         model_cube = _model_cube.ModelCube(
             make_cube_grid(
                 (size[0] * k, size[1] * k), pixels,
@@ -653,9 +653,9 @@ class ObservationSlitlessSpectra(ObservationSky):
         spectral = self._spectral
         step, rest = spectral.step(), spectral.rest().value
         if spectral.medium() == 'air':
-            # (the axis takes the refractive index of air at the rest
+            # The axis takes the refractive index of air at the rest
             # wavelength, see VelocityConvention: the wavelengths in air
-            # and in vacuum are the same multiples of their rests)
+            # and in vacuum are the same multiples of their rests
             rest = vacuum_wavelength(rest)
         centres = spectral.rval() + step * (
             np.arange(spectral.size()) - spectral.rpix())
@@ -684,7 +684,7 @@ class ObservationSlitlessSpectra(ObservationSky):
         for exposure in self._exposures:
             lo, hi = self._reach(edges, self._pixels(exposure.image_offset()))
             if self._slit_mask is not None:
-                # (the pixels that overlap its rectangles)
+                # The pixels that overlap its rectangles
                 rectangles = self._slit_mask.rectangles()
                 x = self.rpix()[0] + rectangles[:, :2] / self.step()[0]
                 y = self.rpix()[1] + rectangles[:, 2:] / self.step()[1]
@@ -749,10 +749,10 @@ class ObservationSlitlessSpectra(ObservationSky):
         """
         k = self._sky_sampling
         nx, ny = size[0] * k, size[1] * k
-        # (the pixel of the image of each pixel of the cube, and the
+        # The pixel of the image of each pixel of the cube, and the
         # centre of the latter from that of the former, both in pixels
         # of the image: the footprints of the same centres and segments
-        # are the same in every pixel)
+        # are the same in every pixel
         j, i = (a.ravel() for a in np.mgrid[:ny, :nx])
         base = np.column_stack([offset[0] + i // k, offset[1] + j // k])
         centres = np.column_stack(
@@ -764,9 +764,9 @@ class ObservationSlitlessSpectra(ObservationSky):
             index, parts, part_sizes = self._open_parts(
                 base, centres + self._pixels(exposure.sky_offset()), sizes)
             if not len(index):
-                # (no part of the sky of the cube is open in this
+                # No part of the sky of the cube is open in this
                 # exposure, whose light cannot land on the image;
-                # see _sky)
+                # see _sky
                 continue
             matrix = matrix + self._footprints_matrix(
                 edges, nx * ny, base[index], index, parts, part_sizes,
@@ -809,8 +809,8 @@ class ObservationSlitlessSpectra(ObservationSky):
         """
         width, height = self.size()
         nboxes = len(index)
-        # (the segment of each box and channel from its pixel, of the
-        # trace at its place, and its sizes)
+        # The segment of each box and channel from its pixel, of the
+        # trace at its place, and its sizes
         dx, dy = self._trace.offsets(edges[:, :, None], *(base + centres).T)
         x0 = centres[:, 0] + image_offset[0]
         y0 = centres[:, 1] + image_offset[1]
@@ -818,8 +818,8 @@ class ObservationSlitlessSpectra(ObservationSky):
             np.stack([x0 + dx[:, 0], y0 + dy[:, 0], x0 + dx[:, 1],
                       y0 + dy[:, 1]], axis=-1).reshape(-1, 4),
             np.tile(sizes, (len(edges), 1))], axis=1)
-        # (the footprints of the distinct rows, moved to each pixel: one
-        # per channel and centre of a trace the same at every place)
+        # The footprints of the distinct rows, moved to each pixel: one
+        # per channel and centre of a trace the same at every place
         distinct, inverse = _unique_rows(rows)
         segment, p, q, weights = pixel_footprints(
             distinct[:, 0:2], distinct[:, 2:4], distinct[:, 4:6],
@@ -860,8 +860,8 @@ class SlitlessSpectraPlan(CubePlan):
             drawing: SkyDrawing,
             options: SkyOptions
     ):
-        # (without pixel weights, which
-        # ObservationSlitlessSpectra._check_options refuses)
+        # Without pixel weights, which
+        # ObservationSlitlessSpectra._check_options refuses
         super().__init__(model_cube, driver, drawing, options)
         dtype = options.dtype
         self._dispersion = SparseSumsPlan(dispersion, driver, dtype)
@@ -876,7 +876,7 @@ class SlitlessSpectraPlan(CubePlan):
     def _exact_errors(
             self, noise: Noise, recorded: np.ndarray
     ) -> dict[str, np.ndarray]:
-        # (the noise is in the image of the recorded cube)
+        # The noise is in the image of the recorded cube
         return dict(spectra=noise.sigma(self._grid, self._image_of(recorded)))
 
     def _measure(self) -> ModelData:

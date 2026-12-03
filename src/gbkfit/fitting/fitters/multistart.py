@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from typing import Annotated, Any, NamedTuple
 
 import numpy as np
+from pydantic import PositiveInt
 import scipy.stats
 from annotated_types import Gt
 
@@ -98,7 +99,7 @@ class FitterMultiStart(Fitter):
         return 'Multi-start'
 
     def fit_param_class(self) -> FitParamClass:
-        # (the options of the local fitter)
+        # The options of the local fitter
         return self._local.fit_param_class()
 
     def libraries(self) -> tuple[str, ...]:
@@ -113,8 +114,8 @@ class FitterMultiStart(Fitter):
     def __init__(
             self,
             local: Fitter,
-            nstarts: Annotated[int, Gt(0)] = 16,
-            nsolutions: Annotated[int, Gt(0)] = 5,
+            nstarts: PositiveInt = 16,
+            nsolutions: PositiveInt = 5,
             tolerance: Annotated[float, Gt(0)] = 1e-3,
             seed: Seed = 0,
             uncertainty: UncertaintyOptions | None = None
@@ -127,8 +128,8 @@ class FitterMultiStart(Fitter):
                     f"must be an optimizer, which starts from an initial "
                     f"value of each free element; '{local.type()}' is not")
         self._local = local
-        # (it needs what its local fitter needs: e.g. the residuals of
-        # the objective, of least squares)
+        # It needs what its local fitter needs: e.g. the residuals of
+        # the objective, of least squares
         self.info = self.info._replace(needs=local.info.needs)
         self._nstarts = nstarts
         self._nsolutions = nsolutions
@@ -157,8 +158,8 @@ class FitterMultiStart(Fitter):
         if self._nstarts > 1:
             sobol = scipy.stats.qmc.Sobol(
                 problem.ndim(), seed=int(rng.integers(2 ** 31)))
-            # (Sobol points are balanced in powers of 2; drawing a few
-            # more and keeping the first is fine)
+            # Sobol points are balanced in powers of 2; drawing a few
+            # more and keeping the first is fine
             nsobol = 2 ** math.ceil(math.log2(self._nstarts - 1))
             points = sobol.random(nsobol)[:self._nstarts - 1]
             starts += list(lower + points * (upper - lower))
@@ -258,10 +259,10 @@ def _run_start(
             cost=float(problem.cost(x)), success=bool(run.success),
             message=str(run.message))
     except (RuntimeError, ValueError) as e:
-        # (a start whose parameters cannot be evaluated,
+        # A start whose parameters cannot be evaluated,
         # see EvaluationError, or whose fitter fails, e.g. CMA-ES
         # without a point of a finite chi2: a failed start, not a failed
-        # fit)
+        # fit
         outcome = dict(error=str(e))
     finally:
         problem.close()
