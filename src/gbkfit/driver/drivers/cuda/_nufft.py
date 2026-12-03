@@ -1,3 +1,8 @@
+"""
+The non-uniform FFTs of the cuda driver (cuFINUFFT;
+see DriverNUFFT).
+"""
+
 from typing import Any
 
 import cupy as cp

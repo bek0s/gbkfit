@@ -26,7 +26,7 @@ class Interpolator(abc.ABC):
 
     @abc.abstractmethod
     def __init__(self, x: npt.ArrayLike, y: npt.ArrayLike):
-        pass
+        """Make the interpolator of the values y at the points x."""
 
     @abc.abstractmethod
     def __call__(self, x: npt.ArrayLike) -> np.ndarray:
@@ -44,6 +44,10 @@ class Interpolator(abc.ABC):
 
 
 class InterpolatorLinear(Interpolator):
+    """
+    Linear interpolation between the points
+    (scipy.interpolate.interp1d).
+    """
 
     @staticmethod
     def type() -> str:
@@ -79,6 +83,10 @@ class _PiecewiseCubic(Interpolator, abc.ABC):
 
 
 class InterpolatorAkima(_PiecewiseCubic):
+    """
+    Akima interpolation: piecewise cubics that do not wiggle near abrupt
+    changes (scipy.interpolate.Akima1DInterpolator).
+    """
 
     @staticmethod
     def type() -> str:
@@ -89,6 +97,10 @@ class InterpolatorAkima(_PiecewiseCubic):
 
 
 class InterpolatorPCHIP(_PiecewiseCubic):
+    """
+    PCHIP interpolation: piecewise cubics that keep the monotony of the
+    values, without overshoot (scipy.interpolate.PchipInterpolator).
+    """
 
     @staticmethod
     def type() -> str:

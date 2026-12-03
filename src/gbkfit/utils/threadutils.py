@@ -30,7 +30,8 @@ def _blas_libraries() -> threadpoolctl.ThreadpoolController:
 class _Limiter(Protocol):
     """A limit of threads of threadpoolctl, which restores their own."""
 
-    def restore_original_limits(self) -> None: ...
+    def restore_original_limits(self) -> None:
+        """Restore the limits of threads from before it."""
 
 
 class _BlasLimits:

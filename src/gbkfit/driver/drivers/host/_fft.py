@@ -1,3 +1,8 @@
+"""
+The FFTs of the host driver (pocketfft, in its native module), which
+convolve the models (see DriverFFT).
+"""
+
 
 import types
 from typing import Any

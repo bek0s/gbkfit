@@ -1,3 +1,8 @@
+"""
+The FFTs of the cuda driver (cuFFT, through CuPy), which convolve the
+models (see DriverFFT).
+"""
+
 
 from typing import Any
 

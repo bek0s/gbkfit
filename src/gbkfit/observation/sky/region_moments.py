@@ -298,6 +298,11 @@ class ObservationRegionMoments(ObservationRegions):
 
 
 class RegionMomentsPlan(RegionsPlan):
+    """
+    The evaluation of an observation of the moments of regions
+    (see ObservationRegionMoments): the moments of the spectra of its
+    regions (see RegionsPlan).
+    """
 
     def __init__(
             self,

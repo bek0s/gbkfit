@@ -890,6 +890,10 @@ class RPTraitSpiral(SpiralWave, RPTrait):
         return False
 
     def takes_rotation(self) -> bool:
+        """
+        Check whether the wave takes the rotation of its disk: with the
+        wavenumber of the dispersion relation (see Spiral).
+        """
         return self._option(Spiral).wavenumber == 'dispersion'
 
     def params_sm(self) -> dict[str, ParamDesc]:

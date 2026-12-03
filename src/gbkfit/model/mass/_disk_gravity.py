@@ -211,6 +211,9 @@ class _Panels:
 
     @classmethod
     def from_knots(cls, knots: np.ndarray, degree: int) -> _Panels:
+        """
+        Return the panels between knots, of polynomials of a degree.
+        """
         npanels = len(knots) - 1
         indices = np.arange(npanels)[:, None] * degree \
             + np.arange(degree + 1)
@@ -396,6 +399,10 @@ class _Geometry:
     def from_knots(
             cls, knots: np.ndarray, radii: np.ndarray, degree: int
     ) -> _Geometry:
+        """
+        Return the geometry of the panels between knots, of polynomials
+        of a degree, at the radii.
+        """
         knots = np.asarray(knots, dtype=float)
         scale = float(knots[-1])
 

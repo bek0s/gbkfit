@@ -1134,6 +1134,10 @@ class VPTraitSpiral(SpiralWave, VPTraitPlanar):
         super().__init__(Spiral(order, winding, wavenumber), name=name)
 
     def takes_rotation(self) -> bool:
+        """
+        Check whether the wave takes the rotation of its disk: always,
+        as its velocities do (see Spiral).
+        """
         return True
 
     def params_sm(self) -> dict[str, ParamDesc]:

@@ -22,11 +22,14 @@ class StopFlag(Protocol):
     multiprocessing Event, which processes share (see StopControl).
     """
 
-    def set(self) -> None: ...
+    def set(self) -> None:
+        """Ask the work to stop."""
 
-    def clear(self) -> None: ...
+    def clear(self) -> None:
+        """Take back the request to stop."""
 
-    def is_set(self) -> bool: ...
+    def is_set(self) -> bool:
+        """Return whether the work is asked to stop."""
 
 
 class StopControl:

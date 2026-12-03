@@ -276,6 +276,12 @@ class ObservationPixelMoments(ObservationSky):
 
 
 class PixelMomentsPlan(CubePlan):
+    """
+    The evaluation of an observation of moment maps
+    (see ObservationPixelMoments): its cube (see CubePlan), and the
+    moments of its spectra, measured as those of the data
+    (see MomentsPlan).
+    """
 
     def __init__(
             self,

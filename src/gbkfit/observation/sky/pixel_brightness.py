@@ -192,6 +192,11 @@ class ObservationPixelBrightness(ObservationSky):
 
 
 class PixelBrightnessPlan(CubePlan):
+    """
+    The evaluation of an observation of an image
+    (see ObservationPixelBrightness): its cube of one channel
+    (see CubePlan), whose model is evaluated on the sky alone.
+    """
 
     def _model_grid(self) -> Grid:
         # Image models are evaluated on the x and y axes

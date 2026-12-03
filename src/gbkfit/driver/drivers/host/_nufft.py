@@ -1,3 +1,7 @@
+"""
+The non-uniform FFTs of the host driver (FINUFFT; see DriverNUFFT).
+"""
+
 from typing import Any
 
 import numpy as np

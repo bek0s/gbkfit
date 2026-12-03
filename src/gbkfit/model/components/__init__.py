@@ -1,3 +1,11 @@
+"""
+The components of galaxies: disks, cones, spheroids, points and
+particles, with what they are made of: their traits (see traits),
+their light, of lines or a continuum, or their dust (see roles, lines
+and extinction), what observations trace of them (see tracers), and
+their nodes (see nodes).
+"""
+
 from ._units import DataUnit, LightUnit, check_data_unit
 from .base import *
 from .extinction import *

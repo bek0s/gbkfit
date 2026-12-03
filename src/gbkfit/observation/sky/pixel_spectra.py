@@ -194,6 +194,10 @@ class ObservationPixelSpectra(ObservationSky):
 
 
 class PixelSpectraPlan(CubePlan):
+    """
+    The evaluation of an observation of a spectral cube
+    (see ObservationPixelSpectra): its cube (see CubePlan).
+    """
 
     def has_exact_errors(self) -> bool:
         # But through a median filter, whose noise no formula gives:

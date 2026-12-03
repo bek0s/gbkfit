@@ -482,23 +482,33 @@ class ComponentProfiles(abc.ABC):
             self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray
     ) -> np.ndarray:
+        """Return its rotation at the radii R: its tangential speed."""
         return self.speed(params, state, R, 'tan')
 
     def speed(
             self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str
     ) -> np.ndarray:
+        """
+        Return its speed along a direction at the radii R; only that of
+        a component of the families of motion.
+        """
         raise NotImplementedError
 
     def dispersion(
             self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str | None = None
     ) -> np.ndarray:
+        """
+        Return its velocity dispersion at the radii R, along a direction
+        if it is not isotropic; only that of a component of the families
+        of motion.
+        """
         raise NotImplementedError
 
     @abc.abstractmethod
     def density(self, params: ParamValues, R: np.ndarray) -> np.ndarray:
-        pass
+        """Return its density seen face-on at the radii R."""
 
     def orientation(
             self, params: ParamValues, R: np.ndarray, which: str

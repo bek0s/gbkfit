@@ -1,3 +1,10 @@
+"""
+The cubes of the models of observations (see ModelCube): a model
+evaluated on a finer grid, attenuated by the primary beam, convolved
+with the PSF and the LSF and downscaled to the grid of the data; and
+their evaluation on a driver (ModelCubePlan).
+"""
+
 import logging
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, Self, TypeAlias
@@ -323,15 +330,19 @@ class ModelCube:
             fft_dtype=options.fft_dtype,
             median_size=median_size)
     def grid(self) -> Grid:
+        """Return its grid, that of the data."""
         return self._grid_lo
 
     def oversampling(self) -> tuple[int, int, int]:
+        """Return its oversampling along each axis."""
         return self._oversampling
 
     def primary_beam(self) -> PrimaryBeam | None:
+        """Return the primary beam that attenuates it, if any."""
         return self._primary_beam
 
     def psf(self) -> PSF | None:
+        """Return the PSF that convolves it, if any."""
         return self._psf
 
     def lsf(self) -> LSF | None:
@@ -375,15 +386,19 @@ class ModelCube:
             float(velocity), self._grid_lo.coords.step[2], self._convention)
 
     def smooth_weights(self) -> bool:
+        """Check whether the PSF and the LSF smooth the weights."""
         return self._smooth_weights
 
     def median_size(self) -> int | None:
+        """Return the size of the median filter on the sky, if any."""
         return self._median_size
 
     def dtype(self) -> np.dtype:
+        """Return the dtype of its values."""
         return self._dtype
 
     def fft_dtype(self) -> np.dtype:
+        """Return the dtype of the FFTs of its convolutions."""
         return self._fft_dtype
 
     def spectral_smoothing(self) -> float:
@@ -564,12 +579,15 @@ class ModelCubePlan:
         self._backend_dmodel = driver.native_class('DModel', dtype)()
 
     def high_res_grid(self) -> Grid:
+        """Return the high-resolution grid, with its padding."""
         return self._grid_high_res
 
     def high_res_edge(self) -> tuple[int, int, int]:
+        """Return the padding of the high-resolution grid by axis."""
         return self._edge_high_res
 
     def high_res_cube(self) -> DeviceArray:
+        """Return the cube of the model on the high-resolution grid."""
         return self._cube_high_res
 
     def footprint(self, measured: np.ndarray) -> np.ndarray:
@@ -623,12 +641,15 @@ class ModelCubePlan:
         return footprint
 
     def high_res_weights(self) -> DeviceArray | None:
+        """Return the weights on the high-resolution grid, if any."""
         return self._weights_high_res
 
     def cube(self) -> DeviceArray:
+        """Return the cube of the model on the grid of the data."""
         return self._cube_lo
 
     def weights(self) -> DeviceArray | None:
+        """Return the weights on the grid of the data, if any."""
         return self._weights_lo
 
     def evaluate(

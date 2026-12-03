@@ -1,3 +1,8 @@
+"""
+The disks of nodes as the kernels evaluate them: a disk of rings with
+its traits (NodalDisk), and its evaluation on a driver (DiskPlan).
+"""
+
 
 import abc
 import typing
@@ -43,6 +48,12 @@ def _make_param_descs(key: str, nnodes: int, nw: bool) -> dict[str, ParamDesc]:
 
 
 class NodalDisk(NodalComponent):
+    """
+    A disk of rings as the kernels evaluate it: its geometry, its nodes
+    and traits (see NodalComponent), and its equilibria (see __init__).
+    Its centre and systemic velocity are node-wise if it is loose, and
+    its position angle and inclination if it is tilted.
+    """
 
     def __init__(
             self,
@@ -105,9 +116,15 @@ class NodalDisk(NodalComponent):
         self._pdescs.update(self._traits.pdescs())
 
     def loose(self) -> bool:
+        """
+        Check whether its centre and systemic velocity are node-wise.
+        """
         return self._loose
 
     def tilted(self) -> bool:
+        """
+        Check whether its position angle and inclination are node-wise.
+        """
         return self._tilted
 
     def geometry_pdescs(self) -> dict[str, dict[str, ParamDesc]]:

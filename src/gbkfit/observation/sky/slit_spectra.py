@@ -293,6 +293,12 @@ class ObservationSlitSpectra(ObservationSky):
 
 
 class SlitSpectraPlan(CubePlan):
+    """
+    The evaluation of an observation of the spectra of a slit
+    (see ObservationSlitSpectra): its cube of one row across the slit
+    (see CubePlan), whose extra outputs are plain arrays, as the slit
+    has no position on the sky.
+    """
 
     def _model_extra(self, value: GridData) -> np.ndarray:
         # The slit has no position on the sky, so the extra outputs of

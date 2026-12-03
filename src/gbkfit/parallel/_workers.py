@@ -105,12 +105,18 @@ class PolledFlag:
         self._asked = -math.inf
 
     def set(self) -> None:
+        """Ask the work to stop, here."""
         self._set = True
 
     def clear(self) -> None:
+        """Take back the request to stop, here."""
         self._set = False
 
     def is_set(self) -> bool:
+        """
+        Return whether the work is asked to stop: here, or by the flag
+        kept elsewhere, asked at most every POLL_INTERVAL seconds.
+        """
         now = time.monotonic()
         if not self._set and now - self._asked >= POLL_INTERVAL:
             self._asked = now
@@ -164,6 +170,7 @@ class ActorCopy:
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
     ) -> list[Result]:
+        """Return the results of a function of the copy at the items."""
         return [function(self._copy, item) for item in items]
 
     def run_controlled[Item, Result](
@@ -172,13 +179,20 @@ class ActorCopy:
             item: Item,
             flag: StopFlag | None = None
     ) -> Result:
+        """
+        Return the result of a function of the copy at an item, with a
+        control (see StopControl) of the flag of the copy
+        (see interrupt), or of the given one.
+        """
         control = StopControl(self._flag if flag is None else flag)
         return function(self._copy, item, control)
 
     def interrupt(self) -> None:
+        """Ask the functions run with the flag of the copy to stop."""
         self._flag.set()
 
     def clear(self) -> None:
+        """Take back the request to stop (see interrupt)."""
         self._flag.clear()
 
 

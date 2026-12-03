@@ -1,3 +1,8 @@
+"""
+The disk components: thin and thick disks of rings with traits,
+smooth or made of clouds (see disk and clouds).
+"""
+
 from .clouds import Clouds
 from .disk import (
     ContinuumThickDisk, ContinuumThinDisk, Disk, DustThickDisk, LineThickDisk,
