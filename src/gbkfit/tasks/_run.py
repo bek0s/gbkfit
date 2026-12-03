@@ -32,6 +32,7 @@ TASKS = dict(
     bootstrap=('fit', 'bootstrap'),
     plot=('plot', 'plot'),
     migrate=('migrate', 'migrate'),
+    project_create=('project', 'project_create'),
 ) | {name: ('prep', name) for name in (
     'prep_gauss_hermite_moments', 'prep_lsf_kmos3d', 'prep_lsf_muse',
     'prep_lsf_resolving_power', 'prep_pixel_brightness',

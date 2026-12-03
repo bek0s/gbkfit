@@ -5,12 +5,12 @@ start tasks (e.g. a server that runs jobs):
     python -m gbkfit.tasks [--lenient] [--verbose] TASK [OPTIONS]
 
 TASK is the name of a task function: eval, fit, resume, bootstrap, plot,
-migrate, or one of prep_* (see gbkfit.tasks.prep). OPTIONS are its
-arguments by name, as a JSON object. The log goes to stderr (and to the
-run of the task). An error in a configuration or in the options, or of
-files and folders, is reported without a traceback (with one if
---verbose), with exit status 1; an invalid command line exits with
-status 2.
+migrate, project_create, or one of prep_* (see gbkfit.tasks.prep).
+OPTIONS are its arguments by name, as a JSON object. The log goes to
+stderr (and to the run of the task). An error in a configuration or in
+the options, or of files and folders, is reported without a traceback
+(with one if --verbose), with exit status 1; an invalid command line
+exits with status 2.
 """
 
 import argparse

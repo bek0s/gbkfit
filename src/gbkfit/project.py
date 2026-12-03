@@ -781,8 +781,12 @@ def create(path: str) -> Project:
         If the folder is a project already.
     """
     os.makedirs(path, exist_ok=True)
-    with Path(path, MARKER).open('x', encoding='utf-8') as f:
-        _yaml().dump(dict(format=FORMAT, version=FORMAT_VERSION), f)
+    try:
+        with Path(path, MARKER).open('x', encoding='utf-8') as f:
+            _yaml().dump(dict(format=FORMAT, version=FORMAT_VERSION), f)
+    except FileExistsError:
+        raise FileExistsError(
+            f"{path} is a project already (it has {MARKER})") from None
     for folder in (*FOLDERS, 'data', 'runs'):
         os.makedirs(os.path.join(path, folder), exist_ok=True)
     return Project(path)

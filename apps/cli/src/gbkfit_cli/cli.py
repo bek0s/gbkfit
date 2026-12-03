@@ -229,7 +229,9 @@ def _make_parser() -> argparse.ArgumentParser:
     parents = _Parents(
         parser_common, parser_common_output, parser_results_output,
         parser_common_config)
-    for add in (_add_eval, _add_prep, _add_fit, _add_plot, _add_migrate):
+    for add in (
+            _add_eval, _add_prep, _add_fit, _add_plot, _add_migrate,
+            _add_project):
         add(parsers_task, parents)
     return parser
 
@@ -686,6 +688,28 @@ def _add_migrate(
              "2026-10-28")
 
 
+def _add_project(
+        parsers_task: argparse._SubParsersAction,
+        parents: _Parents
+) -> None:
+    """
+    Add the parsers of the project tasks: create a project.
+    """
+    parser_project = parsers_task.add_parser(
+        'project', help="work with projects (see gbkfit.project)")
+    parsers_project = parser_project.add_subparsers(
+        dest='project_task', help="what to do")
+    parsers_project.required = True
+    parser_create = parsers_project.add_parser(
+        'create', parents=[parents.common],
+        help="create a project: its marker and the folders of its pieces, "
+             "setups, data and runs")
+    parser_create.add_argument(
+        'path', type=str,
+        help="the folder of the project (created if needed; a folder of "
+             "files becomes a project with them)")
+
+
 def _run_eval(args: argparse.Namespace) -> None:
     """Run the eval task."""
     run('eval', dict(
@@ -811,6 +835,11 @@ def _run_migrate(args: argparse.Namespace) -> None:
         path=args.path, output=args.output, from_version=args.from_version))
 
 
+def _run_project(args: argparse.Namespace) -> None:
+    """Run a project task."""
+    run(f'project_{args.project_task}', dict(path=args.path))
+
+
 def main() -> None:
     """
     Run gbkfit-cli: parse the command line, and run its task. Errors in
@@ -834,7 +863,7 @@ def main() -> None:
 
     tasks = dict(
         eval=_run_eval, prep=_run_prep, fit=_run_fit, plot=_run_plot,
-        migrate=_run_migrate)
+        migrate=_run_migrate, project=_run_project)
     with exit_on_user_errors(args.verbose):
         tasks[args.task](args)
 

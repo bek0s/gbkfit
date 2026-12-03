@@ -141,6 +141,17 @@ def test_configuration_errors_are_reported_without_a_traceback(tmp_path):
     assert 'Traceback' not in result.stderr
 
 
+def test_project_create_makes_a_project_once(tmp_path):
+    result = run_cli(tmp_path, 'project', 'create', 'study')
+    assert result.returncode == 0
+    assert (tmp_path / 'study' / 'gbkfit-project.yaml').is_file()
+    assert (tmp_path / 'study' / 'galaxies').is_dir()
+    result = run_cli(tmp_path, 'project', 'create', 'study')
+    assert result.returncode == 1
+    assert "error: study is a project already" in result.stderr
+    assert 'Traceback' not in result.stderr
+
+
 def bad_header(**cards):
     """
     A header of the sky without CRPIX1, of a BUNIT that is not a unit
