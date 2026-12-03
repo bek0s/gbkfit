@@ -488,7 +488,7 @@ class LSFGauss(_AnalyticLSF):
         # sigma)
         return np.sqrt(2) * scipy.special.erfinv(1 - WING_FLUX)
 
-    def _profile(self, v: np.ndarray, scale: float) -> np.ndarray:
+    def _profile(self, v: np.ndarray, scale: float, /) -> np.ndarray:
         return _profiles.gauss_1d_fun(v, 1, 0, scale)
 
 
@@ -563,7 +563,7 @@ class LSFGGauss(_AnalyticLSF):
         return scipy.special.gammaincinv(
             1 / self._beta, 1 - WING_FLUX) ** (1 / self._beta)
 
-    def _profile(self, v: np.ndarray, scale: float) -> np.ndarray:
+    def _profile(self, v: np.ndarray, scale: float, /) -> np.ndarray:
         return _profiles.ggauss_1d_fun(v, 1, 0, scale, self._beta)
 
 
@@ -623,7 +623,7 @@ class LSFLorentz(_AnalyticLSF):
         # gamma)
         return np.tan(np.pi / 2 * (1 - WING_FLUX))
 
-    def _profile(self, v: np.ndarray, scale: float) -> np.ndarray:
+    def _profile(self, v: np.ndarray, scale: float, /) -> np.ndarray:
         return _profiles.lorentz_1d_fun(v, 1, 0, scale)
 
 
@@ -698,7 +698,7 @@ class LSFMoffat(_AnalyticLSF):
         return np.sqrt(1 / (1 - scipy.special.betaincinv(
             0.5, self._beta - 0.5, 1 - WING_FLUX)) - 1)
 
-    def _profile(self, v: np.ndarray, scale: float) -> np.ndarray:
+    def _profile(self, v: np.ndarray, scale: float, /) -> np.ndarray:
         return _profiles.moffat_1d_fun(v, 1, 0, scale, self._beta)
 
 

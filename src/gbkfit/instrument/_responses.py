@@ -434,11 +434,11 @@ class AnalyticSpreadFunction(SpreadFunction):
         return dict(type=self.type()) | _dump_options(self._given)
 
     @abc.abstractmethod
-    def _profile(self, x: np.ndarray, scale: float) -> np.ndarray:
+    def _profile(self, x: np.ndarray, scale: float, /) -> np.ndarray:
         """
         Its profile at the distances x from its centre (of a PSF, the
-        elliptical radii), to any factor, for its scale (in the unit of
-        x).
+        elliptical radii; each class names them as its own: r of a PSF,
+        v of an LSF), to any factor, for its scale (in the unit of x).
         """
 
     @abc.abstractmethod

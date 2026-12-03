@@ -12,7 +12,7 @@ from pydantic import FiniteFloat, PositiveInt
 from gbkfit.config import Choices, Seed, check_options
 from gbkfit.fitting.base import FitRun
 from gbkfit.control import Stopped
-from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamWalkers
+from gbkfit.fitting.fitparams import FitParam, FitParamWalkers
 from gbkfit.fitting.fitters._detail import FitterWalkers, start_walkers
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
@@ -83,6 +83,8 @@ class FitterEmcee(FitterWalkers):
         not finite and positive.
     """
 
+    info = FitterWalkers.info._replace(fit_param_class=FitParamEmcee)
+
     requires = {'emcee': "pip install 'gbkfit[emcee]'"}
 
     @staticmethod
@@ -92,10 +94,6 @@ class FitterEmcee(FitterWalkers):
     @staticmethod
     def type_title() -> str:
         return 'Emcee'
-
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamEmcee
 
     def libraries(self) -> tuple[str, ...]:
         return ('emcee',)

@@ -505,7 +505,7 @@ class PSFGauss(_AnalyticPSF):
         # sigma^2)
         return np.sqrt(-2 * np.log(WING_FLUX))
 
-    def _profile(self, r: np.ndarray, scale: float) -> np.ndarray:
+    def _profile(self, r: np.ndarray, scale: float, /) -> np.ndarray:
         return _profiles.gauss_1d_fun(r, 1, 0, scale)
 
 
@@ -599,7 +599,7 @@ class PSFGGauss(_AnalyticPSF):
         return scipy.special.gammaincinv(
             2 / self._beta, 1 - WING_FLUX) ** (1 / self._beta)
 
-    def _profile(self, r: np.ndarray, scale: float) -> np.ndarray:
+    def _profile(self, r: np.ndarray, scale: float, /) -> np.ndarray:
         return _profiles.ggauss_1d_fun(r, 1, 0, scale, self._beta)
 
 
@@ -691,7 +691,7 @@ class PSFMoffat(_AnalyticPSF):
         # - beta)
         return np.sqrt(WING_FLUX ** (1 / (1 - self._beta)) - 1)
 
-    def _profile(self, r: np.ndarray, scale: float) -> np.ndarray:
+    def _profile(self, r: np.ndarray, scale: float, /) -> np.ndarray:
         return _profiles.moffat_1d_fun(r, 1, 0, scale, self._beta)
 
 

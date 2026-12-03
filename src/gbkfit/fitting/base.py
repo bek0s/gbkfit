@@ -83,6 +83,9 @@ class FitterInfo(NamedTuple):
         run at once).
     min_free : int
         The fewest free elements that it fits.
+    fit_param_class : type or None
+        The class of the options of its free elements (see FitParam);
+        None for a fitter that takes those of another (multistart).
     """
     family: Literal[
         'least_squares', 'optimizer', 'mcmc', 'nested', 'grid',
@@ -91,6 +94,7 @@ class FitterInfo(NamedTuple):
     needs: tuple[Literal['residuals'], ...] = ()
     batches: bool = True
     min_free: int = 1
+    fit_param_class: FitParamClass | None = None
 
 
 # The families of fitters (see FitterInfo.family), each with its title,
@@ -254,10 +258,12 @@ class Fitter(TypedSerializable, abc.ABC):
             info['uncertainty'] = self._uncertainty.dump()
         return info
 
-    @staticmethod
-    @abc.abstractmethod
-    def fit_param_class() -> FitParamClass:
-        """Return the class of the options of the free elements."""
+    def fit_param_class(self) -> FitParamClass:
+        """
+        Return the class of the options of its free elements: that of
+        its kind (see FitterInfo.fit_param_class).
+        """
+        return self.info.fit_param_class
 
     @abc.abstractmethod
     def libraries(self) -> tuple[str, ...]:

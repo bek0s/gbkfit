@@ -188,7 +188,14 @@ class Trait(TypedSerializable, abc.ABC):
     @staticmethod
     @abc.abstractmethod
     def uid() -> int:
-        """Return the identifier of the trait in the native kernels."""
+        """Return the identifier of its type in the native kernels."""
+
+    def kernel_uid(self) -> int:
+        """
+        Return the identifier of the routine of the native kernels that
+        draws it: that of its type (see uid), here.
+        """
+        return self.uid()
 
     def dump(self) -> dict[str, Any]:
         info: dict[str, Any] = dict(type=self.type())

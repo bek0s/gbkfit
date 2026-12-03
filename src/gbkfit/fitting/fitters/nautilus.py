@@ -13,7 +13,7 @@ from pydantic import PositiveInt
 from gbkfit.config import Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import corrected_evidence
-from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamPrior
+from gbkfit.fitting.fitparams import FitParam, FitParamPrior
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.result import Evidence
 from gbkfit.fitting.uncertainty import UncertaintyOptions
@@ -72,7 +72,8 @@ class FitterNautilus(Fitter):
     """
 
     info = FitterInfo(
-        'nested', ('posterior', 'evidence'), min_free=2)
+        'nested', ('posterior', 'evidence'), min_free=2,
+        fit_param_class=FitParamPrior)
 
     config_titles = dict(
         n_live='Live points',
@@ -94,10 +95,6 @@ class FitterNautilus(Fitter):
     @staticmethod
     def type_title() -> str:
         return 'Nautilus'
-
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamPrior
 
     def libraries(self) -> tuple[str, ...]:
         return ('nautilus-sampler',)

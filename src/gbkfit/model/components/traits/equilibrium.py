@@ -195,11 +195,14 @@ class RHTraitEquilibrium(RHTrait):
     def type_title() -> str:
         return 'Vertical equilibrium'
 
-    def uid(self) -> int:
+    @staticmethod
+    def uid() -> int:
+        return RHT_UID_TABLE
+
+    def kernel_uid(self) -> int:
         # The kernels draw its profile, of the scale its galaxy gives,
         # or its table
-        return RHT_UID_TABLE if self._profile is None \
-            else self._profile.uid()
+        return self.uid() if self._profile is None else self._profile.uid()
 
     def dump(self) -> dict[str, Any]:
         info: dict[str, Any] = dict(type=self.type(), gravity=self.gravity())
@@ -261,17 +264,17 @@ class RHTraitEquilibrium(RHTrait):
             return np.where(np.asarray(z) < 0, 0.0, 1.0)
         return self._profile.cdf(z, *params)
 
-    def params_rnw(self, nrnodes: int) -> dict[str, ParamDesc]:
+    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
         if self._profile is not None:
             return dict(s=ParamVectorDesc(
-                nrnodes, title='Scale height',
+                nnodes, title='Scale height',
                 desc="the scale height of the vertical equilibrium",
                 min=0, unit='arcsec', default=0.2))
         pdf, half = self._table_names()
         heights = self.heights()
         return {
             name: ParamVectorDesc(
-                nrnodes, title=f'{title} at {z:.3g} arcsec',
+                nnodes, title=f'{title} at {z:.3g} arcsec',
                 desc=f"{desc} at the height {z:.3g} arcsec, which the "
                      f"galaxy computes", unit=unit, default=0)
             for names, title, desc, unit in (

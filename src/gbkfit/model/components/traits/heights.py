@@ -96,10 +96,10 @@ class RHTraitP1(RHTrait, abc.ABC):
                 title='Scale height', desc=_SCALE_HEIGHT, min=0,
                 unit='arcsec', default=0.2))
 
-    def params_rnw(self, nrnodes: int) -> dict[str, ParamDesc]:
+    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
         return {} if not self.nodewise() else dict(
             s=ParamVectorDesc(
-                nrnodes, title='Scale height', desc=_SCALE_HEIGHT, min=0,
+                nnodes, title='Scale height', desc=_SCALE_HEIGHT, min=0,
                 unit='arcsec', default=0.2))
 
 
@@ -132,13 +132,13 @@ class RHTraitP2(RHTrait, abc.ABC):
                 title='Shape', desc=_SHAPE, min=self._B_MIN,
                 min_exclusive=True, unit='', default=1))
 
-    def params_rnw(self, nrnodes: int) -> dict[str, ParamDesc]:
+    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
         return {} if not self.nodewise() else dict(
             s=ParamVectorDesc(
-                nrnodes, title='Scale height', desc=_SCALE_HEIGHT, min=0,
+                nnodes, title='Scale height', desc=_SCALE_HEIGHT, min=0,
                 unit='arcsec', default=0.2),
             b=ParamVectorDesc(
-                nrnodes, title='Shape', desc=_SHAPE, min=self._B_MIN,
+                nnodes, title='Shape', desc=_SHAPE, min=self._B_MIN,
                 min_exclusive=True, unit='', default=1))
 
 

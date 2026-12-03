@@ -14,7 +14,7 @@ from pydantic import FiniteFloat, PositiveInt
 from gbkfit.config import Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
 from gbkfit.fitting.fitparams import (
-    FitParam, FitParamBounded, FitParamClass)
+    FitParam, FitParamBounded)
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 from gbkfit.params import FreeElement, Prior
@@ -149,7 +149,7 @@ class FitterCMAES(Fitter):
         (see Fitter).
     """
 
-    info = FitterInfo('optimizer')
+    info = FitterInfo('optimizer', fit_param_class=FitParamCMAES)
 
     config_titles = dict(
         popsize='First population',
@@ -170,10 +170,6 @@ class FitterCMAES(Fitter):
     @staticmethod
     def type_title() -> str:
         return 'CMA-ES'
-
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamCMAES
 
     def libraries(self) -> tuple[str, ...]:
         return ('cma',)

@@ -6,7 +6,6 @@ a project.
 """
 
 import dataclasses
-import inspect
 from collections.abc import Mapping
 from typing import Any
 
@@ -95,15 +94,13 @@ def _kind(type_: str, cls: type[Fitter]) -> FitterKind:
     Return the kind of fitter of a class of fitters (see FitterKind).
     """
     info = cls.info
-    # The class of the options of the free elements is the fitter's
-    # own, of its class, but for a fitter that runs another, whose fits
-    # take those of the other: an instance's
-    own = isinstance(
-        inspect.getattr_static(cls, 'fit_param_class'), staticmethod)
+    # The class of the options of the free elements, of its kind; none
+    # of a fitter that runs another, whose fits take those of the other
+    params = info.fit_param_class
     return FitterKind(
         type=type_, family=info.family,
         family_title=FITTER_FAMILY_TITLES[info.family],
         gives=list(info.gives),
         needs=list(info.needs), batches=info.batches,
         min_free=info.min_free,
-        properties=list(cls.fit_param_class().properties) if own else None)
+        properties=None if params is None else list(params.properties))

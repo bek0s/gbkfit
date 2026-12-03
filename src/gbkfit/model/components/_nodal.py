@@ -292,7 +292,7 @@ def _trait_constants(
             nvalues += len(tail)
         npvalues_sm = sum(p.size() for p in trait.params_sm().values())
         npvalues_nw = len(trait.params_rnw(nnodes)) * nvalues
-        uids.append(trait.uid())
+        uids.append(trait.kernel_uid())
         cvalues += consts
         ccounts.append(len(consts))
         pcounts.append(npvalues_sm + npvalues_nw)

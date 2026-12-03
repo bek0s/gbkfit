@@ -14,7 +14,7 @@ from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
     LeastSquaresFunctions, inside_bounds, relative_step)
 from gbkfit.fitting.fitparams import (
-    FitParam, FitParamBounded, FitParamClass, FitParamLeastSquares)
+    FitParam, FitParamBounded, FitParamLeastSquares)
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import (
     UncertaintyOptions, finite_difference_steps)
@@ -70,7 +70,9 @@ class FitterLMFitLeastSquares(Fitter):
         If max_nfev or a tolerance or the step is not positive.
     """
 
-    info = FitterInfo('least_squares', needs=('residuals',))
+    info = FitterInfo(
+        'least_squares', needs=('residuals',),
+        fit_param_class=FitParamLeastSquares)
 
     config_titles = dict(
         method='Method',
@@ -89,10 +91,6 @@ class FitterLMFitLeastSquares(Fitter):
     @staticmethod
     def type_title() -> str:
         return 'LMFIT least squares'
-
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamLeastSquares
 
     def libraries(self) -> tuple[str, ...]:
         return ('lmfit',)

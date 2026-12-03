@@ -13,7 +13,7 @@ from pydantic import PositiveInt
 from gbkfit.config import Choices, Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import corrected_evidence
-from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamPrior
+from gbkfit.fitting.fitparams import FitParam, FitParamPrior
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.result import Evidence
 from gbkfit.fitting.uncertainty import UncertaintyOptions
@@ -90,10 +90,6 @@ class _FitterDynesty(Fitter, abc.ABC):
 
     requires = {'dynesty': "pip install 'gbkfit[dynesty]'"}
 
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamPrior
-
     def libraries(self) -> tuple[str, ...]:
         return ('dynesty',)
 
@@ -162,7 +158,8 @@ class FitterDynestyStatic(_FitterDynesty):
     """
 
     info = FitterInfo(
-        'nested', ('posterior', 'evidence'), batches=False)
+        'nested', ('posterior', 'evidence'), batches=False,
+        fit_param_class=FitParamPrior)
 
     config_titles = dict(
         nlive='Live points',
@@ -271,7 +268,8 @@ class FitterDynestyDynamic(_FitterDynesty):
     """
 
     info = FitterInfo(
-        'nested', ('posterior', 'evidence'), batches=False)
+        'nested', ('posterior', 'evidence'), batches=False,
+        fit_param_class=FitParamPrior)
 
     config_titles = dict(
         nlive='Live points',

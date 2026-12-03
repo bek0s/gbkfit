@@ -15,7 +15,7 @@ from pydantic import FiniteFloat, PositiveInt
 from gbkfit.config import Choices, Seed, check_options, config_path
 from gbkfit.fitting.base import FitRun
 from gbkfit.control import Stopped
-from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamWalkers
+from gbkfit.fitting.fitparams import FitParam, FitParamWalkers
 from gbkfit.fitting.fitters._detail import FitterWalkers, start_walkers
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
@@ -112,6 +112,8 @@ class FitterZeus(FitterWalkers):
 
     config_titles = dict(light_mode='Light mode')
 
+    info = FitterWalkers.info._replace(fit_param_class=FitParamZeus)
+
     requires = {'zeus': "pip install 'gbkfit[zeus]'"}
 
     @staticmethod
@@ -121,10 +123,6 @@ class FitterZeus(FitterWalkers):
     @staticmethod
     def type_title() -> str:
         return 'Zeus'
-
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamZeus
 
     def libraries(self) -> tuple[str, ...]:
         return ('zeus',)

@@ -102,8 +102,8 @@ def test_fitters_say_what_they_are_give_and_need():
     known = set(inspect.signature(FreeElement).parameters)
     for cls in fitter_parser.registered_classes().values():
         assert isinstance(cls.info, FitterInfo)
-        if cls.info.family != 'multistart':
-            assert set(cls.fit_param_class().properties) <= known
+        if cls.info.fit_param_class is not None:
+            assert set(cls.info.fit_param_class.properties) <= known
     evidence = sorted(
         type_ for type_, cls in fitter_parser.registered_classes().items()
         if 'evidence' in cls.info.gives)

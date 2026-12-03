@@ -16,7 +16,7 @@ from pydantic import PositiveInt
 from gbkfit.config import Seed, check_options, config_path
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.control import Stopped
-from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamPrior
+from gbkfit.fitting.fitparams import FitParam, FitParamPrior
 from gbkfit.fitting.fitters._tables import TableLayout, table_layout
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.result import Evidence
@@ -113,7 +113,8 @@ class FitterDNest4(Fitter):
     """
 
     info = FitterInfo(
-        'nested', ('posterior', 'evidence'), batches=False)
+        'nested', ('posterior', 'evidence'), batches=False,
+        fit_param_class=FitParamPrior)
 
     config_titles = dict(
         particles='Particles',
@@ -134,10 +135,6 @@ class FitterDNest4(Fitter):
     @staticmethod
     def type_title() -> str:
         return 'DNest4'
-
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamPrior
 
     def libraries(self) -> tuple[str, ...]:
         # DNest4 is built into gbkfit

@@ -478,11 +478,11 @@ class _FactorP1:
             self.param_name(): ParamScalarDesc(
                 title=title, desc=desc, unit='arcsec', default=1)}
 
-    def params_rnw(self, nrnodes: int) -> dict[str, ParamDesc]:
+    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
         title, desc = _FACTOR_PARAMS[self.param_name()]
         return {} if not self.nodewise() else {
             self.param_name(): ParamVectorDesc(
-                nrnodes, title=title, desc=desc, unit='arcsec', default=1)}
+                nnodes, title=title, desc=desc, unit='arcsec', default=1)}
 
 
 class LinearFactor(_FactorP1):

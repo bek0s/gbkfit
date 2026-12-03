@@ -14,7 +14,7 @@ from pydantic import PositiveInt
 from gbkfit.config import Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
 from gbkfit.control import Stopped
-from gbkfit.fitting.fitparams import FitParam, FitParamClass
+from gbkfit.fitting.fitparams import FitParam
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 from gbkfit.params import FreeElement, Prior
@@ -143,7 +143,7 @@ class FitterGrid(Fitter):
         it runs).
     """
 
-    info = FitterInfo('grid')
+    info = FitterInfo('grid', fit_param_class=FitParamGrid)
 
     config_titles = dict(
         batch='Points per batch',
@@ -157,10 +157,6 @@ class FitterGrid(Fitter):
     @staticmethod
     def type_title() -> str:
         return 'Grid search'
-
-    @staticmethod
-    def fit_param_class() -> FitParamClass:
-        return FitParamGrid
 
     def libraries(self) -> tuple[str, ...]:
         return ()

@@ -94,10 +94,13 @@ def kernel_classes(kind):
 
 
 def test_the_equilibrium_is_drawn_as_its_profile():
-    assert traits.RHTraitEquilibrium('sheet', 5).uid() \
+    assert traits.RHTraitEquilibrium('sheet', 5).kernel_uid() \
         == traits.RHTraitSech2.uid()
-    assert traits.RHTraitEquilibrium('rotation', 5).uid() \
+    assert traits.RHTraitEquilibrium('rotation', 5).kernel_uid() \
         == traits.RHTraitGauss.uid()
+    # Or as its table, of the gravity of its galaxy
+    assert traits.RHTraitEquilibrium('galaxy').kernel_uid() \
+        == traits.RHTraitEquilibrium.uid()
 
 
 @pytest.mark.parametrize('kind', PARSERS)
