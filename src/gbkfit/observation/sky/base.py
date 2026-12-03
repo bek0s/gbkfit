@@ -15,7 +15,7 @@ import astropy.units
 import numpy as np
 
 import gbkfit.units
-from gbkfit.config import Choices, make_typed_desc, option_types
+from gbkfit.config import Choices, describe_typed_class, option_types
 from gbkfit.dataset import Dataset, DatasetGrid, Deferred
 from gbkfit.driver import Driver
 from gbkfit.grid import (
@@ -897,7 +897,7 @@ class ObservationSky(Observation, abc.ABC):
         """
         self.check_dataset_class(dataset)
         if set(dataset.keys()) != set(self.keys()):
-            desc = make_typed_desc(self.__class__, 'observation')
+            desc = describe_typed_class(self.__class__, 'observation')
             raise ValueError(
                 f"{desc} has the data items {sorted(self.keys())}, but the "
                 f"data have {sorted(dataset.keys())}")
@@ -911,7 +911,7 @@ class ObservationSky(Observation, abc.ABC):
         this observation. Kinds of other data override this.
         """
         if dataset.grid() != self._grid:
-            desc = make_typed_desc(self.__class__, 'observation')
+            desc = describe_typed_class(self.__class__, 'observation')
             raise ValueError(
                 f"the data are on the grid {dataset.grid()}, but {desc} "
                 f"is on the grid {self._grid}")

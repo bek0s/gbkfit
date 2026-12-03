@@ -18,10 +18,10 @@ import ruamel.yaml
 
 from gbkfit.config import (
     FORMAT_VERSION, ConfigError, ConfigLeaf, ConfigProblem, Family,
+    SchemaWriter,
     collect_problems, config_leaves, config_path, families, from_config,
     name_problem, paths_relative_to, plain_values, raise_all,
     report_unknown, strict_mode, type_problem, warn)
-from gbkfit.config.schema import SchemaWriter
 from gbkfit.cosmology import Cosmology, cosmology_parser
 from gbkfit.dataset import Dataset, dataset_parser
 import gbkfit.lensing

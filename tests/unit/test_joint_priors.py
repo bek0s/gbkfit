@@ -99,7 +99,7 @@ def test_the_parameter_space_keeps_its_priors():
     assert params.dump()['priors'] == [info]
     assert ParamSpace.load(params.dump(), PDESCS).dump()['priors'] == [info]
     assert params.with_values({}).dump()['priors'] == [info]
-    with pytest.raises(ConfigError, match="in the form of a dictionary"):
+    with pytest.raises(ConfigError, match="must be a dictionary of options"):
         ParamSpace.from_properties(PDESCS, PROPERTIES, priors=['smooth'])
 
 

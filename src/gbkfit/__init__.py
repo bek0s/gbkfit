@@ -46,12 +46,12 @@ Observation and fitting
 The files of a study
     project      the folder of a study: the pieces of its setups
     outputs      the files that each run writes, and their manifest
-    migration    old configurations rewritten in the current format
 Entry points and tools
     setup        the front door: a Setup, in Python or from a config
     tasks        the tasks programs run: eval, fit, plot, prep, migrate
     analysis     measurements of maps without a model (e.g. kinemetry)
     prep         data made ready for the datasets; PSFs and LSFs
+    migration    old configurations rewritten in the current format
 
 The applications (the command line gbkfit-cli, the server and Studio)
 are packages of their own: they use the library, which never imports

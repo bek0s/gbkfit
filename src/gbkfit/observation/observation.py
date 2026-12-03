@@ -17,7 +17,7 @@ from astropy.table import Table
 
 from gbkfit.config import (
     InputError, TypedParser, TypedSerializable, check_name, constructor_of,
-    make_typed_desc, parse_options_for_callable, raise_all)
+    describe_typed_class, parse_options_for_callable, raise_all)
 from gbkfit.cosmology import Cosmology
 from gbkfit.dataset import Data, Dataset, Deferred
 from gbkfit.driver import Driver
@@ -459,7 +459,7 @@ class Observation(TypedSerializable, abc.ABC):
         if given := [key for key in from_data if options.get(key) is not None]:
             _log.info(
                 "%s: its data give the options %s; those given are used "
-                "only without data", make_typed_desc(cls, 'observation'),
+                "only without data", describe_typed_class(cls, 'observation'),
                 given)
         own = {
             key: value for key, value in options.items()
@@ -577,7 +577,7 @@ class Observation(TypedSerializable, abc.ABC):
             (see for_data).
         """
         self.check_dataset(dataset)
-        desc = make_typed_desc(self.__class__, 'observation')
+        desc = describe_typed_class(self.__class__, 'observation')
         if self._data_properties is None:
             raise ValueError(
                 f"{desc} was made without data: make it for the data it is "

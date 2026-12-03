@@ -16,7 +16,7 @@ from gbkfit.config import (
     Column, DataFile, TypedParser, TypedSerializable, start_config,
     strict_mode)
 from gbkfit.config import Family, Member
-from gbkfit.config.schema import SchemaWriter
+from gbkfit.config import SchemaWriter
 from gbkfit.instrument import PSF, PSFGauss
 from gbkfit.model import Galaxy
 from gbkfit.objective import FittedNoise

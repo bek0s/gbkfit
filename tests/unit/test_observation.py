@@ -532,7 +532,7 @@ def test_oversampling_has_a_value_for_each_axis_of_each_kind():
     # The annotation of each kind: one value for each axis of its data,
     # those on the sky and its spectral axis, of at least 1
     import annotated_types
-    from gbkfit.config.types import option_types
+    from gbkfit.config import option_types
     from gbkfit.observation.sky import base
     # The kinds of configurations, not their bases, e.g. of regions
     kinds = [

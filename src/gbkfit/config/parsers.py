@@ -7,11 +7,12 @@ their type (TypedParser).
 import abc
 import copy
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, TypeAlias
 
 from gbkfit.utils import iterutils
-from .errors import ConfigError, config_path, describe_unknown, quoted_names
+from .errors import ConfigError, config_path, quoted_names
 from .families import register_family
+from .problems import describe_unknown
 from .serializable import Serializable, TypedSerializable, missing_modules
 
 
@@ -22,38 +23,9 @@ __all__ = [
 ]
 
 
-def _prepare_args_and_kwargs(
-        length: int,
-        args: tuple[Any, ...],
-        kwargs: dict[str, Any]
-) -> tuple[list[list[Any]], list[dict[str, Any]]]:
-    """
-    Split the arguments for a list of items into those of each item.
-
-    Each argument is a sequence with a value for each item, or None for
-    None for each item.
-    """
-    def validate_sequence(
-            value: Sequence[Any] | None,
-            name: str
-    ) -> Sequence[Any]:
-        if value is None:
-            return [None] * length
-        if not iterutils.is_sequence(value) or len(value) != length:
-            raise RuntimeError(
-                f"expected '{name}' to be a sequence of length {length}, "
-                f"but got: {value}")
-        return value
-    args_list = [[] for _ in range(length)]
-    for i, arg in enumerate(args):
-        for j, value_ in enumerate(validate_sequence(arg, f"args[{i}]")):
-            args_list[j].append(value_)
-    kwargs_list = [{} for _ in range(length)]
-    for key, val in kwargs.items():
-        for j, value_ in enumerate(validate_sequence(val, f"kwargs['{key}']")):
-            kwargs_list[j][key] = value_
-
-    return args_list, kwargs_list
+# The subclasses that a typed parser registers: one, a list, or none
+_Classes: TypeAlias = (
+    type[TypedSerializable] | list[type[TypedSerializable]] | None)
 
 
 class Parser(abc.ABC):
@@ -75,9 +47,11 @@ class Parser(abc.ABC):
         self._cls = cls
 
     def cls(self) -> type[Serializable]:
+        """Return the class of the parser."""
         return self._cls
 
     def cls_name(self) -> str:
+        """Return the name of the class of the parser."""
         return self.cls().__qualname__
 
     def load(
@@ -110,10 +84,8 @@ class Parser(abc.ABC):
             If the configuration has an error.
         """
         if iterutils.is_sequence(x):
-            result = self.load_many(x, *args, **kwargs)
-        else:
-            result = self.load_one(x, *args, **kwargs)
-        return result
+            return self.load_many(x, *args, **kwargs)
+        return self.load_one(x, *args, **kwargs)
 
     def load_one(
             self,
@@ -121,48 +93,50 @@ class Parser(abc.ABC):
             *args: Any,
             **kwargs: Any
     ) -> Any:
-        return self._load_one_impl_wrapper(x, None, *args, **kwargs)
+        """
+        Load an object from its configuration (see load).
 
-    def _load_one_impl_wrapper(
-            self,
-            x: object,
-            index: int | None,
-            *args: Any,
-            **kwargs: Any
-    ) -> Any:
-        # Create a copy of the configuration for safety
-        x = copy.deepcopy(x)
-        with config_path(*([] if index is None else [index])):
-            if not isinstance(x, (dict, type(None))):
-                raise ConfigError(
-                    f"expected configuration in the form of a dictionary; "
-                    f"instead it found the following value: {x}")
-            return self._load_one_impl(x, *args, **kwargs) \
-                if x is not None else None
+        Parameters
+        ----------
+        x : dict or None
+            The configuration.
+        *args, **kwargs
+            Passed to the load of the class.
 
-    @abc.abstractmethod
-    def _load_one_impl(
-            self,
-            x: dict[str, Any],
-            *args: Any,
-            **kwargs: Any
-    ) -> Serializable:
-        pass
+        Returns
+        -------
+        Any
+            The object, or None of a null configuration.
+        """
+        return self._load_item(x, None, *args, **kwargs)
 
     def load_many(
             self,
             x: Sequence[dict[str, Any] | None],
             *args: Any,
             **kwargs: Any
-    ) -> Any:
-        args_list, kwargs_list = _prepare_args_and_kwargs(
-            len(x), args, kwargs)
-        results = []
-        for i, (item, item_args, item_kwargs) in enumerate(
-                zip(x, args_list, kwargs_list)):
-            results.append(self._load_one_impl_wrapper(
-                item, i, *item_args, **item_kwargs))
-        return results
+    ) -> list[Any]:
+        """
+        Load a list of objects from their configurations (see load).
+
+        Parameters
+        ----------
+        x : list of dict or None
+            The configurations.
+        *args, **kwargs
+            Sequences with a value for each item, passed to the load of
+            the class.
+
+        Returns
+        -------
+        list
+            The objects.
+        """
+        args_list, kwargs_list = _per_item(len(x), args, kwargs)
+        return [
+            self._load_item(item, i, *item_args, **item_kwargs)
+            for i, (item, item_args, item_kwargs)
+            in enumerate(zip(x, args_list, kwargs_list))]
 
     def dump(
             self,
@@ -187,10 +161,8 @@ class Parser(abc.ABC):
             The configuration.
         """
         if iterutils.is_sequence(x):
-            result = self.dump_many(x, *args, **kwargs)
-        else:
-            result = self.dump_one(x, *args, **kwargs)
-        return result
+            return self.dump_many(x, *args, **kwargs)
+        return self.dump_one(x, *args, **kwargs)
 
     def dump_one(
             self,
@@ -198,28 +170,88 @@ class Parser(abc.ABC):
             *args: Any,
             **kwargs: Any
     ) -> dict[str, Any] | None:
-        return None if x is None else self._dump_one_impl(x, *args, **kwargs)
+        """
+        Dump an object to its configuration (see dump).
 
-    @abc.abstractmethod
-    def _dump_one_impl(
-            self,
-            x: Serializable,
-            *args: Any,
-            **kwargs: Any
-    ) -> dict[str, Any]:
-        pass
+        Parameters
+        ----------
+        x : Serializable or None
+            The object.
+        *args, **kwargs
+            Passed to the dump of the class.
+
+        Returns
+        -------
+        dict or None
+            The configuration, or None of no object.
+        """
+        return None if x is None else self._dump_object(x, *args, **kwargs)
 
     def dump_many(
             self,
             x: Sequence[Serializable],
             *args: Any,
             **kwargs: Any
-    ) -> list[dict[str, Any]]:
-        args_list, kwargs_list = _prepare_args_and_kwargs(len(x), args, kwargs)
-        results = []
-        for item, item_args, item_kwargs in zip(x, args_list, kwargs_list):
-            results.append(self.dump_one(item, *item_args, **item_kwargs))
-        return results
+    ) -> list[dict[str, Any] | None]:
+        """
+        Dump a list of objects to their configurations (see dump).
+
+        Parameters
+        ----------
+        x : list of Serializable
+            The objects.
+        *args, **kwargs
+            Sequences with a value for each item, passed to the dump of
+            the class.
+
+        Returns
+        -------
+        list of dict
+            The configurations.
+        """
+        args_list, kwargs_list = _per_item(len(x), args, kwargs)
+        return [
+            self.dump_one(item, *item_args, **item_kwargs)
+            for item, item_args, item_kwargs in zip(x, args_list, kwargs_list)]
+
+    def _load_item(
+            self,
+            x: object,
+            index: int | None,
+            *args: Any,
+            **kwargs: Any
+    ) -> Any:
+        """
+        Load an object from its configuration, an item of a list at an
+        index (None of one alone), at its path.
+        """
+        # A copy: the loads take the options out of their configurations
+        x = copy.deepcopy(x)
+        with config_path(*([] if index is None else [index])):
+            if not isinstance(x, dict | None):
+                raise ConfigError(
+                    f"must be a dictionary of options; it is {x!r}")
+            if x is None:
+                return None
+            return self._load_object(x, *args, **kwargs)
+
+    @abc.abstractmethod
+    def _load_object(
+            self,
+            x: dict[str, Any],
+            *args: Any,
+            **kwargs: Any
+    ) -> Serializable:
+        """Load an object from its configuration, a copy of it."""
+
+    @abc.abstractmethod
+    def _dump_object(
+            self,
+            x: Serializable,
+            *args: Any,
+            **kwargs: Any
+    ) -> dict[str, Any]:
+        """Dump an object to its configuration."""
 
 
 class BasicParser(Parser):
@@ -227,7 +259,7 @@ class BasicParser(Parser):
     The parser of a class with one form of configuration.
     """
 
-    def _load_one_impl(
+    def _load_object(
             self,
             x: dict[str, Any],
             *args: Any,
@@ -235,7 +267,7 @@ class BasicParser(Parser):
     ) -> Serializable:
         return self.cls().load(x, *args, **kwargs)
 
-    def _dump_one_impl(
+    def _dump_object(
             self,
             x: Serializable,
             *args: Any,
@@ -262,15 +294,13 @@ class TypedParser(Parser):
         The subclasses to register (see register).
     family : str, optional
         The name of the family of the class, which the parser registers
-        (see gbkfit.config.families; e.g. 'psf'): every parser of the
-        library names one.
+        (e.g. 'psf'; see families).
     """
 
     def __init__(
             self,
             cls: type[TypedSerializable],
-            classes: (type[TypedSerializable] | list[type[TypedSerializable]]
-                      | None) = None,
+            classes: _Classes = None,
             *,
             family: str | None = None
     ):
@@ -280,11 +310,7 @@ class TypedParser(Parser):
         if family is not None:
             register_family(family, self)
 
-    def register(
-            self,
-            classes: (type[TypedSerializable] | list[type[TypedSerializable]]
-                      | None)
-    ) -> None:
+    def register(self, classes: _Classes) -> None:
         """
         Register subclasses, each for its type.
 
@@ -299,14 +325,14 @@ class TypedParser(Parser):
             If a class is not a subclass, or its type is registered.
         """
         for cls in iterutils.listify(classes):
-            desc = f"{cls.__qualname__} (type '{cls.type()}')"
+            what = f"{cls.__qualname__} (type '{cls.type()}')"
             if not issubclass(cls, self.cls()):
                 raise RuntimeError(
-                    f"{self.cls_name()} parser could not register {desc}; "
+                    f"{self.cls_name()} parser could not register {what}; "
                     f"it is not a subclass of {self.cls_name()}")
             if cls.type() in self._classes:
                 raise RuntimeError(
-                    f"{self.cls_name()} parser could not register {desc}; "
+                    f"{self.cls_name()} parser could not register {what}; "
                     f"a class of the same type is already registered")
             self._classes[cls.type()] = cls
 
@@ -344,7 +370,8 @@ class TypedParser(Parser):
         cls = self._classes[type_]
         if missing := missing_modules(cls):
             how = '; '.join(dict.fromkeys(missing.values()))
-            raise ConfigError(f"type '{type_}' needs {quoted_names(missing)}: {how}")
+            raise ConfigError(
+                f"type '{type_}' needs {quoted_names(missing)}: {how}")
         return cls
 
     def registered_classes(self) -> dict[str, type[TypedSerializable]]:
@@ -354,12 +381,12 @@ class TypedParser(Parser):
 
         Returns
         -------
-        dict
+        dict of str to type
             The class registered for each type.
         """
         return dict(self._classes)
 
-    def _load_one_impl(
+    def _load_object(
             self,
             x: dict[str, Any],
             *args: Any,
@@ -374,14 +401,44 @@ class TypedParser(Parser):
         with config_path(context=type_):
             return cls.load(x, *args, **kwargs)
 
-    def _dump_one_impl(
+    def _dump_object(
             self,
             x: Serializable,
             *args: Any,
             **kwargs: Any
     ) -> dict[str, Any]:
-        """Dump the object, with its type."""
+        """Dump an object to its configuration, with its type."""
         if not isinstance(x, TypedSerializable):
-            raise RuntimeError(
-                f"unsupported object; value: {x}, type: {type(x)}")
+            raise TypeError(
+                f"{self.cls_name()} parser dumps typed objects; {x!r} is "
+                f"not one")
         return dict(type=x.type()) | x.dump(*args, **kwargs)
+
+
+def _per_item(
+        length: int,
+        args: tuple[Any, ...],
+        kwargs: dict[str, Any]
+) -> tuple[list[list[Any]], list[dict[str, Any]]]:
+    """
+    Split the arguments of a list of items into those of each item: each
+    argument a sequence of a value for each item, or None (None for
+    each).
+    """
+    def values(value: Sequence[Any] | None, name: str) -> Sequence[Any]:
+        if value is None:
+            return [None] * length
+        if not iterutils.is_sequence(value) or len(value) != length:
+            raise ValueError(
+                f"{name} must be a sequence of a value for each of the "
+                f"{length} items; it is {value!r}")
+        return value
+    args_list: list[list[Any]] = [[] for _ in range(length)]
+    for i, arg in enumerate(args):
+        for j, value in enumerate(values(arg, f"args[{i}]")):
+            args_list[j].append(value)
+    kwargs_list: list[dict[str, Any]] = [{} for _ in range(length)]
+    for key, arg in kwargs.items():
+        for j, value in enumerate(values(arg, f"kwargs['{key}']")):
+            kwargs_list[j][key] = value
+    return args_list, kwargs_list

@@ -29,8 +29,8 @@ import numpy as np
 import ruamel.yaml
 from astropy.table import Table
 
-import gbkfit
 import gbkfit.units
+from gbkfit._version import __version__
 from gbkfit.grid import GridData, SpectraData
 from gbkfit.io import read_image, write_data, write_image, write_spectra
 from gbkfit.utils import numutils, pathutils
@@ -612,7 +612,7 @@ class RunWriter:
         manifest = dict(
             format=FORMAT, version=FORMAT_VERSION, task=self._task,
             options=self._options, status=self._status,
-            gbkfit_version=gbkfit.__version__, created=self._created,
+            gbkfit_version=__version__, created=self._created,
             updated=_now(),
             products=[p.dump() for p in self._products.values()])
         text = json.dumps(_strict(manifest), indent=2, allow_nan=False) + '\n'
@@ -807,7 +807,7 @@ def provenance_cards(task: str, kind: str) -> dict[str, str]:
     date = datetime.datetime.now(datetime.timezone.utc).strftime(
         '%Y-%m-%dT%H:%M:%S')
     return dict(
-        ORIGIN='GBKFIT', DATE=date, GBKFVER=gbkfit.__version__,
+        ORIGIN='GBKFIT', DATE=date, GBKFVER=__version__,
         GBKFTASK=task, GBKFKIND=kind)
 
 

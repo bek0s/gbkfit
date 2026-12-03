@@ -405,7 +405,7 @@ def ignoring_wcs_fixes() -> Iterator[None]:
     """
     # That changes the warning filters of the whole process for a
     # moment, which can only show or hide a warning of another thread
-    # (see the type adapters of options, gbkfit.config.types, for the
+    # (see the type adapters of options, gbkfit.config.validation, for the
     # fix: context-aware warnings)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', astropy.wcs.FITSFixedWarning)

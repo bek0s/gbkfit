@@ -125,10 +125,10 @@ _MASS_DISTANCE = 50.0
 def start(family: str, member: str) -> dict[str, Any]:
     """
     Return the configuration that a new member of a family starts with
-    (see gbkfit.config.serializable.start_config).
+    (see gbkfit.config.start_config).
     """
     import gbkfit
-    from gbkfit.config.serializable import start_config
+    from gbkfit.config import start_config
     for item in gbkfit.catalogue()[family].members:
         if item.type == member:
             return start_config(item.cls)

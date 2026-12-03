@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from gbkfit.config import collect_problems, paths_relative_to, strict_mode
-from gbkfit.config.families import families
+from gbkfit.config import families
 from gbkfit.fitting import FITTER_FAMILY_TITLES, Fitter, fitter_parser
 
 from .workspace import Workspace

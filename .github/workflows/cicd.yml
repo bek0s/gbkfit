@@ -25,6 +25,8 @@ jobs:
     - uses: actions/checkout@v7
     - run: pipx run ruff check
     - run: pipx run pyright
+    # The layers of the library (see [tool.importlinter] in pyproject.toml)
+    - run: PYTHONPATH=src pipx run --spec import-linter lint-imports
 
   wheels:
     name: wheels (${{ matrix.os }})

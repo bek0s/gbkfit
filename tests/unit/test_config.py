@@ -238,7 +238,7 @@ def test_matches_type(value, type_, matches):
 
 @pytest.mark.parametrize('type_', [5, typing.Self])
 def test_matches_type_of_unrecognized_types(type_):
-    with pytest.raises(TypeError, match="type is not recognized"):
+    with pytest.raises(TypeError, match="unknown type of option"):
         matches_type(1, type_)
 
 

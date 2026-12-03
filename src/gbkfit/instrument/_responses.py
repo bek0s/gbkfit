@@ -398,7 +398,7 @@ class AnalyticSpreadFunction(SpreadFunction):
         ----------
         **options
             The options of a constructor of the class
-            (see config_constructor); those that vary (see the options
+            (see constructor_name); those that vary (see the options
             of the class marked Varying) are tables (SpectralTable).
 
         Returns
@@ -597,7 +597,7 @@ class SpreadFunctionTables(VaryingSpreadFunction):
     (e.g. PSFMoffat.varying).
 
     The options are those of a constructor of the class
-    (see config_constructor; e.g. the fwhm of LSFGauss.from_fwhm). Those
+    (see constructor_name; e.g. the fwhm of LSFGauss.from_fwhm). Those
     that can vary are those whose annotations are marked so
     (see Varying). Values of an option that is a Quantity (e.g. the
     width of an LSF) are in the unit of their table, which must have

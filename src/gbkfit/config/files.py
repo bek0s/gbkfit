@@ -1,7 +1,8 @@
 """
-The files of configurations: relative paths, which are relative to the
-directory of the configuration, and the options of FITS and ASDF
-files.
+The files of configurations: their relative paths, which are relative
+to the directory of the configuration (see paths_relative_to), and the
+files of data, FITS or ASDF, with where the data are in them
+(see DataFile).
 """
 
 import contextlib
@@ -10,15 +11,18 @@ import os
 from collections.abc import Generator, Mapping
 from typing import Any
 
+from .annotations import DataFile
 from .errors import ConfigError
 from .options import parse_options
-from .types import DataFile, is_asdf_file, split_data_file
 
 
 __all__ = [
     'dump_data_file',
+    'is_asdf_file',
+    'parse_data_file',
     'paths_relative_to',
-    'resolve_path'
+    'resolve_path',
+    'split_data_file'
 ]
 
 
@@ -69,11 +73,62 @@ def resolve_path(path: str) -> str:
     return os.path.join(base, path)
 
 
-def parse_data_file(x: str | Mapping[str, Any]) -> str | tuple[str, int | str]:
+def is_asdf_file(filename: str) -> bool:
     """
-    Parse a file of data (see DataFile): a filename, or a dict
-    with the filename ('file') and the HDU of a FITS file ('hdu') or the
-    path of the array in the tree of an ASDF file ('path').
+    Return whether a file of data is an ASDF file (see DataFile).
+
+    Parameters
+    ----------
+    filename : str
+        The filename.
+
+    Returns
+    -------
+    bool
+        Whether it is an ASDF file (by its extension).
+    """
+    return filename.lower().endswith('.asdf')
+
+
+def split_data_file(file: DataFile) -> tuple[str, int | str | None]:
+    """
+    Return the filename of a file of data (see DataFile) and where the
+    data are in it, None if not given (the first of the format).
+
+    Parameters
+    ----------
+    file : DataFile
+        The file.
+
+    Returns
+    -------
+    str
+        The filename.
+    int or str or None
+        Where the data are: the HDU of a FITS file or the path of an
+        ASDF file; None if not given.
+    """
+    return (file, None) if isinstance(file, str) else (file[0], file[1])
+
+
+def parse_data_file(
+        value: str | Mapping[str, Any]
+) -> str | tuple[str, int | str]:
+    """
+    Parse the configuration of a file of data (see DataFile): a
+    filename, or a dict with the filename (file) and the HDU of a FITS
+    file (hdu) or the path of the array in the tree of an ASDF file
+    (path). Relative filenames are resolved (see resolve_path).
+
+    Parameters
+    ----------
+    value : str or Mapping
+        The configuration.
+
+    Returns
+    -------
+    str or tuple of str and (int or str)
+        The file (see DataFile).
 
     Raises
     ------
@@ -81,10 +136,10 @@ def parse_data_file(x: str | Mapping[str, Any]) -> str | tuple[str, int | str]:
         If the dict has no filename, or the key of the array is not that
         of the kind of the file.
     """
-    if isinstance(x, str):
-        return resolve_path(x)
+    if isinstance(value, str):
+        return resolve_path(value)
     options = parse_options(
-        dict(x), required={'file'}, optional={'hdu', 'path'})
+        dict(value), required={'file'}, optional={'hdu', 'path'})
     file = resolve_path(options['file'])
     asdf = is_asdf_file(file)
     key, wrong = ('path', 'hdu') if asdf else ('hdu', 'path')
@@ -97,7 +152,7 @@ def parse_data_file(x: str | Mapping[str, Any]) -> str | tuple[str, int | str]:
 
 def dump_data_file(file: DataFile) -> str | dict[str, Any]:
     """
-    Return the configuration of a file of an array (see DataFile), as
+    Return the configuration of a file of data (see DataFile), as
     parse_data_file reads it: its filename, or a dict with the filename
     and the HDU of a FITS file or the path of the array in the tree of
     an ASDF file.

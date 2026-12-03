@@ -12,7 +12,7 @@ import numpy as np
 
 from gbkfit.config import (
     TypedParser, TypedSerializable, Unit, check_options,
-    make_typed_desc)
+    describe_typed_class)
 from gbkfit.grid import Angle, Grid, Length, Offset, sky_to_pixel
 from gbkfit.math import overlap
 
@@ -85,7 +85,7 @@ def _overlaps_inside_grid(
     """
     inside = np.sum(areas)
     if inside < area * (1 - _AREA_TOLERANCE):
-        desc = make_typed_desc(aperture.__class__, 'aperture')
+        desc = describe_typed_class(aperture.__class__, 'aperture')
         raise RuntimeError(
             f"{desc} is not inside the grid of the model "
             f"({inside / area:.1%} of it is); enlarge the grid")

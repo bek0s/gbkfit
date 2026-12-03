@@ -36,12 +36,13 @@ import astropy.units
 import numpy as np
 import numpy.typing as npt
 
+from .annotations import (
+    Choices, DataFile, FilePath, LabelledEnum, config_form, inclusive_bound,
+    is_record, option_types, unit_kinds_of, unit_of, varying_table)
 from .families import Family, Member, family_of, member_of
 from .serializable import (
-    Serializable, is_record, option_titles, start_config)
-from .types import (
-    Choices, DataFile, FilePath, LabelledEnum, config_form, describe_type,
-    inclusive_bound, option_types, unit_kinds_of, unit_of, varying_table)
+    Serializable, constructor_function, option_titles, start_config)
+from .validation import describe_type
 
 
 __all__ = [
@@ -50,6 +51,7 @@ __all__ = [
 ]
 
 
+# The dialect of the schemas
 _DIALECT = 'https://json-schema.org/draft/2020-12/schema'
 
 # The keywords of JSON Schema of the bounds of a range
@@ -71,11 +73,28 @@ _PLAIN = {
     type(None): {'type': 'null'},
     Any: {}}
 
+# The keywords of the schema of a parameter that an option of the same
+# name of config_options keeps (see Serializable.config_options)
+_KEPT = ('title', 'references', 'description', 'default', 'unit')
+
+# The marker of a default value that has no form in JSON
+_NO_JSON = object()
+
 
 def class_schema(cls: type[Serializable]) -> dict[str, Any]:
     """
     Return the JSON Schema (2020-12) of the configurations of a class
     (see Serializable.schema).
+
+    Parameters
+    ----------
+    cls : type
+        The class.
+
+    Returns
+    -------
+    dict
+        The schema.
 
     Raises
     ------
@@ -84,7 +103,7 @@ def class_schema(cls: type[Serializable]) -> dict[str, Any]:
     """
     writer = SchemaWriter()
     # A member of a family: its own options, as its load reads them; an
-    # option of the type of members reads their type, see option
+    # option of the type of members reads their type (see option)
     schema = writer.own(cls) if member_of(cls) else writer.option(cls)
     return writer.document(cls.__qualname__, schema)
 
@@ -128,6 +147,16 @@ class SchemaWriter:
         """
         Return the schema of the values of an option of a type
         annotation, as configurations give them (see from_config).
+
+        Parameters
+        ----------
+        type_ : Any
+            The type annotation.
+
+        Returns
+        -------
+        dict
+            The schema.
 
         Raises
         ------
@@ -193,9 +222,8 @@ class SchemaWriter:
             family, member = found
             return self._ref(
                 f'{family.name}.{member.type}', lambda: self._member(member))
-        if isinstance(type_, type) \
-                and issubclass(type_, Serializable) \
-                and not inspect.isabstract(type_):
+        if (isinstance(type_, type) and issubclass(type_, Serializable)
+                and not inspect.isabstract(type_)):
             return self._ref(
                 type_.__qualname__, lambda: self.constructors(type_))
         raise TypeError(
@@ -207,17 +235,34 @@ class SchemaWriter:
         Return the schema of the configurations of a class as its own
         load reads them (a reference to a definition; see constructors),
         not as those of an option of its type (see option).
+
+        Parameters
+        ----------
+        cls : type
+            The class.
+
+        Returns
+        -------
+        dict
+            The schema.
         """
         return self._ref(cls.__qualname__, lambda: self.constructors(cls))
 
-    def constructors(
-            self,
-            cls: type[Serializable]
-    ) -> dict[str, Any]:
+    def constructors(self, cls: type[Serializable]) -> dict[str, Any]:
         """
         Return the schema of the configurations of a class: the options
-        of one of its config_constructors (see config_constructor), with
+        of one of its config_constructors (see constructor_name), with
         the configuration that a new one starts with (see start_config).
+
+        Parameters
+        ----------
+        cls : type
+            The class.
+
+        Returns
+        -------
+        dict
+            The schema.
         """
         forms = [
             self._constructor(cls, name) for name in cls.config_constructors]
@@ -243,6 +288,18 @@ class SchemaWriter:
         besides its own (e.g. the driver of a galaxy in a
         configuration): of every one of its forms, as a definition of
         its own.
+
+        Parameters
+        ----------
+        schema : dict
+            The schema.
+        options : Mapping
+            The type annotation of each option, by name.
+
+        Returns
+        -------
+        dict
+            The schema with the options.
         """
         name = schema['$ref'].removeprefix('#/$defs/')
         extra = {key: self.option(type_) for key, type_ in options.items()}
@@ -318,12 +375,10 @@ class SchemaWriter:
         return schema
 
     def _constructor(
-            self,
-            cls: type[Serializable],
-            name: str
+            self, cls: type[Serializable], name: str
     ) -> dict[str, Any]:
         """Return the schema of the options of a config constructor."""
-        func = cls.__init__ if name == '__init__' else getattr(cls, name)
+        func = constructor_function(cls, name)
         docs = _param_docs(cls, func if name != '__init__' else None)
         return self._properties(func, cls, docs)
 
@@ -345,8 +400,7 @@ class SchemaWriter:
         properties, required = {}, []
         others: Any = False
         for name, param in params.items():
-            if name in ('self', 'cls') \
-                    or param.kind is param.VAR_POSITIONAL:
+            if name in ('self', 'cls') or param.kind is param.VAR_POSITIONAL:
                 continue
             try:
                 schema = self.option(hints.get(name, Any))
@@ -358,7 +412,7 @@ class SchemaWriter:
                 continue
             if (table := varying_table(hints.get(name))) is not None:
                 # An option that varies along the spectral axis is
-                # given as a table of its values too, see Varying
+                # given as a table of its values too (see Varying)
                 schema = {'anyOf': [schema, self.option(table)]}
             if (unit := unit_of(hints.get(name))) is not None:
                 schema['unit'] = unit
@@ -374,12 +428,10 @@ class SchemaWriter:
                 schema['default'] = default
             properties[name] = schema
         # The options of configurations in other forms, or that are not
-        # parameters; see Serializable.config_options
+        # parameters (see Serializable.config_options)
         for name, type_ in getattr(owner, 'config_options', {}).items():
-            kept = {key: value for key, value in properties.get(
-                name, {}).items()
-                if key in (
-                    'title', 'references', 'description', 'default', 'unit')}
+            own = properties.get(name, {})
+            kept = {key: value for key, value in own.items() if key in _KEPT}
             properties[name] = self.option(type_) | kept
         return _object(properties, required, others)
 
@@ -438,10 +490,6 @@ def _object(
     """Return the schema of an object of the given properties."""
     return {'type': 'object', 'properties': properties,
             'required': required, 'additionalProperties': others}
-
-
-# The marker of a default value that has no form in JSON
-_NO_JSON = object()
 
 
 def _json(value: Any) -> Any:
@@ -503,8 +551,8 @@ def _docstring_params(obj: Any) -> dict[str, str]:
     names: list[str] = []
     for i in range(start + 2, len(lines)):
         line = lines[i]
-        if line.strip() and not line.startswith(' ') and i + 1 < len(lines) \
-                and set(lines[i + 1].strip()) == {'-'}:
+        if (line.strip() and not line.startswith(' ') and i + 1 < len(lines)
+                and set(lines[i + 1].strip()) == {'-'}):
             break
         if line and not line.startswith(' '):
             head = line.split(' : ')[0]

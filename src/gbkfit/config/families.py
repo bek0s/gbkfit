@@ -4,11 +4,10 @@ choose one of their members by its type (the option 'type'; e.g. the
 PSFs), each with the parser that names it (see TypedParser), and their
 members.
 
-A family is known once the module of its parser is imported (the
-catalogue of GBKFIT, gbkfit.catalogue, imports them all). A member that
-needs modules GBKFIT does not always have (e.g. the nautilus fitter, or
-the cuda driver; see Serializable.requires) is in its family whether
-they are installed or not, with what to install.
+A family is known once the module of its parser is imported. A member
+that needs modules GBKFIT does not always have (e.g. the nautilus
+fitter, or the cuda driver; see Serializable.requires) is in its family
+whether they are installed or not, with what to install.
 """
 
 import dataclasses
@@ -39,7 +38,7 @@ class Member:
     """
     A member of a family.
 
-    Parameters
+    Attributes
     ----------
     type : str
         Its type (the option 'type' of its configurations).
@@ -68,7 +67,7 @@ class Family:
     A family: a base class whose configurations choose one of its
     members by its type.
 
-    Parameters
+    Attributes
     ----------
     name : str
         Its name (e.g. 'psf').
@@ -92,6 +91,13 @@ def register_family(name: str, parser: TypedParser) -> None:
     Register the parser of a family (see TypedParser, which registers
     those that name their family).
 
+    Parameters
+    ----------
+    name : str
+        The name of the family (e.g. 'psf').
+    parser : TypedParser
+        Its parser.
+
     Raises
     ------
     RuntimeError
@@ -108,12 +114,12 @@ def register_family(name: str, parser: TypedParser) -> None:
 
 def families() -> dict[str, Family]:
     """
-    Return the families registered so far, and their members (see the
-    module).
+    Return the families registered so far, and their members
+    (see the module).
 
     Returns
     -------
-    dict
+    dict of str to Family
         The families, by name, in the order of their names.
     """
     return {name: _family(name, _PARSERS[name]) for name in sorted(_PARSERS)}

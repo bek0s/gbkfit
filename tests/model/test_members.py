@@ -126,8 +126,7 @@ def test_every_member_is_checked(monkeypatch):
     # named for its family (OTHER_FAMILIES) or for itself (NO_CASE)
     import gbkfit
     from gbkfit.config import FORMAT_VERSION
-    from gbkfit.config.families import member_of
-    from gbkfit.config.parsers import TypedParser
+    from gbkfit.config import TypedParser, member_of
     from gbkfit.setup import read_config
     named = set()
     registered_class = TypedParser.registered_class

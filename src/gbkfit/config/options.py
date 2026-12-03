@@ -1,20 +1,22 @@
 """
-Checks of the options of configurations, and of the arguments of the
-constructors that configurations call.
+The options of configurations: the known options of a configuration
+(see parse_options), the arguments of the constructors that
+configurations call, checked against their annotations
+(see check_options), the names of the items of lists (see check_name
+and item_prefixes), and the loading of an option at its path
+(see load_option).
 """
 
 import re
-import typing
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any
 
 from gbkfit.utils import funcutils, iterutils
+from .annotations import option_types
 from .errors import (
-    ConfigError, config_path, missing_options, quoted_names, report_unknown)
-from .types import option_types, type_error
-
-if typing.TYPE_CHECKING:
-    from .parsers import Parser
+    ConfigError, config_path, quoted_names, raise_missing_options)
+from .problems import report_unknown
+from .validation import type_error
 
 
 __all__ = [
@@ -22,7 +24,6 @@ __all__ = [
     'check_options',
     'item_prefixes',
     'load_option',
-    'load_option_and_update_info',
     'name_problem',
     'parse_options'
 ]
@@ -173,7 +174,7 @@ def parse_options(
     known = required | optional
     if unknown := set(info) - known:
         report_unknown("unknown options", unknown, known)
-    missing_options(required - set(info))
+    raise_missing_options(required - set(info))
     return {k: v for k, v in info.items() if k in known}
 
 
@@ -187,9 +188,10 @@ def check_options(func: Callable, values: Mapping[str, Any]) -> None:
     Each constructor that configurations call
     (see Serializable.config_constructors) calls it first, with itself,
     named by the class that defines it, and its arguments, e.g.
-    ``check_options(PSFGauss.__init__, locals())``: options are checked
-    alike in Python and in configurations. (``self.__init__`` would be
-    that of a subclass, in a constructor that subclasses call.)
+    ``check_options(PSFGauss.__init__, locals())``, so that options are
+    checked alike in Python and in configurations. Not
+    ``self.__init__``, which in a constructor that subclasses call is
+    that of a subclass.
 
     Parameters
     ----------
@@ -212,8 +214,8 @@ def check_options(func: Callable, values: Mapping[str, Any]) -> None:
     # configurations itself first (see parse_options_for_callable)
     types = option_types(func)
     for name in funcutils.parameter_names(func).all:
-        if name in types and name in values \
-                and (error := type_error(values[name], types[name])):
+        if (name in types and name in values
+                and (error := type_error(values[name], types[name]))):
             raise type(error)(f"{name}: {error}")
 
 
@@ -226,10 +228,7 @@ def load_option(
         **kwargs: Any
 ) -> Any:
     """
-    Load an option.
-
-    Use it when the value goes elsewhere (e.g. under another name, or
-    unpacked); load_option_and_update_info replaces the option in place.
+    Load an option: its value, loaded at its path.
 
     Parameters
     ----------
@@ -256,44 +255,7 @@ def load_option(
     """
     if info.get(key) is None:
         if required:
-            missing_options([key])
+            raise_missing_options([key])
         return None
     with config_path(key):
         return loader(info[key], **kwargs)
-
-
-def load_option_and_update_info(
-        parser: Parser,
-        info: dict[str, Any],
-        key: str,
-        *,
-        required: bool = False,
-        **kwargs: Any
-) -> None:
-    """
-    Load an option with a parser, and replace its value with the result.
-
-    Use it when the loaded value replaces the option; load_option
-    returns it instead. A missing option stays missing.
-
-    Parameters
-    ----------
-    parser : Parser
-        The parser of the option.
-    info : dict
-        The options, updated in place.
-    key : str
-        The name of the option.
-    required : bool, optional
-        Whether the option must be given and not be null.
-    **kwargs
-        Passed to the parser.
-
-    Raises
-    ------
-    ConfigError
-        If a required option is missing or null, or the parser fails.
-    """
-    value = load_option(parser.load, info, key, required=required, **kwargs)
-    if key in info:
-        info[key] = value

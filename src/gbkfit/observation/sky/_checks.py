@@ -14,7 +14,7 @@ import astropy.units
 import numpy as np
 
 import gbkfit.units
-from gbkfit.config import config_path, make_typed_desc, warn
+from gbkfit.config import config_path, describe_typed_class, warn
 from gbkfit.dataset import Dataset
 from gbkfit.grid import SpectralAxis, VelocityConvention
 from gbkfit.instrument import PSF, Instrument
@@ -226,7 +226,7 @@ def check_flux_scale(
         return
     kinds = observation.flux_scale_kinds()
     if flux_scale not in kinds:
-        desc = make_typed_desc(observation.__class__, 'observation')
+        desc = describe_typed_class(observation.__class__, 'observation')
         raise ValueError(
             f"{desc} has the flux scales {list(kinds)}; not {flux_scale!r}")
     if name is None:

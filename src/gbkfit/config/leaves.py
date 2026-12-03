@@ -14,11 +14,11 @@ from typing import Any, NamedTuple
 
 import astropy.units
 
+from .annotations import config_form, is_record, option_types, union_members
 from .errors import ConfigError
-from .serializable import (
-    Serializable, _bare, _family_parser, _item_type, _takes_dicts,
-    constructor_of, is_record)
-from .types import config_form, option_types, union_members
+from .serializable import Serializable, constructor_of
+from .values import (
+    family_parser, item_annotation, takes_dicts, without_metadata)
 
 
 __all__ = [
@@ -29,7 +29,7 @@ __all__ = [
 
 
 # The kind of the leaves that name files (see ConfigLeaf)
-FILE = 'file'
+_FILE = 'file'
 
 
 class ConfigLeaf(NamedTuple):
@@ -103,7 +103,7 @@ def with_files(
     """
     result = copy.deepcopy(value)
     for leaf in config_leaves(value, type_):
-        if leaf.kind != FILE:
+        if leaf.kind != _FILE:
             continue
         if not leaf.path:
             return change(leaf.value)
@@ -123,17 +123,18 @@ def _leaves(
         return
     members = tuple(
         member for x in union_members(type_)
-        for member in union_members(_bare(x)))
+        for member in union_members(without_metadata(x)))
     if isinstance(value, str):
         if any(config_form(m) in ('path', 'data_file') for m in members):
-            yield ConfigLeaf(path, FILE, value)
+            yield ConfigLeaf(path, _FILE, value)
     elif isinstance(value, Mapping):
         yield from _dict_leaves(value, members, path)
     elif isinstance(value, list | tuple):
-        item_types = [x for x in map(_item_type, members) if x is not None]
-        if item_types:
+        annotations = [
+            x for x in map(item_annotation, members) if x is not None]
+        if annotations:
             for i, item in enumerate(value):
-                yield from _leaves(item, item_types[0], (*path, i))
+                yield from _leaves(item, annotations[0], (*path, i))
 
 
 def _dict_leaves(
@@ -145,9 +146,9 @@ def _dict_leaves(
     Yield the leaves of a dict of the members of a union annotation, as
     from_config chooses the member that reads it.
     """
-    forms = [x for x in members if _takes_dicts(x)]
-    parsers = [p for p in map(_family_parser, forms) if p is not None]
-    others = [x for x in forms if _family_parser(x) is None]
+    forms = [x for x in members if takes_dicts(x)]
+    parsers = [p for p in map(family_parser, forms) if p is not None]
+    others = [x for x in forms if family_parser(x) is None]
     if parsers and ('type' in value or not others):
         cls = parsers[0].registered_classes().get(value.get('type'))
         if cls is not None:
@@ -158,13 +159,13 @@ def _dict_leaves(
     member = others[0]
     if config_form(member) == 'data_file':
         if isinstance(value.get('file'), str):
-            yield ConfigLeaf((*path, 'file'), FILE, value['file'])
+            yield ConfigLeaf((*path, 'file'), _FILE, value['file'])
     elif member is astropy.units.Quantity:
         return
     elif typing.get_origin(member) in (dict, Mapping):
-        item_type = typing.get_args(member)[1]
+        annotation = typing.get_args(member)[1]
         for key, item in value.items():
-            yield from _leaves(item, item_type, (*path, key))
+            yield from _leaves(item, annotation, (*path, key))
     elif is_record(member):
         yield from _options_leaves(value, member, None, path)
     else:
@@ -200,16 +201,19 @@ def _options_leaves(
     configuration (see Serializable.config_references), and those of
     the others, by their annotations.
     """
-    hints = option_types(func)
+    types = option_types(func)
     references = getattr(owner, 'config_references', {})
     for name, item in value.items():
         if name in references:
-            names = [item] if isinstance(item, str) else \
-                list(item) if isinstance(item, list) else []
-            for i, named in enumerate(names):
-                if isinstance(named, str):
-                    yield ConfigLeaf(
-                        (*path, name) if isinstance(item, str)
-                        else (*path, name, i), references[name], named)
-        elif name in hints:
-            yield from _leaves(item, hints[name], (*path, name))
+            # A name, or a list of them
+            if isinstance(item, str):
+                named = [((*path, name), item)]
+            elif isinstance(item, list):
+                named = [((*path, name, i), x) for i, x in enumerate(item)]
+            else:
+                named = []
+            for at, x in named:
+                if isinstance(x, str):
+                    yield ConfigLeaf(at, references[name], x)
+        elif name in types:
+            yield from _leaves(item, types[name], (*path, name))

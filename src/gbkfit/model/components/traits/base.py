@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 
 from gbkfit.config import (
-    TypedSerializable, check_name, check_options, make_typed_desc)
+    TypedSerializable, check_name, check_options, describe_typed_class)
 from gbkfit.params.pdescs import ParamDesc, ParamScalarDesc, ParamVectorDesc
 from .options import (
     Blobs, Direction, DispersionDirection, Nodewise, SAMPLING_DEFAULT, Sampling,
@@ -617,7 +617,7 @@ def trait_desc(cls: type[Trait]) -> str:
         ZPTrait: 'vertical distortion polar trait',
         SPTrait: 'selection polar trait'}
     label = next(v for k, v in descs.items() if issubclass(cls, k))
-    return make_typed_desc(cls, label)
+    return describe_typed_class(cls, label)
 
 
 def params_nw_distortion(
