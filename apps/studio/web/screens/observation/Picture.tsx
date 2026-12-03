@@ -19,8 +19,7 @@
 // does not draw, it is a note alone.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
-import { useGalaxyRender, useMaps, useMoments, useObserved, useOptionalPiece, usePiece, useProject, useSpectrum, type ObservationSampling, type Observed } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { blockPath, useGalaxyRender, useMaps, useMoments, useObserved, useOptionalPiece, usePiece, useProject, useSpectrum, type ObservationSampling, type Observed } from '../../api/queries';
 import type { Options } from '../../components/SchemaForm';
 import { DropMenu } from '../../components/ui/overlays';
 import { useLast } from '../../components/useLast';
@@ -122,8 +121,8 @@ export function ObservationPicture({
   // and its parameters as its params block gives them
   const info = useProject(project);
   const paramsNames = info.data?.pieces.params;
-  const piece = usePiece(picked ? joinPath(project, `galaxies/${picked}.yaml`) : null);
-  const params = useOptionalPiece(joinPath(project, `params/${picked ?? ''}.yaml`), picked !== null && paramsNames ? paramsNames.includes(picked) : undefined);
+  const piece = usePiece(picked ? blockPath(project, info.data, 'galaxies', picked) : null);
+  const params = useOptionalPiece(blockPath(project, info.data, 'params', picked ?? ''), picked !== null && paramsNames ? paramsNames.includes(picked) : undefined);
   const galaxy = useMemo(() => {
     if (picked === null) {
       if (!field || !knobs) return null;

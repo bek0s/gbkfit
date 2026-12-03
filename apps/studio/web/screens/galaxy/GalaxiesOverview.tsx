@@ -9,8 +9,7 @@
 // problems) is of the galaxy as saved. A click on the head of a column
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
-import { useComponentTypes, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { useBlockPath, useComponentTypes, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
 import { when } from '../../components/format';
 import type { Severity } from '../../components/Problems';
 import type { Defs } from '../../components/SchemaForm';
@@ -102,10 +101,10 @@ function GalaxyRow({
   focus: RowFocus;
   onValues: (name: string, row: RowValues | null) => void;
 }) {
-  const piece = usePiece(joinPath(project, `galaxies/${name}.yaml`)).data;
+  const piece = usePiece(useBlockPath(project, 'galaxies', name)).data;
   const types = useComponentTypes().data as ComponentTypes | undefined;
   const options = isObject(piece) ? piece : undefined;
-  const paramsBlock = useOptionalPiece(joinPath(project, `params/${name}.yaml`), hasParams).data;
+  const paramsBlock = useOptionalPiece(useBlockPath(project, 'params', name), hasParams).data;
   const properties = isObject(paramsBlock) && isObject(paramsBlock.properties) ? (paramsBlock.properties as Properties) : {};
   const description = useGalaxyParameters(project, options);
   const described = description.isSuccess && !description.isPlaceholderData;

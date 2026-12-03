@@ -66,11 +66,6 @@ _PREP_FILES = ('file_d', 'file_e', 'file_m', 'file_f')
 # map), or none
 _PREP_FILE = DataFile | Sequence[DataFile | None] | None
 
-# The folders of the pieces and of the setups of a project
-_PIECES = (
-    'galaxies', 'lenses', 'observations', 'datasets', 'psfs', 'lsfs',
-    'noise', 'params', 'fitters', 'setups')
-
 # The folders of the pieces of the Studio, which the library does not
 # know: comparisons, of the results of fits of one dataset side by side
 # (their options a dictionary: 'datasets', a list of the name of the
@@ -92,17 +87,19 @@ class ProjectInfo:
     with the piece it names and whether that piece is missing ({source:
     {folder, name}, target: {folder, name}, missing};
     see gbkfit.project.Project.links). Also: whether it has notes (its
-    README.md), the type of each piece that has one (its option 'type'),
-    by folder and name, when the file of each piece last changed (ISO
-    8601, UTC), by folder and name, and the status of the latest run of
-    each setup that has run ('running', 'complete' or 'failed'), by
-    name.
+    README.md), the file of each piece (YAML or JSON; relative to the
+    workspace), the type of each piece that has one (its option 'type'),
+    and when the file of each piece last changed (ISO 8601, UTC), by
+    folder and name, and the status of the latest run of each setup that
+    has run ('running', 'complete' or 'failed'), by name.
     """
     path: str
     pieces: dict[str, list[str]]
     runs: list[str]
     links: list[dict[str, Any]] = dataclasses.field(default_factory=list)
     notes: bool = False
+    files: dict[str, dict[str, str]] = dataclasses.field(
+        default_factory=dict)
     types: dict[str, dict[str, str]] = dataclasses.field(default_factory=dict)
     modified: dict[str, dict[str, str]] = dataclasses.field(
         default_factory=dict)
@@ -194,11 +191,15 @@ class Workspace:
         except ValueError as e:
             raise NotFound(str(e)) from e
         pieces = {
-            folder: sorted(
-                file.relative_to(Path(path, folder)).with_suffix('')
-                .as_posix()
-                for file in Path(path, folder).rglob('*.yaml'))
-            for folder in (*_PIECES, *_STUDIO_PIECES)}
+            folder: target.names(folder)
+            for folder in gbkfit.project.FOLDERS} | {
+            folder: [name for name, _ in _studio_pieces_of(path, folder)]
+            for folder in _STUDIO_PIECES}
+        files = {
+            folder: {
+                name: file for name in names
+                if (file := _piece_path(target, folder, name)) is not None}
+            for folder, names in pieces.items()}
         manifests = sorted(
             Path(path, 'runs').rglob(gbkfit.outputs.MANIFEST))
         runs = [self.relative(manifest.parent) for manifest in manifests]
@@ -211,8 +212,13 @@ class Workspace:
         return ProjectInfo(
             self.relative(path), pieces, runs, links,
             notes=Path(path, 'README.md').is_file(),
-            types=_types(path, pieces),
-            modified=_modified(path, pieces),
+            files={
+                folder: {
+                    name: self.relative(str(file))
+                    for name, file in paths.items()}
+                for folder, paths in files.items()},
+            types=_types(files),
+            modified=_modified(files),
             latest=_latest_runs(Path(path, 'runs'), manifests))
 
     def create_project(self, relative: str) -> ProjectInfo:
@@ -442,13 +448,12 @@ class Workspace:
             raise NotFound(str(e)) from e
         parts = Path(os.path.relpath(path, target.path)).parts \
             if target is not None else ()
-        if len(parts) < 2 \
-                or parts[0] not in (*_PIECES, *_STUDIO_PIECES) \
-                or not parts[-1].endswith('.yaml') \
-                or not os.path.isfile(path):
+        if len(parts) < 2 or not os.path.isfile(path):
             raise NotFound(f"no piece '{relative}'")
-        name = Path(*parts[1:]).with_suffix('').as_posix()
-        return target, parts[0], name
+        folder, name = parts[0], Path(*parts[1:]).with_suffix('').as_posix()
+        if _piece_path(target, folder, name) != Path(path):
+            raise NotFound(f"no piece '{relative}'")
+        return target, folder, name
 
     def read_text(self, relative: str) -> str:
         """
@@ -474,12 +479,14 @@ class Workspace:
         NotFound
             If the file does not exist.
         Invalid
-            If it is not YAML, or not a dictionary.
+            If it is not YAML (or JSON, by its extension), or not a
+            dictionary.
         """
+        text = self.read_text(relative)
         try:
-            piece = ruamel.yaml.YAML(typ='safe').load(
-                self.read_text(relative))
-        except ruamel.yaml.YAMLError as e:
+            piece = json.loads(text) if relative.endswith('.json') \
+                else ruamel.yaml.YAML(typ='safe').load(text)
+        except (ruamel.yaml.YAMLError, json.JSONDecodeError) as e:
             raise Invalid(f"cannot read '{relative}': {e}") from e
         if not isinstance(piece, dict):
             raise Invalid(f"'{relative}' is not a dictionary of options")
@@ -733,7 +740,8 @@ class Workspace:
         except ValueError as e:
             raise Invalid(
                 f"'{relative}' is not a file of data of a project") from e
-        for text in project.rglob('*.yaml'):
+        texts = [*project.rglob('*.yaml'), *project.rglob('*.json')]
+        for text in texts:
             if any(part.startswith('.') for part in
                    text.relative_to(project).parts):
                 continue
@@ -965,10 +973,39 @@ def _studio_pieces(project: str) -> Iterator[tuple[str, str, Path]]:
     and files, in the order of the folders and of the names.
     """
     for folder in _STUDIO_PIECES:
-        base = Path(project, folder)
-        for path in sorted(base.rglob('*.yaml')):
-            yield folder, path.relative_to(base).with_suffix('').as_posix(), \
-                path
+        for name, path in _studio_pieces_of(project, folder):
+            yield folder, name, path
+
+
+def _studio_pieces_of(
+        project: str, folder: str
+) -> Iterator[tuple[str, Path]]:
+    """
+    Yield the pieces of the Studio of a project of a folder: their names
+    and files, in the order of the names.
+    """
+    base = Path(project, folder)
+    for path in sorted(base.rglob('*.yaml')):
+        yield path.relative_to(base).with_suffix('').as_posix(), path
+
+
+def _piece_path(
+        project: gbkfit.project.Project, folder: str, name: str
+) -> Path | None:
+    """
+    Return the file of a piece (or a setup) of a project, or of a piece
+    of its Studio, by its folder and name; None if the folder is not one
+    of pieces, or the piece has two files.
+    """
+    if folder in _STUDIO_PIECES:
+        try:
+            return _studio_file(project.path, folder, name)
+        except ValueError:
+            return None
+    try:
+        return Path(project.piece_file(folder, name))
+    except ValueError:
+        return None
 
 
 def _studio_links(
@@ -1018,16 +1055,16 @@ def _names(value: Any) -> list[str]:
 
 
 def _types(
-        project: str, pieces: dict[str, list[str]]
+        files: dict[str, dict[str, Path]]
 ) -> dict[str, dict[str, str]]:
     """
     Return the type of each piece of a project that has one (its option
-    'type'), by folder and name.
+    'type'), by folder and name, of their files.
     """
     types: dict[str, dict[str, str]] = {}
-    for folder, names in pieces.items():
-        for name in names:
-            options = _read_yaml_quietly(Path(project, folder, f'{name}.yaml'))
+    for folder, paths in files.items():
+        for name, path in paths.items():
+            options = _read_yaml_quietly(path)
             if isinstance(options, dict) \
                     and isinstance(kind := options.get('type'), str):
                 types.setdefault(folder, {})[name] = kind
@@ -1035,26 +1072,25 @@ def _types(
 
 
 def _modified(
-        project: str, pieces: dict[str, list[str]]
+        files: dict[str, dict[str, Path]]
 ) -> dict[str, dict[str, str]]:
     """
     Return when the file of each piece of a project last changed (ISO
-    8601, UTC), by folder and name.
+    8601, UTC), by folder and name, of their files.
     """
     return {
         folder: {
             name: datetime.datetime.fromtimestamp(
-                Path(project, folder, f'{name}.yaml').stat().st_mtime,
-                datetime.UTC).isoformat()
-            for name in names}
-        for folder, names in pieces.items() if names}
+                path.stat().st_mtime, datetime.UTC).isoformat()
+            for name, path in paths.items()}
+        for folder, paths in files.items() if paths}
 
 
 def _latest_runs(runs: Path, manifests: Sequence[Path]) -> dict[str, str]:
     """
     Return the status of the latest run of each setup that has run, by
     name, of the manifests of the runs of a project (in its runs/,
-    see gbkfit.project.next_run_path: runs/<setup>/<n>/).
+    see gbkfit.project.Project.make_run_directory: runs/<setup>/<n>/).
     """
     latest: dict[str, tuple[int, Path]] = {}
     for manifest in manifests:
@@ -1075,7 +1111,8 @@ def _latest_runs(runs: Path, manifests: Sequence[Path]) -> dict[str, str]:
 
 def _read_yaml_quietly(path: Path) -> Any:
     """
-    Return the options of a file of YAML; none if it cannot be read.
+    Return the options of a file of YAML (or JSON, which YAML reads);
+    none if it cannot be read.
     """
     try:
         return ruamel.yaml.YAML(typ='safe').load(path.read_text())

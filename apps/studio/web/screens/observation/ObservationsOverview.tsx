@@ -11,8 +11,7 @@
 // them (of an observation, alone), all of them on hover. A click on the
 // head of a column sorts by it, as the page remembers.
 import { useMemo, type ReactNode } from 'react';
-import { useLsfView, useObservationProblems, usePartProblems, usePiece, useProject, usePsfView, useSchema } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { blockPath, useBlockPath, useLsfView, useObservationProblems, usePartProblems, usePiece, useProject, usePsfView, useSchema } from '../../api/queries';
 import { significant, when } from '../../components/format';
 import { LinkIcon } from '../../components/icons';
 import { titleOf, type Defs, type Options } from '../../components/SchemaForm';
@@ -151,11 +150,12 @@ function ObservationRow({
   focus: RowFocus;
   onValues: (name: string, row: RowValues | null) => void;
 }) {
-  const options = optionsOf(usePiece(joinPath(project, `observations/${name}.yaml`)).data);
+  const options = optionsOf(usePiece(useBlockPath(project, 'observations', name)).data);
   const title = (family: string, type: unknown) => titleOf(defs, family, String(type));
   // (the path of the block of the project a part names; null: none, or
   // given in place)
-  const pathOf = (folder: string, value: unknown) => (typeof value === 'string' && (pieces[folder] ?? []).includes(value) ? joinPath(project, `${folder}/${value}.yaml`) : null);
+  const info = useProject(project).data;
+  const pathOf = (folder: string, value: unknown) => (typeof value === 'string' && (pieces[folder] ?? []).includes(value) ? blockPath(project, info, folder, value) : null);
 
   // (its PSF, LSF and noise: of the project, or given in place; its LSF at
   // the rest of the observation, which its widths of wavelength or
@@ -325,7 +325,7 @@ function PartRow({
   focus: RowFocus;
   onValues: (name: string, row: RowValues | null) => void;
 }) {
-  const options = optionsOf(usePiece(joinPath(project, `${folder}/${name}.yaml`)).data);
+  const options = optionsOf(usePiece(useBlockPath(project, folder, name)).data);
   const family = folder === 'psfs' ? 'psf' : folder === 'lsfs' ? 'lsf' : 'noise';
   // (of an LSF, as its widths give it: at no rest, which those of
   // wavelength or frequency cannot be drawn at)

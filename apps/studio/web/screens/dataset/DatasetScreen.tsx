@@ -12,9 +12,8 @@
 // adding keeps the preview, if it is of the edits as they are.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useCreateBlock, useDeleteData, useDescriptions, useKeepJob, usePiece, usePreparation, useProject, useUpdateBlock } from '../../api/queries';
+import { useBlockPath, useCreateBlock, useDeleteData, useDescriptions, useKeepJob, usePiece, usePreparation, useProject, useUpdateBlock } from '../../api/queries';
 import { kept } from '../../components/arrays';
-import { joinPath } from '../../components/FilePicker';
 import { Button } from '../../components/ui/basics';
 import { ProblemCounter, ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
 import { Dock, DockSection } from '../../components/ui/dock';
@@ -141,7 +140,7 @@ export function NewDataset({ kind }: { kind: Kind }) {
 export function Dataset({ name }: { name: string }) {
   const { project } = useStudio();
   const root = project ?? '.';
-  const path = joinPath(root, `datasets/${name}.yaml`);
+  const path = useBlockPath(root, 'datasets', name);
   const piece = usePiece(project === null ? null : path);
   const options = piece.data as Record<string, unknown> | undefined;
   const kind = kindOfType(options?.type);
@@ -233,7 +232,7 @@ function EditDataset({
 }) {
   const { project } = useStudio();
   const root = project ?? '.';
-  const path = joinPath(root, `datasets/${name}.yaml`);
+  const path = useBlockPath(root, 'datasets', name);
   const editor = useEditor(root, kind, initial);
   const update = useUpdateBlock();
   const remove = useDeleteData();

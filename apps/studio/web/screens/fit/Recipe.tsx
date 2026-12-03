@@ -16,8 +16,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, data } from '../../api/client';
-import { keys, useFitterKinds, usePiece, useProject, useSchema, type useSetupDescription } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { blockPath, keys, useFitterKinds, usePiece, useProject, useSchema, type useSetupDescription } from '../../api/queries';
 import { significant } from '../../components/format';
 import { ProblemField, ProblemsProvider, type Problem as FieldProblem } from '../../components/Problems';
 import type { Defs } from '../../components/SchemaForm';
@@ -137,9 +136,10 @@ export function FitSheet({
 // piece, or in place (null: not read yet)
 export function useItemOptions(project: string, setup: Options, section: Section): (Options | null)[] {
   const items = itemsOf(setup, section);
+  const info = useProject(project).data;
   const pieces = useQueries({
     queries: items.map((item) => {
-      const path = joinPath(project, `${section}/${item.piece ?? ''}.yaml`);
+      const path = blockPath(project, info, section, item.piece ?? '');
       return { queryKey: keys.piece(path), enabled: item.piece !== null, queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path } } })) };
     }),
   });
@@ -568,7 +568,8 @@ function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project:
   const fitter = setup.fitter;
   const named = typeof fitter === 'string' ? fitter : null;
   const own = isObject(fitter) ? fitter : null;
-  const sharedPath = named ? joinPath(project, `fitters/${named}.yaml`) : null;
+  const info = useProject(project).data;
+  const sharedPath = named ? blockPath(project, info, 'fitters', named) : null;
   const sharedOptions = usePiece(sharedPath).data;
   const sharedFitter = isObject(sharedOptions) ? sharedOptions : null;
   const shown = own ?? sharedFitter;
@@ -578,7 +579,7 @@ function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project:
   // (each fitter of the project by its type and the options it gives)
   const sharedPieces = useQueries({
     queries: shared.map((name) => {
-      const file = joinPath(project, `fitters/${name}.yaml`);
+      const file = blockPath(project, info, 'fitters', name);
       return { queryKey: keys.piece(file), queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: file } } })) };
     }),
   });

@@ -104,9 +104,9 @@ def fit(
         If the configuration is invalid.
     """
     file = _read_config(config)
-    with gbkfit.outputs.create(
-            _runs.run_dir(output_dir, file), 'fit', output_dir_mode) \
-            as run, _runs.run_log(run):
+    directory, mode = _runs.run_dir(output_dir, output_dir_mode, file)
+    with gbkfit.outputs.create(directory, 'fit', mode) as run, \
+            _runs.run_log(run):
         _log.info(f"output will be stored under directory: {run.path}")
         _runs.write_config(run, _CONFIG, 'config', file.config, file.root)
         _runs.write_setup(run, file)

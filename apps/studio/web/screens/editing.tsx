@@ -3,8 +3,7 @@
 // server's PUT /pieces) or reverted, as the head of its screen does (see
 // SaveControls).
 import { useEffect } from 'react';
-import { usePiece, useProject, useSchema, useUpdateBlock } from '../api/queries';
-import { joinPath } from '../components/FilePicker';
+import { useBlockPath, usePiece, useProject, useSchema, useUpdateBlock } from '../api/queries';
 import { useEdits } from '../components/history';
 import type { Defs, Options } from '../components/SchemaForm';
 import type { Saving } from '../shell/ScreenHead';
@@ -22,7 +21,7 @@ export interface EditedBlock extends Saving {
 }
 
 export function useEditedBlock(project: string, folder: string, name: string): EditedBlock {
-  const path = joinPath(project, `${folder}/${name}.yaml`);
+  const path = useBlockPath(project, folder, name);
   const piece = usePiece(path);
   const schema = useSchema();
   const info = useProject(project);

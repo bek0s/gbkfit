@@ -18,11 +18,11 @@ export function CompareRunsMenu({ project, run, setup }: { project: string; run:
   const manifest = useRun(run).data;
   const product = manifest?.products.find((p) => p.kind === 'setup');
   const sources = useFileText(product ? `${run}/${String(product.path)}` : null).data;
-  // (the datasets it fitted, by name: of its sources, datasets/<name>.yaml)
+  // (the datasets it fitted, by name: of its sources, datasets/<name>.yaml or .json)
   const datasets = (() => {
     try {
       const listed = sources ? ((JSON.parse(sources) as { datasets?: (string | null)[] }).datasets ?? []) : [];
-      return [...new Set(listed.flatMap((path) => (path && /^datasets\/(.+)\.yaml$/.exec(path)?.[1]) || []))];
+      return [...new Set(listed.flatMap((path) => (path && /^datasets\/(.+)\.(yaml|json)$/.exec(path)?.[1]) || []))];
     } catch {
       return [];
     }

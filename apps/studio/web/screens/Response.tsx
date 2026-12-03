@@ -11,7 +11,7 @@
 import { Combobox, Menu, UnstyledButton } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useDescription, useLsfView, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
+import { blockPath, useDescription, useLsfView, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
 import { kept } from '../components/arrays';
 import { ColourBar } from '../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../components/colours';
@@ -119,7 +119,8 @@ type LsfUnits = { own: string | null; rest: RestUnits | null; channels: boolean 
 export function ResponseScreen({ family, name }: { family: Family; name: string }) {
   const { project } = useStudio();
   const folder = `${family}s`;
-  const path = project === null ? null : joinPath(project, `${folder}/${name}.yaml`);
+  const info = useProject(project).data;
+  const path = project === null ? null : blockPath(project, info, folder, name);
   const piece = usePiece(path);
   const schema = useSchema();
   const update = useUpdateBlock();
@@ -420,11 +421,12 @@ type Grid = { step: Step; rest: string | null; pending: boolean; problem: string
 // maps), read as the dataset reads it (its rest as the server writes it,
 // e.g. '6562.8 Angstrom')
 function useGridOf(project: string, family: Family, of: Of | null): Grid {
-  const observation = usePiece(of?.source === 'observation' ? joinPath(project, `observations/${of.name}.yaml`) : null);
+  const info = useProject(project).data;
+  const observation = usePiece(of?.source === 'observation' ? blockPath(project, info, 'observations', of.name) : null);
   const options = observation.data as Options | undefined;
   const spectral = objectAt(options ?? {}, 'spectral');
   const name = of?.source === 'dataset' ? of.name : null;
-  const datasetPiece = usePiece(name === null ? null : joinPath(project, `datasets/${name}.yaml`));
+  const datasetPiece = usePiece(name === null ? null : blockPath(project, info, 'datasets', name));
   const dataset = datasetPiece.data as Options | undefined;
   const item = (dataset?.type === 'pixel_moments' ? (dataset.moment0 ?? dataset.moment1) : dataset) as Options | undefined;
   const data = item?.data as string | { file?: string; hdu?: string | number } | undefined;

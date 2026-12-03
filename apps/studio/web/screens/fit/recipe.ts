@@ -249,6 +249,6 @@ export function withoutObservation(setup: Options, index: number, valued: Set<st
 export function sourceOf(source: string | null | undefined, setupFile: string): { label: string; own: boolean } | null {
   if (!source) return null;
   if (source === setupFile) return { label: 'this fit', own: true };
-  const match = /^params\/(.+)\.yaml$/.exec(source);
+  const match = /^params\/(.+)\.(yaml|json)$/.exec(source);
   return { label: match ? match[1] : source, own: false };
 }

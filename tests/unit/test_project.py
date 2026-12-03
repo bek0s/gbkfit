@@ -3,6 +3,8 @@ Tests for projects (gbkfit.project): configurations name their pieces,
 and the layers of their parameters merge in order.
 """
 
+import concurrent.futures
+import json
 import os
 from pathlib import Path
 
@@ -66,7 +68,7 @@ def test_a_setup_has_its_pieces_in_place(study):
                 disk_vsys=dict(value=470, min=400, max=540), disk_incl=60),
             priors=[PRIOR]),
         fitter=FITTER, driver=dict(type='host'))
-    assert sources == dict(
+    assert sources == project.Sources(
         file='setups/ngc1313/arctan.yaml',
         galaxies=['galaxies/arctan.yaml', 'setups/ngc1313/arctan.yaml'],
         observations=['observations/ngc1313/hi.yaml'],
@@ -109,11 +111,11 @@ def test_observations_name_their_parts(study):
         mock=dict(seed=1))
     # The parts in place are from the files of their observations, and
     # the datasets in place from the setup
-    assert sources['datasets'] == [
+    assert sources.datasets == [
         'datasets/ngc1313/hi.yaml', None, 'setups/mock.yaml']
-    assert sources['noise'] == ['noise/radio.yaml', None, 'setups/mock.yaml']
-    assert sources['psf'] == ['psfs/beam.yaml', None, None]
-    assert sources['lsf'] == ['observations/named.yaml', None, None]
+    assert sources.noise == ['noise/radio.yaml', None, 'setups/mock.yaml']
+    assert sources.psf == ['psfs/beam.yaml', None, None]
+    assert sources.lsf == ['observations/named.yaml', None, None]
 
 
 def test_a_layer_replaces_all_the_properties_of_a_parameter():
@@ -131,11 +133,12 @@ def test_a_layer_replaces_all_the_properties_of_a_parameter():
 
 @pytest.mark.parametrize('setup, message', [
     (dict(galaxies=['spiral']), "galaxies[0]: the project has no piece "
-                                "'spiral' of galaxies (galaxies/spiral.yaml)"),
+                                "'spiral' of galaxies (galaxies/spiral.yaml "
+                                "or .json)"),
     (dict(fitter='../galaxies/arctan'), "must be a path in fitters/"),
     (dict(observations=[dict(instrument=dict(psf='beam'))]),
      "observations[0].instrument.psf: the project has no piece 'beam' of "
-     "psfs (psfs/beam.yaml)"),
+     "psfs (psfs/beam.yaml or .json)"),
     (dict(params=['bounds', [3]]), "params[1]: a layer of parameters must "
                                    "be a dictionary")])
 def test_invalid_names_and_layers(study, setup, message):
@@ -169,14 +172,26 @@ def test_a_project_is_found_above_its_files(study, tmp_path):
 
 
 def test_the_runs_of_a_setup_are_numbered(study):
-    # The next is one more than the greatest; folders of other names,
-    # e.g. of the setups of a folder of setups, are not runs of it
+    # The next is one more than the greatest, made at once; folders of
+    # other names, e.g. of the setups of a folder of setups, are not
+    # runs of it
     runs = Path(study.runs_path('disk'))
-    assert study.next_run_path('disk') == str(runs / '1')
-    for name in ('1', '2', '7', 'warp'):
+    assert study.make_run_directory('disk') == str(runs / '1')
+    assert (runs / '1').is_dir()
+    for name in ('2', '7', 'warp'):
         (runs / name).mkdir(parents=True)
-    assert study.next_run_path('disk') == str(runs / '8')
-    assert study.next_run_path('disk/warp') == str(runs / 'warp' / '1')
+    assert study.make_run_directory('disk') == str(runs / '8')
+    assert study.make_run_directory('disk') == str(runs / '9')
+    assert study.make_run_directory('disk/warp') == str(runs / 'warp' / '1')
+    with pytest.raises(ValueError, match="must be a path in runs/"):
+        study.make_run_directory('../disk')
+
+
+def test_runs_started_together_get_their_own_folders(study):
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        runs = list(pool.map(
+            lambda _: study.make_run_directory('disk'), range(16)))
+    assert sorted(int(Path(run).name) for run in runs) == list(range(1, 17))
 
 
 def test_pieces_are_made_from_templates_in_their_folders(study):
@@ -224,12 +239,12 @@ def test_pieces_are_renamed_with_the_names_of_them(study):
         (('observations', 'ngc1313/hi'), ('psfs', 'beam')),
         (('setups', 'fit'), ('galaxies', 'arctan')),
         (('setups', 'fit'), ('observations', 'ngc1313/hi')),
+        (('setups', 'fit'), ('datasets', 'ngc1313/hi')),
         (('setups', 'fit'), ('params', 'bounds')),
         (('setups', 'fit'), ('params', 'ngc1313')),
+        (('setups', 'fit'), ('fitters', 'nautilus')),
         (('setups', 'fit'), ('noise', 'radio')),
-        (('setups', 'fit'), ('psfs', 'beam')),
-        (('setups', 'fit'), ('datasets', 'ngc1313/hi')),
-        (('setups', 'fit'), ('fitters', 'nautilus'))]
+        (('setups', 'fit'), ('psfs', 'beam'))]
     # Renamed, the names of it follow; comments and layout stay
     target = study.rename_piece('datasets', 'ngc1313/hi', 'hi')
     assert target == str(path / 'datasets/hi.yaml')
@@ -266,12 +281,11 @@ def test_pieces_are_renamed_with_the_names_of_them(study):
 
 def test_pieces_are_updated_in_place(study):
     path = study.create_piece('psfs', 'beam')
-    # The comment of the template, which says what it is, goes as it
-    # changes; others stay, as do the options that do not change
-    study.update_piece('psfs', 'beam', dict(type='gauss', sigma=1.5))
-    assert Path(path).read_text().startswith('# A PSF')
+    # The comment of the template says what it is, whatever its values:
+    # it stays, as do the options that do not change
     study.update_piece('psfs', 'beam', dict(type='gauss', sigma=2.0))
-    assert Path(path).read_text() == 'type: gauss\nsigma: 2.0\n'
+    assert Path(path).read_text().startswith('# A PSF')
+    assert Path(path).read_text().endswith('type: gauss\nsigma: 2.0\n')
     Path(path).write_text('# my seeing\ntype: gauss  # round\nsigma: 2.0\n')
     content = dict(type='gauss', sigma=1.0)
     study.update_piece('psfs', 'beam', content)
@@ -280,3 +294,51 @@ def test_pieces_are_updated_in_place(study):
     assert '# round' in Path(path).read_text()
     with pytest.raises(FileNotFoundError):
         study.update_piece('psfs', 'nothing', content)
+
+
+def test_pieces_can_be_json(study):
+    # Named alike, read and written in their own format: a rename
+    # rewrites the JSON setup that names it as JSON
+    path = Path(study.path)
+    (path / 'psfs/wide.json').parent.mkdir(parents=True, exist_ok=True)
+    (path / 'psfs/wide.json').write_text(json.dumps(PSF))
+    setup = path / 'setups/fit.json'
+    setup.write_text(json.dumps(dict(
+        observations=[dict(OBSERVATION, instrument=dict(psf='wide'))])))
+    assert study.names('psfs') == ['wide']
+    assert study.names('setups') == ['fit']
+    assert study.piece('psfs', 'wide') == PSF
+    config, sources = project.resolve(
+        json.loads(setup.read_text()), str(setup), study)
+    assert config['observations'][0]['instrument']['psf'] == PSF
+    assert sources.psf == ['psfs/wide.json']
+    target = study.rename_piece('psfs', 'wide', 'beam')
+    assert target == str(path / 'psfs/beam.json')
+    assert json.loads(setup.read_text())['observations'][0][
+        'instrument']['psf'] == 'beam'
+    study.update_piece('psfs', 'beam', dict(PSF, sigma=2.0))
+    assert json.loads(Path(target).read_text()) == dict(PSF, sigma=2.0)
+    # One from a template has its content, without the comments
+    made = study.create_piece('noise', 'mock', format='json')
+    assert made.endswith('.json')
+    assert json.loads(Path(made).read_text()) == yaml.load(
+        project.TEMPLATES['noise'])
+    # A YAML and a JSON file of one name are an error
+    write(path / 'psfs/beam.yaml', PSF)
+    assert study.names('psfs') == ['beam']
+    with pytest.raises(ValueError, match="a YAML and a JSON file"):
+        study.piece('psfs', 'beam')
+    with pytest.raises(ConfigError, match="a YAML and a JSON file"):
+        project.resolve(
+            dict(observations=[dict(instrument=dict(psf='beam'))]),
+            str(setup), study)
+    with pytest.raises(FileExistsError):
+        study.create_piece('psfs', 'beam', PSF)
+
+
+def test_a_json_piece_must_be_json(study):
+    path = Path(study.path, 'psfs/yaml.json')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('type: gauss\nsigma: 1.5\n')
+    with pytest.raises(ConfigError, match="is not JSON"):
+        study.piece('psfs', 'yaml')

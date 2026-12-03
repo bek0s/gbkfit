@@ -5,9 +5,11 @@ description without devices (describe) and setting up (load).
 """
 
 import dataclasses
+import json
 import logging
 import os
 from collections.abc import Iterator, Mapping, Sequence
+from pathlib import Path
 from typing import Any, NamedTuple
 
 import astropy.units
@@ -225,7 +227,7 @@ class ConfigFile(NamedTuple):
     configuration, the directory its relative paths are relative to (its
     root), and the project it is in, if any (see gbkfit.project), with
     the name of its setup (none out of the folder setups) and its
-    sources (see gbkfit.project.Resolved).
+    sources (see gbkfit.project.Sources).
 
     Attributes
     ----------
@@ -237,14 +239,14 @@ class ConfigFile(NamedTuple):
         The project it is in, if any.
     setup : str or None
         The name of its setup in the project, if it is one.
-    sources : dict
-        Its sources (see gbkfit.project.Resolved).
+    sources : Sources
+        The files of it and of its pieces.
     """
     config: dict[str, Any]
     root: str
     project: gbkfit.project.Project | None
     setup: str | None
-    sources: dict[str, Any]
+    sources: gbkfit.project.Sources
 
 
 def read_config(
@@ -290,16 +292,17 @@ def read_config(
     """
     filename = os.path.abspath(filename)
     texts = texts or {}
+    text = texts[filename] if filename in texts \
+        else Path(filename).read_text()
     try:
-        # Round trip, so that dicts keep their order
-        if filename in texts:
-            cfg = ruamel.yaml.YAML().load(texts[filename])
-        else:
-            with open(filename) as f:
-                cfg = ruamel.yaml.YAML().load(f)
-    except ruamel.yaml.YAMLError as e:
+        # JSON by its extension; YAML in round trip, so that dicts keep
+        # their order
+        cfg = json.loads(text) if filename.endswith('.json') \
+            else ruamel.yaml.YAML().load(text)
+    except (ruamel.yaml.YAMLError, json.JSONDecodeError) as e:
+        kind = 'JSON' if filename.endswith('.json') else 'YAML'
         raise ConfigError(
-            f"the configuration file {filename} is not YAML: {e}") from e
+            f"the configuration file {filename} is not {kind}: {e}") from e
     root = _root(cfg)
     try:
         project = gbkfit.project.find(filename)
@@ -313,10 +316,13 @@ def read_config(
     if root is not None:
         directory = os.path.normpath(
             os.path.join(os.path.dirname(filename), root))
-    setup, sources = None, {}
+    setup = sources = None
     if project is not None:
         setup = project.setup_name(filename)
         _log.info(f"in the project {project.path}")
+    if cfg is None:
+        # An empty file
+        cfg = {}
     if isinstance(cfg, dict):
         cfg, sources = gbkfit.project.resolve(cfg, filename, project)
     return ConfigFile(
@@ -348,9 +354,8 @@ class Description:
         before them.
     fitter : Fitter or None
         Its fitter, if it has one and no error before it.
-    sources : dict
-        The files of the pieces of its project that it names
-        (see gbkfit.project.Resolved).
+    sources : Sources or None
+        The files of it and of its pieces, if it could be read.
     root : str or None
         The directory that its relative paths are relative to
         (see load), if it could be read: that of the sections that tasks
@@ -362,7 +367,7 @@ class Description:
     likelihoods: Likelihoods | None
     params: ParamSpace | None
     fitter: Fitter | None
-    sources: dict[str, Any]
+    sources: gbkfit.project.Sources | None
     root: str | None = None
 
 
@@ -412,7 +417,7 @@ def describe(
     return Description(
         tuple(problems), None if file is None else file.config,
         sections.group, sections.likelihoods, sections.params,
-        sections.fitter, {} if file is None else file.sources,
+        sections.fitter, None if file is None else file.sources,
         None if file is None else file.root)
 
 

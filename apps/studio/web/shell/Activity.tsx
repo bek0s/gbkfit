@@ -124,7 +124,7 @@ function taskTitle(task: string): string {
 // What a job works on: the configuration or the files it names
 function jobWhat(job: Job): string {
   const config = job.options.config;
-  if (typeof config === 'string') return config.replace(/\.yaml$/, '');
+  if (typeof config === 'string') return config.replace(/\.(yaml|json)$/, '');
   const file = Object.values(job.options).find((value) => typeof value === 'string');
   return typeof file === 'string' ? file : '';
 }

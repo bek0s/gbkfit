@@ -10,8 +10,7 @@
 // queues a run of it on the server.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { usePiece, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { useBlockPath, usePiece, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
 import { significant } from '../../components/format';
 import { useEdits } from '../../components/history';
 import { Button } from '../../components/ui/basics';
@@ -65,7 +64,7 @@ export type SetupDraft = ReturnType<typeof useSetupDraft>;
 export function FitScreen({ name }: { name: string }) {
   const { project } = useStudio();
   const root = project ?? '.';
-  const path = joinPath(root, `setups/${name}.yaml`);
+  const path = useBlockPath(root, 'setups', name);
   const draft = useSetupDraft(path);
   const head = useBlockHead(root, 'setups', name);
   useUnsaved(draft.dirty);

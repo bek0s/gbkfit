@@ -7,8 +7,7 @@
 // alone, are at their rows, and counted in the head. Its options are
 // edited as a whole, and saved or reverted (see editing).
 import { useEffect, useState } from 'react';
-import { useDatasetGives, useLsfView, useObservationProblems, useObservationSampling, usePiece, usePsfView } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { blockPath, useDatasetGives, useLsfView, useObservationProblems, useObservationSampling, usePiece, useProject, usePsfView } from '../../api/queries';
 import { ProblemCounter, ProblemsProvider, type Problem } from '../../components/Problems';
 import { propertiesOf, resolve, titleOf, type Defs, type Options } from '../../components/SchemaForm';
 import { SheetLayout } from '../../components/ui/sheet';
@@ -31,7 +30,8 @@ export function ObservationScreen({ name }: { name: string }) {
   const options = edited.options;
   const defs = edited.defs;
   const blocks = edited.blocks;
-  const named = (folder: string, value: unknown) => (typeof value === 'string' && (blocks[folder] ?? []).includes(value) ? joinPath(root, `${folder}/${value}.yaml`) : null);
+  const info = useProject(root).data;
+  const named = (folder: string, value: unknown) => (typeof value === 'string' && (blocks[folder] ?? []).includes(value) ? blockPath(root, info, folder, value) : null);
 
   // (its PSF, LSF and noise, of the project or given in place, and their
   // widths as the server draws them)

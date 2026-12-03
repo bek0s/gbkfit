@@ -74,7 +74,9 @@ def diagnose(path: str, text: str) -> list[dict[str, Any]]:
     name = Path(path).relative_to(
         Path(project.path, folder)).with_suffix('').as_posix()
     diagnostics = {}
-    for setup in sorted(Path(project.path, 'setups').rglob('*.yaml')):
+    for setup in (
+            Path(project.piece_file('setups', setup))
+            for setup in project.names('setups')):
         prefixes = _uses(setup, _SECTIONS[folder], name)
         if not prefixes:
             continue

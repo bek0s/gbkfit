@@ -15,8 +15,7 @@
 // data: the fits of the same data together), as the page remembers. Each
 // opens from its row.
 import { useMemo } from 'react';
-import { useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useReferences, useRun, useSchema, useSetupChanged, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useReferences, useRun, useSchema, useSetupChanged, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, significant, when } from '../../components/format';
 import { ProblemSign, type Severity } from '../../components/Problems';
 import { titleOf, type Defs } from '../../components/SchemaForm';
@@ -109,7 +108,7 @@ function FitTable({ project, fits }: { project: string; fits: string[] }) {
 const LIST_CAP = 26;
 
 function FitRow({ project, name, defs, version, focus, onValues }: { project: string; name: string; defs: Defs | undefined; version: string; focus: RowFocus; onValues: (name: string, row: RowValues | null) => void }) {
-  const path = joinPath(project, `setups/${name}.yaml`);
+  const path = useBlockPath(project, 'setups', name);
   const piece = usePiece(path).data;
   const setup = isObject(piece) ? piece : undefined;
   const described = useSetupDescription(path, setup);
@@ -311,7 +310,7 @@ function FitterRow({
   focus: RowFocus;
   onValues: (name: string, row: RowValues | null) => void;
 }) {
-  const path = joinPath(project, `fitters/${name}.yaml`);
+  const path = useBlockPath(project, 'fitters', name);
   const piece = usePiece(path).data;
   const options = isObject(piece) ? piece : undefined;
   const described = useFitterProblems(project, options);

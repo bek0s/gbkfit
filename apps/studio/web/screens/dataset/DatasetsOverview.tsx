@@ -10,11 +10,10 @@
 // pixels, their size, the beam) by the area it spans.
 import { useMemo } from 'react';
 import type { components } from '../../api/schema';
-import { usePiece, usePreparation, useProject } from '../../api/queries';
+import { useBlockPath, usePiece, usePreparation, useProject } from '../../api/queries';
 import { significant, when } from '../../components/format';
 import { Cut } from '../../components/ui/cut';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
-import { joinPath } from '../../components/FilePicker';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../shell/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
@@ -89,7 +88,7 @@ function DatasetRow({
   focus: RowFocus;
   onValues: (name: string, row: RowValues | null) => void;
 }) {
-  const options = usePiece(joinPath(project, `datasets/${name}.yaml`)).data as Record<string, unknown> | undefined;
+  const options = usePiece(useBlockPath(project, 'datasets', name)).data as Record<string, unknown> | undefined;
   const kind = kindOfType(options?.type);
   const draft = useMemo(() => (kind && options ? draftOfDataset(kind, options, project) : NO_DRAFT), [kind, options, project]);
   const resolved = useResolved(kind ?? 'cube', draft);

@@ -368,12 +368,11 @@ class Jobs:
             return options
         config = self._workspace.path(options['config'])
         folder = options.get('output_dir')
-        if folder is None:
-            folder = _setup_runs(config)
         try:
-            path = gbkfit.outputs.make_directory(
-                self._workspace.path(folder),
-                options.get('output_dir_mode', 'unique'))
+            path = _setup_runs(config) if folder is None \
+                else gbkfit.outputs.make_directory(
+                    self._workspace.path(folder),
+                    options.get('output_dir_mode', 'unique'))
         except OSError as e:
             raise Invalid(f"cannot make the folder of the run: {e}") from e
         job.run = self._workspace.relative(path)
@@ -534,8 +533,8 @@ class Jobs:
 
 def _setup_runs(config: str) -> str:
     """
-    Return the folder of the next run of a setup of a project (runs/
-    <setup>/<n>; see gbkfit.project.Project.next_run_path).
+    Make the folder of the next run of a setup of a project, and return
+    it (runs/<setup>/<n>; see Project.make_run_directory).
 
     Raises
     ------
@@ -551,7 +550,7 @@ def _setup_runs(config: str) -> str:
         raise Invalid(
             f"{Path(config).name} is not a setup of a project (in its folder "
             f"setups): give the folder of the run (output_dir)")
-    return project.next_run_path(name)
+    return project.make_run_directory(name)
 
 
 def _now() -> str:

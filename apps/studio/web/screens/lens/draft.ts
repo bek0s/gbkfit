@@ -4,9 +4,8 @@
 // and saved together, as a galaxy and its parameters are (see the galaxy
 // screen's draft).
 import { useCallback, useMemo, useState } from 'react';
-import { useCreateBlock, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
+import { useBlockPath, useCreateBlock, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
 import { useEdits } from '../../components/history';
-import { joinPath } from '../../components/FilePicker';
 import type { Defs, Options } from '../../components/SchemaForm';
 import { useUnsaved } from '../editing';
 
@@ -16,8 +15,8 @@ export interface LensState {
 }
 
 export function useLensDraft(project: string, name: string) {
-  const lensPath = joinPath(project, `lenses/${name}.yaml`);
-  const paramsPath = joinPath(project, `params/${name}.yaml`);
+  const lensPath = useBlockPath(project, 'lenses', name);
+  const paramsPath = useBlockPath(project, 'params', name);
   const lensPiece = usePiece(lensPath);
   // (its params block, if the project has one; made as it is saved)
   const paramsBlocks = useProject(project).data?.pieces.params;

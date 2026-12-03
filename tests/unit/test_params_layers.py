@@ -79,7 +79,7 @@ def test_the_items_of_a_setup_use_pieces_under_its_names(study):
         dict(name='source', use='ngc1'), dict(name='deflector', use='ngc1')]))
     assert [g['name'] for g in config.config['galaxies']] == [
         'source', 'deflector']
-    assert config.sources['galaxies'] == ['galaxies/ngc1.yaml'] * 2
+    assert config.sources.galaxies == ['galaxies/ngc1.yaml'] * 2
     # A piece of a name of its own is used by it only
     write(study, 'galaxies/named', GALAXY | dict(name='ngc'))
     with pytest.raises(ConfigError, match="is named 'ngc'"):
@@ -106,12 +106,12 @@ def test_the_params_of_an_item_are_in_its_own_names(study):
         deflector_gas_xpos=0, deflector_gas_posa=dict(value=30, min=0, max=90),
         deflector_gas_incl=60, deflector_mass_xpos='deflector_gas_xpos',
         source_gas_xpos='deflector_gas_xpos'))
-    assert config.sources['params'] == [
+    assert config.sources.params == [
         'params/ngc1.yaml', ['params/ngc1.yaml'], 'setups/s.yaml',
         'setups/s.yaml']
-    assert config.sources['parameters']['deflector_gas_incl'] \
+    assert config.sources.parameters['deflector_gas_incl'] \
         == 'setups/s.yaml'
-    assert config.sources['parameters']['deflector_gas_posa'] \
+    assert config.sources.parameters['deflector_gas_posa'] \
         == 'params/ngc1.yaml'
 
 

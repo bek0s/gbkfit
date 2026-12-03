@@ -46,6 +46,19 @@ export function useProject(path: string | null) {
   });
 }
 
+// The file of a block of a project by its folder and name: the one the
+// project lists (YAML or JSON), or the YAML file of a new one (as
+// joinPath, which this module cannot import: it imports this module)
+export function blockPath(project: string, info: ProjectInfo | undefined, folder: string, name: string): string {
+  const file = `${folder}/${name}.yaml`;
+  return info?.files?.[folder]?.[name] ?? (project === '.' ? file : `${project}/${file}`);
+}
+
+// The file of a block of a project (see blockPath), as the project is read
+export function useBlockPath(project: string, folder: string, name: string): string {
+  return blockPath(project, useProject(project).data, folder, name);
+}
+
 // A block of a project (a piece): its options
 export function usePiece(path: string | null) {
   return useQuery({
@@ -545,7 +558,7 @@ export function useRenameBlock(project: string) {
       // old name again nor reads it again)
       const piece = client.getQueryData(keys.piece(path));
       if (piece !== undefined) client.setQueryData(keys.piece(renamed), piece);
-      client.setQueryData<ProjectInfo>(keys.project(project), (info) => info && withRenamed(info, folder, from, to));
+      client.setQueryData<ProjectInfo>(keys.project(project), (info) => info && withRenamed(info, folder, from, to, renamed));
       client.invalidateQueries({ queryKey: keys.project(project) });
       // (but its old path, which names nothing now)
       client.invalidateQueries({ queryKey: ['piece'], predicate: (query) => query.queryKey[1] !== path });
@@ -557,9 +570,9 @@ export function useRenameBlock(project: string) {
 type ProjectInfo = components['schemas']['ProjectInfo'];
 
 // A project as it is once a block of a folder of it is renamed, as far as
-// its lists say (its blocks, their types and times; the rest is as it is
-// read again)
-function withRenamed(info: ProjectInfo, folder: string, from: string, to: string): ProjectInfo {
+// its lists say (its blocks, their files, types and times; the rest is as
+// it is read again)
+function withRenamed(info: ProjectInfo, folder: string, from: string, to: string, file: string): ProjectInfo {
   // (what a list of the folder, by name, says of the block, by its new name)
   const renamed = (byFolder: Record<string, Record<string, string>>) => {
     const { [from]: value, ...others } = byFolder[folder] ?? {};
@@ -568,6 +581,7 @@ function withRenamed(info: ProjectInfo, folder: string, from: string, to: string
   return {
     ...info,
     pieces: { ...info.pieces, [folder]: (info.pieces[folder] ?? []).map((name) => (name === from ? to : name)) },
+    files: renamed({ ...info.files, [folder]: { ...info.files?.[folder], [from]: file } }),
     types: renamed(info.types),
     modified: renamed(info.modified),
   };

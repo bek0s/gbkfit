@@ -89,7 +89,7 @@ function useRunObservations(run: string, products: Product[], best: Product | un
     return items.map((item, i) => {
       const file = sources?.observations?.[i];
       const piece = typeof file === 'string' && file !== sources?.file;
-      return { name: piece ? (file.split('/').pop() ?? file).replace(/\.yaml$/, '') : null, type: typeOf(item.options) };
+      return { name: piece ? (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '') : null, type: typeOf(item.options) };
     });
   }, [text.data, config]);
 }

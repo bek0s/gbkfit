@@ -9,6 +9,7 @@ import dataclasses
 import json
 import os
 import gbkfit.outputs
+import gbkfit.project
 
 from .workspace import Workspace
 
@@ -58,7 +59,12 @@ class Comparisons:
         it.
         """
         root = self._workspace.path(project)
-        wanted = os.path.join('datasets', f'{dataset}.yaml')
+        try:
+            wanted = os.path.relpath(
+                gbkfit.project.open(root).piece_file('datasets', dataset),
+                root)
+        except ValueError:
+            return []
         found = []
         for folder, runs in _setup_runs(os.path.join(root, 'runs')):
             for number, path in runs:

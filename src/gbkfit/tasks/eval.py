@@ -112,9 +112,10 @@ def eval_(
     cfg, root = file.config, file.root
     if mode == 'mock' and 'mock' not in cfg:
         raise ConfigError("the mode 'mock' needs the section 'mock'")
+    directory, exists = _runs.run_dir(output_dir, output_dir_mode, file)
     with gbkfit.outputs.create(
-            _runs.run_dir(output_dir, file), 'eval', output_dir_mode,
-            dict(mode=mode)) as run, _runs.run_log(run):
+            directory, 'eval', exists, dict(mode=mode)) as run, \
+            _runs.run_log(run):
         _log.info(f"output will be stored under directory: {run.path}")
         _runs.write_config(run, 'config.yaml', 'config', cfg, root)
         _runs.write_setup(run, file)

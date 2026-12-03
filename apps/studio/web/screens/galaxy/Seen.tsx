@@ -9,9 +9,8 @@
 // image that none of its components emits in).
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
-import { useObserved, usePiece } from '../../api/queries';
+import { useBlockPath, useObserved, usePiece } from '../../api/queries';
 import { CubeViewer } from '../../components/CubeViewer';
-import { joinPath } from '../../components/FilePicker';
 import { MapsViewer, type MapItem } from '../../components/MapsViewer';
 import type { Region } from '../../components/MapView';
 import { frameOf } from '../../components/sky';
@@ -28,7 +27,7 @@ export function SeenView({ project, galaxy, properties, observation }: { project
   // (a key of text, so that the same galaxy, settled, is not asked again)
   const [settledKey] = useDebouncedValue(JSON.stringify([galaxy, properties]), SETTLE_MS);
   const [settledGalaxy, settledProperties] = useMemo(() => JSON.parse(settledKey) as [Options, Record<string, unknown>], [settledKey]);
-  const seen = usePiece(joinPath(project, `observations/${observation}.yaml`));
+  const seen = usePiece(useBlockPath(project, 'observations', observation));
   const observed = useObserved(project, settledGalaxy, settledProperties, observation, seen.data);
   return (
     <div className="gx-seen">

@@ -86,7 +86,8 @@ class Setups:
         params = (description.config or {}).get('params')
         properties = params.get('properties', {}) \
             if isinstance(params, Mapping) else {}
-        sources = description.sources.get('parameters', {})
+        sources = (
+            description.sources and description.sources.parameters) or {}
         owners = _owners(group) if group is not None else []
         options = _options(group) if group is not None else {}
         parameters = []

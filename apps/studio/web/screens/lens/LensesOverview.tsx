@@ -7,8 +7,7 @@
 // problems) is of the lens as saved. A click on the head of a column
 // sorts by it, as the page remembers.
 import { useMemo } from 'react';
-import { useLensDescription, usePiece, useProject, useSchema } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { useBlockPath, useLensDescription, usePiece, useProject, useSchema } from '../../api/queries';
 import { when } from '../../components/format';
 import type { Severity } from '../../components/Problems';
 import { titleOf, type Defs } from '../../components/SchemaForm';
@@ -79,7 +78,7 @@ function LensRow({
   focus: RowFocus;
   onValues: (name: string, row: RowValues | null) => void;
 }) {
-  const piece = usePiece(joinPath(project, `lenses/${name}.yaml`)).data;
+  const piece = usePiece(useBlockPath(project, 'lenses', name)).data;
   const options = isObject(piece) ? piece : undefined;
   const description = useLensDescription(project, options);
   const described = description.isSuccess && !description.isPlaceholderData;

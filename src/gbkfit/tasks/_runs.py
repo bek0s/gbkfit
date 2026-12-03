@@ -24,24 +24,29 @@ _LOG_FORMAT = (
     '{levelname}:{name}:{funcName}:{lineno}:{message}')
 
 
-def run_dir(output_dir: str | None, config: ConfigFile) -> str:
+def run_dir(
+        output_dir: str | None,
+        mode: gbkfit.outputs.IfExists,
+        config: ConfigFile
+) -> tuple[str, gbkfit.outputs.IfExists]:
     """
-    Return the directory of the run of a configuration: the one given,
-    or by default the next run of its setup in its project
-    (runs/<setup>/<n>; see gbkfit.project.Project.next_run_path), or
+    Return the directory of the run of a configuration, and what to do
+    if it exists: the one given, or by default the next run of its setup
+    in its project, made now (runs/<setup>/<n>; see
+    gbkfit.project.Project.make_run_directory) and so written into, or
     else 'output'.
     """
     if output_dir is not None:
-        return output_dir
+        return output_dir, mode
     if config.setup is not None:
-        return config.project.next_run_path(config.setup)
-    return 'output'
+        return config.project.make_run_directory(config.setup), 'overwrite'
+    return 'output', mode
 
 
 def write_setup(run: gbkfit.outputs.RunWriter, config: ConfigFile) -> None:
     """
     Write the sources of a configuration in a project as a product of a
-    run (setup.json, kind 'setup'; see gbkfit.project.Resolved), with
+    run (setup.json, kind 'setup'; see gbkfit.project.Sources), with
     the folder of the project relative to the run ('project').
     """
     if config.project is None:
@@ -49,7 +54,7 @@ def write_setup(run: gbkfit.outputs.RunWriter, config: ConfigFile) -> None:
     run.write(
         'setup.json', 'setup',
         dict(project=os.path.relpath(config.project.path, run.path))
-        | config.sources)
+        | config.sources.to_dict())
 
 
 @contextlib.contextmanager

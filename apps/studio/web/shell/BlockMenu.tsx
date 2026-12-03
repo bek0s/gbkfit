@@ -7,8 +7,7 @@
 // end of the actions of the screen.
 import { Tooltip } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
-import { useDeleteBlock, useReferences, useRenameBlock } from '../api/queries';
-import { joinPath } from '../components/FilePicker';
+import { useBlockPath, useDeleteBlock, useReferences, useRenameBlock } from '../api/queries';
 import { MoreIcon } from '../components/icons';
 import { Button } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
@@ -21,7 +20,7 @@ import { kindOf } from './sections';
 export function useBlockActions(project: string, folder: string, name: string) {
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const path = joinPath(project, `${folder}/${name}.yaml`);
+  const path = useBlockPath(project, folder, name);
   const entries: MenuEntry[] = [
     { label: 'Rename', onClick: () => setRenaming(true) },
     { label: 'Delete…', onClick: () => setDeleting(true) },

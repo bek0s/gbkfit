@@ -730,7 +730,7 @@ def test_the_lsfs_of_a_project_are_migrated(tmp_path):
         dict(type='gauss', sigma=30), tmp_path / 'study' / 'lsfs' / 'r.yaml')
     changes = migration.migrate_project(study.path)
     assert list(changes) == ['lsfs/r.yaml']
-    assert study.piece('lsf', 'r') == dict(
+    assert study.piece('lsfs', 'r') == dict(
         type='gauss', sigma='30 km/s')
 
 
@@ -791,7 +791,7 @@ def test_tables_of_pieces_of_projects_have_their_hdu_in_their_file(tmp_path):
             units=dict(sigma='km/s'))),
         tmp_path / 'study' / 'lsfs' / 'muse.yaml')
     migration.migrate_project(study.path)
-    assert study.piece('lsf', 'muse')['sigma']['file'] == dict(
+    assert study.piece('lsfs', 'muse')['sigma']['file'] == dict(
         file='lsf.fits', hdu=1)
 
 
@@ -2451,7 +2451,7 @@ def test_the_datasets_of_observation_pieces_pair_them_in_their_setups(
         yaml.load(setups / 'renamed.yaml'), str(setups / 'renamed.yaml'),
         study)
     assert config['datasets'] == [hi, study.piece('datasets', 'rc')]
-    assert sources['datasets'] == ['datasets/hi.yaml', 'datasets/rc.yaml']
+    assert sources.datasets == ['datasets/hi.yaml', 'datasets/rc.yaml']
 
 
 def test_what_an_observation_sees_moves_into_the_section_seen():

@@ -26,10 +26,10 @@ interface Problem {
 export function StartView({ path, setup, params, problems, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; pending: boolean; failed: string | null }) {
   const errors = problems.filter((p) => p.severity === 'error');
   const ready = setup !== undefined && !pending && failed === null && errors.length === 0 && params.length > 0;
-  // (the project of the setup, and its name: setups/<name>.yaml)
+  // (the project of the setup, and its name: setups/<name>.yaml or .json)
   const [project, file] = path.split('/setups/');
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
-  const last = useLastResult(project, file?.replace(/\.yaml$/, '') ?? '', path);
+  const last = useLastResult(project, file?.replace(/\.(yaml|json)$/, '') ?? '', path);
   const seen = useItemOptions(project, setup ?? {}, 'observations');
   return (
     <div className="fx-scroll">
@@ -39,7 +39,7 @@ export function StartView({ path, setup, params, problems, pending, failed }: { 
         {ready ? (
           <FitBoard
             title="At the starts"
-            name={file?.replace(/\.yaml$/, '') ?? 'fit'}
+            name={file?.replace(/\.(yaml|json)$/, '') ?? 'fit'}
             path={path}
             setup={setup}
             observations={itemsOf(setup, 'observations').map((item, i) => ({ name: item.piece ?? item.name, type: typeOf(seen[i]) }))}

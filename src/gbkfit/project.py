@@ -1,41 +1,42 @@
 """
 Projects: the folder of a study, whose files hold the pieces of its
-setups, one piece per file:
+setups, one piece per file, in YAML (.yaml) or JSON (.json):
 
-    gbkfit-project.yaml       the marker of the project (its format)
-    galaxies/<name>.yaml      a galaxy (an item of 'galaxies')
-    lenses/<name>.yaml        a lens (of 'lenses')
-    observations/<name>.yaml  an observation (of 'observations')
-    datasets/<name>.yaml      a dataset (an item of 'datasets',
-                              the data of the observation at its place)
-    psfs/<name>.yaml          a PSF (the option 'psf' of an instrument)
-    lsfs/<name>.yaml          an LSF (the option 'lsf' of an instrument)
-    noise/<name>.yaml         a noise (option 'noise' of an observation)
-    params/<name>.yaml        parameters (a section 'params')
-    fitters/<name>.yaml       a fitter (a section 'fitter')
-    setups/<name>.yaml        the configurations of tasks (eval, fit)
-    data/                     the data, in any files and folders
-    runs/<setup>/<n>/         the runs of the setups, numbered (see
-                              gbkfit.outputs)
+    gbkfit-project.yaml   the marker of the project (its format)
+    galaxies/<name>       a galaxy (an item of the section galaxies)
+    lenses/<name>         a lens (an item of lenses)
+    observations/<name>   an observation (an item of observations)
+    datasets/<name>       a dataset (an item of datasets: the data of
+                          the observation at its place)
+    params/<name>         parameters (the section params, or a layer)
+    fitters/<name>        a fitter (the section fitter)
+    noise/<name>          a noise (the option noise of an observation)
+    psfs/<name>           a PSF (the option psf of an instrument)
+    lsfs/<name>           an LSF (the option lsf of an instrument)
+    setups/<name>         the configurations of tasks (eval, fit)
+    data/                 the data, in any files and folders
+    runs/<setup>/<n>/     the runs of the setups, numbered
 
-The name of a piece is the path of its file in the folder of its kind,
-without .yaml, and can have folders (e.g. 'ngc1313/hi'). In the sections
-galaxies, lenses, observations, datasets, params and fitter of a
-configuration in a project, and in the options noise, instrument.psf and
-instrument.lsf of its observations, a string names a piece, and a
-dictionary is one in place. Of the pieces, only observations name others
-(their noise, PSF and LSF). The section 'params' can also be a list of
-pieces, merged in order (see gbkfit.params.merge_layers); see resolve
-for the pieces that items of a setup use under its names, and the
-parameters of an item. The relative paths of the configurations in a
-project, and of its pieces, are relative to its folder.
+The name of a piece is the path of its file in its folder, without the
+extension, and can have folders (e.g. 'ngc1313/hi'). A piece has one
+file: a YAML and a JSON file of one name are an error.
+
+In a configuration in a project, a string in those sections and options
+names a piece, and a dictionary is one in place. Of the pieces, only
+observations name others (their noise, PSF and LSF). See resolve for
+the pieces that a setup uses under its own names, and for the
+parameters of each of its items. The relative paths of the
+configurations in a project, and of its pieces, are relative to its
+folder.
 """
 
 import io
+import json
 import os
-from collections.abc import Iterator, Mapping, Sequence
+import string
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple, TypeAlias
 
 import ruamel.yaml
 
@@ -46,11 +47,14 @@ from gbkfit.utils.iterutils import listify
 
 
 __all__ = [
+    'FOLDERS',
     'FORMAT',
     'MARKER',
     'TEMPLATES',
+    'FileFormat',
     'Project',
     'Resolved',
+    'Sources',
     'create',
     'find',
     'open',
@@ -64,115 +68,41 @@ __all__ = [
 FORMAT = 'gbkfit-project'
 MARKER = 'gbkfit-project.yaml'
 
-# The folders of the pieces, by the sections and options of the
-# configurations that name them (see the module)
-_FOLDERS = dict(
+# The format of the file of a piece
+FileFormat: TypeAlias = Literal['yaml', 'json']
+
+# The formats of the files of pieces, by extension
+_FORMATS = {
+    '.yaml': 'YAML',
+    '.json': 'JSON'}
+
+# Where configurations name pieces, with the folders of the pieces: the
+# sections of setups, and the options of observations by their paths
+_SECTIONS = dict(
     galaxies='galaxies',
     lenses='lenses',
     observations='observations',
     datasets='datasets',
-    psf='psfs',
-    lsf='lsfs',
-    noise='noise',
     params='params',
     fitter='fitters')
+_OPTIONS = {
+    ('noise',): 'noise',
+    ('instrument', 'psf'): 'psfs',
+    ('instrument', 'lsf'): 'lsfs'}
 
+# The folders of the pieces, by the sections and options that name them
+_FOLDERS = _SECTIONS | {path[-1]: folder for path, folder in _OPTIONS.items()}
 
-# The sections of configurations whose items name pieces, as one or a
-# list (see resolve)
-_LISTED = ('galaxies', 'lenses', 'observations', 'params')
-
-
-def piece_sections() -> tuple[str, ...]:
-    """
-    Return the sections and the options of the configurations whose
-    items are pieces (see piece_folder).
-    """
-    return tuple(_FOLDERS)
-
-
-def piece_folder(section: str) -> str:
-    """
-    Return the folder of the pieces of a section or an option of the
-    configurations that name them (e.g. 'lsfs', of 'lsf'; see the
-    module).
-
-    Parameters
-    ----------
-    section : str
-        The section or option (e.g. 'lsf').
-
-    Returns
-    -------
-    str
-        The folder.
-
-    Raises
-    ------
-    KeyError
-        If no pieces are of the section.
-    """
-    return _FOLDERS[section]
-
-
-def _yaml() -> ruamel.yaml.YAML:
-    """Return a new YAML that reads and writes plain values."""
-    return ruamel.yaml.YAML(typ='safe')
-
-
-def _yaml_out() -> ruamel.yaml.YAML:
-    """
-    Return a new YAML of the pieces written with their content: lists
-    and dictionaries of plain values on one line (e.g. data: {file:
-    data/cube.fits, hdu: SCI}).
-    """
-    yaml = ruamel.yaml.YAML(typ='safe')
-    yaml.default_flow_style = None
-    yaml.sort_base_mapping_type_on_output = False
-    return yaml
-
-
-def piece_text(content: Mapping[str, Any]) -> str:
-    """
-    Return the text of a piece (or a setup) of its content (its
-    options), as a project writes it (see create_piece): YAML in block
-    style, with lists and dictionaries of plain values on one line
-    (e.g. data: {file: data/cube.fits, hdu: SCI}).
-
-    Parameters
-    ----------
-    content : Mapping
-        The options of the piece.
-
-    Returns
-    -------
-    str
-        The text.
-    """
-    stream = io.StringIO()
-    _yaml_out().dump(dict(content), stream)
-    return stream.getvalue()
-
-
-def _yaml_rt() -> ruamel.yaml.YAML:
-    """
-    Return a new YAML of the pieces rewritten in place (e.g. as a piece
-    they name is renamed): their comments and layout stay.
-    """
-    yaml = ruamel.yaml.YAML()
-    yaml.preserve_quotes = True
-    yaml.width = 4096
-    return yaml
-
+# The folders of the files of pieces and of setups
+FOLDERS = (*_FOLDERS.values(), 'setups')
 
 # The templates of new pieces and setups, by folder
-# (see Project.create_piece): a disk seen in a cube; a setup names the
-# first piece of each folder ({galaxies}, ...)
+# (see Project.create_piece). A setup names the first piece of each
+# folder ($galaxies, ...; see string.Template)
 TEMPLATES = {
     'galaxies': """\
-# A galaxy: here a thin disk with an exponential surface brightness, an
-# arctan rotation curve and a uniform velocity dispersion, seen in an
-# emission line. Its parameters are named after its component (disk_*).
+# A galaxy: its components and their traits. The names of its
+# parameters start with those of its components (e.g. disk_incl).
 components:
 - type: line_thin_disk
   name: disk
@@ -184,11 +114,11 @@ components:
   dptraits: {type: uniform}
 """,
     'lenses': """\
-# A gravitational lens: here a singular isothermal ellipsoid and an
-# external shear at the redshift of its plane, which bend the light of the
-# galaxies behind it (every galaxy then needs a redshift). Its Einstein
-# radius is that of a source at source_redshift. Its parameters are named
-# after it and its pieces (lens_main_*, lens_shear_*).
+# A gravitational lens: its pieces of mass at the redshift of its plane,
+# which bend the light of the galaxies behind it (every galaxy then
+# needs a redshift). Its Einstein radius is that of a source at
+# source_redshift. The names of its parameters start with its name and
+# those of its pieces (e.g. lens_main_*).
 name: lens
 redshift: 0.3
 source_redshift: 1.5
@@ -197,12 +127,12 @@ pieces:
 - {name: shear, type: shear}
 """,
     'observations': """\
-# An observation: here a cube of 48 x 48 spaxels of 1 arcsec and 40
-# channels of 10 km/s of radio velocities (as of HI; optical for lines of
-# ionised gas), with Gaussian PSF and LSF. To fit data, a setup pairs it
-# with a dataset of the project (its section datasets, at the place of
-# the observation), whose grid then replaces the grid here; the PSF and
-# the LSF can be named too (psf: <name>, lsf: <name>).
+# An observation: how the galaxies are seen (its grid, instrument and
+# noise). To fit data, a setup pairs it with a dataset of the project
+# (in its section datasets, at the place of the observation), whose
+# grid then replaces the grid here. Its PSF, LSF and noise can name
+# pieces of the project (e.g. psf: <name>). The spectral convention is
+# usually radio for HI, and optical for lines of ionised gas.
 type: pixel_spectra
 size: [48, 48]
 step: [1, 1]
@@ -212,30 +142,28 @@ instrument:
   lsf: {type: gauss, sigma: 15 km/s}
 """,
     'datasets': """\
-# A dataset: here a cube and its errors (FITS files; paths relative to the
+# A dataset: data and their errors (FITS files; paths relative to the
 # project), of the type of the observations that setups pair with it
-# (their section datasets, at the places of the observations).
+# (in their section datasets, at the places of the observations).
 type: pixel_spectra
 data: data/cube.fits
 error: data/error.fits
 """,
     'psfs': """\
-# A PSF: here a Gaussian of dispersion 1.5 arcsec. Observations name it in
-# their instrument (psf: <name>).
+# A PSF. Observations name it in their instrument (psf: <name>).
 type: gauss
 sigma: 1.5
 """,
     'lsfs': """\
-# An LSF: here a Gaussian of dispersion 15 km/s (of the light; a width in
-# Angstrom, kHz or pixels of the data, or its fwhm instead of sigma, as
-# the instrument gives it). Observations name it in their instrument (lsf:
-# <name>).
+# An LSF: a dispersion of the light as the instrument gives it (a
+# velocity, a wavelength, a frequency or pixels of the data; or fwhm
+# instead of sigma). Observations name it in their instrument
+# (lsf: <name>).
 type: gauss
 sigma: 15 km/s
 """,
     'noise': """\
-# A noise, of mock data: here Gaussian, of dispersion 0.01 at every value.
-# Observations name it (noise: <name>).
+# A noise, of mock data. Observations name it (noise: <name>).
 type: gauss
 rms: 0.01
 """,
@@ -255,32 +183,88 @@ properties:
   disk_dpt_a: 20
 """,
     'fitters': """\
-# A fitter: here least squares (scipy), the quickest; samplers give
-# posteriors (e.g. type: nautilus).
+# A fitter. Least squares (scipy.least_squares) is the quickest;
+# samplers (e.g. nautilus) give posteriors.
 type: scipy.least_squares
 """,
     'setups': """\
 # A setup: the pieces of the project it is made of, by name (their paths
-# in their folders, without .yaml), or written in place. Preview it, or
-# evaluate or fit it (a fit needs a fitter, and fits the observations
-# with data under their likelihoods: Gaussian by default, or one
-# for all as below, or likelihoods by observation name). The datasets are
-# the data of the observations, one for each, in their order (null for
-# one without data). With several galaxies, name each in the setup and
-# give each its own parameters, e.g.
-#   galaxies: [{{name: source, use: ngc1}}, {{name: deflector, use: ngc2}}]
-#   params: [{{of: source, use: ngc1}}, {{of: deflector, use: ngc2}}]
-driver: {{type: host}}
-galaxies: [{galaxies}]
-# lenses: [{lenses}]
-observations: [{observations}]
-# datasets: [{datasets}]
-params: [{params}]
+# in their folders, without the extension), or written in place.
+# Preview it, or evaluate or fit it (a fit needs a fitter, and fits the
+# observations with data under their likelihoods: Gaussian by default,
+# or one for all as below, or likelihoods by observation name). The
+# datasets are the data of the observations, one for each, in their
+# order (null for one without data). With several galaxies, name each
+# in the setup and give each its own parameters, e.g.
+#   galaxies: [{name: source, use: ngc1}, {name: deflector, use: ngc2}]
+#   params: [{of: source, use: ngc1}, {of: deflector, use: ngc2}]
+driver: {type: host}
+galaxies: [$galaxies]
+# lenses: [$lenses]
+observations: [$observations]
+# datasets: [$datasets]
+params: [$params]
 # likelihoods:
 #   type: gauss
-# fitter: {fitters}
+# fitter: $fitters
 """,
 }
+
+
+class Sources(NamedTuple):
+    """
+    The files of a configuration and of its pieces (see resolve),
+    relative to its project, or to the folder of its file outside one.
+    A section that the configuration does not have is None.
+
+    Attributes
+    ----------
+    file : str
+        The file of the configuration, the source of what it has in
+        place.
+    galaxies, lenses, observations : list of str
+        The file of each item.
+    datasets : list of (str or None)
+        The file of each dataset, in the order of the observations;
+        None for an observation without data.
+    params : list of (str or list of str)
+        The file of each layer; of the parameters of an item from a
+        list of pieces, their files.
+    parameters : dict of str to str
+        The file of the layer that gives the properties of each
+        parameter, by name.
+    fitter : str
+        The file of the fitter.
+    noise, psf, lsf : list of (str or None)
+        The file of the noise, the PSF and the LSF of each observation;
+        None for one without. None if no observation has one.
+    """
+    file: str
+    galaxies: list[str] | None = None
+    lenses: list[str] | None = None
+    observations: list[str] | None = None
+    datasets: list[str | None] | None = None
+    params: list[str | list[str]] | None = None
+    parameters: dict[str, str] | None = None
+    fitter: str | None = None
+    noise: list[str | None] | None = None
+    psf: list[str | None] | None = None
+    lsf: list[str | None] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return the sources that are not None, by name."""
+        return {
+            key: value for key, value in self._asdict().items()
+            if value is not None}
+
+
+class Resolved(NamedTuple):
+    """
+    A configuration with its pieces in place, and its sources (see
+    resolve).
+    """
+    config: dict[str, Any]
+    sources: Sources
 
 
 class Project:
@@ -313,19 +297,41 @@ class Project:
         """
         return _marker(self._path)['version']
 
-    def piece(self, section: str, name: str) -> dict[str, Any]:
+    def names(self, folder: str) -> list[str]:
         """
-        Return a piece of a section (or an option) of the configurations
-        by name.
+        Return the names of the pieces (or setups) of a folder, in
+        order.
 
         Parameters
         ----------
-        section : str
-            The section, or the option, that names it (see the module):
-            'galaxies', 'lenses', 'observations', 'datasets', 'psf',
-            'lsf', 'noise', 'params' or 'fitter'.
+        folder : str
+            The folder (e.g. 'psfs'; see FOLDERS).
+
+        Returns
+        -------
+        list of str
+            The names.
+
+        Raises
+        ------
+        ValueError
+            If the folder is not one of pieces or setups.
+        """
+        base = Path(self._folder(folder))
+        return sorted({
+            path.relative_to(base).with_suffix('').as_posix()
+            for suffix in _FORMATS for path in base.rglob(f'*{suffix}')})
+
+    def piece(self, folder: str, name: str) -> dict[str, Any]:
+        """
+        Return a piece (or a setup) by its folder and name.
+
+        Parameters
+        ----------
+        folder : str
+            The folder (e.g. 'psfs'; see FOLDERS).
         name : str
-            The name of the piece.
+            The name of the piece (e.g. 'ngc1313/hi').
 
         Returns
         -------
@@ -335,45 +341,64 @@ class Project:
         Raises
         ------
         ValueError
-            If the name is not a path in the folder of the pieces.
+            If the folder is not one of pieces or setups, the name is
+            not a path in it, or the piece has two files.
         ConfigError
-            If the piece does not exist (a configuration names it), is
-            not YAML, or is not a dictionary.
+            If the piece does not exist, cannot be parsed, or is not a
+            dictionary.
         OSError
             If the piece cannot be read.
         """
-        filename = self.piece_file(section, name)
-        text = self._texts.get(filename)
+        filename = self.piece_file(folder, name)
+        relative = os.path.relpath(filename, self._path)
+        stem = os.path.splitext(relative)[0]
         try:
-            piece = _yaml().load(Path(filename) if text is None else text)
+            piece = self._load(filename)
         except FileNotFoundError:
             raise ConfigError(
-                f"the project has no piece '{name}' of {_FOLDERS[section]} "
-                f"({os.path.relpath(filename, self._path)})") from None
-        except ruamel.yaml.YAMLError as e:
-            raise ConfigError(f"the piece {filename} is not YAML: {e}") \
-                from e
-        if not isinstance(piece, dict):
+                f"the project has no piece '{name}' of {folder} "
+                f"({stem}.yaml or .json)") from None
+        except (ruamel.yaml.YAMLError, json.JSONDecodeError) as e:
             raise ConfigError(
-                f"the piece {os.path.relpath(filename, self._path)} must be "
-                f"a dictionary")
+                f"the piece {relative} is not "
+                f"{_FORMATS[os.path.splitext(filename)[1]]}: {e}") from e
+        if not isinstance(piece, dict):
+            raise ConfigError(f"the piece {relative} must be a dictionary")
         return piece
 
-    def piece_file(self, section: str, name: str) -> str:
+    def piece_file(self, folder: str, name: str) -> str:
         """
-        Return the file of a piece of a section by name (absolute).
+        Return the file of a piece (or a setup) by its folder and name:
+        its YAML or JSON file, or the YAML file of a new one.
+
+        Parameters
+        ----------
+        folder, name : str
+            See piece.
+
+        Returns
+        -------
+        str
+            The file (absolute).
 
         Raises
         ------
         ValueError
-            If the name is not a path in the folder of the pieces.
+            If the folder is not one of pieces or setups, the name is
+            not a path in it, or the piece has two files.
         """
-        return self._file(_FOLDERS[section], name)
+        stem = self._stem(folder, name)
+        files = self._files(stem)
+        if len(files) > 1:
+            raise ValueError(
+                f"the piece '{name}' of {folder} has a YAML and a JSON "
+                f"file; keep one")
+        return files[0] if files else stem + '.yaml'
 
     def setup_name(self, filename: str) -> str | None:
         """
         Return the name of a setup by its file: its path in the folder
-        setups, without .yaml; None for a file elsewhere.
+        setups, without the extension; None for a file elsewhere.
         """
         path = os.path.relpath(
             os.path.abspath(filename), os.path.join(self._path, 'setups'))
@@ -384,52 +409,117 @@ class Project:
     def runs_path(self, name: str) -> str:
         """
         Return the folder of the runs of a setup by name (runs/<name>).
-        """
-        return os.path.join(self._path, 'runs', name)
 
-    def next_run_path(self, name: str) -> str:
+        Raises
+        ------
+        ValueError
+            If the name is not a path in runs/.
         """
-        Return the folder of the next run of a setup by name:
-        runs/<name>/ <n>, n one more than the greatest number of its
-        runs (1 for the first; see runs_path). It is not made: the task
-        that writes the run makes it (see gbkfit.outputs.create).
+        return _inside(os.path.join(self._path, 'runs'), name)
+
+    def make_run_directory(self, name: str) -> str:
+        """
+        Create the folder of the next run of a setup by name, and return
+        it: runs/<name>/<n>, where n is one more than the greatest
+        number of its runs (1 for the first). Creating a folder is
+        atomic, so two runs started together get two folders.
+
+        Parameters
+        ----------
+        name : str
+            The name of the setup (see setup_name).
+
+        Returns
+        -------
+        str
+            The folder of the run (absolute).
+
+        Raises
+        ------
+        ValueError
+            If the name is not a path in runs/.
         """
         folder = Path(self.runs_path(name))
-        numbers = [
-            int(child.name) for child in folder.glob('*')
-            if child.is_dir() and child.name.isdigit()] \
-            if folder.is_dir() else []
-        return str(folder / str(max(numbers, default=0) + 1))
+        folder.mkdir(parents=True, exist_ok=True)
+        while True:
+            numbers = [
+                int(child.name) for child in folder.iterdir()
+                if child.is_dir() and child.name.isdigit()]
+            run = folder / str(max(numbers, default=0) + 1)
+            try:
+                run.mkdir()
+                return str(run)
+            except FileExistsError:
+                # Another run made it first: take the next
+                continue
 
-    def names(self, folder: str) -> list[str]:
-        """Return the names of the pieces (or setups) of a folder."""
-        return sorted(
-            path.relative_to(Path(self._path, folder)).with_suffix('')
-            .as_posix()
-            for path in Path(self._path, folder).rglob('*.yaml'))
+    def links(self) -> list[tuple[tuple[str, str], tuple[str, str]]]:
+        """
+        Return the links of the pieces and setups of the project
+        (see the module): each piece or setup that names a piece, with
+        the piece it names, once each. A file that cannot be read names
+        none; a piece can be named and not exist (e.g. once deleted).
+
+        Returns
+        -------
+        list of tuple
+            The links, as ((folder, name), (folder, name)), in the order
+            of the folders and of the names.
+        """
+        found: dict[tuple[tuple[str, str], tuple[str, str]], None] = {}
+        for folder in ('observations', 'setups'):
+            for name in self.names(folder):
+                try:
+                    content = self._load(self.piece_file(folder, name))
+                except (OSError, ValueError, ruamel.yaml.YAMLError):
+                    continue
+                for parent, key, target in _name_places(folder, content):
+                    found[(folder, name), (target, parent[key])] = None
+        return list(found)
+
+    def references(self, folder: str, name: str) -> list[tuple[str, str]]:
+        """
+        Return the pieces and setups that name a piece (see links).
+
+        Parameters
+        ----------
+        folder, name : str
+            See piece.
+
+        Returns
+        -------
+        list of tuple of str
+            Their folders and names, in order.
+        """
+        return list(dict.fromkeys(
+            source for source, target in self.links()
+            if target == (folder, name)))
 
     def create_piece(
             self,
             folder: str,
             name: str,
-            content: Mapping[str, Any] | None = None
+            content: Mapping[str, Any] | None = None,
+            format: FileFormat = 'yaml'
     ) -> str:
         """
         Create a piece (or a setup) with its content, or from the
         template of its folder (see TEMPLATES), and return its file. A
         setup made from its template names the first piece of each
-        folder, if there is one.
+        folder, if there is one. A JSON file has no comments, so one
+        made from a template has only its content.
 
         Parameters
         ----------
         folder : str
-            The folder: one of pieces (e.g. 'galaxies', 'psfs'), or
-            'setups' (see TEMPLATES).
+            The folder (e.g. 'psfs'; see FOLDERS).
         name : str
             The name of the piece (e.g. 'ngc1313/hi').
         content : Mapping, optional
             The content of the piece (its options); by default, that of
             the template.
+        format : {'yaml', 'json'}, optional
+            The format of its file.
 
         Returns
         -------
@@ -444,17 +534,20 @@ class Project:
         FileExistsError
             If the piece exists.
         """
-        if folder not in TEMPLATES:
-            raise ValueError(
-                f"pieces are in the folders {list(TEMPLATES)}; not {folder!r}")
-        filename = self._file(folder, name)
-        text = TEMPLATES[folder]
-        if folder == 'setups':
-            text = text.format(**{
-                f: next(iter(self.names(f)), '') for f in _FOLDERS.values()})
+        stem = self._stem(folder, name)
+        if self._files(stem):
+            raise FileExistsError(
+                f"the project has a piece '{name}' of {folder}")
+        if content is None:
+            text = self._template(folder)
+            if format == 'json':
+                text = piece_text(_yaml().load(text), 'json')
+        else:
+            text = piece_text(content, format)
+        filename = f'{stem}.{format}'
         Path(filename).parent.mkdir(parents=True, exist_ok=True)
         with Path(filename).open('x') as f:
-            f.write(text if content is None else piece_text(content))
+            f.write(text)
         return filename
 
     def update_piece(
@@ -462,119 +555,92 @@ class Project:
     ) -> str:
         """
         Write the content of a piece (or a setup) that exists, and
-        return its file: its options that change are written anew, and
-        the rest of its text (e.g. its comments, and the options that
-        stay) as it is; but the comment of its template, which says what
-        it is (e.g. 'here a Gaussian of dispersion 1.5 arcsec'), goes as
-        it changes.
+        return its file. In a YAML file, the options that change are
+        written anew, and the rest of its text (e.g. its comments, and
+        the options that stay) as it is.
+
+        Parameters
+        ----------
+        folder, name : str
+            See piece.
+        content : Mapping
+            The content of the piece (its options).
+
+        Returns
+        -------
+        str
+            The file of the piece (absolute).
 
         Raises
         ------
         ValueError
-            If the folder is not one of pieces or setups, or the name is
-            not a path in it.
+            If the folder is not one of pieces or setups, the name is
+            not a path in it, or the piece has two files.
         FileNotFoundError
             If the piece does not exist.
         """
-        filename = self._piece_file(folder, name)
+        filename = self._existing(folder, name)
         try:
-            text = Path(filename).read_text()
-        except FileNotFoundError:
-            raise FileNotFoundError(
-                f"the project has no piece '{name}' of {folder}") from None
-        try:
-            old = _yaml_rt().load(text)
-        except ruamel.yaml.YAMLError:
+            old = _load_editable(filename)
+        except (ruamel.yaml.YAMLError, json.JSONDecodeError):
             old = None
-        # The comment of its template, which says what it is, e.g.
-        # 'here a Gaussian of dispersion 1.5 arcsec', goes as it
-        # changes
-        header = _header(TEMPLATES.get(folder, ''))
-        if isinstance(old, Mapping) and header and text.startswith(header) \
-                and plain_values(old) != dict(content):
-            old = _yaml_rt().load(text[len(header):])
-        if not isinstance(old, Mapping):
-            Path(filename).write_text(piece_text(content))
+        if filename.endswith('.json') or not isinstance(old, Mapping):
+            _save(filename, dict(content))
             return filename
         for key in [key for key in old if key not in content]:
             del old[key]
         for key, value in content.items():
             if key not in old or plain_values(old[key]) != value:
                 old[key] = value
-        with Path(filename).open('w') as f:
-            _yaml_rt().dump(old, f)
+        _save(filename, old)
         return filename
-
-    def links(self) -> list[tuple[tuple[str, str], tuple[str, str]]]:
-        """
-        Return the links of the pieces and setups of the project
-        (see the module): each piece or setup that names a piece, with
-        the piece it names, as ((folder, name), (folder, name)), once
-        each, in the order of the folders and of the names. A file that
-        cannot be read names none; a piece can be named and not exist
-        (e.g. once deleted).
-        """
-        found: dict[tuple[tuple[str, str], tuple[str, str]], None] = {}
-        for folder in ('observations', 'setups'):
-            for name in self.names(folder):
-                content = _load_quietly(self._file(folder, name))
-                for parent, key, target in _named(folder, content):
-                    found[(folder, name), (target, parent[key])] = None
-        return list(found)
-
-    def references(self, folder: str, name: str) -> list[tuple[str, str]]:
-        """
-        Return the pieces and setups that name a piece (see links):
-        their folders and names, in order.
-
-        Parameters
-        ----------
-        folder : str
-            The folder of the piece (e.g. 'datasets').
-        name : str
-            The name of the piece.
-        """
-        return list(dict.fromkeys(
-            source for source, target in self.links()
-            if target == (folder, name)))
 
     def rename_piece(self, folder: str, name: str, new: str) -> str:
         """
         Rename a piece (or a setup), and the pieces and setups that name
         it with it (their other text, e.g. comments, stays as it is);
-        and return its new file. The folders its old name leaves empty
-        go.
+        and return its new file, of the format of the old one. The
+        folders its old name leaves empty go.
+
+        Parameters
+        ----------
+        folder, name : str
+            See piece.
+        new : str
+            The new name of the piece.
+
+        Returns
+        -------
+        str
+            The new file of the piece (absolute).
 
         Raises
         ------
         ValueError
-            If the folder is not one of pieces or setups, or a name is
-            not a path in it.
+            If the folder is not one of pieces or setups, a name is not
+            a path in it, or the piece has two files.
         FileNotFoundError
             If the piece does not exist.
         FileExistsError
             If a piece of the new name exists.
         """
-        source = self._piece_file(folder, name)
-        target = self._file(folder, new)
-        if not os.path.isfile(source):
-            raise FileNotFoundError(f"the project has no piece '{name}' "
-                                    f"of {folder}")
-        if os.path.exists(target):
-            raise FileExistsError(f"the project has a piece '{new}' of "
-                                  f"{folder}")
+        source = self._existing(folder, name)
+        stem = self._stem(folder, new)
+        if self._files(stem):
+            raise FileExistsError(
+                f"the project has a piece '{new}' of {folder}")
+        target = stem + os.path.splitext(source)[1]
         referring = self.references(folder, name)
         Path(target).parent.mkdir(parents=True, exist_ok=True)
         os.rename(source, target)
         self._prune(folder, source)
         for other, other_name in referring:
-            filename = self._file(other, other_name)
-            content = _yaml_rt().load(Path(filename))
-            for parent, key, target_folder in _named(other, content):
+            filename = self.piece_file(other, other_name)
+            content = _load_editable(filename)
+            for parent, key, target_folder in _name_places(other, content):
                 if target_folder == folder and parent[key] == name:
                     parent[key] = new
-            with Path(filename).open('w') as f:
-                _yaml_rt().dump(content, f)
+            _save(filename, content)
         return target
 
     def delete_piece(self, folder: str, name: str) -> None:
@@ -583,25 +649,41 @@ class Project:
         go. The pieces and setups that name it still do
         (see references).
 
+        Parameters
+        ----------
+        folder, name : str
+            See piece.
+
         Raises
         ------
         ValueError
-            If the folder is not one of pieces or setups, or the name is
-            not a path in it.
+            If the folder is not one of pieces or setups, the name is
+            not a path in it, or the piece has two files.
         FileNotFoundError
             If the piece does not exist.
         """
-        filename = self._piece_file(folder, name)
-        try:
-            os.remove(filename)
-        except FileNotFoundError:
-            raise FileNotFoundError(
-                f"the project has no piece '{name}' of {folder}") from None
+        filename = self._existing(folder, name)
+        os.remove(filename)
         self._prune(folder, filename)
 
-    def _piece_file(self, folder: str, name: str) -> str:
+    def _folder(self, folder: str) -> str:
         """
-        Return the file of a piece (or a setup) by its folder and name.
+        Return a folder of pieces or setups of the project (absolute).
+
+        Raises
+        ------
+        ValueError
+            If the folder is not one of pieces or setups.
+        """
+        if folder not in FOLDERS:
+            raise ValueError(
+                f"pieces are in the folders {list(FOLDERS)}; not {folder!r}")
+        return os.path.join(self._path, folder)
+
+    def _stem(self, folder: str, name: str) -> str:
+        """
+        Return the file of a piece (or a setup) by its folder and name,
+        without its extension (absolute).
 
         Raises
         ------
@@ -609,10 +691,59 @@ class Project:
             If the folder is not one of pieces or setups, or the name is
             not a path in it.
         """
-        if folder not in TEMPLATES:
-            raise ValueError(
-                f"pieces are in the folders {list(TEMPLATES)}; not {folder!r}")
-        return self._file(folder, name)
+        return _inside(self._folder(folder), name)
+
+    def _files(self, stem: str) -> list[str]:
+        """
+        Return the files of a piece (or a setup) by its file without its
+        extension (see _stem): its YAML and JSON files that exist, or
+        whose texts are in place of them (see Project).
+        """
+        return [
+            stem + suffix for suffix in _FORMATS
+            if stem + suffix in self._texts or os.path.isfile(stem + suffix)]
+
+    def _existing(self, folder: str, name: str) -> str:
+        """
+        Return the file of a piece (or a setup) that exists.
+
+        Raises
+        ------
+        ValueError
+            If the folder is not one of pieces or setups, the name is
+            not a path in it, or the piece has two files.
+        FileNotFoundError
+            If the piece does not exist.
+        """
+        filename = self.piece_file(folder, name)
+        if not os.path.isfile(filename):
+            raise FileNotFoundError(
+                f"the project has no piece '{name}' of {folder}")
+        return filename
+
+    def _load(self, filename: str) -> Any:
+        """
+        Return the content of a file of the project, or of its text in
+        place of it (see Project): JSON if it ends with .json, else
+        YAML.
+        """
+        text = self._texts.get(filename)
+        if text is None:
+            text = Path(filename).read_text()
+        if filename.endswith('.json'):
+            return json.loads(text)
+        return _yaml().load(text)
+
+    def _template(self, folder: str) -> str:
+        """
+        Return the text of a new piece (or setup) of a folder, of its
+        template (see TEMPLATES).
+        """
+        text = TEMPLATES[folder]
+        if folder == 'setups':
+            text = string.Template(text).substitute({
+                f: next(iter(self.names(f)), '') for f in _FOLDERS.values()})
+        return text
 
     def _prune(self, folder: str, filename: str) -> None:
         """
@@ -627,23 +758,6 @@ class Project:
             except OSError:
                 break
             parent = parent.parent
-
-    def _file(self, folder: str, name: str) -> str:
-        """
-        Return the file of a name in a folder of the project (absolute).
-
-        Raises
-        ------
-        ValueError
-            If the name is not a path in the folder.
-        """
-        base = os.path.join(self._path, folder)
-        filename = os.path.normpath(os.path.join(base, f'{name}.yaml'))
-        if os.path.isabs(name) or not filename.startswith(base + os.sep):
-            raise ValueError(
-                f"the name of a piece must be a path in {folder}/; it is "
-                f"'{name}'")
-        return filename
 
 
 def create(path: str) -> Project:
@@ -669,7 +783,7 @@ def create(path: str) -> Project:
     os.makedirs(path, exist_ok=True)
     with Path(path, MARKER).open('x') as f:
         _yaml().dump(dict(format=FORMAT, version=FORMAT_VERSION), f)
-    for folder in (*TEMPLATES, 'data', 'runs'):
+    for folder in (*FOLDERS, 'data', 'runs'):
         os.makedirs(os.path.join(path, folder), exist_ok=True)
     return Project(path)
 
@@ -733,22 +847,63 @@ def find(path: str) -> Project | None:
         folder = parent
 
 
-class Resolved(NamedTuple):
+def piece_sections() -> tuple[str, ...]:
     """
-    A configuration with its pieces in place (see resolve), and its
-    sources, relative to its project: its file ('file'), the file of
-    each item of its sections galaxies, lenses, observations and params
-    (a list, of the layers; of a layer of an item from a list of pieces,
-    their files), of each dataset of its section datasets ('datasets', a
-    list in the order of the observations, None for an observation
-    without data), and of its fitter; the file of the noise, the PSF and
-    the LSF of each observation ('noise', 'psf' and 'lsf': lists, None
-    for an observation without one), if any has one; and the file of the
-    layer that gives the properties of each parameter ('parameters', by
-    name).
+    Return the sections and the options of configurations that name
+    pieces (see piece_folder).
     """
-    config: dict[str, Any]
-    sources: dict[str, Any]
+    return tuple(_FOLDERS)
+
+
+def piece_folder(section: str) -> str:
+    """
+    Return the folder of the pieces that a section or an option of
+    configurations names (e.g. 'lsfs', of 'lsf').
+
+    Parameters
+    ----------
+    section : str
+        The section or the option (e.g. 'lsf').
+
+    Returns
+    -------
+    str
+        The folder.
+
+    Raises
+    ------
+    KeyError
+        If the section names no pieces.
+    """
+    return _FOLDERS[section]
+
+
+def piece_text(
+        content: Mapping[str, Any], format: FileFormat = 'yaml'
+) -> str:
+    """
+    Return the text of a piece (or a setup) of its content, as a project
+    writes it: YAML in block style, with lists and dictionaries of plain
+    values on one line (e.g. data: {file: data/cube.fits, hdu: SCI}), or
+    JSON indented by two spaces.
+
+    Parameters
+    ----------
+    content : Mapping
+        The options of the piece.
+    format : {'yaml', 'json'}, optional
+        The format of the text.
+
+    Returns
+    -------
+    str
+        The text.
+    """
+    if format == 'json':
+        return json.dumps(dict(content), indent=2, ensure_ascii=False) + '\n'
+    stream = io.StringIO()
+    _yaml_out().dump(dict(content), stream)
+    return stream.getvalue()
 
 
 def resolve(
@@ -768,10 +923,10 @@ def resolve(
     observation without data). A layer of params is the piece it names
     or one in place, in the names of the configuration, or the
     parameters of an item of it: {of: <item>, use: <piece or list of
-    pieces>}, or {of: <item>, ...} with the options of params in place,
-    in the names of the item (e.g. gas_vsys), which its prefix makes
-    those of the configuration (e.g. deflector_gas_vsys;
-    see prefixed_params): the parameters of a galaxy are the same in
+    pieces>}, or {of: <item>, ...} with the options of params in place.
+    Those are in the names of the item (e.g. gas_vsys), which its prefix
+    makes those of the configuration (e.g. deflector_gas_vsys;
+    see prefixed_params), so the parameters of a galaxy are the same in
     every setup it is in.
 
     Parameters
@@ -786,54 +941,53 @@ def resolve(
     Returns
     -------
     Resolved
-        The configuration, and its sources (relative to the folder of
-        the file outside a project).
+        The configuration, and its sources.
 
     Raises
     ------
     ConfigError
-        If it names pieces outside a project, or unknown pieces, a piece
-        used under another name than its own, a layer of params of an
-        item that the configuration has not (by name), or the layers of
-        'params' are invalid.
+        If it names pieces outside a project, or pieces that do not
+        exist or have two files, a piece under another name than its
+        own, the parameters of an item that it has not (by name), or
+        invalid layers of 'params'.
     """
     base = os.path.dirname(filename) if project is None else project.path
     config = dict(config)
     sources: dict[str, Any] = dict(file=os.path.relpath(filename, base))
 
     def source(section: str, item: Any) -> str:
-        path = filename if not isinstance(item, str) \
-            else project.piece_file(section, item)
+        path = (filename if not isinstance(item, str)
+                else project.piece_file(_FOLDERS[section], item))
         return os.path.relpath(path, base)
 
-    for section in _LISTED:
+    for section in ('galaxies', 'lenses', 'observations'):
         items = config.get(section)
-        # One item: a name, or a dictionary but of params, whose one
-        # dictionary is the section itself
-        if isinstance(items, str) or (
-                section != 'params' and isinstance(items, Mapping)):
+        if isinstance(items, (str, Mapping)):
             items = [items]
         if not isinstance(items, list):
             continue
-        if section == 'params':
-            config['params'], sources['params'], sources['parameters'] \
-                = _layers(project, items, _prefixes(config), source)
-            continue
-        loaded = [
+        config[section] = [
             _named_piece(project, item, section, i)
             for i, item in enumerate(items)]
         sources[section] = [
-            source(section, item.get('use') if _uses(item) else item)
+            source(section, item['use'] if _uses(item) else item)
             for item in items]
-        if section == 'observations':
-            parts = [
-                _parts(project, item, i, sources[section][i], base)
-                for i, item in enumerate(loaded)]
-            loaded = [observation for observation, _ in parts]
-            for key in ('noise', 'psf', 'lsf'):
-                if any(key in found for _, found in parts):
-                    sources[key] = [found.get(key) for _, found in parts]
-        config[section] = loaded
+    if 'observations' in sources:
+        parts = [
+            _parts(project, item, i, sources['observations'][i], base)
+            for i, item in enumerate(config['observations'])]
+        config['observations'] = [observation for observation, _ in parts]
+        for key in (path[-1] for path in _OPTIONS):
+            if any(key in found for _, found in parts):
+                sources[key] = [found.get(key) for _, found in parts]
+    # A list of layers, or the name of one; a dictionary is the section
+    # itself, in place
+    params = config.get('params')
+    if isinstance(params, str):
+        params = [params]
+    if isinstance(params, list):
+        config['params'], sources['params'], sources['parameters'] = _layers(
+            project, params, _prefixes(config), source)
     if (datasets := config.get('datasets')) is not None:
         # One, or one for each observation, None for one without data
         if not isinstance(datasets, list):
@@ -848,7 +1002,7 @@ def resolve(
         item = config['fitter']
         config['fitter'] = _piece(project, item, 'fitter')
         sources['fitter'] = source('fitter', item)
-    return Resolved(config, sources)
+    return Resolved(config, Sources(**sources))
 
 
 def _parts(
@@ -860,32 +1014,42 @@ def _parts(
 ) -> tuple[Any, dict[str, str]]:
     """
     Return an observation (the item of the section observations at an
-    index) with the pieces that its options noise, instrument.psf and
-    instrument.lsf name in place, and the source of each of those
-    options that it has, by name: the file of its piece, or that of the
-    observation (source) if it is in place.
+    index) with the pieces that its options name in place (its noise,
+    PSF and LSF), and the source of each of those options that it has,
+    by name: the file of its piece, or that of the observation (source)
+    if it is in place.
     """
     if not isinstance(observation, Mapping):
         return observation, {}
     observation, found = dict(observation), {}
-
-    def part(options: dict[str, Any], key: str) -> None:
-        value = options[key]
-        options[key] = _piece(project, value, key)
-        found[key] = source if not isinstance(value, str) \
-            else os.path.relpath(project.piece_file(key, value), base)
-
     with config_path('observations', index):
-        if 'noise' in observation:
-            part(observation, 'noise')
-        if isinstance(observation.get('instrument'), Mapping):
-            instrument = observation['instrument'] = dict(
-                observation['instrument'])
-            with config_path('instrument'):
-                for key in ('psf', 'lsf'):
-                    if key in instrument:
-                        part(instrument, key)
+        for (*outer, key), folder in _OPTIONS.items():
+            options = _copied(observation, outer)
+            if options is None or key not in options:
+                continue
+            value = options[key]
+            with config_path(*outer):
+                options[key] = _piece(project, value, key)
+            found[key] = (
+                source if not isinstance(value, str)
+                else os.path.relpath(project.piece_file(folder, value), base))
     return observation, found
+
+
+def _copied(
+        options: dict[str, Any], path: Sequence[str]
+) -> dict[str, Any] | None:
+    """
+    Return the dictionary at a path in a dictionary of options, with a
+    copy of each dictionary on the way put in its place, so that the
+    piece they are of stays as it is; None if there is none.
+    """
+    for step in path:
+        if not isinstance(options.get(step), Mapping):
+            return None
+        options[step] = dict(options[step])
+        options = options[step]
+    return options
 
 
 def _uses(item: Any) -> bool:
@@ -930,8 +1094,7 @@ def _prefixes(config: Mapping[str, Any]) -> dict[str, str]:
     """
     Return the prefixes of the names of the parameters of the named
     items of a configuration (its galaxies, lenses and observations,
-    their pieces in place), by their names: each its name and '_'
-    (see ObservationGroup).
+    with their pieces in place), by their names: each its name and '_'.
     """
     return {
         item['name']: f"{item['name']}_"
@@ -944,7 +1107,7 @@ def _layers(
         project: Project | None,
         items: Sequence[Any],
         prefixes: Mapping[str, str],
-        source: Any
+        source: Callable[[str, Any], str]
 ) -> tuple[dict[str, Any], list[Any], dict[str, str]]:
     """
     Return the merged layers of the section params of a configuration
@@ -1016,7 +1179,79 @@ def _piece(
             raise ConfigError(
                 f"'{item}' names a piece of a project, but the "
                 f"configuration is not in one (no {MARKER} above it)")
-        return project.piece(section, item)
+        try:
+            return project.piece(_FOLDERS[section], item)
+        except ValueError as e:
+            raise ConfigError(str(e)) from None
+
+
+def _name_places(folder: str, content: Any) -> Iterator[tuple[Any, Any, str]]:
+    """
+    Yield the places of the names of pieces in the content of a piece or
+    a setup of a folder (see the module), as (parent, key, folder): the
+    parent (a mapping or a list) whose item of the key is a name, and
+    the folder of the piece it names.
+    """
+    if not isinstance(content, Mapping):
+        return
+    if folder == 'observations':
+        yield from _observation_places(content)
+    elif folder == 'setups':
+        for section, target in _SECTIONS.items():
+            yield from _places(content, section, target)
+        for observation in listify(content.get('observations')):
+            yield from _observation_places(observation)
+
+
+def _observation_places(options: Any) -> Iterator[tuple[Any, Any, str]]:
+    """
+    Yield the places of the names of pieces in an observation
+    (see _name_places).
+    """
+    for (*outer, key), folder in _OPTIONS.items():
+        parent = options
+        for step in outer:
+            parent = parent.get(step) if isinstance(parent, Mapping) else None
+        yield from _places(parent, key, folder)
+
+
+def _places(
+        parent: Any, key: Any, folder: str
+) -> Iterator[tuple[Any, Any, str]]:
+    """
+    Yield the places of the names of pieces of a folder in the option of
+    a parent (see _name_places): a name, a list of them, a piece under a
+    name of the setup, or the parameters of an item from pieces
+    (see resolve).
+    """
+    value = parent.get(key) if isinstance(parent, Mapping) else None
+    if isinstance(value, str):
+        yield parent, key, folder
+    elif isinstance(value, Mapping):
+        yield from _places(value, 'use', folder)
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            if isinstance(item, str):
+                yield value, i, folder
+            elif isinstance(item, Mapping):
+                yield from _places(item, 'use', folder)
+
+
+def _inside(folder: str, name: str) -> str:
+    """
+    Return the path of a name in a folder (absolute).
+
+    Raises
+    ------
+    ValueError
+        If the name is not a path in the folder.
+    """
+    path = os.path.normpath(os.path.join(folder, name))
+    if os.path.isabs(name) or not path.startswith(folder + os.sep):
+        raise ValueError(
+            f"the name must be a path in {os.path.basename(folder)}/; it "
+            f"is '{name}'")
+    return path
 
 
 def _marker(path: str) -> dict[str, Any]:
@@ -1033,70 +1268,58 @@ def _marker(path: str) -> dict[str, Any]:
         marker = _yaml().load(Path(path, MARKER))
     except FileNotFoundError:
         raise ValueError(f"{path} is not a project (no {MARKER})") from None
-    if not isinstance(marker, dict) or marker.get('format') != FORMAT \
-            or not isinstance(marker.get('version'), int):
+    if (not isinstance(marker, dict) or marker.get('format') != FORMAT
+            or not isinstance(marker.get('version'), int)):
         raise ValueError(
             f"{os.path.join(path, MARKER)} is not a marker of {FORMAT}")
     return marker
 
 
-def _named(folder: str, content: Any) -> Iterator[tuple[Any, Any, str]]:
+def _load_editable(filename: str) -> Any:
     """
-    Yield the places of the names of pieces in the content of a piece or
-    a setup of a folder (see the module), as (parent, key, folder): the
-    parent (a mapping or a list) whose item of the key is a name, and
-    the folder of the piece it names.
+    Return the content of the file of a piece (or a setup) to rewrite in
+    place: JSON, or YAML with its comments and layout.
     """
-    if not isinstance(content, Mapping):
+    text = Path(filename).read_text()
+    if filename.endswith('.json'):
+        return json.loads(text)
+    return _yaml_rt().load(text)
+
+
+def _save(filename: str, content: Any) -> None:
+    """
+    Write the content of the file of a piece (or a setup): JSON, or YAML
+    with the comments and layout of what _load_editable read.
+    """
+    if filename.endswith('.json'):
+        Path(filename).write_text(piece_text(content, 'json'))
         return
-
-    def names(parent: Any, key: Any, target: str) -> Iterator[Any]:
-        value = parent.get(key) if isinstance(parent, Mapping) else None
-        if isinstance(value, str):
-            yield parent, key, target
-        elif isinstance(value, Mapping):
-            yield from names(value, 'use', target)
-        elif isinstance(value, list):
-            for i, item in enumerate(value):
-                if isinstance(item, str):
-                    yield value, i, target
-                elif isinstance(item, Mapping):
-                    # A piece under a name of the setup, or parameters
-                    # of an item from pieces: see resolve
-                    yield from names(item, 'use', target)
-
-    def observation(options: Any) -> Iterator[Any]:
-        if not isinstance(options, Mapping):
-            return
-        yield from names(options, 'noise', 'noise')
-        for key, target in (('psf', 'psfs'), ('lsf', 'lsfs')):
-            yield from names(options.get('instrument'), key, target)
-
-    if folder == 'observations':
-        yield from observation(content)
-    elif folder == 'setups':
-        for section in _LISTED:
-            yield from names(content, section, _FOLDERS[section])
-        observations = content.get('observations')
-        for item in observations if isinstance(observations, list) \
-                else [observations]:
-            yield from observation(item)
-        yield from names(content, 'datasets', 'datasets')
-        yield from names(content, 'fitter', 'fitters')
+    with Path(filename).open('w') as f:
+        _yaml_rt().dump(content, f)
 
 
-def _load_quietly(filename: str) -> Any:
-    """Return the content of a YAML file; None if it cannot be read."""
-    try:
-        return _yaml().load(Path(filename))
-    except (OSError, ruamel.yaml.YAMLError):
-        return None
+def _yaml() -> ruamel.yaml.YAML:
+    """Return a new YAML that reads and writes plain values."""
+    return ruamel.yaml.YAML(typ='safe')
 
 
-def _header(text: str) -> str:
-    """Return the lines of comments that a text starts with."""
-    lines = text.splitlines(keepends=True)
-    count = next(
-        (i for i, line in enumerate(lines) if not line.startswith('#')),
-        len(lines))
-    return ''.join(lines[:count])
+def _yaml_out() -> ruamel.yaml.YAML:
+    """
+    Return a new YAML of new pieces: lists and dictionaries of plain
+    values on one line (e.g. data: {file: data/cube.fits, hdu: SCI}).
+    """
+    yaml = ruamel.yaml.YAML(typ='safe')
+    yaml.default_flow_style = None
+    yaml.sort_base_mapping_type_on_output = False
+    return yaml
+
+
+def _yaml_rt() -> ruamel.yaml.YAML:
+    """
+    Return a new YAML of pieces rewritten in place (e.g. as a piece
+    they name is renamed): their comments and layout stay.
+    """
+    yaml = ruamel.yaml.YAML()
+    yaml.preserve_quotes = True
+    yaml.width = 4096
+    return yaml

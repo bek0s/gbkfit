@@ -13,8 +13,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { keys, useCreateBlock, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { keys, useBlockPath, useCreateBlock, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
 import type { Defs } from '../../components/SchemaForm';
 import { getAt, isObject, ringRadii, withOpacitiesInStep, type Options, type Path } from './options';
 import { transition, type OwnerMap, type Param, type Properties } from './params';
@@ -45,8 +44,8 @@ const HISTORY = 200;
 const GESTURE_MS = 1200;
 
 export function useGalaxyDraft(project: string, name: string) {
-  const galaxyPath = joinPath(project, `galaxies/${name}.yaml`);
-  const paramsPath = joinPath(project, `params/${name}.yaml`);
+  const galaxyPath = useBlockPath(project, 'galaxies', name);
+  const paramsPath = useBlockPath(project, 'params', name);
   const galaxyPiece = usePiece(galaxyPath);
   // (its params block, if the project has one; made as it is saved)
   const paramsBlocks = useProject(project).data?.pieces.params;

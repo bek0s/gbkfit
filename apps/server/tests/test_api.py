@@ -205,6 +205,27 @@ def test_pieces_are_created_with_their_content_and_read(client):
         == 404
 
 
+def test_json_pieces_are_pieces_too(client, root):
+    psf = dict(type='gauss', sigma=1.5)
+    (pathlib.Path(root) / 'study/psfs').mkdir(exist_ok=True)
+    (pathlib.Path(root) / 'study/psfs/wide.json').write_text(json.dumps(psf))
+    info = client.get('/api/v1/projects/study').json()
+    assert 'wide' in info['pieces']['psfs']
+    assert info['types']['psfs']['wide'] == 'gauss'
+    assert info['files']['psfs']['wide'] == 'study/psfs/wide.json'
+    path = 'study/psfs/wide.json'
+    assert client.get(f'/api/v1/pieces/{path}').json() == psf
+    assert client.put(
+        f'/api/v1/pieces/{path}', json=dict(psf, sigma=2.0)).status_code \
+        == 204
+    assert json.loads((pathlib.Path(root) / path).read_text()) == dict(psf, sigma=2.0)
+    assert client.patch(f'/api/v1/pieces/{path}', json=dict(name='beam')) \
+        .json() == 'study/psfs/beam.json'
+    # Not a piece by another extension
+    assert client.get('/api/v1/references/study/psfs/beam.yaml') \
+        .status_code == 404
+
+
 def test_pieces_are_renamed_with_their_names_and_deleted(client):
     assert client.get('/api/v1/references/study/observations/image.yaml') \
         .json() == [dict(folder='setups', name='disk')]
@@ -563,14 +584,13 @@ def test_an_older_file_is_observed_in_the_current_format(client, root, setup):
 def test_pieces_are_updated_and_their_comments_stay(client):
     path = client.post('/api/v1/pieces', json=dict(
         project='study', folder='psfs', name='beam')).json()
-    # The comment of the template, which says what it is, goes as it
-    # changes; those of the user stay
+    # The comment of the template, which says what it is whatever its
+    # values, stays; so do those of the user
     content = dict(type='moffat', alpha=1.2, beta=3)
     assert client.put(f'/api/v1/pieces/{path}', json=content).status_code \
         == 204
     assert client.get(f'/api/v1/pieces/{path}').json() == content
-    assert client.get(f'/api/v1/files/{path}').text == \
-        'type: moffat\nalpha: 1.2\nbeta: 3\n'
+    assert client.get(f'/api/v1/files/{path}').text.startswith('# A PSF')
     client.put(f'/api/v1/files/{path}', content='# mine\n' + client.get(
         f'/api/v1/files/{path}').text, headers={'content-type': 'text/plain'})
     client.put(f'/api/v1/pieces/{path}', json=dict(content, beta=4))
@@ -920,7 +940,7 @@ def test_an_observation_is_described_alone_without_data(client):
         instrument=dict(psf='nosuch'))) == [dict(
             severity='error', path=['instrument', 'psf'],
             message="the project has no piece 'nosuch' of psfs "
-                    "(psfs/nosuch.yaml)")]
+                    "(psfs/nosuch.yaml or .json)")]
 
 
 def test_a_part_of_observations_is_described(client):

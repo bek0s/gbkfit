@@ -202,16 +202,19 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
     project = gbkfit.project.open(path)
     if (version := project.version()) == FORMAT_VERSION:
         return {}
+    folders = {
+        section: gbkfit.project.piece_folder(section)
+        for section in _SECTIONS}
     files = {
         section: [
-            project.piece_file(section, name)
-            for name in project.names(gbkfit.project.piece_folder(section))]
-        for section in _SECTIONS}
+            project.piece_file(folder, name)
+            for name in project.names(folder)]
+        for section, folder in folders.items()}
     pieces = {
         section: [_read(file) for file in section_files]
         for section, section_files in files.items()}
     setup_files = [
-        os.path.join(project.path, 'setups', f'{name}.yaml')
+        project.piece_file('setups', name)
         for name in project.names('setups')]
     setups = [_read(file) for file in setup_files]
     # The galaxy, observation and lens pieces as they were, by name, for
@@ -221,8 +224,7 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
     # observations and the lenses they are with: see _setup_view)
     originals = {
         section: dict(zip(
-            project.names(gbkfit.project.piece_folder(section)),
-            copy.deepcopy(pieces[section])))
+            project.names(folders[section]), copy.deepcopy(pieces[section])))
         for section in _NAMED}
     inline = {
         section: [
@@ -232,8 +234,8 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
     by_piece: dict[tuple[str, int], list[Change]] = {}
     view = PiecesView(
         pieces, project=project, names={
-            section: project.names(gbkfit.project.piece_folder(section))
-            for section in _SECTIONS},
+            section: project.names(folder)
+            for section, folder in folders.items()},
         **{section: pieces[section] + inline[section]
            for section in _VIEWED})
     for change in _rewrite(view, version):
@@ -246,7 +248,8 @@ def migrate_project(path: str) -> dict[str, list[Change]]:
                 Change(rest, change.message))
     for section in _SECTIONS:
         for piece in pieces[section][len(files[section]):]:
-            files[section].append(project.piece_file(section, piece['name']))
+            files[section].append(
+                project.piece_file(folders[section], piece['name']))
     changes = {
         files[section][index]: piece_changes
         for (section, index), piece_changes in by_piece.items()}
@@ -434,7 +437,7 @@ def _write(path: str, config: Any) -> None:
     """
     with _replacing(path) as f:
         if path.endswith('.json'):
-            json.dump(config, f, indent=2)
+            json.dump(config, f, indent=2, ensure_ascii=False)
             f.write('\n')
         else:
             _yaml().dump(config, f)

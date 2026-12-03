@@ -18,8 +18,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { api, data } from '../../api/client';
-import { keys, useCreateBlock, useUpdateBlock } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { blockPath, keys, useCreateBlock, useProject, useUpdateBlock } from '../../api/queries';
 import type { Defs } from '../../components/SchemaForm';
 import { Segments } from '../../components/ui/inputs';
 import { ParamRow, Row } from '../../components/ui/rows';
@@ -79,6 +78,7 @@ export function FitParams({
   const client = useQueryClient();
   const update = useUpdateBlock();
   const create = useCreateBlock(project);
+  const info = useProject(project).data;
   const [writing, setWriting] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -139,7 +139,7 @@ export function FitParams({
       return;
     }
     const ownKey = param.item ? key.slice(param.item.length + 1) : key;
-    const file = joinPath(project, `params/${piece}.yaml`);
+    const file = blockPath(project, info, 'params', piece);
     const exists = valued.has(piece);
     setWriting(null);
     try {

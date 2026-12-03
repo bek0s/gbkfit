@@ -115,7 +115,7 @@ function parsed<T>(text: string | undefined): T | null {
 // none: null), but that of its observation of the dataset
 function otherDatasets(sources: { file?: string; datasets?: (string | null)[] } | null, observation: number): (string | null)[] {
   return (sources?.datasets ?? [])
-    .map((file, i) => (i === observation || file === null ? undefined : file === sources?.file ? null : (file.split('/').pop() ?? file).replace(/\.yaml$/, '')))
+    .map((file, i) => (i === observation || file === null ? undefined : file === sources?.file ? null : (file.split('/').pop() ?? file).replace(/\.(yaml|json)$/, '')))
     .filter((name): name is string | null => name !== undefined);
 }
 
