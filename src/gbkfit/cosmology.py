@@ -1,7 +1,7 @@
 """
 The cosmology of a setup: the background universe of the epochs of its
-galaxies, of their distances given by their redshifts
-(see model.distance) and of the quantities of their mass and gravity
+galaxies, of their distances given by their redshifts and of the
+quantities of their mass and gravity
 that depend on it (e.g. the overdensities that define the masses of
 halos). It is a published one (a realization of astropy: Planck18 by
 default) or a flat Lambda-CDM one of given parameters.
@@ -68,14 +68,32 @@ class Cosmology(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def astropy_cosmology(self) -> astropy.cosmology.FLRW:
         """Return the cosmology of astropy that it is."""
-        pass
 
     def h(self) -> float:
-        """Return its Hubble constant in units of 100 km/s/Mpc."""
+        """
+        Return its Hubble constant in units of 100 km/s/Mpc.
+
+        Returns
+        -------
+        float
+            The Hubble constant over 100 km/s/Mpc.
+        """
         return float(self.astropy_cosmology().h)
 
     def angular_diameter_distance(self, redshift: float) -> float:
-        """Return the angular diameter distance (Mpc) at a redshift."""
+        """
+        Return the angular diameter distance at a redshift.
+
+        Parameters
+        ----------
+        redshift : float
+            The redshift.
+
+        Returns
+        -------
+        float
+            The distance (Mpc).
+        """
         return float(self.astropy_cosmology().angular_diameter_distance(
             redshift).to_value('Mpc'))
 
@@ -109,7 +127,19 @@ class Cosmology(TypedSerializable, abc.ABC):
             near, far).to_value('Mpc'))
 
     def critical_density(self, redshift: float) -> float:
-        """Return the critical density (Msun/kpc^3) at a redshift."""
+        """
+        Return the critical density at a redshift.
+
+        Parameters
+        ----------
+        redshift : float
+            The redshift.
+
+        Returns
+        -------
+        float
+            The critical density (Msun/kpc^3).
+        """
         return float(self.astropy_cosmology().critical_density(
             redshift).to_value('solMass / kpc3'))
 
@@ -118,16 +148,36 @@ class Cosmology(TypedSerializable, abc.ABC):
         Return the matter density parameter at a redshift, with the
         massive neutrinos (which astropy keeps apart from the matter),
         as Planck's Omega_m has them.
+
+        Parameters
+        ----------
+        redshift : float
+            The redshift.
+
+        Returns
+        -------
+        float
+            Omega_m.
         """
         cosmology = self.astropy_cosmology()
         return float(cosmology.Om(redshift) + cosmology.Onu(redshift))
 
     def ricci_scalar(self, redshift: float) -> float:
         """
-        Return the Ricci scalar of the background universe (kpc^-2) at a
+        Return the Ricci scalar of the background universe at a
         redshift: 8 pi G (rho_m + (1 - 3 w) rho_de) / c^2, of its matter
         (with the massive neutrinos, see omega_m) and its dark energy
         (radiation is traceless).
+
+        Parameters
+        ----------
+        redshift : float
+            The redshift.
+
+        Returns
+        -------
+        float
+            The Ricci scalar (kpc^-2).
         """
         cosmology = self.astropy_cosmology()
         density = self.critical_density(redshift) * (
@@ -138,10 +188,15 @@ class Cosmology(TypedSerializable, abc.ABC):
     def baryon_fraction(self) -> float | None:
         """
         Return the cosmic baryon fraction, Omega_b / Omega_m (the same
-        at every epoch; None if it has no Omega_b), of Omega_m with the
-        massive neutrinos (see omega_m).
+        at every epoch), of Omega_m with the massive neutrinos
+        (see omega_m).
+
+        Returns
+        -------
+        float or None
+            The baryon fraction, or None if it has no Omega_b.
         """
-        # astropy has 0 or None of none, by its version
+        # astropy gives 0 or None for no baryons, by its version
         baryons = self.astropy_cosmology().Ob0
         return float(baryons / self.omega_m(0.0)) if baryons else None
 

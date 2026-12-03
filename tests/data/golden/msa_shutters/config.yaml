@@ -1,6 +1,6 @@
 # msa_shutters: Slitless spectra behind a slitlet of three MSA shutters: two nods subtracted (A - B, B - A) and aligned on the sky (sky and image offsets, weights), blurred by the LSF behind the slit mask.
 # (written by make_golden.py; do not edit)
-version: 29
+version: 30
 driver: {type: host}
 galaxies:
 - components:
@@ -13,8 +13,7 @@ galaxies:
     dptraits: {type: uniform}
 observations:
 - type: slitless_spectra
-  spectral: {size: 21, step: 30.0, rpix: 10.0, rval: 0.0, convention: optical, rest: 4e-06
-      m}
+  spectral: {size: 21, step: 30.0, rpix: 10.0, rval: 0.0, convention: optical, rest: 4e-06 m}
   trace:
     type: polynomial
     wave: 4e-06 m

@@ -37,7 +37,7 @@ def eval_(
         config: str,
         profile_iters: int,
         output_dir: str | None,
-        output_dir_mode: Literal['terminate', 'overwrite', 'unique'],
+        output_dir_mode: gbkfit.outputs.IfExists,
         extra_outputs: bool = False
 ) -> None:
     """

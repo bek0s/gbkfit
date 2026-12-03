@@ -36,9 +36,8 @@ def test_eval_writes_a_run(tmp_path):
         version=FORMAT_VERSION,
         driver=dict(type='host'),
         galaxies=[dict(components=[dict(
-            type='thin_disk', loose=False, tilted=False, rnodes=list(range(8)),
-            rptraits=dict(type='exponential'),
-            emission=dict(type='band'))])],
+            type='continuum_thin_disk', loose=False, tilted=False,
+            rnodes=list(range(8)), rptraits=dict(type='exponential'))])],
         observations=[dict(type='pixel_brightness', size=[16, 12])],
         params=dict(properties=dict(
             xpos=0, ypos=0, posa=30, incl=45, rpt_a=1, rpt_s=3)))
@@ -189,9 +188,8 @@ def test_a_bad_header_of_a_configuration_is_reported_at_its_options(
         version=FORMAT_VERSION,
         driver=dict(type='host'),
         galaxies=[dict(components=[dict(
-            type='thin_disk', loose=False, tilted=False, rnodes=list(range(8)),
-            rptraits=dict(type='exponential'),
-            emission=dict(type='band'))])],
+            type='continuum_thin_disk', loose=False, tilted=False,
+            rnodes=list(range(8)), rptraits=dict(type='exponential'))])],
         observations=[dict(type='pixel_brightness')],
         datasets=[dict(type='pixel_brightness', data='image.fits')],
         params=dict(properties=dict(

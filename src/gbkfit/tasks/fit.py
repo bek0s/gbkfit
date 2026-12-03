@@ -12,7 +12,7 @@ import signal
 import threading
 import time
 from collections.abc import Generator
-from typing import Any, Literal
+from typing import Any
 
 from gbkfit.config import FORMAT_VERSION, ConfigError
 from gbkfit.control import StopControl, Stopped
@@ -39,7 +39,7 @@ _BOOTSTRAP_LOG = 'logs/bootstrap.jsonl'
 def fit(
         config: str,
         output_dir: str | None,
-        output_dir_mode: Literal['terminate', 'overwrite', 'unique'],
+        output_dir_mode: gbkfit.outputs.IfExists,
         evaluation_log: bool = True,
         extra_outputs: bool = False
 ) -> None:

@@ -7,8 +7,9 @@ import argparse
 import logging
 import re
 from collections.abc import Callable, Sequence
-from typing import Any, Literal, NamedTuple
+from typing import Any, NamedTuple
 
+from gbkfit.outputs import IfExists
 from gbkfit.tasks import exit_on_user_errors, log_to_console, run
 
 _log = logging.getLogger(__name__)
@@ -155,7 +156,7 @@ def _number_range(
 
 
 def _output_parser(
-        default_mode: Literal['terminate', 'overwrite', 'unique'],
+        default_mode: IfExists,
         default_dir: str | None = 'output',
         default_dir_text: str = 'output'
 ) -> argparse.ArgumentParser:

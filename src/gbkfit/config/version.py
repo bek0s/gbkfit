@@ -47,5 +47,8 @@ __all__ = [
 # and 29, of 2026-12-02 on (spectral axes name their rest frames and
 # what their values are in words, not in codes of FITS: frame:
 # barycentric, kind: air_wavelength; so do the coverages of
-# visibilities: frame: lsrk); gbkfit.migration rewrites the older ones
-FORMAT_VERSION = 29
+# visibilities: frame: lsrk), and 30, of 2026-12-03 on (the relations
+# of the Dekel-Zhao halo calibrated on NIHAO name it:
+# relations.dz_s1_nihao and dz_c2_nihao); gbkfit.migration rewrites the
+# older ones
+FORMAT_VERSION = 30

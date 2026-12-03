@@ -1,8 +1,8 @@
 """
 Stopping work as it runs: the caller holds a StopControl, and the work
 checks it as it goes and raises Stopped at its next step after it is
-asked to stop. The workers of gbkfit.parallel stop the same way, with a
-flag that their processes share.
+asked to stop. Work in other processes stops the same way, with a flag
+that the processes share.
 """
 
 import threading
@@ -40,8 +40,7 @@ class StopControl:
     ----------
     flag : StopFlag, optional
         Its flag: by default its own (a threading.Event); a flag that
-        processes share stops the work in them (e.g. that of workers,
-        see WorkerPool.map_lazily).
+        processes share stops the work in them.
     """
 
     def __init__(self, flag: StopFlag | None = None):

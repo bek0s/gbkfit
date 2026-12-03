@@ -1,6 +1,6 @@
 # two_galaxies: Two named galaxies (their parameters prefixed by their names): a cube of both through radiative transfer, the dust of the one in front (section depth_order) dimming the one behind; and moment maps of the one behind alone (section seen).
 # (written by make_golden.py; do not edit)
-version: 29
+version: 30
 driver: {type: host}
 galaxies:
 - name: front
@@ -80,10 +80,8 @@ datasets:
   rval: [0, 0]
   rota: 0
   moment0: {data: observation1_moment0_d.fits, error: observation1_moment0_e.fits}
-  moment1: {data: observation1_moment1_d.fits, mask: observation1_moment1_m.fits,
-    error: observation1_moment1_e.fits}
-  moment2: {data: observation1_moment2_d.fits, mask: observation1_moment2_m.fits,
-    error: observation1_moment2_e.fits}
+  moment1: {data: observation1_moment1_d.fits, mask: observation1_moment1_m.fits, error: observation1_moment1_e.fits}
+  moment2: {data: observation1_moment2_d.fits, mask: observation1_moment2_m.fits, error: observation1_moment2_e.fits}
 likelihoods:
   observation0: {type: gauss, weights: 1.0, missing_residual: null, white_floor: 0.01}
   observation1: {type: gauss, weights: 1.0, missing_residual: 3.0, white_floor: 0.01}

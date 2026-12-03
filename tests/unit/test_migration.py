@@ -2765,3 +2765,23 @@ def test_spectral_axes_name_their_frames_and_kinds_in_words():
         "type: AWAV -> kind: air_wavelength", "BARYCENT -> barycentric"]
     assert changes[-1].path == ['observations', 2, 'spectral', 'frame']
     assert changes[-1].message.startswith("by hand")
+
+
+def test_relations_of_nihao_name_it():
+    # Version 30: relations.dz_s1 and dz_c2 become dz_s1_nihao and
+    # dz_c2_nihao in the expressions of params; those of APOSTLE stay
+    config = dict(params=dict(
+        properties=dict(
+            mass_halo_s1='relations.dz_s1(log_mstar, log_mvir)',
+            mass_halo_c2='relations.dz_c2_apostle(log_mstar, log_mvir)'),
+        derived=dict(c2='relations.dz_c2(10.5, 12)')))
+    changes = rewritten(config, 29, 30)
+    properties = config['params']['properties']
+    assert properties['mass_halo_s1'] == \
+        'relations.dz_s1_nihao(log_mstar, log_mvir)'
+    assert properties['mass_halo_c2'] == \
+        'relations.dz_c2_apostle(log_mstar, log_mvir)'
+    assert config['params']['derived'] == dict(
+        c2='relations.dz_c2_nihao(10.5, 12)')
+    assert [change.path for change in changes] == [
+        ['params', 'properties'], ['params', 'derived']]

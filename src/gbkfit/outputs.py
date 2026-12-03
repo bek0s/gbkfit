@@ -5,8 +5,7 @@ lists every product with its kind (e.g. 'model', 'residual', 'samples')
 and the ids of what it is of (e.g. the observation and the data item).
 Readers look products up by kind and ids, never by file name (see open);
 tasks write them with a RunWriter (see create and reopen), or as outputs
-(see Output and write_outputs; e.g. those of an evaluation of a setup,
-see gbkfit.setup.evaluation_outputs).
+(see Output and write_outputs).
 
 The manifest is rewritten (atomically, as every file) after each
 product, so a reader always sees a consistent run, also while it is
@@ -23,7 +22,7 @@ import uuid
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from types import TracebackType
-from typing import Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple, TypeAlias
 
 import astropy.io.fits as fits
 import numpy as np
@@ -37,11 +36,11 @@ from gbkfit.io import read_image, write_data, write_image, write_spectra
 from gbkfit.utils import numutils, pathutils
 
 
-
 __all__ = [
     'FORMAT',
     'FORMAT_VERSION',
     'MANIFEST',
+    'IfExists',
     'Output',
     'Product',
     'Run',
@@ -66,17 +65,14 @@ FORMAT_VERSION = 1
 # The file name of the manifest, in the directory of a run
 MANIFEST = 'gbkfit.json'
 
-Status = Literal['running', 'complete', 'failed']
+# The status of a run: still running, finished, or stopped by an error
+Status: TypeAlias = Literal['running', 'complete', 'failed']
 
-# The formats of the products, by file extension
-_FORMATS = {
-    '.fits': 'fits',
-    '.ecsv': 'ecsv',
-    '.json': 'json',
-    '.yaml': 'yaml',
-    '.png': 'png',
-    '.pdf': 'pdf',
-    '.svg': 'svg'}
+# What to do if the directory of a run exists (see make_directory)
+IfExists: TypeAlias = Literal['terminate', 'overwrite', 'unique']
+
+# The extensions of the files of products, each that of its format
+_EXTENSIONS = ('.fits', '.ecsv', '.json', '.yaml', '.png', '.pdf', '.svg')
 
 # The formats of figures, written as the bytes of their files
 _FIGURES = ('png', 'pdf', 'svg')
@@ -129,12 +125,31 @@ class Product:
         """
         Return whether it is of the given kind (any, if None) and has
         the given ids (it may have others).
+
+        Parameters
+        ----------
+        kind : str or None
+            The kind, if any.
+        ids : Mapping of str to str
+            The ids.
+
+        Returns
+        -------
+        bool
+            Whether it matches.
         """
         return (kind is None or self.kind == kind) and all(
             self.ids.get(name) == value for name, value in ids.items())
 
     def dump(self) -> dict[str, Any]:
-        """Return it as an entry of a manifest (JSON values)."""
+        """
+        Return it as an entry of a manifest.
+
+        Returns
+        -------
+        dict
+            The entry (JSON values).
+        """
         info = dict(
             path=self.path, kind=self.kind, ids=self.ids, format=self.format,
             unit=self.unit,
@@ -145,7 +160,19 @@ class Product:
 
     @classmethod
     def load(cls, info: Mapping[str, Any]) -> Product:
-        """Return the product of an entry of a manifest."""
+        """
+        Return the product of an entry of a manifest.
+
+        Parameters
+        ----------
+        info : Mapping
+            The entry.
+
+        Returns
+        -------
+        Product
+            The product.
+        """
         shape, sources = info.get('shape'), info.get('sources')
         return cls(
             info['path'], info['kind'], dict(info.get('ids', {})),
@@ -197,6 +224,18 @@ class Run:
         Return its products of a kind (any, by default) and with the
         given ids, in the order they were written.
 
+        Parameters
+        ----------
+        kind : str, optional
+            The kind.
+        **ids : str
+            The ids (e.g. observation='observation0').
+
+        Returns
+        -------
+        list of Product
+            The products.
+
         Examples
         --------
         >>> run.products('model', observation='observation0')
@@ -206,6 +245,18 @@ class Run:
     def product(self, kind: str, **ids: str) -> Product:
         """
         Return its one product of a kind and with the given ids.
+
+        Parameters
+        ----------
+        kind : str
+            The kind.
+        **ids : str
+            The ids.
+
+        Returns
+        -------
+        Product
+            The product.
 
         Raises
         ------
@@ -220,7 +271,19 @@ class Run:
         return found[0]
 
     def filename(self, product: Product) -> str:
-        """Return the absolute path of the file of a product."""
+        """
+        Return the absolute path of the file of a product.
+
+        Parameters
+        ----------
+        product : Product
+            The product.
+
+        Returns
+        -------
+        str
+            The path.
+        """
         return os.path.join(self.path, *PurePosixPath(product.path).parts)
 
     def read(self, product: Product) -> Any:
@@ -230,6 +293,16 @@ class Run:
         world coordinates and the unit), an ECSV file as an astropy
         Table (with the units of its columns), and a JSON or YAML file
         as its values.
+
+        Parameters
+        ----------
+        product : Product
+            The product.
+
+        Returns
+        -------
+        PrimaryHDU, Table or JSON values
+            Its content.
 
         Raises
         ------
@@ -393,10 +466,12 @@ class RunWriter:
             for a value that carries its own.
         """
         path = _check_path(path)
-        format_ = _FORMATS.get(PurePosixPath(path).suffix)
-        if format_ is None:
+        extension = PurePosixPath(path).suffix
+        if extension not in _EXTENSIONS:
             raise ValueError(
-                f"the extension of {path!r} must be one of {list(_FORMATS)}")
+                f"the extension of {path!r} must be one of "
+                f"{list(_EXTENSIONS)}")
+        format_ = extension[1:]
         write, unit, shape = self._writer(path, format_, kind, value, unit)
         _write_atomic(self.filename(path), write)
         return self._add(Product(
@@ -417,6 +492,21 @@ class RunWriter:
         Add a product that other code writes (e.g. a log, written as it
         goes) to the manifest; write it to its filename (see filename).
 
+        Parameters
+        ----------
+        path : str
+            Its file, relative to the directory of the run.
+        kind : str
+            What it is.
+        format : str
+            The format of its file (e.g. 'log').
+        title : str, optional
+            A short title.
+        description : str, optional
+            What it is, in words.
+        **ids : str
+            What it is of.
+
         Returns
         -------
         Product
@@ -428,15 +518,32 @@ class RunWriter:
 
     def filename(self, path: str) -> str:
         """
-        Return the absolute path of a file of the run (by its path in
-        the run), and create its directory.
+        Return the absolute path of a file of the run, and create its
+        directory.
+
+        Parameters
+        ----------
+        path : str
+            The file, relative to the directory of the run.
+
+        Returns
+        -------
+        str
+            The absolute path.
         """
         filename = os.path.join(self.path, *PurePosixPath(path).parts)
         os.makedirs(os.path.dirname(filename), exist_ok=True)
         return filename
 
     def close(self, status: Status = 'complete') -> None:
-        """Write the final status of the run to its manifest."""
+        """
+        Write the final status of the run to its manifest.
+
+        Parameters
+        ----------
+        status : {'running', 'complete', 'failed'}, optional
+            The status.
+        """
         with self._lock:
             self._status = status
             self._write_manifest()
@@ -453,8 +560,7 @@ class RunWriter:
         Return how to write a value to a file of a format, its unit and
         its shape.
         """
-        carries_unit = isinstance(
-            value, (GridData, SpectraData))
+        carries_unit = isinstance(value, (GridData, SpectraData))
         if unit is not None and not isinstance(value, np.ndarray):
             raise TypeError(
                 f"{path}: a unit is given only for an array; a "
@@ -518,7 +624,7 @@ class RunWriter:
 def create(
         path: str,
         task: str,
-        exists: Literal['terminate', 'overwrite', 'unique'] = 'terminate',
+        exists: IfExists = 'terminate',
         options: Mapping[str, Any] | None = None
 ) -> RunWriter:
     """
@@ -582,7 +688,7 @@ def reopen(path: str) -> RunWriter:
 
 def make_directory(
         path: str,
-        exists: Literal['terminate', 'overwrite', 'unique']
+        exists: IfExists
 ) -> str:
     """
     Create the directory of a run, e.g. to know it before the run starts
@@ -610,20 +716,20 @@ def make_directory(
         If the directory exists and exists is 'terminate', or the path
         is a file.
     """
-    path_obj = Path(path).absolute()
+    directory = Path(path).absolute()
     try:
-        path_obj.mkdir(parents=True)
-        return str(path_obj)
+        directory.mkdir(parents=True)
+        return str(directory)
     except FileExistsError:
         pass
-    if not path_obj.is_dir():
-        raise FileExistsError(f"path '{path_obj}' exists as a file")
+    if not directory.is_dir():
+        raise FileExistsError(f"path '{directory}' exists as a file")
     if exists == 'terminate':
-        raise FileExistsError(f"path '{path_obj}' already exists")
+        raise FileExistsError(f"path '{directory}' already exists")
     if exists == 'overwrite':
-        return str(path_obj)
+        return str(directory)
     while True:
-        candidate = pathutils.make_unique_path(path_obj)
+        candidate = pathutils.make_unique_path(directory)
         try:
             candidate.mkdir(parents=True)
             return str(candidate)

@@ -35,8 +35,8 @@ def test_dekel_zhao_halos_of_few_stars_are_dark_matter_only():
     # the dark-matter-only concentration (to the precision of the fits)
     c_dmo = relations.cvir_dutton14(11, 0)
     s_dmo = (1 + 0.03 * c_dmo) / (1 + 0.01 * c_dmo)
-    assert relations.dz_s1(5, 11) == pytest.approx(s_dmo, rel=1e-4)
-    assert relations.dz_c2(5, 11) == pytest.approx(c_dmo, rel=1e-2)
+    assert relations.dz_s1_nihao(5, 11) == pytest.approx(s_dmo, rel=1e-4)
+    assert relations.dz_c2_nihao(5, 11) == pytest.approx(c_dmo, rel=1e-2)
 
 
 def test_apostle_dekel_zhao_halos_of_few_stars_keep_no_core():
@@ -102,3 +102,10 @@ def test_expressions_call_the_relations():
     with pytest.raises(Exception, match="cannot be called|not allowed"):
         ParamSpace.from_properties(
             dict(c=ParamScalarDesc()), dict(c='relations._dutton14(1)'))
+
+
+def test_a_stellar_mass_beyond_a_relation_has_no_halo():
+    # Behroozi et al. (2013) has no galaxies of 10^11.4 Msun at z = 2.6:
+    # their stellar mass tops out below it, however massive the halo
+    with pytest.raises(ValueError, match='beyond the stellar masses'):
+        relations.log_mhalo_behroozi13(11.4, 2.6)

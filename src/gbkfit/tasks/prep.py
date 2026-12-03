@@ -15,7 +15,6 @@ import dataclasses
 import logging
 import os
 from collections.abc import Sequence
-from typing import Literal
 
 import astropy.table
 import astropy.units
@@ -61,10 +60,7 @@ _log = logging.getLogger(__name__)
 _Range = Sequence[int]
 
 # What to do if the output directory exists (see _output_dir)
-_Exists = Literal['terminate', 'overwrite', 'unique']
-
-
-def _output_dir(output_dir: str, mode: _Exists) -> str:
+def _output_dir(output_dir: str, mode: gbkfit.outputs.IfExists) -> str:
     """
     Create the output directory, and return its absolute path
     (see gbkfit.outputs.make_directory).
@@ -240,7 +236,7 @@ def prep_pixel_brightness(
         nanpad: int | None,
         dtype: npt.DTypeLike,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite',
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         add_noise: float | None = None,
@@ -341,7 +337,7 @@ def prep_slit_spectra(
         spectral_kind: str | None = None,
         spectral_unit: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite',
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         unit: str | None = None,
@@ -441,7 +437,7 @@ def prep_pixel_spectra(
         spectral_kind: str | None = None,
         spectral_unit: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite',
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
         noise_error: bool = False,
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
@@ -565,7 +561,7 @@ def prep_pixel_moments(
         nanpad: int | None,
         dtype: npt.DTypeLike,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite',
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         unit: Sequence[str | None] | None = None,
@@ -695,7 +691,7 @@ def prep_region_moments(
         file_m: Sequence[DataFile | None] | None,
         dtype: npt.DTypeLike,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite',
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         bins_plane: int | None = None,
@@ -786,7 +782,7 @@ def prep_region_spectra(
         spectral_kind: str | None = None,
         spectral_unit: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite',
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         bins_plane: int | None = None,
@@ -897,7 +893,7 @@ def prep_gauss_hermite_moments(
         errors: Sequence[str] | None = None,
         format_: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite'
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the mean and the dispersion of the Gauss-Hermite series of a
@@ -960,7 +956,7 @@ def prep_gauss_hermite_moments(
 def prep_psf_muse(
         file: str,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite'
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the PSF of a MUSE cube (from its header) as a table of the
@@ -988,7 +984,7 @@ def prep_psf_muse(
 
 def prep_lsf_muse(
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite'
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the LSF of MUSE as a table of its FWHM against wavelength
@@ -1014,7 +1010,7 @@ def prep_lsf_resolving_power(
         points_unit: str | None = None,
         format_: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite'
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the LSF of an instrument of the resolving powers of a table
@@ -1063,7 +1059,7 @@ def prep_lsf_resolving_power(
 def prep_lsf_kmos3d(
         file: str,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite'
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the LSF of a cube of KMOS3D (from the resolving power of its
@@ -1092,7 +1088,7 @@ def prep_lsf_kmos3d(
 def prep_psf_kmos3d(
         file: str,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite'
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the PSF of a cube of KMOS3D, the Moffat fitted to the image of
@@ -1128,7 +1124,7 @@ def prep_psf_kmos3d(
 def prep_psf_casa_beams(
         file: str,
         output_dir: str = '.',
-        output_dir_mode: _Exists = 'overwrite'
+        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the beams of the channels of a cube of CASA as a table of the

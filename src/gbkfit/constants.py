@@ -1,11 +1,12 @@
 """
 Physical constants, as plain floats in the units that the library
 computes in (from astropy, once): numpy code takes floats, not
-quantities. The name of each says its unit where it has one.
+quantities.
 
-The mass models compute in kpc, Msun and km/s: densities in Msun/kpc^3,
-potentials in (km/s)^2 and forces (per unit mass) in (km/s)^2/kpc, of
-the gravitational constant G.
+The speeds of light say their units in their names. G is in those of
+the gravity of the library: masses in Msun, lengths in kpc and speeds
+in km/s (densities in Msun/kpc^3, potentials in (km/s)^2 and forces
+per unit mass in (km/s)^2/kpc).
 """
 
 import astropy.constants

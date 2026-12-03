@@ -63,7 +63,7 @@ class _Figure(NamedTuple):
 def plot(
         result_dir: str,
         output_dir: str | None,
-        output_dir_mode: Literal['terminate', 'overwrite', 'unique'],
+        output_dir_mode: gbkfit.outputs.IfExists,
         format_: Literal['pdf', 'png'],
         dpi: int,
         only_best: bool,
