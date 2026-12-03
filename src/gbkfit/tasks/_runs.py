@@ -13,7 +13,6 @@ from typing import Any
 
 from gbkfit.config import FORMAT_VERSION
 import gbkfit.outputs
-import gbkfit.project
 from gbkfit.setup import ConfigFile
 
 

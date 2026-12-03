@@ -65,7 +65,7 @@ def test_a_project_says_its_notes_types_times_and_latest_runs(root):
     for run, status in [('1', 'complete'), ('2', 'failed'), ('old', 'x')]:
         pathlib.Path(study, 'runs/disk', run).mkdir(parents=True)
         pathlib.Path(study, 'runs/disk', run, 'gbkfit.json').write_text(
-            f'{{"status": "{status}"}}')
+            f'{{"status": "{status}"}}', encoding='utf-8')
     project = server.workspace.project('study')
     assert not project.notes
     assert project.types['observations'] == {'image': 'pixel_brightness'}
@@ -75,7 +75,7 @@ def test_a_project_says_its_notes_types_times_and_latest_runs(root):
         project.modified['observations']['image']).timestamp() \
         == pytest.approx(image.stat().st_mtime)
     assert project.latest == {'disk': 'failed'}
-    pathlib.Path(study, 'README.md').write_text('')
+    pathlib.Path(study, 'README.md').write_text('', encoding='utf-8')
     assert server.workspace.project('study').notes
 
 

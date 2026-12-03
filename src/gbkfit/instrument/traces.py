@@ -245,7 +245,7 @@ class TraceGrismConf(Trace):
         terms: dict[str, dict[int, list[float]]] = dict(
             DISPL={}, DISPX={}, DISPY={})
         beams = []
-        with open(file) as lines:
+        with open(file, encoding='utf-8') as lines:
             for line in lines:
                 fields = line.split()
                 if not fields:

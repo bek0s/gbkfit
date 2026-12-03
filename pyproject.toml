@@ -88,7 +88,7 @@ build = [
 # import-linter for the layers of the library (lint-imports)
 dev = [
     { include-group = 'test' }, { include-group = 'docs' },
-    { include-group = 'build' }, 'ruff', 'import-linter']
+    { include-group = 'build' }, 'ruff==0.17.3', 'import-linter']
 
 [tool.scikit-build]
 minimum-version = 'build-system.requires'
@@ -225,11 +225,16 @@ line-length = 99
 
 [tool.ruff.lint]
 # Lint only, no formatting. Checks: errors, type hints on every function,
-# a docstring on every module and public function, a sorted __all__, and
-# the lengths of lines (E501) and of comments and docstrings (W505).
+# a docstring on every module and public function, a sorted __all__, the
+# lengths of lines (E501) and of comments and docstrings (W505), and the
+# encoding of every text file opened (PLW1514, a preview rule: without
+# one, Python reads and writes by the locale, which differs on Windows).
 # Star imports are used on purpose.
 select = [
-    'E4', 'E7', 'E9', 'E501', 'W505', 'F', 'ANN', 'D100', 'D103', 'RUF022']
+    'E4', 'E7', 'E9', 'E501', 'W505', 'F', 'ANN', 'D100', 'D103', 'RUF022',
+    'PLW1514']
+preview = true
+explicit-preview-rules = true
 ignore = ['F403', 'F405', 'ANN204', 'ANN401']
 
 [tool.ruff.lint.pycodestyle]

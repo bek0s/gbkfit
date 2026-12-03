@@ -109,12 +109,13 @@ def test_a_run_left_by_an_error_has_failed():
 
 def test_files_of_other_code_are_recorded():
     run = outputs.create('run', 'fit')
-    with open(run.filename('logs/gbkfit.log'), 'w') as f:
+    with open(run.filename('logs/gbkfit.log'), 'w', encoding='utf-8') as f:
         f.write('fitting\n')
     run.record('logs/gbkfit.log', 'log', 'log')
     reader = outputs.open('run')
     product = reader.product('log')
-    assert open(reader.filename(product)).read() == 'fitting\n'
+    with open(reader.filename(product), encoding='utf-8') as f:
+        assert f.read() == 'fitting\n'
     with pytest.raises(ValueError, match='no reader'):
         reader.read(product)
 
@@ -162,9 +163,9 @@ def test_only_runs_of_known_versions_are_opened(tmp_path):
     with pytest.raises(ValueError, match='not a run'):
         outputs.open(str(tmp_path))
     outputs.create('run', 'eval')
-    manifest = json.load(open('run/gbkfit.json'))
+    manifest = json.load(open('run/gbkfit.json', encoding='utf-8'))
     manifest['version'] = outputs.FORMAT_VERSION + 1
-    json.dump(manifest, open('run/gbkfit.json', 'w'))
+    json.dump(manifest, open('run/gbkfit.json', 'w', encoding='utf-8'))
     with pytest.raises(ValueError, match='upgrade GBKFIT'):
         outputs.open('run')
 

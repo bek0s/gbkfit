@@ -293,7 +293,7 @@ def read_config(
     filename = os.path.abspath(filename)
     texts = texts or {}
     text = texts[filename] if filename in texts \
-        else Path(filename).read_text()
+        else Path(filename).read_text(encoding='utf-8')
     try:
         # JSON by its extension; YAML in round trip, so that dicts keep
         # their order

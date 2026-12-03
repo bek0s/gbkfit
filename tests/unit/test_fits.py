@@ -3,7 +3,6 @@ Tests for reading and writing data with world coordinates in the units
 of the model.
 """
 
-import astropy.coordinates
 import astropy.io.fits as fits
 import astropy.units as u
 import astropy.wcs

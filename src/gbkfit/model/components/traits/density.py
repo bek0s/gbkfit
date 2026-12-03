@@ -8,7 +8,6 @@ from typing import Annotated
 
 import numpy as np
 from pydantic import PositiveInt
-import scipy.ndimage
 import scipy.special
 from annotated_types import Ge
 

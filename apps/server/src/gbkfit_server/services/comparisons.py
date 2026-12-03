@@ -72,7 +72,8 @@ class Comparisons:
                     run = gbkfit.outputs.open(path)
                     if run.task != 'fit':
                         continue
-                    with open(run.filename(run.product('setup'))) as f:
+                    setup = run.filename(run.product('setup'))
+                    with open(setup, encoding='utf-8') as f:
                         sources = json.load(f)
                 except (ValueError, LookupError, OSError):
                     continue

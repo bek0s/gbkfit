@@ -424,7 +424,7 @@ def _read(path: str) -> Any:
     Read a configuration file (YAML or JSON), with its comments; raise
     ConfigError if it is neither (and its OSError if it cannot be read).
     """
-    with open(path) as f:
+    with open(path, encoding='utf-8') as f:
         try:
             return _yaml().load(f)
         except ruamel.yaml.YAMLError as e:

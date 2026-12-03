@@ -7,7 +7,6 @@ series, and the mock galaxy against independent integrals.
 import numpy as np
 import pytest
 import scipy.integrate
-import scipy.optimize
 
 from gbkfit.constants import G
 from gbkfit.model.mass import MassContext

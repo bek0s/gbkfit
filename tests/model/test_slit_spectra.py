@@ -5,7 +5,6 @@ along a slit, which must match a row of a spectral cube.
 
 import copy
 from gbkfit.grid import SpectralAxis
-import gbkfit.model
 import gbkfit.params
 import numpy as np
 import pytest

@@ -6,7 +6,6 @@ the velocity dispersion (dht).
 import abc
 
 import numpy as np
-import scipy.ndimage
 import scipy.special
 
 from gbkfit.config import check_options

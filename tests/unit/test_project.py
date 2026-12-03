@@ -284,14 +284,16 @@ def test_pieces_are_updated_in_place(study):
     # The comment of the template says what it is, whatever its values:
     # it stays, as do the options that do not change
     study.update_piece('psfs', 'beam', dict(type='gauss', sigma=2.0))
-    assert Path(path).read_text().startswith('# A PSF')
-    assert Path(path).read_text().endswith('type: gauss\nsigma: 2.0\n')
-    Path(path).write_text('# my seeing\ntype: gauss  # round\nsigma: 2.0\n')
+    assert Path(path).read_text(encoding='utf-8').startswith('# A PSF')
+    assert Path(path).read_text(encoding='utf-8').endswith(
+        'type: gauss\nsigma: 2.0\n')
+    Path(path).write_text(
+        '# my seeing\ntype: gauss  # round\nsigma: 2.0\n', encoding='utf-8')
     content = dict(type='gauss', sigma=1.0)
     study.update_piece('psfs', 'beam', content)
     assert yaml.load(Path(path)) == content
-    assert Path(path).read_text().startswith('# my seeing')
-    assert '# round' in Path(path).read_text()
+    assert Path(path).read_text(encoding='utf-8').startswith('# my seeing')
+    assert '# round' in Path(path).read_text(encoding='utf-8')
     with pytest.raises(FileNotFoundError):
         study.update_piece('psfs', 'nothing', content)
 
@@ -317,11 +319,12 @@ def test_pieces_can_be_json(study):
     assert json.loads(setup.read_text())['observations'][0][
         'instrument']['psf'] == 'beam'
     study.update_piece('psfs', 'beam', dict(PSF, sigma=2.0))
-    assert json.loads(Path(target).read_text()) == dict(PSF, sigma=2.0)
+    assert json.loads(Path(target).read_text(encoding='utf-8')) == dict(
+        PSF, sigma=2.0)
     # One from a template has its content, without the comments
     made = study.create_piece('noise', 'mock', format='json')
     assert made.endswith('.json')
-    assert json.loads(Path(made).read_text()) == yaml.load(
+    assert json.loads(Path(made).read_text(encoding='utf-8')) == yaml.load(
         project.TEMPLATES['noise'])
     # A YAML and a JSON file of one name are an error
     write(path / 'psfs/beam.yaml', PSF)
@@ -339,6 +342,6 @@ def test_pieces_can_be_json(study):
 def test_a_json_piece_must_be_json(study):
     path = Path(study.path, 'psfs/yaml.json')
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('type: gauss\nsigma: 1.5\n')
+    path.write_text('type: gauss\nsigma: 1.5\n', encoding='utf-8')
     with pytest.raises(ConfigError, match="is not JSON"):
         study.piece('psfs', 'yaml')

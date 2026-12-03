@@ -20,7 +20,6 @@ import ruamel.yaml
 import gbkfit
 import gbkfit.dataset
 import gbkfit.driver
-import gbkfit.observation
 import gbkfit.params
 import gbkfit.instrument
 from gbkfit.config import family_of

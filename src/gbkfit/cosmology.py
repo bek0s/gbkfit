@@ -13,7 +13,6 @@ takes the cosmology by default (DEFAULT).
 import abc
 from typing import Annotated, Any, Literal, TypeAlias
 
-import astropy.constants
 import astropy.cosmology
 import numpy as np
 from annotated_types import Gt, Le

@@ -83,7 +83,8 @@ def test_fit_recovers_the_parameters_of_noiseless_data(tmp_path):
     # Its progress, every report a line of JSON, the last final; and the
     # configuration at the best fit so far
     progress = pathlib.Path(run.filename(run.product('progress')))
-    assert json.loads(progress.read_text().splitlines()[-1])['final']
+    lines = progress.read_text(encoding='utf-8').splitlines()
+    assert json.loads(lines[-1])['final']
     best_config = run.read(run.product('best_config'))
     for name in ('xpos', 'posa', 'vpt_vt'):
         assert best_config['params']['properties'][name]['value'] \
@@ -133,7 +134,8 @@ def test_the_best_fit_so_far_starts_at_it(tmp_path):
         output_dir_mode='unique')
     run = outputs.open(tmp_path / 'fit')
     progress = pathlib.Path(run.filename(run.product('progress')))
-    best = json.loads(progress.read_text().splitlines()[-1])['best']
+    lines = progress.read_text(encoding='utf-8').splitlines()
+    best = json.loads(lines[-1])['best']
     params = gbkfit.load(run.filename(run.product('best_config'))).params()
     assert params.element_values(params.evaluate()) == pytest.approx(
         params.element_values(params.evaluate(best)))

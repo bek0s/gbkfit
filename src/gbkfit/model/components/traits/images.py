@@ -10,7 +10,6 @@ from typing import Annotated, Any, TypeAlias
 import numpy as np
 from pydantic import PositiveInt
 import scipy.ndimage
-import scipy.special
 from annotated_types import Len
 
 from gbkfit.config import (

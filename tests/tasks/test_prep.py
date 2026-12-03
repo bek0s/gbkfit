@@ -1216,7 +1216,7 @@ def test_psf_and_lsf_of_kmos3d(tmp_path):
     path = tmp_path / 'cube.fits'
     kmos3d_file(path)
     prep.prep_psf_kmos3d(str(path), str(tmp_path / 'psf'))
-    with open(tmp_path / 'psf' / 'prep_psf.yaml') as f:
+    with open(tmp_path / 'psf' / 'prep_psf.yaml', encoding='utf-8') as f:
         options = dict(ruamel.yaml.YAML(typ='safe').load(f))
     assert options == dict(
         type='moffat', fwhm=0.5, beta=2.5, ratio=pytest.approx(0.8),

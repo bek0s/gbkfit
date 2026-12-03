@@ -7,7 +7,6 @@ trace of the disperser (see pixel_footprints).
 from collections.abc import Mapping, Sequence
 from typing import Annotated, Any, TypeAlias
 
-import astropy.constants
 import astropy.units
 import numpy as np
 import numpy.typing as npt

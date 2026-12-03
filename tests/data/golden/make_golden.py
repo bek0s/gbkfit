@@ -360,9 +360,10 @@ def make_config(case: Case, folder: pathlib.Path) -> None:
     from gbkfit.config import plain_values
     with tempfile.TemporaryDirectory() as temporary:
         make_data(case, pathlib.Path(temporary))
-        with open(pathlib.Path(temporary, 'config.yaml')) as f:
+        made = pathlib.Path(temporary, 'config.yaml')
+        with open(made, encoding='utf-8') as f:
             config = yaml.safe_load(f)
-    with open(folder / 'config.yaml') as f:
+    with open(folder / 'config.yaml', encoding='utf-8') as f:
         current = yaml.safe_load(f)
     migration.migrate(current)
     config['datasets'] = plain_values(current['datasets'])
@@ -373,7 +374,7 @@ def _write_config(
         case: Case, folder: pathlib.Path, config: dict[str, Any]
 ) -> None:
     """Write the configuration of a case into its folder."""
-    with open(folder / 'config.yaml', 'w') as f:
+    with open(folder / 'config.yaml', 'w', encoding='utf-8') as f:
         f.write(f"# {case.name}: {case.doc}\n")
         f.write("# (written by make_golden.py; do not edit)\n")
         yaml.safe_dump(
@@ -472,7 +473,7 @@ def tolerance(folder: pathlib.Path, driver: str) -> float:
     driver: that of the least precise dtype of its observations (those
     on the sky are float32 by default; profiles are float64).
     """
-    with open(folder / 'config.yaml') as f:
+    with open(folder / 'config.yaml', encoding='utf-8') as f:
         config = yaml.safe_load(f)
     dtypes = {
         'float64' if obs['type'] == 'profile' else obs.get('dtype', 'float32')
@@ -557,7 +558,7 @@ def write_values(folder: pathlib.Path, driver: str) -> None:
     """Write the golden values of a case on a driver into its folder."""
     from gbkfit.utils import numutils
     values = numutils.nativify(golden_values(folder, driver))
-    with open(folder / f'golden_{driver}.json', 'w') as f:
+    with open(folder / f'golden_{driver}.json', 'w', encoding='utf-8') as f:
         json.dump(values, f, indent=1)
         f.write('\n')
 

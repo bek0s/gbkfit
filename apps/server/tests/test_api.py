@@ -16,7 +16,6 @@ import pytest
 from astropy.io import fits
 from fastapi.testclient import TestClient
 
-import gbkfit.io.formats.fits
 import gbkfit.project
 from gbkfit.config import FORMAT_VERSION
 from gbkfit_server.api import create_app, openapi
@@ -50,7 +49,8 @@ def write_data(root):
         np.ones((5, 6), np.float32), header, overwrite=True)
     pathlib.Path(root, 'study/datasets').mkdir(exist_ok=True)
     pathlib.Path(root, 'study/datasets/map.yaml').write_text(
-        'type: pixel_brightness\ndata: data/map.fits\nerror: 0.1\n')
+        'type: pixel_brightness\ndata: data/map.fits\nerror: 0.1\n',
+        encoding='utf-8')
 
 
 @pytest.fixture
@@ -572,9 +572,9 @@ def test_an_older_file_is_observed_in_the_current_format(client, root, setup):
         time.sleep(0.1)
     assert job['state'] == 'complete', job['output']
     config = pathlib.Path(root, job['run'], 'config.yaml')
-    older = config.read_text().replace(
+    older = config.read_text(encoding='utf-8').replace(
         f'version: {FORMAT_VERSION}', f'version: {FORMAT_VERSION - 1}', 1)
-    config.write_text(older)
+    config.write_text(older, encoding='utf-8')
     observed = client.post('/api/v1/views/setup-observed', json=dict(
         path=f"{job['run']}/config.yaml", observation=0))
     assert observed.status_code == 200, observed.text

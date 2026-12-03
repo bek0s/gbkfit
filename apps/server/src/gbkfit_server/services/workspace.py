@@ -465,7 +465,7 @@ class Workspace:
             If the file does not exist.
         """
         try:
-            return Path(self.path(relative)).read_text()
+            return Path(self.path(relative)).read_text(encoding='utf-8')
         except (FileNotFoundError, IsADirectoryError) as e:
             raise NotFound(f"no file '{relative}'") from e
 
@@ -1115,7 +1115,8 @@ def _read_yaml_quietly(path: Path) -> Any:
     none if it cannot be read.
     """
     try:
-        return ruamel.yaml.YAML(typ='safe').load(path.read_text())
+        text = path.read_text(encoding='utf-8')
+        return ruamel.yaml.YAML(typ='safe').load(text)
     except (OSError, ruamel.yaml.YAMLError):
         return None
 

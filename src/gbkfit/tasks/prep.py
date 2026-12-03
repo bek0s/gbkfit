@@ -18,7 +18,6 @@ from collections.abc import Sequence
 
 import astropy.table
 import astropy.units
-import astropy.wcs
 import ruamel.yaml
 import numpy as np
 import numpy.typing as npt
@@ -1114,7 +1113,7 @@ def prep_psf_kmos3d(
     psf = psf_parser.dump(prep.kmos3d_psf(headers[0]))
     output_dir = _output_dir(output_dir, output_dir_mode)
     filename = os.path.join(output_dir, 'prep_psf.yaml')
-    with open(filename, 'w') as f:
+    with open(filename, 'w', encoding='utf-8') as f:
         ruamel.yaml.YAML().dump(psf, f)
     options = ', '.join(f'{key}: {value:.6g}' if isinstance(value, float)
                         else f'{key}: {value}' for key, value in psf.items())

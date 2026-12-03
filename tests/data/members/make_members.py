@@ -654,7 +654,7 @@ def reference(case: Case, driver: str) -> Any:
     file = reference_file(case.family)
     if not file.exists():
         return None
-    with open(file) as f:
+    with open(file, encoding='utf-8') as f:
         stored = json.load(f)
     key = f'{case.member}@{driver}' if case.per_driver else case.member
     return stored.get(key)

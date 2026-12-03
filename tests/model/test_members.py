@@ -105,7 +105,7 @@ def test_the_members_of_a_family_give_models_of_their_own():
     # which it is another (ggauss with b = 1 is the exponential)
     same = []
     for family in sorted({case.family for case in CASES.values()}):
-        with open(make_members.reference_file(family)) as f:
+        with open(make_members.reference_file(family), encoding='utf-8') as f:
             stored = json.load(f)
         members = [c for c in CASES.values() if c.family == family]
         for a, b in itertools.combinations(members, 2):

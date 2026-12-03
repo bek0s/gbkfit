@@ -96,7 +96,7 @@ class JsonLinesProgress:
 
     def __init__(self, filename: str):
         self._filename = filename
-        open(filename, 'w').close()
+        open(filename, 'w', encoding='utf-8').close()
 
     def __call__(self, progress: FitProgress) -> None:
         record = dict(
@@ -106,7 +106,7 @@ class JsonLinesProgress:
             best_chi2=_finite(progress.best_chi2), best=progress.best,
             final=progress.final, done=progress.done, total=progress.total,
             unit=progress.unit)
-        with open(self._filename, 'a') as f:
+        with open(self._filename, 'a', encoding='utf-8') as f:
             f.write(json.dumps(record) + '\n')
 
 

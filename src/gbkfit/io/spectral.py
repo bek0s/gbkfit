@@ -15,7 +15,6 @@ turned from the one to the other where headers are read and written
 
 from typing import Literal
 
-import astropy.constants
 import astropy.io.fits
 import astropy.units as u
 import astropy.wcs

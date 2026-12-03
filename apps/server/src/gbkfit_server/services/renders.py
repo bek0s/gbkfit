@@ -1732,7 +1732,7 @@ def _current_texts(filename: str) -> dict[str, str] | None:
     cannot be read (its reading then says why).
     """
     try:
-        with open(filename) as f:
+        with open(filename, encoding='utf-8') as f:
             config = ruamel.yaml.YAML(typ='safe').load(f)
     except (OSError, ruamel.yaml.YAMLError):
         return None

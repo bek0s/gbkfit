@@ -316,7 +316,7 @@ class Run:
             case 'ecsv':
                 return Table.read(filename, format='ascii.ecsv')
             case 'json':
-                return json.loads(Path(filename).read_text())
+                return json.loads(Path(filename).read_text(encoding='utf-8'))
             case 'yaml':
                 return ruamel.yaml.YAML(typ='safe').load(Path(filename))
         raise ValueError(
@@ -350,7 +350,7 @@ def open(path: str) -> Run:
     path = os.path.abspath(path)
     filename = os.path.join(path, MANIFEST)
     try:
-        manifest = json.loads(Path(filename).read_text())
+        manifest = json.loads(Path(filename).read_text(encoding='utf-8'))
     except (OSError, ValueError) as e:
         raise ValueError(f"{path} is not a run of GBKFIT: {e}") from e
     if not isinstance(manifest, dict) or manifest.get('format') != FORMAT \
@@ -586,7 +586,8 @@ class RunWriter:
             values = _strict(numutils.nativify(value))
             if format_ == 'json':
                 text = json.dumps(values, indent=2, allow_nan=False) + '\n'
-                return lambda f: Path(f).write_text(text), None, None
+                return (lambda f: Path(f).write_text(text, encoding='utf-8'),
+                        None, None)
             return (lambda f: ruamel.yaml.YAML().dump(values, Path(f)),
                     None, None)
         if format_ in _FIGURES and isinstance(value, bytes):
@@ -618,7 +619,7 @@ class RunWriter:
         text = json.dumps(_strict(manifest), indent=2, allow_nan=False) + '\n'
         _write_atomic(
             os.path.join(self.path, MANIFEST),
-            lambda f: Path(f).write_text(text))
+            lambda f: Path(f).write_text(text, encoding='utf-8'))
 
 
 def create(

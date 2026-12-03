@@ -4,7 +4,7 @@ galaxy at radii (e.g. its rotation curve).
 """
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import Annotated, Any
 
 import astropy.units as u
 import numpy as np
@@ -24,9 +24,6 @@ from .noise import Noise, noise_parser
 from .plan import HostModelData, ModelData, ModelItem, ObservationPlan
 from .observation import (
     DataProperties, Observation, SeenGalaxies, needed_without_data)
-
-if TYPE_CHECKING:
-    from .noise import Noise
 
 
 __all__ = [

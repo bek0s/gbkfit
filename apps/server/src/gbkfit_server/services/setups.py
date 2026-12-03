@@ -123,7 +123,8 @@ class Setups:
         try:
             now = gbkfit.setup.read_config(self._workspace.path(path)).config
             ran_run = gbkfit.outputs.open(self._workspace.path(run))
-            with open(ran_run.filename(ran_run.product('config'))) as f:
+            config = ran_run.filename(ran_run.product('config'))
+            with open(config, encoding='utf-8') as f:
                 ran = ruamel.yaml.YAML(typ='safe').load(f)
             gbkfit.migration.migrate(ran)
         except (ConfigError, OSError, LookupError, ValueError):

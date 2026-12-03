@@ -546,7 +546,7 @@ class Project:
             text = piece_text(content, format)
         filename = f'{stem}.{format}'
         Path(filename).parent.mkdir(parents=True, exist_ok=True)
-        with Path(filename).open('x') as f:
+        with Path(filename).open('x', encoding='utf-8') as f:
             f.write(text)
         return filename
 
@@ -729,7 +729,7 @@ class Project:
         """
         text = self._texts.get(filename)
         if text is None:
-            text = Path(filename).read_text()
+            text = Path(filename).read_text(encoding='utf-8')
         if filename.endswith('.json'):
             return json.loads(text)
         return _yaml().load(text)
@@ -781,7 +781,7 @@ def create(path: str) -> Project:
         If the folder is a project already.
     """
     os.makedirs(path, exist_ok=True)
-    with Path(path, MARKER).open('x') as f:
+    with Path(path, MARKER).open('x', encoding='utf-8') as f:
         _yaml().dump(dict(format=FORMAT, version=FORMAT_VERSION), f)
     for folder in (*FOLDERS, 'data', 'runs'):
         os.makedirs(os.path.join(path, folder), exist_ok=True)
@@ -1280,7 +1280,7 @@ def _load_editable(filename: str) -> Any:
     Return the content of the file of a piece (or a setup) to rewrite in
     place: JSON, or YAML with its comments and layout.
     """
-    text = Path(filename).read_text()
+    text = Path(filename).read_text(encoding='utf-8')
     if filename.endswith('.json'):
         return json.loads(text)
     return _yaml_rt().load(text)
@@ -1292,9 +1292,10 @@ def _save(filename: str, content: Any) -> None:
     with the comments and layout of what _load_editable read.
     """
     if filename.endswith('.json'):
-        Path(filename).write_text(piece_text(content, 'json'))
+        Path(filename).write_text(
+            piece_text(content, 'json'), encoding='utf-8')
         return
-    with Path(filename).open('w') as f:
+    with Path(filename).open('w', encoding='utf-8') as f:
         _yaml_rt().dump(content, f)
 
 

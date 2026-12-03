@@ -482,7 +482,7 @@ class SubFitLog:
         with self._lock:
             if self._file is None:
                 # Anew, with the outcomes of the log it resumes
-                self._file = open(self._filename, 'w')
+                self._file = open(self._filename, 'w', encoding='utf-8')
                 self._file.write(json.dumps(_SUBFITS_HEADER) + '\n')
                 for i, previous in self._outcomes.items():
                     self._write(i, previous)
@@ -505,7 +505,7 @@ class SubFitLog:
 
 def _read_subfits(filename: str) -> dict[int, dict[str, Any]]:
     """Return the outcomes of a log of sub-fits, by index."""
-    with open(filename) as file:
+    with open(filename, encoding='utf-8') as file:
         lines = file.read().split('\n')
     try:
         header = json.loads(lines[0])

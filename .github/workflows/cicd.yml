@@ -23,7 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - run: pipx run ruff check
+    # ruff pinned: its preview rules (see [tool.ruff.lint]) change between
+    # versions
+    - run: pipx run --spec ruff==0.17.3 ruff check
     - run: pipx run pyright
     # The layers of the library (see [tool.importlinter] in pyproject.toml)
     - run: PYTHONPATH=src pipx run --spec import-linter lint-imports

@@ -160,7 +160,8 @@ def test_profiling_writes_the_timings(tmp_path, mode):
     timings = run.read(run.product('timings'))
     assert timings['model_eval']['count'] == 3
     # And the log of the run has the messages of the task
-    log = pathlib.Path(run.filename(run.product('log'))).read_text()
+    log = pathlib.Path(run.filename(run.product('log'))).read_text(
+        encoding='utf-8')
     assert 'running performance test...' in log
 
 

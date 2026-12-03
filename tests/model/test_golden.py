@@ -56,7 +56,7 @@ SKIPPED: dict[str, str] = {}
 def test_golden(case, driver):
     folder = GOLDEN_DIR / case
     name = driver.type()
-    with open(make_golden.reference_file(folder, name)) as f:
+    with open(make_golden.reference_file(folder, name), encoding='utf-8') as f:
         golden = json.load(f)
     actual = make_golden.golden_values(folder, name)
     problems = make_golden.compare(

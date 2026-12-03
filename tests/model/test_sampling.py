@@ -40,10 +40,10 @@ def disk(type_, rnodes, vptraits, thick=False, **options):
 
 def case(component):
     """
-    A spectral cube of a galaxy of the component: on a grid if it is
-    thick, or else on the plane of the sky.
+    A spectral cube of a galaxy of the component, which decides where it
+    is sampled: on a grid if it is thick, or else on the plane of the
+    sky.
     """
-    thick = 'rhtraits' in component
     return dict(
         driver=dict(type='host'),
         observation=dict(

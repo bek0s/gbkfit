@@ -11,6 +11,7 @@ the characteristics are lines of constant R.
 
 import dataclasses
 import math
+import types
 
 import numpy as np
 
@@ -126,7 +127,7 @@ def integrate_pressure(
     return pressure
 
 
-def _host_module():
+def _host_module() -> types.ModuleType:
     """
     Return the native host module, which integrates the pressure (in
     float64 on the host, whatever the driver of the model).

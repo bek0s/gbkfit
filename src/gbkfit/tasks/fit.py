@@ -19,7 +19,6 @@ from gbkfit.control import StopControl, Stopped
 import gbkfit.fitting
 import gbkfit.outputs
 import gbkfit.params
-import gbkfit.project
 import gbkfit.setup
 from gbkfit.setup import ConfigFile, Setup
 from gbkfit.utils import numutils

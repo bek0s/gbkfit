@@ -8,7 +8,6 @@ import logging
 import os
 import pickle
 
-import astropy.units as u
 import numpy as np
 import pytest
 
