@@ -19,10 +19,10 @@ from .shapes import (
     ExponentialShape, GaussShape, GGaussShape, LorentzShape,
     MixtureExponentialShape, MixtureGaussShape, MixtureGGaussShape,
     MixtureMoffatShape, MoffatShape, NWDistortionShape, NWHarmonicShape,
-    NWUniformShape, Sech2Shape, UniformShape)
+    NWUniformShape, Sech2Shape, SpiralWave, UniformShape)
 from .options import (
     SAMPLING_DEFAULT, Blobs, Harmonic, Sampling, SamplingChoice,
-    Spiral, SpiralWaveTrait, SpiralWavenumber, SpiralWinding)
+    Spiral, SpiralWavenumber, SpiralWinding)
 
 
 __all__ = [
@@ -837,7 +837,7 @@ class RPTraitNWDistortion(NWDistortionShape, RPTrait):
         return _nodewise_log_slope(params['a'], subrnodes)
 
 
-class RPTraitSpiral(SpiralWaveTrait, RPTrait):
+class RPTraitSpiral(SpiralWave, RPTrait):
     """
     The density of a spiral density wave in a disk: e Sigma_0(R)
     cos(phi), Sigma_0 the density of the disk without its waves. It is
@@ -893,7 +893,7 @@ class RPTraitSpiral(SpiralWaveTrait, RPTrait):
         return self._option(Spiral).wavenumber == 'dispersion'
 
     def params_sm(self) -> dict[str, ParamDesc]:
-        return self._option(Spiral).params_sm(pattern_speed=False)
+        return self._option(Spiral).params_sm()
 
     def from_galaxy(self) -> WaveInput:
         return WaveInput(('a', 'f'))

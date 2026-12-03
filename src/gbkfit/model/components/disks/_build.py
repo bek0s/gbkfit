@@ -162,7 +162,7 @@ def make_disk(
         rnodes=rnodes, rstep=rstep, interp=interp)
     traits_ = _disk_traits(
         rptraits=rptraits, rhtraits=rhtraits, kinematics=kinematics,
-        light=light, zptraits=zptraits, sptraits=sptraits, thick=thick)
+        zptraits=zptraits, sptraits=sptraits, thick=thick)
     (THICK_DISK_TRAITS if thick else THIN_DISK_TRAITS).check(traits_)
     _check_waves(traits_)
     # Not the coefficients of line opacity: a uniform one is common,
@@ -210,7 +210,6 @@ def _disk_traits(
         rptraits: tuple[traits.RPTrait, ...],
         rhtraits: tuple[traits.RHTrait, ...],
         kinematics: KinematicTraits | None,
-        light: Light | None,
         zptraits: traits.ZPTrait | Sequence[traits.ZPTrait] | None,
         sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None,
         thick: bool
@@ -219,7 +218,8 @@ def _disk_traits(
     Return the traits of a disk by kind (see _nodal.TRAIT_KINDS): those
     of its options, and of a thick one, the default height traits of its
     velocity and dispersion traits where it has none. Raise ValueError
-    if the traits and roles do not go together.
+    if there are too many traits of a kind, or a velocity height trait
+    'mass' reaches above the density height traits.
     """
     zptraits = iterutils.tuplify(zptraits)
     sptraits = iterutils.tuplify(sptraits)

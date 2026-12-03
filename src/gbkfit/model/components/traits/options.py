@@ -8,7 +8,7 @@ their configuration (see TraitOption), which the traits hold
 import abc
 import dataclasses
 from collections.abc import Sequence
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Annotated, Any, ClassVar, Literal, TypeAlias
 
 import numpy as np
 
@@ -33,7 +33,6 @@ __all__ = [
     'Sampling',
     'SamplingChoice',
     'Spiral',
-    'SpiralWaveTrait',
     'SpiralWavenumber',
     'SpiralWinding',
     'TraitOption',
@@ -419,17 +418,18 @@ class Harmonic(TraitOption):
         return params
 
 
-# The titles and the descriptions of the tables of the spiral density
-# waves, by name (see WaveInput, and the method wave of the spiral
-# traits)
+# The titles, the descriptions and the units of the tables of the spiral
+# density waves, by name (see WaveInput, and the method wave of the
+# spiral traits); the unit of the density is that of its component
+# (see RPTrait.amplitudes)
 _SPIRAL_TABLES = dict(
     a=('Density amplitude',
-       'the amplitude of the density of the wave, e Sigma_0'),
+       'the amplitude of the density of the wave, e Sigma_0', None),
     ar=('Radial amplitude',
-        'the amplitude of the radial velocity of the wave'),
+        'the amplitude of the radial velocity of the wave', 'km/s'),
     at=('Tangential amplitude',
-        'the amplitude of the tangential velocity of the wave'),
-    f=('Radial phase', 'the phase f of the arms, the integral of k'))
+        'the amplitude of the tangential velocity of the wave', 'km/s'),
+    f=('Radial phase', 'the phase f of the arms, the integral of k', 'rad'))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -494,6 +494,14 @@ class Spiral(TraitOption):
     winding: str | None = None
     wavenumber: str = 'dispersion'
 
+    # The pattern speed o: a parameter of the wavenumber of the
+    # dispersion relation, and of the velocities of the wave
+    PATTERN_SPEED: ClassVar[ParamScalarDesc] = ParamScalarDesc(
+        title='Pattern speed',
+        desc='the angular speed of the arms, positive in the direction of '
+             'a positive rotation',
+        unit='km / (s arcsec)', default=0)
+
     def __post_init__(self) -> None:
         if self.wavenumber == 'given' and self.winding is not None:
             raise ValueError(
@@ -508,18 +516,16 @@ class Spiral(TraitOption):
             info['winding'] = self.winding
         return info
 
-    def consts(self, nparams_sm: int) -> tuple[float, ...]:
-        """
-        Return the constants of its trait of nparams_sm parameters that
-        are not node-wise (the kernels read the tables after them).
-        """
-        return self.order, nparams_sm
+    def consts(self) -> tuple[float, ...]:
+        """Return its constant that the kernels read: its order."""
+        return (self.order,)
 
-    def params_sm(self, pattern_speed: bool) -> dict[str, ParamDesc]:
+    def params_sm(self) -> dict[str, ParamDesc]:
         """
         Return its parameters that are not node-wise, p first (the
-        kernels read it there): c with the wavenumber of the dispersion
-        relation, and o with it or if pattern_speed.
+        kernels read it there): c and o with the wavenumber of the
+        dispersion relation, which takes them (see PATTERN_SPEED, for a
+        trait that takes o otherwise).
         """
         dispersion = self.wavenumber == 'dispersion'
         # m arms: the pattern repeats every 360 / m degrees
@@ -534,12 +540,8 @@ class Spiral(TraitOption):
             title='Relative amplitude',
             desc='the amplitude of the density of the wave, relative to '
                  'that of the disk', unit='', default=0.1)
-        if dispersion or pattern_speed:
-            params['o'] = ParamScalarDesc(
-                title='Pattern speed',
-                desc='the angular speed of the arms, positive in the '
-                     'direction of a positive rotation',
-                unit='km / (s arcsec)', default=0)
+        if dispersion:
+            params['o'] = self.PATTERN_SPEED
         return params
 
     def params_rnw(
@@ -553,7 +555,8 @@ class Spiral(TraitOption):
         params = {
             name: ParamVectorDesc(
                 nnodes, title=_SPIRAL_TABLES[name][0],
-                desc=_SPIRAL_TABLES[name][1], default=0)
+                desc=_SPIRAL_TABLES[name][1], unit=_SPIRAL_TABLES[name][2],
+                default=0)
             for name in tables}
         if self.wavenumber == 'given':
             params['k'] = ParamVectorDesc(
@@ -600,36 +603,3 @@ class Spiral(TraitOption):
         """
         steps = np.diff(r) * (k[1:] + k[:-1]) / 2
         return np.concatenate(([0], np.cumsum(steps)))
-
-
-class SpiralWaveTrait:
-    """
-    What the density and the velocity traits of a spiral density wave
-    share (see Spiral): their options and type, their sampling, and the
-    constants and nodewise parameters of the wave. The traits take the
-    wave as their option (see Trait._option).
-    """
-
-    config_titles = dict(
-        order='Arms',
-        winding='Winding',
-        wavenumber='Wavenumber')
-    config_start = dict(order=2)
-
-    @staticmethod
-    def type() -> str:
-        return 'spiral'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Spiral density wave'
-
-    def sampling(self) -> str:
-        return 'subrings'
-
-    def consts(self) -> tuple[float, ...]:
-        return self._option(Spiral).consts(len(self.params_sm()))
-
-    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
-        return self._option(Spiral).params_rnw(
-            self.from_galaxy().params, nnodes)

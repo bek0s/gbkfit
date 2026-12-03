@@ -7,6 +7,11 @@ amplitude a is what its family says (see Amplitude): a surface density
 families (e.g. RPTraitGauss and DPTraitGauss) keep their own names,
 docstrings and options, and the maths that only their family has
 (e.g. the cloud flux of a density).
+
+The module also holds the other parts that traits of several families
+share: the factors of the height traits (e.g. OneFactor), and the
+spiral density wave, whose density and velocities are traits of two
+families (see SpiralWave).
 """
 
 from collections.abc import Sequence
@@ -18,7 +23,8 @@ from gbkfit.params import ParamDesc
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from .base import Amplitude, params_nw_distortion, splits_nw_distortion
 from .options import (
-    SAMPLING_DEFAULT, Blobs, Harmonic, Nodewise, Sampling, SamplingChoice)
+    SAMPLING_DEFAULT, Blobs, Harmonic, Nodewise, Sampling, SamplingChoice,
+    Spiral)
 
 
 __all__ = [
@@ -57,6 +63,7 @@ __all__ = [
     'NWUniformShape',
     'OneFactor',
     'Sech2Shape',
+    'SpiralWave',
     'UniformShape'
 ]
 
@@ -538,3 +545,38 @@ class GaussFactor(_FactorP1):
     @staticmethod
     def param_name() -> str:
         return 's'
+
+
+class SpiralWave:
+    """
+    What the density and the velocity traits of a spiral density wave
+    share (see Spiral, the option they hold): their options and type,
+    their sampling, their constants (the order of the wave, and the
+    number of its parameters that are not node-wise, after which the
+    kernels read its tables), and its node-wise parameters.
+    """
+
+    config_titles = dict(
+        order='Arms',
+        winding='Winding',
+        wavenumber='Wavenumber')
+    config_start = dict(order=2)
+
+    @staticmethod
+    def type() -> str:
+        return 'spiral'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Spiral density wave'
+
+    def sampling(self) -> str:
+        return 'subrings'
+
+    def consts(self) -> tuple[float, ...]:
+        nparams_sm = sum(desc.size() for desc in self.params_sm().values())
+        return self._option(Spiral).order, nparams_sm
+
+    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
+        return self._option(Spiral).params_rnw(
+            self.from_galaxy().params, nnodes)

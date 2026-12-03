@@ -168,17 +168,14 @@ def check_on_first(
         raise InputError(
             f"map {shape_text(shape)} · must match that of {title}, "
             f"{shape_text(first_shape)}", [name, 'data'])
-    if not _on_the_same_pixels(shape, coords, first_shape, first_coords):
+    if not _on_the_same_pixels(shape, coords, first_coords):
         raise InputError(
             f"map off the pixels of that of {title} (by their world "
             f"coordinates)", [name, 'data'])
 
 
 def _on_the_same_pixels(
-        shape: tuple[int, ...],
-        coords: Coords,
-        other_shape: tuple[int, ...],
-        other_coords: Coords
+        shape: tuple[int, ...], coords: Coords, other_coords: Coords
 ) -> bool:
     """
     Return whether a map of a shape (numpy order) and world coordinates

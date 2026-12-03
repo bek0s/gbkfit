@@ -17,9 +17,10 @@ from gbkfit.params.pdescs import ParamDesc, ParamScalarDesc, ParamVectorDesc
 from .base import RotationInput, VPTrait, VPTraitPlanar, WaveInput
 from .options import (
     SAMPLING_DEFAULT, SAMPLING_TAIL, Direction,
-    Harmonic, Sampling, SamplingChoice, Spiral, SpiralWaveTrait,
-    SpiralWavenumber, SpiralWinding, VPTDirectionChoice)
-from .shapes import PT_UID_NW_HARMONIC, PT_UID_NW_UNIFORM, PT_UID_UNIFORM
+    Harmonic, Sampling, SamplingChoice, Spiral, SpiralWavenumber,
+    SpiralWinding, VPTDirectionChoice)
+from .shapes import (
+    PT_UID_NW_HARMONIC, PT_UID_NW_UNIFORM, PT_UID_UNIFORM, SpiralWave)
 
 
 __all__ = [
@@ -1087,7 +1088,7 @@ class VPTraitNWBar(VPTraitPlanar):
         return _splits_bar(r, params)
 
 
-class VPTraitSpiral(SpiralWaveTrait, VPTraitPlanar):
+class VPTraitSpiral(SpiralWave, VPTraitPlanar):
     """
     The velocities of a spiral density wave in the gas of a disk. As
     DysmalPy's SpiralDensityWave (see Spiral), they are the radial part
@@ -1136,7 +1137,8 @@ class VPTraitSpiral(SpiralWaveTrait, VPTraitPlanar):
         return True
 
     def params_sm(self) -> dict[str, ParamDesc]:
-        return self._option(Spiral).params_sm(pattern_speed=True)
+        return self._option(Spiral).params_sm() | dict(
+            o=Spiral.PATTERN_SPEED)
 
     def from_galaxy(self) -> WaveInput:
         return WaveInput(('ar', 'at', 'f'))
