@@ -7,7 +7,7 @@ import copy
 import logging
 
 from gbkfit.grid import make_grid, sky_positions
-from gbkfit.grid.coords import _to_sky
+from gbkfit.grid.spatial import _to_sky
 import gbkfit.params
 import numpy as np
 import pytest

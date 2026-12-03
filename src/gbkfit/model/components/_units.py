@@ -458,7 +458,7 @@ class LineFactors:
                 f"of each line: the spectral axis needs its rest (RESTFRQ or "
                 f"RESTWAV in the header of the data, or spectral: {{rest: "
                 f"...}})")
-        self._convention = VelocityConvention.of(coords)
+        self._convention = VelocityConvention.of(coords.spectral)
         self._placement = LinePlacement(redshifts, spectral)
         # The velocity of each line on the axis at the systemic
         # velocity 0

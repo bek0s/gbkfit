@@ -125,7 +125,7 @@ def _separable_padding(
     """
     psf, lsf = model_cube.psf(), model_cube.lsf()
     grid_lo = model_cube.grid()
-    convention = VelocityConvention.of(grid_lo.coords)
+    convention = VelocityConvention.of(grid_lo.coords.spectral)
     step_lo = grid_lo.coords.step
     velocities_lo = grid_lo.zero()[2] \
         + step_lo[2] * np.arange(grid_lo.size[2])
@@ -191,7 +191,7 @@ def _separable_kernels(
     the channels of the data.
     """
     psf, lsf = model_cube.psf(), model_cube.lsf()
-    convention = VelocityConvention.of(grid_high_res.coords)
+    convention = VelocityConvention.of(grid_high_res.coords.spectral)
     size, step = grid_high_res.size, grid_high_res.coords.step
     velocities = grid_high_res.zero()[2] + step[2] * np.arange(size[2])
     psf_images = None
@@ -278,7 +278,7 @@ class ModelCube:
         self._median_size = median_size
         # The LSF of all the channels of the data, if it is the same at
         # each (see axis_lsf), and the convention of their velocities
-        self._convention = VelocityConvention.of(grid.coords)
+        self._convention = VelocityConvention.of(grid.coords.spectral)
         self._axis_lsf = None
         if lsf is not None and not lsf.varies():
             size, step = grid.size, grid.coords.step
@@ -493,7 +493,7 @@ class ModelCubePlan:
                 + step_high_res[2] * np.arange(size_high_res[2])
             beams = beam.at(
                 velocities * _KMS,
-                VelocityConvention.of(grid_high_res.coords)) \
+                VelocityConvention.of(grid_high_res.coords.spectral)) \
                 if beam.varies() else [beam]
             pbeam_high_res = np.array(
                 [x.response(grid_high_res) for x in beams])

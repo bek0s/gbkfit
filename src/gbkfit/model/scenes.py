@@ -737,7 +737,7 @@ def _behind_wavelengths(
     size = spectral.size[0] * subchannels
     velocities = spectral.zero()[0] - step / 2 \
         + (np.arange(size) + 0.5) * step / subchannels
-    convention = VelocityConvention.of(spectral.coords)
+    convention = VelocityConvention.of(spectral.coords.spectral)
     if convention.rest() is None:
         return (None,) * size
     # From the frequencies, in vacuum whatever the medium of the axis

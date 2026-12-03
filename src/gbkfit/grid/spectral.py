@@ -25,7 +25,7 @@ from gbkfit.config import (
 from gbkfit.constants import C_KMS, C_MS
 
 if typing.TYPE_CHECKING:
-    from .coords import Coords, Grid
+    from .coords import Grid, SpectralCoords
 
 
 __all__ = [
@@ -490,22 +490,21 @@ class VelocityConvention:
     """
 
     @classmethod
-    def of(cls, coords: Coords) -> VelocityConvention:
+    def of(cls, spectral: SpectralCoords | None) -> VelocityConvention:
         """
-        Return the convention of the spectral axis of coordinates (of
-        none known, without a rest).
+        Return the convention of velocities (of none known, without a
+        rest).
 
         Parameters
         ----------
-        coords : Coords
-            The world coordinates.
+        spectral : SpectralCoords or None
+            What the velocities are (see Coords), if known.
 
         Returns
         -------
         VelocityConvention
             The convention.
         """
-        spectral = coords.spectral
         if spectral is None:
             return cls()
         return cls(spectral.rest, spectral.medium, spectral.convention)
@@ -786,8 +785,9 @@ class VelocityConvention:
 
 def spectral_unit(unit: str) -> str:
     """
-    Return a unit of a spectral axis (see SpectralAxis, option unit) in
-    the FITS notation (e.g. 'km s-1' for 'km/s').
+    Return a unit of a spectral axis (see SpectralAxis, option unit) as
+    gbkfit writes units (see gbkfit.units.format_unit; e.g. 'km s-1'
+    for 'km/s').
 
     Parameters
     ----------
@@ -797,7 +797,7 @@ def spectral_unit(unit: str) -> str:
     Returns
     -------
     str
-        The unit in the FITS notation.
+        The text of the unit.
 
     Raises
     ------
@@ -811,7 +811,7 @@ def spectral_unit(unit: str) -> str:
             f"the unit of a spectral axis is of velocities, wavelengths or "
             f"frequencies (e.g. 'km/s', 'Angstrom' or 'MHz'); it is "
             f"{unit!r}")
-    return parsed.to_string('fits')
+    return gbkfit.units.format_unit(parsed)
 
 
 class SpectralAxis(Serializable):
@@ -847,11 +847,11 @@ class SpectralAxis(Serializable):
         two frames differ (by up to some 30 km/s), which a joint fit of
         them must know.
     kind : SpectralKind, optional
-        What the values of the spectral axis of data are (e.g.
-        'air_wavelength', linear wavelengths in air), where their file
-        does not say (e.g. a FITS header of CTYPE3 = 'WAVELENGTH', which
-        FITS does not define, as CALIFA writes): data whose file does
-        not say are not read without it.
+        What the values of the spectral axis of data are
+        (e.g. 'air_wavelength', linear wavelengths in air), where their
+        file does not say (e.g. a FITS header of CTYPE3 = 'WAVELENGTH',
+        which FITS does not define, as CALIFA writes): data whose file
+        does not say are not read without it.
     unit : str, optional
         The unit of the spectral axis of data, where their file gives
         none or one that is not valid (e.g. 'KMS'): e.g. 'km/s' or

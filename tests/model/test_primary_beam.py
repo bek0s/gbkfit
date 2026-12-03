@@ -149,7 +149,7 @@ def test_the_primary_beam_of_each_channel_attenuates_it(driver):
         x.response(grid) for x in PrimaryBeamGauss(
             40, 2, -1, 1420.405752e6).at(
             velocities * u.km / u.s,
-            VelocityConvention.of(grid.coords))])
+            VelocityConvention.of(grid.coords.spectral))])
     np.testing.assert_allclose(
         attenuated, plain * responses, rtol=1e-5, atol=1e-6 * plain.max())
     assert np.ptp(responses, axis=0).max() > 1e-4

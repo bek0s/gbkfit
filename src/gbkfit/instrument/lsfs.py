@@ -130,7 +130,8 @@ class VelocityChannel:
         axis = grid.spectral_axis
         step = grid.coords.step[axis]
         middle = grid.zero()[axis] + step * (grid.size[axis] - 1) / 2
-        return cls(float(middle), abs(step), VelocityConvention.of(grid.coords))
+        convention = VelocityConvention.of(grid.coords.spectral)
+        return cls(float(middle), abs(step), convention)
 
     def span(self, width: u.Quantity) -> float:
         """

@@ -282,7 +282,7 @@ def check_beams(
             try:
                 psfs = psf.at(
                     beam.spectral,
-                    VelocityConvention.of(observation.grid().coords))
+                    VelocityConvention.of(observation.grid().coords.spectral))
             except ValueError:
                 # Points of the PSF that the spectral axis cannot
                 # place; the model says so

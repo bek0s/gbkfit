@@ -451,7 +451,7 @@ class NoiseGauss(NoiseOfDispersion):
                 "the spatial correlation of the noise varies along the "
                 "spectral axis, but the data have none")
         velocities = _velocities(grid)
-        convention = VelocityConvention.of(grid.coords)
+        convention = VelocityConvention.of(grid.coords.spectral)
         spatial.check_covers(
             velocities, convention, "the spatial correlation of the noise")
         psfs = spatial.at(velocities * u.km / u.s, convention)

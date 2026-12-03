@@ -16,12 +16,12 @@ names are kept: those of the standard and more (e.g. 'Msun' or '%').
 
 Units are written with negative powers and no '/' (see format_unit),
 which both readers read alike. A text that is not a unit by these rules
-(e.g. 'JY/BEAM') is refused, not guessed at: the unit of such data is
-given instead, by the option unit.
+(e.g. 'JY/BEAM') is refused, not guessed at.
 """
 
 import re
 from fractions import Fraction
+from typing import TypeAlias
 
 import astropy.units
 
@@ -39,7 +39,7 @@ __all__ = [
 # A unit of either kind that astropy has: a UnitBase, or a
 # FunctionUnitBase for a unit of a function (e.g. mag(AB)), which is not
 # a UnitBase
-AnyUnit = astropy.units.UnitBase | astropy.units.FunctionUnitBase
+AnyUnit: TypeAlias = astropy.units.UnitBase | astropy.units.FunctionUnitBase
 
 # A regular expression for the tokens that _split looks for in the text
 # of a unit: the operators, with any spaces around them, where it splits
@@ -152,7 +152,7 @@ def parse_quantity(text: str) -> astropy.units.Quantity:
 
     Returns
     -------
-    astropy.units.Quantity
+    Quantity
         The quantity.
 
     Raises
@@ -180,8 +180,8 @@ def format_unit(unit: AnyUnit) -> str:
     parse_unit and astropy, which give '/' different precedence, read
     the text back as the same unit. A unit of a function is written as
     the function and its unit in brackets, and a dimensionless unit
-    without a scale as the empty text.
-    For example: '1e-17 erg s-1 cm-2', 'Jy km beam-1 s-1', 'dex(1)'.
+    without a scale as the empty text. For example,
+    '1e-17 erg s-1 cm-2', 'Jy km beam-1 s-1' or 'dex(1)'.
 
     Parameters
     ----------
@@ -229,7 +229,7 @@ def format_quantity(quantity: astropy.units.Quantity) -> str:
 
     Parameters
     ----------
-    quantity : astropy.units.Quantity
+    quantity : Quantity
         The quantity, of a single number.
 
     Returns
@@ -263,7 +263,7 @@ def spatial_unit(unit: AnyUnit) -> astropy.units.UnitBase:
 
     Returns
     -------
-    astropy.units.UnitBase
+    UnitBase
         What it is per: beam, pix, sr or dimensionless_unscaled.
 
     Raises

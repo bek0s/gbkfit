@@ -503,8 +503,8 @@ def prep_pixel_spectra(
         The folder of the files written, and what to do if it exists:
         'terminate', 'overwrite' or 'unique'.
     noise_error : bool, optional
-        Whether the errors are the noise of each channel (see
-        prep.noise_errors).
+        Whether the errors are the noise of each channel
+        (see prep.noise_errors).
     error_kind, mask_kind : str, optional
         What the errors hold and what the mask marks (see read_arrays).
     add_noise, seed : optional

@@ -452,7 +452,7 @@ class Lines:
         factors = emitted * (1 + redshift) \
             / rest.to_value(astropy.units.m, astropy.units.spectral())
         if _velocities(spectral).medium == Medium.AIR:
-            convention = VelocityConvention.of(spectral.coords)
+            convention = VelocityConvention.of(spectral.coords.spectral)
             centre = spectral.zero()[0] \
                 + (spectral.size[0] - 1) / 2 * spectral.coords.step[0]
             # 1 + v / c of the galaxy at the velocity v at which its
@@ -548,7 +548,7 @@ class LinePlacement:
     """
 
     def __init__(self, factors: np.ndarray, spectral: Grid):
-        self._convention = VelocityConvention.of(spectral.coords)
+        self._convention = VelocityConvention.of(spectral.coords.spectral)
         # The 1 + z of each line at the systemic velocity 0
         self._factors = np.array(factors, dtype=float)
 

@@ -12,7 +12,7 @@ import pytest
 
 from gbkfit.dataset import DatasetVisibilities
 from gbkfit.grid import make_grid
-from gbkfit.grid.coords import _to_sky
+from gbkfit.grid.spatial import _to_sky
 from gbkfit.observation.sky._uv_transforms import uv_transforms
 
 

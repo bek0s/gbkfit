@@ -475,7 +475,7 @@ def _observed_wavelengths(grid: Grid, view: View) -> np.ndarray | None:
         return None if view.band() is None else np.array(
             [view.band().wavelength().to_value(astropy.units.um)])
     axis = grid.spectral_axis
-    convention = VelocityConvention.of(grid.coords)
+    convention = VelocityConvention.of(grid.coords.spectral)
     if convention.rest() is None:
         return None
     step = grid.coords.step[axis]
