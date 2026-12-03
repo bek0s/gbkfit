@@ -19,8 +19,8 @@ from gbkfit.config import Choices, describe_typed_class, option_types
 from gbkfit.dataset import Dataset, DatasetGrid, Deferred
 from gbkfit.driver import Driver
 from gbkfit.grid import (
-    Grid, GridData, SpectraData, SpectralAxis, make_cube_grid, make_grid,
-    per_axis)
+    GRID_TITLES, Grid, GridData, SpectraData, SpectralAxis, make_cube_grid,
+    make_grid, per_axis)
 from gbkfit.instrument import Instrument, instrument_parser
 from gbkfit.io import Beam
 from gbkfit.lensing import SourceGrid
@@ -293,12 +293,7 @@ class ObservationSky(Observation, abc.ABC):
     # The titles of its options, and of those of several kinds: of their
     # grids (the spatial axes, and the spectral axis of a kind with one)
     # and their smoothing
-    config_titles = dict(
-        size='Pixels',
-        step='Pixel size',
-        rpix='Reference pixel',
-        rval='Reference position',
-        rota='Rotation',
+    config_titles = dict(size='Pixels') | GRID_TITLES | dict(
         spectral='Spectral axis',
         smooth_weights='Smooth weights',
         median_size='Median filter',

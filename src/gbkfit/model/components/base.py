@@ -351,7 +351,6 @@ class Component(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
-        pass
 
     def param_owners(self) -> dict[str, tuple[str | int, ...]]:
         """
@@ -498,7 +497,6 @@ class Component(TypedSerializable, abc.ABC):
             If its light has a unit that cannot become that of the data
             (see _units.LineFactors and BandFactors).
         """
-        pass
 
 
 class ComponentState:
@@ -549,7 +547,6 @@ class ComponentStage(abc.ABC):
         Return the names of its parameters (its own names) that its
         light reads (see values and density).
         """
-        pass
 
     @abc.abstractmethod
     def values(self, own: ParamValues) -> ParamValues:
@@ -559,7 +556,6 @@ class ComponentStage(abc.ABC):
         own names), with those it makes of them (e.g. the light of image
         traits).
         """
-        pass
 
     def density(
             self, values: ParamValues, kpc_per_arcsec: float
@@ -878,12 +874,10 @@ class ComponentPlan(abc.ABC):
         state : ComponentState, optional
             Its state in the evaluation (see ComponentStage.state).
         """
-        pass
 
     @abc.abstractmethod
     def fields_layout(self) -> FieldsLayout:
         """Return how it holds its fields (see evaluate_fields)."""
-        pass
 
     @abc.abstractmethod
     def evaluate_fields(
@@ -915,7 +909,6 @@ class ComponentPlan(abc.ABC):
         state : ComponentState, optional
             Its state in the evaluation (see ComponentStage.state).
         """
-        pass
 
     @abc.abstractmethod
     def line_values(self, params: ParamValues) -> np.ndarray:
@@ -928,7 +921,6 @@ class ComponentPlan(abc.ABC):
         row of the flux of its band (see Bands), whose offset and scale
         are 0.
         """
-        pass
 
 
 @runtime_checkable

@@ -47,7 +47,6 @@ class Distance(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamScalarDesc]:
         """Return its parameters, by name."""
-        pass
 
     @abc.abstractmethod
     def kpc_per_arcsec(
@@ -61,7 +60,6 @@ class Distance(TypedSerializable, abc.ABC):
         values of its parameters (and possibly others, by name), the
         redshift of the galaxy (see Galaxy) and the cosmology.
         """
-        pass
 
     def needs_redshift(self) -> bool:
         """

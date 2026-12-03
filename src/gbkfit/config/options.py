@@ -21,6 +21,7 @@ from .validation import type_error
 
 __all__ = [
     'check_name',
+    'check_names',
     'check_options',
     'item_prefixes',
     'load_option',
@@ -75,6 +76,33 @@ def check_name(name: str | None) -> None:
     """
     if (problem := name_problem(name)) is not None:
         raise (ValueError if isinstance(name, str) else TypeError)(problem)
+
+
+def check_names(names: Iterable[str], label: str) -> None:
+    """
+    Check the names of items (e.g. the parameters of a function): each
+    a valid name (see check_name), and none repeated.
+
+    Parameters
+    ----------
+    names : Iterable of str
+        The names.
+    label : str
+        What the items are, for messages (e.g. 'parameters').
+
+    Raises
+    ------
+    TypeError
+        If a name is not a string.
+    ValueError
+        If a name has other characters than letters, digits and
+        underscores, or names repeat.
+    """
+    names = list(names)
+    for name in names:
+        check_name(name)
+    if repeated := sorted({name for name in names if names.count(name) > 1}):
+        raise ValueError(f"the {label} repeat: {repeated}")
 
 
 def item_prefixes(

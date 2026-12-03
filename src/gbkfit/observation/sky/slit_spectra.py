@@ -283,17 +283,12 @@ class ObservationSlitSpectra(ObservationSky):
         size, coords = self._grid.size, self._grid.coords
         step, rpix, rval = coords.step, coords.rpix, coords.rval
         (_, width), (along, across) = self.model_sky_sampling()
-        model_cube = _model_cube.ModelCube(
+        model_cube = _model_cube.ModelCube.from_options(
             Grid((size[0], 1, size[1]), coords._replace(
                 step=(step[0], width, step[1]),
                 rpix=(rpix[0], 0, rpix[1]), rval=(rval[0], 0, rval[1])), 2),
-            oversampling=(along, across, options.oversampling[1]),
-            primary_beam=options.instrument.primary_beam(),
-            psf=options.instrument.psf(),
-            lsf=options.instrument.lsf(),
-            smooth_weights=self._smooth_weights,
-            dtype=options.dtype,
-            fft_dtype=options.fft_dtype)
+            options, oversampling=(along, across, options.oversampling[1]),
+            smooth_weights=self._smooth_weights)
         return SlitSpectraPlan(model_cube, driver, drawing, options)
 
 

@@ -382,7 +382,6 @@ class NodalDisk(NodalComponent):
         opacity among them, or -1 for a line that is not evaluated (all
         -1 if None).
         """
-        pass
 
 
 class DiskPlan(NativePlan):
@@ -656,4 +655,3 @@ class DiskPlan(NativePlan):
         arguments of the grid and the outputs of the native evaluation
         functions.
         """
-        pass

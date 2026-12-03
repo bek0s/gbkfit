@@ -212,15 +212,9 @@ class ObservationRegionSpectra(ObservationRegions):
         options = self._sky_options
         # The masking of ModelCube is disabled: every pixel of a region
         # adds to its spectrum
-        model_cube = _model_cube.ModelCube(
-            self._grid,
-            oversampling=options.oversampling,
-            primary_beam=options.instrument.primary_beam(),
-            psf=options.instrument.psf(),
-            lsf=options.instrument.lsf(),
-            smooth_weights=False,
-            dtype=options.dtype,
-            fft_dtype=options.fft_dtype)
+        model_cube = _model_cube.ModelCube.from_options(
+            self._grid, options, oversampling=options.oversampling,
+            smooth_weights=False)
         return RegionSpectraPlan(
             self._flux_weights, self._regions.valid(), model_cube, driver,
             drawing, options)

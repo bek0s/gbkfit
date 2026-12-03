@@ -16,8 +16,8 @@ from annotated_types import Gt
 from gbkfit.config import (
     DataFile, TypedParser, Unit, check_options, split_data_file)
 from gbkfit.grid import (
-    Grid, Length, Offset, Rota, Rpix, Rval, Step, VelocityConvention,
-    check_overlap, make_grid, pixels_on, sky_positions)
+    GRID_TITLES, Grid, Length, Offset, Rota, Rpix, Rval, Step,
+    VelocityConvention, check_overlap, make_grid, pixels_on, sky_positions)
 from gbkfit.io import header_shape, read_data, read_header, write_data
 from . import _responses, varying
 
@@ -203,12 +203,7 @@ class PrimaryBeamImage(PrimaryBeam):
     # TODO: a cube of an image for each channel (e.g. a CASA .pb cube),
     # which varies (see varies and at), as the radial beams do
 
-    config_titles = dict(
-        file='File',
-        step='Pixel size',
-        rpix='Reference pixel',
-        rval='Reference position',
-        rota='Rotation')
+    config_titles = dict(file='File') | GRID_TITLES
 
     config_constructors = ('from_file',)
 

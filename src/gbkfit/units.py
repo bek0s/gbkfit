@@ -24,10 +24,12 @@ from fractions import Fraction
 from typing import TypeAlias
 
 import astropy.units
+import numpy as np
 
 
 __all__ = [
     'AnyUnit',
+    'check_radii',
     'format_quantity',
     'format_unit',
     'parse_quantity',
@@ -241,6 +243,39 @@ def format_quantity(quantity: astropy.units.Quantity) -> str:
     unit = format_unit(quantity.unit)
     # A dimensionless unit without a scale is written as the empty text
     return f'{number} {unit}' if unit else number
+
+
+def check_radii(radii: object) -> astropy.units.Quantity:
+    """
+    Return radii, checked: a vector of angles (e.g. arcsec) or lengths
+    (e.g. kpc), with their unit, finite and at least 0.
+
+    Parameters
+    ----------
+    radii : Quantity
+        The radii.
+
+    Returns
+    -------
+    Quantity
+        The radii, as floats.
+
+    Raises
+    ------
+    ValueError
+        If the radii are not such a vector.
+    """
+    if (not isinstance(radii, astropy.units.Quantity) or radii.ndim != 1
+            or not (radii.unit.is_equivalent(astropy.units.arcsec)
+                    or radii.unit.is_equivalent(astropy.units.kpc))):
+        raise ValueError(
+            f"the radii are a vector of angles (e.g. arcsec) or lengths "
+            f"(e.g. kpc), with their unit; they are {radii!r}")
+    radii = radii.astype(float)
+    if not np.all(np.isfinite(radii) & (radii >= 0)):
+        raise ValueError(
+            f"the radii must be finite and at least 0; they are {radii}")
+    return radii
 
 
 def spatial_unit(unit: AnyUnit) -> astropy.units.UnitBase:

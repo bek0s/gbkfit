@@ -625,19 +625,14 @@ class ObservationSlitlessSpectra(ObservationSky):
         pixels, _ = self.model_sky_sampling()
         # The centre of sub-pixel i of the sky is at offset - 1/2 + (i
         # + 1/2) / k pixels of the image
-        model_cube = _model_cube.ModelCube(
+        model_cube = _model_cube.ModelCube.from_options(
             make_cube_grid(
                 (size[0] * k, size[1] * k), pixels,
                 ((rpix[0] - offset[0] + 0.5) * k - 0.5,
                  (rpix[1] - offset[1] + 0.5) * k - 0.5),
                 self.rval(), self.rota(), self._spectral),
-            oversampling=options.oversampling + (1,),
-            primary_beam=options.instrument.primary_beam(),
-            psf=options.instrument.psf(),
-            lsf=options.instrument.lsf(),
-            smooth_weights=False,
-            dtype=options.dtype,
-            fft_dtype=options.fft_dtype)
+            options, oversampling=options.oversampling + (1,),
+            smooth_weights=False)
         dispersion = self._dispersion(edges, size, offset)
         return SlitlessSpectraPlan(
             model_cube, dispersion, self.grid(), driver, drawing, options)

@@ -129,7 +129,6 @@ class NativePlan(abc.ABC):
         lines, and state the state of the component in the evaluation
         (see ComponentStage.state), if it has one.
         """
-        pass
 
     @abc.abstractmethod
     def fields_layout(self) -> FieldsLayout:
@@ -137,7 +136,6 @@ class NativePlan(abc.ABC):
         Return how the component holds its fields for the march of
         radiative transfer (see the native FieldsArgs::fields).
         """
-        pass
 
 
 def light_pdescs(

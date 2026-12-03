@@ -20,8 +20,8 @@ from .._native import ParamBuffer
 from .._needs import Need
 from .._common import Interp, RStep
 from .._nodal import (
-    NodalTraits, TraitTable, native_traits, parse_component_rnode_args,
-    subring_radii, with_default_height_traits)
+    OFF_DISK_MOTION, NodalTraits, TraitTable, native_traits,
+    parse_component_rnode_args, subring_radii, with_default_height_traits)
 from ..base import GalaxyMass
 from ..base import ComponentState
 from ..nodes import Nodes
@@ -52,12 +52,10 @@ class SpheroidMotion(abc.ABC):
         Return the kind of its kinematics, as messages name them
         (e.g. 'jeans': "the jeans kinematics of the spheroid 'stars'").
         """
-        pass
 
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
-        pass
 
     def needs(self, label: str) -> tuple[Need, ...]:
         """
@@ -74,7 +72,6 @@ class SpheroidMotion(abc.ABC):
         Check whether it takes the light of its spheroid (see state), so
         that its velocities change with it.
         """
-        pass
 
     def takes_nodes(self) -> bool:
         """
@@ -118,7 +115,6 @@ class SpheroidMotion(abc.ABC):
         of the parameters of its spheroid, those it reads among them
         (see state_params), and its groundwork (see groundwork).
         """
-        pass
 
     @abc.abstractmethod
     def sizes(self) -> dict[str, int]:
@@ -126,7 +122,6 @@ class SpheroidMotion(abc.ABC):
         Return the number of values of each of its groups of the buffer
         (see write), by name.
         """
-        pass
 
     @abc.abstractmethod
     def native(
@@ -136,7 +131,6 @@ class SpheroidMotion(abc.ABC):
         Return the arguments of the native spheroid that describe it,
         with the device memory of its groups of the buffer.
         """
-        pass
 
     @abc.abstractmethod
     def write(
@@ -150,7 +144,6 @@ class SpheroidMotion(abc.ABC):
         buffer, at the values of the parameters of its spheroid and its
         state.
         """
-        pass
 
 
 # The kinds of the traits of TraitsMotion: velocity (v) and dispersion
@@ -159,28 +152,13 @@ class SpheroidMotion(abc.ABC):
 TRAIT_KINDS = ('vpt', 'vht', 'dpt', 'dht')
 
 # The traits that the stars of a spheroid take (see TraitsMotion): the
-# polar traits of the radius and the azimuth alone (as a cone: not the
-# mixtures, maps and distortions of the plane of a disk); velocity
-# traits around the axis only ('tan': stars do not flow out), and not
-# the rotation in the gravity of the galaxy (mass: that is JeansMotion)
-# nor the flows in the wedges, bars and spiral waves of a disk;
-# dispersion traits isotropic or along a direction of the cylinder (the
-# velocity ellipsoid); and every height trait but the rotation in the
-# gravity at a height
+# traits of motion off a disk (see OFF_DISK_MOTION; the rotation in the
+# gravity of the galaxy is JeansMotion), around the axis only ('tan':
+# stars do not flow out); dispersion traits isotropic or along a
+# direction of the cylinder (the velocity ellipsoid), of the factor one
+# in height
 SPHEROID_TRAITS = TraitTable('spheroid', dict(
-    vpt=tuple(
-        cls for cls in traits.vpt_parser.registered_classes().values()
-        if cls not in (
-            traits.VPTraitMass, traits.VPTraitWedge, traits.VPTraitBar,
-            traits.VPTraitNWBar, traits.VPTraitSpiral)),
-    vht=tuple(
-        cls for cls in traits.vht_parser.registered_classes().values()
-        if cls is not traits.VHTraitMass),
-    dpt=(
-        traits.DPTraitUniform, traits.DPTraitExponential,
-        traits.DPTraitGauss, traits.DPTraitGGauss, traits.DPTraitLorentz,
-        traits.DPTraitMoffat, traits.DPTraitSech2, traits.DPTraitNWUniform,
-        traits.DPTraitNWHarmonic),
+    **OFF_DISK_MOTION,
     dht=(traits.DHTraitOne,)),
     ('tan',), tuple(traits.DPT_DIRECTIONS))
 

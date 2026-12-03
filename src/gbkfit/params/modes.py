@@ -55,7 +55,6 @@ class ParamMode(TypedSerializable, abc.ABC):
         ValueError
             If the mode does not suit the parameter.
         """
-        pass
 
     @abc.abstractmethod
     def decode(self, values: np.ndarray) -> np.ndarray:
@@ -72,7 +71,6 @@ class ParamMode(TypedSerializable, abc.ABC):
         np.ndarray
             The values of the parameter (a new array).
         """
-        pass
 
     @abc.abstractmethod
     def encode(self, values: np.ndarray) -> np.ndarray:
@@ -89,7 +87,6 @@ class ParamMode(TypedSerializable, abc.ABC):
         np.ndarray
             The coded values (a new array).
         """
-        pass
 
 
 class ParamModeOffsets(ParamMode):

@@ -15,7 +15,7 @@ import scipy.sparse
 from gbkfit.config import (
     DataFile, TypedParser, TypedSerializable, check_options)
 from gbkfit.grid import (
-    Grid, Rota, Rpix, Rval, Step, make_grid, sky_positions)
+    GRID_TITLES, Grid, Rota, Rpix, Rval, Step, make_grid, sky_positions)
 from gbkfit.io import open_data, read_data, write_data, write_image
 from .deferred import Deferred
 from .apertures import Aperture, aperture_parser
@@ -137,12 +137,7 @@ class RegionsBins(Regions):
     def type_title() -> str:
         return 'Bins of pixels'
 
-    config_titles = dict(
-        file='File',
-        step='Pixel size',
-        rpix='Reference pixel',
-        rval='Reference position',
-        rota='Rotation',
+    config_titles = dict(file='File') | GRID_TITLES | dict(
         valid='Valid pixels')
 
     config_constructors = ('from_file',)

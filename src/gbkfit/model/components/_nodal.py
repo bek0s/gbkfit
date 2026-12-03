@@ -25,6 +25,7 @@ from gbkfit.utils import iterutils
 from .nodes import Nodes
 from ._native import ParamBuffer
 from .base import FrameParams
+from . import traits
 from .traits import (
     DPT_DIRECTION_DEFAULT, Amplitude, DPTrait, GalaxyInput, HTrait,
     HeightInput, ImageInput, RPTrait, RotationFactorsInput, RotationInput,
@@ -103,6 +104,29 @@ class TraitTable:
                         f"a {self.component} takes dispersion traits along "
                         f"{list(self.dispersion_directions)}; {desc} is "
                         f"along {trait.direction()!r}")
+
+
+# The traits of motion of the components off the plane of a disk (cones
+# and spheroids, see their TraitTables): every velocity polar trait but
+# the rotation in the gravity of the galaxy (mass) and the flows in the
+# wedges, along the bars and of the spiral waves of a disk; every
+# velocity height trait but the rotation in the gravity at a height;
+# and the dispersion polar traits of the radius and the azimuth alone
+# (not the mixtures and maps of the plane of a disk)
+OFF_DISK_MOTION = dict(
+    vpt=tuple(
+        cls for cls in traits.vpt_parser.registered_classes().values()
+        if cls not in (
+            traits.VPTraitMass, traits.VPTraitWedge, traits.VPTraitBar,
+            traits.VPTraitNWBar, traits.VPTraitSpiral)),
+    vht=tuple(
+        cls for cls in traits.vht_parser.registered_classes().values()
+        if cls is not traits.VHTraitMass),
+    dpt=(
+        traits.DPTraitUniform, traits.DPTraitExponential,
+        traits.DPTraitGauss, traits.DPTraitGGauss, traits.DPTraitLorentz,
+        traits.DPTraitMoffat, traits.DPTraitSech2, traits.DPTraitNWUniform,
+        traits.DPTraitNWHarmonic))
 
 
 # The kinds of the height traits, each with the kind of the polar traits

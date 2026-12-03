@@ -120,7 +120,6 @@ class Solve(TypedSerializable, abc.ABC):
         Return what the log-likelihood takes of the solved values
         (see LIKELIHOODS).
         """
-        pass
 
     @abc.abstractmethod
     def solve(self, a: np.ndarray, b: np.ndarray) -> Solution:
@@ -131,7 +130,6 @@ class Solve(TypedSerializable, abc.ABC):
         the chi-square), arrays of one shape, one of each per solved
         value.
         """
-        pass
 
     @abc.abstractmethod
     def check_coupled(self, size: int) -> None:
@@ -139,7 +137,6 @@ class Solve(TypedSerializable, abc.ABC):
         Raise ValueError unless it can solve size values together
         (see solve_coupled).
         """
-        pass
 
     @abc.abstractmethod
     def solve_coupled(self, normal: np.ndarray, rhs: np.ndarray) -> Solution:
@@ -149,12 +146,10 @@ class Solve(TypedSerializable, abc.ABC):
         N_kl = sum w m_k m_l (K x K) and the vector b_k = sum w m_k (d -
         m_0) over the data values.
         """
-        pass
 
     @abc.abstractmethod
     def bounds(self) -> tuple[float, float]:
         """Return the smallest and the largest values it can give."""
-        pass
 
     def default(self) -> float:
         """

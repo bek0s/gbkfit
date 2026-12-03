@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from gbkfit.config import FilePath, check_name, check_options
+from gbkfit.config import FilePath, check_names, check_options
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from gbkfit.utils import funcutils
@@ -157,11 +157,7 @@ class MassUser(MassComponent):
     ):
         check_options(MassUser.__init__, locals())
         super().__init__(name)
-        for param in params:
-            check_name(param)
-        names = list(params)
-        if repeated := sorted({p for p in names if names.count(p) > 1}):
-            raise ValueError(f"the parameters repeat: {repeated}")
+        check_names(params, 'parameters')
         self._func = func
         self._forces = forces
         self._mass = mass

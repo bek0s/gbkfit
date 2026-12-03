@@ -22,14 +22,14 @@ from annotated_types import Gt
 from astropy.stats import gaussian_fwhm_to_sigma
 
 from gbkfit.config import (
-    TypedParser, TypedSerializable, check_name,
-    check_options)
+    TypedParser, TypedSerializable, check_options)
 from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import _disk_forces, _disk_gravity, _numerics
 from ._nodewise import Nodes
-from .base import ComponentDensity, MassContext, height_potential
+from .base import (
+    ComponentDensity, FollowsComponent, MassContext, height_potential)
 from .vertical import DiskVertical, VerticalComponent, VerticalLaw
 
 
@@ -195,7 +195,6 @@ class DiskSurface(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
-        pass
 
     def mass_ratios(self) -> dict[str, str]:
         """
@@ -221,7 +220,6 @@ class DiskSurface(TypedSerializable, abc.ABC):
         NotImplementedError
             If it does not give its surface density.
         """
-        pass
 
     @abc.abstractmethod
     def vcirc2(
@@ -237,7 +235,6 @@ class DiskSurface(TypedSerializable, abc.ABC):
         (see MassComponent.vcirc2; params has the values of the
         parameters of both).
         """
-        pass
 
     @abc.abstractmethod
     def force(
@@ -257,7 +254,6 @@ class DiskSurface(TypedSerializable, abc.ABC):
         (see _disk_forces), of the density that its circular velocity
         takes (see MassComponent.forces for the other arguments).
         """
-        pass
 
     def height_potential(
             self,
@@ -668,7 +664,7 @@ class SurfaceNodewise(DiskSurface):
             params, context)
 
 
-class SurfaceComponent(DiskSurface):
+class SurfaceComponent(FollowsComponent, DiskSurface):
     """
     The surface density of a disk component of the galaxy (e.g. of its
     light, or the optical depth of its dust), times a mass per unit of
@@ -717,28 +713,11 @@ class SurfaceComponent(DiskSurface):
     def type_title() -> str:
         return 'From a component'
 
-    def dump(self) -> dict[str, Any]:
-        return super().dump() | dict(
-            component=self._component, rstep=self._rstep)
-
     def __init__(
             self, component: str, rstep: Annotated[float, Gt(0)] | None = None
     ):
         check_options(SurfaceComponent.__init__, locals())
-        check_name(component)
-        self._component = component
-        self._rstep = rstep
-
-    def component(self) -> str:
-        """Return the name of the component it follows."""
-        return self._component
-
-    def rstep(self) -> float | None:
-        """Return the width of the rings of its subnodes (see above)."""
-        return self._rstep
-
-    def followed_component(self) -> str | None:
-        return self._component
+        super().__init__(component, rstep)
 
     def knots(self, context: MassContext) -> np.ndarray:
         # The radii it takes the density at, linear between them

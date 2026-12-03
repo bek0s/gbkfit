@@ -36,7 +36,6 @@ class JeansAnisotropy(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
-        pass
 
     @abc.abstractmethod
     def beta(
@@ -49,7 +48,6 @@ class JeansAnisotropy(TypedSerializable, abc.ABC):
         (radians, from 0 to pi / 2; a little beyond, for its derivative
         along theta): an array of their shape.
         """
-        pass
 
 
 # The names of the points in the formulas of AnisotropyFormula

@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Callable, Sequence
-from typing import Any, TypeAlias
+from typing import TYPE_CHECKING, Any, Self, TypeAlias
 
 import astropy.units as u
 import numpy as np
@@ -16,6 +16,9 @@ from gbkfit.instrument.lsfs import LSFPoint
 from gbkfit.instrument.psfs import PSFPoint
 from gbkfit.model import Extras
 from gbkfit.utils import numutils
+
+if TYPE_CHECKING:
+    from .base import SkyOptions
 
 
 _log = logging.getLogger(__name__)
@@ -293,6 +296,32 @@ class ModelCube:
                     for x in dispersions) <= _LSF_TOLERANCE:
                 self._axis_lsf = middle
 
+
+    @classmethod
+    def from_options(
+            cls,
+            grid: Grid,
+            options: SkyOptions,
+            *,
+            oversampling: tuple[int, int, int],
+            smooth_weights: bool,
+            median_size: int | None = None
+    ) -> Self:
+        """
+        Return the cube of a grid with the instrument (primary beam, PSF
+        and LSF) and the dtypes of the options of an observation on the
+        sky (see SkyOptions; the others as in ModelCube).
+        """
+        return cls(
+            grid,
+            oversampling=oversampling,
+            primary_beam=options.instrument.primary_beam(),
+            psf=options.instrument.psf(),
+            lsf=options.instrument.lsf(),
+            smooth_weights=smooth_weights,
+            dtype=options.dtype,
+            fft_dtype=options.fft_dtype,
+            median_size=median_size)
     def grid(self) -> Grid:
         return self._grid_lo
 

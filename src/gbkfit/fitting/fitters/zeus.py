@@ -13,10 +13,10 @@ from annotated_types import Ge, Gt
 from pydantic import FiniteFloat, PositiveInt
 
 from gbkfit.config import Choices, Seed, check_options, config_path
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
+from gbkfit.fitting.base import FitRun
 from gbkfit.control import Stopped
 from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamWalkers
-from gbkfit.fitting.fitters._detail import start_walkers
+from gbkfit.fitting.fitters._detail import FitterWalkers, start_walkers
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 
@@ -55,7 +55,7 @@ def _seeded_globals(seed: int) -> Generator[None]:
         random.setstate(random_state)
 
 
-class FitterZeus(Fitter):
+class FitterZeus(FitterWalkers):
     """
     MCMC sampling with zeus (Karamanis & Beutler 2021; Karamanis,
     Beutler & Peacock 2021): an ensemble slice sampler. Each walker
@@ -110,16 +110,7 @@ class FitterZeus(Fitter):
         is not finite and positive.
     """
 
-    info = FitterInfo('mcmc', ('posterior',))
-
-    config_titles = dict(
-        nwalkers='Walkers',
-        nsteps='Steps',
-        burnin='Burn-in',
-        thin='Thinning',
-        moves='Moves',
-        light_mode='Light mode',
-        width='Width of the starts')
+    config_titles = dict(light_mode='Light mode')
 
     requires = {'zeus': "pip install 'gbkfit[zeus]'"}
 
@@ -158,37 +149,19 @@ class FitterZeus(Fitter):
             uncertainty: UncertaintyOptions | None = None
     ):
         check_options(FitterZeus.__init__, locals())
-        super().__init__(seed, uncertainty)
         if nwalkers is not None and nwalkers % 2:
             with config_path('nwalkers'):
                 raise ValueError(
                     f"must be even (zeus moves two halves of the walkers in "
                     f"turn); it is {nwalkers}")
-        if burnin is not None and burnin >= nsteps:
-            with config_path('burnin'):
-                raise ValueError(
-                    f"must be below nsteps ({nsteps}); it is {burnin}")
-        burnin = nsteps // 2 if burnin is None else burnin
-        if thin > nsteps - burnin:
-            with config_path('thin'):
-                raise ValueError(
-                    f"{thin} keeps no step of the {nsteps - burnin} after "
-                    f"the burn-in")
-        if moves == 'global' and burnin == 0:
+        super().__init__(
+            nwalkers, nsteps, burnin, thin, moves, width, seed, uncertainty)
+        if moves == 'global' and self._burnin_steps() == 0:
             with config_path('moves'):
                 raise ValueError(
                     "'global' moves start after a burn-in: give a positive "
                     "burnin")
-        self._nwalkers = nwalkers
-        self._nsteps = nsteps
-        self._burnin = burnin
-        self._thin = thin
-        self._moves = moves
         self._light_mode = light_mode
-        self._width = width
-
-    def _tuning(self) -> dict[str, Any]:
-        return {} if self._width is None else dict(width=self._width)
 
     def _stages(self) -> list[tuple[Any, int]]:
         """
@@ -199,8 +172,9 @@ class FitterZeus(Fitter):
         import zeus
         if self._moves == 'differential':
             return [(zeus.moves.DifferentialMove(), self._nsteps)]
-        return [(zeus.moves.DifferentialMove(), self._burnin),
-                (zeus.moves.GlobalMove(), self._nsteps - self._burnin)]
+        burnin = self._burnin_steps()
+        return [(zeus.moves.DifferentialMove(), burnin),
+                (zeus.moves.GlobalMove(), self._nsteps - burnin)]
 
     def _run(
             self,
@@ -211,11 +185,7 @@ class FitterZeus(Fitter):
         import zeus
         params = typing.cast(list[FitParamZeus], fit_params)
         ndim = problem.ndim()
-        nwalkers = self._nwalkers or max(32, 4 * ndim)
-        if nwalkers < 2 * ndim:
-            raise ValueError(
-                f"zeus needs at least {2 * ndim} walkers (twice the free "
-                f"elements); nwalkers is {nwalkers}")
+        nwalkers = self._walkers(ndim)
         coords, log_prob = start_walkers(problem, params, nwalkers, rng)
         # Each step of the chain goes to the log of the fit as it runs,
         # and counts in its progress (the steps of every stage); a fit
@@ -247,7 +217,8 @@ class FitterZeus(Fitter):
                 coords = sampler.get_last_sample()
                 log_prob = sampler.get_last_log_prob()
         # A fit stopped within the burn-in keeps half of its chain
-        burnin = self._burnin if self._burnin < nsteps else nsteps // 2
+        burnin = self._burnin_steps()
+        burnin = burnin if burnin < nsteps else nsteps // 2
         # The steps of the burn-in in the chain of the last stage
         discard = max(0, burnin - (nsteps - sampler.iteration))
         if sampler.iteration - discard < 1:
@@ -256,26 +227,6 @@ class FitterZeus(Fitter):
             flat=True, discard=discard, thin=self._thin)
         tau = zeus.AutoCorrTime(sampler.get_chain(discard=discard))
         kept = sampler.iteration - discard
-        converged = not stopped and kept > 50 * np.max(tau)
-        best = problem.best()
-        if best is None:
-            raise RuntimeError("zeus found no point with a finite chi2")
-        if stopped:
-            message = f'stopped after {nsteps} of {self._nsteps} steps'
-        elif converged:
-            message = 'the chain after the burn-in is longer than 50 ' \
-                'autocorrelation times'
-        else:
-            message = 'the chain after the burn-in is shorter than 50 ' \
-                'autocorrelation times: run longer'
-        return FitRun(
-            solutions=[best[0]],
-            success=bool(converged),
-            message=message,
-            samples=samples,
-            diagnostics=dict(
-                autocorr_time=dict(zip(problem.names(), tau.tolist())),
-                n_eff=float(kept * nwalkers / np.max(tau)),
-                ncall=ncall,
-                nsteps=nsteps),
-            raw=sampler)
+        return self._result(
+            problem, samples, tau, kept, nwalkers, nsteps, stopped,
+            dict(ncall=ncall), sampler)

@@ -11,6 +11,7 @@ import numpy as np
 import numpy.typing as npt
 import scipy.ndimage
 
+from gbkfit.moments import check_cube
 from ._fields import galaxy_axes
 
 
@@ -115,12 +116,7 @@ def pv_diagram(
         If the cube is not of the velocities, the width is less than 1,
         or the step is not positive.
     """
-    cube = np.asarray(cube, dtype=float)
-    velocities = np.asarray(velocities, dtype=float)
-    if cube.ndim != 3 or velocities.shape != (len(cube),):
-        raise ValueError(
-            "the cube must be (channels, ny, nx), of one velocity per "
-            "channel")
+    cube, velocities = check_cube(np.asarray(cube, dtype=float), velocities)
     if width < 1 or not step > 0:
         raise ValueError(
             f"the width must be at least 1 and the step positive; they are "

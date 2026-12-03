@@ -17,12 +17,13 @@ import scipy.special
 from annotated_types import Gt
 
 from gbkfit.config import (
-    TypedParser, TypedSerializable, check_name, check_options)
+    TypedParser, TypedSerializable, check_options)
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from . import _disk_forces, _disk_gravity
 from .base import (
-    DiskDensity, FollowedDensity, MassContext, height_potential)
+    DiskDensity, FollowedDensity, FollowsComponent, MassContext,
+    height_potential)
 from .sky import HeightProfile, height_profile
 
 
@@ -187,7 +188,6 @@ class DiskVertical(TypedSerializable, abc.ABC):
         Check whether the disk is thin (of no thickness), in the context
         of its galaxy (see MassContext).
         """
-        pass
 
     @abc.abstractmethod
     def thin_given(self, followed: Mapping[str, FollowedDensity]) -> bool:
@@ -197,7 +197,6 @@ class DiskVertical(TypedSerializable, abc.ABC):
         (see FollowedDensity): as thin is, but known when the galaxy is
         made.
         """
-        pass
 
     @abc.abstractmethod
     def height_pdf(
@@ -216,7 +215,6 @@ class DiskVertical(TypedSerializable, abc.ABC):
         NotImplementedError
             If the disk is thin, or the pdf is not given at any point.
         """
-        pass
 
     @abc.abstractmethod
     def share_within(
@@ -231,7 +229,6 @@ class DiskVertical(TypedSerializable, abc.ABC):
         |z| < h (kpc), broadcast together: all of it (1) if the disk is
         thin.
         """
-        pass
 
     @abc.abstractmethod
     def height_profile(
@@ -242,7 +239,6 @@ class DiskVertical(TypedSerializable, abc.ABC):
         sky (see sky.HeightProfile), in the context of its galaxy
         (see MassContext); None if the disk is thin.
         """
-        pass
 
 
 class VerticalLaw(DiskVertical, abc.ABC):
@@ -334,7 +330,6 @@ class VerticalLaw(DiskVertical, abc.ABC):
         """
         Return the pdf p(z) at the heights z, for the scale height h.
         """
-        pass
 
     @staticmethod
     @abc.abstractmethod
@@ -343,7 +338,6 @@ class VerticalLaw(DiskVertical, abc.ABC):
         Return the share of the pdf within the heights |z| < heights,
         for the scale height h.
         """
-        pass
 
     @staticmethod
     @abc.abstractmethod
@@ -352,7 +346,6 @@ class VerticalLaw(DiskVertical, abc.ABC):
         Return T(k) = int p(z) exp(-k |z|) dz at the wavenumbers k >= 0,
         for the scale height h.
         """
-        pass
 
 
 class VerticalThin(VerticalLaw):
@@ -540,7 +533,7 @@ class VerticalGauss(VerticalLaw):
         return scipy.special.erfcx(np.asarray(k, dtype=float) * h / np.sqrt(2))
 
 
-class VerticalComponent(DiskVertical):
+class VerticalComponent(FollowsComponent, DiskVertical):
     """
     The vertical structure of a component of the galaxy, which may
     change with radius. It is that of its density height traits (thin
@@ -570,9 +563,6 @@ class VerticalComponent(DiskVertical):
         If the name of the component or rstep is not valid.
     """
 
-    config_titles = dict(component='Component', rstep='Ring width')
-    config_references = dict(component='components')
-
     @staticmethod
     def type() -> str:
         return 'component'
@@ -581,28 +571,11 @@ class VerticalComponent(DiskVertical):
     def type_title() -> str:
         return 'From a component'
 
-    def dump(self) -> dict[str, Any]:
-        return super().dump() | dict(
-            component=self._component, rstep=self._rstep)
-
     def __init__(
             self, component: str, rstep: Annotated[float, Gt(0)] | None = None
     ):
         check_options(VerticalComponent.__init__, locals())
-        check_name(component)
-        self._component = component
-        self._rstep = rstep
-
-    def component(self) -> str:
-        """Return the name of the component it follows."""
-        return self._component
-
-    def rstep(self) -> float | None:
-        """Return the width of the rings of its subnodes (see above)."""
-        return self._rstep
-
-    def followed_component(self) -> str | None:
-        return self._component
+        super().__init__(component, rstep)
 
     def thin(self, context: MassContext) -> bool:
         return not context.density(self._component).thick()

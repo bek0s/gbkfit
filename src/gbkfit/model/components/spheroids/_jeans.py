@@ -46,7 +46,6 @@ class JeansTables(ComponentState, abc.ABC):
     @abc.abstractmethod
     def planes(self) -> tuple[np.ndarray, ...]:
         """Return its four planes, each of the shape of the grid."""
-        pass
 
     @abc.abstractmethod
     def midplane(self, R: np.ndarray) -> np.ndarray:
@@ -58,21 +57,18 @@ class JeansTables(ComponentState, abc.ABC):
         (km/s), which the dispersions of both alignments are at the
         midplane.
         """
-        pass
 
     @abc.abstractmethod
     def native_range(self) -> tuple[float, ...]:
         """
         Return the range of its grid (see SpheroidArgs::jeans_range).
         """
-        pass
 
     @abc.abstractmethod
     def spherical(self) -> bool:
         """
         Check whether its velocity ellipsoid is aligned with spheres.
         """
-        pass
 
 
 def split_rotation(

@@ -187,16 +187,9 @@ class ObservationPixelSpectra(ObservationSky):
 
     def _plan(self, driver: Driver, drawing: SkyDrawing) -> PixelSpectraPlan:
         options = self._sky_options
-        model_cube = _model_cube.ModelCube(
-            self.grid(),
-            oversampling=options.oversampling,
-            primary_beam=options.instrument.primary_beam(),
-            psf=options.instrument.psf(),
-            lsf=options.instrument.lsf(),
-            smooth_weights=self._smooth_weights,
-            dtype=options.dtype,
-            fft_dtype=options.fft_dtype,
-            median_size=self._median_size)
+        model_cube = _model_cube.ModelCube.from_options(
+            self.grid(), options, oversampling=options.oversampling,
+            smooth_weights=self._smooth_weights, median_size=self._median_size)
         return PixelSpectraPlan(model_cube, driver, drawing, options)
 
 

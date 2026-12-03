@@ -19,8 +19,7 @@ from annotated_types import Ge, Gt, Lt
 from pydantic import FiniteFloat
 
 from gbkfit.config import (
-    Choices, FilePath, TypedParser, TypedSerializable, check_name,
-    check_options, config_path)
+    Choices, FilePath, TypedParser, TypedSerializable, check_names, check_options, config_path)
 from gbkfit.dataset import Dataset
 from gbkfit.params import (
     ParamDesc, ParamScalarDesc, ParamValues, pdescs_with_units)
@@ -822,11 +821,7 @@ class LikelihoodUser(Likelihood):
             params: Sequence[str] = ()
     ):
         check_options(LikelihoodUser.__init__, locals())
-        for param in params:
-            check_name(param)
-        names = list(params)
-        if repeated := sorted({p for p in names if names.count(p) > 1}):
-            raise ValueError(f"the parameters repeat: {repeated}")
+        check_names(params, 'parameters')
         self._func = func
         self._func_name = getattr(func, '__name__', repr(func))
         self._form = form

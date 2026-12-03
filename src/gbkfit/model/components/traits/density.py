@@ -22,7 +22,7 @@ from .shapes import (
     NWUniformShape, Sech2Shape, UniformShape)
 from .options import (
     SAMPLING_DEFAULT, Blobs, Harmonic, Sampling, SamplingChoice,
-    Spiral, SpiralWavenumber, SpiralWinding)
+    Spiral, SpiralWaveTrait, SpiralWavenumber, SpiralWinding)
 
 
 __all__ = [
@@ -837,7 +837,7 @@ class RPTraitNWDistortion(NWDistortionShape, RPTrait):
         return _nodewise_log_slope(params['a'], subrnodes)
 
 
-class RPTraitSpiral(RPTrait):
+class RPTraitSpiral(SpiralWaveTrait, RPTrait):
     """
     The density of a spiral density wave in a disk: e Sigma_0(R)
     cos(phi), Sigma_0 the density of the disk without its waves. It is
@@ -872,20 +872,6 @@ class RPTraitSpiral(RPTrait):
         If an option is not valid.
     """
 
-    config_titles = dict(
-        order='Arms',
-        winding='Winding',
-        wavenumber='Wavenumber')
-    config_start = dict(order=2)
-
-    @staticmethod
-    def type() -> str:
-        return 'spiral'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Spiral density wave'
-
     @staticmethod
     def uid() -> int:
         return RPT_UID_SPIRAL
@@ -900,12 +886,6 @@ class RPTraitSpiral(RPTrait):
         check_options(RPTraitSpiral.__init__, locals())
         super().__init__(Spiral(order, winding, wavenumber), name=name)
 
-    def sampling(self) -> str:
-        return 'subrings'
-
-    def consts(self) -> tuple[float, ...]:
-        return self._option(Spiral).consts(len(self.params_sm()))
-
     def axisymmetric(self) -> bool:
         return False
 
@@ -914,10 +894,6 @@ class RPTraitSpiral(RPTrait):
 
     def params_sm(self) -> dict[str, ParamDesc]:
         return self._option(Spiral).params_sm(pattern_speed=False)
-
-    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
-        return self._option(Spiral).params_rnw(
-            self.from_galaxy().params, nnodes)
 
     def from_galaxy(self) -> WaveInput:
         return WaveInput(('a', 'f'))

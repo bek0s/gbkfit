@@ -23,6 +23,7 @@ __all__ = [
     'FluxFloor',
     'MomentMaps',
     'MomentsPlan',
+    'check_cube',
     'moment_maps'
 ]
 
@@ -351,12 +352,7 @@ def moment_maps(
         If the cube is not of the velocities, they are not evenly spaced
         (or fewer than two), or the options are not valid.
     """
-    cube = np.asarray(cube)
-    velocities = np.asarray(velocities, dtype=float)
-    if cube.ndim != 3 or velocities.shape != (len(cube),):
-        raise ValueError(
-            "the cube must be (channels, ny, nx), of one velocity per "
-            "channel")
+    cube, velocities = check_cube(cube, velocities)
     steps = np.diff(velocities)
     if len(velocities) < 2 or not np.allclose(
             steps, steps[0], rtol=1e-6, atol=0) or steps[0] == 0:
@@ -393,3 +389,38 @@ def moment_maps(
     for value in data.values():
         value[blank] = np.nan
     return MomentMaps(data=data, mask=mask)
+
+
+def check_cube(
+        cube: npt.ArrayLike, velocities: npt.ArrayLike
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return a cube of spectra and their velocities, checked: the cube of
+    shape (channels, ny, nx), and one velocity per channel.
+
+    Parameters
+    ----------
+    cube : array_like
+        The cube.
+    velocities : array_like
+        The velocities of its channels.
+
+    Returns
+    -------
+    np.ndarray
+        The cube.
+    np.ndarray
+        The velocities, as floats.
+
+    Raises
+    ------
+    ValueError
+        If the cube is not of the velocities.
+    """
+    cube = np.asarray(cube)
+    velocities = np.asarray(velocities, dtype=float)
+    if cube.ndim != 3 or velocities.shape != (len(cube),):
+        raise ValueError(
+            "the cube must be (channels, ny, nx), of one velocity per "
+            "channel")
+    return cube, velocities

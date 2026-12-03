@@ -73,7 +73,6 @@ class SphericalHalo(abc.ABC):
             context: MassContext | None = None
     ) -> np.ndarray:
         """Return its density (Msun/kpc^3) at the spherical radii r."""
-        pass
 
     @abc.abstractmethod
     def enclosed_mass(
@@ -83,7 +82,6 @@ class SphericalHalo(abc.ABC):
             context: MassContext | None = None
     ) -> np.ndarray:
         """Return its mass (Msun) within the spherical radii r."""
-        pass
 
     def potential(
             self,
@@ -121,7 +119,6 @@ class HaloProfile(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
-        pass
 
     def parameterisation(self) -> str | None:
         """
@@ -144,7 +141,6 @@ class HaloProfile(TypedSerializable, abc.ABC):
         ModelEvaluationError
             If the values give no halo.
         """
-        pass
 
 
 class ScaledHaloProfile(HaloProfile, abc.ABC):
@@ -260,13 +256,11 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
     def _density_shape(
             self, x: np.ndarray, shape: dict[str, float]) -> np.ndarray:
         """Return f(x), for the values of the shape parameters."""
-        pass
 
     @abc.abstractmethod
     def _mass_shape(
             self, x: np.ndarray, shape: dict[str, float]) -> np.ndarray:
         """Return m(x), for the values of the shape parameters."""
-        pass
 
     def _potential_shape(
             self, x: np.ndarray, shape: dict[str, float]

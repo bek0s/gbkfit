@@ -33,6 +33,7 @@ __all__ = [
     'Sampling',
     'SamplingChoice',
     'Spiral',
+    'SpiralWaveTrait',
     'SpiralWavenumber',
     'SpiralWinding',
     'TraitOption',
@@ -599,3 +600,36 @@ class Spiral(TraitOption):
         """
         steps = np.diff(r) * (k[1:] + k[:-1]) / 2
         return np.concatenate(([0], np.cumsum(steps)))
+
+
+class SpiralWaveTrait:
+    """
+    What the density and the velocity traits of a spiral density wave
+    share (see Spiral): their options and type, their sampling, and the
+    constants and nodewise parameters of the wave. The traits take the
+    wave as their option (see Trait._option).
+    """
+
+    config_titles = dict(
+        order='Arms',
+        winding='Winding',
+        wavenumber='Wavenumber')
+    config_start = dict(order=2)
+
+    @staticmethod
+    def type() -> str:
+        return 'spiral'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Spiral density wave'
+
+    def sampling(self) -> str:
+        return 'subrings'
+
+    def consts(self) -> tuple[float, ...]:
+        return self._option(Spiral).consts(len(self.params_sm()))
+
+    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
+        return self._option(Spiral).params_rnw(
+            self.from_galaxy().params, nnodes)

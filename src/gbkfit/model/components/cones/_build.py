@@ -15,7 +15,7 @@ from .._common import dump_name
 from .._line_opacity import line_opacity_traits
 from .._native import NativeComponentPlan, light_setup
 from .._nodal import (
-    MAX_TRAITS, TraitTable, parse_component_rnode_args,
+    MAX_TRAITS, OFF_DISK_MOTION, TraitTable, parse_component_rnode_args,
     with_default_height_traits)
 from .. import _units
 from .._units import DataUnit
@@ -37,11 +37,10 @@ __all__ = [
 
 # The traits that the cones take: the polar traits of the radius and the
 # azimuth alone (not the mixtures, maps and distortions of the plane of
-# a disk), and every height trait and velocity trait but the rotation in
-# the gravity of the galaxy (mass, of a disk) and the flows in wedges,
-# along bars and of spiral waves of a disk, around the axis ('tan') or
-# out of the apex ('out'); dispersion traits isotropic only (a cone has
-# no radial, tangential and vertical directions of a disk)
+# a disk), every height trait, and the traits of motion off a disk
+# (see OFF_DISK_MOTION), around the axis ('tan') or out of the apex
+# ('out'); dispersion traits isotropic only (a cone has no radial,
+# tangential and vertical directions of a disk)
 CONE_TRAITS = TraitTable('cone', dict(
     rpt=(
         traits.RPTraitUniform, traits.RPTraitExponential,
@@ -51,19 +50,7 @@ CONE_TRAITS = TraitTable('cone', dict(
     rht=tuple(
         cls for cls in traits.rht_parser.registered_classes().values()
         if cls is not traits.RHTraitEquilibrium),
-    vpt=tuple(
-        cls for cls in traits.vpt_parser.registered_classes().values()
-        if cls not in (
-            traits.VPTraitMass, traits.VPTraitWedge, traits.VPTraitBar,
-            traits.VPTraitNWBar, traits.VPTraitSpiral)),
-    vht=tuple(
-        cls for cls in traits.vht_parser.registered_classes().values()
-        if cls is not traits.VHTraitMass),
-    dpt=(
-        traits.DPTraitUniform, traits.DPTraitExponential,
-        traits.DPTraitGauss, traits.DPTraitGGauss, traits.DPTraitLorentz,
-        traits.DPTraitMoffat, traits.DPTraitSech2, traits.DPTraitNWUniform,
-        traits.DPTraitNWHarmonic),
+    **OFF_DISK_MOTION,
     dht=tuple(traits.dht_parser.registered_classes().values()),
     spt=(
         traits.SPTraitRadialRange, traits.SPTraitAzimuthalRange,

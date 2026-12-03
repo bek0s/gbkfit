@@ -169,17 +169,9 @@ class MassTable(MassComponent):
     ):
         check_options(MassTable.__init__, locals())
         super().__init__(name)
-        if not isinstance(radii, u.Quantity) or radii.ndim != 1 \
-                or not (radii.unit.is_equivalent(u.arcsec)
-                        or radii.unit.is_equivalent(u.kpc)):
-            raise ValueError(
-                f"the radii are a vector of angles (e.g. arcsec) or lengths "
-                f"(e.g. kpc), with their unit; they are {radii!r}")
-        if not np.all(np.isfinite(radii) & (radii >= 0)) \
-                or np.any(np.diff(radii) <= 0):
-            raise ValueError(
-                f"the radii must be finite, at least 0 and increasing; they "
-                f"are {radii}")
+        radii = gbkfit.units.check_radii(radii)
+        if np.any(np.diff(radii) <= 0):
+            raise ValueError(f"the radii must increase; they are {radii}")
         velocities = np.asarray(velocities, dtype=float)
         if velocities.shape != radii.shape \
                 or not np.all(np.isfinite(velocities)):

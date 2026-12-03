@@ -46,8 +46,8 @@ from gbkfit.config import (
     Choices, DataFile, TypedSerializable, Unit, check_name,
     check_options, split_data_file)
 from gbkfit.grid import (
-    Coords, Grid, Rota, Rpix, Rval, Step, frame_to_pixels, make_grid,
-    sky_to_pixel)
+    GRID_TITLES, Coords, Grid, Rota, Rpix, Rval, Step, frame_to_pixels,
+    make_grid, sky_to_pixel)
 from gbkfit.io import (
     Orientation, coords_from_header, model_header, read_image, write_data)
 from gbkfit.model.mass import LogTable
@@ -761,11 +761,7 @@ class LensDeflectionMap(LensPiece):
     config_titles = dict(
         alpha_x='Deflection along x',
         alpha_y='Deflection along y',
-        unit='Unit',
-        step='Pixel size',
-        rpix='Reference pixel',
-        rval='Reference position',
-        rota='Rotation',
+        unit='Unit') | GRID_TITLES | dict(
         shifted='Shifted',
         quoted='Quoted for a source')
 

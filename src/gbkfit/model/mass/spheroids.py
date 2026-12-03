@@ -110,7 +110,6 @@ class _ShapedMass(MassComponent, abc.ABC):
         Return its profile, which its shape lays out at the values of
         its parameters (see MassComponent.vcirc2 for the arguments).
         """
-        pass
 
     def vcirc2(
             self,
@@ -201,7 +200,6 @@ class _ShapedMass(MassComponent, abc.ABC):
         Return its scale on the sky (see sky.SkyMass), and the values of
         its parameters of its unit shape (of a scale of 1).
         """
-        pass
 
     @abc.abstractmethod
     def _flattened_layer(
@@ -219,7 +217,6 @@ class _ShapedMass(MassComponent, abc.ABC):
         (see _sky_scale), stretched (see sky.spheroid_stretch), about a
         centre (kpc).
         """
-        pass
 
 
 class MassSpheroid(_ShapedMass):

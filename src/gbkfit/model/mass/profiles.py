@@ -68,7 +68,6 @@ class SpheroidProfile(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
-        pass
 
     @abc.abstractmethod
     def density(
@@ -81,7 +80,6 @@ class SpheroidProfile(TypedSerializable, abc.ABC):
         Return its density (Msun/kpc^3) at the spherical radii r (kpc;
         see MassComponent.vcirc2 for the other arguments).
         """
-        pass
 
     @abc.abstractmethod
     def enclosed_mass(
@@ -94,7 +92,6 @@ class SpheroidProfile(TypedSerializable, abc.ABC):
         Return its mass (Msun) within the spherical radii r (kpc;
         see MassComponent.vcirc2 for the other arguments).
         """
-        pass
 
     def surface_density(
             self,

@@ -237,7 +237,6 @@ class ParamDesc(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def is_scalar(self) -> bool:
         """Check whether it is a scalar (a vector has elements)."""
-        pass
 
     def size(self) -> int:
         """Return the number of its values (1 for a scalar)."""

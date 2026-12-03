@@ -15,7 +15,8 @@ from annotated_types import Gt
 
 from gbkfit.config import Seed, check_options, config_path
 from gbkfit.fitting._subfits import Outcome, run_subfits
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, fitter_parser
+from gbkfit.fitting.base import (
+    Bounds, FitRun, Fitter, FitterInfo, fitter_parser)
 from gbkfit.control import StopControl
 from gbkfit.fitting.fitparams import (
     FitParam, FitParamBounded, FitParamClass)
@@ -149,8 +150,7 @@ class FitterMultiStart(Fitter):
             rng: np.random.Generator
     ) -> FitRun:
         params = typing.cast(list[FitParamBounded], fit_params)
-        lower = np.array([p.minimum() for p in params])
-        upper = np.array([p.maximum() for p in params])
+        lower, upper, _ = Bounds.of(params)
         if not np.all(np.isfinite(upper - lower)):
             raise ValueError(
                 "multistart needs min and max for every free element")

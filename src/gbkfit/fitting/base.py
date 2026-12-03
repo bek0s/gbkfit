@@ -8,7 +8,7 @@ import dataclasses
 import importlib.metadata
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import (
     TYPE_CHECKING, Annotated, Any, ClassVar, Literal, NamedTuple, Self,
     TypeAlias)
@@ -500,10 +500,7 @@ class Fitter(TypedSerializable, abc.ABC):
         except Stopped:
             run = _stopped_run(problem)
         elapsed = time.perf_counter() - start
-        bounds = _Bounds(
-            np.array([p.minimum() for p in fit_params.values()]),
-            np.array([p.maximum() for p in fit_params.values()]),
-            np.array([p.scale() for p in fit_params.values()]))
+        bounds = Bounds.of(fit_params.values())
         diagnostics = dict(run.diagnostics)
         problem.set_stage('uncertainty')
         solutions = []
@@ -584,7 +581,7 @@ class Fitter(TypedSerializable, abc.ABC):
             self,
             problem: FitProblem,
             x: np.ndarray,
-            bounds: _Bounds,
+            bounds: Bounds,
             rng: np.random.Generator,
             uncertainty: UncertaintyOptions
     ) -> tuple[FitSolution, int, list[tuple[str, str]]]:
@@ -729,12 +726,20 @@ def _check_valid_ranges(
             f"those ranges")
 
 
-@dataclasses.dataclass(frozen=True)
-class _Bounds:
-    """The bounds and the typical scales of the free values."""
+class Bounds(NamedTuple):
+    """The bounds and the typical scales of free values, as arrays."""
     lower: np.ndarray
     upper: np.ndarray
     scales: np.ndarray
+
+    @classmethod
+    def of(cls, params: Iterable[FitParam]) -> Self:
+        """Return those of free elements."""
+        params = list(params)
+        return cls(
+            np.array([p.minimum() for p in params]),
+            np.array([p.maximum() for p in params]),
+            np.array([p.scale() for p in params]))
 
 
 def _posterior(

@@ -62,7 +62,6 @@ class LightProfile(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
-        pass
 
     @abc.abstractmethod
     def amplitudes(self) -> tuple[str, ...]:
@@ -71,7 +70,6 @@ class LightProfile(TypedSerializable, abc.ABC):
         terms: its light is linear in them
         (see Component.linear_params).
         """
-        pass
 
     def amplitudes_nonlinear(self) -> str | None:
         """
@@ -87,12 +85,10 @@ class LightProfile(TypedSerializable, abc.ABC):
         Check whether it is laid out in a shape (see Spheroid), or has
         the axis ratios of its terms itself.
         """
-        pass
 
     @abc.abstractmethod
     def nterms(self) -> int:
         """Return the number of its terms."""
-        pass
 
     @abc.abstractmethod
     def ntable(self) -> int:
@@ -100,7 +96,6 @@ class LightProfile(TypedSerializable, abc.ABC):
         Return the number of points of the table of its function
         (see table); 0 without one.
         """
-        pass
 
     @abc.abstractmethod
     def function(self, params: ParamValues) -> tuple[float, float]:
@@ -108,7 +103,6 @@ class LightProfile(TypedSerializable, abc.ABC):
         Return c and p of the function of its terms at the values of its
         parameters (see LightProfile).
         """
-        pass
 
     @abc.abstractmethod
     def terms(self, params: ParamValues, q: float) -> np.ndarray:
@@ -120,7 +114,6 @@ class LightProfile(TypedSerializable, abc.ABC):
         ratio of each, an array of shape (nterms, 3); NaN for a term of
         a scale or an axis ratio that is not greater than zero.
         """
-        pass
 
     @abc.abstractmethod
     def projected_terms(
@@ -133,7 +126,6 @@ class LightProfile(TypedSerializable, abc.ABC):
         ratio q' of each, q'^2 = cos^2(incl) + q^2 sin^2(incl), of the
         function exp(-c u^p) (without the table).
         """
-        pass
 
     @abc.abstractmethod
     def cut(self, params: ParamValues, q: float, rmax: float) -> float:
@@ -143,7 +135,6 @@ class LightProfile(TypedSerializable, abc.ABC):
         its parameters, laid out in a shape of axis ratio q (see terms):
         that of each term beyond its spheroidal radius rmax / max(1, q).
         """
-        pass
 
     @abc.abstractmethod
     def mass_terms(
@@ -161,7 +152,6 @@ class LightProfile(TypedSerializable, abc.ABC):
         each, of the total mass of its light (that times kpc^2), to any
         radius.
         """
-        pass
 
     def table(self, params: ParamValues) -> tuple[np.ndarray, np.ndarray]:
         """

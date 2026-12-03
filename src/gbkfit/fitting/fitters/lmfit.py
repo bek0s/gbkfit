@@ -10,7 +10,7 @@ from annotated_types import Gt
 from pydantic import PositiveInt
 
 from gbkfit.config import Choices, Seed, check_options
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
+from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
     LeastSquaresFunctions, inside_bounds, relative_step)
 from gbkfit.fitting.fitparams import (
@@ -132,9 +132,7 @@ class FitterLMFitLeastSquares(Fitter):
         import lmfit
         params = typing.cast(list[FitParamBounded], fit_params)
         x0 = np.array([p.value() for p in params])
-        lower = np.array([p.minimum() for p in params])
-        upper = np.array([p.maximum() for p in params])
-        scales = np.array([p.scale() for p in params])
+        lower, upper, scales = Bounds.of(params)
         step = self._step or relative_step(problem.precision(), 'forward')
         # MINPACK's own steps (sqrt(epsfcn) times the value) are too
         # small for float32 models at small values, and scipy's at 0:

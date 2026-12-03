@@ -170,18 +170,12 @@ def spectra_model_cube(
     """
     grid = observation.grid()
     coords = grid.coords
-    return _model_cube.ModelCube(
+    return _model_cube.ModelCube.from_options(
         make_cube_grid(
             grid.size, coords.step, coords.rpix, coords.rval, coords.rota,
             observation.spectral()),
-        oversampling=options.oversampling + (1,),
-        primary_beam=options.instrument.primary_beam(),
-        psf=options.instrument.psf(),
-        lsf=options.instrument.lsf(),
-        smooth_weights=False,
-        dtype=options.dtype,
-        fft_dtype=options.fft_dtype,
-        median_size=median_size)
+        options, oversampling=options.oversampling + (1,),
+        smooth_weights=False, median_size=median_size)
 
 
 def check_one_line(scenes: SeenScenes) -> None:

@@ -11,7 +11,7 @@ import scipy.optimize
 from annotated_types import Gt
 
 from gbkfit.config import Choices, Seed, check_options, config_path
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
+from gbkfit.fitting.base import Bounds, FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitters._detail import (
     LeastSquaresFunctions, inside_bounds, relative_step)
 from gbkfit.fitting.fitparams import (
@@ -204,9 +204,7 @@ class FitterScipyLeastSquares(Fitter):
     ) -> FitRun:
         params = typing.cast(list[FitParamBounded], fit_params)
         x0 = np.array([p.value() for p in params])
-        lower = np.array([p.minimum() for p in params])
-        upper = np.array([p.maximum() for p in params])
-        scales = np.array([p.scale() for p in params])
+        lower, upper, scales = Bounds.of(params)
         scheme: Literal['forward', 'central'] = \
             'central' if self._jac == '3-point' else 'forward'
         step = self._step or relative_step(problem.precision(), scheme)

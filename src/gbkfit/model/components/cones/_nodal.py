@@ -112,7 +112,6 @@ class NodalCone(NodalComponent):
         opacity_rows the row of the line of each trait of line opacity
         among them (-1 for a line it does not evaluate; see LightSetup).
         """
-        pass
 
 
 class SmoothCone(NodalCone):

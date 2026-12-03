@@ -8,9 +8,9 @@ from collections.abc import Mapping
 from typing import Any
 
 import astropy.units as u
-import numpy as np
 from astropy.table import Table
 
+import gbkfit.units
 from gbkfit.config import (
     Column, FilePath, check_options, config_path)
 from gbkfit.cosmology import Distance
@@ -54,16 +54,7 @@ def check_profile_radii(
         or the distance is not a positive length, or is given for radii
         in angles.
     """
-    if not isinstance(radii, u.Quantity) or radii.ndim != 1 \
-            or not (radii.unit.is_equivalent(u.arcsec)
-                    or radii.unit.is_equivalent(u.kpc)):
-        raise ValueError(
-            f"the radii are a vector of angles (e.g. arcsec) or lengths "
-            f"(e.g. kpc), with their unit; they are {radii!r}")
-    radii = radii.astype(float)
-    if not np.all(np.isfinite(radii) & (radii >= 0)):
-        raise ValueError(
-            f"the radii must be finite and at least 0; they are {radii}")
+    radii = gbkfit.units.check_radii(radii)
     if distance is not None:
         if radii.unit.is_equivalent(u.arcsec):
             raise ValueError(

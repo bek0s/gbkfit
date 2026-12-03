@@ -97,7 +97,6 @@ class SpheroidShape(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def spherical(self) -> bool:
         """Check whether it is a sphere."""
-        pass
 
     @abc.abstractmethod
     def vcirc2(
@@ -113,7 +112,6 @@ class SpheroidShape(TypedSerializable, abc.ABC):
         (see MassComponent.vcirc2; params has the values of the
         parameters of both).
         """
-        pass
 
     @abc.abstractmethod
     def density(
@@ -128,7 +126,6 @@ class SpheroidShape(TypedSerializable, abc.ABC):
         Return the density of the spheroid at the points (R, z)
         (see MassComponent.density).
         """
-        pass
 
     @abc.abstractmethod
     def enclosed_mass(
@@ -142,7 +139,6 @@ class SpheroidShape(TypedSerializable, abc.ABC):
         Return the mass of the spheroid within the spheres of the radii
         r (see MassComponent.enclosed_mass).
         """
-        pass
 
     def forces(
             self,

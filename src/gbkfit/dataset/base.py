@@ -15,7 +15,7 @@ import numpy as np
 from gbkfit.config import (
     ConfigProblem, TypedParser, TypedSerializable, collect_problems,
     config_path, constructor_of, parse_options, parse_options_for_callable)
-from gbkfit.grid import Grid, SpectralAxis
+from gbkfit.grid import GRID_TITLES, Grid, SpectralAxis
 from gbkfit.utils import iterutils
 from . import _grids, _outliers, _resampling
 from .deferred import Deferred
@@ -488,11 +488,7 @@ class DatasetGrid(Dataset):
         is not finite.
     """
 
-    config_titles = dict(
-        step='Pixel size',
-        rpix='Reference pixel',
-        rval='Reference position',
-        rota='Rotation')
+    config_titles = dict(GRID_TITLES)
 
     # The axes of the grid (see Dataset), along which are both its
     # windows and its blocks

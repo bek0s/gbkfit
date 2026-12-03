@@ -9,11 +9,11 @@ import numpy as np
 from annotated_types import Ge, Gt
 from pydantic import FiniteFloat, PositiveInt
 
-from gbkfit.config import Choices, Seed, check_options, config_path
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
+from gbkfit.config import Choices, Seed, check_options
+from gbkfit.fitting.base import FitRun
 from gbkfit.control import Stopped
 from gbkfit.fitting.fitparams import FitParam, FitParamClass, FitParamWalkers
-from gbkfit.fitting.fitters._detail import start_walkers
+from gbkfit.fitting.fitters._detail import FitterWalkers, start_walkers
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 
@@ -39,7 +39,7 @@ class FitParamEmcee(FitParamWalkers):
     """
 
 
-class FitterEmcee(Fitter):
+class FitterEmcee(FitterWalkers):
     """
     MCMC sampling with emcee (Foreman-Mackey et al. 2013): an ensemble
     of walkers, moved by differential evolution (default) or by
@@ -83,16 +83,6 @@ class FitterEmcee(Fitter):
         not finite and positive.
     """
 
-    info = FitterInfo('mcmc', ('posterior',))
-
-    config_titles = dict(
-        nwalkers='Walkers',
-        nsteps='Steps',
-        burnin='Burn-in',
-        thin='Thinning',
-        moves='Moves',
-        width='Width of the starts')
-
     requires = {'emcee': "pip install 'gbkfit[emcee]'"}
 
     @staticmethod
@@ -128,25 +118,8 @@ class FitterEmcee(Fitter):
             uncertainty: UncertaintyOptions | None = None
     ):
         check_options(FitterEmcee.__init__, locals())
-        super().__init__(seed, uncertainty)
-        if burnin is not None and burnin >= nsteps:
-            with config_path('burnin'):
-                raise ValueError(
-                    f"must be below nsteps ({nsteps}); it is {burnin}")
-        kept = nsteps - (nsteps // 2 if burnin is None else burnin)
-        if thin > kept:
-            with config_path('thin'):
-                raise ValueError(
-                    f"{thin} keeps no step of the {kept} after the burn-in")
-        self._nwalkers = nwalkers
-        self._nsteps = nsteps
-        self._burnin = burnin
-        self._thin = thin
-        self._moves = moves
-        self._width = width
-
-    def _tuning(self) -> dict[str, Any]:
-        return {} if self._width is None else dict(width=self._width)
+        super().__init__(
+            nwalkers, nsteps, burnin, thin, moves, width, seed, uncertainty)
 
     def _run(
             self,
@@ -157,14 +130,10 @@ class FitterEmcee(Fitter):
         import emcee
         params = typing.cast(list[FitParamEmcee], fit_params)
         ndim = problem.ndim()
-        nwalkers = self._nwalkers or max(32, 4 * ndim)
-        if nwalkers < 2 * ndim:
-            raise ValueError(
-                f"emcee needs at least {2 * ndim} walkers (twice the free "
-                f"elements); nwalkers is {nwalkers}")
-        burnin = self._nsteps // 2 if self._burnin is None else self._burnin
-        moves = emcee.moves.DEMove() if self._moves == 'de' \
-            else emcee.moves.StretchMove()
+        nwalkers = self._walkers(ndim)
+        burnin = self._burnin_steps()
+        moves = (emcee.moves.DEMove() if self._moves == 'de'
+                 else emcee.moves.StretchMove())
         sampler = emcee.EnsembleSampler(
             nwalkers, ndim, problem.log_posterior_batch, moves=moves,
             vectorize=True)
@@ -190,30 +159,10 @@ class FitterEmcee(Fitter):
             raise Stopped("emcee was stopped before its first steps")
         samples = sampler.get_chain(discard=burnin, thin=self._thin, flat=True)
         tau = sampler.get_autocorr_time(discard=burnin, quiet=True)
-        converged = not stopped and (nsteps - burnin) > 50 * np.max(tau)
-        best = problem.best()
-        if best is None:
-            raise RuntimeError("emcee found no point with a finite chi2")
-        if stopped:
-            message = f'stopped after {nsteps} of {self._nsteps} steps'
-        elif converged:
-            message = 'the chain after the burn-in is longer than 50 ' \
-                'autocorrelation times'
-        else:
-            message = 'the chain after the burn-in is shorter than 50 ' \
-                'autocorrelation times: run longer'
-        return FitRun(
-            solutions=[best[0]],
-            success=bool(converged),
-            message=message,
-            samples=samples,
-            diagnostics=dict(
-                acceptance_fraction=float(np.mean(
-                    sampler.acceptance_fraction)),
-                autocorr_time=dict(zip(problem.names(), tau.tolist())),
-                n_eff=float((nsteps - burnin) * nwalkers / np.max(tau)),
-                nsteps=nsteps),
-            raw=sampler)
+        return self._result(
+            problem, samples, tau, nsteps - burnin, nwalkers, nsteps, stopped,
+            dict(acceptance_fraction=float(np.mean(
+                sampler.acceptance_fraction))), sampler)
 
     @staticmethod
     def _start(

@@ -4,18 +4,162 @@ Helpers shared by the fitters.
 
 import math
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
+from gbkfit.config import config_path
+from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
 from gbkfit.fitting.fitparams import FitParamWalkers
 from gbkfit.fitting.result import Evidence
-from gbkfit.fitting.uncertainty import finite_difference_steps, jacobian
+from gbkfit.fitting.uncertainty import (
+    UncertaintyOptions, finite_difference_steps, jacobian)
 from gbkfit.params import ModelEvaluationError
 from gbkfit.utils import threadutils
 
 if TYPE_CHECKING:
     from gbkfit.fitting.problem import FitProblem
+
+
+class FitterWalkers(Fitter):
+    """
+    The base of the fitters of an ensemble of walkers (e.g. emcee and
+    zeus): their options of the chain and of the starts of the walkers,
+    the checks of them, and their result.
+
+    Parameters
+    ----------
+    nwalkers : int or None
+        The number of walkers (by default, the larger of 32 and 4 times
+        the number of free elements).
+    nsteps : int
+        The number of steps.
+    burnin : int or None
+        The steps of the burn-in (by default, half of them).
+    thin : int
+        Keep every thin-th step of the chain after the burn-in.
+    moves : str
+        The moves of the walkers.
+    width : float or None
+        The width of the starts of the walkers (see FitParamWalkers).
+    seed, uncertainty
+        See Fitter.
+
+    Raises
+    ------
+    ValueError
+        If burnin is not below nsteps, or thin keeps no step after the
+        burn-in.
+    """
+
+    info = FitterInfo('mcmc', ('posterior',))
+
+    config_titles = dict(
+        nwalkers='Walkers',
+        nsteps='Steps',
+        burnin='Burn-in',
+        thin='Thinning',
+        moves='Moves',
+        width='Width of the starts')
+
+    def __init__(
+            self,
+            nwalkers: int | None,
+            nsteps: int,
+            burnin: int | None,
+            thin: int,
+            moves: str,
+            width: float | None,
+            seed: int,
+            uncertainty: UncertaintyOptions | None
+    ):
+        super().__init__(seed, uncertainty)
+        if burnin is not None and burnin >= nsteps:
+            with config_path('burnin'):
+                raise ValueError(
+                    f"must be below nsteps ({nsteps}); it is {burnin}")
+        kept = nsteps - (nsteps // 2 if burnin is None else burnin)
+        if thin > kept:
+            with config_path('thin'):
+                raise ValueError(
+                    f"{thin} keeps no step of the {kept} after the burn-in")
+        self._nwalkers = nwalkers
+        self._nsteps = nsteps
+        self._burnin = burnin
+        self._thin = thin
+        self._moves = moves
+        self._width = width
+
+    def _burnin_steps(self) -> int:
+        """Return the steps of the burn-in: given, or half of them."""
+        return self._nsteps // 2 if self._burnin is None else self._burnin
+
+    def _tuning(self) -> dict[str, Any]:
+        return {} if self._width is None else dict(width=self._width)
+
+    def _walkers(self, ndim: int) -> int:
+        """
+        Return the number of walkers of a fit of ndim free elements.
+
+        Raises
+        ------
+        ValueError
+            If they are fewer than twice the free elements.
+        """
+        nwalkers = self._nwalkers or max(32, 4 * ndim)
+        if nwalkers < 2 * ndim:
+            raise ValueError(
+                f"{self.type()} needs at least {2 * ndim} walkers (twice "
+                f"the free elements); nwalkers is {nwalkers}")
+        return nwalkers
+
+    def _result(
+            self,
+            problem: FitProblem,
+            samples: np.ndarray,
+            tau: np.ndarray,
+            kept: int,
+            nwalkers: int,
+            nsteps: int,
+            stopped: bool,
+            diagnostics: dict[str, Any],
+            raw: Any
+    ) -> FitRun:
+        """
+        Return the result of a run: its best point, and the chain after
+        the burn-in (kept steps of nwalkers), converged if it is longer
+        than 50 autocorrelation times (tau) and the run was not stopped.
+
+        Raises
+        ------
+        RuntimeError
+            If the run found no point with a finite chi2.
+        """
+        converged = not stopped and kept > 50 * np.max(tau)
+        best = problem.best()
+        if best is None:
+            raise RuntimeError(
+                f"{self.type()} found no point with a finite chi2")
+        if stopped:
+            message = f'stopped after {nsteps} of {self._nsteps} steps'
+        elif converged:
+            message = (
+                'the chain after the burn-in is longer than 50 '
+                'autocorrelation times')
+        else:
+            message = (
+                'the chain after the burn-in is shorter than 50 '
+                'autocorrelation times: run longer')
+        return FitRun(
+            solutions=[best[0]],
+            success=bool(converged),
+            message=message,
+            samples=samples,
+            diagnostics=diagnostics | dict(
+                autocorr_time=dict(zip(problem.names(), tau.tolist())),
+                n_eff=float(kept * nwalkers / np.max(tau)),
+                nsteps=nsteps),
+            raw=raw)
 
 
 def start_walkers(

@@ -430,7 +430,6 @@ class ScenePlan(abc.ABC):
         behind, or its galaxies have no opacity (the light passes
         whole).
         """
-        pass
 
     @abc.abstractmethod
     def _evaluate(
@@ -452,7 +451,6 @@ class ScenePlan(abc.ABC):
         go to its item, and those of each group of galaxies to
         group_extras, with its name as the id 'group'.
         """
-        pass
 
 
 class AdditiveScenePlan(ScenePlan):

@@ -17,8 +17,8 @@ from gbkfit.params.pdescs import ParamDesc, ParamScalarDesc, ParamVectorDesc
 from .base import RotationInput, VPTrait, VPTraitPlanar, WaveInput
 from .options import (
     SAMPLING_DEFAULT, SAMPLING_TAIL, Direction,
-    Harmonic, Sampling, SamplingChoice, Spiral, SpiralWavenumber,
-    SpiralWinding, VPTDirectionChoice)
+    Harmonic, Sampling, SamplingChoice, Spiral, SpiralWaveTrait,
+    SpiralWavenumber, SpiralWinding, VPTDirectionChoice)
 from .shapes import PT_UID_NW_HARMONIC, PT_UID_NW_UNIFORM, PT_UID_UNIFORM
 
 
@@ -1087,7 +1087,7 @@ class VPTraitNWBar(VPTraitPlanar):
         return _splits_bar(r, params)
 
 
-class VPTraitSpiral(VPTraitPlanar):
+class VPTraitSpiral(SpiralWaveTrait, VPTraitPlanar):
     """
     The velocities of a spiral density wave in the gas of a disk. As
     DysmalPy's SpiralDensityWave (see Spiral), they are the radial part
@@ -1118,20 +1118,6 @@ class VPTraitSpiral(VPTraitPlanar):
         If an option is not valid.
     """
 
-    config_titles = dict(
-        order='Arms',
-        winding='Winding',
-        wavenumber='Wavenumber')
-    config_start = dict(order=2)
-
-    @staticmethod
-    def type() -> str:
-        return 'spiral'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Spiral density wave'
-
     @staticmethod
     def uid() -> int:
         return VPT_UID_SPIRAL
@@ -1146,21 +1132,11 @@ class VPTraitSpiral(VPTraitPlanar):
         check_options(VPTraitSpiral.__init__, locals())
         super().__init__(Spiral(order, winding, wavenumber), name=name)
 
-    def sampling(self) -> str:
-        return 'subrings'
-
-    def consts(self) -> tuple[float, ...]:
-        return self._option(Spiral).consts(len(self.params_sm()))
-
     def takes_rotation(self) -> bool:
         return True
 
     def params_sm(self) -> dict[str, ParamDesc]:
         return self._option(Spiral).params_sm(pattern_speed=True)
-
-    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
-        return self._option(Spiral).params_rnw(
-            self.from_galaxy().params, nnodes)
 
     def from_galaxy(self) -> WaveInput:
         return WaveInput(('ar', 'at', 'f'))

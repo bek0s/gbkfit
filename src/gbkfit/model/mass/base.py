@@ -26,6 +26,7 @@ __all__ = [
     'ComponentDensity',
     'DiskDensity',
     'FollowedDensity',
+    'FollowsComponent',
     'MassComponent',
     'MassContext',
     'MassSpherical',
@@ -324,6 +325,54 @@ class MassContext:
         return self.densities[component]
 
 
+class FollowsComponent:
+    """
+    The part of a mass disk (its surface density, or its vertical
+    structure) that follows a component of its galaxy: the name of the
+    component, and the width of the rings at whose subnodes it takes the
+    component.
+
+    Parameters
+    ----------
+    component : str
+        The name of the component of its galaxy that it follows.
+    rstep : float or None
+        The width (in the units of the rings of the component, e.g.
+        arcsec) of the rings at whose subnodes it takes the component;
+        None for the subnodes of the component.
+
+    Raises
+    ------
+    ValueError
+        If the name of the component is not valid.
+    """
+
+    config_titles = dict(component='Component', rstep='Ring width')
+    config_references = dict(component='components')
+
+    def __init__(self, component: str, rstep: float | None):
+        super().__init__()
+        check_name(component)
+        self._component = component
+        self._rstep = rstep
+
+    def component(self) -> str:
+        """Return the name of the component it follows."""
+        return self._component
+
+    def rstep(self) -> float | None:
+        """Return the width of the rings of its subnodes (see above)."""
+        return self._rstep
+
+    def followed_component(self) -> str | None:
+        """Return the name of the component it follows."""
+        return self._component
+
+    def dump(self) -> dict[str, Any]:
+        return super().dump() | dict(
+            component=self._component, rstep=self._rstep)
+
+
 class MassComponent(TypedSerializable, abc.ABC):
     """
     A component of a mass model (e.g. the stars, the gas or the dark
@@ -425,7 +474,6 @@ class MassComponent(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
-        pass
 
     def mass_ratios(self) -> dict[str, str]:
         """
@@ -464,7 +512,6 @@ class MassComponent(TypedSerializable, abc.ABC):
         np.ndarray
             The squared circular velocity ((km/s)^2) at each radius.
         """
-        pass
 
     @abc.abstractmethod
     def enclosed_mass(
@@ -484,7 +531,6 @@ class MassComponent(TypedSerializable, abc.ABC):
         NotImplementedError
             If the component does not give it (see gives_enclosed_mass).
         """
-        pass
 
     def gives_enclosed_mass(self) -> bool:
         """Check whether it gives its enclosed mass; here, it does."""
@@ -718,7 +764,6 @@ class MassSpherical(MassComponent, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         """Return its density (Msun/kpc^3) at the spherical radii r."""
-        pass
 
     def cell_masses(
             self,

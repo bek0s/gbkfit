@@ -19,6 +19,7 @@ from gbkfit.config import Unit
 
 
 __all__ = [
+    'GRID_TITLES',
     'Angle',
     'Length',
     'Lengths',
@@ -35,6 +36,14 @@ __all__ = [
     'Step'
 ]
 
+
+# The titles of the options of a grid of pixels on the sky, of the types
+# below (see Serializable.config_titles)
+GRID_TITLES = dict(
+    step='Pixel size',
+    rpix='Reference pixel',
+    rval='Reference position',
+    rota='Rotation')
 
 # A length, an offset and an angle on the sky
 Length: TypeAlias = Annotated[FiniteFloat, Gt(0), Unit('arcsec')]
