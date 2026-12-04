@@ -12,7 +12,8 @@ from typing import Any, TypeAlias
 
 from gbkfit.config import parse_options_for_callable
 from .pdescs import ParamUnit
-from .priors import Prior, PriorTruncated, PriorUniform, prior_parser
+from .priors import (
+    Prior, PriorTruncated, PriorUniform, check_range, prior_parser)
 from .solves import Solve
 
 
@@ -94,9 +95,7 @@ class FreeElement:
             width: float | None = None,
             n: int | None = None
     ):
-        if not min < max:
-            raise ValueError(
-                f"the bounds must not be empty; they are [{min}, {max}]")
+        check_range(min, max)
         self._given = dict(
             value=value, min=min, max=max, prior=prior, sigma=sigma,
             width=width, n=n)

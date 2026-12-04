@@ -36,12 +36,18 @@ __all__ = [
 ]
 
 
-def _check_range(min: float, max: float) -> None:
-    """Check that a range is not empty."""
+def check_range(min: float, max: float) -> None:
+    """
+    Check that a range of values is not empty.
+
+    Raises
+    ------
+    ValueError
+        If min is not less than max.
+    """
     if not min < max:
         raise ValueError(
-            f"option 'min' must be less than option 'max'; they are {min} "
-            f"and {max}")
+            f"min must be less than max; they are {min} and {max}")
 
 
 class Prior(TypedSerializable, abc.ABC):
@@ -235,7 +241,7 @@ class PriorUniform(_RangePrior):
 
     def __init__(self, min: FiniteFloat, max: FiniteFloat):
         check_options(PriorUniform.__init__, locals())
-        _check_range(min, max)
+        check_range(min, max)
         self._minimum = float(min)
         self._maximum = float(max)
 
@@ -296,7 +302,7 @@ class PriorLogUniform(_RangePrior):
             max: Annotated[FiniteFloat, Gt(0)]
     ):
         check_options(PriorLogUniform.__init__, locals())
-        _check_range(min, max)
+        check_range(min, max)
         self._minimum = float(min)
         self._maximum = float(max)
         self._log_ratio = math.log(self._maximum / self._minimum)
@@ -361,7 +367,7 @@ class PriorSine(_RangePrior):
             max: Annotated[float, Ge(0), Le(180), Unit('deg')] = 90.0
     ):
         check_options(PriorSine.__init__, locals())
-        _check_range(min, max)
+        check_range(min, max)
         self._minimum = float(min)
         self._maximum = float(max)
         # The cosines of the ends, whose difference normalises it
@@ -511,7 +517,7 @@ class PriorGaussTrunc(_RangePrior):
             max: FiniteFloat
     ):
         check_options(PriorGaussTrunc.__init__, locals())
-        _check_range(min, max)
+        check_range(min, max)
         self._mean = float(mean)
         self._std = float(std)
         self._minimum = float(min)
@@ -877,12 +883,12 @@ class PriorTruncated(_RangePrior):
         return np.clip(x, self._minimum, self._maximum)
 
 
-prior_parser = TypedParser(Prior, family='prior')
-prior_parser.register(PriorUniform)
-prior_parser.register(PriorLogUniform)
-prior_parser.register(PriorSine)
-prior_parser.register(PriorGauss)
-prior_parser.register(PriorGaussTrunc)
-prior_parser.register(PriorHalfGauss)
-prior_parser.register(PriorHalfCauchy)
-prior_parser.register(PriorScipy)
+prior_parser = TypedParser(Prior, [
+    PriorUniform,
+    PriorLogUniform,
+    PriorSine,
+    PriorGauss,
+    PriorGaussTrunc,
+    PriorHalfGauss,
+    PriorHalfCauchy,
+    PriorScipy], family='prior')

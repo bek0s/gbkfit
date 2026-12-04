@@ -16,6 +16,7 @@ from pydantic import FiniteFloat, PositiveInt
 from gbkfit.config import (
     Choices, TypedParser, TypedSerializable, check_options)
 from .errors import ParamEvaluationError
+from .priors import check_range
 from .values import ParamValues
 
 if TYPE_CHECKING:
@@ -406,9 +407,8 @@ class JointPriorBound(JointPrior):
         check_options(JointPriorBound.__init__, locals())
         if min is None and max is None:
             raise ValueError("a bound needs min, max or both")
-        if min is not None and max is not None and not min < max:
-            raise ValueError(
-                f"min must be less than max; they are {min} and {max}")
+        if min is not None and max is not None:
+            check_range(min, max)
         self._expr = expr
         self._std = std
         self._minimum = min
@@ -520,12 +520,12 @@ class JointPriorMVN(JointPrior):
         return float(value[0])
 
 
-joint_prior_parser = TypedParser(JointPrior, family='joint_prior')
-joint_prior_parser.register(JointPriorGauss)
-joint_prior_parser.register(JointPriorSmooth)
-joint_prior_parser.register(JointPriorSmooth2D)
-joint_prior_parser.register(JointPriorBound)
-joint_prior_parser.register(JointPriorMVN)
+joint_prior_parser = TypedParser(JointPrior, [
+    JointPriorGauss,
+    JointPriorSmooth,
+    JointPriorSmooth2D,
+    JointPriorBound,
+    JointPriorMVN], family='joint_prior')
 
 
 def joint_prior_residuals(

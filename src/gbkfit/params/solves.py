@@ -50,6 +50,13 @@ _Likelihood: TypeAlias = Annotated[Literal[LIKELIHOODS], Choices(
 # of its dual below which it is rounding (of sums of many terms)
 _ROWS_MAX_STEPS = 100
 _ROWS_ROUNDING = 1e-14
+# The gradient of the dual of solve_together_rows, relative to its
+# target, below which it is 0 to rounding; and the backtracking of its
+# steps: the share of the decrease of the slope that a step must give
+# (Armijo), and the shortest step
+_ROWS_GRADIENT = 1e-12
+_ROWS_ARMIJO = 1e-4
+_ROWS_MIN_STEP = 1e-10
 # The tolerance of ln(std) chosen by AICp (see SolveGauss)
 _AICP_TOLERANCE = 1e-3
 
@@ -107,8 +114,8 @@ class Solve(TypedSerializable, abc.ABC):
     """
 
     def __eq__(self, other: object) -> bool:
-        return type(other) is type(self) \
-            and typing.cast(Solve, other).dump() == self.dump()
+        return (type(other) is type(self)
+                and typing.cast(Solve, other).dump() == self.dump())
 
     def __hash__(self) -> int:
         return hash((type(self), repr(self.dump())))
@@ -231,14 +238,10 @@ class SolveGauss(Solve):
     A value whose values do not count in the chi-square (A = 0) is the
     mean, without a residual or a term.
 
-    Values solved together (see solve_coupled), of the sums N and b,
-    with N' = N + I/s^2 and b' = b + mu/s^2: without a minimum, the best
-    values solve N' x = b', the integral is -chi2 / 2 at them - log
-    det(N') / 2 - K log(s), and their effective number is the trace of
-    N'^-1 N; with a minimum, the best values are those of the least
-    squares of N' and b' above it (bounded variables), their effective
-    number that trace over those above it, and the integral has no exact
-    formula (in more than one value): 'profiled' only.
+    Values solved together (see solve_coupled) are solved as
+    solve_together solves those of several priors, all of one standard
+    deviation s here; with a minimum, the integral has no exact formula
+    (in more than one value): 'profiled' only.
 
     The standard deviation can instead be chosen at each evaluation, in
     a range (std_aicp), as the one of the least AICp = chi2 + 2 m_eff
@@ -321,8 +324,8 @@ class SolveGauss(Solve):
                     "take the likelihood 'profiled'")
         self._mean = float(mean)
         self._std = None if std is None else float(std)
-        self._std_aicp = None if std_aicp is None \
-            else tuple(float(s) for s in std_aicp)
+        self._std_aicp = (
+            None if std_aicp is None else tuple(float(s) for s in std_aicp))
         self._minimum = None if min is None else float(min)
         self._likelihood = likelihood
 
@@ -335,46 +338,14 @@ class SolveGauss(Solve):
     def default(self) -> float:
         # The mean, at least the minimum, at any standard deviation: no
         # need to choose one by AICp
-        return self._mean if self._minimum is None \
-            else max(self._mean, self._minimum)
+        return (self._mean if self._minimum is None
+                else max(self._mean, self._minimum))
 
     def solve(self, a: np.ndarray, b: np.ndarray) -> Solution:
         if self._std_aicp is not None:
             return _chosen(
                 lambda std: self._solve_with(a, b, std), self._std_aicp)
         return self._solve_with(a, b, self._std)[0]
-
-    def _solve_with(
-            self, a: np.ndarray, b: np.ndarray, std: float
-    ) -> tuple[Solution, float]:
-        """
-        Return the solution of the sums at the standard deviation std,
-        and the chi-square of the data (but a term without the values).
-        """
-        mean, minimum = self._mean, self._minimum
-        precision = 1 / std ** 2
-        a_prior, b_prior = a + precision, b + mean * precision
-        values = b_prior / a_prior
-        # The effective number of each value: the share of a_prior of
-        # its data, a / a_prior; none at its minimum, which its data do
-        # not set
-        free = np.ones(values.shape, dtype=bool)
-        if minimum is not None:
-            free = values > minimum
-            values = np.maximum(values, minimum)
-        m_eff = float(np.sum(np.where(free, a / a_prior, 0.0)))
-        log_term = 0.0
-        if self._likelihood == 'integrated':
-            terms = -np.log(std * np.sqrt(a_prior))
-            if minimum is not None:
-                z = (b_prior - minimum * a_prior) / np.sqrt(a_prior)
-                terms = np.where(z < 0, 0.5 * z ** 2, 0.0) \
-                    + scipy.special.log_ndtr(z) + terms \
-                    - scipy.special.log_ndtr((mean - minimum) / std)
-            log_term = float(np.sum(terms))
-        chi2 = float(np.sum(a * values ** 2 - 2 * b * values))
-        return Solution(
-            values, ((values - mean) / std).ravel(), log_term, m_eff), chi2
 
     def mean(self) -> float:
         """Return the mean of the prior."""
@@ -413,6 +384,39 @@ class SolveGauss(Solve):
 
     def solve_coupled(self, normal: np.ndarray, rhs: np.ndarray) -> Solution:
         return solve_together([self], [len(rhs)], normal, rhs)
+
+    def _solve_with(
+            self, a: np.ndarray, b: np.ndarray, std: float
+    ) -> tuple[Solution, float]:
+        """
+        Return the solution of the sums at the standard deviation std,
+        and the chi-square of the data (but a term without the values).
+        """
+        mean, minimum = self._mean, self._minimum
+        precision = 1 / std ** 2
+        a_prior, b_prior = a + precision, b + mean * precision
+        values = b_prior / a_prior
+        # The effective number of each value: the share of a_prior of
+        # its data, a / a_prior; none at its minimum, which its data do
+        # not set
+        free = np.ones(values.shape, dtype=bool)
+        if minimum is not None:
+            free = values > minimum
+            values = np.maximum(values, minimum)
+        m_eff = float(np.sum(np.where(free, a / a_prior, 0.0)))
+        log_term = 0.0
+        if self._likelihood == 'integrated':
+            terms = -np.log(std * np.sqrt(a_prior))
+            if minimum is not None:
+                z = (b_prior - minimum * a_prior) / np.sqrt(a_prior)
+                terms = (
+                    np.where(z < 0, 0.5 * z ** 2, 0.0)
+                    + scipy.special.log_ndtr(z) + terms
+                    - scipy.special.log_ndtr((mean - minimum) / std))
+            log_term = float(np.sum(terms))
+        chi2 = float(np.sum(a * values ** 2 - 2 * b * values))
+        return Solution(
+            values, ((values - mean) / std).ravel(), log_term, m_eff), chi2
 
 
 def check_together(solves: Sequence[Solve], sizes: Sequence[int]) -> None:
@@ -522,8 +526,9 @@ def _together_with(
         values = scipy.linalg.cho_solve(factor, rhs_prior)
         free = np.ones(len(rhs), dtype=bool)
         if solves[0].likelihood() == 'integrated':
-            log_term = -float(np.sum(np.log(np.diag(factor[0])))) \
-                - float(np.sum(np.log(std)))
+            log_term = (
+                -float(np.sum(np.log(np.diag(factor[0]))))
+                - float(np.sum(np.log(std))))
     else:
         # The least squares of R x = t, R^T R = N' and R^T t = b',
         # whose chi-square is that of the values but a constant
@@ -535,9 +540,10 @@ def _together_with(
     # The effective number of the values: the trace of N'^-1 N over
     # those above their minimum, which their data set
     normal_free = normal[np.ix_(free, free)]
-    m_eff = float(np.trace(np.linalg.solve(
-        normal_free + np.diag(precision[free]), normal_free))) \
-        if free.any() else 0.0
+    m_eff = 0.0
+    if free.any():
+        m_eff = float(np.trace(np.linalg.solve(
+            normal_free + np.diag(precision[free]), normal_free)))
     chi2 = float(values @ normal @ values - 2 * rhs @ values)
     return Solution(
         values, (values - mean) / std, log_term, m_eff), chi2
@@ -662,8 +668,8 @@ class _RowsSolver:
             # u_k(s)
             slopes = rows.T @ y
             values = np.maximum(lower, mean + variance * slopes)
-            conjugates = \
-                values * slopes - (values - mean) ** 2 / (2 * variance)
+            conjugates = (
+                values * slopes - (values - mean) ** 2 / (2 * variance))
             return float(y @ y / 2 + np.sum(conjugates) - target @ y), values
 
         identity = np.eye(len(target))
@@ -689,8 +695,8 @@ class _RowsSolver:
             # At the solution, the gradient of the dual is 0, to
             # rounding
             gradient = y + rows @ values - target
-            if np.linalg.norm(gradient) \
-                    <= 1e-12 * (1 + np.linalg.norm(target)):
+            if np.linalg.norm(gradient) <= _ROWS_GRADIENT * (
+                    1 + np.linalg.norm(target)):
                 break
             step = -scipy.linalg.cho_solve(factor, gradient)
             # Backtracking, over the kinks of max
@@ -698,7 +704,8 @@ class _RowsSolver:
             length = 1.0
             while True:
                 trial, trial_values = dual(y + length * step)
-                if trial <= value + 1e-4 * length * slope or length < 1e-10:
+                if (trial <= value + _ROWS_ARMIJO * length * slope
+                        or length < _ROWS_MIN_STEP):
                     break
                 length /= 2
             # The solution to rounding: a full step that keeps F, or no
@@ -707,8 +714,8 @@ class _RowsSolver:
             stalled = not value - trial > _ROWS_ROUNDING * abs(value)
             if not stalled:
                 y, value, values = y + length * step, trial, trial_values
-            if stalled or length == 1 \
-                    and np.array_equal(values > lower, free):
+            if stalled or (
+                    length == 1 and np.array_equal(values > lower, free)):
                 break
         else:
             raise ModelEvaluationError(
@@ -733,9 +740,9 @@ class _RowsSolver:
         counted = len(y) if self._ndata is None else self._ndata
         m_eff = counted - float(np.sum(diagonal[:counted]))
         residuals = rows[:counted] @ values - target[:counted]
-        return Solution(
-            values, (values - mean) / stds, log_term, m_eff), \
-            float(residuals @ residuals)
+        solution = Solution(
+            values, (values - mean) / stds, log_term, m_eff)
+        return solution, float(residuals @ residuals)
 
     def _all_matrix(self, base: np.ndarray) -> np.ndarray:
         """
@@ -764,13 +771,15 @@ class _RowsSolver:
         nfixed = len(free) - nfree
         if nchanged <= min(nfree, nfixed):
             sign = np.where(free[changed], 1.0, -1.0)
-            gram += (rows[:, changed] * (sign * base[changed])) \
-                @ rows[:, changed].T
+            gram += (
+                (rows[:, changed] * (sign * base[changed]))
+                @ rows[:, changed].T)
             return gram
         if nfixed <= nfree:
             fixed = ~free
-            return self._all_matrix(base) \
-                - (rows[:, fixed] * base[fixed]) @ rows[:, fixed].T
+            return (
+                self._all_matrix(base)
+                - (rows[:, fixed] * base[fixed]) @ rows[:, fixed].T)
         return (rows[:, free] * base[free]) @ rows[:, free].T
 
 
@@ -826,8 +835,9 @@ def _priors(
     """
     priors = [_prior(solve) for solve in solves]
     mean = np.repeat([prior.mean for prior in priors], sizes)
-    std = np.repeat([prior.std for prior in priors], sizes) \
-        if std is None else np.full(len(mean), std)
+    std = (
+        np.repeat([prior.std for prior in priors], sizes) if std is None
+        else np.full(len(mean), std))
     lower = np.repeat([
         -np.inf if prior.minimum is None else prior.minimum
         for prior in priors], sizes)
