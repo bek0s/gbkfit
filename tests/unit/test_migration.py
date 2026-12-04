@@ -322,7 +322,7 @@ def test_a_file_that_cannot_be_written_is_left_as_it_was(
     filename = tmp_path / 'config.yaml'
     text = "observations:\n- {type: sky, scale: 2}\n"
     filename.write_text(text)
-    new_yaml = migration.core._yaml
+    new_yaml = migration.core.config_yaml
 
     class Failing:
         def load(self, f):
@@ -332,7 +332,7 @@ def test_a_file_that_cannot_be_written_is_left_as_it_was(
             f.write("observ")
             raise RuntimeError("the disk is full")
 
-    monkeypatch.setattr(migration.core, '_yaml', Failing)
+    monkeypatch.setattr(migration.core, 'config_yaml', Failing)
     with pytest.raises(RuntimeError, match="disk is full"):
         migration.migrate_file(str(filename), from_version=2)
     assert filename.read_text() == text

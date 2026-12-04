@@ -24,6 +24,7 @@ The modules, from the bottom up:
     leaves        the files and references a configuration names
     schema        the JSON Schema of configurations
     plain         the plain values of configurations
+    text          the text of configurations, YAML and JSON
     version       the version of the format
 """
 
@@ -38,6 +39,7 @@ from .plain import *
 from .problems import *
 from .schema import *
 from .serializable import *
+from .text import *
 from .validation import *
 from .values import *
 from .version import *

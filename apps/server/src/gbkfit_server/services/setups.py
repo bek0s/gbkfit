@@ -6,7 +6,6 @@ problems.
 """
 
 import dataclasses
-import io
 import json
 from collections.abc import Mapping
 from typing import Any
@@ -16,7 +15,7 @@ import ruamel.yaml
 import gbkfit.migration
 import gbkfit.outputs
 import gbkfit.setup
-from gbkfit.config import ConfigError
+from gbkfit.config import ConfigError, config_text
 from gbkfit.observation import ObservationGroup
 
 from .observations import Sampling, channels_of, field_of
@@ -25,8 +24,7 @@ from .workspace import Workspace
 
 __all__ = [
     'SetupDescription',
-    'Setups',
-    'setup_text'
+    'Setups'
 ]
 
 
@@ -76,7 +74,7 @@ class Setups:
         """
         filename = self._workspace.path(path)
         description = gbkfit.setup.describe(
-            filename, {filename: setup_text(setup)})
+            filename, {filename: config_text(setup)})
         problems = [
             dict(severity=p.severity, path=list(p.path), message=p.message)
             for p in description.problems]
@@ -140,15 +138,6 @@ def _plain(config: Any) -> Any:
     YAML and of JSON alike), for comparing two.
     """
     return json.loads(json.dumps(config, sort_keys=True, default=str))
-
-
-def setup_text(setup: Mapping[str, Any]) -> str:
-    """Return the text of a setup of the given options (YAML)."""
-    stream = io.StringIO()
-    yaml = ruamel.yaml.YAML(typ='safe')
-    yaml.default_flow_style = None
-    yaml.dump(dict(setup), stream)
-    return stream.getvalue()
 
 
 def _owners(group: ObservationGroup) -> list[str]:

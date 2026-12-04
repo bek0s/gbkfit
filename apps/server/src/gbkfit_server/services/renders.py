@@ -14,7 +14,6 @@ any).
 
 import dataclasses
 import functools
-import json
 import logging
 import math
 import os
@@ -37,7 +36,8 @@ import gbkfit.project
 import gbkfit.setup
 import gbkfit.units
 from gbkfit.config import (
-    FORMAT_VERSION, ConfigError, error_message, paths_relative_to)
+    FORMAT_VERSION, ConfigError, config_text, error_message,
+    paths_relative_to)
 from gbkfit.constants import C_KMS
 from gbkfit.dataset import dataset_parser
 from gbkfit.driver import Driver
@@ -51,7 +51,6 @@ from gbkfit.params import ParamSpace
 
 from .errors import Invalid
 from .observations import channels_of, field_of
-from .setups import setup_text
 from .views import Cube, CubeAxis
 from .workspace import Workspace
 
@@ -711,7 +710,7 @@ class Renders:
         notes: list[str] = []
         try:
             with _noted(notes):
-                texts = {filename: setup_text(setup)} if setup is not None \
+                texts = {filename: config_text(setup)} if setup is not None \
                     else _current_texts(filename)
                 description = gbkfit.setup.describe(filename, texts)
                 errors = [
@@ -1741,4 +1740,4 @@ def _current_texts(filename: str) -> dict[str, str] | None:
         return None
     gbkfit.migration.migrate(config)
     # As plain values: the rules may give sequences of their own
-    return {filename: setup_text(json.loads(json.dumps(config)))}
+    return {filename: config_text(config)}

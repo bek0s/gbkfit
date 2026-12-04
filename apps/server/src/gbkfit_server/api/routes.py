@@ -20,8 +20,8 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from starlette.requests import HTTPConnection
 
 import gbkfit
+import gbkfit.config
 import gbkfit.model
-import gbkfit.project
 from gbkfit.grid import SpectralKind, air_refractive_index
 
 from gbkfit_server.services import frames
@@ -293,7 +293,7 @@ def piece_text(request: PieceContent) -> str:
     Return the text of a piece of its options (e.g. of a dataset, to
     copy it), as a project writes it: YAML in block style.
     """
-    return gbkfit.project.piece_text(request.content)
+    return gbkfit.config.config_text(request.content)
 
 
 # The responses of frames of arrays

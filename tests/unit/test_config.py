@@ -493,3 +493,26 @@ def test_the_unit_of_an_option_is_that_of_the_types_it_is_made_of(
 def test_an_option_of_two_units_is_an_error():
     with pytest.raises(TypeError, match='more than one unit'):
         unit_of(Annotated[Sequence[_LENGTH], Unit('deg')])
+
+
+def test_the_text_of_a_configuration_has_short_collections_on_one_line():
+    from gbkfit.config import config_text
+    config = dict(
+        galaxies=[dict(components=[dict(
+            type='line_thin_disk', rnodes=[0, 20, 40],
+            rptraits=dict(type='exponential'))])],
+        datasets=[None],
+        fitter=dict(type='emcee', nwalkers=np.int64(8)))
+    assert config_text(config) == (
+        "galaxies:\n"
+        "- components:\n"
+        "  - type: line_thin_disk\n"
+        "    rnodes: [0, 20, 40]\n"
+        "    rptraits: {type: exponential}\n"
+        "datasets: [null]\n"
+        "fitter: {type: emcee, nwalkers: 8}\n")
+    # The top is in block style even if all its values are plain
+    assert config_text(dict(type='gauss', sigma=1.5)) == (
+        "type: gauss\nsigma: 1.5\n")
+    assert config_text(dict(type='gauss', sigma=1.5), 'json') == (
+        '{\n  "type": "gauss",\n  "sigma": 1.5\n}\n')

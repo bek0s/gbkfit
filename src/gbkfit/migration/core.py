@@ -6,7 +6,6 @@ files and of projects.
 
 import contextlib
 import copy
-import json
 import os
 import secrets
 import shutil
@@ -16,7 +15,7 @@ from typing import Any, TextIO
 import ruamel.yaml
 from ruamel.yaml.comments import CommentedMap
 
-from gbkfit.config import FORMAT_VERSION, ConfigError
+from gbkfit.config import FORMAT_VERSION, ConfigError, config_text, config_yaml
 import gbkfit.project
 from gbkfit.utils.iterutils import listify
 from . import (
@@ -51,28 +50,6 @@ _VIEWED = ('galaxies', 'observations')
 # foregrounds of observations, version 15), which the copies of those
 # inline would hide among the pieces of the project
 _NAMED = (*_VIEWED, 'lenses')
-
-
-class _Representer(ruamel.yaml.representer.RoundTripRepresenter):
-    """The representer of round trips, which writes null as null."""
-
-
-_Representer.add_representer(
-    type(None),
-    lambda representer, _: representer.represent_scalar(
-        'tag:yaml.org,2002:null', 'null'))
-
-
-def _yaml() -> ruamel.yaml.YAML:
-    """
-    Return a new YAML of round trips, keeping comments: a flow
-    collection is rewritten on one line, as ruamel breaks lines between
-    keys and their values, and null stays null.
-    """
-    yaml = ruamel.yaml.YAML()
-    yaml.Representer = _Representer
-    yaml.width = 4096
-    return yaml
 
 
 # The rules of all the versions, in order (see Rule)
@@ -426,7 +403,7 @@ def _read(path: str) -> Any:
     """
     with open(path, encoding='utf-8') as f:
         try:
-            return _yaml().load(f)
+            return config_yaml().load(f)
         except ruamel.yaml.YAMLError as e:
             raise ConfigError(f"{path} is not YAML: {e}") from e
 
@@ -437,18 +414,16 @@ def _write(path: str, config: Any) -> None:
     """
     with _replacing(path) as f:
         if path.endswith('.json'):
-            json.dump(config, f, indent=2, ensure_ascii=False)
-            f.write('\n')
+            f.write(config_text(config, 'json'))
         else:
-            _yaml().dump(config, f)
+            config_yaml().dump(config, f)
 
 
 def _mark_current(path: str) -> None:
     """Mark a project of the current version of the format."""
     with _replacing(os.path.join(path, gbkfit.project.MARKER)) as f:
-        ruamel.yaml.YAML(typ='safe').dump(dict(
-            format=gbkfit.project.FORMAT,
-            version=FORMAT_VERSION), f)
+        f.write(config_text(dict(
+            format=gbkfit.project.FORMAT, version=FORMAT_VERSION)))
 
 
 @contextlib.contextmanager

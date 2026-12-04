@@ -30,18 +30,18 @@ configurations in a project, and of its pieces, are relative to its
 folder.
 """
 
-import io
 import json
 import os
 import string
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Literal, NamedTuple, TypeAlias
+from typing import Any, NamedTuple
 
 import ruamel.yaml
 
 from gbkfit.config import (
-    FORMAT_VERSION, ConfigError, config_path, plain_values)
+    FORMAT_VERSION, ConfigError, ConfigFormat, config_path, config_text,
+    config_yaml, plain_values)
 from gbkfit.params import merge_layers, prefixed_params
 from gbkfit.utils.iterutils import listify
 
@@ -51,7 +51,6 @@ __all__ = [
     'FORMAT',
     'MARKER',
     'TEMPLATES',
-    'FileFormat',
     'Project',
     'Resolved',
     'Sources',
@@ -60,16 +59,12 @@ __all__ = [
     'open',
     'piece_folder',
     'piece_sections',
-    'piece_text',
     'resolve'
 ]
 
 
 FORMAT = 'gbkfit-project'
 MARKER = 'gbkfit-project.yaml'
-
-# The format of the file of a piece
-FileFormat: TypeAlias = Literal['yaml', 'json']
 
 # The formats of the files of pieces, by extension
 _FORMATS = {
@@ -500,7 +495,7 @@ class Project:
             folder: str,
             name: str,
             content: Mapping[str, Any] | None = None,
-            format: FileFormat = 'yaml'
+            format: ConfigFormat = 'yaml'
     ) -> str:
         """
         Create a piece (or a setup) with its content, or from the
@@ -541,9 +536,9 @@ class Project:
         if content is None:
             text = self._template(folder)
             if format == 'json':
-                text = piece_text(_yaml().load(text), 'json')
+                text = config_text(_yaml().load(text), 'json')
         else:
-            text = piece_text(content, format)
+            text = config_text(content, format)
         filename = f'{stem}.{format}'
         Path(filename).parent.mkdir(parents=True, exist_ok=True)
         with Path(filename).open('x', encoding='utf-8') as f:
@@ -783,7 +778,7 @@ def create(path: str) -> Project:
     os.makedirs(path, exist_ok=True)
     try:
         with Path(path, MARKER).open('x', encoding='utf-8') as f:
-            _yaml().dump(dict(format=FORMAT, version=FORMAT_VERSION), f)
+            f.write(config_text(dict(format=FORMAT, version=FORMAT_VERSION)))
     except FileExistsError:
         raise FileExistsError(
             f"{path} is a project already (it has {MARKER})") from None
@@ -880,34 +875,6 @@ def piece_folder(section: str) -> str:
         If the section names no pieces.
     """
     return _FOLDERS[section]
-
-
-def piece_text(
-        content: Mapping[str, Any], format: FileFormat = 'yaml'
-) -> str:
-    """
-    Return the text of a piece (or a setup) of its content, as a project
-    writes it: YAML in block style, with lists and dictionaries of plain
-    values on one line (e.g. data: {file: data/cube.fits, hdu: SCI}), or
-    JSON indented by two spaces.
-
-    Parameters
-    ----------
-    content : Mapping
-        The options of the piece.
-    format : {'yaml', 'json'}, optional
-        The format of the text.
-
-    Returns
-    -------
-    str
-        The text.
-    """
-    if format == 'json':
-        return json.dumps(dict(content), indent=2, ensure_ascii=False) + '\n'
-    stream = io.StringIO()
-    _yaml_out().dump(dict(content), stream)
-    return stream.getvalue()
 
 
 def resolve(
@@ -1287,7 +1254,7 @@ def _load_editable(filename: str) -> Any:
     text = Path(filename).read_text(encoding='utf-8')
     if filename.endswith('.json'):
         return json.loads(text)
-    return _yaml_rt().load(text)
+    return config_yaml().load(text)
 
 
 def _save(filename: str, content: Any) -> None:
@@ -1297,34 +1264,12 @@ def _save(filename: str, content: Any) -> None:
     """
     if filename.endswith('.json'):
         Path(filename).write_text(
-            piece_text(content, 'json'), encoding='utf-8')
+            config_text(content, 'json'), encoding='utf-8')
         return
     with Path(filename).open('w', encoding='utf-8') as f:
-        _yaml_rt().dump(content, f)
+        config_yaml().dump(content, f)
 
 
 def _yaml() -> ruamel.yaml.YAML:
-    """Return a new YAML that reads and writes plain values."""
+    """Return a new YAML that reads plain values."""
     return ruamel.yaml.YAML(typ='safe')
-
-
-def _yaml_out() -> ruamel.yaml.YAML:
-    """
-    Return a new YAML of new pieces: lists and dictionaries of plain
-    values on one line (e.g. data: {file: data/cube.fits, hdu: SCI}).
-    """
-    yaml = ruamel.yaml.YAML(typ='safe')
-    yaml.default_flow_style = None
-    yaml.sort_base_mapping_type_on_output = False
-    return yaml
-
-
-def _yaml_rt() -> ruamel.yaml.YAML:
-    """
-    Return a new YAML of pieces rewritten in place (e.g. as a piece
-    they name is renamed): their comments and layout stay.
-    """
-    yaml = ruamel.yaml.YAML()
-    yaml.preserve_quotes = True
-    yaml.width = 4096
-    return yaml

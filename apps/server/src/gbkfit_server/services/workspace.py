@@ -32,7 +32,7 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.outputs
 from gbkfit.config import (
-    DataFile, config_leaves, paths_relative_to, with_files)
+    DataFile, config_leaves, config_text, paths_relative_to, with_files)
 import gbkfit.project
 import gbkfit.units
 
@@ -272,8 +272,8 @@ class Workspace:
                     target.create_piece(folder, name, content))
             path = _studio_file(target.path, folder, name)
             path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open('x') as f:
-                _write_yaml(content or {}, f)
+            with path.open('x', encoding='utf-8') as f:
+                f.write(config_text(content or {}))
             return self.relative(str(path))
         except (ValueError, OSError) as e:
             raise Invalid(f"cannot create the piece '{name}': {e}") from e
@@ -392,8 +392,8 @@ class Workspace:
         if folder not in _STUDIO_PIECES:
             target.update_piece(folder, name, content)
             return
-        with _studio_file(target.path, folder, name).open('w') as f:
-            _write_yaml(content, f)
+        _studio_file(target.path, folder, name).write_text(
+            config_text(content), encoding='utf-8')
 
     def delete_piece(self, relative: str) -> None:
         """
@@ -1040,8 +1040,7 @@ def _rename_in_studio(project: str, folder: str, old: str, new: str) -> None:
         if isinstance(content, dict) and old in _names(content.get(folder)):
             content[folder] = [
                 new if name == old else name for name in content[folder]]
-            with path.open('w') as f:
-                _write_yaml(content, f)
+            path.write_text(config_text(content), encoding='utf-8')
 
 
 def _names(value: Any) -> list[str]:
@@ -1119,13 +1118,6 @@ def _read_yaml_quietly(path: Path) -> Any:
         return ruamel.yaml.YAML(typ='safe').load(text)
     except (OSError, ruamel.yaml.YAMLError):
         return None
-
-
-def _write_yaml(content: dict[str, Any], stream: Any) -> None:
-    """Write options as YAML in block style (small lists in flow)."""
-    yaml = ruamel.yaml.YAML(typ='safe')
-    yaml.default_flow_style = None
-    yaml.dump(content, stream)
 
 
 def _prune(base: Path, folder: Path) -> None:

@@ -31,6 +31,7 @@ from astropy.table import Table
 
 import gbkfit.units
 from gbkfit._version import __version__
+from gbkfit.config import config_text
 from gbkfit.grid import GridData, SpectraData
 from gbkfit.io import read_image, write_data, write_image, write_spectra
 from gbkfit.utils import numutils, pathutils
@@ -588,7 +589,8 @@ class RunWriter:
                 text = json.dumps(values, indent=2, allow_nan=False) + '\n'
                 return (lambda f: Path(f).write_text(text, encoding='utf-8'),
                         None, None)
-            return (lambda f: ruamel.yaml.YAML().dump(values, Path(f)),
+            text = config_text(values)
+            return (lambda f: Path(f).write_text(text, encoding='utf-8'),
                     None, None)
         if format_ in _FIGURES and isinstance(value, bytes):
             return lambda f: Path(f).write_bytes(value), None, None

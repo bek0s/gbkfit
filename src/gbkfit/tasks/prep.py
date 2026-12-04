@@ -18,13 +18,13 @@ from collections.abc import Sequence
 
 import astropy.table
 import astropy.units
-import ruamel.yaml
 import numpy as np
 import numpy.typing as npt
 from astropy.io import fits
 
 import gbkfit.units
-from gbkfit.config import ConfigError, DataFile, split_data_file
+from gbkfit.config import (
+    ConfigError, DataFile, config_text, split_data_file)
 from gbkfit.instrument import psf_parser
 from gbkfit.io import (
     ErrorKind, MaskKind, casa_beam_table, read_column, read_header,
@@ -1114,7 +1114,7 @@ def prep_psf_kmos3d(
     output_dir = _output_dir(output_dir, output_dir_mode)
     filename = os.path.join(output_dir, 'prep_psf.yaml')
     with open(filename, 'w', encoding='utf-8') as f:
-        ruamel.yaml.YAML().dump(psf, f)
+        f.write(config_text(psf))
     options = ', '.join(f'{key}: {value:.6g}' if isinstance(value, float)
                         else f'{key}: {value}' for key, value in psf.items())
     _log.info(f"the PSF is in {filename}; use it as psf: {{{options}}}")

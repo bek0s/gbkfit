@@ -16,8 +16,7 @@ import pytest
 from astropy.io import fits
 from fastapi.testclient import TestClient
 
-import gbkfit.project
-from gbkfit.config import FORMAT_VERSION
+from gbkfit.config import FORMAT_VERSION, config_text
 from gbkfit_server.api import create_app, openapi
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Invalid
@@ -1094,7 +1093,7 @@ def test_the_text_of_a_piece_is_that_a_project_writes(client):
         rpix=[10.5, 12.0])
     response = client.post('/api/v1/piece-text', json=dict(content=content))
     assert response.status_code == 200
-    assert response.text == gbkfit.project.piece_text(content)
+    assert response.text == config_text(content)
     assert response.text.splitlines() == [
         'type: pixel_moments', 'moment0:',
         '  data: {file: data/m0.fits, hdu: SCI}', '  unit: K',
