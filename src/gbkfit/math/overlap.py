@@ -15,8 +15,8 @@ __all__ = [
 
 def polygon_area(vertices: np.ndarray) -> float:
     """
-    The signed area of a polygon (vertices of shape (n, 2)): positive if
-    its vertices go counterclockwise.
+    Return the signed area of a polygon: positive if its vertices go
+    counterclockwise.
 
     Parameters
     ----------
@@ -33,14 +33,17 @@ def polygon_area(vertices: np.ndarray) -> float:
 
 
 def polygon_pixel_overlaps(
-        vertices: np.ndarray, i: np.ndarray, j: np.ndarray) -> np.ndarray:
+        vertices: np.ndarray,
+        i: np.ndarray,
+        j: np.ndarray
+) -> np.ndarray:
     """
-    The areas of the overlaps of a simple polygon (vertices of shape
-    (n, 2), in either order; it can be concave) with the pixels (i, j)
-    (integer arrays of one shape). The area of a polygon in a pixel is
-    that below and to the left of the pixel's top right corner, less
-    those below and to the left of its top left and bottom right
-    corners, plus that below and to the left of its bottom left corner.
+    Return the areas of the overlaps of a simple polygon (its vertices
+    in either order; it can be concave) with the pixels (i, j). The area
+    of a polygon in a pixel is that below and to the left of the pixel's
+    top right corner, less those below and to the left of its top left
+    and bottom right corners, plus that below and to the left of its
+    bottom left corner.
 
     Parameters
     ----------
@@ -68,8 +71,8 @@ def _polygon_area_below_left(
         vertices: np.ndarray, x: np.ndarray, y: np.ndarray
 ) -> np.ndarray:
     """
-    The area of the part of a polygon below y and to the left of x
-    (arrays of one shape). Along a vertical line, the length of the
+    Return the area of the part of a polygon below y and to the left of
+    x (arrays of one shape). Along a vertical line, the length of the
     polygon below y is the sum, over the edges the line crosses, of
     min(edge height, y), with the sign of the edge's direction (Green's
     theorem: the area of a counterclockwise polygon is minus the
@@ -107,15 +110,18 @@ def _polygon_area_below_left(
 
 
 def ellipse_pixel_overlaps(
-        matrix: np.ndarray, offset: np.ndarray,
-        i: np.ndarray, j: np.ndarray) -> np.ndarray:
+        matrix: np.ndarray,
+        offset: np.ndarray,
+        i: np.ndarray,
+        j: np.ndarray
+) -> np.ndarray:
     """
-    The areas of the overlaps of the ellipse of the points p with
-    |matrix @ p + offset| <= 1 (matrix of shape (2, 2), not singular)
-    with the pixels (i, j) (integer arrays of one shape). The map takes
-    the ellipse to the unit disk and each pixel to a parallelogram; the
-    area of the disk inside a parallelogram, a sum over its edges, is
-    divided by the area of the parallelogram (|det matrix|).
+    Return the areas of the overlaps of the ellipse of the points p with
+    |matrix @ p + offset| <= 1 (matrix not singular) with the pixels
+    (i, j). The map takes the ellipse to the unit disk and each pixel to
+    a parallelogram; the area of the disk inside a parallelogram, a sum
+    over its edges, is divided by the area of the parallelogram
+    (|det matrix|).
 
     Parameters
     ----------
@@ -149,11 +155,12 @@ def ellipse_pixel_overlaps(
 
 def _unit_disk_triangle_area(p: np.ndarray, q: np.ndarray) -> np.ndarray:
     """
-    The signed area of the part of the unit disk inside the triangle of
-    the origin and the points p and q (arrays of shape (..., 2)),
-    positive if the triangle goes counterclockwise. The segment from p
-    to q is split where it crosses the circle: its pieces inside the
-    disk add triangles with the origin, and those outside add sectors.
+    Return the signed area of the part of the unit disk inside the
+    triangle of the origin and the points p and q (arrays of shape
+    (..., 2)), positive if the triangle goes counterclockwise. The
+    segment from p to q is split where it crosses the circle: its pieces
+    inside the disk add triangles with the origin, and those outside add
+    sectors.
     """
     d = q - p
     qa = np.sum(d * d, axis=-1)
@@ -171,9 +178,10 @@ def _unit_disk_triangle_area(p: np.ndarray, q: np.ndarray) -> np.ndarray:
 
 
 def _cross(u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """Return the cross products of u and v, of shape (..., 2)."""
     return u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]
 
 
 def _sector_area(u: np.ndarray, v: np.ndarray) -> np.ndarray:
-    """The signed area of the sector of the unit disk from u to v."""
+    """Return the signed area of the unit disk's sector from u to v."""
     return np.arctan2(_cross(u, v), np.sum(u * v, axis=-1)) / 2

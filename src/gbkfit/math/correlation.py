@@ -25,21 +25,23 @@ MIN_CONDITIONAL_VARIANCE = 1e-6
 
 
 def periodic_correlation(
-        shape: np.ndarray, size: Sequence[int]
+        correlation: np.ndarray, size: Sequence[int]
 ) -> np.ndarray:
     """
-    Return the nearest correlation to a shape on a periodic grid.
+    Return the nearest correlation to a given one on a periodic grid.
 
-    The shape is placed on the grid, centred on a separation of 0, and
-    its nearest correlation is its symmetric part without the negative
-    parts of its power spectrum (a correlation has none), divided by its
-    value at 0: e.g. a box takes the nearest; a Gaussian stays itself.
+    The correlation given (of any shape, e.g. a box) is placed on the
+    grid, centred on a separation of 0, and the nearest is its symmetric
+    part without the negative parts of its power spectrum (a correlation
+    has none), divided by its value at 0: e.g. a box takes the nearest;
+    a Gaussian stays itself.
 
     Parameters
     ----------
-    shape : np.ndarray
-        The shape along its last len(size) axes (odd sizes, centred on a
-        separation of 0), one for all its other axes or one for each.
+    correlation : np.ndarray
+        The correlation along its last len(size) axes (odd sizes,
+        centred on a separation of 0), one for all its other axes or one
+        for each.
     size : Sequence of int
         The size of the grid along each of those axes (at least that of
         the shape).
@@ -51,13 +53,13 @@ def periodic_correlation(
     """
     naxes = len(size)
     axes = tuple(range(-naxes, 0))
-    extent = shape.shape[-naxes:]
-    grid = np.zeros(shape.shape[:-naxes] + tuple(size))
-    grid[(..., *(slice(0, n) for n in extent))] = shape
+    extent = correlation.shape[-naxes:]
+    grid = np.zeros(correlation.shape[:-naxes] + tuple(size))
+    grid[(..., *(slice(0, n) for n in extent))] = correlation
     grid = np.roll(grid, [-(n // 2) for n in extent], axis=axes)
     power = np.maximum(scipy.fft.rfftn(grid, axes=axes).real, 0)
-    correlation = scipy.fft.irfftn(power, size, axes=axes)
-    return correlation / correlation[(..., *(0,) * naxes, *(None,) * naxes)]
+    nearest = scipy.fft.irfftn(power, size, axes=axes)
+    return nearest / nearest[(..., *(0,) * naxes, *(None,) * naxes)]
 
 
 def correlation_matrix(

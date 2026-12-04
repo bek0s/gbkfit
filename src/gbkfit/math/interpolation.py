@@ -1,9 +1,8 @@
-
 """
 Interpolators of the values y at the points x (increasing) of nodes, by
 the name of their kind (see INTERPOLATORS): each a cubic (or linear)
 polynomial between two nodes, whose coefficients it gives
-(see Interpolator.pieces).
+(see Interpolator.pieces), from the first node to the last.
 """
 
 import abc
@@ -16,23 +15,77 @@ import scipy.interpolate
 from gbkfit.config import Choices
 
 
+__all__ = [
+    'INTERPOLATORS',
+    'Interp',
+    'Interpolator',
+    'InterpolatorAkima',
+    'InterpolatorLinear',
+    'InterpolatorPCHIP'
+]
+
+
 class Interpolator(abc.ABC):
-    """An interpolator of the values y at the points x."""
+    """
+    An interpolator of the values y at the points x, a piecewise cubic
+    from the first point to the last (see pieces).
+
+    Parameters
+    ----------
+    x : array_like
+        The points, increasing.
+    y : array_like
+        The values at the points.
+    """
 
     @staticmethod
     @abc.abstractmethod
     def type() -> str:
         """Return the name of its kind."""
 
+    @staticmethod
     @abc.abstractmethod
+    def type_title() -> str:
+        """Return the title of its kind."""
+
     def __init__(self, x: npt.ArrayLike, y: npt.ArrayLike):
-        """Make the interpolator of the values y at the points x."""
+        self._x = np.asarray(x, dtype=float)
+        self._polynomial = self._piecewise(self._x, np.asarray(y, float))
 
+    @staticmethod
     @abc.abstractmethod
+    def _piecewise(x: np.ndarray, y: np.ndarray) -> scipy.interpolate.PPoly:
+        """Return the piecewise cubic of values y at points x."""
+
     def __call__(self, x: npt.ArrayLike) -> np.ndarray:
-        """Return the interpolated values at the points x."""
+        """
+        Return the interpolated values at the points x.
 
-    @abc.abstractmethod
+        Parameters
+        ----------
+        x : array_like
+            The points.
+
+        Returns
+        -------
+        ndarray
+            The values.
+
+        Raises
+        ------
+        ValueError
+            If a point is before the first point of the interpolator or
+            after its last.
+        """
+        x = np.asarray(x, dtype=float)
+        first, last = self._x[0], self._x[-1]
+        if x.size and (x.min() < first or x.max() > last):
+            raise ValueError(
+                f"the points must be within those of the interpolation, "
+                f"from {float(first)} to {float(last)}; they are from "
+                f"{float(x.min())} to {float(x.max())}")
+        return self._polynomial(x)
+
     def pieces(self) -> np.ndarray:
         """
         Return its polynomial between each two nodes, of shape (4, n -
@@ -41,48 +94,29 @@ class Interpolator(abc.ABC):
         + c[1] t^2 + c[2] t + c[3]), as scipy.interpolate.PPoly has
         them.
         """
+        return np.array(self._polynomial.c)
 
 
 class InterpolatorLinear(Interpolator):
-    """
-    Linear interpolation between the points
-    (scipy.interpolate.interp1d).
-    """
+    """Linear interpolation between the points."""
 
     @staticmethod
     def type() -> str:
         return 'linear'
 
-    def __init__(self, x: npt.ArrayLike, y: npt.ArrayLike):
-        self._interp = scipy.interpolate.interp1d(x, y, 'linear')
-        self._x = np.asarray(x, dtype=float)
-        self._y = np.asarray(y, dtype=float)
+    @staticmethod
+    def type_title() -> str:
+        return 'Linear'
 
-    def __call__(self, x: npt.ArrayLike) -> np.ndarray:
-        return self._interp(x)
-
-    def pieces(self) -> np.ndarray:
-        slopes = np.diff(self._y) / np.diff(self._x)
+    @staticmethod
+    def _piecewise(x: np.ndarray, y: np.ndarray) -> scipy.interpolate.PPoly:
+        slopes = np.diff(y) / np.diff(x)
         zeros = np.zeros_like(slopes)
-        return np.stack((zeros, zeros, slopes, self._y[:-1]))
+        return scipy.interpolate.PPoly(
+            np.stack((zeros, zeros, slopes, y[:-1])), x)
 
 
-class _PiecewiseCubic(Interpolator, abc.ABC):
-    """
-    An interpolator of piecewise cubics of scipy (a PPoly, whose
-    coefficients are its pieces).
-    """
-
-    _interp: scipy.interpolate.PPoly
-
-    def __call__(self, x: npt.ArrayLike) -> np.ndarray:
-        return self._interp(x)
-
-    def pieces(self) -> np.ndarray:
-        return np.array(self._interp.c)
-
-
-class InterpolatorAkima(_PiecewiseCubic):
+class InterpolatorAkima(Interpolator):
     """
     Akima interpolation: piecewise cubics that do not wiggle near abrupt
     changes (scipy.interpolate.Akima1DInterpolator).
@@ -92,11 +126,16 @@ class InterpolatorAkima(_PiecewiseCubic):
     def type() -> str:
         return 'akima'
 
-    def __init__(self, x: npt.ArrayLike, y: npt.ArrayLike):
-        self._interp = scipy.interpolate.Akima1DInterpolator(x, y)
+    @staticmethod
+    def type_title() -> str:
+        return 'Akima spline'
+
+    @staticmethod
+    def _piecewise(x: np.ndarray, y: np.ndarray) -> scipy.interpolate.PPoly:
+        return scipy.interpolate.Akima1DInterpolator(x, y)
 
 
-class InterpolatorPCHIP(_PiecewiseCubic):
+class InterpolatorPCHIP(Interpolator):
     """
     PCHIP interpolation: piecewise cubics that keep the monotony of the
     values, without overshoot (scipy.interpolate.PchipInterpolator).
@@ -106,8 +145,13 @@ class InterpolatorPCHIP(_PiecewiseCubic):
     def type() -> str:
         return 'pchip'
 
-    def __init__(self, x: npt.ArrayLike, y: npt.ArrayLike):
-        self._interp = scipy.interpolate.PchipInterpolator(x, y)
+    @staticmethod
+    def type_title() -> str:
+        return 'Monotone cubic (PCHIP)'
+
+    @staticmethod
+    def _piecewise(x: np.ndarray, y: np.ndarray) -> scipy.interpolate.PPoly:
+        return scipy.interpolate.PchipInterpolator(x, y)
 
 
 # The interpolators, by the name of their kind
@@ -115,8 +159,8 @@ INTERPOLATORS: dict[str, type[Interpolator]] = {
     cls.type(): cls
     for cls in (InterpolatorLinear, InterpolatorAkima, InterpolatorPCHIP)}
 
-# The names of the interpolations, and the option that chooses one, as
-# the configurations take it
-INTERPOLATIONS = ('linear', 'akima', 'pchip')
-Interp: TypeAlias = Annotated[Literal[INTERPOLATIONS], Choices(
-    linear='Linear', akima='Akima spline', pchip='Monotone cubic (PCHIP)')]
+# The option that chooses an interpolation, as the configurations take
+# it: the name of the kind of one
+Interp: TypeAlias = Annotated[
+    Literal[tuple(INTERPOLATORS)],
+    Choices(**{name: cls.type_title() for name, cls in INTERPOLATORS.items()})]
