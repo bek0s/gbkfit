@@ -6,6 +6,7 @@ Each case goes through the same path as a configuration file
 (param_space_parser), or makes a ParamSpace in Python.
 """
 
+import pickle
 import re
 
 import numpy as np
@@ -646,6 +647,36 @@ def test_parameters_and_derived_values_have_units():
         w='2 * v', z=dict(expr='v / 2', unit='km s-1'))
     with pytest.raises(ValueError, match="must be a unit"):
         ParamScalarDesc(unit='km per s')
+
+
+def test_copies_evaluate_as_the_originals(tmp_path):
+    # A copy for another process (a pickle) has all the parts of the
+    # parameters: ties, modes, solved elements, joint priors and derived
+    # values; or a transforms function of a file
+    transforms = write_transforms(
+        tmp_path / 'transforms.py',
+        "def transforms(params):\n"
+        "    params['b'] = 2 * params['a']\n")
+    transformed = load_params(
+        make_pdescs(a=S, b=S), {'a': {'value': 3}, 'b': None}, transforms)
+    tied = param_space_parser.load(dict(
+        properties=dict(
+            v=[10, {'value': 1}, 2, 's * 3'], s=1, t='v[3]',
+            u=dict(solve=SOLVE)),
+        modes=dict(v=dict(type='offsets', origin=0)),
+        priors=[dict(type='gauss', expr='t', mean=40, std=5)],
+        derived=dict(d='t + v[1]')),
+        pdescs=make_pdescs(v=4, s=S, t=S, u=S))
+    for params in (transformed, tied):
+        copy = pickle.loads(pickle.dumps(params))
+        assert copy.dump() == params.dump()
+        values, copied = params.evaluate([2]), copy.evaluate([2])
+        assert copied.keys() == values.keys()
+        for name, value in values.items():
+            np.testing.assert_array_equal(copied[name], value, err_msg=name)
+        assert copy.derived_values(copied) == params.derived_values(values)
+        assert [p.residuals(copy)(copied) for p in copy.priors()] \
+            == [p.residuals(params)(values) for p in params.priors()]
 
 
 def test_elements_in_python():

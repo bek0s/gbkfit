@@ -15,6 +15,7 @@ from .pdescs import *
 from .priors import *
 from .solves import *
 from .elements import *
+from .derived import *
 from .properties import *
 from .space import *
 from .expressions import *

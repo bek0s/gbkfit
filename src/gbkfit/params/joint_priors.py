@@ -20,7 +20,8 @@ from .priors import check_range
 from .values import ParamValues
 
 if TYPE_CHECKING:
-    from .space import ParamFunctions, ParamSpace
+    from .derived import ParamFunctions
+    from .space import ParamSpace
 
 
 __all__ = [

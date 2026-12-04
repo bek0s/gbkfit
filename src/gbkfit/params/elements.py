@@ -6,25 +6,27 @@ the parsing of the properties of a configuration makes them
 """
 
 import dataclasses
+import enum
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TypeAlias
 
 from gbkfit.config import parse_options_for_callable
-from .pdescs import ParamUnit
 from .priors import (
     Prior, PriorTruncated, PriorUniform, check_range, prior_parser)
 from .solves import Solve
+from .values import ParamValues
 
 
 __all__ = [
-    'DerivedValue',
     'Element',
     'Elements',
     'FreeElement',
+    'ParamKind',
     'Solved',
     'Tied',
-    'Transformed'
+    'Transformed',
+    'Transforms'
 ]
 
 
@@ -222,20 +224,23 @@ class Transformed:
     """Elements that the transforms function of the space sets."""
 
 
-@dataclasses.dataclass(frozen=True)
-class DerivedValue:
-    """
-    A derived value (see ParamSpace): its expression, and the unit of
-    its values (an astropy unit, or a label as those of parameters;
-    see ParamDesc), if any.
-    """
-    expr: str
-    unit: ParamUnit | str | None = None
-
-
 # What sets some elements of a parameter: a number fixes them
 Element: TypeAlias = float | Tied | FreeElement | Solved | Transformed
 
 # What sets the elements of the parameters, by key (e.g. 'v[1:]'): one
 # element for all those of the key, or one for each
 Elements: TypeAlias = Mapping[str, Element | Sequence[Element]]
+
+
+class ParamKind(enum.Enum):
+    """What sets the value of an element of a parameter."""
+    FIXED = 'fixed'              # a number
+    TIED = 'tied'                # an expression
+    FREE = 'free'                # the caller (e.g. a fitter)
+    SOLVED = 'solved'            # its solve, of the data (see Solve)
+    TRANSFORMED = 'transformed'  # the transforms function (set to None)
+
+
+# A function that sets the Transformed elements, in the values of all
+# parameters (see ParamSpace)
+Transforms: TypeAlias = Callable[[ParamValues], None]

@@ -99,6 +99,33 @@ def param_name_problem(name: str) -> str | None:
     return None
 
 
+def name_problems(
+        pdescs: Mapping[str, ParamDesc],
+        constants: Mapping[str, Any],
+        function_names: Collection[str]
+) -> list[str]:
+    """
+    Return the problems of the names of parameters and constants:
+    invalid names (see param_name_problem), and names shared with each
+    other or with the functions of the models.
+    """
+    problems = []
+    for what, names in [('parameter', pdescs), ('constant', constants)]:
+        for name in names:
+            if reason := param_name_problem(name):
+                problems.append(
+                    f"the {what} {name!r} has an invalid name: {reason}")
+    if conflicts := sorted(set(constants) & set(pdescs)):
+        problems.append(
+            f"constants cannot have the names of parameters: {conflicts}")
+    if conflicts := sorted(
+            set(function_names) & (set(constants) | set(pdescs))):
+        problems.append(
+            f"the functions of the models have the names of parameters or "
+            f"constants: {conflicts}")
+    return problems
+
+
 def _dotted_name(node: ast.expr) -> str | None:
     """
     Return the dotted name of a node (e.g. 'np.linalg.norm'), or None.

@@ -7,6 +7,7 @@ numpy subscript that selects elements of a vector parameter, e.g. 'a',
 import ast
 import dataclasses
 from collections.abc import Iterable, Mapping
+from typing import TypeAlias
 
 import numpy as np
 
@@ -17,6 +18,11 @@ __all__ = [
     'element_name',
     'element_names'
 ]
+
+
+# An element of a parameter: the name of the parameter, and the index
+# of the element (None for a scalar)
+ElementId: TypeAlias = tuple[str, int | None]
 
 
 class InvalidKeyError(ValueError):
@@ -47,6 +53,16 @@ def element_names(name: str, indices: Iterable[int] | None) -> list[str]:
     if indices is None:
         return [name]
     return [element_name(name, int(i)) for i in indices]
+
+
+def all_elements(pdescs: Mapping[str, ParamDesc]) -> list[ElementId]:
+    """
+    Return all the elements of the parameters, in the order of their
+    descriptions.
+    """
+    return [
+        (name, index) for name, pdesc in pdescs.items()
+        for index in ([None] if pdesc.is_scalar() else range(pdesc.size()))]
 
 
 def subscript_value(node: ast.expr) -> int | slice | list[int] | None:

@@ -14,9 +14,10 @@ import numpy as np
 
 from gbkfit.config import ConfigError, config_path, report_unknown
 from .expressions import RESERVED, param_name_problem
+from .derived import DerivedValue
 from .keys import InvalidKeyError, Key, parse_key
 from .elements import (
-    DerivedValue, Element, Elements, FreeElement, Solved, Tied, Transformed)
+    Element, Elements, FreeElement, Solved, Tied, Transformed)
 from .pdescs import ParamDesc
 from .solves import solve_parser
 
