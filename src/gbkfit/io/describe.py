@@ -14,7 +14,8 @@ import astropy.units
 
 import gbkfit.units
 from gbkfit.config import ConfigProblem, InputError
-from gbkfit.grid import Coords
+from gbkfit.grid import Coords, Rest
+from .arrays import ErrorKind
 from .beams import Beam, header_beam
 from .coords import coords_from_header
 from .formats.fits import open_fits
@@ -95,7 +96,7 @@ class HDUDescription:
         wait for another together; of those that wait (e.g. the rest of
         an axis of frequencies, for the convention of its velocities),
         when it is stated.
-    error_kind : str or None
+    error_kind : ErrorKind or None
         What its values are, as errors, if its header states it
         (HDUCLAS2 = 'ERROR', and HDUCLAS3 'RMSE', 'MSE' or 'INVMSE'):
         'sigma' (standard deviations), 'variance' or 'inverse_variance'
@@ -112,13 +113,17 @@ class HDUDescription:
     rms: float | None
     ambiguous_velocity: bool
     problems: tuple[ConfigProblem, ...]
-    error_kind: str | None = None
+    error_kind: ErrorKind | None = None
 
 
 def describe_fits(
-        filename: str, velocity: str | None = None, rest: Any = None,
+        filename: str,
+        *,
+        rest: Rest = None,
+        velocity: str | None = None,
         spectral_kind: str | None = None,
         spectral_unit: str | None = None,
+        medium: str | None = None,
         unit: str | None = None,
         stated: Collection[str] = ()
 ) -> list[HDUDescription]:
@@ -131,14 +136,14 @@ def describe_fits(
     ----------
     filename : str
         The name of the file.
-    velocity : str, optional
-        The convention of the velocities of spectral axes that the
-        headers leave ambiguous (see model_header): 'radio' or
-        'optical'.
     rest : str or Quantity, optional
         The rest of their spectral axes (e.g. '6562.8 Angstrom'), which
         turns axes of wavelengths or frequencies into velocities, as a
         dataset with that rest reads them (see read_data).
+    velocity : str, optional
+        The convention of the velocities of spectral axes that the
+        headers leave ambiguous (see model_header): 'radio' or
+        'optical'.
     spectral_kind : str, optional
         What the values of a spectral axis are (see SpectralKind),
         whose type does not say (see model_header).
@@ -146,6 +151,9 @@ def describe_fits(
         The unit of a spectral axis whose header gives none or one that
         is not valid (see SpectralAxis, option unit); it is not used for
         others.
+    medium : str, optional
+        The medium of the wavelengths of spectral axes and of the rest,
+        where the headers do not state it (see read_data).
     unit : str, optional
         The unit of the values, which replaces that of the headers
         (BUNIT; see data_unit).
@@ -178,7 +186,7 @@ def describe_fits(
         rest=rest, velocity=velocity, spectral_kind=spectral_kind,
         spectral_unit=spectral_unit)
     return [
-        _describe(filename, *header, reading, unit, stated, beams)
+        _describe(filename, *header, reading, medium, unit, stated, beams)
         for header in headers]
 
 
@@ -188,6 +196,7 @@ def _describe(
         name: str,
         header: astropy.io.fits.Header,
         reading: dict[str, Any],
+        medium: str | None,
         unit: str | None,
         stated: Collection[str],
         beams: bool
@@ -197,8 +206,8 @@ def _describe(
     its header (and the table of the beams of the file, if it has one:
     beams): its world coordinates as read_data reads them, of what is
     stated of its spectral axis (reading: the rest, velocity,
-    spectral_kind and spectral_unit of model_header), and its unit and
-    beam as data_unit and header_beam do.
+    spectral_kind and spectral_unit of model_header; and the medium),
+    and its unit and beam as data_unit and header_beam do.
 
     Its problems are those of every check that does not wait for another
     (see statement_errors): each check waits only for what it needs. The
@@ -238,8 +247,9 @@ def _describe(
     if not any(map(blocks_reading, errors)):
         try:
             model, _ = model_header(
-                filename, header, file_shape, **reading)
-            coords = coords_from_header(filename, model)
+                filename, header, file_shape, **reading, medium=medium)
+            coords = coords_from_header(
+                filename, model, rest=reading['rest'], medium=medium)
         except ValueError as e:
             problem(e)
     # Of coordinates unread, those of the axes but the spectral one
@@ -303,7 +313,7 @@ def _per_beam(unit: gbkfit.units.AnyUnit) -> bool:
 
 
 def _sky_errors(
-        filename: str,
+        source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...]
 ) -> list[ValueError]:
@@ -320,15 +330,15 @@ def _sky_errors(
         header[f'CTYPE{axis + 1}'] = 'LINEAR'
         header.remove(f'CUNIT{axis + 1}', ignore_missing=True)
     try:
-        model, _ = model_header(filename, header, shape)
-        coords_from_header(filename, model)
+        model, _ = model_header(source, header, shape)
+        coords_from_header(source, model)
     except ValueError as e:
         return [e]
     return []
 
 
 def _model_order(
-        filename: str, header: astropy.io.fits.Header
+        source: str, header: astropy.io.fits.Header
 ) -> tuple[int, ...]:
     """
     Return the axes of the header in the order of the model
@@ -339,6 +349,6 @@ def _model_order(
         # The fixes of astropy to the header are reported with the
         # coords
         with ignoring_wcs_fixes():
-            return model_axis_order(parse_wcs(filename, header))
+            return model_axis_order(parse_wcs(source, header))
     except ValueError:
         return tuple(range(len(header_shape(header))))

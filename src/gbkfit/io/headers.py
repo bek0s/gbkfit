@@ -231,7 +231,9 @@ def shifted_header(
     """
     Return the header of data whose first pixel is the pixel at the
     given offset (on each numpy axis) of the data of a header: positive
-    where the data are cropped, negative where they are padded.
+    where the data are cropped, negative where they are padded. An axis
+    without a reference pixel or a world position has its reference
+    pixel at the centre of the data first (see _centre_missing_crpix).
 
     Parameters
     ----------
@@ -247,7 +249,7 @@ def shifted_header(
     """
     if not has_wcs(header):
         return header
-    wcs = astropy.wcs.WCS(header)
+    wcs = astropy.wcs.WCS(_centre_missing_crpix(header, header_shape(header)))
     wcs.wcs.crpix -= np.asarray(offset)[::-1]
     return _with_wcs(header, wcs)
 

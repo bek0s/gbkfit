@@ -66,8 +66,8 @@ def read_table(file: DataFile, format_: str | None = None) -> Table:
     # Whether the file is FITS, as astropy tells from its first bytes
     fits = False
     if format_ in (None, 'fits'):
-        with get_readable_fileobj(filename, encoding='binary') as file:
-            fits = is_fits('read', filename, file)
+        with get_readable_fileobj(filename, encoding='binary') as stream:
+            fits = is_fits('read', filename, stream)
         if format_ == 'fits' and not fits:
             raise ValueError(f"{filename}: not a FITS file")
     # The units of the columns of a FITS or an ECSV file replace those

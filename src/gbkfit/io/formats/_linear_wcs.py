@@ -27,6 +27,14 @@ __all__ = [
 # the grid of the header that stands for them
 _LINEAR_TOLERANCE = 1e-3
 
+# The FITS types of axes of velocities of their physical types of APE
+# 14, as astropy maps them
+_VELOCITY_TYPES = {
+    'spect.dopplerVeloc': 'VELO',
+    'spect.dopplerVeloc.radio': 'VRAD',
+    'spect.dopplerVeloc.opt': 'VOPT',
+}
+
 
 def linear_header(
         source: str,
@@ -66,7 +74,8 @@ def linear_header(
         axes that are not celestial or spectral, or couple the spectral
         axis to others, or are not those of such a grid
         (e.g. distortions, or a spectral axis linear in none of those):
-        the array must then be resampled first.
+        the array must then be resampled first; or the physical type of
+        a spectral axis of velocities does not say their convention.
     """
     low = getattr(wcs, 'low_level_wcs', wcs)
     n = len(shape)
@@ -209,10 +218,13 @@ def _linear_spectral_axis(
     elif unit.is_equivalent(u.Hz):
         kinds = [('FREQ', values)]
     else:
-        physical = low.world_axis_physical_types[axis] or ''
-        kind = (
-            'VRAD' if physical.endswith('.radio')
-            else 'VOPT' if physical.endswith('.opt') else 'VELO')
+        physical = low.world_axis_physical_types[axis]
+        kind = _VELOCITY_TYPES.get(physical)
+        if kind is None:
+            raise InputError(
+                f"{source}: the physical type of its spectral axis of "
+                f"velocities, {physical!r}, does not say their convention: "
+                f"it must be one of {list(_VELOCITY_TYPES)}")
         kinds = [(kind, values)]
     x = np.arange(len(values)) - (len(values) - 1) / 2
     lines = []

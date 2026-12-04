@@ -43,17 +43,9 @@ def statement_errors(
     Return the errors of what a header (of an array of the given shape,
     numpy order) needs stated, or of what is stated of it that is not
     valid, each at the option of a dataset that fixes it: together, of
-    each check that does not depend on another (see describe_fits).
-
-    - Its spectral axis: its type, its unit and the convention of its
-      velocities, where its header does not say them
-      (see _statement_errors); and the rest given, if it is not one.
-    - The steps and references of its axes that it leaves out
-      (see reference_errors), but those of the options stated (the names
-      of the options of the grid of a dataset, e.g. 'step' or
-      'spectral.rval').
-    - The unit of its values (see data_unit): the one given, or else
-      BUNIT.
+    each check that does not depend on another (see describe_fits). They
+    are those of its world coordinates (see coordinate_errors), and of
+    the unit of its values (see unit_errors).
 
     Parameters
     ----------
@@ -73,6 +65,36 @@ def statement_errors(
     list of InputError
         The errors.
     """
+    return coordinate_errors(
+        source, header, shape, rest=rest, velocity=velocity,
+        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
+        stated=stated) + unit_errors(source, header, unit)
+
+
+def coordinate_errors(
+        source: str,
+        header: astropy.io.fits.Header,
+        shape: tuple[int, ...],
+        *,
+        rest: Rest = None,
+        velocity: str | None = None,
+        spectral_kind: str | None = None,
+        spectral_unit: str | None = None,
+        stated: Collection[str] = ()
+) -> list[InputError]:
+    """
+    Return the errors of what the world coordinates of a header need
+    stated, or of what is stated of them that is not valid
+    (see statement_errors):
+
+    - Its spectral axis: its type, its unit and the convention of its
+      velocities, where its header does not say them
+      (see _statement_errors); and the rest given, if it is not one.
+    - The steps and references of its axes that it leaves out
+      (see reference_errors), but those of the options stated (the names
+      of the options of the grid of a dataset, e.g. 'step' or
+      'spectral.rval').
+    """
     errors = _statement_errors(
         source, header, shape, spectral_kind, velocity, spectral_unit)
     try:
@@ -80,12 +102,23 @@ def statement_errors(
     except ValueError:
         errors.append(
             _option_error(f"rest {rest!r} invalid", 'spectral', 'rest'))
-    errors += reference_errors(source, header, shape, stated)
+    return errors + reference_errors(source, header, shape, stated)
+
+
+def unit_errors(
+        source: str,
+        header: astropy.io.fits.Header,
+        unit: str | None = None
+) -> list[InputError]:
+    """
+    Return the error of the unit of the values of a header, if any
+    (see data_unit): of the one given, or else of BUNIT.
+    """
     try:
         data_unit(source, header, unit)
     except InputError as e:
-        errors.append(e)
-    return errors
+        return [e]
+    return []
 
 
 def blocks_reading(error: InputError, sky: bool = False) -> bool:

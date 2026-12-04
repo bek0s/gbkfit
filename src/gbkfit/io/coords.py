@@ -118,7 +118,7 @@ def coords_from_header(
     # centres (see _centre_missing_crpix)
     wcs = parse_wcs(
         source, _centre_missing_crpix(header, header_shape(header)))
-    wcs, log = _log_velocity_axis(source, wcs)
+    wcs, log_medium = _log_velocity_axis(source, wcs)
     spec = wcs.wcs.spec
     if spectral_axis is not None and spec >= 0 and spec != spectral_axis:
         raise InputError(
@@ -127,7 +127,7 @@ def coords_from_header(
     step, rpix, rval, rota = _grid_of_wcs(source, wcs, rpix=rpix, rval=rval)
     return Coords(
         step, rpix, rval, rota,
-        _spectral_terms(source, header, wcs, rest, medium, log))
+        _spectral_terms(source, header, wcs, rest, medium, log_medium))
 
 
 def _grid_of_wcs(

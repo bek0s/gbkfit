@@ -14,8 +14,8 @@ from gbkfit.grid import (
     make_grid, make_rest)
 from gbkfit.io import (
     Beam, casa_beam_table, model_header, read_arrays, read_data, read_image,
-    read_oriented, read_sky_map, spectra_header, write_data, write_image,
-    write_spectra)
+    read_oriented, read_sky_map, shifted_header, spectra_header, write_data,
+    write_image, write_spectra)
 from gbkfit.io.headers import _centre_missing_crpix
 
 
@@ -208,13 +208,16 @@ def test_hdu_can_be_chosen():
      (20, 24), "skewed"),
     (CELESTIAL | dict(
         CDELT1=-1 / 3600, CDELT2=1 / 3600, CTYPE3='WAVE', CUNIT3='um',
-        CRVAL3=1.5, CDELT3=0.001), (6, 20, 24), "WAVE axis: rest missing"),
+        CRVAL3=1.5, CRPIX3=1.0, CDELT3=0.001), (6, 20, 24),
+     "WAVE axis: rest missing"),
     (CELESTIAL | dict(
         CDELT1=-1 / 3600, CDELT2=1 / 3600, CTYPE3='FREQ', CUNIT3='Hz',
-        CRVAL3=1.4e9, CDELT3=1e4), (6, 20, 24), "FREQ axis: rest missing"),
+        CRVAL3=1.4e9, CRPIX3=1.0, CDELT3=1e4), (6, 20, 24),
+     "FREQ axis: rest missing"),
     (CELESTIAL | dict(
         CDELT1=-1 / 3600, CDELT2=1 / 3600, CTYPE3='VRAD', CUNIT3='KM/S',
-        CRVAL3=1.0, CDELT3=1.0), (6, 20, 24), "CUNIT3 'KM/S' invalid"),
+        CRVAL3=1.0, CRPIX3=1.0, CDELT3=1.0), (6, 20, 24),
+     "CUNIT3 'KM/S' invalid"),
     (dict(CDELT1=1.0, CDELT2=1.0, CDELT3=1.0, PC3_1=0.5), (6, 20, 24),
      "couple axes")])
 def test_coordinates_the_model_cannot_represent(header, shape, message):
@@ -323,8 +326,8 @@ def test_spectral_axis_is_read_last():
     # e.g. a long slit (position, velocity) given as
     # (velocity, position)
     header = dict(
-        CTYPE1='VRAD', CUNIT1='km/s', CDELT1=10.0, CTYPE2='LINEAR',
-        CDELT2=1.0)
+        CTYPE1='VRAD', CUNIT1='km/s', CDELT1=10.0, CRPIX1=1.0, CRVAL1=0.0,
+        CTYPE2='LINEAR', CDELT2=1.0)
     data = np.arange(8 * 40, dtype=np.float32).reshape(8, 40)
     fits.writeto('data.fits', data, fits.Header(header))
     result, coords = read_data('data.fits', spectral_axis=1)
@@ -338,7 +341,8 @@ def test_axes_of_length_1_of_the_data_are_kept(stokes_axis):
     # axis of the region (of length 1) is the data's own, and the axis
     # of Stokes I (of length 1 too, wherever it is) is not
     axes = [dict(CTYPE='LINEAR', CDELT=1.0),
-            dict(CTYPE='VRAD', CUNIT='km/s', CDELT=10.0, CRPIX=1.0)]
+            dict(CTYPE='VRAD', CUNIT='km/s', CDELT=10.0, CRPIX=1.0,
+                 CRVAL=0.0)]
     axes.insert(stokes_axis - 1, dict(CTYPE='STOKES', CRVAL=1.0))
     # 8 channels along the axis of VRAD; numpy order
     vrad = [axis['CTYPE'] for axis in axes].index('VRAD')
@@ -359,11 +363,32 @@ def test_a_position_axis_in_degrees_is_in_arcsec():
                        ('arcsec', 0.25)):
         header = dict(
             CTYPE1='OFFSET', CUNIT1=unit, CDELT1=step, CTYPE2='VRAD',
-            CUNIT2='km/s', CDELT2=10.0)
+            CUNIT2='km/s', CDELT2=10.0, CRPIX2=1.0, CRVAL2=0.0)
         fits.writeto('data.fits', np.ones((8, 40)), fits.Header(header),
                      overwrite=True)
         _, coords = read_data('data.fits')
         assert coords.step[0] == pytest.approx(0.25)
+
+
+def test_a_step_missing_from_a_header_is_not_taken_from_fits():
+    # FITS gives a missing CDELTn a step of 1: a degree on the sky. It
+    # must be stated instead, as the step of the grid
+    fits.writeto(
+        'data.fits', np.zeros((20, 24), np.float32), fits.Header(CELESTIAL))
+    with pytest.raises(ValueError) as error:
+        read_data('data.fits')
+    assert error.group_contains(ValueError, match="CDELT1 missing")
+    _, coords = read_data('data.fits', stated=['step'])
+    assert coords.rval == (150.0, 2.0)
+
+
+def test_a_shift_of_a_header_without_a_reference_pixel_is_from_the_centre():
+    # Pixels of a size alone: their reference pixel is at the centre
+    # (as the model reads them) before the shift
+    header = fits.Header(dict(
+        NAXIS=2, NAXIS1=10, NAXIS2=10, CDELT1=0.5, CDELT2=0.5))
+    shifted = shifted_header(header, (2, 2))
+    assert (shifted['CRPIX1'], shifted['CRPIX2']) == (3.5, 3.5)
 
 
 def test_hdu_without_data():

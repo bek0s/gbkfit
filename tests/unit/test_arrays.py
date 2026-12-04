@@ -423,6 +423,53 @@ def test_an_asdf_path_must_be_that_of_an_array(tmp_path):
         read_arrays((asdf_file, 'roman'))
 
 
+@pytest.mark.parametrize('physical, ctype', [
+    ('spect.dopplerVeloc.radio', 'VRAD'), ('spect.dopplerVeloc.opt', 'VOPT'),
+    ('spect.dopplerVeloc', 'VELO'), ('custom:velocity', None)])
+def test_the_velocities_of_a_gwcs_are_of_the_convention_of_their_type(
+        physical, ctype):
+    # As astropy maps the types of FITS to physical types; another type
+    # says no convention, which is not guessed
+    import astropy.units as u
+    from astropy.modeling import models
+    from gwcs import WCS, coordinate_frames as cf
+    from gbkfit.io.formats._linear_wcs import linear_header
+    wcs = WCS([
+        (cf.CoordinateFrame(
+            naxes=1, axes_type=('SPECTRAL',), axes_order=(0,),
+            name='detector', unit=(u.pix,)),
+         models.Shift(-2) | models.Scale(10.0) | models.Shift(1000.0)),
+        (cf.SpectralFrame(
+            axes_order=(0,), unit=(u.km / u.s,), axes_names=('velocity',),
+            axis_physical_types=(physical,)), None)])
+    if ctype is None:
+        with pytest.raises(ValueError, match="does not say their convention"):
+            linear_header('velocities.asdf', wcs, (5,))
+    else:
+        assert linear_header('velocities.asdf', wcs, (5,))['CTYPE1'] == ctype
+
+
+def test_an_array_to_look_at_refuses_a_medium_that_is_none(tmp_path):
+    # Whatever its world coordinates, which the array is read without if
+    # they cannot be read
+    filename = str(tmp_path / 'cube.fits')
+    write(filename, np.ones(SHAPE), CUBE)
+    with pytest.raises(ValueError, match="the medium must be one of"):
+        read_oriented(filename, medium='vac')
+
+
+def test_a_description_has_the_coordinates_that_reading_gives(tmp_path):
+    # Of optical velocities whose wavelengths are in the medium given:
+    # their rest is that of the medium
+    filename = str(tmp_path / 'optical.fits')
+    write(filename, np.ones(SHAPE), CUBE | dict(
+        CTYPE3='VOPT', CUNIT3='km/s', RESTWAV=6564.61e-10))
+    for medium in (None, 'air'):
+        description, = describe_fits(filename, medium=medium)
+        assert description.coords == read_data(filename, medium=medium)[1]
+    assert description.coords.spectral.medium == 'air'
+
+
 def test_datasets_read_asdf_files(tmp_path):
     from gbkfit.dataset import dataset_parser
     _, asdf_file = twin_files(tmp_path, 'WAVE')

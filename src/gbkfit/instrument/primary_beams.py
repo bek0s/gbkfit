@@ -262,7 +262,9 @@ class PrimaryBeamImage(PrimaryBeam):
                 f"of more than one pixel (a cube of the beam of each channel, "
                 f"e.g. a CASA .pb cube, is not supported yet: give the image "
                 f"of one channel)")
-        data, coords = read_data(file, rpix=rpix, rval=rval)
+        data, coords = read_data(
+            file, rpix=rpix, rval=rval,
+            stated=[] if step is None else ['step'])
         return cls(
             data, coords.step if step is None else step, coords.rpix,
             coords.rval, coords.rota if rota is None else rota)

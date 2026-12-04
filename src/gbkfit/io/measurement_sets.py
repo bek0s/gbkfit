@@ -87,9 +87,9 @@ class MSVisibilities:
         The frequencies of the channels (Hz).
     phase_centre : np.ndarray
         The RA and Dec of the phase centre of the field (degrees).
-    frame : str
-        The rest frame of the frequencies (see RestFrame, e.g.
-        'lsrk'; 'unknown' if the set gives a code of none).
+    frame : RestFrame or None
+        The rest frame of the frequencies; None if the set gives a code
+        of none.
     rest : str or Quantity
         The rest frequency of the line: that given, or that of the
         source of the field (see read_measurement_set).
@@ -101,7 +101,7 @@ class MSVisibilities:
     uvw: np.ndarray
     frequencies: np.ndarray
     phase_centre: np.ndarray
-    frame: str
+    frame: RestFrame | None
     rest: str | astropy.units.Quantity
 
 
@@ -139,14 +139,15 @@ def read_measurement_set(
     rest : str or Quantity, optional
         The rest frequency of the line; by default, that of the source
         of the field (REST_FREQUENCY of the table SOURCE).
-    error : str, optional
+    error : MSErrorSource, optional
         The errors of each part: 'weights' (by default), 1 /
         sqrt(weight), of WEIGHT_SPECTRUM if given, else of WEIGHT; or
         'scatter', estimated from the visibilities themselves
         (see _scatter_errors).
     frames : Sequence of str, optional
-        The rest frames of the frequencies that are accepted, if not any
-        (checked before the visibilities are read).
+        The rest frames of the frequencies that are accepted (values of
+        RestFrame), if not any (checked before the visibilities are
+        read).
 
     Returns
     -------
@@ -183,7 +184,7 @@ class OpenedMeasurementSet:
     uvw: np.ndarray
     frequencies: np.ndarray
     phase_centre: np.ndarray
-    frame: str
+    frame: RestFrame | None
     rest: str | astropy.units.Quantity
     # The set, the query of its rows, the column of the visibilities,
     # the products of a row and the source of the errors
@@ -280,12 +281,13 @@ def open_measurement_set(
                 f"the measurement set has {windows.nrows()} spectral "
                 f"windows; spw {spw} is not one")
         frequencies = windows.getcell('CHAN_FREQ', spw)
-        frame = _MS_FRAMES.get(
-            int(windows.getcell('MEAS_FREQ_REF', spw)), 'unknown')
+        code = int(windows.getcell('MEAS_FREQ_REF', spw))
+        frame = _MS_FRAMES.get(code)
     if frames is not None and frame not in frames:
+        found = f"one of code {code}" if frame is None else frame
         raise ValueError(
             f"the frequencies must be in the rest frame "
-            f"{' or '.join(frames)}; they are in {frame} (regrid them, "
+            f"{' or '.join(frames)}; they are in {found} (regrid them, "
             f"e.g. by CASA mstransform with "
             f"outframe='{_CASA_NAMES[frames[0]]}')")
     with subtable('DATA_DESCRIPTION') as descriptions:

@@ -551,8 +551,9 @@ class Workspace:
                 f"FITS ({', '.join(_DATA_FILES)})")
         try:
             hdus = gbkfit.io.describe_fits(
-                path, velocity, rest, spectral_kind, spectral_unit, unit,
-                stated)
+                path, rest=rest, velocity=velocity,
+                spectral_kind=spectral_kind, spectral_unit=spectral_unit,
+                unit=unit, stated=stated)
         except OSError as e:
             raise Invalid(
                 f"{relative}: {str(e).removeprefix(f'{path}: ')}") from e

@@ -180,7 +180,9 @@ class RegionsBins(Regions):
         """
         check_options(RegionsBins.from_file, locals())
         # read_data takes one value for both axes, or one for each
-        index, coords = read_data(file, rpix=rpix, rval=rval)
+        index, coords = read_data(
+            file, rpix=rpix, rval=rval,
+            stated=[] if step is None else ['step'])
         if valid is not None:
             # Read when first used: a cube
             opened, _ = open_data(valid)
