@@ -58,7 +58,7 @@ def odd_size(kernel: SpreadFunction, *size: float) -> tuple[int, ...]:
         raise RuntimeError(
             f"{type(kernel).__name__}: its wings are too heavy for an array "
             f"to hold {1 - WING_FLUX:.0%} of its flux")
-    return tuple(int(numutils.roundu_odd(x)) for x in size)
+    return tuple(numutils.ceil_odd(x) for x in size)
 
 
 def check_odd_centre(

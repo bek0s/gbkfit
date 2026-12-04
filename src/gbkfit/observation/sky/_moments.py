@@ -109,14 +109,14 @@ def spectral_axis(
         centre = float((vmin + vmax) / 2)
         if size is None:
             if rval is None:
-                size = int(numutils.roundu_odd((vmax - vmin) / step))
+                size = numutils.ceil_odd((vmax - vmin) / step)
             elif rpix is None:
                 half = max(vmax - rval, rval - vmin)
-                size = int(numutils.roundu_odd(2 * half / step))
+                size = numutils.ceil_odd(2 * half / step)
             else:
                 size = int(np.ceil((vmax - rval) / step + rpix)) + 1
     if size is None:
-        size = int(numutils.roundu_odd(SPEC_RANGE / step))
+        size = numutils.ceil_odd(SPEC_RANGE / step)
     middle = size / 2 - 0.5
     if rpix is None:
         rpix = middle

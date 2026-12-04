@@ -795,7 +795,7 @@ def make_directory(path: str, if_exists: IfExists) -> str:
     if if_exists == 'overwrite':
         return str(directory)
     while True:
-        candidate = pathutils.make_unique_path(directory)
+        candidate = pathutils.unique_path(directory)
         try:
             candidate.mkdir(parents=True)
             return str(candidate)

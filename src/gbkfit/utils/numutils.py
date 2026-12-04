@@ -2,6 +2,7 @@
 Helpers for numbers and arrays of numbers.
 """
 
+import math
 from typing import Any
 
 import numpy as np
@@ -10,14 +11,14 @@ import numpy.typing as npt
 
 __all__ = [
     'MAD_TO_STD',
+    'ceil_even',
+    'ceil_multiple',
+    'ceil_odd',
+    'ceil_pow2',
     'cumsum_from',
     'is_even',
     'is_odd',
-    'nativify',
-    'roundu_even',
-    'roundu_multiple',
-    'roundu_odd',
-    'roundu_po2'
+    'nativify'
 ]
 
 
@@ -145,26 +146,9 @@ def is_even(x: npt.ArrayLike) -> np.ndarray:
     return np.trunc(np.asarray(x)).astype(int) % 2 == 0
 
 
-def roundu_even(x: npt.ArrayLike) -> np.ndarray:
+def ceil_even(x: float) -> int:
     """
-    Return each value of x rounded up to an even number.
-
-    Parameters
-    ----------
-    x : array_like
-        The values.
-
-    Returns
-    -------
-    ndarray
-        The values, rounded up.
-    """
-    return 2 * np.ceil(0.5 * np.asarray(x))
-
-
-def roundu_odd(x: float) -> float:
-    """
-    Return x rounded up to an odd number.
+    Return the smallest even integer at or above x.
 
     Parameters
     ----------
@@ -173,60 +157,69 @@ def roundu_odd(x: float) -> float:
 
     Returns
     -------
-    float
-        The value, rounded up.
+    int
+        The even integer.
     """
-    x_even = roundu_even(x)
-    return x_even + 1 if x_even - 1 < x else x_even - 1
+    return 2 * math.ceil(x / 2)
 
 
-def roundu_multiple(x: float, multiple: float) -> float:
+def ceil_odd(x: float) -> int:
     """
-    Return x rounded up to a multiple of multiple.
+    Return the smallest odd integer at or above x.
 
     Parameters
     ----------
     x : float
         The value.
-    multiple : float
-        The multiple.
 
     Returns
     -------
-    float
-        The value, rounded up.
+    int
+        The odd integer.
+    """
+    n = math.ceil(x)
+    return n if n % 2 else n + 1
+
+
+def ceil_multiple[T: (int, float)](x: T, multiple: T) -> T:
+    """
+    Return the smallest multiple of a number at or above x.
+
+    Parameters
+    ----------
+    x : int or float
+        The value.
+    multiple : int or float
+        The number, positive.
+
+    Returns
+    -------
+    int or float
+        The multiple (an int of ints).
 
     Raises
     ------
     ValueError
-        If multiple is not positive.
+        If the number is not positive.
     """
     if not multiple > 0:
         raise ValueError(f"multiple must be positive; it is {multiple}")
-    remainder = np.mod(x, multiple)
-    return x - remainder + multiple if remainder != 0 else x
+    return -(-x // multiple) * multiple
 
 
-def _roundu_po2(x: float) -> int:
-    """Return the smallest power of 2 at or above x (at least 1)."""
-    power = 1
-    while power < x:
-        power *= 2
-    return power
-
-
-def roundu_po2(x: npt.ArrayLike) -> np.ndarray:
+def ceil_pow2(x: float) -> int:
     """
-    Return the smallest power of 2 at or above each value of x.
+    Return the smallest power of 2 at or above x (at least 1).
 
     Parameters
     ----------
-    x : array_like
-        The values.
+    x : float
+        The value.
 
     Returns
     -------
-    ndarray
-        The powers of 2 (at least 1).
+    int
+        The power of 2.
     """
-    return np.vectorize(_roundu_po2)(x)
+    n = math.ceil(x)
+    return 1 if n <= 1 else 1 << (n - 1).bit_length()

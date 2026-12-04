@@ -70,7 +70,7 @@ def parameter_names(func: Callable) -> ParameterNames:
     return ParameterNames(tuple(required), tuple(optional))
 
 
-def load_function_from_file(file_path: str, name: str) -> Callable:
+def load_function_from_file(filename: str, name: str) -> Callable:
     """
     Return a function defined in a Python file.
 
@@ -83,8 +83,8 @@ def load_function_from_file(file_path: str, name: str) -> Callable:
 
     Parameters
     ----------
-    file_path : str
-        The path of the file.
+    filename : str
+        The file.
     name : str
         The name of the function.
 
@@ -99,7 +99,7 @@ def load_function_from_file(file_path: str, name: str) -> Callable:
         If the file cannot be run, or does not define a function of the
         given name.
     """
-    return _FileFunction(str(pathlib.Path(file_path).resolve()), name)
+    return _FileFunction(str(pathlib.Path(filename).resolve()), name)
 
 
 class _FileFunction:
@@ -109,38 +109,38 @@ class _FileFunction:
     that a copy can run the file again, from any directory.
     """
 
-    def __init__(self, file_path: str, name: str):
-        self._file_path = file_path
+    def __init__(self, filename: str, name: str):
+        self._filename = filename
         self._name = name
-        self._func = _run_file_function(file_path, name)
+        self._func = _run_file_function(filename, name)
         functools.update_wrapper(self, self._func)
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         return self._func(*args, **kwargs)
 
     def __reduce__(self) -> tuple[type, tuple[str, str]]:
-        return _FileFunction, (self._file_path, self._name)
+        return _FileFunction, (self._filename, self._name)
 
     def __repr__(self) -> str:
-        return f"<function {self._name} of '{self._file_path}'>"
+        return f"<function {self._name} of '{self._filename}'>"
 
 
-def _run_file_function(file_path: str, name: str) -> Callable:
+def _run_file_function(filename: str, name: str) -> Callable:
     """
     Run a Python file as a module of its own, and return its function of
     the given name (see load_function_from_file).
     """
-    module_name = pathlib.Path(file_path).stem
-    spec = importlib.util.spec_from_file_location(module_name, file_path)
+    module_name = pathlib.Path(filename).stem
+    spec = importlib.util.spec_from_file_location(module_name, filename)
     if spec is None or spec.loader is None:
-        raise RuntimeError(f"could not load a module from '{file_path}'")
+        raise RuntimeError(f"could not load a module from '{filename}'")
     module = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(module)
     except Exception as e:
-        raise RuntimeError(f"error running '{file_path}': {e}") from e
+        raise RuntimeError(f"error running '{filename}': {e}") from e
     func = getattr(module, name, None)
     if not callable(func):
         raise RuntimeError(
-            f"'{file_path}' does not define a function '{name}'")
+            f"'{filename}' does not define a function '{name}'")
     return func

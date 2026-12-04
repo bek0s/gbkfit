@@ -141,8 +141,8 @@ class DriverFFT(abc.ABC):
         threshold = self._fft_shape_threshold
         new_shape = []
         for dim in shape:
-            dim_po2 = numutils.roundu_po2(dim)
-            dim_mul = numutils.roundu_multiple(dim, threshold)
+            dim_po2 = numutils.ceil_pow2(dim)
+            dim_mul = numutils.ceil_multiple(dim, threshold)
             dim_new = dim_po2 if dim_po2 <= threshold else dim_mul
             new_shape.append(dim_new)
         return np.array(new_shape)

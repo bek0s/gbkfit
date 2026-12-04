@@ -7,11 +7,11 @@ import pathlib
 
 
 __all__ = [
-    'make_unique_path'
+    'unique_path'
 ]
 
 
-def make_unique_path(path: str | os.PathLike) -> pathlib.Path:
+def unique_path(path: str | os.PathLike) -> pathlib.Path:
     """
     Return a path that does not exist yet: the path itself, or else it
     with '_1', '_2', etc. added to its name (before the extension).

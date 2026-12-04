@@ -146,16 +146,16 @@ def merge_with_prefixes(
 
     Parameters
     ----------
-    dicts : list[dict[str, Any]]
+    dicts : list of dict
         The dicts.
-    prefixes : list[str]
+    prefixes : list of str
         The prefix of each dict.
 
     Returns
     -------
-    dict[str, Any]
+    dict
         The merged dict.
-    tuple[dict[str, str], ...]
+    tuple of dict
         For each dict, its keys and their prefixed keys.
 
     Raises

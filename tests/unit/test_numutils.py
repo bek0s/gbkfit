@@ -59,24 +59,19 @@ def test_is_even_and_is_odd():
         assert numutils.is_odd(-num)
 
 
-def test_round_functions():
-    # round even
-    assert numutils.roundu_even(0.0) == 0
-    assert numutils.roundu_even(+3.0) == +4
-    assert numutils.roundu_even(-3.0) == -2
-    assert numutils.roundu_even(+3.5) == +4
-    assert numutils.roundu_even(-3.5) == -2
-    # round odd
-    assert numutils.roundu_odd(0.0) == 1
-    assert numutils.roundu_odd(+2.0) == +3
-    assert numutils.roundu_odd(-2.0) == -1
-    assert numutils.roundu_odd(+2.5) == +3
-    assert numutils.roundu_odd(-2.5) == -1
-    # round multiple
-    assert numutils.roundu_multiple(+1.0, 2.0) == +2
-    assert numutils.roundu_multiple(+5.0, 2.0) == +6
-    assert numutils.roundu_multiple(-1.0, 2.0) == 0
-    assert numutils.roundu_multiple(-5.0, 2.0) == -4
-    # round power of two
-    assert numutils.roundu_po2(3.0) == 4
-    assert numutils.roundu_po2(3.5) == 4
+def test_ceilings():
+    assert [numutils.ceil_even(x) for x in (0.0, 3.0, -3.0, 3.5, -3.5)] \
+        == [0, 4, -2, 4, -2]
+    assert [numutils.ceil_odd(x) for x in (0.0, 2.0, -2.0, 2.5, -2.5, 3)] \
+        == [1, 3, -1, 3, -1, 3]
+    assert [numutils.ceil_multiple(x, 2.0) for x in (1.0, 5.0, -1.0, -5.0)] \
+        == [2, 6, 0, -4]
+    assert numutils.ceil_multiple(1000, 256) == 1024
+    with pytest.raises(ValueError, match="positive"):
+        numutils.ceil_multiple(1.0, 0.0)
+    assert [numutils.ceil_pow2(x) for x in (0.5, 1, 2, 3.0, 3.5, 4, 5)] \
+        == [1, 1, 2, 4, 4, 4, 8]
+    # Integers, as sizes are
+    assert all(type(f(3.5)) is int for f in (
+        numutils.ceil_even, numutils.ceil_odd, numutils.ceil_pow2))
+    assert type(numutils.ceil_multiple(1000, 256)) is int
