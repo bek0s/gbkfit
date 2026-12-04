@@ -9,10 +9,11 @@ from collections.abc import Generator
 from typing import Annotated, Any, Literal, TypeAlias
 
 import numpy as np
-from annotated_types import Ge, Gt
-from pydantic import FiniteFloat, PositiveInt
+from annotated_types import Ge
+from pydantic import PositiveInt
 
-from gbkfit.config import Choices, Seed, check_options, config_path
+from gbkfit.config import (
+    Choices, FinitePositive, Seed, check_options, config_path)
 from gbkfit.fitting.base import FitRun
 from gbkfit.control import Stopped
 from gbkfit.fitting.fitparams import FitParam, FitParamWalkers
@@ -142,7 +143,7 @@ class FitterZeus(FitterWalkers):
             thin: PositiveInt = 1,
             moves: _Moves = 'differential',
             light_mode: bool = False,
-            width: Annotated[FiniteFloat, Gt(0)] | None = None,
+            width: FinitePositive | None = None,
             seed: Seed = 0,
             uncertainty: UncertaintyOptions | None = None
     ):

@@ -10,11 +10,11 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import scipy.linalg
-from annotated_types import Gt, Len
+from annotated_types import Len
 from pydantic import FiniteFloat, PositiveInt
 
 from gbkfit.config import (
-    Choices, TypedParser, TypedSerializable, check_options)
+    Choices, FinitePositive, TypedParser, TypedSerializable, check_options)
 from .errors import ParamEvaluationError
 from .priors import check_range
 from .values import ParamValues
@@ -46,7 +46,7 @@ _Order: TypeAlias = Annotated[Literal[1, 2], Choices(
 
 
 # A standard deviation: finite, above 0
-_Std: TypeAlias = Annotated[FiniteFloat, Gt(0)]
+_Std: TypeAlias = FinitePositive
 
 
 class JointPrior(TypedSerializable, abc.ABC):

@@ -10,14 +10,13 @@ import abc
 from collections.abc import Callable, Sequence
 from typing import Annotated, Any, Literal, TypeAlias
 
-from annotated_types import Gt
-from pydantic import FiniteFloat, PositiveInt
+from pydantic import PositiveInt
 
 import astropy.units
 import numpy as np
 import numpy.typing as npt
 
-from gbkfit.config import Choices, Seed, check_options
+from gbkfit.config import Choices, FinitePositive, Seed, check_options
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Length
 from gbkfit.params import ParamDesc, ParamValues, pdescs_with_units
@@ -713,7 +712,7 @@ class JeansSpheroid(Spheroid, abc.ABC):
 # The number of the orbits of an OrbitSpheroid, and how long each is
 # integrated (in periods of the circular orbit of its energy)
 Norbits: TypeAlias = PositiveInt
-Turns: TypeAlias = Annotated[FiniteFloat, Gt(0)]
+Turns: TypeAlias = FinitePositive
 
 
 class OrbitSpheroid(Spheroid, abc.ABC):

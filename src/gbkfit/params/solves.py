@@ -18,11 +18,10 @@ import numpy as np
 import scipy.linalg
 import scipy.optimize
 import scipy.special
-from annotated_types import Gt
 from pydantic import FiniteFloat
 
 from gbkfit.config import (
-    Choices, TypedParser, TypedSerializable, check_options)
+    Choices, FinitePositive, TypedParser, TypedSerializable, check_options)
 from .errors import ModelEvaluationError
 
 
@@ -301,7 +300,7 @@ class SolveGauss(Solve):
     def __init__(
             self,
             mean: FiniteFloat,
-            std: Annotated[FiniteFloat, Gt(0)] | None = None,
+            std: FinitePositive | None = None,
             min: FiniteFloat | None = None,
             likelihood: _Likelihood = 'integrated',
             std_aicp: Sequence[float] | None = None

@@ -9,9 +9,9 @@ from typing import Annotated, Any, Self
 
 import numpy as np
 from annotated_types import Ge, Gt
-from pydantic import FiniteFloat, PositiveInt
+from pydantic import PositiveInt
 
-from gbkfit.config import Seed, check_options
+from gbkfit.config import FinitePositive, Seed, check_options
 from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
 from gbkfit.fitting.fitparams import (
     FitParam, FitParamBounded)
@@ -190,7 +190,7 @@ class FitterCMAES(Fitter):
             maxfevals: PositiveInt | None = None,
             tolfun: Annotated[float, Gt(0)] = 0.01,
             tolx: Annotated[float, Gt(0)] = 1e-6,
-            sigma: Annotated[FiniteFloat, Gt(0)] | None = None,
+            sigma: FinitePositive | None = None,
             verbose: bool = False,
             merit: MeritChoice = 'chi2',
             seed: Seed = 0,

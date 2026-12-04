@@ -27,6 +27,7 @@ __all__ = [
     'Column',
     'DataFile',
     'FilePath',
+    'FinitePositive',
     'LabelledEnum',
     'QuantityOrText',
     'ScalarQuantity',
@@ -223,6 +224,10 @@ def config_form(type_: Any) -> str | None:
         x.name for x in type_.__metadata__ if isinstance(x, _ConfigForm)),
         None)
 
+
+# A finite number greater than 0 (e.g. a standard deviation or a scale)
+FinitePositive: TypeAlias = Annotated[
+    pydantic.FiniteFloat, annotated_types.Gt(0)]
 
 # The path of a file; in a configuration, relative to the directory of
 # the configuration (see resolve_path)

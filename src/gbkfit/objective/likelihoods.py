@@ -15,11 +15,12 @@ from typing import (
 
 import astropy.units
 import numpy as np
-from annotated_types import Ge, Gt, Lt
+from annotated_types import Ge, Lt
 from pydantic import FiniteFloat
 
 from gbkfit.config import (
-    Choices, FilePath, TypedParser, TypedSerializable, check_names, check_options, config_path)
+    Choices, FilePath, FinitePositive, TypedParser, TypedSerializable,
+    check_names, check_options, config_path)
 from gbkfit.dataset import Dataset
 from gbkfit.params import (
     ParamDesc, ParamScalarDesc, ParamValues, pdescs_with_units)
@@ -70,7 +71,7 @@ class FittedNoise(NamedTuple):
     """
 
     scale: bool = False
-    scale_min: Annotated[FiniteFloat, Gt(0)] | None = None
+    scale_min: FinitePositive | None = None
     jitter: bool = False
 
 
@@ -88,7 +89,7 @@ class UpperLimit(NamedTuple):
     """
 
     limit: FiniteFloat
-    error: Annotated[FiniteFloat, Gt(0)]
+    error: FinitePositive
 
 
 class Likelihood(TypedSerializable, abc.ABC):

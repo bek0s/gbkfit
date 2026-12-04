@@ -12,12 +12,12 @@ from collections.abc import Sequence
 from typing import Annotated, Any
 
 import numpy as np
-from annotated_types import Gt, Len
-from pydantic import FiniteFloat
+from annotated_types import Len
 import numpy.typing as npt
 import scipy.special
 
-from gbkfit.config import TypedParser, TypedSerializable, Unit, check_options
+from gbkfit.config import (
+    FinitePositive, TypedParser, TypedSerializable, Unit, check_options)
 from gbkfit.constants import G
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
@@ -790,7 +790,7 @@ class ProfileNodewiseHalo(HaloProfile):
     def __init__(
             self,
             nodes: Annotated[
-                Sequence[Annotated[FiniteFloat, Gt(0)]], Len(2), Unit('kpc')]
+                Sequence[FinitePositive], Len(2), Unit('kpc')]
     ):
         check_options(ProfileNodewiseHalo.__init__, locals())
         nodes = np.asarray(nodes, dtype=float)

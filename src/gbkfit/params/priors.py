@@ -14,11 +14,11 @@ import numpy.typing as npt
 import scipy.optimize
 import scipy.special
 import scipy.stats
-from annotated_types import Ge, Gt, Le
+from annotated_types import Ge, Le
 from pydantic import FiniteFloat
 
 from gbkfit.config import (
-    TypedParser, TypedSerializable, Unit, check_options)
+    FinitePositive, TypedParser, TypedSerializable, Unit, check_options)
 
 
 __all__ = [
@@ -298,8 +298,8 @@ class PriorLogUniform(_RangePrior):
 
     def __init__(
             self,
-            min: Annotated[FiniteFloat, Gt(0)],
-            max: Annotated[FiniteFloat, Gt(0)]
+            min: FinitePositive,
+            max: FinitePositive
     ):
         check_options(PriorLogUniform.__init__, locals())
         check_range(min, max)
@@ -438,7 +438,7 @@ class PriorGauss(Prior):
         return dict(type=self.type(), mean=self._mean, std=self._std)
 
     def __init__(
-            self, mean: FiniteFloat, std: Annotated[FiniteFloat, Gt(0)]
+            self, mean: FiniteFloat, std: FinitePositive
     ):
         check_options(PriorGauss.__init__, locals())
         self._mean = float(mean)
@@ -512,7 +512,7 @@ class PriorGaussTrunc(_RangePrior):
     def __init__(
             self,
             mean: FiniteFloat,
-            std: Annotated[FiniteFloat, Gt(0)],
+            std: FinitePositive,
             min: FiniteFloat,
             max: FiniteFloat
     ):
@@ -587,7 +587,7 @@ class PriorHalfGauss(Prior):
     def dump(self) -> dict[str, Any]:
         return dict(type=self.type(), std=self._std)
 
-    def __init__(self, std: Annotated[FiniteFloat, Gt(0)]):
+    def __init__(self, std: FinitePositive):
         check_options(PriorHalfGauss.__init__, locals())
         self._std = float(std)
 
@@ -659,7 +659,7 @@ class PriorHalfCauchy(Prior):
     def dump(self) -> dict[str, Any]:
         return dict(type=self.type(), scale=self._scale)
 
-    def __init__(self, scale: Annotated[FiniteFloat, Gt(0)]):
+    def __init__(self, scale: FinitePositive):
         check_options(PriorHalfCauchy.__init__, locals())
         self._scale = float(scale)
 

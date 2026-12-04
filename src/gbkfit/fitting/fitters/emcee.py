@@ -6,10 +6,10 @@ import typing
 from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
-from annotated_types import Ge, Gt
-from pydantic import FiniteFloat, PositiveInt
+from annotated_types import Ge
+from pydantic import PositiveInt
 
-from gbkfit.config import Choices, Seed, check_options
+from gbkfit.config import Choices, FinitePositive, Seed, check_options
 from gbkfit.fitting.base import FitRun
 from gbkfit.control import Stopped
 from gbkfit.fitting.fitparams import FitParam, FitParamWalkers
@@ -111,7 +111,7 @@ class FitterEmcee(FitterWalkers):
             burnin: Annotated[int, Ge(0)] | None = None,
             thin: PositiveInt = 1,
             moves: _Moves = 'de',
-            width: Annotated[FiniteFloat, Gt(0)] | None = None,
+            width: FinitePositive | None = None,
             seed: Seed = 0,
             uncertainty: UncertaintyOptions | None = None
     ):
