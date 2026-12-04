@@ -145,7 +145,7 @@ class DriverHost(Driver):
         return _host
 
     def fft(self, dtype: npt.DTypeLike) -> DriverFFT:
-        return DriverFFTHost(self.native_module(), dtype)
+        return DriverFFTHost(dtype, self.native_module())
 
     def nufft(self) -> DriverNUFFT:
         from ._nufft import DriverNUFFTHost

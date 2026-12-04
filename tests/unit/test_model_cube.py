@@ -51,7 +51,7 @@ def test_grids(driver, psf, lsf):
         kernel_size = psf.size(tuple(step_high_res[:2])) + (lsf_size,)
         fft = driver.fft(np.float64)
         size_z = size_high_res[2] + lsf_size - 1
-        size_high_res, edge_high_res = fft.fft_convolution_shape(
+        size_high_res, edge_high_res = fft.convolution_shape(
             tuple(size_high_res), kernel_size)
         if fft.separable:
             size_high_res = tuple(size_high_res[:2]) + (size_z,)
@@ -116,6 +116,17 @@ def _evaluate_weights(driver, smooth_weights):
         edge_x:edge_x + size_x]
     weights = np.asarray(driver.mem_copy_d2h(plan.weights()))
     return expected, weights
+
+
+def test_a_cube_too_large_for_the_kernels_says_what_to_lower(driver):
+    # The driver says the array is too large; the cube says why
+    model_cube = ModelCube(
+        cube_grid((256, 256, 64), (1, 1, 1), (0, 0, 0), (0, 0, 0)),
+        oversampling=(8, 8, 8), primary_beam=None, psf=None, lsf=None,
+        smooth_weights=False, dtype=np.dtype(np.float32),
+        fft_dtype=np.dtype(np.float64))
+    with pytest.raises(ValueError, match="lower the option oversampling"):
+        model_cube.plan(driver, has_weights=False)
 
 
 def test_weights_without_smoothing(driver):

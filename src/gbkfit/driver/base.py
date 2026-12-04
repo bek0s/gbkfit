@@ -21,8 +21,6 @@ if TYPE_CHECKING:
     import cupy
 
 
-# A driver, or what stands for it, see driver_by_name
-
 __all__ = [
     'MAX_ARRAY_SIZE',
     'NUFFT',
@@ -41,6 +39,7 @@ __all__ = [
 # a CuPy array for the cuda driver
 DeviceArray: TypeAlias = Union[np.ndarray, 'cupy.ndarray']
 
+# The shape of an array: a size, or one for each axis
 Shape: TypeAlias = int | tuple[int, ...]
 
 # The most values of an array of the native kernels, which index them by
@@ -49,7 +48,7 @@ MAX_ARRAY_SIZE = 2 ** 31 - 1
 
 # The floating types of the native modules, and the suffixes of their
 # classes (e.g. GModelf32)
-_NATIVE_CLASS_SUFFIXES = {
+NATIVE_CLASS_SUFFIXES = {
     np.dtype(np.float32): 'f32',
     np.dtype(np.float64): 'f64'}
 
@@ -67,15 +66,15 @@ def check_array_size(shape: Shape) -> None:
     Raises
     ------
     ValueError
-        If it has more (e.g. a model cube oversampled too much).
+        If it has more.
     """
     size = int(np.prod(shape, dtype=np.int64))
     if size > MAX_ARRAY_SIZE:
+        dims = tuple(int(n) for n in np.atleast_1d(shape))
         raise ValueError(
-            f"an array of the model of shape {tuple(np.atleast_1d(shape))} "
-            f"has {size:.4g} values, more than the {MAX_ARRAY_SIZE:.4g} that "
-            f"the native kernels index (by 32-bit integers): lower the "
-            f"option oversampling or cut the data")
+            f"an array of shape {dims} has {size:,} values, more than the "
+            f"{MAX_ARRAY_SIZE:,} that the native kernels index (by 32-bit "
+            f"integers)")
 
 
 class FFTConvolution(abc.ABC):
@@ -99,9 +98,10 @@ class DriverFFT(abc.ABC):
 
     Parameters
     ----------
-    fft_shape_threshold : int
+    fft_shape_threshold : int, optional
         The size up to which an axis of a convolution is padded to a
-        power of 2; larger axes are padded to a multiple of it.
+        power of 2 (32 by default); larger axes are padded to a multiple
+        of it.
 
     Attributes
     ----------
@@ -116,7 +116,7 @@ class DriverFFT(abc.ABC):
     separable: bool = False
 
     @staticmethod
-    def fft_convolution_shift(
+    def shift_kernel(
             data: np.ndarray,
             axes: tuple[int, ...] | None = None
     ) -> np.ndarray:
@@ -129,10 +129,10 @@ class DriverFFT(abc.ABC):
         shift = [data.shape[axis] // 2 + 1 for axis in axes]
         return np.roll(data, shift, axis=axes)
 
-    def __init__(self, fft_shape_threshold: int):
+    def __init__(self, fft_shape_threshold: int = 32):
         self._fft_shape_threshold = fft_shape_threshold
 
-    def fft_optimal_shape(self, shape: tuple[int, ...]) -> np.ndarray:
+    def optimal_shape(self, shape: tuple[int, ...]) -> tuple[int, ...]:
         """
         Return the shape to pad an array to, for fast transforms: each
         axis rounded up to a power of 2, or to a multiple of the
@@ -144,10 +144,10 @@ class DriverFFT(abc.ABC):
             dim_po2 = numutils.ceil_pow2(dim)
             dim_mul = numutils.ceil_multiple(dim, threshold)
             dim_new = dim_po2 if dim_po2 <= threshold else dim_mul
-            new_shape.append(dim_new)
-        return np.array(new_shape)
+            new_shape.append(int(dim_new))
+        return tuple(new_shape)
 
-    def fft_convolution_shape(
+    def convolution_shape(
             self,
             data1_shape: tuple[int, ...],
             data2_shape: tuple[int, ...]
@@ -158,9 +158,8 @@ class DriverFFT(abc.ABC):
         the first one in it.
         """
         shape = np.array(data1_shape) + np.array(data2_shape) - 1
-        shape = self.fft_optimal_shape(shape)
         margin = np.array(data2_shape) // 2
-        return tuple(shape), tuple(margin)
+        return self.optimal_shape(shape), tuple(int(m) for m in margin)
 
     def convolution(
             self,
@@ -182,7 +181,7 @@ class DriverFFT(abc.ABC):
         kernel : numpy.ndarray
             The kernel, on the host, of the floating type of the FFT and
             with its centre at the first pixel
-            (see fft_convolution_shift): a cube of the shape for axes
+            (see shift_kernel): a cube of the shape for axes
             (0, 1, 2); for axes (1, 2), an image for each channel, or
             one for all (of shape (1, y, x)).
         shape : tuple of int
@@ -217,7 +216,7 @@ class DriverFFT(abc.ABC):
                 f"the kernel must be of the type of the FFT, "
                 f"{self.dtype().name}; it is {kernel.dtype.name}")
         dtype = self.dtype() if dtype is None else np.dtype(dtype)
-        if dtype not in _NATIVE_CLASS_SUFFIXES \
+        if dtype not in NATIVE_CLASS_SUFFIXES \
                 or dtype.itemsize > self.dtype().itemsize:
             raise ValueError(
                 f"the cubes must be of a floating type of the native "
@@ -336,13 +335,10 @@ class DriverNUFFT(abc.ABC):
     They are of float64, of complex128 arrays: float32 rounds phases of
     hundreds of radians to more than the tolerance (e.g. errors of 4e-5
     in the visibilities of 256 x 256 pixels sampling 8 km baselines at
-    21 cm, measured 2026-10-18). Not supported yet: float32 NUFFTs, as
-    an opt-in approximation (about twice as fast on a GPU; cuFINUFFT
-    2.5.1 then needs upsampfac=2 for type 3 to reach its tolerance).
+    21 cm, as measured). Not supported yet: float32 NUFFTs, as an opt-in
+    approximation (about twice as fast on a GPU; cuFINUFFT 2.5.1 then
+    needs upsampfac=2 for type 3 to reach its tolerance).
     """
-
-    # TODO: float32 NUFFTs, as an opt-in approximation (cuFINUFFT 2.5.1
-    # needs upsampfac=2 for its type 3 to reach the tolerance)
 
     def type3(
             self,
@@ -594,7 +590,7 @@ class Driver(TypedSerializable, abc.ABC):
     @staticmethod
     def dtypes() -> tuple[np.dtype, ...]:
         """Return the floating types of the native modules."""
-        return tuple(_NATIVE_CLASS_SUFFIXES)
+        return tuple(NATIVE_CLASS_SUFFIXES)
 
     @abc.abstractmethod
     def mem_alloc_s(
@@ -742,13 +738,13 @@ class Driver(TypedSerializable, abc.ABC):
             (see dtypes; observations check their types when loaded).
         """
         dtype = np.dtype(dtype)
-        if dtype not in _NATIVE_CLASS_SUFFIXES:
-            supported = [dt.name for dt in _NATIVE_CLASS_SUFFIXES]
+        if dtype not in NATIVE_CLASS_SUFFIXES:
+            supported = [dt.name for dt in NATIVE_CLASS_SUFFIXES]
             raise RuntimeError(
                 f"the {self.type()} driver does not support dtype "
                 f"{dtype.name}; supported dtypes: {supported}")
         return getattr(
-            self.native_module(), name + _NATIVE_CLASS_SUFFIXES[dtype])
+            self.native_module(), name + NATIVE_CLASS_SUFFIXES[dtype])
 
     @abc.abstractmethod
     def fft(self, dtype: npt.DTypeLike) -> DriverFFT:
@@ -785,7 +781,7 @@ def driver_by_name[T](
     name : object
         The name, from the option driver of the owner; None for the only
         driver (none if there are none).
-    drivers : Mapping of str to Driver
+    drivers : Mapping of str to T
         The drivers, by name (or anything by name, e.g. their
         configurations, to check the name only).
     owner : str
@@ -793,7 +789,7 @@ def driver_by_name[T](
 
     Returns
     -------
-    Driver or None
+    T or None
         The driver; None if the name is None and there are no drivers.
 
     Raises

@@ -3,7 +3,6 @@ The FFTs of the host driver (pocketfft, in its native module), which
 convolve the models (see DriverFFT).
 """
 
-
 import types
 from typing import Any
 
@@ -11,7 +10,7 @@ import numpy as np
 import numpy.typing as npt
 
 from gbkfit.driver.base import (
-    _NATIVE_CLASS_SUFFIXES, DeviceArray, DriverFFT, FFTConvolution)
+    NATIVE_CLASS_SUFFIXES, DeviceArray, DriverFFT, FFTConvolution)
 
 
 __all__ = [
@@ -25,10 +24,10 @@ class DriverFFTHost(DriverFFT):
     FFTConvolution classes).
     """
 
-    def __init__(self, native_module: types.ModuleType, dtype: npt.DTypeLike):
-        super().__init__(32)
-        self._native_module = native_module
+    def __init__(self, dtype: npt.DTypeLike, native_module: types.ModuleType):
+        super().__init__()
         self._dtype = np.dtype(dtype)
+        self._native_module = native_module
 
     def dtype(self) -> np.dtype:
         return self._dtype
@@ -42,9 +41,9 @@ class DriverFFTHost(DriverFFT):
     ) -> FFTConvolution:
         # The classes are named by the types of the cubes and, if more
         # precise, of the transforms (e.g. FFTConvolutionf32f64)
-        name = 'FFTConvolution' + _NATIVE_CLASS_SUFFIXES[dtype]
+        name = 'FFTConvolution' + NATIVE_CLASS_SUFFIXES[dtype]
         if dtype != self._dtype:
-            name += _NATIVE_CLASS_SUFFIXES[self._dtype]
+            name += NATIVE_CLASS_SUFFIXES[self._dtype]
         native = getattr(self._native_module, name)
         return _FFTConvolutionHost(native(kernel, shape, axes))
 

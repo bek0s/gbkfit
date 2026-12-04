@@ -16,7 +16,7 @@ from astropy.stats import gaussian_fwhm_to_sigma
 
 from gbkfit.grid import Grid, GridData, VelocityConvention
 import gbkfit.units
-from gbkfit.driver import DeviceArray, Driver, DriverFFT
+from gbkfit.driver import DeviceArray, Driver, DriverFFT, check_array_size
 from gbkfit.instrument import (
     LSF, PSF, ChannelLSF, PrimaryBeam, VelocityChannel)
 from gbkfit.instrument.lsfs import LSFPoint
@@ -156,7 +156,7 @@ def _separable_padding(
         lsf_size = max(
             x.size(step_high_res[2])
             for x in _distinct(model_cube.axis_lsfs(velocities)))
-    size, edge = backend_fft.fft_convolution_shape(
+    size, edge = backend_fft.convolution_shape(
         size_high_res, psf_size + (lsf_size,))
     return ((int(size[0]), int(size[1]), size_high_res[2] + lsf_size - 1),
             (int(edge[0]), int(edge[1]), lsf_size // 2),
@@ -240,9 +240,9 @@ def _kernel_cube(
     psf_args = (step[:2], size[:2], offset[:2], grid_high_res.coords.rota)
     lsf_args = (step[2], size[2], offset[2])
     # Rolled before their product, which is then the only cube made
-    psf_image = DriverFFT.fft_convolution_shift(
+    psf_image = DriverFFT.shift_kernel(
         (psf or PSFPoint()).asarray(*psf_args))
-    lsf_profile = DriverFFT.fft_convolution_shift(
+    lsf_profile = DriverFFT.shift_kernel(
         (lsf or LSFPoint().on(VelocityChannel(0.0, step[2]))).asarray(
             *lsf_args))
     return psf_image * lsf_profile[:, None, None]
@@ -479,7 +479,7 @@ class ModelCubePlan:
                     model_cube.axis_lsf().size(spec_step_high_res)
                     if lsf else 1)
                 size_high_res, edge_high_res = (
-                    backend_fft.fft_convolution_shape(
+                    backend_fft.convolution_shape(
                         size_high_res,
                         psf_size_high_res + (lsf_size_high_res,)))
 
@@ -495,6 +495,13 @@ class ModelCubePlan:
         # The shapes of the arrays are the reversed sizes
         shape_lo = size_lo[::-1]
         shape_high_res = size_high_res[::-1]
+        # The cube at high resolution grows with the oversampling
+        try:
+            check_array_size(shape_high_res)
+        except ValueError as e:
+            raise ValueError(
+                f"the model cube at high resolution: {e}; lower the option "
+                f"oversampling or cut the data") from None
 
         # If they are convolved separately: the convolution of each
         # channel by its image of the PSF (or by the only one), and the
@@ -508,7 +515,7 @@ class ModelCubePlan:
                 model_cube, grid_high_res, lsf_size_high_res)
             if psf_images is not None:
                 self._psf_convolution = backend_fft.convolution(
-                    DriverFFT.fft_convolution_shift(
+                    DriverFFT.shift_kernel(
                         psf_images, axes=(1, 2)).astype(fft_dtype),
                     shape_high_res, axes=(1, 2), dtype=dtype)
             if lsf_kernels is not None:
