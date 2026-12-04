@@ -67,6 +67,7 @@ class FreeElement:
 
     @classmethod
     def load(cls, info: Mapping[str, Any]) -> FreeElement:
+        """Return the element of its properties (see dump)."""
         return cls(**parse_options_for_callable(
             dict(info), cls.__init__))
 
@@ -79,8 +80,8 @@ class FreeElement:
         for name, value in self._given.items():
             if value is None or (name in ('min', 'max') and math.isinf(value)):
                 continue
-            info[name] = prior_parser.dump(value) if name == 'prior' \
-                else value
+            info[name] = (
+                prior_parser.dump(value) if name == 'prior' else value)
         return info
 
     def __init__(
@@ -212,8 +213,7 @@ class Solved:
     """
     Elements solved at each evaluation of an objective, from the data,
     by a solve (see Solve), in the valid range of the parameter: only
-    those of parameters that the model is linear in can be (the
-    objective says which).
+    those of parameters that the model is linear in can be.
     """
     solve: Solve
 

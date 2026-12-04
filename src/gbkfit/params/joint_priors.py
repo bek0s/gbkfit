@@ -29,6 +29,7 @@ __all__ = [
     'JointPriorMVN',
     'JointPriorSmooth',
     'JointPriorSmooth2D',
+    'Residuals',
     'joint_prior_parser',
     'joint_prior_residuals'
 ]
@@ -59,7 +60,7 @@ class JointPrior(TypedSerializable, abc.ABC):
     It is given by residuals r, of a number that does not depend on the
     values: its chi-square, -2 ln p up to a constant, is the sum of
     their squares. The fitters use them as they use the residuals of the
-    prior of each element (see Prior and FitProblem): least squares
+    prior of each element (see Prior): least squares
     append them to the residuals, the other optimizers add the
     chi-square to theirs, and the samplers add -chi2 / 2 to the
     log-prior.

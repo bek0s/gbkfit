@@ -24,16 +24,6 @@ __all__ = [
 ]
 
 
-def _check_origin_in(origin: int, size: int) -> None:
-    """
-    Raise ValueError unless the origin is an index of size elements.
-    """
-    if not -size <= origin < size:
-        raise ValueError(
-            f"origin must be an index of the {size} elements of the "
-            f"parameter; it is {origin}")
-
-
 class ParamMode(TypedSerializable, abc.ABC):
     """
     How the values of a vector parameter are given: by coded values,
@@ -89,7 +79,31 @@ class ParamMode(TypedSerializable, abc.ABC):
         """
 
 
-class ParamModeOffsets(ParamMode):
+class _OriginMode(ParamMode, abc.ABC):
+    """
+    A mode of the values of a vector parameter given from one element,
+    at an origin, whose value is given as it is.
+    """
+
+    def dump(self) -> dict[str, str | int]:
+        return dict(type=self.type(), origin=self._origin)
+
+    def __init__(self, origin: int = 0):
+        check_options(_OriginMode.__init__, locals())
+        self._origin = origin
+
+    def origin(self) -> int:
+        """Return the index of the element whose value is given."""
+        return self._origin
+
+    def check(self, size: int) -> None:
+        if not -size <= self._origin < size:
+            raise ValueError(
+                f"origin must be an index of the {size} elements of the "
+                f"parameter; it is {self._origin}")
+
+
+class ParamModeOffsets(_OriginMode):
     """
     Values given as offsets from the value of one element. The element
     at the origin is given as its value, and each other one as its
@@ -116,20 +130,6 @@ class ParamModeOffsets(ParamMode):
     def type_title() -> str:
         return 'Offsets'
 
-    def dump(self) -> dict[str, str | int]:
-        return dict(type=self.type(), origin=self._origin)
-
-    def __init__(self, origin: int = 0):
-        check_options(ParamModeOffsets.__init__, locals())
-        self._origin = origin
-
-    def origin(self) -> int:
-        """Return the index of the element whose value is given."""
-        return self._origin
-
-    def check(self, size: int) -> None:
-        _check_origin_in(self._origin, size)
-
     def decode(self, values: np.ndarray) -> np.ndarray:
         values = np.asarray(values, dtype=float)
         decoded = values + values[self._origin]
@@ -143,7 +143,7 @@ class ParamModeOffsets(ParamMode):
         return coded
 
 
-class ParamModeIncrements(ParamMode):
+class ParamModeIncrements(_OriginMode):
     """
     Values given as increments outward from one element. The element at
     the origin is given as its value, and each other one as its
@@ -169,20 +169,6 @@ class ParamModeIncrements(ParamMode):
     @staticmethod
     def type_title() -> str:
         return 'Increments'
-
-    def dump(self) -> dict[str, str | int]:
-        return dict(type=self.type(), origin=self._origin)
-
-    def __init__(self, origin: int = 0):
-        check_options(ParamModeIncrements.__init__, locals())
-        self._origin = origin
-
-    def origin(self) -> int:
-        """Return the index of the element whose value is given."""
-        return self._origin
-
-    def check(self, size: int) -> None:
-        _check_origin_in(self._origin, size)
 
     def decode(self, values: np.ndarray) -> np.ndarray:
         return numutils.cumsum_from(

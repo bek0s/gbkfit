@@ -53,8 +53,7 @@ class Prior(TypedSerializable, abc.ABC):
     finite differences of the uncertainty stay inside it. The nested
     samplers draw from the unit cube through ppf, the MCMC samplers add
     log_pdf to the log-likelihood, and the optimizers add chi2 to the
-    chi-square (least squares: residual to the residuals;
-    see FitProblem.cost).
+    chi-square (least squares: residual to the residuals).
     """
 
     @abc.abstractmethod
@@ -120,6 +119,16 @@ class Prior(TypedSerializable, abc.ABC):
         Return the chi-square of the prior: -2 log_pdf(x) plus a
         constant that makes it 0 at the most probable value (or at the
         mean of a truncated Gaussian); inf outside the support.
+
+        Parameters
+        ----------
+        x : ArrayLike
+            The values.
+
+        Returns
+        -------
+        np.ndarray
+            The chi-square of each value.
         """
 
     def has_residual(self) -> bool:
@@ -133,6 +142,16 @@ class Prior(TypedSerializable, abc.ABC):
         """
         Return the residual of the prior for least squares: a smooth
         function r of the value with r^2 = chi2(x).
+
+        Parameters
+        ----------
+        x : ArrayLike
+            The values.
+
+        Returns
+        -------
+        np.ndarray
+            The residual of each value.
 
         Raises
         ------
@@ -174,7 +193,24 @@ class Prior(TypedSerializable, abc.ABC):
         return float(self.ppf(0.84) - self.ppf(0.16))
 
 
-class PriorUniform(Prior):
+class _RangePrior(Prior, abc.ABC):
+    """
+    A prior on a range of values, from its minimum to its maximum
+    (_minimum and _maximum), outside which it has no probability.
+    """
+
+    def dump(self) -> dict[str, Any]:
+        return dict(type=self.type(), min=self._minimum, max=self._maximum)
+
+    def support(self) -> tuple[float, float]:
+        return self._minimum, self._maximum
+
+    def _inside(self, x: np.ndarray) -> np.ndarray:
+        """Return whether each value is within its range."""
+        return (x >= self._minimum) & (x <= self._maximum)
+
+
+class PriorUniform(_RangePrior):
     """
     A uniform prior.
 
@@ -197,27 +233,21 @@ class PriorUniform(Prior):
     def type_title() -> str:
         return 'Uniform'
 
-    def dump(self) -> dict[str, Any]:
-        return dict(type=self.type(), min=self._minimum, max=self._maximum)
-
     def __init__(self, min: FiniteFloat, max: FiniteFloat):
         check_options(PriorUniform.__init__, locals())
         _check_range(min, max)
         self._minimum = float(min)
         self._maximum = float(max)
 
-    def support(self) -> tuple[float, float]:
-        return self._minimum, self._maximum
-
     def log_pdf(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.asarray(x, dtype=float)
-        inside = (x >= self._minimum) & (x <= self._maximum)
+        inside = self._inside(x)
         return np.where(
             inside, -math.log(self._maximum - self._minimum), -np.inf)
 
     def chi2(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.asarray(x, dtype=float)
-        inside = (x >= self._minimum) & (x <= self._maximum)
+        inside = self._inside(x)
         return np.where(inside, 0.0, np.inf)
 
     def has_residual(self) -> bool:
@@ -236,7 +266,7 @@ class PriorUniform(Prior):
         return self._minimum + u * (self._maximum - self._minimum)
 
 
-class PriorLogUniform(Prior):
+class PriorLogUniform(_RangePrior):
     """
     A log-uniform prior: uniform in the logarithm of the value (for a
     positive scale whose order of magnitude is unknown).
@@ -260,9 +290,6 @@ class PriorLogUniform(Prior):
     def type_title() -> str:
         return 'Log-uniform'
 
-    def dump(self) -> dict[str, Any]:
-        return dict(type=self.type(), min=self._minimum, max=self._maximum)
-
     def __init__(
             self,
             min: Annotated[FiniteFloat, Gt(0)],
@@ -274,21 +301,18 @@ class PriorLogUniform(Prior):
         self._maximum = float(max)
         self._log_ratio = math.log(self._maximum / self._minimum)
 
-    def support(self) -> tuple[float, float]:
-        return self._minimum, self._maximum
-
     def log_pdf(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.asarray(x, dtype=float)
-        inside = (x >= self._minimum) & (x <= self._maximum)
+        inside = self._inside(x)
         with np.errstate(divide='ignore', invalid='ignore'):
             return np.where(
                 inside, -np.log(x) - math.log(self._log_ratio), -np.inf)
 
     def chi2(self, x: npt.ArrayLike) -> np.ndarray:
         # No residual: its square root has an infinite slope at
-        # minimum
+        # the minimum, where chi2 is 0
         x = np.asarray(x, dtype=float)
-        inside = (x >= self._minimum) & (x <= self._maximum)
+        inside = self._inside(x)
         with np.errstate(divide='ignore', invalid='ignore'):
             return np.where(inside, 2 * np.log(x / self._minimum), np.inf)
 
@@ -301,7 +325,7 @@ class PriorLogUniform(Prior):
         return self._minimum * np.exp(u * self._log_ratio)
 
 
-class PriorSine(Prior):
+class PriorSine(_RangePrior):
     """
     A sine prior on an angle in degrees: the distribution of the
     inclination of a disk oriented at random. Its density p(x) is
@@ -331,9 +355,6 @@ class PriorSine(Prior):
     def type_title() -> str:
         return 'Sine'
 
-    def dump(self) -> dict[str, Any]:
-        return dict(type=self.type(), min=self._minimum, max=self._maximum)
-
     def __init__(
             self,
             min: Annotated[float, Ge(0), Le(180), Unit('deg')] = 0.0,
@@ -347,12 +368,9 @@ class PriorSine(Prior):
         self._cos_min = math.cos(math.radians(self._minimum))
         self._cos_max = math.cos(math.radians(self._maximum))
 
-    def support(self) -> tuple[float, float]:
-        return self._minimum, self._maximum
-
     def log_pdf(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.asarray(x, dtype=float)
-        inside = (x >= self._minimum) & (x <= self._maximum)
+        inside = self._inside(x)
         # A density per degree
         norm = math.log(math.radians(1) / (self._cos_min - self._cos_max))
         with np.errstate(divide='ignore', invalid='ignore'):
@@ -361,7 +379,7 @@ class PriorSine(Prior):
 
     def chi2(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.asarray(x, dtype=float)
-        inside = (x >= self._minimum) & (x <= self._maximum)
+        inside = self._inside(x)
         with np.errstate(divide='ignore', invalid='ignore'):
             return np.where(
                 inside, -2 * np.log(np.sin(np.radians(x))), np.inf)
@@ -452,7 +470,7 @@ class PriorGauss(Prior):
             np.asarray(u, dtype=float))
 
 
-class PriorGaussTrunc(Prior):
+class PriorGaussTrunc(_RangePrior):
     """
     A Gaussian prior truncated to a range (and normalised in it).
 
@@ -513,15 +531,12 @@ class PriorGaussTrunc(Prior):
         """
         return self._std
 
-    def support(self) -> tuple[float, float]:
-        return self._minimum, self._maximum
-
     def log_pdf(self, x: npt.ArrayLike) -> np.ndarray:
         return np.asarray(self._dist.logpdf(np.asarray(x, dtype=float)))
 
     def chi2(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.asarray(x, dtype=float)
-        inside = (x >= self._minimum) & (x <= self._maximum)
+        inside = self._inside(x)
         return np.where(inside, self.residual(x) ** 2, np.inf)
 
     def has_residual(self) -> bool:
@@ -609,8 +624,12 @@ class PriorHalfCauchy(Prior):
     heavy tail, it lets the data prefer values well above s: e.g. for a
     jitter (Gelman 2006, Bayesian Analysis 1, 515).
 
-    Its chi-square is 2 log(1 + (x / s)^2), and its residual sign(x)
-    sqrt(2 log(1 + (x / s)^2)), which has the slope sqrt(2) / s at 0.
+    Its chi-square and residual are
+
+        chi2(x) = 2 log(1 + (x / s)^2),
+        r(x) = sign(x) sqrt(2 log(1 + (x / s)^2)),
+
+    whose slope at 0 is sqrt(2) / s.
 
     Parameters
     ----------
@@ -777,7 +796,7 @@ class PriorScipy(Prior):
         return np.asarray(self._frozen.ppf(u), dtype=float)
 
 
-class PriorTruncated(Prior):
+class PriorTruncated(_RangePrior):
     """
     A prior cut to a range, and normalised in it: of a free element with
     a prior and bounds (min, max; see FreeElement). It is not a type of
@@ -831,18 +850,15 @@ class PriorTruncated(Prior):
         """Return the prior that it cuts."""
         return self._prior
 
-    def support(self) -> tuple[float, float]:
-        return self._minimum, self._maximum
-
     def log_pdf(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.asarray(x, dtype=float)
-        inside = (x >= self._minimum) & (x <= self._maximum)
+        inside = self._inside(x)
         return np.where(
             inside, self._prior.log_pdf(x) - math.log(self._mass), -np.inf)
 
     def chi2(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.asarray(x, dtype=float)
-        inside = (x >= self._minimum) & (x <= self._maximum)
+        inside = self._inside(x)
         return np.where(inside, self._prior.chi2(x), np.inf)
 
     def has_residual(self) -> bool:

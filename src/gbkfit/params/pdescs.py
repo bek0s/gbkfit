@@ -35,8 +35,8 @@ __all__ = [
     'ParamVectorDesc',
     'ValidRange',
     'default_values',
-    'dump_pdescs_dict',
-    'load_pdescs_dict',
+    'dump_pdescs',
+    'load_pdescs',
     'make_param_unit',
     'param_tables',
     'pdesc_parser',
@@ -57,7 +57,7 @@ class ParamTable:
     and its empty row: the values of columns with which a row adds
     nothing to the model (e.g. amplitude 0, with a valid size). Every
     fitter fits all its rows, but one that varies their number
-    (see FitterDNest4) uses some and writes the empty row into the
+    (e.g. DNest4) uses some and writes the empty row into the
     others. The descriptions of its columns share it: a table is told
     apart from another by its identity, whatever the names its columns
     get in the models that combine others.
@@ -135,7 +135,7 @@ class ParamDesc(TypedSerializable, abc.ABC):
         The number of its values.
     desc : str, optional
         What it is, for people (e.g. "the core radius").
-    unit : str or UnitBase, optional
+    unit : str or ParamUnit, optional
         The unit of its values (an astropy unit, e.g. 'km/s'), if it has
         one: a label of its values, which stay plain numbers in that
         unit (in configurations, expressions and evaluations), for
@@ -226,7 +226,8 @@ class ParamDesc(TypedSerializable, abc.ABC):
                 f"in its valid range {valid}")
         if period is not None and not (np.isfinite(period) and period > 0):
             raise ValueError(
-                f"the period of a parameter ({period}) must be positive")
+                f"the period of a parameter ({period}) must be finite and "
+                f"positive")
         self._size = int(size)
         self._title = title
         self._desc = desc
@@ -264,7 +265,7 @@ class ParamDesc(TypedSerializable, abc.ABC):
 
         Parameters
         ----------
-        unit : str or UnitBase, optional
+        unit : str or ParamUnit, optional
             The unit of its values (see ParamDesc); None if not known.
 
         Returns
@@ -318,7 +319,7 @@ class ParamScalarDesc(ParamDesc):
         Its lowest and highest valid values (see ParamDesc).
     min_exclusive, max_exclusive : bool, optional
         Whether min and max are out of its valid range (see ParamDesc).
-    unit : str or UnitBase, optional
+    unit : str or ParamUnit, optional
         The unit of its values (see ParamDesc).
     default : float, optional
         Its typical value (see ParamDesc).
@@ -378,7 +379,7 @@ class ParamVectorDesc(ParamDesc):
         (see ParamDesc).
     min_exclusive, max_exclusive : bool, optional
         Whether min and max are out of the valid range (see ParamDesc).
-    unit : str or UnitBase, optional
+    unit : str or ParamUnit, optional
         The unit of the values of its elements (see ParamDesc).
     default : float, optional
         The typical value of each element (see ParamDesc).
@@ -481,18 +482,24 @@ def param_tables(
     ----------
     pdescs : Mapping
         The descriptions of the parameters, by name.
+
+    Returns
+    -------
+    list of tuple
+        Each table, and the name of the parameter of each of its
+        columns, by column name.
     """
     tables: dict[int, tuple[ParamTable, dict[str, str]]] = {}
     for name, pdesc in pdescs.items():
-        column = pdesc.column() if isinstance(pdesc, ParamVectorDesc) \
-            else None
+        column = (
+            pdesc.column() if isinstance(pdesc, ParamVectorDesc) else None)
         if column is not None:
             table = column.table
             tables.setdefault(id(table), (table, {}))[1][column.name] = name
     return list(tables.values())
 
 
-def load_pdescs_dict(info: Mapping[str, Any]) -> dict[str, ParamDesc]:
+def load_pdescs(info: Mapping[str, Any]) -> dict[str, ParamDesc]:
     """
     Load the descriptions of parameters, by name.
 
@@ -520,9 +527,9 @@ def load_pdescs_dict(info: Mapping[str, Any]) -> dict[str, ParamDesc]:
         for name in info}
 
 
-def dump_pdescs_dict(pdescs: Mapping[str, ParamDesc]) -> dict[str, Any]:
+def dump_pdescs(pdescs: Mapping[str, ParamDesc]) -> dict[str, Any]:
     """
-    Dump the descriptions of parameters, by name (see load_pdescs_dict).
+    Dump the descriptions of parameters, by name (see load_pdescs).
 
     Parameters
     ----------

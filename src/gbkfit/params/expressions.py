@@ -280,7 +280,7 @@ class Expression:
                 self.uses.add(node.id)
             elif isinstance(node, ast.Name) and not (
                     node.id in pdescs or node.id in constants
-                    or node.id in BUILTINS or node.id in ('np', 'relations')):
+                    or node.id in RESERVED):
                 raise InvalidExpressionError(f"unknown name '{node.id}'")
             if (isinstance(node, ast.Subscript)
                     and isinstance(node.value, ast.Name)

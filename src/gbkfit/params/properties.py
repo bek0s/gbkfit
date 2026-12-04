@@ -107,6 +107,12 @@ def parse_properties(
         The problems: invalid keys or properties, and unknown parameters
         (unless in lenient mode), which the caller reports together with
         its own (see ParamSpace.from_properties).
+
+    Raises
+    ------
+    ConfigError, ValueError
+        If the options of a free element or a solve are invalid (at the
+        path of its key; see FreeElement and Solve).
     """
     problems = []
     elements: dict[str, Element | list[Element]] = {}
@@ -115,7 +121,7 @@ def parse_properties(
         try:
             parsed = parse_key(key, pdescs)
         except InvalidKeyError as e:
-            problems.append(f"{key!r}: {e}")
+            problems.append(f"'{key}': {e}")
             continue
         if parsed is None:
             unknown.append(key)
@@ -182,7 +188,9 @@ def _parse_one(value: Any) -> Element:
             return Solved(solve_parser.load(value['solve']))
     if isinstance(value, Mapping):
         return FreeElement.load(value)
-    raise _Problem(f"invalid value: {value!r}")
+    raise _Problem(
+        f"a property is a number, an expression, a dictionary of options "
+        f"or null (or a list of them); it is {value!r}")
 
 
 def _spread(properties: Mapping[str, Any], size: int) -> list[dict[str, Any]]:
@@ -207,9 +215,8 @@ def dump_elements(elements: Elements) -> dict[str, Property]:
     """
     Return the properties of a configuration that set the elements of
     the parameters as given (see parse_properties): a list of free
-    elements of the same options as one dict, of the options that they
-    share and of those that they do not spread over them
-    (e.g. '*value').
+    elements of the same options as one dict, of the values that they
+    share, and of lists of those that differ (e.g. '*value').
 
     Parameters
     ----------
@@ -310,8 +317,7 @@ def renamed_params(
     posa[1:]) and of its modes, and the names in its expressions (the
     ties of its properties, its derived values, and the expressions of
     its joint priors). For a model whose names change (e.g. a component
-    renamed), so that its params name the same parameters: one rename
-    for Studio, scripts and migrations alike.
+    renamed), so that its params name the same parameters.
 
     An expression keeps its text but the names, which are names of the
     expression: not a part of another (e.g. posa is not that of
@@ -369,9 +375,8 @@ def prefixed_params(params: Mapping[str, Any], prefix: str) -> dict[str, Any]:
     prefixed, the keys of its properties, modes and derived values and
     the names in its expressions, but those that expressions reserve
     (np, relations and the builtins they call; see renamed_params).
-    Every name of an item in a group is its own prefixed
-    (see ObservationGroup), so that the params of an item are the same
-    in every group (see merge_layers).
+    Every name of an item in a group is its own prefixed, so that the
+    params of an item are the same in every group (see merge_layers).
 
     Parameters
     ----------
@@ -394,8 +399,8 @@ def prefixed_params(params: Mapping[str, Any], prefix: str) -> dict[str, Any]:
     if 'transforms' in params:
         raise ValueError(
             "the params of an item cannot have transforms: their function "
-            "names the parameters of the whole group; give them in params "
-            "of its names")
+            "names the parameters of the whole group; give them in the "
+            "params of the group")
     names = set()
     for option in ('properties', 'modes', 'derived'):
         if isinstance(mapping := params.get(option), Mapping):
@@ -415,26 +420,22 @@ def _expressions(params: Mapping[str, Any]) -> list[str]:
     Return the expressions of a params configuration: the ties of its
     properties, its derived values and the expressions of its priors.
     """
+    def strings(value: Any) -> list[str]:
+        values = value if is_list(value) else [value]
+        return [v for v in values if isinstance(v, str)]
+
+    def options(value: Any) -> dict[str, Any]:
+        return dict(value) if isinstance(value, Mapping) else {}
+
     found = []
-    properties = params.get('properties')
-    for value in properties.values() if isinstance(properties, Mapping) \
-            else ():
-        found += [v for v in (value if is_list(value) else [value])
-                  if isinstance(v, str)]
-    derived = params.get('derived')
-    for value in derived.values() if isinstance(derived, Mapping) else ():
-        found += [value] if isinstance(value, str) else [
-            value['expr']] if isinstance(value, Mapping) \
-            and isinstance(value.get('expr'), str) else []
+    for value in options(params.get('properties')).values():
+        found += strings(value)
+    for value in options(params.get('derived')).values():
+        found += strings(options(value).get('expr', value))
     priors = params.get('priors')
     for prior in priors if isinstance(priors, list) else ():
-        if isinstance(prior, Mapping):
-            for key in _PRIOR_EXPRESSIONS:
-                option = prior.get(key)
-                found += [
-                    v for v in (option if isinstance(option, list)
-                                else [option])
-                    if isinstance(v, str)]
+        for key in _PRIOR_EXPRESSIONS:
+            found += strings(options(prior).get(key))
     return found
 
 

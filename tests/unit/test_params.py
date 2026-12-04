@@ -86,7 +86,7 @@ def test_param_desc_exclusive_bounds_and_period():
      "in its valid range"),
     (lambda: ParamScalarDesc(min=0, min_exclusive=True, default=0),
      ValueError, "in its valid range"),
-    (lambda: ParamScalarDesc(period=0), ValueError, "must be positive"),
+    (lambda: ParamScalarDesc(period=0), ValueError, "must be finite and positive"),
     (lambda: ParamVectorDesc(2, default=np.nan), ValueError,
      "must be finite")],
     ids=['size_zero', 'size_negative', 'size_float', 'size_bool',

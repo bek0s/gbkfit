@@ -87,13 +87,12 @@ class Solve(TypedSerializable, abc.ABC):
     (e.g. a scale of the flux of the model) are solved at each
     evaluation of an objective, rather than fitted: the best values for
     the data under their prior, from the sums of the comparison of the
-    model with the data (see Comparison.scale_sums), each alone (solve)
-    or together, where their parts of the model fall on the same data
-    (solve_coupled). Optimizers take the best values, with the residuals
-    of their prior; the log-likelihood takes the values integrated out
-    under their prior ('integrated'), or at their best values
-    ('profiled': the profile likelihood, e.g. where no exact integral
-    exists).
+    model with the data, each alone (solve) or together, where their
+    parts of the model fall on the same data (solve_coupled). Optimizers
+    take the best values, with the residuals of their prior; the
+    log-likelihood takes the values integrated out under their prior
+    ('integrated'), or at their best values ('profiled': the profile
+    likelihood, e.g. where no exact integral exists).
 
     Each solved value counts in the degrees of freedom by how much the
     data decide it, its effective number: the trace of the hat matrix of
@@ -101,7 +100,7 @@ class Solve(TypedSerializable, abc.ABC):
     for a value that the data decide, 0 for one that its prior decides,
     or that is at its minimum. The residuals of its prior are not of the
     data: they count in the chi-square, but not in the degrees of
-    freedom (see ObjectiveEvaluation.nnuisance).
+    freedom.
 
     Solves of the same options are equal (e.g. those of copies of the
     parameters; see ParamSpace.with_values).
@@ -115,27 +114,50 @@ class Solve(TypedSerializable, abc.ABC):
         return hash((type(self), repr(self.dump())))
 
     @abc.abstractmethod
-    def likelihood(self) -> str:
+    def likelihood(self) -> _Likelihood:
         """
-        Return what the log-likelihood takes of the solved values
-        (see LIKELIHOODS).
+        Return what the log-likelihood takes of the solved values:
+        'integrated' or 'profiled' (see Solve).
         """
 
     @abc.abstractmethod
     def solve(self, a: np.ndarray, b: np.ndarray) -> Solution:
         """
         Return the solved values of the sums of their values, each value
-        alone: A = sum w m^2 and B = sum w m d over the values that each
-        scales (m the model, d the data and w the weight of the value in
-        the chi-square), arrays of one shape, one of each per solved
-        value.
+        alone,
+
+            A = sum w m^2,
+            B = sum w m d,
+
+        over the values that each scales (m the model, d the data and w
+        the weight of the value in the chi-square).
+
+        Parameters
+        ----------
+        a, b : np.ndarray
+            The sums A and B, arrays of one shape, one of each per
+            solved value.
+
+        Returns
+        -------
+        Solution
+            The solved values.
         """
 
     @abc.abstractmethod
     def check_coupled(self, size: int) -> None:
         """
-        Raise ValueError unless it can solve size values together
-        (see solve_coupled).
+        Check that it can solve values together (see solve_coupled).
+
+        Parameters
+        ----------
+        size : int
+            The number of values.
+
+        Raises
+        ------
+        ValueError
+            If it cannot.
         """
 
     @abc.abstractmethod
@@ -143,8 +165,22 @@ class Solve(TypedSerializable, abc.ABC):
         """
         Return the solved values of the sums of their values, together:
         for the model m_0 + sum_k u_k m_k of the values u_k, the matrix
-        N_kl = sum w m_k m_l (K x K) and the vector b_k = sum w m_k (d -
-        m_0) over the data values.
+        N (K x K) and the vector b,
+
+            N_kl = sum w m_k m_l,
+            b_k = sum w m_k (d - m_0),
+
+        over the data values.
+
+        Parameters
+        ----------
+        normal, rhs : np.ndarray
+            The matrix N and the vector b.
+
+        Returns
+        -------
+        Solution
+            The solved values.
         """
 
     @abc.abstractmethod
@@ -160,8 +196,8 @@ class Solve(TypedSerializable, abc.ABC):
 
     def merit(self) -> str | None:
         """
-        Return the merit that the fits of its values must minimise
-        (see Fitter), if one; none here.
+        Return the merit that the fits of its values must minimise, if
+        one; none here.
         """
         return None
 
@@ -223,7 +259,7 @@ class SolveGauss(Solve):
     min : float, optional
         The smallest value (e.g. 0 for a scale of the flux); none by
         default.
-    likelihood : str, optional
+    likelihood : {'integrated', 'profiled'}, optional
         What the log-likelihood takes of the values: 'integrated' (the
         default) or 'profiled' (see Solve).
     std_aicp : sequence of float, optional
@@ -255,7 +291,7 @@ class SolveGauss(Solve):
             info.update(std_aicp=list(self._std_aicp))
         if self._minimum is not None:
             info.update(min=self._minimum)
-        if self._likelihood != LIKELIHOODS[0]:
+        if self._likelihood != 'integrated':
             info.update(likelihood=self._likelihood)
         return info
 
@@ -264,7 +300,7 @@ class SolveGauss(Solve):
             mean: FiniteFloat,
             std: Annotated[FiniteFloat, Gt(0)] | None = None,
             min: FiniteFloat | None = None,
-            likelihood: _Likelihood = LIKELIHOODS[0],
+            likelihood: _Likelihood = 'integrated',
             std_aicp: Sequence[float] | None = None
     ):
         check_options(SolveGauss.__init__, locals())
@@ -290,7 +326,7 @@ class SolveGauss(Solve):
         self._minimum = None if min is None else float(min)
         self._likelihood = likelihood
 
-    def likelihood(self) -> str:
+    def likelihood(self) -> _Likelihood:
         return self._likelihood
 
     def bounds(self) -> tuple[float, float]:
@@ -685,15 +721,15 @@ class _RowsSolver:
             log_term = -float(np.sum(np.log(np.diag(factor[0]))))
         # The diagonal of H^-1, of the inverse of its Cholesky factor:
         # H = U^T U, or L L^T
-        triangle, lower = factor
+        triangle, is_lower = factor
         trtri, = scipy.linalg.get_lapack_funcs(('trtri',), (triangle,))
-        inverse, info = trtri(triangle, lower=lower)
+        inverse, info = trtri(triangle, lower=is_lower)
         if info != 0:
             raise ModelEvaluationError(
                 f"the Newton matrix of the values solved on rows is "
                 f"singular (trtri: {info})")
-        inverse = np.tril(inverse) if lower else np.triu(inverse)
-        diagonal = np.sum(inverse ** 2, axis=0 if lower else 1)
+        inverse = np.tril(inverse) if is_lower else np.triu(inverse)
+        diagonal = np.sum(inverse ** 2, axis=0 if is_lower else 1)
         counted = len(y) if self._ndata is None else self._ndata
         m_eff = counted - float(np.sum(diagonal[:counted]))
         residuals = rows[:counted] @ values - target[:counted]
@@ -748,15 +784,15 @@ def _chosen_together(
     chi-square of their data): at theirs, or chosen by AICp in their
     range (see SolveGauss).
     """
-    widths = _prior(solves[0]).std_aicp
-    if widths is None:
+    span = _prior(solves[0]).std_aicp
+    if span is None:
         return solve_with(None)[0]
-    return _chosen(solve_with, widths)
+    return _chosen(solve_with, span)
 
 
 def _chosen(
         solve_with: Callable[[float], tuple[Solution, float]],
-        widths: tuple[float, float]
+        span: tuple[float, float]
 ) -> Solution:
     """
     Return the solution of the standard deviation of a prior in a range
@@ -773,7 +809,7 @@ def _chosen(
             best[:] = [(value, solution)]
         return value
     scipy.optimize.minimize_scalar(
-        aicp, bounds=np.log(widths), method='bounded',
+        aicp, bounds=np.log(span), method='bounded',
         options=dict(xatol=_AICP_TOLERANCE))
     return best[0][1]
 

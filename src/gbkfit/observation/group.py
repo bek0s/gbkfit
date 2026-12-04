@@ -18,7 +18,7 @@ from gbkfit.driver import Driver
 from gbkfit.lensing import (
     PLANE_LINKING_VELOCITY, Lens, OfGalaxy, Plane, Tracer, plane_layout)
 from gbkfit.model import DepthUnit, Galaxy
-from gbkfit.params import ParamDesc, ParamValues, dump_pdescs_dict
+from gbkfit.params import ParamDesc, ParamValues, dump_pdescs
 from gbkfit.utils import iterutils
 from ._depth_order import DepthGroup, DepthOrder
 from ._frames import (
@@ -693,7 +693,7 @@ class ObservationGroup:
         for i, dataset in datasets.items():
             old = members[i].observation
             new = old.for_data(dataset)
-            if dump_pdescs_dict(new.pdescs()) != dump_pdescs_dict(
+            if dump_pdescs(new.pdescs()) != dump_pdescs(
                     old.pdescs()) or new.sky_frame() != old.sky_frame():
                 raise ValueError(
                     f"the data of observation {members[i].label} change its "

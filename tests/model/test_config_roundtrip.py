@@ -114,10 +114,10 @@ def test_pdescs_roundtrip():
     info = dict(
         a=dict(type='scalar', min=0, max=1, desc='a scalar'),
         v=dict(type='vector', size=3))
-    pdescs = gbkfit.params.load_pdescs_dict(copy.deepcopy(info))
-    dumped = gbkfit.params.dump_pdescs_dict(pdescs)
-    again = gbkfit.params.dump_pdescs_dict(
-        gbkfit.params.load_pdescs_dict(copy.deepcopy(dumped)))
+    pdescs = gbkfit.params.load_pdescs(copy.deepcopy(info))
+    dumped = gbkfit.params.dump_pdescs(pdescs)
+    again = gbkfit.params.dump_pdescs(
+        gbkfit.params.load_pdescs(copy.deepcopy(dumped)))
     assert again == dumped
 
 

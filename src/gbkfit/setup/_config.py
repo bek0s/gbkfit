@@ -35,7 +35,7 @@ from gbkfit.objective import Likelihood, Likelihoods, check_solves
 from gbkfit.observation import DepthGroup, MockOptions, ObservationGroup
 from gbkfit.parallel import Workers, workers_parser
 from gbkfit.params import (
-    ParamDesc, ParamSpace, ParamSpaceConfig, load_pdescs_dict,
+    ParamDesc, ParamSpace, ParamSpaceConfig, load_pdescs,
     param_space_parser)
 from gbkfit.utils import iterutils
 from ._setup import Setup
@@ -1107,7 +1107,7 @@ def _load_params(
     """
     if 'pdescs' in cfg:
         with config_path('pdescs'):
-            pdescs = _merge_pdescs(pdescs, load_pdescs_dict(cfg['pdescs']))
+            pdescs = _merge_pdescs(pdescs, load_pdescs(cfg['pdescs']))
     with config_path('params'):
         return param_space_parser.load(
             cfg['params'], pdescs=pdescs, constants=constants,
