@@ -22,7 +22,7 @@ def run_task(*args):
 
 
 def test_a_task_runs_with_its_options():
-    options = dict(output_dir='tables', output_dir_mode='terminate')
+    options = dict(output_dir='tables', if_exists='fail')
     result = run_task('prep_lsf_muse', json.dumps(options))
     assert result.returncode == 0, result.stderr
     assert os.path.isfile('tables/prep_lsf.ecsv')

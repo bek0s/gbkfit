@@ -23,7 +23,7 @@ def evaluate_config(tmp_path):
         workdir.mkdir()
         options = dict(
             mode='model', config=str(config), profile_iters=0,
-            output_dir='output', output_dir_mode='terminate')
+            output_dir='output', if_exists='fail')
         result = subprocess.run(
             [sys.executable, '-m', 'gbkfit.tasks', 'eval',
              json.dumps(options)],

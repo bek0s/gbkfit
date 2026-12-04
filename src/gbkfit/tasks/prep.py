@@ -4,8 +4,8 @@ The prep task: prepare data files for the datasets of gbkfit
 instruments. The prepared files of data are named by their role, after
 the input of the data: prep_<name>.fits, prep_<name>_error.fits and
 prep_<name>_mask.fits (see output_files), in the output directory
-(output_dir; if it exists: an error with output_dir_mode 'terminate',
-written into with 'overwrite', the default, or a new one with a numeric
+(output_dir; if it exists, if_exists says what to do: fail, write into
+it with 'overwrite', the default, or into a new one with a numeric
 suffix with 'unique', e.g. output_2). The input of a FITS file and an
 HDU is named with its HDU (e.g. prep_cube_SCI.fits). Two inputs of one
 name (e.g. in two directories) are an error.
@@ -58,13 +58,13 @@ _log = logging.getLogger(__name__)
 # A range of pixels, as given: its first and last + 1
 _Range = Sequence[int]
 
-# What to do if the output directory exists (see _output_dir)
-def _output_dir(output_dir: str, mode: gbkfit.outputs.IfExists) -> str:
+
+def _output_dir(output_dir: str, if_exists: gbkfit.outputs.IfExists) -> str:
     """
     Create the output directory, and return its absolute path
     (see gbkfit.outputs.make_directory).
     """
-    output_dir = gbkfit.outputs.make_directory(output_dir, mode)
+    output_dir = gbkfit.outputs.make_directory(output_dir, if_exists)
     _log.info(f"output will be stored under directory: {output_dir}")
     return output_dir
 
@@ -235,7 +235,7 @@ def prep_pixel_brightness(
         nanpad: int | None,
         dtype: npt.DTypeLike,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
+        if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         add_noise: float | None = None,
@@ -277,9 +277,9 @@ def prep_pixel_brightness(
         The invalid pixels to pad with, along every axis.
     dtype : dtype
         The data type of the files written.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     error_kind, mask_kind : str, optional
         What the errors hold and what the mask marks (see read_arrays).
     add_noise, seed : optional
@@ -296,7 +296,7 @@ def prep_pixel_brightness(
         not above 0.
     """
     _errors_once(file_e, False, add_noise)
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     arrays = FitsArrays.read(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
         unit=unit, footprint=file_f)
@@ -336,7 +336,7 @@ def prep_slit_spectra(
         spectral_kind: str | None = None,
         spectral_unit: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
+        if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         unit: str | None = None,
@@ -386,9 +386,9 @@ def prep_slit_spectra(
     velocity, spectral_kind, spectral_unit : str, optional
         What the header of the spectral axis does not say: the
         convention of its velocities, its kind and its unit.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     error_kind, mask_kind : str, optional
         What the errors hold and what the mask marks (see read_arrays).
     unit : str, optional
@@ -396,7 +396,7 @@ def prep_slit_spectra(
     file_f : DataFile, optional
         Where the instrument looked (see read_footprint).
     """
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     arrays = FitsArrays.read(
         file_d, file_e, file_m, velocity, rest=velocity_rest,
         spectral_kind=spectral_kind, spectral_unit=spectral_unit,
@@ -436,7 +436,7 @@ def prep_pixel_spectra(
         spectral_kind: str | None = None,
         spectral_unit: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
+        if_exists: gbkfit.outputs.IfExists = 'overwrite',
         noise_error: bool = False,
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
@@ -494,9 +494,9 @@ def prep_pixel_spectra(
     velocity, spectral_kind, spectral_unit : str, optional
         What the header of the spectral axis does not say: the
         convention of its velocities, its kind and its unit.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     noise_error : bool, optional
         Whether the errors are the noise of each channel
         (see prep.noise_errors).
@@ -516,7 +516,7 @@ def prep_pixel_spectra(
         are given, or add_noise is not above 0.
     """
     _errors_once(file_e, noise_error, add_noise)
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     arrays = FitsArrays.read(
         file_d, file_e, file_m, velocity, rest=velocity_rest,
         spectral_kind=spectral_kind, spectral_unit=spectral_unit,
@@ -560,7 +560,7 @@ def prep_pixel_moments(
         nanpad: int | None,
         dtype: npt.DTypeLike,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
+        if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         unit: Sequence[str | None] | None = None,
@@ -599,9 +599,9 @@ def prep_pixel_moments(
         The invalid pixels to pad with, along every axis.
     dtype : dtype
         The data type of the files written.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     error_kind, mask_kind : str, optional
         What the errors hold and what the mask marks (see read_arrays).
     unit : str, optional
@@ -609,7 +609,7 @@ def prep_pixel_moments(
     file_f : DataFile, optional
         Where the instrument looked (see read_footprint).
     """
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     nmaps = len(file_d)
     file_e = file_e or [None] * nmaps
     file_m = file_m or [None] * nmaps
@@ -690,7 +690,7 @@ def prep_region_moments(
         file_m: Sequence[DataFile | None] | None,
         dtype: npt.DTypeLike,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
+        if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         bins_plane: int | None = None,
@@ -721,9 +721,9 @@ def prep_region_moments(
         The data, and their errors and mask, if any.
     dtype : dtype
         The data type of the files written.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     error_kind, mask_kind : str, optional
         What the errors hold and what the mask marks (see read_arrays).
     bins_plane : int, optional
@@ -731,7 +731,7 @@ def prep_region_moments(
     unit : str, optional
         The unit of the data, which replaces BUNIT.
     """
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     nmaps = len(file_d)
     file_e = file_e or [None] * nmaps
     file_m = file_m or [None] * nmaps
@@ -781,7 +781,7 @@ def prep_region_spectra(
         spectral_kind: str | None = None,
         spectral_unit: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite',
+        if_exists: gbkfit.outputs.IfExists = 'overwrite',
         error_kind: ErrorKind = 'sigma',
         mask_kind: MaskKind = 'valid',
         bins_plane: int | None = None,
@@ -829,9 +829,9 @@ def prep_region_spectra(
     velocity, spectral_kind, spectral_unit : str, optional
         What the header of the spectral axis does not say: the
         convention of its velocities, its kind and its unit.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     error_kind, mask_kind : str, optional
         What the errors hold and what the mask marks (see read_arrays).
     bins_plane : int, optional
@@ -839,7 +839,7 @@ def prep_region_spectra(
     unit : str, optional
         The unit of the data, which replaces BUNIT.
     """
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     _check_distinct(
         [_output(output_dir, file_bins), _output(output_dir, file_d)])
     cube = FitsArrays.read(
@@ -892,7 +892,7 @@ def prep_gauss_hermite_moments(
         errors: Sequence[str] | None = None,
         format_: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
+        if_exists: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the mean and the dispersion of the Gauss-Hermite series of a
@@ -914,7 +914,7 @@ def prep_gauss_hermite_moments(
         The columns of their errors.
     format_ : str, optional
         The format of the table, if astropy cannot tell it.
-    output_dir, output_dir_mode : optional
+    output_dir, if_exists : optional
         The output directory (see the module).
     """
     if len(columns) != 4 or (errors is not None and len(errors) != 4):
@@ -940,7 +940,7 @@ def prep_gauss_hermite_moments(
     if moments.mean_error is not None:
         output['mean_error'] = moments.mean_error * unit
         output['dispersion_error'] = moments.dispersion_error * unit
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     name = os.path.splitext(os.path.basename(file))[0]
     filename = _write_table(output, output_dir, name)
     moment1 = 'mean, error: mean_error' if errors else 'mean'
@@ -955,7 +955,7 @@ def prep_gauss_hermite_moments(
 def prep_psf_muse(
         file: str,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
+        if_exists: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the PSF of a MUSE cube (from its header) as a table of the
@@ -966,14 +966,14 @@ def prep_psf_muse(
     ----------
     file : str
         The file.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     """
     # MUSE writes its PSF in the primary header of its cubes, of no
     # array: a header of keywords, not that of data
     table = prep.muse_psf_table(fits.getheader(file, 0))
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     filename = _write_table(table, output_dir, 'psf')
     _log.info(
         f"the PSF is in {filename}; use it as psf: {{type: moffat, "
@@ -983,7 +983,7 @@ def prep_psf_muse(
 
 def prep_lsf_muse(
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
+        if_exists: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the LSF of MUSE as a table of its FWHM against wavelength
@@ -991,11 +991,11 @@ def prep_lsf_muse(
 
     Parameters
     ----------
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     """
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     filename = _write_table(prep.muse_lsf_table(), output_dir, 'lsf')
     _log.info(
         f"the LSF is in {filename}; use it as lsf: {{type: gauss, "
@@ -1009,7 +1009,7 @@ def prep_lsf_resolving_power(
         points_unit: str | None = None,
         format_: str | None = None,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
+        if_exists: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the LSF of an instrument of the resolving powers of a table
@@ -1031,9 +1031,9 @@ def prep_lsf_resolving_power(
         The unit of the points, if their column has none.
     format_ : str, optional
         The format of the table file, if not of its extension.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     """
     table = read_table(file, format_)
     point_values = read_column(table, points, points_unit)
@@ -1047,7 +1047,7 @@ def prep_lsf_resolving_power(
             f"the column of the resolving powers, {column!r}, has a unit "
             f"({gbkfit.units.format_unit(power.unit)}): a resolving power "
             f"is a number")
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     filename = _write_table(prep.resolving_power_lsf_table(
         point_values, power.value, points), output_dir, 'lsf')
     _log.info(
@@ -1058,7 +1058,7 @@ def prep_lsf_resolving_power(
 def prep_lsf_kmos3d(
         file: str,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
+        if_exists: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the LSF of a cube of KMOS3D (from the resolving power of its
@@ -1069,15 +1069,15 @@ def prep_lsf_kmos3d(
     ----------
     file : str
         The file.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     """
     # KMOS3D writes its resolving power in the primary header, of no
     # array, and its cube of the flux in the HDU after it
     table = prep.kmos3d_lsf_table(
         fits.getheader(file, 0), read_header((file, 1)))
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     filename = _write_table(table, output_dir, 'lsf')
     _log.info(
         f"the LSF is in {filename}; use it as lsf: {{type: gauss, fwhm: "
@@ -1087,7 +1087,7 @@ def prep_lsf_kmos3d(
 def prep_psf_kmos3d(
         file: str,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
+        if_exists: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the PSF of a cube of KMOS3D, the Moffat fitted to the image of
@@ -1098,9 +1098,9 @@ def prep_psf_kmos3d(
     ----------
     file : str
         The file.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     """
     # KMOS3D writes the image of the PSF in an HDU of its own, named
     # for the object, e.g. 'U3_10584 PSF'
@@ -1111,7 +1111,7 @@ def prep_psf_kmos3d(
             f"{file}: there is no image of the PSF (an HDU whose name ends "
             f"in ' PSF')")
     psf = psf_parser.dump(prep.kmos3d_psf(headers[0]))
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     filename = os.path.join(output_dir, 'prep_psf.yaml')
     with open(filename, 'w', encoding='utf-8') as f:
         f.write(config_text(psf))
@@ -1123,7 +1123,7 @@ def prep_psf_kmos3d(
 def prep_psf_casa_beams(
         file: str,
         output_dir: str = '.',
-        output_dir_mode: gbkfit.outputs.IfExists = 'overwrite'
+        if_exists: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
     """
     Write the beams of the channels of a cube of CASA as a table of the
@@ -1133,11 +1133,11 @@ def prep_psf_casa_beams(
     ----------
     file : str
         The file.
-    output_dir, output_dir_mode : str, optional
+    output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
-        'terminate', 'overwrite' or 'unique'.
+        'fail', 'overwrite' or 'unique'.
     """
-    output_dir = _output_dir(output_dir, output_dir_mode)
+    output_dir = _output_dir(output_dir, if_exists)
     table = casa_beam_table(file)
     filename = _write_table(table, output_dir, 'psf')
     # The first column of the table is that of the points

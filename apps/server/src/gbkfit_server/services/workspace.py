@@ -670,7 +670,7 @@ class Workspace:
                 key: _file_paths(value, kept) if key in _PREP_FILES
                 else value
                 for key, value in options.items()
-                if key not in ('output_dir', 'output_dir_mode')},
+                if key not in ('output_dir', 'if_exists')},
             files={
                 key: _file_paths(value, kept) for key, value in files.items()},
             time=datetime.datetime.now(datetime.UTC).isoformat(

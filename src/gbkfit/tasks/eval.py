@@ -37,7 +37,7 @@ def eval_(
         config: str,
         profile_iters: int,
         output_dir: str | None,
-        output_dir_mode: gbkfit.outputs.IfExists,
+        if_exists: gbkfit.outputs.IfExists,
         extra_outputs: bool = False
 ) -> None:
     """
@@ -91,7 +91,7 @@ def eval_(
         The directory of the run; by default (None), the folder of the
         runs of the setup in its project (runs/<name of the setup>;
         see gbkfit.project), or else output.
-    output_dir_mode : {'terminate', 'overwrite', 'unique'}
+    if_exists : {'fail', 'overwrite', 'unique'}
         What to do if the directory exists (see gbkfit.outputs.create).
     extra_outputs : bool, optional
         Whether to write the extra outputs of the models too (kind
@@ -112,9 +112,9 @@ def eval_(
     cfg, root = file.config, file.root
     if mode == 'mock' and 'mock' not in cfg:
         raise ConfigError("the mode 'mock' needs the section 'mock'")
-    directory, exists = _runs.run_dir(output_dir, output_dir_mode, file)
+    directory, if_exists = _runs.run_dir(output_dir, if_exists, file)
     with gbkfit.outputs.create(
-            directory, 'eval', exists, dict(mode=mode)) as run, \
+            directory, 'eval', if_exists, dict(mode=mode)) as run, \
             _runs.run_log(run):
         _log.info(f"output will be stored under directory: {run.path}")
         _runs.write_config(run, 'config.yaml', 'config', cfg, root)
@@ -179,7 +179,7 @@ def _eval(
     if evaluation.objective is not None:
         _log.info(f"chi-square: {evaluation.objective.merits.chi2}")
     _log.info("storing outputs to the filesystem...")
-    gbkfit.outputs.write_outputs(run, outputs)
+    gbkfit.outputs.write_outputs(run, outputs.values())
     if mode == 'mock':
         _log.info(
             f"drawing {setup.mock_options().nmocks()} mock datasets...")

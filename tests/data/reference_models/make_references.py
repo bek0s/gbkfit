@@ -85,7 +85,7 @@ def eval_command(python, config):
         return ['gbkfit.apps.cli', 'eval', 'model', str(config)]
     options = dict(
         mode='model', config=str(config), profile_iters=0,
-        output_dir='output', output_dir_mode='terminate')
+        output_dir='output', if_exists='fail')
     return ['gbkfit.tasks', 'eval', json.dumps(options)]
 
 

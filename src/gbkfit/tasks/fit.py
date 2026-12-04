@@ -38,7 +38,7 @@ _BOOTSTRAP_LOG = 'logs/bootstrap.jsonl'
 def fit(
         config: str,
         output_dir: str | None,
-        output_dir_mode: gbkfit.outputs.IfExists,
+        if_exists: gbkfit.outputs.IfExists,
         evaluation_log: bool = True,
         extra_outputs: bool = False
 ) -> None:
@@ -88,7 +88,7 @@ def fit(
         The directory of the run; by default (None), the folder of the
         runs of the setup in its project (runs/<name of the setup>;
         see gbkfit.project), or else output.
-    output_dir_mode : {'terminate', 'overwrite', 'unique'}
+    if_exists : {'fail', 'overwrite', 'unique'}
         What to do if the directory exists (see gbkfit.outputs.create).
     evaluation_log : bool, optional
         Whether to log the evaluations, to resume from (true by
@@ -103,8 +103,8 @@ def fit(
         If the configuration is invalid.
     """
     file = _read_config(config)
-    directory, mode = _runs.run_dir(output_dir, output_dir_mode, file)
-    with gbkfit.outputs.create(directory, 'fit', mode) as run, \
+    directory, if_exists = _runs.run_dir(output_dir, if_exists, file)
+    with gbkfit.outputs.create(directory, 'fit', if_exists) as run, \
             _runs.run_log(run):
         _log.info(f"output will be stored under directory: {run.path}")
         _runs.write_config(run, _CONFIG, 'config', file.config, file.root)
@@ -345,7 +345,8 @@ def _fit(
     _log.info(f"saving result under '{run.path}'...")
     result.write(run)
     gbkfit.outputs.write_outputs(run, setup.outputs(
-        setup.evaluate(result.best().free), data=True, extra=extra_outputs))
+        setup.evaluate(result.best().free), data=True,
+        extra=extra_outputs).values())
     _write_config(
         run, 'fit/restart.yaml', 'restart_config', cfg, root, params,
         result.best().elements)

@@ -37,7 +37,7 @@ def evaluate_model(workdir):
     """Evaluate the model of model.yaml in a directory, into model/."""
     run_task(
         workdir, 'eval', mode='model', config='model.yaml', profile_iters=0,
-        output_dir='model', output_dir_mode='unique')
+        output_dir='model', if_exists='unique')
 
 
 def read(directory, kind, **ids):
@@ -74,7 +74,7 @@ def test_fit_recovers_the_parameters_of_noiseless_data(tmp_path):
     (tmp_path / 'run').mkdir()
     run_task(
         tmp_path / 'run', 'fit', config='../fit.yaml', output_dir='../fit',
-        output_dir_mode='unique')
+        if_exists='unique')
     run = outputs.open(tmp_path / 'fit')
     result = run.read(run.product('fit_result'))
     best = result['solutions'][0]['free']
@@ -110,7 +110,7 @@ def test_fit_recovers_the_parameters_of_noiseless_data(tmp_path):
     yaml.dump(restart, restart_file)
     run_task(
         restart_file.parent, 'fit', config=restart_file.name,
-        output_dir=str(tmp_path / 'refit'), output_dir_mode='unique')
+        output_dir=str(tmp_path / 'refit'), if_exists='unique')
     refit = read(tmp_path / 'refit', 'fit_result')
     for name in ('xpos', 'posa', 'vpt_vt'):
         assert refit['solutions'][0]['free'][name] == pytest.approx(
@@ -131,7 +131,7 @@ def test_the_best_fit_so_far_starts_at_it(tmp_path):
     yaml.dump(config, tmp_path / 'fit.yaml')
     run_task(
         tmp_path, 'fit', config='fit.yaml', output_dir='fit',
-        output_dir_mode='unique')
+        if_exists='unique')
     run = outputs.open(tmp_path / 'fit')
     progress = pathlib.Path(run.filename(run.product('progress')))
     lines = progress.read_text(encoding='utf-8').splitlines()
@@ -162,7 +162,7 @@ def test_a_fit_resumes_from_its_output_directory(tmp_path):
     yaml.dump(config, tmp_path / 'fit.yaml')
     run_task(
         tmp_path, 'fit', config='fit.yaml', output_dir='fit',
-        output_dir_mode='unique')
+        if_exists='unique')
     first = read(tmp_path / 'fit', 'fit_result')
     assert not outputs.open(tmp_path / 'fit').products('extra')
     run_task(tmp_path, 'resume', output_dir='fit', extra_outputs=True)
@@ -196,7 +196,7 @@ def test_a_fit_is_bootstrapped_as_it_ends_or_later(tmp_path):
     yaml.dump(config, tmp_path / 'fit.yaml')
     run_task(
         tmp_path, 'fit', config='fit.yaml', output_dir='fit',
-        output_dir_mode='unique')
+        if_exists='unique')
     result = read(tmp_path / 'fit', 'fit_result')
     assert (result['bootstrap']['nsamples'],
             result['bootstrap']['nfailed']) == (3, 0)

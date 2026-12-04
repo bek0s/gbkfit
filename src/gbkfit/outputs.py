@@ -70,7 +70,7 @@ MANIFEST = 'gbkfit.json'
 Status: TypeAlias = Literal['running', 'complete', 'failed']
 
 # What to do if the directory of a run exists (see make_directory)
-IfExists: TypeAlias = Literal['terminate', 'overwrite', 'unique']
+IfExists: TypeAlias = Literal['fail', 'overwrite', 'unique']
 
 # The extensions of the files of products, each that of its format
 _EXTENSIONS = ('.fits', '.ecsv', '.json', '.yaml', '.png', '.pdf', '.svg')
@@ -181,6 +181,33 @@ class Product:
             None if shape is None else tuple(shape), info.get('title'),
             info.get('description'),
             None if sources is None else tuple(sources))
+
+
+class Output(NamedTuple):
+    """
+    An output to write as a product of a run (see write_outputs).
+
+    Attributes
+    ----------
+    path : str
+        Its file, relative to the directory of the run.
+    kind : str
+        What it is (e.g. 'model', 'residual').
+    value : Any
+        What to write (see RunWriter.write).
+    ids : dict of str to str
+        What it is of (e.g. observation, item).
+    title : str or None
+        A short title.
+    description : str or None
+        What it is, in words.
+    """
+    path: str
+    kind: str
+    value: Any
+    ids: dict[str, str]
+    title: str | None = None
+    description: str | None = None
 
 
 class Run:
@@ -323,46 +350,6 @@ class Run:
         raise ValueError(
             f"products in the format {product.format!r} have no reader; "
             f"read the file {filename}")
-
-
-def open(path: str) -> Run:
-    """
-    Open a run: read its manifest.
-
-    A run that is still running gives its products so far; open it again
-    to see newer ones.
-
-    Parameters
-    ----------
-    path : str
-        The directory of the run.
-
-    Returns
-    -------
-    Run
-        The run.
-
-    Raises
-    ------
-    ValueError
-        If the directory has no manifest of a run, or one of a newer
-        version of the format.
-    """
-    path = os.path.abspath(path)
-    filename = os.path.join(path, MANIFEST)
-    try:
-        manifest = json.loads(Path(filename).read_text(encoding='utf-8'))
-    except (OSError, ValueError) as e:
-        raise ValueError(f"{path} is not a run of GBKFIT: {e}") from e
-    if not isinstance(manifest, dict) or manifest.get('format') != FORMAT \
-            or not isinstance(manifest.get('version'), int):
-        raise ValueError(
-            f"{filename} is not the manifest of a run of GBKFIT")
-    if manifest['version'] > FORMAT_VERSION:
-        raise ValueError(
-            f"run {path} is of version {manifest['version']} of the format, "
-            f"newer than this GBKFIT reads ({FORMAT_VERSION}); upgrade GBKFIT")
-    return Run(path, manifest)
 
 
 class RunWriter:
@@ -584,12 +571,7 @@ class RunWriter:
         # Data on a grid and spectra are tuples, but not plain values
         if format_ in ('json', 'yaml') and isinstance(value, _PLAIN) \
                 and not carries_unit:
-            values = _strict(numutils.nativify(value))
-            if format_ == 'json':
-                text = json.dumps(values, indent=2, allow_nan=False) + '\n'
-                return (lambda f: Path(f).write_text(text, encoding='utf-8'),
-                        None, None)
-            text = config_text(values)
+            text = config_text(_strict(numutils.nativify(value)), format_)
             return (lambda f: Path(f).write_text(text, encoding='utf-8'),
                     None, None)
         if format_ in _FIGURES and isinstance(value, bytes):
@@ -618,16 +600,56 @@ class RunWriter:
             gbkfit_version=__version__, created=self._created,
             updated=_now(),
             products=[p.dump() for p in self._products.values()])
-        text = json.dumps(_strict(manifest), indent=2, allow_nan=False) + '\n'
+        text = config_text(_strict(manifest), 'json')
         _write_atomic(
             os.path.join(self.path, MANIFEST),
             lambda f: Path(f).write_text(text, encoding='utf-8'))
 
 
+def open(path: str) -> Run:
+    """
+    Open a run: read its manifest.
+
+    A run that is still running gives its products so far; open it again
+    to see newer ones.
+
+    Parameters
+    ----------
+    path : str
+        The directory of the run.
+
+    Returns
+    -------
+    Run
+        The run.
+
+    Raises
+    ------
+    ValueError
+        If the directory has no manifest of a run, or one of a newer
+        version of the format.
+    """
+    path = os.path.abspath(path)
+    filename = os.path.join(path, MANIFEST)
+    try:
+        manifest = json.loads(Path(filename).read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"{path} is not a run of GBKFIT: {e}") from e
+    if not isinstance(manifest, dict) or manifest.get('format') != FORMAT \
+            or not isinstance(manifest.get('version'), int):
+        raise ValueError(
+            f"{filename} is not the manifest of a run of GBKFIT")
+    if manifest['version'] > FORMAT_VERSION:
+        raise ValueError(
+            f"run {path} is of version {manifest['version']} of the format, "
+            f"newer than this GBKFIT reads ({FORMAT_VERSION}); upgrade GBKFIT")
+    return Run(path, manifest)
+
+
 def create(
         path: str,
         task: str,
-        exists: IfExists = 'terminate',
+        if_exists: IfExists = 'fail',
         options: Mapping[str, Any] | None = None
 ) -> RunWriter:
     """
@@ -640,7 +662,7 @@ def create(
         The directory.
     task : str
         The task (e.g. 'eval', 'fit', 'plot').
-    exists : {'terminate', 'overwrite', 'unique'}
+    if_exists : {'fail', 'overwrite', 'unique'}
         What to do if the directory exists: raise an error, use it (its
         manifest is replaced; files of the earlier run that this one
         does not rewrite stay, but are not in the manifest), or create
@@ -657,11 +679,11 @@ def create(
     Raises
     ------
     FileExistsError
-        If the directory exists and exists is 'terminate', or the path
+        If the directory exists and if_exists is 'fail', or the path
         is a file.
     """
     return RunWriter(
-        make_directory(path, exists), task, options or {}, _now(), ())
+        make_directory(path, if_exists), task, options or {}, _now(), ())
 
 
 def reopen(path: str) -> RunWriter:
@@ -689,13 +711,10 @@ def reopen(path: str) -> RunWriter:
         run.path, run.task, run.options, run.created, run.products())
 
 
-def make_directory(
-        path: str,
-        exists: IfExists
-) -> str:
+def make_directory(path: str, if_exists: IfExists) -> str:
     """
     Create the directory of a run, e.g. to know it before the run starts
-    (create then writes into it with exists 'overwrite').
+    (create then writes into it with if_exists 'overwrite').
 
     Creating a directory is atomic, so two runs cannot both create the
     same one.
@@ -704,7 +723,7 @@ def make_directory(
     ----------
     path : str
         The directory.
-    exists : {'terminate', 'overwrite', 'unique'}
+    if_exists : {'fail', 'overwrite', 'unique'}
         What to do if it exists: fail, use it, or create the first free
         path with a numeric suffix (e.g. output_2).
 
@@ -716,7 +735,7 @@ def make_directory(
     Raises
     ------
     FileExistsError
-        If the directory exists and exists is 'terminate', or the path
+        If the directory exists and if_exists is 'fail', or the path
         is a file.
     """
     directory = Path(path).absolute()
@@ -727,9 +746,9 @@ def make_directory(
         pass
     if not directory.is_dir():
         raise FileExistsError(f"path '{directory}' exists as a file")
-    if exists == 'terminate':
+    if if_exists == 'fail':
         raise FileExistsError(f"path '{directory}' already exists")
-    if exists == 'overwrite':
+    if if_exists == 'overwrite':
         return str(directory)
     while True:
         candidate = pathutils.make_unique_path(directory)
@@ -741,25 +760,11 @@ def make_directory(
             continue
 
 
-class Output(NamedTuple):
-    """
-    An output to write as a product of a run (see write_outputs): its
-    path in the run, kind, value and ids, and its title and description,
-    if any.
-    """
-    path: str
-    kind: str
-    value: Any
-    ids: dict[str, str]
-    title: str | None = None
-    description: str | None = None
-
-
 def product_extension(value: Any) -> str:
     """
     Return the extension of the file of a product of a value, by its
     type: FITS for arrays (data on a grid and spectra with world
-    coordinates), ECSV for tables, and JSON for other values (numbers,
+    coordinates), ECSV for tables, and JSON for plain values (numbers,
     strings, lists and dicts).
 
     Parameters
@@ -777,13 +782,11 @@ def product_extension(value: Any) -> str:
     TypeError
         If the type is not of these.
     """
-    if isinstance(
-            value, (GridData, SpectraData, np.ndarray)):
+    if isinstance(value, (GridData, SpectraData, np.ndarray)):
         return '.fits'
     if isinstance(value, Table):
         return '.ecsv'
-    if isinstance(value, (bool, int, float, str, list, tuple, dict,
-                          np.generic)):
+    if isinstance(value, _PLAIN):
         return '.json'
     raise TypeError(f"outputs of type {type(value).__name__} are unsupported")
 
@@ -872,10 +875,7 @@ def write_fits(
             f"a {type(value).__name__} cannot be written as FITS")
 
 
-def write_outputs(
-        run: RunWriter,
-        outputs: Mapping[str, Output]
-) -> None:
+def write_outputs(run: RunWriter, outputs: Iterable[Output]) -> None:
     """
     Write outputs as products of a run (see RunWriter.write).
 
@@ -883,10 +883,10 @@ def write_outputs(
     ----------
     run : RunWriter
         The writer of the run.
-    outputs : Mapping of str to Output
+    outputs : Iterable of Output
         The outputs.
     """
-    for output in outputs.values():
+    for output in outputs:
         run.write(
             output.path, output.kind, output.value, title=output.title,
             description=output.description, **output.ids)

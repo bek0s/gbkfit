@@ -63,7 +63,7 @@ class _Figure(NamedTuple):
 def plot(
         result_dir: str,
         output_dir: str | None,
-        output_dir_mode: gbkfit.outputs.IfExists,
+        if_exists: gbkfit.outputs.IfExists,
         format_: Literal['pdf', 'png'],
         dpi: int,
         only_best: bool,
@@ -98,7 +98,7 @@ def plot(
     output_dir : str, optional
         The directory of the run of the figures (by default, the folder
         plots of the run).
-    output_dir_mode : {'terminate', 'overwrite', 'unique'}
+    if_exists : {'fail', 'overwrite', 'unique'}
         What to do if the directory of the figures exists
         (see gbkfit.outputs.create).
     format_ : {'pdf', 'png'}
@@ -137,7 +137,7 @@ def plot(
         posterior_params=None if posterior_params is None
         else list(posterior_params))
     with gbkfit.outputs.create(
-            output_dir, 'plot', output_dir_mode, options) as run, \
+            output_dir, 'plot', if_exists, options) as run, \
             _runs.run_log(run):
         for figure in figures:
             buffer = io.BytesIO()

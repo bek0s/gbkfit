@@ -75,7 +75,7 @@ def eval_options(mode, config, profile_iters=0):
     """Return the options of the eval task, into output/."""
     return dict(
         mode=mode, config=str(config), profile_iters=profile_iters,
-        output_dir='output', output_dir_mode='unique')
+        output_dir='output', if_exists='unique')
 
 
 def with_free_parameters(config):

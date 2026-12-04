@@ -361,7 +361,7 @@ class Jobs:
             # kept as it ends; see _keep_prepared
             return options | dict(
                 output_dir=str(self._prep_folder(job)),
-                output_dir_mode='overwrite')
+                if_exists='overwrite')
         if job.task in _CONTINUE_RUN:
             options['output_dir'] = self._workspace.path(options['output_dir'])
             job.run = self._workspace.relative(options['output_dir'])
@@ -372,12 +372,12 @@ class Jobs:
             path = _setup_runs(config) if folder is None \
                 else gbkfit.outputs.make_directory(
                     self._workspace.path(folder),
-                    options.get('output_dir_mode', 'unique'))
+                    options.get('if_exists', 'unique'))
         except OSError as e:
             raise Invalid(f"cannot make the folder of the run: {e}") from e
         job.run = self._workspace.relative(path)
         return options | dict(
-            config=config, output_dir=path, output_dir_mode='overwrite')
+            config=config, output_dir=path, if_exists='overwrite')
 
     def _fits_file(self, value: Any) -> str | tuple[str, int | str] | None:
         """

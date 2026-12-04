@@ -156,7 +156,7 @@ def _number_range(
 
 
 def _output_parser(
-        default_mode: IfExists,
+        default_if_exists: IfExists,
         default_dir: str | None = 'output',
         default_dir_text: str = 'output'
 ) -> argparse.ArgumentParser:
@@ -172,12 +172,12 @@ def _output_parser(
         help=f"the path of the directory to store the task's output; "
              f"default: {default_dir_text}")
     parser.add_argument(
-        '--output-dir-mode', choices=['terminate', 'overwrite', 'unique'],
-        default=default_mode,
-        help=f"what to do if the output directory exists: 'terminate' "
-             f"(fail), 'overwrite' (write into it), or 'unique' (write "
-             f"into a new one with a numbered suffix, e.g. output_2); "
-             f"default: {default_mode}")
+        '--if-exists', choices=['fail', 'overwrite', 'unique'],
+        default=default_if_exists,
+        help=f"what to do if the output directory exists: 'fail', "
+             f"'overwrite' (write into it), or 'unique' (write into a new "
+             f"one with a numbered suffix, e.g. output_2); default: "
+             f"{default_if_exists}")
     return parser
 
 
@@ -714,7 +714,7 @@ def _run_eval(args: argparse.Namespace) -> None:
     """Run the eval task."""
     run('eval', dict(
         mode=args.mode, config=args.config, profile_iters=args.profile,
-        output_dir=args.output_dir, output_dir_mode=args.output_dir_mode,
+        output_dir=args.output_dir, if_exists=args.if_exists,
         extra_outputs=args.extra_outputs), args.lenient)
 
 
@@ -759,7 +759,7 @@ def _run_prep(args: argparse.Namespace) -> None:
     if task in ('pixel_brightness', 'pixel_spectra'):
         options |= dict(add_noise=args.add_noise, seed=args.seed)
     run(f'prep_{task}', options | dict(
-        output_dir=args.output_dir, output_dir_mode=args.output_dir_mode))
+        output_dir=args.output_dir, if_exists=args.if_exists))
 
 
 def _check_fit_arguments(
@@ -789,7 +789,7 @@ def _check_fit_arguments(
     ignored = [
         option for option, given in (
             ('--output-dir', args.output_dir is not None),
-            ('--output-dir-mode', args.output_dir_mode != 'unique'),
+            ('--if-exists', args.if_exists != 'unique'),
             ('--no-evaluation-log', args.no_evaluation_log))
         if given]
     if (args.resume is not None or args.bootstrap is not None) and ignored:
@@ -814,7 +814,7 @@ def _run_fit(args: argparse.Namespace) -> None:
     else:
         run('fit', dict(
             config=args.config, output_dir=args.output_dir,
-            output_dir_mode=args.output_dir_mode,
+            if_exists=args.if_exists,
             evaluation_log=not args.no_evaluation_log,
             extra_outputs=args.extra_outputs), args.lenient)
 
@@ -823,7 +823,7 @@ def _run_plot(args: argparse.Namespace) -> None:
     """Run the plot task."""
     run('plot', dict(
         result_dir=args.result_dir, output_dir=args.output_dir,
-        output_dir_mode=args.output_dir_mode, format_=args.format,
+        if_exists=args.if_exists, format_=args.format,
         dpi=args.dpi, only_best=args.only_best,
         posterior_mode=args.posterior_mode,
         posterior_params=args.posterior_params))

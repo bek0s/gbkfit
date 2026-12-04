@@ -172,10 +172,10 @@ def test_only_runs_of_known_versions_are_opened(tmp_path):
 
 def test_make_directory(tmp_path):
     path = tmp_path / 'out'
-    assert outputs.make_directory(str(path), 'terminate') == str(path)
+    assert outputs.make_directory(str(path), 'fail') == str(path)
     assert path.is_dir()
     with pytest.raises(FileExistsError, match="already exists"):
-        outputs.make_directory(str(path), 'terminate')
+        outputs.make_directory(str(path), 'fail')
     assert outputs.make_directory(str(path), 'overwrite') == str(path)
     # Each unique directory is new
     first = outputs.make_directory(str(path), 'unique')

@@ -25,7 +25,7 @@ _LOG_FORMAT = (
 
 def run_dir(
         output_dir: str | None,
-        mode: gbkfit.outputs.IfExists,
+        if_exists: gbkfit.outputs.IfExists,
         config: ConfigFile
 ) -> tuple[str, gbkfit.outputs.IfExists]:
     """
@@ -36,10 +36,10 @@ def run_dir(
     else 'output'.
     """
     if output_dir is not None:
-        return output_dir, mode
+        return output_dir, if_exists
     if config.setup is not None:
         return config.project.make_run_directory(config.setup), 'overwrite'
-    return 'output', mode
+    return 'output', if_exists
 
 
 def write_setup(run: gbkfit.outputs.RunWriter, config: ConfigFile) -> None:
