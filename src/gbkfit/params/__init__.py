@@ -6,9 +6,9 @@ configuration, which fixes, ties, frees or solves each of them and
 evaluates them, and layers of their configurations (see merge_layers).
 """
 
-from ._cache import *
-from ._errors import *
-from ._keys import *
+from .cache import *
+from .errors import *
+from .keys import *
 from .modes import *
 from .pdescs import *
 from .priors import *
@@ -16,7 +16,6 @@ from .solves import *
 from .elements import *
 from .properties import *
 from .space import *
-from ._expressions import (
-    Expression, InvalidExpressionError, expression_names)
+from .expressions import *
 from .joint_priors import *
 from .layers import *

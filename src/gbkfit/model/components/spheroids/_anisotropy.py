@@ -60,7 +60,7 @@ class AnisotropyFormula(JeansAnisotropy):
     the polar angle theta from the axis of the spheroid (radians), whose
     other names are its parameters, in the language of the expressions
     of parameters (numbers, arithmetic, numpy: np.cos, np.exp, ...;
-    see gbkfit.params._expressions). E.g.
+    see gbkfit.params.expressions). E.g.
 
     - 'beta': a constant anisotropy, the parameter beta;
     - '1 - ratio**(-2 * np.cos(2 * theta))': sigma_theta / sigma_r from

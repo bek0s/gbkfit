@@ -449,9 +449,8 @@ def default_values(
     """
     Return the typical values of parameters (see ParamDesc), by name: of
     those that have one; an array of it for a vector. With them, models
-    can be evaluated before their values are chosen (e.g. the parameters
-    of a configuration, see gbkfit.setup.describe and
-    ObservationGroup.pdescs).
+    can be evaluated before their values are chosen (e.g. to describe
+    the parameters of a configuration).
 
     Parameters
     ----------

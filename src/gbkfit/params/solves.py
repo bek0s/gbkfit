@@ -23,7 +23,7 @@ from pydantic import FiniteFloat
 
 from gbkfit.config import (
     Choices, TypedParser, TypedSerializable, check_options)
-from gbkfit.params._errors import ModelEvaluationError
+from .errors import ModelEvaluationError
 
 
 __all__ = [

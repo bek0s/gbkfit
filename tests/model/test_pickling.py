@@ -12,7 +12,7 @@ import pytest
 
 from gbkfit.objective import Merits, Objective
 from gbkfit.params import ParamSpace
-from gbkfit.params._errors import ParamEvaluationError
+from gbkfit.params.errors import ParamEvaluationError
 from gbkfit.setup import load
 
 

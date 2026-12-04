@@ -13,8 +13,8 @@ from typing import Any, TypeAlias
 import numpy as np
 
 from gbkfit.config import ConfigError, config_path, report_unknown
-from ._expressions import RESERVED, check_name
-from ._keys import InvalidKeyError, Key, parse_key
+from .expressions import RESERVED, check_name
+from .keys import InvalidKeyError, Key, parse_key
 from .elements import (
     DerivedValue, Element, Elements, FreeElement, Solved, Tied, Transformed)
 from .pdescs import ParamDesc

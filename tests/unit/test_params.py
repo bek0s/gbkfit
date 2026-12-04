@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 
 import gbkfit
-from gbkfit.params._expressions import Expression, InvalidExpressionError
-from gbkfit.params._keys import InvalidKeyError, parse_key
+from gbkfit.params.expressions import Expression, InvalidExpressionError
+from gbkfit.params.keys import InvalidKeyError, parse_key
 from gbkfit.params.pdescs import (
     ParamScalarDesc, ParamVectorDesc, default_values, pdesc_parser)
 

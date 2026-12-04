@@ -22,9 +22,16 @@ from typing import Any
 import numpy as np
 
 from gbkfit import relations
-from gbkfit.params._keys import (
+from .keys import (
     InvalidKeyError, parse_subscript, subscript_value)
-from gbkfit.params.pdescs import ParamDesc
+from .pdescs import ParamDesc
+
+
+__all__ = [
+    'Expression',
+    'InvalidExpressionError',
+    'expression_names'
+]
 
 
 class InvalidExpressionError(ValueError):

@@ -24,24 +24,24 @@ from gbkfit.config import (
     BasicParser, ConfigError, FilePath, Serializable, config_path,
     describe_unknown, load_option, parse_options, parse_options_for_callable,
     resolve_path)
-from gbkfit.params._errors import ParamEvaluationError
-from gbkfit.params._expressions import (
+from gbkfit.utils import funcutils
+from .errors import ParamEvaluationError
+from .expressions import (
     Expression, InvalidExpressionError, check_name)
-from gbkfit.params._keys import (
+from .keys import (
     InvalidKeyError, Key, element_name, element_names, parse_key)
-from gbkfit.params.elements import (
+from .elements import (
     DerivedValue, Element, Elements, FreeElement, Solved, Tied, Transformed)
-from gbkfit.params.modes import ParamMode, param_mode_parser
-from gbkfit.params.pdescs import (
+from .modes import ParamMode, param_mode_parser
+from .pdescs import (
     ParamDesc, ParamUnit, ValidRange, make_param_unit)
-from gbkfit.params.properties import (
+from .properties import (
     Property, dump_elements, is_list, parse_derived, parse_properties,
     problems_text)
-from gbkfit.params.solves import Solve
-from gbkfit.utils import funcutils
+from .solves import Solve
 
 if typing.TYPE_CHECKING:
-    from gbkfit.params.joint_priors import JointPrior
+    from .joint_priors import JointPrior
 
 
 __all__ = [
@@ -384,7 +384,7 @@ class ParamSpace(Serializable):
             all the problems).
         """
         # Imported here: joint_priors imports this module
-        from gbkfit.params.joint_priors import joint_prior_parser
+        from .joint_priors import joint_prior_parser
         elements, problems = parse_properties(properties, pdescs)
         # With those of the names, which make keys invalid (e.g. that of
         # a parameter named after a keyword)
@@ -404,7 +404,7 @@ class ParamSpace(Serializable):
 
     def dump(self) -> dict[str, Any]:
         # Imported here: joint_priors imports this module
-        from gbkfit.params.joint_priors import joint_prior_parser
+        from .joint_priors import joint_prior_parser
         info: dict[str, Any] = dict(properties=dump_elements(self._given))
         if self._modes:
             info['modes'] = {
@@ -461,7 +461,8 @@ class ParamSpace(Serializable):
             If a description is not a ParamDesc, or a prior not a
             JointPrior.
         """
-        from gbkfit.params.joint_priors import JointPrior
+        # Imported here: joint_priors imports this module
+        from .joint_priors import JointPrior
         if bad := [n for n, p in pdescs.items()
                    if not isinstance(p, ParamDesc)]:
             raise TypeError(

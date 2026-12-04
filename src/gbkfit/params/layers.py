@@ -1,7 +1,7 @@
 """
 Layers of parameters: params configurations (see ParamSpace.load) merged
-in order (see merge_layers), e.g. those of the section params of a setup
-of a project (see gbkfit.project.resolve).
+in order (see merge_layers), e.g. those of the section params of a
+setup.
 """
 
 import copy
@@ -22,8 +22,8 @@ def merge_layers(
     """
     Merge layers of parameters (params configurations,
     see ParamSpace.load), in order: e.g. those of the section params of
-    a setup (see gbkfit.project.resolve), each of whose layers can be
-    the parameters of an item of it (see prefixed_params).
+    a setup, each of whose layers can be the parameters of an item of it
+    (see prefixed_params).
 
     The properties of a parameter in a layer (by its name, with or
     without subscripts) replace all those of the parameter in the layers

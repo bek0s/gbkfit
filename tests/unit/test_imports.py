@@ -32,7 +32,7 @@ def test_the_library_does_not_import_the_applications():
 def imported_names(path):
     """
     Yield each module a file imports, and each name it imports from one
-    (e.g. 'gbkfit.params._cache.StageCache'), relative imports resolved.
+    (e.g. 'gbkfit.params.cache.StageCache'), relative imports resolved.
     """
     package = path.relative_to(SOURCE.parent).with_suffix('').parts[:-1]
     for node in ast.walk(ast.parse(path.read_text())):

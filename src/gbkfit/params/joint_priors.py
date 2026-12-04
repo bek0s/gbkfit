@@ -13,10 +13,10 @@ import scipy.linalg
 from annotated_types import Gt, Len
 from pydantic import FiniteFloat, PositiveInt
 
-from ._errors import ParamEvaluationError
-from .space import ParamFunctions, ParamSpace, ParamValues
 from gbkfit.config import (
     Choices, TypedParser, TypedSerializable, check_options)
+from .errors import ParamEvaluationError
+from .space import ParamFunctions, ParamSpace, ParamValues
 
 
 __all__ = [

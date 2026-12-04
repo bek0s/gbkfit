@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping, Sequence
 
 import numpy as np
 
-from gbkfit.params.pdescs import ParamDesc
+from .pdescs import ParamDesc
 
 
 __all__ = [
