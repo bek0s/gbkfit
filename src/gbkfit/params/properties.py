@@ -296,8 +296,9 @@ def parse_derived(
     return parsed
 
 
-# The options of joint priors that are expressions (see joint_priors)
-_PRIOR_EXPRESSIONS = ('expr', 'positions')
+# The options of joint priors that are expressions, or lists of them
+# (see joint_priors)
+_PRIOR_EXPRESSIONS = ('expr', 'exprs', 'positions')
 
 
 def renamed_params(
@@ -428,9 +429,12 @@ def _expressions(params: Mapping[str, Any]) -> list[str]:
     priors = params.get('priors')
     for prior in priors if isinstance(priors, list) else ():
         if isinstance(prior, Mapping):
-            found += [
-                prior[key] for key in _PRIOR_EXPRESSIONS
-                if isinstance(prior.get(key), str)]
+            for key in _PRIOR_EXPRESSIONS:
+                option = prior.get(key)
+                found += [
+                    v for v in (option if isinstance(option, list)
+                                else [option])
+                    if isinstance(v, str)]
     return found
 
 
@@ -482,15 +486,30 @@ def _renamed_options(
 ) -> Any:
     """
     Return an expression (a string), or a mapping with the expressions
-    of the given options, with the names renamed.
+    of the given options (each an expression or a list of them), with
+    the names renamed.
     """
     if isinstance(value, str):
         return renamed_expression(value, names)
     if isinstance(value, Mapping):
         return {
-            key: renamed_expression(item, names)
-            if key in options and isinstance(item, str) else item
+            key: _renamed_option(item, names) if key in options else item
             for key, item in value.items()}
+    return value
+
+
+def _renamed_option(value: Any, names: Mapping[str, str]) -> Any:
+    """
+    Return an option that is an expression, or a list of them (e.g. the
+    expressions of a multivariate Gaussian prior), with the names
+    renamed.
+    """
+    if isinstance(value, str):
+        return renamed_expression(value, names)
+    if isinstance(value, list):
+        return [
+            renamed_expression(item, names) if isinstance(item, str)
+            else item for item in value]
     return value
 
 

@@ -9,7 +9,7 @@ from typing import Any, NoReturn
 
 import numpy as np
 
-from .space import ParamValues
+from .values import ParamValues
 
 
 __all__ = [
@@ -18,7 +18,7 @@ __all__ = [
 ]
 
 
-class ParamView(dict[str, float | np.ndarray]):
+class ParamView(ParamValues):
     """
     The values of the parameters that a stage of evaluations reads
     (see StageCache), by name: those alone, so that a stage that reads

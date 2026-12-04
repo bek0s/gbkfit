@@ -50,7 +50,7 @@ PROPERTIES = dict(
     mass_light_alpha=1.0, mass_light_beta=4.0, mass_light_gamma=1.0,
     mass_bh_log_m=np.log10(5e8))
 SOLVE = dict(solve=dict(
-    type='gauss', mean=1, sigma=1, min=0, likelihood='profiled'))
+    type='gauss', mean=1, std=1, min=0, likelihood='profiled'))
 
 
 # The data items of the series of the stars, by order (V, sigma, h3, h4)
@@ -510,7 +510,7 @@ def test_the_model_of_the_objective_is_the_series_of_the_data(driver):
     group = ObservationGroup([galaxy()], [observation(bins(), data=data)])
     params = ParamSpace.from_properties(group.pdescs(), PROPERTIES | dict(
         stars_weights=dict(solve=dict(
-            type='gauss', mean=1, sigma=1e-6, min=0,
+            type='gauss', mean=1, std=1e-6, min=0,
             likelihood='profiled'))))
     objective = Objective(
         group.plan(driver), likelihoods_of(group, [dataset]),
@@ -731,7 +731,7 @@ def test_schwarzschild_models_of_jeans_data_find_their_mass(driver):
     group = ObservationGroup(
         [stars(dict(norbits=1500, turns=30))], [obs])
     solve = dict(solve=dict(
-        type='gauss', mean=1, sigma=10, min=0, likelihood='profiled'))
+        type='gauss', mean=1, std=10, min=0, likelihood='profiled'))
     objective = None
     chi2 = {}
     for factor in (0.8, 1.0, 1.25):

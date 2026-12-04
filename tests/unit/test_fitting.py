@@ -376,7 +376,7 @@ def test_a_prior_chosen_by_the_aicp_needs_fits_of_the_aicp():
     params = ParamSpace.from_properties(
         plan.group().pdescs(), bounded_properties() | dict(
             obs_flux_scale=dict(solve=dict(
-            type='gauss', mean=1, sigma_aicp=[0.1, 10], min=0,
+            type='gauss', mean=1, std_aicp=[0.1, 10], min=0,
             likelihood='profiled'))))
     objective = Objective(plan, mocked.likelihoods(), params.solves())
     with pytest.raises(ValueError, match="minimises the aicp"):
@@ -398,7 +398,7 @@ def test_the_reduced_chi2_is_of_the_data_alone():
     params = ParamSpace.from_properties(
         plan.group().pdescs(), bounded_properties() | dict(
             rpt_a=TRUE['rpt_a'], obs_flux_scale=dict(solve=dict(
-            type='gauss', mean=1.5, sigma=0.05, min=0))))
+            type='gauss', mean=1.5, std=0.05, min=0))))
     objective = Objective(plan, mocked.likelihoods(), params.solves())
     best = FitterScipyLeastSquares().fit(objective, params).best()
     residuals = objective.residuals(params.evaluate(list(best.free.values())))
@@ -418,7 +418,7 @@ def test_a_fit_of_solved_values_has_a_covariance():
     params = ParamSpace.from_properties(
         plan.group().pdescs(), bounded_properties() | dict(
             rpt_a=TRUE['rpt_a'], obs_flux_scale=dict(solve=dict(
-            type='gauss', mean=1, sigma=1e8, min=0))))
+            type='gauss', mean=1, std=1e8, min=0))))
     objective = Objective(plan, mocked.likelihoods(), params.solves())
     result = FitterScipyLeastSquares().fit(objective, params)
     best = result.best()
@@ -960,7 +960,7 @@ def test_optimizers_of_the_aicp_minimise_it():
     plan = mocked.group_plan()
     params = ParamSpace.from_properties(plan.group().pdescs(), TRUE | dict(
         obs_flux_scale=dict(solve=dict(
-            type='gauss', mean=1, sigma=0.1, min=0)),
+            type='gauss', mean=1, std=0.1, min=0)),
         posa=dict(min=36, max=44, n=5)))
     objective = Objective(plan, mocked.likelihoods(), params.solves())
     reports = []
@@ -1282,7 +1282,7 @@ def test_a_bootstrap_refits_fits_of_solved_values():
     params = ParamSpace.from_properties(
         plan.group().pdescs(), bounded_properties() | dict(
             obs_flux_scale=dict(solve=dict(
-            type='gauss', mean=1, sigma=0.1, min=0))))
+            type='gauss', mean=1, std=0.1, min=0))))
     objective = Objective(plan, mocked.likelihoods(), params.solves())
     fitter = fitter_parser.load(dict(type='scipy.least_squares'))
     result = fitter.fit(objective, params)
@@ -1688,7 +1688,7 @@ def test_a_nested_evidence_of_profiled_solves_says_it_is_not_one(caplog):
     params = ParamSpace.from_properties(plan.group().pdescs(), TRUE | dict(
         incl=dict(prior=dict(type='uniform', min=50, max=60)),
         obs_flux_scale=dict(solve=dict(
-            type='gauss', mean=1, sigma=0.5, min=0,
+            type='gauss', mean=1, std=0.5, min=0,
             likelihood='profiled'))))
     objective = Objective(plan, mocked.likelihoods(), params.solves())
     result = FitterDynestyStatic(nlive=20, dlogz=10).fit(objective, params)
@@ -1933,7 +1933,7 @@ def test_the_information_criteria_take_solved_values_by_their_likelihood():
         plan = mocked.group_plan()
         params = ParamSpace.from_properties(plan.group().pdescs(), TRUE | dict(
             obs_flux_scale=dict(solve=dict(
-                type='gauss', mean=1, sigma=0.1, min=0,
+                type='gauss', mean=1, std=0.1, min=0,
                 likelihood=likelihood)),
             posa=dict(min=36, max=44, n=3)))
         best[likelihood] = FitterGrid().fit(

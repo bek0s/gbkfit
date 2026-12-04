@@ -20,7 +20,7 @@ import gbkfit.project
 from gbkfit.utils.iterutils import listify
 from . import (
     v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16,
-    v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30)
+    v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31)
 from .rules import (
     Change, PiecesView, Rule, ViewedPiece, insert_first, like)
 
@@ -60,7 +60,7 @@ RULES: tuple[Rule, ...] = (
     *v14.RULES, *v15.RULES, *v16.RULES, *v17.RULES, *v18.RULES,
     *v19.RULES, *v20.RULES, *v21.RULES, *v22.RULES, *v23.RULES,
     *v24.RULES, *v25.RULES, *v26.RULES, *v27.RULES,
-    *v28.RULES, *v29.RULES, *v30.RULES)
+    *v28.RULES, *v29.RULES, *v30.RULES, *v31.RULES)
 
 
 def migrate(

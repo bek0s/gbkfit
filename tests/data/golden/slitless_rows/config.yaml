@@ -1,6 +1,6 @@
 # slitless_rows: Slitless spectra of a polynomial trace along x, with a solved flux scale per row (along the dispersion).
 # (written by make_golden.py; do not edit)
-version: 30
+version: 31
 driver: {type: host}
 galaxies:
 - components:
@@ -59,4 +59,4 @@ params:
     vpt_vt: {value: 140, min: 50, max: 300}
     dpt_a: {value: 30, min: 5, max: 80}
     grism_flux_scale:
-      solve: {type: gauss, mean: 1, sigma: 0.5, min: 0}
+      solve: {type: gauss, mean: 1, std: 0.5, min: 0}

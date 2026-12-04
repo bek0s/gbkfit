@@ -89,7 +89,7 @@ def test_smooth2d_needs_a_value_per_cell():
 def test_bound_penalises_only_beyond_its_bounds():
     # Differences 1, 3, 5, 7: one below 2, one above 6, each by 1
     np.testing.assert_allclose(residuals(dict(
-        type='bound', expr='np.diff(v)', lower=2, upper=6, std=0.5)),
+        type='bound', expr='np.diff(v)', min=2, max=6, std=0.5)),
         [2, 0, 0, 0, 0, 0, 0, 2])
 
 
@@ -106,10 +106,13 @@ def test_the_parameter_space_keeps_its_priors():
 @pytest.mark.parametrize('info, message', [
     (dict(type='gauss', expr='c', mean=0, std=1), "invalid expression"),
     (dict(type='gauss', expr='a', mean=0, std=0), "std"),
+    (dict(type='gauss', expr='v', mean=[0, 1, 2], std=[1, 2]),
+     "one length"),
+    (dict(type='gauss', expr='a', mean=float('nan'), std=1), "finite"),
     (dict(type='smooth', expr='v', order=3, std=1), "order"),
     (dict(type='smooth2d', expr='v', size=[4], order=1, std=1), "size"),
     (dict(type='smooth2d', expr='v', size=[4, 3], order=3, std=1), "order"),
-    (dict(type='bound', expr='a', std=1), "lower, upper"),
+    (dict(type='bound', expr='a', std=1), "min, max"),
     (dict(type='mvn', exprs=['a', 'b'], mean=[0, 0], cov=[[1, 2], [2, 1]]),
      "positive definite"),
 ])

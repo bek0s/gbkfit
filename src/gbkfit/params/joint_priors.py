@@ -6,7 +6,7 @@ free element (see Prior).
 
 import abc
 from collections.abc import Callable, Sequence
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias
 
 import numpy as np
 import scipy.linalg
@@ -16,7 +16,10 @@ from pydantic import FiniteFloat, PositiveInt
 from gbkfit.config import (
     Choices, TypedParser, TypedSerializable, check_options)
 from .errors import ParamEvaluationError
-from .space import ParamFunctions, ParamSpace, ParamValues
+from .values import ParamValues
+
+if TYPE_CHECKING:
+    from .space import ParamFunctions, ParamSpace
 
 
 __all__ = [
@@ -33,7 +36,7 @@ __all__ = [
 
 # The residuals of a prior on several parameters, of the values of all
 # the parameters
-Residuals = Callable[[ParamValues], np.ndarray]
+Residuals: TypeAlias = Callable[[ParamValues], np.ndarray]
 
 # The option of the order of the differences of a prior on smoothness
 _Order: TypeAlias = Annotated[Literal[1, 2], Choices(
@@ -98,7 +101,8 @@ class JointPriorGauss(JointPrior):
     Raises
     ------
     ValueError
-        If std is not finite and positive.
+        If mean is not finite, std is not finite and positive, or both
+        are lists of different lengths.
     """
 
     @staticmethod
@@ -117,10 +121,15 @@ class JointPriorGauss(JointPrior):
     def __init__(
             self,
             expr: str,
-            mean: float | Sequence[float],
+            mean: FiniteFloat | Sequence[FiniteFloat],
             std: _Std | Sequence[_Std]
     ):
         check_options(JointPriorGauss.__init__, locals())
+        if isinstance(mean, Sequence) and isinstance(std, Sequence) \
+                and len(mean) != len(std):
+            raise ValueError(
+                f"mean and std must be of one length, or one of them a "
+                f"number; they are of {len(mean)} and {len(std)}")
         self._expr = expr
         self._mean = mean
         self._std = std
@@ -348,8 +357,8 @@ class JointPriorSmooth2D(JointPrior):
 class JointPriorBound(JointPrior):
     """
     A soft bound on an expression: no penalty inside the bounds, and one
-    that grows beyond them. Outside, the residual is (lower - g) / std
-    or (g - upper) / std, for each element of its value (e.g. a mass
+    that grows beyond them. Outside, the residual is (min - g) / std or
+    (g - max) / std, for each element of its value (e.g. a mass
     that grows with radius: the differences of r v^2 above 0). The
     residuals are 0 inside, so their derivatives jump at the bounds; a
     hard bound (std near 0) would stall least squares.
@@ -358,7 +367,7 @@ class JointPriorBound(JointPrior):
     ----------
     expr : str
         The expression.
-    lower, upper : float, optional
+    min, max : float, optional
         The bounds (at least one).
     std : float
         How far beyond a bound one standard deviation of penalty is.
@@ -366,8 +375,8 @@ class JointPriorBound(JointPrior):
     Raises
     ------
     ValueError
-        If neither bound is given, the lower is not below the upper, or
-        std is not finite and positive.
+        If neither bound is given, min is not less than max, or std is
+        not finite and positive.
     """
 
     @staticmethod
@@ -380,29 +389,29 @@ class JointPriorBound(JointPrior):
 
     def dump(self) -> dict[str, Any]:
         info = dict(type=self.type(), expr=self._expr, std=self._std)
-        if self._lower is not None:
-            info['lower'] = self._lower
-        if self._upper is not None:
-            info['upper'] = self._upper
+        if self._minimum is not None:
+            info['min'] = self._minimum
+        if self._maximum is not None:
+            info['max'] = self._maximum
         return info
 
     def __init__(
             self,
             expr: str,
             std: _Std,
-            lower: float | None = None,
-            upper: float | None = None
+            min: float | None = None,
+            max: float | None = None
     ):
         check_options(JointPriorBound.__init__, locals())
-        if lower is None and upper is None:
-            raise ValueError("a bound needs lower, upper or both")
-        if lower is not None and upper is not None and not lower < upper:
+        if min is None and max is None:
+            raise ValueError("a bound needs min, max or both")
+        if min is not None and max is not None and not min < max:
             raise ValueError(
-                f"lower must be below upper; they are {lower} and {upper}")
+                f"min must be less than max; they are {min} and {max}")
         self._expr = expr
         self._std = std
-        self._lower = lower
-        self._upper = upper
+        self._minimum = min
+        self._maximum = max
 
     def residuals(
             self,
@@ -414,10 +423,10 @@ class JointPriorBound(JointPrior):
         def residuals(values: ParamValues) -> np.ndarray:
             g = expression(values).ravel()
             parts = []
-            if self._lower is not None:
-                parts.append(np.maximum(self._lower - g, 0))
-            if self._upper is not None:
-                parts.append(np.maximum(g - self._upper, 0))
+            if self._minimum is not None:
+                parts.append(np.maximum(self._minimum - g, 0))
+            if self._maximum is not None:
+                parts.append(np.maximum(g - self._maximum, 0))
             return np.concatenate(parts) / self._std
         return residuals
 

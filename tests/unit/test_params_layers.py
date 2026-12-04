@@ -72,6 +72,15 @@ def test_the_params_of_an_item_take_its_prefix():
         prefixed_params(dict(transforms=dict(file='t.py')), 'd_')
 
 
+def test_the_expressions_of_a_multivariate_prior_take_the_prefix():
+    # Each of its expressions, a list (they used to keep their names)
+    params = dict(properties=dict(incl=60, posa=30), priors=[dict(
+        type='mvn', exprs=['incl', 'posa'], mean=[60, 30],
+        cov=[[4, 1], [1, 9]])])
+    assert prefixed_params(params, 'd_')['priors'][0]['exprs'] == [
+        'd_incl', 'd_posa']
+
+
 def test_the_items_of_a_setup_use_pieces_under_its_names(study):
     # One galaxy, the deflector of a lens in one setup and the source
     # in another, from one piece without a name

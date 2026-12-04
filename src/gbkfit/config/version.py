@@ -11,4 +11,4 @@ __all__ = [
 # (their section 'version') and projects (their marker) carry. A change
 # of the format raises it by one, with the rules that rewrite the
 # configurations of the version before.
-FORMAT_VERSION = 30
+FORMAT_VERSION = 31

@@ -42,7 +42,7 @@ ERROR = 0.05
 # Each amplitude solved above 0 (profiled: their integral has no exact
 # formula), of a broad prior
 SOLVE = dict(solve=dict(
-    type='gauss', mean=0, sigma=100, min=0, likelihood='profiled'))
+    type='gauss', mean=0, std=100, min=0, likelihood='profiled'))
 
 
 def image_data(data):
@@ -175,7 +175,7 @@ def test_amplitudes_with_a_solved_flux_scale_are_refused(driver):
         core_xpos=0, core_ypos=0, core_posa=0, core_incl=0,
         core_sigma=[1, 2], core_q=[1, 1],
         core_i0=SOLVE, obs_flux_scale=dict(solve=dict(
-            type='gauss', mean=1, sigma=0.5, min=0))))
+            type='gauss', mean=1, std=0.5, min=0))))
     with pytest.raises(ValueError, match="not linear in both"):
         Objective(
             group.plan(driver), Likelihoods(group, [dataset]),

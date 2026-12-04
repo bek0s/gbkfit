@@ -71,7 +71,7 @@ def test_the_solves_are_checked_before_any_plan(tmp_path):
     # parameters, as the objective would raise them; without data there
     # is no objective, and nothing to check
     properties = PARAMS['properties'] | dict(
-        rpt_a=dict(solve=dict(type='gauss', mean=1, sigma=1)))
+        rpt_a=dict(solve=dict(type='gauss', mean=1, std=1)))
     config = dict(
         version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
         observations=[imaged()], datasets=[image(tmp_path / 'image.fits')],
@@ -621,7 +621,7 @@ def test_the_section_seen_is_checked_at_its_path(seen, path, message):
     # Of the fitter: at the root in describe, and with no path at load,
     # which checked it in Setup; audit 2026-11-11 g#5
     (dict(rpt_a=dict(solve=dict(
-        type='gauss', mean=1, sigma_aicp=[0.1, 10], likelihood='profiled'))),
+        type='gauss', mean=1, std_aicp=[0.1, 10], likelihood='profiled'))),
      ['fitter'], "need a fit that minimises the aicp"),
     # Of the parameters
     (dict(rpt_s=dict(min=1, max=4)),

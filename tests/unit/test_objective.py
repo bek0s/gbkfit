@@ -826,7 +826,7 @@ def test_a_sigma_chosen_by_aicp_has_the_least_aicp():
         return residuals @ residuals + 2 * solution.m_eff
     chosen = solve_together_rows(
         [SolveGauss(1.0, min=0.0, likelihood='profiled',
-                       sigma_aicp=[0.01, 100])], [300], rows, target)
+                       std_aicp=[0.01, 100])], [300], rows, target)
     grid = [aicp(solve_together_rows(
         [SolveGauss(1.0, sigma, 0.0, 'profiled')], [300], rows, target))
         for sigma in np.geomspace(0.01, 100, 81)]
@@ -835,10 +835,10 @@ def test_a_sigma_chosen_by_aicp_has_the_least_aicp():
 
 
 @pytest.mark.parametrize('options, message', [
-    (dict(sigma=1.0, sigma_aicp=[0.1, 10]), "not both"),
-    (dict(), "not both"),
-    (dict(sigma_aicp=[10, 0.1], likelihood='profiled'), "increasing"),
-    (dict(sigma_aicp=[0.1, 10]), "'profiled'"),
+    (dict(std=1.0, std_aicp=[0.1, 10]), "exactly one"),
+    (dict(), "exactly one"),
+    (dict(std_aicp=[10, 0.1], likelihood='profiled'), "increasing"),
+    (dict(std_aicp=[0.1, 10]), "'profiled'"),
 ])
 def test_invalid_sigmas_chosen_by_aicp_are_refused(options, message):
     with pytest.raises(ValueError, match=message):
@@ -847,7 +847,7 @@ def test_invalid_sigmas_chosen_by_aicp_are_refused(options, message):
 
 @pytest.mark.parametrize('mean, minimum, default', [
     (1.0, None, 1.0), (1.0, 0.0, 1.0), (-1.0, 0.0, 0.0)])
-@pytest.mark.parametrize('sigma', [dict(sigma=2.0), dict(sigma_aicp=[0.1, 10])])
+@pytest.mark.parametrize('sigma', [dict(std=2.0), dict(std_aicp=[0.1, 10])])
 def test_the_value_of_a_solve_without_data_is_its_mean(
         mean, minimum, default, sigma):
     # At least its minimum, whatever its sigma

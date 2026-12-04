@@ -23,6 +23,7 @@ from pydantic import PositiveInt
 import gbkfit.units
 from gbkfit.config import (
     TypedParser, TypedSerializable, check_options, load_option)
+from .values import ParamValues
 
 
 __all__ = [
@@ -445,7 +446,7 @@ pdesc_parser = TypedParser(ParamDesc, [
 
 def default_values(
         pdescs: Mapping[str, ParamDesc]
-) -> dict[str, float | np.ndarray]:
+) -> ParamValues:
     """
     Return the typical values of parameters (see ParamDesc), by name: of
     those that have one; an array of it for a vector. With them, models

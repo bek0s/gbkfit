@@ -6,6 +6,7 @@ configuration, which fixes, ties, frees or solves each of them and
 evaluates them, and layers of their configurations (see merge_layers).
 """
 
+from .values import *
 from .cache import *
 from .errors import *
 from .keys import *

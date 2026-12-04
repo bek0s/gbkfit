@@ -50,7 +50,7 @@ _Likelihood: TypeAlias = Annotated[Literal[LIKELIHOODS], Choices(
 # of its dual below which it is rounding (of sums of many terms)
 _ROWS_MAX_STEPS = 100
 _ROWS_ROUNDING = 1e-14
-# The tolerance of ln(sigma) chosen by AICp (see SolveGauss)
+# The tolerance of ln(std) chosen by AICp (see SolveGauss)
 _AICP_TOLERANCE = 1e-3
 
 
@@ -76,8 +76,8 @@ class GaussianPrior(NamedTuple):
     values (None without).
     """
     mean: float
-    sigma: float | None
-    sigma_aicp: tuple[float, float] | None
+    std: float | None
+    std_aicp: tuple[float, float] | None
     minimum: float | None
 
 
@@ -205,7 +205,7 @@ class SolveGauss(Solve):
     formula (in more than one value): 'profiled' only.
 
     The standard deviation can instead be chosen at each evaluation, in
-    a range (sigma_aicp), as the one of the least AICp = chi2 + 2 m_eff
+    a range (std_aicp), as the one of the least AICp = chi2 + 2 m_eff
     of the data (Lipka & Thomas 2021; chi2 of the data alone, not of the
     prior): the regularisation of the values that the data favour, e.g.
     of the weights of orbits at each mass. It is found by a bounded
@@ -217,25 +217,25 @@ class SolveGauss(Solve):
     ----------
     mean : float
         The mean of the prior.
-    sigma : float, optional
+    std : float, optional
         The standard deviation of the prior, finite and positive; or
-        else sigma_aicp.
+        else std_aicp.
     min : float, optional
         The smallest value (e.g. 0 for a scale of the flux); none by
         default.
     likelihood : str, optional
         What the log-likelihood takes of the values: 'integrated' (the
         default) or 'profiled' (see Solve).
-    sigma_aicp : sequence of float, optional
+    std_aicp : sequence of float, optional
         The range of the standard deviation chosen by AICp (two finite
-        positive numbers, increasing), in place of sigma.
+        positive numbers, increasing), in place of std.
 
     Raises
     ------
     ValueError
-        If not one of sigma and sigma_aicp is given, sigma_aicp is not
+        If not one of std and std_aicp is given, std_aicp is not
         two finite positive numbers, increasing, or the likelihood is
-        'integrated' with sigma_aicp.
+        'integrated' with std_aicp.
     """
 
     @staticmethod
@@ -249,10 +249,10 @@ class SolveGauss(Solve):
     def dump(self) -> dict[str, str | float | list[float]]:
         info: dict[str, str | float | list[float]] = dict(
             type=self.type(), mean=self._mean)
-        if self._sigma_aicp is None:
-            info.update(sigma=self._sigma)
+        if self._std_aicp is None:
+            info.update(std=self._std)
         else:
-            info.update(sigma_aicp=list(self._sigma_aicp))
+            info.update(std_aicp=list(self._std_aicp))
         if self._minimum is not None:
             info.update(min=self._minimum)
         if self._likelihood != LIKELIHOODS[0]:
@@ -262,31 +262,31 @@ class SolveGauss(Solve):
     def __init__(
             self,
             mean: FiniteFloat,
-            sigma: Annotated[FiniteFloat, Gt(0)] | None = None,
+            std: Annotated[FiniteFloat, Gt(0)] | None = None,
             min: FiniteFloat | None = None,
             likelihood: _Likelihood = LIKELIHOODS[0],
-            sigma_aicp: Sequence[float] | None = None
+            std_aicp: Sequence[float] | None = None
     ):
         check_options(SolveGauss.__init__, locals())
-        if (sigma is None) == (sigma_aicp is None):
+        if (std is None) == (std_aicp is None):
             raise ValueError(
-                "a Gaussian solve has sigma, or sigma_aicp (a range of sigma "
-                "chosen by AICp), not both")
-        if sigma_aicp is not None:
-            if not (len(sigma_aicp) == 2
-                    and all(math.isfinite(s) and s > 0 for s in sigma_aicp)
-                    and sigma_aicp[0] < sigma_aicp[1]):
+                "a Gaussian solve has exactly one of std and std_aicp (a "
+                "range of the standard deviation chosen by AICp)")
+        if std_aicp is not None:
+            if not (len(std_aicp) == 2
+                    and all(math.isfinite(s) and s > 0 for s in std_aicp)
+                    and std_aicp[0] < std_aicp[1]):
                 raise ValueError(
-                    f"sigma_aicp must be two finite positive numbers, "
-                    f"increasing; it is {sigma_aicp!r}")
+                    f"std_aicp must be two finite positive numbers, "
+                    f"increasing; it is {std_aicp!r}")
             if likelihood != 'profiled':
                 raise ValueError(
-                    "values of a prior of sigma chosen by AICp take the "
-                    "likelihood 'profiled'")
+                    "values of a prior whose standard deviation AICp chooses "
+                    "take the likelihood 'profiled'")
         self._mean = float(mean)
-        self._sigma = None if sigma is None else float(sigma)
-        self._sigma_aicp = None if sigma_aicp is None \
-            else tuple(float(s) for s in sigma_aicp)
+        self._std = None if std is None else float(std)
+        self._std_aicp = None if std_aicp is None \
+            else tuple(float(s) for s in std_aicp)
         self._minimum = None if min is None else float(min)
         self._likelihood = likelihood
 
@@ -297,26 +297,26 @@ class SolveGauss(Solve):
         return -math.inf if self._minimum is None else self._minimum, math.inf
 
     def default(self) -> float:
-        # The mean, at least the minimum, at any sigma: no need to
-        # choose one by AICp
+        # The mean, at least the minimum, at any standard deviation: no
+        # need to choose one by AICp
         return self._mean if self._minimum is None \
             else max(self._mean, self._minimum)
 
     def solve(self, a: np.ndarray, b: np.ndarray) -> Solution:
-        if self._sigma_aicp is not None:
+        if self._std_aicp is not None:
             return _chosen(
-                lambda sigma: self._solve_with(a, b, sigma), self._sigma_aicp)
-        return self._solve_with(a, b, self._sigma)[0]
+                lambda std: self._solve_with(a, b, std), self._std_aicp)
+        return self._solve_with(a, b, self._std)[0]
 
     def _solve_with(
-            self, a: np.ndarray, b: np.ndarray, sigma: float
+            self, a: np.ndarray, b: np.ndarray, std: float
     ) -> tuple[Solution, float]:
         """
-        Return the solution of the sums at the standard deviation sigma,
+        Return the solution of the sums at the standard deviation std,
         and the chi-square of the data (but a term without the values).
         """
         mean, minimum = self._mean, self._minimum
-        precision = 1 / sigma ** 2
+        precision = 1 / std ** 2
         a_prior, b_prior = a + precision, b + mean * precision
         values = b_prior / a_prior
         # The effective number of each value: the share of a_prior of
@@ -329,40 +329,40 @@ class SolveGauss(Solve):
         m_eff = float(np.sum(np.where(free, a / a_prior, 0.0)))
         log_term = 0.0
         if self._likelihood == 'integrated':
-            terms = -np.log(sigma * np.sqrt(a_prior))
+            terms = -np.log(std * np.sqrt(a_prior))
             if minimum is not None:
                 z = (b_prior - minimum * a_prior) / np.sqrt(a_prior)
                 terms = np.where(z < 0, 0.5 * z ** 2, 0.0) \
                     + scipy.special.log_ndtr(z) + terms \
-                    - scipy.special.log_ndtr((mean - minimum) / sigma)
+                    - scipy.special.log_ndtr((mean - minimum) / std)
             log_term = float(np.sum(terms))
         chi2 = float(np.sum(a * values ** 2 - 2 * b * values))
         return Solution(
-            values, ((values - mean) / sigma).ravel(), log_term, m_eff), chi2
+            values, ((values - mean) / std).ravel(), log_term, m_eff), chi2
 
     def mean(self) -> float:
         """Return the mean of the prior."""
         return self._mean
 
-    def sigma(self) -> float | None:
+    def std(self) -> float | None:
         """
         Return the standard deviation of the prior; None if it is chosen
-        (see sigma_aicp).
+        (see std_aicp).
         """
-        return self._sigma
+        return self._std
 
-    def sigma_aicp(self) -> tuple[float, float] | None:
+    def std_aicp(self) -> tuple[float, float] | None:
         """
         Return the range of the standard deviation chosen by AICp, if it
         is chosen.
         """
-        return self._sigma_aicp
+        return self._std_aicp
 
     def merit(self) -> str | None:
         # A prior chosen by the AICp at each evaluation is consistent
         # only in a fit that minimises the AICp: with the chi-square, a
         # fit would minimise a mix of both
-        return None if self._sigma_aicp is None else 'aicp'
+        return None if self._std_aicp is None else 'aicp'
 
     def minimum(self) -> float | None:
         """Return the smallest value, if any."""
@@ -370,7 +370,7 @@ class SolveGauss(Solve):
 
     def gaussian_prior(self) -> GaussianPrior:
         return GaussianPrior(
-            self.mean(), self.sigma(), self.sigma_aicp(), self.minimum())
+            self.mean(), self.std(), self.std_aicp(), self.minimum())
 
     def check_coupled(self, size: int) -> None:
         check_together([self], [size])
@@ -411,10 +411,10 @@ def check_together(solves: Sequence[Solve], sizes: Sequence[int]) -> None:
             f"exact integral for the log-likelihood: give their solves the "
             f"likelihood 'profiled' (the log-likelihood at their best "
             f"values), or no minimum")
-    if len({prior.sigma_aicp for prior in priors}) > 1:
+    if len({prior.std_aicp for prior in priors}) > 1:
         raise ValueError(
-            "values solved together take one sigma chosen by AICp: their "
-            "solves have the same sigma_aicp, or none")
+            "values solved together take one standard deviation chosen by "
+            "AICp: their solves have the same std_aicp, or none")
 
 
 def solve_together(
@@ -460,8 +460,8 @@ def solve_together(
     if len(rhs) == 1:
         return solves[0].solve(normal[0], rhs)
     return _chosen_together(
-        solves, lambda sigma: _together_with(
-            solves, sizes, normal, rhs, sigma))
+        solves, lambda std: _together_with(
+            solves, sizes, normal, rhs, std))
 
 
 def _together_with(
@@ -469,15 +469,15 @@ def _together_with(
         sizes: Sequence[int],
         normal: np.ndarray,
         rhs: np.ndarray,
-        sigma: float | None
+        std: float | None
 ) -> tuple[Solution, float]:
     """
-    Return the values of solve_together at the standard deviation sigma
+    Return the values of solve_together at the standard deviation std
     of all priors (theirs if None), and the chi-square of the data (but
     a term without the values).
     """
-    mean, sigma, lower = _priors(solves, sizes, sigma)
-    precision = 1 / sigma ** 2
+    mean, std, lower = _priors(solves, sizes, std)
+    precision = 1 / std ** 2
     normal_prior = normal + np.diag(precision)
     rhs_prior = rhs + mean * precision
     log_term = 0.0
@@ -487,7 +487,7 @@ def _together_with(
         free = np.ones(len(rhs), dtype=bool)
         if solves[0].likelihood() == 'integrated':
             log_term = -float(np.sum(np.log(np.diag(factor[0])))) \
-                - float(np.sum(np.log(sigma)))
+                - float(np.sum(np.log(std)))
     else:
         # The least squares of R x = t, R^T R = N' and R^T t = b',
         # whose chi-square is that of the values but a constant
@@ -504,7 +504,7 @@ def _together_with(
         if free.any() else 0.0
     chi2 = float(values @ normal @ values - 2 * rhs @ values)
     return Solution(
-        values, (values - mean) / sigma, log_term, m_eff), chi2
+        values, (values - mean) / std, log_term, m_eff), chi2
 
 
 def solve_together_rows(
@@ -604,18 +604,18 @@ class _RowsSolver:
         # one)
         self._all: tuple[np.ndarray, np.ndarray] | None = None
 
-    def solve(self, sigma: float | None) -> tuple[Solution, float]:
+    def solve(self, std: float | None) -> tuple[Solution, float]:
         """
-        Return the values at the standard deviation sigma of all priors
+        Return the values at the standard deviation std of all priors
         (theirs if None), and the chi-square of the rows of the data.
         """
         rows, target = self._rows, self._target
-        mean, sigmas, lower = _priors(self._solves, self._sizes, sigma)
+        mean, stds, lower = _priors(self._solves, self._sizes, std)
         # The variances: scale times those of a scale of 1, base
         # Exactly 1 with one standard deviation of all priors, so that
         # the matrix of all values is made once for all of them
-        scale = 1.0 if sigma is None else sigma ** 2
-        base = sigmas ** 2 if sigma is None else np.ones(len(sigmas))
+        scale = 1.0 if std is None else std ** 2
+        base = stds ** 2 if std is None else np.ones(len(stds))
         variance = scale * base
 
         def dual(y: np.ndarray) -> tuple[float, np.ndarray]:
@@ -632,7 +632,7 @@ class _RowsSolver:
 
         identity = np.eye(len(target))
         factor = None
-        if sigma is not None and self._last is not None:
+        if std is not None and self._last is not None:
             y, free, gram = self._last
         else:
             # From the solution without the minimum, all values free
@@ -678,7 +678,7 @@ class _RowsSolver:
             raise ModelEvaluationError(
                 f"the values solved on rows did not converge in "
                 f"{_ROWS_MAX_STEPS} Newton steps")
-        if sigma is not None:
+        if std is not None:
             self._last = y, free, gram
         log_term = 0.0
         if self._solves[0].likelihood() == 'integrated':
@@ -698,7 +698,7 @@ class _RowsSolver:
         m_eff = counted - float(np.sum(diagonal[:counted]))
         residuals = rows[:counted] @ values - target[:counted]
         return Solution(
-            values, (values - mean) / sigmas, log_term, m_eff), \
+            values, (values - mean) / stds, log_term, m_eff), \
             float(residuals @ residuals)
 
     def _all_matrix(self, base: np.ndarray) -> np.ndarray:
@@ -748,7 +748,7 @@ def _chosen_together(
     chi-square of their data): at theirs, or chosen by AICp in their
     range (see SolveGauss).
     """
-    widths = _prior(solves[0]).sigma_aicp
+    widths = _prior(solves[0]).std_aicp
     if widths is None:
         return solve_with(None)[0]
     return _chosen(solve_with, widths)
@@ -766,8 +766,8 @@ def _chosen(
     """
     best: list[tuple[float, Solution]] = []
 
-    def aicp(ln_sigma: float) -> float:
-        solution, chi2 = solve_with(math.exp(ln_sigma))
+    def aicp(ln_std: float) -> float:
+        solution, chi2 = solve_with(math.exp(ln_std))
         value = chi2 + 2 * solution.m_eff
         if not best or value < best[0][0]:
             best[:] = [(value, solution)]
@@ -781,7 +781,7 @@ def _chosen(
 def _priors(
         solves: Sequence[Solve],
         sizes: Sequence[int],
-        sigma: float | None = None
+        std: float | None = None
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Return the mean, the standard deviation (that given, if any) and the
@@ -790,12 +790,12 @@ def _priors(
     """
     priors = [_prior(solve) for solve in solves]
     mean = np.repeat([prior.mean for prior in priors], sizes)
-    sigma = np.repeat([prior.sigma for prior in priors], sizes) \
-        if sigma is None else np.full(len(mean), sigma)
+    std = np.repeat([prior.std for prior in priors], sizes) \
+        if std is None else np.full(len(mean), std)
     lower = np.repeat([
         -np.inf if prior.minimum is None else prior.minimum
         for prior in priors], sizes)
-    return mean, sigma, lower
+    return mean, std, lower
 
 
 def _prior(solve: Solve) -> GaussianPrior:

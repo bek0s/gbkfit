@@ -111,7 +111,7 @@ def test_amplitudes_are_migrated_to_a_solved_flux_scale():
     assert config['observations'][0]['flux_scale'] == 'per_spectrum'
     assert config['likelihoods'] == dict(type='gauss')
     assert config['params']['properties']['kmos_flux_scale'] == dict(
-        solve=dict(type='gauss', mean=1, sigma=0.5, min=0))
+        solve=dict(type='gauss', mean=1, std=0.5, min=0))
 
 
 def test_a_project_is_migrated_across_its_pieces(tmp_path):
@@ -364,7 +364,7 @@ def test_ranges_of_pdescs_and_solves_are_migrated_to_min_and_max():
     migration.migrate(config, 2)
     assert config['pdescs']['a'] == dict(type='scalar', min=0, max=1)
     assert config['params']['properties']['a']['solve'] == dict(
-        type='gauss', mean=1, sigma=0.5, min=0)
+        type='gauss', mean=1, std=0.5, min=0)
 
 
 def test_coverages_of_visibilities_are_migrated_to_files():
@@ -1323,8 +1323,10 @@ def test_gaussians_are_of_the_type_gauss():
     assert [s['type'] for s in config['bootstrap']['scheme'].values()] == [
         'gauss', 'blocks']
     properties = config['params']['properties']
-    assert properties['a']['solve'] == solve | dict(type='gauss')
-    assert properties['b'] == [1, dict(solve=solve | dict(type='gauss'))]
+    # And std, of version 31
+    migrated = dict(type='gauss', mean=1, std=0.5, min=0)
+    assert properties['a']['solve'] == migrated
+    assert properties['b'] == [1, dict(solve=migrated)]
     assert properties['c'] == dict(value=1, min=0, max=2)
     assert ['params', 'properties', 'b', 1, 'solve'] in [
         change.path for change in changes]
@@ -2785,3 +2787,27 @@ def test_relations_of_nihao_name_it():
         c2='relations.dz_c2_nihao(10.5, 12)')
     assert [change.path for change in changes] == [
         ['params', 'properties'], ['params', 'derived']]
+
+
+def test_solves_and_soft_bounds_name_their_options_as_priors_do():
+    # Version 31: Gaussian solves give std and std_aicp (were sigma and
+    # sigma_aicp), soft bounds min and max (were lower and upper)
+    config = dict(params=dict(
+        properties=dict(
+            scale=dict(solve=dict(type='gauss', mean=1, sigma=0.5)),
+            weights=[dict(solve=dict(
+                type='gauss', mean=0, sigma_aicp=[0.1, 10],
+                likelihood='profiled'))]),
+        priors=[
+            dict(type='bound', expr='a', lower=0, upper=2, std=0.1),
+            dict(type='gauss', expr='a', mean=0, std=1)]))
+    changes = rewritten(config, 30, 31)
+    params = config['params']
+    assert params['properties']['scale']['solve'] == dict(
+        type='gauss', mean=1, std=0.5)
+    assert params['properties']['weights'][0]['solve'] == dict(
+        type='gauss', mean=0, std_aicp=[0.1, 10], likelihood='profiled')
+    assert params['priors'] == [
+        dict(type='bound', expr='a', min=0, max=2, std=0.1),
+        dict(type='gauss', expr='a', mean=0, std=1)]
+    assert len(changes) == 4

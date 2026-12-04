@@ -1,6 +1,6 @@
 # disk_cone_lines: A disk and an outflow cone, each emitting Halpha and [NII] 6583 (a ratio each), in a cube of a spectral axis of velocities of Halpha, with a solved flux scale for each spectrum.
 # (written by make_golden.py; do not edit)
-version: 30
+version: 31
 driver: {type: host}
 galaxies:
 - components:
@@ -75,4 +75,4 @@ params:
     cone_dpt_a: 60
     cone_nii_ratio: {value: 0.7, min: 0, max: 2}
     cube_flux_scale:
-      solve: {type: gauss, mean: 1, sigma: 0.5, min: 0}
+      solve: {type: gauss, mean: 1, std: 0.5, min: 0}

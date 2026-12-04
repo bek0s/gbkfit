@@ -12,7 +12,6 @@ import graphlib
 import inspect
 import logging
 import numbers
-import typing
 from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any, NamedTuple, TypeAlias
 
@@ -26,6 +25,7 @@ from gbkfit.config import (
     resolve_path)
 from gbkfit.utils import funcutils
 from .errors import ParamEvaluationError
+from .joint_priors import JointPrior, joint_prior_parser
 from .expressions import (
     Expression, InvalidExpressionError, check_name)
 from .keys import (
@@ -39,9 +39,8 @@ from .properties import (
     Property, dump_elements, is_list, parse_derived, parse_properties,
     problems_text)
 from .solves import Solve
+from .values import ParamValues
 
-if typing.TYPE_CHECKING:
-    from .joint_priors import JointPrior
 
 
 __all__ = [
@@ -49,7 +48,6 @@ __all__ = [
     'ParamKind',
     'ParamSpace',
     'ParamSpaceConfig',
-    'ParamValues',
     'Transforms',
     'param_space_parser'
 ]
@@ -57,10 +55,6 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
-
-# The values of parameters, by name: a float for a scalar, an array for
-# a vector
-ParamValues: TypeAlias = dict[str, float | np.ndarray]
 
 # A function that sets the parameters whose property is None, in the
 # values of all parameters (see ParamSpace)
@@ -152,9 +146,7 @@ class ParamSpaceConfig(NamedTuple):
     properties: Mapping[str, Property]
     modes: Mapping[str, ParamMode] | None = None
     transforms: _FunctionFile | None = None
-    # By its path, which the schema resolves: joint_priors imports this
-    # module
-    priors: Sequence[gbkfit.params.joint_priors.JointPrior] | None = None
+    priors: Sequence[JointPrior] | None = None
     derived: Mapping[str, str | Mapping[str, str]] | None = None
 
 
@@ -383,8 +375,6 @@ class ParamSpace(Serializable):
             the parameters are (as those of the class; one error lists
             all the problems).
         """
-        # Imported here: joint_priors imports this module
-        from .joint_priors import joint_prior_parser
         elements, problems = parse_properties(properties, pdescs)
         # With those of the names, which make keys invalid (e.g. that of
         # a parameter named after a keyword)
@@ -403,8 +393,6 @@ class ParamSpace(Serializable):
         return space
 
     def dump(self) -> dict[str, Any]:
-        # Imported here: joint_priors imports this module
-        from .joint_priors import joint_prior_parser
         info: dict[str, Any] = dict(properties=dump_elements(self._given))
         if self._modes:
             info['modes'] = {
@@ -461,8 +449,6 @@ class ParamSpace(Serializable):
             If a description is not a ParamDesc, or a prior not a
             JointPrior.
         """
-        # Imported here: joint_priors imports this module
-        from .joint_priors import JointPrior
         if bad := [n for n, p in pdescs.items()
                    if not isinstance(p, ParamDesc)]:
             raise TypeError(
