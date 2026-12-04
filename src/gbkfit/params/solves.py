@@ -222,17 +222,19 @@ class SolveGauss(Solve):
     standard deviation (s), cut below a minimum (c), if any. Each value
     x times the model, of the sums A and B of its values, adds to the
     chi-square A x^2 - 2 B x (and a term without x) and the chi-square
-    of its prior, (x - mu)^2 / s^2. With A' = A + 1/s^2 and B' = B +
-    mu/s^2:
+    of its prior, (x - mu)^2 / s^2. With A' = A + 1/s^2 and
+    B' = B + mu/s^2:
 
     - the best value is x = max(B' / A', c), and the residual of its
       prior (x - mu) / s; its effective number A / A' (0 at the
       minimum);
     - the log of the integral over x >= c of exp(-chi2(x) / 2) times the
-      prior is -chi2 / 2 at the best value + log(Phi(z) / (s sqrt(A')
-      Phi((mu - c) / s))) + (z^2 / 2 if z < 0), with z = (B' - c A') /
-      sqrt(A') and Phi the normal cdf (without a minimum, the terms of
-      Phi are 0).
+      prior is, with chi2 at the best value, z = (B' - c A') / sqrt(A')
+      and Phi the normal cdf (without a minimum, the terms of Phi are
+      0):
+
+          -chi2 / 2 + log(Phi(z) / (s sqrt(A') Phi((mu - c) / s)))
+          + (z^2 / 2 if z < 0)
 
     A value whose values do not count in the chi-square (A = 0) is the
     mean, without a residual or a term.

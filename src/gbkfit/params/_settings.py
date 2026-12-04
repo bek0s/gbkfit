@@ -29,9 +29,12 @@ from .solves import Solve
 _log = logging.getLogger(__name__)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, eq=False)
 class Tie:
-    """An expression, and the elements of a parameter it sets."""
+    """
+    An expression, and the elements of a parameter it sets (ties are
+    equal only to themselves: their indices are arrays).
+    """
     key: str
     name: str
     indices: np.ndarray | None
@@ -79,8 +82,8 @@ class Settings:
 
     def mode_problems(
             self,
-            modes: Mapping[str, ParamMode],
-            pdescs: Mapping[str, ParamDesc]
+            pdescs: Mapping[str, ParamDesc],
+            modes: Mapping[str, ParamMode]
     ) -> list[str]:
         """
         Return the problems of the modes: of unknown or scalar
@@ -108,10 +111,10 @@ class Settings:
                         f"'{name}', which has a mode")
         return problems
 
-    def range_problems(
+    def fixed_problems(
             self,
-            modes: Mapping[str, ParamMode],
-            pdescs: Mapping[str, ParamDesc]
+            pdescs: Mapping[str, ParamDesc],
+            modes: Mapping[str, ParamMode]
     ) -> list[str]:
         """
         Return the fixed values outside the valid ranges of their
@@ -127,8 +130,8 @@ class Settings:
 
     def solve_problems(
             self,
-            modes: Mapping[str, ParamMode],
             pdescs: Mapping[str, ParamDesc],
+            modes: Mapping[str, ParamMode],
             derived: Mapping[str, Expression]
     ) -> list[str]:
         """
@@ -216,8 +219,8 @@ def start_elements(
         given: Mapping[str, Element | list[Element]],
         values: Mapping[str, float],
         settings: Settings,
-        modes: Mapping[str, ParamMode],
-        pdescs: Mapping[str, ParamDesc]
+        pdescs: Mapping[str, ParamDesc],
+        modes: Mapping[str, ParamMode]
 ) -> dict[str, Element | list[Element]]:
     """
     Return the given elements, by key, with the free ones starting at
@@ -230,7 +233,7 @@ def start_elements(
         given, or a key of several free elements gets values for some of
         them only, and the others have none.
     """
-    starts = _start_values(values, settings.free, modes, pdescs)
+    starts = _start_values(values, settings.free, pdescs, modes)
     return {
         key: _start_element(key, parse_key(key, pdescs), value, starts)
         for key, value in given.items()}
@@ -337,8 +340,8 @@ def _in_order[T](
 def _start_values(
         values: Mapping[str, float],
         free: Mapping[ElementId, FreeElement],
-        modes: Mapping[str, ParamMode],
-        pdescs: Mapping[str, ParamDesc]
+        pdescs: Mapping[str, ParamDesc],
+        modes: Mapping[str, ParamMode]
 ) -> dict[ElementId, float]:
     """
     Return the start values of the free elements that the given values

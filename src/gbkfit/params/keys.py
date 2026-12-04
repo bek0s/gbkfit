@@ -1,7 +1,9 @@
 """
 The keys of parameter properties: a parameter name, optionally with a
 numpy subscript that selects elements of a vector parameter, e.g. 'a',
-'v', 'v[0]', 'v[-1]', 'v[1:4]', 'v[::2]' or 'v[[0, 2, 5]]'.
+'v', 'v[0]', 'v[-1]', 'v[1:4]', 'v[::2]' or 'v[[0, 2, 5]]'; and the
+elements of parameters (see ElementId), and their names
+(see element_name).
 """
 
 import ast
@@ -29,12 +31,13 @@ class InvalidKeyError(ValueError):
     """An invalid key; the message explains why."""
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, eq=False)
 class Key:
     """
     A parsed key: the name of its parameter, and the indices of the
     elements it selects (None for a scalar parameter). element is True
-    if it selects one element with a single index (e.g. 'v[0]').
+    if it selects one element with a single index (e.g. 'v[0]'). Keys
+    are equal only to themselves: their indices are arrays.
     """
     name: str
     indices: np.ndarray | None

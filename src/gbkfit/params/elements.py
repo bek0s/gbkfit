@@ -2,7 +2,9 @@
 What sets the elements of the parameters of a space (see ParamSpace): a
 number, or an element of this module. A Python caller gives them, and
 the parsing of the properties of a configuration makes them
-(see ParamSpace.from_properties).
+(see ParamSpace.from_properties). Also the kinds of elements
+(see ParamKind), and the function that sets the Transformed ones
+(see Transforms).
 """
 
 import dataclasses

@@ -91,7 +91,7 @@ class DerivedValues:
             if functions is None:
                 raise ValueError(
                     f"the derived values {calling} call functions of the "
-                    f"models: give them (see GroupPlan.functions)")
+                    f"models: give them")
             namespace |= functions.bind(values)
         derived = {}
         for name, expression in self.expressions.items():
@@ -111,8 +111,8 @@ class DerivedValues:
     def finite(
             self,
             values: ParamValues,
-            names: Collection[str],
-            functions: ParamFunctions | None
+            functions: ParamFunctions | None,
+            names: Collection[str]
     ) -> ParamValues:
         """
         Return the derived values that an expression reads

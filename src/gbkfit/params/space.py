@@ -85,34 +85,6 @@ class ParamSpaceConfig(NamedTuple):
     derived: Mapping[str, str | Mapping[str, str]] | None = None
 
 
-def _load_transforms(info: dict[str, Any]) -> Transforms:
-    """
-    Load a transforms function from its file: info is {file, func}.
-    """
-    opts = parse_options(info, _FunctionFile._fields)
-    return funcutils.load_function_from_file(
-        resolve_path(opts['file']), opts['func'])
-
-
-def _dump_transforms(transforms: Transforms) -> dict[str, str]:
-    """
-    Return the file and the name of a transforms function. It must be
-    defined at the top level of a file, from which it loads again. Raise
-    TypeError for another function, which has no configuration.
-    """
-    # The function itself, of the wrapper of a function of a file
-    # (see load_function_from_file)
-    transforms = inspect.unwrap(transforms)
-    code = getattr(transforms, '__code__', None)
-    name = getattr(transforms, '__name__', None)
-    if (code is None or code.co_filename.startswith('<')
-            or getattr(transforms, '__qualname__', None) != name):
-        raise TypeError(
-            f"the transforms function {transforms!r} cannot be dumped: it "
-            f"must be a function defined at the top level of a file")
-    return dict(file=code.co_filename, func=name)
-
-
 class ParamSpace(Serializable):
     """
     The parameters of a model evaluation or a fit: what sets each
@@ -161,15 +133,14 @@ class ParamSpace(Serializable):
     Derived values are quantities that the models compute from the
     parameters, which no expression of them can (e.g. the circular
     velocity of a mass model at 2.2 disk scale lengths): expressions, by
-    name, that can also use the functions of the models (e.g. 'vcirc(2.2
-    * mass_stars_rd)'; see ParamFunctions), and the derived values
-    before them. The parameters know the names of the functions; the
-    functions themselves (which run parts of the models on a driver,
-    see GroupPlan.functions) are given where the derived values are
-    evaluated. They are evaluated after the parameters
-    (see derived_values), so the elements cannot read them; the priors
-    on several parameters can (see expression), and the fitters report
-    them (see FitSolution).
+    name, that can also use the functions of the models
+    (e.g. 'vcirc(2.2 * mass_stars_rd)'; see ParamFunctions), and the
+    derived values before them. The parameters know the names of the
+    functions; the functions themselves, which run parts of the models,
+    are given where the derived values are evaluated. They are
+    evaluated after the parameters (see derived_values), so the
+    elements cannot read them; the priors on several parameters can
+    (see expression), and the fitters report them.
 
     Parameters
     ----------
@@ -196,7 +167,7 @@ class ParamSpace(Serializable):
         or its expression and the unit of its values.
     function_names : Collection of str, optional
         The names of the functions of the models that the derived values
-        can use (e.g. ObservationGroup.function_names).
+        can use.
 
     Raises
     ------
@@ -422,11 +393,11 @@ class ParamSpace(Serializable):
             name_problems(self._pdescs, self._constants, self._function_names)
             + read_problems
             + settings.transforms_problems(self._transforms)
-            + settings.mode_problems(self._modes, self._pdescs)
-            + settings.range_problems(self._modes, self._pdescs)
+            + settings.mode_problems(self._pdescs, self._modes)
+            + settings.fixed_problems(self._pdescs, self._modes)
             + derived_problems
             + settings.solve_problems(
-                self._modes, self._pdescs, self._derived.expressions))
+                self._pdescs, self._modes, self._derived.expressions))
         if problems:
             return problems
         steps, problems = order_steps(settings.ties, self._modes)
@@ -539,7 +510,7 @@ class ParamSpace(Serializable):
             namespace = constants | dict(values)
             if expression.uses:
                 namespace |= derived.finite(
-                    values, expression.uses, functions)
+                    values, functions, expression.uses)
             return np.atleast_1d(np.asarray(
                 expression.evaluate(namespace), dtype=float))
         return evaluate
@@ -620,8 +591,8 @@ class ParamSpace(Serializable):
             (e.g. the initial value of a fit).
         solved : Mapping, optional
             The values of the solved elements, by element name
-            (e.g. those of ObjectiveEvaluation.solved); those without
-            one have their value without data (see Solve.default).
+            (e.g. those that an objective solves); those without one
+            have their value without data (see Solve.default).
 
         Returns
         -------
@@ -702,8 +673,8 @@ class ParamSpace(Serializable):
         values : ParamValues
             The values of the parameters (see evaluate).
         functions : ParamFunctions, optional
-            The functions of the models (e.g. GroupPlan.functions),
-            which the derived values that call them need.
+            The functions of the models, which the derived values that
+            call them need.
         names : Collection of str, optional
             The derived values wanted (they are evaluated with those
             they read); all by default.
@@ -759,9 +730,8 @@ class ParamSpace(Serializable):
         """
         Return a copy of the parameters whose free elements start at the
         given values (their 'value' properties): e.g. the elements of
-        the solution of a fit (FitSolution.elements), to start another
-        fit there, with another fitter or with other parameters free or
-        tied.
+        the solution of a fit, to start another fit there, with another
+        fitter or with other parameters free or tied.
 
         Parameters
         ----------
@@ -784,7 +754,7 @@ class ParamSpace(Serializable):
             some of them only, and the others have none.
         """
         elements = start_elements(
-            self._given, values, self._settings, self._modes, self._pdescs)
+            self._given, values, self._settings, self._pdescs, self._modes)
         return ParamSpace(
             self._pdescs, elements, self._transforms, self._constants,
             self._modes, self._priors, self._derived.given,
@@ -837,3 +807,31 @@ def _differ_in_value_only(elements: Sequence[Element]) -> bool:
         {k: v for k, v in e.dump().items() if k != 'value'}
         for e in elements]
     return all(c == common[0] for c in common)
+
+
+def _load_transforms(info: dict[str, Any]) -> Transforms:
+    """
+    Load a transforms function from its file: info is {file, func}.
+    """
+    opts = parse_options(info, _FunctionFile._fields)
+    return funcutils.load_function_from_file(
+        resolve_path(opts['file']), opts['func'])
+
+
+def _dump_transforms(transforms: Transforms) -> dict[str, str]:
+    """
+    Return the file and the name of a transforms function. It must be
+    defined at the top level of a file, from which it loads again. Raise
+    TypeError for another function, which has no configuration.
+    """
+    # The function itself, of the wrapper of a function of a file
+    # (see load_function_from_file)
+    transforms = inspect.unwrap(transforms)
+    code = getattr(transforms, '__code__', None)
+    name = getattr(transforms, '__name__', None)
+    if (code is None or code.co_filename.startswith('<')
+            or getattr(transforms, '__qualname__', None) != name):
+        raise TypeError(
+            f"the transforms function {transforms!r} cannot be dumped: it "
+            f"must be a function defined at the top level of a file")
+    return dict(file=code.co_filename, func=name)

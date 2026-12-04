@@ -1,7 +1,7 @@
 """
 The evaluation of the parameters of a space (see ParamSpace.evaluate):
-the order of its steps (see order_steps), and its plan, laid out once
-(see Plan).
+its plan, laid out once (see Plan), and the order of its steps
+(see order_steps).
 """
 
 import copy
@@ -18,49 +18,6 @@ from .keys import all_elements, element_name, element_names
 from .modes import ParamMode
 from .pdescs import ParamDesc
 from .values import ParamValues
-
-
-def order_steps(
-        ties: Sequence[Tie], modes: Mapping[str, ParamMode]
-) -> tuple[list[Tie | str], list[str]]:
-    """
-    Order the ties and the decoding of the parameters with a mode (their
-    names), so that each comes after those that set the elements it
-    reads, and return them and the problems (a cycle, without steps). An
-    expression that reads a parameter with a mode reads its decoded
-    values, so it comes after its decoding, which comes after the ties
-    of its elements.
-    """
-    writer = {}
-    for i, tie in enumerate(ties):
-        for index in [None] if tie.indices is None else tie.indices:
-            writer[(tie.name, None if index is None else int(index))] = i
-    graph: graphlib.TopologicalSorter = graphlib.TopologicalSorter()
-    for name in modes:
-        graph.add(name)
-        for (written, _), i in writer.items():
-            if written == name:
-                graph.add(name, i)
-    for i, tie in enumerate(ties):
-        graph.add(i)
-        for name, indices in tie.expression.reads.items():
-            if name in modes:
-                graph.add(i, name)
-                continue
-            for index in [None] if indices is None else sorted(indices):
-                if (name, index) in writer:
-                    graph.add(i, writer[(name, index)])
-    try:
-        order = list(graph.static_order())
-    except graphlib.CycleError as e:
-        cycle = ' -> '.join(
-            f"the mode of '{step}'" if isinstance(step, str)
-            else f"'{ties[step].key}'"
-            for step in e.args[1])
-        return [], [
-            f"the expressions depend on each other in a cycle: {cycle}"]
-    steps = [step if isinstance(step, str) else ties[step] for step in order]
-    return steps, []
 
 
 class Plan:
@@ -164,13 +121,14 @@ class Plan:
         Return the values of the free elements, in order (see evaluate).
         """
         if free is None:
+            given = list(self._free.values())
             if missing := [
-                    n for n, e in zip(self._free_names, self._free.values())
-                    if e.value() is None]:
+                    name for name, element in zip(self._free_names, given)
+                    if element.value() is None]:
                 raise ValueError(
                     f"these free parameters have no 'value' to evaluate "
                     f"them at: {missing}")
-            return [e.value() for e in self._free.values()]
+            return [element.value() for element in given]
         if not isinstance(free, Mapping):
             free = list(free)
             if len(free) != len(self._free_names):
@@ -271,3 +229,46 @@ class Plan:
             raise ParamEvaluationError(
                 f"the values of parameters must be in their valid ranges: "
                 f"{', '.join(bad)}")
+
+
+def order_steps(
+        ties: Sequence[Tie], modes: Mapping[str, ParamMode]
+) -> tuple[list[Tie | str], list[str]]:
+    """
+    Order the ties and the decoding of the parameters with a mode (their
+    names), so that each comes after those that set the elements it
+    reads, and return them and the problems (a cycle, without steps). An
+    expression that reads a parameter with a mode reads its decoded
+    values, so it comes after its decoding, which comes after the ties
+    of its elements.
+    """
+    writer = {}
+    for i, tie in enumerate(ties):
+        for index in [None] if tie.indices is None else tie.indices:
+            writer[(tie.name, None if index is None else int(index))] = i
+    graph: graphlib.TopologicalSorter = graphlib.TopologicalSorter()
+    for name in modes:
+        graph.add(name)
+        for (written, _), i in writer.items():
+            if written == name:
+                graph.add(name, i)
+    for i, tie in enumerate(ties):
+        graph.add(i)
+        for name, indices in tie.expression.reads.items():
+            if name in modes:
+                graph.add(i, name)
+                continue
+            for index in [None] if indices is None else sorted(indices):
+                if (name, index) in writer:
+                    graph.add(i, writer[(name, index)])
+    try:
+        order = list(graph.static_order())
+    except graphlib.CycleError as e:
+        cycle = ' -> '.join(
+            f"the mode of '{step}'" if isinstance(step, str)
+            else f"'{ties[step].key}'"
+            for step in e.args[1])
+        return [], [
+            f"the expressions depend on each other in a cycle: {cycle}"]
+    steps = [step if isinstance(step, str) else ties[step] for step in order]
+    return steps, []
