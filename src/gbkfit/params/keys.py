@@ -9,22 +9,17 @@ elements of parameters (see ElementId), and their names
 import ast
 import dataclasses
 from collections.abc import Iterable, Mapping
-from typing import TypeAlias
 
 import numpy as np
 
 from .pdescs import ParamDesc
+from .values import ElementId
 
 
 __all__ = [
     'element_name',
     'element_names'
 ]
-
-
-# An element of a parameter: the name of the parameter, and the index
-# of the element (None for a scalar)
-ElementId: TypeAlias = tuple[str, int | None]
 
 
 class InvalidKeyError(ValueError):

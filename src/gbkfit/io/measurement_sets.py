@@ -124,12 +124,12 @@ class OpenedMeasurementSet:
     frame: RestFrame | None
     rest: str | astropy.units.Quantity
     # The set, the query of its rows, the column of the visibilities,
-    # the products of a row whose mean is Stokes I (see _stokes_i) and
-    # the source of the errors
+    # the products of a row whose mean is Stokes I
+    # (see _stokes_i_products) and the source of the errors
     ms: str = dataclasses.field(repr=False)
     query: str = dataclasses.field(repr=False)
     column: str = dataclasses.field(repr=False)
-    stokes_i: tuple[int, ...] = dataclasses.field(repr=False)
+    stokes_i_products: tuple[int, ...] = dataclasses.field(repr=False)
     error: MSErrorSource = dataclasses.field(repr=False)
 
     def read(self) -> MSVisibilities:
@@ -161,7 +161,7 @@ class OpenedMeasurementSet:
             times = rows.getcol('TIME'), rows.getcol('INTERVAL')
             rows.close()
         stokes, sigma, mask = _ms_stokes_i(
-            visibilities, flags, weights, self.stokes_i)
+            visibilities, flags, weights, self.stokes_i_products)
         sigma_re = sigma_im = sigma
         if self.error == 'scatter':
             sigma_re, sigma_im = _scatter_errors(
@@ -211,8 +211,9 @@ def read_measurement_set(
     error : MSErrorSource, optional
         The errors of each part: 'weights' (by default),
         1 / sqrt(weight), of WEIGHT_SPECTRUM if given, else of WEIGHT;
-        or 'scatter', estimated from the visibilities themselves
-        (see _scatter_errors).
+        or 'scatter', estimated from the visibilities themselves: from
+        the second differences of those of each baseline at consecutive
+        times, which see nearly the same sky.
     frames : Sequence of str, optional
         The rest frames of the frequencies that are accepted (values of
         RestFrame), if not any (checked before the visibilities are
@@ -305,7 +306,7 @@ def open_measurement_set(
         description = spws.index(spw)
         polarization = descriptions.getcell('POLARIZATION_ID', description)
     with subtable('POLARIZATION') as polarizations:
-        stokes_i = _stokes_i(ms, polarizations.getcell(
+        stokes_i_products = _stokes_i_products(ms, polarizations.getcell(
             'CORR_TYPE', polarization))
     if rest is None:
         rest = _ms_rest(ms, subtable, source)
@@ -320,7 +321,7 @@ def open_measurement_set(
         rows.close()
     return OpenedMeasurementSet(
         uvw, frequencies, phase_centre, frame, rest, ms, query, column,
-        stokes_i, error)
+        stokes_i_products, error)
 
 
 def _casacore_tables() -> Any:
@@ -426,25 +427,27 @@ def _ms_stokes_i(
         visibilities: np.ndarray,
         flags: np.ndarray,
         weights: np.ndarray,
-        stokes_i: tuple[int, ...]
+        products: tuple[int, ...]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Return the Stokes I of the visibilities of a measurement set, of
     shape (nrows, nchannels, nproducts), its errors (of each part), and
     its mask, of shape (nrows, nchannels): the mean of the products of
-    the indices given (see _stokes_i), where none is flagged.
+    the indices given (see _stokes_i_products), where none is flagged.
     """
     with np.errstate(divide='ignore'):
         sigmas = np.where(weights > 0, 1 / np.sqrt(weights), np.inf)
     sigmas = np.broadcast_to(sigmas, visibilities.shape)
-    n = len(stokes_i)
-    stokes = sum(visibilities[..., i] for i in stokes_i) / n
-    error = np.sqrt(sum(sigmas[..., i] ** 2 for i in stokes_i)) / n
-    flagged = np.any(flags[..., list(stokes_i)], axis=-1)
+    n = len(products)
+    stokes = sum(visibilities[..., i] for i in products) / n
+    error = np.sqrt(sum(sigmas[..., i] ** 2 for i in products)) / n
+    flagged = np.any(flags[..., list(products)], axis=-1)
     return stokes, error, ~flagged
 
 
-def _stokes_i(ms: str, products: Sequence[int]) -> tuple[int, ...]:
+def _stokes_i_products(
+        ms: str, products: Sequence[int]
+) -> tuple[int, ...]:
     """
     Return the indices of the products of a row of a measurement set
     (CASA codes) whose mean is Stokes I: that of Stokes I, or those of a
@@ -461,14 +464,6 @@ def _stokes_i(ms: str, products: Sequence[int]) -> tuple[int, ...]:
     for a, b in _MS_PARALLEL_HANDS:
         if a in products and b in products:
             return products.index(a), products.index(b)
-    raise _products_error(ms, products)
-
-
-def _products_error(ms: str, products: Sequence[int]) -> ValueError:
-    """
-    Return the error of the products of a row of a measurement set (CASA
-    codes) that have neither Stokes I nor a pair of parallel hands.
-    """
-    return InputError(
+    raise InputError(
         f"{ms}: neither Stokes I nor a pair of parallel hands; its "
-        f"products are {list(products)} (CASA codes)")
+        f"products are {products} (CASA codes)")

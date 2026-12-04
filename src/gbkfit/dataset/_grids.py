@@ -8,7 +8,7 @@ their spectra masked whole.
 
 import os
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import astropy.io.fits
 import numpy as np
@@ -29,6 +29,18 @@ from .data import DataFiles, NoiseCorrelation, dump_data, item_filenames
 if TYPE_CHECKING:
     from .base import Dataset, DatasetGrid
     from .data import Data
+
+
+class FileReferences(NamedTuple):
+    """
+    The options of the reading of the files of a dataset
+    (see file_references): the reference pixels and values given for
+    each axis (None where not given, and None if none is), and how the
+    spectral axis is read.
+    """
+    rpix: list[float | None] | None
+    rval: list[float | None] | None
+    reading: SpectralReading
 
 
 def grid_coords(
@@ -75,16 +87,14 @@ def file_references(
         nspatial: int,
         rpix: float | Sequence[float] | None,
         rval: float | Sequence[float] | None,
-        spectral: SpectralAxis | None,
-        axis: int | None = None
-) -> dict[str, Any]:
+        spectral: SpectralAxis | None
+) -> FileReferences:
     """
     Return the options of the reading of the files of a dataset of
     nspatial axes on the sky and a spectral axis after them
     (see Data.from_files): the reference pixels and values given, for
-    each axis (None where not given), and how the spectral axis is read
-    (spectral: its rest, medium, convention, kind and unit as the
-    dataset gives them, and its index, axis; see SpectralReading).
+    each axis, and how the spectral axis is read (its rest, medium,
+    convention, kind and unit as the dataset gives them).
 
     Raises
     ------
@@ -103,34 +113,37 @@ def file_references(
             spatial: float | Sequence[float] | None,
             value: float | None
     ) -> list[float | None] | None:
-        values = [None] * nspatial if spatial is None \
-            else per_axis(option, spatial, nspatial)
+        values = (
+            [None] * nspatial if spatial is None
+            else per_axis(option, spatial, nspatial))
         values = [*values, value]
         return None if all(v is None for v in values) else values
-    return dict(
-        rpix=with_spectral('rpix', rpix, spectral.rpix()),
-        rval=with_spectral('rval', rval, spectral.rval()),
-        spectral=SpectralReading(
+    return FileReferences(
+        with_spectral('rpix', rpix, spectral.rpix()),
+        with_spectral('rval', rval, spectral.rval()),
+        SpectralReading(
             rest=spectral.rest(), convention=spectral.convention(),
             kind=spectral.kind(), unit=spectral.unit(),
-            medium=spectral.medium(), axis=axis))
+            medium=spectral.medium()))
 
 
 def read_footprint(
         file: DataFile | None,
         data: DataFile,
-        spectral: SpectralReading = SpectralReading()
+        spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None
 ) -> Deferred | None:
     """
     Return the footprint of a dataset on a grid (see DatasetGrid) of its
     file on the pixels of the file of the data of its items, as they are
-    read (see open_footprint; spectral: how, see file_references),
+    read (see open_footprint; spectral: how, see FileReferences),
     opened from the headers and read when first used; or None if it has
     no file.
     """
     if file is None:
         return None
-    opened = open_footprint(file, data, spectral=spectral)
+    opened = open_footprint(
+        file, data, spectral=spectral, spectral_axis=spectral_axis)
     return Deferred(opened.shape(), opened.read)
 
 
@@ -149,7 +162,8 @@ def check_axes(shape: tuple[int, ...], ndim: int) -> None:
 def item_file_problems(
         files: DataFiles,
         ndim: int,
-        spectral: SpectralReading = SpectralReading()
+        spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None
 ) -> tuple[list[ConfigProblem], astropy.io.fits.Header | None]:
     """
     Return the problems of the files of a data item, from their headers
@@ -172,12 +186,12 @@ def item_file_problems(
     try:
         header = read_header(data)
         shape = model_shape(
-            filename, header, header_shape(header), spectral.axis)
+            filename, header, header_shape(header), spectral_axis)
     except (OSError, ValueError):
         return [], None
     try:
         model, _ = model_header(
-            filename, header, header_shape(header), spectral)
+            filename, header, header_shape(header), spectral, spectral_axis)
     except ValueError:
         model = None
     problems = problems_of(check_axes, shape, ndim)
@@ -187,14 +201,15 @@ def item_file_problems(
         if file is not None and not isinstance(file, (int, float)):
             problems += problems_of(
                 check_companion, file, data, name=name, path=[role],
-                spectral=spectral)
+                spectral=spectral, spectral_axis=spectral_axis)
     return problems, model
 
 
 def footprint_problems(
         footprint: DataFile | None,
         data: DataFile,
-        spectral: SpectralReading = SpectralReading()
+        spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None
 ) -> list[ConfigProblem]:
     """
     Return the problems of the footprint of a dataset on the data of a
@@ -205,7 +220,8 @@ def footprint_problems(
     if footprint is None:
         return []
     return problems_of(
-        check_footprint, footprint, data, spectral=spectral)
+        check_footprint, footprint, data, spectral=spectral,
+        spectral_axis=spectral_axis)
 
 
 def problems_of(

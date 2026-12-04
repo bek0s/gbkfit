@@ -14,7 +14,7 @@ import scipy.interpolate
 
 import gbkfit.units
 from .._capabilities import Need
-from gbkfit.config import Column, FilePath, Unit, check_options
+from gbkfit.config import Column, FilePath, Unit, check_options, config_path
 from gbkfit.cosmology import Distance
 from gbkfit.io import read_column, read_table
 from gbkfit.params import ParamDesc, ParamValues
@@ -142,9 +142,11 @@ class MassTable(MassComponent):
         """
         check_options(MassTable.from_file, locals())
         table = read_table(file, format)
-        radii = read_column(table, radius.column, radius.unit)
-        velocities = read_column(
-            table, velocity.column, velocity.unit or 'km/s')
+        with config_path('radius'):
+            radii = read_column(table, radius.column, radius.unit)
+        with config_path('velocity'):
+            velocities = read_column(
+                table, velocity.column, velocity.unit or 'km/s')
         return cls(
             name, radii, velocities.to_value(u.km / u.s).tolist(),
             assumed_distance)

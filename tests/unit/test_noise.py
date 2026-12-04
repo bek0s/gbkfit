@@ -171,6 +171,18 @@ def test_an_error_cube_is_drawn_on_the_pixels_of_its_file(tmp_path):
         loaded.sigma(moved, SIGNAL)
 
 
+def test_the_errors_of_the_header_of_an_error_map_are_at_its_option(
+        tmp_path):
+    # A noise has no rpix to state: its file fixes them
+    from astropy.io import fits
+    filename = write_error(tmp_path, np.ones((128, 128)), GRID.coords)
+    with fits.open(filename, mode='update') as hdul:
+        del hdul[0].header['CRPIX1']
+    with pytest.raises(ValueError, match="CRPIX1 missing") as info:
+        NoiseGauss.from_file(filename)
+    assert info.value.config_path == ['error']
+
+
 def test_the_beam_is_the_correlation_of_the_noise():
     # The noise of a radio cube: the correlation of two pixels half a
     # FWHM apart is half, as the beam there (not that of the beam

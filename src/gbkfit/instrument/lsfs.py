@@ -171,9 +171,8 @@ class VelocityChannel:
             raise ValueError(
                 f"a width of the light in "
                 f"'{gbkfit.units.format_unit(width.unit)}' spans km/s of the "
-                f"spectral axis by its rest (RESTWAV or RESTFRQ in the "
-                f"header of the data, or one given), which is not "
-                f"given; give the width in km/s of the light instead")
+                f"spectral axis by its rest (RESTWAV or RESTFRQ), which it "
+                f"has none of; give the width in km/s of the light instead")
         return float(self.convention.span(width, self.center))
 
 
@@ -228,6 +227,11 @@ class UnitChannel:
                 f"spans no length of an axis of "
                 f"'{gbkfit.units.format_unit(self.unit)}'")
         return float(width.to_value(self.unit))
+
+
+# A channel where an LSF is drawn: of an axis of velocities, or of
+# another unit
+AnyChannel: TypeAlias = VelocityChannel | UnitChannel
 
 
 @dataclasses.dataclass(frozen=True)
@@ -339,7 +343,7 @@ class LSF(_responses.SpreadFunction):
 
         Returns
         -------
-        ndarray
+        np.ndarray
             The LSF.
 
         Raises
@@ -713,7 +717,7 @@ class LSFProfile(LSF):
 
     Parameters
     ----------
-    data : ndarray
+    data : np.ndarray
         The profile, finite; it holds light.
     step : Quantity
         The width of the channels of the profile: a width of the light
@@ -966,7 +970,7 @@ class LSFProfiles(_responses.SpreadFunctionImages, LSF):
 
     Parameters
     ----------
-    data : ndarray
+    data : np.ndarray
         The profiles (nz, nk), finite; each holds light.
     points : Quantity
         The point of each profile: wavelengths, frequencies or
@@ -1128,9 +1132,6 @@ def _read_profiles(
     return filename, (data[..., ::-1] if against else data), wcs, step
 
 
-# A channel where an LSF is drawn: of an axis of velocities, or of
-# another unit
-AnyChannel: TypeAlias = VelocityChannel | UnitChannel
 
 lsf_parser = TypedParser(LSF, [
     LSFGauss,

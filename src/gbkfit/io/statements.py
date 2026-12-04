@@ -122,7 +122,7 @@ def unit_errors(
 
 def blocks_reading(error: InputError, sky: bool = False) -> bool:
     """
-    Return whether an error of statement_errors leaves the world
+    Check whether an error of statement_errors leaves the world
     coordinates of its header unread (they would be read of what FITS
     takes for what is missing, or not at all): all but that of the unit
     of its values; of those of the axes on the sky alone (sky,

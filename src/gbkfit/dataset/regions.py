@@ -13,7 +13,7 @@ import numpy.typing as npt
 import scipy.sparse
 
 from gbkfit.config import (
-    DataFile, TypedParser, TypedSerializable, check_options)
+    DataFile, TypedParser, TypedSerializable, check_options, errors_at)
 from gbkfit.grid import (
     GRID_TITLES, Grid, Rota, Rpix, Rval, Step, make_grid, sky_positions)
 from gbkfit.io import open_data, read_data, write_data, write_image
@@ -181,11 +181,14 @@ class RegionsBins(Regions):
         check_options(RegionsBins.from_file, locals())
         # read_data takes one value for both axes, or one for each
         index, coords = read_data(
-            file, rpix=rpix, rval=rval,
-            stated=[] if step is None else ['step'])
+            file, rpix=rpix, rval=rval, stated=[
+                name for name, value in
+                dict(step=step, rpix=rpix, rval=rval).items()
+                if value is not None])
         if valid is not None:
             # Read when first used: a cube
-            opened, _ = open_data(valid)
+            with errors_at('valid'):
+                opened, _ = open_data(valid)
             valid = Deferred(opened.shape(), opened.read)
         return cls(
             index, coords.step if step is None else step, coords.rpix,

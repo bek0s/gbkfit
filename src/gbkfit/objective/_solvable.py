@@ -14,7 +14,8 @@ import numpy as np
 
 from gbkfit.model import Additive, Orbits
 from gbkfit.observation import FluxScale, Linearity, ObservationGroup
-from gbkfit.params import Solve, check_together, element_name, element_names
+from gbkfit.params import (
+    ElementId, Solve, check_together, element_name, element_names)
 from .likelihoods import Likelihoods
 
 
@@ -39,7 +40,7 @@ class AdditiveElements(NamedTuple):
     solve and the number of its elements; and the observations with data
     whose models take them, by index.
     """
-    elements: tuple[tuple[str, int | None], ...]
+    elements: tuple[ElementId, ...]
     runs: tuple[tuple[Solve, int], ...]
     observations: tuple[int, ...]
 

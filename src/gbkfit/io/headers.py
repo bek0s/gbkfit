@@ -84,7 +84,7 @@ CELESTIAL_PREFIXES = (
 
 def has_wcs(header: astropy.io.fits.Header) -> bool:
     """
-    Return whether a header has world coordinates.
+    Check whether a header has world coordinates.
 
     Parameters
     ----------
@@ -151,7 +151,7 @@ def header_ctype(header: astropy.io.fits.Header, n: int) -> str:
 
 def kept_axis(shape: tuple[int, ...], axis: int) -> bool:
     """
-    Return whether reading keeps an axis (FITS order, from 0) of an
+    Check whether reading keeps an axis (FITS order, from 0) of an
     array of a shape (numpy order): one of its axes, longer than 1.
     """
     return axis < len(shape) and shape[len(shape) - 1 - axis] > 1
@@ -262,8 +262,9 @@ def shifted_header(
     Return the header of data whose first pixel is the pixel at the
     given offset (on each numpy axis) of the data of a header: positive
     where the data are cropped, negative where they are padded. An axis
-    without a reference pixel or a world position has its reference
-    pixel at the centre of the data first (see centre_missing_crpix).
+    with neither a reference pixel nor a world position has its
+    reference pixel at the centre of the data first, as the model reads
+    data without world coordinates.
 
     Parameters
     ----------
@@ -302,7 +303,8 @@ def with_shape(
 def parse_wcs(source: str, header: astropy.io.fits.Header) -> astropy.wcs.WCS:
     """
     Return the world coordinates of a header, or raise InputError (of
-    the failures of wcslib, a short message, see _wcs_failure).
+    the failures of wcslib it knows, a short message, e.g. 'CDELT/PC/CD
+    matrix singular').
 
     The unit of each axis (CUNITn) must be valid
     (see gbkfit.units.parse_unit): astropy would correct some, e.g. 'HZ'
@@ -404,10 +406,10 @@ def _wcs_failure_message(
             .upper().startswith(CELESTIAL_PREFIXES)]
         return ', '.join(map(ctype, celestial)) + ' unpaired', ()
     if kind == 'unit':
-        number = groups[0].removeprefix('CUNIT')
+        n = int(groups[0].removeprefix('CUNIT'))
         return (
-            f"{groups[0]} {groups[1]!r} not of "
-            f"{header_ctype(header, number)}"), ()
+            f"{groups[0]} {groups[1]!r} not of {header_ctype(header, n)}"
+        ), ()
     if kind == 'rest':
         spectral = next((
             str(header[key]).strip() for key in header

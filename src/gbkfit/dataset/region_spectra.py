@@ -144,11 +144,11 @@ class DatasetRegionSpectra(Dataset):
             The dataset.
         """
         check_options(DatasetRegionSpectra.from_files, locals())
-        references = _grids.file_references(
-            1, None, None, spectral, cls.spectral_axis)
+        references = _grids.file_references(1, None, None, spectral)
         spectra, coords = Data.from_files(
-            data, mask, error, references['rpix'], references['rval'],
-            spectral=references['spectral'], unit=unit, beam=beam,
+            data, mask, error, references.rpix, references.rval,
+            spectral=references.reading,
+            spectral_axis=cls.spectral_axis, unit=unit, beam=beam,
             spectral_correlation=spectral_correlation,
             error_kind=error_kind, mask_kind=mask_kind,
             stated=_grids.stated_options(None, None, None, spectral))

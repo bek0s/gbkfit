@@ -53,7 +53,8 @@ Method: TypeAlias = Annotated[Literal[MOMENT_METHODS], Choices(
 # measure them: the moments to 7, the three parameters of a Gaussian,
 # and a Gauss-Hermite series to h4
 _MAX_ORDERS = dict(
-    moments=max(MOMENT_ORDERS), gauss_fit=2,
+    moments=max(MOMENT_ORDERS),
+    gauss_fit=2,
     gauss_hermite=max(HERMITE_ORDERS))
 
 # The orders of moment maps, at least one, each of the orders of a

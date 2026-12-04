@@ -51,8 +51,9 @@ def test_a_column_without_a_unit_is_in_the_unit_given(tmp_path):
 def test_a_table_of_a_format_astropy_cannot_tell_needs_its_format(tmp_path):
     path = tmp_path / 'velocities.xyz'
     path.write_text('v\n1\n2\n')
-    with pytest.raises(ValueError, match="give it"):
+    with pytest.raises(ValueError, match="give it") as info:
         read_table(str(path))
+    assert info.value.config_path == ['format']
     table = read_table(str(path), 'ascii.csv')
     assert table.colnames == ['v']
 
@@ -127,8 +128,10 @@ def test_the_format_of_a_table_must_be_one_astropy_reads(tmp_path):
     Table(dict(v=[1.0])).write(path)
     with pytest.raises(ValueError, match="no tables of the format 'FITS'"):
         read_table(path, 'FITS')
-    with pytest.raises(ValueError, match="table.ecsv: not a FITS file"):
+    with pytest.raises(
+            ValueError, match="table.ecsv: not a FITS file") as info:
         read_table(path, 'fits')
+    assert info.value.config_path == ['format']
 
 
 def test_an_ecsv_header_is_read_as_astropy_reads_it(tmp_path):

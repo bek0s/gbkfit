@@ -12,10 +12,10 @@ offset and an angle on the sky) are the types of other options too.
 from collections.abc import Sequence
 from typing import Annotated, TypeAlias
 
-from annotated_types import Gt, Len
-from pydantic import FiniteFloat, PositiveInt
+from annotated_types import Len
+from pydantic import PositiveInt
 
-from gbkfit.config import Unit
+from gbkfit.config import FinitePositive, Unit
 
 
 __all__ = [
@@ -46,7 +46,7 @@ GRID_TITLES = dict(
     rota='Rotation')
 
 # A length, an offset and an angle on the sky
-Length: TypeAlias = Annotated[FiniteFloat, Gt(0), Unit('arcsec')]
+Length: TypeAlias = Annotated[FinitePositive, Unit('arcsec')]
 Offset: TypeAlias = Annotated[float, Unit('arcsec')]
 Angle: TypeAlias = Annotated[float, Unit('deg')]
 

@@ -330,7 +330,7 @@ def test_spectral_axis_is_read_last():
         CTYPE2='LINEAR', CDELT2=1.0)
     data = np.arange(8 * 40, dtype=np.float32).reshape(8, 40)
     fits.writeto('data.fits', data, fits.Header(header))
-    result, coords = read_data('data.fits', spectral=SpectralReading(axis=1))
+    result, coords = read_data('data.fits', spectral_axis=1)
     assert coords.step == (1.0, 10.0)
     np.testing.assert_array_equal(result, data.T)
 
@@ -350,7 +350,7 @@ def test_axes_of_length_1_of_the_data_are_kept(stokes_axis):
     shape[2 - vrad] = 8
     data = np.arange(8, dtype=np.float32).reshape(shape)
     fits.writeto('data.fits', data, fits.Header(axes_header(*axes)))
-    result, coords = read_data('data.fits', spectral=SpectralReading(axis=1))
+    result, coords = read_data('data.fits', spectral_axis=1)
     np.testing.assert_array_equal(result, np.arange(8).reshape(8, 1))
     assert coords.step == (1.0, 10.0)
 
@@ -380,6 +380,21 @@ def test_a_step_missing_from_a_header_is_not_taken_from_fits():
     assert error.group_contains(ValueError, match="CDELT1 missing")
     _, coords = read_data('data.fits', stated=['step'])
     assert coords.rval == (150.0, 2.0)
+
+
+def test_a_reference_given_for_the_spectral_axis_is_stated_as_its_own():
+    # A cube without CRPIX3, read with both references of its spectral
+    # axis given and stated as those of the spectral axis (one alone
+    # takes the other from the header, which then needs both)
+    fits.writeto('cube.fits', np.zeros((6, 20, 24), np.float32), fits.Header(
+        CELESTIAL | dict(CDELT1=-1 / 3600, CDELT2=1 / 3600, CTYPE3='VRAD',
+                         CUNIT3='km/s', CDELT3=10.0, CRVAL3=0.0)))
+    with pytest.raises(ValueError, match="CRPIX3 missing"):
+        read_data('cube.fits', rpix=[None, None, 2.0])
+    _, coords = read_data(
+        'cube.fits', rpix=[None, None, 2.0], rval=[None, None, 0.0],
+        stated=['spectral.rpix', 'spectral.rval'])
+    assert coords.rpix[2] == 2.0
 
 
 def test_a_shift_of_a_header_without_a_reference_pixel_is_from_the_centre():

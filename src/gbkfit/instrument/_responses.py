@@ -110,7 +110,7 @@ class Response(TypedSerializable, abc.ABC):
 
         Raises
         ------
-        TypeError
+        ValueError
             If the points are not wavelengths, frequencies or
             velocities.
         ValueError
@@ -144,7 +144,7 @@ class Response(TypedSerializable, abc.ABC):
         itself.
         """
         if self.varies():
-            raise not_drawn(self)
+            raise varying_error(self)
 
 
 class SpreadFunction(Response):
@@ -195,7 +195,7 @@ class SpreadFunction(Response):
 
         Parameters
         ----------
-        velocities : ndarray
+        velocities : np.ndarray
             The velocities (km/s), evenly spaced.
         convention : VelocityConvention or None
             The velocity convention of the spectral axis.
@@ -463,10 +463,10 @@ class VaryingSpreadFunction(SpreadFunction):
         return True
 
     def _size_impl(self, *args: Any) -> Any:
-        raise not_drawn(self)
+        raise varying_error(self)
 
     def _asarray_impl(self, *args: Any) -> Any:
-        raise not_drawn(self)
+        raise varying_error(self)
 
 
 class SpreadFunctionTables(VaryingSpreadFunction):
@@ -631,7 +631,7 @@ class SpreadFunctionImages(VaryingSpreadFunction):
 
     Parameters
     ----------
-    data : ndarray
+    data : np.ndarray
         The images, along the first axis, finite; each holds light.
     points : Quantity
         The point of each image: wavelengths, frequencies or velocities.
@@ -683,15 +683,15 @@ class SpreadFunctionImages(VaryingSpreadFunction):
         return self._points.velocity_range(convention)
 
 
-def not_drawn(response: object) -> RuntimeError:
+def varying_error(response: Response) -> RuntimeError:
     """
     Return the error of a response (a PSF, an LSF or a primary beam)
     that varies along the spectral axis: it is drawn as it is at each
     point of it (see at), not itself.
     """
     return RuntimeError(
-        f"{type(response).__name__} varies along the spectral axis: it is "
-        f"drawn as it is at each point of it (see at)")
+        f"this {response.type_title()} varies along the spectral "
+        f"axis: it is drawn as it is at each point of it")
 
 
 def odd_size(kernel: SpreadFunction, *size: float) -> tuple[int, ...]:
@@ -769,9 +769,11 @@ def resample(
     of the given size (FITS order), of pixels step_ratio times its own
     along each axis (FITS order): its centre at size // 2 + offset on
     each axis, as the analytic PSFs and LSFs put theirs, with splines of
-    order 5, and normalised to sum to 1. The splines ring below 0 near
-    the peak of an image that undersamples it (e.g. by some 1% of the
-    peak, of a Gaussian of a sigma of 0.6 pixels): those values are 0.
+    order 5, and normalised to sum to 1. The splines ring below the
+    image near its peak where it undersamples it (e.g. by some 1% of
+    the peak, of a Gaussian of a sigma of 0.6 pixels): values below the
+    lowest of the image (or 0) are raised to it, and its own negative
+    values (e.g. of noise) are kept.
     """
     shape = tuple(size)[::-1]
     step_ratio = tuple(step_ratio)[::-1]
@@ -779,12 +781,12 @@ def resample(
     # The pixels of the array in those of the image, from centre to
     # centre
     pixels = np.meshgrid(*(
-        (np.arange(n) - (n // 2 + o)) * r + (k / 2 - 0.5)
+        offsets(n, r, o) + (k / 2 - 0.5)
         for n, r, o, k in zip(shape, step_ratio, offset, image.shape)),
         indexing='ij')
     data = scipy.ndimage.map_coordinates(
         image, pixels, order=5, mode='grid-constant')
-    data = np.clip(data, 0, None)
+    data = np.maximum(data, min(float(np.min(image)), 0.0))
     return data / np.sum(data)
 
 

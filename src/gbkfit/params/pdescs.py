@@ -440,11 +440,6 @@ class ParamVectorDesc(ParamDesc):
         return pdesc
 
 
-pdesc_parser = TypedParser(ParamDesc, [
-    ParamScalarDesc,
-    ParamVectorDesc], family='pdesc')
-
-
 def default_values(
         pdescs: Mapping[str, ParamDesc]
 ) -> ParamValues:
@@ -608,3 +603,8 @@ def make_param_unit(
         raise ValueError(
             f"the unit of a parameter must be a unit (e.g. 'km/s'); it is "
             f"{unit!r}") from e
+
+
+pdesc_parser = TypedParser(ParamDesc, [
+    ParamScalarDesc,
+    ParamVectorDesc], family='pdesc')

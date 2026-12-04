@@ -76,8 +76,8 @@ class StageCache[Output]:
         self._version = 0
         # The values that the stage read, the versions of the stages it
         # took and its output, at its last evaluation
-        self._kept: tuple[ParamValues, tuple[int, ...], Output] | None = \
-            None
+        self._kept: tuple[ParamValues, tuple[int, ...], Output] | None
+        self._kept = None
 
     def reads(self) -> tuple[str, ...]:
         """Return the names of the parameters that its stage reads."""
@@ -155,8 +155,8 @@ class StageCache[Output]:
         values = {
             name: value if np.isscalar(value) else np.array(value)
             for name, value in view.items()}
-        if self._kept is not None and self._same is not None \
-                and self._same(output, self._kept[2]):
+        if (self._kept is not None and self._same is not None
+                and self._same(output, self._kept[2])):
             output = self._kept[2]
         else:
             self._version += 1

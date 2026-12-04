@@ -25,7 +25,7 @@ from gbkfit.config import (
 from gbkfit.grid import Angle, Length, Step
 import gbkfit.io
 from gbkfit.io import (
-    Beam, SpectralReading, header_beam, model_header, parse_wcs,
+    Beam, header_beam, model_header, parse_wcs,
     read_header, read_image, spectral_points)
 from . import _profiles, _responses
 from ._responses import WING_FLUX, GGaussBeta
@@ -112,7 +112,7 @@ class PSF(_responses.SpreadFunction):
 
         Returns
         -------
-        ndarray
+        np.ndarray
             The PSF, of shape (ny, nx).
 
         Raises
@@ -133,8 +133,9 @@ class PSF(_responses.SpreadFunction):
         Return the solid angle of its beam (arcsec^2), as of the unit of
         light per beam (e.g. Jy/beam): its integral over its peak, of
         the profile itself (for the analytic ones, of all its wings; the
-        array drawn of it is cut at 1 - WING_FLUX of its light, so that
-        its sum can be some 1% below).
+        array drawn of it is cut at 1 - WING_FLUX of its light and
+        normalised, so that its own beam, its sum over its peak, can be
+        some 1% smaller).
 
         Returns
         -------
@@ -450,8 +451,8 @@ class PSFGauss(_AnalyticPSF):
         if beam.spectral is not None:
             raise ValueError(
                 f"{filename}: the cube has a beam for each channel (its "
-                f"table BEAMS): give them as tables of the options "
-                f"(see SpectralTable)")
+                f"table BEAMS): give bmaj, bmin and bpa as tables against "
+                f"the spectral points")
         return cls.from_beam(beam.bmaj, beam.bmin, beam.bpa)
 
     def beam(self) -> Beam:
@@ -691,7 +692,7 @@ class PSFImage(PSF):
 
     Parameters
     ----------
-    data : ndarray
+    data : np.ndarray
         The image; it holds light.
     step : float or Sequence of float
         The size of its pixels along x and y (arcsec); of one number,
@@ -811,7 +812,7 @@ class PSFImages(_responses.SpreadFunctionImages, PSF):
 
     Parameters
     ----------
-    data : ndarray
+    data : np.ndarray
         The images (nz, ny, nx); each holds light.
     points : Quantity
         The point of each image: wavelengths, frequencies or velocities.
@@ -1064,7 +1065,7 @@ def _read_images(
     filename = split_data_file(file)[0]
     data, header = read_image(file)
     header, orientation = model_header(
-        filename, header, data.shape, SpectralReading(axis=spectral_axis))
+        filename, header, data.shape, spectral_axis=spectral_axis)
     data = orientation.apply(np.asarray(data, dtype=float))
     wcs = parse_wcs(filename, header)
     if step is None:

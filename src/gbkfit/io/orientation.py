@@ -33,7 +33,8 @@ class Orientation(NamedTuple):
     """
     How an array of a file is put in the orientation of the model
     (see model_header): its axes of length 1 that are not its own are
-    dropped (see _own_axes), and the others are reordered and reversed.
+    dropped (e.g. of Stokes, but the axis of the one region of spectra
+    of regions), and the others are reordered and reversed.
 
     Attributes
     ----------
@@ -42,10 +43,9 @@ class Orientation(NamedTuple):
     shape : tuple of int
         Its shape once those axes of length 1 are dropped (numpy order).
     order : tuple of int
-        Those axes (FITS order, from 0) in the order of the model
-        (see _reorder_data).
+        Those axes (FITS order, from 0) in the order of the model.
     flips : tuple of int
-        The axes then reversed (FITS order, from 0; see _flip_data).
+        The axes then reversed (FITS order, from 0).
     """
     file_shape: tuple[int, ...]
     shape: tuple[int, ...]
@@ -98,7 +98,8 @@ def model_header(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...],
-        spectral: SpectralReading = SpectralReading()
+        spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None
 ) -> tuple[astropy.io.fits.Header, Orientation]:
     """
     Return the header of an array of a file in the orientation of the
@@ -107,21 +108,20 @@ def model_header(
     A spectral axis whose type does not say what its values are, one
     FITS does not define (e.g. CTYPE3 = 'WAVELENGTH', as CALIFA writes)
     or none (CTYPE3 left out; see unstated_spectral_axis), is read as
-    the kind given (see _with_spectral_kind), and is refused without
-    one: nothing else says what its values are.
+    the kind given (spectral.kind), and is refused without one: nothing
+    else says what its values are.
 
     The orientation of the model has the celestial axes first, longitude
-    (e.g. RA) then latitude, and the spectral axis last
-    (see model_axis_order); east to the left of north, and velocities
-    (or logarithmic wavelengths, see coords_from_header) increasing
-    along the spectral axis (see model_axis_flips). Axes of length 1
-    that are not the array's own are dropped (see _own_axes); world axes
-    beyond those of the array (e.g. the spectral axis of a moment map
-    written with the header of its cube) are taken as axes of length 1.
-    A missing reference pixel of an axis without a world position is at
-    the centre of its axis (see centre_missing_crpix). Distortions of
-    the world coordinates (e.g. SIP) are left out, with a warning: the
-    model reads them as linear.
+    (e.g. RA) then latitude, the spectral axis last, and the other axes
+    between them; east to the left of north, and velocities (or
+    logarithmic wavelengths, see coords_from_header) increasing along
+    the spectral axis. Axes of length 1 that are not the array's own are
+    dropped; world axes beyond those of the array (e.g. the spectral
+    axis of a moment map written with the header of its cube) are taken
+    as axes of length 1. A missing reference pixel of an axis without a
+    world position is at the centre of its axis. Distortions of the
+    world coordinates (e.g. SIP) are left out, with a warning: the model
+    reads them as linear.
 
     A rest turns the spectral axis into velocities of it first (before
     the orientation, which then reverses velocities that decrease),
@@ -131,14 +131,14 @@ def model_header(
     velocities c (1 - f / rest), and optical or radio velocities (VOPT
     or VRAD) of another rest into those of this one (an axis without a
     rest takes it). The rest is in the medium of the wavelengths of the
-    axis (for optical velocities, that of AIRORVAC, or the given medium;
-    see _stated_medium). The header gets the rest (RESTWAV, in vacuum,
-    or RESTFRQ), and for wavelengths their medium (AIRORVAC). An axis of
-    logarithmic wavelengths (WAVE-LOG) gets the rest only
-    (see coords_from_header), and so does a spectral axis of one pixel,
-    which has no velocities to read (e.g. that of a moment map). The
-    rest of data without a spectral axis in their header is left to
-    their grid (see coords_from_header).
+    axis (for optical velocities, that of AIRORVAC, or the given
+    medium). The header gets the rest (RESTWAV, in vacuum, or RESTFRQ),
+    and for wavelengths their medium (AIRORVAC). An axis of logarithmic
+    wavelengths (WAVE-LOG) gets the rest only (see coords_from_header),
+    and so does a spectral axis of one pixel, which has no velocities to
+    read (e.g. that of a moment map). The rest of data without a
+    spectral axis in their header is left to their grid
+    (see coords_from_header).
 
     Parameters
     ----------
@@ -149,10 +149,13 @@ def model_header(
     shape : tuple of int
         The shape of the array (numpy order).
     spectral : SpectralReading, optional
-        How its spectral axis is read where the header does not say,
-        and the index it has in the orientation of the model
-        (see _own_axes); what is given is not used for an axis that does
-        not need it.
+        How its spectral axis is read where the header does not say;
+        what is given is not used for an axis that does not need it.
+    spectral_axis : int, optional
+        The index (FITS order, from 0) that the spectral axis of the
+        array (if any) has in the orientation of the model: the array
+        has an axis of its own before it for each, of length 1 too
+        (e.g. that of the regions of the spectra of one region).
 
     Returns
     -------
@@ -177,7 +180,7 @@ def model_header(
     header = stated_header(
         source, header, shape, spectral.kind, spectral.convention,
         spectral.unit)
-    ndim = None if spectral.axis is None else spectral.axis + 1
+    ndim = None if spectral_axis is None else spectral_axis + 1
     return oriented_header(
         source, header, shape, spectral.rest, spectral.medium, ndim)
 
@@ -193,8 +196,7 @@ def model_shape(
     the model (see model_header), from the types of its axes alone:
     unlike model_header, it needs nothing stated of a spectral axis
     (e.g. the convention of its velocities), which changes neither its
-    axes nor their order. (How the axes are reversed may depend on it:
-    see model_axis_flips.)
+    axes nor their order (only, maybe, how they are reversed).
 
     Parameters
     ----------

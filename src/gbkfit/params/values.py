@@ -10,10 +10,15 @@ import numpy as np
 
 
 __all__ = [
+    'ElementId',
     'ParamValues',
     'with_elements'
 ]
 
+
+# An element of a parameter: the name of the parameter, and the index
+# of the element (None for a scalar)
+ElementId: TypeAlias = tuple[str, int | None]
 
 # The values of parameters, by name: a float for a scalar, an array for
 # a vector
@@ -22,7 +27,7 @@ ParamValues: TypeAlias = dict[str, float | np.ndarray]
 
 def with_elements(
         values: Mapping[str, float | np.ndarray],
-        elements: Sequence[tuple[str, int | None]],
+        elements: Sequence[ElementId],
         new: float | Sequence[float] | np.ndarray
 ) -> ParamValues:
     """

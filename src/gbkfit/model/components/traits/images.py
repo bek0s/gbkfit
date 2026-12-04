@@ -13,7 +13,7 @@ import scipy.ndimage
 from annotated_types import Len
 
 from gbkfit.config import (
-    DataFile, check_options, dump_data_file, warn)
+    DataFile, check_options, dump_data_file, errors_at, warn)
 from gbkfit.grid import Coords, Length, frame_to_pixels, make_grid
 from gbkfit.instrument import PSF, psf_parser
 from gbkfit.io import read_data
@@ -338,7 +338,8 @@ class RPTraitImage(RPTrait):
             If an option is not valid, or the file is not of an image.
         """
         check_options(RPTraitImage.from_file, locals())
-        data, coords = read_data(file)
+        with errors_at('file'):
+            data, coords = read_data(file)
         trait = cls(data, coords, size, step, psf, offsets, name)
         trait._file = file
         return trait

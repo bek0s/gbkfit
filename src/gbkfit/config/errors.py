@@ -20,6 +20,7 @@ __all__ = [
     'config_path',
     'error_location',
     'error_message',
+    'errors_at',
     'format_location',
     'quoted_names',
     'raise_all',
@@ -339,6 +340,26 @@ def _add_location(
             if not note.startswith(_NOTE)]
         error.__notes__ = notes + [
             _NOTE + format_location(path, error.config_context)]
+
+
+@contextlib.contextmanager
+def errors_at(*segments: str | int) -> Generator[None]:
+    """
+    Put the InputErrors raised in the block (each of a group) at a path
+    in place of their own: e.g. those of reading a file whose reader
+    has none of the options they name (e.g. rpix), at its file option.
+
+    Parameters
+    ----------
+    *segments : str or int
+        The option names and list indices of the path.
+    """
+    try:
+        yield
+    except InputError as e:
+        for error in e.exceptions if isinstance(e, InputErrors) else [e]:
+            error.config_path = list(segments)
+        raise
 
 
 def locate(error: BaseException) -> None:

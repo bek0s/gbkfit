@@ -84,8 +84,9 @@ def _solves(
         return []
     found = []
     for key, value in properties.items():
-        values = enumerate(value) if isinstance(value, list) \
-            else [(None, value)]
+        values = (
+            enumerate(value) if isinstance(value, list)
+            else [(None, value)])
         for i, item in values:
             solve = item.get('solve') if isinstance(item, Mapping) else None
             if isinstance(solve, MutableMapping):

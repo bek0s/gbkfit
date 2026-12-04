@@ -67,12 +67,13 @@ def coords_from_header(
 
     The rest of the spectral axis is that of the header (RESTWAV or
     RESTFRQ), or rest, if given, and the convention of its velocities
-    that of its type (see _spectral_convention). A spectral axis of
-    logarithmic wavelengths (WAVE-LOG) is that of their log velocities,
-    of the convention 'log' (see log_velocity_axis). The wavelengths of
-    a spectral axis of optical velocities are in vacuum (FITS), or in
-    the medium of the keyword AIRORVAC ('air' or 'vac') of the header,
-    or in the given medium.
+    that of its type: radio (VRAD), optical (VOPT), relativistic (VELO)
+    or log (VLOG). A spectral axis of logarithmic wavelengths w
+    (WAVE-LOG) is the linear axis of their log velocities c ln(w / rest)
+    in km/s, of the convention 'log'. The wavelengths of a spectral
+    axis of optical velocities are in vacuum (FITS), or in the medium of
+    the keyword AIRORVAC ('air' or 'vac') of the header, or in the given
+    medium.
 
     Parameters
     ----------

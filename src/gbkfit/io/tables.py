@@ -56,10 +56,11 @@ def read_table(file: DataFile, format_: str | None = None) -> Table:
     OSError
         If the file cannot be read (e.g. it is missing).
     ValueError
-        If the format is not one that astropy reads, or cannot be told;
-        if the file is not a table of its format (e.g. an ECSV header
-        that lists no columns); if an HDU is given for a table not read
-        as FITS, or holds no table; or if the unit of a column is not a
+        If the format is not one that astropy reads, cannot be told, or
+        is FITS for a file that is not (InputErrors at 'format'); if the
+        file is not a table of its format (e.g. an ECSV header that
+        lists no columns); if an HDU is given for a table not read as
+        FITS, or holds no table; or if the unit of a column is not a
         unit.
     """
     filename, hdu = split_data_file(file)
@@ -69,7 +70,7 @@ def read_table(file: DataFile, format_: str | None = None) -> Table:
         with get_readable_fileobj(filename, encoding='binary') as stream:
             fits = is_fits('read', filename, stream)
         if format_ == 'fits' and not fits:
-            raise InputError(f"{filename}: not a FITS file")
+            raise InputError(f"{filename}: not a FITS file", ['format'])
     # The units of the columns of a FITS or an ECSV file replace those
     # astropy reads, and its warnings about those (e.g. that 'erg/s/cm2'
     # has two '/') are not shown. They are read before the table, so
@@ -97,10 +98,11 @@ def read_table(file: DataFile, format_: str | None = None) -> Table:
         if format_ is None:
             raise InputError(
                 f"{filename}: cannot tell the format of the table: give it "
-                f"(e.g. ascii.csv)") from None
+                f"(e.g. ascii.csv)", ['format']) from None
         raise InputError(
             f"{filename}: astropy reads no tables of the format {format_!r} "
-            f"(e.g. 'fits', 'ascii.ecsv' or 'ascii.csv')") from None
+            f"(e.g. 'fits', 'ascii.ecsv' or 'ascii.csv')", ['format']
+        ) from None
     except (ValueError, TypeError, KeyError, IndexError) as e:
         # astropy's readers fail on some files they cannot read with
         # other errors than ValueError, e.g. a TypeError for an ECSV

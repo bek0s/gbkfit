@@ -158,11 +158,13 @@ class SpectralReading:
         The rest of the spectral axis (see make_rest), which turns an
         axis of wavelengths or frequencies into velocities.
     convention : DopplerConvention, optional
-        The convention of velocities that the header leaves ambiguous:
-        'radio' or 'optical' (see _with_velocity_convention).
+        The convention of velocities that the header leaves ambiguous,
+        'radio' or 'optical': of an axis of the AIPS convention
+        (e.g. VELO-LSR) without VELREF, which AIPS and astropy read as
+        optical, but MIRIAD writes radio.
     kind : SpectralKind, optional
         What the values of an axis are whose type does not say, one FITS
-        does not define or none (see _with_spectral_kind).
+        does not define or none (see unstated_spectral_axis).
     unit : str, optional
         The unit of an axis whose header gives none or one that is not
         valid.
@@ -170,19 +172,12 @@ class SpectralReading:
         The medium of the wavelengths of an axis of optical velocities
         and of their rest, if AIRORVAC does not state it: 'vacuum' (by
         default) or 'air'.
-    axis : int, optional
-        The index (FITS order, from 0) that the spectral axis of an
-        array (if any) must have in the orientation of the model: the
-        array has an axis of its own before it for each, of length 1 too
-        (e.g. that of the regions of the spectra of one region;
-        see model_header).
     """
     rest: Rest = None
     convention: DopplerConvention | None = None
     kind: SpectralKind | None = None
     unit: str | None = None
     medium: Medium | None = None
-    axis: int | None = None
 
 
 def unstated_spectral_axis(
@@ -194,8 +189,8 @@ def unstated_spectral_axis(
     what its values are, and that type: one of a type FITS does not
     define (e.g. 2 and 'WAVELENGTH', in Angstrom, as CALIFA writes the
     spectral axis of its cubes), or one of none (e.g. 2 and None: CTYPE3
-    left out); None if no axis is one. Such an axis is read as the type
-    given (see _with_spectral_kind), and refused without one.
+    left out); None if no axis is one. Such an axis is read as the kind
+    given (see SpectralReading), and refused without one.
 
     FITS defines the spectral types (FITS 4.0, Table 25); any other is a
     name alone (e.g. 'WAVELENGTH' says neither air or vacuum, nor linear
@@ -268,43 +263,6 @@ def unstated_spectral_axis(
     return None
 
 
-def spectral_axis_index(
-        header: astropy.io.fits.Header,
-        shape: tuple[int, ...] | None = None
-) -> int | None:
-    """
-    Return the axis (FITS order, from 0) of a header that is spectral by
-    its type alone (CTYPE): of a kind FITS defines (e.g. FREQ, WAVE-LOG,
-    or VELO-HEL as AIPS writes), or of a type it does not define that is
-    not a position or a polarisation (e.g. 'WAVELENGTH', as CALIFA
-    writes); None if no axis is one. Its unit is not looked at, so that
-    a spectral axis without one, or with one that is not valid, is found
-    (see _with_spectral_unit); axes of length 1 of an array of the given
-    shape (numpy order) are not.
-
-    Parameters
-    ----------
-    header : Header
-        The header.
-    shape : tuple of int, optional
-        The shape of the array (numpy order).
-
-    Returns
-    -------
-    int or None
-        The spectral axis, if any.
-    """
-    for axis in range(header_naxis(header)):
-        ctype = header_ctype(header, axis + 1).upper()
-        if shape is not None and not kept_axis(shape, axis):
-            continue
-        if (not ctype or ctype in _OTHER_TYPES
-                or ctype.startswith(CELESTIAL_PREFIXES)):
-            continue
-        return axis
-    return None
-
-
 def header_spectral_axis(
         header: astropy.io.fits.Header, shape: tuple[int, ...]
 ) -> int | None:
@@ -313,7 +271,7 @@ def header_spectral_axis(
     type, or of a type FITS does not define, or of none
     (see unstated_spectral_axis); None if it has none.
     """
-    axis = spectral_axis_index(header, shape)
+    axis = _spectral_axis_index(header, shape)
     if axis is None:
         found = unstated_spectral_axis(header, shape)
         axis = None if found is None else found[0]
@@ -324,19 +282,19 @@ def warn_of_missing_unit(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...] | None,
-        spectral_kind: str | None,
+        kind: SpectralKind | None,
         unit: str | None
 ) -> None:
     """
     Warn if the spectral axis of a header (of the type given, if its own
-    does not say; see spectral_axis_index) has no unit (CUNIT) and none
+    does not say; see _spectral_axis_index) has no unit (CUNIT) and none
     is given: FITS reads its values in SI units (e.g. m/s), which may
     not be those they were written in. The header is that of the file
     (once read, its world coordinates have the SI unit written in).
     """
     found = (
         None if unit is not None
-        else missing_unit(source, header, shape, spectral_kind))
+        else missing_unit(source, header, shape, kind))
     if found is not None:
         n, si = found
         warn(f"{source}: CUNIT{n} missing: read in {si} (FITS default)")
@@ -346,16 +304,16 @@ def missing_unit(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...] | None,
-        spectral_kind: str | None
+        kind: SpectralKind | None
 ) -> tuple[int, str] | None:
     """
     Return the spectral axis (FITS order, from 1) of a header (of the
-    type given, if its own does not say; see spectral_axis_index) that
+    type given, if its own does not say; see _spectral_axis_index) that
     has no unit (CUNIT), and the unit FITS reads it in (SI); None if it
     has one, or there is no such axis.
     """
-    header = _with_spectral_kind(source, header, shape, spectral_kind)
-    axis = spectral_axis_index(header, shape)
+    header = _with_spectral_kind(source, header, shape, kind)
+    axis = _spectral_axis_index(header, shape)
     if axis is None or str(header.get(f'CUNIT{axis + 1}', '')).strip():
         return None
     quantity = _QUANTITIES_OF_TYPES.get(
@@ -389,7 +347,7 @@ def spectral_points(wcs: astropy.wcs.WCS, n: int) -> u.Quantity | None:
 
 def velocity_is_ambiguous(header: astropy.io.fits.Header) -> bool:
     """
-    Return whether the velocities of the spectral axis of a header may
+    Check whether the velocities of the spectral axis of a header may
     be radio or optical: an axis of the AIPS convention (VELO-LSR,
     VELO-HEL or VELO-OBS) without the keyword VELREF that states which
     (see _with_velocity_convention).
@@ -411,8 +369,8 @@ def stated_header(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...],
-        spectral_kind: str | None,
-        velocity: str | None,
+        kind: SpectralKind | None,
+        convention: DopplerConvention | None,
         spectral_unit: str | None = None,
         *,
         unstated: Literal['refuse', 'keep'] = 'refuse'
@@ -432,31 +390,31 @@ def stated_header(
     coordinates).
     """
     if unstated == 'keep':
-        if spectral_kind is not None:
+        if kind is not None:
             header = _with_spectral_kind(
-                source, header, shape, spectral_kind)
-        if spectral_axis_index(header, shape) is None:
+                source, header, shape, kind)
+        if _spectral_axis_index(header, shape) is None:
             return header
         header = _with_spectral_unit(source, header, shape, spectral_unit)
         # A type or a unit given must fit the axis, as of data
-        if spectral_kind is not None or spectral_unit is not None:
+        if kind is not None or spectral_unit is not None:
             _check_spectral_unit(source, header, shape)
-        if velocity is not None:
-            header = _with_velocity_convention(source, header, velocity)
+        if convention is not None:
+            header = _with_velocity_convention(source, header, convention)
         return header
-    header = _with_spectral_kind(source, header, shape, spectral_kind)
+    header = _with_spectral_kind(source, header, shape, kind)
     header = _with_spectral_unit(source, header, shape, spectral_unit)
     _check_spectral_unit(source, header, shape)
     _check_header_medium(source, header)
-    return _with_velocity_convention(source, header, velocity)
+    return _with_velocity_convention(source, header, convention)
 
 
 def spectral_errors(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...],
-        spectral_kind: str | None,
-        velocity: str | None,
+        kind: SpectralKind | None,
+        convention: DopplerConvention | None,
         spectral_unit: str | None
 ) -> list[InputError]:
     """
@@ -467,7 +425,7 @@ def spectral_errors(
     """
     errors = []
     try:
-        typed = _with_spectral_kind(source, header, shape, spectral_kind)
+        typed = _with_spectral_kind(source, header, shape, kind)
     except ValueError as e:
         errors.append(e)
     else:
@@ -477,7 +435,7 @@ def spectral_errors(
         except ValueError as e:
             errors.append(e)
     try:
-        _with_velocity_convention(source, header, velocity)
+        _with_velocity_convention(source, header, convention)
     except ValueError as e:
         errors.append(e)
     return errors
@@ -648,13 +606,13 @@ def given_medium(medium: str | None) -> Medium | None:
     if medium not in Medium:
         raise InputError(
             f"the medium must be one of {[m.value for m in Medium]}; it is "
-            f"{medium!r}", ['spectral', 'medium'])
+            f"'{medium}'", ['spectral', 'medium'])
     return Medium(medium)
 
 
 def read_as_velocities(ctype: str) -> bool:
     """
-    Return whether a spectral axis of a type (CTYPE) is read as
+    Check whether a spectral axis of a type (CTYPE) is read as
     velocities: velocities (see _VELOCITY_TYPES), and logarithmic
     wavelengths, as log velocities (see log_velocity_axis).
     """
@@ -727,6 +685,43 @@ def velocity_axis_keywords(
     return header
 
 
+def _spectral_axis_index(
+        header: astropy.io.fits.Header,
+        shape: tuple[int, ...] | None = None
+) -> int | None:
+    """
+    Return the axis (FITS order, from 0) of a header that is spectral by
+    its type alone (CTYPE): of a kind FITS defines (e.g. FREQ, WAVE-LOG,
+    or VELO-HEL as AIPS writes), or of a type it does not define that is
+    not a position or a polarisation (e.g. 'WAVELENGTH', as CALIFA
+    writes); None if no axis is one. Its unit is not looked at, so that
+    a spectral axis without one, or with one that is not valid, is found
+    (see _with_spectral_unit); axes of length 1 of an array of the given
+    shape (numpy order) are not.
+
+    Parameters
+    ----------
+    header : Header
+        The header.
+    shape : tuple of int, optional
+        The shape of the array (numpy order).
+
+    Returns
+    -------
+    int or None
+        The spectral axis, if any.
+    """
+    for axis in range(header_naxis(header)):
+        ctype = header_ctype(header, axis + 1).upper()
+        if shape is not None and not kept_axis(shape, axis):
+            continue
+        if (not ctype or ctype in _OTHER_TYPES
+                or ctype.startswith(CELESTIAL_PREFIXES)):
+            continue
+        return axis
+    return None
+
+
 def _axis_unit(
         header: astropy.io.fits.Header, axis: int
 ) -> gbkfit.units.AnyUnit | None:
@@ -751,8 +746,8 @@ def _with_spectral_unit(
 ) -> astropy.io.fits.Header:
     """
     Return the header with the unit of its spectral axis (CUNIT;
-    see spectral_axis_index) replaced by the unit given
-    (see SpectralAxis, option unit), or as it is if none is given: for
+    see _spectral_axis_index) replaced by the unit given
+    (see SpectralReading), or as it is if none is given: for
     an axis whose header gives no unit, and whose values FITS then reads
     in SI units (m/s, m or Hz), or one that is not valid.
 
@@ -769,7 +764,7 @@ def _with_spectral_unit(
         unit = spectral_unit(unit)
     except ValueError as e:
         raise InputError(str(e), ['spectral', 'unit']) from None
-    axis = spectral_axis_index(header, shape)
+    axis = _spectral_axis_index(header, shape)
     if axis is None:
         raise InputError(
             f"{source}: no spectral axis for the unit {unit!r}",
@@ -821,7 +816,7 @@ def _with_spectral_kind(
         raise InputError(
             f"the kind of the spectral axis must be one of "
             f"{[kind.value for kind in SpectralKind]}; it is "
-            f"{spectral_kind!r}", ['spectral', 'kind'])
+            f"'{spectral_kind}'", ['spectral', 'kind'])
     found = unstated_spectral_axis(header, shape)
     if found is None:
         return header
@@ -840,7 +835,7 @@ def _with_spectral_kind(
 def _with_velocity_convention(
         source: str,
         header: astropy.io.fits.Header,
-        velocity: str | None
+        convention: DopplerConvention | None
 ) -> astropy.io.fits.Header:
     """
     Return the header with the convention of the velocities of its
@@ -862,7 +857,7 @@ def _with_velocity_convention(
         The name of the file of the header, for messages.
     header : Header
         The header.
-    velocity : str, optional
+    convention : DopplerConvention, optional
         The convention of the velocities of an axis of the AIPS
         convention without VELREF: 'radio' or 'optical'; ignored for
         other axes.
@@ -882,16 +877,16 @@ def _with_velocity_convention(
     if not velocity_is_ambiguous(header):
         return header
     frame = _aips_frame(header)
-    if velocity is None:
+    if convention is None:
         raise InputError(
             f"{source}: VELREF missing", ['spectral', 'convention'])
-    if velocity not in _AIPS_CONVENTIONS:
+    if convention not in _AIPS_CONVENTIONS:
         raise InputError(
             f"the convention of velocities must be one of "
-            f"{list(_AIPS_CONVENTIONS)}; it is {velocity!r}",
+            f"{list(_AIPS_CONVENTIONS)}; it is '{convention}'",
             ['spectral', 'convention'])
     header = header.copy()
-    radio = 256 if velocity == 'radio' else 0
+    radio = 256 if convention == 'radio' else 0
     header['VELREF'] = _AIPS_FRAMES[frame] + radio
     return header
 
@@ -903,10 +898,10 @@ def _check_spectral_unit(
 ) -> None:
     """
     Raise ValueError (of the option spectral.unit) if the unit the
-    header gives its spectral axis (see spectral_axis_index) is not a
+    header gives its spectral axis (see _spectral_axis_index) is not a
     unit, or not one of its type (e.g. Angstrom of velocities, VRAD).
     """
-    axis = spectral_axis_index(header, shape)
+    axis = _spectral_axis_index(header, shape)
     if axis is None:
         return
     n = axis + 1
@@ -944,7 +939,7 @@ def _aips_frame(header: astropy.io.fits.Header) -> str | None:
 
 def _needs_rest(ctype: str) -> bool:
     """
-    Return whether a spectral axis of a type (CTYPE) is read as
+    Check whether a spectral axis of a type (CTYPE) is read as
     velocities only of a rest: linear wavelengths (WAVE, AWAV) or
     frequencies (FREQ), and optical velocities linear in frequency
     (VOPT-F2W, FELO of AIPS; see _radio_axis_of_optical).
@@ -1312,7 +1307,7 @@ def _check_header_medium(source: str, header: astropy.io.fits.Header) -> None:
 
 def _is_linear_type(ctype: str) -> bool:
     """
-    Return whether a spectral axis type (CTYPE) is linear in its
+    Check whether a spectral axis type (CTYPE) is linear in its
     coordinate: it has no algorithm code (e.g. not WAVE-LOG or
     VRAD-F2V).
     """

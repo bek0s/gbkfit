@@ -61,9 +61,9 @@ class HDUDescription:
         Its name (EXTNAME; 'PRIMARY' for the first).
     shape : tuple of int
         The number of pixels along each axis, in the order of the axes
-        of the model (x, y, then the spectral axis;
-        see model_axis_order), or in that of the file if its world
-        coordinates are invalid; with its axes of length 1, which
+        of the model (longitude, latitude, the other axes, then the
+        spectral axis; see model_header), or in that of the file if its
+        world coordinates are invalid; with its axes of length 1, which
         reading leaves out.
     axes : tuple of str
         The type of each axis (CTYPE, e.g. 'RA---SIN' or 'FREQ'; '' if
@@ -80,16 +80,16 @@ class HDUDescription:
         The world coordinates of its data in the model (see read_data);
         None if they cannot be read, or not without what is not stated
         (e.g. the convention of ambiguous velocities, or a missing
-        CRPIXn; see blocks_reading).
+        CRPIXn).
     rms : float or None
         The noise of its values that the header states (keyword RMS or
         NOISE, in the unit of the values; e.g. that of the cubes of
         LVHIS), if any.
     ambiguous_velocity : bool
         Whether the header leaves it open whether the velocities of its
-        spectral axis are radio or optical (see velocity_is_ambiguous):
-        their convention must be stated to read it (until then, a
-        problem).
+        spectral axis are radio or optical (an axis of the AIPS
+        convention, e.g. VELO-LSR, without VELREF): their convention
+        must be stated to read it (until then, a problem).
     problems : tuple of ConfigProblem
         What reading it refuses (errors) or reads as FITS says, but may
         not be meant (warnings: e.g. a spectral axis without a unit,
@@ -289,7 +289,7 @@ def _describe(
 
 def _per_beam(unit: gbkfit.units.AnyUnit) -> bool:
     """
-    Return whether a unit is of light per beam: not, if it is of no
+    Check whether a unit is of light per beam: not, if it is of no
     light (e.g. arcsec, of an array of coordinates, as MaNGA has).
     """
     try:

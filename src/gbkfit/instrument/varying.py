@@ -115,7 +115,7 @@ class SpectralPoints:
 
         Parameters
         ----------
-        values : ndarray
+        values : np.ndarray
             The value at each point.
         at : Quantity
             The other points, of any kind (1D).
@@ -125,7 +125,7 @@ class SpectralPoints:
 
         Returns
         -------
-        ndarray
+        np.ndarray
             The values at the other points.
 
         Raises
@@ -381,7 +381,7 @@ class SpectralTable(Serializable):
 
         Returns
         -------
-        ndarray
+        np.ndarray
             The values.
         """
         return self._values.copy()
@@ -392,7 +392,7 @@ class SpectralTable(Serializable):
 
         Returns
         -------
-        Unit or None
+        UnitBase or None
             The unit, or None for the unit of the option.
         """
         return self._unit
@@ -415,7 +415,7 @@ class SpectralTable(Serializable):
 
         Returns
         -------
-        ndarray or Quantity
+        np.ndarray or Quantity
             The values at the points: in their unit, if they have one.
 
         Raises
@@ -471,7 +471,7 @@ def as_points(points: u.Quantity) -> u.Quantity:
         raise ValueError(
             f"points of the spectral axis must be wavelengths, frequencies "
             f"or velocities; their unit is "
-            f"{gbkfit.units.format_unit(points.unit)}")
+            f"'{gbkfit.units.format_unit(points.unit)}'")
     return points
 
 
@@ -492,7 +492,7 @@ def to_velocities(
 
     Returns
     -------
-    ndarray
+    np.ndarray
         The velocities (km/s), in the convention of the spectral axis.
 
     Raises
@@ -520,7 +520,7 @@ def to_frequencies(
 
     Returns
     -------
-    ndarray
+    np.ndarray
         The frequencies (Hz).
 
     Raises

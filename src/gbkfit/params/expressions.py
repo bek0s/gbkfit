@@ -34,10 +34,6 @@ __all__ = [
 ]
 
 
-class InvalidExpressionError(ValueError):
-    """An invalid expression; the message explains why."""
-
-
 # The builtins that expressions can call
 BUILTINS = {
     name: getattr(builtins, name)
@@ -84,108 +80,8 @@ _NUMPY_FUNCTIONS = {
     'np.linalg': frozenset(('det', 'inv', 'norm', 'solve'))}
 
 
-def param_name_problem(name: str) -> str | None:
-    """
-    Return why a parameter or a constant cannot have a name, or None if
-    it can: it must be a Python identifier that is not a keyword, and
-    not a name that expressions reserve (np, relations and builtins).
-    """
-    if not isinstance(name, str) or not name.isidentifier():
-        return "it is not a valid name"
-    if keyword.iskeyword(name):
-        return "it is a Python keyword"
-    if name in RESERVED:
-        return "expressions use it"
-    return None
-
-
-def name_problems(
-        pdescs: Mapping[str, ParamDesc],
-        constants: Mapping[str, Any],
-        function_names: Collection[str]
-) -> list[str]:
-    """
-    Return the problems of the names of parameters and constants:
-    invalid names (see param_name_problem), and names shared with each
-    other or with the functions of the models.
-    """
-    problems = []
-    for what, names in [('parameter', pdescs), ('constant', constants)]:
-        for name in names:
-            if reason := param_name_problem(name):
-                problems.append(
-                    f"the {what} {name!r} has an invalid name: {reason}")
-    if conflicts := sorted(set(constants) & set(pdescs)):
-        problems.append(
-            f"constants cannot have the names of parameters: {conflicts}")
-    if conflicts := sorted(
-            set(function_names) & (set(constants) | set(pdescs))):
-        problems.append(
-            f"the functions of the models have the names of parameters or "
-            f"constants: {conflicts}")
-    return problems
-
-
-def _dotted_name(node: ast.expr) -> str | None:
-    """
-    Return the dotted name of a node (e.g. 'np.linalg.norm'), or None.
-    """
-    names = []
-    while isinstance(node, ast.Attribute):
-        names.append(node.attr)
-        node = node.value
-    if not isinstance(node, ast.Name):
-        return None
-    return '.'.join([node.id] + names[::-1])
-
-
-def _is_relation(node: ast.expr) -> bool:
-    """Check whether a node names a relation of gbkfit.relations."""
-    module, _, member = (_dotted_name(node) or '').rpartition('.')
-    return module == 'relations' and member in relations.__all__
-
-
-def _is_numpy(node: ast.expr) -> bool:
-    """
-    Check whether a node names one of _NUMPY_MODULES, or a member of one
-    that expressions can use: a ufunc, a number, a scalar type, or one
-    of _NUMPY_FUNCTIONS.
-    """
-    name = _dotted_name(node)
-    if name in _NUMPY_MODULES:
-        return True
-    module, _, member = (name or '').rpartition('.')
-    if module not in _NUMPY_MODULES or member.startswith('_'):
-        return False
-    value = getattr(_NUMPY_MODULES[module], member, None)
-    return value is not None and (
-        isinstance(value, (np.ufunc, int, float))
-        or (isinstance(value, type) and issubclass(value, np.generic))
-        or member in _NUMPY_FUNCTIONS[module])
-
-
-def expression_names(source: str) -> list[str]:
-    """
-    Return the names that an expression reads, as they first appear: its
-    plain names, but those it calls and those of expressions (np,
-    relations and the builtins they can call).
-
-    Raises
-    ------
-    InvalidExpressionError
-        If its syntax is not valid.
-    """
-    try:
-        tree = ast.parse(source.strip(), mode='eval')
-    except SyntaxError as e:
-        raise InvalidExpressionError(f"invalid syntax: {e.msg}") from None
-    called = {
-        node.func.id for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
-    return list(dict.fromkeys(
-        node.id for node in ast.walk(tree)
-        if isinstance(node, ast.Name) and node.id not in called
-        and node.id not in RESERVED))
+class InvalidExpressionError(ValueError):
+    """An invalid expression; the message explains why."""
 
 
 class Expression:
@@ -276,8 +172,8 @@ class Expression:
                 raise InvalidExpressionError(
                     f"{node.value!r} is not allowed in expressions; "
                     f"constants must be numbers")
-            if isinstance(node, ast.Attribute) \
-                    and not (_is_numpy(node) or _is_relation(node)):
+            if (isinstance(node, ast.Attribute)
+                    and not (_is_numpy(node) or _is_relation(node))):
                 raise InvalidExpressionError(
                     f"'{ast.unparse(node)}' is not allowed in expressions; "
                     f"of the attributes, only numpy ufuncs, numbers, "
@@ -357,3 +253,107 @@ class Expression:
         if indices is None:
             indices = np.arange(pdesc.size())
         self.reads.setdefault(name, set()).update(int(i) for i in indices)
+
+
+def param_name_problem(name: str) -> str | None:
+    """
+    Return why a parameter or a constant cannot have a name, or None if
+    it can: it must be a Python identifier that is not a keyword, and
+    not a name that expressions reserve (np, relations and builtins).
+    """
+    if not isinstance(name, str) or not name.isidentifier():
+        return "it is not a valid name"
+    if keyword.iskeyword(name):
+        return "it is a Python keyword"
+    if name in RESERVED:
+        return "expressions use it"
+    return None
+
+
+def name_problems(
+        pdescs: Mapping[str, ParamDesc],
+        constants: Mapping[str, Any],
+        function_names: Collection[str]
+) -> list[str]:
+    """
+    Return the problems of the names of parameters and constants:
+    invalid names (see param_name_problem), and names shared with each
+    other or with the functions of the models.
+    """
+    problems = []
+    for what, names in [('parameter', pdescs), ('constant', constants)]:
+        for name in names:
+            if reason := param_name_problem(name):
+                problems.append(
+                    f"the {what} '{name}' has an invalid name: {reason}")
+    if conflicts := sorted(set(constants) & set(pdescs)):
+        problems.append(
+            f"constants cannot have the names of parameters: {conflicts}")
+    if conflicts := sorted(
+            set(function_names) & (set(constants) | set(pdescs))):
+        problems.append(
+            f"the functions of the models have the names of parameters or "
+            f"constants: {conflicts}")
+    return problems
+
+
+def expression_names(source: str) -> list[str]:
+    """
+    Return the names that an expression reads, as they first appear: its
+    plain names, but those it calls and those of expressions (np,
+    relations and the builtins they can call).
+
+    Raises
+    ------
+    InvalidExpressionError
+        If its syntax is not valid.
+    """
+    try:
+        tree = ast.parse(source.strip(), mode='eval')
+    except SyntaxError as e:
+        raise InvalidExpressionError(f"invalid syntax: {e.msg}") from None
+    called = {
+        node.func.id for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+    return list(dict.fromkeys(
+        node.id for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id not in called
+        and node.id not in RESERVED))
+
+
+def _dotted_name(node: ast.expr) -> str | None:
+    """
+    Return the dotted name of a node (e.g. 'np.linalg.norm'), or None.
+    """
+    names = []
+    while isinstance(node, ast.Attribute):
+        names.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return None
+    return '.'.join([node.id] + names[::-1])
+
+
+def _is_relation(node: ast.expr) -> bool:
+    """Check whether a node names a relation of gbkfit.relations."""
+    module, _, member = (_dotted_name(node) or '').rpartition('.')
+    return module == 'relations' and member in relations.__all__
+
+
+def _is_numpy(node: ast.expr) -> bool:
+    """
+    Check whether a node names one of _NUMPY_MODULES, or a member of one
+    that expressions can use: a ufunc, a number, a scalar type, or one
+    of _NUMPY_FUNCTIONS.
+    """
+    name = _dotted_name(node)
+    if name in _NUMPY_MODULES:
+        return True
+    module, _, member = (name or '').rpartition('.')
+    if module not in _NUMPY_MODULES or member.startswith('_'):
+        return False
+    value = getattr(_NUMPY_MODULES[module], member, None)
+    return value is not None and (
+        isinstance(value, (np.ufunc, int, float))
+        or (isinstance(value, type) and issubclass(value, np.generic))
+        or member in _NUMPY_FUNCTIONS[module])

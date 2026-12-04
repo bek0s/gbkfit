@@ -132,7 +132,9 @@ class TracePolynomial(Trace):
     ):
         check_options(TracePolynomial.__init__, locals())
         try:
-            quantity = u.Quantity(wave)
+            quantity = (
+                gbkfit.units.parse_quantity(wave) if isinstance(wave, str)
+                else u.Quantity(wave))
         except (TypeError, ValueError):
             quantity = None
         if (quantity is None or not quantity.isscalar
@@ -197,8 +199,7 @@ class TraceGrismConf(Trace):
     References
     ----------
     Pirzkal N., Ryan R., 2016, Updated GRISM Configuration, STScI
-    (https://outerspace.stsci.edu/download/attachments/70456636/
-    Updated_GRISM_Configuration.pdf)
+    https://outerspace.stsci.edu/download/attachments/70456636/Updated_GRISM_Configuration.pdf
     """
 
     config_titles = dict(

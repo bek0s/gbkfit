@@ -208,9 +208,7 @@ class MomentsPlan:
             If the moment 0 of a spectrum of the cube is not a number.
         """
         # A spectrum that crosses the floor is masked at once, so a
-        # chi-square of the maps jumps there. Fits still converge with
-        # float64 FFTs; with float32 ones, round-off makes spectra
-        # flicker across the floor, and fits can stall.
+        # chi-square of the maps jumps there
         flux = self._flux(step, zero, cube)
         failed = np.count_nonzero(np.isnan(flux))
         if failed:

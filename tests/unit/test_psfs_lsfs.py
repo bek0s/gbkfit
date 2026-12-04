@@ -162,6 +162,11 @@ def test_an_undersampled_psf_image_has_no_negative_pixels():
     drawn = psf.asarray((0.07, 0.07))
     assert drawn.min() >= 0
     assert drawn.sum() == pytest.approx(1)
+    # The negative pixels of the noise of an image are its own: kept
+    noisy = np.exp(-(x ** 2 + y ** 2) / (2 * 2.0 ** 2))
+    noisy = noisy + np.random.default_rng(1).normal(0, 0.005, noisy.shape)
+    drawn = PSFImage(noisy, 0.1).asarray((0.1, 0.1), (15, 15))
+    np.testing.assert_allclose(drawn, noisy / noisy.sum(), atol=1e-9)
 
 
 def test_images_in_sums_and_convolutions_have_their_own_files():

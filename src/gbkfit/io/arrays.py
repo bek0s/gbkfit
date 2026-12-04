@@ -330,6 +330,7 @@ def read_data(
         rpix: float | Sequence[float | None] | None = None,
         rval: float | Sequence[float | None] | None = None,
         spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None,
         stated: Collection[str] = ()
 ) -> tuple[np.ndarray, Coords]:
     """
@@ -350,11 +351,17 @@ def read_data(
         model.
     spectral : SpectralReading, optional
         How the spectral axis is read where the header does not say.
+    spectral_axis : int, optional
+        The index (FITS order, from 0) that the spectral axis of the
+        data (if any) must have in the orientation of the model: the
+        data have an axis of their own before it for each, of length 1
+        too (e.g. the region of spectra of one region;
+        see model_header).
     stated : Collection of str, optional
         The names of the steps and references that the caller states
         instead of those of the header (see reference_errors;
-        e.g. 'step', for a step that replaces that of the coordinates);
-        rpix and rval, if given, are stated.
+        e.g. 'step', for a step that replaces that of the coordinates,
+        or 'rpix' for references of the axes on the sky given in rpix).
 
     Returns
     -------
@@ -373,10 +380,11 @@ def read_data(
         (see model_header and coords_from_header), or leaves out a step
         or a reference that is not stated (see reference_errors). The
         errors of what the header needs stated are raised together
-        (see coordinate_errors; an ExceptionGroup of several).
+        (InputErrors, if several), each at the option that states it.
     """
     opened, coords = open_data(
-        file, rpix=rpix, rval=rval, spectral=spectral, stated=stated)
+        file, rpix=rpix, rval=rval, spectral=spectral,
+        spectral_axis=spectral_axis, stated=stated)
     return opened.read(floats=False), coords
 
 
@@ -386,6 +394,7 @@ def open_data(
         rpix: float | Sequence[float | None] | None = None,
         rval: float | Sequence[float | None] | None = None,
         spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None,
         stated: Collection[str] = ()
 ) -> tuple[OpenedArray, Coords]:
     """
@@ -395,7 +404,7 @@ def open_data(
 
     Parameters
     ----------
-    file, rpix, rval, spectral, stated
+    file, rpix, rval, spectral, spectral_axis, stated
         See read_data.
 
     Returns
@@ -413,13 +422,11 @@ def open_data(
         If the file has no such data, or their header has invalid world
         coordinates or ones the model cannot represent (see read_data).
     """
-    given = [
-        name for name, value in dict(rpix=rpix, rval=rval).items()
-        if value is not None]
-    opened, _ = _open(file, spectral, [*stated, *given], values=False)
+    opened, _ = _open(
+        file, spectral, spectral_axis, stated, check_unit=False)
     coords = coords_from_header(
         split_data_file(file)[0], opened.header, rpix=rpix, rval=rval,
-        spectral_axis=spectral.axis, medium=spectral.medium,
+        spectral_axis=spectral_axis, medium=spectral.medium,
         rest=spectral.rest)
     return opened, coords
 
@@ -445,8 +452,8 @@ def read_oriented(
         The file of the array, and where it is in it (see read_image).
     spectral : SpectralReading, optional
         As read_data: what is given is how the spectral axis is read (a
-        rest, its velocities; see model_header), but its index; an array
-        without a spectral axis is read as it is.
+        rest, its velocities; see model_header); an array without a
+        spectral axis is read as it is.
     unit : str, optional
         The unit of the values, as read_arrays takes it, which replaces
         that of the header: it must be a unit (see data_unit); the
@@ -507,6 +514,7 @@ def read_arrays(
         mask_kind: MaskKind = 'valid',
         unit: str | None = None,
         spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None,
         stated: Collection[str] = ()
 ) -> Arrays:
     """
@@ -552,7 +560,7 @@ def read_arrays(
     unit : str, optional
         The unit of the values, as gbkfit.units.parse_unit reads it; by
         default, that of their header (BUNIT), if it is a unit.
-    spectral : SpectralReading, optional
+    spectral, spectral_axis : optional
         As read_data, for the headers of all the files (the index of the
         spectral axis is not checked: see coords_from_header).
     stated : Collection of str, optional
@@ -576,12 +584,13 @@ def read_arrays(
         that of their kind; the errors or the mask are not on the pixels
         of the data; or the beams of a cube are not one for each
         channel. Of the header of the values, the errors of what it
-        needs stated are raised together (see statement_errors; an
-        ExceptionGroup of several).
+        needs stated are raised together (InputErrors, if several), each
+        at the option that states it.
     """
     return open_arrays(
         data, error, mask, error_kind=error_kind, mask_kind=mask_kind,
-        unit=unit, spectral=spectral, stated=stated).read()
+        unit=unit, spectral=spectral, spectral_axis=spectral_axis,
+        stated=stated).read()
 
 
 def open_arrays(
@@ -593,6 +602,7 @@ def open_arrays(
         mask_kind: MaskKind = 'valid',
         unit: str | None = None,
         spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None,
         stated: Collection[str] = ()
 ) -> OpenedArrays:
     """
@@ -604,7 +614,9 @@ def open_arrays(
 
     Parameters
     ----------
-    data, error, mask, error_kind, mask_kind, unit, spectral, stated
+    data, error, mask, error_kind, mask_kind, unit
+        See read_arrays.
+    spectral, spectral_axis, stated
         See read_arrays.
 
     Returns
@@ -627,7 +639,7 @@ def open_arrays(
         raise InputError(
             f"the kind of the mask must be one of {list(_MASK_KINDS)}; it "
             f"is {mask_kind!r}")
-    values, header = _open(data, spectral, stated, unit=unit)
+    values, header = _open(data, spectral, spectral_axis, stated, unit=unit)
     filename = split_data_file(data)[0]
     beam = oriented_beam(
         filename, header, values.header, values.orientation)
@@ -637,7 +649,7 @@ def open_arrays(
     if error is not None:
         errors = _open_companion(
             error, values.header, values.orientation, name='errors',
-            path=['error'], spectral=spectral)
+            path=['error'], spectral=spectral, spectral_axis=spectral_axis)
         error_name = split_data_file(error)[0]
         scale = _error_scale(
             error_name, error_kind,
@@ -646,7 +658,7 @@ def open_arrays(
     if mask is not None:
         masks = _open_companion(
             mask, values.header, values.orientation, name='mask',
-            path=['mask'], spectral=spectral)
+            path=['mask'], spectral=spectral, spectral_axis=spectral_axis)
     return OpenedArrays(
         values, errors, masks, unit, beam, error_kind, mask_kind, scale)
 
@@ -655,7 +667,8 @@ def read_footprint(
         file: DataFile,
         data: DataFile,
         *,
-        spectral: SpectralReading = SpectralReading()
+        spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None
 ) -> np.ndarray:
     """
     Read where the instrument looked (a footprint: 1 inside, 0 outside)
@@ -673,7 +686,7 @@ def read_footprint(
         The file of the footprint.
     data : DataFile
         The file of the data.
-    spectral : SpectralReading, optional
+    spectral, spectral_axis : optional
         How the data are read (see read_arrays).
 
     Returns
@@ -690,14 +703,15 @@ def read_footprint(
         of the data or of their sky.
     """
     return open_footprint(
-        file, data, spectral=spectral).read()
+        file, data, spectral=spectral, spectral_axis=spectral_axis).read()
 
 
 def open_footprint(
         file: DataFile,
         data: DataFile,
         *,
-        spectral: SpectralReading = SpectralReading()
+        spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None
 ) -> OpenedFootprint:
     """
     Open a footprint from the headers of its file and of the file of its
@@ -706,7 +720,7 @@ def open_footprint(
 
     Parameters
     ----------
-    file, data, spectral
+    file, data, spectral, spectral_axis
         See read_footprint.
 
     Returns
@@ -722,14 +736,16 @@ def open_footprint(
         If a header cannot be read, or the footprint is not on the
         pixels of the data or of their sky.
     """
-    header, orientation = _data_model(data, spectral)
+    header, orientation = _data_model(data, spectral, spectral_axis)
     with config_path('footprint'):
-        target, target_orientation, target_spectral = _footprint_target(
-            split_data_file(file)[0], header_shape(read_header(file)),
-            header, orientation, spectral)
+        target, target_orientation, target_spectral, target_axis = (
+            _footprint_target(
+                split_data_file(file)[0], header_shape(read_header(file)),
+                header, orientation, spectral, spectral_axis))
     return _open_companion(
         file, target, target_orientation, name='footprint',
         path=['footprint'], spectral=target_spectral,
+        spectral_axis=target_axis,
         opened=OpenedFootprint)
 
 
@@ -739,7 +755,8 @@ def check_companion(
         *,
         name: str,
         path: Sequence[str | int] = (),
-        spectral: SpectralReading = SpectralReading()
+        spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None
 ) -> None:
     """
     Check, from their headers alone, that the array of a file is on the
@@ -761,7 +778,7 @@ def check_companion(
     path : Sequence of str or int, optional
         The path of the option of its file, of the errors of it
         (see config_path).
-    spectral : SpectralReading, optional
+    spectral, spectral_axis : optional
         How the data are read (see read_arrays).
 
     Raises
@@ -772,7 +789,7 @@ def check_companion(
         If the world coordinates of the data are invalid
         (see model_shape), or the array is not on their pixels.
     """
-    model, target = _data_target(data, spectral)
+    model, target = _data_target(data, spectral, spectral_axis)
     filename = split_data_file(file)[0]
     with config_path(*path):
         file_header = read_header(file)
@@ -780,18 +797,19 @@ def check_companion(
         if model is None:
             _check_shape(
                 filename, file_header, shape, target, name=name,
-                spectral_axis=spectral.axis)
+                spectral_axis=spectral_axis)
         else:
             _companion_orientation(
                 filename, file_header, shape, *model, name=name,
-                spectral=spectral)
+                spectral=spectral, spectral_axis=spectral_axis)
 
 
 def check_footprint(
         file: DataFile,
         data: DataFile,
         *,
-        spectral: SpectralReading = SpectralReading()
+        spectral: SpectralReading = SpectralReading(),
+        spectral_axis: int | None = None
 ) -> None:
     """
     Check, from their headers alone, that a footprint is on the pixels
@@ -804,7 +822,7 @@ def check_footprint(
         The file of the footprint.
     data : DataFile
         The file of the data.
-    spectral : SpectralReading, optional
+    spectral, spectral_axis : optional
         How the data are read (see read_arrays).
 
     Raises
@@ -817,7 +835,7 @@ def check_footprint(
         those of their sky (an error of the option footprint,
         see config_path).
     """
-    model, target = _data_target(data, spectral)
+    model, target = _data_target(data, spectral, spectral_axis)
     filename = split_data_file(file)[0]
     with config_path('footprint'):
         file_header = read_header(file)
@@ -827,13 +845,14 @@ def check_footprint(
             _check_shape(
                 filename, file_header, shape,
                 target.sky() if sky else target, name='footprint',
-                spectral_axis=None if sky else spectral.axis)
+                spectral_axis=None if sky else spectral_axis)
         else:
-            on, on_orientation, on_spectral = _footprint_target(
-                filename, shape, *model, spectral)
+            on, on_orientation, on_spectral, on_axis = _footprint_target(
+                filename, shape, *model, spectral, spectral_axis)
             _companion_orientation(
                 filename, file_header, shape, on, on_orientation,
-                name='footprint', spectral=on_spectral)
+                name='footprint', spectral=on_spectral,
+                spectral_axis=on_axis)
 
 
 def read_sky_map(
@@ -882,7 +901,7 @@ def read_sky_map(
 
 
 def _data_model(
-        data: DataFile, spectral: SpectralReading
+        data: DataFile, spectral: SpectralReading, spectral_axis: int | None
 ) -> tuple[astropy.io.fits.Header, Orientation]:
     """
     Return the header of data read from a file in the orientation of the
@@ -891,11 +910,12 @@ def _data_model(
     """
     header = read_header(data)
     return model_header(
-        split_data_file(data)[0], header, header_shape(header), spectral)
+        split_data_file(data)[0], header, header_shape(header), spectral,
+        spectral_axis)
 
 
 def _data_target(
-        data: DataFile, spectral: SpectralReading
+        data: DataFile, spectral: SpectralReading, spectral_axis: int | None
 ) -> tuple[tuple[astropy.io.fits.Header, Orientation] | None, _Target]:
     """
     Return the header of data read from a file in the orientation of the
@@ -917,9 +937,10 @@ def _data_target(
     shape = header_shape(header)
     target = _Target(
         has_wcs(header), shape,
-        model_shape(filename, header, shape, spectral.axis))
+        model_shape(filename, header, shape, spectral_axis))
     try:
-        return model_header(filename, header, shape, spectral), target
+        return model_header(
+            filename, header, shape, spectral, spectral_axis), target
     except ValueError:
         return None, target
 
@@ -954,8 +975,10 @@ def _footprint_target(
         shape: tuple[int, ...],
         data_header: astropy.io.fits.Header,
         data_orientation: Orientation,
-        spectral: SpectralReading
-) -> tuple[astropy.io.fits.Header, Orientation, SpectralReading]:
+        spectral: SpectralReading,
+        spectral_axis: int | None
+) -> tuple[
+        astropy.io.fits.Header, Orientation, SpectralReading, int | None]:
     """
     Return what a footprint of a shape (numpy order, of its file) is put
     on, of data of a header and an orientation in the model
@@ -966,15 +989,15 @@ def _footprint_target(
     if _footprint_on_sky(shape, header_shape(data_header)):
         return (
             *_sky_target(source, data_header, data_orientation),
-            SpectralReading())
-    return data_header, data_orientation, spectral
+            SpectralReading(), None)
+    return data_header, data_orientation, spectral, spectral_axis
 
 
 def _footprint_on_sky(
         shape: tuple[int, ...], data_shape: tuple[int, ...]
 ) -> bool:
     """
-    Return whether a footprint of a shape (numpy order, of its file) is
+    Check whether a footprint of a shape (numpy order, of its file) is
     put on the sky of data of a shape in the model (numpy order), not on
     their pixels: of a cube, a footprint of two axes is; raise
     InputError if it is of neither.
@@ -1017,7 +1040,7 @@ def _read_sky_image(
         split_data_file(file)[0], data_header, data_orientation)
     opened = _open_companion(
         file, header, orientation, name='image', path=(),
-        spectral=SpectralReading(), plane=plane)
+        spectral=SpectralReading(), spectral_axis=None, plane=plane)
     return opened.read(), opened.header
 
 
@@ -1046,9 +1069,10 @@ def _sky_target(
 def _open(
         file: DataFile,
         spectral: SpectralReading,
+        spectral_axis: int | None,
         stated: Collection[str],
         unit: str | None = None,
-        values: bool = True
+        check_unit: bool = True
 ) -> tuple[OpenedArray, astropy.io.fits.Header]:
     """
     Return the array of a file opened in the orientation of the model,
@@ -1056,8 +1080,8 @@ def _open(
     The errors of what that header needs stated, of the options given,
     are raised together, first: of its world coordinates
     (see coordinate_errors), and of the unit of its values
-    (see unit_errors), if values (the values of the data are read with
-    their unit; other arrays need none).
+    (see unit_errors), if check_unit (the values of the data are read
+    with their unit; other arrays need none).
     """
     filename = split_data_file(file)[0]
     stamp = _Stamp.of(filename)
@@ -1065,11 +1089,12 @@ def _open(
     shape = header_shape(header)
     errors = coordinate_errors(
         filename, header, shape, spectral=spectral, stated=stated)
-    if values:
+    if check_unit:
         errors += unit_errors(filename, header, unit)
     raise_all(errors, filename)
     model, orientation = model_header(
-        filename, header, shape, spectral=spectral)
+        filename, header, shape, spectral=spectral,
+        spectral_axis=spectral_axis)
     warn_of_missing_unit(
         filename, header, shape, spectral.kind, spectral.unit)
     return OpenedArray(file, model, orientation, None, stamp), header
@@ -1083,6 +1108,7 @@ def _open_companion(
         name: str,
         path: Sequence[str | int],
         spectral: SpectralReading,
+        spectral_axis: int | None,
         plane: int | None = None,
         opened: type[OpenedArray] = OpenedArray
 ) -> OpenedArray:
@@ -1104,7 +1130,8 @@ def _open_companion(
             header = _plane(filename, header, plane)
         header, orientation = _companion_orientation(
             filename, header, header_shape(header), data_header,
-            data_orientation, name=name, spectral=spectral)
+            data_orientation, name=name, spectral=spectral,
+            spectral_axis=spectral_axis)
     return opened(file, header, orientation, plane, stamp)
 
 
@@ -1116,7 +1143,8 @@ def _companion_orientation(
         data_orientation: Orientation,
         *,
         name: str,
-        spectral: SpectralReading
+        spectral: SpectralReading,
+        spectral_axis: int | None
 ) -> tuple[astropy.io.fits.Header, Orientation]:
     """
     Return the header of an array of a file (of a shape, numpy order)
@@ -1135,9 +1163,10 @@ def _companion_orientation(
         header_shape(data_header))
     _check_shape(
         source, header, shape, target, name=name,
-        spectral_axis=spectral.axis)
+        spectral_axis=spectral_axis)
     if has_wcs(header) and has_wcs(data_header):
-        model, orientation = model_header(source, header, shape, spectral)
+        model, orientation = model_header(
+            source, header, shape, spectral, spectral_axis)
         _check_same_pixels(model, data_header, name=name)
         return model, orientation
     return header, data_orientation

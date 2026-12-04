@@ -36,20 +36,6 @@ __all__ = [
 ]
 
 
-def check_range(min: float, max: float) -> None:
-    """
-    Check that a range of values is not empty.
-
-    Raises
-    ------
-    ValueError
-        If min is not less than max.
-    """
-    if not min < max:
-        raise ValueError(
-            f"min must be less than max; they are {min} and {max}")
-
-
 class Prior(TypedSerializable, abc.ABC):
     """
     The prior of a free element: a probability distribution of its
@@ -212,7 +198,7 @@ class _RangePrior(Prior, abc.ABC):
         return self._minimum, self._maximum
 
     def _inside(self, x: np.ndarray) -> np.ndarray:
-        """Return whether each value is within its range."""
+        """Check whether each value is within its range."""
         return (x >= self._minimum) & (x <= self._maximum)
 
 
@@ -399,8 +385,9 @@ class PriorSine(_RangePrior):
 
     def cdf(self, x: npt.ArrayLike) -> np.ndarray:
         x = np.clip(np.asarray(x, dtype=float), self._minimum, self._maximum)
-        return (self._cos_min - np.cos(np.radians(x))) \
-            / (self._cos_min - self._cos_max)
+        return (
+            (self._cos_min - np.cos(np.radians(x)))
+            / (self._cos_min - self._cos_max))
 
     def ppf(self, u: npt.ArrayLike) -> np.ndarray:
         u = np.asarray(u, dtype=float)
@@ -701,27 +688,6 @@ class PriorHalfCauchy(Prior):
         return self._scale * np.tan(np.pi / 2 * u)
 
 
-def _max_log_pdf(frozen: Any) -> float:
-    """
-    Return the largest log-density of a frozen distribution of
-    scipy.stats (at its most probable value): the largest on a grid of
-    its quantiles, refined between the neighbours of that point; or its
-    log-density at its median, if that is infinite (an unbounded
-    density).
-    """
-    x = frozen.ppf(np.linspace(1e-6, 1 - 1e-6, 2001))
-    log_pdf = frozen.logpdf(x)
-    i = int(np.nanargmax(log_pdf))
-    best = float(log_pdf[i])
-    lo, hi = x[max(i - 1, 0)], x[min(i + 1, len(x) - 1)]
-    if lo < hi:
-        result = scipy.optimize.minimize_scalar(
-            lambda t: -frozen.logpdf(t), bounds=(lo, hi), method='bounded')
-        best = max(best, -float(result.fun))
-    return best if math.isfinite(best) \
-        else float(frozen.logpdf(frozen.ppf(0.5)))
-
-
 class PriorScipy(Prior):
     """
     A prior of any continuous distribution of scipy.stats, given by its
@@ -885,6 +851,42 @@ class PriorTruncated(_RangePrior):
         u = np.asarray(u, dtype=float)
         x = self._prior.ppf(self._cdf_minimum + u * self._mass)
         return np.clip(x, self._minimum, self._maximum)
+
+
+def check_range(min: float, max: float) -> None:
+    """
+    Check that a range of values is not empty.
+
+    Raises
+    ------
+    ValueError
+        If min is not less than max.
+    """
+    if not min < max:
+        raise ValueError(
+            f"min must be less than max; they are {min} and {max}")
+
+
+def _max_log_pdf(frozen: Any) -> float:
+    """
+    Return the largest log-density of a frozen distribution of
+    scipy.stats (at its most probable value): the largest on a grid of
+    its quantiles, refined between the neighbours of that point; or its
+    log-density at its median, if that is infinite (an unbounded
+    density).
+    """
+    x = frozen.ppf(np.linspace(1e-6, 1 - 1e-6, 2001))
+    log_pdf = frozen.logpdf(x)
+    i = int(np.nanargmax(log_pdf))
+    best = float(log_pdf[i])
+    lo, hi = x[max(i - 1, 0)], x[min(i + 1, len(x) - 1)]
+    if lo < hi:
+        result = scipy.optimize.minimize_scalar(
+            lambda t: -frozen.logpdf(t), bounds=(lo, hi), method='bounded')
+        best = max(best, -float(result.fun))
+    return (
+        best if math.isfinite(best)
+        else float(frozen.logpdf(frozen.ppf(0.5))))
 
 
 prior_parser = TypedParser(Prior, [

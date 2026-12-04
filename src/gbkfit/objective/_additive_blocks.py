@@ -14,7 +14,7 @@ import numpy as np
 from gbkfit.driver import DeviceArray
 from gbkfit.observation import GroupPlan
 from gbkfit.params import (
-    ParamValues, Solution, Solve, element_name, solve_together,
+    ElementId, ParamValues, Solution, Solve, element_name, solve_together,
     with_elements)
 from ._block import BasisBlock
 from ._comparisons import Comparison
@@ -75,7 +75,7 @@ class AdditiveBlock(BasisBlock):
 
     def __init__(
             self,
-            elements: Sequence[tuple[str, int | None]],
+            elements: Sequence[ElementId],
             runs: Sequence[tuple[Solve, int]],
             observations: Sequence[int],
             group_plan: GroupPlan,

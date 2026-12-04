@@ -53,7 +53,7 @@ class PrimaryBeam(_responses.Response):
 
         Returns
         -------
-        ndarray
+        np.ndarray
             The response, of shape (ny, nx).
 
         Raises
@@ -192,7 +192,7 @@ class PrimaryBeamImage(PrimaryBeam):
 
     Parameters
     ----------
-    data : ndarray
+    data : np.ndarray
         The image; its pixels that are not finite are 0.
     step, rpix, rval : float or Sequence of float, optional
         The world coordinates of the image (see make_grid).
@@ -265,8 +265,10 @@ class PrimaryBeamImage(PrimaryBeam):
                 f"e.g. a CASA .pb cube, is not supported yet: give the image "
                 f"of one channel)")
         data, coords = read_data(
-            file, rpix=rpix, rval=rval,
-            stated=[] if step is None else ['step'])
+            file, rpix=rpix, rval=rval, stated=[
+                name for name, value in
+                dict(step=step, rpix=rpix, rval=rval).items()
+                if value is not None])
         return cls(
             data, coords.step if step is None else step, coords.rpix,
             coords.rval, coords.rota if rota is None else rota)

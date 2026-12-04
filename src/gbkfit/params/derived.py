@@ -57,15 +57,14 @@ class DerivedValue:
     unit: ParamUnit | str | None = None
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, eq=False)
 class DerivedValues:
     """
-    The derived values of a space, compiled (see compile_derived): as
-    given, the expression of each and the units of those that have one,
-    by name, in order; the expressions compiled; and the constants and
-    the names of the functions of the models that they can use.
+    The derived values of a space, compiled (see compile_derived): the
+    expression of each and the units of those that have one, by name, in
+    order; the expressions compiled; and the constants and the names of
+    the functions of the models that they can use.
     """
-    given: dict[str, str | DerivedValue]
     sources: dict[str, str]
     units: dict[str, ParamUnit]
     expressions: dict[str, Expression]
@@ -170,7 +169,7 @@ def compile_derived(
     for i, (name, source) in enumerate(sources.items()):
         if reason := param_name_problem(name):
             problems.append(
-                f"the derived value {name!r} has an invalid name: {reason}")
+                f"the derived value '{name}' has an invalid name: {reason}")
         elif name in taken:
             problems.append(
                 f"the derived value '{name}' has the name of a parameter, "
@@ -190,7 +189,7 @@ def compile_derived(
             except InvalidExpressionError as e:
                 problems.append(f"the derived value '{name}': {e}")
     derived = DerivedValues(
-        dict(given), sources, units, expressions, constants, function_names)
+        sources, units, expressions, constants, function_names)
     return derived, problems
 
 

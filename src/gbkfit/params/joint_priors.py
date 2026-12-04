@@ -46,10 +46,6 @@ _Order: TypeAlias = Annotated[Literal[1, 2], Choices(
     {1: 'First differences', 2: 'Second differences'})]
 
 
-# A standard deviation: finite, above 0
-_Std: TypeAlias = FinitePositive
-
-
 class JointPrior(TypedSerializable, abc.ABC):
     """
     A prior on several parameters at once: on values computed from all
@@ -125,11 +121,11 @@ class JointPriorGauss(JointPrior):
             self,
             expr: str,
             mean: FiniteFloat | Sequence[FiniteFloat],
-            std: _Std | Sequence[_Std]
+            std: FinitePositive | Sequence[FinitePositive]
     ):
         check_options(JointPriorGauss.__init__, locals())
-        if isinstance(mean, Sequence) and isinstance(std, Sequence) \
-                and len(mean) != len(std):
+        if (isinstance(mean, Sequence) and isinstance(std, Sequence)
+                and len(mean) != len(std)):
             raise ValueError(
                 f"mean and std must be of one length, or one of them a "
                 f"number; they are of {len(mean)} and {len(std)}")
@@ -201,7 +197,7 @@ class JointPriorSmooth(JointPrior):
             self,
             expr: str,
             order: _Order,
-            std: _Std,
+            std: FinitePositive,
             positions: str | None = None
     ):
         check_options(JointPriorSmooth.__init__, locals())
@@ -216,13 +212,15 @@ class JointPriorSmooth(JointPrior):
             functions: ParamFunctions | None = None
     ) -> Residuals:
         expression = params.expression(self._expr, functions)
-        positions = None if self._positions is None \
-            else params.expression(self._positions, functions)
+        positions = (
+            None if self._positions is None
+            else params.expression(self._positions, functions))
 
         def residuals(values: ParamValues) -> np.ndarray:
             x = expression(values)
-            spacing = np.ones(len(x) - 1) if positions is None \
-                else self._spacing(positions(values), len(x))
+            spacing = (
+                np.ones(len(x) - 1) if positions is None
+                else self._spacing(positions(values), len(x)))
             return self._differences(x, spacing) / self._std
         return residuals
 
@@ -284,9 +282,12 @@ class JointPriorSmooth2D(JointPrior):
     differences: penalises bends, not steady gradients) gives (c[j,
     i+1] - 2 c[j, i] + c[j, i-1]) / std along x, the same along y, and
     sqrt(2) (c[j+1, i+1] - c[j+1, i] - c[j, i+1] + c[j, i]) / std
-    across: the terms of the thin-plate energy f_xx^2 + 2 f_xy^2 +
-    f_yy^2, which is the same in every direction (without the term
-    across, a saddle c = x y would cost nothing).
+    across: the terms of the thin-plate energy
+
+        f_xx^2 + 2 f_xy^2 + f_yy^2,
+
+    which is the same in every direction (without the term across, a
+    saddle c = x y would cost nothing).
 
     Parameters
     ----------
@@ -324,7 +325,7 @@ class JointPriorSmooth2D(JointPrior):
             expr: str,
             size: Annotated[Sequence[PositiveInt], Len(2, 2)],
             order: _Order,
-            std: _Std
+            std: FinitePositive
     ):
         check_options(JointPriorSmooth2D.__init__, locals())
         self._expr = expr
@@ -401,7 +402,7 @@ class JointPriorBound(JointPrior):
     def __init__(
             self,
             expr: str,
-            std: _Std,
+            std: FinitePositive,
             min: float | None = None,
             max: float | None = None
     ):
@@ -521,14 +522,6 @@ class JointPriorMVN(JointPrior):
         return float(value[0])
 
 
-joint_prior_parser = TypedParser(JointPrior, [
-    JointPriorGauss,
-    JointPriorSmooth,
-    JointPriorSmooth2D,
-    JointPriorBound,
-    JointPriorMVN], family='joint_prior')
-
-
 def joint_prior_residuals(
         params: ParamSpace,
         functions: ParamFunctions | None = None
@@ -558,3 +551,11 @@ def joint_prior_residuals(
         space checks when it is made).
     """
     return [prior.residuals(params, functions) for prior in params.priors()]
+
+
+joint_prior_parser = TypedParser(JointPrior, [
+    JointPriorGauss,
+    JointPriorSmooth,
+    JointPriorSmooth2D,
+    JointPriorBound,
+    JointPriorMVN], family='joint_prior')

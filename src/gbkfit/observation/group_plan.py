@@ -21,8 +21,8 @@ from gbkfit.driver.drivers import DriverHost
 from gbkfit.model import (
     Extras, GalaxyFunctions, GalaxyState, Reference, SceneState)
 from gbkfit.params import (
-    ModelEvaluationError, ParamFunctions, ParamValues, ParamView, StageCache,
-    with_elements)
+    ElementId, ModelEvaluationError, ParamFunctions, ParamValues, ParamView,
+    StageCache, with_elements)
 from gbkfit.utils import threadutils, timeutils
 from .plan import HostModelData, ModelData, ModelItem, ObservationPlan
 
@@ -553,7 +553,7 @@ class GroupPlan:
     def linear_pieces_d(
             self,
             params: ParamValues,
-            elements: Sequence[tuple[str, int | None]],
+            elements: Sequence[ElementId],
             observations: Sequence[int]
     ) -> dict[int, LinearPieces]:
         """

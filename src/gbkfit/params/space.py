@@ -56,11 +56,11 @@ class _FunctionFile(NamedTuple):
 
 class ParamSpaceConfig(NamedTuple):
     """
-    The configuration of parameters, as ParamSpace.load reads it
-    (e.g. the section 'params' of setups): the schema of its options
-    (see gbkfit.schema). Its fields are the parameters of
-    from_properties that configurations give (all but pdescs, constants
-    and function_names), in their forms in configurations.
+    The configuration of parameters, as ParamSpace.load reads it: the
+    schema of its options (see gbkfit.config.schema). Its fields are the
+    parameters of from_properties that configurations give (all but
+    pdescs, constants and function_names), in their forms in
+    configurations.
 
     Parameters
     ----------
@@ -101,7 +101,7 @@ class ParamSpace(Serializable):
     - Solved: the elements are solved at each evaluation of an
       objective, from the data, by a solve (see Solve), in the valid
       range of the parameter; only parameters that the model is linear
-      in can be (the objective says which)
+      in can be
     - Transformed: the transforms function sets the elements
     - a list of these: one for each element
 
@@ -376,18 +376,19 @@ class ParamSpace(Serializable):
             value = np.array(value, dtype=float)
             value.flags.writeable = False
             self._constants[name] = value
-        derived = dict(derived or {})
+        # The derived values as given, for with_values
+        self._derived_given = dict(derived or {})
         # The names that the elements cannot read, and why
         unavailable = {
             name: "it is a derived value, evaluated after the parameters"
-            for name in derived} | {
+            for name in self._derived_given} | {
             name: "it is a function of the models, which only derived "
                   "values can use"
             for name in self._function_names}
         self._settings, read_problems = read_settings(
             self._given, self._pdescs, self._constants, unavailable)
         self._derived, derived_problems = compile_derived(
-            derived, self._pdescs, self._constants, self._function_names)
+            self._derived_given, self._pdescs, self._constants, self._function_names)
         settings = self._settings
         problems = (
             name_problems(self._pdescs, self._constants, self._function_names)
@@ -757,7 +758,7 @@ class ParamSpace(Serializable):
             self._given, values, self._settings, self._pdescs, self._modes)
         return ParamSpace(
             self._pdescs, elements, self._transforms, self._constants,
-            self._modes, self._priors, self._derived.given,
+            self._modes, self._priors, self._derived_given,
             self._function_names)
 
     def element_values(self, values: ParamValues) -> dict[str, float]:
@@ -792,8 +793,6 @@ class ParamSpace(Serializable):
             except ValueError as e:
                 errors.append(f"the prior priors[{i}]: {e}")
         return errors
-
-param_space_parser = BasicParser(ParamSpace)
 
 
 def _differ_in_value_only(elements: Sequence[Element]) -> bool:
@@ -835,3 +834,6 @@ def _dump_transforms(transforms: Transforms) -> dict[str, str]:
             f"the transforms function {transforms!r} cannot be dumped: it "
             f"must be a function defined at the top level of a file")
     return dict(file=code.co_filename, func=name)
+
+
+param_space_parser = BasicParser(ParamSpace)

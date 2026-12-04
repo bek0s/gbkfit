@@ -41,6 +41,14 @@ Property: TypeAlias = (
     float | str | Mapping[str, Any] | None
     | Sequence[float | str | Mapping[str, Any] | None])
 
+# The options of joint priors that are expressions, or lists of them
+# (see joint_priors)
+_PRIOR_EXPRESSIONS = ('expr', 'exprs', 'positions')
+
+
+class _Problem(Exception):
+    """A problem of a property, collected with the others."""
+
 
 def is_list(value: Any) -> bool:
     """
@@ -143,75 +151,6 @@ def parse_properties(
     return elements, problems
 
 
-class _Problem(Exception):
-    """A problem of a property, collected with the others."""
-
-
-def _parse_property(key: Key, value: Any) -> Element | list[Element]:
-    """Return what the property of a key sets its elements to."""
-    if is_list(value):
-        if key.indices is None or key.element:
-            raise _Problem(
-                "a list of values needs a key of more than one element")
-        if len(value) != len(key.indices):
-            raise _Problem(
-                f"a list of {len(value)} values for {len(key.indices)} "
-                f"elements")
-        return [_parse_one(item) for item in value]
-    if isinstance(value, Mapping) and 'solve' not in value \
-            and any(k.startswith('*') for k in value):
-        if key.indices is None or key.element:
-            raise _Problem(
-                "'*' attributes need a key of more than one element")
-        return [
-            _parse_one(item) for item in _spread(value, len(key.indices))]
-    return _parse_one(value)
-
-
-def _parse_one(value: Any) -> Element:
-    """
-    Return what a property sets an element (or all those of a key) to.
-    """
-    if isinstance(value, bool):
-        raise _Problem(f"{value} is not a number")
-    if isinstance(value, numbers.Real):
-        return float(value)
-    if isinstance(value, str):
-        return Tied(value)
-    if value is None:
-        return Transformed()
-    if isinstance(value, Mapping) and 'solve' in value:
-        if others := sorted(set(value) - {'solve'}):
-            raise _Problem(
-                f"a solved element takes its 'solve' alone (its prior is "
-                f"in it); not {others}")
-        with config_path('solve'):
-            return Solved(solve_parser.load(value['solve']))
-    if isinstance(value, Mapping):
-        return FreeElement.load(value)
-    raise _Problem(
-        f"a property is a number, an expression, a dictionary of options "
-        f"or null (or a list of them); it is {value!r}")
-
-
-def _spread(properties: Mapping[str, Any], size: int) -> list[dict[str, Any]]:
-    """
-    Return the properties of each of the given number of elements: the
-    same for each element, except those of attributes starting with '*',
-    whose values (lists) are spread over the elements.
-    """
-    spread = {k[1:]: v for k, v in properties.items() if k.startswith('*')}
-    common = {k: v for k, v in properties.items() if not k.startswith('*')}
-    for attr, values in spread.items():
-        if not is_list(values) or len(values) != size:
-            raise _Problem(
-                f"the value of '*{attr}' must be a list of {size} values, "
-                f"one for each element")
-    return [
-        copy.deepcopy(common) | {k: v[i] for k, v in spread.items()}
-        for i in range(size)]
-
-
 def dump_elements(elements: Elements) -> dict[str, Property]:
     """
     Return the properties of a configuration that set the elements of
@@ -230,39 +169,6 @@ def dump_elements(elements: Elements) -> dict[str, Property]:
         The properties.
     """
     return {key: _dump_property(value) for key, value in elements.items()}
-
-
-def _dump_property(value: Element | Sequence[Element]) -> Property:
-    """Return the property of a key."""
-    if not is_list(value):
-        return _dump_one(value)
-    items = list(value)
-    if not (items and all(isinstance(x, FreeElement) for x in items)):
-        return [_dump_one(x) for x in items]
-    dumped = [x.dump() for x in items]
-    if any(info.keys() != dumped[0].keys() for info in dumped):
-        return dumped
-    info = {}
-    for option in dumped[0]:
-        values = [d[option] for d in dumped]
-        if all(v == values[0] for v in values):
-            info[option] = values[0]
-        else:
-            info[f'*{option}'] = values
-    return info
-
-
-def _dump_one(value: Element) -> Property:
-    """Return the property of an element (or of all those of a key)."""
-    if isinstance(value, Tied):
-        return value.expr
-    if isinstance(value, FreeElement):
-        return value.dump()
-    if isinstance(value, Solved):
-        return dict(solve=solve_parser.dump(value.solve))
-    if isinstance(value, Transformed):
-        return None
-    return float(value)
 
 
 def parse_derived(
@@ -302,11 +208,6 @@ def parse_derived(
             value = DerivedValue(value['expr'], value.get('unit'))
         parsed[name] = value
     return parsed
-
-
-# The options of joint priors that are expressions, or lists of them
-# (see joint_priors)
-_PRIOR_EXPRESSIONS = ('expr', 'exprs', 'positions')
 
 
 def renamed_params(
@@ -416,6 +317,141 @@ def prefixed_params(params: Mapping[str, Any], prefix: str) -> dict[str, Any]:
     return result
 
 
+def renamed_expression(expression: str, names: Mapping[str, str]) -> str:
+    """
+    Return an expression with names renamed, its text otherwise as it is
+    (see renamed_params); a string that does not parse is returned as it
+    is, for its parsing to report.
+
+    Parameters
+    ----------
+    expression : str
+        The expression.
+    names : Mapping of str to str
+        The new name of each name.
+
+    Returns
+    -------
+    str
+        The expression, renamed.
+    """
+    try:
+        tree = ast.parse(expression, mode='eval')
+    except SyntaxError:
+        return expression
+    # The offsets of ast are of the UTF-8 bytes of each line
+    text = expression.encode()
+    starts = [0]
+    for line in text.splitlines(keepends=True):
+        starts.append(starts[-1] + len(line))
+    spans = sorted(
+        (starts[node.lineno - 1] + node.col_offset,
+         starts[node.end_lineno - 1] + node.end_col_offset, names[node.id])
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id in names)
+    for start, end, new in reversed(spans):
+        text = text[:start] + new.encode() + text[end:]
+    return text.decode()
+
+
+def _parse_property(key: Key, value: Any) -> Element | list[Element]:
+    """Return what the property of a key sets its elements to."""
+    if is_list(value):
+        if key.indices is None or key.element:
+            raise _Problem(
+                "a list of values needs a key of more than one element")
+        if len(value) != len(key.indices):
+            raise _Problem(
+                f"a list of {len(value)} values for {len(key.indices)} "
+                f"elements")
+        return [_parse_one(item) for item in value]
+    if (isinstance(value, Mapping) and 'solve' not in value
+            and any(k.startswith('*') for k in value)):
+        if key.indices is None or key.element:
+            raise _Problem(
+                "'*' attributes need a key of more than one element")
+        return [
+            _parse_one(item) for item in _spread(value, len(key.indices))]
+    return _parse_one(value)
+
+
+def _parse_one(value: Any) -> Element:
+    """
+    Return what a property sets an element (or all those of a key) to.
+    """
+    if isinstance(value, bool):
+        raise _Problem(f"{value} is not a number")
+    if isinstance(value, numbers.Real):
+        return float(value)
+    if isinstance(value, str):
+        return Tied(value)
+    if value is None:
+        return Transformed()
+    if isinstance(value, Mapping) and 'solve' in value:
+        if others := sorted(set(value) - {'solve'}):
+            raise _Problem(
+                f"a solved element takes its 'solve' alone (its prior is "
+                f"in it); not {others}")
+        with config_path('solve'):
+            return Solved(solve_parser.load(value['solve']))
+    if isinstance(value, Mapping):
+        return FreeElement.load(value)
+    raise _Problem(
+        f"a property is a number, an expression, a dictionary of options "
+        f"or null (or a list of them); it is {value!r}")
+
+
+def _spread(properties: Mapping[str, Any], size: int) -> list[dict[str, Any]]:
+    """
+    Return the properties of each of the given number of elements: the
+    same for each element, except those of attributes starting with '*',
+    whose values (lists) are spread over the elements.
+    """
+    spread = {k[1:]: v for k, v in properties.items() if k.startswith('*')}
+    common = {k: v for k, v in properties.items() if not k.startswith('*')}
+    for attr, values in spread.items():
+        if not is_list(values) or len(values) != size:
+            raise _Problem(
+                f"the value of '*{attr}' must be a list of {size} values, "
+                f"one for each element")
+    return [
+        copy.deepcopy(common) | {k: v[i] for k, v in spread.items()}
+        for i in range(size)]
+
+
+def _dump_property(value: Element | Sequence[Element]) -> Property:
+    """Return the property of a key."""
+    if not is_list(value):
+        return _dump_one(value)
+    items = list(value)
+    if not (items and all(isinstance(x, FreeElement) for x in items)):
+        return [_dump_one(x) for x in items]
+    dumped = [x.dump() for x in items]
+    if any(info.keys() != dumped[0].keys() for info in dumped):
+        return dumped
+    info = {}
+    for option in dumped[0]:
+        values = [d[option] for d in dumped]
+        if all(v == values[0] for v in values):
+            info[option] = values[0]
+        else:
+            info[f'*{option}'] = values
+    return info
+
+
+def _dump_one(value: Element) -> Property:
+    """Return the property of an element (or of all those of a key)."""
+    if isinstance(value, Tied):
+        return value.expr
+    if isinstance(value, FreeElement):
+        return value.dump()
+    if isinstance(value, Solved):
+        return dict(solve=solve_parser.dump(value.solve))
+    if isinstance(value, Transformed):
+        return None
+    return float(value)
+
+
 def _expressions(params: Mapping[str, Any]) -> list[str]:
     """
     Return the expressions of a params configuration: the ties of its
@@ -513,40 +549,3 @@ def _renamed_option(value: Any, names: Mapping[str, str]) -> Any:
             renamed_expression(item, names) if isinstance(item, str)
             else item for item in value]
     return value
-
-
-def renamed_expression(expression: str, names: Mapping[str, str]) -> str:
-    """
-    Return an expression with names renamed, its text otherwise as it is
-    (see renamed_params); a string that does not parse is returned as it
-    is, for its parsing to report.
-
-    Parameters
-    ----------
-    expression : str
-        The expression.
-    names : Mapping of str to str
-        The new name of each name.
-
-    Returns
-    -------
-    str
-        The expression, renamed.
-    """
-    try:
-        tree = ast.parse(expression, mode='eval')
-    except SyntaxError:
-        return expression
-    # The offsets of ast are of the UTF-8 bytes of each line
-    text = expression.encode()
-    starts = [0]
-    for line in text.splitlines(keepends=True):
-        starts.append(starts[-1] + len(line))
-    spans = sorted(
-        (starts[node.lineno - 1] + node.col_offset,
-         starts[node.end_lineno - 1] + node.end_col_offset, names[node.id])
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Name) and node.id in names)
-    for start, end, new in reversed(spans):
-        text = text[:start] + new.encode() + text[end:]
-    return text.decode()

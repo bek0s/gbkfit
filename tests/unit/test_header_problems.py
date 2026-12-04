@@ -72,7 +72,7 @@ def test_a_step_or_reference_left_out_is_an_error_at_its_option(
     assert describe_fits(path)[0].coords is None
     # Read as describe says it
     assert raised(path, lambda: Data.from_files(
-        path, spectral=SpectralReading(axis=2))) \
+        path, spectral_axis=2)) \
         == expected
 
 

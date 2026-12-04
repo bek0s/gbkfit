@@ -36,10 +36,15 @@ def gauss_hermite_norm(hermite: Mapping[int, npt.ArrayLike]) -> np.ndarray:
     """
     Return the normalisation N of Gauss-Hermite series of the given
     coefficients h_m (by order m, from 3): the integral of the series
-    exp(-w^2 / 2) (1 + sum of h_m H_m(w)) over that of its Gaussian,
-    with H_m of van der Marel & Franx (1993). It is 1 + sum over the
-    even m of h_m sqrt(m!) / m!! (the odd H_m integrate to 0): of a
-    series to h4, as pPXF fits, N = 1 + sqrt(6) / 4 h4.
+
+        exp(-w^2 / 2) (1 + sum_m h_m H_m(w))
+
+    over that of its Gaussian, with H_m of van der Marel & Franx (1993).
+    The odd H_m integrate to 0, so that
+
+        N = 1 + sum_(even m) h_m sqrt(m!) / m!!
+
+    Of a series to h4, as pPXF fits, N = 1 + sqrt(6) / 4 h4.
 
     Parameters
     ----------

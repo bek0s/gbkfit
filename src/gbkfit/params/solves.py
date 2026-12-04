@@ -245,10 +245,14 @@ class SolveGauss(Solve):
     (in more than one value): 'profiled' only.
 
     The standard deviation can instead be chosen at each evaluation, in
-    a range (std_aicp), as the one of the least AICp = chi2 + 2 m_eff
-    of the data (Lipka & Thomas 2021; chi2 of the data alone, not of the
-    prior): the regularisation of the values that the data favour, e.g.
-    of the weights of orbits at each mass. It is found by a bounded
+    a range (std_aicp), as the one of the least AICp of the data
+    (Lipka & Thomas 2021; chi2 of the data alone, not of the prior, and
+    m_eff the sum of the effective numbers of the values):
+
+        AICp = chi2 + 2 m_eff
+
+    the regularisation of the values that the data favour, e.g. of the
+    weights of orbits at each mass. It is found by a bounded
     minimisation in ln(s), which changes smoothly with the data; the
     log-likelihood takes the values 'profiled' (the integral of a prior
     chosen by the data is not that of a prior).
@@ -425,199 +429,6 @@ class SolveGauss(Solve):
             values, ((values - mean) / std).ravel(), log_term, m_eff), chi2
 
 
-def check_together(solves: Sequence[Solve], sizes: Sequence[int]) -> None:
-    """
-    Check that values of the given solves, the given number of each, can
-    be solved together (see solve_together): of Gaussian priors and one
-    likelihood, and 'profiled' if more than one value has a minimum
-    (their integral has no exact formula).
-
-    Parameters
-    ----------
-    solves : Sequence of Solve
-        The solves.
-    sizes : Sequence of int
-        The number of values of each.
-
-    Raises
-    ------
-    ValueError
-        If they cannot be solved together.
-    """
-    priors = [_prior(solve) for solve in solves]
-    likelihoods = {solve.likelihood() for solve in solves}
-    if len(likelihoods) > 1:
-        raise ValueError(
-            f"values solved together take one likelihood; they have "
-            f"{sorted(likelihoods)}")
-    if sum(sizes) > 1 and likelihoods == {'integrated'} and any(
-            prior.minimum is not None for prior in priors):
-        raise ValueError(
-            f"{sum(sizes)} values solved together above a minimum have no "
-            f"exact integral for the log-likelihood: give their solves the "
-            f"likelihood 'profiled' (the log-likelihood at their best "
-            f"values), or no minimum")
-    if len({prior.std_aicp for prior in priors}) > 1:
-        raise ValueError(
-            "values solved together take one standard deviation chosen by "
-            "AICp: their solves have the same std_aicp, or none")
-
-
-def solve_together(
-        solves: Sequence[Solve],
-        sizes: Sequence[int],
-        normal: np.ndarray,
-        rhs: np.ndarray
-) -> Solution:
-    """
-    Return the values of the given solves solved together, the given
-    number of each in their order, of the sums of their values
-    (see Solve.solve_coupled), each of the Gaussian prior of its solve
-    (mean mu, standard deviation s, minimum c): with
-    N' = N + diag(1/s^2) and b' = b + mu/s^2, without a minimum, the
-    best values solve N' x = b', the integral is
-    -chi2 / 2 at them - log det(N') / 2 - sum log(s), and their
-    effective number is the trace of N'^-1 N; with a minimum, the best
-    values are those of the least squares of N' and b' above it (bounded
-    variables), their effective number that trace over those above it,
-    and they are profiled (see check_together). One value alone takes
-    the formulas of SolveGauss.
-
-    Parameters
-    ----------
-    solves : Sequence of Solve
-        The solves.
-    sizes : Sequence of int
-        The number of values of each.
-    normal, rhs : ndarray
-        The normal matrix N and the right-hand side b of their sums.
-
-    Returns
-    -------
-    Solution
-        The values solved.
-
-    Raises
-    ------
-    ValueError
-        If they cannot be solved together (see check_together).
-    """
-    check_together(solves, sizes)
-    if len(rhs) == 1:
-        return solves[0].solve(normal[0], rhs)
-    return _chosen_together(
-        solves, lambda std: _together_with(
-            solves, sizes, normal, rhs, std))
-
-
-def _together_with(
-        solves: Sequence[Solve],
-        sizes: Sequence[int],
-        normal: np.ndarray,
-        rhs: np.ndarray,
-        std: float | None
-) -> tuple[Solution, float]:
-    """
-    Return the values of solve_together at the standard deviation std
-    of all priors (theirs if None), and the chi-square of the data (but
-    a term without the values).
-    """
-    mean, std, lower = _priors(solves, sizes, std)
-    precision = 1 / std ** 2
-    normal_prior = normal + np.diag(precision)
-    rhs_prior = rhs + mean * precision
-    log_term = 0.0
-    if np.all(np.isinf(lower)):
-        factor = scipy.linalg.cho_factor(normal_prior)
-        values = scipy.linalg.cho_solve(factor, rhs_prior)
-        free = np.ones(len(rhs), dtype=bool)
-        if solves[0].likelihood() == 'integrated':
-            log_term = (
-                -float(np.sum(np.log(np.diag(factor[0]))))
-                - float(np.sum(np.log(std))))
-    else:
-        # The least squares of R x = t, R^T R = N' and R^T t = b',
-        # whose chi-square is that of the values but a constant
-        upper = scipy.linalg.cholesky(normal_prior)
-        target = scipy.linalg.solve_triangular(upper, rhs_prior, trans='T')
-        values = scipy.optimize.lsq_linear(
-            upper, target, bounds=(lower, np.inf), method='bvls').x
-        free = values > lower
-    # The effective number of the values: the trace of N'^-1 N over
-    # those above their minimum, which their data set
-    normal_free = normal[np.ix_(free, free)]
-    m_eff = 0.0
-    if free.any():
-        m_eff = float(np.trace(np.linalg.solve(
-            normal_free + np.diag(precision[free]), normal_free)))
-    chi2 = float(values @ normal @ values - 2 * rhs @ values)
-    return Solution(
-        values, (values - mean) / std, log_term, m_eff), chi2
-
-
-def solve_together_rows(
-        solves: Sequence[Solve],
-        sizes: Sequence[int],
-        rows: np.ndarray,
-        target: np.ndarray,
-        ndata: int | None = None
-) -> Solution:
-    """
-    Return the values of the given solves solved together, as
-    solve_together, of the rows of their chi-square rather than its
-    sums: of the residuals A u - t of the values u (e.g. over the errors
-    of the data), N = A^T A and b = A^T t. For many values and fewer
-    rows (e.g. the weights of the orbits of Schwarzschild models), as N
-    is never made.
-
-    They are solved on the dual, in one variable per row (the semismooth
-    Newton method): y = t - A u, u = max(c, mu + s^2 A^T y), whose
-    Newton matrix is H = I + A_F S_F^2 A_F^T over the values F above
-    their minimum (the dual is quadratic where F holds, so a full step
-    that keeps it reaches the solution), from the solution without the
-    minimum (from the means of the priors, the minimum cuts the steps
-    short, and from the solution of similar rows it takes more of them);
-    at the standard deviations that AICp tries (see SolveGauss), each
-    from the solution at the last one (see _RowsSolver). Then the
-    effective number of the values is n - tr(H^-1), and the integral of
-    the likelihood (without a minimum) -log det(H) / 2: those of
-    solve_together, by the identities of Woodbury and Sylvester.
-
-    Parameters
-    ----------
-    solves : sequence of Solve
-        The solves.
-    sizes : sequence of int
-        The number of values of each, in their order.
-    rows : np.ndarray
-        The matrix A, of shape (n, K) for K values.
-    target : np.ndarray
-        The vector t, of shape (n,).
-    ndata : int, optional
-        The number of the rows of the data, the first ones; the others
-        are of the prior (e.g. constraints): their residuals count in
-        the chi-square, but not in the effective number (that of the
-        rows of the data, sum of 1 - (H^-1)_ii over them). By default,
-        all.
-
-    Returns
-    -------
-    Solution
-        The solution.
-
-    Raises
-    ------
-    ValueError
-        If they cannot be solved together (see check_together).
-    ModelEvaluationError
-        If the Newton steps do not reach the solution, or their matrix
-        is singular.
-    """
-    check_together(solves, sizes)
-    return _chosen_together(
-        solves, _RowsSolver(solves, sizes, rows, target, ndata).solve)
-
-
 class _RowsSolver:
     """
     The values of solve_together_rows at a standard deviation of the
@@ -787,6 +598,199 @@ class _RowsSolver:
                 self._all_matrix(base)
                 - (rows[:, fixed] * base[fixed]) @ rows[:, fixed].T)
         return (rows[:, free] * base[free]) @ rows[:, free].T
+
+
+def check_together(solves: Sequence[Solve], sizes: Sequence[int]) -> None:
+    """
+    Check that values of the given solves, the given number of each, can
+    be solved together (see solve_together): of Gaussian priors and one
+    likelihood, and 'profiled' if more than one value has a minimum
+    (their integral has no exact formula).
+
+    Parameters
+    ----------
+    solves : Sequence of Solve
+        The solves.
+    sizes : Sequence of int
+        The number of values of each.
+
+    Raises
+    ------
+    ValueError
+        If they cannot be solved together.
+    """
+    priors = [_prior(solve) for solve in solves]
+    likelihoods = {solve.likelihood() for solve in solves}
+    if len(likelihoods) > 1:
+        raise ValueError(
+            f"values solved together take one likelihood; they have "
+            f"{sorted(likelihoods)}")
+    if sum(sizes) > 1 and likelihoods == {'integrated'} and any(
+            prior.minimum is not None for prior in priors):
+        raise ValueError(
+            f"{sum(sizes)} values solved together above a minimum have no "
+            f"exact integral for the log-likelihood: give their solves the "
+            f"likelihood 'profiled' (the log-likelihood at their best "
+            f"values), or no minimum")
+    if len({prior.std_aicp for prior in priors}) > 1:
+        raise ValueError(
+            "values solved together take one standard deviation chosen by "
+            "AICp: their solves have the same std_aicp, or none")
+
+
+def solve_together(
+        solves: Sequence[Solve],
+        sizes: Sequence[int],
+        normal: np.ndarray,
+        rhs: np.ndarray
+) -> Solution:
+    """
+    Return the values of the given solves solved together, the given
+    number of each in their order, of the sums of their values
+    (see Solve.solve_coupled), each of the Gaussian prior of its solve
+    (mean mu, standard deviation s, minimum c): with
+    N' = N + diag(1/s^2) and b' = b + mu/s^2, without a minimum, the
+    best values solve N' x = b', the integral is
+    -chi2 / 2 at them - log det(N') / 2 - sum log(s), and their
+    effective number is the trace of N'^-1 N; with a minimum, the best
+    values are those of the least squares of N' and b' above it (bounded
+    variables), their effective number that trace over those above it,
+    and they are profiled (see check_together). One value alone takes
+    the formulas of SolveGauss.
+
+    Parameters
+    ----------
+    solves : Sequence of Solve
+        The solves.
+    sizes : Sequence of int
+        The number of values of each.
+    normal, rhs : ndarray
+        The normal matrix N and the right-hand side b of their sums.
+
+    Returns
+    -------
+    Solution
+        The values solved.
+
+    Raises
+    ------
+    ValueError
+        If they cannot be solved together (see check_together).
+    """
+    check_together(solves, sizes)
+    if len(rhs) == 1:
+        return solves[0].solve(normal[0], rhs)
+    return _chosen_together(
+        solves, lambda std: _together_with(
+            solves, sizes, normal, rhs, std))
+
+
+def solve_together_rows(
+        solves: Sequence[Solve],
+        sizes: Sequence[int],
+        rows: np.ndarray,
+        target: np.ndarray,
+        ndata: int | None = None
+) -> Solution:
+    """
+    Return the values of the given solves solved together, as
+    solve_together, of the rows of their chi-square rather than its
+    sums: of the residuals A u - t of the values u (e.g. over the errors
+    of the data), N = A^T A and b = A^T t. For many values and fewer
+    rows (e.g. the weights of the orbits of Schwarzschild models), as N
+    is never made.
+
+    They are solved on the dual, in one variable per row (the semismooth
+    Newton method): y = t - A u, u = max(c, mu + s^2 A^T y), whose
+    Newton matrix is H = I + A_F S_F^2 A_F^T over the values F above
+    their minimum (the dual is quadratic where F holds, so a full step
+    that keeps it reaches the solution), from the solution without the
+    minimum (from the means of the priors, the minimum cuts the steps
+    short, and from the solution of similar rows it takes more of them);
+    at the standard deviations that AICp tries (see SolveGauss), each
+    from the solution at the last one (see _RowsSolver). Then the
+    effective number of the values is n - tr(H^-1), and the integral of
+    the likelihood (without a minimum) -log det(H) / 2: those of
+    solve_together, by the identities of Woodbury and Sylvester.
+
+    Parameters
+    ----------
+    solves : sequence of Solve
+        The solves.
+    sizes : sequence of int
+        The number of values of each, in their order.
+    rows : np.ndarray
+        The matrix A, of shape (n, K) for K values.
+    target : np.ndarray
+        The vector t, of shape (n,).
+    ndata : int, optional
+        The number of the rows of the data, the first ones; the others
+        are of the prior (e.g. constraints): their residuals count in
+        the chi-square, but not in the effective number (that of the
+        rows of the data, sum of 1 - (H^-1)_ii over them). By default,
+        all.
+
+    Returns
+    -------
+    Solution
+        The solution.
+
+    Raises
+    ------
+    ValueError
+        If they cannot be solved together (see check_together).
+    ModelEvaluationError
+        If the Newton steps do not reach the solution, or their matrix
+        is singular.
+    """
+    check_together(solves, sizes)
+    return _chosen_together(
+        solves, _RowsSolver(solves, sizes, rows, target, ndata).solve)
+
+
+def _together_with(
+        solves: Sequence[Solve],
+        sizes: Sequence[int],
+        normal: np.ndarray,
+        rhs: np.ndarray,
+        std: float | None
+) -> tuple[Solution, float]:
+    """
+    Return the values of solve_together at the standard deviation std
+    of all priors (theirs if None), and the chi-square of the data (but
+    a term without the values).
+    """
+    mean, std, lower = _priors(solves, sizes, std)
+    precision = 1 / std ** 2
+    normal_prior = normal + np.diag(precision)
+    rhs_prior = rhs + mean * precision
+    log_term = 0.0
+    if np.all(np.isinf(lower)):
+        factor = scipy.linalg.cho_factor(normal_prior)
+        values = scipy.linalg.cho_solve(factor, rhs_prior)
+        free = np.ones(len(rhs), dtype=bool)
+        if solves[0].likelihood() == 'integrated':
+            log_term = (
+                -float(np.sum(np.log(np.diag(factor[0]))))
+                - float(np.sum(np.log(std))))
+    else:
+        # The least squares of R x = t, R^T R = N' and R^T t = b',
+        # whose chi-square is that of the values but a constant
+        upper = scipy.linalg.cholesky(normal_prior)
+        target = scipy.linalg.solve_triangular(upper, rhs_prior, trans='T')
+        values = scipy.optimize.lsq_linear(
+            upper, target, bounds=(lower, np.inf), method='bvls').x
+        free = values > lower
+    # The effective number of the values: the trace of N'^-1 N over
+    # those above their minimum, which their data set
+    normal_free = normal[np.ix_(free, free)]
+    m_eff = 0.0
+    if free.any():
+        m_eff = float(np.trace(np.linalg.solve(
+            normal_free + np.diag(precision[free]), normal_free)))
+    chi2 = float(values @ normal @ values - 2 * rhs @ values)
+    return Solution(
+        values, (values - mean) / std, log_term, m_eff), chi2
 
 
 def _chosen_together(

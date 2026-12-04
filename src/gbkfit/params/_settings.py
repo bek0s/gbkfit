@@ -44,8 +44,8 @@ class Tie:
 @dataclasses.dataclass(frozen=True)
 class Settings:
     """
-    What sets each element of the parameters of a space (see
-    read_settings), by element, in the order of the parameters: its
+    What sets each element of the parameters of a space
+    (see read_settings), by element, in the order of the parameters: its
     kind, and the values of the fixed elements, the free elements and
     the solves of the solved ones; and the ties, by key, as given.
     """
@@ -154,89 +154,16 @@ class Settings:
                     f"the solve of '{element_name(*element)}' gives values "
                     f"in [{low}, {high}], outside its valid range {valid} "
                     f"(e.g. give it a minimum)")
-        readers = [(tie.key, tie.expression) for tie in self.ties] + [
-            (f"derived value '{name}'", expression)
+        readers = [(f"'{tie.key}'", tie.expression) for tie in self.ties] + [
+            (f"the derived value '{name}'", expression)
             for name, expression in derived.items()]
         for key, expression in readers:
             if read := sorted(names & set(expression.reads)):
                 problems.append(
-                    f"{key!r} reads {read}, which have solved elements: no "
+                    f"{key} reads {read}, which have solved elements: no "
                     f"expression can (their values are known only after "
                     f"the objective solves them)")
         return problems
-
-
-def read_settings(
-        given: Mapping[str, Element | list[Element]],
-        pdescs: Mapping[str, ParamDesc],
-        constants: Mapping[str, np.ndarray],
-        unavailable: Mapping[str, str]
-) -> tuple[Settings, list[str]]:
-    """
-    Read what sets each element from the elements given by key (see
-    ParamSpace), whose expressions cannot read the unavailable names
-    (with why), and return it with its problems: invalid keys or
-    elements, elements set more than once or never, and unknown
-    parameters.
-    """
-    reader = _Reader(pdescs, constants, unavailable)
-    problems = []
-    keys_of = collections.defaultdict(list)
-    unknown_keys = []
-    for key, value in given.items():
-        try:
-            parsed = parse_key(key, pdescs)
-        except InvalidKeyError as e:
-            problems.append(f"{key!r}: {e}")
-            continue
-        if parsed is None:
-            unknown_keys.append(key)
-            continue
-        # A key with an invalid element still sets its elements, so
-        # that they are not also reported as missing
-        for element in _elements_of(parsed.name, parsed.indices):
-            keys_of[element].append(key)
-        try:
-            for indices, item in _items(parsed, value):
-                reader.set(key, parsed.name, indices, item)
-        except ValueError as e:
-            problems.append(f"'{key}': {e}")
-    for element, keys in keys_of.items():
-        if len(keys) > 1:
-            problems.append(
-                f"'{element_name(*element)}' is set more than once, by: "
-                f"{keys}")
-    order = all_elements(pdescs)
-    if missing := [element_name(*e) for e in order if e not in keys_of]:
-        problems.append(f"these parameters have no value: {missing}")
-    if unknown_keys:
-        problems.append(
-            f"unknown parameters: {describe_unknown(unknown_keys, pdescs)}")
-    return reader.settings(order), problems
-
-
-def start_elements(
-        given: Mapping[str, Element | list[Element]],
-        values: Mapping[str, float],
-        settings: Settings,
-        pdescs: Mapping[str, ParamDesc],
-        modes: Mapping[str, ParamMode]
-) -> dict[str, Element | list[Element]]:
-    """
-    Return the given elements, by key, with the free ones starting at
-    the given values, by element name (see ParamSpace.with_values).
-
-    Raises
-    ------
-    ValueError
-        If some but not all the values of a parameter with a mode are
-        given, or a key of several free elements gets values for some of
-        them only, and the others have none.
-    """
-    starts = _start_values(values, settings.free, pdescs, modes)
-    return {
-        key: _start_element(key, parse_key(key, pdescs), value, starts)
-        for key, value in given.items()}
 
 
 class _Reader:
@@ -302,6 +229,79 @@ class _Reader:
             _in_order(self._kinds, order), _in_order(self._fixed, order),
             _in_order(self._free, order), _in_order(self._solves, order),
             list(self._ties))
+
+
+def read_settings(
+        given: Mapping[str, Element | list[Element]],
+        pdescs: Mapping[str, ParamDesc],
+        constants: Mapping[str, np.ndarray],
+        unavailable: Mapping[str, str]
+) -> tuple[Settings, list[str]]:
+    """
+    Read what sets each element from the elements given by key
+    (see ParamSpace), whose expressions cannot read the unavailable
+    names (with why), and return it with its problems: invalid keys or
+    elements, elements set more than once or never, and unknown
+    parameters.
+    """
+    reader = _Reader(pdescs, constants, unavailable)
+    problems = []
+    keys_of = collections.defaultdict(list)
+    unknown_keys = []
+    for key, value in given.items():
+        try:
+            parsed = parse_key(key, pdescs)
+        except InvalidKeyError as e:
+            problems.append(f"'{key}': {e}")
+            continue
+        if parsed is None:
+            unknown_keys.append(key)
+            continue
+        # A key with an invalid element still sets its elements, so
+        # that they are not also reported as missing
+        for element in _elements_of(parsed.name, parsed.indices):
+            keys_of[element].append(key)
+        try:
+            for indices, item in _items(parsed, value):
+                reader.set(key, parsed.name, indices, item)
+        except ValueError as e:
+            problems.append(f"'{key}': {e}")
+    for element, keys in keys_of.items():
+        if len(keys) > 1:
+            problems.append(
+                f"'{element_name(*element)}' is set more than once, by: "
+                f"{keys}")
+    order = all_elements(pdescs)
+    if missing := [element_name(*e) for e in order if e not in keys_of]:
+        problems.append(f"these parameters have no value: {missing}")
+    if unknown_keys:
+        problems.append(
+            f"unknown parameters: {describe_unknown(unknown_keys, pdescs)}")
+    return reader.settings(order), problems
+
+
+def start_elements(
+        given: Mapping[str, Element | list[Element]],
+        values: Mapping[str, float],
+        settings: Settings,
+        pdescs: Mapping[str, ParamDesc],
+        modes: Mapping[str, ParamMode]
+) -> dict[str, Element | list[Element]]:
+    """
+    Return the given elements, by key, with the free ones starting at
+    the given values, by element name (see ParamSpace.with_values).
+
+    Raises
+    ------
+    ValueError
+        If some but not all the values of a parameter with a mode are
+        given, or a key of several free elements gets values for some of
+        them only, and the others have none.
+    """
+    starts = _start_values(values, settings.free, pdescs, modes)
+    return {
+        key: _start_element(key, parse_key(key, pdescs), value, starts)
+        for key, value in given.items()}
 
 
 def _items(
@@ -385,8 +385,8 @@ def _start_element(
                 starts)
             for i, item in enumerate(value)]
     elements = _elements_of(parsed.name, parsed.indices)
-    if not isinstance(value, FreeElement) \
-            or not any(e in starts for e in elements):
+    if (not isinstance(value, FreeElement)
+            or not any(e in starts for e in elements)):
         return value
     if parsed.indices is None or parsed.element or len(elements) == 1:
         return value.with_value(starts[elements[0]])

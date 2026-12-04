@@ -60,10 +60,10 @@ class DataFiles(NamedTuple):
         The correlation of the noise on the sky.
     spectral_correlation : LSF, optional
         The correlation of the noise along the spectral axis.
-    error_kind : str, optional
+    error_kind : ErrorKind, optional
         What the file of the errors holds: 'sigma' (standard
         deviations), 'variance' or 'inverse_variance' (see read_arrays).
-    mask_kind : str, optional
+    mask_kind : MaskKind, optional
         What the file of the mask marks with values other than 0:
         'valid' (by default) or 'invalid' values (see read_arrays).
     """
@@ -368,6 +368,7 @@ class Data:
             rval: float | Sequence[float] | None = None,
             *,
             spectral: SpectralReading = SpectralReading(),
+            spectral_axis: int | None = None,
             unit: str | None = None,
             beam: Mapping[str, Any] | None = None,
             spatial_correlation: PSF | None = None,
@@ -402,6 +403,9 @@ class Data:
         spectral : SpectralReading, optional
             How the spectral axis is read where the headers do not say
             (see read_arrays).
+        spectral_axis : int, optional
+            The index (FITS order, from 0) that the spectral axis (if
+            any) must have (see read_arrays).
         unit : str, optional
             The unit of the values (see Data).
         beam : Mapping, optional
@@ -411,9 +415,9 @@ class Data:
             The correlation of their noise on the sky (see Data).
         spectral_correlation : LSF, optional
             The correlation of their noise along the spectral axis.
-        error_kind : str, optional
+        error_kind : ErrorKind, optional
             What the file of the errors holds (see read_arrays).
-        mask_kind : str, optional
+        mask_kind : MaskKind, optional
             What the file of the mask marks with values other than 0
             (see read_arrays).
         stated : Collection of str, optional
@@ -452,10 +456,11 @@ class Data:
             error_file = error
         opened = open_arrays(
             data, error_file, mask, error_kind=error_kind,
-            mask_kind=mask_kind, unit=unit, spectral=spectral, stated=stated)
+            mask_kind=mask_kind, unit=unit, spectral=spectral,
+            spectral_axis=spectral_axis, stated=stated)
         coords = coords_from_header(
             split_data_file(data)[0], opened.header(), rpix=rpix, rval=rval,
-            spectral_axis=spectral.axis, medium=spectral.medium,
+            spectral_axis=spectral_axis, medium=spectral.medium,
             rest=spectral.rest)
         one_error = error if isinstance(error, (int, float)) else None
         return cls.deferred(

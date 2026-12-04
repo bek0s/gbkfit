@@ -15,7 +15,7 @@ from annotated_types import Ge, Gt
 
 from gbkfit.config import (
     Choices, DataFile, TypedParser, TypedSerializable, check_options,
-    split_data_file)
+    errors_at, split_data_file)
 from gbkfit.grid import (
     Grid, VelocityConvention, frame_to_pixels, sky_positions)
 from gbkfit.instrument import LSF, PSF, VelocityChannel, lsf_parser, psf_parser
@@ -254,7 +254,8 @@ class NoiseOfDispersion(Noise):
         keeps the grid of the map on the sky, if its file gives one
         (see the class).
         """
-        error, grid = _read_error(file)
+        with errors_at('error'):
+            error, grid = _read_error(file)
         noise = cls(*args, error=error, **options)
         noise._error_grid = grid
         return noise
