@@ -14,10 +14,11 @@ from annotated_types import Gt
 
 import gbkfit.units
 from gbkfit.config import DataFile, parse_options, split_data_file, warn
-from gbkfit.grid import Coords, Rest
+from gbkfit.grid import Coords
 from gbkfit.instrument import LSF, PSF, lsf_parser, psf_parser
 from gbkfit.io import (
-    Beam, ErrorKind, MaskKind, OpenedArrays, coords_from_header, open_arrays)
+    Beam, ErrorKind, MaskKind, OpenedArrays, SpectralReading,
+    coords_from_header, open_arrays)
 from .deferred import Deferred
 
 
@@ -365,17 +366,13 @@ class Data:
             error: DataFile | Error | None = None,
             rpix: float | Sequence[float] | None = None,
             rval: float | Sequence[float] | None = None,
-            rest: Rest = None,
-            spectral_axis: int | None = None,
-            medium: str | None = None,
+            *,
+            spectral: SpectralReading = SpectralReading(),
             unit: str | None = None,
             beam: Mapping[str, Any] | None = None,
             spatial_correlation: PSF | None = None,
             spectral_correlation: LSF | None = None,
-            velocity: str | None = None,
             error_kind: ErrorKind = 'sigma',
-            spectral_kind: str | None = None,
-            spectral_unit: str | None = None,
             mask_kind: MaskKind = 'valid',
             stated: Collection[str] = ()
     ) -> tuple[Data, Coords]:
@@ -402,19 +399,9 @@ class Data:
             for all the values.
         rpix, rval : optional
             Passed to coords_from_header.
-        spectral_axis : int, optional
-            The index (FITS order, from 0) that the spectral axis (if
-            any) must have (see coords_from_header): the data have an
-            axis of their own before it for each, of length 1 too
+        spectral : SpectralReading, optional
+            How the spectral axis is read where the headers do not say
             (see read_arrays).
-        medium : str, optional
-            The medium of the wavelengths of the spectral axis and of
-            the rest, if the header does not state it (see read_arrays
-            and coords_from_header).
-        rest : str or Quantity, optional
-            The rest of the spectral axis, which turns one of
-            wavelengths or frequencies into velocities
-            (see model_header).
         unit : str, optional
             The unit of the values (see Data).
         beam : Mapping, optional
@@ -424,17 +411,6 @@ class Data:
             The correlation of their noise on the sky (see Data).
         spectral_correlation : LSF, optional
             The correlation of their noise along the spectral axis.
-        velocity : str, optional
-            The convention of the velocities of a spectral axis that the
-            headers leave ambiguous (see model_header).
-        spectral_kind : str, optional
-            What the values of a spectral axis are (see SpectralKind),
-            whose headers give a type that FITS does not define, or none
-            (see model_header).
-        spectral_unit : str, optional
-            The unit of a spectral axis whose header gives none or one
-            that is not valid (see SpectralAxis, option unit); it is not
-            used for others.
         error_kind : str, optional
             What the file of the errors holds (see read_arrays).
         mask_kind : str, optional
@@ -476,14 +452,11 @@ class Data:
             error_file = error
         opened = open_arrays(
             data, error_file, mask, error_kind=error_kind,
-            mask_kind=mask_kind, unit=unit,
-            rest=rest, velocity=velocity,
-            spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-            medium=medium,
-            spectral_axis=spectral_axis, stated=stated)
+            mask_kind=mask_kind, unit=unit, spectral=spectral, stated=stated)
         coords = coords_from_header(
             split_data_file(data)[0], opened.header(), rpix=rpix, rval=rval,
-            spectral_axis=spectral_axis, medium=medium, rest=rest)
+            spectral_axis=spectral.axis, medium=spectral.medium,
+            rest=spectral.rest)
         one_error = error if isinstance(error, (int, float)) else None
         return cls.deferred(
             _FileReader(opened, one_error), opened.shape(),

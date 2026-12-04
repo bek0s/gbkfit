@@ -10,8 +10,8 @@ from astropy.io import fits
 
 from gbkfit.config import ConfigError
 from gbkfit.io import (
-    coords_from_header, describe_fits, read_arrays, read_data,
-    read_footprint, read_oriented, spectral_points)
+    SpectralReading, coords_from_header, describe_fits, read_arrays,
+    read_data, read_footprint, read_oriented, spectral_points)
 
 
 # A cube of 5 channels of radio velocities that decrease along the file,
@@ -227,7 +227,8 @@ def test_the_beams_follow_the_channels_past_an_axis_of_stokes(tmp_path):
     fits.HDUList([
         fits.PrimaryHDU(values.astype(np.float32), header), beams
     ]).writeto(path)
-    arrays = read_arrays(path, rest='1.420405752 GHz')
+    arrays = read_arrays(
+        path, spectral=SpectralReading(rest='1.420405752 GHz'))
     np.testing.assert_array_equal(arrays.data[:, 0, 0], [3, 2, 1, 0])
     np.testing.assert_allclose(arrays.beam.bmaj, [4, 3, 2, 1])
 
@@ -271,7 +272,8 @@ def test_an_array_to_look_at_reads_its_spectral_axis_as_given(tmp_path):
     np.testing.assert_allclose(
         spectral_points(wcs, 5).to_value('Hz'), rest + 1e5 * np.arange(-2, 3))
     assert values[:, 0, 0].tolist() == [0, 1, 2, 3, 4]
-    values, wcs = read_oriented(filename, rest=f'{rest} Hz')
+    values, wcs = read_oriented(
+        filename, spectral=SpectralReading(rest=f'{rest} Hz'))
     width = 299792.458 * 1e5 / rest
     np.testing.assert_allclose(
         spectral_points(wcs, 5).to_value('km/s'), width * np.arange(-2, 3),
@@ -285,15 +287,15 @@ def test_an_array_to_look_at_reads_its_spectral_axis_as_given(tmp_path):
     _, wcs = read_oriented(filename)
     np.testing.assert_allclose(
         spectral_points(wcs, 5).to_value('km/s'), [0.96, 0.97, 0.98, 0.99, 1])
-    _, wcs = read_oriented(filename, spectral_unit='km/s')
+    _, wcs = read_oriented(filename, spectral=SpectralReading(unit='km/s'))
     np.testing.assert_allclose(
         spectral_points(wcs, 5).to_value('km/s'), [960, 970, 980, 990, 1000])
     with pytest.raises(ValueError, match='Jy'):
-        read_oriented(filename, spectral_unit='Jy')
+        read_oriented(filename, spectral=SpectralReading(unit='Jy'))
     # A unit given of another kind than the axis: refused, at its
     # option
     with pytest.raises(ValueError, match="not of VRAD") as caught:
-        read_oriented(filename, spectral_unit='Angstrom')
+        read_oriented(filename, spectral=SpectralReading(unit='Angstrom'))
     assert caught.value.config_path == ['spectral', 'unit']
     # An axis of a type FITS does not define: not spectral, unless its
     # type is given (unlike read_data, which refuses it without one)
@@ -301,7 +303,8 @@ def test_an_array_to_look_at_reads_its_spectral_axis_as_given(tmp_path):
     write(filename, np.ones(SHAPE), CUBE | dict(
         CTYPE3='WAVELENGTH', CRVAL3=6563.0, CDELT3=1.0, CUNIT3='Angstrom'))
     assert read_oriented(filename)[1].wcs.spec < 0
-    _, wcs = read_oriented(filename, spectral_kind='air_wavelength')
+    _, wcs = read_oriented(
+        filename, spectral=SpectralReading(kind='air_wavelength'))
     np.testing.assert_allclose(
         spectral_points(wcs, 5).to(astropy.units.Angstrom).value,
         6563 + np.arange(5))
@@ -313,7 +316,7 @@ def test_an_array_to_look_at_reads_its_spectral_axis_as_given(tmp_path):
         if key not in ('CTYPE3', 'CUNIT3')})
     assert read_oriented(filename)[1].wcs.spec < 0
     _, wcs = read_oriented(
-        filename, spectral_kind='radio_velocity', spectral_unit='km/s')
+        filename, spectral=SpectralReading(kind='radio_velocity', unit='km/s'))
     np.testing.assert_allclose(
         spectral_points(wcs, 5).to_value('km/s'), [960, 970, 980, 990, 1000])
     # An array without a spectral axis (e.g. errors without world
@@ -321,7 +324,7 @@ def test_an_array_to_look_at_reads_its_spectral_axis_as_given(tmp_path):
     filename = str(tmp_path / 'plain.fits')
     write(filename, np.ones(SHAPE))
     values, wcs = read_oriented(
-        filename, rest='6563 Angstrom', spectral_unit='km/s')
+        filename, spectral=SpectralReading(rest='6563 Angstrom', unit='km/s'))
     assert values.shape == SHAPE and wcs is None
 
 
@@ -388,9 +391,10 @@ def test_asdf_files_read_as_their_fits_twins(tmp_path, kind):
     # coordinates (here as the velocities of the rest of Halpha)
     fits_file, asdf_file = twin_files(tmp_path, kind)
     rest = '6564.61 Angstrom'
-    from_fits = read_arrays(fits_file, rest=rest)
+    from_fits = read_arrays(fits_file, spectral=SpectralReading(rest=rest))
     from_asdf = read_arrays(
-        (asdf_file, 'roman/data'), (asdf_file, 'roman/err'), rest=rest)
+        (asdf_file, 'roman/data'), (asdf_file, 'roman/err'),
+        spectral=SpectralReading(rest=rest))
     np.testing.assert_array_equal(from_asdf.data, from_fits.data)
     np.testing.assert_allclose(from_asdf.error, 0.1)
     assert from_asdf.unit == from_fits.unit
@@ -455,7 +459,7 @@ def test_an_array_to_look_at_refuses_a_medium_that_is_none(tmp_path):
     filename = str(tmp_path / 'cube.fits')
     write(filename, np.ones(SHAPE), CUBE)
     with pytest.raises(ValueError, match="the medium must be one of"):
-        read_oriented(filename, medium='vac')
+        read_oriented(filename, spectral=SpectralReading(medium='vac'))
 
 
 def test_a_description_has_the_coordinates_that_reading_gives(tmp_path):
@@ -465,8 +469,10 @@ def test_a_description_has_the_coordinates_that_reading_gives(tmp_path):
     write(filename, np.ones(SHAPE), CUBE | dict(
         CTYPE3='VOPT', CUNIT3='km/s', RESTWAV=6564.61e-10))
     for medium in (None, 'air'):
-        description, = describe_fits(filename, medium=medium)
-        assert description.coords == read_data(filename, medium=medium)[1]
+        description, = describe_fits(
+            filename, spectral=SpectralReading(medium=medium))
+        assert description.coords == read_data(
+            filename, spectral=SpectralReading(medium=medium))[1]
     assert description.coords.spectral.medium == 'air'
 
 

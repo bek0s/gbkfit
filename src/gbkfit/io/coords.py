@@ -17,9 +17,9 @@ import numpy as np
 
 from gbkfit.config import InputError
 from gbkfit.grid import Coords, Rest, per_axis
-from .headers import _centre_missing_crpix, header_shape, parse_wcs
-from .orientation import _model_axis_flips, model_axis_order
-from .spectral import _log_velocity_axis, _spectral_terms, _velocity_scale
+from .headers import centre_missing_crpix, header_shape, parse_wcs
+from .orientation import model_axis_flips, model_axis_order
+from .spectral import log_velocity_axis, spectral_terms, velocity_scale
 
 
 __all__ = [
@@ -69,7 +69,7 @@ def coords_from_header(
     RESTFRQ), or rest, if given, and the convention of its velocities
     that of its type (see _spectral_convention). A spectral axis of
     logarithmic wavelengths (WAVE-LOG) is that of their log velocities,
-    of the convention 'log' (see _log_velocity_axis). The wavelengths of
+    of the convention 'log' (see log_velocity_axis). The wavelengths of
     a spectral axis of optical velocities are in vacuum (FITS), or in
     the medium of the keyword AIRORVAC ('air' or 'vac') of the header,
     or in the given medium.
@@ -115,10 +115,10 @@ def coords_from_header(
         medium is not valid or not the one the header states.
     """
     # A header without world coordinates has its reference pixels at the
-    # centres (see _centre_missing_crpix)
+    # centres (see centre_missing_crpix)
     wcs = parse_wcs(
-        source, _centre_missing_crpix(header, header_shape(header)))
-    wcs, log_medium = _log_velocity_axis(source, wcs)
+        source, centre_missing_crpix(header, header_shape(header)))
+    wcs, log_medium = log_velocity_axis(source, wcs)
     spec = wcs.wcs.spec
     if spectral_axis is not None and spec >= 0 and spec != spectral_axis:
         raise InputError(
@@ -127,7 +127,7 @@ def coords_from_header(
     step, rpix, rval, rota = _grid_of_wcs(source, wcs, rpix=rpix, rval=rval)
     return Coords(
         step, rpix, rval, rota,
-        _spectral_terms(source, header, wcs, rest, medium, log_medium))
+        spectral_terms(source, header, wcs, rest, medium, log_medium))
 
 
 def _grid_of_wcs(
@@ -143,7 +143,7 @@ def _grid_of_wcs(
     model, with the references given (see coords_from_header).
     """
     naxis = wcs.naxis
-    if model_axis_order(wcs) != tuple(range(naxis)) or _model_axis_flips(wcs):
+    if model_axis_order(wcs) != tuple(range(naxis)) or model_axis_flips(wcs):
         raise InputError(
             f"{source}: the axes of the world coordinates are not in the "
             f"orientation of the model (see model_header)")
@@ -225,7 +225,7 @@ def _axis_scale(source: str, wcs: astropy.wcs.WCS, axis: int) -> float:
         if not celestial and unit.physical_type == 'angle':
             return unit.to(u.arcsec)
         return 1.0
-    return _velocity_scale(source, wcs)
+    return velocity_scale(source, wcs)
 
 
 def _check_unskewed(source: str, linear: np.ndarray) -> None:

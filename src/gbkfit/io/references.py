@@ -3,9 +3,9 @@ The steps and the references of the axes of FITS headers that GBKFIT
 reads (see reference_errors): of the axes on the sky and of the spectral
 axis, CDELTn (or a CD matrix), CRPIXn and CRVALn. FITS gives each a
 default where it is missing (a step of 1, and 0), which GBKFIT never
-takes: a missing one is an error at the option of a dataset that states
-it instead (step, rpix and rval, and those of its spectral axis), unless
-the dataset states it.
+takes: a missing one is an error at the name of what can be stated
+instead (step, rpix and rval, and those of the spectral axis,
+spectral.step, ...), unless it is stated.
 """
 
 import re
@@ -14,8 +14,8 @@ from collections.abc import Collection
 import astropy.io.fits
 
 from gbkfit.config import InputError
-from .headers import _CELESTIAL_PREFIXES
-from .spectral import spectral_axis_index, unstated_spectral_axis
+from .headers import CELESTIAL_PREFIXES
+from .spectral import header_spectral_axis
 
 
 __all__ = [
@@ -35,10 +35,10 @@ def reference_errors(
     """
     Return the errors of the steps and the references of the axes on the
     sky and of the spectral axis of a header (of an array of the given
-    shape, numpy order) that it leaves out, each at the option of a
-    dataset that states it instead, unless the dataset states it
-    (stated: the names of those options it states: 'step', 'rpix',
-    'rval', or those of its spectral axis, 'spectral.step', ...):
+    shape, numpy order) that it leaves out, each at the name of what can
+    be stated instead (step, rpix or rval, or those of the spectral
+    axis, spectral.step, ...), unless it is stated (stated: the names of
+    those stated):
 
     - a missing CDELTn (without a CD matrix), or with a CD matrix, a
       CDELTn too that is neither 1 nor CDn_n (FITS, and wcslib, leave it
@@ -51,7 +51,7 @@ def reference_errors(
 
     Axes of length 1, or beyond those of the array, are not looked at:
     reading leaves them out. A step stated is that of the grid of the
-    dataset; the header gives the direction of its axis (that of FITS
+    array; the header gives the direction of its axis (that of FITS
     without CDELTn).
 
     Parameters
@@ -63,7 +63,8 @@ def reference_errors(
     shape : tuple of int
         The shape of the array (numpy order).
     stated : Collection of str, optional
-        The options that the dataset states.
+        The names of the steps and references stated instead of those
+        of the header.
 
     Returns
     -------
@@ -77,8 +78,8 @@ def reference_errors(
     sky = [
         axis for axis in range(naxis)
         if is_own(axis) and str(header.get(f'CTYPE{axis + 1}', ''))
-        .strip().upper().startswith(_CELESTIAL_PREFIXES)]
-    spectral = _spectral_axis(header, shape)
+        .strip().upper().startswith(CELESTIAL_PREFIXES)]
+    spectral = header_spectral_axis(header, shape)
     groups = [(sky, '')]
     if spectral is not None and is_own(spectral):
         groups.append(([spectral], 'spectral.'))
@@ -87,21 +88,6 @@ def reference_errors(
         for axis in axes:
             errors += _axis_errors(source, header, axis + 1, prefix, stated)
     return errors
-
-
-def _spectral_axis(
-        header: astropy.io.fits.Header, shape: tuple[int, ...]
-) -> int | None:
-    """
-    Return the spectral axis of a header (FITS order, from 0): of its
-    type, or of a type FITS does not define, or of none
-    (see unstated_spectral_axis); None if it has none.
-    """
-    axis = spectral_axis_index(header, shape)
-    if axis is None:
-        found = unstated_spectral_axis(header, shape)
-        axis = None if found is None else found[0]
-    return axis
 
 
 def _axis_errors(

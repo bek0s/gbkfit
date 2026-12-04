@@ -162,15 +162,13 @@ class DatasetSlitSpectra(DatasetGrid):
             The dataset.
         """
         check_options(DatasetSlitSpectra.from_files, locals())
-        references = _grids.file_references(1, rpix, rval, spectral)
+        references = _grids.file_references(
+            1, rpix, rval, spectral, cls.spectral_axis)
         item, coords = Data.from_files(
             data, mask, error, references['rpix'], references['rval'],
-            references['rest'], cls.spectral_axis, references['medium'],
-            unit, beam, spectral_correlation=spectral_correlation,
-            velocity=references['velocity'], error_kind=error_kind,
-            mask_kind=mask_kind,
-            spectral_kind=references['spectral_kind'],
-            spectral_unit=references['spectral_unit'],
+            spectral=references['spectral'], unit=unit, beam=beam,
+            spectral_correlation=spectral_correlation,
+            error_kind=error_kind, mask_kind=mask_kind,
             stated=_grids.stated_options(step, rpix, rval, spectral))
         _grids.check_axes(item.shape(), cls.ndim)
         options = _grids.cube_coords(coords, step, None, spectral)
@@ -181,7 +179,7 @@ class DatasetSlitSpectra(DatasetGrid):
             item, **options,
             slit_pa=x_axis_pa(rota) if slit_pa is None else slit_pa,
             footprint=_grids.read_footprint(
-                footprint, data, cls.spectral_axis, references))
+                footprint, data, references['spectral']))
         return cleaned(dataset, outliers, mask_whole_spectra)
 
     def dump(

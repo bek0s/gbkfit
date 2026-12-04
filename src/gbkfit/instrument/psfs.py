@@ -24,8 +24,8 @@ from gbkfit.config import (
     DataFile, TypedParser, Unit, Varying, check_options, split_data_file)
 from gbkfit.grid import Step
 from gbkfit.io import (
-    Beam, beam_area, header_beam, model_header, parse_wcs, read_header,
-    read_image, spectral_points)
+    Beam, SpectralReading, beam_area, header_beam, model_header, parse_wcs,
+    read_header, read_image, spectral_points)
 from . import _profiles, _responses
 from ._responses import WING_FLUX
 from .varying import SpectralTable
@@ -714,7 +714,7 @@ def _read_images(
     filename = split_data_file(file)[0]
     data, header = read_image(file)
     header, orientation = model_header(
-        filename, header, data.shape, spectral_axis=spectral_axis)
+        filename, header, data.shape, SpectralReading(axis=spectral_axis))
     data = orientation.apply(np.asarray(data, dtype=float))
     wcs = parse_wcs(filename, header)
     if step is None:

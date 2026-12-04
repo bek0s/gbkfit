@@ -16,8 +16,8 @@ import numpy.typing as npt
 
 from gbkfit.config import DataFile
 from gbkfit.io import (
-    Arrays, Beam, ErrorKind, MaskKind, read_arrays, read_footprint,
-    read_sky_map, shifted_header, write_image)
+    Arrays, Beam, ErrorKind, MaskKind, SpectralReading, read_arrays,
+    read_footprint, read_sky_map, shifted_header, write_image)
 from .masks import bounding_box
 
 
@@ -141,15 +141,15 @@ class FitsArrays(Arrays):
             at the options of the prep tasks, see _TASK_OPTIONS), or the
             rest is given for data without a spectral axis.
         """
-        reading = dict(
-            rest=rest, velocity=velocity, spectral_kind=spectral_kind,
-            spectral_unit=spectral_unit)
+        spectral = SpectralReading(
+            rest=rest, convention=velocity, kind=spectral_kind,
+            unit=spectral_unit)
         with _at_task_options():
             arrays = read_arrays(
                 data, error, mask, error_kind=error_kind,
-                mask_kind=mask_kind, unit=unit, **reading)
-            footprints = None if footprint is None \
-                else read_footprint(footprint, data, **reading)
+                mask_kind=mask_kind, unit=unit, spectral=spectral)
+            footprints = None if footprint is None else read_footprint(
+                footprint, data, spectral=spectral)
         header = arrays.header
         # A header without world coordinates has no spectral axis
         if rest is not None and astropy.wcs.WCS(header).wcs.spec < 0:

@@ -147,20 +147,20 @@ class DatasetPixelSpectra(DatasetGrid):
             The dataset.
         """
         check_options(DatasetPixelSpectra.from_files, locals())
-        references = _grids.file_references(2, rpix, rval, spectral)
+        references = _grids.file_references(
+            2, rpix, rval, spectral, cls.spectral_axis)
         item, coords = Data.from_files(
             data, mask, error, references['rpix'], references['rval'],
-            references['rest'], cls.spectral_axis, references['medium'],
-            unit, beam, spatial_correlation, spectral_correlation,
-            references['velocity'], error_kind,
-            spectral_kind=references['spectral_kind'],
-            spectral_unit=references['spectral_unit'], mask_kind=mask_kind,
+            spectral=references['spectral'], unit=unit, beam=beam,
+            spatial_correlation=spatial_correlation,
+            spectral_correlation=spectral_correlation,
+            error_kind=error_kind, mask_kind=mask_kind,
             stated=_grids.stated_options(step, rpix, rval, spectral))
         _grids.check_axes(item.shape(), cls.ndim)
         dataset = cls(
             item, **_grids.cube_coords(coords, step, rota, spectral),
             footprint=_grids.read_footprint(
-                footprint, data, cls.spectral_axis, references))
+                footprint, data, references['spectral']))
         return cleaned(dataset, outliers, mask_whole_spectra)
 
     @classmethod
@@ -168,19 +168,14 @@ class DatasetPixelSpectra(DatasetGrid):
             cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
         # Of the files of its one item, and its footprint, read as the
         # spectral axis says
-        references = _grids.file_references(
+        spectral = _grids.file_references(
             2, options.get('rpix'), options.get('rval'),
-            options.get('spectral'))
-        read = dict(
-            rest=references['rest'], velocity=references['velocity'],
-            spectral_kind=references['spectral_kind'],
-            spectral_unit=references['spectral_unit'],
-            medium=references['medium'], spectral_axis=cls.spectral_axis)
+            options.get('spectral'), cls.spectral_axis)['spectral']
         files = DataFiles(
             options['data'], options.get('mask'), options.get('error'))
-        problems, _ = _grids.item_file_problems(files, cls.ndim, read)
+        problems, _ = _grids.item_file_problems(files, cls.ndim, spectral)
         return problems + _grids.footprint_problems(
-            options.get('footprint'), files.data, read)
+            options.get('footprint'), files.data, spectral)
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,

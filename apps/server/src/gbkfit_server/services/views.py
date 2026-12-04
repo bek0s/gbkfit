@@ -29,7 +29,7 @@ import gbkfit.outputs
 from gbkfit import prep
 from gbkfit.analysis import PVDiagram, pv_diagram
 from gbkfit.config import ConfigError, user_problems
-from gbkfit.io import read_oriented, spectral_points
+from gbkfit.io import SpectralReading, read_oriented, spectral_points
 
 from .errors import Invalid
 from .workspace import Workspace
@@ -528,7 +528,10 @@ def _read(filename: str, hdu: int, reading: Reading) -> Cube:
     """
     try:
         values, wcs = read_oriented(
-            (filename, hdu), **dataclasses.asdict(reading))
+            (filename, hdu), spectral=SpectralReading(
+                rest=reading.rest, convention=reading.velocity,
+                kind=reading.spectral_kind, unit=reading.spectral_unit),
+            unit=reading.unit)
     except ValueError as e:
         # Of what the header says, or the reading: as the library says
         # it, e.g. "CUNIT3 'km s-1' not of AWAV"; each of several

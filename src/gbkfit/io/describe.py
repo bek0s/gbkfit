@@ -1,20 +1,19 @@
 """
 Descriptions of FITS files of data from their headers alone
-(see describe_fits): what each HDU holds, and what a dataset of it
-refuses or needs given, so that the user can say what each holds before
-making a dataset of it.
+(see describe_fits): what each HDU holds, and what reading it refuses
+or needs stated, so that the user can say what each holds before it is
+read.
 """
 
 import dataclasses
 from collections.abc import Collection
-from typing import Any
 
 import astropy.io.fits
 import astropy.units
 
 import gbkfit.units
 from gbkfit.config import ConfigProblem, InputError
-from gbkfit.grid import Coords, Rest
+from gbkfit.grid import Coords
 from .arrays import ErrorKind
 from .beams import Beam, header_beam
 from .coords import coords_from_header
@@ -22,8 +21,9 @@ from .formats.fits import open_fits
 from .headers import (
     data_unit, header_shape, header_unit, ignoring_wcs_fixes, parse_wcs)
 from .orientation import model_axis_order, model_header
-from .references import _spectral_axis
-from .spectral import _missing_unit, velocity_is_ambiguous
+from .spectral import (
+    SpectralReading, header_spectral_axis, missing_unit,
+    velocity_is_ambiguous)
 from .statements import blocks_reading, statement_errors
 
 
@@ -86,21 +86,22 @@ class HDUDescription:
     ambiguous_velocity : bool
         Whether the header leaves it open whether the velocities of its
         spectral axis are radio or optical (see velocity_is_ambiguous):
-        a dataset of it gives their convention (until then, a problem).
+        their convention must be stated to read it (until then, a
+        problem).
     problems : tuple of ConfigProblem
-        What a dataset of it refuses (errors) or reads as FITS says, but
-        may not be meant (warnings: e.g. a spectral axis without a unit,
-        read in SI units), each at the option of the dataset that fixes
-        it (e.g. ['spectral', 'unit']; [] if none), with its message
-        (without the name of the file): of every check that does not
-        wait for another together; of those that wait (e.g. the rest of
-        an axis of frequencies, for the convention of its velocities),
-        when it is stated.
+        What reading it refuses (errors) or reads as FITS says, but may
+        not be meant (warnings: e.g. a spectral axis without a unit,
+        read in SI units), each at the path of what fixes it when stated
+        (e.g. ['spectral', 'unit'], see SpectralReading; [] if none),
+        with its message (without the name of the file): of every check
+        that does not wait for another together; of those that wait
+        (e.g. the rest of an axis of frequencies, for the convention of
+        its velocities), when it is stated.
     error_kind : ErrorKind or None
         What its values are, as errors, if its header states it
         (HDUCLAS2 = 'ERROR', and HDUCLAS3 'RMSE', 'MSE' or 'INVMSE'):
         'sigma' (standard deviations), 'variance' or 'inverse_variance'
-        (the error_kind of a dataset); None if it does not.
+        (see read_arrays); None if it does not.
     """
     index: int
     name: str
@@ -119,11 +120,7 @@ class HDUDescription:
 def describe_fits(
         filename: str,
         *,
-        rest: Rest = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
-        medium: str | None = None,
+        spectral: SpectralReading = SpectralReading(),
         unit: str | None = None,
         stated: Collection[str] = ()
 ) -> list[HDUDescription]:
@@ -136,31 +133,17 @@ def describe_fits(
     ----------
     filename : str
         The name of the file.
-    rest : str or Quantity, optional
-        The rest of their spectral axes (e.g. '6562.8 Angstrom'), which
-        turns axes of wavelengths or frequencies into velocities, as a
-        dataset with that rest reads them (see read_data).
-    velocity : str, optional
-        The convention of the velocities of spectral axes that the
-        headers leave ambiguous (see model_header): 'radio' or
-        'optical'.
-    spectral_kind : str, optional
-        What the values of a spectral axis are (see SpectralKind),
-        whose type does not say (see model_header).
-    spectral_unit : str, optional
-        The unit of a spectral axis whose header gives none or one that
-        is not valid (see SpectralAxis, option unit); it is not used for
-        others.
-    medium : str, optional
-        The medium of the wavelengths of spectral axes and of the rest,
-        where the headers do not state it (see read_data).
+    spectral : SpectralReading, optional
+        How their spectral axes are read where the headers do not say,
+        as read_data reads them (e.g. a rest, which turns axes of
+        wavelengths or frequencies into velocities).
     unit : str, optional
         The unit of the values, which replaces that of the headers
         (BUNIT; see data_unit).
     stated : Collection of str, optional
-        The options of the grid of a dataset that it states
-        (e.g. 'step', 'rpix' or 'spectral.rval'): the steps and
-        references that headers need not have (see reference_errors).
+        The names of the steps and references stated instead of those
+        of the headers, which they need not have (see reference_errors;
+        e.g. 'step', 'rpix' or 'spectral.rval').
 
     Returns
     -------
@@ -182,11 +165,8 @@ def describe_fits(
             for index, hdu in enumerate(hdus)
             if hdu.is_image and hdu.header.get('NAXIS', 0) > 0]
         beams = 'BEAMS' in hdus
-    reading = dict(
-        rest=rest, velocity=velocity, spectral_kind=spectral_kind,
-        spectral_unit=spectral_unit)
     return [
-        _describe(filename, *header, reading, medium, unit, stated, beams)
+        _describe(filename, *header, spectral, unit, stated, beams)
         for header in headers]
 
 
@@ -195,8 +175,7 @@ def _describe(
         index: int,
         name: str,
         header: astropy.io.fits.Header,
-        reading: dict[str, Any],
-        medium: str | None,
+        spectral: SpectralReading,
         unit: str | None,
         stated: Collection[str],
         beams: bool
@@ -205,9 +184,8 @@ def _describe(
     Return the description of an HDU of a FITS file with an array, from
     its header (and the table of the beams of the file, if it has one:
     beams): its world coordinates as read_data reads them, of what is
-    stated of its spectral axis (reading: the rest, velocity,
-    spectral_kind and spectral_unit of model_header; and the medium),
-    and its unit and beam as data_unit and header_beam do.
+    stated of its spectral axis (spectral), and its unit and beam as
+    data_unit and header_beam do.
 
     Its problems are those of every check that does not wait for another
     (see statement_errors): each check waits only for what it needs. The
@@ -240,16 +218,18 @@ def _describe(
     axis_units = tuple(
         str(header.get(f'CUNIT{axis + 1}', '')).strip() for axis in order)
     errors = statement_errors(
-        filename, header, file_shape, **reading, unit=unit, stated=stated)
+        filename, header, file_shape, spectral=spectral, unit=unit,
+        stated=stated)
     for error in errors:
         problem(error)
     coords = None
     if not any(map(blocks_reading, errors)):
         try:
             model, _ = model_header(
-                filename, header, file_shape, **reading, medium=medium)
+                filename, header, file_shape, spectral)
             coords = coords_from_header(
-                filename, model, rest=reading['rest'], medium=medium)
+                filename, model, rest=spectral.rest,
+                medium=spectral.medium)
         except ValueError as e:
             problem(e)
     # Of coordinates unread, those of the axes but the spectral one
@@ -257,10 +237,10 @@ def _describe(
             blocks_reading(error, sky=True) for error in errors):
         for error in _sky_errors(filename, header, file_shape):
             problem(error)
-    if reading['spectral_unit'] is None:
+    if spectral.unit is None:
         try:
-            missing = _missing_unit(
-                filename, header, file_shape, reading['spectral_kind'])
+            missing = missing_unit(
+                filename, header, file_shape, spectral.kind)
         except ValueError:
             # Of a type not given: a problem of the coords
             missing = None
@@ -324,7 +304,7 @@ def _sky_errors(
     stated, so that what the spectral axis needs does not hide the
     problems of the others (e.g. of the sky).
     """
-    axis = _spectral_axis(header, shape)
+    axis = header_spectral_axis(header, shape)
     if axis is not None:
         header = header.copy()
         header[f'CTYPE{axis + 1}'] = 'LINEAR'

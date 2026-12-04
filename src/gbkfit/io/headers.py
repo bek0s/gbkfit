@@ -20,8 +20,6 @@ __all__ = [
     'data_unit',
     'has_wcs',
     'header_shape',
-    'header_unit',
-    'ignoring_wcs_fixes',
     'parse_wcs',
     'shifted_header'
 ]
@@ -37,7 +35,7 @@ _WCS_KEYWORDS = re.compile(
 # orientation of them leaves stale: of each axis (its name, errors and
 # period), of the alternate descriptions of the world coordinates
 # (e.g. CTYPE1A), and of their distortions (SIP, and those of WCS Paper
-# IV), which the model leaves out (see _oriented_header)
+# IV), which the model leaves out (see oriented_header)
 _AXIS_KEYWORDS = re.compile(
     r'(CNAME|CRDER|CSYER|CPERI)\d+[A-Z]?'
     r'|(WCSAXES|(CRPIX|CRVAL|CDELT|CUNIT|CTYPE|CROTA)\d+'
@@ -46,12 +44,12 @@ _AXIS_KEYWORDS = re.compile(
     r'|(CPDIS|CQDIS|DP|DQ|CPERR|CQERR|D2IMDIS|D2IMERR|D2IM)\d+(\..*)?')
 
 # The keywords of the rest of the spectral axis, also in their old forms
-_REST_KEYWORDS = ('RESTWAV', 'RESTFRQ', 'RESTWAVE', 'RESTFREQ')
+REST_KEYWORDS = ('RESTWAV', 'RESTFRQ', 'RESTWAVE', 'RESTFREQ')
 
 # The types of spectral axes that wcslib reads only of a rest: FELO of
 # AIPS (optical velocities linear in frequency), and those of FITS whose
 # algorithm code is of another kind than their values (e.g. VOPT-F2W)
-_TYPES_OF_A_REST = re.compile(r'FELO.*|.{4}-[FWVA]2[FWVA]')
+TYPES_OF_A_REST = re.compile(r'FELO.*|.{4}-[FWVA]2[FWVA]')
 
 
 # The keywords of the length of each axis
@@ -59,18 +57,6 @@ _NAXIS_KEYWORDS = re.compile(r'NAXIS\d+')
 
 # The keywords of the unit of each world axis
 _CUNIT_KEYWORDS = re.compile(r'CUNIT\d+')
-
-
-def _option_error(message: str, *path: str) -> InputError:
-    """
-    Return an error of a header that an option of its data fixes, at its
-    path in the options (e.g. 'spectral', 'unit'): where the data are
-    read from a configuration, its path there
-    (see gbkfit.config.config_path, which adds the path of the data
-    before it), and where a header is described, the option of the
-    problem (see describe_fits).
-    """
-    return InputError(message, path)
 
 
 def has_wcs(header: astropy.io.fits.Header) -> bool:
@@ -90,7 +76,7 @@ def has_wcs(header: astropy.io.fits.Header) -> bool:
     return any(_WCS_KEYWORDS.fullmatch(key) for key in header)
 
 
-def _with_wcs(
+def with_wcs(
         header: astropy.io.fits.Header, wcs: astropy.wcs.WCS
 ) -> astropy.io.fits.Header:
     """
@@ -102,7 +88,7 @@ def _with_wcs(
     for key in [
             key for key in header
             if _WCS_KEYWORDS.fullmatch(key) or _AXIS_KEYWORDS.fullmatch(key)
-            or key in _REST_KEYWORDS]:
+            or key in REST_KEYWORDS]:
         del header[key]
     header.update(wcs.to_header())
     return header
@@ -153,9 +139,9 @@ def data_unit(
         unit: str | None = None
 ) -> gbkfit.units.AnyUnit | None:
     """
-    Return the unit of the values of a header: that given (the option
-    unit of a dataset), which replaces that of the header, or else that
-    of the header (BUNIT), if any. Units are read as FITS writes them
+    Return the unit of the values of a header: that given, which
+    replaces that of the header, or else that of the header (BUNIT), if
+    any. Units are read as FITS writes them
     (see gbkfit.units.parse_unit), never their legacy spellings
     (e.g. 'JY/BEAM').
 
@@ -183,18 +169,18 @@ def data_unit(
         try:
             return gbkfit.units.parse_unit(unit)
         except ValueError:
-            raise _option_error(f"unit {unit!r} invalid", 'unit') from None
+            raise InputError(f"unit {unit!r} invalid", ['unit']) from None
     text = header_unit(header)
     if text is None:
         return None
     try:
         return gbkfit.units.parse_unit(text)
     except ValueError:
-        raise _option_error(
-            f"{source}: BUNIT {text!r} invalid", 'unit') from None
+        raise InputError(
+            f"{source}: BUNIT {text!r} invalid", ['unit']) from None
 
 
-def _centre_missing_crpix(
+def centre_missing_crpix(
         header: astropy.io.fits.Header,
         shape: tuple[int, ...]
 ) -> astropy.io.fits.Header:
@@ -233,7 +219,7 @@ def shifted_header(
     given offset (on each numpy axis) of the data of a header: positive
     where the data are cropped, negative where they are padded. An axis
     without a reference pixel or a world position has its reference
-    pixel at the centre of the data first (see _centre_missing_crpix).
+    pixel at the centre of the data first (see centre_missing_crpix).
 
     Parameters
     ----------
@@ -249,12 +235,12 @@ def shifted_header(
     """
     if not has_wcs(header):
         return header
-    wcs = astropy.wcs.WCS(_centre_missing_crpix(header, header_shape(header)))
+    wcs = astropy.wcs.WCS(centre_missing_crpix(header, header_shape(header)))
     wcs.wcs.crpix -= np.asarray(offset)[::-1]
-    return _with_wcs(header, wcs)
+    return with_wcs(header, wcs)
 
 
-def _with_shape(
+def with_shape(
         header: astropy.io.fits.Header, shape: tuple[int, ...]
 ) -> astropy.io.fits.Header:
     """
@@ -336,7 +322,7 @@ _WCSLIB_FAILURES = (
     (re.compile(r'Invalid projection: (.*)'), 'invalid'))
 
 # The prefixes of the types of celestial axes (CTYPE)
-_CELESTIAL_PREFIXES = (
+CELESTIAL_PREFIXES = (
     'RA--', 'DEC-', 'GLON', 'GLAT', 'ELON', 'ELAT', 'SLON', 'SLAT', 'HPLN',
     'HPLT')
 
@@ -373,7 +359,7 @@ def _wcs_failure_message(
     ctypes = [
         key for key in header
         if re.fullmatch(r'CTYPE\d+', key)
-        and str(header[key]).strip().upper().startswith(_CELESTIAL_PREFIXES)]
+        and str(header[key]).strip().upper().startswith(CELESTIAL_PREFIXES)]
     if kind == 'singular':
         return 'CDELT/PC/CD matrix singular', ()
     if kind == 'projection':
@@ -391,7 +377,7 @@ def _wcs_failure_message(
         spectral = next((
             str(header[key]).strip() for key in header
             if re.fullmatch(r'CTYPE\d+', key)
-            and _TYPES_OF_A_REST.fullmatch(str(header[key]).strip())), None)
+            and TYPES_OF_A_REST.fullmatch(str(header[key]).strip())), None)
         said = 'rest missing' if spectral is None \
             else f"{spectral} axis: rest missing"
         return said, ('spectral', 'rest')

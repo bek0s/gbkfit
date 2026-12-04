@@ -142,9 +142,9 @@ class DatasetPixelBrightness(DatasetGrid):
         # Of the files of its one item, and its footprint
         files = DataFiles(
             options['data'], options.get('mask'), options.get('error'))
-        problems, _ = _grids.item_file_problems(files, cls.ndim, {})
+        problems, _ = _grids.item_file_problems(files, cls.ndim)
         return problems + _grids.footprint_problems(
-            options.get('footprint'), files.data, {})
+            options.get('footprint'), files.data)
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,

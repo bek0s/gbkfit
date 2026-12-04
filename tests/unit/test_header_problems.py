@@ -16,7 +16,8 @@ from astropy.io import fits
 
 from gbkfit.config import ConfigProblem, InputError
 from gbkfit.dataset import Data, dataset_parser
-from gbkfit.io import describe_fits, read_arrays, read_oriented
+from gbkfit.io import (
+    SpectralReading, describe_fits, read_arrays, read_oriented)
 from gbkfit.prep.arrays import FitsArrays
 
 
@@ -70,7 +71,8 @@ def test_a_step_or_reference_left_out_is_an_error_at_its_option(
     assert problems(path) == expected
     assert describe_fits(path)[0].coords is None
     # Read as describe says it
-    assert raised(path, lambda: Data.from_files(path, spectral_axis=2)) \
+    assert raised(path, lambda: Data.from_files(
+        path, spectral=SpectralReading(axis=2))) \
         == expected
 
 
@@ -137,7 +139,7 @@ def test_every_independent_problem_is_found_together(tmp_path):
     header = SKY | SPECTRAL | dict(
         CTYPE3='VELO-HEL', PC1_2=0.5, BUNIT='JY/BEAM')
     path = write(tmp_path / 'cube.fits', header)
-    found = problems(path, rest='6562.8')
+    found = problems(path, spectral=SpectralReading(rest='6562.8'))
     assert (['spectral', 'convention'], 'VELREF missing') in found
     assert (['spectral', 'rest'], "rest '6562.8' invalid") in found
     assert (['unit'], "BUNIT 'JY/BEAM' invalid") in found
@@ -166,7 +168,7 @@ _RAW = re.compile(r'\.c:|line \d|ERROR \d|wcsset|/home')
 def test_no_message_is_raw_text_of_wcslib_or_astropy():
     messages = []
     for path in sorted(glob.glob(os.path.join(CRAFTED, '*'))):
-        for options in ({}, dict(velocity='radio')):
+        for options in ({}, dict(spectral=SpectralReading(convention='radio'))):
             try:
                 messages += [
                     problem.message for hdu in describe_fits(path, **options)

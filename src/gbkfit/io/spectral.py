@@ -13,6 +13,7 @@ turned from the one to the other where headers are read and written
 (see _set_rest and _rest_in_medium).
 """
 
+import dataclasses
 from typing import Literal
 
 import astropy.io.fits
@@ -25,21 +26,56 @@ from gbkfit.config import InputError, warn
 from gbkfit.constants import C_KMS
 from gbkfit.grid import (
     Coords, DopplerConvention, Medium, Rest, RestFrame, SpectralCoords,
-    SpectralKind,
-    air_refractive_index,
-    make_convention, make_medium, make_rest, spectral_unit,
-    vacuum_wavelength)
+    SpectralKind, air_refractive_index, make_convention, make_medium,
+    make_rest, spectral_unit, vacuum_wavelength)
 from .headers import (
-    _REST_KEYWORDS, _TYPES_OF_A_REST, _option_error, has_wcs,
+    CELESTIAL_PREFIXES, REST_KEYWORDS, TYPES_OF_A_REST, has_wcs,
     ignoring_wcs_fixes)
 
 
 __all__ = [
-    'spectral_axis_index',
+    'SpectralReading',
     'spectral_points',
-    'unstated_spectral_axis',
-    'velocity_is_ambiguous'
+    'unstated_spectral_axis'
 ]
+
+
+@dataclasses.dataclass(frozen=True)
+class SpectralReading:
+    """
+    How the spectral axis of a header is read where the header does not
+    say (see model_header): what is given of it instead.
+
+    Attributes
+    ----------
+    rest : str or Quantity, optional
+        The rest of the spectral axis (see make_rest), which turns an
+        axis of wavelengths or frequencies into velocities.
+    convention : DopplerConvention, optional
+        The convention of velocities that the header leaves ambiguous:
+        'radio' or 'optical' (see _with_velocity_convention).
+    kind : SpectralKind, optional
+        What the values of an axis are whose type does not say, one FITS
+        does not define or none (see _with_spectral_kind).
+    unit : str, optional
+        The unit of an axis whose header gives none or one that is not
+        valid.
+    medium : Medium, optional
+        The medium of the wavelengths of an axis of optical velocities
+        and of their rest, if AIRORVAC does not state it: 'vacuum' (by
+        default) or 'air'.
+    axis : int, optional
+        The index (FITS order, from 0) that the spectral axis of an
+        array (if any) must have in the orientation of the model: the
+        array has an axis of its own before it for each, of length 1 too
+        (e.g. the region of spectra of one region; see model_header).
+    """
+    rest: Rest = None
+    convention: DopplerConvention | None = None
+    kind: SpectralKind | None = None
+    unit: str | None = None
+    medium: Medium | None = None
+    axis: int | None = None
 
 
 # The spectral axis types that are velocities (FITS WCS Paper III)
@@ -106,7 +142,7 @@ _AIPS_CONVENTIONS = ('radio', 'optical')
 _KM_S = u.km / u.s
 
 # The units of spectral axes: of wavelengths, frequencies and velocities
-_SPECTRAL_UNITS = (u.m, u.Hz, _KM_S)
+SPECTRAL_UNITS = (u.m, u.Hz, _KM_S)
 
 
 def unstated_spectral_axis(
@@ -181,7 +217,7 @@ def unstated_spectral_axis(
         unit = _axis_unit(header, axis)
         if unit is None:
             unknown.append((axis, ctype))
-        elif any(unit.is_equivalent(of) for of in _SPECTRAL_UNITS):
+        elif any(unit.is_equivalent(of) for of in SPECTRAL_UNITS):
             return axis, ctype
     # A spectral axis of a type FITS defines, of a length above 1
     if wcs.wcs.spec in typed:
@@ -223,9 +259,6 @@ _QUANTITIES_OF_TYPES = dict(
     VOPT='velocity',
     VELO='velocity',
     FELO='velocity')
-_POSITION_PREFIXES = (
-    'RA--', 'DEC-', 'GLON', 'GLAT', 'ELON', 'ELAT', 'SLON', 'SLAT',
-    'HPLN', 'HPLT')
 _OTHER_TYPES = ('LINEAR', 'OFFSET', 'STOKES', 'VLOG')
 
 # The units FITS reads the values of a spectral axis of each kind in,
@@ -267,13 +300,28 @@ def spectral_axis_index(
                 axis >= len(shape) or shape[len(shape) - 1 - axis] == 1):
             continue
         if not ctype or ctype in _OTHER_TYPES \
-                or ctype.startswith(_POSITION_PREFIXES):
+                or ctype.startswith(CELESTIAL_PREFIXES):
             continue
         return axis
     return None
 
 
-def _warn_of_missing_unit(
+def header_spectral_axis(
+        header: astropy.io.fits.Header, shape: tuple[int, ...]
+) -> int | None:
+    """
+    Return the spectral axis of a header (FITS order, from 0): of its
+    type, or of a type FITS does not define, or of none
+    (see unstated_spectral_axis); None if it has none.
+    """
+    axis = spectral_axis_index(header, shape)
+    if axis is None:
+        found = unstated_spectral_axis(header, shape)
+        axis = None if found is None else found[0]
+    return axis
+
+
+def warn_of_missing_unit(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...] | None,
@@ -288,13 +336,13 @@ def _warn_of_missing_unit(
     (once read, its world coordinates have the SI unit written in).
     """
     found = None if unit is not None \
-        else _missing_unit(source, header, shape, spectral_kind)
+        else missing_unit(source, header, shape, spectral_kind)
     if found is not None:
         n, si = found
         warn(f"{source}: CUNIT{n} missing: read in {si} (FITS default)")
 
 
-def _missing_unit(
+def missing_unit(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...] | None,
@@ -340,12 +388,12 @@ def _with_spectral_unit(
     try:
         unit = spectral_unit(unit)
     except ValueError as e:
-        raise _option_error(str(e), 'spectral', 'unit') from None
+        raise InputError(str(e), ['spectral', 'unit']) from None
     axis = spectral_axis_index(header, shape)
     if axis is None:
-        raise _option_error(
+        raise InputError(
             f"{source}: no spectral axis for the unit {unit!r}",
-            'spectral', 'unit')
+            ['spectral', 'unit'])
     header = header.copy()
     header[f'CUNIT{axis + 1}'] = unit
     return header
@@ -390,11 +438,10 @@ def _with_spectral_kind(
         is given.
     """
     if spectral_kind is not None and spectral_kind not in SpectralKind:
-        raise _option_error(
+        raise InputError(
             f"the kind of the spectral axis must be one of "
             f"{[kind.value for kind in SpectralKind]}; it is "
-            f"{spectral_kind!r}",
-            'spectral', 'kind')
+            f"{spectral_kind!r}", ['spectral', 'kind'])
     found = unstated_spectral_axis(header, shape)
     if found is None:
         return header
@@ -403,7 +450,7 @@ def _with_spectral_kind(
         n = axis + 1
         said = f"CTYPE{n} missing" if ctype is None \
             else f"CTYPE{n} {ctype!r} not FITS"
-        raise _option_error(f"{source}: {said}", 'spectral', 'kind')
+        raise InputError(f"{source}: {said}", ['spectral', 'kind'])
     header = header.copy()
     header[f'CTYPE{axis + 1}'] = _TYPES_OF_KINDS[spectral_kind]
     return header
@@ -423,10 +470,10 @@ def _with_velocity_convention(
     so does astropy (wcslib), but MIRIAD writes them radio ("VELO means
     radio velocity (VRAD), and FELO is optical velocity", MIRIAD, velsw;
     e.g. the cubes of LVHIS). Taking the wrong one is off by 2 vsys / c
-    in the widths of the lines (see LinePlacement), and by the frequency
-    of the lines. Its convention ('radio' or 'optical') must be given:
-    the header gets it as VELREF (the code of the frame, plus 256 for
-    radio velocities), as AIPS defines it.
+    in the widths of the lines, and by the frequency of the lines. Its
+    convention ('radio' or 'optical') must be given: the header gets it
+    as VELREF (the code of the frame, plus 256 for radio velocities), as
+    AIPS defines it.
 
     Parameters
     ----------
@@ -455,14 +502,13 @@ def _with_velocity_convention(
         return header
     frame = _aips_frame(header)
     if velocity is None:
-        raise _option_error(
-            f"{source}: VELREF missing",
-            'spectral', 'convention')
+        raise InputError(
+            f"{source}: VELREF missing", ['spectral', 'convention'])
     if velocity not in _AIPS_CONVENTIONS:
-        raise _option_error(
+        raise InputError(
             f"the convention of velocities must be one of "
             f"{list(_AIPS_CONVENTIONS)}; it is {velocity!r}",
-            'spectral', 'convention')
+            ['spectral', 'convention'])
     header = header.copy()
     radio = 256 if velocity == 'radio' else 0
     header['VELREF'] = _AIPS_FRAMES[frame] + radio
@@ -513,7 +559,7 @@ def velocity_is_ambiguous(header: astropy.io.fits.Header) -> bool:
     return _aips_frame(header) is not None and 'VELREF' not in header
 
 
-def _stated_header(
+def stated_header(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...],
@@ -557,7 +603,7 @@ def _stated_header(
     return _with_velocity_convention(source, header, velocity)
 
 
-def _statement_errors(
+def spectral_errors(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...],
@@ -567,7 +613,7 @@ def _statement_errors(
 ) -> list[InputError]:
     """
     Return the errors of what the spectral axis of a header needs stated
-    (see _stated_header), each as it raises it, of those that do not
+    (see stated_header), each as it raises it, of those that do not
     depend on one another: its type; its unit (of the type, once it has
     one); and the convention of its velocities.
     """
@@ -608,15 +654,15 @@ def _check_spectral_unit(
         return
     unit = _axis_unit(header, axis)
     if unit is None:
-        raise _option_error(
-            f"{source}: CUNIT{n} {given!r} invalid", 'spectral', 'unit')
+        raise InputError(
+            f"{source}: CUNIT{n} {given!r} invalid", ['spectral', 'unit'])
     ctype = str(header.get(f'CTYPE{n}', '')).strip()
     quantity = _QUANTITIES_OF_TYPES.get(ctype.upper()[:4])
     if quantity is not None \
             and not unit.is_equivalent(_QUANTITY_UNITS[quantity]):
-        raise _option_error(
+        raise InputError(
             f"{source}: CUNIT{n} {given!r} not of {ctype}",
-            'spectral', 'unit')
+            ['spectral', 'unit'])
 
 
 def _aips_frame(header: astropy.io.fits.Header) -> str | None:
@@ -635,7 +681,7 @@ def _aips_frame(header: astropy.io.fits.Header) -> str | None:
         if ctype[:5] == 'VELO-' and ctype[5:].strip() in _AIPS_FRAMES), None)
 
 
-def _axis_of_rest(
+def axis_of_rest(
         source: str,
         header: astropy.io.fits.Header,
         wcs: astropy.wcs.WCS,
@@ -682,23 +728,23 @@ def _needs_rest(ctype: str) -> bool:
     return ctype in ('WAVE', 'AWAV', 'FREQ', 'VOPT-F2W')
 
 
-def _with_stated_rest(
+def with_stated_rest(
         header: astropy.io.fits.Header, rest: Rest
 ) -> astropy.io.fits.Header:
     """
     Return the header with the rest given as its own (RESTFRQ), if it
     states none and has a spectral axis that wcslib reads only of a rest
-    (see _TYPES_OF_A_REST; the rest of its velocities, as of FELO-HEL);
+    (see TYPES_OF_A_REST; the rest of its velocities, as of FELO-HEL);
     else as it is.
     """
     if rest is None or any(
             isinstance(header.get(key), (int, float)) and header[key] > 0
-            for key in _REST_KEYWORDS):
+            for key in REST_KEYWORDS):
         return header
     naxis = int(header.get('WCSAXES', header.get('NAXIS', 0)) or 0)
     ctypes = [
         str(header.get(f'CTYPE{n}', '')).strip() for n in range(1, naxis + 1)]
-    if not any(map(_TYPES_OF_A_REST.fullmatch, ctypes)):
+    if not any(map(TYPES_OF_A_REST.fullmatch, ctypes)):
         return header
     header = header.copy()
     header['RESTFRQ'] = make_rest(rest).to_value(u.Hz, u.spectral())
@@ -923,7 +969,7 @@ def _with_flat_axis_rest(
     return wcs, wavelengths
 
 
-def _log_velocity_axis(
+def log_velocity_axis(
         source: str, wcs: astropy.wcs.WCS
 ) -> tuple[astropy.wcs.WCS, Medium | None]:
     """
@@ -947,9 +993,9 @@ def _log_velocity_axis(
     log_medium = _MEDIUMS_OF_LOG_TYPES[wcs.wcs.ctype[spec]]
     header_rest = _header_rest(wcs)
     if header_rest is None:
-        raise _option_error(
+        raise InputError(
             f"{source}: {wcs.wcs.ctype[spec]} axis: rest missing",
-            'spectral', 'rest')
+            ['spectral', 'rest'])
     vacuum = header_rest.to_value(u.m, u.spectral())
     rest = _rest_in_medium(vacuum * u.m, log_medium)
     wcs = wcs.deepcopy()
@@ -1007,7 +1053,7 @@ def _spectral_rest(
     return rest.to(unit, u.spectral())
 
 
-def _spectral_terms(
+def spectral_terms(
         source: str,
         header: astropy.io.fits.Header,
         wcs: astropy.wcs.WCS,
@@ -1021,7 +1067,7 @@ def _spectral_terms(
     coords_from_header), None if nothing is known: the rest given, or
     that of the header (RESTWAV, in vacuum, in the medium of the axis);
     the medium given, or that the header states (log_medium: that of the
-    type of an axis of logarithmic wavelengths, see _log_velocity_axis;
+    type of an axis of logarithmic wavelengths, see log_velocity_axis;
     or AIRORVAC), in vacuum by default; the convention of the type of
     the axis, or 'log'; and the frame of SPECSYS (see _frame).
 
@@ -1109,7 +1155,7 @@ def _stated_medium(
         AIRORVAC states.
     """
     stated = _header_medium(source, header)
-    given = _given_medium(medium)
+    given = given_medium(medium)
     if given is None or given == stated:
         return stated
     if stated is not None:
@@ -1117,7 +1163,7 @@ def _stated_medium(
     return given
 
 
-def _given_medium(medium: str | None) -> Medium | None:
+def given_medium(medium: str | None) -> Medium | None:
     """
     Return the medium given ('vacuum' or 'air'), if any.
 
@@ -1131,7 +1177,7 @@ def _given_medium(medium: str | None) -> Medium | None:
     if medium not in Medium:
         raise InputError(
             f"the medium must be one of {[m.value for m in Medium]}; it is "
-            f"{medium!r}")
+            f"{medium!r}", ['spectral', 'medium'])
     return Medium(medium)
 
 
@@ -1142,7 +1188,8 @@ def _medium_contradiction(source: str, given: str, stated: str) -> ValueError:
     """
     return InputError(
         f"{source}: the medium of the wavelengths given ({given}) is not "
-        f"the one the header states ({stated}); leave it out")
+        f"the one the header states ({stated}); leave it out",
+        ['spectral', 'medium'])
 
 
 def _type_medium(ctype: str) -> Medium | None:
@@ -1180,16 +1227,16 @@ def _is_linear_type(ctype: str) -> bool:
     return not ctype[4:].strip('-').strip()
 
 
-def _read_as_velocities(ctype: str) -> bool:
+def read_as_velocities(ctype: str) -> bool:
     """
     Return whether a spectral axis of a type (CTYPE) is read as
     velocities: velocities (see _VELOCITY_TYPES), and logarithmic
-    wavelengths, as log velocities (see _log_velocity_axis).
+    wavelengths, as log velocities (see log_velocity_axis).
     """
     return ctype[:4] in _VELOCITY_TYPES or ctype in _MEDIUMS_OF_LOG_TYPES
 
 
-def _velocity_scale(source: str, wcs: astropy.wcs.WCS) -> float:
+def velocity_scale(source: str, wcs: astropy.wcs.WCS) -> float:
     """
     Return the factor from the unit of the spectral axis of world
     coordinates in the orientation of the model to km/s.
@@ -1203,8 +1250,8 @@ def _velocity_scale(source: str, wcs: astropy.wcs.WCS) -> float:
     """
     ctype = wcs.wcs.ctype[wcs.wcs.spec]
     if ctype[:4] not in _VELOCITY_TYPES or _needs_rest(ctype):
-        raise _option_error(
-            f"{source}: {ctype} axis: rest missing", 'spectral', 'rest')
+        raise InputError(
+            f"{source}: {ctype} axis: rest missing", ['spectral', 'rest'])
     if not _is_linear_type(ctype):
         raise InputError(f"{source}: {ctype} axis: not linear in velocity")
     return u.Unit(wcs.wcs.cunit[wcs.wcs.spec]).to(_KM_S)
@@ -1257,12 +1304,12 @@ def _set_rest(
 
 def _relativistic_rest_error(source: str) -> ValueError:
     """Return the error of a rest given to relativistic velocities."""
-    return _option_error(
+    return InputError(
         f"{source}: VELO axis (relativistic): takes no rest",
-        'spectral', 'rest')
+        ['spectral', 'rest'])
 
 
-def _velocity_axis_keywords(
+def velocity_axis_keywords(
         coords: Coords,
         n: int,
         index: int | None = None

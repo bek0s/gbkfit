@@ -7,7 +7,7 @@ their spectra masked whole.
 """
 
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 import astropy.io.fits
@@ -21,8 +21,8 @@ from gbkfit.grid import (
     make_cube_grid, make_grid, per_axis, rest_of_convention)
 from gbkfit.instrument import LSF, VelocityChannel
 from gbkfit.io import (
-    check_companion, check_footprint, header_shape, model_header,
-    model_shape, open_footprint, read_header, write_data)
+    SpectralReading, check_companion, check_footprint, header_shape,
+    model_header, model_shape, open_footprint, read_header, write_data)
 from .deferred import Deferred
 from .data import DataFiles, NoiseCorrelation, dump_data, item_filenames
 
@@ -75,18 +75,16 @@ def file_references(
         nspatial: int,
         rpix: float | Sequence[float] | None,
         rval: float | Sequence[float] | None,
-        spectral: SpectralAxis | None
+        spectral: SpectralAxis | None,
+        axis: int | None = None
 ) -> dict[str, Any]:
     """
     Return the options of the reading of the files of a dataset of
     nspatial axes on the sky and a spectral axis after them
     (see Data.from_files): the reference pixels and values given, for
-    each axis (None where not given), and the rest, the medium and the
-    convention of the spectral axis (velocity: how an ambiguous header
-    is read, see model_header), its type (spectral_kind: how an axis
-    whose header gives a type FITS does not define, or none, is read,
-    see model_header), and its unit (spectral_unit: of an axis whose
-    header gives none, or one that is not valid).
+    each axis (None where not given), and how the spectral axis is read
+    (spectral: its rest, medium, convention, kind and unit as the
+    dataset gives them, and its index, axis; see SpectralReading).
 
     Raises
     ------
@@ -112,33 +110,27 @@ def file_references(
     return dict(
         rpix=with_spectral('rpix', rpix, spectral.rpix()),
         rval=with_spectral('rval', rval, spectral.rval()),
-        rest=spectral.rest(), medium=spectral.medium(),
-        velocity=spectral.convention(), spectral_kind=spectral.kind(),
-        spectral_unit=spectral.unit())
+        spectral=SpectralReading(
+            rest=spectral.rest(), convention=spectral.convention(),
+            kind=spectral.kind(), unit=spectral.unit(),
+            medium=spectral.medium(), axis=axis))
 
 
 def read_footprint(
         file: DataFile | None,
         data: DataFile,
-        spectral_axis: int | None = None,
-        references: Mapping[str, Any] | None = None
+        spectral: SpectralReading = SpectralReading()
 ) -> Deferred | None:
     """
     Return the footprint of a dataset on a grid (see DatasetGrid) of its
     file on the pixels of the file of the data of its items, as they are
-    read (see open_footprint; references: the options of their reading,
-    see file_references), opened from the headers and read when first
-    used; or None if it has no file.
+    read (see open_footprint; spectral: how, see file_references),
+    opened from the headers and read when first used; or None if it has
+    no file.
     """
     if file is None:
         return None
-    references = references or {}
-    opened = open_footprint(
-        file, data, rest=references.get('rest'),
-        velocity=references.get('velocity'),
-        spectral_kind=references.get('spectral_kind'),
-        spectral_unit=references.get('spectral_unit'),
-        medium=references.get('medium'), spectral_axis=spectral_axis)
+    opened = open_footprint(file, data, spectral=spectral)
     return Deferred(opened.shape(), opened.read)
 
 
@@ -157,15 +149,15 @@ def check_axes(shape: tuple[int, ...], ndim: int) -> None:
 def item_file_problems(
         files: DataFiles,
         ndim: int,
-        read: Mapping[str, Any]
+        spectral: SpectralReading = SpectralReading()
 ) -> tuple[list[ConfigProblem], astropy.io.fits.Header | None]:
     """
     Return the problems of the files of a data item, from their headers
     alone (see Dataset.file_problems), at the paths of its options: that
     its data have the axes of the type of its dataset (see check_axes),
     and that its errors and mask are on their pixels
-    (see check_companion; read: how they are read, see read_arrays); and
-    the header of its data in the orientation of the model.
+    (see check_companion; spectral: how they are read, see read_arrays);
+    and the header of its data in the orientation of the model.
 
     Data whose file cannot be read, or whose world coordinates are
     invalid, have none, and no header, and a file of errors or of a mask
@@ -180,13 +172,12 @@ def item_file_problems(
     try:
         header = read_header(data)
         shape = model_shape(
-            filename, header, header_shape(header),
-            read.get('spectral_axis'))
+            filename, header, header_shape(header), spectral.axis)
     except (OSError, ValueError):
         return [], None
     try:
         model, _ = model_header(
-            filename, header, header_shape(header), **read)
+            filename, header, header_shape(header), spectral)
     except ValueError:
         model = None
     problems = problems_of(check_axes, shape, ndim)
@@ -196,23 +187,25 @@ def item_file_problems(
         if file is not None and not isinstance(file, (int, float)):
             problems += problems_of(
                 check_companion, file, data, name=name, path=[role],
-                **read)
+                spectral=spectral)
     return problems, model
 
 
 def footprint_problems(
         footprint: DataFile | None,
         data: DataFile,
-        read: Mapping[str, Any]
+        spectral: SpectralReading = SpectralReading()
 ) -> list[ConfigProblem]:
     """
     Return the problems of the footprint of a dataset on the data of a
     file, from their headers alone (see check_footprint and
-    item_file_problems; read: how the data are read, see read_arrays).
+    item_file_problems; spectral: how the data are read,
+    see read_arrays).
     """
     if footprint is None:
         return []
-    return problems_of(check_footprint, footprint, data, **read)
+    return problems_of(
+        check_footprint, footprint, data, spectral=spectral)
 
 
 def problems_of(

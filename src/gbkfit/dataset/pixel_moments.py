@@ -145,7 +145,7 @@ class DatasetPixelMoments(DatasetGrid):
         for name in MOMENT_ITEMS:
             if (files := options.get(name)) is None:
                 continue
-            found, model = _grids.item_file_problems(files, cls.ndim, {})
+            found, model = _grids.item_file_problems(files, cls.ndim)
             problems += [
                 problem._replace(path=[name, *problem.path])
                 for problem in found]
@@ -165,7 +165,7 @@ class DatasetPixelMoments(DatasetGrid):
                     _moments.check_on_first, *map_, *first)
         if first is not None:
             problems += _grids.footprint_problems(
-                options.get('footprint'), first_data, {})
+                options.get('footprint'), first_data)
         return problems
 
     def dump(

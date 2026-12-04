@@ -81,8 +81,8 @@ class MSVisibilities:
         (inf where the weight is 0; NaN where they cannot be estimated
         from the scatter).
     uvw : np.ndarray
-        The baselines b of the rows (m), of shape (nrows, 3): -UVW, as
-        gbkfit takes them (see dataset.UVCoverage).
+        The baselines b of the rows (m), of shape (nrows, 3): -UVW
+        (see read_measurement_set).
     frequencies : np.ndarray
         The frequencies of the channels (Hz).
     phase_centre : np.ndarray

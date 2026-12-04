@@ -2,7 +2,7 @@
 The beams of data: the Gaussian restoring beams of radio images, from
 their headers, the tables of the beams of the channels of their files,
 or their history (see header_beam); those of the channels of a cube in
-their order in the orientation of the model (see _oriented_beam); and
+their order in the orientation of the model (see oriented_beam); and
 the table of the beams of the channels of a cube of CASA
 (see casa_beam_table).
 """
@@ -17,7 +17,7 @@ import astropy.wcs
 import numpy as np
 
 from gbkfit.config import DataFile, InputError, split_data_file
-from .formats import _read_channel_beams, read_header
+from .formats import read_channel_beams, read_header
 from .orientation import Orientation
 
 
@@ -108,7 +108,7 @@ def header_beam(
         return Beam(
             float(header['BMAJ']) * 3600, float(header['BMIN']) * 3600,
             float(header.get('BPA', 0.0)))
-    table = None if filename is None else _read_channel_beams(
+    table = None if filename is None else read_channel_beams(
         filename, header)
     if table is None:
         return _history_beam(header)
@@ -120,10 +120,10 @@ def header_beam(
 def casa_beam_table(file: DataFile) -> astropy.table.QTable:
     """
     Return the beams of the channels of a cube of CASA (the table BEAMS
-    of its file) as a table of the options of a Gaussian beam PSF (bmaj,
-    bmin, bpa) against the points of its spectral axis (frequency,
-    wavelength or velocity), in the order of its channels. Only the
-    first polarisation is used.
+    of its file) as a table of the sizes of a Gaussian beam (bmaj, bmin,
+    bpa) against the points of its spectral axis (frequency, wavelength
+    or velocity), in the order of its channels. Only the first
+    polarisation is used.
 
     Parameters
     ----------
@@ -143,7 +143,7 @@ def casa_beam_table(file: DataFile) -> astropy.table.QTable:
         channels.
     """
     filename = split_data_file(file)[0]
-    table = _read_channel_beams(filename, read_header(file))
+    table = read_channel_beams(filename, read_header(file))
     if table is None:
         raise InputError(
             f"{filename}: the file has no table of the beams of the "
@@ -151,7 +151,7 @@ def casa_beam_table(file: DataFile) -> astropy.table.QTable:
     return table
 
 
-def _oriented_beam(
+def oriented_beam(
         filename: str,
         header: astropy.io.fits.Header,
         model: astropy.io.fits.Header,

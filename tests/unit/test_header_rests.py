@@ -13,7 +13,8 @@ import pytest
 from astropy.io import fits
 
 from gbkfit.grid import air_refractive_index
-from gbkfit.io import coords_from_header, model_header, read_data
+from gbkfit.io import (
+    SpectralReading, coords_from_header, model_header, read_data)
 
 
 C = 299792.458
@@ -66,7 +67,7 @@ def test_the_old_keyword_of_the_rest_frequency_too(tmp_path):
 
 def test_a_stated_rest_wins_over_that_of_the_header(tmp_path):
     path = write_cube(tmp_path / 'cube.fits', freq_cube(RESTFRQ=HI))
-    coords = read_data(path, rest='1.415 GHz')[1]
+    coords = read_data(path, spectral=SpectralReading(rest='1.415 GHz'))[1]
     assert coords.spectral.rest.to_value(u.GHz) == pytest.approx(1.415)
     assert coords.rval[2] == pytest.approx(0, abs=1e-6)
 
@@ -124,8 +125,9 @@ def test_a_felo_axis_of_another_stated_rest(tmp_path):
     header = freq_cube(RESTFRQ=HI)
     path = write_cube(tmp_path / 'cube.fits', felo_of(header))
     expected = read_data(
-        write_cube(tmp_path / 'freq.fits', header), rest='1.42 GHz')[1]
-    coords = read_data(path, rest='1.42 GHz')[1]
+        write_cube(tmp_path / 'freq.fits', header),
+        spectral=SpectralReading(rest='1.42 GHz'))[1]
+    coords = read_data(path, spectral=SpectralReading(rest='1.42 GHz'))[1]
     np.testing.assert_allclose(coords.step, expected.step, rtol=1e-12)
     np.testing.assert_allclose(coords.rval, expected.rval, rtol=1e-12)
 
@@ -140,7 +142,7 @@ def test_a_felo_axis_without_a_rest_takes_the_stated_one(tmp_path):
         read_data(path)
     assert e.value.config_path == ['spectral', 'rest']
     expected = read_data(write_cube(tmp_path / 'freq.fits', header))[1]
-    coords = read_data(path, rest=f'{HI} Hz')[1]
+    coords = read_data(path, spectral=SpectralReading(rest=f'{HI} Hz'))[1]
     np.testing.assert_allclose(coords.rval, expected.rval, rtol=1e-12)
 
 

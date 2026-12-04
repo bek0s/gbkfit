@@ -15,15 +15,15 @@ import numpy as np
 from gbkfit.config import InputError, warn
 from gbkfit.grid import Rest
 from .headers import (
-    _centre_missing_crpix, _with_shape, _with_wcs, has_wcs,
-    ignoring_wcs_fixes, parse_wcs)
+    centre_missing_crpix, has_wcs, ignoring_wcs_fixes, parse_wcs,
+    with_shape, with_wcs)
 from .spectral import (
-    _axis_of_rest, _read_as_velocities, _stated_header, _with_stated_rest)
+    SpectralReading, axis_of_rest, read_as_velocities, stated_header,
+    with_stated_rest)
 
 
 __all__ = [
     'Orientation',
-    'model_axis_order',
     'model_header',
     'model_shape'
 ]
@@ -98,12 +98,7 @@ def model_header(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...],
-        rest: Rest = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
-        medium: str | None = None,
-        spectral_axis: int | None = None
+        spectral: SpectralReading = SpectralReading()
 ) -> tuple[astropy.io.fits.Header, Orientation]:
     """
     Return the header of an array of a file in the orientation of the
@@ -119,12 +114,12 @@ def model_header(
     (e.g. RA) then latitude, and the spectral axis last
     (see model_axis_order); east to the left of north, and velocities
     (or logarithmic wavelengths, see coords_from_header) increasing
-    along the spectral axis (see _model_axis_flips). Axes of length 1
+    along the spectral axis (see model_axis_flips). Axes of length 1
     that are not the array's own are dropped (see _own_axes); world axes
     beyond those of the array (e.g. the spectral axis of a moment map
     written with the header of its cube) are taken as axes of length
     1. A missing reference pixel of an axis without a world position is
-    at the centre of its axis (see _centre_missing_crpix). Distortions
+    at the centre of its axis (see centre_missing_crpix). Distortions
     of the world coordinates (e.g. SIP) are left out, with a warning:
     the model reads them as linear.
 
@@ -153,29 +148,11 @@ def model_header(
         The header of the array.
     shape : tuple of int
         The shape of the array (numpy order).
-    rest : str or Quantity, optional
-        The rest of the spectral axis (see make_rest).
-    velocity : str, optional
-        The convention of the velocities of a spectral axis that the
-        header leaves ambiguous: 'radio' or 'optical'
-        (see _with_velocity_convention); it is not used for others.
-    spectral_kind : str, optional
-        The type of a spectral axis whose type does not say what its
-        values are, one FITS does not define or none
-        (see _with_spectral_kind); it is not used for others.
-    spectral_unit : str, optional
-        The unit of a spectral axis whose header gives none or one that
-        is not valid (see SpectralAxis, option unit); it is not used for
-        others.
-    medium : str, optional
-        The medium of the wavelengths of an axis of optical velocities
-        and of their rest, if AIRORVAC does not state it: 'vacuum' (by
-        default) or 'air'.
-    spectral_axis : int, optional
-        The index (FITS order, from 0) that the spectral axis of the
-        array (if any) has in the orientation of the model: the array
-        has an axis of its own before it for each, of length 1 too
-        (e.g. the region of spectra of one region; see _own_axes).
+    spectral : SpectralReading, optional
+        How its spectral axis is read where the header does not say,
+        and the index it has in the orientation of the model
+        (see _own_axes); what is given is not used for an axis that does
+        not need it.
 
     Returns
     -------
@@ -190,18 +167,19 @@ def model_header(
     ValueError
         If the world coordinates are invalid, or of fewer axes than the
         array, or the header does not say whether its velocities are
-        radio or optical and velocity is not given; or the rest is given
-        for a spectral axis that does not take one (see above); or a
-        spectral axis has a type that FITS does not define, or none, and
-        spectral_kind is not given; or the spectral unit is not a unit
-        of a spectral axis, or the header has no spectral axis to give
-        it to; or the medium is not valid or not the one AIRORVAC
-        states.
+        radio or optical and the convention is not given; or the rest is
+        given for a spectral axis that does not take one (see above); or
+        a spectral axis has a type that FITS does not define, or none,
+        and its kind is not given; or the spectral unit is not a unit of
+        a spectral axis, or the header has no spectral axis to give it
+        to; or the medium is not valid or not the one AIRORVAC states.
     """
-    header = _stated_header(
-        source, header, shape, spectral_kind, velocity, spectral_unit)
-    ndim = None if spectral_axis is None else spectral_axis + 1
-    return _oriented_header(source, header, shape, rest, medium, ndim)
+    header = stated_header(
+        source, header, shape, spectral.kind, spectral.convention,
+        spectral.unit)
+    ndim = None if spectral.axis is None else spectral.axis + 1
+    return oriented_header(
+        source, header, shape, spectral.rest, spectral.medium, ndim)
 
 
 def model_shape(
@@ -216,7 +194,7 @@ def model_shape(
     unlike model_header, it needs nothing stated of a spectral axis
     (e.g. the convention of its velocities), which changes neither its
     axes nor their order. (How the axes are reversed may depend on it:
-    see _model_axis_flips.)
+    see model_axis_flips.)
 
     Parameters
     ----------
@@ -258,7 +236,7 @@ def model_shape(
     return tuple(sizes[axis] for axis in model_axis_order(wcs))[::-1]
 
 
-def _oriented_header(
+def oriented_header(
         source: str,
         header: astropy.io.fits.Header,
         shape: tuple[int, ...],
@@ -277,19 +255,19 @@ def _oriented_header(
     if not has_wcs(header):
         kept = tuple(shape[axis] for axis in _own_axes(shape, ndim))
         return (
-            _with_shape(header, kept),
+            with_shape(header, kept),
             Orientation(shape, kept, tuple(range(len(kept))), ()))
-    header = _with_stated_rest(header, rest)
+    header = with_stated_rest(header, rest)
     wcs, full = _file_wcs(source, header, shape)
     if wcs.has_distortion:
         warn(
             f"{source}: its world coordinates have distortions (e.g. SIP), "
             f"which the model leaves out: it reads them as linear")
-    wcs, cards = _axis_of_rest(source, header, wcs, full, rest, medium)
+    wcs, cards = axis_of_rest(source, header, wcs, full, rest, medium)
     wcs, kept = _own_wcs(wcs, full, ndim)
     wcs, order, flips = _model_wcs(wcs, kept[::-1])
     sizes = [kept[len(kept) - 1 - axis] for axis in order]
-    header = _with_shape(_with_wcs(header, wcs), tuple(sizes[::-1]))
+    header = with_shape(with_wcs(header, wcs), tuple(sizes[::-1]))
     header.update(cards)
     return header, Orientation(shape, kept, order, flips)
 
@@ -318,7 +296,7 @@ def model_axis_order(wcs: astropy.wcs.WCS) -> tuple[int, ...]:
     return first + middle + last
 
 
-def _model_axis_flips(wcs: astropy.wcs.WCS) -> tuple[int, ...]:
+def model_axis_flips(wcs: astropy.wcs.WCS) -> tuple[int, ...]:
     """
     Return the axes (FITS order, from 0) of a WCS with its axes in the
     order of the model (see model_axis_order) that the model needs
@@ -332,7 +310,7 @@ def _model_axis_flips(wcs: astropy.wcs.WCS) -> tuple[int, ...]:
     flips = []
     if lng >= 0 and np.linalg.det(linear[np.ix_([lng, lat], [lng, lat])]) > 0:
         flips.append(lng)
-    is_velocity = spec >= 0 and _read_as_velocities(wcs.wcs.ctype[spec])
+    is_velocity = spec >= 0 and read_as_velocities(wcs.wcs.ctype[spec])
     if is_velocity and linear[spec, spec] < 0:
         flips.append(spec)
     return tuple(flips)
@@ -405,13 +383,13 @@ def _model_wcs(
     """
     order = model_axis_order(wcs)
     wcs = _reorder_wcs(wcs, order)
-    flips = _model_axis_flips(wcs)
+    flips = model_axis_flips(wcs)
     for axis in flips:
         wcs = _flip_wcs(wcs, axis, sizes[order[axis]])
     return wcs, order, flips
 
 
-def _squeezed_shape(shape: tuple[int, ...]) -> tuple[int, ...]:
+def squeezed_shape(shape: tuple[int, ...]) -> tuple[int, ...]:
     """
     Return the shape of data (numpy order) without its axes of length 1,
     or as it is if all are.
@@ -521,7 +499,7 @@ def _file_wcs(
     Return the world coordinates of the header of an array of the given
     shape (numpy order), in the axes of the file, with a missing
     reference pixel of an axis without a world position at its centre
-    (see _centre_missing_crpix); and the shape of the array with an axis
+    (see centre_missing_crpix); and the shape of the array with an axis
     of length 1 for each world axis beyond its axes.
 
     Raises
@@ -536,4 +514,4 @@ def _file_wcs(
             f"{source}: the header has world coordinates for {naxis} axes, "
             f"but the data have {len(shape)}")
     full = (1,) * (naxis - len(shape)) + tuple(shape)
-    return parse_wcs(source, _centre_missing_crpix(header, full)), full
+    return parse_wcs(source, centre_missing_crpix(header, full)), full

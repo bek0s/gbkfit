@@ -16,8 +16,8 @@ import numpy as np
 import gbkfit.units
 from gbkfit.grid import Coords
 from .formats import write_image
-from .headers import _with_shape, parse_wcs
-from .spectral import _velocity_axis_keywords, specsys
+from .headers import with_shape, parse_wcs
+from .spectral import velocity_axis_keywords, specsys
 
 
 __all__ = [
@@ -156,7 +156,7 @@ def spectra_header(
     if 'AIRORVAC' in header:
         result['AIRORVAC'] = header['AIRORVAC']
     nchannels = int(header[f'NAXIS{wcs.wcs.spec + 1}'])
-    return _with_shape(result, (nchannels, nregions))
+    return with_shape(result, (nchannels, nregions))
 
 
 def _header_from_coords(
@@ -174,12 +174,12 @@ def _header_from_coords(
     """
     header = astropy.io.fits.Header()
     if spectral_axis == 0 and ndim == 1:
-        header.update(_velocity_axis_keywords(coords, 1))
+        header.update(velocity_axis_keywords(coords, 1))
     elif spectral_axis is None and ndim == 2:
         header.update(_sky_keywords(coords))
     elif spectral_axis == 2 and ndim == 3:
         header.update(_sky_keywords(coords))
-        header.update(_velocity_axis_keywords(coords, 3))
+        header.update(velocity_axis_keywords(coords, 3))
     elif spectral_axis is None and ndim == 3:
         header.update(_sky_keywords(coords))
         header.update(_offset_keywords(
@@ -188,7 +188,7 @@ def _header_from_coords(
         # The position along the slit is an offset from its reference
         header.update(_offset_keywords(
             1, coords.step[0], coords.rpix[0], 0.0))
-        header.update(_velocity_axis_keywords(coords, 2))
+        header.update(velocity_axis_keywords(coords, 2))
     else:
         raise ValueError(
             f"unsupported data: {ndim} axes, of which the spectral "
@@ -205,7 +205,7 @@ def _spectra_header_from_coords(coords: Coords) -> astropy.io.fits.Header:
     """
     return _with_frame(
         astropy.io.fits.Header(
-            {**_REGIONS_AXIS, **_velocity_axis_keywords(coords, 2, 0)}),
+            {**_REGIONS_AXIS, **velocity_axis_keywords(coords, 2, 0)}),
         coords)
 
 

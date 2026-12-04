@@ -1,8 +1,9 @@
 """
-What the options of a dataset state of the headers of its files
-(see statement_errors): of their spectral axis, its type, unit and the
-convention of its velocities, and its rest; the steps and references of
-their axes; and the unit of their values.
+What is stated of the headers of files instead of what they say or
+leave out (see statement_errors): of their spectral axis, its type,
+unit and the convention of its velocities, and its rest and medium
+(see SpectralReading); the steps and references of their axes; and the
+unit of their values.
 """
 
 from collections.abc import Collection
@@ -10,16 +11,13 @@ from collections.abc import Collection
 import astropy.io.fits
 
 from gbkfit.config import InputError
-from gbkfit.grid import Rest, make_rest
-from .headers import _option_error, data_unit
+from gbkfit.grid import make_rest
+from .headers import data_unit
 from .references import reference_errors
-from .spectral import _statement_errors
+from .spectral import SpectralReading, given_medium, spectral_errors
 
 
-__all__ = [
-    'blocks_reading',
-    'statement_errors'
-]
+__all__ = []
 
 
 # The options of the steps and references of the axes on the sky
@@ -32,17 +30,14 @@ def statement_errors(
         header: astropy.io.fits.Header,
         shape: tuple[int, ...],
         *,
-        rest: Rest = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        spectral: SpectralReading = SpectralReading(),
         unit: str | None = None,
         stated: Collection[str] = ()
 ) -> list[InputError]:
     """
     Return the errors of what a header (of an array of the given shape,
     numpy order) needs stated, or of what is stated of it that is not
-    valid, each at the option of a dataset that fixes it: together, of
+    valid, each at the path of what fixes it when stated: together, of
     each check that does not depend on another (see describe_fits). They
     are those of its world coordinates (see coordinate_errors), and of
     the unit of its values (see unit_errors).
@@ -55,10 +50,13 @@ def statement_errors(
         The header.
     shape : tuple of int
         The shape of the array (numpy order).
-    rest, velocity, spectral_kind, spectral_unit, unit
-        What is stated of it (see read_data).
+    spectral : SpectralReading, optional
+        What is stated of its spectral axis.
+    unit : str, optional
+        The unit of its values (see data_unit).
     stated : Collection of str, optional
-        The options of the grid that the dataset states.
+        The names of the steps and references stated instead of those
+        of the header (see reference_errors).
 
     Returns
     -------
@@ -66,8 +64,7 @@ def statement_errors(
         The errors.
     """
     return coordinate_errors(
-        source, header, shape, rest=rest, velocity=velocity,
-        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
+        source, header, shape, spectral=spectral,
         stated=stated) + unit_errors(source, header, unit)
 
 
@@ -76,10 +73,7 @@ def coordinate_errors(
         header: astropy.io.fits.Header,
         shape: tuple[int, ...],
         *,
-        rest: Rest = None,
-        velocity: str | None = None,
-        spectral_kind: str | None = None,
-        spectral_unit: str | None = None,
+        spectral: SpectralReading = SpectralReading(),
         stated: Collection[str] = ()
 ) -> list[InputError]:
     """
@@ -89,19 +83,24 @@ def coordinate_errors(
 
     - Its spectral axis: its type, its unit and the convention of its
       velocities, where its header does not say them
-      (see _statement_errors); and the rest given, if it is not one.
+      (see spectral_errors); and the rest and the medium given, if they
+      are not ones.
     - The steps and references of its axes that it leaves out
-      (see reference_errors), but those of the options stated (the names
-      of the options of the grid of a dataset, e.g. 'step' or
-      'spectral.rval').
+      (see reference_errors), but those stated (stated: their names,
+      e.g. 'step' or 'spectral.rval').
     """
-    errors = _statement_errors(
-        source, header, shape, spectral_kind, velocity, spectral_unit)
+    errors = spectral_errors(
+        source, header, shape, spectral.kind, spectral.convention,
+        spectral.unit)
     try:
-        make_rest(rest)
+        make_rest(spectral.rest)
     except ValueError:
-        errors.append(
-            _option_error(f"rest {rest!r} invalid", 'spectral', 'rest'))
+        errors.append(InputError(
+            f"rest {spectral.rest!r} invalid", ['spectral', 'rest']))
+    try:
+        given_medium(spectral.medium)
+    except InputError as e:
+        errors.append(e)
     return errors + reference_errors(source, header, shape, stated)
 
 
