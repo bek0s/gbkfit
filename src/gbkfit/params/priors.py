@@ -628,7 +628,7 @@ class PriorHalfCauchy(Prior):
     prior for scale parameters. Its density p(x) is proportional to
     1 / (1 + (x / s)^2), x >= 0, of scale s. About flat below s, with a
     heavy tail, it lets the data prefer values well above s: e.g. for a
-    jitter (Gelman 2006, Bayesian Analysis 1, 515).
+    jitter (Gelman 2006).
 
     Its chi-square and residual are
 
@@ -646,6 +646,10 @@ class PriorHalfCauchy(Prior):
     ------
     ValueError
         If the scale is not finite and positive.
+
+    References
+    ----------
+    Gelman A., 2006, Bayesian Analysis 1, 515 (doi:10.1214/06-BA117A)
     """
 
     @staticmethod

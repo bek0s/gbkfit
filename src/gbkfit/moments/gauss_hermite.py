@@ -19,14 +19,17 @@ __all__ = [
 ]
 
 
-def _norm_term(order: int) -> float:
+@dataclasses.dataclass(frozen=True)
+class GaussHermiteMoments:
     """
-    Return the share of the normalisation of a Gauss-Hermite series that
-    its coefficient h_m of an even order m adds for each unit of it
-    (see gauss_hermite_norm): sqrt(m!) / m!!.
+    The mean and the dispersion of distributions of velocities given as
+    Gauss-Hermite series (see gauss_hermite_moments), in the unit of
+    their velocities, and their errors, if known.
     """
-    double_factorial = math.prod(range(order, 0, -2))
-    return math.sqrt(math.factorial(order)) / double_factorial
+    mean: np.ndarray
+    dispersion: np.ndarray
+    mean_error: np.ndarray | None = None
+    dispersion_error: np.ndarray | None = None
 
 
 def gauss_hermite_norm(hermite: Mapping[int, npt.ArrayLike]) -> np.ndarray:
@@ -49,25 +52,17 @@ def gauss_hermite_norm(hermite: Mapping[int, npt.ArrayLike]) -> np.ndarray:
     np.ndarray
         The normalisation, of the shape of the coefficients (1 without
         an even order).
+
+    References
+    ----------
+    van der Marel R. P., Franx M., 1993, ApJ 407, 525
+    (doi:10.1086/172534)
     """
     norm = np.asarray(1.0)
     for order, value in hermite.items():
         if order % 2 == 0:
             norm = norm + _norm_term(order) * np.asarray(value, dtype=float)
     return norm
-
-
-@dataclasses.dataclass(frozen=True)
-class GaussHermiteMoments:
-    """
-    The mean and the dispersion of distributions of velocities given as
-    Gauss-Hermite series (see gauss_hermite_moments), in the unit of
-    their velocities, and their errors, if known.
-    """
-    mean: np.ndarray
-    dispersion: np.ndarray
-    mean_error: np.ndarray | None = None
-    dispersion_error: np.ndarray | None = None
 
 
 def gauss_hermite_moments(
@@ -85,21 +80,28 @@ def gauss_hermite_moments(
     given by the Gauss-Hermite series of V, sigma, h3 and h4 (e.g. those
     of the bins of pPXF), exactly those of the series.
 
-    The series is exp(-w^2 / 2) (1 + h3 H3(w) + h4 H4(w)), w = (v - V) /
-    sigma, with H3 and H4 of van der Marel & Franx (1993), as pPXF and
-    the method gauss_hermite of the observations of moments take it. Of
-    the normalisation N = 1 + sqrt(6) / 4 h4 (see gauss_hermite_norm),
-    its mean is V + sqrt(3) sigma h3 / N, and its dispersion sigma
-    sqrt((1 + 27 / sqrt(24) h4) / N - 3 h3^2 / N^2) (about sigma (1 +
-    sqrt(6) h4) for small h4). V and sigma are not those: e.g. the
-    dispersion of a series of h4 = -0.02 is 5% below sigma. Models whose
-    stars have a Gaussian distribution of velocities at each point
-    (e.g. Jeans kinematics) predict the mean and the dispersion of a
-    line of sight, not the shape of its distribution, and so not V,
-    sigma, h3 and h4: they are fitted to these. They are those of the
-    series; those of the distribution it was fitted to differ by its
-    terms beyond h4 (e.g. 0.2% in the dispersion of an isotropic
-    Hernquist sphere).
+    The series is
+
+        exp(-w^2 / 2) (1 + h3 H3(w) + h4 H4(w)),  w = (v - V) / sigma,
+
+    with the H3 and H4 of van der Marel & Franx (1993), as pPXF and the
+    method gauss_hermite (see MOMENT_METHODS) take it. Of its
+    normalisation N = 1 + sqrt(6) / 4 h4 (see gauss_hermite_norm), its
+    mean and dispersion are
+
+        mean = V + sqrt(3) sigma h3 / N
+        dispersion = sigma sqrt(q)
+        q = (1 + 27 / sqrt(24) h4) / N - 3 h3^2 / N^2
+
+    (the dispersion is about sigma (1 + sqrt(6) h4) for small h4). V and
+    sigma are not those: e.g. the dispersion of a series of h4 = -0.02
+    is 5% below sigma. Models whose stars have a Gaussian distribution
+    of velocities at each point (e.g. Jeans kinematics) predict the mean
+    and the dispersion of a line of sight, not the shape of its
+    distribution, and so not V, sigma, h3 and h4: they are fitted to
+    these. They are those of the series; those of the distribution it
+    was fitted to differ by its terms beyond h4 (e.g. 0.2% in the
+    dispersion of an isotropic Hernquist sphere).
 
     Parameters
     ----------
@@ -117,6 +119,11 @@ def gauss_hermite_moments(
     GaussHermiteMoments
         The mean and the dispersion, NaN where the series has none (a
         negative variance), and their errors.
+
+    References
+    ----------
+    van der Marel R. P., Franx M., 1993, ApJ 407, 525
+    (doi:10.1086/172534)
     """
     v, sigma, h3, h4 = (
         np.asarray(value, dtype=float) for value in (v, sigma, h3, h4))
@@ -140,8 +147,9 @@ def gauss_hermite_moments(
         mean_partials = (
             1.0, c * h3 / norm, c * sigma / norm,
             -b * c * sigma * h3 / norm ** 2)
-        dq_h4 = (a * norm - b * (1 + a * h4)) / norm ** 2 \
-            + 6 * b * h3 ** 2 / norm ** 3
+        dq_h4 = (
+            (a * norm - b * (1 + a * h4)) / norm ** 2
+            + 6 * b * h3 ** 2 / norm ** 3)
         dispersion_partials = (
             0.0, root, -3 * sigma * h3 / (norm ** 2 * root),
             sigma * dq_h4 / (2 * root))
@@ -150,3 +158,13 @@ def gauss_hermite_moments(
             np.sqrt(sum((d * e) ** 2 for d, e in zip(mean_partials, errors))),
             np.sqrt(sum(
                 (d * e) ** 2 for d, e in zip(dispersion_partials, errors))))
+
+
+def _norm_term(order: int) -> float:
+    """
+    Return the share of the normalisation of a Gauss-Hermite series that
+    its coefficient h_m of an even order m adds for each unit of it
+    (see gauss_hermite_norm): sqrt(m!) / m!!.
+    """
+    double_factorial = math.prod(range(order, 0, -2))
+    return math.sqrt(math.factorial(order)) / double_factorial

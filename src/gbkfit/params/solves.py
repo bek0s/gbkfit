@@ -276,6 +276,11 @@ class SolveGauss(Solve):
         If not one of std and std_aicp is given, std_aicp is not
         two finite positive numbers, increasing, or the likelihood is
         'integrated' with std_aicp.
+
+    References
+    ----------
+    Lipka M., Thomas J., 2021, MNRAS 504, 4599
+    (doi:10.1093/mnras/stab1092)
     """
 
     @staticmethod

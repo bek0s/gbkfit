@@ -52,7 +52,9 @@ Method: TypeAlias = Annotated[Literal[MOMENT_METHODS], Choices(
 # The highest order of the maps of each method, as the native kernels
 # measure them: the moments to 7, the three parameters of a Gaussian,
 # and a Gauss-Hermite series to h4
-_MAX_ORDERS = dict(moments=7, gauss_fit=2, gauss_hermite=4)
+_MAX_ORDERS = dict(
+    moments=max(MOMENT_ORDERS), gauss_fit=2,
+    gauss_hermite=max(HERMITE_ORDERS))
 
 # The orders of moment maps, at least one, each of the orders of a
 # method (that of each method, see check_moment_orders)
@@ -60,7 +62,7 @@ MomentOrders: TypeAlias = Annotated[
     Sequence[Annotated[int, Ge(0), Le(max(MOMENT_ORDERS))]], Len(1)]
 
 
-def moment_item(order: int, method: str) -> str:
+def moment_item(order: int, method: Method) -> str:
     """
     Return the name of the data item of the moment of an order measured
     by a method (see MOMENT_METHODS): moment0 to moment7, the central
@@ -72,7 +74,7 @@ def moment_item(order: int, method: str) -> str:
     ----------
     order : int
         The order.
-    method : str
+    method : Method
         The method.
 
     Returns
@@ -136,7 +138,7 @@ def split_moments[T](
 
 def check_moment_orders(
         orders: Sequence[int],
-        method: str
+        method: Method
 ) -> tuple[int, ...]:
     """
     Return the moment orders, sorted and unique.
@@ -145,7 +147,7 @@ def check_moment_orders(
     ----------
     orders : Sequence of int
         The orders.
-    method : str
+    method : Method
         The method that measures them (see MOMENT_METHODS).
 
     Returns
@@ -170,7 +172,7 @@ def check_moment_orders(
     return orders
 
 
-def check_moment_items(keys: Iterable[str], method: str) -> None:
+def check_moment_items(keys: Iterable[str], method: Method) -> None:
     """
     Check that data items of moments of the given names (e.g. the keys
     of a dataset) are all measured by a method: no coefficients h3 and
@@ -182,7 +184,7 @@ def check_moment_items(keys: Iterable[str], method: str) -> None:
     ----------
     keys : Iterable of str
         The names of the data items.
-    method : str
+    method : Method
         The method (see MOMENT_METHODS).
 
     Raises
