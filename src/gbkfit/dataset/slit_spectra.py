@@ -9,13 +9,14 @@ import numpy as np
 
 from gbkfit.config import DataFile, check_options
 from gbkfit.grid import (
-    SlitRpix, SlitRval, SlitStep, SpectralAxis, x_axis_pa, x_axis_rota)
+    Angle, SlitRpix, SlitRval, SlitStep, SpectralAxis, x_axis_pa,
+    x_axis_rota)
 from gbkfit.instrument import LSF
 from gbkfit.io import ErrorKind, MaskKind
 from . import _grids
-from .base import DatasetGrid, NoiseCorrelation, cleaned
+from .base import DatasetGrid, Outliers, cleaned
 from .deferred import Deferred
-from .data import Data, Error
+from .data import Data, DataFiles, Error
 
 
 __all__ = [
@@ -36,8 +37,8 @@ class DatasetSlitSpectra(DatasetGrid):
     +y, across the slit, is 90 degrees more; see x_axis_rota).
 
     Its noise can be correlated along the spectral axis (e.g. by the
-    resampling of the spectra), not along the slit
-    (see noise_correlation).
+    resampling of the spectra), not along the slit, which has no pixels
+    across it (see noise_correlation).
 
     Parameters
     ----------
@@ -92,10 +93,10 @@ class DatasetSlitSpectra(DatasetGrid):
             step: SlitStep | None = None,
             rpix: SlitRpix | None = None,
             rval: SlitRval | None = None,
-            slit_pa: float | None = None,
+            slit_pa: Angle | None = None,
             spectral: SpectralAxis | None = None,
             spectral_correlation: LSF | None = None,
-            outliers: Mapping[str, Any] | None = None,
+            outliers: Outliers | None = None,
             mask_whole_spectra: bool = False,
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid',
@@ -139,18 +140,18 @@ class DatasetSlitSpectra(DatasetGrid):
         spectral_correlation : LSF, optional
             The correlation of the noise along the spectral axis
             (see Data).
-        outliers : Mapping, optional
-            Screen the data for outliers by the options size and nsigma
-            (see screen_outliers), which are masked.
+        outliers : Outliers, optional
+            How the data are screened for outliers, which are masked
+            (see screen_outliers).
         mask_whole_spectra : bool, optional
             Whether every spectrum with a masked value is masked whole,
             but for the channels masked in every spectrum
             (see mask_whole_spectra), after the outliers.
-        error_kind : str, optional
+        error_kind : ErrorKind, optional
             What the file of the errors holds: 'sigma' (standard
             deviations), 'variance' or 'inverse_variance'
             (see read_arrays).
-        mask_kind : str, optional
+        mask_kind : MaskKind, optional
             What the file of the mask marks with values other than 0:
             'valid' (by default) or 'invalid' values (see read_arrays).
         footprint : str or tuple, optional
@@ -162,24 +163,19 @@ class DatasetSlitSpectra(DatasetGrid):
             The dataset.
         """
         check_options(DatasetSlitSpectra.from_files, locals())
-        references = _grids.file_references(1, rpix, rval, spectral)
-        item, coords = Data.from_files(
-            data, mask, error, references.rpix, references.rval,
-            spectral=references.reading,
-            spectral_axis=cls.spectral_axis, unit=unit, beam=beam,
+        files = DataFiles(
+            data, mask, error, unit, beam,
             spectral_correlation=spectral_correlation,
-            error_kind=error_kind, mask_kind=mask_kind,
-            stated=_grids.stated_options(step, rpix, rval, spectral))
-        _grids.check_axes(item.shape(), cls.ndim)
-        options = _grids.cube_coords(coords, step, None, spectral)
+            error_kind=error_kind, mask_kind=mask_kind)
+        item, options = _grids.read_item(
+            cls, files, step, rpix, rval, spectral=spectral,
+            footprint=footprint)
         # The slit along the x axis of the files, unless its angle is
         # given
         rota = options.pop('rota')
         dataset = cls(
             item, **options,
-            slit_pa=x_axis_pa(rota) if slit_pa is None else slit_pa,
-            footprint=_grids.read_footprint(
-                footprint, data, references.reading, cls.spectral_axis))
+            slit_pa=x_axis_pa(rota) if slit_pa is None else slit_pa)
         return cleaned(dataset, outliers, mask_whole_spectra)
 
     def dump(
@@ -200,7 +196,7 @@ class DatasetSlitSpectra(DatasetGrid):
             step: SlitStep | None = None,
             rpix: SlitRpix | None = None,
             rval: SlitRval | None = None,
-            slit_pa: float | None = None,
+            slit_pa: Angle | None = None,
             spectral: SpectralAxis | None = None,
             footprint: np.ndarray | Deferred | None = None
     ):
@@ -209,28 +205,10 @@ class DatasetSlitSpectra(DatasetGrid):
             dict(spectra=spectra), step, rpix, rval,
             None if slit_pa is None else x_axis_rota(slit_pa), spectral,
             footprint)
-        self._slit_pa = x_axis_pa(self.grid().coords.rota) \
-            if slit_pa is None else float(slit_pa)
+        self._slit_pa = (
+            x_axis_pa(self.grid().coords.rota) if slit_pa is None
+            else float(slit_pa))
 
     def slit_pa(self) -> float:
         """Return the position angle of the slit (see the class)."""
         return self._slit_pa
-
-    def mask_whole_spectra(self) -> DatasetSlitSpectra:
-        """
-        Return a copy of it with the spectrum of each position along the
-        slit masked whole where it masks any of its channels, but for
-        the channels it masks at every position
-        (see Dataset.mask_whole_spectra).
-        """
-        return self.with_data(dict(
-            spectra=_grids.whole_spectra(self['spectra'])))
-
-    def noise_correlation(self, key: str) -> NoiseCorrelation | None:
-        """
-        Return the correlation of the noise of a data item on the
-        separations of its channels (see Dataset.noise_correlation): its
-        positions along the slit, which have no pixels across it, have
-        none.
-        """
-        return _grids.spectra_noise_correlation(self, key, self.grid())

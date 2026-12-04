@@ -5,7 +5,6 @@ undispersed light.
 """
 
 import abc
-import os.path
 import re
 from collections.abc import Sequence
 from typing import Annotated, Any, TypeAlias
@@ -21,7 +20,7 @@ from annotated_types import Len
 import gbkfit.units
 from gbkfit.config import (
     FilePath, QuantityOrText, TypedParser, TypedSerializable, Unit, UnitKinds,
-    check_options)
+    check_options, dumped_file)
 
 
 __all__ = [
@@ -403,7 +402,7 @@ class TraceTable(Trace):
         filename = f'{prefix}trace.fits'
         self.write(filename, overwrite)
         return dict(
-            file=filename if dump_path else os.path.basename(filename))
+            file=dumped_file(filename, dump_path))
 
     @classmethod
     def from_file(cls, file: FilePath) -> TraceTable:

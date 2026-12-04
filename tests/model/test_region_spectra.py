@@ -247,19 +247,20 @@ def test_the_spectra_of_one_region_are_read_and_dumped(tmp_path):
 
 def test_the_correlations_of_region_spectra_are_dumped_by_name(tmp_path):
     # The file of the correlation of the noise of the spectra (e.g. of
-    # an image PSF) is named after the dataset, next to it
-    from gbkfit.instrument import PSFImage
+    # a measured LSF) is named after the dataset, next to it
+    import astropy.units as u
+    from gbkfit.instrument import LSFProfile
     regions = RegionsApertures([
         gbkfit.dataset.aperture_parser.load(info) for info in APERTURES])
+    profile = LSFProfile(
+        np.array([0.25, 0.5, 1, 0.5, 0.25]), 10 * u.km / u.s)
     dataset = DatasetRegionSpectra(
-        Data(np.ones((51, 3)),
-             spatial_correlation=PSFImage(np.ones((5, 5)), step=(1, 1))),
-        regions,
+        Data(np.ones((51, 3)), spectral_correlation=profile), regions,
         spectral=SpectralAxis(
             step=10, rpix=4, rval=1500, convention='relativistic'))
     info = dataset.dump(prefix=str(tmp_path / 'data_'))
-    assert info['spatial_correlation']['file'] == str(
-        tmp_path / 'data_spectra_spatial_correlation_psf.fits')
+    assert info['spectral_correlation']['file'] == str(
+        tmp_path / 'data_spectra_spectral_correlation_lsf.fits')
 
 
 def test_region_spectra_options_replace_the_spectral_axis_of_files(tmp_path):

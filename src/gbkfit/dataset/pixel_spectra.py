@@ -7,14 +7,14 @@ from typing import Any
 
 import numpy as np
 
-from gbkfit.config import ConfigProblem, DataFile, check_options
+from gbkfit.config import DataFile, check_options
 from gbkfit.grid import Rota, Rpix, Rval, SpectralAxis, Step
 from gbkfit.instrument import LSF, PSF
 from gbkfit.io import ErrorKind, MaskKind
-from . import _grids, _outliers
-from .base import DatasetGrid, cleaned
+from . import _grids
+from .base import DatasetGrid, Outliers, cleaned
 from .deferred import Deferred
-from .data import Data, DataFiles, Error, NoiseCorrelation
+from .data import Data, DataFiles, Error
 
 
 __all__ = [
@@ -50,6 +50,7 @@ class DatasetPixelSpectra(DatasetGrid):
     # The axes of a spectral cube: x, y and the spectral axis
     ndim = 3
     spectral_axis = 2
+    sky_pixels = True
 
     # The axes of its blocks and windows (see resample_blocks and
     # screen_outliers): of pixels and channels
@@ -80,7 +81,7 @@ class DatasetPixelSpectra(DatasetGrid):
             spectral: SpectralAxis | None = None,
             spatial_correlation: PSF | None = None,
             spectral_correlation: LSF | None = None,
-            outliers: Mapping[str, Any] | None = None,
+            outliers: Outliers | None = None,
             mask_whole_spectra: bool = False,
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid',
@@ -123,18 +124,18 @@ class DatasetPixelSpectra(DatasetGrid):
             The correlation of the noise on the sky (see Data).
         spectral_correlation : LSF, optional
             The correlation of the noise along the spectral axis.
-        outliers : Mapping, optional
-            Screen the data for outliers by the options size and nsigma
-            (see screen_outliers), which are masked.
+        outliers : Outliers, optional
+            How the data are screened for outliers, which are masked
+            (see screen_outliers).
         mask_whole_spectra : bool, optional
             Whether every spectrum with a masked value is masked whole,
             but for the channels masked in every spectrum
             (see mask_whole_spectra), after the outliers.
-        error_kind : str, optional
+        error_kind : ErrorKind, optional
             What the file of the errors holds: 'sigma' (standard
             deviations), 'variance' or 'inverse_variance'
             (see read_arrays).
-        mask_kind : str, optional
+        mask_kind : MaskKind, optional
             What the file of the mask marks with values other than 0:
             'valid' (by default) or 'invalid' values (see read_arrays).
         footprint : str or tuple, optional
@@ -147,37 +148,12 @@ class DatasetPixelSpectra(DatasetGrid):
             The dataset.
         """
         check_options(DatasetPixelSpectra.from_files, locals())
-        references = _grids.file_references(2, rpix, rval, spectral)
-        item, coords = Data.from_files(
-            data, mask, error, references.rpix, references.rval,
-            spectral=references.reading,
-            spectral_axis=cls.spectral_axis, unit=unit, beam=beam,
-            spatial_correlation=spatial_correlation,
-            spectral_correlation=spectral_correlation,
-            error_kind=error_kind, mask_kind=mask_kind,
-            stated=_grids.stated_options(step, rpix, rval, spectral))
-        _grids.check_axes(item.shape(), cls.ndim)
-        dataset = cls(
-            item, **_grids.cube_coords(coords, step, rota, spectral),
-            footprint=_grids.read_footprint(
-                footprint, data, references.reading, cls.spectral_axis))
-        return cleaned(dataset, outliers, mask_whole_spectra)
-
-    @classmethod
-    def file_problems(
-            cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
-        # Of the files of its one item, and its footprint, read as the
-        # spectral axis says
-        reading = _grids.file_references(
-            2, options.get('rpix'), options.get('rval'),
-            options.get('spectral')).reading
         files = DataFiles(
-            options['data'], options.get('mask'), options.get('error'))
-        problems, _ = _grids.item_file_problems(
-            files, cls.ndim, reading, cls.spectral_axis)
-        return problems + _grids.footprint_problems(
-            options.get('footprint'), files.data, reading,
-            cls.spectral_axis)
+            data, mask, error, unit, beam, spatial_correlation,
+            spectral_correlation, error_kind, mask_kind)
+        item, options = _grids.read_item(
+            cls, files, step, rpix, rval, rota, spectral, footprint)
+        return cleaned(cls(item, **options), outliers, mask_whole_spectra)
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,
@@ -201,21 +177,3 @@ class DatasetPixelSpectra(DatasetGrid):
         super().__init__(
             dict(spectra=spectra), step, rpix, rval, rota, spectral,
             footprint)
-
-    def mask_whole_spectra(self) -> DatasetPixelSpectra:
-        """
-        Return a copy of it with each spectrum of its cube masked whole
-        where it masks any of its channels, but for the channels it
-        masks in every spectrum (see Dataset.mask_whole_spectra).
-        """
-        return self.with_values(
-            lambda key, item: _grids.whole_spectra(item),
-            _outliers.WHOLE_SPECTRA_MASKED)
-
-    def noise_correlation(self, key: str) -> NoiseCorrelation | None:
-        """
-        Return the correlation of the noise of a data item on the
-        separations of its pixels and channels
-        (see Dataset.noise_correlation).
-        """
-        return _grids.grid_noise_correlation(self, key)

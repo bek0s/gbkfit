@@ -28,7 +28,6 @@ __all__ = [
 ]
 
 
-
 # The smallest overlap of a pixel with an aperture that counts, as a
 # fraction of the pixel (smaller ones are rounding errors of zero)
 _MIN_OVERLAP = 1e-12
@@ -38,68 +37,13 @@ _MIN_OVERLAP = 1e-12
 _AREA_TOLERANCE = 1e-9
 
 
-def _axes(posa: float) -> tuple[np.ndarray, np.ndarray]:
-    """
-    The unit vectors on the sky along a position angle (degrees, north
-    through east, like posa) and across it (90 degrees clockwise).
-    """
-    posa = np.radians(posa)
-    along = np.array([-np.sin(posa), np.cos(posa)])
-    across = np.array([np.cos(posa), np.sin(posa)])
-    return along, across
-
-
-def _pixels_in_box(
-        grid: Grid,
-        lower: np.ndarray,
-        upper: np.ndarray
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """
-    The pixel indices (i, j) of a spatial grid whose pixels overlap the
-    box from lower to upper (pixel coordinates), and the flat indices of
-    the pixels.
-    """
-    size_x, size_y = grid.size[:2]
-    i_min = max(0, int(np.floor(lower[0] + 0.5)))
-    i_max = min(size_x - 1, int(np.ceil(upper[0] - 0.5)))
-    j_min = max(0, int(np.floor(lower[1] + 0.5)))
-    j_max = min(size_y - 1, int(np.ceil(upper[1] - 0.5)))
-    # None, for a box outside the grid
-    i_max = max(i_max, i_min - 1)
-    j_max = max(j_max, j_min - 1)
-    j, i = np.mgrid[j_min:j_max + 1, i_min:i_max + 1]
-    return i.ravel(), j.ravel(), (j * size_x + i).ravel()
-
-
-def _overlaps_inside_grid(
-        aperture: Aperture,
-        indices: np.ndarray,
-        areas: np.ndarray,
-        area: float
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    The pixels (flat indices) that overlap an aperture and the fraction
-    of each inside it, given the areas of the overlaps (pixel units) of
-    the pixels of a grid. Raise RuntimeError if the aperture, of the
-    given area, is not inside the grid.
-    """
-    inside = np.sum(areas)
-    if inside < area * (1 - _AREA_TOLERANCE):
-        desc = describe_typed_class(aperture.__class__, 'aperture')
-        raise RuntimeError(
-            f"{desc} is not inside the grid of the model "
-            f"({inside / area:.1%} of it is); enlarge the grid")
-    keep = areas > _MIN_OVERLAP
-    return indices[keep], areas[keep]
-
-
 class Aperture(TypedSerializable, abc.ABC):
     """
     A region of the sky whose data are the sum of the pixels of a grid,
     each weighted by the fraction of its area inside the region
     (exactly). Positions are in arcsec in the frame of the model (x and
-    y from the reference pixel of the grid, like xpos and ypos),
-    position angles in degrees, north through east (like posa).
+    y from the reference pixel of the grid), position angles in
+    degrees, north through east.
     """
 
     config_titles = dict(x='Centre x', y='Centre y', posa='Position angle')
@@ -230,36 +174,6 @@ class ApertureCircle(Aperture):
             self, grid, (self._x, self._y), self._radius, self._radius, 0)
 
 
-def _ellipse_overlaps(
-        aperture: Aperture,
-        grid: Grid,
-        centre: tuple[float, float],
-        a: float,
-        b: float,
-        posa: float
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    The overlaps of an ellipse aperture with the pixels of a grid
-    (see Aperture.overlaps). The map from pixels to the coordinates in
-    which the ellipse is the unit disk: disk = ellipse @ (sky - centre),
-    with sky = inverse(matrix) @ (pixel - offset).
-    """
-    along, across = _axes(posa)
-    ellipse = np.array([along / a, across / b])
-    matrix, offset = sky_to_pixel(grid)
-    inverse = np.linalg.inv(matrix)
-    disk_matrix = ellipse @ inverse
-    disk_offset = -ellipse @ (inverse @ offset + np.asarray(centre, float))
-    # The box of the ellipse in pixel coordinates
-    pixel_centre = np.linalg.solve(disk_matrix, -disk_offset)
-    half_size = np.linalg.norm(np.linalg.inv(disk_matrix), axis=1)
-    i, j, indices = _pixels_in_box(
-        grid, pixel_centre - half_size, pixel_centre + half_size)
-    areas = overlap.ellipse_pixel_overlaps(disk_matrix, disk_offset, i, j)
-    area = np.pi / abs(np.linalg.det(disk_matrix))
-    return _overlaps_inside_grid(aperture, indices, areas, area)
-
-
 class AperturePolygon(Aperture):
     """
     A simple polygon (it can be concave), of the given vertices.
@@ -288,8 +202,8 @@ class AperturePolygon(Aperture):
             vertices: Annotated[Sequence[Sequence[float]], Unit('arcsec')]):
         check_options(AperturePolygon.__init__, locals())
         vertices = np.array(vertices, dtype=float)
-        if vertices.ndim != 2 or vertices.shape[1] != 2 \
-                or vertices.shape[0] < 3:
+        if (vertices.ndim != 2 or vertices.shape[1] != 2
+                or vertices.shape[0] < 3):
             raise ValueError(
                 f"a polygon needs at least three vertices, each with x and "
                 f"y; its vertices have the shape {vertices.shape}")
@@ -365,24 +279,6 @@ class ApertureRectangle(Aperture):
         return _polygon_overlaps(self, grid, vertices)
 
 
-def _polygon_overlaps(
-        aperture: Aperture,
-        grid: Grid,
-        vertices: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    The overlaps of a polygon aperture (vertices on the sky) with the
-    pixels of a grid (see Aperture.overlaps).
-    """
-    matrix, offset = sky_to_pixel(grid)
-    pixel_vertices = vertices @ matrix.T + offset
-    i, j, indices = _pixels_in_box(
-        grid, pixel_vertices.min(axis=0), pixel_vertices.max(axis=0))
-    areas = overlap.polygon_pixel_overlaps(pixel_vertices, i, j)
-    area = abs(overlap.polygon_area(pixel_vertices))
-    return _overlaps_inside_grid(aperture, indices, areas, area)
-
-
 class ApertureField(Aperture):
     """The whole grid of the model (e.g. for an integrated spectrum)."""
 
@@ -406,6 +302,111 @@ class ApertureField(Aperture):
     def overlaps(self, grid: Grid) -> tuple[np.ndarray, np.ndarray]:
         npix = int(np.prod(grid.size[:2]))
         return np.arange(npix), np.ones(npix)
+
+
+def _axes(posa: float) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The unit vectors on the sky along a position angle (degrees, north
+    through east) and across it (90 degrees clockwise).
+    """
+    posa = np.radians(posa)
+    along = np.array([-np.sin(posa), np.cos(posa)])
+    across = np.array([np.cos(posa), np.sin(posa)])
+    return along, across
+
+
+def _pixels_in_box(
+        grid: Grid,
+        lower: np.ndarray,
+        upper: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    The pixel indices (i, j) of a spatial grid whose pixels overlap the
+    box from lower to upper (pixel coordinates), and the flat indices of
+    the pixels.
+    """
+    size_x, size_y = grid.size[:2]
+    i_min = max(0, int(np.floor(lower[0] + 0.5)))
+    i_max = min(size_x - 1, int(np.ceil(upper[0] - 0.5)))
+    j_min = max(0, int(np.floor(lower[1] + 0.5)))
+    j_max = min(size_y - 1, int(np.ceil(upper[1] - 0.5)))
+    # None, for a box outside the grid
+    i_max = max(i_max, i_min - 1)
+    j_max = max(j_max, j_min - 1)
+    j, i = np.mgrid[j_min:j_max + 1, i_min:i_max + 1]
+    return i.ravel(), j.ravel(), (j * size_x + i).ravel()
+
+
+def _overlaps_inside_grid(
+        aperture: Aperture,
+        indices: np.ndarray,
+        areas: np.ndarray,
+        area: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The pixels (flat indices) that overlap an aperture and the fraction
+    of each inside it, given the areas of the overlaps (pixel units) of
+    the pixels of a grid. Raise RuntimeError if the aperture, of the
+    given area, is not inside the grid.
+    """
+    inside = np.sum(areas)
+    if inside < area * (1 - _AREA_TOLERANCE):
+        desc = describe_typed_class(aperture.__class__, 'aperture')
+        raise RuntimeError(
+            f"{desc} is not inside the grid of the model "
+            f"({inside / area:.1%} of it is); enlarge the grid")
+    keep = areas > _MIN_OVERLAP
+    return indices[keep], areas[keep]
+
+
+def _ellipse_overlaps(
+        aperture: Aperture,
+        grid: Grid,
+        centre: tuple[float, float],
+        a: float,
+        b: float,
+        posa: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The overlaps of an ellipse aperture with the pixels of a grid
+    (see Aperture.overlaps), by the map from pixels to the coordinates
+    in which the ellipse is the unit disk:
+
+        disk = ellipse @ (sky - centre)
+        sky = inverse(matrix) @ (pixel - offset)
+    """
+    along, across = _axes(posa)
+    ellipse = np.array([along / a, across / b])
+    matrix, offset = sky_to_pixel(grid)
+    inverse = np.linalg.inv(matrix)
+    disk_matrix = ellipse @ inverse
+    disk_offset = -ellipse @ (inverse @ offset + np.asarray(centre, float))
+    # The box of the ellipse in pixel coordinates
+    pixel_centre = np.linalg.solve(disk_matrix, -disk_offset)
+    half_size = np.linalg.norm(np.linalg.inv(disk_matrix), axis=1)
+    i, j, indices = _pixels_in_box(
+        grid, pixel_centre - half_size, pixel_centre + half_size)
+    areas = overlap.ellipse_pixel_overlaps(disk_matrix, disk_offset, i, j)
+    area = np.pi / abs(np.linalg.det(disk_matrix))
+    return _overlaps_inside_grid(aperture, indices, areas, area)
+
+
+def _polygon_overlaps(
+        aperture: Aperture,
+        grid: Grid,
+        vertices: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The overlaps of a polygon aperture (vertices on the sky) with the
+    pixels of a grid (see Aperture.overlaps).
+    """
+    matrix, offset = sky_to_pixel(grid)
+    pixel_vertices = vertices @ matrix.T + offset
+    i, j, indices = _pixels_in_box(
+        grid, pixel_vertices.min(axis=0), pixel_vertices.max(axis=0))
+    areas = overlap.polygon_pixel_overlaps(pixel_vertices, i, j)
+    area = abs(overlap.polygon_area(pixel_vertices))
+    return _overlaps_inside_grid(aperture, indices, areas, area)
 
 
 aperture_parser = TypedParser(Aperture, [

@@ -17,7 +17,8 @@ import scipy.spatial
 from annotated_types import Ge
 
 import gbkfit.units
-from gbkfit.config import FilePath, Serializable, Unit, check_options
+from gbkfit.config import (
+    FilePath, Serializable, Unit, check_options, dumped_file)
 from gbkfit.grid import RestValue, make_rest
 from gbkfit.io import MSErrorSource, open_measurement_set
 from .base import Dataset
@@ -49,9 +50,12 @@ class UVCoverage(Serializable):
     uvw : numpy.ndarray
         The baselines b = (u, v, w) of the rows, in m, in the frame of
         the phase centre p (u to the east, v to the north, w to it), of
-        shape (nrows, 3): of the visibilities V(b) = sum of the flux at
-        each direction s times exp(-2 pi i b . (s - p)) (b in
-        wavelengths); those of a measurement set are -UVW
+        shape (nrows, 3), of the visibilities
+
+            V(b) = sum_s F(s) exp(-2 pi i b . (s - p))
+
+        where F(s) is the flux at each direction s (b in wavelengths);
+        those of a measurement set are -UVW
         (see DatasetVisibilities.from_ms).
     frequencies : Sequence of float
         The frequencies of the channels (Hz): at least two, uniform, in
@@ -164,7 +168,7 @@ class UVCoverage(Serializable):
     ) -> dict[str, Any]:
         filename = f'{prefix}coverage.npz'
         self.write(filename, overwrite)
-        return dict(file=filename if dump_path else os.path.basename(filename))
+        return dict(file=dumped_file(filename, dump_path))
 
     def __init__(
             self,
@@ -181,12 +185,10 @@ class UVCoverage(Serializable):
             raise ValueError(
                 f"the baselines must be finite, one (u, v, w) for each row; "
                 f"their shape is {uvw.shape}")
-        # TODO: continuum visibilities, of one channel (an observation
-        # of their images, without a spectral axis)
         steps = np.diff(frequencies)
-        if frequencies.ndim != 1 or frequencies.size < 2 \
-                or not np.all(frequencies > 0) or steps[0] == 0 \
-                or not np.allclose(steps, steps[0], rtol=1e-6, atol=0):
+        if (frequencies.ndim != 1 or frequencies.size < 2
+                or not np.all(frequencies > 0) or steps[0] == 0
+                or not np.allclose(steps, steps[0], rtol=1e-6, atol=0)):
             raise ValueError(
                 "the frequencies must be at least two, positive and uniform "
                 "(e.g. regridded by CASA mstransform)")
@@ -304,9 +306,10 @@ class DatasetVisibilities(Dataset):
         each of their parts (nchannels, nrows); optionally mask (0 for
         the visibilities left out) and unit (e.g. 'Jy'); and those of
         its coverage (see UVCoverage.arrays). The imaginary parts may
-        have errors and a mask of their own (error_im and mask_im; e.g.
-        errors estimated from the scatter of each part, see from_ms),
-        and then error and mask are those of the real parts.
+        have errors and a mask of their own, error_im and mask_im
+        (e.g. errors estimated from the scatter of each part;
+        see from_ms), and then error and mask are those of the real
+        parts.
 
         Parameters
         ----------
@@ -370,7 +373,7 @@ class DatasetVisibilities(Dataset):
         WEIGHT, or estimated from the data (see error). The visibilities
         of a measurement set are sums of exp(+2 pi i UVW . (s - p)), so
         their baselines b (see UVCoverage) are -UVW (checked against
-        those that CASA predicts; see tests/data/visibilities).
+        those that CASA predicts).
 
         Not supported yet: several fields or spectral windows in one
         dataset (one dataset each).
@@ -389,14 +392,17 @@ class DatasetVisibilities(Dataset):
         rest : str or Quantity, optional
             The rest frequency (see UVCoverage); by default, that of the
             source of the field (REST_FREQUENCY of the table SOURCE).
-        error : str, optional
+        error : MSErrorSource, optional
             The errors: 'weights' (by default), those of the weights of
             the set; or 'scatter', estimated from the visibilities
             themselves (for weights of the wrong scale, or that differ
-            from baseline to baseline): those of a baseline at three
-            consecutive times (in one scan: at most 1.5 integrations
-            apart) see nearly the same sky, so V(t - 1) - 2 V(t) + V(t +
-            1) is noise of 6 times the variance, without the part of the
+            from baseline to baseline). The visibilities of a baseline
+            at three consecutive times (in one scan: at most 1.5
+            integrations apart) see nearly the same sky, so
+
+                V(t - 1) - 2 V(t) + V(t + 1)
+
+            is noise of 6 times the variance, without the part of the
             sky that changes linearly in time. The error of each part,
             of each baseline, is the robust dispersion (1.4826 times the
             median absolute deviation) of these over all its times and
@@ -423,9 +429,6 @@ class DatasetVisibilities(Dataset):
             If python-casacore is not installed.
         """
         check_options(DatasetVisibilities.from_ms, locals())
-        # TODO: topocentric frequencies, with the Doppler shift of the
-        # time of each row (for now, regridded to LSRK by CASA
-        # mstransform)
         opened = open_measurement_set(
             ms, field=field, spw=spw, column=column, rest=rest, error=error,
             frames=_FRAMES)
@@ -466,7 +469,7 @@ class DatasetVisibilities(Dataset):
         _savez(filename, arrays, overwrite)
         return dict(
             type=self.type(),
-            file=filename if dump_path else os.path.basename(filename))
+            file=dumped_file(filename, dump_path))
 
     def __init__(self, re: Data, im: Data, coverage: UVCoverage):
         check_options(DatasetVisibilities.__init__, locals())
@@ -489,9 +492,19 @@ class DatasetVisibilities(Dataset):
 
     def check_blocks(self, size: Sequence[float]) -> None:
         """
-        Raise ValueError unless the size is of blocks of visibilities:
-        the side of square cells of the uv plane (m, as the baselines;
+        Check that the size is of blocks of visibilities: the side of
+        square cells of the uv plane (m, as the baselines;
         see resample_blocks).
+
+        Parameters
+        ----------
+        size : Sequence of float
+            The size of the blocks.
+
+        Raises
+        ------
+        ValueError
+            If the size is not one positive number.
         """
         _uv_cell(size)
 
@@ -543,13 +556,24 @@ class DatasetVisibilities(Dataset):
             key: np.where(np.isfinite(r), r[:, source], np.nan)
             for key, r in residuals.items()}
 
-    # Visibilities do not screen their outliers
-    # (see Dataset.screen_outliers), on purpose: those of visibilities
-    # are interference, which varies with time and frequency on each
-    # baseline, and these rows have no time. CASA's flagdata flags it
-    # per baseline (e.g. its modes rflag and tfcrop), and from_ms reads
-    # those flags; a screening in cells of the uv plane would be cruder,
-    # and duplicate it.
+
+class _Parts:
+    """
+    Reads the arrays of the two parts of visibilities once, for the data
+    items of both (see _parts): read() returns those of each, by part.
+    """
+
+    def __init__(self, read: Callable[[], dict[str, tuple]]):
+        self._read = read
+        self._parts: dict[str, tuple] | None = None
+
+    def part(self, name: str) -> tuple:
+        """
+        Return the arrays of a part ('re' or 'im'), read now if not yet.
+        """
+        if self._parts is None:
+            self._parts = self._read()
+        return self._parts[name]
 
 
 def _uv_cell(size: Sequence[float]) -> float:
@@ -580,25 +604,6 @@ def _savez(
         raise FileExistsError(f"{filename} exists")
     with open(filename, 'wb') as file:
         np.savez(file, **arrays)
-
-
-class _Parts:
-    """
-    Reads the arrays of the two parts of visibilities once, for the data
-    items of both (see _parts): read() returns those of each, by part.
-    """
-
-    def __init__(self, read: Callable[[], dict[str, tuple]]):
-        self._read = read
-        self._parts: dict[str, tuple] | None = None
-
-    def part(self, name: str) -> tuple:
-        """
-        Return the arrays of a part ('re' or 'im'), read now if not yet.
-        """
-        if self._parts is None:
-            self._parts = self._read()
-        return self._parts[name]
 
 
 def _parts(

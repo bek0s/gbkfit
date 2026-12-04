@@ -4,7 +4,6 @@ where it points (e.g. the primary beam of a radio interferometer).
 """
 
 import abc
-import os.path
 from typing import Annotated, Any
 
 import astropy.units as u
@@ -14,7 +13,7 @@ import scipy.special
 from annotated_types import Gt
 
 from gbkfit.config import (
-    DataFile, TypedParser, Unit, check_options, split_data_file)
+    DataFile, TypedParser, Unit, check_options, dumped_file, split_data_file)
 from gbkfit.grid import (
     GRID_TITLES, Grid, Length, Offset, Rota, Rpix, Rval, Step,
     VelocityConvention, check_overlap, make_grid, pixels_on, sky_positions)
@@ -282,7 +281,7 @@ class PrimaryBeamImage(PrimaryBeam):
         write_data(filename, self._data, coords, overwrite=overwrite)
         return dict(
             type=self.type(),
-            file=filename if dump_path else os.path.basename(filename))
+            file=dumped_file(filename, dump_path))
 
     def __init__(
             self,

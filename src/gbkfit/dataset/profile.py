@@ -3,7 +3,6 @@ The dataset of values of functions of a galaxy at radii (e.g. its
 rotation curve).
 """
 
-import os.path
 from collections.abc import Mapping
 from typing import Any
 
@@ -12,7 +11,7 @@ from astropy.table import Table
 
 import gbkfit.units
 from gbkfit.config import (
-    Column, FilePath, check_options, config_path)
+    Column, FilePath, InputError, check_options, config_path, dumped_file)
 from gbkfit.cosmology import Distance
 from gbkfit.io import read_column, read_table
 from . import _tables
@@ -26,55 +25,12 @@ __all__ = [
 ]
 
 
-def check_profile_radii(
-        radii: u.Quantity, distance: u.Quantity | None
-) -> tuple[u.Quantity, u.Quantity | None]:
-    """
-    Return the radii of a profile (see DatasetProfile) and their
-    distance, as 1d arrays of floats and a length.
-
-    Parameters
-    ----------
-    radii : Quantity
-        The radii.
-    distance : Quantity or None
-        Their distance, if any.
-
-    Returns
-    -------
-    Quantity
-        The radii.
-    Quantity or None
-        The distance, if any.
-
-    Raises
-    ------
-    ValueError
-        If the radii are not angles or lengths, finite and at least 0,
-        or the distance is not a positive length, or is given for radii
-        in angles.
-    """
-    radii = gbkfit.units.check_radii(radii)
-    if distance is not None:
-        if radii.unit.is_equivalent(u.arcsec):
-            raise ValueError(
-                "an assumed distance is that of radii in lengths, measured "
-                "at it; the radii are angles")
-        if not isinstance(distance, u.Quantity) or distance.size != 1 \
-                or not distance.unit.is_equivalent(u.Mpc) \
-                or not distance > 0:
-            raise ValueError(
-                f"the distance must be a positive length; it is "
-                f"{distance!r}")
-    return radii, distance
-
-
 class DatasetProfile(Dataset):
     """
     Values of functions of a galaxy at radii (e.g. its rotation curve):
     a table of radii, and of the values of each function. The values of
-    each function are a data item, named after the function (e.g. vcirc;
-    see ObservationProfile).
+    each function are a data item, named after the function
+    (e.g. vcirc).
 
     The radii are angles (e.g. arcsec), or lengths (e.g. kpc): measured
     at a distance, if given (their angles are the lengths over it), or
@@ -127,8 +83,7 @@ class DatasetProfile(Dataset):
             file: FilePath,
             radius: Column,
             format: str | None = None,
-            assumed_distance:
-            Distance | None = None,
+            assumed_distance: Distance | None = None,
             **items: DataColumns
     ) -> DatasetProfile:
         """
@@ -161,9 +116,8 @@ class DatasetProfile(Dataset):
         with config_path('radius'):
             radii = read_column(table, radius.column, radius.unit)
             if radii.unit is u.dimensionless_unscaled:
-                raise ValueError(
-                    "the radii need their unit (e.g. unit: kpc), which their "
-                    "column does not have")
+                raise InputError(
+                    "no unit in the column · give it (e.g. kpc)", ['unit'])
         data = {}
         for key, item in items.items():
             with config_path(key):
@@ -184,7 +138,7 @@ class DatasetProfile(Dataset):
         table = Table(dict(radius=self._radii))
         info = dict(
             type=self.type(),
-            file=filename if dump_path else os.path.basename(filename),
+            file=dumped_file(filename, dump_path),
             radius=dict(column='radius'))
         if self._assumed_distance is not None:
             info['assumed_distance'] = float(
@@ -204,8 +158,7 @@ class DatasetProfile(Dataset):
             self,
             items: Mapping[str, Data],
             radii: u.Quantity,
-            assumed_distance:
-            Distance | None = None
+            assumed_distance: Distance | None = None
     ):
         check_options(DatasetProfile.__init__, locals())
         super().__init__(items)
@@ -229,3 +182,46 @@ class DatasetProfile(Dataset):
         one, if given.
         """
         return self._assumed_distance
+
+
+def check_profile_radii(
+        radii: u.Quantity, distance: u.Quantity | None
+) -> tuple[u.Quantity, u.Quantity | None]:
+    """
+    Return the radii of a profile (see DatasetProfile) and their
+    distance, as 1d arrays of floats and a length.
+
+    Parameters
+    ----------
+    radii : Quantity
+        The radii.
+    distance : Quantity or None
+        Their distance, if any.
+
+    Returns
+    -------
+    Quantity
+        The radii.
+    Quantity or None
+        The distance, if any.
+
+    Raises
+    ------
+    ValueError
+        If the radii are not angles or lengths, finite and at least 0,
+        or the distance is not a positive length, or is given for radii
+        in angles.
+    """
+    radii = gbkfit.units.check_radii(radii)
+    if distance is not None:
+        if radii.unit.is_equivalent(u.arcsec):
+            raise ValueError(
+                "an assumed distance is that of radii in lengths, measured "
+                "at it; the radii are angles")
+        if (not isinstance(distance, u.Quantity) or distance.size != 1
+                or not distance.unit.is_equivalent(u.Mpc)
+                or not distance > 0):
+            raise ValueError(
+                f"the distance must be a positive length; it is "
+                f"{distance!r}")
+    return radii, distance

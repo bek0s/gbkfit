@@ -262,12 +262,12 @@ def test_only_data_with_a_spectral_axis_have_a_spectral_correlation():
     # Refused with the data, e.g. moment maps, not when compared
     from gbkfit.dataset import DatasetPixelMoments, DatasetSlitSpectra
     lsf = LSFGauss(25 * u.km / u.s)
-    with pytest.raises(ValueError, match="have no spectral axis"):
+    with pytest.raises(ValueError, match="no spectral axis") as error:
         DatasetPixelMoments(
             {1: Data(np.ones((8, 8)), spectral_correlation=lsf)})
+    assert error.value.config_path == ['moment1', 'spectral_correlation']
     # And spectra along a slit have no correlation on the sky
-    dataset = DatasetSlitSpectra(
-        Data(np.ones((SIZE[2], 14)), spatial_correlation=PSFGauss(1.5)),
-        spectral=SPECTRAL)
-    with pytest.raises(ValueError, match="along their spectral axis alone"):
-        dataset.noise_correlation('spectra')
+    with pytest.raises(ValueError, match="no pixels of the sky"):
+        DatasetSlitSpectra(
+            Data(np.ones((SIZE[2], 14)), spatial_correlation=PSFGauss(1.5)),
+            spectral=SPECTRAL)

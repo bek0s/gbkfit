@@ -4,30 +4,39 @@ positions along a slit and channels), for bootstraps
 (see Dataset.resample_blocks).
 """
 
-import numbers
 from collections.abc import Mapping, Sequence
 
 import numpy as np
 
+from ._grids import axis_sizes
 
-def block_size(
-        size: Sequence[float], axes: Sequence[str]
-) -> tuple[int, ...]:
+
+def resample_blocks(
+        residuals: Mapping[str, np.ndarray],
+        size: Sequence[float],
+        axes: Sequence[str],
+        rng: np.random.Generator
+) -> dict[str, np.ndarray]:
     """
-    Return the size of blocks of the options, along the axes of the data
-    (FITS order, e.g. x, y and the channels), in numpy order. Raise
-    ValueError unless it is a positive integer for each axis.
+    Return residuals on a grid redrawn in blocks of a size along its
+    axes (see axis_sizes and Dataset.resample_blocks).
     """
-    size = tuple(size)
-    if len(size) != len(axes) or not all(
-            isinstance(n, numbers.Integral) and not isinstance(n, bool)
-            and n >= 1 for n in size):
-        names = axes[0] if len(axes) == 1 \
-            else f"{', '.join(axes[:-1])} and {axes[-1]}"
+    shape = next(iter(residuals.values())).shape
+    size = axis_sizes(size, axes, 'blocks')
+    valid = np.logical_and.reduce(
+        [np.isfinite(r) for r in residuals.values()]).astype(np.int64)
+    origins = np.argwhere(_window_sums(valid, size) == np.prod(size))
+    if not len(origins):
         raise ValueError(
-            f"the size of the blocks of these data is a positive integer for "
-            f"each of {names}; it is {list(size)}")
-    return size[::-1]
+            f"no block of the size {list(size[::-1])} has residuals in all of "
+            f"its pixels; make the blocks smaller")
+    blocks, nblocks, positions = _tiles(shape, size)
+    drawn = origins[rng.integers(len(origins), size=nblocks)][blocks]
+    source = tuple(
+        drawn[..., axis] + positions[axis] for axis in range(len(shape)))
+    return {
+        key: np.where(np.isfinite(r), r[source], np.nan)
+        for key, r in residuals.items()}
 
 
 def _tiles(
@@ -57,34 +66,7 @@ def _window_sums(x: np.ndarray, size: tuple[int, ...]) -> np.ndarray:
         sums = np.cumsum(x, axis=axis)
         sums = np.concatenate(
             [np.zeros_like(sums.take([0], axis)), sums], axis)
-        x = sums.take(np.arange(b, n + 1), axis) \
-            - sums.take(np.arange(n + 1 - b), axis)
+        x = (
+            sums.take(np.arange(b, n + 1), axis)
+            - sums.take(np.arange(n + 1 - b), axis))
     return x
-
-
-def resample_blocks(
-        residuals: Mapping[str, np.ndarray],
-        size: Sequence[float],
-        axes: Sequence[str],
-        rng: np.random.Generator
-) -> dict[str, np.ndarray]:
-    """
-    Return residuals on a grid redrawn in blocks of a size along its
-    axes (see block_size and Dataset.resample_blocks).
-    """
-    shape = next(iter(residuals.values())).shape
-    size = block_size(size, axes)
-    valid = np.logical_and.reduce(
-        [np.isfinite(r) for r in residuals.values()]).astype(np.int64)
-    origins = np.argwhere(_window_sums(valid, size) == np.prod(size))
-    if not len(origins):
-        raise ValueError(
-            f"no block of the size {list(size[::-1])} has residuals in all of "
-            f"its pixels; make the blocks smaller")
-    blocks, nblocks, positions = _tiles(shape, size)
-    drawn = origins[rng.integers(len(origins), size=nblocks)][blocks]
-    source = tuple(
-        drawn[..., axis] + positions[axis] for axis in range(len(shape)))
-    return {
-        key: np.where(np.isfinite(r), r[source], np.nan)
-        for key, r in residuals.items()}

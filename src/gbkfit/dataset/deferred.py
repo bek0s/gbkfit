@@ -70,5 +70,5 @@ class Deferred:
         return dict(shape=self._shape, values=self.values())
 
     def __setstate__(self, state: dict[str, Any]) -> None:
-        self._shape, self._values, self._read = \
-            state['shape'], state['values'], None
+        self._shape = state['shape']
+        self._values, self._read = state['values'], None

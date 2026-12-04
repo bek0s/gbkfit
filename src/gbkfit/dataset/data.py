@@ -4,16 +4,16 @@ Data items: measured values, with their mask and error.
 
 import copy
 import math
-import os.path
 from collections.abc import Callable, Collection, Mapping, Sequence
-from typing import Annotated, Any, NamedTuple, TypeAlias
+from typing import Any, NamedTuple, TypeAlias
 
 import astropy.units
 import numpy as np
-from annotated_types import Gt
 
 import gbkfit.units
-from gbkfit.config import DataFile, parse_options, split_data_file, warn
+from gbkfit.config import (
+    DataFile, FinitePositive, InputError, dumped_file, parse_options,
+    split_data_file, warn)
 from gbkfit.grid import Coords
 from gbkfit.instrument import LSF, PSF, lsf_parser, psf_parser
 from gbkfit.io import (
@@ -27,14 +27,17 @@ __all__ = [
     'DataColumns',
     'DataFiles',
     'Error',
-    'NoiseCorrelation',
-    'dump_data'
+    'NoiseCorrelation'
 ]
 
 
 # One error for all the values of a data item, in place of a file or a
-# column of them: a standard deviation, above 0
-Error: TypeAlias = Annotated[float, Gt(0)]
+# column of them: a standard deviation, finite and above 0
+Error: TypeAlias = FinitePositive
+
+# Of Data.then: the unit of what a change makes, if it does not change
+# it
+_SAME: Any = object()
 
 
 class DataFiles(NamedTuple):
@@ -119,19 +122,6 @@ class DataColumns(NamedTuple):
     unit: str | None = None
 
 
-def _as_float(x: np.ndarray, dtype: np.dtype | None = None) -> np.ndarray:
-    """
-    Return a copy of an array of floats, in native byte order (the copy
-    leaves the caller's array unchanged): of the given dtype, or else
-    floats keep their type and other types become float64.
-    """
-    x = np.asarray(x)
-    if dtype is None:
-        dtype = x.dtype if np.issubdtype(x.dtype, np.floating) \
-            else np.dtype(np.float64)
-    return np.array(x, dtype=np.dtype(dtype).newbyteorder('='))
-
-
 class _Arrays(NamedTuple):
     """The arrays of a data item, as Data keeps them (see checked)."""
     data: np.ndarray
@@ -150,8 +140,9 @@ class _Arrays(NamedTuple):
         them (see Data), or raise ValueError if they are not valid.
         """
         data = _as_float(data)
-        mask = np.ones_like(data) if mask is None \
-            else _as_float(mask, data.dtype)
+        mask = (
+            np.ones_like(data) if mask is None
+            else _as_float(mask, data.dtype))
         if error is not None:
             error = _as_float(error, data.dtype)
         if np.any(~np.isfinite(mask)):
@@ -181,11 +172,6 @@ class _Arrays(NamedTuple):
         if error is not None:
             error[~total_mask] = np.nan
         return cls(data, total_mask.astype(data.dtype), error)
-
-
-# Of Data.then: the unit of what a change makes, if it does not change
-# it
-_SAME: Any = object()
 
 
 class NoiseCorrelation(NamedTuple):
@@ -218,16 +204,19 @@ class Data:
     The noise of values on the sky can be correlated (e.g. by the beam
     of a radio image, or by the resampling of the spaxels of an IFU
     cube), and that of values along a spectral axis too (e.g. by Hanning
-    smoothing): the correlation of the noise of two values at the
+    smoothing). The correlation of the noise of two values at the
     separation (dx, dy) on the sky and dz along the spectral axis is
-    then C_xy(dx, dy) C_z(dz), the shapes of the PSF spatial_correlation
-    and of the LSF spectral_correlation divided by their values at their
-    centres (as the noise of mocks; see NoiseGauss). The widths of
-    spectral_correlation are in km/s of the spectral axis, not of the
-    light as those of the LSF of an instrument (see lsfs): the noise is
-    correlated over the channels of the axis. Their likelihood takes it
-    (see LikelihoodGauss); the kinds of data whose noise can be
-    correlated say where (see Dataset.noise_correlation).
+    then
+
+        C_xy(dx, dy) C_z(dz)
+
+    where C_xy and C_z are the shapes of the PSF spatial_correlation and
+    of the LSF spectral_correlation divided by their values at their
+    centres. The widths of spectral_correlation are in km/s of the
+    spectral axis, not of the light as those of the LSF of an
+    instrument: the noise is correlated over the channels of the axis.
+    The kinds of data whose noise can be correlated say where
+    (see Dataset.noise_correlation).
 
     A data item read from files (see from_files) knows its shape, unit,
     beam and correlations from their headers, and reads its values the
@@ -346,8 +335,9 @@ class Data:
         """Set and check what it knows without its values (see Data)."""
         self._shape = tuple(shape)
         self._has_error = has_error
-        self._unit = gbkfit.units.parse_unit(unit) if isinstance(unit, str) \
-            else unit
+        self._unit = (
+            gbkfit.units.parse_unit(unit) if isinstance(unit, str)
+            else unit)
         self._beam = _make_beam(beam)
         for kind, correlation in (
                 ('spatial', spatial_correlation),
@@ -433,25 +423,24 @@ class Data:
 
         Raises
         ------
+        InputError
+            If the error is one number that is not positive, or with
+            error_kind other than 'sigma' (each at its option), or the
+            headers of the files are not valid (see open_arrays).
         ValueError
-            If the error is not positive, the error is one error and
-            error_kind is not 'sigma', or the headers of the files are
-            not valid (see open_arrays); of the values, as they are read
-            (see read_arrays and Data).
+            Of the values, as they are read (see read_arrays and Data).
         """
         error_file = None
         if isinstance(error, bool):
-            raise ValueError(
-                "the error must be a number or a file; it is a bool")
+            raise InputError("a bool · give a number or a file", ['error'])
         if isinstance(error, (int, float)):
             # An error that is not positive would mask every value
             if not error > 0:
-                raise ValueError(f"the error must be positive; it is {error}")
+                raise InputError(f"{error} · must be positive", ['error'])
             if error_kind != 'sigma':
-                raise ValueError(
-                    f"one error for all the values is a standard deviation; "
-                    f"the kind of the errors (error_kind: {error_kind!r}) is "
-                    f"that of a file of errors")
+                raise InputError(
+                    f"'{error_kind}' · one error for all the values is a "
+                    f"standard deviation ('sigma')", ['error_kind'])
         elif error is not None:
             error_file = error
         opened = open_arrays(
@@ -579,7 +568,9 @@ class Data:
             If it has no unit, or its unit is not of the kind of the
             other.
         """
-        if self._unit is None or not self._unit.is_equivalent(unit):
+        if self._unit is None:
+            raise ValueError(f"the data have no unit to give in {unit}")
+        if not self._unit.is_equivalent(unit):
             raise ValueError(
                 f"data in {self._unit} cannot be given in {unit}")
         factor = self._unit.to(unit)
@@ -666,8 +657,9 @@ class Data:
         if self._arrays is not None:
             return self._arrays
         read = self._read()
-        arrays = read._fresh() if isinstance(read, Data) \
-            else _Arrays.checked(*read)
+        arrays = (
+            read._fresh() if isinstance(read, Data)
+            else _Arrays.checked(*read))
         if arrays.data.shape != self._shape:
             raise ValueError(
                 f"the values read are of shape {arrays.data.shape}; their "
@@ -708,8 +700,9 @@ class _FileReader:
 
     def __call__(self) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
         arrays = self._opened.read()
-        errors = arrays.error if self._error is None \
-            else np.full(arrays.data.shape, self._error, dtype=float)
+        errors = (
+            arrays.error if self._error is None
+            else np.full(arrays.data.shape, self._error, dtype=float))
         return arrays.data, arrays.mask, errors
 
 
@@ -730,6 +723,60 @@ class _Changed:
             item if item.is_read() else item._as_read(item._fresh()))
 
 
+def dump_items(
+        items: Mapping[str, Data],
+        write: Callable[[str, np.ndarray], None],
+        prefix: str = '',
+        dump_path: bool = True,
+        overwrite: bool = False
+) -> dict[str, dict[str, Any]]:
+    """
+    Write the arrays of data items to files named after a prefix and
+    their names, and return the configuration of each, by name: the file
+    of each array, its unit and beam (one beam, not those of the
+    channels of a cube; see Data.from_files), and the correlations of
+    its noise, if any.
+
+    Parameters
+    ----------
+    items : Mapping
+        The data items, by name.
+    write : Callable
+        Writes an array to a file, as write(filename, array) (e.g. with
+        the world coordinates of the dataset).
+    prefix : str, optional
+        The start of the names of the files.
+    dump_path : bool, optional
+        Whether the configurations have the paths of the files, or only
+        their names.
+    overwrite : bool, optional
+        Whether to overwrite the existing files of the correlations of
+        their noise (write decides for those of the arrays).
+
+    Returns
+    -------
+    dict
+        The configuration of each item, by name.
+    """
+    return {
+        key: _dump_item(item, f'{prefix}{key}_', write, dump_path, overwrite)
+        for key, item in items.items()}
+
+
+def _as_float(x: np.ndarray, dtype: np.dtype | None = None) -> np.ndarray:
+    """
+    Return a copy of an array of floats, in native byte order (the copy
+    leaves the caller's array unchanged): of the given dtype, or else
+    floats keep their type and other types become float64.
+    """
+    x = np.asarray(x)
+    if dtype is None:
+        dtype = (
+            x.dtype if np.issubdtype(x.dtype, np.floating)
+            else np.dtype(np.float64))
+    return np.array(x, dtype=np.dtype(dtype).newbyteorder('='))
+
+
 def _make_beam(beam: Beam | Mapping[str, Any] | None) -> Beam | None:
     """
     Return a beam from itself or its options. Raise ValueError if its
@@ -748,52 +795,29 @@ def _make_beam(beam: Beam | Mapping[str, Any] | None) -> Beam | None:
     return beam
 
 
-def dump_data(
-        data: Data,
-        filenames: Mapping[str, str],
+def _dump_item(
+        item: Data,
+        prefix: str,
         write: Callable[[str, np.ndarray], None],
-        dump_path: bool = True,
-        prefix: str = '',
-        overwrite: bool = False
+        dump_path: bool,
+        overwrite: bool
 ) -> dict[str, Any]:
     """
-    Write the arrays of a data item to files, and return its
-    configuration: the file of each array, its unit and beam (one beam,
-    not those of the channels of a cube; see Data.from_files), and the
-    correlations of its noise, if any.
-
-    Parameters
-    ----------
-    data : Data
-        The data item.
-    filenames : Mapping
-        The file of each array to write ('data', 'mask', 'error').
-    write : Callable
-        Writes an array to a file, as write(filename, array) (e.g. with
-        the world coordinates of the dataset).
-    dump_path : bool, optional
-        Whether the configuration has the paths of the files, or only
-        their names.
-    prefix : str, optional
-        The start of the names of the files of the correlations (e.g. of
-        an image), if any.
-    overwrite : bool, optional
-        Whether to overwrite the existing files of the correlations.
-
-    Returns
-    -------
-    dict
-        The configuration.
+    Write the arrays of a data item to files named after a prefix, and
+    return its configuration (see dump_items).
     """
-    arrays = dict(data=data.data(), mask=data.mask(), error=data.error())
     info = {}
-    for key, filename in filenames.items():
-        if arrays[key] is not None:
-            write(filename, arrays[key])
-            info[key] = filename if dump_path else os.path.basename(filename)
-    if data.unit() is not None:
-        info['unit'] = gbkfit.units.format_unit(data.unit())
-    beam = data.beam()
+    for key, array, suffix in (
+            ('data', item.data(), 'd'),
+            ('mask', item.mask(), 'm'),
+            ('error', item.error(), 'e')):
+        if array is not None:
+            filename = f'{prefix}{suffix}.fits'
+            write(filename, array)
+            info[key] = dumped_file(filename, dump_path)
+    if item.unit() is not None:
+        info['unit'] = gbkfit.units.format_unit(item.unit())
+    beam = item.beam()
     if beam is not None and beam.spectral is None:
         info['beam'] = dict(
             bmaj=float(beam.bmaj), bmin=float(beam.bmin), bpa=float(beam.bpa))
@@ -802,18 +826,10 @@ def dump_data(
             "the beams of the channels of a data item are not dumped; give "
             "its beam in its configuration (beam: {bmaj, bmin, bpa})")
     kwargs = dict(dump_path=dump_path, overwrite=overwrite)
-    if (spatial := data.spatial_correlation()) is not None:
+    if (spatial := item.spatial_correlation()) is not None:
         info['spatial_correlation'] = psf_parser.dump(
             spatial, prefix=f'{prefix}spatial_correlation_', **kwargs)
-    if (spectral := data.spectral_correlation()) is not None:
+    if (spectral := item.spectral_correlation()) is not None:
         info['spectral_correlation'] = lsf_parser.dump(
             spectral, prefix=f'{prefix}spectral_correlation_', **kwargs)
     return info
-
-
-def item_filenames(prefix: str, key: str) -> dict[str, str]:
-    """Return the files of the arrays of a data item (see dump_data)."""
-    return dict(
-        data=f'{prefix}{key}_d.fits',
-        mask=f'{prefix}{key}_m.fits',
-        error=f'{prefix}{key}_e.fits')

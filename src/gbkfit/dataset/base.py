@@ -8,16 +8,17 @@ import abc
 import copy
 import logging
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from typing import Any, Self
+from typing import Any, NamedTuple, Self
 
 import numpy as np
+from pydantic import PositiveInt
 
 from gbkfit.config import (
-    ConfigProblem, TypedParser, TypedSerializable, collect_problems,
-    config_path, constructor_of, parse_options, parse_options_for_callable)
-from gbkfit.grid import GRID_TITLES, Grid, SpectralAxis
-from gbkfit.utils import iterutils
-from . import _grids, _outliers, _resampling
+    ConfigProblem, FinitePositive, InputError, TypedParser,
+    TypedSerializable, collect_problems, config_path, constructor_of,
+    parse_options_for_callable)
+from gbkfit.grid import GRID_TITLES, Grid, SpectralAxis, make_grid
+from . import _grids, _noise, _outliers, _resampling
 from .deferred import Deferred
 from .data import Data, DataFiles, NoiseCorrelation
 
@@ -25,6 +26,7 @@ from .data import Data, DataFiles, NoiseCorrelation
 __all__ = [
     'Dataset',
     'DatasetGrid',
+    'Outliers',
     'check_files',
     'dataset_parser'
 ]
@@ -42,11 +44,13 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
     A dataset is a read-only mapping of the names of its items to the
     items. A subclass declares the number of axes of its items (ndim),
     the index of their spectral axis, if any (spectral_axis, FITS order:
-    the last, the first in numpy order), and the axes along which their
-    residuals are cut into blocks for bootstraps, if they are
-    (block_axes, FITS order; their names, for messages, e.g. ('x', 'y');
-    see resample_blocks). Only data with a spectral axis can have noise
-    correlated along it (see Data and noise_correlation).
+    the last, the first in numpy order), whether they are on pixels of
+    the sky (sky_pixels), and the axes along which their residuals are
+    cut into blocks for bootstraps, if they are (block_axes, FITS order;
+    their names, for messages, e.g. ('x', 'y'); see resample_blocks).
+    The noise of its items can be correlated on the sky only on pixels
+    of the sky, and along a spectral axis only if they have one
+    (see Data and noise_correlation).
 
     Parameters
     ----------
@@ -56,14 +60,18 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
     Raises
     ------
     ValueError
-        If there are no items, they are not of one shape with ndim axes,
-        or the data have no spectral axis and an item has a spectral
-        correlation of its noise.
+        If there are no items, or they are not of one shape with ndim
+        axes.
+    InputError
+        If the noise of an item has a correlation that the kind of data
+        cannot have (at its option, after the name of the item).
     """
 
     ndim: int
 
     spectral_axis: int | None = None
+
+    sky_pixels: bool = False
 
     # None: not cut along its axes; see check_blocks
     block_axes: tuple[str, ...] | None = None
@@ -87,19 +95,23 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
             if item.ndim() != self.ndim:
                 raise ValueError(
                     f"the data item {key} has {item.ndim()} axes; expected "
-                    f"{self.ndim} (axes of length 1 can be removed with "
-                    f"gbkfit-cli prep)")
+                    f"{self.ndim}")
         shapes = {k: v.shape() for k, v in items.items()}
         if len(set(shapes.values())) > 1:
             raise ValueError(
                 f"the data items must have one shape; their shapes are "
                 f"{shapes}")
-        if self.spectral_axis is None and (correlated := [
-                key for key, item in items.items()
-                if item.spectral_correlation() is not None]):
-            raise ValueError(
-                f"the noise of the data items {correlated} has a spectral "
-                f"correlation, but {self.type()} data have no spectral axis")
+        for key, item in items.items():
+            if (item.spatial_correlation() is not None
+                    and not self.sky_pixels):
+                raise InputError(
+                    f"no pixels of the sky in {self.type()} data · remove "
+                    f"it", [key, 'spatial_correlation'])
+            if (item.spectral_correlation() is not None
+                    and self.spectral_axis is None):
+                raise InputError(
+                    f"no spectral axis in {self.type()} data · remove it",
+                    [key, 'spectral_correlation'])
         self._items = dict(items)
 
     @classmethod
@@ -258,17 +270,20 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         """
         Return a copy of it with the outliers of its data items masked:
         the values x further from the median m of their neighbours than
-        nsigma times a robust scatter s, |x - m| > nsigma s. The scatter
-        is the larger of that of the neighbours, 1.4826 times the median
-        of their absolute deviations from m (as the standard deviation
-        of Gaussian noise), which keeps the values where the data vary
-        fast, and that of the item, 1.4826 times the median of |x - m|
-        over its values, which keeps those whose few neighbours agree by
-        chance. The neighbours are those with values, the value itself
-        not among them; a value with fewer than 3 is kept. Each item is
-        screened by itself. The kinds of data that offer it say what the
-        neighbours of a value are (e.g. the other pixels of a window
-        about it); the others raise ValueError.
+        nsigma times a robust scatter s,
+
+            |x - m| > nsigma s
+
+        The scatter is the larger of that of the neighbours, 1.4826
+        times the median of their absolute deviations from m (as the
+        standard deviation of Gaussian noise), which keeps the values
+        where the data vary fast, and that of the item, 1.4826 times the
+        median of |x - m| over its values, which keeps those whose few
+        neighbours agree by chance. The neighbours are those with
+        values, the value itself not among them; a value with fewer than
+        3 is kept. Each item is screened by itself. The kinds of data
+        that offer it say what the neighbours of a value are (e.g. the
+        other pixels of a window about it); the others raise ValueError.
 
         It is for values that no sky can give: e.g. failed fits of
         moment maps, hot pixels, cosmic rays, spikes of interference. Of
@@ -301,13 +316,25 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
 
     def check_blocks(self, size: Sequence[float]) -> None:
         """
-        Raise ValueError unless its data can be redrawn in blocks of a
-        size (see resample_blocks): a positive integer for each of the
-        axes of its blocks (block_axes). The kinds of data whose blocks
-        are not along their axes say what they are (e.g. cells of the uv
-        plane); those without blocks raise it.
+        Check that its data can be redrawn in blocks of a size
+        (see resample_blocks): a positive integer for each of the axes
+        of its blocks (block_axes). The kinds of data whose blocks are
+        not along their axes say what they are (e.g. cells of the uv
+        plane).
+
+        Parameters
+        ----------
+        size : Sequence of float
+            The size of the blocks (e.g. in pixels, along each axis of
+            an image).
+
+        Raises
+        ------
+        ValueError
+            If the kind of data has no blocks, or the size is not one of
+            its blocks.
         """
-        _resampling.block_size(size, self._required_block_axes())
+        _grids.axis_sizes(size, self._required_block_axes(), 'blocks')
 
     def resample_blocks(
             self,
@@ -370,8 +397,8 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         Return the correlation of the noise of a data item on the
         separations of its values (see Data), or None if it has none.
         The kinds of data whose noise can be correlated say where
-        (e.g. on the sky, for the pixels of an image); the others raise
-        ValueError.
+        (e.g. on the sky, for the pixels of an image; see sky_pixels and
+        spectral_axis); the others raise ValueError.
 
         Parameters
         ----------
@@ -389,17 +416,17 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
             If the kind of data, or its axes, cannot have it.
         """
         item = self[key]
-        if item.spatial_correlation() is None \
-                and item.spectral_correlation() is None:
+        if (item.spatial_correlation() is None
+                and item.spectral_correlation() is None):
             return None
         raise ValueError(
             f"the noise of {self.type()} data cannot be correlated")
 
     def footprint_of(self, key: str) -> np.ndarray | None:
         """
-        Return where the instrument looked (1 inside, 0 outside) on the
-        values of a data item, as its dataset says (see DatasetGrid);
-        None if it says nothing (everywhere).
+        Return where the instrument looked (True inside) on the values
+        of a data item, as its dataset says (see DatasetGrid); None if
+        it says nothing (everywhere).
 
         Parameters
         ----------
@@ -417,12 +444,11 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         """
         Return a copy of it with each spectrum of its data items masked
         whole where they mask any of its values (the union of the masks
-        of the channels), as correlated noise needs
-        (see LikelihoodGauss). The channels they mask in every spectrum
-        (e.g. a plane blank everywhere) are left out of the union: they
-        stay masked, and mask no spectrum. The kinds of data of spectra
-        offer it (of pixels, along a slit, or of regions); the others
-        raise ValueError.
+        of the channels), as correlated noise needs. The channels they
+        mask in every spectrum (e.g. a plane blank everywhere) are left
+        out of the union: they stay masked, and mask no spectrum. The
+        values that each item loses are logged, as its values are made
+        (see with_values).
 
         Returns
         -------
@@ -432,10 +458,14 @@ class Dataset(TypedSerializable, Mapping[str, Data], abc.ABC):
         Raises
         ------
         ValueError
-            If the kind of data does not offer it.
+            If the data have no spectral axis.
         """
-        raise ValueError(
-            f"the spectra of {self.type()} data cannot be masked whole")
+        if self.spectral_axis is None:
+            raise ValueError(
+                f"{self.type()} data have no spectra to mask whole")
+        return self.with_values(
+            lambda key, item: _outliers.whole_spectra(item),
+            _outliers.WHOLE_SPECTRA_MASKED)
 
 
 class DatasetGrid(Dataset):
@@ -451,15 +481,19 @@ class DatasetGrid(Dataset):
     screen_outliers and resample_blocks).
 
     Its footprint says where the instrument looked (e.g. the field of an
-    IFU, whose corners are blank but were never observed): 0 outside,
-    where the values of its items are masked too, and any other value
-    inside (e.g. the number of fibres on each pixel, as CALIFA gives
-    it), kept as 1; of the shape of its items, or, of a cube (two axes
-    on the sky and a spectral axis), of its sky alone, for every
-    channel. Of the masked values, those inside are non-detections,
-    which an upper limit of their likelihood takes
-    (see LikelihoodGauss), and those outside say nothing; without a
+    IFU, whose corners are blank but were never observed), of any type
+    (bool, integers or floats): 0, False or not finite outside, where
+    the values of its items are masked too, and any other value inside
+    (e.g. the number of fibres on each pixel, as CALIFA gives it); of
+    the shape of its items, or, of a cube (two axes on the sky and a
+    spectral axis), of its sky alone, for every channel. Of the masked
+    values, those inside are non-detections (e.g. for an upper limit of
+    their likelihood), and those outside say nothing; without a
     footprint, every masked value is inside.
+
+    Of the kinds of one data item, the configuration has the files of
+    the item (data, mask, error) beside the options of the grid; the
+    kinds of several say what theirs has (see file_problems).
 
     Parameters
     ----------
@@ -484,8 +518,7 @@ class DatasetGrid(Dataset):
     ValueError
         If the items are not valid (see Dataset), the spectral axis has
         another number of channels, the grid is not valid, or the
-        footprint is not of the shape of the items or of their sky, or
-        is not finite.
+        footprint is not of the shape of the items or of their sky.
     """
 
     config_titles = dict(GRID_TITLES)
@@ -505,17 +538,19 @@ class DatasetGrid(Dataset):
             footprint: np.ndarray | Deferred | None = None
     ):
         super().__init__(items)
-        self._footprint = None if footprint is None \
-            else self._checked_footprint(footprint)
+        self._footprint = (
+            None if footprint is None
+            else self._checked_footprint(footprint))
         if self._footprint is not None:
             self._items = {
                 key: item.masked(self._footprint)
                 for key, item in self._items.items()}
+        shape = self.shape()[::-1]
         if self.spectral_axis is None:
-            self._grid = _grids.dataset_grid(self, step, rpix, rval, rota)
+            self._grid = make_grid(shape, step, rpix, rval, rota)
         else:
             self._grid = _grids.cube_grid(
-                self, step, rpix, rval, rota, spectral)
+                shape[:-1], shape[-1], step, rpix, rval, rota, spectral)
         # Made when first asked for, see counted_pixels
         self._counted: Deferred | None = None
 
@@ -527,20 +562,36 @@ class DatasetGrid(Dataset):
         copied._counted = None
         return copied
 
+    @classmethod
+    def file_problems(
+            cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
+        # Of the kinds of one data item: of its files and its footprint,
+        # read as its spectral axis says
+        reading = _grids.file_references(
+            cls, options.get('rpix'), options.get('rval'),
+            options.get('spectral')).reading
+        files = DataFiles(
+            options['data'], options.get('mask'), options.get('error'))
+        problems, _ = _grids.item_file_problems(
+            files, cls.ndim, reading, cls.spectral_axis)
+        return problems + _grids.footprint_problems(
+            options.get('footprint'), files.data, reading,
+            cls.spectral_axis)
+
     def _checked_footprint(
             self, footprint: np.ndarray | Deferred) -> Deferred:
         """
-        Return a footprint as floats, 1 inside (where it is not 0) and 0
-        outside, or raise ValueError if it is not of the shape of the
-        items or of their sky (see DatasetGrid), or is not finite (one
-        read when first used, as it is read).
+        Return a footprint as bool, True inside (see _inside), or raise
+        ValueError if it is not of the shape of the items or of their
+        sky (see DatasetGrid).
         """
         shape = self.shape()
         shapes = [shape]
         if self.spectral_axis is not None and len(shape) == 3:
             shapes.append(shape[1:])
-        given = np.shape(footprint) if not isinstance(footprint, Deferred) \
-            else footprint.shape
+        given = (
+            footprint.shape if isinstance(footprint, Deferred)
+            else np.shape(footprint))
         if given not in shapes:
             raise ValueError(
                 f"the footprint must be of the shape of the data items"
@@ -564,18 +615,17 @@ class DatasetGrid(Dataset):
 
     def footprint(self) -> np.ndarray | None:
         """
-        Return where the instrument looked (1 inside, 0 outside), if
-        given: of the shape of the items, or of their sky, of their
-        dtype.
+        Return where the instrument looked (True inside), if given: of
+        the shape of the items, or of their sky.
         """
         if self._footprint is None:
             return None
-        return self._footprint.values().astype(self.dtype())
+        return self._footprint.values()
 
     def deferred_footprint(self) -> Deferred | None:
         """
-        Return where the instrument looked (1 inside, 0 outside,
-        see footprint), if given, read when first used (see Deferred):
+        Return where the instrument looked (True inside, see footprint),
+        if given, read when first used (see Deferred):
         the same for each call, and for its copies of other values
         (see with_data).
         """
@@ -616,39 +666,33 @@ class DatasetGrid(Dataset):
         """
         return _outliers.screen_grid(self, size, self.block_axes, nsigma)
 
-
-def cleaned(
-        dataset: Dataset,
-        outliers: Mapping[str, Any] | None,
-        mask_whole_spectra: bool = False
-) -> Dataset:
-    """
-    Return a dataset with its outliers masked, if given the options size
-    and nsigma (see Dataset.screen_outliers), and then every spectrum
-    with a masked value masked whole, but for the channels masked in
-    every spectrum, if asked (see Dataset.mask_whole_spectra); each logs
-    how many values each item loses, as its values are made
-    (see with_values).
-    """
-    if outliers is not None:
-        with config_path('outliers'):
-            options = parse_options(
-                dict(outliers), required={'size', 'nsigma'})
-            dataset = dataset.screen_outliers(
-                options['size'], options['nsigma'])
-    if mask_whole_spectra:
-        dataset = dataset.mask_whole_spectra()
-    return dataset
+    def noise_correlation(self, key: str) -> NoiseCorrelation | None:
+        """
+        Return the correlation of the noise of a data item on the
+        separations of its pixels and channels
+        (see Dataset.noise_correlation).
+        """
+        return _noise.noise_correlation(key, self[key], self._grid)
 
 
-def _inside(footprint: np.ndarray) -> np.ndarray:
+class Outliers(NamedTuple):
     """
-    Return a footprint as floats, 1 inside (where it is not 0) and 0
-    outside, or raise ValueError if it is not finite.
+    How the data of a dataset are screened for outliers
+    (see Dataset.screen_outliers); in a configuration, a dict.
+
+    Parameters
+    ----------
+    size : Sequence of int
+        The size of the neighbourhoods (e.g. of the windows, in pixels,
+        along each axis of an image).
+    nsigma : float
+        How far an outlier is, in units of the scatter.
     """
-    if not np.all(np.isfinite(footprint)):
-        raise ValueError("the footprint must be finite")
-    return (footprint != 0).astype(float)
+
+    config_titles = dict(size='Size', nsigma='Threshold (sigma)')
+
+    size: Sequence[PositiveInt]
+    nsigma: FinitePositive
 
 
 class DatasetTypedParser(TypedParser):
@@ -661,17 +705,53 @@ class DatasetTypedParser(TypedParser):
         super().__init__(Dataset, family='dataset')
 
     def dump_many(
-            self, x: Sequence[Dataset], *args: Any, **kwargs: Any
+            self,
+            x: Sequence[Dataset],
+            prefix: Sequence[str] | None = None,
+            *args: Any,
+            **kwargs: Any
     ) -> list[dict[str, Any]]:
-        prefix = iterutils.listify(kwargs.get('prefix'))
-        if len(x) != len(set(prefix)):
-            raise RuntimeError(
+        prefix = [''] * len(x) if prefix is None else prefix
+        if len(set(prefix)) < len(prefix):
+            raise ValueError(
                 "datasets dumped together need a different prefix each, so "
                 "that their files do not overwrite each other")
-        return super().dump_many(x, *args, **kwargs)
+        return super().dump_many(x, prefix, *args, **kwargs)
 
 
-dataset_parser = DatasetTypedParser()
+def cleaned(
+        dataset: Dataset,
+        outliers: Outliers | None,
+        mask_whole_spectra: bool = False
+) -> Dataset:
+    """
+    Return a dataset with its outliers masked, if asked
+    (see Dataset.screen_outliers), and then every spectrum with a masked
+    value masked whole, but for the channels masked in every spectrum,
+    if asked (see Dataset.mask_whole_spectra); each logs how many values
+    each item loses, as its values are made (see with_values).
+
+    Parameters
+    ----------
+    dataset : Dataset
+        The dataset.
+    outliers : Outliers or None
+        How its outliers are screened, if they are.
+    mask_whole_spectra : bool, optional
+        Whether its spectra with a masked value are masked whole.
+
+    Returns
+    -------
+    Dataset
+        The dataset cleaned.
+    """
+    if outliers is not None:
+        with config_path('outliers'):
+            dataset = dataset.screen_outliers(
+                outliers.size, outliers.nsigma)
+    if mask_whole_spectra:
+        dataset = dataset.mask_whole_spectra()
+    return dataset
 
 
 def check_files(config: Mapping[str, Any]) -> tuple[ConfigProblem, ...]:
@@ -705,3 +785,15 @@ def check_files(config: Mapping[str, Any]) -> tuple[ConfigProblem, ...]:
         func, _ = constructor_of(cls, info)
         problems += cls.file_problems(parse_options_for_callable(info, func))
     return tuple(problems)
+
+
+def _inside(footprint: np.ndarray) -> np.ndarray:
+    """
+    Return a footprint of any type as bool, True inside: where it is
+    finite and not 0 (or False), as a file of one is read
+    (see read_footprint).
+    """
+    return np.isfinite(footprint) & (footprint != 0)
+
+
+dataset_parser = DatasetTypedParser()

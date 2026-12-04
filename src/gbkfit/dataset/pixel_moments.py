@@ -8,14 +8,14 @@ from typing import Any
 import numpy as np
 
 from gbkfit.config import (
-    ConfigProblem, DataFile, check_options, config_path, split_data_file)
+    ConfigProblem, DataFile, check_options, split_data_file)
 from gbkfit.grid import Rota, Rpix, Rval, Step
 from gbkfit.io import coords_from_header, header_shape
 from gbkfit.moments import MOMENT_ITEMS, moment_orders, split_moments
 from . import _grids, _moments
-from .base import DatasetGrid, cleaned
+from .base import DatasetGrid, Outliers, cleaned
 from .deferred import Deferred
-from .data import Data, DataFiles, NoiseCorrelation
+from .data import Data, DataFiles
 
 
 __all__ = [
@@ -27,9 +27,10 @@ class DatasetPixelMoments(DatasetGrid):
     """
     Moments of the spectra on a grid of pixels: moment maps. They are
     maps of central moments of some of the orders 0 to 7, as the data
-    items moment0 to moment7, and of the coefficients h3 and h4 of a
-    Gauss-Hermite series, as the items h3 and h4
-    (see _moments.moment_items).
+    items moment0 to moment7 (those of the orders of 1 and above in
+    km/s, to the power of the order above 2), and of the coefficients h3
+    and h4 of a Gauss-Hermite series, as the items h3 and h4
+    (dimensionless).
 
     Its configuration has those data items (the files of each: data,
     mask, error; see from_files), the world coordinates and the
@@ -55,6 +56,7 @@ class DatasetPixelMoments(DatasetGrid):
     # Moment maps have no spectral axis
     ndim = 2
     spectral_axis = None
+    sky_pixels = True
 
     # The axes of its blocks and windows (see resample_blocks and
     # screen_outliers)
@@ -89,7 +91,7 @@ class DatasetPixelMoments(DatasetGrid):
             rpix: Rpix | None = None,
             rval: Rval | None = None,
             rota: Rota | None = None,
-            outliers: Mapping[str, Any] | None = None,
+            outliers: Outliers | None = None,
             footprint: DataFile | None = None
     ) -> DatasetPixelMoments:
         """
@@ -109,9 +111,9 @@ class DatasetPixelMoments(DatasetGrid):
         rota : float, optional
             The rotation of the grid on the sky; by default, that of the
             headers.
-        outliers : Mapping, optional
-            Screen the data for outliers by the options size and nsigma
-            (see screen_outliers), which are masked.
+        outliers : Outliers, optional
+            How the data are screened for outliers, which are masked
+            (see screen_outliers).
         footprint : str or tuple, optional
             The file of where the instrument looked, one for all the
             maps (see DatasetGrid).
@@ -124,10 +126,8 @@ class DatasetPixelMoments(DatasetGrid):
         check_options(DatasetPixelMoments.from_files, locals())
         files = _moments.moment_options(locals())
         items, coords = _moments.read_moments(
-            files, rpix, rval, _grids.stated_options(step, rpix, rval))
-        for name, item in items.items():
-            with config_path(name):
-                _grids.check_axes(item.shape(), cls.ndim)
+            files, cls.ndim, rpix, rval,
+            _grids.stated_options(step, rpix, rval))
         dataset = cls(
             *split_moments(items),
             **_grids.grid_coords(coords, step, rota),
@@ -192,10 +192,3 @@ class DatasetPixelMoments(DatasetGrid):
     def orders(self) -> tuple[int, ...]:
         """Return the orders of the moments."""
         return moment_orders(self)
-
-    def noise_correlation(self, key: str) -> NoiseCorrelation | None:
-        """
-        Return the correlation of the noise of a data item on the
-        separations of its pixels (see Dataset.noise_correlation).
-        """
-        return _grids.grid_noise_correlation(self, key)

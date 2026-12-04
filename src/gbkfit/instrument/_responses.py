@@ -8,7 +8,6 @@ convolutions of terms that vary), and helpers to draw them.
 
 import abc
 import copy
-import os
 from collections.abc import Mapping, Sequence
 from typing import Annotated, Any, Self, TypeAlias
 
@@ -20,8 +19,8 @@ from annotated_types import Gt
 import gbkfit.units
 from gbkfit.config import (
     TypedSerializable, Varying, config_path, constructor_of, dump_quantity,
-    is_quantity, option_types, parse_options_for_callable, unit_of,
-    varying_options)
+    dumped_file, is_quantity, option_types, parse_options_for_callable,
+    unit_of, varying_options)
 from gbkfit.grid import VelocityConvention
 from gbkfit.io import write_image
 from gbkfit.utils import numutils
@@ -807,7 +806,7 @@ def dump_image(
     write_image(filename, data, overwrite=overwrite)
     return dict(
         type=kernel.type(),
-        file=filename if dump_path else os.path.basename(filename))
+        file=dumped_file(filename, dump_path))
 
 
 def _dump_options(options: Mapping[str, Any]) -> dict[str, Any]:

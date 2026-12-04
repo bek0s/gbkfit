@@ -166,3 +166,64 @@ def test_the_shape_of_an_array_in_the_model_needs_nothing_stated():
         CRPIX3=2, CRVAL3=20.0))
     assert model_shape('cube', swapped, (4, 5, 6)) == (6, 4, 5)
     assert model_shape('map', fits.Header(), (1, 4, 5)) == (4, 5)
+
+
+SLIT = dict(
+    CTYPE1='OFFSET', CUNIT1='arcsec', CDELT1=1.0, CRPIX1=1, CRVAL1=0.0,
+    CTYPE2='VRAD', CUNIT2='km/s', CDELT2=10.0, CRPIX2=1, CRVAL2=0.0,
+    SPECSYS='BARYCENT')
+
+
+@pytest.mark.parametrize('kind, header', [
+    ('slit_spectra', SLIT), ('slitless_spectra', None)])
+def test_the_files_of_every_grid_of_one_item_are_checked(
+        tmp_path, kind, header):
+    config = dict(
+        type=kind, data=write(tmp_path, 'data', (3, 5), header),
+        mask=write(tmp_path, 'mask', (3, 6), header))
+    assert check_files(config) == (
+        ConfigProblem(
+            'error', ['mask'], 'mask 6×3 · must match the data, 5×3'),)
+
+
+def test_the_files_of_region_spectra_are_of_their_regions(tmp_path):
+    # One spectrum for each region, of the channels of their valid
+    # pixels, from the headers alone
+    spectra = dict(
+        CTYPE2='VRAD', CUNIT2='km/s', CDELT2=10.0, CRPIX2=1, CRVAL2=0.0,
+        SPECSYS='BARYCENT')
+    fits.writeto(tmp_path / 'bins.fits', np.array([[0, 1], [1, 2]]))
+    write(tmp_path, 'valid', (4, 2, 2))
+    config = dict(
+        type='region_spectra', data=write(tmp_path, 'data', (6, 2), spectra),
+        regions=dict(type='bins', file=str(tmp_path / 'bins.fits')))
+    assert check_files(config) == (
+        ConfigProblem('error', ['regions'], '3 regions · the spectra are of 2'),)
+    config |= dict(
+        data=write(tmp_path, 'data3', (6, 3), spectra),
+        regions=config['regions'] | dict(valid=str(tmp_path / 'valid.fits')))
+    assert check_files(config) == (
+        ConfigProblem(
+            'error', ['regions', 'valid'],
+            'valid pixels of 4 channels · the spectra have 6'),)
+
+
+def test_the_files_of_region_moments_are_of_their_regions(tmp_path):
+    regions = dict(
+        type='apertures', apertures=[
+            dict(type='circle', x=0, y=0, radius=1),
+            dict(type='circle', x=2, y=0, radius=1)])
+    config = dict(
+        type='region_moments', regions=regions,
+        moment1=dict(data=write(tmp_path, 'm1', (3,))))
+    assert check_files(config) == (
+        ConfigProblem('error', ['regions'], '2 regions · the moments have 3 '
+                      'values'),)
+
+
+def test_the_size_of_the_spectral_axis_is_given_by_the_data(tmp_path):
+    config = dict(
+        type='pixel_spectra', data=write(tmp_path, 'cube', (6, 4, 5)),
+        spectral=dict(size=6))
+    assert [(p.path, p.message) for p in check_files(config)] == [
+        (['spectral', 'size'], "given by the data; remove it")]

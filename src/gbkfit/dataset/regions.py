@@ -4,7 +4,6 @@ of pixels, or apertures.
 """
 
 import abc
-import os.path
 from collections.abc import Sequence
 from typing import Any
 
@@ -13,7 +12,8 @@ import numpy.typing as npt
 import scipy.sparse
 
 from gbkfit.config import (
-    DataFile, TypedParser, TypedSerializable, check_options, errors_at)
+    DataFile, TypedParser, TypedSerializable, check_options, dumped_file,
+    errors_at)
 from gbkfit.grid import (
     GRID_TITLES, Grid, Rota, Rpix, Rval, Step, make_grid, sky_positions)
 from gbkfit.io import open_data, read_data, write_data, write_image
@@ -32,8 +32,8 @@ __all__ = [
 class Regions(TypedSerializable, abc.ABC):
     """
     The regions of the sky in which data were measured, each the
-    weighted sum of the pixels of a spatial grid (see weights()): e.g.
-    bins of spaxels, or apertures.
+    weighted sum of the pixels of a spatial grid (see weights): bins of
+    spaxels, or apertures.
     """
 
     @abc.abstractmethod
@@ -52,9 +52,9 @@ class Regions(TypedSerializable, abc.ABC):
     def centres(self) -> np.ndarray:
         """
         Return the centre of each region, x and y (arcsec, in the frame
-        of the model, like xpos and ypos), of shape (nregions, 2): of
-        bins, the mean of the positions of their pixels; of apertures,
-        their centres (see Aperture.centre).
+        of the model), of shape (nregions, 2): of bins, the mean of the
+        positions of their pixels; of apertures, their centres
+        (see Aperture.centre).
         """
 
     @abc.abstractmethod
@@ -105,8 +105,8 @@ class RegionsBins(Regions):
     negative or not finite (e.g. NaN) for the pixels in no bin. Each bin
     is the sum of its pixels; of spectra, optionally of those valid in
     each channel (valid: 1 or 0, of shape (channels, ny, nx), e.g. those
-    of a cube of which some spaxels are masked in some channels;
-    see prep_region_spectra), which the model sums too.
+    of a cube of which some spaxels are masked in some channels), which
+    the model sums too.
 
     Parameters
     ----------
@@ -171,7 +171,7 @@ class RegionsBins(Regions):
             header.
         valid : str or tuple, optional
             The file of which pixels are valid in each channel (see the
-            class; e.g. prep_<cube>_valid.fits of prep_region_spectra).
+            class).
 
         Returns
         -------
@@ -205,7 +205,7 @@ class RegionsBins(Regions):
             overwrite=overwrite)
         info = dict(
             type=self.type(),
-            file=filename if dump_path else os.path.basename(filename),
+            file=dumped_file(filename, dump_path),
             step=coords.step,
             rpix=coords.rpix,
             rval=coords.rval,
@@ -215,7 +215,7 @@ class RegionsBins(Regions):
             # the model: the bins give them
             valid = f'{prefix}bins_valid.fits'
             write_image(valid, self.valid(), overwrite=overwrite)
-            info['valid'] = valid if dump_path else os.path.basename(valid)
+            info['valid'] = dumped_file(valid, dump_path)
         return info
 
     def __init__(
@@ -248,15 +248,17 @@ class RegionsBins(Regions):
                 f"the bins are numbered from 0 to {nbins - 1}, but these "
                 f"have no pixels: {empty}")
         if valid is not None:
-            shape = valid.shape if isinstance(valid, Deferred) \
-                else np.shape(valid)
+            shape = (
+                valid.shape if isinstance(valid, Deferred)
+                else np.shape(valid))
             if len(shape) != 3 or shape[1:] != index.shape:
                 raise ValueError(
                     f"the valid pixels of the bins must be a cube (channels, "
                     f"{index.shape[0]}, {index.shape[1]}), of the pixels of "
                     f"the bins; they have the shape {shape}")
-            given = valid if isinstance(valid, Deferred) \
-                else Deferred.of(np.asarray(valid))
+            given = (
+                valid if isinstance(valid, Deferred)
+                else Deferred.of(np.asarray(valid)))
             valid = Deferred(
                 shape, lambda: (np.nan_to_num(given.values()) != 0).astype(
                     np.uint8))

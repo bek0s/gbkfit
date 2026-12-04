@@ -18,6 +18,7 @@ from .options import parse_options
 
 __all__ = [
     'dump_data_file',
+    'dumped_file',
     'is_asdf_file',
     'parse_data_file',
     'paths_relative_to',
@@ -171,3 +172,24 @@ def dump_data_file(file: DataFile) -> str | dict[str, Any]:
     if key is None:
         return filename
     return {'file': filename, 'path' if is_asdf_file(filename) else 'hdu': key}
+
+
+def dumped_file(filename: str, dump_path: bool) -> str:
+    """
+    Return a file written by a dump as its configuration names it: its
+    path, or its name alone (e.g. of a configuration written beside
+    it).
+
+    Parameters
+    ----------
+    filename : str
+        The path of the file.
+    dump_path : bool
+        Whether the configuration has the path, or only the name.
+
+    Returns
+    -------
+    str
+        The path or the name.
+    """
+    return filename if dump_path else os.path.basename(filename)

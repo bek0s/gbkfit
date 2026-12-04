@@ -1,6 +1,7 @@
 """
-The screening of data for outliers: values far from the median of their
-neighbours (see Dataset.screen_outliers).
+The cleaning of data: the screening of outliers, values far from the
+median of their neighbours (see Dataset.screen_outliers), and the
+masking of whole spectra (see Dataset.mask_whole_spectra).
 """
 
 import numbers
@@ -12,9 +13,11 @@ import numpy as np
 import scipy.spatial
 
 from gbkfit.utils.numutils import MAD_TO_STD
+from ._grids import axis_sizes
 
 if TYPE_CHECKING:
     from .base import Dataset
+    from .data import Data
 
 
 # The fewest neighbours with values that a value is judged by: one with
@@ -82,27 +85,6 @@ def outliers(
     return judged & (deviation > nsigma * np.maximum(scatter, overall))
 
 
-def window_size(
-        size: Sequence[float], axes: Sequence[str]
-) -> tuple[int, ...]:
-    """
-    Return the size of windows of the options, along the axes of the
-    data (FITS order, e.g. x, y and the channels), in numpy order. Raise
-    ValueError unless it is an odd positive integer for each axis (so
-    that a window has a centre).
-    """
-    size = tuple(size)
-    if len(size) != len(axes) or not all(
-            isinstance(n, numbers.Integral) and not isinstance(n, bool)
-            and n >= 1 and n % 2 == 1 for n in size):
-        names = axes[0] if len(axes) == 1 \
-            else f"{', '.join(axes[:-1])} and {axes[-1]}"
-        raise ValueError(
-            f"the size of the windows of these data is an odd positive "
-            f"integer for each of {names}; it is {list(size)}")
-    return size[::-1]
-
-
 def grid_outliers(
         values: np.ndarray, size: tuple[int, ...], nsigma: float
 ) -> np.ndarray:
@@ -146,8 +128,8 @@ def region_size(
     integers = all(
         isinstance(n, numbers.Integral) and not isinstance(n, bool)
         and n >= 1 for n in size)
-    if len(size) != 1 + channels or not integers or size[0] >= nregions \
-            or (channels and size[1] % 2 == 0):
+    if (len(size) != 1 + channels or not integers or size[0] >= nregions
+            or (channels and size[1] % 2 == 0)):
         raise ValueError(
             f"the size of the neighbourhoods of these data is {shape}, "
             f"positive integers (fewer regions than the {nregions}); it is "
@@ -181,8 +163,9 @@ def region_outliers(
     # In slabs of channels, to bound the copies of the neighbourhoods
     step = max(1, _CHUNK // (nneighbourhood * nregions))
     for start in range(0, nchannels, step):
-        channels = np.arange(start, min(start + step, nchannels))[:, None] \
-            + np.arange(window)
+        channels = (
+            np.arange(start, min(start + step, nchannels))[:, None]
+            + np.arange(window))
         neighbours = padded[
             channels[:, None, :, None], regions[None, :, None, :]]
         neighbours = np.delete(
@@ -203,11 +186,49 @@ def screen_grid(
     """
     Return a copy of a dataset of items on a grid with the outliers of
     each item masked, in windows of a size along its axes
-    (see window_size and Dataset.screen_outliers).
+    (see axis_sizes and Dataset.screen_outliers).
     """
-    window = window_size(size, axes)
+    window = axis_sizes(size, axes, 'windows', odd=True)
     nsigma = check_nsigma(nsigma)
     return dataset.with_values(
         lambda key, item: np.where(
             grid_outliers(item.data(), window, nsigma), np.nan, item.data()),
         OUTLIERS_MASKED)
+
+
+def screen_regions(
+        dataset: Dataset,
+        size: Sequence[float],
+        nsigma: float,
+        centres: np.ndarray,
+        channels: bool
+) -> Dataset:
+    """
+    Return a copy of a dataset of the values of regions, of their
+    centres (nregions, 2), with the outliers of each item masked: of the
+    values of the region and of its nearest regions, and of channels
+    about each, if they have them (see region_size, region_outliers and
+    Dataset.screen_outliers).
+    """
+    nnearest, window = region_size(size, len(centres), channels)
+    nsigma = check_nsigma(nsigma)
+
+    def screened(key: str, item: Data) -> np.ndarray:
+        # Values without channels as those of one channel
+        values = item.data().reshape(-1, len(centres))
+        found = region_outliers(values, centres, nnearest, window, nsigma)
+        return np.where(found.reshape(item.shape()), np.nan, item.data())
+    return dataset.with_values(screened, OUTLIERS_MASKED)
+
+
+def whole_spectra(item: Data) -> np.ndarray:
+    """
+    Return the values of a data item of spectra (its channels the first
+    axis) with each spectrum masked whole (NaN) where it masks any of
+    its channels, but for the channels it masks in every spectrum
+    (see Dataset.mask_whole_spectra).
+    """
+    kept = item.mask() != 0
+    channels = np.any(kept.reshape(kept.shape[0], -1), axis=1)
+    whole = np.all(kept[channels], axis=0)
+    return np.where(whole, item.data(), np.nan)

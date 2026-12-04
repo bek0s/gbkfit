@@ -8,13 +8,13 @@ from typing import Any
 
 import numpy as np
 
-from gbkfit.config import DataFile, check_options
-from gbkfit.grid import Grid, SpectralAxis, make_cube_grid
+from gbkfit.config import ConfigProblem, DataFile, InputError, check_options
+from gbkfit.grid import Grid, SpectralAxis
 from gbkfit.instrument import LSF
-from gbkfit.io import ErrorKind, MaskKind, write_spectra
-from . import _grids, _outliers
-from .base import Dataset, cleaned
-from .data import Data, Error, NoiseCorrelation, dump_data, item_filenames
+from gbkfit.io import ErrorKind, MaskKind, header_shape, write_spectra
+from . import _grids, _noise, _outliers
+from .base import Dataset, Outliers, cleaned
+from .data import Data, DataFiles, Error, NoiseCorrelation, dump_items
 from .regions import Regions, regions_parser
 
 
@@ -34,8 +34,8 @@ class DatasetRegionSpectra(Dataset):
     coordinates of its spectral axis.
 
     Its noise can be correlated along the spectral axis (e.g. by the
-    resampling of the spectra), not between regions
-    (see noise_correlation).
+    resampling of the spectra), not between regions, which are not
+    pixels of the sky (see noise_correlation).
 
     Parameters
     ----------
@@ -50,8 +50,11 @@ class DatasetRegionSpectra(Dataset):
 
     Raises
     ------
+    InputError
+        If the spectra are not of one region each, or not of the
+        channels of the valid pixels of the regions (see Regions.valid).
     ValueError
-        If the spectra are not of one region each.
+        If the spectral axis has another number of channels.
     """
 
     ndim = 2
@@ -87,7 +90,7 @@ class DatasetRegionSpectra(Dataset):
             beam: Mapping[str, Any] | None = None,
             spectral: SpectralAxis | None = None,
             spectral_correlation: LSF | None = None,
-            outliers: Mapping[str, Any] | None = None,
+            outliers: Outliers | None = None,
             mask_whole_spectra: bool = False,
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid'
@@ -123,18 +126,18 @@ class DatasetRegionSpectra(Dataset):
         spectral_correlation : LSF, optional
             The correlation of the noise along the spectral axis
             (see Data).
-        outliers : Mapping, optional
-            Screen the data for outliers by the options size and nsigma
-            (see screen_outliers), which are masked.
+        outliers : Outliers, optional
+            How the data are screened for outliers, which are masked
+            (see screen_outliers).
         mask_whole_spectra : bool, optional
             Whether every spectrum with a masked value is masked whole,
             but for the channels masked in every spectrum
             (see mask_whole_spectra), after the outliers.
-        error_kind : str, optional
+        error_kind : ErrorKind, optional
             What the file of the errors holds: 'sigma' (standard
             deviations), 'variance' or 'inverse_variance'
             (see read_arrays).
-        mask_kind : str, optional
+        mask_kind : MaskKind, optional
             What the file of the mask marks with values other than 0:
             'valid' (by default) or 'invalid' values (see read_arrays).
 
@@ -144,18 +147,29 @@ class DatasetRegionSpectra(Dataset):
             The dataset.
         """
         check_options(DatasetRegionSpectra.from_files, locals())
-        references = _grids.file_references(1, None, None, spectral)
-        spectra, coords = Data.from_files(
-            data, mask, error, references.rpix, references.rval,
-            spectral=references.reading,
-            spectral_axis=cls.spectral_axis, unit=unit, beam=beam,
+        files = DataFiles(
+            data, mask, error, unit, beam,
             spectral_correlation=spectral_correlation,
-            error_kind=error_kind, mask_kind=mask_kind,
-            stated=_grids.stated_options(None, None, None, spectral))
-        dataset = cls(
-            spectra, regions,
-            _grids.cube_coords(coords, None, None, spectral)['spectral'])
+            error_kind=error_kind, mask_kind=mask_kind)
+        spectra, options = _grids.read_item(cls, files, spectral=spectral)
+        dataset = cls(spectra, regions, options['spectral'])
         return cleaned(dataset, outliers, mask_whole_spectra)
+
+    @classmethod
+    def file_problems(
+            cls, options: Mapping[str, Any]) -> list[ConfigProblem]:
+        # Of the files of its one item, read as its spectral axis says,
+        # and of the regions on them
+        reading = _grids.file_references(
+            cls, None, None, options.get('spectral')).reading
+        files = DataFiles(
+            options['data'], options.get('mask'), options.get('error'))
+        problems, model = _grids.item_file_problems(
+            files, cls.ndim, reading, cls.spectral_axis)
+        if model is not None and len(header_shape(model)) == cls.ndim:
+            problems += _grids.problems_of(
+                _check_regions, options['regions'], header_shape(model))
+        return problems
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,
@@ -165,10 +179,7 @@ class DatasetRegionSpectra(Dataset):
 
         def write(filename: str, array: np.ndarray) -> None:
             write_spectra(filename, array, coords, overwrite=overwrite)
-        item = dump_data(
-            self['spectra'], item_filenames(prefix, 'spectra'), write,
-            dump_path, f'{prefix}spectra_', overwrite)
-        return dict(
+        info = dict(
             type=self.type(),
             regions=regions_parser.dump(
                 self._regions, prefix=prefix, dump_path=dump_path,
@@ -178,7 +189,9 @@ class DatasetRegionSpectra(Dataset):
             spectral={
                 key: value for key, value in SpectralAxis.of(
                     self._spectral_grid).dump().items()
-                if key not in ('size', 'convention')}) | item
+                if key not in ('size', 'convention')})
+        info |= dump_items(self, write, prefix, dump_path, overwrite)
+        return _grids.flatten_single_item(info, 'spectra')
 
     def __init__(
             self,
@@ -188,20 +201,10 @@ class DatasetRegionSpectra(Dataset):
     ):
         check_options(DatasetRegionSpectra.__init__, locals())
         super().__init__(dict(spectra=spectra))
-        nchannels, nregions = spectra.shape()
-        if nregions != regions.nregions():
-            raise ValueError(
-                f"the spectra are of {nregions} regions, but there are "
-                f"{regions.nregions()} regions")
+        _check_regions(regions, spectra.shape())
         self._regions = regions
-        spectral = spectral or SpectralAxis()
-        if spectral.size() not in (None, nchannels):
-            raise ValueError(
-                f"the spectra have {nchannels} channels; the spectral axis "
-                f"has {spectral.size()}")
-        self._spectral_grid = make_cube_grid(
-            (), None, None, None, None,
-            spectral.replaced(SpectralAxis(size=nchannels)))
+        self._spectral_grid = _grids.cube_grid(
+            (), spectra.shape()[0], None, None, None, None, spectral)
 
     def regions(self) -> Regions:
         """Return the regions."""
@@ -211,24 +214,13 @@ class DatasetRegionSpectra(Dataset):
         """Return the grid of the spectral axis (one axis)."""
         return self._spectral_grid
 
-    def mask_whole_spectra(self) -> DatasetRegionSpectra:
-        """
-        Return a copy of it with the spectrum of each region masked
-        whole where it masks any of its channels, but for the channels
-        it masks in every region (see Dataset.mask_whole_spectra).
-        """
-        return self.with_values(
-            lambda key, item: _grids.whole_spectra(item),
-            _outliers.WHOLE_SPECTRA_MASKED)
-
     def noise_correlation(self, key: str) -> NoiseCorrelation | None:
         """
         Return the correlation of the noise of a data item on the
-        separations of its channels (see Dataset.noise_correlation): its
-        regions, which are not pixels of the sky, have none.
+        separations of its channels (see Dataset.noise_correlation).
         """
-        return _grids.spectra_noise_correlation(
-            self, key, self._spectral_grid)
+        return _noise.noise_correlation(
+            key, self[key], self._spectral_grid)
 
     def screen_outliers(
             self, size: Sequence[float], nsigma: float
@@ -240,14 +232,22 @@ class DatasetRegionSpectra(Dataset):
         (see Regions.centres), in a window of channels centred on each,
         of the size (number of nearest regions, channels).
         """
-        nnearest, window = _outliers.region_size(
-            size, self._regions.nregions(), True)
-        nsigma = _outliers.check_nsigma(nsigma)
-        regions = self._regions
-        return self.with_values(
-            lambda key, item: np.where(
-                _outliers.region_outliers(
-                    item.data(), regions.centres(), nnearest, window,
-                    nsigma),
-                np.nan, item.data()),
-            _outliers.OUTLIERS_MASKED)
+        return _outliers.screen_regions(
+            self, size, nsigma, self._regions.centres(), channels=True)
+
+
+def _check_regions(regions: Regions, shape: tuple[int, ...]) -> None:
+    """
+    Raise InputError, at the option of the regions, unless spectra of a
+    shape (nchannels, nregions) are of the regions, one each, and of the
+    channels of their valid pixels, if any (see Regions.valid).
+    """
+    nchannels, nregions = shape
+    if nregions != regions.nregions():
+        raise InputError(
+            f"{regions.nregions()} regions · the spectra are of {nregions}",
+            ['regions'])
+    if regions.valid_channels() not in (None, nchannels):
+        raise InputError(
+            f"valid pixels of {regions.valid_channels()} channels · the "
+            f"spectra have {nchannels}", ['regions', 'valid'])

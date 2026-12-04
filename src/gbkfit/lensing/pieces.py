@@ -30,7 +30,6 @@ are placed by their world coordinates (RA and Dec).
 import abc
 import enum
 import math
-import os.path
 from collections.abc import Mapping, Sequence
 from typing import (
     TYPE_CHECKING, Annotated, Any, Literal, NamedTuple, Protocol, TypeAlias,
@@ -43,8 +42,8 @@ import scipy.ndimage
 from annotated_types import Gt
 
 from gbkfit.config import (
-    Choices, DataFile, TypedSerializable, Unit, check_name,
-    check_options, split_data_file)
+    Choices, DataFile, TypedSerializable, Unit, check_name, check_options,
+    dumped_file, split_data_file)
 from gbkfit.grid import (
     GRID_TITLES, Coords, Grid, Rota, Rpix, Rval, Step, frame_to_pixels,
     make_grid, sky_to_pixel)
@@ -867,7 +866,7 @@ class LensDeflectionMap(LensPiece):
             filename = f'{prefix}{key}.fits'
             write_data(
                 filename, data, self._grid.coords, overwrite=overwrite)
-            info[key] = filename if dump_path else os.path.basename(filename)
+            info[key] = dumped_file(filename, dump_path)
         if self._shifted:
             info['shifted'] = True
         if self._quoted:

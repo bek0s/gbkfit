@@ -12,9 +12,9 @@ from gbkfit.config import DataFile, check_options
 from gbkfit.grid import Rota, Rpix, Rval, Step
 from gbkfit.io import ErrorKind, MaskKind
 from . import _grids
-from .base import DatasetGrid, cleaned
+from .base import DatasetGrid, Outliers, cleaned
 from .deferred import Deferred
-from .data import Data, Error
+from .data import Data, DataFiles, Error
 
 
 __all__ = [
@@ -25,8 +25,8 @@ __all__ = [
 class DatasetSlitlessSpectra(DatasetGrid):
     """
     Slitless spectra: an image of a grism (or prism) exposure, where the
-    light of each wavelength lands away from its place on the sky. The
-    trace of the disperser moves it (see SlitlessSpectra).
+    light of each wavelength lands away from its place on the sky, along
+    the trace of the disperser.
 
     Its grid is that of the detector, with the world coordinates of the
     undispersed light: a pixel is at the position on the sky whose light
@@ -79,7 +79,7 @@ class DatasetSlitlessSpectra(DatasetGrid):
             rpix: Rpix | None = None,
             rval: Rval | None = None,
             rota: Rota | None = None,
-            outliers: Mapping[str, Any] | None = None,
+            outliers: Outliers | None = None,
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid',
             footprint: DataFile | None = None
@@ -110,14 +110,14 @@ class DatasetSlitlessSpectra(DatasetGrid):
         rota : float, optional
             The rotation of the grid on the sky; by default, that of the
             header.
-        outliers : Mapping, optional
-            Screen the data for outliers by the options size and nsigma
-            (see screen_outliers), which are masked.
-        error_kind : str, optional
+        outliers : Outliers, optional
+            How the data are screened for outliers, which are masked
+            (see screen_outliers).
+        error_kind : ErrorKind, optional
             What the file of the errors holds: 'sigma' (standard
             deviations), 'variance' or 'inverse_variance'
             (see read_arrays).
-        mask_kind : str, optional
+        mask_kind : MaskKind, optional
             What the file of the mask marks with values other than 0:
             'valid' (by default) or 'invalid' values (see read_arrays).
         footprint : str or tuple, optional
@@ -129,15 +129,12 @@ class DatasetSlitlessSpectra(DatasetGrid):
             The dataset.
         """
         check_options(DatasetSlitlessSpectra.from_files, locals())
-        item, coords = Data.from_files(
-            data, mask, error, rpix, rval, unit=unit, beam=beam,
-            error_kind=error_kind, mask_kind=mask_kind,
-            stated=_grids.stated_options(step, rpix, rval))
-        _grids.check_axes(item.shape(), cls.ndim)
-        dataset = cls(
-            item, **_grids.grid_coords(coords, step, rota),
-            footprint=_grids.read_footprint(footprint, data))
-        return cleaned(dataset, outliers)
+        files = DataFiles(
+            data, mask, error, unit, beam, error_kind=error_kind,
+            mask_kind=mask_kind)
+        item, options = _grids.read_item(
+            cls, files, step, rpix, rval, rota, footprint=footprint)
+        return cleaned(cls(item, **options), outliers)
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,

@@ -4,7 +4,6 @@ where the instrument records them (see draw_mocks).
 """
 
 import abc
-import os
 from typing import Annotated, Any, Literal, Self, TypeAlias
 
 import astropy.units as u
@@ -15,7 +14,7 @@ from annotated_types import Ge, Gt
 
 from gbkfit.config import (
     Choices, DataFile, TypedParser, TypedSerializable, check_options,
-    errors_at, split_data_file)
+    dumped_file, errors_at, split_data_file)
 from gbkfit.grid import (
     Grid, VelocityConvention, frame_to_pixels, sky_positions)
 from gbkfit.instrument import LSF, PSF, VelocityChannel, lsf_parser, psf_parser
@@ -242,7 +241,7 @@ class NoiseOfDispersion(Noise):
                 filename, self._error, grid.coords, grid.spectral_axis,
                 overwrite=overwrite)
         return dict(
-            error=filename if dump_path else os.path.basename(filename))
+            error=dumped_file(filename, dump_path))
 
     @classmethod
     def _of_error_file(

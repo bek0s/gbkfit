@@ -211,9 +211,6 @@ def test_dataset_round_trip_keeps_the_footprint(tmp_path):
 def test_a_footprint_is_of_the_items_or_of_the_sky_of_a_cube():
     with pytest.raises(ValueError, match="shape of the data items"):
         DatasetPixelBrightness(Data(np.zeros((8, 20))), footprint=np.ones(5))
-    with pytest.raises(ValueError, match="footprint must be finite"):
-        DatasetPixelBrightness(
-            Data(np.zeros((2, 2))), footprint=np.full((2, 2), np.nan))
     cube = DatasetPixelSpectra(
         Data(np.zeros((6, 8, 20))), spectral=SpectralAxis(step=10),
         footprint=np.ones((6, 8, 20)))
@@ -623,10 +620,9 @@ def test_datasets_from_files_in_python(tmp_path):
 @pytest.mark.parametrize('call, message', [
     (lambda: DatasetPixelMoments({8: Data(np.ones((2, 2)))}),
      "orders of the moments are 0 to 7"),
-    (lambda: DatasetPixelMoments.from_files(),
-     "a dataset needs at least one moment")])
+    (lambda: DatasetPixelMoments.from_files(), "no moments")])
 def test_moments_of_datasets_are_checked(call, message):
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises((ValueError, ConfigError), match=message):
         call()
 
 
@@ -698,13 +694,13 @@ def test_moments_of_velocity_are_in_km_s():
         {}, {3: Data(np.full((4, 4), 5.0), unit='%')})
     np.testing.assert_allclose(hermite['h3'].data(), 0.05)
     assert hermite['h3'].unit() == u.dimensionless_unscaled
-    with pytest.raises(ValueError, match="not a unit of velocity"):
+    with pytest.raises(ValueError, match="is in a unit of velocity"):
         DatasetPixelMoments({1: Data(np.ones((4, 4)), unit='Jy')})
     # h3 has no unit, and the central moment of order 3 one of
     # velocity
     with pytest.raises(ValueError, match="is the item h3"):
         DatasetPixelMoments({3: Data(np.ones((4, 4)), unit='%')})
-    with pytest.raises(ValueError, match="it is dimensionless"):
+    with pytest.raises(ValueError, match="h3 is dimensionless"):
         DatasetPixelMoments({}, {3: Data(np.ones((4, 4)), unit='Jy')})
 
 
@@ -765,10 +761,9 @@ def test_noise_correlations_only_where_the_data_have_them(tmp_path):
                  spectral_correlation=LSFGauss(10 * u.km / u.s)))
     # Spectra along a slit are not on a grid of the sky: their noise is
     # correlated along their channels alone
-    slit = DatasetSlitSpectra(
-        Data(np.ones((8, 20)), spatial_correlation=PSFGauss(1)))
-    with pytest.raises(ValueError, match="spectral axis alone"):
-        slit.noise_correlation('spectra')
+    with pytest.raises(ValueError, match="no pixels of the sky"):
+        DatasetSlitSpectra(
+            Data(np.ones((8, 20)), spatial_correlation=PSFGauss(1)))
     # A correlation does not vary along the spectral axis
     sigma = SpectralTable([5000, 7000] * u.AA, [1, 2])
     with pytest.raises(ValueError, match="must not vary"):
@@ -784,3 +779,126 @@ def test_the_mask_of_signal_keeps_a_line_and_leaves_the_noise():
     mask = prep.signal_mask(cube, 5, 2.5, 0.1)
     assert mask[8:12, 10:20, 10:20].all()
     assert mask.sum() < 1.1 * 400
+
+
+def test_datasets_dumped_together_need_a_prefix_each(tmp_path):
+    # By keyword or position; one dataset needs none
+    images = [
+        DatasetPixelBrightness(Data(np.full((3, 4), value)))
+        for value in (1.0, 2.0)]
+    with pytest.raises(ValueError, match="a different prefix each"):
+        dataset_parser.dump(images, prefix=['a_', 'a_'])
+    with pytest.raises(ValueError, match="a different prefix each"):
+        dataset_parser.dump(images)
+    prefixes = [str(tmp_path / 'a_'), str(tmp_path / 'b_')]
+    infos = dataset_parser.dump(images, prefixes)
+    assert [dataset_parser.load(info)['brightness'].data()[0, 0]
+            for info in infos] == [1, 2]
+    one = dataset_parser.dump(images[:1])
+    assert one[0]['data'] == 'brightness_d.fits'
+
+
+def test_the_spectra_of_a_slit_are_masked_whole_as_they_are_read(
+        tmp_path, caplog):
+    # As those of pixels and regions: when their values are first used,
+    # with the values lost in the log
+    data = np.ones((6, 4))
+    data[2, 1] = np.nan
+    fits.writeto(tmp_path / 'slit.fits', data)
+    with caplog.at_level(logging.INFO):
+        dataset = dataset_parser.load(dict(
+            type='slit_spectra', data=str(tmp_path / 'slit.fits'),
+            mask_whole_spectra=True))
+        assert not dataset['spectra'].is_read()
+        masked = dataset['spectra'].mask()
+    assert masked[:, 1].sum() == 0 and masked.sum() == 18
+    assert "values masked with whole spectra of spectra: 5" in caplog.text
+
+
+def test_the_maps_of_moments_are_checked_for_their_axes_first(tmp_path):
+    # A cube for the first map is its own error, not one of the second
+    fits.writeto(tmp_path / 'm0.fits', np.ones((3, 4, 5)))
+    fits.writeto(tmp_path / 'm1.fits', np.ones((4, 5)))
+    with pytest.raises(ValueError, match="data of 3 axes") as error:
+        dataset_parser.load(dict(
+            type='pixel_moments', moment0=dict(data=str(tmp_path / 'm0.fits')),
+            moment1=dict(data=str(tmp_path / 'm1.fits'))))
+    assert error.value.config_path == ['moment0', 'data']
+
+
+def test_region_data_are_of_the_channels_of_their_valid_pixels():
+    bins = RegionsBins(np.array([[0, 1]]), valid=np.ones((4, 1, 2)))
+    with pytest.raises(ValueError, match="valid pixels of 4 channels") as e:
+        DatasetRegionSpectra(Data(np.ones((6, 2))), bins)
+    assert e.value.config_path == ['regions', 'valid']
+    DatasetRegionSpectra(Data(np.ones((4, 2))), bins)
+    with pytest.raises(ValueError, match="moments are of whole spectra"):
+        DatasetRegionMoments({0: Data(np.ones(2))}, bins)
+
+
+def test_a_footprint_is_outside_where_it_is_not_finite():
+    # As that of a file
+    footprint = np.array([[1.0, np.nan, np.inf], [0, 2, 1]])
+    dataset = DatasetPixelBrightness(
+        Data(np.ones((2, 3))), footprint=footprint)
+    np.testing.assert_array_equal(
+        dataset.footprint(), [[1, 0, 0], [0, 1, 1]])
+
+
+FOOTPRINT = np.array([[1, 0, 3], [0, 1, 1]])
+INSIDE = [[True, False, True], [False, True, True]]
+
+
+@pytest.mark.parametrize(
+    'dtype', [bool, np.uint8, np.int32, np.float32, np.float64])
+def test_a_footprint_is_of_any_type(dtype):
+    dataset = DatasetPixelBrightness(
+        Data(np.ones((2, 3))), footprint=FOOTPRINT.astype(dtype))
+    np.testing.assert_array_equal(dataset.footprint(), INSIDE)
+    np.testing.assert_array_equal(dataset['brightness'].mask(), INSIDE)
+
+
+@pytest.mark.parametrize(
+    'dtype', [np.uint8, np.int16, np.int32, np.float32, np.float64])
+def test_a_footprint_file_is_of_any_type(tmp_path, dtype):
+    # Read without the data, and dumped and read back
+    fits.writeto(tmp_path / 'data.fits', np.ones((2, 3), np.float32))
+    fits.writeto(tmp_path / 'fp.fits', FOOTPRINT.astype(dtype))
+    dataset = dataset_parser.load(dict(
+        type='pixel_brightness', data=str(tmp_path / 'data.fits'),
+        footprint=str(tmp_path / 'fp.fits')))
+    np.testing.assert_array_equal(dataset.footprint(), INSIDE)
+    assert not dataset['brightness'].is_read()
+    loaded = dataset_parser.load(dataset.dump(prefix=str(tmp_path / 'd_')))
+    np.testing.assert_array_equal(loaded.footprint(), INSIDE)
+    np.testing.assert_array_equal(loaded['brightness'].mask(), INSIDE)
+
+
+def test_data_without_a_unit_cannot_be_converted():
+    with pytest.raises(ValueError, match="the data have no unit to give"):
+        Data(np.ones(3)).to_unit(u.km / u.s)
+
+
+@pytest.mark.parametrize('moment1, options, path', [
+    (dict(error=2.0, error_kind='variance'), {}, ['moment1', 'error_kind']),
+    (dict(unit='Jy'), {}, ['moment1', 'unit']),
+    ({}, dict(outliers=dict(size=[3, 3], nsigma=-1)), ['outliers', 'nsigma'])])
+def test_the_errors_of_options_are_at_them(tmp_path, moment1, options, path):
+    fits.writeto(tmp_path / 'm1.fits', np.ones((4, 5)))
+    config = dict(
+        type='pixel_moments',
+        moment1=dict(data=str(tmp_path / 'm1.fits')) | moment1) | options
+    with pytest.raises((ValueError, ConfigError)) as error:
+        dataset_parser.load(config)
+    assert error.value.config_path == path
+
+
+def test_region_spectra_have_the_axes_of_their_type(tmp_path):
+    fits.writeto(tmp_path / 'cube.fits', np.ones((3, 4, 5)))
+    regions = dict(
+        type='apertures', apertures=[dict(type='circle', x=0, y=0, radius=1)])
+    with pytest.raises(ValueError, match="data of 3 axes") as error:
+        dataset_parser.load(dict(
+            type='region_spectra', data=str(tmp_path / 'cube.fits'),
+            regions=regions, spectral=dict(convention='radio')))
+    assert error.value.config_path == ['data']
