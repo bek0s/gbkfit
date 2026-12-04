@@ -91,7 +91,8 @@ class ProjectInfo:
     workspace), the type of each piece that has one (its option 'type'),
     and when the file of each piece last changed (ISO 8601, UTC), by
     folder and name, and the status of the latest run of each setup that
-    has run ('running', 'complete' or 'failed'), by name.
+    has run ('running', 'complete', 'failed' or 'interrupted';
+    see gbkfit.outputs.Run.state), by name.
     """
     path: str
     pieces: dict[str, list[str]]
@@ -910,7 +911,7 @@ class Workspace:
             raise NotFound(str(e)) from e
         return dict(
             path=self.relative(run.path), task=run.task, options=run.options,
-            status=run.status, gbkfit_version=run.gbkfit_version,
+            status=run.state, gbkfit_version=run.gbkfit_version,
             created=run.created, updated=run.updated,
             products=[p.dump() for p in run.products()])
 
@@ -1102,8 +1103,8 @@ def _latest_runs(runs: Path, manifests: Sequence[Path]) -> dict[str, str]:
     statuses = {}
     for name, (_, manifest) in latest.items():
         try:
-            statuses[name] = str(json.loads(manifest.read_text())['status'])
-        except (OSError, ValueError, KeyError):
+            statuses[name] = gbkfit.outputs.open(str(manifest.parent)).state
+        except (ValueError, KeyError):
             continue
     return statuses
 

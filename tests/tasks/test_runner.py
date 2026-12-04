@@ -6,12 +6,15 @@ task's.
 
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 
 import pytest
 
 from gbkfit.tasks import TASKS, prep
+from gbkfit.tasks._run import _exit_on_termination
 
 
 def run_task(*args):
@@ -45,3 +48,15 @@ def test_every_prep_task_is_a_task():
     # Prep exports helpers too, e.g. output_files
     assert {name for name in TASKS if name.startswith('prep_')} == {
         name for name in prep.__all__ if name.startswith('prep_')}
+
+
+@pytest.mark.skipif(not hasattr(signal, 'SIGHUP'), reason="POSIX signals")
+@pytest.mark.parametrize('signum', [signal.SIGTERM, signal.SIGHUP])
+def test_a_request_to_end_the_process_exits_as_ctrl_c_does(signum):
+    # A run it leaves is then interrupted (see gbkfit.outputs.RunWriter)
+    with pytest.raises(SystemExit) as raised:
+        with _exit_on_termination():
+            os.kill(os.getpid(), signum)
+            time.sleep(5)
+    assert raised.value.code == 128 + signum
+    assert signal.getsignal(signum) is signal.SIG_DFL

@@ -506,7 +506,7 @@ class Jobs:
             if run.updated != updated:
                 updated = run.updated
                 self._events.publish('run', dict(
-                    job=job.id, run=job.run, status=run.status,
+                    job=job.id, run=job.run, status=run.state,
                     updated=run.updated))
             for product in run.products('progress'):
                 offset = self._publish_progress(

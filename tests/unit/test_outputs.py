@@ -3,7 +3,10 @@ Tests for the runs of GBKFIT: their manifest, writer and reader
 (gbkfit.outputs).
 """
 
+import datetime
 import json
+import pathlib
+import time
 
 import astropy.io.fits as fits
 import astropy.units as u
@@ -105,6 +108,41 @@ def test_a_run_left_by_an_error_has_failed():
         with outputs.create('run', 'fit'):
             raise RuntimeError
     assert outputs.open('run').status == 'failed'
+
+
+def test_a_run_left_by_a_request_to_stop_is_interrupted():
+    with pytest.raises(KeyboardInterrupt):
+        with outputs.create('run', 'fit'):
+            raise KeyboardInterrupt
+    assert outputs.open('run').status == 'interrupted'
+
+
+def test_an_open_run_rewrites_its_manifest(monkeypatch):
+    times = iter(f'2026-01-01T00:00:{i:02d}+00:00' for i in range(60))
+    monkeypatch.setattr(outputs, '_now', lambda: next(times))
+    monkeypatch.setattr(outputs, '_HEARTBEAT', 0.01)
+    run = outputs.create('run', 'fit')
+    first = outputs.open('run').updated
+    deadline = time.monotonic() + 10
+    while outputs.open('run').updated == first:
+        assert time.monotonic() < deadline, "the manifest was not rewritten"
+        time.sleep(0.01)
+    run.close()
+    assert not run._heartbeat.is_alive()
+
+
+def test_a_run_whose_manifest_is_stale_is_interrupted():
+    with outputs.create('run', 'fit'):
+        pass
+    manifest = json.loads(
+        pathlib.Path('run', outputs.MANIFEST).read_text(encoding='utf-8'))
+    for status, age, state in [
+            ('running', 0, 'running'), ('running', 3600, 'interrupted'),
+            ('complete', 3600, 'complete'), ('failed', 3600, 'failed')]:
+        updated = datetime.datetime.now(datetime.UTC) \
+            - datetime.timedelta(seconds=age)
+        info = manifest | dict(status=status, updated=updated.isoformat())
+        assert outputs.Run('run', info).state == state
 
 
 def test_files_of_other_code_are_recorded():

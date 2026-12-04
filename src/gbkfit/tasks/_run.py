@@ -7,7 +7,9 @@ import contextlib
 import importlib
 import inspect
 import logging
+import signal
 import sys
+import threading
 from collections.abc import Generator, Mapping
 from typing import Any
 
@@ -45,7 +47,10 @@ def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
     """
     Run a task by name with its arguments by name: strict about unknown
     options of configurations, sections and parameters, unless lenient
-    (see strict_mode).
+    (see strict_mode). A request to end the process (SIGTERM, e.g. of
+    kill or of the time limit of a job of a cluster, or SIGHUP, of a
+    closed terminal) exits as Ctrl-C does, so that the run of the task
+    says it was interrupted (see gbkfit.outputs.RunWriter).
 
     Parameters
     ----------
@@ -68,8 +73,36 @@ def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
         bound = inspect.signature(function).bind(**options)
     except TypeError as e:
         raise TypeError(f"invalid options of task {task}: {e}") from None
-    with strict_mode(not lenient):
+    with strict_mode(not lenient), _exit_on_termination():
         function(*bound.args, **bound.kwargs)
+
+
+@contextlib.contextmanager
+def _exit_on_termination() -> Generator[None]:
+    """
+    In the block, exit (SystemExit, status 128 + the signal) at SIGTERM
+    and SIGHUP, which otherwise end the process at once, without its
+    blocks finishing (only in the main thread, which receives the
+    signals).
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def exit_(signum: int, frame: Any) -> None:
+        _log.warning(f"{signal.Signals(signum).name}: stopping")
+        sys.exit(128 + signum)
+
+    # SIGHUP is not on Windows
+    signums = [
+        getattr(signal, name) for name in ('SIGTERM', 'SIGHUP')
+        if hasattr(signal, name)]
+    previous = {signum: signal.signal(signum, exit_) for signum in signums}
+    try:
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
 
 
 @contextlib.contextmanager

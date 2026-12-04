@@ -6031,7 +6031,7 @@
           "links"
         ],
         "title": "ProjectInfo",
-        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), the paths of its runs, and its links: each piece\nor setup that names a piece, with the piece it names\n(see PieceLink). Also whether it has notes (its README.md), the file\nof each piece (YAML or JSON; relative to the workspace), the type\nof each piece that has one (its option 'type'), and when the file of\neach piece last changed (ISO 8601, UTC), by folder and name, and the\nstatus of the latest run of each setup that has run ('running',\n'complete' or 'failed'), by name."
+        "description": "A project: its path, the names of its pieces and setups by folder\n(e.g. 'galaxies'), the paths of its runs, and its links: each piece\nor setup that names a piece, with the piece it names\n(see PieceLink). Also whether it has notes (its README.md), the file\nof each piece (YAML or JSON; relative to the workspace), the type\nof each piece that has one (its option 'type'), and when the file of\neach piece last changed (ISO 8601, UTC), by folder and name, and the\nstatus of the latest run of each setup that has run ('running',\n'complete', 'failed' or 'interrupted'), by name."
       },
       "ProjectRename": {
         "properties": {

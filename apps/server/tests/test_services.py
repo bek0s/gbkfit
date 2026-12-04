@@ -13,6 +13,7 @@ import pytest
 import ruamel.yaml
 from astropy.io import fits
 
+import gbkfit.outputs
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Invalid
 from gbkfit_server.services.executors import LocalExecutor
@@ -62,10 +63,11 @@ def test_the_workspace_has_projects_and_stays_in_its_folder(root):
 def test_a_project_says_its_notes_types_times_and_latest_runs(root):
     server = Server(root, LocalExecutor())
     study = pathlib.Path(root, 'study')
-    for run, status in [('1', 'complete'), ('2', 'failed'), ('old', 'x')]:
-        pathlib.Path(study, 'runs/disk', run).mkdir(parents=True)
-        pathlib.Path(study, 'runs/disk', run, 'gbkfit.json').write_text(
-            f'{{"status": "{status}"}}', encoding='utf-8')
+    # A folder of runs that is not a number is not a run of the setup
+    for run, status in [
+            ('1', 'complete'), ('2', 'failed'), ('old', 'complete')]:
+        gbkfit.outputs.create(
+            str(pathlib.Path(study, 'runs/disk', run)), 'fit').close(status)
     project = server.workspace.project('study')
     assert not project.notes
     assert project.types['observations'] == {'image': 'pixel_brightness'}

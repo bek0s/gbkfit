@@ -105,7 +105,7 @@ class ProjectInfo(BaseModel):
     of each piece that has one (its option 'type'), and when the file of
     each piece last changed (ISO 8601, UTC), by folder and name, and the
     status of the latest run of each setup that has run ('running',
-    'complete' or 'failed'), by name.
+    'complete', 'failed' or 'interrupted'), by name.
     """
     path: str
     pieces: dict[str, list[str]]

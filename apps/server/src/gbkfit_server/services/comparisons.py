@@ -85,7 +85,7 @@ class Comparisons:
                         os.path.relpath(path, self._workspace.root),
                         folder, number, index,
                         sum(1 for d in datasets if d is not None),
-                        run.status, run.created))
+                        run.state, run.created))
         return sorted(found, key=lambda r: r.created, reverse=True)
 
 

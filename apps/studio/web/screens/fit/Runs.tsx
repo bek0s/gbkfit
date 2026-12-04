@@ -108,6 +108,7 @@ export function runState(entry: RunEntry, status: string | undefined): { word: s
     running: ['Running', '●'],
     complete: ['Done', '✓'],
     stopped: ['Stopped', '■'],
+    interrupted: ['Interrupted', '■'],
     failed: ['Failed', '✕'],
     cancelled: ['Cancelled', '✕'],
   };

@@ -9,7 +9,9 @@ tasks write them with a RunWriter (see create and reopen), or as outputs
 
 The manifest is rewritten (atomically, as every file) after each
 product, so a reader always sees a consistent run, also while it is
-running (its status is then 'running').
+running (its status is then 'running'), and every minute while the run
+is open, so that a reader tells a run whose process died without a word
+(e.g. killed by the system for want of memory; see Run.state).
 """
 
 import dataclasses
@@ -66,8 +68,9 @@ FORMAT_VERSION = 1
 # The file name of the manifest, in the directory of a run
 MANIFEST = 'gbkfit.json'
 
-# The status of a run: still running, finished, or stopped by an error
-Status: TypeAlias = Literal['running', 'complete', 'failed']
+# The status of a run: still running, finished, stopped by an error, or
+# stopped before its end without one (e.g. by Ctrl-C, or a kill)
+Status: TypeAlias = Literal['running', 'complete', 'failed', 'interrupted']
 
 # What to do if the directory of a run exists (see make_directory)
 IfExists: TypeAlias = Literal['fail', 'overwrite', 'unique']
@@ -81,6 +84,12 @@ _FIGURES = ('png', 'pdf', 'svg')
 # The values that JSON and YAML products hold (with lists and dicts of
 # them)
 _PLAIN = (type(None), bool, int, float, str, list, tuple, dict, np.generic)
+
+# How often an open run rewrites its manifest (s), and how long after
+# that a run that says it is running is taken as interrupted (s): its
+# process died without a word (see Run.state)
+_HEARTBEAT = 60.0
+_STALE = 600.0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -223,9 +232,10 @@ class Run:
     options : dict
         The options of the task that tell its products apart (e.g. the
         mode of eval).
-    status : {'running', 'complete', 'failed'}
-        Whether the task is still running, finished, or stopped by an
-        error.
+    status : {'running', 'complete', 'failed', 'interrupted'}
+        Whether the task is still running, finished, stopped by an
+        error, or stopped before its end without one, as the manifest
+        says (see state).
     gbkfit_version : str
         The version of GBKFIT that made it.
     created, updated : str
@@ -242,6 +252,18 @@ class Run:
         self.created: str = manifest['created']
         self.updated: str = manifest['updated']
         self._products = [Product.load(p) for p in manifest['products']]
+
+    @property
+    def state(self) -> Status:
+        """
+        Its status as far as it is known: that of its manifest, but
+        'interrupted' for one that says it is running and has not been
+        rewritten for a while (its process died without a word, e.g.
+        killed by the system for want of memory; see RunWriter).
+        """
+        if self.status == 'running' and _age(self.updated) > _STALE:
+            return 'interrupted'
+        return self.status
 
     def products(
             self,
@@ -355,10 +377,13 @@ class Run:
 class RunWriter:
     """
     Write the products of a run of a task, and its manifest (see create
-    and reopen). Threads can write products at once.
+    and reopen). Threads can write products at once. While it is open,
+    it rewrites the manifest every minute, so that readers tell a run
+    whose process died (see Run.state).
 
     Use it as a context manager: on leaving, the status of the run is
-    'complete', or 'failed' if an exception left.
+    'complete'; 'failed' if an error left, and 'interrupted' if a
+    request to stop did (e.g. KeyboardInterrupt, of Ctrl-C).
     """
 
     def __init__(
@@ -377,6 +402,10 @@ class RunWriter:
         self._products = {product.path: product for product in products}
         self._lock = threading.Lock()
         self._write_manifest()
+        self._closed = threading.Event()
+        self._heartbeat = threading.Thread(
+            target=self._beat, name='gbkfit-run-heartbeat', daemon=True)
+        self._heartbeat.start()
 
     def __enter__(self) -> RunWriter:
         return self
@@ -387,7 +416,12 @@ class RunWriter:
             exc: BaseException | None,
             traceback: TracebackType | None
     ) -> None:
-        self.close('complete' if exc_type is None else 'failed')
+        # An exception that is not an Exception is a request to stop
+        # (KeyboardInterrupt, SystemExit), not an error
+        self.close(
+            'complete' if exc_type is None
+            else 'failed' if issubclass(exc_type, Exception)
+            else 'interrupted')
 
     def write(
             self,
@@ -525,13 +559,17 @@ class RunWriter:
 
     def close(self, status: Status = 'complete') -> None:
         """
-        Write the final status of the run to its manifest.
+        Write the final status of the run to its manifest, and stop
+        rewriting it.
 
         Parameters
         ----------
-        status : {'running', 'complete', 'failed'}, optional
-            The status.
+        status : str, optional
+            The status: 'running', 'complete' (the default), 'failed' or
+            'interrupted'.
         """
+        self._closed.set()
+        self._heartbeat.join()
         with self._lock:
             self._status = status
             self._write_manifest()
@@ -579,6 +617,12 @@ class RunWriter:
         raise TypeError(
             f"{path}: a {type(value).__name__} cannot be written as "
             f"{format_}")
+
+    def _beat(self) -> None:
+        """Rewrite the manifest until closed (see _HEARTBEAT)."""
+        while not self._closed.wait(_HEARTBEAT):
+            with self._lock:
+                self._write_manifest()
 
     def _add(self, product: Product) -> Product:
         """Add a product to the manifest (replacing one of its path)."""
@@ -947,6 +991,12 @@ def _now() -> str:
     """Return the time now (ISO 8601, UTC, in seconds)."""
     return datetime.datetime.now(datetime.timezone.utc).isoformat(
         timespec='seconds')
+
+
+def _age(time: str) -> float:
+    """Return how long ago a time of _now was (s)."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    return (now - datetime.datetime.fromisoformat(time)).total_seconds()
 
 
 def _unit_text(unit: gbkfit.units.AnyUnit | None) -> str | None:
