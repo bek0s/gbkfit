@@ -52,13 +52,15 @@ def read_image(file: DataFile) -> tuple[np.ndarray, astropy.io.fits.Header]:
 
     Returns
     -------
-    ndarray
+    np.ndarray
         The array.
     Header
         Its header.
 
     Raises
     ------
+    OSError
+        If the file cannot be read (e.g. it is missing).
     ValueError
         If the file has no such array (e.g. no such HDU, or one that is
         not an image).
@@ -81,6 +83,13 @@ def read_header(file: DataFile) -> astropy.io.fits.Header:
     -------
     Header
         The header.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be read (e.g. it is missing).
+    ValueError
+        If the file has no such array (see read_image).
     """
     filename, key = split_data_file(file)
     return _format(filename).read_header(filename, key)

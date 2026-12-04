@@ -51,12 +51,35 @@ REST_KEYWORDS = ('RESTWAV', 'RESTFRQ', 'RESTWAVE', 'RESTFREQ')
 # algorithm code is of another kind than their values (e.g. VOPT-F2W)
 TYPES_OF_A_REST = re.compile(r'FELO.*|.{4}-[FWVA]2[FWVA]')
 
-
 # The keywords of the length of each axis
 _NAXIS_KEYWORDS = re.compile(r'NAXIS\d+')
 
 # The keywords of the unit of each world axis
 _CUNIT_KEYWORDS = re.compile(r'CUNIT\d+')
+
+# The lines of wcslib that say where it failed (e.g. "ERROR 4 in
+# wcs_types() at line 3121 of file cextern/wcslib/C/wcs.c:"), and the
+# failures it says after them that have short messages
+# (see _wcs_failure)
+_WCSLIB_WHERE = re.compile(r'ERROR \d+ in \w+\(\) at line \d+ of file .*')
+_WCSLIB_FAILURES = (
+    (re.compile(r'.*matrix is singular'), 'singular'),
+    (re.compile(r'Unrecognized projection code \((\S+) in (CTYPE\d+)\)'),
+     'projection'),
+    (re.compile(
+        r'Inconsistent projection types \(expected (\S+), got (\S+) in '
+        r'(CTYPE\d+)\)'), 'pair'),
+    (re.compile(r'Unmatched celestial axes'), 'unpaired'),
+    (re.compile(
+        r"In (CUNIT\d+) : Mismatched units type .*: have '(.*)', "
+        r"want '.*'"), 'unit'),
+    (re.compile(r'Missing required rest frequency or wavelength'), 'rest'),
+    (re.compile(r'Invalid projection: (.*)'), 'invalid'))
+
+# The prefixes of the types of celestial axes (CTYPE)
+CELESTIAL_PREFIXES = (
+    'RA--', 'DEC-', 'GLON', 'GLAT', 'ELON', 'ELAT', 'SLON', 'SLAT', 'HPLN',
+    'HPLT')
 
 
 def has_wcs(header: astropy.io.fits.Header) -> bool:
@@ -113,6 +136,27 @@ def header_shape(header: astropy.io.fits.Header) -> tuple[int, ...]:
     return tuple(header.get(f'NAXIS{i}', 0) for i in range(ndim, 0, -1))
 
 
+def header_naxis(header: astropy.io.fits.Header) -> int:
+    """
+    Return the number of the world axes of a header: WCSAXES, or else
+    NAXIS (0 without either).
+    """
+    return int(header.get('WCSAXES', header.get('NAXIS', 0)) or 0)
+
+
+def header_ctype(header: astropy.io.fits.Header, n: int) -> str:
+    """Return the type (CTYPEn) of the axis n of a header, or ''."""
+    return str(header.get(f'CTYPE{n}', '')).strip()
+
+
+def kept_axis(shape: tuple[int, ...], axis: int) -> bool:
+    """
+    Return whether reading keeps an axis (FITS order, from 0) of an
+    array of a shape (numpy order): one of its axes, longer than 1.
+    """
+    return axis < len(shape) and shape[len(shape) - 1 - axis] > 1
+
+
 def header_unit(header: astropy.io.fits.Header) -> str | None:
     """
     Return the unit of the data of a header, as it gives it (BUNIT), if
@@ -161,8 +205,8 @@ def data_unit(
 
     Raises
     ------
-    InputError
-        Of the option unit, if the unit given is not a unit, or, none
+    ValueError
+        If the unit given is not a unit (an error of unit), or, none
         given, BUNIT is not.
     """
     if unit is not None:
@@ -193,14 +237,14 @@ def centre_missing_crpix(
 
     Parameters
     ----------
-    header : astropy.io.fits.Header
+    header : Header
         The header.
-    shape : tuple[int, ...]
+    shape : tuple of int
         The shape of its data (numpy order).
 
     Returns
     -------
-    astropy.io.fits.Header
+    Header
         A copy of the header, with the missing CRPIXn.
     """
     header = header.copy()
@@ -282,7 +326,7 @@ def parse_wcs(source: str, header: astropy.io.fits.Header) -> astropy.wcs.WCS:
 
     Raises
     ------
-    InputError
+    ValueError
         If a unit is not valid, or wcslib cannot read the world
         coordinates.
     """
@@ -302,29 +346,20 @@ def parse_wcs(source: str, header: astropy.io.fits.Header) -> astropy.wcs.WCS:
         raise InputError(f"{source}: {message}", path) from None
 
 
-# The lines of wcslib that say where it failed (e.g. "ERROR 4 in
-# wcs_types() at line 3121 of file cextern/wcslib/C/wcs.c:"), and the
-# failures it says after them that have short messages
-# (see _wcs_failure)
-_WCSLIB_WHERE = re.compile(r'ERROR \d+ in \w+\(\) at line \d+ of file .*')
-_WCSLIB_FAILURES = (
-    (re.compile(r'.*matrix is singular'), 'singular'),
-    (re.compile(r'Unrecognized projection code \((\S+) in (CTYPE\d+)\)'),
-     'projection'),
-    (re.compile(
-        r'Inconsistent projection types \(expected (\S+), got (\S+) in '
-        r'(CTYPE\d+)\)'), 'pair'),
-    (re.compile(r'Unmatched celestial axes'), 'unpaired'),
-    (re.compile(
-        r"In (CUNIT\d+) : Mismatched units type .*: have '(.*)', "
-        r"want '.*'"), 'unit'),
-    (re.compile(r'Missing required rest frequency or wavelength'), 'rest'),
-    (re.compile(r'Invalid projection: (.*)'), 'invalid'))
-
-# The prefixes of the types of celestial axes (CTYPE)
-CELESTIAL_PREFIXES = (
-    'RA--', 'DEC-', 'GLON', 'GLAT', 'ELON', 'ELAT', 'SLON', 'SLAT', 'HPLN',
-    'HPLT')
+@contextlib.contextmanager
+def ignoring_wcs_fixes() -> Iterator[None]:
+    """
+    Leave out, within the block, the warnings of the fixes that astropy
+    makes to headers as it reads their world coordinates
+    (FITSFixedWarning): astropy cannot fix a header without warning.
+    """
+    # That changes the warning filters of the whole process for a
+    # moment, which can only show or hide a warning of another thread
+    # (see the type adapters of options, gbkfit.config.validation, for
+    # the fix: context-aware warnings)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', astropy.wcs.FITSFixedWarning)
+        yield
 
 
 def _wcs_failure(
@@ -356,10 +391,6 @@ def _wcs_failure_message(
     """
     def ctype(key: str) -> str:
         return f"{key} {str(header.get(key, '')).strip()!r}"
-    ctypes = [
-        key for key in header
-        if re.fullmatch(r'CTYPE\d+', key)
-        and str(header[key]).strip().upper().startswith(CELESTIAL_PREFIXES)]
     if kind == 'singular':
         return 'CDELT/PC/CD matrix singular', ()
     if kind == 'projection':
@@ -367,34 +398,24 @@ def _wcs_failure_message(
     if kind == 'pair':
         return f"{ctype(groups[2])} mismatched ({groups[0]} expected)", ()
     if kind == 'unpaired':
-        return ', '.join(map(ctype, ctypes)) + ' unpaired', ()
+        celestial = [
+            key for key in header
+            if re.fullmatch(r'CTYPE\d+', key) and str(header[key]).strip()
+            .upper().startswith(CELESTIAL_PREFIXES)]
+        return ', '.join(map(ctype, celestial)) + ' unpaired', ()
     if kind == 'unit':
         number = groups[0].removeprefix('CUNIT')
         return (
             f"{groups[0]} {groups[1]!r} not of "
-            f"{str(header.get(f'CTYPE{number}', '')).strip()}"), ()
+            f"{header_ctype(header, number)}"), ()
     if kind == 'rest':
         spectral = next((
             str(header[key]).strip() for key in header
             if re.fullmatch(r'CTYPE\d+', key)
             and TYPES_OF_A_REST.fullmatch(str(header[key]).strip())), None)
-        said = 'rest missing' if spectral is None \
-            else f"{spectral} axis: rest missing"
+        said = (
+            'rest missing' if spectral is None
+            else f"{spectral} axis: rest missing")
         return said, ('spectral', 'rest')
+    # kind == 'invalid'
     return f"projection invalid: {groups[0]}", ()
-
-
-@contextlib.contextmanager
-def ignoring_wcs_fixes() -> Iterator[None]:
-    """
-    Leave out, within the block, the warnings of the fixes that astropy
-    makes to headers as it reads their world coordinates
-    (FITSFixedWarning): astropy cannot fix a header without warning.
-    """
-    # That changes the warning filters of the whole process for a
-    # moment, which can only show or hide a warning of another thread
-    # (see the type adapters of options, gbkfit.config.validation, for
-    # the fix: context-aware warnings)
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', astropy.wcs.FITSFixedWarning)
-        yield

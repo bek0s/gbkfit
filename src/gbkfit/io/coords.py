@@ -78,7 +78,7 @@ def coords_from_header(
     ----------
     source : str
         The name of the file of the header, for messages.
-    header : astropy.io.fits.Header
+    header : Header
         The header.
     rpix, rval : float or Sequence[float or None], optional
         The reference pixel or its world position, in the units of the
@@ -165,7 +165,7 @@ def _grid_of_wcs(
     # NaN where not given: an axis takes the other one of the WCS, at
     # the values of the header on the other axes, which do not change it
     rpix, rval = _per_axis('rpix', rpix, naxis), _per_axis('rval', rval, naxis)
-    given_rval = ~np.isnan(rval)
+    given_rpix, given_rval = ~np.isnan(rpix), ~np.isnan(rval)
     native = rval.copy()
     if lng >= 0:
         _check_celestial_pairs(source, rpix, rval, lng, lat)
@@ -175,16 +175,17 @@ def _grid_of_wcs(
                 source, wcs, rval[lng], rval[lat])
     header_rpix = wcs.wcs.crpix - 1
     header_rval = np.multiply(wcs.wcs.crval, scale)
-    pixel = np.where(np.isnan(rpix), header_rpix, rpix)
-    world = np.where(
-        np.isnan(native), wcs.wcs.crval, np.divide(native, scale))
+    pixel = np.where(given_rpix, rpix, header_rpix)
+    world = np.where(given_rval, np.divide(native, scale), wcs.wcs.crval)
     rval_at_rpix = np.ravel(wcs.pixel_to_world_values(*pixel)) * scale
     rpix_at_rval = np.ravel(wcs.world_to_pixel_values(*world))
-    rpix, rval = (
-        np.where(~np.isnan(rpix), rpix, np.where(
-            np.isnan(rval), header_rpix, rpix_at_rval)).tolist(),
-        np.where(~np.isnan(rval), rval, np.where(
-            np.isnan(rpix), header_rval, rval_at_rpix)).tolist())
+    # Each given, or else of the other given, or else of the header
+    rpix = np.where(
+        given_rpix, rpix,
+        np.where(given_rval, rpix_at_rval, header_rpix)).tolist()
+    rval = np.where(
+        given_rval, rval,
+        np.where(given_rpix, rval_at_rpix, header_rval)).tolist()
     rota = 0.0
     if lng >= 0:
         ra, dec, rota = _sky_reference(source, wcs, rpix)

@@ -16,7 +16,7 @@ from astropy.utils.data import get_readable_fileobj
 from astropy.utils.masked import Masked
 
 import gbkfit.units
-from gbkfit.config import DataFile, split_data_file
+from gbkfit.config import DataFile, InputError, split_data_file
 
 
 __all__ = [
@@ -69,7 +69,7 @@ def read_table(file: DataFile, format_: str | None = None) -> Table:
         with get_readable_fileobj(filename, encoding='binary') as stream:
             fits = is_fits('read', filename, stream)
         if format_ == 'fits' and not fits:
-            raise ValueError(f"{filename}: not a FITS file")
+            raise InputError(f"{filename}: not a FITS file")
     # The units of the columns of a FITS or an ECSV file replace those
     # astropy reads, and its warnings about those (e.g. that 'erg/s/cm2'
     # has two '/') are not shown. They are read before the table, so
@@ -82,7 +82,7 @@ def read_table(file: DataFile, format_: str | None = None) -> Table:
         units = _fits_units(filename, hdu)
         options['hdu'] = hdu
     elif hdu is not None:
-        raise ValueError(
+        raise InputError(
             f"{filename}: an HDU is given, but the table is not read as "
             f"FITS")
     else:
@@ -95,22 +95,94 @@ def read_table(file: DataFile, format_: str | None = None) -> Table:
             table = Table.read(filename, format=format_, **options)
     except IORegistryError:
         if format_ is None:
-            raise ValueError(
+            raise InputError(
                 f"{filename}: cannot tell the format of the table: give it "
-                f"(format, e.g. ascii.csv)") from None
-        raise ValueError(
+                f"(e.g. ascii.csv)") from None
+        raise InputError(
             f"{filename}: astropy reads no tables of the format {format_!r} "
             f"(e.g. 'fits', 'ascii.ecsv' or 'ascii.csv')") from None
     except (ValueError, TypeError, KeyError, IndexError) as e:
         # astropy's readers fail on some files they cannot read with
         # other errors than ValueError, e.g. a TypeError for an ECSV
         # header that lists no columns
-        raise ValueError(
+        raise InputError(
             f"{filename}: cannot read the table: {e}") from None
     for name, unit in units.items():
         if name in table.colnames:
             table[name].unit = unit
     return table
+
+
+def read_column(table: Table, name: str, unit: str | None) -> u.Quantity:
+    """
+    Return a column of a table as floats with a unit.
+
+    The values that the column masks are NaN. The table may also be a
+    QTable, whose columns with units are Quantities.
+
+    Parameters
+    ----------
+    table : Table
+        The table.
+    name : str
+        The name of the column.
+    unit : str or None
+        The unit of the values, as gbkfit.units.parse_unit reads it. If
+        the column has a unit of its own, its values are converted to
+        this one; if it has none, its values are taken to be in it. If
+        None, the unit of the column, or dimensionless if it has none.
+
+    Returns
+    -------
+    Quantity
+        The values.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be read (e.g. it is missing).
+    ValueError
+        If the table has no such column, its values are not real
+        numbers, the unit is not a unit, or the column is in a unit of
+        another kind.
+    """
+    if name not in table.colnames:
+        raise InputError(
+            f"the table has no column {name!r}; its columns are "
+            f"{table.colnames}")
+    column = table[name]
+    if np.iscomplexobj(column):
+        raise InputError(f"the column {name!r} is of complex numbers")
+    # The values (NaN where masked) and the unit of the column. In a
+    # QTable, a column with a unit is a Quantity, masked the astropy
+    # way; in a Table, a column holds plain values, masked the numpy
+    # way, and its unit apart.
+    if isinstance(column, u.Quantity):
+        if isinstance(column, Masked):
+            column = column.filled(np.nan)
+        values, column_unit = column.value.astype(float), column.unit
+    else:
+        try:
+            values = np.ma.filled(
+                np.ma.asarray(column, dtype=float), np.nan)
+        except (TypeError, ValueError):
+            raise InputError(
+                f"the column {name!r} is not of numbers") from None
+        column_unit = column.unit
+    if unit is None:
+        return values * (column_unit or u.dimensionless_unscaled)
+    given = gbkfit.units.parse_unit(unit)
+    if column_unit is None:
+        return values * given
+    try:
+        return (values * column_unit).to(given)
+    except u.UnitConversionError:
+        source, target = (
+            gbkfit.units.format_unit(x) or 'dimensionless'
+            for x in (column_unit, given))
+        raise InputError(
+            f"the column {name!r} is in {source!r}, which cannot be "
+            f"converted to {target!r}") from None
 
 
 def _table_hdu(filename: str, hdu: int | str | None) -> int:
@@ -127,7 +199,7 @@ def _table_hdu(filename: str, hdu: int | str | None) -> int:
                 item, (astropy.io.fits.BinTableHDU, astropy.io.fits.TableHDU))]
         if hdu is None:
             if not tables:
-                raise ValueError(f"{filename}: there is no table in the file")
+                raise InputError(f"{filename}: there is no table in the file")
             return tables[0]
         # astropy finds an HDU by name, and returns an index unchecked:
         # one out of range is not one of the tables, below
@@ -136,7 +208,7 @@ def _table_hdu(filename: str, hdu: int | str | None) -> int:
         except KeyError:
             index = None
     if index not in tables:
-        raise ValueError(
+        raise InputError(
             f"{filename}: there is no table in HDU {hdu!r}; the tables are "
             f"in the HDUs {tables}")
     return index
@@ -190,7 +262,7 @@ def _ecsv_units(filename: str) -> dict[str, gbkfit.units.AnyUnit]:
     if not isinstance(columns, list) or not all(
             isinstance(column, dict) and 'name' in column
             for column in columns):
-        raise ValueError(
+        raise InputError(
             f"{filename}: the ECSV header does not list its columns "
             f"(datatype)")
     return {
@@ -208,76 +280,6 @@ def _unit(filename: str, column: str, text: str) -> gbkfit.units.AnyUnit:
     try:
         return gbkfit.units.parse_unit(text)
     except ValueError as e:
-        raise ValueError(
+        raise InputError(
             f"{filename}: the unit of the column {column!r}: {e}; correct "
             f"it in a copy of the file") from None
-
-
-def read_column(table: Table, name: str, unit: str | None) -> u.Quantity:
-    """
-    Return a column of a table as floats with a unit.
-
-    The values that the column masks are NaN. The table may also be a
-    QTable, whose columns with units are Quantities.
-
-    Parameters
-    ----------
-    table : Table
-        The table.
-    name : str
-        The name of the column.
-    unit : str or None
-        The unit of the values, as gbkfit.units.parse_unit reads it. If
-        the column has a unit of its own, its values are converted to
-        this one; if it has none, its values are taken to be in it. If
-        None, the unit of the column, or dimensionless if it has none.
-
-    Returns
-    -------
-    Quantity
-        The values.
-
-    Raises
-    ------
-    ValueError
-        If the table has no such column, its values are not real
-        numbers, the unit is not a unit, or the column is in a unit of
-        another kind.
-    """
-    if name not in table.colnames:
-        raise ValueError(
-            f"the table has no column {name!r}; its columns are "
-            f"{table.colnames}")
-    column = table[name]
-    if np.iscomplexobj(column):
-        raise ValueError(f"the column {name!r} is of complex numbers")
-    # The values (NaN where masked) and the unit of the column. In a
-    # QTable, a column with a unit is a Quantity, masked the astropy
-    # way; in a Table, a column holds plain values, masked the numpy
-    # way, and its unit apart.
-    if isinstance(column, u.Quantity):
-        if isinstance(column, Masked):
-            column = column.filled(np.nan)
-        values, column_unit = column.value.astype(float), column.unit
-    else:
-        try:
-            values = np.ma.filled(
-                np.ma.asarray(column, dtype=float), np.nan)
-        except (TypeError, ValueError):
-            raise ValueError(
-                f"the column {name!r} is not of numbers") from None
-        column_unit = column.unit
-    if unit is None:
-        return values * (column_unit or u.dimensionless_unscaled)
-    given = gbkfit.units.parse_unit(unit)
-    if column_unit is None:
-        return values * given
-    try:
-        return (values * column_unit).to(given)
-    except u.UnitConversionError:
-        source, target = (
-            gbkfit.units.format_unit(x) or 'dimensionless'
-            for x in (column_unit, given))
-        raise ValueError(
-            f"the column {name!r} is in {source!r}, which cannot be "
-            f"converted to {target!r}") from None

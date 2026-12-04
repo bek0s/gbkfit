@@ -427,7 +427,8 @@ class DatasetVisibilities(Dataset):
         # time of each row (for now, regridded to LSRK by CASA
         # mstransform)
         opened = open_measurement_set(
-            ms, field, spw, column, rest, error, _FRAMES)
+            ms, field=field, spw=spw, column=column, rest=rest, error=error,
+            frames=_FRAMES)
         coverage = UVCoverage(
             opened.uvw, opened.frequencies, opened.phase_centre,
             opened.frame, opened.rest)

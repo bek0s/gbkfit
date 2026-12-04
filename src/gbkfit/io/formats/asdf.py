@@ -17,6 +17,7 @@ import numpy as np
 
 import gbkfit.units
 from gbkfit.config import InputError
+from ..headers import with_shape
 from ._linear_wcs import linear_header
 
 
@@ -51,6 +52,15 @@ def read_header(filename: str, path: str | None) -> astropy.io.fits.Header:
         return header
 
 
+def read_channel_beams(
+        filename: str, header: astropy.io.fits.Header
+) -> astropy.table.QTable | None:
+    """
+    Return None: ASDF files have no table of the beams of channels.
+    """
+    return None
+
+
 @contextlib.contextmanager
 def _opened(
         filename: str, path: str | None
@@ -83,22 +93,10 @@ def _opened(
             raise InputError(
                 f"{filename}: its tree has {len(wcss)} WCSs; files of one "
                 f"are read")
-        header = astropy.io.fits.Header()
-        header['NAXIS'] = len(shape)
-        for n, size in enumerate(shape[::-1], start=1):
-            header[f'NAXIS{n}'] = size
+        header = with_shape(astropy.io.fits.Header(), shape)
         unit = getattr(node, 'unit', None)
         if unit is not None:
             header['BUNIT'] = gbkfit.units.format_unit(unit)
         if wcss:
             header.update(linear_header(filename, wcss[0], shape))
         yield node, header
-
-
-def read_channel_beams(
-        filename: str, header: astropy.io.fits.Header
-) -> astropy.table.QTable | None:
-    """
-    Return None: ASDF files have no table of the beams of channels.
-    """
-    return None

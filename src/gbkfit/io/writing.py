@@ -14,10 +14,11 @@ import astropy.wcs
 import numpy as np
 
 import gbkfit.units
+from gbkfit.config import InputError
 from gbkfit.grid import Coords
 from .formats import write_image
-from .headers import with_shape, parse_wcs
-from .spectral import velocity_axis_keywords, specsys
+from .headers import parse_wcs, with_shape
+from .spectral import specsys, velocity_axis_keywords
 
 
 __all__ = [
@@ -27,9 +28,12 @@ __all__ = [
 ]
 
 
-# The axis of the regions of spectra of regions, along x: their index,
-# from 0
-_REGIONS_AXIS = dict(CTYPE1='LINEAR', CRPIX1=1.0, CDELT1=1.0, CRVAL1=0.0)
+# The axis along x of spectra of regions: the index of each, from 0
+_REGIONS_AXIS = dict(
+    CTYPE1='LINEAR',
+    CRPIX1=1.0,
+    CDELT1=1.0,
+    CRVAL1=0.0)
 
 
 def write_data(
@@ -47,12 +51,12 @@ def write_data(
     Write data with the world coordinates of the model to a FITS file.
 
     The axes of the data are the x and y axes of the sky (RA and Dec,
-    TAN projection, rotated with a PC matrix), alone (spectral_axis =
-    None) or followed by the spectral axis (spectral_axis = 2, a
-    velocity) or by a position along the line of sight (spectral_axis =
-    None, in arcsec); or a position along a slit (in arcsec from its
-    reference pixel) followed by the spectral axis (spectral_axis = 1);
-    or the spectral axis alone (spectral_axis = 0).
+    TAN projection, rotated with a PC matrix), alone
+    (spectral_axis = None) or followed by the spectral axis
+    (spectral_axis = 2, a velocity) or by a position along the line of
+    sight (spectral_axis = None, in arcsec); or a position along a slit
+    (in arcsec from its reference pixel) followed by the spectral axis
+    (spectral_axis = 1); or the spectral axis alone (spectral_axis = 0).
 
     Parameters
     ----------
@@ -140,7 +144,7 @@ def spectra_header(
     """
     wcs = parse_wcs(source, header)
     if wcs.wcs.spec < 0:
-        raise ValueError(f"{source}: the data have no spectral axis")
+        raise InputError(f"{source}: the data have no spectral axis")
     spectral = wcs.sub([wcs.wcs.spec + 1])
     spectra = astropy.wcs.WCS(
         astropy.io.fits.Header({'WCSAXES': 2, **_REGIONS_AXIS}))

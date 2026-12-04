@@ -117,17 +117,17 @@ def model_header(
     along the spectral axis (see model_axis_flips). Axes of length 1
     that are not the array's own are dropped (see _own_axes); world axes
     beyond those of the array (e.g. the spectral axis of a moment map
-    written with the header of its cube) are taken as axes of length
-    1. A missing reference pixel of an axis without a world position is
-    at the centre of its axis (see centre_missing_crpix). Distortions
-    of the world coordinates (e.g. SIP) are left out, with a warning:
-    the model reads them as linear.
+    written with the header of its cube) are taken as axes of length 1.
+    A missing reference pixel of an axis without a world position is at
+    the centre of its axis (see centre_missing_crpix). Distortions of
+    the world coordinates (e.g. SIP) are left out, with a warning: the
+    model reads them as linear.
 
     A rest turns the spectral axis into velocities of it first (before
     the orientation, which then reverses velocities that decrease),
     exactly, as all are linear in the pixels: a linear wavelength axis
-    (WAVE, or AWAV with a rest in air too) into the optical velocities c
-    (w / rest - 1), a linear frequency axis (FREQ) into the radio
+    (WAVE, or AWAV with a rest in air too) into the optical velocities
+    c (w / rest - 1), a linear frequency axis (FREQ) into the radio
     velocities c (1 - f / rest), and optical or radio velocities (VOPT
     or VRAD) of another rest into those of this one (an axis without a
     rest takes it). The rest is in the medium of the wavelengths of the
@@ -144,7 +144,7 @@ def model_header(
     ----------
     source : str
         The name of the file, for messages.
-    header : astropy.io.fits.Header
+    header : Header
         The header of the array.
     shape : tuple of int
         The shape of the array (numpy order).
@@ -156,7 +156,7 @@ def model_header(
 
     Returns
     -------
-    astropy.io.fits.Header
+    Header
         The header in the orientation of the model (its other keywords
         as they are).
     Orientation
@@ -201,7 +201,7 @@ def model_shape(
     source : str
         Where the header is from (e.g. its file), in the message of an
         error.
-    header : astropy.io.fits.Header
+    header : Header
         The header of the array.
     shape : Sequence of int
         The shape of the array in its file (numpy order).
@@ -248,8 +248,8 @@ def oriented_header(
     Return a header in the orientation of the model, with the spectral
     axis in velocities of a rest, if given, and how its array is put in
     it: model_header once the header states the type of its spectral
-    axis and the convention of its velocities (see read_oriented, which
-    looks at arrays whose headers need not).
+    axis and the convention of its velocities; also of an array to look
+    at, whose header need not.
     """
     shape = tuple(shape)
     if not has_wcs(header):
@@ -278,12 +278,12 @@ def model_axis_order(wcs: astropy.wcs.WCS) -> tuple[int, ...]:
 
     Parameters
     ----------
-    wcs : astropy.wcs.WCS
+    wcs : WCS
         World coordinates.
 
     Returns
     -------
-    tuple[int, ...]
+    tuple of int
         Its axes (FITS order, from 0): the celestial axes first,
         longitude (e.g. RA) then latitude, the spectral axis last, and
         the other axes between them, in their order.
@@ -314,6 +314,14 @@ def model_axis_flips(wcs: astropy.wcs.WCS) -> tuple[int, ...]:
     if is_velocity and linear[spec, spec] < 0:
         flips.append(spec)
     return tuple(flips)
+
+
+def squeezed_shape(shape: tuple[int, ...]) -> tuple[int, ...]:
+    """
+    Return the shape of data (numpy order) without its axes of length 1,
+    or as it is if all are.
+    """
+    return tuple(shape[axis] for axis in _own_axes(shape))
 
 
 def _reorder_data(data: np.ndarray, order: Sequence[int]) -> np.ndarray:
@@ -387,14 +395,6 @@ def _model_wcs(
     for axis in flips:
         wcs = _flip_wcs(wcs, axis, sizes[order[axis]])
     return wcs, order, flips
-
-
-def squeezed_shape(shape: tuple[int, ...]) -> tuple[int, ...]:
-    """
-    Return the shape of data (numpy order) without its axes of length 1,
-    or as it is if all are.
-    """
-    return tuple(shape[axis] for axis in _own_axes(shape))
 
 
 def _own_axes(

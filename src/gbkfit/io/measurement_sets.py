@@ -13,7 +13,7 @@ from typing import Annotated, Any, Literal, TypeAlias
 import astropy.units
 import numpy as np
 
-from gbkfit.config import Choices
+from gbkfit.config import Choices, InputError
 from gbkfit.grid import RestFrame
 from gbkfit.utils.numutils import MAD_TO_STD
 
@@ -56,8 +56,8 @@ _CASA_NAMES = {
     RestFrame.LOCAL_GROUP: 'LGROUP',
     RestFrame.CMB_DIPOLE: 'CMB'}
 
-# The codes of the Stokes I and of the pairs of parallel hands (I = (a +
-# b) / 2) of the measurement sets (CORR_TYPE)
+# The codes of the Stokes I and of the pairs of parallel hands
+# (I = (a + b) / 2) of the measurement sets (CORR_TYPE)
 _MS_STOKES_I = 1
 _MS_PARALLEL_HANDS = ((5, 8), (9, 12))
 
@@ -105,8 +105,77 @@ class MSVisibilities:
     rest: str | astropy.units.Quantity
 
 
+@dataclasses.dataclass(frozen=True)
+class OpenedMeasurementSet:
+    """
+    A field of a measurement set in a spectral window, opened
+    (see open_measurement_set): where its visibilities are measured,
+    read from its subtables and the baselines of its rows, and how they
+    are read after (see read), without them.
+
+    Attributes
+    ----------
+    uvw, frequencies, phase_centre, frame, rest
+        As those of MSVisibilities.
+    """
+    uvw: np.ndarray
+    frequencies: np.ndarray
+    phase_centre: np.ndarray
+    frame: RestFrame | None
+    rest: str | astropy.units.Quantity
+    # The set, the query of its rows, the column of the visibilities,
+    # the products of a row whose mean is Stokes I (see _stokes_i) and
+    # the source of the errors
+    ms: str = dataclasses.field(repr=False)
+    query: str = dataclasses.field(repr=False)
+    column: str = dataclasses.field(repr=False)
+    stokes_i: tuple[int, ...] = dataclasses.field(repr=False)
+    error: MSErrorSource = dataclasses.field(repr=False)
+
+    def read(self) -> MSVisibilities:
+        """
+        Read the visibilities (see read_measurement_set).
+
+        Raises
+        ------
+        ValueError
+            If the set no longer has the rows it was opened with.
+        """
+        tables = _casacore_tables()
+        with tables.table(self.ms, ack=False) as main:
+            rows = main.query(self.query)
+            if rows.nrows() != len(self.uvw):
+                raise InputError(
+                    f"{self.ms}: the measurement set changed after it was "
+                    f"opened; load it again")
+            visibilities = rows.getcol(self.column)
+            flags = (
+                rows.getcol('FLAG') | rows.getcol('FLAG_ROW')[:, None, None])
+            spectrum = (
+                'WEIGHT_SPECTRUM' in rows.colnames()
+                and rows.iscelldefined('WEIGHT_SPECTRUM', 0))
+            weights = (
+                rows.getcol('WEIGHT_SPECTRUM') if spectrum
+                else rows.getcol('WEIGHT')[:, None, :])
+            baselines = rows.getcol('ANTENNA1'), rows.getcol('ANTENNA2')
+            times = rows.getcol('TIME'), rows.getcol('INTERVAL')
+            rows.close()
+        stokes, sigma, mask = _ms_stokes_i(
+            visibilities, flags, weights, self.stokes_i)
+        sigma_re = sigma_im = sigma
+        if self.error == 'scatter':
+            sigma_re, sigma_im = _scatter_errors(
+                np.where(mask, stokes, np.nan), *baselines, *times)
+        # Read by row, as the set stores them; returned by channel, of
+        # shape (nchannels, nrows), as gbkfit holds visibilities
+        return MSVisibilities(
+            stokes.T, mask.T, sigma_re.T, sigma_im.T, self.uvw,
+            self.frequencies, self.phase_centre, self.frame, self.rest)
+
+
 def read_measurement_set(
         ms: str,
+        *,
         field: int | str | None = None,
         spw: int = 0,
         column: str = 'DATA',
@@ -140,9 +209,9 @@ def read_measurement_set(
         The rest frequency of the line; by default, that of the source
         of the field (REST_FREQUENCY of the table SOURCE).
     error : MSErrorSource, optional
-        The errors of each part: 'weights' (by default), 1 /
-        sqrt(weight), of WEIGHT_SPECTRUM if given, else of WEIGHT; or
-        'scatter', estimated from the visibilities themselves
+        The errors of each part: 'weights' (by default),
+        1 / sqrt(weight), of WEIGHT_SPECTRUM if given, else of WEIGHT;
+        or 'scatter', estimated from the visibilities themselves
         (see _scatter_errors).
     frames : Sequence of str, optional
         The rest frames of the frequencies that are accepted (values of
@@ -165,76 +234,13 @@ def read_measurement_set(
         If python-casacore is not installed.
     """
     return open_measurement_set(
-        ms, field, spw, column, rest, error, frames).read()
-
-
-@dataclasses.dataclass(frozen=True)
-class OpenedMeasurementSet:
-    """
-    A field of a measurement set in a spectral window, opened
-    (see open_measurement_set): where its visibilities are measured,
-    read from its subtables and the baselines of its rows, and how they
-    are read after (see read), without them.
-
-    Attributes
-    ----------
-    uvw, frequencies, phase_centre, frame, rest
-        As those of MSVisibilities.
-    """
-    uvw: np.ndarray
-    frequencies: np.ndarray
-    phase_centre: np.ndarray
-    frame: RestFrame | None
-    rest: str | astropy.units.Quantity
-    # The set, the query of its rows, the column of the visibilities,
-    # the products of a row and the source of the errors
-    ms: str = dataclasses.field(repr=False)
-    query: str = dataclasses.field(repr=False)
-    column: str = dataclasses.field(repr=False)
-    products: tuple[int, ...] = dataclasses.field(repr=False)
-    error: MSErrorSource = dataclasses.field(repr=False)
-
-    def read(self) -> MSVisibilities:
-        """
-        Read the visibilities (see read_measurement_set).
-
-        Raises
-        ------
-        ValueError
-            If the set no longer has the rows it was opened with.
-        """
-        tables = _casacore_tables()
-        with tables.table(self.ms, ack=False) as main:
-            rows = main.query(self.query)
-            if rows.nrows() != len(self.uvw):
-                raise ValueError(
-                    f"{self.ms}: the measurement set changed after it was "
-                    f"opened; load it again")
-            visibilities = rows.getcol(self.column)
-            flags = rows.getcol('FLAG') \
-                | rows.getcol('FLAG_ROW')[:, None, None]
-            weights = rows.getcol('WEIGHT_SPECTRUM') \
-                if 'WEIGHT_SPECTRUM' in rows.colnames() \
-                and rows.iscelldefined('WEIGHT_SPECTRUM', 0) \
-                else rows.getcol('WEIGHT')[:, None, :]
-            baselines = rows.getcol('ANTENNA1'), rows.getcol('ANTENNA2')
-            times = rows.getcol('TIME'), rows.getcol('INTERVAL')
-            rows.close()
-        stokes, sigma, mask = _ms_stokes_i(
-            visibilities, flags, weights, list(self.products))
-        sigma_re = sigma_im = sigma
-        if self.error == 'scatter':
-            sigma_re, sigma_im = _scatter_errors(
-                np.where(mask, stokes, np.nan), *baselines, *times)
-        # Read by row, as the set stores them; returned by channel, of
-        # shape (nchannels, nrows), as gbkfit holds visibilities
-        return MSVisibilities(
-            stokes.T, mask.T, sigma_re.T, sigma_im.T, self.uvw,
-            self.frequencies, self.phase_centre, self.frame, self.rest)
+        ms, field=field, spw=spw, column=column, rest=rest, error=error,
+        frames=frames).read()
 
 
 def open_measurement_set(
         ms: str,
+        *,
         field: int | str | None = None,
         spw: int = 0,
         column: str = 'DATA',
@@ -272,46 +278,49 @@ def open_measurement_set(
         return tables.table(os.path.join(ms, name), ack=False)
     with subtable('FIELD') as fields:
         names = list(fields.getcol('NAME'))
-        index = _ms_field(field, names)
+        index = _ms_field(ms, field, names)
         phase_centre = np.degrees(fields.getcol('PHASE_DIR')[index, 0])
         source = fields.getcol('SOURCE_ID')[index]
     with subtable('SPECTRAL_WINDOW') as windows:
         if not 0 <= spw < windows.nrows():
-            raise ValueError(
-                f"the measurement set has {windows.nrows()} spectral "
-                f"windows; spw {spw} is not one")
+            raise InputError(
+                f"{ms}: {windows.nrows()} spectral windows; spw {spw} is "
+                f"not one", ['spw'])
         frequencies = windows.getcell('CHAN_FREQ', spw)
         code = int(windows.getcell('MEAS_FREQ_REF', spw))
         frame = _MS_FRAMES.get(code)
     if frames is not None and frame not in frames:
         found = f"one of code {code}" if frame is None else frame
-        raise ValueError(
-            f"the frequencies must be in the rest frame "
+        raise InputError(
+            f"{ms}: the frequencies must be in the rest frame "
             f"{' or '.join(frames)}; they are in {found} (regrid them, "
             f"e.g. by CASA mstransform with "
             f"outframe='{_CASA_NAMES[frames[0]]}')")
     with subtable('DATA_DESCRIPTION') as descriptions:
-        description = list(descriptions.getcol('SPECTRAL_WINDOW_ID')) \
-            .index(spw)
+        spws = list(descriptions.getcol('SPECTRAL_WINDOW_ID'))
+        if spw not in spws:
+            raise InputError(
+                f"{ms}: spectral window {spw} has no data (no row of the "
+                f"table DATA_DESCRIPTION)", ['spw'])
+        description = spws.index(spw)
         polarization = descriptions.getcell('POLARIZATION_ID', description)
     with subtable('POLARIZATION') as polarizations:
-        products = tuple(polarizations.getcell('CORR_TYPE', polarization))
-    _check_products(products)
+        stokes_i = _stokes_i(ms, polarizations.getcell(
+            'CORR_TYPE', polarization))
     if rest is None:
-        rest = _ms_rest(subtable, source)
+        rest = _ms_rest(ms, subtable, source)
     query = (
         f'FIELD_ID == {index} && DATA_DESC_ID == {description} '
         f'&& ANTENNA1 != ANTENNA2')
     with tables.table(ms, ack=False) as main:
         if column not in main.colnames():
-            raise ValueError(
-                f"the measurement set has no column {column}")
+            raise InputError(f"{ms}: no column {column}", ['column'])
         rows = main.query(query)
         uvw = -rows.getcol('UVW')
         rows.close()
     return OpenedMeasurementSet(
         uvw, frequencies, phase_centre, frame, rest, ms, query, column,
-        products, error)
+        stokes_i, error)
 
 
 def _casacore_tables() -> Any:
@@ -327,39 +336,39 @@ def _casacore_tables() -> Any:
     return tables
 
 
-def _ms_field(field: int | str | None, names: list[str]) -> int:
+def _ms_field(ms: str, field: int | str | None, names: list[str]) -> int:
     """Return the index of a field of a measurement set of the names."""
     if field is None:
         if len(names) != 1:
-            raise ValueError(
-                f"the measurement set has the fields {names}; give one")
+            raise InputError(f"{ms}: fields {names}; give one", ['field'])
         return 0
     if isinstance(field, str):
         if field not in names:
-            raise ValueError(
-                f"the measurement set has the fields {names}, not {field!r}")
+            raise InputError(
+                f"{ms}: fields {names}, not {field!r}", ['field'])
         return names.index(field)
     if not 0 <= field < len(names):
-        raise ValueError(
-            f"the measurement set has {len(names)} fields; field {field} is "
-            f"not one")
+        raise InputError(
+            f"{ms}: {len(names)} fields; field {field} is not one",
+            ['field'])
     return field
 
 
-def _ms_rest(subtable: Any, source: int) -> astropy.units.Quantity:
+def _ms_rest(
+        ms: str, subtable: Any, source: int
+) -> astropy.units.Quantity:
     """
     Return the rest frequency of a source of a measurement set (the
     first of the table SOURCE, if it has one).
     """
-    error = ValueError(
-        "the measurement set has no rest frequency for the field; give it "
-        "(option rest)")
+    error = InputError(
+        f"{ms}: no rest frequency for the field; give it", ['rest'])
     try:
         with subtable('SOURCE') as sources:
             rows = [i for i, x in enumerate(sources.getcol('SOURCE_ID'))
                     if x == source]
-            if not rows or 'REST_FREQUENCY' not in sources.colnames() \
-                    or not sources.iscelldefined('REST_FREQUENCY', rows[0]):
+            if (not rows or 'REST_FREQUENCY' not in sources.colnames()
+                    or not sources.iscelldefined('REST_FREQUENCY', rows[0])):
                 raise error
             values = sources.getcell('REST_FREQUENCY', rows[0])
     except RuntimeError as e:
@@ -383,12 +392,15 @@ def _scatter_errors(
     consecutive times.
 
     Those of a baseline at three consecutive times (in one scan: at most
-    1.5 integrations apart) see nearly the same sky, so V(t - 1) - 2
-    V(t) + V(t + 1) is noise of 6 times the variance, without the part
-    of the sky that changes linearly in time. The error of each part, of
-    each baseline, is the robust dispersion (1.4826 times the median
-    absolute deviation) of these over all its times and channels, over
-    sqrt(6); that of baselines with fewer than 5 is missing (NaN).
+    1.5 integrations apart) see nearly the same sky, so
+
+        V(t - 1) - 2 V(t) + V(t + 1)
+
+    is noise of 6 times the variance, without the part of the sky that
+    changes linearly in time. The error of each part, of each baseline,
+    is the robust dispersion (1.4826 times the median absolute
+    deviation) of these over all its times and channels, over sqrt(6);
+    that of baselines with fewer than 5 is missing (NaN).
     """
     errors = np.full((2,) + visibilities.shape, np.nan)
     baselines = antenna1 * (antenna2.max() + 1) + antenna2
@@ -399,8 +411,9 @@ def _scatter_errors(
         apart = np.diff(time[rows]) <= 1.5 * np.maximum(
             interval[rows[1:]], interval[rows[:-1]])
         middle = np.flatnonzero(apart[:-1] & apart[1:]) + 1
-        differences = visibilities[rows[middle - 1]] \
-            - 2 * visibilities[rows[middle]] + visibilities[rows[middle + 1]]
+        differences = (
+            visibilities[rows[middle - 1]] - 2 * visibilities[rows[middle]]
+            + visibilities[rows[middle + 1]])
         for part, values in enumerate((differences.real, differences.imag)):
             values = values[np.isfinite(values)]
             if values.size >= 5:
@@ -413,43 +426,49 @@ def _ms_stokes_i(
         visibilities: np.ndarray,
         flags: np.ndarray,
         weights: np.ndarray,
-        products: list[int]
+        stokes_i: tuple[int, ...]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Return the Stokes I of the visibilities of a measurement set, of
     shape (nrows, nchannels, nproducts), its errors (of each part), and
-    its mask, of shape (nrows, nchannels).
+    its mask, of shape (nrows, nchannels): the mean of the products of
+    the indices given (see _stokes_i), where none is flagged.
     """
     with np.errstate(divide='ignore'):
         sigmas = np.where(weights > 0, 1 / np.sqrt(weights), np.inf)
     sigmas = np.broadcast_to(sigmas, visibilities.shape)
+    n = len(stokes_i)
+    stokes = sum(visibilities[..., i] for i in stokes_i) / n
+    error = np.sqrt(sum(sigmas[..., i] ** 2 for i in stokes_i)) / n
+    flagged = np.any(flags[..., list(stokes_i)], axis=-1)
+    return stokes, error, ~flagged
+
+
+def _stokes_i(ms: str, products: Sequence[int]) -> tuple[int, ...]:
+    """
+    Return the indices of the products of a row of a measurement set
+    (CASA codes) whose mean is Stokes I: that of Stokes I, or those of a
+    pair of parallel hands.
+
+    Raises
+    ------
+    ValueError
+        If it has neither.
+    """
+    products = list(products)
     if _MS_STOKES_I in products:
-        i = products.index(_MS_STOKES_I)
-        return visibilities[..., i], sigmas[..., i], ~flags[..., i]
+        return (products.index(_MS_STOKES_I),)
     for a, b in _MS_PARALLEL_HANDS:
         if a in products and b in products:
-            a, b = products.index(a), products.index(b)
-            stokes = (visibilities[..., a] + visibilities[..., b]) / 2
-            error = np.sqrt(sigmas[..., a] ** 2 + sigmas[..., b] ** 2) / 2
-            return stokes, error, ~(flags[..., a] | flags[..., b])
-    raise _products_error(products)
+            return products.index(a), products.index(b)
+    raise _products_error(ms, products)
 
 
-def _check_products(products: Sequence[int]) -> None:
-    """
-    Raise ValueError unless the products of a row of a measurement set
-    (CASA codes) have Stokes I or a pair of parallel hands.
-    """
-    if _MS_STOKES_I not in products and not any(
-            a in products and b in products for a, b in _MS_PARALLEL_HANDS):
-        raise _products_error(products)
-
-
-def _products_error(products: Sequence[int]) -> ValueError:
+def _products_error(ms: str, products: Sequence[int]) -> ValueError:
     """
     Return the error of the products of a row of a measurement set (CASA
     codes) that have neither Stokes I nor a pair of parallel hands.
     """
-    return ValueError(
-        f"the measurement set has neither Stokes I nor a pair of parallel "
-        f"hands; its products are {list(products)} (CASA codes)")
+    return InputError(
+        f"{ms}: neither Stokes I nor a pair of parallel hands; its "
+        f"products are {list(products)} (CASA codes)")

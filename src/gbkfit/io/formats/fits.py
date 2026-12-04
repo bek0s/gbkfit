@@ -103,6 +103,49 @@ def read_channel_beams(
     return _channel_beams(filename, beams, header)
 
 
+def write_image(
+        filename: str,
+        data: np.ndarray,
+        header: astropy.io.fits.Header | None = None,
+        *,
+        unit: gbkfit.units.AnyUnit | None = None,
+        cards: Mapping[str, Any] | None = None,
+        checksum: bool = False,
+        overwrite: bool = False
+) -> None:
+    """
+    Write an array to a FITS file as it is, with a header (e.g. of its
+    world coordinates), its unit and further cards.
+
+    Parameters
+    ----------
+    filename : str
+        The name of the file.
+    data : np.ndarray
+        The array.
+    header : Header, optional
+        Its header, but for its BUNIT: the unit is that given.
+    unit : AnyUnit, optional
+        The unit of its values, written as BUNIT
+        (see gbkfit.units.format_unit).
+    cards : Mapping, optional
+        Further header cards, by keyword (e.g. provenance).
+    checksum : bool, optional
+        Whether to add the checksums of FITS (CHECKSUM and DATASUM; the
+        file then has the time it was written, and differs each time).
+    overwrite : bool, optional
+        Whether to overwrite an existing file.
+    """
+    header = astropy.io.fits.Header() if header is None else header.copy()
+    header.remove('BUNIT', ignore_missing=True)
+    if unit is not None:
+        header['BUNIT'] = gbkfit.units.format_unit(unit)
+    header.update(cards or {})
+    astropy.io.fits.writeto(
+        filename, data, header,
+        output_verify='exception', overwrite=overwrite, checksum=checksum)
+
+
 def _image_hdu(
         filename: str, hdus: astropy.io.fits.HDUList, key: int | str | None
 ) -> astropy.io.fits.PrimaryHDU | astropy.io.fits.ImageHDU:
@@ -169,46 +212,3 @@ def _channel_beams(
     return astropy.table.QTable({
         axis: np.asarray(points) * unit, 'bmaj': column('BMAJ', 'arcsec'),
         'bmin': column('BMIN', 'arcsec'), 'bpa': column('BPA', 'deg')})
-
-
-def write_image(
-        filename: str,
-        data: np.ndarray,
-        header: astropy.io.fits.Header | None = None,
-        *,
-        unit: gbkfit.units.AnyUnit | None = None,
-        cards: Mapping[str, Any] | None = None,
-        checksum: bool = False,
-        overwrite: bool = False
-) -> None:
-    """
-    Write an array to a FITS file as it is, with a header (e.g. of its
-    world coordinates), its unit and further cards.
-
-    Parameters
-    ----------
-    filename : str
-        The name of the file.
-    data : np.ndarray
-        The array.
-    header : astropy.io.fits.Header, optional
-        Its header, but for its BUNIT: the unit is that given.
-    unit : AnyUnit, optional
-        The unit of its values, written as BUNIT
-        (see gbkfit.units.format_unit).
-    cards : Mapping, optional
-        Further header cards, by keyword (e.g. provenance).
-    checksum : bool, optional
-        Whether to add the checksums of FITS (CHECKSUM and DATASUM; the
-        file then has the time it was written, and differs each time).
-    overwrite : bool, optional
-        Whether to overwrite an existing file.
-    """
-    header = astropy.io.fits.Header() if header is None else header.copy()
-    header.remove('BUNIT', ignore_missing=True)
-    if unit is not None:
-        header['BUNIT'] = gbkfit.units.format_unit(unit)
-    header.update(cards or {})
-    astropy.io.fits.writeto(
-        filename, data, header,
-        output_verify='exception', overwrite=overwrite, checksum=checksum)

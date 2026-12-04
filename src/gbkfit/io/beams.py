@@ -30,8 +30,8 @@ __all__ = [
 
 
 # The beam that AIPS writes in the history of an image it cleaned, in
-# degrees (e.g. 'AIPS   CLEAN BMAJ=  3.1753E-03 BMIN=  2.6007E-03 BPA=
-# -80.43', of THINGS)
+# degrees; e.g., of THINGS:
+# 'AIPS   CLEAN BMAJ=  3.1753E-03 BMIN=  2.6007E-03 BPA=  -80.43'
 _AIPS_BEAM = re.compile(
     r'AIPS\s+CLEAN\s+BMAJ=\s*(\S+)\s+BMIN=\s*(\S+)\s+BPA=\s*(\S+)')
 
@@ -39,11 +39,19 @@ _AIPS_BEAM = re.compile(
 class Beam(NamedTuple):
     """
     The beam of data in units per beam (e.g. Jy/beam): the Gaussian
-    restoring beam of a radio image, of the full widths at half maximum
-    bmaj and bmin (arcsec) and the position angle bpa (degrees). A cube
-    can have one for each channel (e.g. of CASA): its values are then
-    arrays, against the spectral points of the channels (spectral: a
-    Quantity of frequencies, wavelengths or velocities).
+    restoring beam of a radio image. A cube can have one for each
+    channel (e.g. of CASA): its values are then arrays, against the
+    spectral points of the channels.
+
+    Attributes
+    ----------
+    bmaj, bmin : float or np.ndarray
+        The full widths at half maximum (arcsec).
+    bpa : float or np.ndarray
+        The position angle (degrees).
+    spectral : Quantity or None
+        The spectral points of the channels (frequencies, wavelengths or
+        velocities), of a beam for each.
     """
     bmaj: float | np.ndarray
     bmin: float | np.ndarray
@@ -65,12 +73,12 @@ def beam_area(
 
     Parameters
     ----------
-    bmaj, bmin : float or ndarray
+    bmaj, bmin : float or np.ndarray
         The full widths at half maximum.
 
     Returns
     -------
-    float or ndarray
+    float or np.ndarray
         The solid angle.
     """
     return np.pi / (4 * np.log(2)) * np.multiply(bmaj, bmin)
@@ -103,6 +111,11 @@ def header_beam(
     -------
     Beam or None
         The beam, if any.
+
+    Raises
+    ------
+    ValueError
+        If a size of the beam is not a number.
     """
     if 'BMAJ' in header and 'BMIN' in header:
         return Beam(
@@ -137,6 +150,8 @@ def casa_beam_table(file: DataFile) -> astropy.table.QTable:
 
     Raises
     ------
+    OSError
+        If the file cannot be read (e.g. it is missing).
     ValueError
         If the file has no such cube (see read_image), the cube has no
         spectral axis, or the file has no table of the beams of its

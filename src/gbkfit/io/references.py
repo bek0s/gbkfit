@@ -14,7 +14,8 @@ from collections.abc import Collection
 import astropy.io.fits
 
 from gbkfit.config import InputError
-from .headers import CELESTIAL_PREFIXES
+from .headers import (
+    CELESTIAL_PREFIXES, header_ctype, header_naxis, kept_axis)
 from .spectral import header_spectral_axis
 
 
@@ -71,17 +72,13 @@ def reference_errors(
     list of InputError
         The errors.
     """
-    naxis = int(header.get('WCSAXES', header.get('NAXIS', 0)) or 0)
-
-    def is_own(axis: int) -> bool:
-        return axis < len(shape) and shape[len(shape) - 1 - axis] > 1
     sky = [
-        axis for axis in range(naxis)
-        if is_own(axis) and str(header.get(f'CTYPE{axis + 1}', ''))
-        .strip().upper().startswith(CELESTIAL_PREFIXES)]
+        axis for axis in range(header_naxis(header))
+        if kept_axis(shape, axis) and header_ctype(header, axis + 1)
+        .upper().startswith(CELESTIAL_PREFIXES)]
     spectral = header_spectral_axis(header, shape)
     groups = [(sky, '')]
-    if spectral is not None and is_own(spectral):
+    if spectral is not None and kept_axis(shape, spectral):
         groups.append(([spectral], 'spectral.'))
     errors = []
     for axes, prefix in groups:
@@ -109,21 +106,8 @@ def _axis_errors(
     def is_stated(option: str) -> bool:
         return f'{prefix}{option}' in stated
     errors = []
-    cd = [key for key in header if _CD_KEYWORDS.fullmatch(key)]
-    cdelt = header.get(f'CDELT{n}')
-    diagonal = header.get(f'CD{n}_{n}', 0.0)
-    if is_stated('step'):
-        pass
-    elif cd and cdelt is not None and cdelt not in (1, diagonal):
-        # wcslib leaves CDELTn out, as FITS says; other tools read it:
-        # of 1, or of the diagonal of the matrix, they agree
-        errors.append(error(
-            f"CDELT{n} {cdelt:g} with CD{n}_{n} {diagonal:g}", 'step'))
-    elif cd and cdelt is None \
-            and not any(key.startswith(f'CD{n}_') for key in cd):
-        errors.append(error(f"CD{n}_{n} missing", 'step'))
-    elif not cd and cdelt is None:
-        errors.append(error(f"CDELT{n} missing", 'step'))
+    if not is_stated('step') and (problem := _step_problem(header, n)):
+        errors.append(error(problem, 'step'))
     both = is_stated('rpix') and is_stated('rval')
     for key, option, other in (
             (f'CRPIX{n}', 'rpix', 'rval'), (f'CRVAL{n}', 'rval', 'rpix')):
@@ -131,3 +115,23 @@ def _axis_errors(
             errors.append(error(
                 f"{key} missing", other if is_stated(option) else option))
     return errors
+
+
+def _step_problem(header: astropy.io.fits.Header, n: int) -> str | None:
+    """
+    Return the problem of the step of the axis n of a header, if any: a
+    missing CDELTn (without a CD matrix), or with a CD matrix, a CDELTn
+    too that is neither 1 nor CDn_n, or no CDn_j of the axis.
+    """
+    cd = [key for key in header if _CD_KEYWORDS.fullmatch(key)]
+    cdelt = header.get(f'CDELT{n}')
+    diagonal = header.get(f'CD{n}_{n}', 0.0)
+    if not cd:
+        return f"CDELT{n} missing" if cdelt is None else None
+    if cdelt is not None and cdelt not in (1, diagonal):
+        # wcslib leaves CDELTn out, as FITS says; other tools read it:
+        # of 1, or of the diagonal of the matrix, they agree
+        return f"CDELT{n} {cdelt:g} with CD{n}_{n} {diagonal:g}"
+    if cdelt is None and not any(key.startswith(f'CD{n}_') for key in cd):
+        return f"CD{n}_{n} missing"
+    return None

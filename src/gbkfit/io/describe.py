@@ -6,7 +6,7 @@ read.
 """
 
 import dataclasses
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 
 import astropy.io.fits
 import astropy.units
@@ -19,7 +19,8 @@ from .beams import Beam, header_beam
 from .coords import coords_from_header
 from .formats.fits import open_fits
 from .headers import (
-    data_unit, header_shape, header_unit, ignoring_wcs_fixes, parse_wcs)
+    data_unit, header_ctype, header_shape, header_unit, ignoring_wcs_fixes,
+    parse_wcs)
 from .orientation import model_axis_order, model_header
 from .spectral import (
     SpectralReading, header_spectral_axis, missing_unit,
@@ -37,9 +38,10 @@ __all__ = [
 # (see HDUDescription.rms), in order
 _RMS_KEYS = ('RMS', 'NOISE')
 
-# What an HDU of errors holds, as its header states it in the classes of
-# HDUs of ESO's science data products (e.g. MUSE, and MaNGA): HDUCLAS2 =
-# 'ERROR', and HDUCLAS3 one of these (see HDUDescription.error_kind)
+# What an HDU of errors holds, as its header states it in the classes
+# of HDUs of ESO's science data products, which others write too
+# (e.g. MUSE, and MaNGA): HDUCLAS2 = 'ERROR', and HDUCLAS3 one of these
+# (see HDUDescription.error_kind)
 _ERROR_CLASSES = dict(
     RMSE='sigma',
     MSE='variance',
@@ -196,13 +198,19 @@ def _describe(
     """
     problems: list[ConfigProblem] = []
 
-    def problem(error: ValueError, severity: str = 'error') -> None:
-        # At the option of the error, if any; of this file, unnamed;
-        # once
+    def problem(
+            error: ValueError | str,
+            path: Sequence[str] | None = None,
+            severity: str = 'error'
+    ) -> None:
+        # A message, or that of an error at its path unless one is
+        # given; of this file, unnamed; once
+        if not isinstance(error, str):
+            if path is None:
+                path = getattr(error, 'config_path', [])
+            error = getattr(error, 'message', str(error))
         found = ConfigProblem(
-            severity, list(getattr(error, 'config_path', [])),
-            getattr(error, 'message', str(error)).removeprefix(
-                f"{filename}: "))
+            severity, list(path or []), error.removeprefix(f"{filename}: "))
         if found not in problems:
             problems.append(found)
 
@@ -214,7 +222,7 @@ def _describe(
     sizes += (1,) * (len(order) - len(sizes))
     shape = tuple(sizes[axis] for axis in order)
     axes = tuple(
-        str(header.get(f'CTYPE{axis + 1}', '')).strip() for axis in order)
+        header_ctype(header, axis + 1) for axis in order)
     axis_units = tuple(
         str(header.get(f'CUNIT{axis + 1}', '')).strip() for axis in order)
     errors = statement_errors(
@@ -242,28 +250,26 @@ def _describe(
             missing = missing_unit(
                 filename, header, file_shape, spectral.kind)
         except ValueError:
-            # Of a type not given: a problem of the coords
+            # Of a type not given: a problem of the coordinates
             missing = None
         if missing is not None:
-            problems.append(ConfigProblem(
-                'warning', ['spectral', 'unit'], f"CUNIT{missing[0]} missing"))
+            problem(
+                f"CUNIT{missing[0]} missing", ['spectral', 'unit'], 'warning')
     beam = None
     try:
         beam = header_beam(header, filename if beams else None)
     except ValueError as e:
-        problems.append(ConfigProblem(
-            'error', ['beam'],
-            getattr(e, 'message', str(e)).removeprefix(f"{filename}: ")))
+        problem(e, ['beam'])
     try:
         values_unit = data_unit(filename, header, unit)
     except InputError:
         # A problem of the statements
         values_unit = None
     if values_unit is not None and beam is None and _per_beam(values_unit):
-        said = f"unit {unit}" if unit is not None \
-            else f"BUNIT {header_unit(header)}"
-        problems.append(ConfigProblem(
-            'error', ['beam'], f"BMAJ, BMIN missing ({said})"))
+        said = (
+            f"unit {unit}" if unit is not None
+            else f"BUNIT {header_unit(header)}")
+        problem(f"BMAJ, BMIN missing ({said})", ['beam'])
     rms = next(
         (float(header[key]) for key in _RMS_KEYS
          if isinstance(header.get(key), (int, float))
@@ -323,11 +329,10 @@ def _model_order(
     """
     Return the axes of the header in the order of the model
     (see model_axis_order), or in their own if its world coordinates are
-    invalid (a problem reported with the coords).
+    invalid (a problem reported with the coordinates).
     """
     try:
-        # The fixes of astropy to the header are reported with the
-        # coords
+        # The fixes of astropy are reported with the coordinates
         with ignoring_wcs_fixes():
             return model_axis_order(parse_wcs(source, header))
     except ValueError:

@@ -27,8 +27,8 @@ __all__ = [
 # the grid of the header that stands for them
 _LINEAR_TOLERANCE = 1e-3
 
-# The FITS types of axes of velocities of their physical types of APE
-# 14, as astropy maps them
+# The FITS types of axes of velocities of their physical types of
+# APE 14, as astropy maps them
 _VELOCITY_TYPES = {
     'spect.dopplerVeloc': 'VELO',
     'spect.dopplerVeloc.radio': 'VRAD',
@@ -42,16 +42,16 @@ def linear_header(
         shape: tuple[int, ...]
 ) -> astropy.io.fits.Header:
     """
-    Return the FITS header of world coordinates of any kind (of the APE
-    14 interface of astropy, e.g. the gwcs of an ASDF file) of an array,
-    if they are those of a grid that the model represents: celestial
-    axes of a grid on the plane tangent to the sky, and a spectral axis
-    linear in wavelength, frequency or velocity, or in the logarithm of
-    the wavelength (WAVE-LOG).
+    Return the FITS header of world coordinates of any kind (of the
+    APE 14 interface of astropy, e.g. the gwcs of an ASDF file) of an
+    array, if they are those of a grid that the model represents:
+    celestial axes of a grid on the plane tangent to the sky, and a
+    spectral axis linear in wavelength, frequency or velocity, or in the
+    logarithm of the wavelength (WAVE-LOG).
 
     The header is that of the grid at the centre of the array, and must
-    give the pixels of the world coordinates within _LINEAR_TOLERANCE at
-    its corners, the centres of its edges and its centre.
+    give the pixels of the world coordinates within 1e-3 pixels at its
+    corners, the centres of its edges and its centre.
 
     Parameters
     ----------
@@ -64,7 +64,7 @@ def linear_header(
 
     Returns
     -------
-    astropy.io.fits.Header
+    Header
         The header.
 
     Raises
