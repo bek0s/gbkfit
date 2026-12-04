@@ -172,7 +172,7 @@ class VelocityChannel:
                 f"a width of the light in "
                 f"'{gbkfit.units.format_unit(width.unit)}' spans km/s of the "
                 f"spectral axis by its rest (RESTWAV or RESTFRQ in the "
-                f"header of the data, or its option rest), which is not "
+                f"header of the data, or one given), which is not "
                 f"given; give the width in km/s of the light instead")
         return float(self.convention.span(width, self.center))
 
@@ -228,11 +228,6 @@ class UnitChannel:
                 f"spans no length of an axis of "
                 f"'{gbkfit.units.format_unit(self.unit)}'")
         return float(width.to_value(self.unit))
-
-
-# A channel where an LSF is drawn: of an axis of velocities, or of
-# another unit
-AnyChannel: TypeAlias = VelocityChannel | UnitChannel
 
 
 @dataclasses.dataclass(frozen=True)
@@ -374,22 +369,13 @@ class LSF(_responses.SpreadFunction):
         """The LSF on an array at a channel (see asarray)."""
 
 
-def _offsets(size: int, step: float, offset: int) -> np.ndarray:
-    """
-    The offsets (in the unit of the axis, e.g. km/s) of the channels of
-    an array from its centre (see LSF.asarray).
-    """
-    center = size // 2 + offset
-    return (np.arange(size) - center) * step
-
-
 class LSFPoint(LSF):
     """
     No spreading: the light stays in its channel. Not a type of LSF of
     configurations (an instrument without spreading has no LSF; a sharp
     core of a sum is a narrow Gaussian of its real width, see LSFSum),
     but the identity of the library where one is needed (e.g. the LSF
-    of the kernel of a cube without one, see _model_cube).
+    of a kernel of a cube without one).
     """
 
     @staticmethod
@@ -439,7 +425,7 @@ class _AnalyticLSF(_responses.AnalyticSpreadFunction, LSF):
             self, step: float, size: int, offset: int, channel: AnyChannel
     ) -> np.ndarray:
         return self._drawn(
-            _offsets(size, step, offset), channel.span(self._scale))
+            _responses.offsets(size, step, offset), channel.span(self._scale))
 
 
 class LSFGauss(_AnalyticLSF):
@@ -474,8 +460,9 @@ class LSFGauss(_AnalyticLSF):
     @classmethod
     def from_fwhm(cls, fwhm: _VaryingWidth) -> LSFGauss:
         """
-        Make the Gaussian of a full width at half maximum: of sigma =
-        FWHM / (2 sqrt(2 ln 2)).
+        Make the Gaussian of a full width at half maximum, of
+
+            sigma = FWHM / (2 sqrt(2 ln 2)).
 
         Parameters
         ----------
@@ -517,7 +504,9 @@ class LSFGGauss(_AnalyticLSF):
         The shape, > 0: 2 is a Gaussian, and 1 an exponential.
     """
 
-    config_titles = dict(alpha='Scale', beta='Shape')
+    config_titles = dict(
+        alpha='Scale',
+        beta='Shape')
 
     @staticmethod
     def type() -> str:
@@ -565,9 +554,9 @@ class LSFGGauss(_AnalyticLSF):
         return cls(alpha, beta)._given_as(fwhm=fwhm, beta=beta)
 
     def _wings(self) -> float:
-        # The flux of a ggauss within |v| < w is P(1 / beta, (w /
-        # alpha)^ beta), P the regularized lower incomplete gamma
-        # function
+        # The flux of a ggauss within |v| < w is
+        #     P(1 / beta, (w / alpha)^beta),
+        # P the regularized lower incomplete gamma function
         return scipy.special.gammaincinv(
             1 / self._beta, 1 - WING_FLUX) ** (1 / self._beta)
 
@@ -609,8 +598,8 @@ class LSFLorentz(_AnalyticLSF):
     @classmethod
     def from_fwhm(cls, fwhm: _VaryingWidth) -> LSFLorentz:
         """
-        Make the Lorentzian of a full width at half maximum: of gamma =
-        FWHM / 2.
+        Make the Lorentzian of a full width at half maximum, of
+        gamma = FWHM / 2.
 
         Parameters
         ----------
@@ -627,8 +616,8 @@ class LSFLorentz(_AnalyticLSF):
         return cls(fwhm / 2)._given_as(fwhm=fwhm)
 
     def _wings(self) -> float:
-        # The flux of a Lorentzian within |v| < w is 2 / pi arctan(w /
-        # gamma)
+        # The flux of a Lorentzian within |v| < w is
+        #     2 / pi arctan(w / gamma)
         return np.tan(np.pi / 2 * (1 - WING_FLUX))
 
     def _profile(self, v: np.ndarray, scale: float, /) -> np.ndarray:
@@ -652,7 +641,9 @@ class LSFMoffat(_AnalyticLSF):
         The slope of the wings, > 0.5 (for a finite flux).
     """
 
-    config_titles = dict(alpha='Core scale', beta='Wing slope')
+    config_titles = dict(
+        alpha='Core scale',
+        beta='Wing slope')
 
     @staticmethod
     def type() -> str:
@@ -679,8 +670,9 @@ class LSFMoffat(_AnalyticLSF):
             beta: _MoffatBeta
     ) -> LSFMoffat:
         """
-        Make the Moffat of a full width at half maximum: of alpha =
-        FWHM / (2 sqrt(2^(1 / beta) - 1)).
+        Make the Moffat of a full width at half maximum, of
+
+            alpha = FWHM / (2 sqrt(2^(1 / beta) - 1)).
 
         Parameters
         ----------
@@ -700,9 +692,9 @@ class LSFMoffat(_AnalyticLSF):
         return cls(alpha, beta)._given_as(fwhm=fwhm, beta=beta)
 
     def _wings(self) -> float:
-        # The flux of a Moffat within |v| < w is I_u(1/2, beta - 1/2),
-        # I the regularized incomplete beta function and u = w^2 /
-        # (alpha^2 + w^2)
+        # The flux of a Moffat within |v| < w is
+        #     I_u(1/2, beta - 1/2),  u = w^2 / (alpha^2 + w^2),
+        # I the regularized incomplete beta function
         return np.sqrt(1 / (1 - scipy.special.betaincinv(
             0.5, self._beta - 0.5, 1 - WING_FLUX)) - 1)
 
@@ -728,7 +720,9 @@ class LSFProfile(LSF):
         (see VelocityChannel.span).
     """
 
-    config_titles = dict(file='File', step='Channel width')
+    config_titles = dict(
+        file='File',
+        step='Channel width')
 
     config_constructors = ('from_file',)
 
@@ -767,6 +761,8 @@ class LSFProfile(LSF):
 
         Raises
         ------
+        OSError
+            If the file cannot be read (e.g. it is missing).
         ValueError
             If the file has no 1D image, its header has invalid world
             coordinates, or step is not given and the axis has no unit
@@ -774,17 +770,10 @@ class LSFProfile(LSF):
         """
         check_options(LSFProfile.from_file, locals())
         filename, data, _, step = _read_profiles(file, step)
-        # Axes of length 1 left out, as the constructor does: e.g. a
-        # profile written as an image of one row
-        data = np.squeeze(data)
-        if data.ndim != 1:
-            raise ValueError(
-                f"{filename}: an LSF profile is a 1D image; it has "
-                f"{data.ndim} axes"
-                + (" (an image of profiles at points of the spectral axis, "
-                   "one per row, is an LSF of type profiles)"
-                   if data.ndim == 2 else ""))
-        return cls(data, step)
+        try:
+            return cls(data, step)
+        except ValueError as e:
+            raise ValueError(f"{filename}: {e}") from None
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,
@@ -800,7 +789,10 @@ class LSFProfile(LSF):
         if data.ndim != 1:
             raise ValueError(
                 f"an LSF profile has one axis (those of length 1 left out); "
-                f"its shape is {data.shape}")
+                f"its shape is {data.shape}" + (
+                    " (an image of profiles at points of the spectral axis, "
+                    "one per row, is an LSF of type profiles)"
+                    if data.ndim == 2 else ""))
         if not np.all(np.isfinite(data)):
             raise ValueError("the pixels of an LSF profile must be finite")
         if not np.sum(data) > 0:
@@ -835,7 +827,9 @@ class LSFSum(_responses.SpreadFunctionSum, LSF):
         1.
     """
 
-    config_titles = dict(lsfs='LSFs', weights='Weights')
+    config_titles = dict(
+        lsfs='LSFs',
+        weights='Weights')
 
     def __init__(self, lsfs: Sequence[LSF], weights: _responses.Weights):
         check_options(LSFSum.__init__, locals())
@@ -957,46 +951,6 @@ class LSFHanning(LSF):
         return _responses.embed(data, (size,), (offset,))
 
 
-def _read_profiles(
-        file: DataFile, step: _Width | None
-) -> tuple[str, np.ndarray, astropy.wcs.WCS, _Width]:
-    """
-    The LSF profile, or profiles (one per row of an image: nz, nk), of a
-    file, along its first axis, with the filename, its world coordinates
-    (its axes as they are, unlike those of data: the axis of the
-    profiles may be spectral, and so that of the rows), and the width of
-    their channels: step, or by default that of their axis, in its unit.
-    The profiles run along the velocities of the light: they are
-    reversed where their axis runs against them (velocities or
-    wavelengths that decrease along it, or frequencies that increase).
-
-    Raise ValueError if step is not given and the axis has no unit of
-    velocity, wavelength, frequency or pixels.
-    """
-    filename = split_data_file(file)[0]
-    data, header = read_image(file)
-    data = np.asarray(data, dtype=float)
-    wcs = parse_wcs(filename, header)
-    axis_step = (
-        float(wcs.pixel_scale_matrix[0, 0]) * u.Unit(wcs.wcs.cunit[0]))
-    unit = axis_step.unit
-    if unit.is_equivalent(_KMS) or unit.is_equivalent(u.m):
-        against = axis_step.value < 0
-    else:
-        # Frequencies, energies and wave numbers fall as velocities
-        # rise
-        against = axis_step.value > 0 and unit.is_equivalent(
-            u.Hz, u.spectral())
-    if step is None:
-        if not any(unit.is_equivalent(x) for x in (_KMS, u.m, u.Hz, u.pix)):
-            raise ValueError(
-                f"{filename}: the axis of the profiles has no unit of "
-                f"velocity, wavelength, frequency or pixels; give the width "
-                f"of their channels (step)")
-        step = abs(axis_step)
-    return filename, (data[..., ::-1] if against else data), wcs, step
-
-
 class LSFProfiles(_responses.SpreadFunctionImages, LSF):
     """
     A measured LSF that changes with wavelength, from its profiles.
@@ -1071,6 +1025,8 @@ class LSFProfiles(_responses.SpreadFunctionImages, LSF):
 
         Raises
         ------
+        OSError
+            If the file cannot be read (e.g. it is missing).
         ValueError
             If the file has no 2D image, its header has invalid world
             coordinates, or the points or step are neither given nor in
@@ -1131,6 +1087,50 @@ class LSFTables(_responses.SpreadFunctionTables, LSF):
     class of the type (e.g. LSFGauss.varying).
     """
 
+
+def _read_profiles(
+        file: DataFile, step: _Width | None
+) -> tuple[str, np.ndarray, astropy.wcs.WCS, _Width]:
+    """
+    The LSF profile, or profiles (one per row of an image: nz, nk), of a
+    file, along its first axis, with the filename, its world coordinates
+    (its axes as they are, unlike those of data: the axis of the
+    profiles may be spectral, and so that of the rows), and the width of
+    their channels: step, or by default that of their axis, in its unit.
+    The profiles run along the velocities of the light: they are
+    reversed where their axis runs against them (velocities or
+    wavelengths that decrease along it, or frequencies that increase).
+
+    Raise ValueError if step is not given and the axis has no unit of
+    velocity, wavelength, frequency or pixels.
+    """
+    filename = split_data_file(file)[0]
+    data, header = read_image(file)
+    data = np.asarray(data, dtype=float)
+    wcs = parse_wcs(filename, header)
+    axis_step = (
+        float(wcs.pixel_scale_matrix[0, 0]) * u.Unit(wcs.wcs.cunit[0]))
+    unit = axis_step.unit
+    if unit.is_equivalent(_KMS) or unit.is_equivalent(u.m):
+        against = axis_step.value < 0
+    else:
+        # Frequencies, energies and wave numbers fall as velocities
+        # rise
+        against = axis_step.value > 0 and unit.is_equivalent(
+            u.Hz, u.spectral())
+    if step is None:
+        if not any(unit.is_equivalent(x) for x in (_KMS, u.m, u.Hz, u.pix)):
+            raise ValueError(
+                f"{filename}: the axis of the profiles has no unit of "
+                f"velocity, wavelength, frequency or pixels; give the width "
+                f"of their channels (step)")
+        step = abs(axis_step)
+    return filename, (data[..., ::-1] if against else data), wcs, step
+
+
+# A channel where an LSF is drawn: of an axis of velocities, or of
+# another unit
+AnyChannel: TypeAlias = VelocityChannel | UnitChannel
 
 lsf_parser = TypedParser(LSF, [
     LSFGauss,

@@ -25,14 +25,15 @@ class Instrument(Serializable):
     """
     What happens to the light of a model in the telescope and the
     instrument, in the order the light meets them: the primary beam, and
-    the point and line spread functions.
+    the point and line spread functions; the instrument of data with a
+    spectral axis (ImageInstrument and InterferometerInstrument take
+    some of its parts).
 
     Their widths are fixed in a fit, not parameters: an error of the
     width of the PSF moves the dispersion and the rotation of a disk it
-    smears (e.g. some 3 km/s of dispersion per 10% of the width at z ~
-    1.5). To quote it, fit again with the widths off by their
+    smears. To quote it, fit again with the widths off by their
     uncertainty (e.g. +-10%), and take the spread of the results as a
-    systematic error (as KMOS3D does).
+    systematic error.
 
     Parameters
     ----------
@@ -42,12 +43,12 @@ class Instrument(Serializable):
         The point spread function, if any.
     lsf : LSF, optional
         The line spread function, if any.
-
-    Of the observations of a spectral axis; those of others take some of
-    the parts (see ImageInstrument and InterferometerInstrument).
     """
 
-    config_titles = dict(primary_beam='Primary beam', psf='PSF', lsf='LSF')
+    config_titles = dict(
+        primary_beam='Primary beam',
+        psf='PSF',
+        lsf='LSF')
 
     @classmethod
     def parts(cls) -> tuple[str, ...]:

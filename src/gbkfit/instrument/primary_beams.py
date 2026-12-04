@@ -83,7 +83,7 @@ class _RadialPrimaryBeam(PrimaryBeam):
         The full width at half maximum (arcsec), the unit of the
         distance.
     x, y : float, optional
-        The pointing (arcsec, like xpos and ypos).
+        The pointing: offsets on the sky (arcsec).
     frequency : float, optional
         The frequency of the fwhm (Hz), for a width fwhm frequency / nu
         at the frequency nu of each channel; without it, the width is
@@ -232,7 +232,7 @@ class PrimaryBeamImage(PrimaryBeam):
         ----------
         file : DataFile
             The file of the image, and where it is in it
-            (see read_image).
+            (see DataFile).
         step, rpix, rval : float or Sequence of float, optional
             The world coordinates of the image (see make_grid); by
             default, those of the header. Either rpix or rval can be
@@ -248,6 +248,8 @@ class PrimaryBeamImage(PrimaryBeam):
 
         Raises
         ------
+        OSError
+            If the file cannot be read (e.g. it is missing).
         ValueError
             If the file has no image (e.g. a cube of the beam of each
             channel), or its header has invalid world coordinates

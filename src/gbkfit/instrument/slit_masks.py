@@ -1,8 +1,7 @@
 """
-The slit masks of slitless spectra (see SlitlessSpectra): a mask in the
-focal plane in front of the disperser (e.g. the shutters of a
-multi-object spectrograph, or a long slit), whose open parts let the
-light of the sky through.
+The slit masks of slitless spectra: a mask in the focal plane in front
+of the disperser (e.g. the shutters of a multi-object spectrograph, or a
+long slit), whose open parts let the light of the sky through.
 
 A slit mask is placed along the axes of the image, x along the
 dispersion, in arcsec from its reference pixel (see Coords).
@@ -157,8 +156,9 @@ class SlitMaskShutters(SlitMask):
     def rectangles(self) -> np.ndarray:
         width, length = self._size
         x, y = self._centre
-        offsets = (np.arange(self._count) - (self._count - 1) / 2) \
-            * (self._pitch or 0)
+        offsets = (
+            (np.arange(self._count) - (self._count - 1) / 2)
+            * (self._pitch or 0))
         return np.column_stack([
             np.full(self._count, x - width / 2),
             np.full(self._count, x + width / 2),

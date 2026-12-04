@@ -1,7 +1,7 @@
 """
-The traces of slitless spectra (see SlitlessSpectra): where the light of
-each wavelength lands on the detector, moved by (dx, dy) pixels from the
-place of its undispersed light.
+The traces of slitless spectra: where the light of each wavelength lands
+on the detector, moved by (dx, dy) pixels from the place of its
+undispersed light.
 """
 
 import abc
@@ -38,11 +38,13 @@ __all__ = [
 _Coefficients: TypeAlias = Annotated[Sequence[float], Len(1), Unit('pixel')]
 _Origin: TypeAlias = Annotated[Sequence[float], Len(2, 2), Unit('pixel')]
 
-
 # The Newton iterations of the parameter t of a wavelength of a
 # GRISMCONF trace: at most this many, to this tolerance
 _NEWTON_ITERATIONS = 50
 _NEWTON_TOLERANCE = 1e-12
+
+# The extensions of the FITS files of trace tables
+_TABLE_EXTENSIONS = ('WAVE', 'X', 'Y', 'DX', 'DY')
 
 
 class Trace(TypedSerializable, abc.ABC):
@@ -171,8 +173,8 @@ class TraceGrismConf(Trace):
     each coefficient a polynomial of the place (x0, y0) of the
     undispersed light on the detector (pixels), of the coefficients in
     the order of GRISMCONF: 1, x0, y0, x0^2, x0 y0, y0^2, x0^3, ... The
-    t of a wavelength solves w(t) = w (by Newton iterations from t =
-    0.5, to 1e-12); the wavelengths are in vacuum.
+    t of a wavelength solves w(t) = w (by Newton iterations from
+    t = 0.5, to 1e-12); the wavelengths are in vacuum.
 
     Its configuration has the coefficients, or a GRISMCONF file and the
     order (file and order, and origin; see from_file).
@@ -191,6 +193,12 @@ class TraceGrismConf(Trace):
     ValueError
         If a polynomial has no terms, or a polynomial of the place has a
         number of coefficients that is not (n + 1)(n + 2) / 2.
+
+    References
+    ----------
+    Pirzkal N., Ryan R., 2016, Updated GRISM Configuration, STScI
+    (https://outerspace.stsci.edu/download/attachments/70456636/
+    Updated_GRISM_Configuration.pdf)
     """
 
     config_titles = dict(
@@ -241,6 +249,8 @@ class TraceGrismConf(Trace):
 
         Raises
         ------
+        OSError
+            If the file cannot be read (e.g. it is missing).
         ValueError
             If the file lacks the order or some of its coefficients, or
             gives its wavelengths in other units than micron.
@@ -345,53 +355,13 @@ class TraceGrismConf(Trace):
                             tensor=False))
 
 
-def _field_degree(ncoefficients: int, name: str) -> int:
-    """
-    Return the degree n of a polynomial of the place of ncoefficients =
-    (n + 1)(n + 2) / 2 (of a polynomial named name), or raise
-    ValueError.
-    """
-    degree = int(round((np.sqrt(8 * ncoefficients + 1) - 3) / 2))
-    if (degree + 1) * (degree + 2) // 2 != ncoefficients:
-        raise ValueError(
-            f"the polynomials of the place of {name} need (n + 1)(n + 2) / 2 "
-            f"coefficients; one has {ncoefficients}")
-    return degree
-
-
-def _field_polynomials(
-        terms: Sequence[Sequence[float]],
-        x: np.ndarray,
-        y: np.ndarray,
-        derivative: bool = False
-) -> np.ndarray:
-    """
-    Return the coefficients of a polynomial of t at the places (x, y):
-    the values of its polynomials of the place (one per power of t,
-    first axis); of its derivative in t, if asked.
-    """
-    values = []
-    for coefficients in terms:
-        degree = _field_degree(len(coefficients), '')
-        powers = [(i - j, j) for i in range(degree + 1) for j in range(i + 1)]
-        values.append(sum(c * x ** px * y ** py
-                          for c, (px, py) in zip(coefficients, powers)))
-    values = np.array(values)
-    if not derivative:
-        return values
-    if len(values) == 1:
-        return np.zeros_like(values)
-    powers = np.arange(1, len(values)).reshape((-1,) + (1,) * x.ndim)
-    return values[1:] * powers
-
-
 class TraceTable(Trace):
     """
     A trace tabulated at the nodes of a grid of wavelengths and places,
     interpolated between them by cubic splines along each axis. The
-    table can be sampled from the model of an instrument (e.g. by
-    prep.nirspec_msa_spectra). Places beyond the grid take the offsets
-    of its nearest edge; wavelengths beyond it are refused.
+    table can be sampled from a model of the instrument. Places beyond
+    the grid take the offsets of its nearest edge; wavelengths beyond it
+    are refused.
 
     Its configuration is a FITS file of it (see from_file and write).
 
@@ -452,6 +422,8 @@ class TraceTable(Trace):
 
         Raises
         ------
+        OSError
+            If the file cannot be read (e.g. it is missing).
         ValueError
             If the file lacks an extension of the trace.
         """
@@ -486,8 +458,8 @@ class TraceTable(Trace):
         check_options(TraceTable.__init__, locals())
         nodes = [np.asarray(a, dtype=float) for a in (wave, y, x)]
         for name, axis in zip(('wave', 'y', 'x'), nodes):
-            if axis.ndim != 1 or len(axis) < 4 \
-                    or not np.all(np.diff(axis) > 0):
+            if (axis.ndim != 1 or len(axis) < 4
+                    or not np.all(np.diff(axis) > 0)):
                 raise ValueError(
                     f"the nodes {name} of a trace table must be at least 4, "
                     f"ascending")
@@ -528,8 +500,44 @@ class TraceTable(Trace):
             for spline in self._splines)
 
 
-# The extensions of the FITS files of trace tables
-_TABLE_EXTENSIONS = ('WAVE', 'X', 'Y', 'DX', 'DY')
+def _field_degree(ncoefficients: int, name: str) -> int:
+    """
+    Return the degree n of a polynomial of the place of
+    ncoefficients = (n + 1)(n + 2) / 2 (of a polynomial named name), or
+    raise ValueError.
+    """
+    degree = int(round((np.sqrt(8 * ncoefficients + 1) - 3) / 2))
+    if (degree + 1) * (degree + 2) // 2 != ncoefficients:
+        raise ValueError(
+            f"the polynomials of the place of {name} need (n + 1)(n + 2) / 2 "
+            f"coefficients; one has {ncoefficients}")
+    return degree
+
+
+def _field_polynomials(
+        terms: Sequence[Sequence[float]],
+        x: np.ndarray,
+        y: np.ndarray,
+        derivative: bool = False
+) -> np.ndarray:
+    """
+    Return the coefficients of a polynomial of t at the places (x, y):
+    the values of its polynomials of the place (one per power of t,
+    first axis); of its derivative in t, if asked.
+    """
+    values = []
+    for coefficients in terms:
+        degree = _field_degree(len(coefficients), '')
+        powers = [(i - j, j) for i in range(degree + 1) for j in range(i + 1)]
+        values.append(sum(c * x ** px * y ** py
+                          for c, (px, py) in zip(coefficients, powers)))
+    values = np.array(values)
+    if not derivative:
+        return values
+    if len(values) == 1:
+        return np.zeros_like(values)
+    powers = np.arange(1, len(values)).reshape((-1,) + (1,) * x.ndim)
+    return values[1:] * powers
 
 
 def _cubic_spline(

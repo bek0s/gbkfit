@@ -35,144 +35,11 @@ from .varying import SpectralPoints, SpectralTable, as_points, merged_points
 MIN_EXTENT = 8
 WING_FLUX = 0.01
 
-
 # The weights of the terms of a sum (see SpreadFunctionSum), positive
 Weights: TypeAlias = Sequence[Annotated[float, Gt(0)]]
 
 # The shape (beta) of a generalised Gaussian (of PSFs and LSFs)
 GGaussBeta: TypeAlias = Annotated[float, Gt(0), Varying(SpectralTable)]
-
-
-
-def not_drawn(response: object) -> RuntimeError:
-    """
-    Return the error of a response (a PSF, an LSF or a primary beam)
-    that varies along the spectral axis: it is drawn as it is at each
-    point of it (see at), not itself.
-    """
-    return RuntimeError(
-        f"{type(response).__name__} varies along the spectral axis: it is "
-        f"drawn as it is at each point of it (see at)")
-
-
-def odd_size(kernel: SpreadFunction, *size: float) -> tuple[int, ...]:
-    """
-    Return the size of the array of a PSF or LSF of the given size
-    before rounding: each rounded up to odd.
-
-    Raise RuntimeError unless it is finite: profiles whose wings are too
-    heavy (e.g. a Moffat of beta close to its limit) put WING_FLUX of
-    their flux at no finite distance.
-    """
-    if not np.all(np.isfinite(size)):
-        raise RuntimeError(
-            f"{type(kernel).__name__}: its wings are too heavy for an array "
-            f"to hold {1 - WING_FLUX:.0%} of its flux")
-    return tuple(numutils.ceil_odd(x) for x in size)
-
-
-def check_odd_centre(
-        size: Sequence[int], offset: Sequence[int], desc: str
-) -> None:
-    """
-    Raise ValueError unless each size + offset of an array of a PSF or
-    LSF (desc) is odd: its centre, at size // 2 + offset, is then at the
-    centre of the array, as the FFT convolution takes it.
-    """
-    if any(numutils.is_even(n + o) for n, o in zip(size, offset)):
-        sums = ', '.join(f"{n} + {o}" for n, o in zip(size, offset))
-        raise ValueError(
-            f"invalid {desc} size: each size + offset must be odd; they are "
-            f"{sums}")
-
-
-def embed(
-        kernel: np.ndarray, size: Sequence[int], offset: Sequence[int]
-) -> np.ndarray:
-    """
-    Put a kernel of odd shape (numpy order), normalised to sum to 1, in
-    an array of the given size (FITS order), with its centre at size //
-    2 + offset on each axis, as the analytic PSFs and LSFs put theirs.
-    Like theirs, a kernel larger than the array is cut to it, and
-    normalised again.
-    """
-    shape = tuple(size)[::-1]
-    offset = tuple(offset)[::-1]
-    data = np.zeros(shape)
-    into, of = [], []
-    for n, k, o in zip(shape, kernel.shape, offset):
-        start = n // 2 + o - k // 2
-        low, high = max(start, 0), min(start + k, n)
-        into.append(slice(low, high))
-        of.append(slice(low - start, high - start))
-    data[tuple(into)] = kernel[tuple(of)]
-    cut = any(x.stop - x.start < k for x, k in zip(of, kernel.shape))
-    return data / np.sum(data) if cut else data
-
-
-def resample(
-        image: np.ndarray,
-        step_ratio: Sequence[float],
-        size: Sequence[int],
-        offset: Sequence[int]
-) -> np.ndarray:
-    """
-    Resample a measured PSF or LSF (an image, numpy order) to an array
-    of the given size (FITS order), of pixels step_ratio times its own
-    along each axis (FITS order): its centre at size // 2 + offset on
-    each axis, as the analytic PSFs and LSFs put theirs, with splines of
-    order 5, and normalised to sum to 1. The splines ring below 0 near
-    the peak of an image that undersamples it (e.g. by some 1% of the
-    peak, of a Gaussian of a sigma of 0.6 pixels): those values are 0.
-    """
-    shape = tuple(size)[::-1]
-    step_ratio = tuple(step_ratio)[::-1]
-    offset = tuple(offset)[::-1]
-    # The pixels of the array in those of the image, from centre to
-    # centre
-    pixels = np.meshgrid(*(
-        (np.arange(n) - (n // 2 + o)) * r + (k / 2 - 0.5)
-        for n, r, o, k in zip(shape, step_ratio, offset, image.shape)),
-        indexing='ij')
-    data = scipy.ndimage.map_coordinates(
-        image, pixels, order=5, mode='grid-constant')
-    data = np.clip(data, 0, None)
-    return data / np.sum(data)
-
-
-def dump_image(
-        kernel: SpreadFunction,
-        data: np.ndarray,
-        name: str,
-        prefix: str,
-        dump_path: bool,
-        overwrite: bool
-) -> dict[str, Any]:
-    """
-    Write the data of a measured PSF or LSF to the file
-    {prefix}{name}.fits, and return its configuration: its type and the
-    file (see dump).
-    """
-    filename = f'{prefix}{name}.fits'
-    write_image(filename, data, overwrite=overwrite)
-    return dict(
-        type=kernel.type(),
-        file=filename if dump_path else os.path.basename(filename))
-
-
-def _dump_options(options: Mapping[str, Any]) -> dict[str, Any]:
-    """Options as configurations have them: Quantities as their text."""
-    return {
-        name: gbkfit.units.format_quantity(value)
-        if isinstance(value, u.Quantity) else value
-        for name, value in options.items()}
-
-
-def _common_range(
-        ranges: Sequence[tuple[float, float]]
-) -> tuple[float, float]:
-    """The range of velocities where all of several ranges are."""
-    return max(low for low, _ in ranges), min(high for _, high in ranges)
 
 
 class Response(TypedSerializable, abc.ABC):
@@ -285,7 +152,7 @@ class SpreadFunction(Response):
     A PSF or an LSF: what they share beyond what responses do. Their
     analytic ones can vary by tables of their options
     (see AnalyticSpreadFunction), and their sums and convolutions vary
-    where their terms do (see SpreadFunctionTerms, and _TERMS_OPTION).
+    where their terms do (see SpreadFunctionTerms).
     Those that vary are known between the points of the spectral axis
     they are given at (see velocity_range and check_covers).
     """
@@ -330,7 +197,7 @@ class SpreadFunction(Response):
         ----------
         velocities : ndarray
             The velocities (km/s), evenly spaced.
-        convention : VelocityConvention, optional
+        convention : VelocityConvention or None
             The velocity convention of the spectral axis.
         desc : str
             What the PSF or the LSF is, in messages (e.g. 'the PSF').
@@ -342,8 +209,9 @@ class SpreadFunction(Response):
         """
         low, high = self.velocity_range(convention)
         first, last = np.min(velocities), np.max(velocities)
-        spacing = (last - first) / (len(velocities) - 1) \
-            if len(velocities) > 1 else 1.0
+        spacing = (
+            (last - first) / (len(velocities) - 1) if len(velocities) > 1
+            else 1.0)
         margin = 1e-6 * spacing
         if first < low - margin or last > high + margin:
             raise ValueError(
@@ -480,8 +348,8 @@ class AnalyticSpreadFunction(SpreadFunction):
 
 class SpreadFunctionTerms(SpreadFunction):
     """
-    A PSF or an LSF of terms of its family (a sum or a convolution, of
-    _terms): it varies where any of them does, and at each point of the
+    A PSF or an LSF of terms of its family (a sum or a convolution of
+    them): it varies where any of them does, and at each point of the
     spectral axis it is that of their terms there.
     """
 
@@ -630,7 +498,7 @@ class SpreadFunctionTables(VaryingSpreadFunction):
     ValueError
         If no option is a table, an option that cannot vary is one, a
         table of a Quantity has no unit, or the options are invalid, or
-        so are the values of the tables at their points (see _check).
+        so are the values of the tables at their points.
     """
 
     def type(self) -> str:
@@ -813,3 +681,143 @@ class SpreadFunctionImages(VaryingSpreadFunction):
             self, convention: VelocityConvention | None = None
     ) -> tuple[float, float]:
         return self._points.velocity_range(convention)
+
+
+def not_drawn(response: object) -> RuntimeError:
+    """
+    Return the error of a response (a PSF, an LSF or a primary beam)
+    that varies along the spectral axis: it is drawn as it is at each
+    point of it (see at), not itself.
+    """
+    return RuntimeError(
+        f"{type(response).__name__} varies along the spectral axis: it is "
+        f"drawn as it is at each point of it (see at)")
+
+
+def odd_size(kernel: SpreadFunction, *size: float) -> tuple[int, ...]:
+    """
+    Return the size of the array of a PSF or LSF of the given size
+    before rounding: each rounded up to odd.
+
+    Raise RuntimeError unless it is finite: profiles whose wings are too
+    heavy (e.g. a Moffat of beta close to its limit) put WING_FLUX of
+    their flux at no finite distance.
+    """
+    if not np.all(np.isfinite(size)):
+        raise RuntimeError(
+            f"{type(kernel).__name__}: its wings are too heavy for an array "
+            f"to hold {1 - WING_FLUX:.0%} of its flux")
+    return tuple(numutils.ceil_odd(x) for x in size)
+
+
+def offsets(size: int, step: float, offset: int) -> np.ndarray:
+    """
+    Return the offsets (in the unit of the axis, e.g. km/s or arcsec) of
+    the pixels of an axis of an array of a PSF or an LSF from its
+    centre, at size // 2 + offset (see check_odd_centre).
+    """
+    return (np.arange(size) - (size // 2 + offset)) * step
+
+
+def check_odd_centre(
+        size: Sequence[int], offset: Sequence[int], desc: str
+) -> None:
+    """
+    Raise ValueError unless each size + offset of an array of a PSF or
+    LSF (desc) is odd: its centre, at size // 2 + offset, is then at the
+    centre of the array, as the FFT convolution takes it.
+    """
+    if any(numutils.is_even(n + o) for n, o in zip(size, offset)):
+        sums = ', '.join(f"{n} + {o}" for n, o in zip(size, offset))
+        raise ValueError(
+            f"invalid {desc} size: each size + offset must be odd; they are "
+            f"{sums}")
+
+
+def embed(
+        kernel: np.ndarray, size: Sequence[int], offset: Sequence[int]
+) -> np.ndarray:
+    """
+    Put a kernel of odd shape (numpy order), normalised to sum to 1, in
+    an array of the given size (FITS order), with its centre at
+    size // 2 + offset on each axis, as the analytic PSFs and LSFs put
+    theirs. Like theirs, a kernel larger than the array is cut to it,
+    and normalised again.
+    """
+    shape = tuple(size)[::-1]
+    offset = tuple(offset)[::-1]
+    data = np.zeros(shape)
+    into, of = [], []
+    for n, k, o in zip(shape, kernel.shape, offset):
+        start = n // 2 + o - k // 2
+        low, high = max(start, 0), min(start + k, n)
+        into.append(slice(low, high))
+        of.append(slice(low - start, high - start))
+    data[tuple(into)] = kernel[tuple(of)]
+    cut = any(x.stop - x.start < k for x, k in zip(of, kernel.shape))
+    return data / np.sum(data) if cut else data
+
+
+def resample(
+        image: np.ndarray,
+        step_ratio: Sequence[float],
+        size: Sequence[int],
+        offset: Sequence[int]
+) -> np.ndarray:
+    """
+    Resample a measured PSF or LSF (an image, numpy order) to an array
+    of the given size (FITS order), of pixels step_ratio times its own
+    along each axis (FITS order): its centre at size // 2 + offset on
+    each axis, as the analytic PSFs and LSFs put theirs, with splines of
+    order 5, and normalised to sum to 1. The splines ring below 0 near
+    the peak of an image that undersamples it (e.g. by some 1% of the
+    peak, of a Gaussian of a sigma of 0.6 pixels): those values are 0.
+    """
+    shape = tuple(size)[::-1]
+    step_ratio = tuple(step_ratio)[::-1]
+    offset = tuple(offset)[::-1]
+    # The pixels of the array in those of the image, from centre to
+    # centre
+    pixels = np.meshgrid(*(
+        (np.arange(n) - (n // 2 + o)) * r + (k / 2 - 0.5)
+        for n, r, o, k in zip(shape, step_ratio, offset, image.shape)),
+        indexing='ij')
+    data = scipy.ndimage.map_coordinates(
+        image, pixels, order=5, mode='grid-constant')
+    data = np.clip(data, 0, None)
+    return data / np.sum(data)
+
+
+def dump_image(
+        kernel: SpreadFunction,
+        data: np.ndarray,
+        name: str,
+        prefix: str,
+        dump_path: bool,
+        overwrite: bool
+) -> dict[str, Any]:
+    """
+    Write the data of a measured PSF or LSF to the file
+    {prefix}{name}.fits, and return its configuration: its type and the
+    file (see dump).
+    """
+    filename = f'{prefix}{name}.fits'
+    write_image(filename, data, overwrite=overwrite)
+    return dict(
+        type=kernel.type(),
+        file=filename if dump_path else os.path.basename(filename))
+
+
+def _dump_options(options: Mapping[str, Any]) -> dict[str, Any]:
+    """Options as configurations have them: Quantities as their text."""
+    return {
+        name: gbkfit.units.format_quantity(value)
+        if isinstance(value, u.Quantity) else value
+        for name, value in options.items()}
+
+
+def _common_range(
+        ranges: Sequence[tuple[float, float]]
+) -> tuple[float, float]:
+    """The range of velocities where all of several ranges are."""
+    return max(low for low, _ in ranges), min(high for _, high in ranges)

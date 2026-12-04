@@ -52,135 +52,6 @@ __all__ = [
 _KMS = u.km / u.s
 
 
-def _convert(
-        points: u.Quantity,
-        unit: u.UnitBase,
-        convention: VelocityConvention | None
-) -> np.ndarray:
-    """
-    Points of the spectral axis in the unit of another kind of point
-    (e.g. velocities as wavelengths): only between velocities and the
-    others is the convention needed.
-    """
-    if points.unit.is_equivalent(unit, u.spectral()):
-        return points.to_value(unit, u.spectral())
-    if convention is None:
-        raise ValueError(
-            "velocities and wavelengths or frequencies are converted with "
-            "the convention of the velocities of the spectral axis, which "
-            "is not given")
-    return points.to_value(unit, convention.equivalency())
-
-
-def as_points(points: u.Quantity) -> u.Quantity:
-    """
-    Return points of the spectral axis as a Quantity.
-
-    Parameters
-    ----------
-    points : Quantity
-        Wavelengths, frequencies or velocities: one, or a sequence.
-
-    Returns
-    -------
-    Quantity
-        The points.
-
-    Raises
-    ------
-    ValueError
-        If they are not wavelengths, frequencies or velocities.
-    """
-    points = u.Quantity(points, dtype=float)
-    if not any(points.unit.is_equivalent(unit, u.spectral())
-               for unit in (u.m, _KMS)):
-        raise ValueError(
-            f"points of the spectral axis must be wavelengths, frequencies "
-            f"or velocities; their unit is "
-            f"{gbkfit.units.format_unit(points.unit)}")
-    return points
-
-
-def to_velocities(
-        points: u.Quantity,
-        convention: VelocityConvention | None = None
-) -> np.ndarray:
-    """
-    Return points of the spectral axis as velocities.
-
-    Parameters
-    ----------
-    points : Quantity
-        Wavelengths, frequencies or velocities.
-    convention : VelocityConvention, optional
-        The velocity convention of the spectral axis; needed for
-        wavelengths and frequencies.
-
-    Returns
-    -------
-    ndarray
-        The velocities (km/s), in the convention of the spectral axis.
-
-    Raises
-    ------
-    ValueError
-        If the convention is needed but not given, or has no rest.
-    """
-    return _convert(as_points(points), _KMS, convention)
-
-
-def to_frequencies(
-        points: u.Quantity,
-        convention: VelocityConvention | None = None
-) -> np.ndarray:
-    """
-    Return points of the spectral axis as frequencies.
-
-    Parameters
-    ----------
-    points : Quantity
-        Wavelengths, frequencies or velocities.
-    convention : VelocityConvention, optional
-        The velocity convention of the spectral axis; needed for
-        velocities.
-
-    Returns
-    -------
-    ndarray
-        The frequencies (Hz).
-
-    Raises
-    ------
-    ValueError
-        If the convention is needed but not given, or has no rest.
-    """
-    return _convert(as_points(points), u.Hz, convention)
-
-
-def merged_points(points: Sequence[u.Quantity]) -> u.Quantity | None:
-    """
-    Return the points of the spectral axis of several sets (e.g. of
-    tables), each once, in the unit of the first set; or None if some
-    are velocities and others wavelengths or frequencies, which only the
-    convention of the velocities of the spectral axis puts together.
-
-    Parameters
-    ----------
-    points : Sequence of Quantity
-        The sets of points, at least one.
-
-    Returns
-    -------
-    Quantity or None
-        The points.
-    """
-    unit = points[0].unit
-    if not all(x.unit.is_equivalent(unit, u.spectral()) for x in points):
-        return None
-    return np.unique(np.concatenate([
-        x.to_value(unit, u.spectral()) for x in points])) * unit
-
-
 class SpectralPoints:
     """
     The points of the spectral axis that things are given at (e.g. the
@@ -455,6 +326,8 @@ class SpectralTable(Serializable):
 
         Raises
         ------
+        OSError
+            If the file cannot be read (e.g. it is missing).
         ValueError
             If the file has no such columns, or the points have no unit.
         """
@@ -571,3 +444,132 @@ class SpectralTable(Serializable):
             The lowest and the highest velocity (km/s).
         """
         return self._points.velocity_range(convention)
+
+
+def as_points(points: u.Quantity) -> u.Quantity:
+    """
+    Return points of the spectral axis as a Quantity.
+
+    Parameters
+    ----------
+    points : Quantity
+        Wavelengths, frequencies or velocities: one, or a sequence.
+
+    Returns
+    -------
+    Quantity
+        The points.
+
+    Raises
+    ------
+    ValueError
+        If they are not wavelengths, frequencies or velocities.
+    """
+    points = u.Quantity(points, dtype=float)
+    if not any(points.unit.is_equivalent(unit, u.spectral())
+               for unit in (u.m, _KMS)):
+        raise ValueError(
+            f"points of the spectral axis must be wavelengths, frequencies "
+            f"or velocities; their unit is "
+            f"{gbkfit.units.format_unit(points.unit)}")
+    return points
+
+
+def to_velocities(
+        points: u.Quantity,
+        convention: VelocityConvention | None = None
+) -> np.ndarray:
+    """
+    Return points of the spectral axis as velocities.
+
+    Parameters
+    ----------
+    points : Quantity
+        Wavelengths, frequencies or velocities.
+    convention : VelocityConvention, optional
+        The velocity convention of the spectral axis; needed for
+        wavelengths and frequencies.
+
+    Returns
+    -------
+    ndarray
+        The velocities (km/s), in the convention of the spectral axis.
+
+    Raises
+    ------
+    ValueError
+        If the convention is needed but not given, or has no rest.
+    """
+    return _convert(as_points(points), _KMS, convention)
+
+
+def to_frequencies(
+        points: u.Quantity,
+        convention: VelocityConvention | None = None
+) -> np.ndarray:
+    """
+    Return points of the spectral axis as frequencies.
+
+    Parameters
+    ----------
+    points : Quantity
+        Wavelengths, frequencies or velocities.
+    convention : VelocityConvention, optional
+        The velocity convention of the spectral axis; needed for
+        velocities.
+
+    Returns
+    -------
+    ndarray
+        The frequencies (Hz).
+
+    Raises
+    ------
+    ValueError
+        If the convention is needed but not given, or has no rest.
+    """
+    return _convert(as_points(points), u.Hz, convention)
+
+
+def merged_points(points: Sequence[u.Quantity]) -> u.Quantity | None:
+    """
+    Return the points of the spectral axis of several sets (e.g. of
+    tables), each once, in the unit of the first set; or None if some
+    are velocities and others wavelengths or frequencies, which only the
+    convention of the velocities of the spectral axis puts together.
+
+    Parameters
+    ----------
+    points : Sequence of Quantity
+        The sets of points, at least one.
+
+    Returns
+    -------
+    Quantity or None
+        The points.
+    """
+    unit = points[0].unit
+    if not all(x.unit.is_equivalent(unit, u.spectral()) for x in points):
+        return None
+    return np.unique(np.concatenate([
+        x.to_value(unit, u.spectral()) for x in points])) * unit
+
+
+def _convert(
+        points: u.Quantity,
+        unit: u.UnitBase,
+        convention: VelocityConvention | None
+) -> np.ndarray:
+    """
+    Points of the spectral axis in the unit of another kind of point
+    (e.g. velocities as wavelengths): only between velocities and the
+    others is the convention needed.
+    """
+    if points.unit.is_equivalent(unit, u.spectral()):
+        return points.to_value(unit, u.spectral())
+    if convention is None:
+        raise ValueError(
+            "velocities and wavelengths or frequencies are converted with "
+            "the convention of the velocities of the spectral axis, which "
+            "is not given")
+    return points.to_value(unit, convention.equivalency())

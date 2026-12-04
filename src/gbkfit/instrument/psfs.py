@@ -3,7 +3,7 @@ Point spread functions (PSFs): how the atmosphere, the telescope and the
 instrument spread the light of a point on the sky.
 
 Widths are in arcsec, and position angles in degrees, from north through
-east, like those of the disks. The options of the analytic PSFs can vary
+east. The options of the analytic PSFs can vary
 along the spectral axis (see varying).
 """
 
@@ -104,8 +104,8 @@ class PSF(_responses.SpreadFunction):
         size : tuple of int, optional
             The number of pixels along x and y; by default, size(step).
         offset : tuple of int, optional
-            The offset of the centre of the PSF from the pixel size //
-            2, along x and y. Each size + offset must be odd.
+            The offset of the centre of the PSF from the pixel
+            size // 2, along x and y. Each size + offset must be odd.
         rota : float, optional
             The rotation of the pixels on the sky (degrees, see Coords):
             a PSF of position angle posa is drawn at posa - rota.
@@ -157,8 +157,13 @@ class PSF(_responses.SpreadFunction):
         """
         Return it as a radio beam (see Beam), as of the unit of light
         per beam: here, a round Gaussian beam of its solid angle
-        (see beam_area), the beam that data per beam carry (see Data); a
-        Gaussian PSF is its own beam.
+        (see beam_area), the beam that data per beam carry; a Gaussian
+        PSF is its own beam.
+
+        Returns
+        -------
+        Beam
+            The beam.
 
         Raises
         ------
@@ -203,43 +208,6 @@ class PSF(_responses.SpreadFunction):
         """The PSF on an array (see asarray)."""
 
 
-def _elliptical_radii(
-        size: tuple[int, int],
-        step: tuple[float, float],
-        offset: tuple[int, int],
-        ratio: float,
-        posa: float
-) -> np.ndarray:
-    """
-    The elliptical radius of the pixels of an array from its centre
-    (see PSF.asarray), for an axis ratio and the position angle of the
-    major axis.
-    """
-    center_x = size[0] // 2 + offset[0]
-    center_y = size[1] // 2 + offset[1]
-    x = (np.arange(size[0]) - center_x) * step[0]
-    y = (np.arange(size[1]) - center_y) * step[1]
-    x = x[None, :]
-    y = y[:, None]
-    x, y = _transform_lh_rotate_z(x, y, np.radians(posa))
-    return np.sqrt(x * x + y * y / (ratio * ratio))
-
-
-def _transform_lh_rotate_z(
-        x: np.ndarray, y: np.ndarray, theta: float
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    The same transform as the native transform_lh_rotate_z (gmodels), so
-    that an angle theta is a position angle, measured from north (+y)
-    through east (-x).
-    """
-    sintheta = np.sin(theta)
-    costheta = np.cos(theta)
-    out_x = - x * sintheta + y * costheta
-    out_y = - x * costheta - y * sintheta
-    return out_x, out_y
-
-
 class _AnalyticPSF(_responses.AnalyticSpreadFunction, PSF):
     """
     A PSF of a profile of the elliptical radius r, round or elliptical
@@ -258,7 +226,9 @@ class _AnalyticPSF(_responses.AnalyticSpreadFunction, PSF):
         The position angle of the major axis.
     """
 
-    config_titles = dict(ratio='Axis ratio', posa='Position angle')
+    config_titles = dict(
+        ratio='Axis ratio',
+        posa='Position angle')
 
     def __init__(self, scale: float, ratio: float, posa: float):
         super().__init__(scale)
@@ -291,7 +261,7 @@ class PSFPoint(PSF):
     configurations (an instrument without blurring has no PSF; a sharp
     core of a sum is a narrow Gaussian of its real width, see PSFSum),
     but the identity of the library where one is needed (e.g. the PSF
-    of the kernel of a cube without one, see _model_cube).
+    of a kernel of a cube without one).
     """
 
     @staticmethod
@@ -447,9 +417,9 @@ class PSFGauss(_AnalyticPSF):
     @classmethod
     def from_file(cls, file: DataFile) -> PSFGauss:
         """
-        Read the beam of a file, e.g. of the data, as datasets read it
-        (see header_beam): that of its header (BMAJ, BMIN and BPA, in
-        degrees), or the last that AIPS wrote in its history.
+        Read the beam of a file, e.g. of the data (see header_beam):
+        that of its header (BMAJ, BMIN and BPA, in degrees), or the last
+        that AIPS wrote in its history.
 
         Parameters
         ----------
@@ -464,6 +434,8 @@ class PSFGauss(_AnalyticPSF):
 
         Raises
         ------
+        OSError
+            If the file cannot be read (e.g. it is missing).
         ValueError
             If the header has no beam, or the file has a beam for each
             channel of its cube (a table BEAMS of CASA).
@@ -478,8 +450,8 @@ class PSFGauss(_AnalyticPSF):
         if beam.spectral is not None:
             raise ValueError(
                 f"{filename}: the cube has a beam for each channel (its "
-                f"table BEAMS): give them as a table of the options (prep "
-                f"psf_casa_beams)")
+                f"table BEAMS): give them as tables of the options "
+                f"(see SpectralTable)")
         return cls.from_beam(beam.bmaj, beam.bmin, beam.bpa)
 
     def beam(self) -> Beam:
@@ -532,8 +504,12 @@ class PSFGGauss(_AnalyticPSF):
         The position angle of the major axis.
     """
 
-    config_titles = dict(alpha='Scale length', beta='Shape')
-    config_start = dict(fwhm=1, beta=2)
+    config_titles = dict(
+        alpha='Scale length',
+        beta='Shape')
+    config_start = dict(
+        fwhm=1,
+        beta=2)
 
     @staticmethod
     def type() -> str:
@@ -625,8 +601,12 @@ class PSFMoffat(_AnalyticPSF):
         The position angle of the major axis.
     """
 
-    config_titles = dict(alpha='Core scale length', beta='Wing slope')
-    config_start = dict(fwhm=1, beta=3)
+    config_titles = dict(
+        alpha='Core scale length',
+        beta='Wing slope')
+    config_start = dict(
+        fwhm=1,
+        beta=3)
 
     @staticmethod
     def type() -> str:
@@ -658,9 +638,9 @@ class PSFMoffat(_AnalyticPSF):
     ) -> PSFMoffat:
         """
         Make the Moffat of a full width at half maximum along its major
-        axis (e.g. of the seeing): of alpha = FWHM / (2 sqrt(2^(1 /
-        beta)
-        - 1)).
+        axis (e.g. of the seeing), of
+
+            alpha = FWHM / (2 sqrt(2^(1 / beta) - 1)).
 
         Parameters
         ----------
@@ -697,45 +677,6 @@ class PSFMoffat(_AnalyticPSF):
         return _profiles.moffat(r, scale, self._beta)
 
 
-def _read_images(
-        file: DataFile,
-        step: Step | None,
-        spectral_axis: int | None = None
-) -> tuple[str, np.ndarray, astropy.wcs.WCS, Step]:
-    """
-    The PSF image or images of a file in the orientation of the model,
-    as data are read (see model_header), with the filename, their world
-    coordinates in it, and the size of their pixels: step, or by default
-    that of their celestial axes (arcsec). An image is without its axes
-    of length 1, and images (nz, ny, nx) have their spectral axis, if
-    any, at the axis spectral_axis.
-
-    Raise ValueError if step is not given and there are no celestial
-    axes.
-    """
-    filename = split_data_file(file)[0]
-    data, header = read_image(file)
-    header, orientation = model_header(
-        filename, header, data.shape, SpectralReading(axis=spectral_axis))
-    data = orientation.apply(np.asarray(data, dtype=float))
-    wcs = parse_wcs(filename, header)
-    if step is None:
-        if not wcs.has_celestial:
-            raise ValueError(
-                f"{filename}: the header has no celestial axes; give the "
-                f"size of the pixels (step)")
-        step = tuple(
-            (astropy.wcs.utils.proj_plane_pixel_scales(wcs.celestial)
-             * 3600).tolist())
-    return filename, data, wcs, step
-
-
-def _as_step(step: Step) -> tuple[float, float]:
-    """The size of the pixels of PSF images along x and y (see Step)."""
-    return (float(step),) * 2 if np.isscalar(step) \
-        else tuple(float(x) for x in step)
-
-
 class PSFImage(PSF):
     """
     A measured PSF, from an image.
@@ -757,7 +698,9 @@ class PSFImage(PSF):
         square pixels.
     """
 
-    config_titles = dict(file='File', step='Pixel size')
+    config_titles = dict(
+        file='File',
+        step='Pixel size')
 
     config_constructors = ('from_file',)
 
@@ -793,6 +736,8 @@ class PSFImage(PSF):
 
         Raises
         ------
+        OSError
+            If the file cannot be read (e.g. it is missing).
         ValueError
             If the file has no image of two axes, its header has invalid
             world coordinates (see model_header), or step is not given
@@ -800,12 +745,10 @@ class PSFImage(PSF):
         """
         check_options(PSFImage.from_file, locals())
         filename, data, _, step = _read_images(file, step)
-        if data.ndim != 2:
-            raise ValueError(
-                f"{filename}: a PSF image has two axes; it has {data.ndim}"
-                + (" (a cube of images at points of the spectral axis is a "
-                   "PSF of type images)" if data.ndim == 3 else ""))
-        return cls(data, step)
+        try:
+            return cls(data, step)
+        except ValueError as e:
+            raise ValueError(f"{filename}: {e}") from None
 
     def dump(
             self, prefix: str = '', dump_path: bool = True,
@@ -821,7 +764,9 @@ class PSFImage(PSF):
         if data.ndim != 2:
             raise ValueError(
                 f"a PSF image has two axes (those of length 1 left out); its "
-                f"shape is {data.shape}")
+                f"shape is {data.shape}" + (
+                    " (a cube of images at points of the spectral axis is a "
+                    "PSF of type images)" if data.ndim == 3 else ""))
         data = np.where(np.isfinite(data), data, 0)
         if not np.sum(data) > 0:
             raise ValueError(
@@ -875,7 +820,10 @@ class PSFImages(_responses.SpreadFunctionImages, PSF):
         one number, square pixels.
     """
 
-    config_titles = dict(file='File', points='Points', step='Pixel size')
+    config_titles = dict(
+        file='File',
+        points='Points',
+        step='Pixel size')
 
     config_constructors = ('from_file',)
 
@@ -919,6 +867,8 @@ class PSFImages(_responses.SpreadFunctionImages, PSF):
 
         Raises
         ------
+        OSError
+            If the file cannot be read (e.g. it is missing).
         ValueError
             If the file has no cube, its header has invalid world
             coordinates (see model_header), or the points or step are
@@ -979,7 +929,9 @@ class PSFSum(_responses.SpreadFunctionSum, PSF):
         1.
     """
 
-    config_titles = dict(psfs='PSFs', weights='Weights')
+    config_titles = dict(
+        psfs='PSFs',
+        weights='Weights')
     config_start = dict(
         psfs=[dict(type='gauss', fwhm=1)],
         weights=[1])
@@ -1056,6 +1008,81 @@ class PSFTables(_responses.SpreadFunctionTables, PSF):
     (see at). It is not drawn itself. It is made by the varying of the
     class of the type (e.g. PSFMoffat.varying).
     """
+
+
+def _elliptical_radii(
+        size: tuple[int, int],
+        step: tuple[float, float],
+        offset: tuple[int, int],
+        ratio: float,
+        posa: float
+) -> np.ndarray:
+    """
+    The elliptical radius of the pixels of an array from its centre
+    (see PSF.asarray), for an axis ratio and the position angle of the
+    major axis.
+    """
+    x = _responses.offsets(size[0], step[0], offset[0])
+    y = _responses.offsets(size[1], step[1], offset[1])
+    x = x[None, :]
+    y = y[:, None]
+    x, y = _transform_lh_rotate_z(x, y, np.radians(posa))
+    return np.sqrt(x * x + y * y / (ratio * ratio))
+
+
+def _transform_lh_rotate_z(
+        x: np.ndarray, y: np.ndarray, theta: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The same transform as that of the native kernels, so that an angle
+    theta is a position angle, measured from north (+y) through east
+    (-x).
+    """
+    sintheta = np.sin(theta)
+    costheta = np.cos(theta)
+    out_x = - x * sintheta + y * costheta
+    out_y = - x * costheta - y * sintheta
+    return out_x, out_y
+
+
+def _read_images(
+        file: DataFile,
+        step: Step | None,
+        spectral_axis: int | None = None
+) -> tuple[str, np.ndarray, astropy.wcs.WCS, Step]:
+    """
+    The PSF image or images of a file in the orientation of the model,
+    as data are read (see model_header), with the filename, their world
+    coordinates in it, and the size of their pixels: step, or by default
+    that of their celestial axes (arcsec). An image is without its axes
+    of length 1, and images (nz, ny, nx) have their spectral axis, if
+    any, at the axis spectral_axis.
+
+    Raise ValueError if step is not given and there are no celestial
+    axes.
+    """
+    filename = split_data_file(file)[0]
+    data, header = read_image(file)
+    header, orientation = model_header(
+        filename, header, data.shape, SpectralReading(axis=spectral_axis))
+    data = orientation.apply(np.asarray(data, dtype=float))
+    wcs = parse_wcs(filename, header)
+    if step is None:
+        if not wcs.has_celestial:
+            raise ValueError(
+                f"{filename}: the header has no celestial axes; give the "
+                f"size of the pixels (step)")
+        step = tuple(
+            (astropy.wcs.utils.proj_plane_pixel_scales(wcs.celestial)
+             * 3600).tolist())
+    return filename, data, wcs, step
+
+
+def _as_step(step: Step) -> tuple[float, float]:
+    """The size of the pixels of PSF images along x and y (see Step)."""
+    return (
+        (float(step),) * 2 if np.isscalar(step)
+        else tuple(float(x) for x in step))
 
 
 psf_parser = TypedParser(PSF, [
