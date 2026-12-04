@@ -112,32 +112,41 @@ print('workers of MPI: ok')
 '''
 
 
-def test_workers_of_mpi(tmp_path):
-    # A job of 3 ranks: the program and 2 workers
+def run_mpi_job(nranks, *args, timeout, **env):
+    """
+    Run a job of MPI of this machine, python -m gbkfit.parallel with the
+    arguments, in the environment with the variables given; or skip
+    without mpi4py or mpiexec. The environment is without variables of
+    MPI: a library that starts MPI in this process sets them (e.g.
+    UltraNest, in a test of fitters before), and an mpiexec that
+    inherits them fails at once, without a word.
+    """
     pytest.importorskip('mpi4py')
     if shutil.which('mpiexec') is None:
         pytest.skip("needs mpiexec")
+    clean = {
+        key: value for key, value in os.environ.items()
+        if not key.startswith(('OMPI_', 'PMIX_'))}
+    return subprocess.run(
+        ['mpiexec', '-n', str(nranks), '--oversubscribe', sys.executable,
+         '-m', 'gbkfit.parallel', *args],
+        capture_output=True, text=True, env=clean | env, timeout=timeout)
+
+
+def test_workers_of_mpi(tmp_path):
+    # A job of 3 ranks: the program and 2 workers
     program = tmp_path / 'program.py'
     program.write_text(_MPI_PROGRAM)
-    env = os.environ | dict(PYTHONPATH=path_of_tests())
-    result = subprocess.run(
-        ['mpiexec', '-n', '3', '--oversubscribe', sys.executable, '-m',
-         'gbkfit.parallel', str(program)],
-        capture_output=True, text=True, env=env, timeout=300)
+    result = run_mpi_job(
+        3, str(program), timeout=300, PYTHONPATH=path_of_tests())
     assert 'workers of MPI: ok' in result.stdout, result.stderr[-3000:]
 
 
 def test_a_wrong_command_of_the_launcher_ends_its_job():
     # The other ranks used to wait for the first, which had exited
-    pytest.importorskip('mpi4py')
-    if shutil.which('mpiexec') is None:
-        pytest.skip("needs mpiexec")
-    result = subprocess.run(
-        ['mpiexec', '-n', '2', '--oversubscribe', sys.executable, '-m',
-         'gbkfit.parallel', '-m'],
-        capture_output=True, text=True, timeout=120)
+    result = run_mpi_job(2, '-m', timeout=120)
     assert result.returncode != 0
-    assert 'usage: mpiexec' in result.stderr
+    assert 'usage: mpiexec' in result.stderr, result.stderr[-3000:]
 
 
 class FakeComm:

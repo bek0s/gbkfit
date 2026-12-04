@@ -332,10 +332,15 @@ def test_observations_on_two_drivers_evaluate_at_once(driver):
         DriverHost(), dict(b=driver if driver.type() != 'host'
                            else DriverHost()))
     threads = []
+    # Each evaluation waits for the other, so that they run at once in
+    # two threads; one after the other, a thread of the pool, idle
+    # again, could take both
+    together = threading.Barrier(2, timeout=60)
 
     def recording(evaluate):
         def evaluated(*args):
             threads.append(threading.current_thread().name)
+            together.wait()
             return evaluate(*args)
         return evaluated
     for part in split._plans:
@@ -346,7 +351,7 @@ def test_observations_on_two_drivers_evaluate_at_once(driver):
         a, spectra(alone['host'].model_h(TWO_PARAMS))[0])
     np.testing.assert_array_equal(
         b, spectra(alone['driver'].model_h(TWO_PARAMS, extras['alone']))[1])
-    assert len(set(threads)) == 2
+    assert len(threads) == len(set(threads)) == 2
     assert all(name.startswith('gbkfit-driver') for name in threads)
     assert [(x.name, x.ids) for x in extras['split']] \
         == [(x.name, x.ids) for x in extras['alone']]
