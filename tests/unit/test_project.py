@@ -345,3 +345,32 @@ def test_a_json_piece_must_be_json(study):
     path.write_text('type: gauss\nsigma: 1.5\n', encoding='utf-8')
     with pytest.raises(ConfigError, match="is not JSON"):
         study.piece('psfs', 'yaml')
+
+
+def test_an_invalid_marker_is_reported(tmp_path):
+    with pytest.raises(ValueError, match="is not a project"):
+        project.open(str(tmp_path))
+    marker = tmp_path / project.MARKER
+    marker.write_text("format: gbkfit-project\nversion: [30\n")
+    with pytest.raises(ValueError, match="is not YAML"):
+        project.find(str(tmp_path / 'setups/fit.yaml'))
+    marker.write_text("format: other\nversion: 30\n")
+    with pytest.raises(ValueError, match="is not a marker of gbkfit-project"):
+        project.open(str(tmp_path))
+    marker.write_text(f"format: gbkfit-project\nversion: {FORMAT_VERSION + 1}\n")
+    with pytest.raises(ValueError, match="newer than"):
+        project.open(str(tmp_path))
+
+
+def test_the_folders_of_the_sections_that_name_pieces():
+    assert project.piece_folder('lsf') == 'lsfs'
+    assert set(project.piece_sections()) >= {'galaxies', 'fitter', 'psf'}
+    with pytest.raises(ValueError, match="name pieces are"):
+        project.piece_folder('lsfx')
+
+
+def test_links_name_their_pieces(study):
+    write(Path(study.path, 'setups/fit.yaml'), dict(galaxies=['arctan']))
+    [link] = study.links()
+    assert link.source == project.PieceRef('setups', 'fit')
+    assert (link.target.folder, link.target.name) == ('galaxies', 'arctan')

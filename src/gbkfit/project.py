@@ -51,6 +51,8 @@ __all__ = [
     'FORMAT',
     'MARKER',
     'TEMPLATES',
+    'Link',
+    'PieceRef',
     'Project',
     'Resolved',
     'Sources',
@@ -85,11 +87,12 @@ _OPTIONS = {
     ('instrument', 'psf'): 'psfs',
     ('instrument', 'lsf'): 'lsfs'}
 
-# The folders of the pieces, by the sections and options that name them
-_FOLDERS = _SECTIONS | {path[-1]: folder for path, folder in _OPTIONS.items()}
+# The folder of the pieces that each section or option names
+_FOLDER_OF = _SECTIONS | {
+    path[-1]: folder for path, folder in _OPTIONS.items()}
 
 # The folders of the files of pieces and of setups
-FOLDERS = (*_FOLDERS.values(), 'setups')
+FOLDERS = (*_FOLDER_OF.values(), 'setups')
 
 # The templates of new pieces and setups, by folder
 # (see Project.create_piece). A setup names the first piece of each
@@ -185,7 +188,7 @@ type: scipy.least_squares
     'setups': """\
 # A setup: the pieces of the project it is made of, by name (their paths
 # in their folders, without the extension), or written in place.
-# Preview it, or evaluate or fit it (a fit needs a fitter, and fits the
+# Evaluate it, or fit it (a fit needs a fitter, and fits the
 # observations with data under their likelihoods: Gaussian by default,
 # or one for all as below, or likelihoods by observation name). The
 # datasets are the data of the observations, one for each, in their
@@ -193,7 +196,8 @@ type: scipy.least_squares
 # in the setup and give each its own parameters, e.g.
 #   galaxies: [{name: source, use: ngc1}, {name: deflector, use: ngc2}]
 #   params: [{of: source, use: ngc1}, {of: deflector, use: ngc2}]
-driver: {type: host}
+# It runs on the host (the CPU) unless it gives a driver.
+# driver: {type: cuda}
 galaxies: [$galaxies]
 # lenses: [$lenses]
 observations: [$observations]
@@ -204,6 +208,37 @@ params: [$params]
 # fitter: $fitters
 """,
 }
+
+
+class PieceRef(NamedTuple):
+    """
+    A piece (or a setup) of a project, by its folder and name.
+
+    Attributes
+    ----------
+    folder : str
+        The folder (e.g. 'psfs'; see FOLDERS).
+    name : str
+        The name (e.g. 'ngc1313/hi').
+    """
+    folder: str
+    name: str
+
+
+class Link(NamedTuple):
+    """
+    A piece (or a setup) that names a piece, and the piece it names
+    (see Project.links).
+
+    Attributes
+    ----------
+    source : PieceRef
+        The piece or setup that names it.
+    target : PieceRef
+        The piece it names, which may not exist (e.g. once deleted).
+    """
+    source: PieceRef
+    target: PieceRef
 
 
 class Sources(NamedTuple):
@@ -255,11 +290,30 @@ class Sources(NamedTuple):
 
 class Resolved(NamedTuple):
     """
-    A configuration with its pieces in place, and its sources (see
-    resolve).
+    A configuration with its pieces in place, and its sources
+    (see resolve).
+
+    Attributes
+    ----------
+    config : dict
+        The configuration, with its pieces in place and the layers of
+        its parameters merged.
+    sources : Sources
+        The files of the configuration and of its pieces.
     """
     config: dict[str, Any]
     sources: Sources
+
+
+class _Place(NamedTuple):
+    """
+    The place of the name of a piece in the content of a piece or a
+    setup (see _name_places): the parent (a mapping or a list) whose
+    item of the key is the name, and the folder of the piece it names.
+    """
+    parent: Any
+    key: Any
+    folder: str
 
 
 class Project:
@@ -393,7 +447,17 @@ class Project:
     def setup_name(self, filename: str) -> str | None:
         """
         Return the name of a setup by its file: its path in the folder
-        setups, without the extension; None for a file elsewhere.
+        setups, without the extension.
+
+        Parameters
+        ----------
+        filename : str
+            The file.
+
+        Returns
+        -------
+        str or None
+            The name; None for a file outside the folder setups.
         """
         path = os.path.relpath(
             os.path.abspath(filename), os.path.join(self._path, 'setups'))
@@ -403,7 +467,17 @@ class Project:
 
     def runs_path(self, name: str) -> str:
         """
-        Return the folder of the runs of a setup by name (runs/<name>).
+        Return the folder of the runs of a setup (runs/<name>).
+
+        Parameters
+        ----------
+        name : str
+            The name of the setup (see setup_name).
+
+        Returns
+        -------
+        str
+            The folder (absolute).
 
         Raises
         ------
@@ -448,7 +522,7 @@ class Project:
                 # Another run made it first: take the next
                 continue
 
-    def links(self) -> list[tuple[tuple[str, str], tuple[str, str]]]:
+    def links(self) -> list[Link]:
         """
         Return the links of the pieces and setups of the project
         (see the module): each piece or setup that names a piece, with
@@ -457,22 +531,22 @@ class Project:
 
         Returns
         -------
-        list of tuple
-            The links, as ((folder, name), (folder, name)), in the order
-            of the folders and of the names.
+        list of Link
+            The links, in the order of the folders and of the names.
         """
-        found: dict[tuple[tuple[str, str], tuple[str, str]], None] = {}
+        found: dict[Link, None] = {}
         for folder in ('observations', 'setups'):
             for name in self.names(folder):
                 try:
                     content = self._load(self.piece_file(folder, name))
                 except (OSError, ValueError, ruamel.yaml.YAMLError):
                     continue
-                for parent, key, target in _name_places(folder, content):
-                    found[(folder, name), (target, parent[key])] = None
+                for place in _name_places(folder, content):
+                    target = PieceRef(place.folder, place.parent[place.key])
+                    found[Link(PieceRef(folder, name), target)] = None
         return list(found)
 
-    def references(self, folder: str, name: str) -> list[tuple[str, str]]:
+    def references(self, folder: str, name: str) -> list[PieceRef]:
         """
         Return the pieces and setups that name a piece (see links).
 
@@ -483,12 +557,12 @@ class Project:
 
         Returns
         -------
-        list of tuple of str
-            Their folders and names, in order.
+        list of PieceRef
+            The pieces and setups, in order.
         """
         return list(dict.fromkeys(
-            source for source, target in self.links()
-            if target == (folder, name)))
+            link.source for link in self.links()
+            if link.target == (folder, name)))
 
     def create_piece(
             self,
@@ -595,7 +669,8 @@ class Project:
         Rename a piece (or a setup), and the pieces and setups that name
         it with it (their other text, e.g. comments, stays as it is);
         and return its new file, of the format of the old one. The
-        folders its old name leaves empty go.
+        folders its old name leaves empty go. The runs of a setup stay
+        under its old name, as what ran.
 
         Parameters
         ----------
@@ -632,9 +707,9 @@ class Project:
         for other, other_name in referring:
             filename = self.piece_file(other, other_name)
             content = _load_editable(filename)
-            for parent, key, target_folder in _name_places(other, content):
-                if target_folder == folder and parent[key] == name:
-                    parent[key] = new
+            for place in _name_places(other, content):
+                if place.folder == folder and place.parent[place.key] == name:
+                    place.parent[place.key] = new
             _save(filename, content)
         return target
 
@@ -737,7 +812,7 @@ class Project:
         text = TEMPLATES[folder]
         if folder == 'setups':
             text = string.Template(text).substitute({
-                f: next(iter(self.names(f)), '') for f in _FOLDERS.values()})
+                f: next(iter(self.names(f)), '') for f in _FOLDER_OF.values()})
         return text
 
     def _prune(self, folder: str, filename: str) -> None:
@@ -851,7 +926,7 @@ def piece_sections() -> tuple[str, ...]:
     Return the sections and the options of configurations that name
     pieces (see piece_folder).
     """
-    return tuple(_FOLDERS)
+    return tuple(_FOLDER_OF)
 
 
 def piece_folder(section: str) -> str:
@@ -871,10 +946,14 @@ def piece_folder(section: str) -> str:
 
     Raises
     ------
-    KeyError
+    ValueError
         If the section names no pieces.
     """
-    return _FOLDERS[section]
+    if section not in _FOLDER_OF:
+        raise ValueError(
+            f"the sections and options that name pieces are "
+            f"{list(_FOLDER_OF)}; not {section!r}")
+    return _FOLDER_OF[section]
 
 
 def resolve(
@@ -928,7 +1007,7 @@ def resolve(
 
     def source(section: str, item: Any) -> str:
         path = (filename if not isinstance(item, str)
-                else project.piece_file(_FOLDERS[section], item))
+                else project.piece_file(_FOLDER_OF[section], item))
         return os.path.relpath(path, base)
 
     for section in ('galaxies', 'lenses', 'observations'):
@@ -944,13 +1023,14 @@ def resolve(
             source(section, item['use'] if _uses(item) else item)
             for item in items]
     if 'observations' in sources:
-        parts = [
-            _parts(project, item, i, sources['observations'][i], base)
+        resolved = [
+            _resolve_observation(
+                project, item, i, sources['observations'][i], base)
             for i, item in enumerate(config['observations'])]
-        config['observations'] = [observation for observation, _ in parts]
+        config['observations'] = [observation for observation, _ in resolved]
         for key in (path[-1] for path in _OPTIONS):
-            if any(key in found for _, found in parts):
-                sources[key] = [found.get(key) for _, found in parts]
+            if any(key in found for _, found in resolved):
+                sources[key] = [found.get(key) for _, found in resolved]
     # A list of layers, or the name of one; a dictionary is the section
     # itself, in place
     params = config.get('params')
@@ -976,7 +1056,7 @@ def resolve(
     return Resolved(config, Sources(**sources))
 
 
-def _parts(
+def _resolve_observation(
         project: Project | None,
         observation: Any,
         index: int,
@@ -1151,17 +1231,15 @@ def _piece(
                 f"'{item}' names a piece of a project, but the "
                 f"configuration is not in one (no {MARKER} above it)")
         try:
-            return project.piece(_FOLDERS[section], item)
+            return project.piece(_FOLDER_OF[section], item)
         except ValueError as e:
             raise ConfigError(str(e)) from None
 
 
-def _name_places(folder: str, content: Any) -> Iterator[tuple[Any, Any, str]]:
+def _name_places(folder: str, content: Any) -> Iterator[_Place]:
     """
     Yield the places of the names of pieces in the content of a piece or
-    a setup of a folder (see the module), as (parent, key, folder): the
-    parent (a mapping or a list) whose item of the key is a name, and
-    the folder of the piece it names.
+    a setup of a folder (see the module).
     """
     if not isinstance(content, Mapping):
         return
@@ -1174,7 +1252,7 @@ def _name_places(folder: str, content: Any) -> Iterator[tuple[Any, Any, str]]:
             yield from _observation_places(observation)
 
 
-def _observation_places(options: Any) -> Iterator[tuple[Any, Any, str]]:
+def _observation_places(options: Any) -> Iterator[_Place]:
     """
     Yield the places of the names of pieces in an observation
     (see _name_places).
@@ -1186,9 +1264,7 @@ def _observation_places(options: Any) -> Iterator[tuple[Any, Any, str]]:
         yield from _places(parent, key, folder)
 
 
-def _places(
-        parent: Any, key: Any, folder: str
-) -> Iterator[tuple[Any, Any, str]]:
+def _places(parent: Any, key: Any, folder: str) -> Iterator[_Place]:
     """
     Yield the places of the names of pieces of a folder in the option of
     a parent (see _name_places): a name, a list of them, a piece under a
@@ -1197,13 +1273,13 @@ def _places(
     """
     value = parent.get(key) if isinstance(parent, Mapping) else None
     if isinstance(value, str):
-        yield parent, key, folder
+        yield _Place(parent, key, folder)
     elif isinstance(value, Mapping):
         yield from _places(value, 'use', folder)
     elif isinstance(value, list):
         for i, item in enumerate(value):
             if isinstance(item, str):
-                yield value, i, folder
+                yield _Place(value, i, folder)
             elif isinstance(item, Mapping):
                 yield from _places(item, 'use', folder)
 
@@ -1232,17 +1308,19 @@ def _marker(path: str) -> dict[str, Any]:
     Raises
     ------
     ValueError
-        If the folder has no marker, or one that is not of the format of
-        projects or has no version.
+        If the folder has no marker, or one that is not YAML, not of the
+        format of projects, or without a version.
     """
+    filename = os.path.join(path, MARKER)
     try:
-        marker = _yaml().load(Path(path, MARKER))
+        marker = _yaml().load(Path(filename))
     except FileNotFoundError:
         raise ValueError(f"{path} is not a project (no {MARKER})") from None
+    except ruamel.yaml.YAMLError as e:
+        raise ValueError(f"{filename} is not YAML: {e}") from e
     if (not isinstance(marker, dict) or marker.get('format') != FORMAT
             or not isinstance(marker.get('version'), int)):
-        raise ValueError(
-            f"{os.path.join(path, MARKER)} is not a marker of {FORMAT}")
+        raise ValueError(f"{filename} is not a marker of {FORMAT}")
     return marker
 
 
