@@ -21,13 +21,14 @@ from annotated_types import Gt, Le
 from astropy.stats import gaussian_fwhm_to_sigma, gaussian_sigma_to_fwhm
 
 from gbkfit.config import (
-    DataFile, TypedParser, Unit, Varying, check_options, split_data_file)
-from gbkfit.grid import Step
+    DataFile, TypedParser, Varying, check_options, split_data_file)
+from gbkfit.grid import Angle, Length, Step
+import gbkfit.io
 from gbkfit.io import (
-    Beam, SpectralReading, beam_area, header_beam, model_header, parse_wcs,
+    Beam, SpectralReading, header_beam, model_header, parse_wcs,
     read_header, read_image, spectral_points)
 from . import _profiles, _responses
-from ._responses import WING_FLUX
+from ._responses import WING_FLUX, GGaussBeta
 from .varying import SpectralTable
 
 
@@ -39,6 +40,7 @@ __all__ = [
     'PSFImage',
     'PSFImages',
     'PSFMoffat',
+    'PSFPoint',
     'PSFSum',
     'PSFTables',
     'psf_parser'
@@ -47,14 +49,11 @@ __all__ = [
 
 # The options of the analytic PSFs: a width (arcsec), an axis ratio
 # (minor over major) and a position angle (degrees, of the major axis)
-_Width: TypeAlias = Annotated[
-    float, Gt(0), Unit('arcsec'), Varying(SpectralTable)]
+_Width: TypeAlias = Annotated[Length, Varying(SpectralTable)]
 _Ratio: TypeAlias = Annotated[float, Gt(0), Le(1), Varying(SpectralTable)]
-_Angle: TypeAlias = Annotated[float, Unit('deg'), Varying(SpectralTable)]
+_Angle: TypeAlias = Annotated[Angle, Varying(SpectralTable)]
 
-# The shapes of the generalised Gaussian and of the Moffat (for a finite
-# flux, beta > 1)
-_GGaussBeta: TypeAlias = Annotated[float, Gt(0), Varying(SpectralTable)]
+# The shape of the Moffat (for a finite flux, beta > 1)
 _MoffatBeta: TypeAlias = Annotated[float, Gt(1), Varying(SpectralTable)]
 
 
@@ -119,8 +118,9 @@ class PSF(_responses.SpreadFunction):
         Raises
         ------
         RuntimeError
-            If the PSF varies along the spectral axis (see at), or a
-            size + offset is even.
+            If the PSF varies along the spectral axis (see at).
+        ValueError
+            If a size + offset is even.
         """
         self._check_not_varying()
         if size is None:
@@ -132,7 +132,9 @@ class PSF(_responses.SpreadFunction):
         """
         Return the solid angle of its beam (arcsec^2), as of the unit of
         light per beam (e.g. Jy/beam): its integral over its peak, of
-        the PSF itself (exact for the analytic ones).
+        the profile itself (for the analytic ones, of all its wings; the
+        array drawn of it is cut at 1 - WING_FLUX of its light, so that
+        its sum can be some 1% below).
 
         Returns
         -------
@@ -163,9 +165,9 @@ class PSF(_responses.SpreadFunction):
         ValueError
             If it has no beam (see beam_area).
         """
-        # The solid angle of a round Gaussian beam is beam_area(1, 1)
+        # A round Gaussian beam: the solid angle of a FWHM of 1, times
         # fwhm^2
-        fwhm = float(np.sqrt(self.beam_area() / beam_area(1, 1)))
+        fwhm = float(np.sqrt(self.beam_area() / gbkfit.io.beam_area(1, 1)))
         return Beam(fwhm, fwhm)
 
     def exact_beam(self) -> Beam | None:
@@ -506,7 +508,7 @@ class PSFGauss(_AnalyticPSF):
         return np.sqrt(-2 * np.log(WING_FLUX))
 
     def _profile(self, r: np.ndarray, scale: float, /) -> np.ndarray:
-        return _profiles.gauss_1d_fun(r, 1, 0, scale)
+        return _profiles.gauss(r, scale)
 
 
 class PSFGGauss(_AnalyticPSF):
@@ -544,7 +546,7 @@ class PSFGGauss(_AnalyticPSF):
     def __init__(
             self,
             alpha: _Width,
-            beta: _GGaussBeta,
+            beta: GGaussBeta,
             ratio: _Ratio = 1.0,
             posa: _Angle = 0.0
     ):
@@ -557,7 +559,7 @@ class PSFGGauss(_AnalyticPSF):
     def from_fwhm(
             cls,
             fwhm: _Width,
-            beta: _GGaussBeta,
+            beta: GGaussBeta,
             ratio: _Ratio = 1.0,
             posa: _Angle = 0.0
     ) -> PSFGGauss:
@@ -600,7 +602,7 @@ class PSFGGauss(_AnalyticPSF):
             2 / self._beta, 1 - WING_FLUX) ** (1 / self._beta)
 
     def _profile(self, r: np.ndarray, scale: float, /) -> np.ndarray:
-        return _profiles.ggauss_1d_fun(r, 1, 0, scale, self._beta)
+        return _profiles.ggauss(r, scale, self._beta)
 
 
 class PSFMoffat(_AnalyticPSF):
@@ -692,7 +694,7 @@ class PSFMoffat(_AnalyticPSF):
         return np.sqrt(WING_FLUX ** (1 / (1 - self._beta)) - 1)
 
     def _profile(self, r: np.ndarray, scale: float, /) -> np.ndarray:
-        return _profiles.moffat_1d_fun(r, 1, 0, scale, self._beta)
+        return _profiles.moffat(r, scale, self._beta)
 
 
 def _read_images(

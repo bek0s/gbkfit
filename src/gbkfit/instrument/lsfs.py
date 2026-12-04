@@ -42,7 +42,7 @@ from gbkfit.config import (
 from gbkfit.grid import Grid, VelocityConvention
 from gbkfit.io import parse_wcs, read_image, spectral_points
 from . import _profiles, _responses
-from ._responses import WING_FLUX
+from ._responses import WING_FLUX, GGaussBeta
 from .varying import SpectralTable
 
 
@@ -56,6 +56,7 @@ __all__ = [
     'LSFHanning',
     'LSFLorentz',
     'LSFMoffat',
+    'LSFPoint',
     'LSFProfile',
     'LSFProfiles',
     'LSFSum',
@@ -78,8 +79,7 @@ _Width: TypeAlias = Annotated[ScalarQuantity, Gt(0), UnitKinds(
 # The width of an analytic LSF, which can vary along the spectral axis
 _VaryingWidth: TypeAlias = Annotated[_Width, Varying(SpectralTable)]
 
-# The shapes (beta) of the generalised Gaussian and of the Moffat
-_GGaussBeta: TypeAlias = Annotated[float, Gt(0), Varying(SpectralTable)]
+# The shape (beta) of the Moffat (for a finite flux, beta > 0.5)
 _MoffatBeta: TypeAlias = Annotated[float, Gt(0.5), Varying(SpectralTable)]
 
 
@@ -126,8 +126,15 @@ class VelocityChannel:
         -------
         VelocityChannel
             The channel.
+
+        Raises
+        ------
+        ValueError
+            If the grid has no spectral axis.
         """
         axis = grid.spectral_axis
+        if axis is None:
+            raise ValueError("the grid has no spectral axis")
         step = grid.coords.step[axis]
         middle = grid.zero()[axis] + step * (grid.size[axis] - 1) / 2
         convention = VelocityConvention.of(grid.coords.spectral)
@@ -239,7 +246,7 @@ class ChannelLSF:
     ----------
     lsf : LSF
         The LSF.
-    channel : VelocityChannel
+    channel : AnyChannel
         The channel.
     """
 
@@ -275,7 +282,7 @@ class LSF(_responses.SpreadFunction):
 
         Parameters
         ----------
-        channel : VelocityChannel
+        channel : AnyChannel
             The channel.
 
         Returns
@@ -294,7 +301,7 @@ class LSF(_responses.SpreadFunction):
         step : float
             The width of the channels of the array (in the unit of the
             axis, e.g. km/s).
-        channel : VelocityChannel
+        channel : AnyChannel
             The channel.
 
         Returns
@@ -327,7 +334,7 @@ class LSF(_responses.SpreadFunction):
         step : float
             The width of the channels of the array (in the unit of the
             axis, e.g. km/s).
-        channel : VelocityChannel
+        channel : AnyChannel
             The channel.
         size : int, optional
             The number of channels; by default, size(step, channel).
@@ -343,8 +350,9 @@ class LSF(_responses.SpreadFunction):
         Raises
         ------
         RuntimeError
-            If the LSF varies along the spectral axis (see at), or size
-            + offset is even.
+            If the LSF varies along the spectral axis (see at).
+        ValueError
+            If size + offset is even.
         """
         self._check_not_varying()
         if size is None:
@@ -489,7 +497,7 @@ class LSFGauss(_AnalyticLSF):
         return np.sqrt(2) * scipy.special.erfinv(1 - WING_FLUX)
 
     def _profile(self, v: np.ndarray, scale: float, /) -> np.ndarray:
-        return _profiles.gauss_1d_fun(v, 1, 0, scale)
+        return _profiles.gauss(v, scale)
 
 
 class LSFGGauss(_AnalyticLSF):
@@ -522,7 +530,7 @@ class LSFGGauss(_AnalyticLSF):
     def __init__(
             self,
             alpha: _VaryingWidth,
-            beta: _GGaussBeta
+            beta: GGaussBeta
     ):
         check_options(LSFGGauss.__init__, locals())
         super().__init__(alpha)
@@ -533,7 +541,7 @@ class LSFGGauss(_AnalyticLSF):
     def from_fwhm(
             cls,
             fwhm: _VaryingWidth,
-            beta: _GGaussBeta
+            beta: GGaussBeta
     ) -> LSFGGauss:
         """
         Make the generalised Gaussian of a full width at half maximum:
@@ -564,7 +572,7 @@ class LSFGGauss(_AnalyticLSF):
             1 / self._beta, 1 - WING_FLUX) ** (1 / self._beta)
 
     def _profile(self, v: np.ndarray, scale: float, /) -> np.ndarray:
-        return _profiles.ggauss_1d_fun(v, 1, 0, scale, self._beta)
+        return _profiles.ggauss(v, scale, self._beta)
 
 
 class LSFLorentz(_AnalyticLSF):
@@ -624,7 +632,7 @@ class LSFLorentz(_AnalyticLSF):
         return np.tan(np.pi / 2 * (1 - WING_FLUX))
 
     def _profile(self, v: np.ndarray, scale: float, /) -> np.ndarray:
-        return _profiles.lorentz_1d_fun(v, 1, 0, scale)
+        return _profiles.lorentz(v, scale)
 
 
 class LSFMoffat(_AnalyticLSF):
@@ -699,7 +707,7 @@ class LSFMoffat(_AnalyticLSF):
             0.5, self._beta - 0.5, 1 - WING_FLUX)) - 1)
 
     def _profile(self, v: np.ndarray, scale: float, /) -> np.ndarray:
-        return _profiles.moffat_1d_fun(v, 1, 0, scale, self._beta)
+        return _profiles.moffat(v, scale, self._beta)
 
 
 class LSFProfile(LSF):

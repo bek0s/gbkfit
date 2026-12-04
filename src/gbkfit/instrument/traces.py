@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from typing import Annotated, Any, TypeAlias
 
 import astropy.io.fits as fits
+import astropy.units as u
 import numpy as np
 import numpy.polynomial.polynomial as npp
 import numpy.typing as npt
@@ -21,7 +22,6 @@ import gbkfit.units
 from gbkfit.config import (
     FilePath, QuantityOrText, TypedParser, TypedSerializable, Unit, UnitKinds,
     check_options)
-from gbkfit.grid import make_rest
 
 
 __all__ = [
@@ -129,10 +129,16 @@ class TracePolynomial(Trace):
             dy: _Coefficients = (0.0,)
     ):
         check_options(TracePolynomial.__init__, locals())
-        quantity = make_rest(wave)
-        if quantity.unit.physical_type != 'length':
+        try:
+            quantity = u.Quantity(wave)
+        except (TypeError, ValueError):
+            quantity = None
+        if (quantity is None or not quantity.isscalar
+                or quantity.unit.physical_type != 'length'
+                or not np.isfinite(quantity.value) or quantity.value <= 0):
             raise ValueError(
-                f"the wave of a trace must be a wavelength; it is {wave!r}")
+                f"the reference wavelength of a trace (wave) must be a "
+                f"positive wavelength; it is {wave!r}")
         self._wave = quantity.to('m')
         self._dx = tuple(float(c) for c in dx)
         self._dy = tuple(float(c) for c in dy)
@@ -240,13 +246,16 @@ class TraceGrismConf(Trace):
             gives its wavelengths in other units than micron.
         """
         check_options(TraceGrismConf.from_file, locals())
-        beam = order if isinstance(order, str) \
-            else f'+{order}' if order > 0 else str(order)
+        # The order as GRISMCONF names its beams (BEAM_+1, BEAM_-1, ...)
+        if isinstance(order, str):
+            beam = order
+        else:
+            beam = f'+{order}' if order > 0 else str(order)
         terms: dict[str, dict[int, list[float]]] = dict(
             DISPL={}, DISPX={}, DISPY={})
         beams = []
-        with open(file, encoding='utf-8') as lines:
-            for line in lines:
+        with open(file, encoding='utf-8') as stream:
+            for line in stream:
                 fields = line.split()
                 if not fields:
                     continue
@@ -262,8 +271,8 @@ class TraceGrismConf(Trace):
                 if key.startswith('BEAM_'):
                     beams.append(key[5:])
                 name, _, rest = key.partition('_')
-                beam_, _, power = rest.rpartition('_')
-                if name in terms and beam_ == beam and power.isdigit():
+                of_beam, _, power = rest.rpartition('_')
+                if name in terms and of_beam == beam and power.isdigit():
                     terms[name][int(power)] = [float(v) for v in values]
         if beam not in beams:
             raise ValueError(
@@ -320,8 +329,9 @@ class TraceGrismConf(Trace):
                      for derivative in (False, True))
         t = np.full(um.shape, 0.5)
         for _ in range(_NEWTON_ITERATIONS):
-            step = (npp.polyval(t, lam, tensor=False) - um) \
-                / npp.polyval(t, dlam, tensor=False)
+            step = (
+                (npp.polyval(t, lam, tensor=False) - um)
+                / npp.polyval(t, dlam, tensor=False))
             t = t - step
             if np.all(np.abs(step) < _NEWTON_TOLERANCE):
                 break

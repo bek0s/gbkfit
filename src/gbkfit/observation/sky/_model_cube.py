@@ -19,8 +19,7 @@ import gbkfit.units
 from gbkfit.driver import DeviceArray, Driver, DriverFFT, check_array_size
 from gbkfit.instrument import (
     LSF, PSF, ChannelLSF, PrimaryBeam, VelocityChannel)
-from gbkfit.instrument.lsfs import LSFPoint
-from gbkfit.instrument.psfs import PSFPoint
+from gbkfit.instrument import LSFPoint, PSFPoint
 from gbkfit.model import Extras
 from gbkfit.utils import numutils
 

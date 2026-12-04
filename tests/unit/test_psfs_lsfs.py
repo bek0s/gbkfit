@@ -154,6 +154,16 @@ def test_psf_image_round_trip():
 
 
 
+def test_an_undersampled_psf_image_has_no_negative_pixels():
+    # The splines ring below 0 near the peak of a Gaussian of a sigma
+    # of 0.6 pixels drawn on finer pixels; those values are 0
+    y, x = np.mgrid[-7:8, -7:8]
+    psf = PSFImage(np.exp(-(x ** 2 + y ** 2) / (2 * 0.6 ** 2)), 0.1)
+    drawn = psf.asarray((0.07, 0.07))
+    assert drawn.min() >= 0
+    assert drawn.sum() == pytest.approx(1)
+
+
 def test_images_in_sums_and_convolutions_have_their_own_files():
     # The images of the terms of a sum or a convolution are written to
     # files named with the prefix and the index of the term
@@ -383,9 +393,9 @@ def test_invalid_profiles_are_rejected(make, message):
 def test_arrays_of_the_default_size_take_no_odd_offset():
     # The default size is odd, so the centre needs offset 0: an odd
     # offset (for even sizes) is rejected, like for any other size
-    with pytest.raises(RuntimeError, match="must be odd"):
+    with pytest.raises(ValueError, match="must be odd"):
         PSFGauss(2).asarray((1, 1), None, (-1, 0))
-    with pytest.raises(RuntimeError, match="must be odd"):
+    with pytest.raises(ValueError, match="must be odd"):
         LSFGauss(kms(2)).on(AT).asarray(1, None, -1)
 
 
@@ -789,7 +799,7 @@ def test_measured_psfs_and_lsfs_are_checked_as_they_are_made(tmp_path):
         PSFImage(np.zeros((5, 5)), 0.1)
     with pytest.raises(ValueError, match="must hold light"):
         LSFProfile(np.zeros(5), kms(1))
-    with pytest.raises(TypeError, match="wavelengths, frequencies or"):
+    with pytest.raises(ValueError, match="wavelengths, frequencies or"):
         PSFImages(np.ones((2, 5, 5)), [1, 2] * u.arcsec, 0.1)
     with pytest.raises(ValueError, match="must be a list of 2 values"):
         PSFImages(np.ones((2, 5, 5)), [6000, 7000] * u.AA, (0.2,))

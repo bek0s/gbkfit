@@ -19,7 +19,7 @@ from annotated_types import Gt
 
 import gbkfit.units
 from gbkfit.config import (
-    TypedSerializable, config_path, constructor_of, dump_quantity,
+    TypedSerializable, Varying, config_path, constructor_of, dump_quantity,
     is_quantity, option_types, parse_options_for_callable, unit_of,
     varying_options)
 from gbkfit.grid import VelocityConvention
@@ -39,10 +39,20 @@ WING_FLUX = 0.01
 # The weights of the terms of a sum (see SpreadFunctionSum), positive
 Weights: TypeAlias = Sequence[Annotated[float, Gt(0)]]
 
-# Why a response that varies along the spectral axis is not drawn
-NOT_DRAWN = (
-    "a PSF, an LSF or a primary beam that varies along the spectral axis "
-    "is drawn as it is at each point of it (see at)")
+# The shape (beta) of a generalised Gaussian (of PSFs and LSFs)
+GGaussBeta: TypeAlias = Annotated[float, Gt(0), Varying(SpectralTable)]
+
+
+
+def not_drawn(response: object) -> RuntimeError:
+    """
+    Return the error of a response (a PSF, an LSF or a primary beam)
+    that varies along the spectral axis: it is drawn as it is at each
+    point of it (see at), not itself.
+    """
+    return RuntimeError(
+        f"{type(response).__name__} varies along the spectral axis: it is "
+        f"drawn as it is at each point of it (see at)")
 
 
 def odd_size(kernel: SpreadFunction, *size: float) -> tuple[int, ...]:
@@ -65,13 +75,13 @@ def check_odd_centre(
         size: Sequence[int], offset: Sequence[int], desc: str
 ) -> None:
     """
-    Raise RuntimeError unless each size + offset of an array of a PSF or
+    Raise ValueError unless each size + offset of an array of a PSF or
     LSF (desc) is odd: its centre, at size // 2 + offset, is then at the
     centre of the array, as the FFT convolution takes it.
     """
     if any(numutils.is_even(n + o) for n, o in zip(size, offset)):
         sums = ', '.join(f"{n} + {o}" for n, o in zip(size, offset))
-        raise RuntimeError(
+        raise ValueError(
             f"invalid {desc} size: each size + offset must be odd; they are "
             f"{sums}")
 
@@ -111,7 +121,9 @@ def resample(
     of the given size (FITS order), of pixels step_ratio times its own
     along each axis (FITS order): its centre at size // 2 + offset on
     each axis, as the analytic PSFs and LSFs put theirs, with splines of
-    order 5, and normalised to sum to 1.
+    order 5, and normalised to sum to 1. The splines ring below 0 near
+    the peak of an image that undersamples it (e.g. by some 1% of the
+    peak, of a Gaussian of a sigma of 0.6 pixels): those values are 0.
     """
     shape = tuple(size)[::-1]
     step_ratio = tuple(step_ratio)[::-1]
@@ -124,6 +136,7 @@ def resample(
         indexing='ij')
     data = scipy.ndimage.map_coordinates(
         image, pixels, order=5, mode='grid-constant')
+    data = np.clip(data, 0, None)
     return data / np.sum(data)
 
 
@@ -264,7 +277,7 @@ class Response(TypedSerializable, abc.ABC):
         itself.
         """
         if self.varies():
-            raise RuntimeError(NOT_DRAWN)
+            raise not_drawn(self)
 
 
 class SpreadFunction(Response):
@@ -582,10 +595,10 @@ class VaryingSpreadFunction(SpreadFunction):
         return True
 
     def _size_impl(self, *args: Any) -> Any:
-        raise RuntimeError(NOT_DRAWN)
+        raise not_drawn(self)
 
     def _asarray_impl(self, *args: Any) -> Any:
-        raise RuntimeError(NOT_DRAWN)
+        raise not_drawn(self)
 
 
 class SpreadFunctionTables(VaryingSpreadFunction):

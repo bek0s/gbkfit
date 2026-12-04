@@ -88,15 +88,16 @@ def as_points(points: u.Quantity) -> u.Quantity:
 
     Raises
     ------
-    TypeError
+    ValueError
         If they are not wavelengths, frequencies or velocities.
     """
     points = u.Quantity(points, dtype=float)
     if not any(points.unit.is_equivalent(unit, u.spectral())
                for unit in (u.m, _KMS)):
-        raise TypeError(
+        raise ValueError(
             f"points of the spectral axis must be wavelengths, frequencies "
-            f"or velocities; their unit is '{points.unit}'")
+            f"or velocities; their unit is "
+            f"{gbkfit.units.format_unit(points.unit)}")
     return points
 
 
@@ -198,10 +199,9 @@ class SpectralPoints:
 
     Raises
     ------
-    TypeError
-        If they are not wavelengths, frequencies or velocities.
     ValueError
-        If there are none, or they are not 1D, finite and distinct.
+        If they are not wavelengths, frequencies or velocities, or there
+        are none, or they are not 1D, finite and distinct.
     """
 
     def __init__(self, points: u.Quantity, desc: str):
@@ -349,14 +349,12 @@ class SpectralTable(Serializable):
         The points: wavelengths, frequencies or velocities, each once.
     values : array_like or Quantity
         The value at each point, finite; of a Quantity, in its unit.
-    unit : str or Unit, optional
+    unit : str or UnitBase, optional
         The unit of the values (of values that are not a Quantity); by
-        default, the units of the option.
+        default, the unit of the option.
 
     Raises
     ------
-    TypeError
-        If the points are not wavelengths, frequencies or velocities.
     ValueError
         If the points are invalid (see SpectralPoints), there is not a
         finite value for each, or the values are a Quantity of another
@@ -408,7 +406,7 @@ class SpectralTable(Serializable):
                     f"the values of a table are in "
                     f"'{gbkfit.units.format_unit(values.unit)}', and its unit "
                     f"is '{gbkfit.units.format_unit(unit)}'")
-            # Dimensionless values are in the units of the option
+            # Dimensionless values are in the unit of the option
             unit = (None if values.unit == u.dimensionless_unscaled
                     else values.unit)
             values = values.value
@@ -515,14 +513,14 @@ class SpectralTable(Serializable):
         """
         return self._values.copy()
 
-    def unit(self) -> u.Unit | None:
+    def unit(self) -> u.UnitBase | None:
         """
         Return the unit of the values.
 
         Returns
         -------
         Unit or None
-            The unit, or None for the units of the option.
+            The unit, or None for the unit of the option.
         """
         return self._unit
 
