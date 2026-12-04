@@ -139,7 +139,7 @@ class Prior(TypedSerializable, abc.ABC):
 
     def has_residual(self) -> bool:
         """
-        Return whether the prior has a residual for least squares
+        Check whether the prior has a residual for least squares
         (see residual).
         """
         return False

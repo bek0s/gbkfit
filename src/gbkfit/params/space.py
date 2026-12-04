@@ -27,7 +27,7 @@ from gbkfit.utils import funcutils
 from .errors import ParamEvaluationError
 from .joint_priors import JointPrior, joint_prior_parser
 from .expressions import (
-    Expression, InvalidExpressionError, check_name)
+    Expression, InvalidExpressionError, param_name_problem)
 from .keys import (
     InvalidKeyError, Key, element_name, element_names, parse_key)
 from .elements import (
@@ -1155,7 +1155,7 @@ class ParamSpace(Serializable):
         names = list(self._derived)
         self._derived_expressions: dict[str, Expression] = {}
         for i, (name, source) in enumerate(self._derived.items()):
-            if reason := check_name(name):
+            if reason := param_name_problem(name):
                 errors.append(
                     f"the derived value {name!r} has an invalid name: "
                     f"{reason}")
@@ -1499,7 +1499,7 @@ def _name_problems(
     errors = []
     for what, names in [('parameter', pdescs), ('constant', constants)]:
         for name in names:
-            if reason := check_name(name):
+            if reason := param_name_problem(name):
                 errors.append(
                     f"the {what} {name!r} has an invalid name: {reason}")
     if conflicts := sorted(set(constants) & set(pdescs)):

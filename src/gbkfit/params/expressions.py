@@ -84,11 +84,11 @@ _NUMPY_FUNCTIONS = {
     'np.linalg': frozenset(('det', 'inv', 'norm', 'solve'))}
 
 
-def check_name(name: str) -> str | None:
+def param_name_problem(name: str) -> str | None:
     """
     Return why a parameter or a constant cannot have a name, or None if
     it can: it must be a Python identifier that is not a keyword, and
-    not a name of expressions (np, and the builtins they can call).
+    not a name that expressions reserve (np, relations and builtins).
     """
     if not isinstance(name, str) or not name.isidentifier():
         return "it is not a valid name"

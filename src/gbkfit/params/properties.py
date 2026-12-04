@@ -13,7 +13,7 @@ from typing import Any, TypeAlias
 import numpy as np
 
 from gbkfit.config import ConfigError, config_path, report_unknown
-from .expressions import RESERVED, check_name
+from .expressions import RESERVED, param_name_problem
 from .keys import InvalidKeyError, Key, parse_key
 from .elements import (
     DerivedValue, Element, Elements, FreeElement, Solved, Tied, Transformed)
@@ -343,7 +343,7 @@ def renamed_params(
         the modes would be one.
     """
     for new in names.values():
-        if (problem := check_name(new)) is not None:
+        if (problem := param_name_problem(new)) is not None:
             raise ValueError(f"cannot rename to {new!r}: {problem}")
     result = copy.deepcopy(dict(params))
     for option in ('properties', 'modes'):
