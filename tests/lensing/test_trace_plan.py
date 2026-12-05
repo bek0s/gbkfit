@@ -13,8 +13,9 @@ from gbkfit.cosmology import DEFAULT
 from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.grid import make_grid, sky_positions, sky_to_pixel
 from gbkfit.lensing import (
-    MAX_STRETCH, Lens, LensDeflectionMap, LensSIE, SkyPoints, SourceGrid,
-    TracePlan, Tracer, plane_layout, source_step, stretch)
+    Lens, LensDeflectionMap, LensSIE, SkyPoints, SourceGrid, TracePlan,
+    Tracer, plane_layout, source_step, stretch)
+from gbkfit.lensing.source_grids import MAX_STRETCH
 from gbkfit.model import Reference
 
 
@@ -47,11 +48,11 @@ def sie_tracer():
 
 
 def trace_plan(driver, tracer=None, footprint=FOOTPRINT, offsets=(None, None),
-               alignment=(0.0, 0.0), options=SourceGrid(), reference=PARAMS,
+               alignment=(0.0, 0.0), source_grid=SourceGrid(), reference=PARAMS,
                names=NAMES):
     return TracePlan(
         tracer or sie_tracer(), [names], [1], GRID, footprint, ORIGIN,
-        alignment, offsets, Reference(reference, {}), options, driver,
+        alignment, offsets, Reference(reference, {}), source_grid, driver,
         np.float64)
 
 
@@ -157,7 +158,7 @@ def test_the_automatic_step_resolves_the_stretch(driver):
     expected = source_step(0.2, stretch(jacobian))
     assert 0.2 / MAX_STRETCH <= expected < 0.2
     assert plan.grid(1).coords.step[0] == pytest.approx(expected)
-    given = trace_plan(driver, options=SourceGrid(step=0.05))
+    given = trace_plan(driver, source_grid=SourceGrid(step=0.05))
     assert given.grid(1).coords.step[0] == 0.05
 
 

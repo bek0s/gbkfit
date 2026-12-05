@@ -16,10 +16,6 @@ from gbkfit.grid import Grid, Length, make_grid
 
 
 __all__ = [
-    'MARGIN',
-    'MAX_STRETCH',
-    'MIN_MARGIN_STEPS',
-    'STRETCH_QUANTILE',
     'SourceGrid',
     'source_step'
 ]
@@ -100,8 +96,8 @@ class SourceGrid(Serializable):
     config_titles = dict(step='Pixel size', extent='Extent')
 
     def dump(self) -> dict[str, Any]:
-        extent = self._extent if self._extent == 'auto' \
-            else list(self._extent)
+        extent = (
+            self._extent if self._extent == 'auto' else list(self._extent))
         return dict(step=self._step, extent=extent)
 
     def __init__(

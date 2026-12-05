@@ -9,9 +9,9 @@ import pytest
 
 from gbkfit.config import ConfigError
 from gbkfit.grid import sky_positions
-from gbkfit.lensing import (
-    MARGIN, MAX_STRETCH, MIN_MARGIN_STEPS, STRETCH_QUANTILE, SourceGrid,
-    source_step)
+from gbkfit.lensing import SourceGrid, source_step
+from gbkfit.lensing.source_grids import (
+    MARGIN, MAX_STRETCH, MIN_MARGIN_STEPS, STRETCH_QUANTILE)
 
 
 ORIGIN = (150.0, 2.0)

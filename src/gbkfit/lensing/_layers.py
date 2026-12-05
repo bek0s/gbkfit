@@ -1,10 +1,10 @@
 """
-The deflections of the mass of a galaxy laid out on the sky
-(see model.mass.SkyMass): the deflection angle (alpha-hat, radians) of
-the light that passes the plane of the galaxy at points of the plane
-(kpc, in the frame of its layers), of each of its layers per unit scale
-(see unit_deflection; the mass deflects as the sum of its layers, each
-scale times that of its unit shape, see MassDeflections):
+The numerical kernels of the layers of the mass of a galaxy laid out on
+the sky (see model.mass.SkyMass): the deflection angle (alpha-hat,
+radians) of the light that passes the plane of the galaxy at points of
+the plane (kpc, in the frame of its layers), of each of its layers per
+unit scale (see unit_deflection; the mass deflects as the sum of its
+layers, each scale times that of its unit shape, see MassDeflections):
 
     alpha-hat(b) = K int Sigma(b') (b - b') / |b - b'|^2 d^2 b',
 
@@ -42,15 +42,6 @@ from gbkfit.driver import DeviceArray, Driver
 from gbkfit.model.mass import (
     BandLayer, EllipticalLayer, HeightProfile, LogTable, PointLayer,
     RoundLayer, SkyLayer)
-
-
-__all__ = [
-    'SheetFrame',
-    'elliptical_convergence',
-    'gauss_legendre',
-    'tanh_sinh_nodes',
-    'unit_deflection'
-]
 
 
 # K = 4 G / c^2 (kpc / Msun)
@@ -181,11 +172,11 @@ def elliptical_convergence(
     """
     Return the deflection of a convergence laid out in an elliptical
     sheet, (1 / pi) int kappa(t') (t - t') / |t - t'|^2 d^2 t', by the
-    integrals over the ellipses within each point (Keeton 2001): alpha_u
-    = u J_0 and alpha_v = v J_1 along its axes, of the points from its
-    centre (and of a thick layer, the integral over the height of those
-    of its sheets, see the module), with the semi-major axis a(w)^2 = w
-    (u^2 + v^2 / d),
+    integrals over the ellipses within each point (Keeton 2001):
+    alpha_u = u J_0 and alpha_v = v J_1 along its axes, of the points
+    from its centre (and of a thick layer, the integral over the height
+    of those of its sheets, see the module), with the semi-major axis
+    a(w)^2 = w (u^2 + v^2 / d),
 
         J_n = int_0^w_end q kappa_sky(a(w)) / d^(n + 1/2) dw,
         d = 1 - (1 - q^2) w,
@@ -250,8 +241,8 @@ def _radial(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the deflection of a circular mass about a centre, of its
-    projected mass within circles (a function of the radii): K M2D(<b) b
-    / |b|^2.
+    projected mass within circles (a function of the radii):
+    K M2D(<b) b / |b|^2.
     """
     dx, dy = x - centre[0], y - centre[1]
     r2 = dx * dx + dy * dy
@@ -269,13 +260,20 @@ def _bands(
     the sum of those of each band (of a thick band, the integral over
     the height of those of its sheets, see the module). A thin homoeoid
     of the semi-major axis a and the mass dm bends nothing inside it,
-    and outside, alpha* = alpha_u - i alpha_v = K dm / S(a), S(a) =
-    sqrt(z^2 - e^2 a^2), z = u + i v, e^2 = 1 - q^2 (S on the branch of
-    z at infinity, cut on the segment between its foci). Of a band, dm =
-    2 pi q Sigma_sky(a) a da from a_in = sigma1 R_in to
-    min(a_out, a_ray), a_ray the ellipse of the point: alpha* = 2 pi K
-    sum_m d_m J_(m+1), of q Sigma_sky(a) = sum_m d_m a^m (d_m = c_m /
-    sigma1^(m + 2)) and J_n = int a^n / S da, in closed form,
+    and outside
+
+        alpha* = alpha_u - i alpha_v = K dm / S(a),
+        S(a) = sqrt(z^2 - e^2 a^2),   z = u + i v,   e^2 = 1 - q^2
+
+    (S on the branch of z at infinity, cut on the segment between its
+    foci). Of a band, dm = 2 pi q Sigma_sky(a) a da from
+    a_in = sigma1 R_in to min(a_out, a_ray), a_ray the ellipse of the
+    point:
+
+        alpha* = 2 pi K sum_m d_m J_(m+1),
+
+    of q Sigma_sky(a) = sum_m d_m a^m (d_m = c_m / sigma1^(m + 2)) and
+    J_n = int a^n / S da, in closed form,
 
         J_1 = (a2^2 - a1^2) / (S1 + S2),
         J_2 = z^2 / (2 e^3) (-i) ln((S2 + i e a2) / (S1 + i e a1))
@@ -284,17 +282,20 @@ def _bands(
 
     S1 = S(a1), S2 = S(a2) (J_1 as the difference of -S / e^2, without
     its cancellation; the logarithm as that of asin(e a / z)), or below
-    e = 0.1, where those lose digits as 1 / e^3, by their series in e^2,
-    of 10 terms (1 / S = sum_k binom(2k, k) / 4^k e^2k a^2k / z^(2k +
-    1), of terms that fall at least as (e / q)^2 outside the band).
+    e = 0.1, where those lose digits as 1 / e^3, by their series in e^2
+    of 10 terms,
+
+        1 / S = sum_k binom(2k, k) / 4^k e^2k a^2k / z^(2k + 1),
+
+    of terms that fall at least as (e / q)^2 outside the band.
     """
     sigma1 = layer.stretch[:, 0]
     p = np.radians(layer.posa)
     frames = np.column_stack([
         np.sin(p), np.cos(p), layer.stretch[:, 1] / sigma1,
         sigma1 * layer.edges[:, 0], sigma1 * layer.edges[:, 1]])
-    coefficients = layer.density \
-        / sigma1[:, None, None] ** np.array([2, 3, 4])
+    coefficients = (
+        layer.density / sigma1[:, None, None] ** np.array([2, 3, 4]))
 
     def call(
             kernels: type, x_d: DeviceArray, y_d: DeviceArray,

@@ -18,13 +18,6 @@ from ._layers import unit_deflection
 from .pieces import SkyPoints
 
 
-__all__ = [
-    'MassBending',
-    'MassDeflections'
-]
-
-
-
 class _KeptLayer(NamedTuple):
     """
     The deflection of the unit shape of a layer at points

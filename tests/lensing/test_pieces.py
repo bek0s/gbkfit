@@ -9,7 +9,7 @@ import copy
 import numpy as np
 import pytest
 
-from gbkfit.config import ConfigError
+from gbkfit.config import ConfigError, InputError
 from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.grid import Coords, make_grid, sky_positions
 from gbkfit.io import write_data
@@ -122,6 +122,17 @@ def test_the_deflection_of_an_nfw_halo_is_that_of_its_convergence(q):
     divergence, _ = derivatives(LensNFW(), params)
     np.testing.assert_allclose(
         divergence, 4 * 0.3 * (1 - f) / (x ** 2 - 1), rtol=1e-5)
+
+
+@pytest.mark.parametrize('q', [1, 0.5])
+def test_an_nfw_halo_of_no_mass_does_not_deflect(q):
+    # kappa_s = 0 is its lower bound, which a fit can reach
+    alpha = deflect(LensNFW(), **ELLIPSE | dict(q=q, kappa_s=0, r_s=0.8))
+    np.testing.assert_array_equal(alpha, np.zeros((2,) + POINTS.x.shape))
+
+
+def test_the_scale_radius_of_an_nfw_halo_is_above_0():
+    assert not LensNFW().pdescs()['r_s'].valid_range().contains(0)
 
 
 @pytest.mark.parametrize('order', [1, 3, 4])
@@ -318,8 +329,11 @@ def test_maps_must_be_two_finite_images_of_one_shape():
         LensDeflectionMap(np.zeros((4, 4)), np.zeros((4, 5)))
     with pytest.raises(ValueError, match="two pixels"):
         LensDeflectionMap(np.zeros((1, 4)), np.zeros((1, 4)))
-    with pytest.raises(ValueError, match="finite"):
-        LensDeflectionMap(np.full((3, 3), np.nan), np.zeros((3, 3)))
+    alpha_y = np.zeros((3, 3))
+    alpha_y[1, :2] = [np.nan, np.inf]
+    with pytest.raises(InputError, match="2 of 9 pixels not finite") as error:
+        LensDeflectionMap(np.zeros((3, 3)), alpha_y)
+    assert error.value.config_path == ['alpha_y']
 
 
 def write_maps(path, alpha_x, alpha_y, coords):
@@ -355,3 +369,23 @@ def test_maps_from_files_in_arcsec_or_in_pixels(tmp_path):
         step=[1, 1], rpix=[0, 0]))
     assert stretched.grid().coords.step == (1, 1)
     assert stretched.grid().coords.rpix == (0, 0)
+
+
+def test_maps_from_files_must_be_finite_on_the_same_pixels(tmp_path):
+    coords = Coords((0.5, 0.25), (9.5, 7.5), ORIGIN, 0)
+    alpha_x, alpha_y = write_maps(
+        tmp_path, np.zeros((16, 20)), np.zeros((16, 20)), coords)
+    wide = str(tmp_path / 'wide.fits')
+    write_data(wide, np.zeros((16, 21)), coords)
+    moved = str(tmp_path / 'moved.fits')
+    write_data(moved, np.zeros((16, 20)), coords._replace(rpix=(10.5, 7.5)))
+    for other, message in ((wide, "must match"), (moved, "off the pixels")):
+        with pytest.raises(InputError, match=message) as error:
+            LensDeflectionMap.from_files(alpha_x, other)
+        assert error.value.config_path == ['alpha_y']
+    holed = np.zeros((16, 20))
+    holed[3, 4] = np.nan
+    write_data(alpha_x, holed, coords, overwrite=True)
+    with pytest.raises(InputError, match="1 of 320 pixels") as error:
+        LensDeflectionMap.from_files(alpha_x, alpha_y)
+    assert error.value.config_path == ['alpha_x']

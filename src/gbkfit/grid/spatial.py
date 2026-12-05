@@ -17,8 +17,10 @@ from .coords import Grid
 
 __all__ = [
     'check_overlap',
+    'frame_to_frame',
     'frame_to_pixels',
     'pixels_on',
+    'positions_to_pixels',
     'sky_positions',
     'sky_to_pixel',
     'x_axis_pa',
@@ -123,6 +125,153 @@ def x_axis_pa(rota: float) -> float:
     return rota - 90
 
 
+def pixels_on(grid: Grid, other: Grid) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the pixel coordinates, on another grid, of the pixels of a
+    grid, by their RA and Dec.
+
+    The positions on the sky of both grids are gnomonic (TAN)
+    projections around their reference pixels.
+
+    Parameters
+    ----------
+    grid : Grid
+        The grid whose pixels are placed; only its x and y axes are
+        used.
+    other : Grid
+        The grid of the pixel coordinates (e.g. that of an image to
+        sample at the pixels of grid); only its x and y axes are used.
+
+    Returns
+    -------
+    tuple of ndarray
+        The x and y pixel coordinates (0-based) on other of the centres
+        of the pixels of grid, each of shape (ny, nx) of grid.
+    """
+    return frame_to_pixels(*sky_positions(grid), grid.coords.rval, other)
+
+
+def frame_to_pixels(
+        x: np.ndarray,
+        y: np.ndarray,
+        rval: Sequence[float],
+        other: Grid
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the pixel coordinates, on a grid, of positions in the frame
+    of a reference RA and Dec, by their RA and Dec (see frame_to_frame
+    and positions_to_pixels).
+
+    Parameters
+    ----------
+    x, y : np.ndarray
+        The positions (arcsec from the reference, +x to the west and +y
+        to the north, as xpos and ypos; see sky_positions).
+    rval : Sequence of float
+        The RA and Dec (degrees) of the reference of the frame.
+    other : Grid
+        The grid of the pixel coordinates; only its x and y axes are
+        used.
+
+    Returns
+    -------
+    tuple of ndarray
+        The x and y pixel coordinates (0-based) on other of the
+        positions, of their shape.
+    """
+    return positions_to_pixels(
+        *frame_to_frame(x, y, rval, other.coords.rval), other)
+
+
+def frame_to_frame(
+        x: npt.ArrayLike,
+        y: npt.ArrayLike,
+        rval: Sequence[float],
+        other_rval: Sequence[float]
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the positions, in the frame of another reference RA and Dec,
+    of positions in the frame of a reference, by their RA and Dec.
+
+    Both frames are gnomonic (TAN) projections around their references.
+
+    Parameters
+    ----------
+    x, y : array_like
+        The positions (arcsec from the reference, +x to the west and +y
+        to the north, as xpos and ypos; see sky_positions).
+    rval, other_rval : Sequence of float
+        The RA and Dec (degrees) of the two references.
+
+    Returns
+    -------
+    tuple of ndarray
+        The x and y (arcsec) of the positions in the frame of
+        other_rval, of their shape.
+    """
+    return _from_sky(*_to_sky(x, y, rval), other_rval)
+
+
+def positions_to_pixels(
+        x: npt.ArrayLike, y: npt.ArrayLike, grid: Grid
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the pixel coordinates, on a grid, of positions in its frame:
+    the inverse of sky_positions (see sky_to_pixel).
+
+    Parameters
+    ----------
+    x, y : array_like
+        The positions (arcsec from the reference pixel of the grid, +x
+        to the west and +y to the north; see sky_positions).
+    grid : Grid
+        The grid; only its x and y axes are used.
+
+    Returns
+    -------
+    tuple of ndarray
+        The x and y pixel coordinates (0-based), of the shape of the
+        positions.
+    """
+    matrix, offset = sky_to_pixel(grid)
+    return (matrix[0, 0] * x + matrix[0, 1] * y + offset[0],
+            matrix[1, 0] * x + matrix[1, 1] * y + offset[1])
+
+
+def check_overlap(grid: Grid, other: Grid, desc: str) -> None:
+    """
+    Check that another grid covers some of the pixels of a grid on the
+    sky.
+
+    Parameters
+    ----------
+    grid : Grid
+        The grid whose pixels must be covered.
+    other : Grid
+        The grid that must cover them.
+    desc : str
+        What other is, for messages (e.g. 'the primary beam image').
+
+    Raises
+    ------
+    ValueError
+        If other covers none of the pixels of grid (e.g. because one of
+        them has the wrong RA and Dec).
+    """
+    pixel_x, pixel_y = pixels_on(grid, other)
+    size_x, size_y = other.size[:2]
+    if not np.any(
+            (pixel_x >= -0.5) & (pixel_x <= size_x - 0.5)
+            & (pixel_y >= -0.5) & (pixel_y <= size_y - 0.5)):
+        x, y = _from_sky(
+            *np.radians(other.coords.rval[:2]), grid.coords.rval)
+        raise ValueError(
+            f"{desc} does not cover any of the pixels it is used on: by "
+            f"their RA and Dec, its reference pixel is at x = {x:.6g}, "
+            f"y = {y:.6g} arcsec from theirs; check the world coordinates "
+            f"of both, or give its rval")
+
+
 def _to_sky(
         x: npt.ArrayLike, y: npt.ArrayLike, rval: Sequence[float]
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -158,100 +307,3 @@ def _from_sky(
         np.cos(dec0) * np.sin(dec)
         - np.sin(dec0) * np.cos(dec) * np.cos(ra - ra0)) / cos_distance
     return -east * ARCSEC_PER_RADIAN, north * ARCSEC_PER_RADIAN
-
-
-def pixels_on(grid: Grid, other: Grid) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the pixel coordinates, on another grid, of the pixels of a
-    grid, by their RA and Dec.
-
-    The positions on the sky of both grids are gnomonic (TAN)
-    projections around their reference pixels.
-
-    Parameters
-    ----------
-    grid : Grid
-        The grid whose pixels are placed; only its x and y axes are
-        used.
-    other : Grid
-        The grid of the pixel coordinates (e.g. that of an image to
-        sample at the pixels of grid); only its x and y axes are used.
-
-    Returns
-    -------
-    tuple of ndarray
-        The x and y pixel coordinates (0-based) on other of the centres
-        of the pixels of grid, each of shape (ny, nx) of grid.
-    """
-    return frame_to_pixels(*sky_positions(grid), grid.coords.rval, other)
-
-
-def frame_to_pixels(
-        x: np.ndarray,
-        y: np.ndarray,
-        rval: Sequence[float],
-        other: Grid
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the pixel coordinates, on a grid, of positions in the frame
-    of a reference RA and Dec, by their RA and Dec.
-
-    The frame and the positions on the sky of the grid are gnomonic
-    (TAN) projections around their references.
-
-    Parameters
-    ----------
-    x, y : np.ndarray
-        The positions (arcsec from the reference, +x to the west and +y
-        to the north, as xpos and ypos; see sky_positions).
-    rval : Sequence of float
-        The RA and Dec (degrees) of the reference of the frame.
-    other : Grid
-        The grid of the pixel coordinates; only its x and y axes are
-        used.
-
-    Returns
-    -------
-    tuple of ndarray
-        The x and y pixel coordinates (0-based) on other of the
-        positions, of their shape.
-    """
-    ra, dec = _to_sky(x, y, rval)
-    x, y = _from_sky(ra, dec, other.coords.rval)
-    matrix, rpix = sky_to_pixel(other)
-    return (matrix[0, 0] * x + matrix[0, 1] * y + rpix[0],
-            matrix[1, 0] * x + matrix[1, 1] * y + rpix[1])
-
-
-def check_overlap(grid: Grid, other: Grid, desc: str) -> None:
-    """
-    Check that another grid covers some of the pixels of a grid on the
-    sky.
-
-    Parameters
-    ----------
-    grid : Grid
-        The grid whose pixels must be covered.
-    other : Grid
-        The grid that must cover them.
-    desc : str
-        What other is, for messages (e.g. 'the primary beam image').
-
-    Raises
-    ------
-    ValueError
-        If other covers none of the pixels of grid (e.g. because one of
-        them has the wrong RA and Dec).
-    """
-    pixel_x, pixel_y = pixels_on(grid, other)
-    size_x, size_y = other.size[:2]
-    if not np.any(
-            (pixel_x >= -0.5) & (pixel_x <= size_x - 0.5)
-            & (pixel_y >= -0.5) & (pixel_y <= size_y - 0.5)):
-        x, y = _from_sky(
-            *np.radians(other.coords.rval[:2]), grid.coords.rval)
-        raise ValueError(
-            f"{desc} does not cover any of the pixels it is used on: by "
-            f"their RA and Dec, its reference pixel is at x = {x:.6g}, "
-            f"y = {y:.6g} arcsec from theirs; check the world coordinates "
-            f"of both, or give its rval")

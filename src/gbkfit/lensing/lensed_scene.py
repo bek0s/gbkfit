@@ -18,8 +18,6 @@ from .trace_plan import TracePlan
 
 
 __all__ = [
-    'EDGE_FLUX_LIMIT',
-    'MEMORY_WARNING',
     'LensedPlane',
     'LensedScene',
     'LensedScenePlan',
@@ -37,9 +35,10 @@ _log = logging.getLogger(__name__)
 EDGE_FLUX_LIMIT = 1e-3
 
 # The memory (bytes) of the drawing of a plane above which it is warned
-# of (see LensedScenePlan): a grid that could be smaller (a mask of the
-# data, its extent or its step, see SourceGrid)
+# of (see LensedScenePlan): a grid that could be smaller (of a smaller
+# footprint, or a source grid of a smaller extent or a coarser step)
 MEMORY_WARNING = 2 ** 30
+
 
 class SceneDrawing(Protocol):
     """
@@ -72,8 +71,8 @@ class SceneDrawing(Protocol):
 class ScenePlanner(Protocol):
     """
     How an observation plans the scene of a plane on a grid (e.g. along
-    its line of sight, see gbkfit.observation): the depth axes it is
-    drawn on, and its plan on them.
+    its line of sight): the depth axes it is drawn on, and its plan on
+    them.
     """
 
     def depth_axes(self, scene: Scene, grid: Grid) -> tuple[DepthAxis, ...]:
@@ -95,9 +94,9 @@ class ScenePlanner(Protocol):
         Plan a scene on a grid, on its depth axes there
         (see depth_axes), with the number of sub-channels of each
         channel that radiative transfer with line opacity marches it at,
-        or None for those of the observation (see Depth: subchannels);
-        e.g. 1 for a plane behind one with line opacity, which is drawn
-        on its sub-channels already.
+        or None for those of the observation; e.g. 1 for a plane behind
+        one with line opacity, which is drawn on its sub-channels
+        already.
         """
 
 
@@ -112,7 +111,7 @@ class LensedPlane(NamedTuple):
     """
     scene: Scene
     galaxies: tuple[int, ...]
-    plane: int | None
+    index: int | None
 
 
 class LensedScene:
@@ -142,12 +141,12 @@ class LensedScene:
 
     def __init__(self, planes: Sequence[LensedPlane]):
         planes = tuple(planes)
-        lensed = [plane.plane for plane in planes if plane.plane is not None]
+        lensed = [plane.index for plane in planes if plane.index is not None]
         if not lensed:
             raise ValueError(
                 "a lensed scene needs a plane behind a lens; draw a scene "
                 "without one as it is")
-        if any(plane.plane is None for plane in planes[1:]):
+        if any(plane.index is None for plane in planes[1:]):
             raise ValueError("the plane of the image must be the first")
         if any(a >= b for a, b in zip(lensed, lensed[1:])):
             raise ValueError(
@@ -155,8 +154,8 @@ class LensedScene:
         for k, plane in enumerate(planes):
             farthest = k == len(planes) - 1
             if plane.scene.behind() == farthest:
-                name = 'the image' if plane.plane is None \
-                    else str(plane.plane)
+                name = (
+                    'the image' if plane.index is None else str(plane.index))
                 raise ValueError(
                     f"the scene of plane {name} must "
                     f"{'not ' if farthest else ''}have light from behind it "
@@ -173,7 +172,7 @@ class LensedScene:
         behind lenses, near to far.
         """
         return tuple(
-            plane.plane for plane in self._planes if plane.plane is not None)
+            plane.index for plane in self._planes if plane.index is not None)
 
     def plan(
             self,
@@ -189,9 +188,8 @@ class LensedScene:
 
         Parameters
         ----------
-        planner : callable
-            How the observation plans the scene of a plane on a grid
-            (see ScenePlanner).
+        planner : ScenePlanner
+            How the observation plans the scene of a plane on a grid.
         trace : TracePlan
             The rays of the observation through the lenses, onto the
             grid of each plane behind them.
@@ -285,8 +283,8 @@ class LensedScenePlan:
     ----------
     scene : LensedScene
         The scene.
-    planner : callable
-        How the observation plans a scene of a plane (see ScenePlanner).
+    planner : ScenePlanner
+        How the observation plans a scene of a plane.
     trace : TracePlan
         The rays through the lenses.
     driver : Driver
@@ -321,8 +319,9 @@ class LensedScenePlan:
         self._driver = driver
         self._image = grid if grid.spectral_axis is None else grid.spatial()
         self._dmodel = driver.native_class('DModel', dtype)()
-        image_channels = 1 if grid.spectral_axis is None \
-            else grid.size[grid.spectral_axis]
+        image_channels = (
+            1 if grid.spectral_axis is None
+            else grid.size[grid.spectral_axis])
         channels = image_channels
         shape = self._image.size[::-1]
         # Near to far: each plane on the channels of the light from
@@ -330,10 +329,10 @@ class LensedScenePlan:
         # line opacity)
         planes = []
         for plane in scene.planes():
-            label = 'image' if plane.plane is None else f'plane{plane.plane}'
+            label = 'image' if plane.index is None else f'plane{plane.index}'
             per_channel = channels // image_channels
-            plane_grid = grid if plane.plane is None else _plane_grid(
-                trace.grid(plane.plane), grid, per_channel)
+            plane_grid = grid if plane.index is None else _plane_grid(
+                trace.grid(plane.index), grid, per_channel)
             axes = planner.depth_axes(plane.scene, plane_grid)
             _log_memory(label, plane.scene, plane_grid, channels, axes, dtype)
             plan = planner.plan(
@@ -350,8 +349,8 @@ class LensedScenePlan:
                         f"for {channels} channels")
                 subchannels = rows // channels
             emission = driver.mem_alloc_d(plane_shape, dtype)
-            edges = None if plane.plane is None \
-                else _EdgeCheck(driver, emission)
+            edges = (
+                None if plane.index is None else _EdgeCheck(driver, emission))
             planes.append(_PlanePlan(
                 plane, plane_grid, plan, emission, transmission, channels,
                 subchannels, None, label, edges))
@@ -415,7 +414,7 @@ class LensedScenePlan:
         for plane in self._planes:
             driver.mem_fill(plane.emission, 0)
             extras = out_extra
-            if out_extra is not None and plane.plane.plane is not None:
+            if out_extra is not None and plane.plane.index is not None:
                 extras = out_extra.scoped(plane=plane.label)
             plane.plan.evaluate(
                 params, state._replace(galaxies=tuple(
@@ -423,8 +422,9 @@ class LensedScenePlan:
                 plane.emission, extras)
         behind = None
         for plane in reversed(self._planes):
-            source_x, source_y = (None, None) if plane.plane.plane is None \
-                else positions[plane.plane.plane]
+            index = plane.plane.index
+            source_x, source_y = (
+                (None, None) if index is None else positions[index])
             self._dmodel.lens_composite(
                 source_x=source_x, source_y=source_y,
                 emission=plane.emission, transmission=plane.transmission,
@@ -434,7 +434,7 @@ class LensedScenePlan:
         for plane in self._planes:
             if plane.edges is not None:
                 plane.edges.check(plane.label, self._trace.off_grid(
-                    plane.plane.plane))
+                    plane.plane.index))
         if out_extra is not None:
             self._extras(out_extra)
 
@@ -446,15 +446,14 @@ class LensedScenePlan:
         trace = self._trace
         image = self._image
         for plane in self._planes:
-            index = plane.plane.plane
+            index = plane.plane.index
             if index is None:
                 continue
             extras = out_extra.scoped(plane=plane.label)
             light = self._driver.mem_copy_d2h(plane.emission)
             # An image is one channel, of a grid without a spectral
             # axis
-            cube = light if plane.grid.spectral_axis is not None \
-                else light[0]
+            cube = light if plane.grid.spectral_axis is not None else light[0]
             extras.add(
                 'source_cube', _grid_data(cube, plane.grid), 'Light of the '
                 'plane', "The light of the galaxies of the plane, on its "
@@ -474,43 +473,6 @@ class LensedScenePlan:
                 'Magnification', "The magnification of the image of the "
                 "plane: the area of a pixel of the image over that of its "
                 "rays on the plane (negative where the image is mirrored)")
-
-
-def _plane_grid(spatial: Grid, grid: Grid, per_channel: int) -> Grid:
-    """
-    Return the grid of a plane behind lenses: its x and y axes
-    (spatial), and the spectral axis of the grid of the image (grid), if
-    any, of the given number of sub-channels of each of its channels (as
-    channels).
-
-    Raises
-    ------
-    ValueError
-        If an image (no spectral axis) has sub-channels.
-    """
-    if grid.spectral_axis is None:
-        if per_channel > 1:
-            raise ValueError(
-                "an image has no sub-channels for the planes behind a plane "
-                "with line opacity")
-        return spatial
-    axis = grid.spectral_axis
-    coords = grid.coords
-    step = coords.step[axis] / per_channel
-    # The centre of sub-channel s of channel c is at c + (s + 1/2) /
-    # per_channel - 1/2 pixels of the grid
-    rpix = coords.rpix[axis] * per_channel + (per_channel - 1) / 2
-    return Grid(
-        spatial.size + (grid.size[axis] * per_channel,),
-        Coords(
-            spatial.coords.step + (step,), spatial.coords.rpix + (rpix,),
-            spatial.coords.rval + (coords.rval[axis],), 0, coords.spectral),
-        2)
-
-
-def _grid_data(data: np.ndarray, grid: Grid) -> GridData:
-    """Return an extra output of data on a grid."""
-    return GridData(data, grid.coords, grid.spectral_axis)
 
 
 class _EdgeCheck:
@@ -550,9 +512,46 @@ class _EdgeCheck:
             _log.warning(
                 f"{border / total:.2g} of the light of {label} is on the "
                 f"border of its grid, and {off_grid} rays of the data cross "
-                f"the plane off it, where they see no light: give its "
-                f"observation a source grid of a larger extent (see "
-                f"SourceGrid); warned once")
+                f"the plane off it, where they see no light: give the "
+                f"plane a source grid of a larger extent (see SourceGrid); "
+                f"warned once")
+
+
+def _plane_grid(spatial: Grid, grid: Grid, per_channel: int) -> Grid:
+    """
+    Return the grid of a plane behind lenses: its x and y axes
+    (spatial), and the spectral axis of the grid of the image (grid), if
+    any, of the given number of sub-channels of each of its channels (as
+    channels).
+
+    Raises
+    ------
+    ValueError
+        If an image (no spectral axis) has sub-channels.
+    """
+    if grid.spectral_axis is None:
+        if per_channel > 1:
+            raise ValueError(
+                "an image has no sub-channels for the planes behind a plane "
+                "with line opacity")
+        return spatial
+    axis = grid.spectral_axis
+    coords = grid.coords
+    step = coords.step[axis] / per_channel
+    # The centre of sub-channel s of channel c is at
+    # c + (s + 1/2) / per_channel - 1/2 pixels of the grid
+    rpix = coords.rpix[axis] * per_channel + (per_channel - 1) / 2
+    return Grid(
+        spatial.size + (grid.size[axis] * per_channel,),
+        Coords(
+            spatial.coords.step + (step,), spatial.coords.rpix + (rpix,),
+            spatial.coords.rval + (coords.rval[axis],), 0, coords.spectral),
+        2)
+
+
+def _grid_data(data: np.ndarray, grid: Grid) -> GridData:
+    """Return an extra output of data on a grid."""
+    return GridData(data, grid.coords, grid.spectral_axis)
 
 
 def _log_memory(
@@ -576,8 +575,9 @@ def _log_memory(
     """
     size_x, size_y = grid.size[:2]
     itemsize = np.dtype(dtype).itemsize
-    light = channels * size_x * size_y * itemsize \
-        * (2 if scene.behind() else 1)
+    light = (
+        channels * size_x * size_y * itemsize
+        * (2 if scene.behind() else 1))
     planes = max((axis.size for axis in axes), default=0)
     field = planes * size_x * size_y * itemsize
     opacity = scene.has_dust() or scene.line_opacity()
@@ -595,9 +595,8 @@ def _log_memory(
     _log.info(message)
     if held > MEMORY_WARNING:
         _log.warning(
-            f"{message}: give its observation a mask of the pixels of its "
-            f"data, or a source grid of a smaller extent or a coarser step "
-            f"(see SourceGrid)")
+            f"{message}: give a smaller footprint, or a source grid of a "
+            f"smaller extent or a coarser step (see SourceGrid)")
 
 
 def _mib(size: int) -> str:

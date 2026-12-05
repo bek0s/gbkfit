@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 
 from gbkfit.driver import DeviceArray, Driver
-from gbkfit.grid import Grid, sky_positions, sky_to_pixel
+from gbkfit.grid import Grid, positions_to_pixels, sky_positions
 from gbkfit.model import Reference
 from gbkfit.model.mass import SkyMass
 from gbkfit.params import (
@@ -40,10 +40,10 @@ class TracePlan:
     The lenses are on the sky, in the frame of the parameters of the
     galaxies (the group frame), and the observation sees them as it sees
     the galaxies, moved by the shift of its frame: its alignment and its
-    offsets, if it fits them (see ObservationGroup). The rays are traced
-    from the pixels moved back by the shift, and their points on each
-    plane moved by it again, into the frame of the observation, where
-    its galaxies are drawn.
+    offsets, if it fits them. The rays are traced from the pixels moved
+    back by the shift, and their points on each plane moved by it
+    again, into the frame of the observation, where its galaxies are
+    drawn.
 
     The deflection of the lenses of each plane is evaluated again only
     when the values of their parameters, or the offsets, change, a plane
@@ -84,7 +84,7 @@ class TracePlan:
         The values of the parameters (e.g. ParamSpace.reference) at
         which the grids of the planes are laid out, and there the masses
         on the sky of the galaxies whose masses the lenses are.
-    options : SourceGrid
+    source_grid : SourceGrid
         How the grids are laid out.
     driver : Driver
         The driver of the observation.
@@ -111,7 +111,7 @@ class TracePlan:
             alignment: tuple[float, float],
             offsets: tuple[str | None, str | None],
             reference: Reference,
-            options: SourceGrid,
+            source_grid: SourceGrid,
             driver: Driver,
             dtype: np.dtype
     ):
@@ -149,7 +149,7 @@ class TracePlan:
                 name for i in plane.lenses
                 for name in tracer.lenses()[i].galaxies())
             for p, plane in enumerate(tracer.planes())}
-        self._grids = self._layout(reference, options)
+        self._grids = self._layout(reference, source_grid)
         self._init_caches()
         # The positions of the rays on each plane, in the pixels of its
         # grid, on the host (NaN off the footprint) and on the device;
@@ -216,9 +216,11 @@ class TracePlan:
         for p, cache in self._lens_caches.items():
             held = tuple(masses[name] for name in self._galaxies[p])
 
-            def deflect(view: ParamView, p: int = p) -> tuple[
-                    np.ndarray, np.ndarray]:
+            def deflect(
+                    view: ParamView, p: int = p
+            ) -> tuple[np.ndarray, np.ndarray]:
                 return self._deflect(p, view, deflections, masses)
+
             # The masses of its last evaluation are held: their objects
             # are never those of others
             last = self._held.get(p)
@@ -334,7 +336,7 @@ class TracePlan:
         return values
 
     def _layout(
-            self, reference: Reference, options: SourceGrid
+            self, reference: Reference, source_grid: SourceGrid
     ) -> dict[int, Grid]:
         """
         Return the grid of each of its planes, laid out at the reference
@@ -367,12 +369,12 @@ class TracePlan:
             rays = tracer.trace(
                 points, values, self._driver, max(self._planes), galaxies)
             for q in self._planes:
-                step = options.step()
+                step = source_grid.step()
                 if step == 'auto':
                     step = source_step(substep, stretch(tracer.jacobian(
                         q, points, values, substep / 2, self._driver,
                         galaxies)))
-                grids[q] = options.layout(
+                grids[q] = source_grid.layout(
                     rays[q].x + shift[0], rays[q].y + shift[1], step,
                     self._spatial.coords.rval)
         except ModelEvaluationError as e:
@@ -455,12 +457,9 @@ class TracePlan:
         ray = self._tracer.ray(plane, self._group_points(shift), deflections)
         x = ray.x + shift[0]
         y = ray.y + shift[1]
-        matrix, offset = sky_to_pixel(self._grids[plane])
         host = self._host[plane]
-        host[0][self._footprint] = matrix[0, 0] * x + matrix[0, 1] * y \
-            + offset[0]
-        host[1][self._footprint] = matrix[1, 0] * x + matrix[1, 1] * y \
-            + offset[1]
+        host[0][self._footprint], host[1][self._footprint] = (
+            positions_to_pixels(x, y, self._grids[plane]))
         for values, device in zip(host, self._device[plane]):
             self._driver.mem_copy_h2d(values.astype(self._dtype), device)
         rays = np.full((2,) + self._footprint.shape, np.nan)

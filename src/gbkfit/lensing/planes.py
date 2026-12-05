@@ -8,7 +8,6 @@ front of it bend (see Tracer).
 from collections.abc import Sequence
 from typing import NamedTuple
 
-
 from gbkfit.constants import C_KMS
 
 
@@ -44,8 +43,8 @@ class Plane(NamedTuple):
 
 def velocity_separation(z1: float, z2: float) -> float:
     """
-    Return the velocity separation of two redshifts: c (z2 - z1) /
-    (1 + z1).
+    Return the velocity separation of two redshifts:
+    c (z2 - z1) / (1 + z1).
 
     Parameters
     ----------
@@ -87,9 +86,9 @@ def plane_layout(
     lenses : Sequence of tuple
         The name and the redshift of each lens.
     depth_order : Sequence of Sequence of str, optional
-        The order of galaxies along the line of sight, front to back
-        (see ObservationGroup): the names of the galaxies of each of its
-        items, one for a galaxy alone or several for a group of them.
+        The order of galaxies along the line of sight, front to back:
+        the names of the galaxies of each of its items, one for a galaxy
+        alone or several for a group of them.
 
     Returns
     -------
@@ -124,19 +123,22 @@ def plane_layout(
         raise ValueError(f"the depth order repeats galaxies: {listed}")
     # The members, galaxies then lenses, by redshift: ('galaxy' or
     # 'lens', their index, their redshift)
-    members = [('galaxy', i, z) for i, (_, z) in enumerate(galaxies)] \
-        + [('lens', i, z) for i, (_, z) in enumerate(lenses)]
+    members = (
+        [('galaxy', i, z) for i, (_, z) in enumerate(galaxies)]
+        + [('lens', i, z) for i, (_, z) in enumerate(lenses)])
     members.sort(key=lambda member: member[2])
     runs = [[members[0]]]
     for previous, member in zip(members, members[1:]):
-        if velocity_separation(previous[2], member[2]) \
-                <= PLANE_LINKING_VELOCITY:
+        separation = velocity_separation(previous[2], member[2])
+        if separation <= PLANE_LINKING_VELOCITY:
             runs[-1].append(member)
         else:
             runs.append([member])
     planes = tuple(_plane(run) for run in runs)
-    _check_groups(items, galaxies, planes)
-    _check_order(items, names, planes)
+    # The plane of each galaxy, by index
+    plane_of = {g: p for p, plane in enumerate(planes) for g in plane.galaxies}
+    _check_groups(items, galaxies, plane_of)
+    _check_order(items, names, plane_of)
     return planes
 
 
@@ -147,23 +149,24 @@ def _plane(run: list[tuple[str, int, float]]) -> Plane:
     """
     galaxies = tuple(sorted(i for kind, i, _ in run if kind == 'galaxy'))
     lenses = tuple(sorted(i for kind, i, _ in run if kind == 'lens'))
-    redshifts = [z for kind, _, z in run if kind == 'lens'] \
-        or [z for _, _, z in run]
+    redshifts = (
+        [z for kind, _, z in run if kind == 'lens']
+        or [z for _, _, z in run])
     return Plane(sum(redshifts) / len(redshifts), galaxies, lenses)
 
 
 def _check_groups(
         items: list[tuple[str, ...]],
         galaxies: Sequence[tuple[str | None, float | None]],
-        planes: tuple[Plane, ...]
+        plane_of: dict[int, int]
 ) -> None:
     """
     Raise ValueError if a group of the depth order (galaxies that pass
-    through each other, at one distance) has galaxies of several planes:
-    their redshifts put them apart (or one is mistyped).
+    through each other, at one distance) has galaxies of several planes
+    (plane_of: the plane of each galaxy, by index): their redshifts put
+    them apart (or one is mistyped).
     """
     names = [name for name, _ in galaxies]
-    plane_of = {g: p for p, plane in enumerate(planes) for g in plane.galaxies}
     for item in items:
         indices = [names.index(name) for name in item]
         if len({plane_of[g] for g in indices}) > 1:
@@ -180,14 +183,13 @@ def _check_groups(
 def _check_order(
         items: list[tuple[str, ...]],
         names: list[str | None],
-        planes: tuple[Plane, ...]
+        plane_of: dict[int, int]
 ) -> None:
     """
     Raise ValueError if the depth order puts a galaxy in front of one of
-    a nearer plane: it orders the galaxies of a plane, and the redshifts
-    the planes.
+    a nearer plane (plane_of: the plane of each galaxy, by index): it
+    orders the galaxies of a plane, and the redshifts the planes.
     """
-    plane_of = {g: p for p, plane in enumerate(planes) for g in plane.galaxies}
     # The galaxy of the farthest plane so far
     farthest = None
     for item in items:

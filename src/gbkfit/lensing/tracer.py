@@ -29,8 +29,8 @@ class Tracer:
     The paths of the light of planes (see plane_layout) to the observer:
     the ray of each point of the image crosses each plane at a point,
     where the lenses of the plane bend it towards the observer
-    (Schneider, Ehlers & Falco 1992, eq. 9.7: multi-plane lensing,
-    recursive):
+    (multi-plane lensing, recursive; e.g. Collett & Auger 2014, eqs. 6
+    and 7, of their deflections scaled to the farthest source):
 
         theta_q = theta_1 - sum_{p < q} f_pq alpha_p(theta_p),
         f_pq = D_pq / D_q,
@@ -40,8 +40,8 @@ class Tracer:
     D_ls / D_s = 1 (alpha-hat; see Lens.deflection), at the point of the
     ray there. The lenses of one plane add their deflections, and do not
     bend the light of its galaxies. With one lens plane and a source at
-    the source of the quoted pieces of its lenses, theta_q = theta_1 -
-    alpha, of the strengths they quote.
+    the source of the quoted pieces of its lenses,
+    theta_q = theta_1 - alpha, of the strengths they quote.
 
     The distances are those of the redshifts of the planes, in the
     cosmology, fixed at its construction.

@@ -44,14 +44,14 @@ ALIGNED = SourceGrid(step=STEP, extent=[-2.375, 2.375, -1.875, 1.875])
 
 
 def trace_plan(driver, grid, tracer=None, names=None, params=None,
-               options=ALIGNED, footprint=None):
+               source_grid=ALIGNED, footprint=None):
     if footprint is None:
         footprint = np.ones(grid.size[1::-1], dtype=bool)
     return TracePlan(
         tracer or tracer_of(NO_LENS),
         [names or dict(sheet_kappa='lens_sheet_kappa')], [1], grid,
         footprint, ORIGIN, (0.0, 0.0), (None, None),
-        Reference(params or dict(lens_sheet_kappa=0.0), {}), options,
+        Reference(params or dict(lens_sheet_kappa=0.0), {}), source_grid,
         driver, np.float64)
 
 
@@ -329,7 +329,7 @@ def test_light_on_the_border_of_a_grid_is_warned_of_once(driver, caplog):
         LensedPlane(scene_of([0], True), (0,), None),
         LensedPlane(scene_of([1], False), (1,), 1)])
     plan = lensed.plan(
-        planner_of(driver), trace_plan(driver, IMAGE, options=narrow),
+        planner_of(driver), trace_plan(driver, IMAGE, source_grid=narrow),
         driver, IMAGE, np.float64)
     with caplog.at_level(logging.WARNING):
         evaluate(plan, driver)

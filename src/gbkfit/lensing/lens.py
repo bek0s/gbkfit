@@ -51,10 +51,9 @@ class Lens(Serializable):
     source_redshift of each piece, or else at its own, as lens models
     quote them; the deflection of the light of a source at another
     redshift is scaled by D_ls / D_s from them (see quoted_factors). Its
-    other pieces are of D_ls / D_s = 1. A
-    piece that is the mass of a galaxy (see OfGalaxy and galaxies) bends
-    light by that mass laid out on the sky, which its deflection takes
-    (see deflection).
+    other pieces are of D_ls / D_s = 1. A piece that is the mass of a
+    galaxy (see OfGalaxy and galaxies) bends light by that mass laid out
+    on the sky, which its deflection takes (see deflection).
 
     Its parameters are those of its pieces, each prefixed by its name,
     one piece alone too ('main_theta_e', 'shear_gamma'; a piece is named
@@ -81,11 +80,10 @@ class Lens(Serializable):
     ------
     ValueError
         If the name is not valid, there are no pieces, several pieces of
-        one name, a piece that is not quoted has a source_redshift, the
-        source_redshift of the lens is missing where a quoted piece has
-        none or given where none takes it, or a source_redshift is not
-        behind the plane of the lens (more than PLANE_LINKING_VELOCITY
-        behind its redshift).
+        one name, the source_redshift of the lens is missing where a
+        quoted piece has none or given where none takes it, or a
+        source_redshift is not behind the plane of the lens (more than
+        PLANE_LINKING_VELOCITY behind its redshift).
     """
 
     config_titles = dict(
@@ -137,18 +135,12 @@ class Lens(Serializable):
         quoted = [
             piece for piece in pieces
             if piece.normalisation() is Normalisation.QUOTED]
-        if unquoted := [
-                piece.name() for piece in pieces
-                if piece not in quoted and piece.source_redshift() is not None]:
-            raise ValueError(
-                f"the pieces {unquoted} of lens {name!r} are not quoted for "
-                f"a source; their source_redshift says nothing")
         # The quoted pieces of no source_redshift of their own: of that
         # of the lens
-        if (taking := [
-                piece.name() for piece in quoted
-                if piece.source_redshift() is None]) \
-                and source_redshift is None:
+        taking = [
+            piece.name() for piece in quoted
+            if piece.source_redshift() is None]
+        if taking and source_redshift is None:
             raise ValueError(
                 f"the pieces {taking} of lens {name!r} have strengths quoted "
                 f"for a source: give the redshift of that source "
@@ -220,9 +212,8 @@ class Lens(Serializable):
 
     def pdescs(self) -> dict[str, ParamScalarDesc]:
         """
-        Return its parameters, by name: those of its pieces, with the
-        name of each piece and '_' before them when it has several
-        (e.g. 'shear_gamma').
+        Return its parameters, by name: those of its pieces, each
+        prefixed by the name of its piece and '_' (e.g. 'shear_gamma').
         """
         return dict(self._pdescs)
 
@@ -351,9 +342,10 @@ def quoted_factor(
     float
         The factor.
     """
-    return cosmology.angular_diameter_distance(source_redshift) \
+    return (
+        cosmology.angular_diameter_distance(source_redshift)
         / cosmology.angular_diameter_distance_between(
-            redshift, source_redshift)
+            redshift, source_redshift))
 
 
 lens_parser = BasicParser(Lens)

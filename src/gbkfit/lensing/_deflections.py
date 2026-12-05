@@ -1,7 +1,7 @@
 """
 The numerical kernels of the pieces of a lens (see the module pieces):
-the deflections of the SIE, the EPL and the round NFW halo along their
-major and minor axes, the convergence of the NFW halo, and the
+the deflections of the SIE and the EPL along their major and minor axes
+and of the round NFW halo, the convergence of the NFW halo, and the
 deflection of a circular multipole of a power-law profile (that of an
 elliptical convergence is the kernel of elliptical layers, see _layers).
 """
@@ -11,15 +11,6 @@ import math
 import numpy as np
 
 from gbkfit.params import ModelEvaluationError
-
-
-__all__ = [
-    'epl_deflection',
-    'multipole_deflection',
-    'nfw_convergence',
-    'nfw_round_deflection',
-    'sie_deflection'
-]
 
 
 def sie_deflection(
@@ -78,24 +69,6 @@ def epl_deflection(
     return alpha.real, alpha.imag
 
 
-def _nfw_f(x: np.ndarray) -> np.ndarray:
-    """
-    Return F(x) of an NFW halo (see LensNFW): arccosh(1 / x) /
-    sqrt(1 - x^2), and arccos(1 / x) / sqrt(x^2 - 1) for x > 1; the sum
-    of (1 - x^2)^k / (2k + 1) near x = 1.
-    """
-    z = 1 - x * x
-    near = np.abs(z) < 0.1
-    series = sum(np.where(near, z, 0) ** k / (2 * k + 1) for k in range(16))
-    with np.errstate(divide='ignore'):
-        inverse = 1 / x
-    angle = np.where(
-        x < 1, np.arccosh(np.maximum(inverse, 1)),
-        np.arccos(np.minimum(inverse, 1)))
-    root = np.sqrt(np.abs(np.where(near, 1, z)))
-    return np.where(near, series, angle / root)
-
-
 def nfw_convergence(x: np.ndarray) -> np.ndarray:
     """
     Return the convergence of an NFW halo over its kappa_s at x times
@@ -116,8 +89,9 @@ def nfw_round_deflection(
         r_s: float
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the deflection of a round NFW halo (see LensNFW) along u and
-    v: 4 kappa_s r_s h(x) / x along the radius, with x = r / r_s and
+    Return the deflection of a round NFW halo (see LensNFW) at positions
+    u and v from its centre, along any two perpendicular axes, along
+    them: 4 kappa_s r_s h(x) / x along the radius, with x = r / r_s and
     h(x) = ln(x / 2) + F(x).
     """
     r = np.hypot(u, v)
@@ -153,14 +127,18 @@ def multipole_deflection(
     Its potential is psi = R(r) cos(m (phi - phi_m)), the solution of
     the Poisson equation (div grad psi = 2 kappa) that is a power of r:
 
-        R = 2 k r^(2 - t) / ((2 - t)^2 - m^2),   k = a / 2 * theta_e^t,
+        R = 2 k r^(2 - t) / ((2 - t)^2 - m^2),   k = a / 2 * theta_e^t.
 
-    and for m = 1, where that power is also a solution of the Laplace
-    equation at t = 1, R = 2 k r ((r^(1 - t) - theta_e^(1 - t)) /
-    (1 - t)) / (3 - t): the power less the constant deflection
+    At t = 1 it is the multipole of Van de Vyvere et al. 2022
+    (sec. 2.1), psi = r a_m / (1 - m^2) cos(m (phi - phi_m)), of
+    a_m = a theta_e (arcsec). For m = 1, where that power is also a
+    solution of the Laplace equation at t = 1,
+
+        R = 2 k r ((r^(1 - t) - theta_e^(1 - t)) / (1 - t)) / (3 - t):
+
+    the power less the constant deflection
     2 k theta_e^(1 - t) / ((1 - t)(3 - t)), which moves only the source,
-    and 2 k r ln(r / theta_e) / (3 - t) at t = 1 (the isothermal
-    multipole of e.g. Van de Vyvere et al. 2022, of t = 1).
+    and R = 2 k r ln(r / theta_e) / (3 - t) at t = 1.
 
     Raises
     ------
@@ -199,3 +177,21 @@ def multipole_deflection(
     alpha_x = alpha_r * cos_phi - alpha_phi * sin_phi
     alpha_y = alpha_r * sin_phi + alpha_phi * cos_phi
     return np.where(centre, 0, alpha_x), np.where(centre, 0, alpha_y)
+
+
+def _nfw_f(x: np.ndarray) -> np.ndarray:
+    """
+    Return F(x) of an NFW halo (see LensNFW):
+    arccosh(1 / x) / sqrt(1 - x^2), and arccos(1 / x) / sqrt(x^2 - 1)
+    for x > 1; the sum of (1 - x^2)^k / (2k + 1) near x = 1.
+    """
+    z = 1 - x * x
+    near = np.abs(z) < 0.1
+    series = sum(np.where(near, z, 0) ** k / (2 * k + 1) for k in range(16))
+    with np.errstate(divide='ignore'):
+        inverse = 1 / x
+    angle = np.where(
+        x < 1, np.arccosh(np.maximum(inverse, 1)),
+        np.arccos(np.minimum(inverse, 1)))
+    root = np.sqrt(np.abs(np.where(near, 1, z)))
+    return np.where(near, series, angle / root)

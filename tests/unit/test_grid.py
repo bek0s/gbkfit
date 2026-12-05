@@ -10,8 +10,8 @@ import pytest
 
 from gbkfit.grid import (
     DopplerConvention, Grid, VelocityConvention, check_overlap,
-    frame_to_pixels, make_convention, make_grid, make_rest, pixels_on,
-    x_axis_pa, x_axis_rota)
+    frame_to_frame, frame_to_pixels, make_convention, make_grid, make_rest,
+    pixels_on, positions_to_pixels, sky_positions, x_axis_pa, x_axis_rota)
 from gbkfit.io import coords_from_header, read_data, write_data
 
 
@@ -190,3 +190,19 @@ def test_positions_are_placed_by_the_gnomonic_projection_of_astropy(
     ra, dec = frame_wcs(reference).wcs_pix2world(x, y, 0)
     expected = frame_wcs(other).wcs_world2pix(ra, dec, 0)
     np.testing.assert_allclose(pixels, expected, rtol=0, atol=1e-8)
+
+
+def test_positions_to_pixels_inverts_sky_positions():
+    grid = make_grid((7, 5), (0.3, 0.2), (2.5, 1.5), (150.0, 2.0), 30)
+    j, i = np.mgrid[0:5, 0:7]
+    np.testing.assert_allclose(
+        positions_to_pixels(*sky_positions(grid), grid), [i, j], atol=1e-12)
+
+
+def test_frame_to_frame_and_back():
+    x, y = np.array([-30.0, 0.0, 45.0]), np.array([20.0, 0.0, -10.0])
+    reference, other = (150.0, 2.0), (150.02, 1.99)
+    moved = frame_to_frame(x, y, reference, other)
+    assert not np.allclose(moved, [x, y])
+    np.testing.assert_allclose(
+        frame_to_frame(*moved, other, reference), [x, y], atol=1e-9)

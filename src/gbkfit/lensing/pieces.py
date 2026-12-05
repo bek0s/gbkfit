@@ -42,13 +42,14 @@ import scipy.ndimage
 from annotated_types import Gt
 
 from gbkfit.config import (
-    Choices, DataFile, TypedSerializable, Unit, check_name, check_options,
-    dumped_file, split_data_file)
+    Choices, DataFile, InputError, TypedSerializable, Unit, check_name,
+    check_options, dumped_file, split_data_file)
 from gbkfit.grid import (
-    GRID_TITLES, Coords, Grid, Rota, Rpix, Rval, Step, frame_to_pixels,
-    make_grid, sky_to_pixel)
+    GRID_TITLES, Coords, Grid, Rota, Rpix, Rval, Step, frame_to_frame,
+    make_grid, positions_to_pixels)
 from gbkfit.io import (
-    Orientation, coords_from_header, model_header, read_image, write_data)
+    Orientation, check_companion, coords_from_header, model_header,
+    read_image, write_data)
 from gbkfit.model.mass import LogTable
 from gbkfit.params import ModelEvaluationError, ParamScalarDesc
 from ._deflections import (
@@ -114,7 +115,7 @@ class SkyPoints(NamedTuple):
     Points on the sky: their positions (arcsec, +x to the west and +y to
     the north, as xpos and ypos) in a frame, and the RA and Dec
     (degrees) of the origin of the frame, which places them among world
-    coordinates (e.g. those of deflection maps; see frame_to_pixels).
+    coordinates (e.g. those of deflection maps; see frame_to_frame).
     """
     x: np.ndarray
     y: np.ndarray
@@ -134,8 +135,8 @@ class LensPiece(TypedSerializable, abc.ABC):
     Parameters
     ----------
     name : str, optional
-        Its name, which prefixes its parameters when its lens has
-        several pieces; its type by default (e.g. 'shear').
+        Its name, which prefixes its parameters in its lens
+        (see Lens.pdescs); its type by default (e.g. 'shear').
     source_redshift : float, optional
         Of a piece whose strength is quoted for a source
         (see Normalisation), the redshift of that source; by default,
@@ -271,190 +272,19 @@ class GalaxyBending(Protocol):
         ...
 
 
-class _Multipoles:
+class _MultipoleShape(LensPiece):
     """
-    The circular multipoles of a shape, of its centre, Einstein radius
-    and radial slope (see multipole_deflection): the parameters of the
-    multipole of each order m, its strength 'a{m}' and its position
-    angle 'posa{m}' (degrees, of a period of 360 / m).
+    A shape whose convergence is a power law of xi (see the module) of
+    an Einstein radius: the SIE and the EPL. Its circular multipoles of
+    the given orders deviate it from an ellipse (e.g. order 4 for disky
+    or boxy isodensity contours; see multipole_deflection), about its
+    centre and of its Einstein radius and the radial slope t of its
+    convergence (kappa as xi^-t).
 
-    Parameters
-    ----------
-    orders : Sequence of int
-        The orders (at least 1, without repeats).
-
-    Raises
-    ------
-    ValueError
-        If an order repeats.
-    """
-
-    def __init__(self, orders: Sequence[int]):
-        orders = tuple(orders)
-        if len(set(orders)) != len(orders):
-            raise ValueError(f"the orders of multipoles repeat: {orders}")
-        self._orders = orders
-
-    def orders(self) -> tuple[int, ...]:
-        """Return the orders."""
-        return self._orders
-
-    def pdescs(self) -> dict[str, ParamScalarDesc]:
-        """Return their parameters, by name."""
-        pdescs = {}
-        for m in self._orders:
-            pdescs[f'a{m}'] = ParamScalarDesc(
-                f"the strength of the multipole of order {m}",
-                title=f'Multipole {m} strength', unit='', default=0)
-            pdescs[f'posa{m}'] = ParamScalarDesc(
-                f"the position angle of the multipole of order {m}",
-                title=f'Multipole {m} position angle', unit='deg',
-                default=0, period=360 / m)
-        return pdescs
-
-    def deflection(
-            self,
-            x: np.ndarray,
-            y: np.ndarray,
-            theta_e: float,
-            t: float,
-            params: Mapping[str, float]
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """
-        Return their deflection along x and y at positions x and y from
-        the centre of their shape, of its Einstein radius and the radial
-        slope t of its convergence.
-        """
-        alpha_x = np.zeros_like(x)
-        alpha_y = np.zeros_like(y)
-        for m in self._orders:
-            mx, my = multipole_deflection(
-                x, y, theta_e, t, m, params[f'a{m}'], params[f'posa{m}'])
-            alpha_x += mx
-            alpha_y += my
-        return alpha_x, alpha_y
-
-
-class LensSIE(LensPiece):
-    """
-    A singular isothermal ellipsoid (SIE): the standard model of a
-    galaxy lens.
-
-    Its convergence is
-
-        kappa = theta_e / (2 xi),
-
-    and its deflection is analytic (Kormann et al. 1994): with
-    f = sqrt(1 - q^2) and psi = sqrt(q^2 u^2 + v^2),
-
-        alpha_u = theta_e sqrt(q) / f * arctan(f u / psi)
-        alpha_v = theta_e sqrt(q) / f * arctanh(f v / psi)
-
-    (theta_e u / r and theta_e v / r, a singular isothermal sphere, for
-    q = 1); 0 at its centre.
-
-    Its multipoles of the given orders deviate it from an ellipse
-    (e.g. order 4 for disky or boxy isodensity contours;
-    see multipole_deflection, of the radial slope 1 of its convergence),
-    about its centre and of its Einstein radius.
-
-    Its parameters (see pdescs): theta_e (arcsec, the Einstein radius of
-    the sphere of the same mass), q (the axis ratio), posa, xpos and
-    ypos (see the module), and a{m} and posa{m} of each multipole of
-    order m. Its strength is quoted (see Normalisation).
-
-    Parameters
-    ----------
-    multipoles : Sequence of int, optional
-        The orders of its multipoles (at least 1); none by default.
-    name, source_redshift : optional
-        As LensPiece takes them.
-
-    Raises
-    ------
-    ValueError
-        If the orders of the multipoles repeat.
-    """
-
-    config_titles = dict(multipoles='Multipoles')
-
-    @staticmethod
-    def type() -> str:
-        return 'sie'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Singular isothermal ellipsoid (SIE)'
-
-    def dump(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        return super().dump() | _dump_multipoles(self._multipoles)
-
-    def __init__(
-            self,
-            multipoles: _Orders = (),
-            name: str | None = None,
-            source_redshift: Annotated[float, Gt(0)] | None = None
-    ):
-        check_options(LensSIE.__init__, locals())
-        super().__init__(name, source_redshift)
-        self._multipoles = _Multipoles(multipoles)
-
-    def multipoles(self) -> tuple[int, ...]:
-        """Return the orders of its multipoles."""
-        return self._multipoles.orders()
-
-    def normalisation(self) -> Normalisation:
-        return Normalisation.QUOTED
-
-    def pdescs(self) -> dict[str, ParamScalarDesc]:
-        return dict(theta_e=_theta_e_pdesc()) | _ellipse_pdescs() \
-            | self._multipoles.pdescs()
-
-    def deflection(
-            self,
-            points: SkyPoints,
-            params: Mapping[str, float],
-            driver: Driver
-    ) -> tuple[np.ndarray, np.ndarray]:
-        x, y = _centred(points, params)
-        u, v = _on_axes(x, y, params['posa'])
-        alpha_u, alpha_v = sie_deflection(
-            u, v, params['theta_e'], params['q'])
-        alpha_x, alpha_y = _from_axes(alpha_u, alpha_v, params['posa'])
-        mx, my = self._multipoles.deflection(
-            x, y, params['theta_e'], 1, params)
-        return alpha_x + mx, alpha_y + my
-
-
-class LensEPL(LensPiece):
-    """
-    An elliptical power law (EPL): a galaxy lens whose density falls as
-    r^-slope (an SIE for slope 2).
-
-    Its convergence is
-
-        kappa = (2 - t) / 2 * (theta_e / xi)^t,   t = slope - 1,
-
-    and its deflection is analytic (Tessore & Metcalf 2015): with b =
-    theta_e sqrt(q), R e^(i phi) = q u + i v and f = (1 - q) / (1 + q),
-
-        alpha_u + i alpha_v = 2 b / (1 + q) * (b / R)^(t - 1) * e^(i
-        phi)
-                              * 2F1(1, t / 2; 2 - t / 2; -f e^(2 i
-                                phi)),
-
-    the hypergeometric series summed to a relative error of 1e-12; 0 at
-    its centre.
-
-    Its multipoles of the given orders deviate it from an ellipse
-    (see multipole_deflection), about its centre and of its Einstein
-    radius and the radial slope t of its convergence (those of an SIE
-    for slope 2).
-
-    Its parameters (see pdescs): theta_e (arcsec, the Einstein radius of
-    the round mass of the same profile), slope (of the density; 1 to 3),
-    q (the axis ratio), posa, xpos and ypos (see the module), and a{m}
-    and posa{m} of each multipole of order m. Its strength is quoted
+    Its parameters (see pdescs): theta_e (arcsec), those of its profile,
+    q (the axis ratio), posa, xpos and ypos (see the module), and of the
+    multipole of each order m, its strength a{m} and its position angle
+    posa{m} (degrees, of a period of 360 / m). Its strength is quoted
     (see Normalisation).
 
     Parameters
@@ -472,6 +302,197 @@ class LensEPL(LensPiece):
 
     config_titles = dict(multipoles='Multipoles')
 
+    def dump(
+            self, prefix: str = '', dump_path: bool = True,
+            overwrite: bool = False
+    ) -> dict[str, Any]:
+        info = super().dump(prefix, dump_path, overwrite)
+        if self._multipoles:
+            info['multipoles'] = list(self._multipoles)
+        return info
+
+    def __init__(
+            self,
+            multipoles: _Orders = (),
+            name: str | None = None,
+            source_redshift: Annotated[float, Gt(0)] | None = None
+    ):
+        check_options(_MultipoleShape.__init__, locals())
+        super().__init__(name, source_redshift)
+        multipoles = tuple(multipoles)
+        if len(set(multipoles)) != len(multipoles):
+            raise ValueError(
+                f"the orders of multipoles repeat: {multipoles}")
+        self._multipoles = multipoles
+
+    def multipoles(self) -> tuple[int, ...]:
+        """Return the orders of its multipoles."""
+        return self._multipoles
+
+    def normalisation(self) -> Normalisation:
+        return Normalisation.QUOTED
+
+    def pdescs(self) -> dict[str, ParamScalarDesc]:
+        pdescs = dict(theta_e=ParamScalarDesc(
+            "the Einstein radius", title='Einstein radius', min=0,
+            unit='arcsec', default=1))
+        pdescs |= self._profile_pdescs() | _ellipse_pdescs()
+        for m in self._multipoles:
+            pdescs[f'a{m}'] = ParamScalarDesc(
+                f"the strength of the multipole of order {m}",
+                title=f'Multipole {m} strength', unit='', default=0)
+            pdescs[f'posa{m}'] = ParamScalarDesc(
+                f"the position angle of the multipole of order {m}",
+                title=f'Multipole {m} position angle', unit='deg',
+                default=0, period=360 / m)
+        return pdescs
+
+    def deflection(
+            self,
+            points: SkyPoints,
+            params: Mapping[str, float],
+            driver: Driver
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Return its deflection at points of the plane of its lens
+        (see Deflects.deflection): that of its elliptical profile, along
+        its axes turned into x and y, plus those of its multipoles.
+        """
+        x, y = _centred(points, params)
+        posa = params['posa']
+        alpha_x, alpha_y = _from_axes(
+            *self._axes_deflection(*_on_axes(x, y, posa), params), posa)
+        t = self._slope(params)
+        for m in self._multipoles:
+            mx, my = multipole_deflection(
+                x, y, params['theta_e'], t, m, params[f'a{m}'],
+                params[f'posa{m}'])
+            alpha_x = alpha_x + mx
+            alpha_y = alpha_y + my
+        return alpha_x, alpha_y
+
+    def _profile_pdescs(self) -> dict[str, ParamScalarDesc]:
+        """
+        Return the parameters of its profile besides theta_e, by name;
+        none by default.
+        """
+        return {}
+
+    @abc.abstractmethod
+    def _slope(self, params: Mapping[str, float]) -> float:
+        """
+        Return the radial slope t of its convergence at the values of
+        its parameters.
+        """
+
+    @abc.abstractmethod
+    def _axes_deflection(
+            self,
+            u: np.ndarray,
+            v: np.ndarray,
+            params: Mapping[str, float]
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Return the deflection of its elliptical profile along its major
+        (u) and minor (v) axes, at points along them from its centre.
+        """
+
+
+class LensSIE(_MultipoleShape):
+    """
+    A singular isothermal ellipsoid (SIE): the standard model of a
+    galaxy lens.
+
+    Its convergence is
+
+        kappa = theta_e / (2 xi),
+
+    and its deflection is analytic (Kormann et al. 1994): with
+    f = sqrt(1 - q^2) and psi = sqrt(q^2 u^2 + v^2),
+
+        alpha_u = theta_e sqrt(q) / f * arctan(f u / psi),
+        alpha_v = theta_e sqrt(q) / f * arctanh(f v / psi)
+
+    (theta_e u / r and theta_e v / r, a singular isothermal sphere, for
+    q = 1); 0 at its centre. Its multipoles are of the radial slope
+    t = 1 (see _MultipoleShape).
+
+    Its parameters (see pdescs): theta_e (arcsec, the Einstein radius of
+    the sphere of the same mass), q, posa, xpos and ypos, and a{m} and
+    posa{m} of each multipole of order m (see _MultipoleShape).
+
+    Parameters
+    ----------
+    multipoles : Sequence of int, optional
+        The orders of its multipoles (at least 1); none by default.
+    name, source_redshift : optional
+        As LensPiece takes them.
+
+    Raises
+    ------
+    ValueError
+        If the orders of the multipoles repeat.
+    """
+
+    @staticmethod
+    def type() -> str:
+        return 'sie'
+
+    @staticmethod
+    def type_title() -> str:
+        return 'Singular isothermal ellipsoid (SIE)'
+
+    def _slope(self, params: Mapping[str, float]) -> float:
+        return 1
+
+    def _axes_deflection(
+            self,
+            u: np.ndarray,
+            v: np.ndarray,
+            params: Mapping[str, float]
+    ) -> tuple[np.ndarray, np.ndarray]:
+        return sie_deflection(u, v, params['theta_e'], params['q'])
+
+
+class LensEPL(_MultipoleShape):
+    """
+    An elliptical power law (EPL): a galaxy lens whose density falls as
+    r^-slope (an SIE for slope 2).
+
+    Its convergence is
+
+        kappa = (2 - t) / 2 * (theta_e / xi)^t,   t = slope - 1,
+
+    and its deflection is analytic (Tessore & Metcalf 2015): with
+    b = theta_e sqrt(q), R e^(i phi) = q u + i v and
+    f = (1 - q) / (1 + q),
+
+        alpha_u + i alpha_v
+            = 2 b / (1 + q) * (b / R)^(t - 1) * e^(i phi)
+              * 2F1(1, t / 2; 2 - t / 2; -f e^(2 i phi)),
+
+    the hypergeometric series summed to a relative error of 1e-12; 0 at
+    its centre. Its multipoles are of the radial slope t of its
+    convergence (see _MultipoleShape).
+
+    Its parameters (see pdescs): theta_e (arcsec, the Einstein radius of
+    the round mass of the same profile), slope (of the density; 1 to 3),
+    q, posa, xpos and ypos, and a{m} and posa{m} of each multipole of
+    order m (see _MultipoleShape).
+
+    Parameters
+    ----------
+    multipoles : Sequence of int, optional
+        The orders of its multipoles (at least 1); none by default.
+    name, source_redshift : optional
+        As LensPiece takes them.
+
+    Raises
+    ------
+    ValueError
+        If the orders of the multipoles repeat.
+    """
+
     @staticmethod
     def type() -> str:
         return 'epl'
@@ -480,48 +501,22 @@ class LensEPL(LensPiece):
     def type_title() -> str:
         return 'Elliptical power law (EPL)'
 
-    def dump(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        return super().dump() | _dump_multipoles(self._multipoles)
+    def _profile_pdescs(self) -> dict[str, ParamScalarDesc]:
+        return dict(slope=ParamScalarDesc(
+            "the slope of the density (2 = isothermal)",
+            title='Density slope', min=1, max=3, unit='', default=2))
 
-    def __init__(
+    def _slope(self, params: Mapping[str, float]) -> float:
+        return params['slope'] - 1
+
+    def _axes_deflection(
             self,
-            multipoles: _Orders = (),
-            name: str | None = None,
-            source_redshift: Annotated[float, Gt(0)] | None = None
-    ):
-        check_options(LensEPL.__init__, locals())
-        super().__init__(name, source_redshift)
-        self._multipoles = _Multipoles(multipoles)
-
-    def multipoles(self) -> tuple[int, ...]:
-        """Return the orders of its multipoles."""
-        return self._multipoles.orders()
-
-    def normalisation(self) -> Normalisation:
-        return Normalisation.QUOTED
-
-    def pdescs(self) -> dict[str, ParamScalarDesc]:
-        return dict(
-            theta_e=_theta_e_pdesc(),
-            slope=ParamScalarDesc(
-                "the slope of the density (2 = isothermal)",
-                title='Density slope', min=1, max=3, unit='', default=2)
-        ) | _ellipse_pdescs() | self._multipoles.pdescs()
-
-    def deflection(
-            self,
-            points: SkyPoints,
-            params: Mapping[str, float],
-            driver: Driver
+            u: np.ndarray,
+            v: np.ndarray,
+            params: Mapping[str, float]
     ) -> tuple[np.ndarray, np.ndarray]:
-        x, y = _centred(points, params)
-        u, v = _on_axes(x, y, params['posa'])
-        alpha_u, alpha_v = epl_deflection(
+        return epl_deflection(
             u, v, params['theta_e'], params['slope'], params['q'])
-        alpha_x, alpha_y = _from_axes(alpha_u, alpha_v, params['posa'])
-        mx, my = self._multipoles.deflection(
-            x, y, params['theta_e'], params['slope'] - 1, params)
-        return alpha_x + mx, alpha_y + my
 
 
 class LensNFW(LensPiece):
@@ -570,8 +565,9 @@ class LensNFW(LensPiece):
             kappa_s=ParamScalarDesc(
                 "the convergence scale (rho_s r_s / Sigma_cr)",
                 title='Convergence scale', min=0, unit='', default=0.1),
+            # r_s > 0 keeps the deflection finite
             r_s=ParamScalarDesc(
-                "the scale radius", title='Scale radius', min=0,
+                "the scale radius", title='Scale radius', min=1e-3,
                 unit='arcsec', default=10)
         ) | _ellipse_pdescs()
 
@@ -583,20 +579,22 @@ class LensNFW(LensPiece):
     ) -> tuple[np.ndarray, np.ndarray]:
         x, y = _centred(points, params)
         kappa_s, r_s, q = params['kappa_s'], params['r_s'], params['q']
+        if kappa_s == 0:
+            # No mass (the table holds the logarithm of the convergence)
+            return np.zeros_like(x), np.zeros_like(y)
         if q == 1:
-            u, v = _on_axes(x, y, params['posa'])
-            alpha_u, alpha_v = nfw_round_deflection(u, v, kappa_s, r_s)
-            return _from_axes(alpha_u, alpha_v, params['posa'])
-        # Elliptical: its convergence as a sheet of kappa(xi), xi =
-        # sqrt(q) a, stretched by 1 / sqrt(q) and sqrt(q), tabulated to
-        # the farthest point (the ellipses beyond a point do not bend
-        # it)
+            # Radial: the same along any axes
+            return nfw_round_deflection(x, y, kappa_s, r_s)
+        # Elliptical: its convergence as a sheet of kappa(xi),
+        # xi = sqrt(q) a, stretched by 1 / sqrt(q) and sqrt(q),
+        # tabulated to the farthest point (the ellipses beyond a point
+        # do not bend it)
         u, v = _on_axes(x, y, params['posa'])
         xi = np.sqrt(q * u * u + v * v / q)
         start = math.log(_NFW_TABLE_START * r_s)
         if (inside := xi[xi > 0]).size:
             start = min(start, math.log(inside.min() / 2))
-        end = math.log(max(np.max(xi, initial=r_s), r_s) * 2)
+        end = math.log(2 * np.max(xi, initial=r_s))
         radii = np.exp(start + _NFW_TABLE_STEP * np.arange(
             max(4, math.ceil((end - start) / _NFW_TABLE_STEP) + 1)))
         frame = SheetFrame(
@@ -750,9 +748,11 @@ class LensDeflectionMap(LensPiece):
     Raises
     ------
     ValueError
-        If the maps are not two finite images of one shape, of at least
-        two pixels along each axis, or have a source_redshift but are
-        not quoted.
+        If the maps are not two images of one shape, of at least two
+        pixels along each axis, or have a source_redshift but are not
+        quoted.
+    InputError
+        If the maps have pixels that are not finite.
     """
 
     config_constructors = ('from_files',)
@@ -831,20 +831,24 @@ class LensDeflectionMap(LensPiece):
 
         Raises
         ------
-        ValueError
-            If the maps have different world coordinates.
+        OSError
+            If a file cannot be read.
+        InputError
+            If the maps are not on the same pixels (see check_companion)
+            or have pixels that are not finite.
         """
         check_options(LensDeflectionMap.from_files, locals())
-        (data_x, coords, orientation_x), (data_y, coords_y, orientation_y) = (
+        check_companion(alpha_y, alpha_x, name='alpha_y', path=['alpha_y'])
+        (data_x, coords, orientation_x), (data_y, _, orientation_y) = (
             _read_map(file, rpix, rval) for file in (alpha_x, alpha_y))
-        if coords_y != coords:
-            raise ValueError(
-                "the deflection maps have different world coordinates")
+        _check_finite(data_x, 'alpha_x')
+        _check_finite(data_y, 'alpha_y')
         step = coords.step if step is None else step
         # The size of the pixels along each axis of the model, which
         # turns deflections in pixels into arcsec
-        scales = np.abs(np.broadcast_to(step, (2,))) if unit == 'pixel' \
-            else np.ones(2)
+        scales = (
+            np.abs(np.broadcast_to(step, (2,))) if unit == 'pixel'
+            else np.ones(2))
         along = _along_model_axes(
             (data_x, data_y), (orientation_x, orientation_y), scales)
         rota = coords.rota if rota is None else rota
@@ -903,16 +907,12 @@ class LensDeflectionMap(LensPiece):
                 f"the deflection maps need at least two pixels along each "
                 f"axis, between which their deflection is interpolated; "
                 f"they have the shape {alpha_x.shape}")
-        if not (np.all(np.isfinite(alpha_x)) and np.all(np.isfinite(alpha_y))):
-            raise ValueError("the deflection maps must be finite")
+        _check_finite(alpha_x, 'alpha_x')
+        _check_finite(alpha_y, 'alpha_y')
         self._alpha_x = alpha_x
         self._alpha_y = alpha_y
         self._grid = make_grid(
             alpha_x.shape[::-1], step, rpix, rval, rota)
-        # The projection of the maps, by its positions in arcsec, and
-        # their pixels in it
-        self._projection = _projection(self._grid.coords.rval[:2])
-        self._matrix, self._offset = sky_to_pixel(self._grid)
         self._shifted = shifted
         self._quoted = quoted
 
@@ -953,18 +953,16 @@ class LensDeflectionMap(LensPiece):
         # The points in the projection of the maps, where their
         # deflection gives the points of the source, moved back into the
         # frame
-        map_x, map_y = frame_to_pixels(x, y, points.origin, self._projection)
-        matrix, offset = self._matrix, self._offset
-        pixel_x = matrix[0, 0] * map_x + matrix[0, 1] * map_y + offset[0]
-        pixel_y = matrix[1, 0] * map_x + matrix[1, 1] * map_y + offset[1]
+        rval = self._grid.coords.rval[:2]
+        map_x, map_y = frame_to_frame(x, y, points.origin, rval)
+        pixel_x, pixel_y = positions_to_pixels(map_x, map_y, self._grid)
         self._check_covered(points, pixel_x, pixel_y)
         alpha_x, alpha_y = (
             scipy.ndimage.map_coordinates(
                 data, [pixel_y, pixel_x], order=1, mode='nearest')
             for data in (self._alpha_x, self._alpha_y))
-        source_x, source_y = frame_to_pixels(
-            map_x - alpha_x, map_y - alpha_y, self._grid.coords.rval[:2],
-            _projection(points.origin))
+        source_x, source_y = frame_to_frame(
+            map_x - alpha_x, map_y - alpha_y, rval, points.origin)
         return x - source_x, y - source_y
 
     def _check_covered(
@@ -994,29 +992,6 @@ class LensDeflectionMap(LensPiece):
                 f"x = {x:.6g}, y = {y:.6g} arcsec from the origin of the "
                 f"frame); give maps of a larger field, or a smaller field "
                 f"of the data")
-
-
-def _projection(origin: Sequence[float]) -> Grid:
-    """
-    Return the grid of one pixel of 1 arcsec at an origin (RA and Dec,
-    degrees), not rotated, whose pixel coordinates are the positions in
-    the frame of the origin (see frame_to_pixels): its gnomonic
-    projection.
-    """
-    return make_grid((1, 1), 1.0, (0.0, 0.0), tuple(origin), 0)
-
-
-def _dump_multipoles(multipoles: _Multipoles) -> dict[str, Any]:
-    """Return the option of the multipoles of a shape, if it has any."""
-    orders = multipoles.orders()
-    return dict(multipoles=list(orders)) if orders else {}
-
-
-def _theta_e_pdesc() -> ParamScalarDesc:
-    """Return the parameter of the Einstein radius of a shape."""
-    return ParamScalarDesc(
-        "the Einstein radius", title='Einstein radius', min=0,
-        unit='arcsec', default=1)
 
 
 def _ellipse_pdescs() -> dict[str, ParamScalarDesc]:
@@ -1088,6 +1063,16 @@ def _read_map(
     coords = coords_from_header(filename, header, rpix=rpix, rval=rval)
     return orientation.apply(data), coords, orientation
 
+
+def _check_finite(data: np.ndarray, key: str) -> None:
+    """
+    Raise InputError, at the option of a deflection map (key), if
+    pixels of the map are not finite.
+    """
+    if bad := np.count_nonzero(~np.isfinite(data)):
+        raise InputError(
+            f"{bad} of {data.size} pixels not finite · give a deflection "
+            f"at every pixel", [key])
 
 def _along_model_axes(
         maps: Sequence[np.ndarray],
