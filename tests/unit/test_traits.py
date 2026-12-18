@@ -240,3 +240,54 @@ def test_the_rings_of_clouds_of_node_wise_traits_have_their_flux():
     np.testing.assert_allclose(
         distortion.cloud_flux(dict(a=a, p=p, s=s), SUBRNODES),
         ring_integrals(distortion_mean, zeros, distortion_mean), rtol=1e-8)
+
+
+# Parameters that divide (scale lengths and heights, turnover radii,
+# shapes and sharpnesses in a power of 1 / b, the sound speed of a
+# spiral wave), by trait: 0 would give NaN or infinities
+DIVISORS = [
+    (traits.RPTraitExponential(), ('s',)),
+    (traits.RPTraitGauss(), ('s',)),
+    (traits.RPTraitGGauss(), ('s', 'b')),
+    (traits.RPTraitLorentz(), ('s',)),
+    (traits.RPTraitMoffat(), ('s',)),
+    (traits.RPTraitSech2(), ('s',)),
+    (traits.RPTraitMixtureGGauss(2), ('b',)),
+    (traits.RHTraitExponential(1), ('s',)),
+    (traits.RHTraitGauss(1), ('s',)),
+    (traits.RHTraitGGauss(1), ('s', 'b')),
+    (traits.RHTraitLorentz(1), ('s',)),
+    (traits.RHTraitMoffat(1), ('s',)),
+    (traits.RHTraitSech2(1), ('s',)),
+    (traits.VPTraitArctan('tan'), ('rt',)),
+    (traits.VPTraitBoissier('tan'), ('rt',)),
+    (traits.VPTraitBrandt('tan'), ('rt', 'n')),
+    (traits.VPTraitCourteau('tan'), ('rt', 'g')),
+    (traits.VPTraitEpinat('tan'), ('rt',)),
+    (traits.VPTraitIso('tan'), ('rt',)),
+    (traits.VPTraitLRamp('tan'), ('rt',)),
+    (traits.VPTraitNFW('tan'), ('rt',)),
+    (traits.VPTraitPolyex('tan'), ('rt',)),
+    (traits.VPTraitRix('tan'), ('rt', 'g')),
+    (traits.VPTraitTanh('tan'), ('rt',)),
+    (traits.VPTraitSpiral(2), ('c',)),
+    (traits.RPTraitSpiral(2), ('c',)),
+    (traits.VHTraitExponential(), ('s',)),
+    (traits.VHTraitGauss(), ('s',)),
+    (traits.DHTraitExponential(), ('s',)),
+    (traits.DHTraitGauss(), ('s',))]
+
+
+@pytest.mark.parametrize(
+    'trait, names', DIVISORS, ids=[type(t).__name__ for t, _ in DIVISORS])
+def test_parameters_that_divide_exclude_0(trait, names):
+    pdescs = trait.params_sm() | trait.params_rnw(3)
+    for name in names:
+        valid = pdescs[name].valid_range()
+        assert not valid.contains(0) and valid.contains(1e-6), name
+
+
+def test_the_wedges_of_a_flow_cover_at_most_the_ring():
+    # Two opposite wedges of 180 degrees cover the whole ring
+    valid = traits.VPTraitWedge('rad').params_sm()['s'].valid_range()
+    assert valid.contains(180) and not valid.contains(181)

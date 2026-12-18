@@ -9,7 +9,7 @@ import numpy as np
 
 from gbkfit.driver import Driver
 from gbkfit.params import ParamValues
-from ..base import FieldsLayout
+from ..plan import FieldsLayout
 from . import _nodal
 
 

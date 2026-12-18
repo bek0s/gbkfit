@@ -1,188 +1,55 @@
 """
-The components of a galaxy (see Component): their base, their stages
-and plans, and what the plans evaluate on (the grid and its depth axis,
-the cubes of opacity, the fields of radiative transfer).
+The base of the components of a galaxy (Component): what a component
+is made of and declares (its parts, its parameters, what it needs of
+its galaxy and its links to the mass), and what the mass of its galaxy
+can do with it (Ringed, Followable, Bounded).
 """
 
 import abc
 import dataclasses
-from collections.abc import Mapping
 from typing import (
-    TYPE_CHECKING, Any, ClassVar, NamedTuple, Protocol, TypedDict,
-    runtime_checkable)
+    TYPE_CHECKING, Any, ClassVar, NamedTuple, Protocol, runtime_checkable)
 
 import numpy as np
 
 from gbkfit.config import TypedSerializable, check_name, option_names
-from gbkfit.driver import DeviceArray, Driver
-from gbkfit.grid import Grid
+from gbkfit.driver import Driver
 from gbkfit.params import ParamDesc, ParamValues
 from ..linearity import Additive, Orbits
+from .plan import ComponentPlan, SceneTarget
+from .lines import ratio_param
 from .roles import Light, Opacity
+from .stage import ComponentStage
 from .tracers import View
 
 if TYPE_CHECKING:
     from gbkfit.instrument import PSF
 
-    from ..extras import Extras
-    from ..gravity import GravityField
-    from ..mass import (
-        ComponentDensity, FollowedDensity, MassContext, MassModel)
-    from ..mass.placement import RingPlacement, SpheroidAxis
-    from ._needs import Need
+    from .._capabilities import Need
+    from ..mass import FollowedDensity
+    from ._nodal import TraitTable
     from ._profiles import ComponentProfiles
-    from ._units import DataUnit
 
 
 __all__ = [
-    'Absorbing',
-    'Balanced',
-    'BalancedLayer',
     'Bounded',
     'Component',
     'ComponentLinks',
     'ComponentPart',
-    'ComponentPlan',
-    'ComponentStage',
-    'ComponentState',
-    'DepthAxis',
-    'FieldsLayout',
     'Followable',
-    'Frame',
     'FrameParams',
-    'GalaxyMass',
-    'NativeGrid',
-    'OpacityCubes',
-    'Placed',
-    'Ringed',
-    'SceneTarget',
-    'SkyPlacements',
-    'Thickened',
-    'Truncated'
+    'Ringed'
 ]
-
-
-class DepthAxis(NamedTuple):
-    """
-    An axis along the line of sight (z): its number of voxels, their
-    size and the position of the first (arcsec).
-    """
-    size: int
-    step: float
-    zero: float
-
-
-class OpacityCubes(NamedTuple):
-    """
-    How the plan of a galaxy holds the dust that dims its light, in the
-    cubes of opacity of its observation (see opacity_cubes): their
-    number (0 without dust), the cube of each component of the galaxy
-    with dust (an absorber, by index) and the factor of its optical
-    depth at V there (an array of one value), and for each component
-    whose light is evaluated (an emitter, by index), the ratios of the
-    optical depths of the cubes to theirs at the wavelength of each of
-    its lines or its band (an array of shape (nrows, ncubes)), or None
-    without dust. The factors and the ratios follow the systemic
-    velocities of the components: the model of the dust (None without
-    dust) changes the arrays in place at each evaluation (its method
-    update, of the values of the parameters of the galaxies;
-    see _opacity._DustModel), which the plans read then.
-    """
-    ncubes: int
-    deposits: dict[int, tuple[int, np.ndarray]]
-    ratios: dict[int, np.ndarray | None]
-    model: Any = None
-
-
-class NativeGrid(TypedDict):
-    """
-    The grid that component plans evaluate on, as the native evaluation
-    functions take it: the 3d spatial grid (each in x, y, z order; the
-    rotation in degrees) and the spectral axis. Without a depth axis,
-    the z axis has size 1 (and step 0), and so does the spectral axis of
-    an image. The grid can be a slab of planes of the depth axis: its
-    planes from the plane slab_zero (0 for the whole axis) of an axis
-    whose first plane is at spat_zero[2].
-    """
-    spat_size: tuple[int, int, int]
-    spat_step: tuple[float, float, float]
-    spat_zero: tuple[float, float, float]
-    spat_rota: float
-    slab_zero: int
-    spec_size: int
-    spec_step: float
-    spec_zero: float
-
-
-class FieldsLayout(NamedTuple):
-    """
-    How an emitter holds its fields for the march of radiative transfer
-    (see the native FieldsArgs::fields): nslots values in each voxel of
-    the 3d grid (a volume, e.g. a thick disk: j, v, s, and with line
-    opacity, the light times the coefficient of each line), or in each
-    spaxel (a layer at a depth along each line of sight: j, v, s and the
-    position along the depth axis, in voxels; e.g. a thin disk or a
-    point).
-    """
-    layer: bool
-    nslots: int
-    line_opacity: bool = False
-
-    def shape(self, grid: NativeGrid) -> tuple[int, ...]:
-        """Return the shape of the fields on a grid."""
-        size_x, size_y, size_z = grid['spat_size']
-        planes = (size_y, size_x) if self.layer else (size_z, size_y, size_x)
-        return (self.nslots,) + planes
-
-
-class FrameParams(NamedTuple):
-    """
-    The parameters of a component that place it in a frame, by their
-    names among its own (see Component.pdescs; None for those it does
-    not have): its centre (x, y), its systemic velocity (vsys), and the
-    orientation of its plane or axis (posa, incl).
-    """
-    x: str | None
-    y: str | None
-    vsys: str | None
-    posa: str | None
-    incl: str | None
-
-
-@dataclasses.dataclass(frozen=True)
-class SceneTarget:
-    """
-    What one scene of an observation asks of each galaxy that it
-    evaluates, and of their components (see Scene.target): the driver of
-    the evaluation, the grid of its x and y axes (spatial) and its
-    spectral axis (one axis), the floating type, what the observation
-    sees of the light (see View: its tracer, on a spectral axis or in an
-    image), the unit of the data of the observation, which the light
-    takes (None without data; see Component.plan), the dispersion (km/s)
-    by which the instrument smooths the spectra of the model (None for
-    an image; see LineResolution), and whether the grid is the source
-    plane of a gravitational lens (lensed), whose image the lens draws
-    by sampling it at the rays of the image (see gbkfit.lensing): light
-    drawn on it must be a surface brightness that the grid resolves.
-    """
-    driver: Driver
-    spatial: Grid
-    spectral: Grid
-    dtype: np.dtype
-    view: View
-    data_unit: DataUnit | None
-    smoothing: float | None
-    lensed: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
 class ComponentLinks:
     """
-    The links of a component to the mass of its galaxy (see MassLinks):
-    the names of the mass components that follow its density (followers:
-    by its surface density or its layer), whether its galaxy has mass
-    (mass), and whether a mass disk follows its layer, its vertical
-    structure (layer).
+    The links of a component to the mass of its galaxy: the names of the
+    mass components that follow its density (followers: by its surface
+    density or its layer), whether its galaxy has mass (mass), and
+    whether a mass disk follows its layer, its vertical structure
+    (layer).
     """
     followers: tuple[str, ...] = ()
     mass: bool = False
@@ -206,6 +73,20 @@ class ComponentPart(NamedTuple):
     """
     option: str
     heights: str | None = None
+
+
+class FrameParams(NamedTuple):
+    """
+    The parameters of a component that place it in a frame, by their
+    names among its own (see Component.pdescs; None for those it does
+    not have): its centre (x, y), its systemic velocity (vsys), and the
+    orientation of its plane or axis (posa, incl).
+    """
+    x: str | None
+    y: str | None
+    vsys: str | None
+    posa: str | None
+    incl: str | None
 
 
 class Component(TypedSerializable, abc.ABC):
@@ -281,6 +162,14 @@ class Component(TypedSerializable, abc.ABC):
                 parts.append(part._replace(heights=heights))
         return tuple(parts)
 
+    @classmethod
+    def trait_table(cls) -> TraitTable | None:
+        """
+        Return the traits it takes (see TraitTable), if it is made of
+        traits; None here.
+        """
+        return None
+
     def __init__(
             self,
             *,
@@ -307,6 +196,16 @@ class Component(TypedSerializable, abc.ABC):
     def name(self) -> str | None:
         """Return its name, if any."""
         return self._name
+
+    def mention(self, kind: str = 'component') -> str:
+        """
+        Return how messages mention it, as the given kind of component:
+        with its name (e.g. "the disk 'gas'"), or without if it has none
+        (its error path says which it is).
+        """
+        if self._name is None:
+            return f"the {kind}"
+        return f"the {kind} {self._name!r}"
 
     @abc.abstractmethod
     def frame_params(self) -> FrameParams:
@@ -369,8 +268,8 @@ class Component(TypedSerializable, abc.ABC):
         if light is not None:
             spectrum = light.spectrum()
             for index, name in enumerate(spectrum.names()[1:], 1):
-                if f'{name}_ratio' in owners:
-                    owners[f'{name}_ratio'] = (spectrum.option, index)
+                if (param := ratio_param(name)) in owners:
+                    owners[param] = (spectrum.option, index)
         return owners
 
     def constants(self) -> dict[str, Any]:
@@ -397,7 +296,7 @@ class Component(TypedSerializable, abc.ABC):
         each with how (see Additive and Orbits), or why not
         (e.g. amplitudes of its light that its kinematics take): those
         whose elements an objective can solve rather than fit
-        (see params.Solve and objective.solvable). None by default.
+        (see params.Solve). None by default.
         """
         return {}
 
@@ -425,8 +324,8 @@ class Component(TypedSerializable, abc.ABC):
             label: str
     ) -> ComponentStage | None:
         """
-        Plan its part in the stage of its galaxy (see GalaxyStage), if
-        it takes anything from the galaxy or the mass of the galaxy
+        Plan its part in the stage of its galaxy (see ComponentStage),
+        if it takes anything from the galaxy or the mass of the galaxy
         follows it; None here (it takes nothing, and offers no density).
 
         Parameters
@@ -435,7 +334,7 @@ class Component(TypedSerializable, abc.ABC):
             The driver where its part is evaluated.
         sky_origin : tuple of float, optional
             The RA and Dec (degrees) of the origin of the frame of the
-            parameters of the galaxy (see ObservationGroup).
+            parameters of the galaxy.
         links : ComponentLinks
             Its links to the mass of the galaxy: e.g. whether the mass
             follows its density.
@@ -464,14 +363,13 @@ class Component(TypedSerializable, abc.ABC):
         Parameters
         ----------
         target : SceneTarget
-            What the scene asks of it: the driver, the spectral axis of
-            the outputs, the floating type, the emission lines to
-            evaluate (all if None), the band of an image, if known, and
-            the unit of the data of the observation, which its light is
-            turned into from the unit of its light, if it has one
-            (see _units.LineFactors and BandFactors; None without data:
-            its light stays in the unit of its light). A plan that does
-            not emit takes no unit.
+            What the scene asks of it: the driver, the grids of the
+            outputs, the floating type, what the observation sees of its
+            light (see View), and the unit of the data of the
+            observation, which its light is turned into from the unit of
+            its light, if it has one (see _units.LineFactors and
+            BandFactors; None without data: its light stays in the unit
+            of its light). A plan that does not emit takes no unit.
         emits : bool
             Whether its light is evaluated (an observation sees it), or
             only its opacity.
@@ -499,273 +397,10 @@ class Component(TypedSerializable, abc.ABC):
         """
 
 
-class ComponentState:
-    """
-    What the stage of a galaxy computes for one of its components in an
-    evaluation, which the plans of the component read
-    (see ComponentStage.state): the base of such states (e.g. what a
-    disk takes from its galaxy, or the tables of the Jeans equations of
-    a spheroid).
-    """
-
-
-@dataclasses.dataclass(frozen=True)
-class GalaxyMass:
-    """
-    The mass of a galaxy in one evaluation: its model, the values of the
-    parameters of the mass and the gravity of the galaxy, the context of
-    the mass (with the length of an arcsec in the galaxy, kpc; None
-    without a distance, which only what takes it needs,
-    see Capability.DISTANCE), the field of the mass in the gravity of
-    the galaxy (see Gravity; None while the mass is built,
-    see Thickened), and the values of the parameters of the layers that
-    the field sets and the mass follows, by the names of their
-    components (see Balanced; none without them).
-    """
-    model: MassModel
-    params: ParamValues
-    context: MassContext
-    field: GravityField | None
-    layers: Mapping[str, ParamValues] = dataclasses.field(
-        default_factory=dict)
-
-
-class ComponentStage(abc.ABC):
-    """
-    The part of a component in the stage of its galaxy
-    (see GalaxyStage): what the galaxy computes for it once per
-    evaluation, for all the observations of the galaxy, from the values
-    of its parameters and the mass of the galaxy, in three steps, each
-    of the values of the parameters it declares (see GalaxyStage): its
-    light (see values), the groundwork of its state (see groundwork) and
-    its state (see state).
-    """
-
-    @abc.abstractmethod
-    def light_params(self) -> tuple[str, ...]:
-        """
-        Return the names of its parameters (its own names) that its
-        light reads (see values and density).
-        """
-
-    @abc.abstractmethod
-    def values(self, own: ParamValues) -> ParamValues:
-        """
-        Return the values of the parameters of its light, from those of
-        its parameters that its light reads (see light_params; by its
-        own names), with those it makes of them (e.g. the light of image
-        traits).
-        """
-
-    def density(
-            self, values: ParamValues, kpc_per_arcsec: float
-    ) -> ComponentDensity | None:
-        """
-        Return its density at the values of the parameters of its light
-        (see values), which the mass of its galaxy can follow
-        (see mass.MassContext), in a galaxy of the given length of an
-        arcsec (kpc); None here.
-        """
-        return None
-
-    def state_params(self) -> tuple[str, ...]:
-        """
-        Return the names of its parameters (its own names) that its
-        state reads besides those of its light (see state); none here.
-        """
-        return ()
-
-    def groundwork(
-            self, values: ParamValues, mass: GalaxyMass | None
-    ) -> object:
-        """
-        Return the groundwork of its state: what the values of the
-        parameters of its light (see values) and the mass of its galaxy
-        (None without mass) alone set of it (e.g. the forces in the
-        Jeans equations of a spheroid), so that a change of the other
-        parameters of its state does not compute it again; none here.
-        """
-        return None
-
-    def state(
-            self,
-            values: ParamValues,
-            groundwork: object,
-            mass: GalaxyMass | None,
-            out_extra: Extras | None
-    ) -> ComponentState | None:
-        """
-        Return what its galaxy gives it at the values of the parameters
-        of its light (see values) and of those its state reads
-        (see state_params), of its groundwork (see groundwork), in the
-        mass of the galaxy (None without mass): its state, which its
-        plans read (see ComponentPlan.evaluate_emission); none here. Its
-        extra outputs, if wanted, go to out_extra (with the id of the
-        component).
-        """
-        return None
-
-
-@runtime_checkable
-class Thickened(Protocol):
-    """
-    The part of a component in the stage of its galaxy
-    (see ComponentStage) whose thickness the mass of the galaxy sets as
-    it is built, before its field (e.g. the vertical equilibrium 'sheet'
-    of a disk, of the surface density of its fluid): the density that
-    the mass follows is of that thickness (see ComponentStage.density).
-    """
-
-    def thickness(
-            self, values: ParamValues, mass: GalaxyMass
-    ) -> ParamValues:
-        """
-        Return the values of the parameters of its thickness that the
-        mass sets, by name (none if the mass sets none), at the values
-        of the parameters of its light (see ComponentStage.values), in
-        the mass of its galaxy as it is built (its field None).
-        """
-
-
-class BalancedLayer(Protocol):
-    """
-    The layer of a component in one evaluation, whose thickness is its
-    vertical equilibrium in the field of the mass of its galaxy, while
-    the mass follows it (see Balanced): of its height potential
-    Phi(R, z) - Phi(R, 0) at the points of a grid (see grid), through a
-    dimensionless unknown, e.g. that divided by the square of the
-    vertical dispersion (see unknown), which a sum of such unknowns
-    keeps a layer.
-    """
-
-    def grid(self) -> tuple[np.ndarray, np.ndarray]:
-        """
-        Return the radii and the heights (kpc, increasing from 0) of the
-        grid of its height potential.
-        """
-
-    def unknown(self, potential: np.ndarray) -> np.ndarray:
-        """
-        Return its unknown of its height potential ((km/s)^2, an array
-        of the shape of its grid): finite everywhere, the same as of a
-        uniform layer where it has no light.
-
-        Raises
-        ------
-        ModelEvaluationError
-            If the potential gives no layer where it has light.
-        """
-
-    def change(self, unknown: np.ndarray, new: np.ndarray) -> tuple[
-            float, float]:
-        """
-        Return the change of its layer from an unknown to a new one: the
-        largest change of the pdf of its height at a radius, relative to
-        its peak there, and that radius (arcsec).
-        """
-
-    def values(self, unknown: np.ndarray) -> ParamValues:
-        """
-        Return the values of the parameters of its thickness, of an
-        unknown, by name: those that its density takes
-        (see ComponentStage.density) and its state draws.
-        """
-
-
-@runtime_checkable
-class Balanced(Protocol):
-    """
-    The part of a component in the stage of its galaxy
-    (see ComponentStage) whose thickness can be its vertical equilibrium
-    in the field of the mass of the galaxy while the mass follows it
-    (e.g. the vertical equilibrium 'galaxy' of a disk that a mass disk
-    follows): the galaxy solves the two together (see GalaxyStage).
-    """
-
-    def balanced(self) -> bool:
-        """
-        Check whether its thickness is its vertical equilibrium in the
-        field of the mass while the mass follows it.
-        """
-
-    def layer(
-            self, values: ParamValues, kpc_per_arcsec: float
-    ) -> BalancedLayer:
-        """
-        Return its layer (see BalancedLayer) at the values of the
-        parameters of its light (see values), in a galaxy of the given
-        length of an arcsec (kpc).
-        """
-
-
-@runtime_checkable
-class Placed(Protocol):
-    """
-    The part of a component in the stage of its galaxy
-    (see ComponentStage) that says where the parts of the component are:
-    of a component that is where the mass of the galaxy is (one that the
-    mass moves, holds up or follows, see Galaxy.placed), which the
-    gravity takes at one centre (that of the mass on the sky, where it
-    is laid out there), and on which the mass components that follow it
-    lie on the sky, for the lenses of the mass (see GalaxyStage).
-    """
-
-    def placement_params(self) -> tuple[str, ...]:
-        """
-        Return the names of the parameters of its component (its own
-        names) that say where its parts are (see frames): those of its
-        geometry (e.g. its centre and orientation, at each ring of a
-        disk) and of its displacements, if any.
-        """
-
-    def frames(self, values: ParamValues) -> list[Frame]:
-        """
-        Return where each of its parts is in the frame of the mass of
-        its galaxy (see Frame), at the values of the parameters of its
-        component (by its own names; those of placement_params among
-        them): its centre and the plane (or axis) of each.
-        """
-
-    def place(
-            self,
-            label: str,
-            values: ParamValues,
-            kpc_per_arcsec: float,
-            placement: SkyPlacements
-    ) -> None:
-        """
-        Add where its component is on the sky to the placement of the
-        mass of its galaxy (see SkyPlacements), for the mass components
-        that follow it: a disk its rings, a spheroid its axis.
-
-        Parameters
-        ----------
-        label : str
-            The name of its component, by which the mass components that
-            follow it ask for it (or its position, e.g. 'component0').
-        values : ParamValues
-            The values of all the parameters of its component (by its
-            own names).
-        kpc_per_arcsec : float
-            The length of an arcsec in its galaxy (kpc).
-        placement : SkyPlacements
-            The placement.
-        """
-
-
-class SkyPlacements(Protocol):
-    """
-    The placement of the mass of a galaxy on the sky, as the components
-    where the mass is add themselves to it (see Placed.place), by name:
-    the rings of each disk and the axis of each spheroid
-    (see mass.SkyPlacement).
-    """
-
-    def add_rings(self, name: str, rings: RingPlacement) -> None:
-        """Add the rings of a disk (see mass.RingPlacement), by name."""
-
-    def add_axis(self, name: str, axis: SpheroidAxis) -> None:
-        """Add the centre and axis of a spheroid, by name."""
+def dump_name(component: Component) -> dict[str, Any]:
+    """Return the name option of a component: none if it has no name."""
+    name = component.name()
+    return dict(name=name) if name is not None else {}
 
 
 @runtime_checkable
@@ -802,9 +437,9 @@ class Bounded(Protocol):
     """
     A component whose density lies within a sphere around its centre, at
     any inclination (e.g. a spheroid within its rmax, the particles
-    within the farthest): the depth axis of a grid holds it
-    (see Depth.axis). Disks and cones do not end; the depth axis holds
-    what the field sees of them.
+    within the farthest): the depth axis of a grid holds it. Disks and
+    cones do not end; the depth axis holds what the field sees of
+    them.
     """
 
     def bounding_radius(self) -> float:
@@ -816,147 +451,4 @@ class Bounded(Protocol):
         does, and the share of its light outside it that it cuts on a
         grid with a depth axis, at the values of its parameters; None if
         its sphere holds all its light.
-        """
-
-
-class Frame(NamedTuple):
-    """
-    Where a part of a component is in the frame of the mass of its
-    galaxy (see Placed.frames): its radius (arcsec; 0 for the whole of a
-    component without rings), its centre (x, y; arcsec), and the
-    orientation of its plane or axis (posa, incl; degrees), None for a
-    part without one (e.g. a sphere).
-    """
-    radius: float
-    x: float
-    y: float
-    posa: float | None
-    incl: float | None
-
-
-class ComponentPlan(abc.ABC):
-    """
-    The evaluation of a component on a driver and dtype, in two stages:
-    the opacity of all the components of a galaxy (those whose plans are
-    Absorbing), then the light of those an observation sees, dimmed by
-    that opacity; or, for the march of radiative transfer, the fields of
-    the light instead of the light.
-    """
-
-    @abc.abstractmethod
-    def evaluate_emission(
-            self,
-            params: ParamValues,
-            grid: NativeGrid,
-            outputs: dict[str, DeviceArray | None],
-            out_extra: dict[str, Any] | None,
-            state: ComponentState | None
-    ) -> None:
-        """
-        Add the light of the component to the outputs.
-
-        Parameters
-        ----------
-        params : dict
-            The values of its parameters, by name.
-        grid : NativeGrid
-            The grid of the evaluation.
-        outputs : dict
-            The arrays the component adds to, which can be left out
-            (None): the 'image' or 'scube', and on the 3d grid its
-            brightness ('bdata') and brightness after the opacity
-            ('obdata'); it reads the optical depth from the viewer to
-            the far side of each voxel of each cube of opacity ('odata',
-            of shape (ncubes, nz, ny, nx)), which it scales with its
-            opacity_ratios (see Component.plan).
-        out_extra : dict, optional
-            Where its extra outputs (on the host) go, if wanted.
-        state : ComponentState, optional
-            Its state in the evaluation (see ComponentStage.state).
-        """
-
-    @abc.abstractmethod
-    def fields_layout(self) -> FieldsLayout:
-        """Return how it holds its fields (see evaluate_fields)."""
-
-    @abc.abstractmethod
-    def evaluate_fields(
-            self,
-            params: ParamValues,
-            grid: NativeGrid,
-            fields: DeviceArray,
-            out_extra: dict[str, Any] | None,
-            state: ComponentState | None
-    ) -> None:
-        """
-        Write the fields of its light that the march of radiative
-        transfer reads (see FieldsLayout), instead of its light: its
-        light without the flux of its lines (or the flux ratio of its
-        band), its velocity and its dispersion, in each voxel or spaxel
-        of the grid (0 where there is none).
-
-        Parameters
-        ----------
-        params : dict
-            The values of its parameters, by name.
-        grid : NativeGrid
-            The grid of the evaluation.
-        fields : DeviceArray
-            The fields, of the shape of its layout on the grid
-            (see FieldsLayout.shape).
-        out_extra : dict, optional
-            Where its extra outputs (on the host) go, if wanted.
-        state : ComponentState, optional
-            Its state in the evaluation (see ComponentStage.state).
-        """
-
-    @abc.abstractmethod
-    def line_values(self, params: ParamValues) -> np.ndarray:
-        """
-        Return how the march of radiative transfer spreads the light of
-        its fields (see evaluate_fields) along the spectral axis: the
-        offset, scale and flux of each of its lines that it evaluates
-        (an array of shape (nlines, 3); see the native GridArgs::lines),
-        with the flux ratios of the given parameters; in an image, one
-        row of the flux of its band (see Bands), whose offset and scale
-        are 0.
-        """
-
-
-@runtime_checkable
-class Truncated(Protocol):
-    """
-    A plan of a component that an option can shape rather than hold
-    (e.g. the zmax of a height trait of a disk; see ComponentPlan).
-    """
-
-    def warn_truncation(self, params: ParamValues, label: str) -> None:
-        """
-        Log a warning where an option of its component shapes it, at the
-        values of its parameters, with its label (its name, or its
-        position) in the message.
-        """
-
-
-@runtime_checkable
-class Absorbing(Protocol):
-    """
-    A plan of a component whose opacity dims the light of the others
-    (see Opacity.dims_others; e.g. that of dust; see ComponentPlan).
-    """
-
-    def evaluate_opacity(
-            self,
-            params: ParamValues,
-            grid: NativeGrid,
-            odata: DeviceArray,
-            scale: float,
-            out_extra: dict[str, Any] | None,
-            state: ComponentState | None
-    ) -> None:
-        """
-        Add the optical depth of the component times scale to that of
-        each voxel of a cube of opacity (odata), with what its galaxy
-        gives it, its state, if any (see ComponentStage.state); its
-        extra output 'odata' has its optical depth (at V).
         """

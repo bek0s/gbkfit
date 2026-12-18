@@ -11,6 +11,7 @@ gravity and its vertical equilibrium).
 """
 
 import abc
+import dataclasses
 import math
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Protocol
@@ -19,34 +20,10 @@ import numpy as np
 import numpy.typing as npt
 
 from gbkfit.params import ParamValues
-from .traits import DPT_DIRECTION_DEFAULT, Trait
+from .traits import DPT_DIRECTION_DEFAULT, VPT_DIRECTIONS, Trait
 
 if TYPE_CHECKING:
-    from .base import ComponentState
-
-
-__all__ = [
-    'ANGLES',
-    'MOTION_FAMILIES',
-    'ComponentProfiles',
-    'NodalTraited',
-    'TraitProfiles',
-    'TraitsPlan',
-    'at_heights',
-    'at_midplane',
-    'axisymmetric',
-    'azimuthal_edges',
-    'azimuthal_mean',
-    'checked_angle',
-    'directional_sums',
-    'isotropic',
-    'polar_densities',
-    'selected',
-    'trait_density',
-    'trait_dispersion',
-    'trait_speed',
-    'traited_families'
-]
+    from .stage import ComponentState
 
 
 # The families of the profiles of the motion of a component
@@ -55,6 +32,10 @@ MOTION_FAMILIES = ('rotation', 'speed', 'dispersion')
 
 # The angles of the orientation of a component (see ComponentProfiles)
 ANGLES = ('posa', 'incl')
+
+# The directions of the velocity dispersion of a component that is not
+# isotropic (see ComponentProfiles)
+DISPERSION_DIRECTIONS = ('rad', 'tan', 'ver')
 
 
 # The azimuthal means of traits that are not axisymmetric: the trapezoid
@@ -277,13 +258,13 @@ def selected(
 ) -> np.ndarray:
     """
     Return whether the selection traits of a NodalTraited keep each
-    point (r, theta) of it (all if it has none), as an array of their
-    shape.
+    point (r, theta) of it, as the kernels do: where every one of them
+    keeps it (all points if it has none), as an array of their shape.
     """
     if not traited.traits('spt'):
         return np.ones(np.broadcast_shapes(r.shape, theta.shape), dtype=bool)
-    return plan.evaluate_polar_traits(
-        params, 'spt', r, theta).sum(axis=0) != 0
+    return np.all(
+        plan.evaluate_polar_traits(params, 'spt', r, theta) != 0, axis=0)
 
 
 def at_midplane(
@@ -385,71 +366,92 @@ def trait_density(
         traited, plan, params, np.asarray(r, dtype=float)).sum(axis=0)
 
 
-def isotropic(traited: NodalTraited) -> bool:
+@dataclasses.dataclass(frozen=True)
+class AddedDispersion:
     """
-    Check whether the dispersion traits of a NodalTraited are all
-    isotropic (see traits.DPTrait.direction).
+    A velocity dispersion that a NodalTraited adds in quadrature to that
+    of its traits (e.g. that of the vertical equilibrium of a disk): its
+    values (km/s) at radii (arcsec, increasing), linear between them and
+    their first and last values beyond them, along every direction or
+    along the vertical alone.
     """
-    return all(
+    radii: np.ndarray
+    values: np.ndarray
+    vertical: bool
+
+    def along(self, direction: str, r: np.ndarray) -> np.ndarray | float:
+        """
+        Return its values at the radii r (arcsec) along a direction
+        (see directional_dispersions): 0 along one it does not add to.
+        """
+        if self.vertical and direction != 'ver':
+            return 0.0
+        return np.interp(r, self.radii, self.values)
+
+
+def isotropic(traited: NodalTraited, vertical: bool = False) -> bool:
+    """
+    Check whether the dispersion of a NodalTraited is the same along
+    every direction: its dispersion traits all isotropic
+    (see traits.DPTrait.direction), and no dispersion that it adds along
+    the vertical alone (vertical, see AddedDispersion).
+    """
+    return not vertical and all(
         trait.direction() == DPT_DIRECTION_DEFAULT
         for trait in traited.traits('dpt'))
 
 
-def directional_sums(
-        traited: NodalTraited, values: np.ndarray,
-        directions: Sequence[str]
+def directional_dispersions(
+        traited: NodalTraited,
+        values: np.ndarray,
+        r: np.ndarray,
+        directions: Sequence[str],
+        added: AddedDispersion | None = None
 ) -> list[np.ndarray]:
     """
-    Return the sums of the dispersion traits of a NodalTraited along
-    each of the given directions ('rad', 'tan' or 'ver'; or the default,
-    isotropic), from their values (a row for each trait, in their
-    order): those of its isotropic traits and those along the direction.
+    Return the dispersion of a NodalTraited along each of the given
+    directions ('rad', 'tan' or 'ver'; or the default, of an isotropic
+    one, see isotropic), from the values of its dispersion traits (a
+    row for each trait, in their order) at points of the radii r (an
+    array that broadcasts with a row): the absolute sum of its isotropic
+    traits and those along the direction, with the dispersion it adds,
+    if any, in quadrature.
     """
     result = []
     for direction in directions:
         rows = [
             i for i, trait in enumerate(traited.traits('dpt'))
             if trait.direction() in (DPT_DIRECTION_DEFAULT, direction)]
-        result.append(np.sum(values[rows], axis=0, dtype=float))
+        total = np.sum(values[rows], axis=0, dtype=float)
+        result.append(np.hypot(
+            total, 0.0 if added is None else added.along(direction, r)))
     return result
 
 
 def trait_dispersion(
-        traited: NodalTraited, plan: TraitsPlan, params: ParamValues,
-        radii: npt.ArrayLike, direction: str | None = None
+        traited: NodalTraited,
+        plan: TraitsPlan,
+        params: ParamValues,
+        radii: npt.ArrayLike,
+        direction: str | None = None,
+        added: AddedDispersion | None = None
 ) -> np.ndarray:
     """
-    Return the velocity dispersion of the traits of a NodalTraited at
-    its midplane (km/s), at the radii (arcsec): the azimuthal mean of
-    the absolute sum of its dispersion polar traits, each times its
-    height trait there; along a direction, if given ('rad', 'tan' or
-    'ver': its isotropic traits and those along it), as it must be if
-    they are not all isotropic; 0 without them.
-
-    Raises
-    ------
-    ValueError
-        If the direction is not valid, or not given for traits that are
-        not all isotropic.
+    Return the velocity dispersion of a NodalTraited at its midplane
+    (km/s), at the radii (arcsec): the azimuthal mean of the absolute
+    sum of its dispersion polar traits, each times its height trait
+    there, with the dispersion it adds, if any, in quadrature
+    (see directional_dispersions); along a direction ('rad', 'tan' or
+    'ver'), which it needs if it is not isotropic (see isotropic).
     """
-    if direction is None and not isotropic(traited):
-        raise ValueError(
-            "the dispersion is not isotropic: give its direction, 'rad', "
-            "'tan' or 'ver'")
-    if direction not in (None, 'rad', 'tan', 'ver'):
-        raise ValueError(
-            f"direction must be 'rad', 'tan' or 'ver'; it is {direction!r}")
     r = np.asarray(radii, dtype=float)[:, None]
-    if not traited.traits('dpt'):
-        return np.zeros(len(r))
     heights = at_midplane(traited, plan, params, 'dht', r)
 
     def values(theta: np.ndarray) -> np.ndarray:
-        sums = directional_sums(
+        return directional_dispersions(
             traited,
             plan.evaluate_polar_traits(params, 'dpt', r, theta) * heights,
-            (direction or DPT_DIRECTION_DEFAULT,))
-        return np.abs(sums[0])[None]
+            r, (direction or DPT_DIRECTION_DEFAULT,), added)[0][None]
     kinds = ('dpt',)
     return azimuthal_mean(
         values, axisymmetric(traited, kinds),
@@ -475,7 +477,9 @@ class ComponentProfiles(abc.ABC):
       (which: 'posa' or 'incl'; degrees)
 
     Those of the families of its component only
-    (see Component.profile_families).
+    (see Component.profile_families). The public methods check their
+    arguments, and the types give the values (_speed, _dispersion and
+    _orientation).
     """
 
     def rotation(
@@ -490,10 +494,18 @@ class ComponentProfiles(abc.ABC):
             R: np.ndarray, direction: str
     ) -> np.ndarray:
         """
-        Return its speed along a direction at the radii R; only that of
-        a component of the families of motion.
+        Return its speed along a direction at the radii R.
+
+        Raises
+        ------
+        ValueError
+            If the direction is not one of traits.VPT_DIRECTIONS.
         """
-        raise NotImplementedError
+        if direction not in VPT_DIRECTIONS:
+            raise ValueError(
+                f"direction must be one of {list(VPT_DIRECTIONS)}; it is "
+                f"{direction!r}")
+        return self._speed(params, state, R, direction)
 
     def dispersion(
             self, params: ParamValues, state: ComponentState | None,
@@ -501,10 +513,30 @@ class ComponentProfiles(abc.ABC):
     ) -> np.ndarray:
         """
         Return its velocity dispersion at the radii R, along a direction
-        if it is not isotropic; only that of a component of the families
-        of motion.
+        if given.
+
+        Raises
+        ------
+        ValueError
+            If the direction is not one of DISPERSION_DIRECTIONS, or is
+            not given and its dispersion is not isotropic.
         """
-        raise NotImplementedError
+        if direction is None and not self.isotropic():
+            raise ValueError(
+                f"the dispersion is not isotropic: give its direction, "
+                f"one of {list(DISPERSION_DIRECTIONS)}")
+        if direction not in (None, *DISPERSION_DIRECTIONS):
+            raise ValueError(
+                f"direction must be one of {list(DISPERSION_DIRECTIONS)}; "
+                f"it is {direction!r}")
+        return self._dispersion(params, state, R, direction)
+
+    def isotropic(self) -> bool:
+        """
+        Check whether its velocity dispersion is the same along every
+        direction.
+        """
+        return True
 
     @abc.abstractmethod
     def density(self, params: ParamValues, R: np.ndarray) -> np.ndarray:
@@ -513,8 +545,48 @@ class ComponentProfiles(abc.ABC):
     def orientation(
             self, params: ParamValues, R: np.ndarray, which: str
     ) -> np.ndarray:
-        """(of one value of each angle, its value at every radius)"""
-        return np.full(np.shape(R), float(params[checked_angle(which)]))
+        """
+        Return its position angle or its inclination at the radii R.
+
+        Raises
+        ------
+        ValueError
+            If which is not one of ANGLES.
+        """
+        if which not in ANGLES:
+            raise ValueError(
+                f"which must be one of {list(ANGLES)}; it is {which!r}")
+        return self._orientation(params, R, which)
+
+    def _speed(
+            self, params: ParamValues, state: ComponentState | None,
+            R: np.ndarray, direction: str
+    ) -> np.ndarray:
+        """
+        Return its speed along a valid direction at the radii R; only
+        that of a component of the families of motion.
+        """
+        raise NotImplementedError
+
+    def _dispersion(
+            self, params: ParamValues, state: ComponentState | None,
+            R: np.ndarray, direction: str | None
+    ) -> np.ndarray:
+        """
+        Return its velocity dispersion at the radii R, along a valid
+        direction if given; only that of a component of the families of
+        motion.
+        """
+        raise NotImplementedError
+
+    def _orientation(
+            self, params: ParamValues, R: np.ndarray, which: str
+    ) -> np.ndarray:
+        """
+        Return one of its angles at the radii R: of one value of each
+        angle, its value at every radius.
+        """
+        return np.full(np.shape(R), float(params[which]))
 
 
 class TraitProfiles(ComponentProfiles):
@@ -529,15 +601,18 @@ class TraitProfiles(ComponentProfiles):
         self._traited = traited
         self._plan = plan
 
-    def speed(
+    def isotropic(self) -> bool:
+        return isotropic(self._traited)
+
+    def _speed(
             self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str
     ) -> np.ndarray:
         return trait_speed(self._traited, self._plan, params, R, direction)
 
-    def dispersion(
+    def _dispersion(
             self, params: ParamValues, state: ComponentState | None,
-            R: np.ndarray, direction: str | None = None
+            R: np.ndarray, direction: str | None
     ) -> np.ndarray:
         return trait_dispersion(
             self._traited, self._plan, params, R, direction)
@@ -558,18 +633,3 @@ def traited_families(
     moves = bool(traited.traits('vpt') or traited.traits('dpt'))
     families = (*(MOTION_FAMILIES if moves else ()), 'density', 'orientation')
     return dict.fromkeys(families, (0.0, math.inf))
-
-
-def checked_angle(which: str) -> str:
-    """
-    Return an angle of the orientation of a component ('posa' or
-    'incl').
-
-    Raises
-    ------
-    ValueError
-        If it is not one.
-    """
-    if which not in ANGLES:
-        raise ValueError(f"which must be 'posa' or 'incl'; it is {which!r}")
-    return which

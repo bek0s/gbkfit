@@ -13,7 +13,7 @@ from gbkfit.grid import (
     Rota, Rpix, Rval, Size, SpectralAxis, Step, grid_options)
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
-from gbkfit.model import DataUnit, LightUnit, LinesTracer, LosvdTracer
+from gbkfit.model import DataUnit, LinesTracer, LosvdTracer
 from gbkfit.moments import (
     FluxFloor, Method, MomentOrders, MomentsPlan, check_moment_items,
     check_moment_orders, moment_item, split_moments)
@@ -24,7 +24,7 @@ from ..plan import ModelData
 from ..weights import Weights
 from . import _model_cube, _moments
 from ._cube_plan import CubePlan, SkyDrawing
-from ._data_units import ItemUnits, data_unit
+from ._data_units import ItemUnits, LightUnit, data_unit
 from ._options import MedianSize, Oversampling2, check_median_size
 from .base import DType, ObservationSky, SkyOptions
 

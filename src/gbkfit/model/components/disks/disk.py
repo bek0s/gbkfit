@@ -12,27 +12,29 @@ import numpy as np
 
 from gbkfit.config import check_name, check_options, report_unknown
 from gbkfit.driver import Driver
-from gbkfit.params import ParamDesc
+from gbkfit.grid import Length
+from gbkfit.math.interpolation import Interp
 from gbkfit.utils import iterutils
+from ..._capabilities import Need
 from ...mass import DiskDensity, FollowedDensity
 from .. import traits
-from .._needs import Need
-from .._common import Interp, RNodes, RStep
 from .._line_opacity import LineOpacity
-from .._native import light_pdescs
-from .._profiles import ComponentProfiles, traited_families
-from ..base import (
-    Component, ComponentLinks, ComponentPart, ComponentPlan, FrameParams,
-    SceneTarget)
+from .._native import light_setup
+from .._nodal import TraitTable
+from .._profiles import ComponentProfiles
+from ..base import ComponentLinks, ComponentPart
+from ..component_traits import (
+    KinematicTraits, NodalShape, density_traits, kinematic_traits)
 from ..extinction import ExtinctionLaw
 from ..lines import Band, Line
-from ..nodes import Nodes, as_nodes
+from ..nodes import Nodes, RNodes, as_nodes
+from ..plan import ComponentPlan, SceneTarget
 from ..roles import (
     ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole)
 from ..tracers import View
 from . import _build, _nodal, _profiles, _stage
 from .clouds import Clouds
-from ..parts import KinematicTraits, density_traits, kinematic_traits
+from .pressure import PressureSupport
 
 if TYPE_CHECKING:
     from gbkfit.instrument import PSF
@@ -71,18 +73,67 @@ def _fluid(value: str | Sequence[str] | None) -> tuple[str, ...]:
     return names
 
 
+def _height_equilibrium(
+        rhtraits: tuple[traits.RHTrait, ...], thick: bool
+) -> tuple[tuple[traits.RHTrait, ...], traits.RHTraitEquilibrium | None]:
+    """
+    Return the density height traits that a disk draws (of a thick one;
+    none of a thin one), and its vertical equilibrium, if any
+    (see traits.RHTraitEquilibrium): the one height trait that every
+    density polar trait shares, drawn by a thick disk, and on a thin one
+    not drawn.
+
+    Raises
+    ------
+    ValueError
+        If the equilibrium is not the one height trait, a thin disk has
+        height traits but its equilibrium, or the equilibrium is
+        'galaxy' on a thin disk, or of a zmax that it does not draw (or
+        none that it draws).
+    """
+    equilibrium = next((
+        trait for trait in rhtraits
+        if isinstance(trait, traits.RHTraitEquilibrium)), None)
+    if equilibrium is not None and len(rhtraits) != 1:
+        raise ValueError(
+            "the vertical equilibrium is the one density height trait of "
+            "its disk, which every density polar trait shares: give it "
+            "alone")
+    if not thick and rhtraits and equilibrium is None:
+        raise ValueError(
+            "a thin disk takes one density height trait, its vertical "
+            "equilibrium, which it does not draw (a disk whose density has "
+            "a height is a thick disk)")
+    if equilibrium is not None and not thick \
+            and equilibrium.gravity() == 'galaxy':
+        raise ValueError(
+            "the vertical equilibrium 'galaxy' of a disk is its profile in "
+            "the force of the mass, which a thick disk draws: a thin disk "
+            "takes 'sheet' or 'rotation'")
+    if equilibrium is not None and equilibrium.drawn() != thick:
+        raise ValueError(
+            "a thick disk draws its vertical equilibrium within its zmax: "
+            "give it zmax" if thick else
+            "a thin disk does not draw its vertical equilibrium: give it no "
+            "zmax")
+    return rhtraits if thick else (), equilibrium
+
+
 def _check_balance(
         kinematics: KinematicTraits | None,
+        rhtraits: Sequence[traits.RHTrait],
         height: traits.RHTraitEquilibrium | None,
-        support: traits.PressureSupport | None,
+        support: PressureSupport | None,
         fluid: tuple[str, ...],
         thick: bool
 ) -> None:
     """
     Check the vertical balance and the pressure of a disk of the given
-    kinematics, equilibrium of its thickness (if any), pressure support
-    and fluid, thick or not. A disk derives one side of its balance: its
-    dispersion (a thick disk's), or its thickness, from its dispersion,
+    kinematics, density height traits, equilibrium of its thickness (if
+    any), pressure support and fluid, thick or not. A disk derives one
+    side of its balance: its dispersion (a thick disk's, from the
+    integrals of its height profiles, which the sharp cut of the trait
+    'uniform' leaves unresolved), or its thickness, from its dispersion,
     isothermal in z (which on a thin disk gives its pressure support the
     density at its midplane); the equilibrium 'rotation' takes the
     rotation of its tangential traits; the pressure corrects the
@@ -102,6 +153,12 @@ def _check_balance(
             "a disk derives one side of its vertical balance: its thickness "
             "(the equilibrium of its rhtraits) or its dispersion (its "
             "option equilibrium), not both")
+    if dispersion is not None and any(
+            isinstance(trait, traits.RHTraitUniform) for trait in rhtraits):
+        raise ValueError(
+            "the equilibrium of the dispersion of a disk cannot take the "
+            "density height trait 'uniform', whose sharp cut it does not "
+            "resolve: give it another")
     if height is not None and kinematics is None:
         raise ValueError(
             "the vertical equilibrium of the thickness of a disk takes its "
@@ -136,7 +193,7 @@ def _check_balance(
             "support and its equilibrium 'sheet' take: it has neither")
 
 
-class Disk(Component, abc.ABC):
+class Disk(NodalShape[_nodal.NodalDisk], abc.ABC):
     """
     A disk of rings, whose properties are the traits of its parts
     (see traits): the base of the thin disks (ThinDisk), whose light is
@@ -158,7 +215,7 @@ class Disk(Component, abc.ABC):
 
     def dump(self) -> dict[str, Any]:
         info = _build.dump_disk_component(
-            self, self._disk, self._rnodes, self._kinematics)
+            self, self._nodal, self._rnodes, self._kinematics)
         if self._clouds is not None:
             info['clouds'] = self._clouds.dump()
         return info
@@ -175,7 +232,7 @@ class Disk(Component, abc.ABC):
             dhtraits:
             traits.DHTrait | Sequence[traits.DHTrait | None] | None = None,
             equilibrium: traits.DispersionEquilibrium | None = None,
-            pressure_support: traits.PressureSupport | None = None,
+            pressure_support: PressureSupport | None = None,
             fluid: str | Sequence[str] | None,
             light: Light | None = None,
             opacity: Opacity | None = None,
@@ -184,7 +241,7 @@ class Disk(Component, abc.ABC):
             loose: bool,
             tilted: bool,
             rnodes: Nodes | RNodes | None,
-            rstep: RStep | None,
+            rstep: Length | None,
             interp: Interp,
             clouds: Clouds | None = None,
             name: str | None
@@ -192,31 +249,26 @@ class Disk(Component, abc.ABC):
         # The options are checked by the constructor of the subclass,
         # which passes those of its type by name: the others are those
         # of other disks, e.g. the clouds of a thick one
-        super().__init__(name=name, light=light, opacity=opacity)
         thick = self.has_height()
-        rptraits, rhtraits, height = density_traits(
-            rptraits, rhtraits, thick)
-        self._kinematics = kinematics = kinematic_traits(
+        rptraits, rhtraits = density_traits(rptraits, rhtraits, thick)
+        rhtraits, height = _height_equilibrium(rhtraits, thick)
+        kinematics = kinematic_traits(
             vptraits, dptraits, vhtraits, dhtraits, equilibrium)
         fluid = _fluid(fluid)
-        _check_balance(kinematics, height, pressure_support, fluid, thick)
+        _check_balance(
+            kinematics, rhtraits, height, pressure_support, fluid, thick)
         self._clouds = clouds
-        # In the form it was given in, for its configuration (see dump)
-        self._rnodes = rnodes = as_nodes(rnodes)
-        self._disk = _build.make_disk(
-            rptraits=rptraits, rhtraits=rhtraits, height=height,
-            kinematics=kinematics, pressure_support=pressure_support,
-            fluid=fluid, light=light, opacity=opacity, zptraits=zptraits,
-            sptraits=sptraits, thick=thick, loose=loose, tilted=tilted,
-            rnodes=rnodes, rstep=rstep, interp=interp, clouds=clouds)
-        self._light_pdescs = light_pdescs(self._disk.pdescs(), light)
-
-    def kinematics(self) -> KinematicTraits | None:
-        """Return its kinematic traits, if it moves."""
-        return self._kinematics
-
-    def moves(self) -> bool:
-        return self._kinematics is not None
+        rnodes = as_nodes(rnodes)
+        super().__init__(
+            nodal=_build.make_disk(
+                rptraits=rptraits, rhtraits=rhtraits, height=height,
+                kinematics=kinematics, pressure_support=pressure_support,
+                fluid=fluid, light=light, opacity=opacity,
+                zptraits=zptraits, sptraits=sptraits, thick=thick,
+                loose=loose, tilted=tilted, rnodes=rnodes, rstep=rstep,
+                interp=interp, clouds=clouds),
+            rnodes=rnodes, kinematics=kinematics, light=light,
+            opacity=opacity, name=name)
 
     @staticmethod
     @abc.abstractmethod
@@ -228,7 +280,7 @@ class Disk(Component, abc.ABC):
 
     def check_psf(self, psf: PSF | None) -> None:
         # The light of its image traits is blurred by their own PSFs
-        for trait in self._disk.traits('rpt'):
+        for trait in self._nodal.traits('rpt'):
             if isinstance(trait, traits.RPTraitImage):
                 trait.check_psf(psf)
 
@@ -243,12 +295,12 @@ class Disk(Component, abc.ABC):
         orders 0 and 1 move and tilt a ring, which stays an ellipse).
         """
         orders = sorted({
-            trait.order() for trait in self._disk.traits('zpt')
+            trait.order() for trait in self._nodal.traits('zpt')
             if trait.order() > 1})
         if not orders:
             return None
         return (
-            f"the disk {self.name()!r} has vertical distortions of the "
+            f"{self.mention('disk')} has vertical distortions of the "
             f"orders {orders}, whose rings are not ellipses on the sky "
             f"(those of the orders 0 and 1 are)")
 
@@ -258,70 +310,51 @@ class Disk(Component, abc.ABC):
         thick disk's: the last of its dispersion traits,
         see traits.DispersionEquilibrium).
         """
-        return self._disk.equilibrium()
+        return self._nodal.equilibrium()
 
     def height_equilibrium(self) -> traits.RHTraitEquilibrium | None:
         """
         Return the vertical equilibrium of its thickness, if any (its
         one density height trait, see traits.RHTraitEquilibrium).
         """
-        return self._disk.height_equilibrium()
+        return self._nodal.height_equilibrium()
 
-    def pressure_support(self) -> traits.PressureSupport | None:
+    def pressure_support(self) -> PressureSupport | None:
         """
         Return its pressure support, if any (see traits.VPTraitMass).
         """
-        return self._disk.pressure_support()
+        return self._nodal.pressure_support()
 
     def fluid(self) -> tuple[str, ...]:
         """
         Return the names of the mass disks of its fluid, if given
-        (see traits.PressureSupport and traits.BalanceGravity).
+        (see PressureSupport and traits.BalanceGravity).
         """
-        return self._disk.fluid()
+        return self._nodal.fluid()
 
     def clouds(self) -> Clouds | None:
         """Return its clouds, if it is made of clouds."""
         return self._clouds
 
-    def frame_params(self) -> FrameParams:
-        return self._disk.frame_params()
-
-    def pdescs(self) -> dict[str, ParamDesc]:
-        return self._disk.pdescs() | self._light_pdescs
-
-    def param_owners(self) -> dict[str, tuple[str | int, ...]]:
-        owners = super().param_owners()
-        owners.update({
-            name: option
-            for name, option in self._disk.trait_owners().items()
-            if name in owners})
-        return owners
-
-    def constants(self) -> dict[str, Any]:
-        return dict(
-            rnodes=self._disk.rnodes(), subrnodes=self._disk.subrnodes())
-
     def needs(
             self, links: ComponentLinks = ComponentLinks()
     ) -> tuple[Need, ...]:
         # Its vertical balance, against the mass of its galaxy
-        label = f' {self.name()!r}' if self.name() is not None else ''
+        label = self.mention()
         gravity = self.balance_gravity()
         if links.mass and gravity == 'rotation':
             raise ValueError(
-                f"the vertical equilibrium 'rotation' of the component"
-                f"{label} takes the pull of a spherical mass of its "
-                f"rotation, which is not that of a galaxy of mass (a disk "
-                f"pulls 2.5-3 times harder where it dominates): give it the "
-                f"equilibrium 'galaxy' or 'sheet'")
+                f"the vertical equilibrium 'rotation' of {label} takes the "
+                f"vertical frequency of a sphere, Omega, not that of its "
+                f"galaxy of mass (of a disk 2.5-3 Omega where it "
+                f"dominates): give it the equilibrium 'galaxy' or 'sheet'")
         if links.mass and gravity == 'sheet' \
-                and not self._disk.galaxy_fluid(links.followers):
+                and not self._nodal.galaxy_fluid(links.followers):
             raise ValueError(
-                f"the vertical equilibrium 'sheet' of the component{label} "
-                f"takes the surface density of its fluid: give it a fluid, "
-                f"or a mass disk that follows it")
-        return self._disk.needs(self.name(), links.followers)
+                f"the vertical equilibrium 'sheet' of {label} takes the "
+                f"surface density of its fluid: give it a fluid, or a mass "
+                f"disk that follows it")
+        return self._nodal.needs(label, links.followers)
 
     def density_disk(self) -> _nodal.NodalDisk:
         """
@@ -329,14 +362,11 @@ class Disk(Component, abc.ABC):
         of the disk (see mass.SurfaceComponent and
         mass.VerticalComponent).
         """
-        return self._disk
-
-    def profile_families(self) -> dict[str, tuple[float, float]]:
-        return traited_families(self._disk)
+        return self._nodal
 
     def profiles(self, driver: Driver) -> ComponentProfiles:
         return _profiles.DiskProfiles(
-            self._disk, self._disk.plan(driver, 0, np.float64))
+            self._nodal, self._nodal.plan(driver, 0, np.float64))
 
     def followed_density(self) -> FollowedDensity:
         """
@@ -351,7 +381,7 @@ class Disk(Component, abc.ABC):
         its dispersion or its thickness (see traits.BalanceGravity), if
         it has one.
         """
-        return self._disk.balance_gravity()
+        return self._nodal.balance_gravity()
 
     def plan_stage(
             self,
@@ -361,7 +391,7 @@ class Disk(Component, abc.ABC):
             label: str
     ) -> _stage.DiskStage | None:
         return _stage.plan_disk_stage(
-            self._disk, self.light(), driver, sky_origin, links, label)
+            self._nodal, self.light(), driver, sky_origin, links, label)
 
     def plan(
             self,
@@ -370,10 +400,15 @@ class Disk(Component, abc.ABC):
             opacity_ratios: np.ndarray | None,
             redshift: float
     ) -> ComponentPlan:
-        return _build.disk_plan(
-            self._disk, self.light(), target.driver, target.spectral,
-            target.dtype, target.view, emits, opacity_ratios,
-            target.data_unit, redshift)
+        disk = self._nodal
+        setup = light_setup(
+            self.light(), target, emits, redshift, disk.opacity_lines())
+        return _build.DiskComponentPlan(
+            target.driver, disk,
+            disk.plan(
+                target.driver, setup.nlines, target.dtype,
+                setup.opacity_rows),
+            setup, opacity_ratios)
 
 
 class ThinDisk(Disk, abc.ABC):
@@ -399,8 +434,8 @@ class ThinDisk(Disk, abc.ABC):
         (see traits.RHTraitEquilibrium); none by default.
     vptraits : VPTrait or Sequence of VPTrait, optional
         Its velocity polar traits (parameters 'vpt_*';
-        see parts.KinematicTraits). A disk with vptraits and dptraits
-        moves, as a spectral axis needs to see its lines.
+        see component_traits.KinematicTraits). A disk with vptraits
+        and dptraits moves, as a spectral axis needs to see its lines.
     dptraits : DPTrait or Sequence of DPTrait, optional
         Its velocity dispersion polar traits (parameters 'dpt_*'),
         isotropic or each along a direction: once one is along a
@@ -408,7 +443,7 @@ class ThinDisk(Disk, abc.ABC):
     pressure_support : PressureSupport, optional
         How the rotation of its velocity trait 'mass', or without it of
         its tangential velocity traits, is corrected for its pressure:
-        none (the default) or 'jeans' (see traits.PressureSupport).
+        none (the default) or 'jeans' (see PressureSupport).
     fluid : str or Sequence of str, optional
         The names of the mass disks of its galaxy whose densities its
         pressure support takes instead of its own (e.g. its atomic and
@@ -477,6 +512,10 @@ class ThinDisk(Disk, abc.ABC):
     @staticmethod
     def has_height() -> bool:
         return False
+
+    @classmethod
+    def trait_table(cls) -> TraitTable:
+        return _build.THIN_DISK_TRAITS
 
 
 class ThickDisk(Disk, abc.ABC):
@@ -576,6 +615,10 @@ class ThickDisk(Disk, abc.ABC):
     def has_height() -> bool:
         return True
 
+    @classmethod
+    def trait_table(cls) -> TraitTable:
+        return _build.THICK_DISK_TRAITS
+
 
 class LineThinDisk(LineRole, ThinDisk):
     """
@@ -600,7 +643,7 @@ class LineThinDisk(LineRole, ThinDisk):
             rhtraits: traits.RHTrait | Sequence[traits.RHTrait] | None = None,
             vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
             dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
-            pressure_support: traits.PressureSupport | None = None,
+            pressure_support: PressureSupport | None = None,
             fluid: str | Sequence[str] | None = None,
             lines: str | Line | Sequence[str | Line] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
@@ -608,7 +651,7 @@ class LineThinDisk(LineRole, ThinDisk):
             loose: bool = False,
             tilted: bool = False,
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             name: str | None = None
     ):
@@ -645,7 +688,7 @@ class ContinuumThinDisk(ContinuumRole, ThinDisk):
             rhtraits: traits.RHTrait | Sequence[traits.RHTrait] | None = None,
             vptraits: traits.VPTrait | Sequence[traits.VPTrait] | None = None,
             dptraits: traits.DPTrait | Sequence[traits.DPTrait] | None = None,
-            pressure_support: traits.PressureSupport | None = None,
+            pressure_support: PressureSupport | None = None,
             fluid: str | Sequence[str] | None = None,
             bands: str | Band | Sequence[str | Band] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
@@ -653,7 +696,7 @@ class ContinuumThinDisk(ContinuumRole, ThinDisk):
             loose: bool = False,
             tilted: bool = False,
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             name: str | None = None
     ):
@@ -696,7 +739,7 @@ class LineThickDisk(SelfAbsorbingRole, ThickDisk):
             dhtraits:
             traits.DHTrait | Sequence[traits.DHTrait | None] | None = None,
             equilibrium: traits.DispersionEquilibrium | None = None,
-            pressure_support: traits.PressureSupport | None = None,
+            pressure_support: PressureSupport | None = None,
             fluid: str | Sequence[str] | None = None,
             lines: str | Line | Sequence[str | Line] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
@@ -706,7 +749,7 @@ class LineThickDisk(SelfAbsorbingRole, ThickDisk):
             loose: bool = False,
             tilted: bool = False,
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             clouds: Clouds | None = None,
             name: str | None = None
@@ -752,7 +795,7 @@ class ContinuumThickDisk(ContinuumRole, ThickDisk):
             dhtraits:
             traits.DHTrait | Sequence[traits.DHTrait | None] | None = None,
             equilibrium: traits.DispersionEquilibrium | None = None,
-            pressure_support: traits.PressureSupport | None = None,
+            pressure_support: PressureSupport | None = None,
             fluid: str | Sequence[str] | None = None,
             bands: str | Band | Sequence[str | Band] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
@@ -761,7 +804,7 @@ class ContinuumThickDisk(ContinuumRole, ThickDisk):
             loose: bool = False,
             tilted: bool = False,
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             clouds: Clouds | None = None,
             name: str | None = None
@@ -816,7 +859,7 @@ class DustThickDisk(DustRole, ThickDisk):
             loose: bool = False,
             tilted: bool = False,
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             clouds: Clouds | None = None,
             name: str | None = None

@@ -12,32 +12,26 @@ from collections.abc import Callable, Sequence
 
 import astropy.units as u
 import numpy as np
-import scipy.integrate
 from astropy.table import Table
 
-from gbkfit.constants import G
 from gbkfit.driver import Driver
-from gbkfit.params import ModelEvaluationError, ParamValues
+from gbkfit.params import ParamValues
 from ...extras import Extras
 from ...mass import MassContext, MassModel
 from ...mass.placement import RingGeometry
-from .._images import ImageMaps
 from .._units import mass_per_unit
-from ..base import (
-    ComponentLinks, ComponentStage, ComponentState, Frame, GalaxyMass,
-    SkyPlacements)
+from ..base import ComponentLinks
 from ..roles import Light
-from ._nodal import NodalDisk, DiskPlan
+from ..stage import ComponentStage, Frame, GalaxyMass, SkyPlacements
+from ._equilibrium import (
+    GalaxyLayer, check_solved, equilibrium_table, fluid_surface_density,
+    galaxy_dispersion, rotation_dispersion, rotation_scale_heights,
+    sheet_dispersion, sheet_scale_heights, table_rms_heights)
+from ._images import ImageMaps
+from ._nodal import DiskPlan, DiskState, NodalDisk
 from ._profiles import (
-    NodalDiskDensity, density_waves, dispersion, jeans_dispersions,
+    NodalDiskDensity, density_waves, dispersion, pressure_corrected,
     pressure_support, rms_heights, rotation, surface_density)
-
-
-__all__ = [
-    'DiskStage',
-    'DiskState',
-    'plan_disk_stage'
-]
 
 
 # The descriptions of the extra outputs (see DiskStage.state)
@@ -76,42 +70,6 @@ _HEIGHT_DESCRIPTION = (
     "rotation, vcirc, km/s, or the surface density of its fluid, "
     "surface_density, Msun/kpc^2), and the vertical dispersion that holds "
     "it up (sigma, km/s).")
-
-@dataclasses.dataclass(frozen=True)
-class DiskState(ComponentState):
-    """
-    What the galaxy of a disk gives it in one evaluation
-    (see DiskStage.state), which its plans read: the values of the
-    parameters of its traits that the galaxy computes
-    (see traits.Trait.from_galaxy), by name, of each kind: its rotation
-    in the gravity of the mass at the radii of each parameter (km/s;
-    see traits.RotationInput), the factors of that rotation at heights,
-    at its subnodes (see traits.RotationFactorsInput), the tables of its
-    density waves at its subnodes (see traits.WaveInput), the scale
-    heights of the vertical equilibrium of its thickness at its
-    subnodes, if it draws one (see traits.HeightInput), and the face-on
-    light of its image traits (see traits.ImageInput); the dispersion of
-    its vertical equilibrium at its subnodes (km/s), if it has one; and
-    its pressure support at its subnodes ((km/s)^2), if it corrects its
-    tangential velocity traits (see NodalDisk.pressure_corrects_traits).
-    """
-    rotation: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
-    rotation_factors: dict[str, np.ndarray] = dataclasses.field(
-        default_factory=dict)
-    waves: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
-    image_light: dict[str, np.ndarray] = dataclasses.field(
-        default_factory=dict)
-    heights: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
-    equilibrium: np.ndarray | None = None
-    pressure: np.ndarray | None = None
-
-    def inputs(self) -> ParamValues:
-        """
-        Return the values of the parameters of the traits that the
-        galaxy computes, of all kinds (see the class), by name.
-        """
-        return self.rotation | self.rotation_factors | self.heights \
-            | self.waves | self.image_light
 
 
 class _DiskRings:
@@ -205,7 +163,7 @@ def plan_disk_stage(
 
 class DiskStage(ComponentStage):
     """
-    The part of a disk in the stage of its galaxy (see GalaxyStage):
+    The part of a disk in the stage of its galaxy (see ComponentStage):
     where its rings are (see Placed), the face-on light of its image
     traits (see ImageMaps), its density, which the mass of the galaxy
     can follow (see NodalDiskDensity), and what the galaxy gives it
@@ -247,7 +205,7 @@ class DiskStage(ComponentStage):
         Its links to the mass of its galaxy: the mass components that
         follow its density, which give its fluid
         (see NodalDisk.galaxy_fluid).
-    mass_per_unit : float, optional
+    unit_mass : float, optional
         The mass of a unit of its density (see mass_per_unit), if it has
         a unit.
 
@@ -264,7 +222,7 @@ class DiskStage(ComponentStage):
             driver: Driver,
             sky_origin: tuple[float, float] | None,
             links: ComponentLinks,
-            mass_per_unit: float | None
+            unit_mass: float | None
     ):
         self._disk = disk
         self._label = label
@@ -273,7 +231,7 @@ class DiskStage(ComponentStage):
         self._balanced = links.layer and height is not None \
             and height.gravity() == 'galaxy'
         self._fluid = disk.galaxy_fluid(links.followers)
-        self._mass_per_unit = mass_per_unit
+        self._unit_mass = unit_mass
         self._images = None if not disk.image_params() \
             else ImageMaps(disk, label, sky_origin)
         sampled = followed or disk.balance_gravity() is not None \
@@ -297,6 +255,12 @@ class DiskStage(ComponentStage):
         which does not take them ('rotation' is of a galaxy without
         mass, and the layer of 'galaxy' that the mass follows is solved
         with the field, see Balanced).
+
+        Raises
+        ------
+        ModelEvaluationError
+            If they have no solution at a subnode with light
+            (see check_solved).
         """
         height = self._disk.height_equilibrium()
         if not self._disk.height_params() or height.gravity() != 'sheet':
@@ -313,15 +277,15 @@ class DiskStage(ComponentStage):
 
     def layer(
             self, values: ParamValues, kpc_per_arcsec: float
-    ) -> _GalaxyLayer:
+    ) -> GalaxyLayer:
         """
         Return the vertical equilibrium 'galaxy' of the thickness of its
-        disk (see _GalaxyLayer), at the values of its parameters, in a
+        disk (see GalaxyLayer), at the values of its parameters, in a
         galaxy of the given length of an arcsec (kpc).
         """
         disk = self._disk
         radii = np.asarray(disk.subrnodes())
-        return _GalaxyLayer(
+        return GalaxyLayer(
             disk.height_equilibrium().heights(), disk.height_params(),
             radii, dispersion(
                 disk, self._plan, values, radii, direction='ver'),
@@ -349,7 +313,7 @@ class DiskStage(ComponentStage):
     ) -> NodalDiskDensity:
         return NodalDiskDensity(
             self._disk, self._plan, values, kpc_per_arcsec,
-            self._mass_per_unit)
+            self._unit_mass)
 
     def state(
             self,
@@ -390,6 +354,13 @@ class DiskStage(ComponentStage):
         rotation corrected for it ('vrot', km/s); and a warning if it
         has image traits and is near edge-on
         (see ImageMaps.warn_inclination).
+
+        Raises
+        ------
+        ModelEvaluationError
+            If its thickness, the dispersion of its equilibrium, its
+            pressure support or its rotation has no solution at a radius
+            with light (see check_solved).
         """
         disk = self._disk
         if out_extra is not None and self._images is not None:
@@ -532,7 +503,7 @@ class DiskStage(ComponentStage):
         radii = np.asarray(disk.subrnodes(), dtype=float)
         pressure = self._pressure(values, mass, equilibrium, radii)
         finite = np.isfinite(pressure)
-        _check_solved(
+        check_solved(
             finite, self._lit(values, radii), radii,
             "the pressure support of the tangential traits",
             "it is not finite (e.g. at a jump of the surface density of a "
@@ -540,13 +511,12 @@ class DiskStage(ComponentStage):
         pressure = np.where(finite, pressure, 0)
         if out_extra is not None:
             vcirc = rotation(disk, self._plan, values, radii)
-            v2 = vcirc ** 2 + pressure
             kms = u.km / u.s
             table = Table()
             table['radius'] = radii * u.arcsec
             table['vcirc'] = vcirc * kms
             table['pressure'] = pressure * kms ** 2
-            table['vrot'] = np.sign(vcirc) * np.sqrt(np.maximum(v2, 0)) * kms
+            table['vrot'] = pressure_corrected(vcirc, pressure) * kms
             out_extra.add(
                 'pressure', table, "Pressure support",
                 _PRESSURE_DESCRIPTION)
@@ -592,9 +562,9 @@ class DiskStage(ComponentStage):
         """
         Return the factors of its rotation at the heights of its
         velocity height trait 'mass' (heights, arcsec, by the names of
-        their parameters), at its subnodes: v(R, z) / v(R, 0), v(R, z)^2
-        = -R F_R(R, z) in the gravity of the mass, plus its pressure
-        support at z, if any (see traits.VHTraitMass), with the
+        their parameters), at its subnodes: v(R, z) / v(R, 0), with
+        v(R, z)^2 = -R F_R(R, z) in the gravity of the mass, plus its
+        pressure support at z, if any (see traits.VHTraitMass), with the
         dispersion of its vertical equilibrium (if any), v as _rotation
         takes it; 1 where v(R, 0) is 0.
         """
@@ -625,7 +595,7 @@ class DiskStage(ComponentStage):
         """
         Return a function that returns where its disk has light at the
         radii (arcsec), from the values of its parameters
-        (see _check_solved): everywhere if it has no plan (one that
+        (see check_solved): everywhere if it has no plan (one that
         samples its profiles, made for what takes them).
         """
         def lit() -> np.ndarray:
@@ -657,21 +627,20 @@ class DiskStage(ComponentStage):
         heights = rms_heights(disk, plan, values, radii)
         lit = self._lit(values, radii)
         if gravity == 'rotation':
-            vcirc2 = rotation(disk, plan, values, radii) ** 2
-            sigma = _rotation_dispersion(radii, lit, heights, vcirc2)
-            taken = dict(vcirc=_signed_sqrt(vcirc2) * u.km / u.s)
+            v = rotation(disk, plan, values, radii)
+            sigma = rotation_dispersion(radii, lit, heights, v)
+            taken = dict(vcirc=v * u.km / u.s)
         elif gravity == 'galaxy':
-            sigma = _galaxy_dispersion(disk, plan, values, radii, mass)
+            sigma = galaxy_dispersion(disk, plan, values, radii, lit, mass)
             taken = {}
         else:
-            surface = _fluid_surface_density(
-                mass, self._fluid, radii)
-            sigma = _sheet_dispersion(
+            surface = fluid_surface_density(mass, self._fluid, radii)
+            sigma = sheet_dispersion(
                 radii, lit, heights * mass.context.kpc_per_arcsec, surface)
             taken = dict(surface_density=surface * u.solMass / u.kpc ** 2)
         if out_extra is not None:
             out_extra.add(
-                'equilibrium', _equilibrium_table(
+                'equilibrium', equilibrium_table(
                     radii, heights, taken, sigma),
                 "Vertical equilibrium", _EQUILIBRIUM_DESCRIPTION)
         return sigma
@@ -708,7 +677,7 @@ class DiskStage(ComponentStage):
     ) -> ParamValues:
         """
         Return the table of the vertical equilibrium 'galaxy' of the
-        thickness of its disk at its subnodes (see _GalaxyLayer), by the
+        thickness of its disk at its subnodes (see GalaxyLayer), by the
         names of its parameters, from the values of its parameters and
         the mass of the galaxy: of the height potential of its field, or
         if the mass follows it, the table that the mass takes, which its
@@ -733,9 +702,9 @@ class DiskStage(ComponentStage):
         """
         Return the table of the vertical equilibrium 'galaxy' of its
         disk at its subnodes (see state): their radii, the rms height of
-        the profile, the share of its column within a height step of its
-        zmax (an estimate of what zmax cuts), and its vertical
-        dispersion.
+        the profile as the kernels draw it (see table_rms_heights), the
+        share of its column within a height step of its zmax (an
+        estimate of what zmax cuts), and its vertical dispersion.
         """
         disk = self._disk
         trait = disk.height_equilibrium()
@@ -745,8 +714,7 @@ class DiskStage(ComponentStage):
         pdf = np.stack([tables[name] for name in disk.height_params()[:n]], 1)
         table = Table()
         table['radius'] = radii * u.arcsec
-        table['height'] = np.sqrt(2 * scipy.integrate.trapezoid(
-            z ** 2 * pdf, z, axis=1)) * u.arcsec
+        table['height'] = table_rms_heights(z, pdf) * u.arcsec
         table['edge'] = pdf[:, -1] * (z[1] - z[0]) * 2
         table['sigma'] = dispersion(
             disk, self._plan, values, radii, direction='ver') * u.km / u.s
@@ -776,28 +744,18 @@ class DiskStage(ComponentStage):
         lit = self._lit(values, radii)
         sigma = dispersion(disk, self._plan, values, radii, direction='ver')
         if gravity == 'sheet':
-            surface = _fluid_surface_density(
-                mass, self._fluid, radii)
-            # z0 = sigma^2 / (pi G Sigma), kpc
-            scale = np.divide(
-                sigma ** 2, np.pi * G * surface,
-                out=np.full_like(sigma, np.inf), where=surface > 0) \
-                / mass.context.kpc_per_arcsec
+            surface = fluid_surface_density(mass, self._fluid, radii)
+            scale = sheet_scale_heights(
+                sigma, surface, mass.context.kpc_per_arcsec)
             taken = dict(surface_density=surface * u.solMass / u.kpc ** 2)
             why = "the surface density of its fluid is not positive"
         else:
             v = rotation(disk, self._plan, values, radii)
-            omega = np.divide(
-                v, radii, out=np.zeros_like(v), where=radii > 0)
-            if radii[0] == 0:
-                omega[0] = omega[1]
-            scale = np.divide(
-                sigma, omega, out=np.full_like(sigma, np.inf),
-                where=omega > 0)
+            scale = rotation_scale_heights(sigma, v, radii)
             taken = dict(vcirc=v * u.km / u.s)
-            why = "its rotation is not positive"
+            why = "it does not rotate"
         solved = np.isfinite(scale) & (scale > 0)
-        _check_solved(
+        check_solved(
             solved, lit, radii, "the vertical equilibrium of the thickness",
             f"{why}, or its vertical dispersion is 0")
         # No light there: any scale, of a profile that the kernels can
@@ -805,26 +763,10 @@ class DiskStage(ComponentStage):
         scale = np.where(solved, scale, np.max(scale[solved], initial=1.0))
         if out_extra is not None:
             out_extra.add(
-                'equilibrium', _equilibrium_table(
+                'equilibrium', equilibrium_table(
                     radii, scale, taken, sigma),
                 "Vertical equilibrium", _HEIGHT_DESCRIPTION)
         return scale
-
-
-def _fluid_surface_density(
-        mass: GalaxyMass, fluid: tuple[str, ...], radii: np.ndarray
-) -> np.ndarray:
-    """
-    Return the surface density (Msun/kpc^2) at the radii (arcsec) of the
-    fluid of a disk, the mass disks of the given names (see MassLinks),
-    their sum.
-    """
-    R = radii * mass.context.kpc_per_arcsec
-    return sum(
-        mass.model.component(name).surface_density(
-            R, mass.model.component_params(name, mass.params),
-            mass.context)
-        for name in fluid)
 
 
 def _pressure_density(
@@ -838,7 +780,7 @@ def _pressure_density(
 ) -> np.ndarray:
     """
     Return the density of the fluid of a pressure support (the mass
-    disks of the given names; see traits.PressureSupport), their sum, at
+    disks of the given names; see PressureSupport), their sum, at
     the radii R (kpc): at their midplane, or at the heights z (kpc; an
     array of shape (len(R), len(z))); or their surface density, if
     surface (for a thin disk, whose pressure takes the density at its
@@ -855,89 +797,6 @@ def _pressure_density(
     return sum(density(name) for name in fluid)
 
 
-def _rotation_dispersion(
-        radii: np.ndarray,
-        lit: Callable[[], np.ndarray],
-        heights: np.ndarray,
-        vcirc2: np.ndarray
-) -> np.ndarray:
-    """
-    Return the dispersion (km/s) of the equilibrium 'rotation'
-    (see traits.DispersionEquilibrium) at the radii (arcsec), where the
-    disk has light or not (see _check_solved), of the given rms heights
-    (arcsec) and squared circular velocities ((km/s)^2): h Omega,
-    Omega^2 = vcirc2 / R^2; at the centre, where it is 0 / 0, Omega at
-    the next radius; 0 where it has no solution and no light.
-
-    Raises
-    ------
-    ModelEvaluationError
-        If vcirc2 is negative or not finite at a radius with light.
-    """
-    omega2 = np.divide(
-        vcirc2, radii ** 2, out=np.zeros_like(vcirc2), where=radii > 0)
-    if radii[0] == 0:
-        omega2[0] = omega2[1]
-    solved = np.isfinite(omega2) & (omega2 >= 0)
-    _check_solved(
-        solved, lit, radii, "the equilibrium 'rotation'",
-        "the squared rotation is negative or not finite")
-    return heights * np.sqrt(np.where(solved, omega2, 0))
-
-
-def _galaxy_dispersion(
-        disk: NodalDisk,
-        plan: DiskPlan,
-        params: ParamValues,
-        radii: np.ndarray,
-        mass: GalaxyMass
-) -> np.ndarray:
-    """
-    Return the dispersion (km/s) of the equilibrium 'galaxy'
-    (see traits.DispersionEquilibrium) of a disk at its subnodes
-    (radii, arcsec), in the vertical force of the mass of its galaxy
-    (see jeans_dispersions); at the centre, the value at the next
-    subnode.
-    """
-    kpc = mass.context.kpc_per_arcsec
-
-    def vertical_force(R: np.ndarray, z: np.ndarray) -> np.ndarray:
-        R, z = np.broadcast_arrays(R, z)
-        return mass.field.vertical_force(R * kpc, z * kpc) * kpc
-    off = radii > 0
-    sigma = np.empty_like(radii)
-    sigma[off] = jeans_dispersions(
-        disk, plan, params, radii[off], vertical_force)
-    sigma[~off] = sigma[off][0]
-    return sigma
-
-
-def _sheet_dispersion(
-        radii: np.ndarray,
-        lit: Callable[[], np.ndarray],
-        heights: np.ndarray,
-        surface: np.ndarray
-) -> np.ndarray:
-    """
-    Return the dispersion (km/s) of the equilibrium 'sheet'
-    (see traits.DispersionEquilibrium) at the radii (arcsec), where the
-    disk has light or not (see _check_solved), of the given rms heights
-    (kpc) and surface densities (Msun/kpc^2): sqrt(2 sqrt(3) G Sigma h);
-    0 where it has no solution and no light.
-
-    Raises
-    ------
-    ModelEvaluationError
-        If Sigma is negative at a radius with light.
-    """
-    sigma2 = 2 * np.sqrt(3) * G * surface * heights
-    solved = sigma2 >= 0
-    _check_solved(
-        solved, lit, radii, "the equilibrium 'sheet'",
-        "the surface density of the mass is negative")
-    return np.sqrt(np.where(solved, sigma2, 0))
-
-
 def _rotation(
         v2: np.ndarray,
         radii: Sequence[float] | np.ndarray,
@@ -947,7 +806,7 @@ def _rotation(
     """
     Return the rotation (km/s) of the given squared rotation ((km/s)^2)
     at the radii (arcsec, along its first axis), where the disk has
-    light or not (see _check_solved), what (for the error): 0 where it
+    light or not (see check_solved), what (for the error): 0 where it
     is negative (the mass pulls outwards, or the pressure exceeds the
     gravity: no rotation, as DysmalPy takes it), and where it is not
     finite and the disk has no light (e.g. beyond the end of its
@@ -960,150 +819,11 @@ def _rotation(
         orbit, e.g. at a jump of the surface density of a thin disk).
     """
     finite = np.isfinite(v2)
-    _check_solved(
+    check_solved(
         finite, lit, radii, what,
         "it is not finite (no circular orbit, e.g. at a jump of the "
         "surface density of a thin disk)")
     return np.sqrt(np.where(finite, np.maximum(v2, 0), 0))
-
-
-class _GalaxyLayer:
-    """
-    The vertical equilibrium 'galaxy' of the thickness of a disk at its
-    subnodes in one evaluation (see traits.RHTraitEquilibrium and
-    BalancedLayer): of its vertical dispersion at its midplane sigma_z
-    and the height potential of the mass Phi(R, z) - Phi(R, 0) at its
-    subnodes and the heights of its table, its unknown u = (Phi(R, z) -
-    Phi(R, 0)) / sigma_z^2, and the table exp(-u), normalised over
-    [-zmax, zmax] as the kernels take it (linear between its heights).
-    At the centre, where a point mass makes the force infinite, that of
-    the next subnode; where the disk has no light and the potential no
-    table, uniform (u = 0).
-
-    Parameters
-    ----------
-    heights : np.ndarray
-        The heights of its table (arcsec).
-    names : tuple of str
-        The names of the parameters of its table: its pdf and its
-        cumulative half at each height (see NodalDisk.height_params).
-    radii : np.ndarray
-        The subnodes of the disk (arcsec).
-    sigma : np.ndarray
-        Its vertical dispersion at the subnodes (km/s).
-    lit : callable
-        The mask of the subnodes where the disk has light (asked only
-        where the potential gives no table).
-    kpc_per_arcsec : float
-        The length of an arcsec in its galaxy.
-    """
-
-    def __init__(
-            self,
-            heights: np.ndarray,
-            names: tuple[str, ...],
-            radii: np.ndarray,
-            sigma: np.ndarray,
-            lit: Callable[[], np.ndarray],
-            kpc_per_arcsec: float
-    ):
-        self._heights = heights
-        self._names = names
-        self._radii = radii
-        self._sigma = sigma
-        self._lit = lit
-        self._kpc_per_arcsec = kpc_per_arcsec
-
-    def grid(self) -> tuple[np.ndarray, np.ndarray]:
-        """Return its subnodes and the heights of its table (kpc)."""
-        return (self._radii * self._kpc_per_arcsec,
-                self._heights * self._kpc_per_arcsec)
-
-    def unknown(self, potential: np.ndarray) -> np.ndarray:
-        """
-        Return its unknown u of the height potential ((km/s)^2) at its
-        grid (see the class).
-
-        Raises
-        ------
-        ModelEvaluationError
-            If the dispersion is not positive, or the potential gives no
-            table, at a radius where the disk has light.
-        """
-        with np.errstate(divide='ignore', invalid='ignore'):
-            unknown = potential / self._sigma[:, None] ** 2
-        if self._radii[0] == 0:
-            unknown[0] = unknown[1]
-        solved = np.isfinite(unknown).all(axis=1) & (self._sigma > 0)
-        _check_solved(
-            solved, self._lit, self._radii,
-            "the vertical equilibrium 'galaxy' of the thickness",
-            "its vertical dispersion is not positive, or the force of the "
-            "mass gives no profile")
-        # No light there: any table the kernels can draw, a uniform
-        # one
-        unknown[~solved] = 0.0
-        return unknown
-
-    def change(
-            self, unknown: np.ndarray, new: np.ndarray
-    ) -> tuple[float, float]:
-        """
-        Return the largest change of its table from an unknown to a new
-        one at a subnode, relative to its peak there, and that subnode
-        (arcsec).
-        """
-        old, pdf = self._pdfs(unknown), self._pdfs(new)
-        changes = np.max(np.abs(pdf - old), axis=1) / np.max(pdf, axis=1)
-        worst = np.argmax(changes)
-        return float(changes[worst]), float(self._radii[worst])
-
-    def values(self, unknown: np.ndarray) -> ParamValues:
-        """
-        Return its table of an unknown: its pdf and its cumulative half
-        at its heights, by the names of their parameters.
-        """
-        pdf = self._pdfs(unknown)
-        half = scipy.integrate.cumulative_trapezoid(
-            pdf, self._heights, initial=0, axis=1)
-        return dict(zip(self._names, [*pdf.T, *half.T]))
-
-    def _pdfs(self, unknown: np.ndarray) -> np.ndarray:
-        """Return the pdf of its table at its heights, of an unknown."""
-        pdf = np.exp(-unknown)
-        return pdf / (2 * scipy.integrate.trapezoid(
-            pdf, self._heights, axis=1))[:, None]
-
-
-def _check_solved(
-        solved: np.ndarray,
-        lit: Callable[[], np.ndarray],
-        radii: Sequence[float] | np.ndarray,
-        what: str,
-        why: str
-) -> None:
-    """
-    Check that what (e.g. "the central equilibrium") has a solution at
-    each of the radii (arcsec, along the first axis of solved) where the
-    disk has light (the mask that lit returns, one value per radius,
-    asked only if it has none somewhere): elsewhere, no model sees it.
-
-    Raises
-    ------
-    ModelEvaluationError
-        If it has none at a radius with light, with the first and why.
-    """
-    # An error, not NaN tables: a comparison would score a model of NaN
-    # as one without values there, a flat chi-square that can beat a
-    # real fit; a fitter takes the error as a point it cannot evaluate:
-    # audit 2026-10-31 #8
-    unsolved = ~solved.reshape(len(solved), -1).all(axis=1)
-    if unsolved.any():
-        unsolved &= lit()
-    if unsolved.any():
-        radius = float(np.asarray(radii)[unsolved][0])
-        raise ModelEvaluationError(
-            f"{what} has no solution at R = {radius:g} arcsec: {why}")
 
 
 def _signed_sqrt(v2: np.ndarray) -> np.ndarray:
@@ -1112,27 +832,6 @@ def _signed_sqrt(v2: np.ndarray) -> np.ndarray:
     they are.
     """
     return np.sign(v2) * np.sqrt(np.abs(v2))
-
-
-def _equilibrium_table(
-        radii: np.ndarray,
-        heights: np.ndarray,
-        taken: dict[str, u.Quantity],
-        sigma: np.ndarray
-) -> Table:
-    """
-    Return the table of the vertical equilibrium of a disk at its
-    subnodes (radii, arcsec): its rms heights (arcsec), the columns of
-    what it takes, by name, and its dispersion (km/s;
-    see DiskStage.state).
-    """
-    table = Table()
-    table['radius'] = radii * u.arcsec
-    table['height'] = heights * u.arcsec
-    for name, column in taken.items():
-        table[name] = column
-    table['sigma'] = sigma * u.km / u.s
-    return table
 
 
 def _rotation_table(

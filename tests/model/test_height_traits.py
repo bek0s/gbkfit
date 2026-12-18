@@ -252,6 +252,21 @@ def test_a_profile_wide_for_its_zmax_warns(driver, caplog, scale, warns):
     assert ('zmax shapes the density' in caplog.text) == warns
 
 
+@pytest.mark.parametrize('zmax, warns', [(8, False), (2, True)])
+def test_the_zmax_of_an_equilibrium_is_checked_at_its_heights(
+        driver, caplog, zmax, warns):
+    # The scale heights of a thickness in the equilibrium of its
+    # rotation are those its galaxy computes (h = sigma / Omega: 0.42 to
+    # 1.9 here, wide at the outer rings for a zmax of 2)
+    disk = DISK | dict(rhtraits=dict(
+        type='equilibrium', gravity='rotation', zmax=zmax))
+    properties = {
+        key: value for key, value in PROPERTIES.items() if key != 'rht_s'}
+    caplog.set_level(logging.WARNING)
+    flux(observe(driver, disk), properties, Extras())
+    assert ('zmax shapes the density' in caplog.text) == warns
+
+
 @pytest.mark.parametrize('trait, values', [
     ('uniform', {}), ('exponential', {}), ('gauss', {}),
     ('ggauss', dict(rht_b=1.5)), ('lorentz', {}), ('moffat', dict(rht_b=2.5)),
@@ -271,8 +286,7 @@ def test_the_cdf_of_each_density_height_trait(driver, trait, values):
     integral = np.concatenate([[0], np.cumsum((pdf[1:] + pdf[:-1]) / 2)]) \
         * (z[1] - z[0])
     trait_ = disk.traits('rht')[0]
-    args = [params['rht_s']] + ([params['rht_b']] if 'rht_b' in values else [])
-    cdf = trait_.cdf(z, *args)
+    cdf = trait_.cdf(z, disk.trait_values('rht', params)[0])
     expected = (cdf - cdf[0]) / (cdf[-1] - cdf[0])
     # The trapezoids are off by about 2e-4 at the steps of uniform
     np.testing.assert_allclose(integral, expected, atol=1e-3)

@@ -5,34 +5,17 @@ Helpers of the cone component (Cone).
 from collections.abc import Sequence
 from typing import Any
 
-import numpy as np
 
-from gbkfit.driver import Driver
-from gbkfit.grid import Grid
 from gbkfit.utils import iterutils
 from .. import traits
-from .._common import dump_name
-from .._line_opacity import line_opacity_traits
-from .._native import NativeComponentPlan, light_setup
+from .._line_opacity import nodal_options
 from .._nodal import (
-    MAX_TRAITS, OFF_DISK_MOTION, TraitTable, parse_component_rnode_args,
-    with_default_height_traits)
-from .. import _units
-from .._units import DataUnit
-from ..base import Component
+    MAX_TRAITS, OFF_DISK_MOTION, TraitTable, parse_component_rnode_args)
+from ..base import Component, dump_name
+from ..component_traits import KinematicTraits
 from ..nodes import Nodes
-from ..parts import KinematicTraits
 from ..roles import Light, Opacity, role_options
-from ..tracers import View
 from . import _nodal
-
-
-__all__ = [
-    'CONE_TRAITS',
-    'cone_plan',
-    'dump_cone_component',
-    'make_cone'
-]
 
 
 # The traits that the cones take: the polar traits of the radius and the
@@ -105,58 +88,21 @@ def make_cone(
     Raises
     ------
     ValueError
-        If the options are not valid, the cone does not take one of the
-        traits (see CONE_TRAITS).
+        If the options are not valid, or the cone does not take one of
+        the traits (see CONE_TRAITS).
     """
     sptraits = iterutils.tuplify(sptraits)
     if len(sptraits) > MAX_TRAITS:
         raise ValueError(
             f"at most {MAX_TRAITS} sptraits are supported; {len(sptraits)} "
             f"were given")
-    traits_ = dict(rpt=rptraits, rht=rhtraits, spt=sptraits)
+    traits_: dict[str, tuple[traits.Trait, ...]] = dict(
+        rpt=rptraits, rht=rhtraits, spt=sptraits)
     if kinematics is not None:
-        traits_.update(
-            vpt=kinematics.vptraits(), dpt=kinematics.dptraits(),
-            vht=with_default_height_traits(
-                kinematics.vhtraits(), traits.VHTraitOne),
-            dht=with_default_height_traits(
-                kinematics.dhtraits(), traits.DHTraitOne))
+        traits_.update(kinematics.traits_by_kind(heights=True))
     CONE_TRAITS.check(traits_)
-    # Its line opacity, if any: its coefficient traits, of its shells
-    opacity_traits, opacity_prefixes, opacity_lines, opacity_places = \
-        line_opacity_traits(opacity, light)
-    if opacity_traits:
-        traits_.update(opt=opacity_traits)
-    node_args = parse_component_rnode_args(rnodes, rstep, interp)
+    # With the coefficient traits of its line opacity, if any, of its
+    # shells
     return cone_class(
-        sides=sides, **node_args, traits_=traits_,
-        prefixes=dict(opt=opacity_prefixes),
-        density_units=dict(
-            rpt=_units.density_unit(light),
-            opt=_units.line_opacity_unit(light)),
-        opacity_lines=opacity_lines, places=dict(opt=opacity_places))
-
-
-def cone_plan(
-        cone: _nodal.NodalCone,
-        light: Light | None,
-        driver: Driver,
-        spectral: Grid,
-        dtype: np.dtype,
-        view: View,
-        emits: bool,
-        opacity_ratios: np.ndarray | None,
-        data_unit: DataUnit | None,
-        redshift: float
-) -> NativeComponentPlan:
-    """
-    Return the plan of a cone component made of the given cone
-    (see disks._build.disk_plan for the arguments).
-    """
-    setup = light_setup(
-        light, view, spectral, emits, data_unit, redshift,
-        cone.opacity_lines())
-    return NativeComponentPlan(
-        driver,
-        cone.plan(driver, setup.nlines, dtype, setup.opacity_rows),
-        setup, opacity_ratios)
+        sides=sides, **parse_component_rnode_args(rnodes, rstep, interp),
+        **nodal_options(traits_, light, opacity))

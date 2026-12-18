@@ -282,12 +282,12 @@ class DPTraitMixtureExponential(MixtureExponentialShape, DPTrait):
 class DPTraitMixtureGauss(MixtureGaussShape, DPTrait):
     """
     A velocity dispersion made of elliptical blobs, each a Gaussian of
-    the elliptical distance rho from its centre: a exp(-rho^2 /
-    (2 s^2)). It has nblobs blobs (see the package docstring). Its
-    parameters, vectors of a value for each blob: r and t, the radius
-    and the azimuth of its centre, a, its amplitude, s, its scale along
-    its major axis, q, its axis ratio (minor over major), and p, the
-    angle of its major axis.
+    the elliptical distance rho from its centre:
+    a exp(-rho^2 / (2 s^2)). It has nblobs blobs (see the package
+    docstring). Its parameters, vectors of a value for each blob: r and
+    t, the radius and the azimuth of its centre, a, its amplitude, s,
+    its scale along its major axis, q, its axis ratio (minor over
+    major), and p, the angle of its major axis.
 
     Parameters
     ----------
@@ -319,12 +319,12 @@ class DPTraitMixtureGauss(MixtureGaussShape, DPTrait):
 class DPTraitMixtureGGauss(MixtureGGaussShape, DPTrait):
     """
     A velocity dispersion made of elliptical blobs, each a generalised
-    Gaussian of the elliptical distance rho from its centre: a exp(-(rho
-    / s)^b). It has nblobs blobs (see the package docstring). Its
-    parameters, vectors of a value for each blob: r and t, the radius
-    and the azimuth of its centre, a, its amplitude, s, its scale along
-    its major axis, b, its shape, q, its axis ratio (minor over major),
-    and p, the angle of its major axis.
+    Gaussian of the elliptical distance rho from its centre:
+    a exp(-(rho / s)^b). It has nblobs blobs (see the package
+    docstring). Its parameters, vectors of a value for each blob: r and
+    t, the radius and the azimuth of its centre, a, its amplitude, s,
+    its scale along its major axis, b, its shape, q, its axis ratio
+    (minor over major), and p, the angle of its major axis.
 
     Parameters
     ----------

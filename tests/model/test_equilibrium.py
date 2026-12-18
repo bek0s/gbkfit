@@ -6,6 +6,7 @@ quadrature with that of its dispersion traits.
 """
 
 import copy
+import logging
 
 import numpy as np
 import pytest
@@ -67,9 +68,10 @@ def unbalanced(disk, dptraits):
             if key != 'equilibrium'} | dict(dptraits=dptraits)
 
 
-def evaluate(driver, galaxy_, properties):
+def evaluate(driver, galaxy_, properties, out_extra=None):
     """
-    Evaluate a spectral cube of a galaxy, along a line of sight grid.
+    Evaluate a spectral cube of a galaxy, along a line of sight grid,
+    with extra outputs if given.
     """
     from gbkfit.observation import (
         ObservationGroup, ObservationPixelSpectra)
@@ -80,7 +82,7 @@ def evaluate(driver, galaxy_, properties):
             size=51, step=10, convention='relativistic'))])
     params = ParamSpace.from_properties(group.pdescs(), properties)
     return group.plan(driver).model_h(
-        params.evaluate())[0]['spectra'].data
+        params.evaluate(), out_extra)[0]['spectra'].data
 
 
 @pytest.mark.parametrize('disk_type', ['smooth', 'clouds'])
@@ -253,6 +255,24 @@ def test_galaxy_equilibrium_in_a_point_mass():
     assert sigma[0] == sigma[1]
 
 
+def test_a_force_away_from_the_midplane_has_no_galaxy_equilibrium(
+        monkeypatch):
+    # An error at a radius with light, not NaN dispersions
+    from gbkfit.model.mass.model import MassModel
+    pull = MassModel.vertical_force
+    monkeypatch.setattr(
+        MassModel, 'vertical_force',
+        lambda self, *args: -pull(self, *args))
+    balanced = galaxy(
+        balanced_by(DISK, 'galaxy'),
+        mass=[dict(type='point', name='bh')],
+        distance=dict(type='parameter'))
+    with pytest.raises(
+            ModelEvaluationError, match="pulls away from the midplane"):
+        balanced.plan_stage().evaluate(
+            PROPERTIES | dict(distance=10, mass_bh_log_m=10))
+
+
 def test_galaxy_equilibrium_of_a_thin_self_gravitating_layer():
     # In its own gravity alone (a mass disk of its density), a layer
     # thin against its radius is the isothermal sheet: sigma^2 = 2
@@ -321,7 +341,9 @@ def test_galaxy_equilibrium_needs_vertical_forces(tmp_path):
      | dict(dhtraits=dict(type='one')), "takes none"),
     ({key: value for key, value in DISK.items()
       if key not in ('loose', 'tilted')} | dict(type='line_cone'),
-     "equilibrium")])
+     "equilibrium"),
+    (DISK | dict(rhtraits=dict(type='uniform', zmax=10)),
+     "cannot take the density height trait 'uniform'")])
 def test_equilibrium_is_checked(disk, message):
     with pytest.raises((ConfigError, ValueError), match=message):
         galaxy(disk)
@@ -432,9 +454,15 @@ def test_a_thick_disk_draws_the_gaussian_of_its_rotation(driver):
         evaluate(driver, balanced, properties),
         evaluate(driver, given, properties | dict(rht_s=20 / omega)),
         rtol=1e-6, atol=1e-9)
+    # A disk that turns the other way has the same thickness
+    np.testing.assert_allclose(
+        evaluate(driver, balanced, properties | dict(vpt_vt=-200)),
+        evaluate(driver, given, properties | dict(
+            vpt_vt=-200, rht_s=20 / omega)),
+        rtol=1e-6, atol=1e-9)
 
 
-FOLLOWED = dict(mass=[dict(type='traced_disk', name='gas', component='gas')],
+FOLLOWED =dict(mass=[dict(type='traced_disk', name='gas', component='gas')],
                 distance=dict(type='parameter'))
 
 
@@ -536,9 +564,21 @@ def test_a_thick_disk_draws_its_profile_in_the_force_of_the_mass(
     balanced.plan_stage().evaluate(properties, extra)
     table = extra.get('equilibrium', component='component0')
     far = radii > 8
+    # The rms height of the profile it draws: of the Gaussian at the 65
+    # heights of its table, linear between them (5% thicker at 8
+    # arcsec, of 1.3 steps of its table)
+    heights = np.linspace(0, 4, 65)
+    fine = np.linspace(0, 4, 400001)
+
+    def drawn_rms(scale):
+        pdf = np.interp(
+            fine, heights, np.exp(-heights ** 2 / (2 * scale ** 2)))
+        return np.sqrt(
+            scipy.integrate.trapezoid(fine ** 2 * pdf, fine)
+            / scipy.integrate.trapezoid(pdf, fine))
     np.testing.assert_allclose(
         np.asarray(table['height'])[far],
-        (10 / nu / KPC_PER_ARCSEC)[far], rtol=2e-2)
+        [drawn_rms(h) for h in (10 / nu / KPC_PER_ARCSEC)[far]], rtol=2e-2)
     assert np.max(table['edge']) < 1e-6
     drawn = evaluate(driver, balanced, properties)
     gaussian = evaluate(
@@ -559,6 +599,28 @@ def test_a_thick_disk_draws_its_profile_in_the_force_of_the_mass(
         noise = np.abs(gaussian.sum(axis=0) - mean).max()
         assert np.abs(drawn.sum(axis=0) - gaussian.sum(axis=0)).max() \
             < 1.5 * noise
+
+
+@pytest.mark.parametrize('zmax, warns', [(0.5, False), (4, True)])
+def test_a_galaxy_layer_thinner_than_its_table_warns(
+        driver, caplog, zmax, warns):
+    # About a point mass, the layer of the disk at 4 arcsec, where its
+    # light starts (of h = sigma / nu, 0.03 arcsec), is thinner than two
+    # steps of a table of a zmax of 4 (zmax / 64): it draws it thicker
+    # than it is, which a warning says (with extra outputs)
+    disk = unbalanced(DISK, dict(type='uniform')) | dict(
+        rnodes=list(range(0, 13, 2)), rptraits=dict(type='nw_uniform'),
+        rhtraits=dict(type='equilibrium', gravity='galaxy', zmax=zmax))
+    balanced = galaxy(
+        disk, mass=[dict(type='point', name='bh')],
+        distance=dict(type='parameter'))
+    properties = {key: value for key, value in PROPERTIES.items()
+                  if key not in ('rht_s', 'rpt_s')} | dict(
+        rpt_a=[0, 0, 0, 1, 1, 1, 1], dpt_a=10, distance=10,
+        mass_bh_log_m=11)
+    caplog.set_level(logging.WARNING)
+    evaluate(driver, balanced, properties, Extras())
+    assert ("does not resolve its layer" in caplog.text) == warns
 
 
 @pytest.mark.parametrize('disk, info, message', [

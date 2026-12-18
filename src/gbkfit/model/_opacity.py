@@ -18,8 +18,8 @@ import numpy as np
 
 from gbkfit.grid import doppler
 from gbkfit.params import ParamValues
-from .components.base import OpacityCubes
 from .components.extinction import ExtinctionLaw
+from .components.plan import OpacityCubes
 from .components.tracers import View
 
 if TYPE_CHECKING:

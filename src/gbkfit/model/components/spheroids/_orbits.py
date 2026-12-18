@@ -18,16 +18,6 @@ from gbkfit.driver import DeviceArray, Driver
 from ...gravity import GravityField
 
 
-__all__ = [
-    'OrbitIntegrator',
-    'OrbitRecords',
-    'PotentialTable',
-    'SkyGrid',
-    'potential_at',
-    'potential_table'
-]
-
-
 # The most memory of the samples that an integrator keeps of its orbits
 # (bytes; see OrbitIntegrator): all of them in one go, unless it would
 # take more (the integration of a chunk lasts as long as its longest
@@ -46,10 +36,10 @@ _SCALE_TOLERANCE = 1e-7
 class PotentialTable:
     """
     The potential of the gravity of a galaxy in the frame of a spheroid,
-    as the orbit kernels take it (see potential_table): on the radii r =
-    exp(lnr_zero + i lnr_step) (arcsec) and the angles from the plane b
-    = j pi / (2 (nb - 1)), the potential ((km/s)^2) and its derivatives
-    along ln r, b and both: an array of shape (nr, nb, 4).
+    as the orbit kernels take it (see potential_table): on the radii
+    r = exp(lnr_zero + i lnr_step) (arcsec) and the angles from the
+    plane b = j pi / (2 (nb - 1)), the potential ((km/s)^2) and its
+    derivatives along ln r, b and both: an array of shape (nr, nb, 4).
     """
     lnr_zero: float
     lnr_step: float
@@ -90,6 +80,11 @@ def potential_table(
     -------
     PotentialTable
         The table.
+
+    Raises
+    ------
+    ValueError
+        If nr or nb is less than 2.
     """
     if nr < 2 or nb < 2:
         raise ValueError("a potential table needs 2 radii and 2 angles")
@@ -184,7 +179,7 @@ class OrbitIntegrator:
     geometry, s = 1), and it keeps the samples of all the orbits, it
     records those again with their velocities times sqrt(s), without
     integrating them: exact, and without the noise of chaotic orbits
-    integrated anew (audit 2026-10-31 #9).
+    integrated anew.
 
     Parameters
     ----------
@@ -362,13 +357,20 @@ class OrbitIntegrator:
         channels : tuple of float, optional
             The map of the velocities (km/s, relative to that of the
             centre) to the channels of the spectra, with spectra only: a
-            velocity v is in the channel floor(channels[0] v +
-            channels[1]).
+            velocity v is in the channel
+            floor(channels[0] v + channels[1]).
 
         Returns
         -------
         OrbitRecords
             The records, on the host.
+
+        Raises
+        ------
+        ValueError
+            If the starts are not one for each orbit, or the edges, the
+            centres, the series, the light or the channels are given
+            without what they go with, or missing with it.
         """
         driver, dtype = self._driver, self._dtype
         if (cell_edges is None) != (self._cell_shape is None) \

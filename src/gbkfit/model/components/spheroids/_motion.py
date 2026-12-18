@@ -13,27 +13,20 @@ from typing import Any
 import numpy as np
 
 from gbkfit.driver import Driver
+from gbkfit.grid import Length
+from gbkfit.math.interpolation import Interp
 from gbkfit.params import ParamDesc, ParamValues
+from ..._capabilities import Need
 from .. import traits
-from ..traits import Trait
 from .._native import ParamBuffer
-from .._needs import Need
-from .._common import Interp, RStep
 from .._nodal import (
-    OFF_DISK_MOTION, NodalTraits, TraitTable, native_traits,
-    parse_component_rnode_args, subring_radii, with_default_height_traits)
-from ..base import GalaxyMass
-from ..base import ComponentState
+    NodalTraits, OFF_DISK_MOTION, TraitTable, native_traits,
+    parse_component_rnode_args, subring_radii)
+from ..component_traits import KinematicTraits
 from ..nodes import Nodes
-from ..parts import KinematicTraits
+from ..stage import ComponentState, GalaxyMass
+from ..traits import Trait
 from ._light import SpheroidLight
-
-
-__all__ = [
-    'SPHEROID_TRAITS',
-    'SpheroidMotion',
-    'TraitsMotion'
-]
 
 
 class SpheroidMotion(abc.ABC):
@@ -155,8 +148,8 @@ TRAIT_KINDS = ('vpt', 'vht', 'dpt', 'dht')
 # traits of motion off a disk (see OFF_DISK_MOTION; the rotation in the
 # gravity of the galaxy is JeansMotion), around the axis only ('tan':
 # stars do not flow out); dispersion traits isotropic or along a
-# direction of the cylinder (the velocity ellipsoid), of the factor one
-# in height
+# direction of the sphere (the velocity ellipsoid), of the factor one in
+# height
 SPHEROID_TRAITS = TraitTable('spheroid', dict(
     **OFF_DISK_MOTION,
     dht=(traits.DHTraitOne,)),
@@ -184,7 +177,7 @@ class TraitsMotion(SpheroidMotion):
     Parameters
     ----------
     kinematics : KinematicTraits
-        The traits (see parts.kinematic_traits).
+        The traits (see component_traits.kinematic_traits).
     rmax : float
         The rmax of the spheroid (arcsec, see Spheroid).
     rnodes : Nodes, optional
@@ -213,17 +206,13 @@ class TraitsMotion(SpheroidMotion):
             kinematics: KinematicTraits,
             rmax: float,
             rnodes: Nodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear'
     ):
         # The dispersion traits are on spheres: their height traits are
-        # those of the factor one, which the kernels take at the
-        # midplane
-        traits_: dict[str, Sequence[Trait]] = dict(
-            vpt=kinematics.vptraits(), dpt=kinematics.dptraits(),
-            vht=with_default_height_traits(
-                kinematics.vhtraits(), traits.VHTraitOne),
-            dht=with_default_height_traits(None, traits.DHTraitOne))
+        # those of the factor one (a spheroid takes no dhtraits), which
+        # the kernels take at the midplane
+        traits_ = kinematics.traits_by_kind(heights=True)
         SPHEROID_TRAITS.check(traits_)
         nodes = parse_component_rnode_args(
             Nodes((0.0, rmax)) if rnodes is None else rnodes, rstep, interp)
@@ -249,6 +238,10 @@ class TraitsMotion(SpheroidMotion):
     def traits(self, kind: str) -> tuple[Trait, ...]:
         """Return its traits of one kind (see TRAIT_KINDS)."""
         return self._traits.traits(kind)
+
+    def nodal_traits(self) -> NodalTraits:
+        """Return its traits on its nodes."""
+        return self._traits
 
     def trait_values(
             self, kind: str, params: ParamValues

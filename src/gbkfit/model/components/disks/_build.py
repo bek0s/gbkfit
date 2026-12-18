@@ -3,6 +3,7 @@ Helpers of the disk components (ThinDisk and ThickDisk).
 """
 
 import logging
+import typing
 from collections.abc import Sequence
 from typing import Any
 
@@ -10,36 +11,23 @@ import numpy as np
 
 from gbkfit.config import warn
 from gbkfit.driver import Driver
-from gbkfit.grid import Grid
 from gbkfit.params import ParamValues
 from gbkfit.utils import iterutils
 from .. import traits
-from .._common import dump_name
-from .._line_opacity import line_opacity_traits
-from .._native import LightSetup, NativeComponentPlan, light_setup
-from .._nodal import (
-    MAX_TRAITS, TraitTable, parse_component_rnode_args,
-    with_default_height_traits)
-from .. import _units
-from .._units import DataUnit
-from ..base import Component
+from .._line_opacity import nodal_options
+from .._native import LightSetup, NativeComponentPlan
+from .._nodal import MAX_TRAITS, TraitTable, parse_component_rnode_args
+from ..base import Component, dump_name
+from ..component_traits import KinematicTraits
 from ..nodes import Nodes
 from ..roles import Light, Opacity, role_options
-from ..tracers import View
+from ..stage import ComponentState
 from . import _nodal
+from ._equilibrium import table_rms_heights
+from ._profiles import surface_density
 from .clouds import CloudDisk, Clouds
+from .pressure import PressureSupport, pressure_support_parser
 from .smooth import SmoothDisk
-from ..parts import KinematicTraits
-
-
-__all__ = [
-    'THICK_DISK_TRAITS',
-    'THIN_DISK_TRAITS',
-    'DiskComponentPlan',
-    'disk_plan',
-    'dump_disk_component',
-    'make_disk'
-]
 
 
 _log = logging.getLogger(__name__)
@@ -51,6 +39,10 @@ _log = logging.getLogger(__name__)
 _MAX_CUT = 0.01
 _CUT_AZIMUTHS = 64
 
+# The thinnest layer, in steps of its table, that the equilibrium
+# 'galaxy' of a thickness resolves (see _unresolved_layer): one of 2
+# steps is drawn 2% too thick, one of 0.2 steps twice as thick
+_MIN_LAYER_STEPS = 2
 
 # The traits that the thick disks take: every type, along every
 # direction, and the planar velocity traits, in their plane; dispersion
@@ -113,7 +105,7 @@ def dump_disk_component(
         info.update(kinematics.dump())
     if (support := disk.pressure_support()) is not None:
         info.update(
-            pressure_support=traits.pressure_support_parser.dump(support))
+            pressure_support=pressure_support_parser.dump(support))
     if fluid := disk.fluid():
         info.update(fluid=fluid[0] if len(fluid) == 1 else list(fluid))
     info.update(role_options(component.light(), component.opacity()))
@@ -131,7 +123,7 @@ def make_disk(
         rhtraits: tuple[traits.RHTrait, ...],
         height: traits.RHTraitEquilibrium | None,
         kinematics: KinematicTraits | None,
-        pressure_support: traits.PressureSupport | None,
+        pressure_support: PressureSupport | None,
         fluid: tuple[str, ...],
         light: Light | None,
         opacity: Opacity | None,
@@ -167,18 +159,10 @@ def make_disk(
     _check_waves(traits_)
     # Not the coefficients of line opacity: a uniform one is common,
     # e.g. one spin temperature
-    check_traits_common(sum(traits_.values(), ()))
-    opacity_traits, opacity_prefixes, opacity_lines, opacity_places = \
-        line_opacity_traits(opacity, light)
-    if opacity_traits:
-        traits_.update(opt=opacity_traits)
+    _warn_discouraged(sum(traits_.values(), ()))
     options = dict(
         loose=loose, tilted=tilted, **node_args,
-        traits_=traits_, prefixes=dict(opt=opacity_prefixes),
-        density_units=dict(
-            rpt=_units.density_unit(light),
-            opt=_units.line_opacity_unit(light)),
-        opacity_lines=opacity_lines, places=dict(opt=opacity_places),
+        **nodal_options(traits_, light, opacity),
         equilibrium=kinematics.equilibrium() if kinematics is not None
         else None,
         height=height, pressure_support=pressure_support, fluid=fluid,
@@ -205,6 +189,23 @@ def _check_waves(traits_: dict[str, tuple[traits.Trait, ...]]) -> None:
             "their disk: give the disk tangential velocity traits")
 
 
+def _warn_discouraged(traits_: Sequence[traits.Trait]) -> None:
+    """
+    Warn (see warn) of the traits of a disk that are discouraged: a
+    uniform density, or a uniform height of the density.
+    """
+    for trait in traits_:
+        trait_desc = traits.trait_desc(trait.__class__)
+        if isinstance(trait, traits.RPTraitUniform):
+            warn(
+                f"the use of {trait_desc} is discouraged; "
+                f"its main purpose is to facilitate software testing")
+        if isinstance(trait, traits.RHTraitUniform):
+            warn(
+                f"the use of {trait_desc} is discouraged; "
+                f"it may result in density overestimation due to aliasing")
+
+
 def _disk_traits(
         *,
         rptraits: tuple[traits.RPTrait, ...],
@@ -228,68 +229,31 @@ def _disk_traits(
             raise ValueError(
                 f"at most {MAX_TRAITS} {name} are supported; "
                 f"{len(value)} were given")
-    result = dict(
+    result: dict[str, tuple[traits.Trait, ...]] = dict(
         rpt=rptraits, rht=rhtraits, zpt=zptraits, spt=sptraits)
     if kinematics is None:
         return result
     # The kernels evaluate the dispersion traits; its galaxy derives
     # the dispersion of the equilibrium
-    result.update(vpt=kinematics.vptraits(), dpt=kinematics.dptraits())
-    if not thick:
-        return result
-    vhtraits, dhtraits = kinematics.vhtraits(), kinematics.dhtraits()
+    result.update(kinematics.traits_by_kind(heights=thick))
     # Above the density, pressure support divides by a density of 0:
-    # the table of a mass trait above it was NaN, and its disk with it
-    zmax = max(trait.zmax() for trait in result['rht'])
-    for trait in vhtraits or ():
+    # the table of a mass trait above it would be NaN, and its disk with
+    # it
+    zmax = max((trait.zmax() for trait in rhtraits), default=0)
+    for trait in result.get('vht', ()):
         if isinstance(trait, traits.VHTraitMass) and trait.zmax() > zmax:
             raise ValueError(
                 f"the zmax of a velocity height trait 'mass' is the top of "
                 f"its table, which must not be above the zmax of the "
                 f"density height traits, {zmax}; it is {trait.zmax()}")
-    result.update(
-        vht=with_default_height_traits(
-            vhtraits, traits.VHTraitOne),
-        dht=with_default_height_traits(
-            dhtraits, traits.DHTraitOne) if kinematics.dptraits() else ())
     return result
-
-
-def disk_plan(
-        disk: _nodal.NodalDisk,
-        light: Light | None,
-        driver: Driver,
-        spectral: Grid,
-        dtype: np.dtype,
-        view: View,
-        emits: bool,
-        opacity_ratios: np.ndarray | None,
-        data_unit: DataUnit | None,
-        redshift: float
-) -> DiskComponentPlan:
-    """
-    Return the plan of a disk component made of the given disk, with the
-    given emission lines or bands (if any) and the unit of its light (if
-    any), of which it evaluates, if it emits, what the view sees
-    (see View: its lines, at the redshift of its galaxy, or its band, or
-    the velocities of its continuum), dimmed by the opacity with the
-    given ratios, in the unit of the data (see Component.plan and
-    light_setup).
-    """
-    setup = light_setup(
-        light, view, spectral, emits, data_unit, redshift,
-        disk.opacity_lines())
-    return DiskComponentPlan(
-        driver, disk,
-        disk.plan(driver, setup.nlines, dtype, setup.opacity_rows),
-        setup, opacity_ratios)
 
 
 class DiskComponentPlan(NativeComponentPlan):
     """
     The evaluation of a component made of one disk
-    (see NativeComponentPlan), whose galaxy can take the plan of its
-    disk.
+    (see NativeComponentPlan), which warns where the zmax of its disk
+    shapes its density (see warn_truncation).
     """
 
     def __init__(
@@ -304,21 +268,24 @@ class DiskComponentPlan(NativeComponentPlan):
         self._disk = disk
         self._disk_plan = disk_plan_
 
-    def disk_plan(self) -> _nodal.DiskPlan:
-        """Return the plan of its disk."""
-        return self._disk_plan
-
-    def warn_truncation(self, params: ParamValues, label: str) -> None:
+    def warn_truncation(
+            self,
+            params: ParamValues,
+            state: ComponentState | None,
+            label: str
+    ) -> None:
         """
         Log a warning for each density height trait of its disk whose
-        zmax cuts more than 1% of its profile at a ring, and for each
+        zmax cuts more than 1% of its profile at a subring, and for each
         vertical distortion trait whose zmax limits its displacement
         somewhere (at a ring, at azimuths around it): zmax then shapes
         the disk, rather than holding it (see RHTrait and ZPTrait; and
         Truncated).
         """
         disk = self._disk
-        for index, cut, radius in _height_cuts(disk, params):
+        values = disk.trait_inputs(typing.cast(_nodal.DiskState | None, state)) \
+            | dict(params)
+        for index, cut, radius in _height_cuts(disk, values):
             if cut > _MAX_CUT:
                 trait = disk.traits('rht')[index]
                 _log.warning(
@@ -326,6 +293,15 @@ class DiskComponentPlan(NativeComponentPlan):
                     f"density height trait {index} ({trait.type()}) cuts "
                     f"{cut:.1%} of its profile at the radius {radius:g}: "
                     f"zmax shapes the density there; raise it")
+        thin = _unresolved_layer(disk, self._disk_plan, values)
+        if thin is not None:
+            radius, rms, step = thin
+            _log.warning(
+                f"{label}: the table of the equilibrium 'galaxy' of its "
+                f"thickness (of steps of {step:g} arcsec) does not resolve "
+                f"its layer at the radius {radius:g} (of an rms height of "
+                f"{rms:.3g} arcsec): zmax shapes the density there; lower "
+                f"it")
         for index, radius in _limited_displacements(
                 disk, self._disk_plan, params):
             trait = disk.traits('zpt')[index]
@@ -336,44 +312,58 @@ class DiskComponentPlan(NativeComponentPlan):
                 f"zmax shapes the disk there; raise it")
 
 
-def check_traits_common(traits_: Sequence[traits.Trait]) -> None:
-    """Warn about the traits that are discouraged (see warn)."""
-    for trait in traits_:
-        trait_desc = traits.trait_desc(trait.__class__)
-        if isinstance(trait, traits.RPTraitUniform):
-            warn(
-                f"the use of {trait_desc} is discouraged; "
-                f"its main purpose is to facilitate software testing")
-        if isinstance(trait, traits.RHTraitUniform):
-            warn(
-                f"the use of {trait_desc} is discouraged; "
-                f"it may result in density overestimation due to aliasing")
-
-
 def _height_cuts(
         disk: _nodal.NodalDisk, params: ParamValues
 ) -> list[tuple[int, float, float]]:
     """
-    Return, for each density height trait of a disk (with its
-    parameters), the largest share of its profile that its zmax cuts
-    (see RHTrait), over its rings, and the radius where it does: (the
-    index of the trait, the share, the radius).
+    Return, for each density height trait of a disk (with the values of
+    its parameters and those its galaxy gives it), the largest share of
+    its profile that its zmax cuts (see RHTrait), over its subrings, and
+    the radius where it does: (the index of the trait, the share, the
+    radius).
     """
-    radii = np.asarray(disk.rnodes())
-    trait_params = disk.trait_params('rht')
+    radii = np.asarray(disk.subrnodes())
     # A shared height trait once
     count = 1 if disk.shared('rht') else None
     cuts = []
-    for index, (trait, names) in enumerate(zip(
-            disk.traits('rht')[:count], trait_params.pnames)):
-        values = [
-            _at_radii(disk, params[names[name]], radii)
-            for name in ('s', 'b') if name in names]
+    for index, (trait, values) in enumerate(zip(
+            disk.traits('rht')[:count], disk.trait_values('rht', params))):
         zmax = trait.zmax()
-        cut = 1 - (trait.cdf(zmax, *values) - trait.cdf(-zmax, *values))
+        cut = np.broadcast_to(
+            1 - (trait.cdf(zmax, values) - trait.cdf(-zmax, values)),
+            radii.shape)
         ring = int(np.argmax(cut))
         cuts.append((index, float(cut[ring]), float(radii[ring])))
     return cuts
+
+
+def _unresolved_layer(
+        disk: _nodal.NodalDisk, plan: _nodal.DiskPlan, params: ParamValues
+) -> tuple[float, float, float] | None:
+    """
+    Return where the table of the equilibrium 'galaxy' of the thickness
+    of a disk, if it draws one (with its plan, and the values of its
+    parameters and those its galaxy gives it), does not resolve its
+    layer: the first subring with light of an rms height of fewer than
+    _MIN_LAYER_STEPS steps of the table (its radius, that height and
+    the step); None if there is none.
+    """
+    trait = disk.height_equilibrium()
+    if trait is None or trait.gravity() != 'galaxy' or not trait.drawn():
+        return None
+    radii = np.asarray(disk.subrnodes())
+    z = trait.heights()
+    pdf = np.stack(
+        [params[name] for name in disk.height_params()[:len(z)]], axis=1)
+    rms = table_rms_heights(z, pdf)
+    step = float(z[1] - z[0])
+    thin = rms < _MIN_LAYER_STEPS * step
+    if thin.any():
+        thin &= surface_density(disk, plan, params, radii) > 0
+    if not thin.any():
+        return None
+    first = np.flatnonzero(thin)[0]
+    return float(radii[first]), float(rms[first]), step
 
 
 def _limited_displacements(
@@ -401,19 +391,3 @@ def _limited_displacements(
         if rings.size:
             limited.append((index, float(radii[rings[0]])))
     return limited
-
-
-def _at_radii(
-        disk: _nodal.NodalDisk, values: float | np.ndarray, radii: np.ndarray
-) -> np.ndarray:
-    """
-    Return the values of a parameter of a trait of a disk at the given
-    radii: one value, or the node-wise values at the nodes or the
-    subnodes of the disk, interpolated linearly.
-    """
-    values = np.asarray(values, dtype=float)
-    if values.ndim == 0:
-        return np.full(len(radii), float(values))
-    nodes = disk.rnodes() if len(values) == len(disk.rnodes()) \
-        else disk.subrnodes()
-    return np.interp(radii, nodes, values)

@@ -10,36 +10,29 @@ Sersic profile, a sum of Gaussians); or the integral of the pressure
 along the characteristics (see _jeans_march) for light that ends by
 design (a profile given at nodes), whose slope has cusps, which the
 spectral solver cannot take.
+
+References
+----------
+Cappellari M., 2026, MNRAS 549, stag420 (C26)
 """
 
 import dataclasses
 import math
 from collections.abc import Callable
-from typing import Any
 
 import numpy as np
 
-from gbkfit.driver import Driver
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues)
-from .._native import ParamBuffer
-from ..base import GalaxyMass
+from ...gravity import GravityField
 from ._anisotropy import JeansAnisotropy
-from ._jeans import JeansMotion, JeansTables, split_rotation, table_size
-from ._jeans import SPHERICAL_TABLE_SHAPE
+from ._jeans import (
+    JeansMotion, JeansTables, SPHERICAL_TABLE_SHAPE, split_rotation)
 from ._jeans_march import (
-    MarchForces, march_forces, march_moments, march_range)
+    MarchGroundwork, march_groundwork, march_moments, march_range)
 from ._jeans_spectral import (
-    SpectralForces, spectral_forces, spectral_moments, spectral_range)
+    SpectralGroundwork, spectral_groundwork, spectral_moments, spectral_range)
 from ._light import SpheroidLight
-
-
-__all__ = [
-    'SphericalJeans',
-    'SphericalTables',
-    'spherical_forces',
-    'spherical_tables'
-]
 
 
 # The step of the angle (radians) of the central difference of the
@@ -97,27 +90,27 @@ def linear_in_log(
     return (1 - t) * rows[:, i] + t * rows[:, i + 1]
 
 
-def spherical_forces(
+def spherical_groundwork(
         light: SpheroidLight,
         rmax: float,
-        field: Any,
+        field: GravityField,
         kpc_per_arcsec: float
-) -> SpectralForces | MarchForces:
+) -> SpectralGroundwork | MarchGroundwork:
     """
     Return the groundwork of the spherical Jeans tables of a spheroid,
     of its light, its rmax (arcsec), in the gravity of its galaxy
     (field), in a galaxy of the given length of an arcsec (kpc): that of
-    the spectral solver (see spectral_forces) where its light goes on at
-    every radius, else that of the integral along the characteristics
-    (see march_forces).
+    the spectral solver (see spectral_groundwork) where its light goes
+    on at every radius, else that of the integral along the
+    characteristics (see march_groundwork).
     """
-    solver = march_forces if math.isfinite(light.extent()) \
-        else spectral_forces
+    solver = march_groundwork if math.isfinite(light.extent()) \
+        else spectral_groundwork
     return solver(light, rmax, field, kpc_per_arcsec)
 
 
 def spherical_tables(
-        forces: SpectralForces | MarchForces,
+        groundwork: SpectralGroundwork | MarchGroundwork,
         anisotropy: Callable[[np.ndarray, np.ndarray], np.ndarray],
         gamma: float,
         kappa: float,
@@ -127,9 +120,15 @@ def spherical_tables(
     Return the spherical Jeans tables of a spheroid
     (see SphericalJeans): of its anisotropy (beta at points of r
     (arcsec) and theta (radians)), gamma and kappa (see split_rotation),
-    and their groundwork (see spherical_forces), by its solver; values
-    names the values of its parameters, for messages (e.g. "ratio = 0.8,
-    gamma = 0, kappa = 1").
+    and their groundwork (see spherical_groundwork), by its solver;
+    values names the values of its parameters, for messages (e.g.
+    "ratio = 0.8, gamma = 0, kappa = 1").
+
+    Raises
+    ------
+    ModelEvaluationError
+        If beta is not below 1 at a point of the tables, or <v_phi^2> is
+        negative where there is light (see split_rotation).
     """
     def beta_at(r: np.ndarray, theta: np.ndarray) -> np.ndarray:
         beta = np.broadcast_to(
@@ -140,17 +139,18 @@ def spherical_tables(
                 f"sigma_theta^2 / sigma_r^2 is not below 1: it is "
                 f"{np.max(beta):g} at {values}")
         return np.ascontiguousarray(beta)
-    r, theta = forces.r, forces.theta * np.ones_like(forces.r)
+    r, theta = groundwork.r, groundwork.theta * np.ones_like(groundwork.r)
     beta = beta_at(r, theta)
     dbeta = (beta_at(r, theta + _DTHETA) - beta_at(r, theta - _DTHETA)) \
         / (2 * _DTHETA)
-    if isinstance(forces, SpectralForces):
+    if isinstance(groundwork, SpectralGroundwork):
         nu, beta, sr2, vphi2 = spectral_moments(
-            forces, beta, dbeta, beta_at(forces.table_r, forces.table_theta))
-        table_range = spectral_range(forces)
+            groundwork, beta, dbeta,
+            beta_at(groundwork.table_r, groundwork.table_theta))
+        table_range = spectral_range(groundwork)
     else:
-        nu, beta, sr2, vphi2 = march_moments(forces, beta, dbeta)
-        table_range = march_range(forces)
+        nu, beta, sr2, vphi2 = march_moments(groundwork, beta, dbeta)
+        table_range = march_range(groundwork)
     vphi, sphi = split_rotation(nu, vphi2, (1 - gamma) * sr2, kappa, values)
     planes = [
         np.where(nu > 0, value, 0.0)
@@ -176,9 +176,9 @@ class SphericalJeans(JeansMotion):
 
     of its anisotropy beta(r, theta) = 1 - sigma_theta^2 / sigma_r^2
     (see JeansAnisotropy; 0 without one), solved by the solver its light
-    asks (see spherical_forces), and the split of <v_phi^2> into its
+    asks (see spherical_groundwork), and the split of <v_phi^2> into its
     rotation and dispersion of the parameters gamma (the azimuthal
-    anisotropy 1 - sigma_phi^2 / sigma_r^2 of a model of no rotation; 0:
+    anisotropy 1 - sigma_phi^2 / sigma_r^2 at kappa = 1; 0:
     sigma_phi = sigma_r, C26 eq 26) and kappa (see split_rotation). Each
     point moves with a Gaussian distribution of velocities of that mean
     and the dispersion of that velocity ellipsoid on the line of sight
@@ -190,8 +190,16 @@ class SphericalJeans(JeansMotion):
     """
 
     def __init__(self, rmax: float, anisotropy: JeansAnisotropy | None):
-        self._rmax = rmax
+        super().__init__(rmax)
         self._anisotropy = anisotropy
+
+    @staticmethod
+    def table_shape() -> tuple[int, int]:
+        return SPHERICAL_TABLE_SHAPE
+
+    @staticmethod
+    def spherical() -> bool:
+        return True
 
     def anisotropy(self) -> JeansAnisotropy | None:
         """Return its anisotropy; none if isotropic."""
@@ -213,23 +221,21 @@ class SphericalJeans(JeansMotion):
             else self._anisotropy.pdescs()
         return anisotropy | own
 
-    def groundwork(
-            self, light: SpheroidLight, mass: GalaxyMass | None
-    ) -> SpectralForces | MarchForces:
-        if mass is None:
-            raise ValueError(
-                "the Jeans kinematics of a spheroid need the mass of its "
-                "galaxy")
-        return spherical_forces(
-            light, self._rmax, mass.field, mass.context.kpc_per_arcsec)
+    def _groundwork(
+            self,
+            light: SpheroidLight,
+            field: GravityField,
+            kpc_per_arcsec: float
+    ) -> SpectralGroundwork | MarchGroundwork:
+        return spherical_groundwork(light, self._rmax, field, kpc_per_arcsec)
 
     def state(
             self, values: ParamValues, groundwork: object
     ) -> SphericalTables:
-        if not isinstance(groundwork, (SpectralForces, MarchForces)):
+        if not isinstance(groundwork, (SpectralGroundwork, MarchGroundwork)):
             raise ValueError(
                 "the spherical Jeans kinematics of a spheroid need the "
-                "groundwork of its tables (see spherical_forces)")
+                "groundwork of its tables (see spherical_groundwork)")
         anisotropy = self._anisotropy
 
         def beta(r: np.ndarray, theta: np.ndarray) -> np.ndarray:
@@ -241,17 +247,3 @@ class SphericalJeans(JeansMotion):
         return spherical_tables(
             groundwork, beta, float(values['gamma']),
             float(values['kappa']), label)
-
-    def sizes(self) -> dict[str, int]:
-        return dict(jeans=table_size(_table_shape()), jeans_range=4)
-
-    def native(
-            self, driver: Driver, dtype: np.dtype, buffer: ParamBuffer
-    ) -> dict[str, Any]:
-        return super().native(driver, dtype, buffer) | dict(
-            jeans_shape=_table_shape(), jeans_spherical=True)
-
-
-def _table_shape() -> tuple[int, int]:
-    """Return the shape of the tables (nr, ntheta) of both solvers."""
-    return SPHERICAL_TABLE_SHAPE

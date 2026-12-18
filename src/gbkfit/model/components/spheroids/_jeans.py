@@ -6,6 +6,11 @@ from the Jeans equations of a velocity ellipsoid aligned with cylinders
 (see _jeans_sph.SphericalJeans), tabled in each evaluation
 (JeansTables), and the split of their azimuthal motion into rotation and
 dispersion that both take (split_rotation).
+
+References
+----------
+Cappellari M., 2008, MNRAS 390, 71
+Cappellari M., 2020, MNRAS 494, 4819
 """
 
 import abc
@@ -17,19 +22,12 @@ import numpy as np
 
 from gbkfit.driver import Driver
 from gbkfit.params import ModelEvaluationError, ParamValues
-from ..._capabilities import Capability
+from ..._capabilities import Capability, Need
+from ...gravity import GravityField
 from .._native import ParamBuffer
-from .._needs import Need
-from ..base import ComponentState
+from ..stage import ComponentState, GalaxyMass
+from ._light import SpheroidLight
 from ._motion import SpheroidMotion
-
-
-__all__ = [
-    'SPHERICAL_TABLE_SHAPE',
-    'JeansMotion',
-    'JeansTables',
-    'split_rotation'
-]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -116,10 +114,9 @@ def split_rotation(
         # there at <v_phi^2>^(1/2): all their motion is rotation, and
         # sigma_phi is 0 (a cold rotation). The other side of the same
         # rule: the second moments hold, and only the split of <v_phi^2>
-        # gives way. (NaN there made the whole model NaN from kappa
-        # about 1.15 on, and a fit saw a flat, false minimum of its
-        # chi-square: audit 2026-10-31 #7.) The sign of kappa is that of
-        # the rotation.
+        # gives way. (NaN there would make the whole model NaN from
+        # kappa about 1.15 on, and a fit would see a flat, false minimum
+        # of its chi-square.) The sign of kappa is that of the rotation.
         speed = np.sqrt(np.maximum(vphi2, 0))
         vphi = np.sign(kappa) * np.minimum(
             abs(kappa) * np.sqrt(np.maximum(rotation, 0)), speed)
@@ -127,12 +124,11 @@ def split_rotation(
     # Jeans equations: an error, not NaN tables, where there is light (a
     # comparison would score a model of NaN as one without values there,
     # a flat chi-square that can beat a real fit; a fitter takes the
-    # error as a point it cannot evaluate: audit 2026-10-31 #8). Light
-    # that no model sees (below the round-off of the brightest point in
-    # float32, far below the range of any data; e.g. of a Gaussian
-    # profile far within a large rmax, whose steep fall outweighs the
-    # gravity there) moves with neither rotation nor dispersion there
-    # (see the maximums).
+    # error as a point it cannot evaluate). Light that no model sees
+    # (below the round-off of the brightest point in float32, far below
+    # the range of any data; e.g. of a Gaussian profile far within a
+    # large rmax, whose steep fall outweighs the gravity there) moves
+    # with neither rotation nor dispersion there (see the maximums).
     lit = nu > np.finfo(np.float32).eps * np.max(nu, initial=0)
     unsolved = lit & ~(vphi2 >= 0)
     if unsolved.any():
@@ -159,12 +155,42 @@ class JeansMotion(SpheroidMotion, abc.ABC):
     equations give the mean and the dispersion of the stars, not the
     shape of their distribution, so fit those (see Spheroid). Its state
     is its tables (see JeansTables), in the groups 'jeans' (the four
-    planes of the tables) and 'jeans_range' of the buffer.
+    planes of the tables) and 'jeans_range' of the buffer; a spheroid
+    of the given rmax (arcsec), which bounds them.
     """
+
+    def __init__(self, rmax: float):
+        self._rmax = rmax
 
     @staticmethod
     def kind() -> str:
         return 'jeans'
+
+    @staticmethod
+    @abc.abstractmethod
+    def table_shape() -> tuple[int, int]:
+        """Return the shape of its tables (radii, angles or heights)."""
+
+    @staticmethod
+    @abc.abstractmethod
+    def spherical() -> bool:
+        """
+        Check whether its velocity ellipsoid is aligned with spheres
+        (else with cylinders).
+        """
+
+    @abc.abstractmethod
+    def _groundwork(
+            self,
+            light: SpheroidLight,
+            field: GravityField,
+            kpc_per_arcsec: float
+    ) -> object:
+        """
+        Return the groundwork of its tables (see groundwork), of the
+        light of its spheroid in the gravity of its galaxy (field), in a
+        galaxy of the given length of an arcsec (kpc).
+        """
 
     def needs(self, label: str) -> tuple[Need, ...]:
         return (
@@ -178,12 +204,38 @@ class JeansMotion(SpheroidMotion, abc.ABC):
     def state_params(self) -> tuple[str, ...]:
         return tuple(self.pdescs())
 
+    def groundwork(
+            self, light: SpheroidLight, mass: GalaxyMass | None
+    ) -> object:
+        """
+        Return the groundwork of its tables in an evaluation: what the
+        light of its spheroid and the gravity of its galaxy alone set of
+        them.
+
+        Raises
+        ------
+        ValueError
+            If the galaxy has no mass.
+        """
+        if mass is None:
+            raise ValueError(
+                "the Jeans kinematics of a spheroid need the mass of its "
+                "galaxy")
+        return self._groundwork(
+            light, mass.field, mass.context.kpc_per_arcsec)
+
+    def sizes(self) -> dict[str, int]:
+        # The four planes of the tables, and their range
+        return dict(jeans=4 * math.prod(self.table_shape()), jeans_range=4)
+
     def native(
             self, driver: Driver, dtype: np.dtype, buffer: ParamBuffer
     ) -> dict[str, Any]:
         return dict(
             jeans=buffer.device('jeans'),
-            jeans_range=buffer.device('jeans_range'))
+            jeans_range=buffer.device('jeans_range'),
+            jeans_shape=self.table_shape(),
+            jeans_spherical=self.spherical())
 
     def write(
             self,
@@ -202,8 +254,3 @@ class JeansMotion(SpheroidMotion, abc.ABC):
 # The shape of the spherical Jeans tables (radii, polar angles), of both
 # of their solvers (see _jeans_sph)
 SPHERICAL_TABLE_SHAPE = (64, 65)
-
-
-def table_size(shape: tuple[int, int]) -> int:
-    """Return the number of values of the four planes of tables."""
-    return 4 * math.prod(shape)

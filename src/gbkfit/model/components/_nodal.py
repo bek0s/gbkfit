@@ -341,12 +341,13 @@ def subring_radii(
 
 # The radii beyond the last node rl of a component that its mass takes
 # its density at (see tail_radii), where it goes on as its tail
-# (see RPTrait.tail_scale, whose scale is at most rl): to (1 +
-# _TAIL_REACH) rl, where the tail is below exp(-_TAIL_REACH) of its
+# (see RPTrait.tail_scale, whose scale is at most rl): to
+# (1 + _TAIL_REACH) rl, where the tail is below exp(-_TAIL_REACH) of its
 # value at rl (the mass beyond, below 3e-4 of that of the tail, is far
 # below the error of any data), in steps that grow by _TAIL_GROWTH from
-# the width of the last ring (the tail of the scale of a ring is then as
-# finely sampled as the rings, and those of larger scales finely enough)
+# half the width of the last ring (the tail of the scale of a ring is
+# then as finely sampled as the rings, and those of larger scales finely
+# enough)
 _TAIL_REACH = 10.0
 _TAIL_GROWTH = 1.2
 
@@ -607,16 +608,19 @@ def native_traits(
         driver: Driver,
         dtype: np.dtype,
         nodal_traits: NodalTraits,
-        buffer: ParamBuffer
+        buffer: ParamBuffer,
+        opacity_rows: Sequence[int] | None = None
 ) -> dict[str, Any]:
     """
     Return the traits of a component as its native class takes them: the
     native set of the traits of each kind that has traits, with the
-    values of their parameters in the group of their kind in the buffer,
-    and with velocity polar traits, the direction of each
-    ('vpt_directions'), and with dispersion polar traits not all
-    isotropic, the direction of each ('dpt_directions'; without it, the
-    kernels take them all as isotropic).
+    values of their parameters in the group of their kind in the buffer;
+    with velocity polar traits, the direction of each
+    ('vpt_directions'); with dispersion polar traits not all isotropic,
+    the direction of each ('dpt_directions'; without it, the kernels
+    take them all as isotropic); and with traits of line opacity, the
+    row of the line of each among the lines of its plan ('opt_rows',
+    from opacity_rows; -1, of a line it does not evaluate, by default).
     """
 
     def to_device(values: list, dtype_: Any) -> DeviceArray:
@@ -643,6 +647,10 @@ def native_traits(
         result['dpt_directions'] = to_device(
             [trait.direction_uid() for trait in nodal_traits.traits('dpt')],
             np.int32)
+    if 'opt' in result:
+        result['opt_rows'] = to_device(
+            [-1] * len(nodal_traits.traits('opt')) if opacity_rows is None
+            else opacity_rows, np.int32)
     return result
 
 
@@ -659,15 +667,16 @@ def parse_component_rnode_args(
     options.
     """
     nodes = rnodes.radii()
+    limit = min(np.diff(nodes)) / 2
     step = rstep
     if step is None:
         # A float, as configurations take it
-        step = float(min(1, min(np.diff(nodes)) / 2))
-    # Half the difference is allowed, also as it rounds
-    if step <= 0 or step > min(np.diff(nodes)) / 2 * (1 + 1e-9):
+        step = float(min(1, limit))
+    # Half the separation is allowed, also as it rounds
+    if step <= 0 or step > limit * (1 + 1e-9):
         raise ValueError(
-            "rstep must be greater than zero and less than half the "
-            "smallest difference between two consecutive rnodes")
+            f"rstep must be above 0 and at most half the smallest "
+            f"separation of the rnodes, {limit:g}; it is {step:g}")
     return dict(
         rnodes=nodes, rstep=step,
         interp=interpolation.INTERPOLATORS[interp])
@@ -678,21 +687,36 @@ def evaluate_native_traits(
         dtype: np.dtype,
         function: Callable[..., None],
         native: Any,
-        ntraits: int,
+        nodal_traits: NodalTraits,
+        kind: str,
         points: dict[str, np.ndarray],
         **options: Any
 ) -> np.ndarray:
     """
-    Return the values of the traits of one kind of a component at
-    points, by a native function of traits (e.g. disk_ptraits_evaluate)
-    of its native description: points has the arrays of the coordinates
-    of the points by name (r, and theta or z), of one shape, and options
-    the other arguments of the function (e.g. the kind). An array of a
-    row for each of its ntraits traits, of the shape of the points. The
-    native function checks the arguments (e.g. that the component has
-    traits of the kind).
+    Return the values of the polar or height traits of one kind of a
+    component at points, by a native function of its polar or height
+    traits (e.g. disk_ptraits_evaluate or disk_htraits_evaluate) and its
+    native description: points has the arrays of the coordinates of the
+    points by name (r, and theta of polar traits or z of height traits),
+    of one shape, and options the other arguments of the function. An
+    array of a row for each of its traits of the kind, of the shape of
+    the points: no rows without them.
+
+    Raises
+    ------
+    ValueError
+        If kind is not one of the kinds of its polar (or height) traits.
     """
+    polar = 'theta' in points
+    kinds = [
+        name for name in nodal_traits.kinds()
+        if (name not in HEIGHT_KINDS) == polar]
+    if kind not in kinds:
+        raise ValueError(f"kind must be one of {kinds}; it is {kind!r}")
+    ntraits = len(nodal_traits.traits(kind))
     shape = points['r'].shape
+    if not ntraits:
+        return np.zeros((0,) + shape)
 
     def to_device(values: np.ndarray) -> DeviceArray:
         return driver.mem_copy_h2d(np.ascontiguousarray(values.ravel(), dtype))
@@ -700,7 +724,7 @@ def evaluate_native_traits(
     function(
         native, out=out,
         **{name: to_device(values) for name, values in points.items()},
-        **options)
+        kind=kind, **options)
     return np.asarray(driver.mem_copy_d2h(out)).reshape((ntraits,) + shape)
 
 
@@ -806,7 +830,7 @@ class NodalComponent(abc.ABC):
         return self._traits.shared(kind)
 
     @abc.abstractmethod
-    def geometry_pdescs(self) -> Mapping[str, Any]:
+    def geometry_pdescs(self) -> dict[str, ParamDesc]:
         """
         Return the descriptions of the parameters of its geometry, by
         name: its centre (xpos, ypos), its orientation (posa, incl), and

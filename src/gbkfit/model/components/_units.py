@@ -26,35 +26,13 @@ if TYPE_CHECKING:
     from .roles import Light
 
 
-__all__ = [
-    'BandFactors',
-    'DataUnit',
-    'LightUnit',
-    'LineFactors',
-    'OpacityScales',
-    'band_factors',
-    'check_band_unit',
-    'check_data_unit',
-    'check_line_unit',
-    'check_line_units_agree',
-    'density_unit',
-    'is_hi_unit',
-    'line_factor',
-    'line_factors',
-    'line_opacity_unit',
-    'mass_per_unit',
-    'mass_ratio_unit'
-]
-
-
-# Note (2026-10-15; the user asked for it, to revise later): there is no
-# option for the light of a component as we observe it (e.g. a light
-# option 'brightness: observed', its parameters the observed
-# brightness). A component without a unit already fits the observed
+# There is no option for the light of a component as observed (e.g. a
+# light option 'brightness: observed', its parameters the observed
+# brightness): a component without a unit already fits the observed
 # brightness, in the units of the data. Such an option would skip the
-# dimming here (in line_factor and BandFactors), and undo it, times (1 +
-# z)^n with n of each kind of unit, in mass_per_unit and OpacityScales,
-# which take the light as the galaxy emits it.
+# dimming here (in line_factor and BandFactors), and undo it, times
+# (1 + z)^n with n of each kind of unit, in mass_per_unit and
+# OpacityScales, which take the light as the galaxy emits it.
 
 
 # The units of the lines: their light integrated over the line, per
@@ -125,7 +103,7 @@ def check_band_unit(unit: u.UnitBase) -> None:
     """
     Raise ValueError unless a unit is one of light in bands: flux
     density per solid angle (e.g. 'Jy/arcsec2', 'MJy/sr',
-    'erg/s/cm2/Angstrom/ arcsec2'), or brightness temperature ('K').
+    'erg/s/cm2/Angstrom/arcsec2'), or brightness temperature ('K').
     """
     if not any(unit.is_equivalent(kind) for kind in _BAND_UNITS):
         raise ValueError(
@@ -183,7 +161,7 @@ def mass_per_unit(light: Light | None) -> float | None:
     per_kpc2 = u.Msun / u.kpc ** 2
     if not _emits_hi(light):
         return (1 * u.Msun / u.pc ** 2).to_value(per_kpc2)
-    frequency = light.lines().lines()[0].rest().to(u.Hz, u.spectral())
+    frequency = light.lines().items()[0].rest().to(u.Hz, u.spectral())
     frame = _frame(VelocityConvention(frequency), 0.0, frequency)
     intensity = _axis_integral(1 * unit, frame) / (u.km / u.s)
     temperature = intensity.to(u.K, u.brightness_temperature(frequency))
@@ -193,11 +171,11 @@ def mass_per_unit(light: Light | None) -> float | None:
 
 def density_unit(light: Light | None) -> u.UnitBase | None:
     """
-    Return the unit of the density of a component of the given light
-    (see parts.Density), if known: that of its light, if it emits (none
-    if its light has none: its light is in the units of the data of
-    each observation of it); without light, its density is the optical
-    depth of its dust, dimensionless.
+    Return the unit of the density of a component of the given light, if
+    known: that of its light, if it emits (none if its light has none:
+    its light is in the units of the data of each observation of it);
+    without light, its density is the optical depth of its dust,
+    dimensionless.
     """
     return u.dimensionless_unscaled if light is None else light.unit()
 
@@ -241,7 +219,7 @@ def _emits_hi(light: Light) -> bool:
 class DataUnit(NamedTuple):
     """
     The unit of the light in the data of an observation, which its model
-    takes (see ObservationSky.data_unit): the unit (None if the data
+    takes: the unit (None if the data
     have none); the solid angle of a pixel of the data (arcsec^2), for
     units per pixel; that of the beam of the data (arcsec^2), for units
     per beam: one, or one for each of the spectral points beam_spectral
@@ -266,18 +244,6 @@ class DataUnit(NamedTuple):
         if self.unit is None:
             return None
         return self.unit / (u.km / u.s) if self.integrated else self.unit
-
-
-class LightUnit(NamedTuple):
-    """
-    The unit of the light of the model of an observation without data,
-    as the observation gives it (see observation.ObservationSky: unit),
-    with the solid angle of the beam (arcsec^2) of a unit per beam: one,
-    or one for each of the spectral points beam_spectral (as DataUnit).
-    """
-    unit: u.UnitBase
-    beam: float | np.ndarray | None = None
-    beam_spectral: u.Quantity | None = None
 
 
 class LineFrame(NamedTuple):
@@ -344,10 +310,8 @@ def line_factor(
     about +-p v / c, p the power of the frequency of the factor (4 for
     HI in Jy/beam, or Halpha in erg/s/cm2/Angstrom: +-0.27% at
     200 km/s), in opposite ways on the two sides of a rotating disk; one
-    factor per line leaves this out: an approximation that the user
-    accepted (2026-10-14 for brightness temperature, 2026-10-15 for the
-    dimming); exact factors for each channel would need weights for each
-    channel in the kernels.
+    factor per line leaves this out (exact factors for each channel
+    would need weights for each channel in the kernels).
 
     Raises
     ------
@@ -374,18 +338,21 @@ def check_data_unit(
         source: u.UnitBase | None, target: DataUnit | None
 ) -> None:
     """
-    Raise ValueError if the light of a component has a unit (source) and
-    the data it is seen in (target) have none: it cannot become theirs.
-    Without a unit of the component, its light is in the unit of the
-    data (or of none); without data, the model is in the unit of its
-    components.
+    Check that the light of a component (of the unit source, if any) can
+    be seen in data (of the unit target, if any): without a unit of the
+    component, its light is in the unit of the data (or of none);
+    without data, the model is in the unit of its components.
+
+    Raises
+    ------
+    ValueError
+        If the light has a unit, and the data have none.
     """
     if source is not None and target is not None and target.unit is None:
         raise ValueError(
             f"the light of the component is in "
             f"{gbkfit.units.format_unit(source)!r}, but the data have no "
-            f"unit: give them one (BUNIT in the header, or the option unit "
-            f"of the data)")
+            f"unit: give the data their unit")
 
 
 def line_factors(
@@ -455,9 +422,8 @@ class LineFactors:
                 f"the light of the component in "
                 f"{gbkfit.units.format_unit(source)!r} is that of the galaxy "
                 f"as it emits it, which the data see dimmed by the redshift "
-                f"of each line: the spectral axis needs its rest (RESTFRQ or "
-                f"RESTWAV in the header of the data, or spectral: {{rest: "
-                f"...}})")
+                f"of each line: the spectral axis needs its rest; give it its "
+                f"rest wavelength or frequency")
         self._convention = VelocityConvention.of(coords.spectral)
         self._placement = LinePlacement(redshifts, spectral)
         # The velocity of each line on the axis at the systemic
@@ -826,8 +792,8 @@ def _element(
     if spatial == u.beam:
         if beam is None:
             raise ValueError(
-                "the data are per beam, but have no beam (BMAJ and BMIN in "
-                "the header, or the option beam of the data)")
+                "the data are per beam, but have no beam: give the data their "
+                "beam")
         return light * beam * u.arcsec ** 2
     if spatial == u.sr:
         return light * u.sr

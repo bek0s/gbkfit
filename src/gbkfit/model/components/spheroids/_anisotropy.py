@@ -1,8 +1,13 @@
 """
 The anisotropy of the Jeans kinematics of a spheroid with its velocity
-ellipsoid aligned with spheres (JeansAnisotropy): beta(r, theta) = 1 -
-sigma_theta^2 / sigma_r^2 at each point (see _jeans_sph.SphericalJeans),
-of a formula (AnisotropyFormula).
+ellipsoid aligned with spheres (JeansAnisotropy):
+beta(r, theta) = 1 - sigma_theta^2 / sigma_r^2 at each point
+(see _jeans_sph.SphericalJeans), of a formula (AnisotropyFormula).
+
+References
+----------
+Baes M., Van Hese E., 2007, A&A 471, 419
+Cappellari M., 2026, MNRAS 549, stag420 (C26)
 """
 
 import abc
@@ -14,13 +19,6 @@ from gbkfit.config import TypedParser, TypedSerializable, check_options
 from gbkfit.params import (
     Expression, InvalidExpressionError, ParamDesc, ParamScalarDesc,
     ParamValues, expression_names)
-
-
-__all__ = [
-    'AnisotropyFormula',
-    'JeansAnisotropy',
-    'jeans_anisotropy_parser'
-]
 
 
 class JeansAnisotropy(TypedSerializable, abc.ABC):
@@ -68,7 +66,7 @@ class AnisotropyFormula(JeansAnisotropy):
       C26 (eq 37) for a velocity ellipsoid aligned with cylinders, ratio
       about sigma_z / sigma_R;
     - 'b0 + (binf - b0) / (1 + (ra / r)**alpha)': from b0 at the centre
-      to binf far out, around the radius ra (Simon et al. 2024).
+      to binf far out, around the radius ra (Baes & Van Hese 2007).
 
     Parameters
     ----------

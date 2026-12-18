@@ -21,7 +21,7 @@ from gbkfit.params import (
     ModelEvaluationError, ParamValues, ParamView, StageCache)
 from ._capabilities import Capability
 from ._fixed_point import fixed_point
-from .components.base import Balanced, GalaxyMass, Placed, Thickened
+from .components.stage import Balanced, GalaxyMass, Placed, Thickened
 from .extras import Extras
 from .mass import MassContext
 from .mass.placement import (
@@ -29,9 +29,9 @@ from .mass.placement import (
     plane_tilt)
 
 if TYPE_CHECKING:
+    from .components.stage import ComponentStage, ComponentState
     from .galaxy import Galaxy
     from .mass import MassModel
-    from .components.base import ComponentStage, ComponentState
     from .mass.sky import SkyMass
 
 

@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 
 from gbkfit.driver import DeviceArray, Driver
-from .base import NativeGrid
+from .plan import NativeGrid
 
 
 _log = logging.getLogger(__name__)
@@ -33,7 +33,12 @@ def _weighted_mean(weighted_sum: np.ndarray, weight: np.ndarray) -> np.ndarray:
 
 
 def _log_sums(out_extra: dict[str, Any], density_key: str) -> None:
-    """Log the sums of the absolute values of the main maps."""
+    """
+    Log the sums of the absolute values of the main maps, if debug
+    messages are logged (each sums a whole map).
+    """
+    if not _log.isEnabledFor(logging.DEBUG):
+        return
     for key in (density_key, 'vdata', 'ddata'):
         if key in out_extra:
             sumabs = np.nansum(np.abs(out_extra[key]))

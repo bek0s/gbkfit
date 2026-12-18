@@ -19,7 +19,7 @@ from gbkfit.dataset import Dataset
 from gbkfit.grid import SpectralAxis, VelocityConvention
 from gbkfit.instrument import PSF, Instrument
 from gbkfit.io import Beam
-from gbkfit.model import LightUnit
+from ._data_units import LightUnit
 
 if TYPE_CHECKING:
     from .base import ObservationSky

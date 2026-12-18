@@ -1,9 +1,14 @@
 """
 The height traits: of the density (rht), of the velocity (vht) and of
 the velocity dispersion (dht).
+
+References
+----------
+Moffat A. F. J., 1969, A&A 3, 455
 """
 
 import abc
+from collections.abc import Mapping
 
 import numpy as np
 import scipy.special
@@ -69,11 +74,6 @@ VHT_MASS_NHEIGHTS = 33
 _SCALE_HEIGHT = "the height that sets the thickness of the profile"
 _SHAPE = "the power of the profile, which sets its shape"
 
-_P1_PARAMS = dict(
-    z0=('Onset height', "the height above which the factor grows"),
-    s=('Scale height', "the height over which the factor falls"))
-
-
 class RHTraitP1(RHTrait, abc.ABC):
     """
     A density height trait of one parameter, s.
@@ -93,14 +93,14 @@ class RHTraitP1(RHTrait, abc.ABC):
     def params_sm(self) -> dict[str, ParamDesc]:
         return {} if self.nodewise() else dict(
             s=ParamScalarDesc(
-                title='Scale height', desc=_SCALE_HEIGHT, min=0,
-                unit='arcsec', default=0.2))
+                title='Scale height', desc=_SCALE_HEIGHT,
+                min=0, min_exclusive=True, unit='arcsec', default=0.2))
 
     def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
         return {} if not self.nodewise() else dict(
             s=ParamVectorDesc(
-                nnodes, title='Scale height', desc=_SCALE_HEIGHT, min=0,
-                unit='arcsec', default=0.2))
+                nnodes, title='Scale height', desc=_SCALE_HEIGHT,
+                min=0, min_exclusive=True, unit='arcsec', default=0.2))
 
 
 class RHTraitP2(RHTrait, abc.ABC):
@@ -126,8 +126,8 @@ class RHTraitP2(RHTrait, abc.ABC):
     def params_sm(self) -> dict[str, ParamDesc]:
         return {} if self.nodewise() else dict(
             s=ParamScalarDesc(
-                title='Scale height', desc=_SCALE_HEIGHT, min=0,
-                unit='arcsec', default=0.2),
+                title='Scale height', desc=_SCALE_HEIGHT,
+                min=0, min_exclusive=True, unit='arcsec', default=0.2),
             b=ParamScalarDesc(
                 title='Shape', desc=_SHAPE, min=self._B_MIN,
                 min_exclusive=True, unit='', default=1))
@@ -135,8 +135,8 @@ class RHTraitP2(RHTrait, abc.ABC):
     def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
         return {} if not self.nodewise() else dict(
             s=ParamVectorDesc(
-                nnodes, title='Scale height', desc=_SCALE_HEIGHT, min=0,
-                unit='arcsec', default=0.2),
+                nnodes, title='Scale height', desc=_SCALE_HEIGHT,
+                min=0, min_exclusive=True, unit='arcsec', default=0.2),
             b=ParamVectorDesc(
                 nnodes, title='Shape', desc=_SHAPE, min=self._B_MIN,
                 min_exclusive=True, unit='', default=1))
@@ -181,15 +181,18 @@ class RHTraitUniform(RHTraitP1):
     def uid() -> int:
         return RHT_UID_UNIFORM
 
-    def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
-        s, = params
+    def cdf(
+            self, z: np.ndarray, params: Mapping[str, np.ndarray]
+    ) -> np.ndarray:
+        s = params['s']
         return np.clip((z + s) / (2 * s), 0, 1)
 
 
 class RHTraitExponential(RHTraitP1):
     """
-    An exponential vertical distribution of the density: exp(-|z| / s)
-    / (2 s). Its parameter: s, the scale height. It integrates to 1.
+    An exponential vertical distribution of the density:
+    exp(-|z| / s) / (2 s). Its parameter: s, the scale height. It
+    integrates to 1.
 
     Parameters
     ----------
@@ -223,16 +226,18 @@ class RHTraitExponential(RHTraitP1):
     def uid() -> int:
         return RHT_UID_EXP
 
-    def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
-        s, = params
+    def cdf(
+            self, z: np.ndarray, params: Mapping[str, np.ndarray]
+    ) -> np.ndarray:
+        s = params['s']
         return 0.5 + 0.5 * np.sign(z) * -np.expm1(-np.abs(z) / s)
 
 
 class RHTraitGauss(RHTraitP1):
     """
-    A Gaussian vertical distribution of the density: exp(-z^2 / (2 s^2))
-    / (s sqrt(2 pi)). Its parameter: s, the dispersion of the Gaussian.
-    It integrates to 1.
+    A Gaussian vertical distribution of the density:
+    exp(-z^2 / (2 s^2)) / (s sqrt(2 pi)). Its parameter: s, the
+    dispersion of the Gaussian. It integrates to 1.
 
     Parameters
     ----------
@@ -266,16 +271,18 @@ class RHTraitGauss(RHTraitP1):
     def uid() -> int:
         return RHT_UID_GAUSS
 
-    def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
-        s, = params
+    def cdf(
+            self, z: np.ndarray, params: Mapping[str, np.ndarray]
+    ) -> np.ndarray:
+        s = params['s']
         return 0.5 * (1 + scipy.special.erf(z / (s * np.sqrt(2))))
 
 
 class RHTraitGGauss(RHTraitP2):
     """
-    A generalised Gaussian vertical distribution of the density: b /
-    (2 s Gamma(1 / b)) exp(-(|z| / s)^b). Its parameters: s, the scale
-    height, and b, the shape. It integrates to 1.
+    A generalised Gaussian vertical distribution of the density:
+    b / (2 s Gamma(1 / b)) exp(-(|z| / s)^b). Its parameters: s, the
+    scale height, and b, the shape. It integrates to 1.
 
     Parameters
     ----------
@@ -309,17 +316,19 @@ class RHTraitGGauss(RHTraitP2):
     def uid() -> int:
         return RHT_UID_GGAUSS
 
-    def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
-        s, b = params
+    def cdf(
+            self, z: np.ndarray, params: Mapping[str, np.ndarray]
+    ) -> np.ndarray:
+        s, b = params['s'], params['b']
         p = scipy.special.gammainc(1 / b, (np.abs(z) / s) ** b)
         return 0.5 + 0.5 * np.sign(z) * p
 
 
 class RHTraitLorentz(RHTraitP1):
     """
-    A Lorentzian vertical distribution of the density: s / (pi (z^2 +
-    s^2)). Its parameter: s, the half width at half maximum; its tails
-    are heavy (zmax cuts them). It integrates to 1.
+    A Lorentzian vertical distribution of the density:
+    s / (pi (z^2 + s^2)). Its parameter: s, the half width at half
+    maximum; its tails are heavy (zmax cuts them). It integrates to 1.
 
     Parameters
     ----------
@@ -353,17 +362,19 @@ class RHTraitLorentz(RHTraitP1):
     def uid() -> int:
         return RHT_UID_LORENTZ
 
-    def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
-        s, = params
+    def cdf(
+            self, z: np.ndarray, params: Mapping[str, np.ndarray]
+    ) -> np.ndarray:
+        s = params['s']
         return 0.5 + np.arctan(z / s) / np.pi
 
 
 class RHTraitMoffat(RHTraitP2):
     """
-    A Moffat vertical distribution of the density: Gamma(b) / (Gamma(b
-    - 1/2) s sqrt(pi)) (1 + (z / s)^2)^-b, for b > 1/2. Its parameters:
-      s,
-    the core height, and b, the power of the fall. It integrates to 1.
+    A Moffat vertical distribution of the density:
+    Gamma(b) / (Gamma(b - 1/2) s sqrt(pi)) (1 + (z / s)^2)^-b, for
+    b > 1/2. Its parameters: s, the core height, and b, the power of the
+    fall. It integrates to 1.
 
     Parameters
     ----------
@@ -400,9 +411,11 @@ class RHTraitMoffat(RHTraitP2):
     def uid() -> int:
         return RHT_UID_MOFFAT
 
-    def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
+    def cdf(
+            self, z: np.ndarray, params: Mapping[str, np.ndarray]
+    ) -> np.ndarray:
         # The share beyond |z|, of the incomplete beta function
-        s, b = params
+        s, b = params['s'], params['b']
         u2 = (z / s) ** 2
         beyond = scipy.special.betainc(b - 0.5, 0.5, 1 / (1 + u2))
         return np.where(z < 0, beyond / 2, 1 - beyond / 2)
@@ -410,8 +423,9 @@ class RHTraitMoffat(RHTraitP2):
 
 class RHTraitSech2(RHTraitP1):
     """
-    A sech^2 vertical distribution of the density: sech^2(z / s) /
-    (2 s). Its parameter: s, the scale height. It integrates to 1.
+    A sech^2 vertical distribution of the density:
+    sech^2(z / s) / (2 s). Its parameter: s, the scale height. It
+    integrates to 1.
 
     Parameters
     ----------
@@ -445,8 +459,10 @@ class RHTraitSech2(RHTraitP1):
     def uid() -> int:
         return RHT_UID_SECH2
 
-    def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
-        s, = params
+    def cdf(
+            self, z: np.ndarray, params: Mapping[str, np.ndarray]
+    ) -> np.ndarray:
+        s = params['s']
         return 0.5 * (1 + np.tanh(z / s))
 
 
@@ -474,7 +490,7 @@ class VHTraitMass(VHTrait):
     of a circular orbit at the height z in the radial force of the mass
     of the galaxy there, v(R, z)^2 = -R F_R(R, z) (see gravity.Gravity),
     plus the pressure support of its disk at z, if any
-    (see PressureSupport): with the density of its disk at z (its
+    (see disks.PressureSupport): with the density of its disk at z (its
     density traits times its density height traits) or that of its fluid
     (their sum), and its dispersion at z (with its dispersion height
     traits). v(R, z) is 0 where its square is negative, and NaN where it
@@ -561,8 +577,7 @@ class VHTraitLinear(LinearFactor, VHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the
-        scale height of a flaring disk).
+        Whether its parameters have a value for each ring.
     sampling : str, optional
         Where the values of its parameters are given, if they have a
         value for each ring (see the package docstring).
@@ -584,8 +599,7 @@ class VHTraitExponential(ExponentialFactor, VHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the
-        scale height of a flaring disk).
+        Whether its parameters have a value for each ring.
     sampling : str, optional
         Where the values of its parameters are given, if they have a
         value for each ring (see the package docstring).
@@ -607,8 +621,7 @@ class VHTraitGauss(GaussFactor, VHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the
-        scale height of a flaring disk).
+        Whether its parameters have a value for each ring.
     sampling : str, optional
         Where the values of its parameters are given, if they have a
         value for each ring (see the package docstring).
@@ -648,8 +661,7 @@ class DHTraitLinear(LinearFactor, DHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the
-        scale height of a flaring disk).
+        Whether its parameters have a value for each ring.
     sampling : str, optional
         Where the values of its parameters are given, if they have a
         value for each ring (see the package docstring).
@@ -671,8 +683,7 @@ class DHTraitExponential(ExponentialFactor, DHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the
-        scale height of a flaring disk).
+        Whether its parameters have a value for each ring.
     sampling : str, optional
         Where the values of its parameters are given, if they have a
         value for each ring (see the package docstring).
@@ -694,8 +705,7 @@ class DHTraitGauss(GaussFactor, DHTrait):
     Parameters
     ----------
     nodewise : bool, optional
-        Whether its parameters have a value for each ring (e.g. the
-        scale height of a flaring disk).
+        Whether its parameters have a value for each ring.
     sampling : str, optional
         Where the values of its parameters are given, if they have a
         value for each ring (see the package docstring).

@@ -1,6 +1,6 @@
 """
-Point components (e.g. an unresolved nucleus), and the parameters and
-the light of a point, which particles share.
+Point components: unresolved components (e.g. a nucleus), evaluated on
+the host (see PointPlan).
 """
 
 import abc
@@ -9,21 +9,19 @@ from typing import Any
 
 import astropy.units
 import numpy as np
-import scipy.special
 
 from gbkfit.config import TypedParser, TypedSerializable, check_options
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.params import ParamScalarDesc, ParamValues
-from ._common import (
-    Fluxes, dump_name, systemic_velocity)
-from ._maps import host_maps
-from .base import (
-    Component, ComponentPlan, ComponentState, FieldsLayout, FrameParams,
-    NativeGrid, SceneTarget)
 from ..geometries import geometry_pdesc
-from .lines import Band, Bands, Line, LinePlacement, Lines
-from .roles import ContinuumRole, Light, LineRole, role_options
-from .tracers import View
+from ._host import grid_pixels, line_spectra, line_window, optical_depths
+from ._maps import host_maps
+from .base import Component, FrameParams, dump_name
+from .lines import Band, Line
+from .plan import ComponentPlan, FieldsLayout, NativeGrid, SceneTarget
+from .roles import ContinuumRole, Light, LineRole, light_pdescs, role_options
+from .stage import ComponentState
+from .tracers import LightSetup, View
 
 
 __all__ = [
@@ -71,7 +69,7 @@ point_kinematics_parser = TypedParser(PointKinematics, [
     GaussKinematics], family='point_kinematics')
 
 
-def point_pdescs(
+def _point_pdescs(
         moves: bool,
         depth: bool,
         flux_unit: astropy.units.UnitBase | None
@@ -103,32 +101,6 @@ def point_pdescs(
         for name in names}
 
 
-def _light_pdescs(
-        spectrum: Lines | Bands,
-        moves: bool,
-        depth: bool,
-        unit: astropy.units.UnitBase | None
-) -> dict[str, ParamScalarDesc]:
-    """
-    Return the parameters of a point with the given lines or bands, that
-    moves or not (has kinematics), and the unit of its light (if any):
-    its flux is in that unit (a density per solid angle) times arcsec^2.
-    Raise ConfigError if the flux ratios of its lines or bands have the
-    names of its other parameters.
-    """
-    flux_unit = None if unit is None else unit * astropy.units.arcsec ** 2
-    pdescs = point_pdescs(moves, depth, flux_unit)
-    if repeated := sorted(set(spectrum.pdescs()) & set(pdescs)):
-        raise ValueError(
-            f"the parameters of the flux ratios have the names of other "
-            f"parameters: {repeated}; rename the lines or bands")
-    return pdescs | spectrum.pdescs()
-
-
-
-
-
-
 def _pixels(
         params: dict[str, float], grid: NativeGrid
 ) -> list[tuple[int, int, float]]:
@@ -137,13 +109,7 @@ def _pixels(
     point on the sky, and the share of its light of each (bilinear);
     those outside the grid are left out.
     """
-    rota = np.radians(grid['spat_rota'])
-    x, y = params['xpos'], params['ypos']
-    # From the sky to the pixels of the grid (rotated by rota)
-    gx = x * np.cos(rota) + y * np.sin(rota)
-    gy = -x * np.sin(rota) + y * np.cos(rota)
-    px = (gx - grid['spat_zero'][0]) / grid['spat_step'][0]
-    py = (gy - grid['spat_zero'][1]) / grid['spat_step'][1]
+    px, py = grid_pixels(params['xpos'], params['ypos'], grid)
     x0, y0 = int(np.floor(px)), int(np.floor(py))
     fx, fy = px - x0, py - y0
     size_x, size_y = grid['spat_size'][:2]
@@ -154,30 +120,6 @@ def _pixels(
                     and wx * wy > 0:
                 pixels.append((x0 + dx, y0 + dy, wx * wy))
     return pixels
-
-
-def _optical_depths(
-        columns: np.ndarray, depth: float, grid: NativeGrid
-) -> np.ndarray:
-    """
-    Return the optical depth in each cube of opacity from the viewer to
-    the given depth on a line of sight (arcsec, away from the viewer),
-    from the optical depth from the viewer to the far side of each voxel
-    of the line of sight in each cube (columns, of shape (ncubes, nz)),
-    with the absorbers of each voxel spread uniformly along it (as the
-    native disk kernels do, see gmodel_optical_depth): 0 in front of the
-    grid, and that of the whole line of sight behind it.
-    """
-    if np.isnan(depth):
-        return np.full(len(columns), np.nan)
-    size, step, zero = (
-        grid[key][2] for key in ('spat_size', 'spat_step', 'spat_zero'))
-    # The position from the near side of the grid (in voxels), and its
-    # voxel
-    p = min(max((depth - zero) / step + 0.5, 0), size)
-    z = min(int(p), size - 1)
-    tau_front = columns[:, z - 1] if z > 0 else np.zeros(len(columns))
-    return tau_front + (p - z) * (columns[:, z] - tau_front)
 
 
 class PointPlan(ComponentPlan):
@@ -191,10 +133,10 @@ class PointPlan(ComponentPlan):
     with a depth axis, the opacity in front of its depth (its parameter
     'depth' if depth, or 0: the plane of the sky through the centre of
     its galaxy) dims it, with its opacity_ratios (see Component.plan).
-    Its light is that of the given lines (where each is on the spectral
-    axis at its systemic velocity, see LinePlacement; spectral points),
-    or in an image, that of its band, of the given fluxes (see Fluxes).
-    Its extra outputs are those of the disks (see HostMaps).
+    Its light is that of the given setup (see LightSetup): of its lines
+    on a spectral axis (where each is at its systemic velocity), or in
+    an image, of its band. Its extra outputs are those of the disks
+    (see HostMaps).
     """
 
     def __init__(
@@ -203,25 +145,19 @@ class PointPlan(ComponentPlan):
             dtype: np.dtype,
             depth: bool,
             opacity_ratios: np.ndarray | None,
-            fluxes: Fluxes,
-            lines: LinePlacement | None = None
+            light: LightSetup
     ):
         self._driver = driver
         self._dtype = np.dtype(dtype)
         self._depth = depth
         self._opacity_ratios = opacity_ratios
-        self._fluxes = fluxes
-        # The offset, scale and flux of each line (set at each
-        # evaluation)
-        self._lines = lines
-        self._rows = None if lines is None else np.zeros((len(lines), 3))
+        self._light = light
+        # Whether it is seen on a spectral axis, at the velocities of
+        # its lines (an image sees it still)
+        self._spectral = light.lines is not None
 
     def line_values(self, params: ParamValues) -> np.ndarray:
-        if self._lines is None:
-            return np.array([[0.0, 0.0, float(np.sum(self._fluxes(params)))]])
-        self._rows[:, :2] = self._lines(systemic_velocity(params))
-        self._rows[:, 2] = self._fluxes(params)
-        return self._rows
+        return self._light.line_values(params)
 
     def _spectrum(
             self,
@@ -234,25 +170,17 @@ class PointPlan(ComponentPlan):
         fraction of the light of each line that the opacity lets through
         (transmission), if any.
         """
-        size, step, zero = (
-            grid['spec_size'], grid['spec_step'], grid['spec_zero'])
-        edges = zero + (np.arange(size + 1) - 0.5) * step
-        spectrum = np.zeros(size)
-        for row, (offset, scale, flux) in enumerate(
-                self.line_values(params)):
-            if transmission is not None:
-                flux = flux * transmission[row]
-            centre = offset + scale * params['vsys']
-            sigma = scale * abs(params['disp'])
-            if sigma > 0:
-                cdf = 0.5 * (1 + scipy.special.erf(
-                    (edges - centre) / (np.sqrt(2) * sigma)))
-                spectrum += flux * np.diff(cdf) / step
-            else:
-                channel = int(np.floor((centre - edges[0]) / step))
-                if 0 <= channel < size:
-                    spectrum[channel] += flux / step
-        return spectrum
+        offsets, scales, fluxes = self.line_values(params).T
+        if transmission is not None:
+            fluxes = fluxes * transmission
+        sigmas = scales * abs(params['disp'])
+        light, channels = line_spectra(
+            offsets + scales * params['vsys'], sigmas,
+            line_window(sigmas, grid), grid)
+        kept = channels >= 0
+        return np.bincount(
+            channels[kept], (fluxes[:, None] * light)[kept],
+            minlength=grid['spec_size'])
 
     def _motion(self, params: ParamValues) -> dict[str, Any]:
         """
@@ -260,7 +188,7 @@ class PointPlan(ComponentPlan):
         if it moves (a spectral axis sees its lines): as a whole, at its
         systemic velocity (a vector of 0), of its dispersion.
         """
-        if self._lines is None:
+        if not self._spectral:
             return {}
         return dict(
             velocity=params['vsys'], vector=np.zeros(3),
@@ -286,9 +214,9 @@ class PointPlan(ComponentPlan):
         brightness = params['flux'] / (
             grid['spat_step'][0] * grid['spat_step'][1])
         velocity, dispersion = (params['vsys'], abs(params['disp'])) \
-            if self._lines is not None else (0.0, 0.0)
+            if self._spectral else (0.0, 0.0)
         position = (depth - grid['spat_zero'][2]) / grid['spat_step'][2]
-        maps = host_maps(grid, {}, out_extra, self._lines is not None)
+        maps = host_maps(grid, {}, out_extra, self._spectral)
         for x, y, weight in _pixels(params, grid):
             layer[:, y, x] = (
                 brightness * weight, velocity, dispersion, position)
@@ -318,7 +246,7 @@ class PointPlan(ComponentPlan):
         values = None
         if scube is not None:
             values = brightness * self._spectrum(params, grid)
-        maps = host_maps(grid, outputs, out_extra, self._lines is not None)
+        maps = host_maps(grid, outputs, out_extra, self._spectral)
         for x, y, weight in _pixels(params, grid):
             # The fraction of the light of each line (or of the image)
             # that the opacity in front of the point lets through at the
@@ -326,7 +254,7 @@ class PointPlan(ComponentPlan):
             transmission = None
             if odata is not None:
                 columns = driver.mem_copy_d2h(odata[:, :, y, x])
-                transmission = np.exp(-self._opacity_ratios @ _optical_depths(
+                transmission = np.exp(-self._opacity_ratios @ optical_depths(
                     columns, depth, grid))
             if maps is not None:
                 # Its light after the opacity: that of its first line,
@@ -338,12 +266,12 @@ class PointPlan(ComponentPlan):
                     else light * transmission[0],
                     **self._motion(params))
             if image is not None:
-                weight *= float(np.sum(self._fluxes(params)))
+                flux = self.line_values(params)[0, 2]
                 if transmission is not None:
-                    weight *= transmission[0]
+                    flux *= transmission[0]
                 pixel = image.reshape(-1, *image.shape[-2:])[0, y, x:x + 1]
                 driver.math_add(pixel, self._dtype.type(
-                    brightness * weight), out=pixel)
+                    brightness * weight * flux), out=pixel)
             if scube is not None:
                 if transmission is not None:
                     values = brightness * self._spectrum(
@@ -383,7 +311,8 @@ class Point(Component, abc.ABC):
     Raises
     ------
     ValueError
-        If the lines are not valid.
+        If the lines or bands are not valid, or a flux ratio has the
+        name of another parameter.
     """
 
     shape_name = 'point'
@@ -413,8 +342,11 @@ class Point(Component, abc.ABC):
         super().__init__(name=name, light=light)
         self._kinematics = kinematics
         self._depth = depth
-        self._pdescs = _light_pdescs(
-            light.spectrum(), kinematics is not None, depth, light.unit())
+        unit = light.unit()
+        own = _point_pdescs(
+            kinematics is not None, depth,
+            None if unit is None else unit * astropy.units.arcsec ** 2)
+        self._pdescs = own | light_pdescs(own, light)
 
     def depth(self) -> bool:
         """
@@ -461,8 +393,7 @@ class Point(Component, abc.ABC):
         setup = target.view.setup(
             self.light(), target.spectral, target.data_unit, redshift)
         return PointPlan(
-            target.driver, target.dtype, self._depth, opacity_ratios,
-            setup.fluxes, setup.lines)
+            target.driver, target.dtype, self._depth, opacity_ratios, setup)
 
 
 class LinePoint(LineRole, Point):

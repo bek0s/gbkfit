@@ -5,19 +5,25 @@ radii of Nodes.
 """
 
 from collections.abc import Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, TypeAlias
 
 import numpy as np
-from annotated_types import Ge
+from annotated_types import Ge, Len
 
-from gbkfit.config import Serializable, check_options
+from gbkfit.config import Serializable, Unit, check_options
+from gbkfit.grid import Length
 from gbkfit.utils import iterutils
-from ._common import RNodes, RnMax, RnSep
 
 
 __all__ = [
     'Nodes'
 ]
+
+
+# The radii of the nodes of a component, as the option rnodes takes
+# them (see Nodes)
+RNodes: TypeAlias = Annotated[
+    Sequence[Annotated[float, Ge(0)]], Len(2), Unit('arcsec')]
 
 
 class Nodes(Serializable):
@@ -52,7 +58,7 @@ class Nodes(Serializable):
     config_constructors = ('every', 'count')
 
     @classmethod
-    def every(cls, max: RnMax, sep: RnSep) -> Nodes:
+    def every(cls, max: Length, sep: Length) -> Nodes:
         """
         Make nodes from 0 every sep, to the first at or beyond max.
 
@@ -72,7 +78,7 @@ class Nodes(Serializable):
         return nodes
 
     @classmethod
-    def count(cls, max: RnMax, len: Annotated[int, Ge(2)]) -> Nodes:
+    def count(cls, max: Length, len: Annotated[int, Ge(2)]) -> Nodes:
         """
         Make len nodes from 0 to max.
 
@@ -94,9 +100,9 @@ class Nodes(Serializable):
     def __init__(self, radii: RNodes):
         check_options(Nodes.__init__, locals())
         radii = tuple(radii)
-        # From the centre: a component has no hole of nothing at all,
-        # which was a sharp inner edge; one of little density has 0 at
-        # its nodes
+        # From the centre: a hole of nothing at all would be a sharp
+        # inner edge; a component of little density there has 0 at its
+        # inner nodes
         if radii[0] != 0:
             raise ValueError(
                 f"rnodes must start at 0; they start at {radii[0]}")

@@ -931,11 +931,11 @@ def test_the_spherical_jeans_tables_of_power_laws_are_exact(
     # characteristics (the light beyond 100 times the radius left out)
     from gbkfit.model.components.spheroids import (
         _jeans_march, _jeans_spectral, _jeans_sph)
-    make = dict(spectral=_jeans_spectral.spectral_forces,
-                march=_jeans_march.march_forces)[solver]
-    forces = make(_PowerLight(g, q), 10.0, _Kepler(), 1.0)
+    make = dict(spectral=_jeans_spectral.spectral_groundwork,
+                march=_jeans_march.march_groundwork)[solver]
+    groundwork = make(_PowerLight(g, q), 10.0, _Kepler(), 1.0)
     tables = _jeans_sph.spherical_tables(
-        forces, lambda r, theta: np.full(np.shape(r), beta), 0.0, 0.0,
+        groundwork, lambda r, theta: np.full(np.shape(r), beta), 0.0, 0.0,
         'test')
     r, theta = spherical_points(tables)
     vc2 = _Kepler.GM / r
@@ -955,6 +955,58 @@ def test_the_spherical_jeans_tables_of_power_laws_are_exact(
         rtol=rtol)
 
 
+def test_the_spectral_jeans_tables_of_a_flattened_light_span_its_axis():
+    # The grid of the spectral solver ends where the light is lit at
+    # every polar angle: a flattened light is faintest on its axis,
+    # which ends first (here at 3.4 arcsec, within rmax; the grid used
+    # to end where any angle was lit, and its axis had no light). An
+    # isotropic velocity ellipsoid is the same aligned with spheres or
+    # with cylinders: the tables agree with the cylindrical ones on the
+    # midplane, within half of the grid
+    from gbkfit.model.components.spheroids import (
+        _jeans_cyl, _jeans_spectral, _jeans_sph)
+    from gbkfit.model.components.spheroids.light_profiles import LightMGE
+    light = LightMGE(1).light(dict(i0=[1.0], sigma=[1.0], q=[0.3]), 1.0)
+    groundwork = _jeans_spectral.spectral_groundwork(
+        light, 20.0, _Kepler(), 1.0)
+    r_out = np.exp(groundwork.lnr_max)
+    assert r_out < 20
+    tables = _jeans_sph.spherical_tables(
+        groundwork, lambda r, theta: np.zeros(np.shape(r)), 0.0, 0.0, 'test')
+    cylinders = _jeans_cyl.cylindrical_tables(
+        dict(beta_z=0.0, kappa=0.0),
+        _jeans_cyl.cylindrical_groundwork(light, 20.0, _Kepler(), 1.0))
+    R = np.geomspace(0.05, r_out / 2, 20)
+    np.testing.assert_allclose(
+        tables.midplane(R)[1], cylinders.midplane(R)[1], rtol=0.01)
+
+
+def test_the_march_jeans_tables_have_motion_where_the_light_ends():
+    # A light given at nodes ends at its last node: the slopes of the
+    # pressure at its last lit points are one-sided (they used to take
+    # the unlit points beyond, and leave those points still); an
+    # isotropic model has sigma_phi = sigma_r there, as everywhere
+    from gbkfit.model.components.spheroids import _jeans_march, _jeans_sph
+    from gbkfit.model.components.spheroids.light_profiles import (
+        LightNodewise)
+    profile = LightNodewise().on_nodes(np.array([0.0, 1, 2, 3, 4]), 'linear')
+    light = profile.light(dict(i=[1.0, 0.6, 0.3, 0.1]), 0.7)
+    groundwork = _jeans_march.march_groundwork(light, 6.0, _Kepler(), 1.0)
+    tables = _jeans_sph.spherical_tables(
+        groundwork, lambda r, theta: np.zeros(np.shape(r)), 0.0, 0.0, 'test')
+    nu = groundwork.nu[:groundwork.ninner + 1:_jeans_march._SUB]
+    lit = nu > np.finfo(np.float32).eps * nu.max()
+    assert np.all(tables.sigma_phi[lit] > 0)
+    assert np.all(tables.sigma_r[lit] > 0)
+
+
+def test_the_cylindrical_anisotropy_is_below_1():
+    # sigma_R^2 = sigma_z^2 / (1 - beta_z): no model at beta_z = 1
+    from gbkfit.model.components.spheroids._jeans_cyl import CylindricalJeans
+    valid = CylindricalJeans(10.0).pdescs()['beta_z'].valid_range()
+    assert valid.contains(0.999) and not valid.contains(1)
+
+
 def test_the_solver_of_the_spherical_jeans_tables_is_that_of_the_light():
     # The spectral one of C26 for light that goes on at every radius,
     # the integral along the characteristics for light that ends, at
@@ -965,11 +1017,11 @@ def test_the_solver_of_the_spherical_jeans_tables_is_that_of_the_light():
     class _Ending(_PowerLight):
         def extent(self):
             return 10.0
-    assert isinstance(_jeans_sph.spherical_forces(
+    assert isinstance(_jeans_sph.spherical_groundwork(
         _PowerLight(1.5, 0.6), 10.0, _Kepler(), 1.0),
-        _jeans_spectral.SpectralForces)
-    assert isinstance(_jeans_sph.spherical_forces(
-        _Ending(1.5, 0.6), 10.0, _Kepler(), 1.0), _jeans_march.MarchForces)
+        _jeans_spectral.SpectralGroundwork)
+    assert isinstance(_jeans_sph.spherical_groundwork(
+        _Ending(1.5, 0.6), 10.0, _Kepler(), 1.0), _jeans_march.MarchGroundwork)
 
 
 def test_the_spherical_jeans_tables_of_a_flattened_anisotropic_spheroid():

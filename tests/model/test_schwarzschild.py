@@ -8,16 +8,20 @@ spheroid in them, the solved weights and the model of the bins there.
 """
 
 import copy
+import types
 
 import astropy.units as u
 import numpy as np
 import pytest
+import scipy.integrate
 
 from gbkfit.config import ConfigError
 from gbkfit.dataset import Data, DatasetRegionMoments, RegionsBins
 from gbkfit.grid import SpectralAxis, sky_positions
 from gbkfit.instrument import Instrument, PSFGauss
 from gbkfit.model import LosvdTracer, galaxy_parser, orbit_weights
+from gbkfit.model.components.spheroids._schwarzschild import (
+    _averaged_light)
 from gbkfit.objective import (
     FittedNoise, LikelihoodGauss, Likelihoods, Objective)
 from gbkfit.observation import (
@@ -746,3 +750,22 @@ def test_schwarzschild_models_of_jeans_data_find_their_mass(driver):
         if factor == 1.0:
             assert np.sum(residuals['moment1'] ** 2) < regions.nregions()
     assert min(chi2, key=chi2.get) == 1.0
+
+
+def test_the_light_averaged_over_angles_is_that_of_the_solid_angle():
+    # The mean of a flattened Gaussian light over the sphere of radius
+    # r, the integral of cos(b) nu over the angle b from the plane: the
+    # nodes of the table at both ends weigh half (the end in the plane
+    # used to weigh full, and the mean of a flattened light came out up
+    # to a third too high)
+    q = 0.3
+
+    def light(R, z):
+        return (np.exp(-(R ** 2 + (z / q) ** 2) / 2),)
+    table = types.SimpleNamespace(
+        lnr_zero=np.log(0.5), lnr_step=np.log(2), values=np.zeros((4, 17, 4)))
+    for r, mean in zip((0.5, 1, 2, 4), _averaged_light(table, light)):
+        exact, _ = scipy.integrate.quad(
+            lambda b: light(r * np.cos(b), r * np.sin(b))[0] * np.cos(b),
+            0, np.pi / 2)
+        assert mean == pytest.approx(exact, rel=2e-3)

@@ -11,9 +11,9 @@ from collections.abc import Sequence
 from gbkfit.config import ConfigError, config_path, item_prefixes
 from gbkfit.params import ParamDesc, pdescs_with_units
 from gbkfit.utils import iterutils
-from ._capabilities import Capability
+from ._capabilities import Capability, Need
+from ._needs import check_densities, check_needs
 from .components import _units
-from .components._needs import Need, check_densities, check_needs
 from .components.base import Component, ComponentLinks, Followable
 from .distance import Distance
 from .gravity import Gravity, GravityNewton
@@ -235,11 +235,8 @@ def _distance_needs(
     """
     needs = [
         Need(Capability.DISTANCE, (
-            f"the component {cmp.name()!r} moves in the mass of its "
-            f"galaxy, and so takes the length of an arcsec in it (its "
-            f"distance)") if cmp.name() is not None else (
-            "the component moves in the mass of its galaxy, and so takes "
-            "the length of an arcsec in it (its distance)"))
+            f"{cmp.mention()} moves in the mass of its galaxy, and so "
+            f"takes the length of an arcsec in it (its distance)"))
         for cmp in components if cmp.needs()]
     return needs + [
         need for mass_component in mass_model.components()

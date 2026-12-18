@@ -157,7 +157,7 @@ def test_required_traits_cannot_be_empty(name, key):
 def test_a_disk_that_moves_takes_velocity_and_dispersion_traits(name, key):
     message = component_error(name, **{key: ...})
     assert "takes both its velocity traits (vptraits) and its dispersion " \
-        "traits (dptraits)" in message
+        "traits (dptraits; of a thick disk, or its equilibrium)" in message
 
 
 @pytest.mark.parametrize('rhtraits', [[], [SECH2, SECH2, SECH2]])

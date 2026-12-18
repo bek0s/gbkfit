@@ -5,17 +5,31 @@ sums of the light of pixels (e.g. of regions, or visibilities).
 """
 
 from collections.abc import Mapping
+from typing import NamedTuple
 
 import astropy.units
+import numpy as np
 
 import gbkfit.units
 from gbkfit.io import Beam
-from gbkfit.model import DataUnit, LightUnit
+from gbkfit.model import DataUnit
 
 
 # The unit and the beam of each item of data, by name
 # (see DataProperties.units)
 ItemUnits = Mapping[str, tuple[astropy.units.UnitBase | None, Beam | None]]
+
+
+class LightUnit(NamedTuple):
+    """
+    The unit of the light of the model of an observation without data,
+    as the observation gives it, with the solid angle of the beam
+    (arcsec^2) of a unit per beam: one, or one for each of the spectral
+    points beam_spectral (as DataUnit).
+    """
+    unit: astropy.units.UnitBase
+    beam: float | np.ndarray | None = None
+    beam_spectral: astropy.units.Quantity | None = None
 
 
 def data_unit(

@@ -2,7 +2,8 @@
 The line opacity of components (LineOpacity): the opacity of a component
 at its own lines (self-absorption), of coefficients that are traits of
 the component (of a thick disk, a cone or a spheroid), and their traits
-as the component holds them (line_opacity_traits).
+as the component holds them (line_opacity_traits; of a disk or a cone,
+with the units of its densities, nodal_options).
 """
 
 from collections.abc import Mapping, Sequence
@@ -12,14 +13,9 @@ from gbkfit.config import Serializable, check_options
 from gbkfit.utils import iterutils
 from . import traits
 from ._nodal import MAX_TRAITS, trait_prefixes
+from ._units import density_unit, line_opacity_unit
 from .roles import Light, Opacity
 from .traits import RPTrait, rpt_parser
-
-
-__all__ = [
-    'LineOpacity',
-    'line_opacity_traits'
-]
 
 
 class LineOpacity(Opacity, Serializable):
@@ -30,30 +26,30 @@ class LineOpacity(Opacity, Serializable):
     source function). At each of its lines, it is its light there times
     the coefficient, so that the light j of a voxel has the optical
     depth j/S, with the shape of its line. Seen by radiative transfer,
-    which it makes the observations that see the component use
-    (see Scene.evaluation); the component must have depth (a thick disk,
-    a cone or a spheroid) and emit lines.
+    which it makes the observations that see the component use; the
+    component must have depth (a thick disk, a cone or a spheroid) and
+    emit lines. Without line opacity, the lines are optically thin.
 
     With a unit of its light (see LineLight), S is the brightness
-    (radiation) temperature of the source function, J(T_ex) = (h nu / k)
-    / (exp(h nu / k T_ex) - 1), in K, whatever the unit of the data, in
-    the rest frame of the gas (nu its rest frequency): the coefficients
-    are 1/S in 1/K (and j is the light of the voxel as brightness
-    temperature as the galaxy emits it, at the frequency of the line at
-    the systemic velocity of the component; see _units.OpacityScales),
-    and the data see the light saturate at S / (1 + z). Without a unit,
-    S is in the units of the model, those of the data.
+    (radiation) temperature of the source function,
+    J(T_ex) = (h nu / k) / (exp(h nu / k T_ex) - 1), in K, whatever the
+    unit of the data, in the rest frame of the gas (nu its rest
+    frequency): the coefficients are 1/S in 1/K (and j is the light of
+    the voxel as brightness temperature as the galaxy emits it, at the
+    frequency of the line at the systemic velocity of the component;
+    see _units.OpacityScales), and the data see the light saturate at
+    S / (1 + z). Without a unit, S is in the units of the model, those
+    of the data.
 
     S is J(T_ex), not the excitation temperature T_ex: they differ where
-    h nu / k is not small next to T_ex. For HI (h nu / k = 0.068 K) J is
-    T_ex (the spin temperature) to 0.03% at 100 K; for CO 3-2 (h nu / k
-    = 16.6 K), J(10 K) = 3.9 K. To fit T_ex, give it a parameter of the
-    user (pdescs) and the coefficient the expression of 1/J, e.g. for CO
-    3-2: '(np.exp(16.6 / tex) - 1) / 16.6'. (The background, e.g. the
-    CMB, is left out: the light here saturates at S, whereas the light
-    above a background of temperature T_bg would saturate at S -
-    J(T_bg).) The original GBKFIT had no line opacity: its lines are all
-    optically thin, as they are here without it.
+    h nu / k is not small next to T_ex. For HI (h nu / k = 0.068 K), J
+    is T_ex (the spin temperature) to 0.03% at 100 K; for CO 3-2
+    (h nu / k = 16.6 K), J(10 K) = 3.9 K. To fit T_ex, give it a
+    parameter of the user (pdescs) and the coefficient the expression of
+    1/J, e.g. for CO 3-2: '(np.exp(16.6 / tex) - 1) / 16.6'. The
+    background (e.g. the CMB) is left out: the light here saturates at
+    S, whereas the light above a background of temperature T_bg would
+    saturate at S - J(T_bg).
 
     Parameters
     ----------
@@ -200,3 +196,33 @@ def line_opacity_traits(
             f"line opacity takes at most {MAX_TRAITS} coefficient "
             f"traits; {len(result[0])} were given")
     return tuple(tuple(values) for values in result)
+
+
+def nodal_options(
+        traits_: Mapping[str, Sequence[traits.Trait]],
+        light: Light | None,
+        opacity: Opacity | None
+) -> dict[str, Any]:
+    """
+    Return the options of a component of traits on radial nodes
+    (see NodalComponent) that its traits by kind and its roles give: its
+    traits with the coefficient traits of its line opacity, if any, and
+    their prefixes, lines and places (see line_opacity_traits), and the
+    units of its densities (see density_unit and line_opacity_unit).
+
+    Raises
+    ------
+    ValueError
+        If its line opacity does not go with its light
+        (see line_opacity_traits).
+    """
+    coefficients, prefixes, lines, places = line_opacity_traits(
+        opacity, light)
+    traits_ = dict(traits_)
+    if coefficients:
+        traits_['opt'] = coefficients
+    return dict(
+        traits_=traits_, prefixes=dict(opt=prefixes),
+        density_units=dict(
+            rpt=density_unit(light), opt=line_opacity_unit(light)),
+        opacity_lines=lines, places=dict(opt=places))

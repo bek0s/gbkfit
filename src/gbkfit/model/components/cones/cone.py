@@ -4,27 +4,28 @@ The cone component: shells around an apex, with traits.
 
 import abc
 from collections.abc import Sequence
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypeAlias
 
 import astropy.units
 import numpy as np
 
 from gbkfit.config import Choices, check_options
 from gbkfit.driver import Driver
-from gbkfit.params import ParamDesc
+from gbkfit.grid import Length
+from gbkfit.math.interpolation import Interp
 from .. import traits
-from .._common import Interp, RNodes, RStep
-from .._native import light_pdescs
-from .._profiles import ComponentProfiles, TraitProfiles, traited_families
-from ..base import (
-    Component, ComponentPart, ComponentPlan, FrameParams, SceneTarget)
-from ..nodes import Nodes, as_nodes
-from ..parts import KinematicTraits, density_traits, kinematic_traits
 from .._line_opacity import LineOpacity
+from .._native import NativeComponentPlan, light_setup
+from .._nodal import TraitTable
+from .._profiles import ComponentProfiles, TraitProfiles
+from ..base import ComponentPart
+from ..component_traits import (
+    NodalShape, density_traits, kinematic_traits)
 from ..extinction import ExtinctionLaw
 from ..lines import Band, Line
-from ..roles import (
-    ContinuumRole, DustRole, Light, Opacity, SelfAbsorbingRole)
+from ..nodes import Nodes, RNodes, as_nodes
+from ..plan import ComponentPlan, SceneTarget
+from ..roles import ContinuumRole, DustRole, Light, Opacity, SelfAbsorbingRole
 from ..tracers import View
 from . import _build, _nodal
 
@@ -38,11 +39,11 @@ __all__ = [
 
 
 # Its sides (see Cone)
-Sides = Annotated[Literal[_nodal.SIDES], Choices(
+Sides: TypeAlias = Annotated[Literal[_nodal.SIDES], Choices(
     both='Both sides', positive='Positive side', negative='Negative side')]
 
 
-class Cone(Component, abc.ABC):
+class Cone(NodalShape[_nodal.NodalCone], abc.ABC):
     """
     A hollow cone, on one side of its apex or both (e.g. a biconical
     outflow): the base of the cones of lines (LineCone), of a continuum
@@ -73,7 +74,7 @@ class Cone(Component, abc.ABC):
         Its velocity dispersion polar traits (parameters 'dpt_*').
     vhtraits, dhtraits : optional
         Its velocity and dispersion height traits, one for each polar
-        trait (see parts.KinematicTraits).
+        trait (see component_traits.KinematicTraits).
     sptraits : SPTrait or Sequence of SPTrait, optional
         Its selection polar traits: the parts of the cone that are kept
         (e.g. a range of radii), for all its roles.
@@ -124,9 +125,13 @@ class Cone(Component, abc.ABC):
         ComponentPart('dptraits', 'dhtraits'), ComponentPart('light'),
         ComponentPart('sptraits'), ComponentPart('opacity'))
 
+    @classmethod
+    def trait_table(cls) -> TraitTable:
+        return _build.CONE_TRAITS
+
     def dump(self) -> dict[str, Any]:
         return _build.dump_cone_component(
-            self, self._cone, self._rnodes, self._kinematics)
+            self, self._nodal, self._rnodes, self._kinematics)
 
     def __init__(
             self,
@@ -144,73 +149,42 @@ class Cone(Component, abc.ABC):
             sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None,
             sides: Sides,
             rnodes: Nodes | RNodes | None,
-            rstep: RStep | None,
+            rstep: Length | None,
             interp: Interp,
             name: str | None
     ):
         # The options are checked by the constructor of the subclass,
         # which passes those of its type by name: the others are those
         # of other cones, e.g. the kinematics of one that emits
-        super().__init__(name=name, light=light, opacity=opacity)
-        rptraits, rhtraits, _ = density_traits(rptraits, rhtraits, True)
-        self._kinematics = kinematics = kinematic_traits(
-            vptraits, dptraits, vhtraits, dhtraits)
-        # In the form it was given in, for its configuration (see dump)
-        self._rnodes = rnodes = as_nodes(rnodes)
-        self._cone = _build.make_cone(
-            _nodal.SmoothCone, rptraits=rptraits, rhtraits=rhtraits,
-            kinematics=kinematics, light=light, opacity=opacity,
-            sptraits=sptraits, sides=sides, rnodes=rnodes, rstep=rstep,
-            interp=interp)
-        self._light_pdescs = light_pdescs(self._cone.pdescs(), light)
-
-    def kinematics(self) -> KinematicTraits | None:
-        """Return its kinematic traits, if it moves."""
-        return self._kinematics
+        rptraits, rhtraits = density_traits(rptraits, rhtraits, True)
+        kinematics = kinematic_traits(vptraits, dptraits, vhtraits, dhtraits)
+        rnodes = as_nodes(rnodes)
+        super().__init__(
+            nodal=_build.make_cone(
+                _nodal.SmoothCone, rptraits=rptraits, rhtraits=rhtraits,
+                kinematics=kinematics, light=light, opacity=opacity,
+                sptraits=sptraits, sides=sides, rnodes=rnodes, rstep=rstep,
+                interp=interp),
+            rnodes=rnodes, kinematics=kinematics, light=light,
+            opacity=opacity, name=name)
 
     def sides(self) -> str:
         """Return its sides."""
-        return self._cone.sides()
+        return self._nodal.sides()
 
     def needs_depth(self, view: View) -> bool:
         return True
 
-    def moves(self) -> bool:
-        return self._kinematics is not None
-
     def nodal_cone(self) -> _nodal.NodalCone:
         """
         Return its cone of traits (see NodalCone): e.g. for the profiles
-        of its traits (see GalaxyFunctions).
+        of its traits.
         """
-        return self._cone
-
-    def frame_params(self) -> FrameParams:
-        return self._cone.frame_params()
-
-    def pdescs(self) -> dict[str, ParamDesc]:
-        return self._cone.pdescs() | self._light_pdescs
-
-    def param_owners(self) -> dict[str, tuple[str | int, ...]]:
-        owners = super().param_owners()
-        owners.update({
-            name: option
-            for name, option in self._cone.trait_owners().items()
-            if name in owners})
-        return owners
-
-    def constants(self) -> dict[str, Any]:
-        return dict(
-            rnodes=self._cone.rnodes(), subrnodes=self._cone.subrnodes())
-
-    def profile_families(self) -> dict[str, tuple[float, float]]:
-        # Along the distance from its apex, at the mid-surface of its
-        # walls: those of its traits
-        return traited_families(self._cone)
+        return self._nodal
 
     def profiles(self, driver: Driver) -> ComponentProfiles:
         return TraitProfiles(
-            self._cone, self._cone.plan(driver, 0, np.float64))
+            self._nodal, self._nodal.plan(driver, 0, np.float64))
 
     def plan(
             self,
@@ -219,10 +193,15 @@ class Cone(Component, abc.ABC):
             opacity_ratios: np.ndarray | None,
             redshift: float
     ) -> ComponentPlan:
-        return _build.cone_plan(
-            self._cone, self.light(), target.driver, target.spectral,
-            target.dtype, target.view, emits, opacity_ratios,
-            target.data_unit, redshift)
+        cone = self._nodal
+        setup = light_setup(
+            self.light(), target, emits, redshift, cone.opacity_lines())
+        return NativeComponentPlan(
+            target.driver,
+            cone.plan(
+                target.driver, setup.nlines, target.dtype,
+                setup.opacity_rows),
+            setup, opacity_ratios)
 
 
 class LineCone(SelfAbsorbingRole, Cone):
@@ -260,7 +239,7 @@ class LineCone(SelfAbsorbingRole, Cone):
             sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None = None,
             sides: Sides = 'both',
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             name: str | None = None
     ):
@@ -307,7 +286,7 @@ class ContinuumCone(ContinuumRole, Cone):
             sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None = None,
             sides: Sides = 'both',
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             name: str | None = None
     ):
@@ -344,7 +323,7 @@ class DustCone(DustRole, Cone):
             sptraits: traits.SPTrait | Sequence[traits.SPTrait] | None = None,
             sides: Sides = 'both',
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             name: str | None = None
     ):

@@ -17,19 +17,18 @@ from gbkfit.params import ParamDesc
 from gbkfit.utils import iterutils
 from ._capabilities import Capability, Need
 from ._functions import (
-    GalaxyFunctions, component_function, function_names,
-    function_radius_range)
+    GalaxyFunctions, component_function, function_names, function_radius_range)
 from ._galaxy_plan import GalaxyPlan
 from ._galaxy_stage import GalaxyStage
 from ._links import MassLinks, followed_densities, link
-from .components._needs import check_given, galaxy_gives
-from .components.base import (
-    Component, DepthAxis, FrameParams, OpacityCubes, Ringed, SceneTarget)
+from ._needs import check_given, galaxy_gives
+from .components.base import Component, FrameParams, Ringed
 from .components.cones import ContinuumCone, DustCone, LineCone
 from .components.disks import (
     ContinuumThickDisk, ContinuumThinDisk, DustThickDisk, LineThickDisk,
     LineThinDisk)
 from .components.particles import ContinuumParticles, LineParticles
+from .components.plan import DepthAxis, OpacityCubes, SceneTarget
 from .components.points import ContinuumPoint, LinePoint
 from .components.spheroids import (
     ContinuumJeansSpheroid, ContinuumOrbitSpheroid, ContinuumSpheroid,

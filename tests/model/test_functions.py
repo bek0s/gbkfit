@@ -219,8 +219,67 @@ def test_functions_of_a_disk_without_mass():
     # Its orientation, the same at every radius
     np.testing.assert_array_equal(bound['orientation'](R, 'posa'), 30)
     np.testing.assert_array_equal(bound['orientation'](R, 'incl'), 60)
-    with pytest.raises(ValueError, match="'posa' or 'incl'"):
+    with pytest.raises(ValueError, match='which must be one of'):
         bound['orientation'](R, 'tilt')
+
+
+def test_an_unknown_direction_is_refused():
+    # A misspelt direction is an error, not a speed of 0
+    for component, params in ((DISK, DISK_PARAMS), (CONE, CONE_PARAMS)):
+        galaxy = galaxy_parser.load(
+            dict(components=[copy.deepcopy(component)]))
+        bound = galaxy.plan_functions().bind(params)
+        with pytest.raises(ValueError, match="direction must be one of"):
+            bound['speed'](1.0, 'radial')
+        with pytest.raises(ValueError, match="direction must be one of"):
+            bound['dispersion'](1.0, 'radial')
+
+
+def test_a_point_is_kept_where_every_selection_trait_keeps_it():
+    # As the kernels keep it: two wedges keep their overlap alone
+    def density(sptraits, **values):
+        disk = copy.deepcopy(DISK) | dict(
+            rptraits=dict(type='uniform'), sptraits=sptraits)
+        galaxy = galaxy_parser.load(dict(components=[disk]))
+        params = dict(DISK_PARAMS, **values)
+        del params['rpt_s']
+        return galaxy.plan_functions().bind(params)['density'](R)
+    R = np.array([3.0, 7.0])
+    wedge = dict(type='azrange')
+    np.testing.assert_allclose(
+        density([wedge], spt_p=45, spt_s=90), 0.25, rtol=1e-12)
+    np.testing.assert_allclose(
+        density([wedge, wedge], spt_p=45, spt_s=90, spt2_p=90, spt2_s=90),
+        0.125, rtol=1e-12)
+    np.testing.assert_array_equal(
+        density([wedge, wedge], spt_p=45, spt_s=90, spt2_p=225, spt2_s=90),
+        0)
+
+
+def test_a_disk_of_the_dispersion_of_its_equilibrium_alone():
+    # Without dispersion traits, as with one of none: the dispersion of
+    # its vertical equilibrium, along the vertical alone, and its
+    # pressure support
+    def galaxy(dptraits):
+        gas = copy.deepcopy(GAS) | dict(
+            equilibrium=dict(gravity='galaxy', direction='ver'))
+        if dptraits is None:
+            del gas['dptraits']
+        else:
+            gas['dptraits'] = dptraits
+        return gas_galaxy(components=[gas])
+    params = PARAMS | dict(gas_dpt_a=0)
+    alone = galaxy(None).plan_functions().bind(params)
+    zero = galaxy([dict(type='uniform')]).plan_functions().bind(params)
+    R = np.array([1.0, 4.0, 9.5])
+    assert np.all(alone['dispersion_gas'](R, 'ver') > 0)
+    for direction in ('rad', 'tan', 'ver'):
+        np.testing.assert_array_equal(
+            alone['dispersion_gas'](R, direction),
+            zero['dispersion_gas'](R, direction))
+    np.testing.assert_array_equal(alone['dispersion_gas'](R, 'rad'), 0)
+    np.testing.assert_array_equal(
+        alone['rotation_gas'](R), zero['rotation_gas'](R))
 
 
 def test_the_orientation_of_a_tilted_disk_is_as_it_is_evaluated():
@@ -339,6 +398,8 @@ def test_functions_of_a_spheroid_of_jeans_kinematics():
     assert np.all(still['dispersion_bulge'](R, 'rad') > 0)
     with pytest.raises(ValueError, match="give its direction"):
         still['dispersion_bulge'](R)
+    with pytest.raises(ValueError, match="direction must be one of"):
+        still['speed_bulge'](R, 'radial')
     turning = functions.bind(params | dict(bulge_kappa=1))
     assert np.all(turning['rotation_bulge'](R) > 0)
     np.testing.assert_allclose(

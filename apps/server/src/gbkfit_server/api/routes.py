@@ -893,16 +893,14 @@ def component_types() -> dict[str, ComponentType]:
     """
     Return each type of component, by its type, in the order of the
     library (see ComponentType): its parts, and the traits it takes
-    (see gbkfit.model.components.TRAIT_TABLES). The schema has the
-    options of each type, with their titles; and every type of each kind
-    of trait, as the library reads them, of which a component takes
-    some.
+    (see Component.trait_table). The schema has the options of each
+    type, with their titles; and every type of each kind of trait, as
+    the library reads them, of which a component takes some.
     """
-    tables = gbkfit.model.components.TRAIT_TABLES
     registered = gbkfit.model.component_parser.registered_classes()
     types = {}
     for type_, cls in registered.items():
-        table = tables.get(type_)
+        table = cls.trait_table()
         types[type_] = ComponentType(
             role=cls.role_name, role_title=cls.role_title,
             shape=cls.shape_name, shape_title=cls.shape_title,

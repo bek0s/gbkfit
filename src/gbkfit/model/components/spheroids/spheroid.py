@@ -4,6 +4,12 @@ or an elliptical galaxy), a light profile (LightProfile) laid out in a
 shape, whose type says how its stars move: as traits give, or not at all
 (TraitSpheroid), by the Jeans equations in the gravity of its galaxy
 (JeansSpheroid), or as a superposition of orbits in it (OrbitSpheroid).
+
+References
+----------
+Cappellari M., 2008, MNRAS 390, 71
+Cappellari M., 2026, MNRAS 549, stag420
+Schwarzschild M., 1979, ApJ 232, 236
 """
 
 import abc
@@ -19,43 +25,43 @@ import numpy.typing as npt
 from gbkfit.config import Choices, FinitePositive, Seed, check_options
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.grid import Length
+from gbkfit.math.interpolation import Interp
 from gbkfit.params import ParamDesc, ParamValues, pdescs_with_units
+from ..._capabilities import Need
+from ...geometries import geometry_pdesc
+from ...linearity import Additive, Orbits
 from ...mass import FollowedDensity, SpheroidDensity
 from ...mass.shapes import ShapeSphere, SpheroidShape, spheroid_shape_parser
 from .. import traits
-from .._common import Interp, RNodes, RStep, dump_name
-from .._needs import Need
 from .._line_opacity import LineOpacity, line_opacity_traits
-from .._native import (
-    NativeComponentPlan, NativePlan, ParamBuffer, light_setup,
-    evaluate_native, light_pdescs)
-from .._nodal import NodalTraits, evaluate_native_traits, native_traits
+from .._native import BufferedPlan, NativeComponentPlan, light_setup
+from .._nodal import (
+    NodalTraits, TraitTable, evaluate_native_traits, native_traits)
 from .._units import density_unit, line_opacity_unit, mass_per_unit
 from ..base import (
-    Component, ComponentLinks, ComponentPart, ComponentState, FieldsLayout,
-    FrameParams, NativeGrid, SceneTarget)
-from ...geometries import geometry_pdesc
-from ...linearity import Additive, Orbits
+    Component, ComponentLinks, ComponentPart, FrameParams, dump_name)
+from ..component_traits import kinematic_traits
 from ..extinction import ExtinctionLaw
 from ..lines import Band, Line
-from ..nodes import Nodes, as_nodes
-from ..parts import kinematic_traits
+from ..nodes import Nodes, RNodes, as_nodes
+from ..plan import NativeGrid, SceneTarget
 from ..roles import (
     ContinuumRole, DustRole, Light, LineRole, Opacity, SelfAbsorbingRole,
-    role_options)
+    light_pdescs, role_options)
+from ..stage import ComponentState
 from ..tracers import View
 from ._anisotropy import (
     AnisotropyFormula, JeansAnisotropy, jeans_anisotropy_parser)
 from ._jeans_cyl import CylindricalJeans
 from ._jeans_sph import SphericalJeans
 from ._light import SpheroidLight
-from .light_profiles import LightProfile, light_profile_parser
-from ._motion import TRAIT_KINDS, SpheroidMotion, TraitsMotion
+from ._motion import SPHEROID_TRAITS, SpheroidMotion, TraitsMotion
 from ._profiles import (
     JeansSpheroidProfiles, SpheroidProfiles, TraitSpheroidProfiles,
     spheroid_families)
 from ._schwarzschild import SchwarzschildMotion
 from ._stage import SpheroidStage
+from .light_profiles import LightProfile, light_profile_parser
 
 
 __all__ = [
@@ -108,16 +114,17 @@ class Spheroid(Component, abc.ABC):
     each point, with a Gaussian distribution of velocities, of a mean
     and a dispersion on the line of sight: the systemic velocity vsys
     and a rotation around its axis, and a velocity ellipsoid, aligned
-    with spheres (of traits; see TraitSpheroid) or with cylinders (of
-    the Jeans equations), its radial, tangential and vertical
-    dispersions those of the cylinder at the midplane. The mean and the
-    dispersion of the velocities of a line of sight (or of a bin) are
-    then those of its stars, but not the shape of their distribution,
-    which a Gaussian at each point does not give: its h3, h4 and the
-    sigma of a Gauss-Hermite series fitted to it (e.g. by pPXF) are not
-    those of the stars (a sigma 5% low, in a test of an isotropic
-    Hernquist sphere). Fit their mean and dispersion: observations of
-    moments of the method 'moments', with the data of pPXF converted
+    with spheres (of traits, see TraitSpheroid; of the Jeans equations,
+    see JeansSpheroid) or with cylinders (of the Jeans equations), its
+    radial, tangential and vertical dispersions those of the cylinder at
+    the midplane. The mean and the dispersion of the velocities of a
+    line of sight (or of a bin) are then those of its stars, but not the
+    shape of their distribution, which a Gaussian at each point does not
+    give: its h3, h4 and the sigma of a Gauss-Hermite series fitted to
+    it (e.g. by pPXF) are not those of the stars (a sigma 5% low, in a
+    test of an isotropic Hernquist sphere). Fit their mean and
+    dispersion: observations of moments of the method 'moments', with
+    the data of pPXF converted
     (see gbkfit.moments.gauss_hermite_moments). The orbits of an
     OrbitSpheroid give the shape of the distribution as well
     (see SchwarzschildMotion).
@@ -391,8 +398,8 @@ class Spheroid(Component, abc.ABC):
         if self._motion is None:
             return ()
         return self._motion.needs(
-            f"the {self._motion.kind()} kinematics of the spheroid "
-            f"{self.name()!r}")
+            f"the {self._motion.kind()} kinematics of "
+            f"{self.mention('spheroid')}")
 
     def pdescs(self) -> dict[str, ParamDesc]:
         return self._pdescs
@@ -448,14 +455,13 @@ class Spheroid(Component, abc.ABC):
             opacity_ratios: np.ndarray | None,
             redshift: float
     ) -> NativeComponentPlan:
-        driver, spectral, dtype = target.driver, target.spectral, target.dtype
         setup = light_setup(
-            self.light(), target.view, spectral, emits,
-            target.data_unit, redshift, self.opacity_lines())
+            self.light(), target, emits, redshift, self.opacity_lines())
         return NativeComponentPlan(
-            driver,
+            target.driver,
             SpheroidPlan(
-                self, driver, setup.nlines, dtype, setup.opacity_rows),
+                self, target.driver, setup.nlines, target.dtype,
+                setup.opacity_rows),
             setup, opacity_ratios)
 
 
@@ -502,8 +508,9 @@ class TraitSpheroid(Spheroid, abc.ABC):
     ------
     ValueError
         As Spheroid, or if the traits are not valid
-        (see parts.KinematicTraits) or a spheroid does not take one of
-        them (see SPHEROID_TRAITS), or rstep is given without traits.
+        (see component_traits.KinematicTraits) or a spheroid does not
+        take one of them (see SPHEROID_TRAITS), or rstep is given
+        without traits.
     """
 
     shape_name = 'spheroid'
@@ -519,6 +526,10 @@ class TraitSpheroid(Spheroid, abc.ABC):
         ComponentPart('vptraits', 'vhtraits'), ComponentPart('dptraits'),
         ComponentPart('light'), ComponentPart('opacity'))
 
+    @classmethod
+    def trait_table(cls) -> TraitTable:
+        return SPHEROID_TRAITS
+
     def __init__(
             self,
             *,
@@ -531,7 +542,7 @@ class TraitSpheroid(Spheroid, abc.ABC):
             vhtraits:
             traits.VHTrait | Sequence[traits.VHTrait | None] | None = None,
             rnodes: Nodes | RNodes | None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp,
             opacity: Opacity | None = None,
             name: str | None
@@ -809,7 +820,7 @@ class LineSpheroid(SelfAbsorbingRole, TraitSpheroid):
             unit: str | astropy.units.UnitBase | None = None,
             self_absorption: LineOpacity | None = None,
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             name: str | None = None
     ):
@@ -851,7 +862,7 @@ class ContinuumSpheroid(ContinuumRole, TraitSpheroid):
             bands: str | Band | Sequence[str | Band] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
             rnodes: Nodes | RNodes | None = None,
-            rstep: RStep | None = None,
+            rstep: Length | None = None,
             interp: Interp = 'linear',
             name: str | None = None
     ):
@@ -1006,13 +1017,13 @@ class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):
             rnodes=rnodes, interp=interp, name=name)
 
 
-class SpheroidPlan(NativePlan):
+class SpheroidPlan(BufferedPlan):
     """
     The evaluation of a Spheroid on a driver and dtype: its native
     description, and the values of its geometric parameters, of the
     terms of its profile and their function (and table or pieces, if
     any), and of the motion of its kinematics, if any
-    (see SpheroidMotion), in one buffer (see ParamBuffer), written at
+    (see SpheroidMotion), in one buffer (see BufferedPlan), written at
     each evaluation: those of its density on a grid with a depth axis,
     and those of its projection on a grid without one.
     """
@@ -1028,8 +1039,7 @@ class SpheroidPlan(NativePlan):
         among them (-1 for a line it does not evaluate; see LightSetup).
         """
         # The groups of the buffer: those of the density, those of the
-        # motion, if any, those of its line opacity, if any, and the
-        # lines
+        # motion, if any, and those of its line opacity, if any
         profile = spheroid.profile()
         motion = spheroid.motion()
         opacity = spheroid.opacity_traits()
@@ -1039,32 +1049,20 @@ class SpheroidPlan(NativePlan):
             density |= dict(table=ntable, table_range=3)
         if npieces := profile.npieces():
             density |= dict(pieces=6 * npieces)
-        sizes = density | (motion.sizes() if motion is not None else {}) \
-            | (opacity.sizes() if opacity is not None else {}) \
-            | dict(lines=3 * nlines)
-        buffer = ParamBuffer(driver, dtype, sizes)
-        line_opacity = {}
-        if opacity is not None:
-            if opacity_rows is None:
-                opacity_rows = [-1] * len(opacity.traits('opt'))
-            line_opacity = native_traits(driver, dtype, opacity, buffer) \
-                | dict(opt_rows=driver.mem_copy_h2d(
-                    np.array(opacity_rows, np.int32)))
+        super().__init__(
+            driver, dtype,
+            density | (motion.sizes() if motion is not None else {})
+            | (opacity.sizes() if opacity is not None else {}),
+            nlines, opacity is not None)
+        buffer = self._buffer
         self._native_spheroid = driver.native_class('Spheroid', dtype)(
             **{name: buffer.device(name) for name in density},
             rmax=spheroid.rmax(),
             **(motion.native(driver, dtype, buffer)
                if motion is not None else {}),
-            **line_opacity)
-        self._nlines = nlines
-        self._lines_h = buffer.host('lines').reshape(nlines, 3)
-        self._lines_d = buffer.device('lines').reshape(nlines, 3) \
-            if nlines else None
+            **(native_traits(driver, dtype, opacity, buffer, opacity_rows)
+               if opacity is not None else {}))
         self._spheroid = spheroid
-        self._driver = driver
-        self._dtype = dtype
-        self._buffer = buffer
-        self._backend = driver.native_class('GModel', dtype)()
 
     def evaluate(
             self,
@@ -1083,19 +1081,11 @@ class SpheroidPlan(NativePlan):
         projected = grid['spat_step'][2] == 0
         self._write_params(params, projected, lines, state)
         moves = self._spheroid.moves()
-        evaluate_native(
+        self._evaluate_native(
             lambda kwargs: self._backend.smspheroid_evaluate(
                 self._native_spheroid, projected=projected, **kwargs),
-            self._driver, self._dtype, grid, outputs, out_extra,
-            density_key, self._lines_d, rdata_scale, image_scale,
+            grid, outputs, out_extra, density_key, rdata_scale, image_scale,
             velocity=moves, dispersion=moves)
-
-    def fields_layout(self) -> FieldsLayout:
-        # A spheroid fills the voxels with j, v, s and its line
-        # opacity: a field of each line it evaluates
-        nk = self._nlines if self._spheroid.opacity_traits() is not None \
-            else 0
-        return FieldsLayout(layer=False, nslots=3 + nk, line_opacity=nk > 0)
 
     def _write_params(
             self,
@@ -1128,8 +1118,7 @@ class SpheroidPlan(NativePlan):
             buffer.host('table_range')[:] = table_range
         if profile.npieces():
             buffer.host('pieces')[:] = profile.pieces(params)
-        if lines is not None:
-            self._lines_h[:] = lines
+        self._write_lines(lines)
         if (motion := spheroid.motion()) is not None:
             motion.write(buffer, params, state)
         if (opacity := spheroid.opacity_traits()) is not None:
@@ -1141,7 +1130,7 @@ class TraitSpheroidPlan(SpheroidPlan):
     """
     The evaluation of a TraitSpheroid whose stars move as its traits
     give (see TraitsMotion), on a driver and dtype, which also evaluates
-    its traits at points, as it is evaluated (see profiles.TraitsPlan),
+    its traits at points, as it is evaluated (see _profiles.TraitsPlan),
     but adds no lines to spectral cubes.
     """
 
@@ -1165,7 +1154,7 @@ class TraitSpheroidPlan(SpheroidPlan):
         distance (arcsec) from its axis, and theta the azimuth
         (degrees); the velocity traits give their speeds, each along its
         direction. A row for each trait, of the shape of the points
-        (see profiles.TraitsPlan).
+        (see _profiles.TraitsPlan).
         """
         r, theta = np.broadcast_arrays(r, theta)
         return self._evaluate_traits(
@@ -1202,10 +1191,7 @@ class TraitSpheroidPlan(SpheroidPlan):
         at points (see _nodal.evaluate_native_traits), of the values of
         the parameters of the spheroid.
         """
-        # An unknown kind has no rows: the native function says so
-        ntraits = len(self._motion.traits(kind)) \
-            if kind in TRAIT_KINDS else 0
         self._write_params(params, False, None, None)
         return evaluate_native_traits(
             self._driver, self._dtype, function, self._native_spheroid,
-            ntraits, points, kind=kind)
+            self._motion.nodal_traits(), kind, points)

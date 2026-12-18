@@ -19,8 +19,11 @@ import numpy as np
 
 from gbkfit.config import (
     TypedParser, TypedSerializable, check_name, check_options, config_path)
-from ._common import Fluxes
-from ._units import DataUnit, OpacityScales, band_factors, line_factors
+from gbkfit.params import ParamValues
+from ..geometries import systemic_velocity
+from ._units import (
+    BandFactors, DataUnit, LineFactors, OpacityScales, band_factors,
+    line_factors)
 from .lines import Band, LinePlacement, band_parser, catalogue_in_use
 from .roles import Light
 
@@ -37,6 +40,36 @@ __all__ = [
     'View',
     'tracer_parser'
 ]
+
+
+class Fluxes:
+    """
+    The fluxes of the rows of the light of a component that an
+    observation sees (see ComponentPlan.line_values): 1 for its first
+    line (or band), and for the others their flux ratio parameters, by
+    row (ratios), times the factors that turn the unit of its light into
+    that of the data (see _units), if any: those of its lines or of its
+    band, at its systemic velocity (see systemic_velocity).
+    """
+
+    def __init__(
+            self,
+            nrows: int,
+            ratios: Sequence[tuple[int, str]] = (),
+            factors: LineFactors | BandFactors | None = None
+    ):
+        self._nrows = nrows
+        self._ratios = tuple(ratios)
+        self._factors = factors
+
+    def __call__(self, params: ParamValues) -> np.ndarray:
+        """Return the flux of each row, with the given parameters."""
+        fluxes = np.ones(self._nrows)
+        for row, name in self._ratios:
+            fluxes[row] *= params[name]
+        if self._factors is not None:
+            fluxes *= self._factors(systemic_velocity(params))
+        return fluxes
 
 
 @dataclasses.dataclass(frozen=True)
@@ -57,6 +90,20 @@ class LightSetup:
     lines: LinePlacement | None = None
     opacity_scales: OpacityScales | None = None
 
+    def line_values(self, params: ParamValues) -> np.ndarray:
+        """
+        Return the offset, scale and flux of each row of the light, with
+        the given parameters (see ComponentPlan.line_values): of each
+        line on a spectral axis, or in an image, one row of the sum of
+        the fluxes, of offset and scale 0.
+        """
+        if self.lines is None:
+            return np.array([[0.0, 0.0, float(np.sum(self.fluxes(params)))]])
+        rows = np.empty((len(self.lines), 3))
+        rows[:, :2] = self.lines(systemic_velocity(params))
+        rows[:, 2] = self.fluxes(params)
+        return rows
+
 
 def _band(band: str | Band | None) -> Band | None:
     """Return a band, looked up in the catalogue in use if a name."""
@@ -72,8 +119,7 @@ class Tracer(TypedSerializable, abc.ABC):
     (see the module): which components it sees (sees), and how their
     light is drawn (setup) and dimmed by dust (wavelengths), on a
     spectral axis or in an image (spectral; see View). Each kind of
-    observation takes some tracers, and has one by default
-    (see ObservationSky).
+    observation takes some tracers, and has one by default.
     """
 
     def dump(self) -> dict[str, Any]:
@@ -90,11 +136,12 @@ class Tracer(TypedSerializable, abc.ABC):
         """
         return ()
 
-    def dims_by_redshift(self) -> bool:
+    def needs_redshift(self) -> bool:
         """
-        Check whether it sees the continuum with a unit dimmed by the
-        redshift of its galaxy (see _units.BandFactors), which must then
-        be known (see check_frame).
+        Check whether the factors of the units of the light it sees need
+        the redshift of the galaxy, which then must be known: those of a
+        continuum in a band (see _units.BandFactors); those of lines
+        take it from where they are on the spectral axis.
         """
         return False
 
@@ -295,10 +342,10 @@ class LinesTracer(Tracer):
     ) -> tuple[float | None, ...]:
         lines = light.lines()
         # One line at the velocity of the spectral axis: whatever line
-        if lines.lines() is None:
+        if lines.items() is None:
             return (None,)
         rests = tuple(
-            lines.lines()[i].rest().to_value(
+            lines.items()[i].rest().to_value(
                 astropy.units.um, astropy.units.spectral())
             for i in lines.select(self._lines))
         if spectral:
@@ -340,7 +387,7 @@ class _BandTracer(Tracer, abc.ABC):
     def band(self) -> Band | None:
         return self._band
 
-    def dims_by_redshift(self) -> bool:
+    def needs_redshift(self) -> bool:
         return True
 
     def _emits_in(self, light: Light) -> bool:
@@ -355,7 +402,7 @@ class _BandTracer(Tracer, abc.ABC):
         bands = light.bands()
         if bands is None:
             return False
-        if self._band is None and bands.bands() is not None:
+        if self._band is None and bands.items() is not None:
             raise ValueError(
                 f"it emits in the bands {list(bands.names())}, and the "
                 f"tracer of the observation has no band: give it the band "

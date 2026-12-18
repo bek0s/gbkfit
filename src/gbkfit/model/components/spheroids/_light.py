@@ -13,13 +13,6 @@ import numpy as np
 from gbkfit.model.mass.spherical import NodewiseSigma
 
 
-__all__ = [
-    'NodewiseLight',
-    'SpheroidLight',
-    'TermsLight'
-]
-
-
 class SpheroidLight(abc.ABC):
     """
     The light of a spheroid (see Spheroid.light_density), as its motion
@@ -49,11 +42,11 @@ class SpheroidLight(abc.ABC):
 class TermsLight(SpheroidLight):
     """
     The light of the terms of the profile of a spheroid, their function
-    and its table (see LightProfile): the sum over its terms of a f(m /
-    s), m^2 = R^2 + z^2 / q^2, f(u) = exp(T(ln u) - c u^p), f'(u) = f(u)
-    (T'(ln u) / u - c p u^(p - 1)), T linear between the points of its
-    table, along its slope below them, and f 0 beyond them (as the
-    kernels take it).
+    and its table (see LightProfile): the sum over its terms of
+    a f(m / s), m^2 = R^2 + z^2 / q^2, f(u) = exp(T(ln u) - c u^p),
+    f'(u) = f(u) (T'(ln u) / u - c p u^(p - 1)), T linear between the
+    points of its table, along its slope below them, and f 0 beyond them
+    (as the kernels take it).
 
     Parameters
     ----------
@@ -63,8 +56,8 @@ class TermsLight(SpheroidLight):
     function : tuple of float
         c and p.
     table : tuple of np.ndarray, optional
-        The table T and its range (see LightProfile.table); none for T =
-        0.
+        The table T and its range (see LightProfile.table); none for
+        T = 0.
     """
 
     def __init__(
@@ -79,9 +72,8 @@ class TermsLight(SpheroidLight):
 
     def extent(self) -> float:
         # Its terms have light at any radius: the end of a table, where
-        # f is 0, is far below what any model sees, e.g. a surface
-        # density of e^-40 that of the effective radius of a Sersic
-        # profile
+        # f is 0, is at e^-40 of the surface density at the effective
+        # radius of a Sersic profile (no light to speak of)
         return math.inf
 
     def __call__(
@@ -132,10 +124,10 @@ def _table(
 class NodewiseLight(SpheroidLight):
     """
     The light of a profile given at nodes (see LightNodewise): the
-    density rho(m) of the sphere of its projected density
-    (see NodewiseSigma) divided by the axis ratio q of its shape, m^2 =
-    R^2 + z^2 / q^2 (the face-on projection of rho_sph(m) / q is that of
-    the sphere).
+    density rho(m) of the sphere of its projected density (see
+    NodewiseSigma) divided by the axis ratio q of its shape,
+    m^2 = R^2 + z^2 / q^2 (the face-on projection of rho_sph(m) / q is
+    that of the sphere).
 
     Parameters
     ----------

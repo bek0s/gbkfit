@@ -3,33 +3,25 @@ The Jeans kinematics of a spheroid with its velocity ellipsoid aligned
 with cylinders (CylindricalJeans; JAM_cyl, Cappellari 2008): its mean
 velocity and dispersions tabled on (R, |z|) in each evaluation
 (CylindricalTables, see cylindrical_tables), from what the light and the
-gravity alone set of them (CylindricalForces, see cylindrical_forces).
+gravity alone set of them (CylindricalGroundwork, see
+cylindrical_groundwork).
+
+References
+----------
+Cappellari M., 2008, MNRAS 390, 71
 """
 
 import dataclasses
-from typing import Any
 
 import numpy as np
 import scipy.interpolate
 
-from gbkfit.driver import Driver
 from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues)
 from ...gravity import GravityField
-from .._native import ParamBuffer
-from ..base import GalaxyMass
-from ._jeans import JeansMotion, JeansTables, split_rotation, table_size
+from ._jeans import JeansMotion, JeansTables, split_rotation
 from ._jeans_sph import linear_in_log
 from ._light import SpheroidLight
-
-
-__all__ = [
-    'CylindricalForces',
-    'CylindricalJeans',
-    'CylindricalTables',
-    'cylindrical_forces',
-    'cylindrical_tables'
-]
 
 
 # The tables (see cylindrical_tables): the number of radii and of
@@ -51,9 +43,9 @@ class CylindricalTables(JeansTables):
     """
     The Jeans tables of a spheroid of a velocity ellipsoid aligned with
     cylinders in one evaluation (see cylindrical_tables): on the radii R
-    and heights |z| (arcsec) exp(lnr_zero + i lnr_step) and exp(lnz_zero
-    + j lnz_step), arrays of shape (nR, nz): <v_phi>, sigma_R, sigma_phi
-    and sigma_z (km/s; see JeansTables).
+    and heights |z| (arcsec) exp(lnr_zero + i lnr_step) and
+    exp(lnz_zero + j lnz_step), arrays of shape (nR, nz): <v_phi>,
+    sigma_R, sigma_phi and sigma_z (km/s; see JeansTables).
     """
     lnr_zero: float
     lnr_step: float
@@ -99,15 +91,15 @@ def _interpolated(
 
 
 @dataclasses.dataclass(frozen=True)
-class CylindricalForces:
+class CylindricalGroundwork:
     """
     What the light of a spheroid and the gravity of its galaxy alone set
     of its cylindrical Jeans tables in one evaluation
-    (see cylindrical_forces), the groundwork of the tables, which its
-    beta_z and kappa then make (see cylindrical_tables): on the radii R
-    and heights |z| of the tables (see CylindricalTables), arrays of
-    shape (nR, nz): the density nu of its light, nu sigma_z^2, R d(nu
-    sigma_z^2)/dR and R nu (-F_R) (nu times (km/s)^2).
+    (see cylindrical_groundwork), the groundwork of the tables, which
+    its beta_z and kappa then make (see cylindrical_tables): on the
+    radii R and heights |z| of the tables (see CylindricalTables),
+    arrays of shape (nR, nz): the density nu of its light, nu sigma_z^2,
+    R d(nu sigma_z^2)/dR and R nu (-F_R) (nu times (km/s)^2).
     """
     lnr_zero: float
     lnr_step: float
@@ -117,16 +109,16 @@ class CylindricalForces:
     r_nu_force: np.ndarray
 
 
-def cylindrical_forces(
+def cylindrical_groundwork(
         light: SpheroidLight,
         rmax: float,
         field: GravityField,
         kpc_per_arcsec: float
-) -> CylindricalForces:
+) -> CylindricalGroundwork:
     """
     Return the groundwork of the cylindrical Jeans tables of a spheroid
-    (see CylindricalForces and CylindricalJeans): of its light, its rmax
-    (arcsec), which bounds the tables, in the gravity of its galaxy
+    (see CylindricalGroundwork and CylindricalJeans): of its light, its
+    rmax (arcsec), which bounds the tables, in the gravity of its galaxy
     (field), in a galaxy of the given length of an arcsec (kpc).
 
     The integrals along z are from the heights of the tables up to
@@ -178,18 +170,24 @@ def cylindrical_forces(
             + from_above(nu_z * force_R))
         r_nu_force = R * k * nu * -force_R
     table = slice(None), heights
-    return CylindricalForces(
+    return CylindricalGroundwork(
         float(lnr[0]), float(lnr[1] - lnr[0]), nu[table], nu_sz2[table],
         r_dnu_sz2[table], r_nu_force[table])
 
 
 def cylindrical_tables(
-        kinematics_params: ParamValues, forces: CylindricalForces
+        kinematics_params: ParamValues, groundwork: CylindricalGroundwork
 ) -> CylindricalTables:
     """
     Return the cylindrical Jeans tables of a spheroid
     (see CylindricalJeans): of the values of its parameters beta_z and
-    kappa, and their groundwork (see cylindrical_forces).
+    kappa, and their groundwork (see cylindrical_groundwork).
+
+    Raises
+    ------
+    ModelEvaluationError
+        If beta_z is not below 1, or <v_phi^2> is negative where there
+        is light (see split_rotation).
     """
     beta_z = float(kinematics_params['beta_z'])
     kappa = float(kinematics_params['kappa'])
@@ -198,10 +196,11 @@ def cylindrical_tables(
             f"the Jeans equations have no solution at beta_z = {beta_z}: "
             f"sigma_R^2 = sigma_z^2 / (1 - beta_z)")
     b = 1 / (1 - beta_z)
-    nu = forces.nu
+    nu = groundwork.nu
     with np.errstate(divide='ignore', invalid='ignore'):
-        nu_vphi2 = b * (forces.r_dnu_sz2 + forces.nu_sz2) + forces.r_nu_force
-        sz2 = forces.nu_sz2 / nu
+        nu_vphi2 = (b * (groundwork.r_dnu_sz2 + groundwork.nu_sz2)
+                    + groundwork.r_nu_force)
+        sz2 = groundwork.nu_sz2 / nu
         vphi2 = nu_vphi2 / nu
         sr2 = b * sz2
     vphi, sphi = split_rotation(
@@ -210,7 +209,8 @@ def cylindrical_tables(
         np.where(nu > 0, value, 0.0)
         for value in (vphi, np.sqrt(sr2), sphi, np.sqrt(sz2))]
     return CylindricalTables(
-        forces.lnr_zero, forces.lnr_step, forces.lnr_zero, forces.lnr_step,
+        groundwork.lnr_zero, groundwork.lnr_step,
+        groundwork.lnr_zero, groundwork.lnr_step,
         *values)
 
 
@@ -241,45 +241,40 @@ class CylindricalJeans(JeansMotion):
     see cylindrical_tables).
     """
 
-    def __init__(self, rmax: float):
-        self._rmax = rmax
+    @staticmethod
+    def table_shape() -> tuple[int, int]:
+        return _TABLE_SHAPE
+
+    @staticmethod
+    def spherical() -> bool:
+        return False
 
     def pdescs(self) -> dict[str, ParamDesc]:
         return dict(
             beta_z=ParamScalarDesc(
                 title='Anisotropy',
                 desc="the anisotropy, 1 - sigma_z^2 / sigma_R^2",
-                max=1, unit='', default=0),
+                max=1, max_exclusive=True, unit='', default=0),
             kappa=ParamScalarDesc(
                 title='Rotation factor',
                 desc="the rotation, the share of <v_phi^2> - sigma_R^2 "
                      "whose square root is the mean rotation",
                 unit='', default=1))
 
-    def groundwork(
-            self, light: SpheroidLight, mass: GalaxyMass | None
-    ) -> CylindricalForces:
-        if mass is None:
-            raise ValueError(
-                "the Jeans kinematics of a spheroid need the mass of its "
-                "galaxy")
-        return cylindrical_forces(
-            light, self._rmax, mass.field, mass.context.kpc_per_arcsec)
+    def _groundwork(
+            self,
+            light: SpheroidLight,
+            field: GravityField,
+            kpc_per_arcsec: float
+    ) -> CylindricalGroundwork:
+        return cylindrical_groundwork(
+            light, self._rmax, field, kpc_per_arcsec)
 
     def state(
             self, values: ParamValues, groundwork: object
     ) -> CylindricalTables:
-        if not isinstance(groundwork, CylindricalForces):
+        if not isinstance(groundwork, CylindricalGroundwork):
             raise ValueError(
                 "the cylindrical Jeans kinematics of a spheroid need the "
-                "groundwork of its tables (see CylindricalForces)")
+                "groundwork of its tables (see CylindricalGroundwork)")
         return cylindrical_tables(values, groundwork)
-
-    def sizes(self) -> dict[str, int]:
-        return dict(jeans=table_size(_TABLE_SHAPE), jeans_range=4)
-
-    def native(
-            self, driver: Driver, dtype: np.dtype, buffer: ParamBuffer
-    ) -> dict[str, Any]:
-        return super().native(driver, dtype, buffer) | dict(
-            jeans_shape=_TABLE_SHAPE, jeans_spherical=False)

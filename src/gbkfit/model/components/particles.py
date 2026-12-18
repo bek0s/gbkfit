@@ -3,29 +3,30 @@ Particles given in a table (e.g. the gas of a simulation), for mock data
 of them (see Particles).
 """
 
-import os.path
 import abc
+import os.path
 from collections.abc import Mapping, Sequence
 from typing import Any, Self
 
 import astropy.table
-import astropy.units
+import astropy.units as u
 import numpy as np
-import scipy.special
 
+import gbkfit.units
 from gbkfit.config import FilePath, check_options
 from gbkfit.driver import DeviceArray, Driver
+from gbkfit.io import read_column, read_table
 from gbkfit.params import ParamScalarDesc, ParamValues
-from ._common import (
-    Fluxes, disk_to_sky, dump_name)
+from ..geometries import disk_to_sky, geometry_pdesc
+from ._host import (
+    grid_pixels, line_spectra, line_window, optical_depths, sky_to_grid)
 from ._maps import depth_planes, host_maps
-from .base import (
-    Component, ComponentPlan, ComponentState, FieldsLayout, FrameParams,
-    NativeGrid, SceneTarget)
-from ..geometries import geometry_pdesc
-from .lines import Band, Line, LinePlacement
-from .roles import ContinuumRole, Light, LineRole, role_options
-from .tracers import View
+from .base import Component, FrameParams, dump_name
+from .lines import Band, Line
+from .plan import ComponentPlan, FieldsLayout, NativeGrid, SceneTarget
+from .roles import ContinuumRole, Light, LineRole, light_pdescs, role_options
+from .stage import ComponentState
+from .tracers import LightSetup, View
 
 
 __all__ = [
@@ -35,22 +36,28 @@ __all__ = [
 ]
 
 
-# The columns of the table of particles, and the optional one
+# The columns of the table of particles, and the optional one, with the
+# units of the values of those without units (but the flux, in that of
+# their light, see _flux)
 _COLUMNS = ('x', 'y', 'z', 'vx', 'vy', 'vz', 'flux')
 _SIGMA = 'sigma'
+_UNITS = dict(
+    x='arcsec', y='arcsec', z='arcsec', vx='km/s', vy='km/s', vz='km/s',
+    sigma='km/s')
 
-# The particles evaluated at once (to bound the memory of their spectra)
+# The particles evaluated at once, and the values of the spectra of
+# their lines at once (particles times the channels of their windows),
+# which bound the memory of an evaluation (that of the spectra, about
+# 180 MiB at most; besides the cube)
 _CHUNK = 2 ** 16
-
-# The half-width of the window of channels of the line of a particle, in
-# its dispersions: the light beyond it (6e-7 of it) is left out
-_LINE_WINDOW = 5
+_SPECTRA_SIZE = 2 ** 21
 
 
-def read_particles(file: str) -> dict[str, np.ndarray]:
+def read_particles(file: str) -> astropy.table.Table:
     """
-    Read a table of particles (see Particles): a FITS table, an ECSV
-    file or a numpy file (npz) of its columns, by name.
+    Read a table of particles (see Particles): a numpy file (npz) of its
+    columns, by name, or a table of a format that read_table reads (e.g.
+    FITS or ECSV), whose columns can have units.
 
     Raises
     ------
@@ -58,39 +65,82 @@ def read_particles(file: str) -> dict[str, np.ndarray]:
         If the file cannot be read.
     """
     try:
-        if os.path.splitext(file)[1].lower() == '.npz':
-            with np.load(file) as arrays:
-                table = {key: np.asarray(arrays[key]) for key in arrays}
-        else:
-            read = astropy.table.Table.read(file)
-            table = {key: np.asarray(read[key]) for key in read.colnames}
+        if os.path.splitext(file)[1].lower() != '.npz':
+            return read_table(file)
+        with np.load(file) as arrays:
+            return astropy.table.Table(
+                {key: np.asarray(arrays[key]) for key in arrays})
     except (OSError, ValueError) as e:
         raise ValueError(f"cannot read the particles of {file}: {e}") from e
-    return table
 
 
-def _columns(table: Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
+def _columns(
+        table: Mapping[str, np.ndarray] | astropy.table.Table,
+        flux_unit: u.UnitBase | None
+) -> dict[str, np.ndarray]:
     """
     Return the columns of a table of particles (see Particles), as
-    floats, or raise ValueError if a column is missing, the columns are
-    not of one length or have no particles, a value is not finite, or a
-    dispersion is negative.
+    floats in their units (see _UNITS; the flux in flux_unit, if known,
+    see _flux): those of columns with units of their own converted to
+    them, and dispersions of 0 without the column sigma.
+
+    Raises
+    ------
+    ValueError
+        If a column is missing, or is in a unit that does not convert to
+        its own (the flux of a light without a unit, in any), the
+        columns are not of one length or have no particles, a value is
+        not finite, or a dispersion is negative.
     """
+    if isinstance(table, astropy.table.Table):
+        table = {name: table[name] for name in table.colnames}
     if missing := [key for key in _COLUMNS if key not in table]:
         raise ValueError(
             f"the particles have no columns {missing} (see the component "
             f"particles)")
-    names = _COLUMNS + ((_SIGMA,) if _SIGMA in table else ())
-    columns = {key: np.asarray(table[key], dtype=float) for key in names}
-    if len({len(column) for column in columns.values()}) > 1:
+    names = (*_COLUMNS, *((_SIGMA,) if _SIGMA in table else ()))
+    if len({len(table[key]) for key in names}) > 1:
         raise ValueError("the columns of the particles differ in length")
+    table = astropy.table.Table({key: table[key] for key in names})
+    columns = {
+        key: read_column(table, key, _UNITS[key]).value
+        for key in names if key != 'flux'}
+    columns['flux'] = _flux(read_column(table, 'flux', None), flux_unit)
     if not len(columns['x']):
         raise ValueError("the table of the particles has no particles")
     if not all(np.all(np.isfinite(column)) for column in columns.values()):
         raise ValueError("the particles have values that are not finite")
     if np.any(columns.get(_SIGMA, 0) < 0):
         raise ValueError("the particles have negative dispersions")
+    columns.setdefault(_SIGMA, np.zeros(len(columns['x'])))
     return columns
+
+
+def _flux(flux: u.Quantity, unit: u.UnitBase | None) -> np.ndarray:
+    """
+    Return the flux of particles in the given unit (see Particles), if
+    known: their values, if they have no unit.
+
+    Raises
+    ------
+    ValueError
+        If they have a unit, and that of their light is not known, or
+        theirs does not convert to it.
+    """
+    if flux.unit == u.dimensionless_unscaled:
+        return flux.value
+    given = gbkfit.units.format_unit(flux.unit)
+    if unit is None:
+        raise ValueError(
+            f"the flux of the particles is in {given!r}, but their light "
+            f"has no unit: give their light its unit")
+    try:
+        return flux.to_value(unit)
+    except u.UnitConversionError:
+        raise ValueError(
+            f"the flux of the particles is in {given!r}, which cannot be "
+            f"converted to {gbkfit.units.format_unit(unit)!r} (that of "
+            f"their light times arcsec2)") from None
 
 
 def _sky(
@@ -122,10 +172,7 @@ def _grid_vectors(
     vx, vy, vz = disk_to_sky(
         particles['vx'], particles['vy'], particles['vz'], 0, 0,
         params['posa'], params['incl'])
-    rota = np.radians(grid['spat_rota'])
-    return np.stack([
-        vx * np.cos(rota) + vy * np.sin(rota),
-        -vx * np.sin(rota) + vy * np.cos(rota), vz])
+    return np.stack([*sky_to_grid(vx, vy, grid), vz])
 
 
 def _pixels(
@@ -137,39 +184,38 @@ def _pixels(
     four pixels around, as a point is: that would smooth their light by
     a pixel.)
     """
-    rota = np.radians(grid['spat_rota'])
-    gx = x * np.cos(rota) + y * np.sin(rota)
-    gy = -x * np.sin(rota) + y * np.cos(rota)
-    px = np.floor((gx - grid['spat_zero'][0]) / grid['spat_step'][0] + 0.5)
-    py = np.floor((gy - grid['spat_zero'][1]) / grid['spat_step'][1] + 0.5)
+    px, py = (np.floor(p + 0.5) for p in grid_pixels(x, y, grid))
     size_x, size_y = grid['spat_size'][:2]
     points = np.flatnonzero(
         (px >= 0) & (px < size_x) & (py >= 0) & (py < size_y))
     return points, px[points].astype(int), py[points].astype(int)
 
 
-def _optical_depths(
-        odata: np.ndarray,
-        xs: np.ndarray,
-        ys: np.ndarray,
-        depths: np.ndarray,
+def _add_lines(
+        cube: np.ndarray,
+        centres: np.ndarray,
+        sigmas: np.ndarray,
+        fluxes: np.ndarray,
+        pixels: np.ndarray,
         grid: NativeGrid
-) -> np.ndarray:
+) -> None:
     """
-    Return the optical depth in each cube of opacity from the viewer to
-    the given depths on the lines of sight of the given pixels
-    (ncubes, n), from that from the viewer to the far side of each voxel
-    (odata, of shape (ncubes, nz, ny, nx)), with the absorbers of each
-    voxel spread along it (as the point component,
-    see points._optical_depths).
+    Add lines to a spectral cube of the grid (flat): of the given
+    centres and dispersions (km/s) and fluxes, each in its pixel (its
+    index in a channel), in windows about their centres
+    (see line_spectra), in slices of at most _SPECTRA_SIZE values.
     """
-    size, step, zero = (
-        grid[key][2] for key in ('spat_size', 'spat_step', 'spat_zero'))
-    p = np.clip((depths - zero) / step + 0.5, 0, size)
-    z = np.minimum(p.astype(int), size - 1)
-    front = np.where(
-        z > 0, odata[:, np.maximum(z - 1, 0), ys, xs], 0)
-    return front + (p - z) * (odata[:, z, ys, xs] - front)
+    half = line_window(sigmas, grid)
+    npixels = grid['spat_size'][0] * grid['spat_size'][1]
+    count = max(1, _SPECTRA_SIZE // (2 * half + 1))
+    for start in range(0, len(centres), count):
+        part = slice(start, start + count)
+        spectra, channels = line_spectra(
+            centres[part], sigmas[part], half, grid)
+        kept = channels >= 0
+        voxels = channels * npixels + pixels[part, None]
+        values = fluxes[part, None] * spectra
+        cube += np.bincount(voxels[kept], values[kept], minlength=cube.size)
 
 
 class ParticlesPlan(ComponentPlan):
@@ -186,57 +232,19 @@ class ParticlesPlan(ComponentPlan):
             dtype: np.dtype,
             particles: dict[str, np.ndarray],
             opacity_ratios: np.ndarray | None,
-            fluxes: Fluxes,
-            lines: LinePlacement | None = None
+            light: LightSetup
     ):
         self._driver = driver
         self._dtype = np.dtype(dtype)
         self._particles = particles
         self._opacity_ratios = opacity_ratios
-        self._fluxes = fluxes
-        self._lines = lines
+        self._light = light
+        # Whether they are seen on a spectral axis, at the velocities of
+        # their lines (an image sees them still)
+        self._spectral = light.lines is not None
 
     def line_values(self, params: ParamValues) -> np.ndarray:
-        if self._lines is None:
-            return np.array([[0.0, 0.0, float(np.sum(self._fluxes(params)))]])
-        rows = np.zeros((len(self._lines), 3))
-        rows[:, :2] = self._lines(params['vsys'])
-        rows[:, 2] = self._fluxes(params)
-        return rows
-
-    def _spectra(
-            self,
-            centres: np.ndarray,
-            sigmas: np.ndarray,
-            grid: NativeGrid
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """
-        Return the light of lines in the channels about their centres,
-        per unit flux, each the mean of a Gaussian of its dispersion
-        over the channel (a channel holds all the light of a line of
-        none), and those channels (both of shape (n, nwindow); -1 for
-        those off the axis): a window of _LINE_WINDOW dispersions on
-        each side.
-        """
-        size, step, zero = (
-            grid['spec_size'], grid['spec_step'], grid['spec_zero'])
-        half = int(np.ceil(_LINE_WINDOW * sigmas.max(initial=0) / step)) + 1
-        nearest = np.rint((centres - zero) / step).astype(int)
-        channels = nearest[:, None] + np.arange(-half, half + 1)
-        lower = zero + (channels - 0.5) * step
-        with np.errstate(divide='ignore', invalid='ignore'):
-            scaled = np.sqrt(2) * sigmas[:, None]
-            cdf = 0.5 * (1 + scipy.special.erf(np.stack(
-                [lower - centres[:, None],
-                 lower + step - centres[:, None]]) / scaled))
-        # A line of no dispersion: a step at its centre, in the channel
-        # that holds it
-        cdf = np.where(
-            sigmas[:, None] > 0, cdf,
-            np.stack([lower, lower + step]) > centres[:, None])
-        light = (cdf[1] - cdf[0]) / step
-        off = (channels < 0) | (channels >= size)
-        return np.where(off, 0, light), np.where(off, -1, channels)
+        return self._light.line_values(params)
 
     def evaluate_emission(
             self,
@@ -259,7 +267,7 @@ class ParticlesPlan(ComponentPlan):
         h_image = np.zeros(npixels) if image is not None else None
         h_scube = np.zeros(grid['spec_size'] * npixels) \
             if scube is not None else None
-        maps = host_maps(grid, outputs, out_extra, self._lines is not None)
+        maps = host_maps(grid, outputs, out_extra, self._spectral)
         n = len(self._particles['flux'])
         for start in range(0, n, _CHUNK):
             chunk = {
@@ -267,15 +275,15 @@ class ParticlesPlan(ComponentPlan):
                 for key, column in self._particles.items()}
             x, y, depth, velocity = _sky(chunk, params)
             points, xs, ys = _pixels(x, y, grid)
-            sigmas = chunk.get(_SIGMA, np.zeros(len(chunk['flux'])))
+            sigmas = chunk[_SIGMA]
             # The surface brightness of each particle on the grid, and
             # the fraction of the light of each row that the opacity in
             # front of it lets through (npoints, nrows)
             light = chunk['flux'][points] / area
             transmission = np.ones((len(points), len(rows))) \
                 if odata is None else np.exp(-(
-                    self._opacity_ratios @ _optical_depths(
-                        odata, xs, ys, depth[points], grid)).T)
+                    self._opacity_ratios @ optical_depths(
+                        odata, depth[points], grid, (ys, xs))).T)
             if maps is not None:
                 # Its light after the opacity: that of its first row,
                 # as the kernels have it
@@ -291,16 +299,11 @@ class ParticlesPlan(ComponentPlan):
             if h_scube is None:
                 continue
             for row, (offset, scale, flux) in enumerate(rows):
-                spectra, channels = self._spectra(
-                    offset + scale * (params['vsys'] + velocity),
-                    scale * sigmas, grid)
-                values = (light * flux * transmission[:, row])[:, None] \
-                    * spectra[points]
-                channels = channels[points]
-                kept = channels >= 0
-                voxels = channels * npixels + pixels[:, None]
-                h_scube += np.bincount(
-                    voxels[kept], values[kept], minlength=h_scube.size)
+                _add_lines(
+                    h_scube,
+                    offset + scale * (params['vsys'] + velocity[points]),
+                    scale * sigmas[points],
+                    light * flux * transmission[:, row], pixels, grid)
         if image is not None:
             target = image.reshape(-1, *image.shape[-2:])[0]
             driver.math_add(target, driver.mem_copy_h2d(
@@ -326,13 +329,12 @@ class ParticlesPlan(ComponentPlan):
         spectral axis sees their lines), of their velocities on the line
         of sight (without the systemic velocity, see _sky).
         """
-        if self._lines is None:
+        if not self._spectral:
             return {}
         return dict(
             velocity=params['vsys'] + velocity[points],
             vector=_grid_vectors(chunk, params, grid)[:, points],
-            dispersion=chunk.get(
-                _SIGMA, np.zeros(len(chunk['flux'])))[points])
+            dispersion=chunk[_SIGMA][points])
 
     def fields_layout(self) -> FieldsLayout:
         return FieldsLayout(layer=False, nslots=3)
@@ -353,8 +355,7 @@ class ParticlesPlan(ComponentPlan):
         nvoxels = size_x * size_y * size_z
         sums = np.zeros((4, nvoxels))
         area = grid['spat_step'][0] * grid['spat_step'][1]
-        spectral = self._lines is not None
-        maps = host_maps(grid, {}, out_extra, spectral)
+        maps = host_maps(grid, {}, out_extra, self._spectral)
         for start in range(0, len(self._particles['flux']), _CHUNK):
             chunk = {
                 key: column[start:start + _CHUNK]
@@ -370,12 +371,13 @@ class ParticlesPlan(ComponentPlan):
             kept = (zs >= 0) & (zs < size_z)
             index = (zs[kept] * size_y + ys[kept]) * size_x + xs[kept]
             light = chunk['flux'][points][kept] / area
-            v = (params['vsys'] + velocity[points])[kept] if spectral \
-                else np.zeros(len(index))
-            s2 = chunk.get(_SIGMA, np.zeros(len(chunk['flux'])))[
-                points][kept] ** 2 if spectral else np.zeros(len(index))
-            for i, values in enumerate((light, light * v, light * v ** 2,
-                                        light * s2)):
+            # Their velocities and dispersions; none in an image
+            v, s2 = 0, 0
+            if self._spectral:
+                v = (params['vsys'] + velocity[points])[kept]
+                s2 = chunk[_SIGMA][points][kept] ** 2
+            for i, values in enumerate(
+                    (light, light * v, light * v ** 2, light * s2)):
                 sums[i] += np.bincount(index, values, minlength=nvoxels)
         j, jv, jv2, js2 = sums
         with np.errstate(divide='ignore', invalid='ignore'):
@@ -395,8 +397,8 @@ class Particles(Component, abc.ABC):
     Particles given in a table (e.g. the gas or the stars of a
     simulation), each the light of a point at its position, moving at
     its velocity: the base of the particles of lines (LineParticles) and
-    of a continuum (ContinuumParticles). They are for mock data of them
-    (see draw_mocks), which other models then fit. Each is in the pixel
+    of a continuum (ContinuumParticles). They are for mock data of them,
+    which other models then fit. Each is in the pixel
     that holds it (so that a pixel has the light of the particles in
     it), as surface brightness (as a point component, see PointPlan),
     with its lines (emission lines) each a Gaussian of its dispersion;
@@ -406,9 +408,12 @@ class Particles(Component, abc.ABC):
     disk).
 
     The table has the columns x, y, z (arcsec), vx, vy, vz (km/s) and
-    flux (in the unit of its light; of its first line, or of its band),
-    and optionally sigma (km/s, the dispersion of the lines of each
-    particle; 0 without). They are in the frame of the galaxy, z along
+    flux (in the unit of its light times arcsec^2, as that of a point;
+    of its first line, or of its band), and optionally sigma (km/s, the
+    dispersion of the lines of each particle; 0 without); columns with
+    units of their own are converted to these (positions as angles on
+    the sky: the components of a galaxy do not take its distance). They
+    are in the frame of the galaxy, z along
     its spin axis, seen as a disk of that frame is (see the disks): at
     the centre (xpos, ypos), the position angle posa (of the +x axis of
     the frame) and the inclination incl, with the velocity along the
@@ -418,23 +423,15 @@ class Particles(Component, abc.ABC):
     their lines, or with the tracer losvd, the velocities of their
     continuum (e.g. the stars of a simulation).
 
-    (The positions are in arcsec, as those of every component: the
-    distance of a galaxy reaches its components only through its mass
-    (see GalaxyStage). Positions in kpc would let one table be seen at
-    any distance, with the length of an arcsec passed by the galaxy to
-    the components that ask for it, as it passes the circular velocity
-    to those it moves; not built.)
-
-    Configurations give the table by its file (see from_file); one made
+    Configurations give the table by its file (see from_file): a FITS
+    table, an ECSV file or a numpy file (npz) of its columns. One made
     from a table in Python has no configuration (see dump).
 
     Parameters
     ----------
-    particles : Mapping of str to ndarray
-        The table of the particles: its columns, by name.
-    file : str
-        The table of the particles, in configurations (see from_file): a
-        FITS table, an ECSV file or a numpy file (npz) of its columns.
+    particles : Table or Mapping of str to ndarray
+        The table of the particles: its columns, by name (with units or
+        not, e.g. Quantities).
     name : str, optional
         Its name (see Component).
 
@@ -478,7 +475,7 @@ class Particles(Component, abc.ABC):
     def __init__(
             self,
             *,
-            particles: Mapping[str, np.ndarray],
+            particles: Mapping[str, np.ndarray] | astropy.table.Table,
             light: Light,
             name: str | None
     ):
@@ -487,16 +484,13 @@ class Particles(Component, abc.ABC):
         # The file of those made from a file: their configuration;
         # see from_file and dump
         self._file: str | None = None
-        self._particles = _columns(particles)
-        names = ('xpos', 'ypos', 'posa', 'incl', 'vsys')
-        spectrum = light.spectrum()
-        pdescs = {
-            name: geometry_pdesc(name) for name in names}
-        if repeated := sorted(set(spectrum.pdescs()) & set(pdescs)):
-            raise ValueError(
-                f"the parameters of the flux ratios have the names of other "
-                f"parameters: {repeated}; rename the lines or bands")
-        self._pdescs = pdescs | spectrum.pdescs()
+        unit = light.unit()
+        self._particles = _columns(
+            particles, None if unit is None else unit * u.arcsec ** 2)
+        own = {
+            name: geometry_pdesc(name)
+            for name in ('xpos', 'ypos', 'posa', 'incl', 'vsys')}
+        self._pdescs = own | light_pdescs(own, light)
 
     def file(self) -> str | None:
         """Return the file of its table, if made from a file."""
@@ -537,12 +531,14 @@ class Particles(Component, abc.ABC):
     ) -> ParticlesPlan:
         # It always emits: it has no opacity, so that a plan of it that
         # does not emit, which would take no unit of the data, is not
-        # made
+        # made. Behind a lens too: many particles sample their light on
+        # the source plane, as the clouds of a disk do (a point is one
+        # pixel there, see Point.plan)
         setup = target.view.setup(
             self.light(), target.spectral, target.data_unit, redshift)
         return ParticlesPlan(
             target.driver, target.dtype, self._particles, opacity_ratios,
-            setup.fluxes, setup.lines)
+            setup)
 
 
 class LineParticles(LineRole, Particles):
@@ -568,12 +564,18 @@ class LineParticles(LineRole, Particles):
             cls,
             file: FilePath,
             lines: str | Line | Sequence[str | Line] | None = None,
-            unit: str | astropy.units.UnitBase | None = None,
+            unit: str | u.UnitBase | None = None,
             name: str | None = None
     ) -> LineParticles:
         """
         Make particles of lines of a table file (see Particles for the
         options).
+
+        Parameters
+        ----------
+        file : str
+            The table of the particles: a FITS table, an ECSV file or a
+            numpy file (npz) of its columns (see read_particles).
 
         Raises
         ------
@@ -585,9 +587,9 @@ class LineParticles(LineRole, Particles):
 
     def __init__(
             self,
-            particles: Mapping[str, np.ndarray],
+            particles: Mapping[str, np.ndarray] | astropy.table.Table,
             lines: str | Line | Sequence[str | Line] | None = None,
-            unit: str | astropy.units.UnitBase | None = None,
+            unit: str | u.UnitBase | None = None,
             name: str | None = None
     ):
         check_options(LineParticles.__init__, locals())
@@ -620,12 +622,18 @@ class ContinuumParticles(ContinuumRole, Particles):
             cls,
             file: FilePath,
             bands: str | Band | Sequence[str | Band] | None = None,
-            unit: str | astropy.units.UnitBase | None = None,
+            unit: str | u.UnitBase | None = None,
             name: str | None = None
     ) -> ContinuumParticles:
         """
         Make particles of a continuum of a table file (see Particles for
         the options).
+
+        Parameters
+        ----------
+        file : str
+            The table of the particles: a FITS table, an ECSV file or a
+            numpy file (npz) of its columns (see read_particles).
 
         Raises
         ------
@@ -637,9 +645,9 @@ class ContinuumParticles(ContinuumRole, Particles):
 
     def __init__(
             self,
-            particles: Mapping[str, np.ndarray],
+            particles: Mapping[str, np.ndarray] | astropy.table.Table,
             bands: str | Band | Sequence[str | Band] | None = None,
-            unit: str | astropy.units.UnitBase | None = None,
+            unit: str | u.UnitBase | None = None,
             name: str | None = None
     ):
         check_options(ContinuumParticles.__init__, locals())

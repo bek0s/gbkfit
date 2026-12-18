@@ -224,20 +224,20 @@ class RPTraitImage(RPTrait):
     its height.
 
     The image is placed on the sky by its world coordinates (its RA and
-    Dec), as observations are (see ObservationGroup), and moved by the
-    offsets dx and dy (arcsec, +x to the west and +y to the north), two
-    parameters, if fitted (offsets): e.g. for an error of its
-    astrometry. Its pixels that are not finite are 0, and so is the
-    light of the cells off the image: mask the image beforehand
-    (e.g. prep.grown_mask) to keep its noise out. Its cells take the
-    image at their centres (bilinear interpolation), so they should be
-    no larger than its pixels (a warning says if they are).
+    Dec), as observations are, and moved by the offsets dx and dy
+    (arcsec, +x to the west and +y to the north), two parameters, if
+    fitted (offsets): e.g. for an error of its astrometry. Its pixels
+    that are not finite are 0, and so is the light of the cells off the
+    image: mask the image beforehand (e.g. prep.grown_mask) to keep its
+    noise out. Its cells take the image at their centres (bilinear
+    interpolation), so they should be no larger than its pixels (a
+    warning says if they are).
 
     The image is blurred by its own PSF, and the model of each
     observation blurs its light again by the PSF of its instrument: its
     psf, if given, makes a warning if that widens the blur of the light
     by more than _IMAGE_BLUR_WIDENING_WARNING (see check_psf). Near
-    edge-on, the image says little of the face-on light (see ImageMaps).
+    edge-on, the image says little of the face-on light.
 
     Its parameters: m, the densities of the cells, row by row, which its
     galaxy makes (not parameters of configurations), first (the kernels

@@ -25,7 +25,7 @@ from gbkfit.grid import (
 from gbkfit.instrument import (
     Instrument, SlitMask, Trace, slit_mask_parser, trace_parser)
 from gbkfit.lensing import SourceGrid
-from gbkfit.model import DataUnit, LightUnit, LinesTracer
+from gbkfit.model import DataUnit, LinesTracer
 from gbkfit.utils import iterutils
 from ..depth import Depth
 from ..noise import Noise
@@ -33,7 +33,7 @@ from ..plan import FluxScale, HostModelData, ModelData, ModelItem
 from ..weights import Weights
 from . import _model_cube, _moments
 from ._cube_plan import CubePlan, SkyDrawing
-from ._data_units import ItemUnits, data_unit
+from ._data_units import ItemUnits, LightUnit, data_unit
 from ._options import Oversampling2
 from ._sparse_sums import SparseSumsPlan
 from .base import DType, ObservationSky, SkyOptions

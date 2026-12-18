@@ -87,7 +87,7 @@ class ExtinctionLaw(TypedSerializable, abc.ABC):
 class ExtinctionCCM(ExtinctionLaw):
     """
     The extinction law of the Milky Way of Cardelli, Clayton & Mathis
-    (1989, ApJ 345, 245), of the given R_V, from 0.1 to 3.33 um.
+    (1989), of the given R_V, from 0.1 to 3.33 um.
 
     Parameters
     ----------
@@ -98,6 +98,10 @@ class ExtinctionCCM(ExtinctionLaw):
     ------
     ValueError
         If rv is not positive.
+
+    References
+    ----------
+    Cardelli J. A., Clayton G. C., Mathis J. S., 1989, ApJ 345, 245
     """
 
     @staticmethod
@@ -152,8 +156,13 @@ class ExtinctionCCM(ExtinctionLaw):
 
 class ExtinctionCalzetti(ExtinctionLaw):
     """
-    The attenuation law of starburst galaxies (Calzetti et al. 2000, ApJ
-    533, 682), k(lambda) / R_V, of the given R_V, from 0.12 to 2.2 um.
+    The attenuation curve of starburst galaxies (Calzetti et al. 2000),
+    k(lambda) / R_V, of the given R_V, from 0.12 to 2.2 um: that of the
+    light of a whole galaxy, of its dust and how the dust lies, not an
+    extinction law of the dust on a line of sight (Calzetti 2001). Its
+    R_V is 4.05 +- 0.80; below 3.68, k(lambda) falls below 0 at the red
+    end (the dust would brighten the light), where it is 0, as in the
+    package dust_attenuation.
 
     Parameters
     ----------
@@ -164,6 +173,11 @@ class ExtinctionCalzetti(ExtinctionLaw):
     ------
     ValueError
         If rv is not positive.
+
+    References
+    ----------
+    Calzetti D. et al., 2000, ApJ 533, 682
+    Calzetti D., 2001, PASP 113, 1449
     """
 
     @staticmethod
@@ -186,11 +200,11 @@ class ExtinctionCalzetti(ExtinctionLaw):
 
     def _ratio(self, wavelength: np.ndarray) -> np.ndarray:
         x = 1 / wavelength
-        k = np.where(
+        k = self._rv + 2.659 * np.where(
             wavelength < 0.63,
-            2.659 * np.polyval([0.011, -0.198, 1.509, -2.156], x),
-            2.659 * (-1.857 + 1.040 * x))
-        return (k + self._rv) / self._rv
+            np.polyval([0.011, -0.198, 1.509, -2.156], x),
+            -1.857 + 1.040 * x)
+        return np.maximum(k, 0) / self._rv
 
 
 class ExtinctionTable(ExtinctionLaw):

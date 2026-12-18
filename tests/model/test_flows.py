@@ -113,12 +113,13 @@ def test_cones_take_no_flows_of_the_plane_of_a_disk():
                 vptraits=trait, dptraits=dict(type='uniform')))
 
 
-def davies(r, v, m, c, e, o, sense):
+def linear_wave(r, v, m, c, e, o, sense):
     """
     The tables of a spiral density wave of m arms at the radii r
-    (see VPTraitSpiral), in the flat rotation v: by Davies et al. (2009,
-    A3, A10 and A11), with kappa^2 = 2 Omega^2, the sign sense of k
-    Omega (-1: trailing) and f by the trapezoid rule; 0 at the centre.
+    (see VPTraitSpiral), in the flat rotation v: by the linear theory of
+    tightly wound arms with the phase m (theta - p) - f (k by Davies et
+    al. 2009, A3), with kappa^2 = 2 Omega^2, the sign sense of k Omega
+    (-1: trailing) and f by the trapezoid rule; 0 at the centre.
     """
     r = np.asarray(r, dtype=float)
     omega = np.divide(v, r, out=np.zeros_like(r), where=r > 0)
@@ -128,29 +129,71 @@ def davies(r, v, m, c, e, o, sense):
     nonzero = k != 0
     return dict(
         ar=np.divide(
-            -e * m * (omega - o), k, out=np.zeros_like(r), where=nonzero),
+            e * m * (omega - o), k, out=np.zeros_like(r), where=nonzero),
         at=np.divide(
-            e * 2 * omega ** 2, 2 * k * omega, out=np.zeros_like(r),
+            -e * 2 * omega ** 2, 2 * k * omega, out=np.zeros_like(r),
             where=nonzero),
         f=np.concatenate(([0], np.cumsum(np.diff(r) * (k[1:] + k[:-1]) / 2))))
 
 
-def test_the_tables_of_a_spiral_wave_are_those_of_davies():
+def test_the_tables_of_a_spiral_wave_are_those_of_the_linear_theory():
     # In the example of Davies et al.: 3 arms, c = 50, e = 0.1, flat
-    # rotation of 100 km/s: v_R = 5.7 cos(phi) and v_t = -1.9 sin(phi)
-    # for trailing arms, k = -sqrt(7) Omega / c
+    # rotation of 100 km/s: k = -sqrt(7) Omega / c for trailing arms,
+    # v_R = -5.7 cos(phi) and v_t = 1.9 sin(phi) (inflow on the arms)
     r = np.linspace(0, 12, 25)
     v = np.full_like(r, 100.0)
     values = dict(c=50, e=0.1, o=0)
     for winding, sense in (('trailing', -1), ('leading', 1)):
         tables = VPTraitSpiral(3, winding).wave(r, v, 0 * v, None, values)
-        expected = davies(r, 100, 3, 50, 0.1, 0, sense)
+        expected = linear_wave(r, 100, 3, 50, 0.1, 0, sense)
         for name in ('ar', 'at', 'f'):
             np.testing.assert_allclose(tables[name], expected[name])
-    assert tables['ar'][1:] == pytest.approx(-0.1 * 50 * 3 / np.sqrt(7))
+    assert tables['ar'][1:] == pytest.approx(0.1 * 50 * 3 / np.sqrt(7))
     # One arm in a flat rotation has no wave (m^2 Omega^2 < kappa^2)
     tables = VPTraitSpiral(1).wave(r, v, 0 * v, None, values)
     assert not any(np.any(table) for table in tables.values())
+
+
+@pytest.mark.parametrize('winding', ['trailing', 'leading'])
+def test_a_spiral_wave_satisfies_the_linearised_equations(winding):
+    # A wave of 2 arms in a flat rotation of 200 km/s, below corotation,
+    # steady in the frame of its pattern: continuity, and the Euler
+    # equation along the rotation (with the pressure of an isothermal
+    # gas), hold to the order of the tight winding (wrong signs leave
+    # residuals of about twice the terms)
+    m, o, c, e = 2, 2.0, 10.0, 0.1
+    r = np.linspace(2, 20, 2001)
+    v = np.full_like(r, 200.0)
+    values = dict(p=0.0, c=c, e=e, o=o)
+    velocities = VPTraitSpiral(m, winding).wave(r, v, 0 * v, None, values)
+    density = RPTraitSpiral(m, winding).wave(
+        r, v, 0 * v, np.ones_like(r), values)
+    theta = np.linspace(0, 2 * np.pi, 721)[:, None]
+    R = r[None, :]
+    phi = m * theta - density['f']
+    sigma = density['a'] * np.cos(phi)
+    v_r = velocities['ar'] * np.cos(phi)
+    v_t = velocities['at'] * np.sin(phi)
+    omega = v / r
+    kept = np.broadcast_to((R > 4) & (R < 18), phi.shape)
+
+    def along_theta(values):
+        return np.gradient(values, theta[:, 0], axis=0)
+
+    def residual(*terms):
+        return np.abs(sum(terms)[kept]).max() / np.abs(terms[0][kept]).max()
+
+    assert residual(
+        (omega - o) * along_theta(sigma),
+        np.gradient(R * v_r, r, axis=1) / R,
+        along_theta(v_t) / R) < 0.03
+    assert residual(
+        (omega - o) * along_theta(v_t),
+        omega * v_r,
+        c ** 2 / R * along_theta(sigma)) < 0.15
+    # Inflow along trailing arms inside corotation
+    arm = velocities['ar'][1000]
+    assert arm < 0 if winding == 'trailing' else arm > 0
 
 
 def test_a_spiral_wave_in_the_rotation_of_its_disk(driver):
@@ -164,7 +207,7 @@ def test_a_spiral_wave_in_the_rotation_of_its_disk(driver):
     galaxy = galaxy_parser.load(dict(components=[disk_config(vptraits)]))
     state = galaxy.plan_stage().evaluate(values).states[0]
     subrnodes = disk(vptraits).subrnodes()
-    tables = davies(subrnodes, 100, 3, 50, 0.1, 2, -1)
+    tables = linear_wave(subrnodes, 100, 3, 50, 0.1, 2, -1)
     ar, at, f = (np.interp(R, subrnodes, tables[name])
                  for name in ('ar', 'at', 'f'))
     phi = 3 * np.deg2rad(THETA - 40) - f
@@ -196,7 +239,7 @@ def test_the_density_of_a_spiral_wave(driver):
     wave_disk = disk(WAVE_VPTRAITS, WAVE_PTRAITS)
     subrnodes = np.asarray(wave_disk.subrnodes())
     density = np.where(subrnodes > 0, 0.3 * np.exp(-subrnodes / 3), 0)
-    f = davies(subrnodes, 100, 3, 50, 0.3, 2, -1)['f']
+    f = linear_wave(subrnodes, 100, 3, 50, 0.3, 2, -1)['f']
     phi = 3 * np.deg2rad(THETA - 40) - np.interp(R, subrnodes, f)
     plan = wave_disk.plan(driver, 0, np.float64)
     np.testing.assert_allclose(

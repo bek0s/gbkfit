@@ -16,9 +16,10 @@ import gbkfit.units
 from gbkfit.driver import DeviceArray
 from gbkfit.grid import Coords, Grid, GridData
 from gbkfit.params import ParamValues
-from .components.base import (
-    Absorbing, Bounded, ComponentState, DepthAxis, NativeGrid, OpacityCubes,
-    SceneTarget, Truncated)
+from .components.base import Bounded
+from .components.plan import (
+    Absorbing, DepthAxis, NativeGrid, OpacityCubes, SceneTarget, Truncated)
+from .components.stage import ComponentState
 from .extras import Extras
 
 if TYPE_CHECKING:
@@ -306,11 +307,16 @@ class ComponentPlans:
             if extras is not None:
                 extras.setdefault(i, {}).update(extra)
 
-    def warn_truncation(self, params: dict[int, ParamValues]) -> None:
+    def warn_truncation(
+            self,
+            params: dict[int, ParamValues],
+            states: dict[int, ComponentState]
+    ) -> None:
         """
         Log a warning for each component it evaluates, with the
-        parameters of each by index (see params), whose extent cuts more
-        than 1% of its light on a grid with a depth axis
+        parameters of each by index (see params) and the states of
+        those that have one (see GalaxyStage.evaluate), whose extent
+        cuts more than 1% of its light on a grid with a depth axis
         (see Bounded.extent_cut), and where an option of a component
         shapes it rather than holds it (see Truncated).
         """
@@ -327,7 +333,7 @@ class ComponentPlans:
                     f"{label}: its {option} cuts {cut:.1%} of its light: "
                     f"{option} shapes it; raise it")
             if isinstance(plan, Truncated):
-                plan.warn_truncation(params[i], label)
+                plan.warn_truncation(params[i], states.get(i), label)
 
     def light_resolution(
             self,

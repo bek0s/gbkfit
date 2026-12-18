@@ -226,3 +226,70 @@ def test_particles_need_their_columns(tmp_path, columns, message):
     with pytest.raises(ValueError, match=message):
         galaxy_parser.load(dict(components=[dict(
             type='continuum_particles', file=str(tmp_path / 'some.npz'))]))
+
+
+def particle_table(n=50, seed=2):
+    """A table of n particles of the disk, of random velocities."""
+    rng = np.random.default_rng(seed)
+    columns = dict(
+        x=rng.uniform(-10, 10, n), y=rng.uniform(-10, 10, n), z=np.zeros(n),
+        vx=rng.normal(0, 100, n), vy=rng.normal(0, 100, n),
+        vz=rng.normal(0, 100, n), flux=np.ones(n), sigma=np.full(n, 20.0))
+    return columns
+
+
+def test_particles_are_read_in_the_units_of_their_columns(driver, tmp_path):
+    # Positions in arcmin and velocities in m/s are those in arcsec and
+    # km/s; lengths (kpc) are not angles on the sky
+    import astropy.units as u
+    from astropy.table import QTable
+    columns = particle_table()
+    np.savez(tmp_path / 'plain.npz', **columns)
+    units = dict(
+        x=u.arcmin, y=u.arcmin, z=u.arcmin, vx=u.m / u.s, vy=u.m / u.s,
+        vz=u.m / u.s)
+    scales = dict(x=1 / 60, y=1 / 60, z=1 / 60, vx=1e3, vy=1e3, vz=1e3)
+    QTable({key: value * scales[key] * units[key] if key in units else value
+            for key, value in columns.items()}).write(
+        tmp_path / 'units.ecsv')
+    cubes = [evaluate(driver, dict(components=[dict(
+        type='line_particles', file=str(tmp_path / file))]), GEOMETRY)
+        for file in ('plain.npz', 'units.ecsv')]
+    np.testing.assert_allclose(cubes[1], cubes[0], rtol=1e-5, atol=1e-9)
+    QTable(columns | dict(x=columns['x'] * u.kpc)).write(
+        tmp_path / 'kpc.ecsv')
+    from gbkfit.model import galaxy_parser
+    with pytest.raises(
+            ValueError, match="'x' is in 'kpc', which cannot be converted"):
+        galaxy_parser.load(dict(components=[dict(
+            type='line_particles', file=str(tmp_path / 'kpc.ecsv'))]))
+
+
+def test_the_flux_of_particles_is_in_that_of_their_light():
+    # Times arcsec^2 (that of a point); a light without a unit takes none
+    import astropy.units as u
+    from gbkfit.model import LineParticles
+    columns = particle_table(3)
+    flux = columns['flux'] * 1e-17 * u.erg / u.s / u.cm ** 2
+    particles = LineParticles(
+        columns | dict(flux=flux), unit='1e-17 erg/s/cm2/arcsec2')
+    assert particles.pdescs()
+    with pytest.raises(ValueError, match="their light has no unit"):
+        LineParticles(columns | dict(flux=flux))
+    with pytest.raises(ValueError, match="cannot be converted"):
+        LineParticles(columns | dict(flux=columns['flux'] * u.km),
+                      unit='1e-17 erg/s/cm2/arcsec2')
+
+
+def test_the_spectra_of_particles_in_slices_are_the_same(
+        driver, tmp_path, monkeypatch):
+    # The values of their spectra are bounded at once, in slices of the
+    # particles, which draw the same cube
+    from gbkfit.model.components import particles
+    np.savez(tmp_path / 'some.npz', **particle_table(500))
+    galaxy = dict(components=[dict(
+        type='line_particles', file=str(tmp_path / 'some.npz'))])
+    whole = evaluate(driver, galaxy, GEOMETRY)
+    monkeypatch.setattr(particles, '_SPECTRA_SIZE', 100)
+    np.testing.assert_allclose(
+        evaluate(driver, galaxy, GEOMETRY), whole, rtol=1e-6, atol=1e-12)

@@ -5,7 +5,7 @@ the density polar traits), and what several kinds share.
 
 import abc
 import dataclasses
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -272,16 +272,14 @@ class PTrait(Trait, abc.ABC):
             subrnodes: Sequence[float]
     ) -> np.ndarray | None:
         """
-        Return the azimuths (degrees) at which the azimuthal means of
-        the gravity of its galaxy split the circles of the radii r
-        (arcsec, an array), so that the trait is smooth between two of
-        them (see _profiles): where it jumps, and around its narrow
-        structure (e.g. blobs). An array of shape (len(r), n), NaN where
-        a circle has fewer than n; None if the trait is smooth on every
-        circle (here). params has the values of its parameters, the
-        node-wise ones at the subnodes subrnodes, between which the disk
-        interpolates them linearly. Here: around its blobs, if any
-        (see Blobs).
+        Return the azimuths (degrees) that split the circles of the
+        radii r (arcsec, an array) into arcs on which the trait is
+        smooth: where it jumps, and around its narrow structure (e.g.
+        blobs). An array of shape (len(r), n), NaN where a circle has
+        fewer than n; None if the trait is smooth on every circle.
+        params has the values of its parameters, the node-wise ones at
+        the subnodes subrnodes, between which the disk interpolates them
+        linearly. Here: around its blobs, if any (see Blobs).
         """
         blobs = self._option(Blobs)
         return None if blobs is None else blobs.azimuthal_edges(r, params)
@@ -372,14 +370,13 @@ class RPTrait(PTrait, abc.ABC):
         Return the scale h (arcsec) of its tail: beyond the last subnode
         rl of its component, it is its value at rl (of its radial
         profile; or at the radius, of its node-wise parameters at rl)
-        times exp(-(r
-        - rl) / h). The scale follows the log-slope g = d ln|a| / dr of
-          its
-        amplitude a at rl (see _log_slope): -1 / g where it falls (exact
-        for an exponential profile), at most rl, and rl where it does
-        not (flat or rising, which does not say where it ends), as the
-        kernels take it (see the native rp_trait_tail). params has the
-        values of its node-wise parameters at the subnodes subrnodes.
+        times exp(-(r - rl) / h). The scale follows the log-slope
+        g = d ln|a| / dr of its amplitude a at rl (see _log_slope):
+        -1 / g where it falls (exact for an exponential profile), at
+        most rl, and rl where it does not (flat or rising, which does
+        not say where it ends), as the kernels take it (see the native
+        rp_trait_tail). params has the values of its node-wise
+        parameters at the subnodes subrnodes.
         """
         rl = float(subrnodes[-1])
         g = self._log_slope(params, subrnodes)
@@ -398,16 +395,14 @@ class RPTrait(PTrait, abc.ABC):
     def axisymmetric(self) -> bool:
         """
         Check whether its value is the same at every azimuth (at each
-        radius): then the azimuthal means of it that the gravity of its
-        galaxy takes are its value at one azimuth (see NodalDiskDensity
-        and pressure_support).
+        radius): then its azimuthal mean is its value at any azimuth.
         """
 
     def amplitudes(self) -> tuple[str, ...]:
         """
         Return the names of its parameters in the unit of its density
         (e.g. its amplitude): their descriptions have no unit, which its
-        component sets (e.g. the unit of its light, see NodalTraits).
+        component sets (e.g. the unit of its light).
         Here, a.
         """
         return ('a',)
@@ -424,8 +419,7 @@ class RHTrait(HTrait, abc.ABC):
     truncated there and renormalised, so that each column keeps its
     density (none where less than 0.001 of the profile is within zmax).
     With the zmax of the vertical distortion traits, it bounds a disk
-    along z, so that the depth axis of an observation can hold all of it
-    (see Depth).
+    along z.
     """
 
     def zmax(self) -> float:
@@ -436,11 +430,14 @@ class RHTrait(HTrait, abc.ABC):
         return (self.zmax(), self.nodewise())
 
     @abc.abstractmethod
-    def cdf(self, z: np.ndarray, *params: np.ndarray) -> np.ndarray:
+    def cdf(
+            self, z: np.ndarray, params: Mapping[str, np.ndarray]
+    ) -> np.ndarray:
         """
         Return the cumulative distribution of the profile, not
         truncated, at the heights z above the midplane, for the values
-        of its parameters (s, or s and b), broadcast together.
+        of its parameters by name (e.g. s, or s and b), broadcast
+        together.
         """
 
 
@@ -538,8 +535,7 @@ class DPTrait(PTrait, abc.ABC):
     def axisymmetric(self) -> bool:
         """
         Check whether its value is the same at every azimuth (at each
-        radius): then the azimuthal means of it that pressure support
-        takes are its value at one azimuth (see pressure_support).
+        radius): then its azimuthal mean is its value at any azimuth.
         """
 
 
@@ -561,8 +557,7 @@ class ZPTrait(PTrait, abc.ABC):
     a. A larger one (e.g. of an interpolation of a between the rings
     that overshoots) is limited to zmax; with extra outputs, a warning
     says where. With the zmax of the density height traits, it bounds
-    the disk along z, so that the depth axis of an observation can hold
-    all of it (see Depth).
+    the disk along z.
     """
 
     config_titles = dict(zmax='Largest displacement')
@@ -606,9 +601,7 @@ class SPTrait(PTrait, abc.ABC):
     def axisymmetric(self) -> bool:
         """
         Check whether its value is the same at every azimuth (at each
-        radius): then the azimuthal means of the density it selects,
-        which the gravity of its galaxy takes, can be its value at one
-        azimuth (see NodalDiskDensity and pressure_support).
+        radius): then it selects whole rings.
         """
 
 

@@ -2557,7 +2557,7 @@
     "/api/v1/components": {
       "get": {
         "summary": "Component Types",
-        "description": "Return each type of component, by its type, in the order of the\nlibrary (see ComponentType): its parts, and the traits it takes\n(see gbkfit.model.components.TRAIT_TABLES). The schema has the\noptions of each type, with their titles; and every type of each kind\nof trait, as the library reads them, of which a component takes\nsome.",
+        "description": "Return each type of component, by its type, in the order of the\nlibrary (see ComponentType): its parts, and the traits it takes\n(see Component.trait_table). The schema has the options of each\ntype, with their titles; and every type of each kind of trait, as\nthe library reads them, of which a component takes some.",
         "operationId": "component_types_api_v1_components_get",
         "responses": {
           "200": {

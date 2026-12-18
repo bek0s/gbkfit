@@ -13,16 +13,14 @@ from annotated_types import Ge
 
 from gbkfit.config import check_options
 from gbkfit.params.pdescs import ParamDesc
-from .base import (
-    RPTrait, WaveInput)
+from .base import RPTrait
+from .options import (
+    SAMPLING_DEFAULT, Blobs, Harmonic, Sampling, SamplingChoice)
 from .shapes import (
     ExponentialShape, GaussShape, GGaussShape, LorentzShape,
     MixtureExponentialShape, MixtureGaussShape, MixtureGGaussShape,
     MixtureMoffatShape, MoffatShape, NWDistortionShape, NWHarmonicShape,
-    NWUniformShape, Sech2Shape, SpiralWave, UniformShape)
-from .options import (
-    SAMPLING_DEFAULT, Blobs, Harmonic, Sampling, SamplingChoice,
-    Spiral, SpiralWavenumber, SpiralWinding)
+    NWUniformShape, Sech2Shape, UniformShape)
 
 
 __all__ = [
@@ -39,14 +37,8 @@ __all__ = [
     'RPTraitNWHarmonic',
     'RPTraitNWUniform',
     'RPTraitSech2',
-    'RPTraitSpiral',
     'RPTraitUniform'
 ]
-
-
-# The uid of the spiral wave in the native kernels (of densities alone,
-# from 201: see shapes for those of the shared shapes)
-RPT_UID_SPIRAL = 201
 
 
 def _rings(subrnodes: np.ndarray) -> tuple[np.ndarray, ...]:
@@ -95,7 +87,7 @@ def _with_tail(
     return np.append(fluxes, 2 * np.pi * mean * h * (rl + h))
 
 
-def _nodewise_log_slope(
+def nodewise_log_slope(
         values: np.ndarray, subrnodes: np.ndarray
 ) -> float:
     """
@@ -235,12 +227,9 @@ def _ptrait_integrate_mixture_ggauss(
 def _ptrait_integrate_mixture_moffat(
         params: dict[str, np.ndarray]
 ) -> np.ndarray:
+    # b > 1 (see RPTraitMixtureMoffat.params_sm)
     s = np.asarray(params['s'])
     b = np.asarray(params['b'])
-    if np.any(b <= 1):
-        raise RuntimeError(
-            "the blobs of mixture_moffat of the Monte Carlo disk need b > 1 "
-            "(their flux is infinite otherwise)")
     return _ptrait_cloud_flux_mixture(params, np.pi * s * s / (b - 1))
 
 
@@ -255,11 +244,11 @@ def _ptrait_cloud_flux_nw_uniform(
         subrnodes, np.abs(a[-1]))
 
 
-def _ptrait_cloud_flux_nw_harmonic(
+def harmonic_cloud_flux(
         trait: RPTrait, params: dict[str, np.ndarray], subrnodes: np.ndarray,
         order: int
 ) -> np.ndarray:
-    # The integral of |a cos(k (t - p))| around a ring is 4 |a| for k >
+    # The integral of |a cos(m (t - p))| around a ring is 4 |a| for m >
     # 0, whatever p (the kernel gives each cloud the sign of the
     # harmonic)
     a = np.asarray(params['a'], dtype=float)
@@ -413,8 +402,8 @@ class RPTraitGGauss(GGaussShape, RPTrait):
     """
     A generalised Gaussian surface density: a exp(-(r / s)^b). Its
     parameters: a, the density at the centre, s, the scale length, and
-    b, the shape (1 is the exponential, and 2 a Gaussian of dispersion s
-    / sqrt(2)).
+    b, the shape (1 is the exponential, and 2 a Gaussian of dispersion
+    s / sqrt(2)).
 
     Parameters
     ----------
@@ -617,12 +606,12 @@ class RPTraitMixtureGauss(MixtureGaussShape, RPTrait):
 class RPTraitMixtureGGauss(MixtureGGaussShape, RPTrait):
     """
     A surface density made of elliptical blobs, each a generalised
-    Gaussian of the elliptical distance rho from its centre: a exp(-(rho
-    / s)^b). It has nblobs blobs (see the package docstring). Its
-    parameters, vectors of a value for each blob: r and t, the radius
-    and the azimuth of its centre, a, its amplitude, s, its scale along
-    its major axis, b, its shape, q, its axis ratio (minor over major),
-    and p, the angle of its major axis.
+    Gaussian of the elliptical distance rho from its centre:
+    a exp(-(rho / s)^b). It has nblobs blobs (see the package
+    docstring). Its parameters, vectors of a value for each blob: r and
+    t, the radius and the azimuth of its centre, a, its amplitude, s,
+    its scale along its major axis, b, its shape, q, its axis ratio
+    (minor over major), and p, the angle of its major axis.
 
     Parameters
     ----------
@@ -660,9 +649,8 @@ class RPTraitMixtureMoffat(MixtureMoffatShape, RPTrait):
     has nblobs blobs (see the package docstring). Its parameters,
     vectors of a value for each blob: r and t, the radius and the
     azimuth of its centre, a, its amplitude, s, its scale along its
-    major axis, b, its shape, q, its axis ratio (minor over major), and
-    p, the angle of its major axis. The Monte Carlo disks need b > 1 (a
-    finite flux).
+    major axis, b, its shape, above 1 (a blob has a finite flux), q, its
+    axis ratio (minor over major), and p, the angle of its major axis.
 
     Parameters
     ----------
@@ -737,7 +725,7 @@ class RPTraitNWUniform(NWUniformShape, RPTrait):
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
     ) -> float:
-        return _nodewise_log_slope(params['a'], subrnodes)
+        return nodewise_log_slope(params['a'], subrnodes)
 
 
 class RPTraitNWHarmonic(NWHarmonicShape, RPTrait):
@@ -783,13 +771,13 @@ class RPTraitNWHarmonic(NWHarmonicShape, RPTrait):
     def cloud_flux(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
     ) -> np.ndarray:
-        return _ptrait_cloud_flux_nw_harmonic(
+        return harmonic_cloud_flux(
             self, params, subrnodes, self._option(Harmonic).order)
 
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
     ) -> float:
-        return _nodewise_log_slope(params['a'], subrnodes)
+        return nodewise_log_slope(params['a'], subrnodes)
 
 
 class RPTraitNWDistortion(NWDistortionShape, RPTrait):
@@ -834,103 +822,4 @@ class RPTraitNWDistortion(NWDistortionShape, RPTrait):
     def _log_slope(
             self, params: dict[str, np.ndarray], subrnodes: np.ndarray
     ) -> float:
-        return _nodewise_log_slope(params['a'], subrnodes)
-
-
-class RPTraitSpiral(SpiralWave, RPTrait):
-    """
-    The density of a spiral density wave in a disk: e Sigma_0(R)
-    cos(phi), Sigma_0 the density of the disk without its waves. It is
-    as DysmalPy's SpiralDensityWave with light (see Spiral): Sigma_0 is
-    the azimuthal mean of the sum of the other density polar traits of
-    the disk, and the density is 0 where there is no wave. It is
-    negative between the arms (with e <= 1, the density of the disk
-    stays positive), and its azimuthal mean is 0, so that the gravity of
-    its galaxy does not take it (see NodalDiskDensity). Its velocities
-    are the velocity trait 'spiral' (see VPTraitSpiral). The Monte Carlo
-    disks draw its clouds as those of a harmonic in each ring
-    (see RPTraitNWHarmonic), of the phase f of the ring. With a given
-    wavenumber, it does not take the rotation of its disk (e.g. the arms
-    of an image).
-
-    Parameters
-    ----------
-    order : int
-        The number m of arms, at least 1.
-    winding : str, optional
-        How the arms wind with the wavenumber of the dispersion
-        relation: 'trailing' (the default) or 'leading'.
-    wavenumber : str, optional
-        Where the wavenumber comes from: 'dispersion' (the dispersion
-        relation, the default) or 'given' (the parameter k).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
-    """
-
-    @staticmethod
-    def uid() -> int:
-        return RPT_UID_SPIRAL
-
-    def __init__(
-            self,
-            order: PositiveInt,
-            winding: SpiralWinding | None = None,
-            wavenumber: SpiralWavenumber = 'dispersion',
-            name: str | None = None
-    ):
-        check_options(RPTraitSpiral.__init__, locals())
-        super().__init__(Spiral(order, winding, wavenumber), name=name)
-
-    def axisymmetric(self) -> bool:
-        return False
-
-    def takes_rotation(self) -> bool:
-        """
-        Check whether the wave takes the rotation of its disk: with the
-        wavenumber of the dispersion relation (see Spiral).
-        """
-        return self._option(Spiral).wavenumber == 'dispersion'
-
-    def params_sm(self) -> dict[str, ParamDesc]:
-        return self._option(Spiral).params_sm()
-
-    def from_galaxy(self) -> WaveInput:
-        return WaveInput(('a', 'f'))
-
-    def wave(
-            self,
-            r: np.ndarray,
-            v: np.ndarray,
-            dv: np.ndarray,
-            density: np.ndarray | None,
-            params: dict[str, np.ndarray]
-    ) -> dict[str, np.ndarray]:
-        """
-        Return the tables of the wave (see Spiral.wavenumber_at),
-        in the density of its disk without its waves at the radii r
-        (density): its amplitude ('a', e Sigma_0, 0 where there is no
-        wave) and f ('f', radians), by name.
-        """
-        _, _, k, waves = self._option(Spiral).wavenumber_at(r, v, dv, params)
-        return dict(
-            a=np.where(waves, float(params['e']) * density, 0),
-            f=Spiral.phase(r, k))
-
-    def has_analytical_integral(self) -> bool:
-        return False
-
-    def cloud_flux(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
-    ) -> np.ndarray:
-        return _ptrait_cloud_flux_nw_harmonic(
-            self, params, subrnodes, self._option(Spiral).order)
-
-    def _log_slope(
-            self, params: dict[str, np.ndarray], subrnodes: np.ndarray
-    ) -> float:
-        return _nodewise_log_slope(params['a'], subrnodes)
+        return nodewise_log_slope(params['a'], subrnodes)

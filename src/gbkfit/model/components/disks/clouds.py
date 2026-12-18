@@ -14,8 +14,9 @@ from gbkfit.driver import Driver
 from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ModelEvaluationError, ParamValues
 from .. import traits
-from ..base import FieldsLayout
+from ..plan import FieldsLayout
 from . import _nodal
+from .pressure import PressureSupport
 
 
 __all__ = [
@@ -50,8 +51,8 @@ class Clouds(Serializable):
     cflux : float
         The flux (density) of each cloud.
     seed : int, optional
-        The seed of the random numbers of the clouds, from 0 to 2^32 -
-        1.
+        The seed of the random numbers of the clouds, from 0 to
+        2^32 - 1.
 
     Raises
     ------
@@ -66,9 +67,9 @@ class Clouds(Serializable):
         return dict(cflux=self._cflux, seed=self._seed)
 
     def __init__(self, cflux: Annotated[float, Gt(0)], seed: Seed = 0):
-        # The kernels take an unsigned 32-bit seed, as Seed is: a
-        # larger one failed at the first evaluation, with a TypeError
-        # that ends a fit
+        # The kernels take an unsigned 32-bit seed, as Seed is: a larger
+        # one would fail at the first evaluation, with a TypeError that
+        # ends a fit
         check_options(Clouds.__init__, locals())
         self._cflux = float(cflux)
         self._seed = seed
@@ -102,7 +103,7 @@ class CloudDisk(_nodal.NodalDisk):
             opacity_lines: Sequence[int] = (),
             equilibrium: traits.DispersionEquilibrium | None = None,
             height: traits.RHTraitEquilibrium | None = None,
-            pressure_support: traits.PressureSupport | None = None,
+            pressure_support: PressureSupport | None = None,
             fluid: tuple[str, ...] = (),
             systemic: bool = True,
             places: Mapping[str, Sequence[tuple[str | int, ...]]] = {}
@@ -173,10 +174,8 @@ class CloudDiskPlan(_nodal.DiskPlan):
             grid_and_outputs: dict[str, Any],
             out_extra: dict[str, Any] | None
     ) -> None:
-
         disk = self._disk
         driver = self._driver
-
         # The flux of each pool: of each trait (see RPTrait.cloud_flux),
         # of its parameters by their names in it (the node-wise ones at
         # the subnodes)

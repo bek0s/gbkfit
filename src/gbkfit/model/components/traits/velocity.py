@@ -1,31 +1,34 @@
 """
 The velocity polar traits (vpt): speeds along their directions
-(see VPTrait), and how the rotation in the gravity of a galaxy is
-corrected for pressure (PressureSupport).
+(see VPTrait).
+
+References
+----------
+Brandt J. C., 1960, ApJ 131, 293
+Courteau S., 1997, AJ 114, 2402
+Epinat B. et al., 2008, MNRAS 388, 500
+Giovanelli R., Haynes M. P., 2002, ApJ 571, L107
+Navarro J. F., Frenk C. S., White S. D. M., 1996, ApJ 462, 563 (NFW)
+Rix H.-W. et al., 1997, MNRAS 285, 779
 """
 
 import abc
 from collections.abc import Sequence
-from typing import Annotated, Any
+from typing import Annotated
 
 import numpy as np
 from annotated_types import Ge
-from pydantic import PositiveInt
 
-from gbkfit.config import TypedParser, TypedSerializable, check_options
+from gbkfit.config import check_options
 from gbkfit.params.pdescs import ParamDesc, ParamScalarDesc, ParamVectorDesc
-from .base import RotationInput, VPTrait, VPTraitPlanar, WaveInput
+from .base import RotationInput, VPTrait, VPTraitPlanar
 from .options import (
-    SAMPLING_DEFAULT, SAMPLING_TAIL, Direction,
-    Harmonic, Sampling, SamplingChoice, Spiral, SpiralWavenumber,
-    SpiralWinding, VPTDirectionChoice)
-from .shapes import (
-    PT_UID_NW_HARMONIC, PT_UID_NW_UNIFORM, PT_UID_UNIFORM, SpiralWave)
+    SAMPLING_DEFAULT, SAMPLING_TAIL, Direction, Harmonic, Sampling,
+    SamplingChoice, VPTDirectionChoice)
+from .shapes import PT_UID_NW_HARMONIC, PT_UID_NW_UNIFORM, PT_UID_UNIFORM
 
 
 __all__ = [
-    'PressureSupport',
-    'PressureSupportJeans',
     'VPTraitArctan',
     'VPTraitBar',
     'VPTraitBoissier',
@@ -41,11 +44,9 @@ __all__ = [
     'VPTraitNWUniform',
     'VPTraitPolyex',
     'VPTraitRix',
-    'VPTraitSpiral',
     'VPTraitTanh',
     'VPTraitUniform',
-    'VPTraitWedge',
-    'pressure_support_parser'
+    'VPTraitWedge'
 ]
 
 
@@ -65,7 +66,7 @@ VPT_UID_NFW = 211
 VPT_UID_WEDGE = 212
 VPT_UID_BAR = 213
 VPT_UID_NW_BAR = 214
-VPT_UID_SPIRAL = 215
+# 215: the spiral density wave (see spirals)
 VPT_UID_TABLE = 216
 
 
@@ -73,9 +74,9 @@ def _splits_bar(r: np.ndarray, params: dict[str, np.ndarray]) -> np.ndarray:
     """
     Return the azimuths (degrees) at which the azimuthal means split the
     circles of the radii r across a flow along a bar (see VPTraitBar):
-    where they cross the edges of its strip, at p - a, p + a, p + 180 -
-    a and p + 180 + a (sin(a) = s / (2 r)), or within it, its axis (a =
-    90 degrees), where the flow turns.
+    where they cross the edges of its strip, at p - a, p + a,
+    p + 180 - a and p + 180 + a (sin(a) = s / (2 r)), or within it, its
+    axis (a = 90 degrees), where the flow turns.
     """
     r = np.asarray(r, dtype=float)[:, None]
     p = params['p']
@@ -85,68 +86,20 @@ def _splits_bar(r: np.ndarray, params: dict[str, np.ndarray]) -> np.ndarray:
     return np.concatenate((p - a, p + a, p + 180 - a, p + 180 + a), axis=1)
 
 
-class PressureSupport(TypedSerializable, abc.ABC):
+def _radius(title: str, desc: str) -> ParamScalarDesc:
     """
-    How the rotation of a disk is corrected for its pressure (the option
-    pressure_support of a disk): that of its velocity trait 'mass' in
-    the gravity of its galaxy (see VPTraitMass), or without it, the sum
-    of its tangential velocity traits, taken as a fitted circular
-    velocity v_c, at each point, sign(v_c) sqrt(max(0, v_c^2 + P)), P
-    the support at its midplane at its subnodes, linear between them
-    (the rotation that the kernels draw). It takes the density of the
-    disk, or that of its fluid, the mass disks of its option fluid,
-    whose densities add up (e.g. its atomic and its molecular gas), with
-    the dispersion of the disk. A disk whose dispersion is not isotropic
-    (see the package docstring) takes the Jeans equation of its velocity
-    ellipsoid: v^2 = v_c^2 + (R / rho) d(rho sigma_R^2)/dR + sigma_R^2 -
-    sigma_phi^2. The dispersion is that of its dispersion traits, with
-    that of its vertical equilibrium in quadrature, if any
-    (see DispersionEquilibrium); the azimuthal means are those of
-    mass.SurfaceComponent, and the derivative is by the second-order
-    three-point formula on the rings; NaN without density
-    (see _profiles.pressure_support).
+    Return the description of the radius of a profile of a speed (rt,
+    arcsec): above 0, as the profiles divide by it.
     """
+    return ParamScalarDesc(
+        title=title, desc=desc, min=0, min_exclusive=True, unit='arcsec',
+        default=1)
 
-    def dump(self) -> dict[str, Any]:
-        return dict(type=self.type())
 
-
-class PressureSupportJeans(PressureSupport):
+class _DirectedVPTrait(VPTrait, abc.ABC):
     """
-    The pressure support of an isotropic gas at the midplane of its
-    disk, the radial Jeans equation: v^2 = v_c^2 + (R / rho) d(rho
-    sigma^2)/dR, with the azimuthal means of the density rho at the
-    midplane and of rho sigma^2, sigma its velocity dispersion at the
-    midplane. The density is that of its fluid at their midplane, if it
-    has one (as DysmalPy's pressure support of type 3), or of the disk:
-    its density traits times its density height traits at z = 0; of a
-    thin disk, its density traits, the equation of a thin disk, times
-    the density at its midplane per unit surface density of its vertical
-    equilibrium, if any (see RHTraitEquilibrium). A thin disk in the
-    equilibrium 'sheet' is then the disk whose thickness its own gravity
-    sets, rho ~ Sigma^2 / sigma^2, so that v^2 = v_c^2 + 2 sigma^2 dln
-    Sigma / dln R for an axisymmetric disk of a uniform dispersion
-    (Burkert et al. 2010; DysmalPy's pressure support of types 1 and 2,
-    for an exponential and a Sersic Sigma). See PressureSupport.
-    """
-
-    @staticmethod
-    def type() -> str:
-        return 'jeans'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Jeans equation'
-
-
-pressure_support_parser = TypedParser(
-    PressureSupport, [PressureSupportJeans], family='pressure_support')
-
-
-class VPTraitUniform(VPTrait):
-    """
-    A uniform speed: v (e.g. a flat rotation curve). Its parameter: v,
-    the speed.
+    A velocity polar trait of a speed along the direction that it takes
+    (see VPTrait), its only option.
 
     Parameters
     ----------
@@ -160,6 +113,30 @@ class VPTraitUniform(VPTrait):
     ------
     ValueError
         If an option is not valid.
+    """
+
+    def __init__(
+            self,
+            direction: VPTDirectionChoice,
+            name: str | None = None
+    ):
+        check_options(_DirectedVPTrait.__init__, locals())
+        super().__init__(Direction(direction), name=name)
+
+    def _speed_pdesc(self, desc: str, default: float = 200) -> ParamDesc:
+        """
+        Return the description of its speed parameter (see speed), of
+        the given description and default (km/s).
+        """
+        return ParamScalarDesc(
+            title=self.speed_title(), desc=desc, unit='km/s',
+            default=default)
+
+
+class VPTraitUniform(_DirectedVPTrait):
+    """
+    A uniform speed: v (e.g. a flat rotation curve). Its parameter: v,
+    the speed.
     """
 
     @staticmethod
@@ -174,38 +151,15 @@ class VPTraitUniform(VPTrait):
     def uid() -> int:
         return PT_UID_UNIFORM
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitUniform.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
-        return {self.speed(): ParamScalarDesc(
-            title=self.speed_title(),
-            desc='the speed, the same at every radius', unit='km/s',
-            default=200)}
+        return {self.speed(): self._speed_pdesc(
+            'the speed, the same at every radius')}
 
 
-class VPTraitArctan(VPTrait):
+class VPTraitArctan(_DirectedVPTrait):
     """
     An arctan profile of the speed: v (2 / pi) atan(r / rt). Its
     parameters: rt, the turnover radius, and v, the asymptotic speed.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
     """
 
     @staticmethod
@@ -220,41 +174,16 @@ class VPTraitArctan(VPTrait):
     def uid() -> int:
         return VPT_UID_ARCTAN
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitArctan.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Turnover radius', desc='the radius of the turnover',
-                min=0, unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the asymptotic speed',
-                unit='km/s', default=200)}
+            'rt': _radius('Turnover radius', 'the radius of the turnover'),
+            self.speed(): self._speed_pdesc('the asymptotic speed')}
 
 
-class VPTraitBoissier(VPTrait):
+class VPTraitBoissier(_DirectedVPTrait):
     """
     An exponential profile of the speed: v (1 - exp(-r / rt)). Its
     parameters: rt, the scale radius, and v, the asymptotic speed.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
     """
 
     @staticmethod
@@ -269,42 +198,18 @@ class VPTraitBoissier(VPTrait):
     def uid() -> int:
         return VPT_UID_BOISSIER
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitBoissier.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Scale radius', desc='the scale radius of the rise',
-                min=0, unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the asymptotic speed',
-                unit='km/s', default=200)}
+            'rt': _radius('Scale radius', 'the scale radius of the rise'),
+            self.speed(): self._speed_pdesc('the asymptotic speed')}
 
 
-class VPTraitEpinat(VPTrait):
+class VPTraitEpinat(_DirectedVPTrait):
     """
-    The profile of the rotation curves of Epinat et al. 2008: v (r /
-    rt)^g / (1 + (r / rt)^a). Its parameters: rt, the turnover radius,
-    v, the speed scale, a, the outer slope, and g, the inner slope.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
+    The profile of the rotation curves of Epinat et al. (2008):
+    v (r / rt)^g / (1 + (r / rt)^a). Its parameters: rt, the turnover
+    radius, v, the speed scale, a, the outer slope, and g, the inner
+    slope.
     """
 
     @staticmethod
@@ -319,22 +224,10 @@ class VPTraitEpinat(VPTrait):
     def uid() -> int:
         return VPT_UID_EPINAT
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitEpinat.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Turnover radius', desc='the radius of the turnover',
-                min=0, unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the speed scale', unit='km/s',
-                default=200),
+            'rt': _radius('Turnover radius', 'the radius of the turnover'),
+            self.speed(): self._speed_pdesc('the speed scale'),
             'a': ParamScalarDesc(
                 title='Outer slope',
                 desc='the outer slope: the speed goes as r^(g - a) far out',
@@ -345,23 +238,10 @@ class VPTraitEpinat(VPTrait):
                 unit='', default=1)}
 
 
-class VPTraitLRamp(VPTrait):
+class VPTraitLRamp(_DirectedVPTrait):
     """
-    A speed that rises linearly to v at rt and is flat beyond: v min(r /
-    rt, 1). Its parameters: rt and v.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
+    A speed that rises linearly to v at rt and is flat beyond:
+    v min(r / rt, 1). Its parameters: rt and v.
     """
 
     @staticmethod
@@ -376,42 +256,16 @@ class VPTraitLRamp(VPTrait):
     def uid() -> int:
         return VPT_UID_LRAMP
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitLRamp.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Turnover radius',
-                desc='the radius where the linear rise ends', min=0,
-                unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the speed at rt and beyond',
-                unit='km/s', default=200)}
+            'rt': _radius('Turnover radius', 'the radius where the linear rise ends'),
+            self.speed(): self._speed_pdesc('the speed at rt and beyond')}
 
 
-class VPTraitTanh(VPTrait):
+class VPTraitTanh(_DirectedVPTrait):
     """
     A tanh profile of the speed: v tanh(r / rt). Its parameters: rt, the
     turnover radius, and v, the asymptotic speed.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
     """
 
     @staticmethod
@@ -426,43 +280,18 @@ class VPTraitTanh(VPTrait):
     def uid() -> int:
         return VPT_UID_TANH
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitTanh.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Turnover radius', desc='the radius of the turnover',
-                min=0, unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the asymptotic speed',
-                unit='km/s', default=200)}
+            'rt': _radius('Turnover radius', 'the radius of the turnover'),
+            self.speed(): self._speed_pdesc('the asymptotic speed')}
 
 
-class VPTraitPolyex(VPTrait):
+class VPTraitPolyex(_DirectedVPTrait):
     """
-    The polyex profile of the rotation curves of Giovanelli and Haynes
+    The polyex profile of the rotation curves of Giovanelli & Haynes
     (2002): v (1 - exp(-r / rt)) (1 + a r / rt). Its parameters: rt, the
     scale radius, v, the speed scale, and a, the slope of its outer
     part.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
     """
 
     @staticmethod
@@ -477,48 +306,22 @@ class VPTraitPolyex(VPTrait):
     def uid() -> int:
         return VPT_UID_POLYEX
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitPolyex.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Scale radius',
-                desc='the scale radius of the inner rise', min=0,
-                unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the speed scale', unit='km/s',
-                default=200),
+            'rt': _radius('Scale radius', 'the scale radius of the inner rise'),
+            self.speed(): self._speed_pdesc('the speed scale'),
             'a': ParamScalarDesc(
                 title='Outer slope',
                 desc='the slope of the outer part, in speed scales per rt',
                 unit='', default=0)}
 
 
-class VPTraitRix(VPTrait):
+class VPTraitRix(_DirectedVPTrait):
     """
-    The profile of the rotation curves of Rix et al. 1997: v (1 + r /
-    rt)^b (1 + (r / rt)^-g)^(-1 / g). Its parameters: rt, the turnover
-    radius, v, the speed scale, g, the sharpness of the turnover, and b,
-    the power law of the profile at large radii.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
+    The profile of the rotation curves of Rix et al. (1997):
+    v (1 + r / rt)^b (1 + (r / rt)^-g)^(-1 / g). Its parameters: rt, the
+    turnover radius, v, the speed scale, g, the sharpness of the
+    turnover, and b, the power law of the profile at large radii.
     """
 
     @staticmethod
@@ -533,50 +336,25 @@ class VPTraitRix(VPTrait):
     def uid() -> int:
         return VPT_UID_RIX
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitRix.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Turnover radius', desc='the radius of the turnover',
-                min=0, unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the speed scale', unit='km/s',
-                default=200),
+            'rt': _radius('Turnover radius', 'the radius of the turnover'),
+            self.speed(): self._speed_pdesc('the speed scale'),
             'b': ParamScalarDesc(
                 title='Outer slope',
                 desc='the power law of the speed at large radii', unit='',
                 default=0),
             'g': ParamScalarDesc(
                 title='Turnover sharpness',
-                desc='the sharpness of the turnover', min=0, unit='',
-                default=2)}
+                desc='the sharpness of the turnover',
+                min=0, min_exclusive=True, unit='', default=2)}
 
 
-class VPTraitCourteau(VPTrait):
+class VPTraitCourteau(_DirectedVPTrait):
     """
-    The profile of the rotation curves of Courteau (1997): v (1 + x)^b /
-    (1 + x^g)^(1 / g), with x = rt / r. Its parameters: rt, the turnover
-    radius, v, the speed scale, and b and g, its shape.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
+    The profile of the rotation curves of Courteau (1997):
+    v (1 + x)^b / (1 + x^g)^(1 / g), with x = rt / r. Its parameters:
+    rt, the turnover radius, v, the speed scale, and b and g, its shape.
     """
 
     @staticmethod
@@ -591,50 +369,25 @@ class VPTraitCourteau(VPTrait):
     def uid() -> int:
         return VPT_UID_COURTEAU
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitCourteau.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Turnover radius', desc='the radius of the turnover',
-                min=0, unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the speed scale', unit='km/s',
-                default=200),
+            'rt': _radius('Turnover radius', 'the radius of the turnover'),
+            self.speed(): self._speed_pdesc('the speed scale'),
             'b': ParamScalarDesc(
                 title='Outer slope',
                 desc='the fall (b > 0) or the rise (b < 0) of the speed to '
                      'its scale beyond the turnover', unit='', default=0),
             'g': ParamScalarDesc(
                 title='Turnover sharpness',
-                desc='the sharpness of the turnover', min=0, unit='',
-                default=2)}
+                desc='the sharpness of the turnover',
+                min=0, min_exclusive=True, unit='', default=2)}
 
 
-class VPTraitBrandt(VPTrait):
+class VPTraitBrandt(_DirectedVPTrait):
     """
     The profile of the rotation curves of Brandt (1960), of maximum v at
     the radius rt: v (r / rt) / (1/3 + 2/3 (r / rt)^n)^(3 / (2 n)). Its
     parameters: rt, v and n, the sharpness of the turnover.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
     """
 
     @staticmethod
@@ -649,46 +402,21 @@ class VPTraitBrandt(VPTrait):
     def uid() -> int:
         return VPT_UID_BRANDT
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitBrandt.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Peak radius', desc='the radius of the maximum speed',
-                min=0, unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the maximum speed, at rt',
-                unit='km/s', default=200),
+            'rt': _radius('Peak radius', 'the radius of the maximum speed'),
+            self.speed(): self._speed_pdesc('the maximum speed, at rt'),
             'n': ParamScalarDesc(
                 title='Turnover sharpness',
-                desc='the sharpness of the turnover', min=0, unit='',
-                default=1)}
+                desc='the sharpness of the turnover',
+                min=0, min_exclusive=True, unit='', default=1)}
 
 
-class VPTraitIso(VPTrait):
+class VPTraitIso(_DirectedVPTrait):
     """
     The rotation curve of a pseudo-isothermal sphere of core radius rt
     and asymptotic speed v: v sqrt(1 - (rt / r) atan(r / rt)). Its
     parameters: rt and v.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
     """
 
     @staticmethod
@@ -703,42 +431,17 @@ class VPTraitIso(VPTrait):
     def uid() -> int:
         return VPT_UID_ISO
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitIso.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Core radius', desc='the core radius of the sphere',
-                min=0, unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the asymptotic speed',
-                unit='km/s', default=200)}
+            'rt': _radius('Core radius', 'the core radius of the sphere'),
+            self.speed(): self._speed_pdesc('the asymptotic speed')}
 
 
-class VPTraitNFW(VPTrait):
+class VPTraitNFW(_DirectedVPTrait):
     """
     The rotation curve of an NFW halo of scale radius rt, of maximum v
-    (at 2.163 rt). It is v sqrt(f(r / rt) / f_max), with f(u) = (ln(1 +
-    u) - u / (1 + u)) / u. Its parameters: rt and v.
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
+    (at 2.163 rt). It is v sqrt(f(r / rt) / f_max), with
+    f(u) = (ln(1 + u) - u / (1 + u)) / u. Its parameters: rt and v.
     """
 
     @staticmethod
@@ -753,23 +456,10 @@ class VPTraitNFW(VPTrait):
     def uid() -> int:
         return VPT_UID_NFW
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitNFW.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            'rt': ParamScalarDesc(
-                title='Scale radius', desc='the scale radius of the halo',
-                min=0, unit='arcsec', default=1),
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(),
-                desc='the maximum speed, at 2.163 rt', unit='km/s',
-                default=200)}
+            'rt': _radius('Scale radius', 'the scale radius of the halo'),
+            self.speed(): self._speed_pdesc('the maximum speed, at 2.163 rt')}
 
 
 class VPTraitNWUniform(VPTrait):
@@ -882,32 +572,19 @@ class VPTraitNWHarmonic(VPTrait):
         return self._option(Harmonic).order == 0
 
 
-class VPTraitWedge(VPTrait):
+class VPTraitWedge(_DirectedVPTrait):
     """
     A uniform speed within two opposite wedges of a disk, and 0 outside
     them (e.g. a radial flow). As DysmalPy's UniformWedgeFlow, it is v
-    at the azimuths within s / 2 of p or of p + 180 degrees, |cos(theta
-    - p)| >= cos(s / 2), and 0 at the others. Its parameters: v, p
-    (degrees) and s (degrees, the full width of each wedge).
+    at the azimuths within s / 2 of p or of p + 180 degrees,
+    |cos(theta - p)| >= cos(s / 2), and 0 at the others. Its parameters:
+    v, p (degrees) and s (degrees, the full width of each wedge).
 
     Its wedges have sharp edges, which p and s place: the model, which
     samples the wedges at points, does not change while an edge moves
     between two of them, so that fits by the slopes of the chi-square
     (least squares) do not move p and s, and give them errors of 0. Fit
     them with a fitter that takes no slopes (e.g. CMA-ES, or a sampler).
-
-    Parameters
-    ----------
-    direction : str
-        The direction of its speed: 'tan', 'rad', 'ver', 'away', 'out'
-        or 'los' (see the package docstring).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
     """
 
     @staticmethod
@@ -922,26 +599,16 @@ class VPTraitWedge(VPTrait):
     def uid() -> int:
         return VPT_UID_WEDGE
 
-    def __init__(
-            self,
-            direction: VPTDirectionChoice,
-            name: str | None = None
-    ):
-        check_options(VPTraitWedge.__init__, locals())
-        super().__init__(Direction(direction), name=name)
-
     def params_sm(self) -> dict[str, ParamDesc]:
         return {
-            self.speed(): ParamScalarDesc(
-                title=self.speed_title(), desc='the speed within the wedges',
-                unit='km/s', default=50),
+            self.speed(): self._speed_pdesc('the speed within the wedges', 50),
             'p': ParamScalarDesc(
                 title='Wedge azimuth',
                 desc='the azimuth of the middle of a wedge', unit='deg',
                 default=0, period=180),
             's': ParamScalarDesc(
                 title='Wedge width', desc='the full width of each wedge',
-                min=0, max=360, unit='deg', default=30)}
+                min=0, max=180, unit='deg', default=30)}
 
     def axisymmetric(self) -> bool:
         return False
@@ -1088,92 +755,6 @@ class VPTraitNWBar(VPTraitPlanar):
         return _splits_bar(r, params)
 
 
-class VPTraitSpiral(SpiralWave, VPTraitPlanar):
-    """
-    The velocities of a spiral density wave in the gas of a disk. As
-    DysmalPy's SpiralDensityWave (see Spiral), they are the radial part
-    v_R = -e m (Omega - o) / k cos(phi) and the tangential part v_t = e
-    kappa^2 / (2 k Omega) sin(phi), 0 where there is no wave, where k is
-    0 or where the disk does not rotate. Towards the edges of the radii
-    of a wave of the dispersion relation, k tends to 0 and the velocity
-    grows without bound (v_R = -e c / eta, eta = k c / (m |Omega - o|)):
-    the linear theory does not hold there. Its density is the density
-    trait 'spiral' (see RPTraitSpiral).
-
-    Parameters
-    ----------
-    order : int
-        The number m of arms, at least 1.
-    winding : str, optional
-        How the arms wind with the wavenumber of the dispersion
-        relation: 'trailing' (the default) or 'leading'.
-    wavenumber : str, optional
-        Where the wavenumber comes from: 'dispersion' (the dispersion
-        relation, the default) or 'given' (the parameter k).
-    name : str, optional
-        Its name, which prefixes its parameters (see Trait).
-
-    Raises
-    ------
-    ValueError
-        If an option is not valid.
-    """
-
-    @staticmethod
-    def uid() -> int:
-        return VPT_UID_SPIRAL
-
-    def __init__(
-            self,
-            order: PositiveInt,
-            winding: SpiralWinding | None = None,
-            wavenumber: SpiralWavenumber = 'dispersion',
-            name: str | None = None
-    ):
-        check_options(VPTraitSpiral.__init__, locals())
-        super().__init__(Spiral(order, winding, wavenumber), name=name)
-
-    def takes_rotation(self) -> bool:
-        """
-        Check whether the wave takes the rotation of its disk: always,
-        as its velocities do (see Spiral).
-        """
-        return True
-
-    def params_sm(self) -> dict[str, ParamDesc]:
-        return self._option(Spiral).params_sm() | dict(
-            o=Spiral.PATTERN_SPEED)
-
-    def from_galaxy(self) -> WaveInput:
-        return WaveInput(('ar', 'at', 'f'))
-
-    def wave(
-            self,
-            r: np.ndarray,
-            v: np.ndarray,
-            dv: np.ndarray,
-            density: np.ndarray | None,
-            params: dict[str, np.ndarray]
-    ) -> dict[str, np.ndarray]:
-        """
-        Return the tables of the wave (see Spiral.wavenumber_at; it does
-        not take the density): the amplitudes of its radial and
-        tangential velocities ('ar' and 'at', km/s; v_R = ar cos(phi)
-        and v_t = at sin(phi)) and f ('f', radians), by name.
-        """
-        spiral = self._option(Spiral)
-        m, e, o = spiral.order, float(params['e']), float(params['o'])
-        omega, kappa2, k, waves = spiral.wavenumber_at(r, v, dv, params)
-        moving = waves & (k != 0) & (omega != 0)
-        return dict(
-            ar=np.divide(
-                -e * m * (omega - o), k, out=np.zeros_like(k), where=moving),
-            at=np.divide(
-                e * kappa2, 2 * k * omega, out=np.zeros_like(k),
-                where=moving),
-            f=Spiral.phase(r, k))
-
-
 class VPTraitMass(VPTrait):
     """
     The rotation curve of the mass of its galaxy, which the galaxy
@@ -1189,9 +770,7 @@ class VPTraitMass(VPTrait):
     infinite (there is no circular orbit, e.g. at a jump of the surface
     density of a thin disk). A tangential speed (it has no option
     direction). It has no parameters of its own, and its galaxy must
-    have mass. With the pressure support of its disk
-    (see PressureSupport), the rotation of the gas of the disk in that
-    gravity.
+    have mass.
 
     The rotation is the same at every height, or with the velocity
     height trait 'mass', that of the gravity at each height

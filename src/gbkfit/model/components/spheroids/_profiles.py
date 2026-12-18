@@ -14,22 +14,14 @@ import numpy as np
 
 from gbkfit.params import ParamValues
 from .._profiles import (
-    ANGLES, MOTION_FAMILIES, ComponentProfiles, TraitsPlan, trait_dispersion,
-    trait_speed)
-from ..base import ComponentState
+    ANGLES, ComponentProfiles, MOTION_FAMILIES, TraitsPlan, isotropic,
+    trait_dispersion, trait_speed)
+from ..stage import ComponentState
 from ._jeans import JeansTables
 from ._motion import TraitsMotion
 
 if TYPE_CHECKING:
     from .spheroid import Spheroid
-
-
-__all__ = [
-    'JeansSpheroidProfiles',
-    'SpheroidProfiles',
-    'TraitSpheroidProfiles',
-    'spheroid_families'
-]
 
 
 # The directions of the dispersion of a spheroid of Jeans kinematics,
@@ -93,16 +85,19 @@ class TraitSpheroidProfiles(SpheroidProfiles):
         self._motion = motion
         self._plan = plan
 
-    def speed(
+    def isotropic(self) -> bool:
+        return isotropic(self._motion)
+
+    def _speed(
             self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str
     ) -> np.ndarray:
         return self._where_lit(R, trait_speed(
             self._motion, self._plan, params, R, direction))
 
-    def dispersion(
+    def _dispersion(
             self, params: ParamValues, state: ComponentState | None,
-            R: np.ndarray, direction: str | None = None
+            R: np.ndarray, direction: str | None
     ) -> np.ndarray:
         return self._where_lit(R, trait_dispersion(
             self._motion, self._plan, params, R, direction))
@@ -115,7 +110,10 @@ class JeansSpheroidProfiles(SpheroidProfiles):
     (see JeansTables.midplane: its stars move around its axis only).
     """
 
-    def speed(
+    def isotropic(self) -> bool:
+        return False
+
+    def _speed(
             self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str
     ) -> np.ndarray:
@@ -123,18 +121,10 @@ class JeansSpheroidProfiles(SpheroidProfiles):
             else np.zeros(len(R))
         return self._where_lit(R, speeds)
 
-    def dispersion(
+    def _dispersion(
             self, params: ParamValues, state: ComponentState | None,
-            R: np.ndarray, direction: str | None = None
+            R: np.ndarray, direction: str | None
     ) -> np.ndarray:
-        if direction is None:
-            raise ValueError(
-                "the dispersion of a spheroid of Jeans kinematics is not "
-                "isotropic: give its direction, 'rad', 'tan' or 'ver'")
-        if direction not in _JEANS_DISPERSIONS:
-            raise ValueError(
-                f"direction must be 'rad', 'tan' or 'ver'; it is "
-                f"{direction!r}")
         return self._where_lit(R, _jeans_tables(state).midplane(R)[
             _JEANS_DISPERSIONS[direction]])
 

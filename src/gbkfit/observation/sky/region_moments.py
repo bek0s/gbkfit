@@ -15,7 +15,7 @@ from gbkfit.driver import Driver
 from gbkfit.grid import GridData, Rota, Rpix, Rval, Size, SpectralAxis, Step
 from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
-from gbkfit.model import DataUnit, LightUnit, LinesTracer, LosvdTracer
+from gbkfit.model import DataUnit, LinesTracer, LosvdTracer
 from gbkfit.model.components.spheroids import SkyGrid
 from gbkfit.moments import (
     FluxFloor, Method, MomentOrders, MomentsPlan, check_moment_items,
@@ -27,7 +27,7 @@ from ..plan import ModelData, ObservationPlan
 from ..weights import Weights
 from . import _model_cube, _moments
 from ._cube_plan import SkyDrawing
-from ._data_units import ItemUnits, flux_data_unit
+from ._data_units import ItemUnits, LightUnit, flux_data_unit
 from ._options import Oversampling2
 from ._orbit_moments import OrbitMomentsPlan, check_orbits
 from ._orbit_sky import bins_sky_grid

@@ -5,17 +5,18 @@ and Bands), and where its lines are on a spectral axis
 (see LinePlacement).
 """
 
+import abc
 import contextlib
 import contextvars
 from collections.abc import Generator, Mapping, Sequence
-from typing import ClassVar, Protocol
+from typing import ClassVar
 
 import astropy.units
 import numpy as np
 
 import gbkfit.units
 from gbkfit.config import (
-    BasicParser, ConfigError, Serializable, check_name, check_options)
+    BasicParser, Serializable, check_name, check_options)
 from gbkfit.grid import (
     Grid, Medium, RestValue, SpectralCoords, VelocityConvention,
     air_refractive_index, doppler, make_rest)
@@ -32,7 +33,8 @@ __all__ = [
     'Spectrum',
     'band_parser',
     'line_parser',
-    'lines_from'
+    'lines_from',
+    'ratio_param'
 ]
 
 
@@ -61,9 +63,13 @@ _CATALOGUE_LINES = {
     'cii158': '1900.5369 GHz'}
 
 
-def _velocities(spectral: Grid) -> SpectralCoords:
-    """Return what the velocities of a spectral axis are."""
+def _spectral_coords(spectral: Grid) -> SpectralCoords:
+    """
+    Return the coordinates of a spectral axis: the rest, the medium and
+    the convention of its velocities (none if not known).
+    """
     return spectral.coords.spectral or SpectralCoords()
+
 
 class Line(Serializable):
     """
@@ -92,7 +98,13 @@ class Line(Serializable):
         check_options(Line.__init__, locals())
         check_name(name)
         self._name = name
-        self._rest = make_rest(rest)
+        try:
+            self._rest = make_rest(rest)
+        except ValueError:
+            raise ValueError(
+                f"the rest of line {name!r} must be a positive wavelength or "
+                f"frequency with units (e.g. '6562.8 Angstrom'); it is "
+                f"{rest!r}") from None
 
     def name(self) -> str:
         """Return its name."""
@@ -134,9 +146,9 @@ class Band(Serializable):
     def __init__(self, name: str, wavelength: str | astropy.units.Quantity):
         check_options(Band.__init__, locals())
         check_name(name)
-        error = ConfigError(
-            f"the wavelength of a band must be a positive length with units "
-            f"(e.g. '6166 Angstrom'); it is {wavelength!r}")
+        error = ValueError(
+            f"the wavelength of band {name!r} must be a positive length with "
+            f"units (e.g. '6166 Angstrom'); it is {wavelength!r}")
         try:
             wavelength = gbkfit.units.parse_quantity(wavelength) \
                 if isinstance(wavelength, str) \
@@ -308,25 +320,76 @@ def catalogue_in_use() -> LineCatalogue:
     return LineCatalogue() if catalogue is None else catalogue
 
 
-class Spectrum(Protocol):
+def ratio_param(name: str) -> str:
+    """
+    Return the name of the parameter of the flux ratio of the line or
+    band of the given name (see Spectrum).
+    """
+    return f'{name}_ratio'
+
+
+class Spectrum[T: (Line, Band)](abc.ABC):
     """
     The spectrum of the light of a component (see Light.spectrum): its
     emission lines (Lines) or its bands (Bands), by name, with the
-    parameters of the flux ratios of all but the first ('{name}_ratio'),
-    and the option of the light that gives them (option: 'lines' or
-    'bands').
+    parameters of the flux ratios of all but the first (see
+    ratio_param), and the option of the light that gives them (option:
+    'lines' or 'bands'; of each one item, a line or a band).
+
+    Parameters
+    ----------
+    items : Sequence of Line or Band, optional
+        Its lines or bands; none if None (see Lines and Bands).
+
+    Raises
+    ------
+    ValueError
+        If there are none, or their names repeat.
     """
 
     option: ClassVar[str]
+    item: ClassVar[str]
+
+    def __init__(self, items: Sequence[T] | None):
+        if items is not None:
+            items = tuple(items)
+            if not items:
+                raise ValueError(
+                    f"{self.option} needs at least one {self.item}")
+            names = [item.name() for item in items]
+            if repeated := sorted({n for n in names if names.count(n) > 1}):
+                raise ValueError(
+                    f"the {self.option} must have different names; "
+                    f"repeated: {repeated}")
+        self._items = items
+        self._ratios = {} if items is None else {
+            ratio_param(item.name()): self._ratio_pdesc(
+                item.name(), items[0].name())
+            for item in items[1:]}
+
+    @staticmethod
+    @abc.abstractmethod
+    def _ratio_pdesc(name: str, first: str) -> ParamScalarDesc:
+        """
+        Return the parameter of the flux ratio of the item of the given
+        name to the first.
+        """
+
+    def items(self) -> tuple[T, ...] | None:
+        """Return its lines or bands, if given."""
+        return self._items
 
     def names(self) -> tuple[str, ...]:
-        """Return the names of its lines or bands, in their order."""
+        """Return the names of its lines or bands (none if none)."""
+        return () if self._items is None else tuple(
+            item.name() for item in self._items)
 
     def pdescs(self) -> dict[str, ParamScalarDesc]:
         """Return the parameters of its flux ratios, by name."""
+        return self._ratios
 
 
-class Lines:
+class Lines(Spectrum[Line]):
     """
     The emission lines of a spectral component. Without lines, it has
     one line at the velocity of the spectral axis, whatever the line is.
@@ -348,55 +411,37 @@ class Lines:
     """
 
     option = 'lines'
+    item = 'line'
 
-    def __init__(self, lines: Sequence[Line] | None):
-        if lines is not None:
-            lines = tuple(lines)
-            if not lines:
-                raise ValueError("lines needs at least one line")
-            names = [line.name() for line in lines]
-            if repeated := sorted({n for n in names if names.count(n) > 1}):
-                raise ValueError(
-                    f"the lines must have different names; repeated: "
-                    f"{repeated}")
-        self._lines = lines
-        self._ratios = {} if lines is None else {
-            f'{line.name()}_ratio': ParamScalarDesc(
-                title=f'Flux ratio of {line.name()}',
-                desc=f"the flux of line {line.name()} relative to line "
-                     f"{lines[0].name()}", unit='', default=1)
-            for line in lines[1:]}
-
-    def lines(self) -> tuple[Line, ...] | None:
-        """Return the lines, if given."""
-        return self._lines
-
-    def names(self) -> tuple[str, ...]:
-        """Return the names of the lines (none without lines)."""
-        return () if self._lines is None else tuple(
-            line.name() for line in self._lines)
-
-    def pdescs(self) -> dict[str, ParamScalarDesc]:
-        """Return the parameters of the lines: their flux ratios."""
-        return self._ratios
+    @staticmethod
+    def _ratio_pdesc(name: str, first: str) -> ParamScalarDesc:
+        return ParamScalarDesc(
+            title=f'Flux ratio of {name}',
+            desc=f"the flux of line {name} relative to line {first}",
+            unit='', default=1)
 
     def select(self, names: Sequence[str] | None) -> tuple[int, ...]:
         """
         Return the indices of the lines of the given names (all if
         None). The one line of a component without lines is always
-        selected. Raise ConfigError if none of the lines is selected.
+        selected.
+
+        Raises
+        ------
+        ValueError
+            If none of the lines is selected.
         """
-        if self._lines is None:
+        if self._items is None:
             return (0,)
         if names is None:
-            return tuple(range(len(self._lines)))
+            return tuple(range(len(self._items)))
         selected = tuple(
             i for i, name in enumerate(self.names()) if name in names)
         if not selected:
             raise ValueError(
                 f"a component of the lines {list(self.names())} has none of "
                 f"the selected lines {list(names)}; leave it out of what the "
-                f"observation sees (the section seen of its setup)")
+                f"observation sees")
         return selected
 
     def ratio_name(self, index: int) -> str | None:
@@ -405,7 +450,7 @@ class Lines:
         index: none for the first line, whose flux is that of the
         component.
         """
-        return None if index == 0 else f'{self.names()[index]}_ratio'
+        return None if index == 0 else ratio_param(self.names()[index])
 
     def factors(
             self, spectral: Grid, redshift: float
@@ -416,42 +461,53 @@ class Lines:
         (see LinePlacement, which places the lines at a systemic
         velocity): the wavelength of the line over the rest wavelength
         of the axis, or the rest frequency of the axis over the
-        frequency of the line. A line of rest wavelength w is at w (1 +
-        z), one of rest frequency f at f / (1 + z). The rest of the axis
-        can be that of a line in the frame of the galaxy (a factor 1 +
-        z) or as observed (1): its velocities are then near c z or near
-        0, and those of the galaxy are the same. One line without a name
-        is at the rest of the axis (1), whatever the redshift.
+        frequency of the line. A line of rest wavelength w is at
+        w (1 + z), one of rest frequency f at f / (1 + z). The rest of
+        the axis can be that of a line in the frame of the galaxy (a
+        factor 1 + z) or as observed (1): its velocities are then near
+        c z or near 0, and those of the galaxy are the same. One line
+        without a name is at the rest of the axis (1), whatever the
+        redshift.
 
         The rest wavelengths of the lines are in vacuum. If those of the
         axis are in air (see Coords), w (1 + z) is that of each line in
         air: divided by the refractive index of air at its wavelength
         (in vacuum), with the galaxy at the velocity at which its first
-        line is at the centre of the axis. (The index changes by less
-        than 1e-7 across 2000 km/s.)
+        line is at the centre of the axis. The index changes by at most
+        about 2e-7 across 2000 km/s (at [OII] 3727).
+
+        Parameters
+        ----------
+        spectral : Grid
+            The spectral axis.
+        redshift : float
+            The redshift of the galaxy.
+
+        Returns
+        -------
+        ndarray
+            The 1 + z of each line.
 
         Raises
         ------
         ValueError
             If the lines have names, and the spectral axis has no rest.
         """
-        if self._lines is None:
+        if self._items is None:
             return np.ones(1)
-        rest = _velocities(spectral).rest
+        rest = _spectral_coords(spectral).rest
         if rest is None:
             raise ValueError(
                 "the lines of a component need the rest wavelength or "
                 "frequency that the velocities of the spectral axis refer "
-                "to: RESTWAV or RESTFRQ in the header of the data, or the "
-                "rest of the spectral axis of the observation (spectral: "
-                "{rest: ...})")
+                "to: give the spectral axis its rest")
         # Wavelengths in vacuum, but that of a rest wavelength in air
         emitted = np.array([
             line.rest().to_value(astropy.units.m, astropy.units.spectral())
-            for line in self._lines])
+            for line in self._items])
         factors = emitted * (1 + redshift) \
             / rest.to_value(astropy.units.m, astropy.units.spectral())
-        if _velocities(spectral).medium == Medium.AIR:
+        if _spectral_coords(spectral).medium == Medium.AIR:
             convention = VelocityConvention.of(spectral.coords.spectral)
             centre = spectral.zero()[0] \
                 + (spectral.size[0] - 1) / 2 * spectral.coords.step[0]
@@ -469,9 +525,21 @@ class Lines:
         """
         Return the frequency (Hz, in vacuum) at which a galaxy of the
         given redshift emits each line, in its rest frame: the rest of
-        each, or for one line without a name, which is at the velocity
-        of the spectral axis (see factors), the rest of the axis times 1
-        + redshift.
+        each; for one line without a name, which is at the velocity of
+        the spectral axis (see factors), the rest of the axis, in a
+        galaxy without a redshift.
+
+        Parameters
+        ----------
+        spectral : Grid
+            The spectral axis.
+        redshift : float
+            The redshift of the galaxy.
+
+        Returns
+        -------
+        ndarray
+            The frequency of each line (Hz).
 
         Raises
         ------
@@ -479,10 +547,10 @@ class Lines:
             If the line has no name, and the spectral axis has no rest,
             or the galaxy has a redshift.
         """
-        if self._lines is not None:
+        if self._items is not None:
             return np.array([
                 line.rest().to_value(astropy.units.Hz, astropy.units.spectral())
-                for line in self._lines])
+                for line in self._items])
         # With a redshift, the rest of the axis can be that of the line
         # as emitted or as observed, and nothing tells which: the
         # frequency would be off by 1 + z, and the light dimmed by up to
@@ -493,18 +561,16 @@ class Lines:
                 "a redshift: the rest of the spectral axis may be that of "
                 "the line as emitted or as observed, which the unit needs; "
                 "name the line (e.g. lines: [hi21])")
-        rest = _velocities(spectral).rest
+        rest = _spectral_coords(spectral).rest
         if rest is None:
             raise ValueError(
                 "a line without a name is at the rest of the spectral axis, "
-                "which its frequency needs: RESTWAV or RESTFRQ in the header "
-                "of the data, or the rest of the spectral axis of the "
-                "observation (spectral: {rest: ...})")
+                "which its frequency needs: give the spectral axis its rest")
         frequency = rest.to_value(astropy.units.Hz, astropy.units.spectral())
-        if _velocities(spectral).medium == Medium.AIR:
+        if _spectral_coords(spectral).medium == Medium.AIR:
             frequency /= air_refractive_index(
                 rest.to_value(astropy.units.m))
-        return np.array([frequency * (1 + redshift)])
+        return np.array([frequency])
 
 
 class LinePlacement:
@@ -516,8 +582,8 @@ class LinePlacement:
     e.g. its rotation) is at offset + scale * v on the axis.
 
     The systemic velocity is the radial velocity of the component from
-    the redshift of the galaxy, relativistic: a line is redshifted by D0
-    doppler(vsys), D0 its 1 + z at the systemic velocity 0
+    the redshift of the galaxy, relativistic: a line is redshifted by
+    D = D0 doppler(vsys), D0 its 1 + z at the systemic velocity 0
     (see Lines.factors), whatever the axis. Its centre is the velocity
     of the axis of that factor D: c (D - 1) on an axis of optical
     velocities (a rest wavelength), c ln D on one of log velocities (a
@@ -528,18 +594,18 @@ class LinePlacement:
     (see VelocityConvention). So one systemic velocity places a galaxy
     alike on axes of every convention (e.g. its cubes of HI and of
     Halpha; read in the convention of each axis, as an optical velocity
-    on one and a radio one on the other, it would place them c (D_radio
-    - D_optical), about vsys^2 / c, apart: 83 km/s at 5000 km/s).
+    on one and a radio one on the other, it would place them about
+    vsys^2 / c apart: 83 km/s at 5000 km/s).
 
     The systemic velocity stretches the motions about it: one km/s of
     the galaxy at the centre u spans 1 + u / c km/s of an axis of
     optical velocities, 1 - u / c km/s of one of radio velocities, and
     1 - (u / c)^2 km/s of one of relativistic velocities (e.g. on an
-    axis of HI at rest, with the galaxy at the redshift 0 and vsys =
-    10000 km/s, the rotation spans 3.3% fewer km/s of the axis than its
-    own). The scale is that, at each line, and the offset keeps the line
-    at u, so that the rotation and the dispersion are those in the rest
-    frame of the galaxy.
+    axis of HI at rest, with the galaxy at the redshift 0 and
+    vsys = 10000 km/s, the rotation spans 3.3% fewer km/s of the axis
+    than its own). The scale is that, at each line, and the offset keeps
+    the line at u, so that the rotation and the dispersion are those in
+    the rest frame of the galaxy.
 
     The motions about the systemic velocity are linear on the axis. The
     Doppler effect has terms of their second order too (v^2 / 2c:
@@ -575,7 +641,7 @@ class LinePlacement:
         return np.column_stack((centres - scales * vsys, scales))
 
 
-class Bands:
+class Bands(Spectrum[Band]):
     """
     The bands of a component that emits in bands. Without bands, its
     light is the same in every band. With bands, it emits in those only:
@@ -594,37 +660,14 @@ class Bands:
     """
 
     option = 'bands'
+    item = 'band'
 
-    def __init__(self, bands: Sequence[Band] | None):
-        if bands is not None:
-            bands = tuple(bands)
-            if not bands:
-                raise ValueError("bands needs at least one band")
-            names = [band.name() for band in bands]
-            if repeated := sorted({n for n in names if names.count(n) > 1}):
-                raise ValueError(
-                    f"the bands must have different names; repeated: "
-                    f"{repeated}")
-        self._bands = bands
-        self._ratios = {} if bands is None else {
-            f'{band.name()}_ratio': ParamScalarDesc(
-                title=f'Flux ratio in {band.name()}',
-                desc=f"the flux in band {band.name()} relative to that in "
-                     f"band {bands[0].name()}", unit='', default=1)
-            for band in bands[1:]}
-
-    def bands(self) -> tuple[Band, ...] | None:
-        """Return the bands, if given."""
-        return self._bands
-
-    def names(self) -> tuple[str, ...]:
-        """Return the names of the bands (none without bands)."""
-        return () if self._bands is None else tuple(
-            band.name() for band in self._bands)
-
-    def pdescs(self) -> dict[str, ParamScalarDesc]:
-        """Return the parameters of the bands: their flux ratios."""
-        return self._ratios
+    @staticmethod
+    def _ratio_pdesc(name: str, first: str) -> ParamScalarDesc:
+        return ParamScalarDesc(
+            title=f'Flux ratio in {name}',
+            desc=f"the flux in band {name} relative to that in band {first}",
+            unit='', default=1)
 
     def emits_in(self, band: Band | None) -> bool:
         """
@@ -636,7 +679,7 @@ class Bands:
         ValueError
             If the band is not known, and the component has bands.
         """
-        if self._bands is None:
+        if self._items is None:
             return True
         if band is None:
             raise ValueError(
@@ -653,4 +696,4 @@ class Bands:
         names = self.names()
         if not names or band.name() == names[0]:
             return None
-        return f'{band.name()}_ratio'
+        return ratio_param(band.name())

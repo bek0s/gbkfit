@@ -10,8 +10,8 @@ from gbkfit.driver import DeviceArray
 from gbkfit.params import ParamValues
 from ._component_plans import ComponentPlans
 from ._transfer import LineResolution
-from .components.base import (
-    ComponentState, DepthAxis, OpacityCubes, SceneTarget)
+from .components.plan import DepthAxis, OpacityCubes, SceneTarget
+from .components.stage import ComponentState
 from .extras import Extras
 
 if TYPE_CHECKING:
@@ -96,7 +96,7 @@ class GalaxyPlan:
                 driver.mem_fill(obdata, 0)
         values = plans.params(params)
         if out_extra is not None:
-            plans.warn_truncation(values)
+            plans.warn_truncation(values, states)
 
         # The absorbers write the optical depth of each voxel, which
         # then becomes the optical depth from the viewer to the far side

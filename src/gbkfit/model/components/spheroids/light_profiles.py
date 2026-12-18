@@ -40,14 +40,15 @@ __all__ = [
 class LightProfile(TypedSerializable, abc.ABC):
     """
     The light profile of a spheroid (see Spheroid): its density as a sum
-    of terms, each a function of its own spheroidal radius m, m^2 = R^2
-    + z^2 / q^2 (R the distance from the axis of the spheroid and z the
-    height along it, arcsec; q the axis ratio of the term, its height
-    over its width): an amplitude times f(m / s), of the scale s, f(u) =
-    exp(T(ln u) - c u^p), with c and p of the profile (see function) and
-    T its table (see table), or 0 without one. Seen on the sky, a term
-    projects to a term of the axis ratio q' (see projected_terms) of the
-    function exp(-c u^p): its profile is a sum of Sersic profiles.
+    of terms, each a function of its own spheroidal radius m,
+    m^2 = R^2 + z^2 / q^2 (R the distance from the axis of the spheroid
+    and z the height along it, arcsec; q the axis ratio of the term, its
+    height over its width): an amplitude times f(m / s), of the scale s,
+    f(u) = exp(T(ln u) - c u^p), with c and p of the profile
+    (see function) and T its table (see table), or 0 without one. Seen
+    on the sky, a term projects to a term of the axis ratio q'
+    (see projected_terms) of the function exp(-c u^p): its profile is a
+    sum of Sersic profiles.
 
     A profile given at the nodes of its spheroid (see takes_nodes, e.g.
     LightNodewise) has one term instead, of the scale 1, whose function
@@ -111,8 +112,12 @@ class LightProfile(TypedSerializable, abc.ABC):
         shape of the axis ratio q (1 for a sphere; ignored by a profile
         that does not take a shape): the amplitude (the density, in the
         unit of the light per arcsec), the scale (arcsec) and the axis
-        ratio of each, an array of shape (nterms, 3); NaN for a term of
-        a scale or an axis ratio that is not greater than zero.
+        ratio of each, an array of shape (nterms, 3).
+
+        Raises
+        ------
+        ModelEvaluationError
+            If a scale or an axis ratio is not greater than zero.
         """
 
     @abc.abstractmethod
@@ -156,10 +161,10 @@ class LightProfile(TypedSerializable, abc.ABC):
     def table(self, params: ParamValues) -> tuple[np.ndarray, np.ndarray]:
         """
         Return the table T of its function at the values of its
-        parameters (see the native SpheroidArgs::table): T at ln u =
-        zero + i * step for the ntable points i, and the range (zero,
-        step, slope), where slope is that of T in ln u below the first
-        point.
+        parameters (see the native SpheroidArgs::table): T at
+        ln u = zero + i * step for the ntable points i, and the range
+        (zero, step, slope), where slope is that of T in ln u below the
+        first point.
 
         Raises
         ------
@@ -246,14 +251,14 @@ class LightSersic(LightProfile):
     """
     A Sersic profile, deprojected and laid out in a shape: seen face-on,
     its surface brightness is a Sersic profile. It is the spherical
-    deprojection of the surface brightness ie exp(-b ((R / re)^(1/n) -
-    1)) of a sphere, of its brightness ie at the effective radius re
-    (arcsec; within which half of its light is) and the index n, with
-    b(n) exact, laid out in a shape (see Spheroid). Its density,
-    infinite at the centre for n > 1, is computed numerically
-    (see mass.spherical.sersic_density_table), for n in [0.3, 12]: f(u)
-    = exp(T(ln u) - b u^(1/n)), the table T of ln f + b u^(1/n) is
-    smooth. Its projection is exact.
+    deprojection of the surface brightness
+    ie exp(-b ((R / re)^(1/n) - 1)) of a sphere, of its brightness ie at
+    the effective radius re (arcsec; within which half of its light is)
+    and the index n, with b(n) exact, laid out in a shape
+    (see Spheroid). Its density, infinite at the centre for n > 1, is
+    computed numerically (see mass.spherical.sersic_density_table), for
+    n in [0.3, 12]: f(u) = exp(T(ln u) - b u^(1/n)), the table T of
+    ln f + b u^(1/n) is smooth. Its projection is exact.
     """
 
     @staticmethod
@@ -349,8 +354,8 @@ _SERSIC_TABLE_SIZE = 512
 @functools.lru_cache(maxsize=64)
 def _sersic_table(n: float) -> tuple[np.ndarray, np.ndarray]:
     """
-    Return the table of the Sersic profile of index n (see table): ln f
-    + b u^(1/n), of f its deprojection
+    Return the table of the Sersic profile of index n (see table):
+    ln f + b u^(1/n), of f its deprojection
     (see mass.spherical.sersic_density_table).
     """
     log_f, (zero, step, _) = sersic_density_table(n, _SERSIC_TABLE_SIZE)
@@ -668,7 +673,7 @@ def _checked_terms(terms: np.ndarray) -> np.ndarray:
     """
     Return the terms of a light profile (see LightProfile.terms),
     checked: a scale or an axis ratio that is not greater than zero
-    (e.g. of a tie, since their parameters are) gives no light.
+    (e.g. of a tie, since their parameters are) has no light.
 
     Raises
     ------
@@ -677,8 +682,7 @@ def _checked_terms(terms: np.ndarray) -> np.ndarray:
     """
     # An error, not NaN light: a comparison would score a model of NaN
     # as one without values there, a flat chi-square that can beat a
-    # real fit; a fitter takes the error as a point it cannot evaluate:
-    # audit 2026-10-31 #8
+    # real fit; a fitter takes the error as a point it cannot evaluate
     invalid = ~((terms[:, 1] > 0) & (terms[:, 2] > 0))
     if invalid.any():
         scale, ratio = terms[invalid][0, 1:]

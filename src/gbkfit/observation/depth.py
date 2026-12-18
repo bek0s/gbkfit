@@ -25,7 +25,7 @@ from gbkfit.lensing import (
 from gbkfit.model import (
     MAX_SUBCHANNELS, AdditiveScenePlan, Reference, Scene, SceneEvaluation,
     ScenePlan, TransferScenePlan, View)
-from gbkfit.model.components.base import DepthAxis
+from gbkfit.model.components.plan import DepthAxis
 from ._scene import SeenScenes
 
 

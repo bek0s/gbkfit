@@ -1,10 +1,10 @@
 """
 What the components evaluated by native kernels share (the disks, the
 cones and the spheroids): the plans of their evaluation (NativePlan),
-with their parameter values in one buffer (ParamBuffer) and the maps
-of their extra outputs (evaluate_native, see ExtraMaps); what they
-evaluate of their light (light_pdescs, light_setup); and the plan of a
-component made of one (NativeComponentPlan).
+with their parameter values in one buffer (BufferedPlan, ParamBuffer)
+and the maps of their extra outputs (see ExtraMaps); what they
+evaluate of their light (light_setup); and the plan of a component made
+of one (NativeComponentPlan).
 """
 
 import abc
@@ -14,14 +14,13 @@ from typing import Any
 import numpy as np
 
 from gbkfit.driver import DeviceArray, Driver
-from gbkfit.grid import Grid
-from gbkfit.params import ParamDesc, ParamValues
-from ._common import systemic_velocity
+from gbkfit.params import ParamValues
+from ..geometries import systemic_velocity
 from ._maps import ExtraMaps
-from ._units import DataUnit
-from .base import ComponentPlan, ComponentState, FieldsLayout, NativeGrid
+from .plan import ComponentPlan, FieldsLayout, NativeGrid, SceneTarget
 from .roles import Light
-from .tracers import LightSetup, View
+from .stage import ComponentState
+from .tracers import LightSetup
 
 
 class ParamBuffer:
@@ -51,46 +50,6 @@ class ParamBuffer:
     def copy_to_device(self) -> None:
         """Copy all the values to the device."""
         self._driver.mem_copy_h2d(*self._values)
-
-
-def evaluate_native(
-        evaluate: Callable[[dict[str, Any]], None],
-        driver: Driver,
-        dtype: np.dtype,
-        grid: NativeGrid,
-        outputs: dict[str, DeviceArray | None],
-        out_extra: dict[str, Any] | None,
-        density_key: str,
-        lines: DeviceArray | None,
-        rdata_scale: float,
-        image_scale: float,
-        *,
-        velocity: bool,
-        dispersion: bool
-) -> None:
-    """
-    Evaluate a component natively (see NativePlan.evaluate): call
-    evaluate with the keyword arguments of its native evaluation
-    function (the grid, the outputs, the device memory of its lines and
-    the scales), with the maps of its extra outputs if they are wanted
-    (see ExtraMaps), which then go to out_extra: its density, and its
-    velocity and dispersion if it has them (velocity and dispersion) and
-    the evaluation sees them: on a spectral axis, of its lines (an
-    image, without lines, sees none, see LightSetup).
-    """
-    maps = None
-    if out_extra is not None:
-        kinematics = lines is not None
-        maps = ExtraMaps(
-            driver, dtype, grid, density=True,
-            velocity=velocity and kinematics,
-            dispersion=dispersion and kinematics,
-            opacity=outputs.get('opacity') is not None)
-    evaluate(
-        grid | outputs | (maps.native() if maps is not None else {})
-        | dict(lines=lines, rdata_scale=rdata_scale, image_scale=image_scale))
-    if maps is not None:
-        maps.collect(out_extra, density_key)
 
 
 class NativePlan(abc.ABC):
@@ -138,42 +97,112 @@ class NativePlan(abc.ABC):
         """
 
 
-def light_pdescs(
-        pdescs: dict[str, ParamDesc], light: Light | None
-) -> dict[str, ParamDesc]:
+class BufferedPlan(NativePlan):
     """
-    Return the parameters of the light of a component (the flux ratios
-    of its lines or bands, see Light), if it emits, which must have
-    other names than its parameters (pdescs). Raise ValueError if they
-    do not.
+    A NativePlan whose native description reads the parameter values of
+    its component, and the offset, scale and flux of each emission line
+    it adds to spectral cubes ('lines'), from one buffer (see
+    ParamBuffer), written on the host and copied to the device at once.
+    sizes has the number of values of each group of parameters, nlines
+    the number of its lines (0 without them), and line_opacity whether
+    it has line opacity (a field of each line in the march of radiative
+    transfer).
     """
-    if light is None:
-        return {}
-    spectrum = light.spectrum()
-    if repeated := sorted(set(spectrum.pdescs()) & set(pdescs)):
-        raise ValueError(
-            f"the parameters of the {spectrum.option} have the names of "
-            f"other parameters: {repeated}; rename the {spectrum.option}")
-    return spectrum.pdescs()
+
+    def __init__(
+            self,
+            driver: Driver,
+            dtype: np.dtype,
+            sizes: dict[str, int],
+            nlines: int,
+            line_opacity: bool
+    ):
+        self._driver = driver
+        self._dtype = dtype
+        self._nlines = nlines
+        self._line_opacity = line_opacity
+        self._buffer = ParamBuffer(driver, dtype, sizes | dict(lines=3 * nlines))
+        self._lines_h = self._buffer.host('lines').reshape(nlines, 3)
+        self._lines_d = self._buffer.device('lines').reshape(nlines, 3) \
+            if nlines else None
+        self._backend = driver.native_class('GModel', dtype)()
+
+    def fields_layout(self) -> FieldsLayout:
+        # A volume fills the voxels with j, v, s and its line opacity: a
+        # field of each line it evaluates
+        nk = self._fields_lines()
+        return FieldsLayout(layer=False, nslots=3 + nk, line_opacity=nk > 0)
+
+    def _fields_lines(self) -> int:
+        """
+        Return the number of fields of its line opacity: one for each
+        line it evaluates, if it has line opacity.
+        """
+        return self._nlines if self._line_opacity else 0
+
+    def _write_lines(self, lines: np.ndarray | None) -> None:
+        """
+        Write the values of its lines into the host memory, if given
+        (an array of shape (nlines, 3)).
+        """
+        if lines is not None:
+            self._lines_h[:] = lines
+
+    def _evaluate_native(
+            self,
+            evaluate: Callable[[dict[str, Any]], None],
+            grid: NativeGrid,
+            outputs: dict[str, DeviceArray | None],
+            out_extra: dict[str, Any] | None,
+            density_key: str,
+            rdata_scale: float,
+            image_scale: float,
+            *,
+            velocity: bool,
+            dispersion: bool
+    ) -> None:
+        """
+        Evaluate the component (see evaluate): call evaluate with the
+        keyword arguments of its native evaluation function (the grid,
+        the outputs, the device memory of its lines and the scales),
+        with the maps of its extra outputs if they are wanted
+        (see ExtraMaps), which then go to out_extra: its density, and
+        its velocity and dispersion if it has them (velocity and
+        dispersion) and the evaluation sees them: on a spectral axis, of
+        its lines (an image, without lines, sees none, see LightSetup).
+        """
+        maps = None
+        if out_extra is not None:
+            kinematics = self._lines_d is not None
+            maps = ExtraMaps(
+                self._driver, self._dtype, grid, density=True,
+                velocity=velocity and kinematics,
+                dispersion=dispersion and kinematics,
+                opacity=outputs.get('opacity') is not None)
+        evaluate(
+            grid | outputs | (maps.native() if maps is not None else {})
+            | dict(lines=self._lines_d, rdata_scale=rdata_scale,
+                   image_scale=image_scale))
+        if maps is not None:
+            maps.collect(out_extra, density_key)
 
 
 def light_setup(
         light: Light | None,
-        view: View,
-        spectral: Grid,
+        target: SceneTarget,
         emits: bool,
-        data_unit: DataUnit | None,
         redshift: float,
         opacity_lines: Sequence[int] = ()
 ) -> LightSetup:
     """
-    Return what the plan of a component evaluates of its light, seen in
-    the view (see View.setup): nothing if it does not emit (e.g. the
-    opacity of its dust alone).
+    Return what the plan of a component evaluates of its light, as the
+    scene asks (see SceneTarget and View.setup): nothing if it does not
+    emit (e.g. the opacity of its dust alone).
     """
     if not emits:
         return LightSetup()
-    return view.setup(light, spectral, data_unit, redshift, opacity_lines)
+    return target.view.setup(
+        light, target.spectral, target.data_unit, redshift, opacity_lines)
 
 
 class NativeComponentPlan(ComponentPlan):
@@ -198,8 +227,7 @@ class NativeComponentPlan(ComponentPlan):
     ):
         self._driver = driver
         self._plan = plan
-        self._fluxes = light.fluxes
-        self._opacity_scales = light.opacity_scales
+        self._light = light
         # The ratios of its rows follow the systemic velocities: their
         # host array changes in place at each evaluation,
         # see opacity_cubes
@@ -207,18 +235,9 @@ class NativeComponentPlan(ComponentPlan):
         self._opacity_ratios = None
         if opacity_ratios is not None:
             self._opacity_ratios = driver.mem_copy_h2d(opacity_ratios)
-        # The offset, scale and flux of each line (set at each
-        # evaluation)
-        self._lines = light.lines
-        self._rows = None if self._lines is None \
-            else np.zeros((len(self._lines), 3))
 
     def line_values(self, params: ParamValues) -> np.ndarray:
-        if self._lines is None:
-            return np.array([[0.0, 0.0, self._image_scale(params)]])
-        self._rows[:, :2] = self._lines(systemic_velocity(params))
-        self._rows[:, 2] = self._fluxes(params)
-        return self._rows
+        return self._light.line_values(params)
 
     def evaluate_emission(
             self,
@@ -228,7 +247,7 @@ class NativeComponentPlan(ComponentPlan):
             out_extra: dict[str, Any] | None,
             state: ComponentState | None
     ) -> None:
-        lines = self.line_values(params) if self._lines is not None \
+        lines = self.line_values(params) if self._light.lines is not None \
             else None
         odata = outputs.get('odata')
         if odata is not None:
@@ -261,10 +280,10 @@ class NativeComponentPlan(ComponentPlan):
         self._plan.evaluate(
             params, grid, dict(fields=fields), out_extra, 'bdata',
             state=state)
-        if self._opacity_scales is not None:
+        if self._light.opacity_scales is not None:
             # The fields of line opacity follow those of the light, its
             # velocity and its dispersion: one for each line
-            scales = self._opacity_scales(systemic_velocity(params))
+            scales = self._light.opacity_scales(systemic_velocity(params))
             for row, scale in enumerate(scales):
                 slot = fields[3 + row]
                 self._driver.math_mul(slot, slot.dtype.type(scale), out=slot)
@@ -293,6 +312,6 @@ class NativeComponentPlan(ComponentPlan):
         of its rows (see Fluxes; of its band, or of the lines of an
         image of lines); 1 in a spectral cube, whose lines have theirs.
         """
-        if self._lines is not None:
+        if self._light.lines is not None:
             return 1.0
-        return float(np.sum(self._fluxes(params)))
+        return float(np.sum(self._light.fluxes(params)))

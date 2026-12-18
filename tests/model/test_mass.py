@@ -20,8 +20,7 @@ import scipy.special
 import gbkfit.cosmology
 from gbkfit.config import ConfigError
 from gbkfit.grid import SpectralAxis
-from gbkfit.model import (
-    Extras, LinesTracer, SceneTarget, View, galaxy_parser)
+from gbkfit.model import Extras, galaxy_parser
 from gbkfit.model.distance import (
     KPC_PER_ARCSEC_MPC, DistanceCosmological, DistanceParameter)
 from gbkfit.model.mass import (
@@ -2068,7 +2067,11 @@ def test_a_distance_is_needed_where_arcsec_meet_kpc():
 def test_mass_trait_mass_and_distance():
     # Mass that no component uses is for profiles or derived values:
     # see ObservationGroup, which warns of it unused
-    with pytest.raises(ValueError, match="need the mass of their galaxy"):
+    # Of an unnamed component, "the component" (its error path says
+    # which)
+    with pytest.raises(ValueError, match=(
+            "the 'mass' velocity traits of the component need the mass of "
+            "their galaxy")):
         disk_galaxy('smooth', dict(type='mass'))
     assert not disk_galaxy(
         'smooth', dict(type='arctan', direction='tan'), MASS, DISTANCE
@@ -2109,7 +2112,6 @@ def test_disk_densities_are_azimuthal_means(driver):
     # The circular velocity that the disk takes from its galaxy is not
     # needed
     from gbkfit.model import LineThinDisk
-    from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
     component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
@@ -2123,13 +2125,9 @@ def test_disk_densities_are_azimuthal_means(driver):
         rpt2_a=np.full(11, 0.5), rpt2_p=np.zeros(11), rpt3_r=15, rpt3_t=40,
         rpt3_a=0.5, rpt3_s=0.3, rpt3_q=1, rpt3_p=0, dpt_a=10, spt_rmin=0,
         spt_rmax=18)
-    plan = component.plan(
-        SceneTarget(
-            driver, None, IMAGE_SPECTRAL_AXIS, np.dtype(np.float32),
-            View(True, LinesTracer()), None, None),
-        True, None, 0.0)
+    plan = component.density_disk().plan(driver, 0, np.dtype(np.float32))
     density = NodalDiskDensity(
-        component.density_disk(), plan.disk_plan(), params, KPC_PER_ARCSEC)
+        component.density_disk(), plan, params, KPC_PER_ARCSEC)
     radius = np.array(component.density_disk().subrnodes())
     selected = radius < 18
     blob = 0.5 * np.exp(-(radius - 15) ** 2 / (2 * 0.3 ** 2)) \
@@ -2146,7 +2144,6 @@ def test_disk_densities_are_exact_at_jumps(driver):
     # exponential and of the map where it is selected, against 2^21
     # azimuths per circle
     from gbkfit.model import LineThinDisk
-    from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
     component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
@@ -2160,13 +2157,9 @@ def test_disk_densities_are_exact_at_jumps(driver):
     params = dict(
         xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4,
         rpt2_a=cells, vpt_vt=100, dpt_a=10, spt_p=17, spt_s=93)
-    plan = component.plan(
-        SceneTarget(
-            driver, None, IMAGE_SPECTRAL_AXIS, np.dtype(np.float32),
-            View(True, LinesTracer()), None, None),
-        True, None, 0.0)
+    plan = component.density_disk().plan(driver, 0, np.dtype(np.float32))
     density = NodalDiskDensity(
-        component.density_disk(), plan.disk_plan(), params, KPC_PER_ARCSEC)
+        component.density_disk(), plan, params, KPC_PER_ARCSEC)
     radius = np.array(component.density_disk().subrnodes())
     theta = (np.arange(2 ** 21) + 0.5) * 360 / 2 ** 21
     selected = np.abs((theta - 17 + 180) % 360 - 180) < 93 / 2
@@ -2194,7 +2187,6 @@ def test_disk_densities_see_small_blobs(driver):
     # distortion of width 0.01 along the rings, whose mean is a s erf(pi
     # R / (s sqrt(2))) / (R sqrt(2 pi))
     from gbkfit.model import LineThinDisk
-    from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import NodalDiskDensity
     component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
@@ -2210,13 +2202,9 @@ def test_disk_densities_see_small_blobs(driver):
         rpt2_r=10, rpt2_t=-70, rpt2_a=1, rpt2_s=0.005, rpt2_b=0.5, rpt2_q=1,
         rpt2_p=0, rpt3_a=np.ones(11), rpt3_p=np.full(11, 40.0),
         rpt3_s=np.full(11, 0.01))
-    plan = component.plan(
-        SceneTarget(
-            driver, None, IMAGE_SPECTRAL_AXIS, np.dtype(np.float64),
-            View(True, LinesTracer()), None, None),
-        True, None, 0.0)
+    plan = component.density_disk().plan(driver, 0, np.dtype(np.float64))
     density = NodalDiskDensity(
-        component.density_disk(), plan.disk_plan(), params, KPC_PER_ARCSEC)
+        component.density_disk(), plan, params, KPC_PER_ARCSEC)
     radius = np.array([10, 10.002, 15, 15.005, 15.02])
 
     def cusp(R):
@@ -2371,7 +2359,6 @@ def test_pressure_support_is_the_jeans_equation(driver):
     # 10), to the precision of the three-point derivative on the
     # subnodes
     from gbkfit.model import LineThinDisk
-    from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import pressure_support
     component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
@@ -2380,15 +2367,11 @@ def test_pressure_support_is_the_jeans_equation(driver):
     params = dict(
         xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4,
         dpt_a=30, dpt_s=10)
-    plan = component.plan(
-        SceneTarget(
-            driver, None, IMAGE_SPECTRAL_AXIS, np.dtype(np.float32),
-            View(True, LinesTracer()), None, None),
-        True, None, 0.0)
+    plan = component.density_disk().plan(driver, 0, np.dtype(np.float32))
     disk = component.density_disk()
     radius = np.array(disk.subrnodes())
     np.testing.assert_allclose(
-        pressure_support(disk, plan.disk_plan(), params, radius),
+        pressure_support(disk, plan, params, radius),
         -(30 * np.exp(-radius / 10)) ** 2 * radius * (1 / 4 + 2 / 10),
         rtol=1e-2, atol=1e-3)
 
@@ -2407,7 +2390,6 @@ def test_pressure_support_of_self_gravitating_disks(driver, ptrait, surface):
     # -2 sigma^2 1.5 (R / 4)^1.5 (type 2), here of a dispersion of scale
     # 10
     from gbkfit.model import LineThinDisk
-    from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     from gbkfit.model.components.disks._profiles import pressure_support
     component = LineThinDisk.load(dict(
         rnodes=list(range(0, 21, 2)), rstep=0.5,
@@ -2418,11 +2400,7 @@ def test_pressure_support_of_self_gravitating_disks(driver, ptrait, surface):
         xpos=0, ypos=0, posa=30, incl=60, vsys=0, rpt_a=1, rpt_s=4,
         dpt_a=30, dpt_s=10) | (dict(rpt_b=1.5) if 'rpt_b' in component.pdescs()
                                else {})
-    plan = component.plan(
-        SceneTarget(
-            driver, None, IMAGE_SPECTRAL_AXIS, np.dtype(np.float64),
-            View(True, LinesTracer()), None, None),
-        True, None, 0.0)
+    plan = component.density_disk().plan(driver, 0, np.dtype(np.float64))
     disk = component.density_disk()
     (name, support), = disk.pressure_supported_params().items()
     assert name == 'vpt_vt' and support.type() == 'jeans' \
@@ -2433,7 +2411,7 @@ def test_pressure_support_of_self_gravitating_disks(driver, ptrait, surface):
     z0 = sigma2 / (np.pi * G * 1e8 * surface(radius))
     np.testing.assert_allclose(
         pressure_support(
-            disk, plan.disk_plan(), params, radius,
+            disk, plan, params, radius,
             midplane=disk.height_equilibrium().midplane_density(z0)),
         radius * np.gradient(squared, radius, edge_order=2) * sigma2
         / squared, rtol=1e-10)
@@ -2748,7 +2726,6 @@ def test_rotation_at_each_height_of_a_point_mass(driver):
     # gravity), at the midplane and at the heights; the factors v(R, z)
     # / v(R, 0) at the subnodes and the 33 heights of the table (1 where
     # v(R, 0) = 0), which the disk interpolates linearly
-    from gbkfit.model.scenes import IMAGE_SPECTRAL_AXIS
     params = DISK_PROPERTIES | dict(
         rht_s=1, dpt_a=100, distance=10, mass_bh_log_m=10)
     galaxy, state = rotation_at_heights(
@@ -2774,11 +2751,7 @@ def test_rotation_at_each_height_of_a_point_mass(driver):
             v, v[:, :1], out=np.ones_like(v), where=v[:, :1] > 0),
         rtol=1e-8, atol=1e-7)
     np.testing.assert_array_equal(factors[0], 1)
-    plan = component.plan(
-        SceneTarget(
-            driver, None, IMAGE_SPECTRAL_AXIS, np.dtype(np.float64),
-            View(True, LinesTracer()), None, None),
-        True, None, 0.0).disk_plan()
+    plan = component.density_disk().plan(driver, 0, np.dtype(np.float64))
     values = {p: params[p] for p in component.pdescs()} | state.inputs()
     heights = [0.125, 4.125, 7.875, 9]
     np.testing.assert_allclose(
@@ -2863,7 +2836,7 @@ def test_rotation_at_each_height_option():
 
 def test_one_mass_trait_per_disk():
     from gbkfit.model.components import traits
-    from gbkfit.model.components.parts import KinematicTraits
+    from gbkfit.model.components.component_traits import KinematicTraits
     KinematicTraits(
         [traits.VPTraitMass(), traits.VPTraitNWUniform('rad')],
         traits.DPTraitUniform())

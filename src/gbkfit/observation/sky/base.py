@@ -25,7 +25,7 @@ from gbkfit.instrument import Instrument, instrument_parser
 from gbkfit.io import Beam
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import (
-    Additive, DataUnit, LightUnit, Orbits, Reference, Tracer, View,
+    Additive, DataUnit, Orbits, Reference, Tracer, View,
     tracer_parser)
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamVectorDesc
 from .._scene import SeenScenes, make_scenes
@@ -40,7 +40,7 @@ from ._checks import (
     check_beams, check_convention, check_flux_scale, check_offsets,
     check_psf_sampling, has_correlated_noise, light_unit)
 from ._cube_plan import SkyDrawing
-from ._data_units import ItemUnits
+from ._data_units import ItemUnits, LightUnit
 from ._flux_scale import FluxScaledPlan
 from ._options import (
     GRID_OPTIONS, config_value, dump_grid, in_files,

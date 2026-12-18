@@ -34,10 +34,9 @@ The kinds of traits, and how the traits of one kind combine:
   a part of the component is kept if every trait selects it.
 
 The height traits pair with the polar traits of their kind by their
-order, and a component has at most 16 traits of a kind (MAX_TRAITS of
-_nodal). Each type of component takes its own list of traits
-(see _nodal.TraitTable): the cones, e.g., take no vertical distortion,
-mixture or map traits.
+order, and a component has at most 16 traits of a kind. Each type of
+component takes its own list of traits: the cones, e.g., take no
+vertical distortion, mixture or map traits.
 
 Coordinates and units: theta is from the major axis on the side of the
 position angle posa (the receding side when the rotation is positive),
@@ -53,21 +52,21 @@ A velocity polar trait is a speed v along its direction (its option
 direction; the trait mass is tangential), and its speed parameter is
 named after it: tangential ('tan', vt, around the axis), radial ('rad',
 vr, in the plane of a disk, positive outwards), vertical ('ver', vv,
-along z, positive along it), away from the plane ('away', va, along z
-on both faces of a thick disk, positive away from its midplane, as
+along z, positive along it), away from the plane ('away', va, along z on
+both faces of a thick disk, positive away from its midplane, as
 TiRiFiC's VVER), outward ('out', vo, along the radius of the sphere
-about the centre of a disk or the apex of a cone, positive away from
-it: on a disk, away from its plane on either side, e.g. a wind of its
-gas) or the line of sight ('los', vl). On a disk, the speeds are
-projected on the line of sight as v cos(theta) sin(incl), v sin(theta)
-sin(incl), v cos(incl), v sign(z) cos(incl), v (sin(a) sin(theta)
-sin(incl) + cos(a) cos(incl)) and v, a the angle of the point from the
-positive side of the axis (sin(a) = R / r and cos(a) = z / r, at the
-radius R, the height z and r = sqrt(R^2 + z^2)); on a cone, the
-tangential and outward ones as on a disk. The tangential and radial
-ones are 0 on the axis of a disk, the tangential one on the axis of a
-cone, and the outward ones at the centre of a disk and the apex of a
-cone, where their directions are undefined.
+about the centre of a disk or the apex of a cone, positive away from it:
+on a disk, away from its plane on either side, e.g. a wind of its gas)
+or the line of sight ('los', vl). On a disk, the speeds are projected on
+the line of sight as v cos(theta) sin(incl), v sin(theta) sin(incl), v
+cos(incl), v sign(z) cos(incl),
+v (sin(a) sin(theta) sin(incl) + cos(a) cos(incl)) and v, a the angle of
+the point from the positive side of the axis (sin(a) = R / r and
+cos(a) = z / r, at the radius R, the height z and r = sqrt(R^2 + z^2));
+on a cone, the tangential and outward ones as on a disk. The tangential
+and radial ones are 0 on the axis of a disk, the tangential one on the
+axis of a cone, and the outward ones at the centre of a disk and the
+apex of a cone, where their directions are undefined.
 
 A dispersion polar trait is isotropic (its option direction 'iso', the
 default: the same dispersion along every direction) or, on a disk, along
@@ -76,16 +75,24 @@ sigma_phi, around the axis) or vertical ('ver', sigma_z, along z). The
 dispersion along each direction is then the absolute value of the sum of
 the isotropic traits and the traits along it (each times its height
 trait), and that on the line of sight is the velocity ellipsoid of the
-three seen along it: sqrt(sigma_phi^2 cos^2(theta) sin^2(incl) +
-sigma_R^2 sin^2(theta) sin^2(incl) + sigma_z^2 cos^2(incl)), the
-dispersion of the isotropic traits alone where all are isotropic. Once a
-trait is along a direction, every direction needs a trait: its own or an
-isotropic one (see parts.KinematicTraits). The dispersion on the line of
-sight sets only two of the three at each radius, sigma_phi^2 sin^2(incl)
-+ sigma_z^2 cos^2(incl) (on the major axis) and sigma_R^2 sin^2(incl) +
-sigma_z^2 cos^2(incl) (on the minor axis): a fit needs a ratio (e.g. of
-the traits 'rad', 'tan' and 'ver' in this order, sigma_z = sigma_R / 2
-is the parameter expression dpt3_a: 'dpt_a * 0.5') or a prior.
+three seen along it:
+
+    sigma_los^2 = sigma_phi^2 cos^2(theta) sin^2(incl)
+                  + sigma_R^2 sin^2(theta) sin^2(incl)
+                  + sigma_z^2 cos^2(incl)
+
+the dispersion of the isotropic traits alone where all are isotropic.
+Once a trait is along a direction, every direction needs a trait: its
+own or an isotropic one. The
+dispersion on the line of sight sets only two of the three at each
+radius:
+
+    on the major axis: sigma_phi^2 sin^2(incl) + sigma_z^2 cos^2(incl)
+    on the minor axis: sigma_R^2 sin^2(incl) + sigma_z^2 cos^2(incl)
+
+so a fit needs a ratio (e.g. of the traits 'rad', 'tan' and 'ver' in
+this order, sigma_z = sigma_R / 2 is the parameter expression dpt3_a:
+'dpt_a * 0.5') or a prior.
 
 The planar velocity polar traits of a disk (e.g. the flow along a bar)
 are not speeds along one direction, but velocities in its plane, with a
@@ -104,8 +111,8 @@ The mixture traits are sums of elliptical blobs. Blob i is centred at
 the radius r_i and the azimuth t_i, has the amplitude a_i, the scale s_i
 along its major axis and q_i s_i along its minor axis, and its major
 axis at the azimuth t_i + p_i + 90 degrees (p_i = 0: tangential, 90:
-radial); rho is the elliptical distance from its centre, sqrt(x^2 + y^2
-/ q_i^2) along its axes.
+radial); rho is the elliptical distance from its centre,
+sqrt(x^2 + y^2 / q_i^2) along its axes.
 
 The map trait is a grid of square cells in the plane of the disk,
 centred on its centre, x along the azimuth 0 and y along the azimuth 90
@@ -127,6 +134,7 @@ from .options import *
 from .base import *
 from .density import *
 from .images import *
+from .spirals import *
 from .heights import *
 from .velocity import *
 from .dispersion import *

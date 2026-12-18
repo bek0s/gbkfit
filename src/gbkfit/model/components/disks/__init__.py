@@ -4,6 +4,8 @@ smooth or made of clouds (see disk and clouds).
 """
 
 from .clouds import Clouds
+from .pressure import (
+    PressureSupport, PressureSupportJeans, pressure_support_parser)
 from .disk import (
     ContinuumThickDisk, ContinuumThinDisk, Disk, DustThickDisk, LineThickDisk,
     LineThinDisk, ThickDisk, ThinDisk)

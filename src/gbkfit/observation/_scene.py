@@ -263,14 +263,13 @@ def _check_redshifts(
         view: View
 ) -> None:
     """
-    Raise ValueError if the tracer of the view sees the continuum of a
-    component dimmed by the redshift of its galaxy
-    (see Tracer.dims_by_redshift; its light in a unit, as the galaxy
-    emits it), and neither the galaxy gives its redshift nor the
-    component has a systemic velocity: the redshift is then not known
-    (see _units.BandFactors).
+    Raise ValueError if the tracer of the view needs the redshift of
+    the galaxy of a component whose light has a unit (see
+    Tracer.needs_redshift), and neither the galaxy gives its redshift
+    nor the component has a systemic velocity: the redshift is then not
+    known.
     """
-    if not view.tracer.dims_by_redshift():
+    if not view.tracer.needs_redshift():
         return
     for galaxy, indices in zip(galaxies, emitters):
         if galaxy.redshift_given():

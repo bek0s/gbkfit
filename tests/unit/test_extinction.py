@@ -5,7 +5,7 @@ Tests for the extinction laws of dust.
 import pytest
 
 from gbkfit.model import (
-    ExtinctionCCM, ExtinctionCalzetti, ExtinctionTable,
+    DustOpacity, ExtinctionCCM, ExtinctionCalzetti, ExtinctionTable,
     extinction_law_parser)
 
 
@@ -24,6 +24,14 @@ def test_calzetti():
     law = ExtinctionCalzetti()
     assert law.ratio(0.6563) * 4.05 == pytest.approx(3.33, abs=0.005)
     assert law.ratio(0.4861) * 4.05 == pytest.approx(4.60, abs=0.005)
+
+
+def test_calzetti_does_not_brighten():
+    # Below R_V = 3.68, k(lambda) = R_V - 3.68 at 2.2 um: clipped at 0
+    # (as dust_attenuation), where the dust would brighten the light
+    assert list(ExtinctionCalzetti(3.1).ratio([1.65, 2.166, 2.2])) == [0] * 3
+    assert ExtinctionCalzetti(3.1).ratio(1.0) > 0
+    assert ExtinctionCalzetti(4.05).ratio(2.2) > 0
 
 
 def test_table_interpolates_linearly():
@@ -68,3 +76,10 @@ def test_laws_take_arrays(law):
         ratios.ravel(), [law.ratio(w) for w in wavelengths.ravel()])
     with pytest.raises(ValueError, match=f"a wavelength is {high * 2:.6g}"):
         law.ratio([low, high * 2, high])
+
+
+def test_dust_takes_an_extinction_law():
+    # Not its name, which would fail later
+    DustOpacity(ExtinctionCCM())
+    with pytest.raises(TypeError, match="law: must be of type"):
+        DustOpacity('ccm')

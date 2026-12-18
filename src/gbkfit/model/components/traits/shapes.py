@@ -8,10 +8,12 @@ families (e.g. RPTraitGauss and DPTraitGauss) keep their own names,
 docstrings and options, and the maths that only their family has
 (e.g. the cloud flux of a density).
 
-The module also holds the other parts that traits of several families
-share: the factors of the height traits (e.g. OneFactor), and the
-spiral density wave, whose density and velocities are traits of two
-families (see SpiralWave).
+The module also holds the factors of the height traits (e.g.
+OneFactor), which the velocity and the dispersion height traits share.
+
+References
+----------
+Moffat A. F. J., 1969, A&A 3, 455
 """
 
 from collections.abc import Sequence
@@ -23,8 +25,7 @@ from gbkfit.params import ParamDesc
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from .base import Amplitude, params_nw_distortion, splits_nw_distortion
 from .options import (
-    SAMPLING_DEFAULT, Blobs, Harmonic, Nodewise, Sampling, SamplingChoice,
-    Spiral)
+    SAMPLING_DEFAULT, Blobs, Harmonic, Nodewise, Sampling, SamplingChoice)
 
 
 __all__ = [
@@ -63,7 +64,6 @@ __all__ = [
     'NWUniformShape',
     'OneFactor',
     'Sech2Shape',
-    'SpiralWave',
     'UniformShape'
 ]
 
@@ -137,7 +137,8 @@ class ExponentialShape(_Shape):
         return dict(a=self.AMPLITUDE.central(), s=ParamScalarDesc(
             title='Scale length',
             desc=f"the radius where the {self.AMPLITUDE.quantity} falls by "
-                 f"a factor e", min=0, unit='arcsec', default=1))
+                 f"a factor e",
+            min=0, min_exclusive=True, unit='arcsec', default=1))
 
 class GaussShape(_Shape):
     """The Gaussian shape: a exp(-r^2 / (2 s^2))."""
@@ -157,8 +158,8 @@ class GaussShape(_Shape):
     def params_sm(self) -> dict[str, ParamDesc]:
         return dict(a=self.AMPLITUDE.central(), s=ParamScalarDesc(
             title='Width (sigma)',
-            desc="the standard deviation of the Gaussian", min=0,
-            unit='arcsec', default=1))
+            desc="the standard deviation of the Gaussian",
+            min=0, min_exclusive=True, unit='arcsec', default=1))
 
 
 class GGaussShape(_Shape):
@@ -182,11 +183,12 @@ class GGaussShape(_Shape):
             s=ParamScalarDesc(
                 title='Scale length',
                 desc=f"the radius where the {self.AMPLITUDE.quantity} falls "
-                     f"by a factor e", min=0, unit='arcsec', default=1),
+                     f"by a factor e",
+                min=0, min_exclusive=True, unit='arcsec', default=1),
             b=ParamScalarDesc(
                 title='Shape',
                 desc="the shape: 1 is the exponential, 2 a Gaussian",
-                min=0, unit='', default=1))
+                min=0, min_exclusive=True, unit='', default=1))
 
 
 class LorentzShape(_Shape):
@@ -208,7 +210,7 @@ class LorentzShape(_Shape):
         return dict(a=self.AMPLITUDE.central(), s=ParamScalarDesc(
             title='Half width at half maximum',
             desc=f"the radius where the {self.AMPLITUDE.quantity} falls to "
-                 f"half", min=0, unit='arcsec', default=1))
+                 f"half", min=0, min_exclusive=True, unit='arcsec', default=1))
 
 
 class MoffatShape(_Shape):
@@ -231,7 +233,7 @@ class MoffatShape(_Shape):
             a=self.AMPLITUDE.central(),
             s=ParamScalarDesc(
                 title='Core radius', desc="the radius of the flat core",
-                min=0, unit='arcsec', default=1),
+                min=0, min_exclusive=True, unit='arcsec', default=1),
             b=ParamScalarDesc(
                 title='Power index',
                 desc="the power of the fall, as r^(-2b) far out",
@@ -256,7 +258,7 @@ class Sech2Shape(_Shape):
     def params_sm(self) -> dict[str, ParamDesc]:
         return dict(a=self.AMPLITUDE.central(), s=ParamScalarDesc(
             title='Scale length', desc="the scale length of the sech^2",
-            min=0, unit='arcsec', default=1))
+            min=0, min_exclusive=True, unit='arcsec', default=1))
 
 
 class _Blobs(_Shape):
@@ -314,7 +316,7 @@ class MixtureGaussShape(_Blobs):
 
 class MixtureGGaussShape(_Blobs):
     """Blobs, each a generalised Gaussian of the elliptical distance."""
-    _SHAPE = dict(min=0)
+    _SHAPE = dict(min=0, min_exclusive=True)
 
     @staticmethod
     def type() -> str:
@@ -390,8 +392,8 @@ class NWHarmonicShape(_Shape):
 
 class NWDistortionShape(_Shape):
     """
-    A value around one azimuth at each ring: a(r) exp(-(dtheta r)^2 / (2
-    s(r)^2)).
+    A value around one azimuth at each ring:
+    a(r) exp(-(dtheta r)^2 / (2 s(r)^2)).
     """
 
     @staticmethod
@@ -429,11 +431,11 @@ HT_UID_LINEAR = 2
 HT_UID_EXP = 3
 HT_UID_GAUSS = 4
 
-# The titles and descriptions of the parameters of the factors of one
-# parameter, by name
+# The parameters of the factors of one parameter, by name: the title,
+# the description and the lower bound (exclusive; None: no bound)
 _FACTOR_PARAMS = dict(
-    z0=('Onset height', "the height above which the factor grows"),
-    s=('Scale height', "the height over which the factor falls"))
+    z0=('Onset height', "the height above which the factor grows", None),
+    s=('Scale height', "the height over which the factor falls", 0.0))
 
 
 class OneFactor:
@@ -473,16 +475,18 @@ class _FactorP1:
         raise NotImplementedError
 
     def params_sm(self) -> dict[str, ParamDesc]:
-        title, desc = _FACTOR_PARAMS[self.param_name()]
-        return {} if self.nodewise() else {
-            self.param_name(): ParamScalarDesc(
-                title=title, desc=desc, unit='arcsec', default=1)}
+        name = self.param_name()
+        title, desc, low = _FACTOR_PARAMS[name]
+        return {} if self.nodewise() else {name: ParamScalarDesc(
+            title=title, desc=desc, min=low, min_exclusive=low is not None,
+            unit='arcsec', default=1)}
 
     def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
-        title, desc = _FACTOR_PARAMS[self.param_name()]
-        return {} if not self.nodewise() else {
-            self.param_name(): ParamVectorDesc(
-                nnodes, title=title, desc=desc, unit='arcsec', default=1)}
+        name = self.param_name()
+        title, desc, low = _FACTOR_PARAMS[name]
+        return {} if not self.nodewise() else {name: ParamVectorDesc(
+            nnodes, title=title, desc=desc, min=low,
+            min_exclusive=low is not None, unit='arcsec', default=1)}
 
 
 class LinearFactor(_FactorP1):
@@ -545,38 +549,3 @@ class GaussFactor(_FactorP1):
     @staticmethod
     def param_name() -> str:
         return 's'
-
-
-class SpiralWave:
-    """
-    What the density and the velocity traits of a spiral density wave
-    share (see Spiral, the option they hold): their options and type,
-    their sampling, their constants (the order of the wave, and the
-    number of its parameters that are not node-wise, after which the
-    kernels read its tables), and its node-wise parameters.
-    """
-
-    config_titles = dict(
-        order='Arms',
-        winding='Winding',
-        wavenumber='Wavenumber')
-    config_start = dict(order=2)
-
-    @staticmethod
-    def type() -> str:
-        return 'spiral'
-
-    @staticmethod
-    def type_title() -> str:
-        return 'Spiral density wave'
-
-    def sampling(self) -> str:
-        return 'subrings'
-
-    def consts(self) -> tuple[float, ...]:
-        nparams_sm = sum(desc.size() for desc in self.params_sm().values())
-        return self._option(Spiral).order, nparams_sm
-
-    def params_rnw(self, nnodes: int) -> dict[str, ParamDesc]:
-        return self._option(Spiral).params_rnw(
-            self.from_galaxy().params, nnodes)

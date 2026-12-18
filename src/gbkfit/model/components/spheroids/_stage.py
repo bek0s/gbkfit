@@ -8,26 +8,21 @@ from gbkfit.params import ParamValues
 from ...extras import Extras
 from ...mass import SpheroidDensity
 from ...mass.placement import SpheroidAxis
-from ..base import GalaxyMass
-from ..base import ComponentStage, ComponentState, Frame, SkyPlacements
+from ..stage import (
+    ComponentStage, ComponentState, Frame, GalaxyMass, SkyPlacements)
 
 if TYPE_CHECKING:
     from .spheroid import Spheroid
 
 
-__all__ = [
-    'SpheroidStage'
-]
-
-
 class SpheroidStage(ComponentStage):
     """
-    The part of a spheroid in the stage of its galaxy (see GalaxyStage):
-    where it is (see Placed: its centre, and its axis, if it has one),
-    its density, which the mass of the galaxy follows
-    (see mass.TracedSpheroid), of the given mass surface density of one
-    unit of its light (Msun/kpc^2; see _units.mass_per_unit), if its
-    light has a unit; and its state, that of the motion of its
+    The part of a spheroid in the stage of its galaxy
+    (see ComponentStage): where it is (see Placed: its centre, and its
+    axis, if it has one), its density, which the mass of the galaxy
+    follows (see mass.TracedSpheroid), of the given mass surface density
+    of one unit of its light (Msun/kpc^2; see _units.mass_per_unit), if
+    its light has a unit; and its state, that of the motion of its
     kinematics, if any (see SpheroidMotion.state; e.g. the tables of its
     Jeans kinematics), of its groundwork
     (see SpheroidMotion.groundwork). Its light reads the parameters of

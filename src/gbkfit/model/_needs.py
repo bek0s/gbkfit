@@ -1,51 +1,14 @@
 """
-What the components of a galaxy need from it (Need): capabilities of the
-galaxy (see Capability: its mass, and what its gravity gives of it),
-which the galaxy checks when it is made (see check_needs), and which can
-be asked before (see galaxy_gives).
+What a galaxy gives its components, and the checks that it gives what
+they need (see Need): when it is made (check_needs, check_densities), or
+of what it gives, asked before (galaxy_gives, check_given).
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 
-from .._capabilities import Capability, Need
-from ..gravity import Gravity
-from ..mass import MassModel
-
-
-__all__ = [
-    'Need',
-    'check_densities',
-    'check_given',
-    'check_needs',
-    'density_needs',
-    'galaxy_gives'
-]
-
-
-def density_needs(
-        names: Sequence[str],
-        surface: bool,
-        what: str,
-        fluid: bool = False
-) -> list[Need]:
-    """
-    Return the needs of the densities of mass components (by name), or
-    of their surface densities as self-gravitating sheets in Newtonian
-    gravity (none: the surface densities of the sheets only, e.g. of the
-    disk itself), of what takes them (e.g. "the hydrostatic pressure
-    support of the component 'gas'"), and whether they are its fluid
-    (see Need).
-    """
-    kind = 'surface density' if surface else 'density'
-    needs = [Need(
-        Capability.MASS, f"{what} takes the {kind}", tuple(names), surface,
-        fluid)] if names else []
-    if surface:
-        needs.append(Need(
-            Capability.SHEETS,
-            f"{what} takes the vertical structure of self-gravitating sheets "
-            f"in Newtonian gravity"))
-    return needs
+from ._capabilities import Capability, Need
+from .gravity import Gravity
+from .mass import MassModel
 
 
 def galaxy_gives(
@@ -60,8 +23,7 @@ def galaxy_gives(
     """
     if mass_model is None:
         return {capability: "it has no mass" for capability in Capability}
-    distance = None if has_distance else (
-        "it has no distance (e.g. distance: {type: parameter})")
+    distance = None if has_distance else "it has no distance: give it one"
     return {Capability.MASS: None, Capability.DISTANCE: distance} \
         | gravity.gives(mass_model)
 
@@ -134,7 +96,7 @@ def check_densities(needs: Iterable[Need], mass_model: MassModel) -> None:
         If one does not, saying what takes it.
     """
     # At load, not as an error of the first evaluation, which would end
-    # a fit: audit 2026-10-31 #30a
+    # a fit
     for need in needs:
         kind = 'surface density' if need.surface else 'density'
         for name in need.densities:

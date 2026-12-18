@@ -14,6 +14,7 @@ import astropy.units
 
 import gbkfit.units
 from gbkfit.config import check_options, config_path
+from gbkfit.params import ParamDesc
 from gbkfit.utils import iterutils
 from . import _units
 from .extinction import ExtinctionLaw, extinction_law_parser
@@ -122,7 +123,7 @@ class LineLight(Light):
     """
 
     def role_options(self) -> dict[str, Any]:
-        lines = self._lines.lines()
+        lines = self._lines.items()
         return (
             {} if lines is None else dict(lines=line_parser.dump(list(lines)))
         ) | _dump_unit(self._unit)
@@ -175,7 +176,7 @@ class ContinuumLight(Light):
     """
 
     def role_options(self) -> dict[str, Any]:
-        bands = self._bands.bands()
+        bands = self._bands.items()
         return (
             {} if bands is None else dict(bands=band_parser.dump(list(bands)))
         ) | _dump_unit(self._unit)
@@ -205,6 +206,29 @@ class ContinuumLight(Light):
         # An image sees it at rest; the tracer losvd sees its
         # velocities only if its component moves
         return False
+
+
+def light_pdescs(
+        pdescs: dict[str, ParamDesc], light: Light | None
+) -> dict[str, ParamDesc]:
+    """
+    Return the parameters of the light of a component (the flux ratios
+    of its lines or bands, see Light), if it emits, which must have
+    other names than its other parameters (pdescs).
+
+    Raises
+    ------
+    ValueError
+        If a flux ratio has the name of another parameter.
+    """
+    if light is None:
+        return {}
+    spectrum = light.spectrum()
+    if repeated := sorted(set(spectrum.pdescs()) & set(pdescs)):
+        raise ValueError(
+            f"the parameters of the {spectrum.option} have the names of "
+            f"other parameters: {repeated}; rename the {spectrum.option}")
+    return spectrum.pdescs()
 
 
 def _parse_unit(
@@ -251,6 +275,11 @@ class DustOpacity(Opacity):
     of a line or a band, the optical depth is that at V times the ratio
     of the extinction law there (at the rest wavelength of the line).
     Its option, law, is that of the components of dust (see DustRole).
+
+    Raises
+    ------
+    TypeError
+        If law is not an extinction law.
     """
 
     def role_options(self) -> dict[str, Any]:
@@ -258,6 +287,7 @@ class DustOpacity(Opacity):
             else dict(law=extinction_law_parser.dump(self._law))
 
     def __init__(self, law: ExtinctionLaw | None = None):
+        check_options(DustOpacity.__init__, locals())
         self._law = law
 
     def dims_others(self) -> bool:
@@ -318,7 +348,7 @@ class LineRole:
         the galaxy emits it, in its rest frame: each observation sees it
         dimmed by the redshift (see _units.line_factor). Without a unit,
         the density is in the units of the data of each observation of
-        it (see ObservationSky), as observed.
+        it, as observed.
     """
 
     config_titles = dict(lines='Lines', unit='Unit')

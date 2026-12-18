@@ -1004,10 +1004,9 @@ export interface paths {
          * Component Types
          * @description Return each type of component, by its type, in the order of the
          *     library (see ComponentType): its parts, and the traits it takes
-         *     (see gbkfit.model.components.TRAIT_TABLES). The schema has the
-         *     options of each type, with their titles; and every type of each kind
-         *     of trait, as the library reads them, of which a component takes
-         *     some.
+         *     (see Component.trait_table). The schema has the options of each
+         *     type, with their titles; and every type of each kind of trait, as
+         *     the library reads them, of which a component takes some.
          */
         get: operations["component_types_api_v1_components_get"];
         put?: never;

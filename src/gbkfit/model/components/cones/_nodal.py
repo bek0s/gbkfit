@@ -14,21 +14,12 @@ import numpy.typing as npt
 from gbkfit.driver import DeviceArray, Driver
 from gbkfit.math.interpolation import Interpolator
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamValues
-from .._native import NativePlan, ParamBuffer, evaluate_native
-from .._nodal import NodalComponent, evaluate_native_traits, native_traits
-from ..base import (
-    ComponentState, FieldsLayout, NativeGrid)
 from ...geometries import GEOMETRY_UNITS, geometry_pdesc
+from .._native import BufferedPlan
+from .._nodal import NodalComponent, evaluate_native_traits, native_traits
+from ..plan import NativeGrid
+from ..stage import ComponentState
 from ..traits import Trait
-
-
-__all__ = [
-    'SIDES',
-    'TRAIT_KINDS',
-    'NodalCone',
-    'SmoothCone',
-    'SmoothConePlan'
-]
 
 
 # The kinds of traits of a cone: density (r), velocity (v) and
@@ -104,7 +95,7 @@ class NodalCone(NodalComponent):
             nlines: int,
             dtype: np.dtype,
             opacity_rows: Sequence[int] | None = None
-    ) -> NativePlan:
+    ) -> BufferedPlan:
         """
         Plan the evaluation of the cone on the given driver and dtype,
         which owns the memory it needs. nlines is the number of light
@@ -127,49 +118,44 @@ class SmoothCone(NodalCone):
         return SmoothConePlan(self, driver, nlines, dtype, opacity_rows)
 
 
-class SmoothConePlan(NativePlan):
+class SmoothConePlan(BufferedPlan):
     """
     The evaluation of a SmoothCone on a driver and dtype: the native
     description of the cone, and its parameter values (geometry and
     traits, and the values of its emission lines) in one buffer
-    (see ParamBuffer).
+    (see BufferedPlan).
     """
 
     def __init__(
-            self, cone: SmoothCone, driver: Driver, nlines: int,
-            dtype: np.dtype, opacity_rows: Sequence[int] | None = None
+            self,
+            cone: SmoothCone,
+            driver: Driver,
+            nlines: int,
+            dtype: np.dtype,
+            opacity_rows: Sequence[int] | None = None
     ):
         # The number of values of each group of parameters: one for each
         # geometric parameter, and the values of all the traits of each
-        # kind, and the offset, scale and flux of each emission line
-        sizes = dict.fromkeys(cone.geometry_pdescs(), 1) \
-            | cone.nodal_traits().sizes() | dict(lines=3 * nlines)
-        buffer = ParamBuffer(driver, dtype, sizes)
+        # kind
+        super().__init__(
+            driver, dtype,
+            dict.fromkeys(cone.geometry_pdescs(), 1)
+            | cone.nodal_traits().sizes(),
+            nlines, bool(cone.traits('opt')))
+        buffer = self._buffer
 
         # Describe the cone to the native module: its sides, its
-        # (sub)nodes, the device memory of its geometric parameters and
-        # its traits, and the row of the line of each trait of line
-        # opacity
-        if opacity_rows is None:
-            opacity_rows = [-1] * len(cone.traits('opt'))
+        # (sub)nodes, the device memory of its geometric parameters, and
+        # its traits (with the row of the line of each trait of line
+        # opacity)
         self._native_cone = driver.native_class('Cone', dtype)(
             positive=cone.sides() != 'negative',
             negative=cone.sides() != 'positive',
             rnodes=driver.mem_copy_h2d(np.array(cone.subrnodes(), dtype)),
             **{name: buffer.device(name) for name in cone.geometry_pdescs()},
-            **native_traits(driver, dtype, cone.nodal_traits(), buffer),
-            opt_rows=driver.mem_copy_h2d(np.array(opacity_rows, np.int32))
-            if cone.traits('opt') else None)
-        self._nlines = nlines
-
+            **native_traits(
+                driver, dtype, cone.nodal_traits(), buffer, opacity_rows))
         self._cone = cone
-        self._driver = driver
-        self._dtype = dtype
-        self._buffer = buffer
-        self._lines_h = buffer.host('lines').reshape(nlines, 3)
-        self._lines_d = buffer.device('lines').reshape(nlines, 3) \
-            if nlines else None
-        self._backend = driver.native_class('GModel', dtype)()
 
     def evaluate(
             self,
@@ -184,19 +170,12 @@ class SmoothConePlan(NativePlan):
             state: ComponentState | None = None
     ) -> None:
         self._write_params(params, lines)
-        evaluate_native(
+        self._evaluate_native(
             lambda kwargs: self._backend.smcone_evaluate(
                 self._native_cone, **kwargs),
-            self._driver, self._dtype, grid, outputs, out_extra,
-            density_key, self._lines_d, rdata_scale, image_scale,
+            grid, outputs, out_extra, density_key, rdata_scale, image_scale,
             velocity=bool(self._cone.traits('vpt')),
             dispersion=bool(self._cone.traits('dpt')))
-
-    def fields_layout(self) -> FieldsLayout:
-        # A cone fills the voxels with j, v, s and its line opacity: a
-        # field of each line it evaluates
-        nk = self._nlines if self._cone.traits('opt') else 0
-        return FieldsLayout(layer=False, nslots=3 + nk, line_opacity=nk > 0)
 
     def evaluate_polar_traits(
             self,
@@ -212,7 +191,7 @@ class SmoothConePlan(NativePlan):
         and theta the azimuth (degrees) around its axis; the velocity
         traits give their speeds, each along its direction. A row for
         each trait, of the shape of the points
-        (see profiles.TraitsPlan).
+        (see _profiles.TraitsPlan).
         """
         r, theta = np.broadcast_arrays(r, theta)
         return self._evaluate_traits(
@@ -251,12 +230,10 @@ class SmoothConePlan(NativePlan):
         at points (see _nodal.evaluate_native_traits), of the values of
         the parameters of the cone.
         """
-        # An unknown kind has no rows: the native function says so
-        ntraits = len(self._cone.traits(kind)) if kind in TRAIT_KINDS else 0
         self._write_params(params, None)
         return evaluate_native_traits(
-            self._driver, self._dtype, function, self._native_cone, ntraits,
-            points, kind=kind, **options)
+            self._driver, self._dtype, function, self._native_cone,
+            self._cone.nodal_traits(), kind, points, **options)
 
     def _write_params(
             self, params: ParamValues, lines: np.ndarray | None
@@ -272,6 +249,5 @@ class SmoothConePlan(NativePlan):
         for name in self._cone.geometry_pdescs():
             buffer.host(name)[:] = params[name]
         self._cone.nodal_traits().fill(buffer, params)
-        if lines is not None:
-            self._lines_h[:] = lines
+        self._write_lines(lines)
         buffer.copy_to_device()

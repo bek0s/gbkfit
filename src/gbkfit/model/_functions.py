@@ -20,8 +20,7 @@ from gbkfit.driver import Driver
 from gbkfit.grid import doppler
 from gbkfit.params import ParamValues
 from ._galaxy_stage import GalaxyStage, GalaxyState
-from .components.base import GalaxyMass
-from .components.base import ComponentState
+from .components.stage import ComponentState, GalaxyMass
 
 if TYPE_CHECKING:
     from .components._profiles import ComponentProfiles

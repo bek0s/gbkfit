@@ -24,14 +24,15 @@ from gbkfit.grid import Coords, Grid, VelocityConvention
 from gbkfit.params import ParamValues
 from ._component_plans import galaxy_extra_fields
 from ._galaxy_plan import GalaxyPlan
+from ._galaxy_stage import GalaxyState
 from ._opacity import check_behind, opacity_cubes
 from ._transfer import (
-    MAX_SUBCHANNELS, LineResolution, TransferMember, TransferPlan,
+    LineResolution, MAX_SUBCHANNELS, TransferMember, TransferPlan,
     check_emitters, warn_resolution)
-from ._galaxy_stage import GalaxyState
 from .components._units import DataUnit
-from .components.base import (
-    Bounded, ComponentState, DepthAxis, FrameParams, SceneTarget)
+from .components.base import Bounded, FrameParams
+from .components.plan import DepthAxis, SceneTarget
+from .components.stage import ComponentState
 from .components.tracers import LosvdTracer, View
 from .extras import Extras
 from .linearity import orbit_weights

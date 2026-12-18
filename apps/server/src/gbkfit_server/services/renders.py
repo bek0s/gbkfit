@@ -1044,7 +1044,7 @@ def _rest(components: list[Any]) -> str | None:
     they name none.
     """
     for component in components:
-        if lines := component.light().lines().lines():
+        if lines := component.light().lines().items():
             rest = lines[0].rest()
             unit = gbkfit.units.format_unit(rest.unit)
             return f"{float(rest.value)!r} {unit}"
@@ -1085,7 +1085,7 @@ def _cube_axis(redshift: float, components: list[Any]) -> CubeAxis:
     """
     rests = [
         lines[0].rest() for component in components
-        if (lines := component.light().lines().lines())]
+        if (lines := component.light().lines().items())]
     if not rests:
         return CubeAxis('relativistic', 1.0)
     return CubeAxis(
@@ -1128,7 +1128,7 @@ def _line_offsets(components: list[Any]) -> list[float]:
     """
     rests = [
         line.rest() for component in components
-        for line in component.light().lines().lines() or ()]
+        for line in component.light().lines().items() or ()]
     if not rests:
         return [0.0]
     first = rests[0]

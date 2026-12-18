@@ -1,11 +1,14 @@
 """
 The Schwarzschild kinematics of a spheroid (SchwarzschildMotion): its
 stars on a library of orbits in the gravity of its galaxy, whose weights
-are solved to fit the data (by an objective, see objective.Objective);
-the state of their motion in each evaluation (OrbitLibraryState,
-see orbit_library): the potential of the gravity, the starts of the
-orbits, the share of each in the light, and the light the orbits must
-hold.
+are solved to fit the data (by an objective); the state of their motion
+in each evaluation (OrbitLibraryState, see orbit_library): the potential
+of the gravity, the starts of the orbits, the share of each in the
+light, and the light the orbits must hold.
+
+References
+----------
+Schwarzschild M., 1979, ApJ 232, 236
 """
 
 import dataclasses
@@ -18,22 +21,12 @@ import scipy.integrate
 
 from gbkfit.driver import Driver
 from gbkfit.params import ParamDesc, ParamValues, ParamVectorDesc
+from ..._capabilities import Capability, Need
 from .._native import ParamBuffer
-from .._needs import Need
-from ..._capabilities import Capability
-from ..base import GalaxyMass
-from ..base import ComponentState
+from ..stage import ComponentState, GalaxyMass
 from ._light import SpheroidLight
 from ._motion import SpheroidMotion
-from ._orbits import (
-    OrbitIntegrator, PotentialTable, SkyGrid, potential_table)
-
-
-__all__ = [
-    'OrbitLibraryState',
-    'SchwarzschildMotion',
-    'orbit_library'
-]
+from ._orbits import OrbitIntegrator, PotentialTable, SkyGrid, potential_table
 
 
 # The table of the potential (see potential_table): its radii, geometric
@@ -205,9 +198,11 @@ def orbit_library(
 def _angle_weights(table: PotentialTable) -> np.ndarray:
     """
     Return the weights of the averages over the angles of the nodes of a
-    potential table, in solid angle.
+    potential table, in solid angle: of the integral over the angle b
+    from the plane of cos(b) times the values, by the trapezoid rule.
     """
     weights = np.cos(np.linspace(0, np.pi / 2, table.values.shape[1]))
+    weights[[0, -1]] /= 2
     return weights / weights.sum()
 
 
@@ -247,9 +242,9 @@ def _start_speeds(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the isotropic Jeans dispersion of a density of light averaged
-    over angles nu at the radii of a potential table (sigma^2 nu =
-    int_r^inf nu dPhi/d ln r d ln r), and the escape speed in the plane,
-    at the radii exp(lnr).
+    over angles nu at the radii of a potential table
+    (sigma^2 nu = int_r^inf nu dPhi/d ln r d ln r), and the escape speed
+    in the plane, at the radii exp(lnr).
     """
     nodes = table.lnr_zero + table.lnr_step * np.arange(len(table.values))
     slope = table.values[:, :, 1] @ _angle_weights(table)
@@ -303,17 +298,16 @@ class SchwarzschildMotion(SpheroidMotion):
     reversed in time (which turns the other way). The weights of the
     orbits fit the data: the parameter 'weights' holds the factor of the
     share of the light of each (2 norbits elements: orbit k at 2k, its
-    twin at 2k + 1), which an objective solves
-    (see objective.Objective), e.g. of a solve {type: gauss, mean: 1,
-    sigma: 1, min: 0, likelihood: profiled}: the prior of the factors
-    (mean 1) regularises the weights towards the shares of the light
-    (the smaller sigma, the stronger).
+    twin at 2k + 1), which an objective solves, e.g. of a solve
+    {type: gauss, mean: 1, std: 1, min: 0, likelihood: profiled}: the
+    prior of the factors (mean 1) regularises the weights towards the
+    shares of the light (the smaller std, the stronger).
 
     The gravity must be the gradient of a potential (Newtonian), in
     which the orbits keep their energy. The observations of its stars
     are the bins of region_moments of the method gauss_hermite (their V,
     sigma, h3, h4 ...): an objective compares their data with the orbits
-    in the series of the data (see objective.OrbitBlock).
+    in the series of the data.
 
     It is that of a spheroid of the given rmax (arcsec, which bounds the
     table of the potential): its orbits in each evaluation (its state,

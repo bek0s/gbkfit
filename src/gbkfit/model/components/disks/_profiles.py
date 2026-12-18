@@ -7,43 +7,27 @@ for its vertical equilibrium (see traits.DispersionEquilibrium and
 traits.RHTraitEquilibrium); its rotation, for its density waves
 (see traits.VPTraitSpiral); and its rotation, speeds along each
 direction, dispersion and surface density, for the functions of its
-galaxy (see GalaxyFunctions). The azimuthal means of its traits are
-those of any component of nodal traits (see components._profiles); here,
-what a disk adds to them: its gravity and its vertical equilibrium.
+galaxy. The azimuthal means of its traits are those of any component
+of nodal traits (see components._profiles); here, what a disk adds to
+them: its gravity and its vertical equilibrium.
 """
 
 import dataclasses
 import typing
-from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING
+from collections.abc import Callable
 
 import numpy as np
 
 from gbkfit.params import ParamValues
 from .._nodal import subring_radii, tail_end, tail_radii
 from .._profiles import (
-    ComponentProfiles, at_heights, at_midplane, axisymmetric,
-    azimuthal_edges, azimuthal_mean, checked_angle, directional_sums,
-    polar_densities, selected, trait_speed)
+    AddedDispersion, ComponentProfiles, DISPERSION_DIRECTIONS, at_heights,
+    axisymmetric, azimuthal_edges, azimuthal_mean, directional_dispersions,
+    isotropic, polar_densities, selected, trait_density, trait_dispersion,
+    trait_speed)
+from ..stage import ComponentState
 from ..traits import DPT_DIRECTION_DEFAULT, RPTraitSpiral, VPTraitSpiral
-from ._nodal import NodalDisk, DiskPlan
-
-if TYPE_CHECKING:
-    from ..base import ComponentState
-    from ._stage import DiskState
-
-
-__all__ = [
-    'DiskProfiles',
-    'NodalDiskDensity',
-    'dispersion',
-    'jeans_dispersions',
-    'pressure_support',
-    'rms_heights',
-    'rotation',
-    'speed',
-    'surface_density'
-]
+from ._nodal import DiskPlan, DiskState, NodalDisk
 
 
 # The heights of the vertical profile of a disk (see _VerticalProfile):
@@ -56,44 +40,28 @@ _HEIGHT_NPOINTS = 16
 _PDF_TOLERANCE = 1e-6
 
 
-def _isotropic(disk: NodalDisk) -> bool:
+def _equilibrium_dispersion(
+        disk: NodalDisk, equilibrium: np.ndarray | None
+) -> AddedDispersion | None:
     """
-    Check whether the dispersion of a disk is the same along every
-    direction: its dispersion polar traits and the dispersion of its
-    vertical equilibrium, if any, isotropic (see traits and
-    traits.DispersionEquilibrium).
+    Return the dispersion that the vertical equilibrium of a disk adds
+    to that of its traits (see traits.DispersionEquilibrium), from its
+    values at the subnodes (km/s), if given, along the directions it
+    adds to; None without them.
     """
-    equilibrium = disk.equilibrium()
-    return all(
-        trait.direction() == DPT_DIRECTION_DEFAULT
-        for trait in disk.traits('dpt')) and (
-            equilibrium is None
-            or equilibrium.direction() == DPT_DIRECTION_DEFAULT)
+    if equilibrium is None:
+        return None
+    return AddedDispersion(
+        np.asarray(disk.subrnodes()), equilibrium, _vertical_equilibrium(disk))
 
 
-def _dispersions(
-        disk: NodalDisk,
-        values: np.ndarray,
-        balanced: np.ndarray | float,
-        directions: Sequence[str]
-) -> list[np.ndarray]:
+def _vertical_equilibrium(disk: NodalDisk) -> bool:
     """
-    Return the dispersion of a disk along each of the given directions
-    ('rad', 'tan' or 'ver'; 'iso' for an isotropic disk,
-    see _isotropic), from the values of its dispersion polar traits
-    times their height traits (values, a row for each trait, in their
-    order): the sum of its isotropic traits and those along the
-    direction, with the dispersion of its vertical equilibrium
-    (balanced) in quadrature along the directions it adds to (every one,
-    or 'ver' only).
+    Check whether a disk has a vertical equilibrium whose dispersion is
+    along the vertical alone (see traits.DispersionEquilibrium).
     """
     equilibrium = disk.equilibrium()
-    vertical = equilibrium is not None and equilibrium.direction() == 'ver'
-    totals = directional_sums(disk, values, directions)
-    return [
-        np.hypot(total, balanced)
-        if not vertical or direction == 'ver' else np.abs(total)
-        for total, direction in zip(totals, directions)]
+    return equilibrium is not None and equilibrium.direction() == 'ver'
 
 
 def _with_inputs(
@@ -117,9 +85,7 @@ def surface_density(
     of its density polar traits, where its selection traits keep it) at
     the radii r (arcsec, on the disk).
     """
-    return polar_densities(
-        disk, plan, _with_inputs(disk, params),
-        np.asarray(r, dtype=float)).sum(axis=0)
+    return trait_density(disk, plan, _with_inputs(disk, params), r)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -239,7 +205,7 @@ def rms_heights(
         moment, total, out=np.zeros_like(total), where=total > 0))
 
 
-def jeans_dispersions(
+def jeans_dispersions2(
         disk: NodalDisk,
         plan: DiskPlan,
         params: ParamValues,
@@ -247,12 +213,16 @@ def jeans_dispersions(
         vertical_force: Callable[[np.ndarray, np.ndarray], np.ndarray]
 ) -> np.ndarray:
     """
-    Return the dispersion (km/s) of the equilibrium 'galaxy' of a thick
-    disk (see traits.DispersionEquilibrium) at radii (arcsec, on the
-    disk): sigma^2 = int_0^inf z rho(z) (-F_z(R, z)) dz / int_0^inf
-    rho(z) dz, the dispersion of the column weighted by its density,
+    Return the squared dispersion ((km/s)^2) of the equilibrium 'galaxy'
+    of a thick disk (see traits.DispersionEquilibrium) at radii (arcsec,
+    on the disk), that of the column weighted by its density:
+
+        sigma^2 = int_0^inf z rho(z) (-F_z(R, z)) dz
+                  / int_0^inf rho(z) dz
+
     with its density of rms_heights (on its heights) and the vertical
-    force F_z of the mass of its galaxy. 0 where it has no density.
+    force F_z of the mass of its galaxy; negative where the force pulls
+    away from the midplane, and 0 where it has no density.
 
     Parameters
     ----------
@@ -279,8 +249,8 @@ def jeans_dispersions(
     density = profile.density()
     column = density @ profile.weights
     weight = (z * density * -vertical_force(r, z)) @ profile.weights
-    return np.sqrt(np.divide(
-        weight, column, out=np.zeros_like(column), where=column > 0))
+    return np.divide(
+        weight, column, out=np.zeros_like(column), where=column > 0)
 
 
 def rotation(
@@ -295,10 +265,9 @@ def rotation(
     the disk), in km/s: the azimuthal mean of the sum of its tangential
     velocity traits (their speeds), each times its velocity height trait
     at z = 0; 0 without them. With the pressure support of its
-    tangential traits in its state (see DiskState.pressure), the mean v
-    corrected for it, as the kernels draw it: sign(v) sqrt(max(0, v^2 +
-    P)), P linear between its subnodes (without its state, its circular
-    velocity).
+    tangential traits in its state (see DiskState.pressure), the mean
+    corrected for it (see pressure_corrected), P linear between its
+    subnodes (without its state, its circular velocity).
 
     Parameters
     ----------
@@ -321,6 +290,15 @@ def rotation(
         return v
     pressure = np.interp(
         np.asarray(radii, dtype=float), disk.subrnodes(), state.pressure)
+    return pressure_corrected(v, pressure)
+
+
+def pressure_corrected(v: np.ndarray, pressure: np.ndarray) -> np.ndarray:
+    """
+    Return a rotation v (km/s) corrected for a pressure support P
+    ((km/s)^2), as the kernels draw it: sign(v) sqrt(max(0, v^2 + P)),
+    of the sign of v also where it is 0 (positive, as copysign).
+    """
     return np.copysign(np.sqrt(np.maximum(v ** 2 + pressure, 0)), v)
 
 
@@ -434,13 +412,9 @@ def dispersion(
 ) -> np.ndarray:
     """
     Return the velocity dispersion of a disk at its midplane, at radii
-    (arcsec, on the disk), in km/s: the azimuthal mean of the sum of its
-    dispersion polar traits times its dispersion height traits at z = 0,
-    with the dispersion of its vertical equilibrium in quadrature, if
-    any (as pressure_support takes it); along a direction, if given
-    ('rad', 'tan' or 'ver': its isotropic traits and those along it,
-    see traits), as it must be for a disk whose dispersion is not
-    isotropic.
+    (arcsec, on the disk), in km/s: that of its traits, with the
+    dispersion of its vertical equilibrium in quadrature along the
+    directions it adds to, if any (see _profiles.trait_dispersion).
 
     Parameters
     ----------
@@ -454,41 +428,15 @@ def dispersion(
         The radii (arcsec).
     equilibrium : np.ndarray, optional
         The dispersion of the vertical equilibrium of the disk at its
-        subnodes (km/s, see traits.DispersionEquilibrium), interpolated
-        linearly between them, as the disk is evaluated.
+        subnodes (km/s, see traits.DispersionEquilibrium), linear
+        between them, as the disk is evaluated.
     direction : str, optional
-        The direction: 'rad', 'tan' or 'ver'.
-
-    Raises
-    ------
-    ValueError
-        If the direction is not valid, or not given for a disk whose
+        The direction: 'rad', 'tan' or 'ver'; the disk needs one if its
         dispersion is not isotropic.
     """
-    if direction is None and not _isotropic(disk):
-        raise ValueError(
-            "the dispersion of the disk is not isotropic: give its "
-            "direction, 'rad', 'tan' or 'ver'")
-    if direction not in (None, 'rad', 'tan', 'ver'):
-        raise ValueError(
-            f"direction must be 'rad', 'tan' or 'ver'; it is {direction!r}")
-    params = _with_inputs(disk, params)
-    r = np.asarray(radii, dtype=float)[:, None]
-    balanced = np.zeros(r.shape) if equilibrium is None \
-        else np.interp(r, disk.subrnodes(), equilibrium)
-    if not disk.traits('dpt'):
-        return balanced[:, 0]
-    heights = at_midplane(disk, plan, params, 'dht', r)
-
-    def values(theta: np.ndarray) -> np.ndarray:
-        return _dispersions(
-            disk,
-            plan.evaluate_polar_traits(params, 'dpt', r, theta) * heights,
-            balanced, (direction or DPT_DIRECTION_DEFAULT,))[0][None]
-    kinds = ('dpt',)
-    return azimuthal_mean(
-        values, axisymmetric(disk, kinds),
-        azimuthal_edges(disk, params, kinds, r[:, 0]))[0]
+    return trait_dispersion(
+        disk, plan, _with_inputs(disk, params), radii, direction,
+        _equilibrium_dispersion(disk, equilibrium))
 
 
 def pressure_support(
@@ -505,7 +453,7 @@ def pressure_support(
     Return the pressure support of a disk, (R / rho) d(rho sigma^2)/dR
     ((km/s)^2), at radii (arcsec, increasing, on the disk), at its
     midplane or at given heights above it (the radial Jeans equation,
-    see traits.PressureSupportJeans and traits.VHTraitMass), with the
+    see PressureSupportJeans and traits.VHTraitMass), with the
     azimuthal means of its density rho at each height (its density polar
     traits times its density height traits, where its selection traits
     keep it; of a thin disk, its density polar traits, times its density
@@ -517,11 +465,11 @@ def pressure_support(
     formula on the radii. NaN where it has no density.
 
     A disk whose dispersion is not isotropic (see traits) has the radial
-    Jeans equation of its velocity ellipsoid: (R / rho) d(rho
-    sigma_R^2)/dR + sigma_R^2 - sigma_phi^2, with the azimuthal means of
-    rho sigma_R^2 and of rho sigma_phi^2 (the means of sigma_R^2 -
-    sigma_phi^2 weighted by rho). With every dispersion isotropic, the
-    support above.
+    Jeans equation of its velocity ellipsoid,
+    (R / rho) d(rho sigma_R^2)/dR + sigma_R^2 - sigma_phi^2, with the
+    azimuthal means of rho sigma_R^2 and of rho sigma_phi^2 (the means
+    of sigma_R^2 - sigma_phi^2 weighted by rho). With every dispersion
+    isotropic, the support above.
 
     Parameters
     ----------
@@ -570,18 +518,18 @@ def pressure_support(
         factor = np.asarray(midplane, dtype=float)[:, None]
         density_heights = density_heights * factor
         given = None if given is None else given * factor
-    balanced = 0 if equilibrium is None \
-        else np.interp(r, disk.subrnodes(), equilibrium)
-    isotropic = _isotropic(disk)
-    directions = ('iso',) if isotropic else ('rad', 'tan', 'ver')
+    added = _equilibrium_dispersion(disk, equilibrium)
+    same = isotropic(disk, _vertical_equilibrium(disk))
+    directions = (DPT_DIRECTION_DEFAULT,) if same \
+        else DISPERSION_DIRECTIONS
 
     def values(theta: np.ndarray) -> np.ndarray:
         # sigma_R, sigma_phi and sigma_z, the same if isotropic
-        sigmas = _dispersions(
+        sigmas = directional_dispersions(
             disk,
             plan.evaluate_polar_traits(params, 'dpt', r, theta)[:, None]
-            * dispersion_heights, balanced, directions)
-        if isotropic:
+            * dispersion_heights, r, directions, added)
+        if same:
             radial = tangential = sigmas[0]
         else:
             radial, tangential, _ = sigmas
@@ -594,7 +542,7 @@ def pressure_support(
                 * density_heights, axis=0, dtype=float)
             own = own * selected(disk, plan, params, r, theta)
         rows = (own, own * radial ** 2)
-        if not isotropic:
+        if not same:
             rows += (own * tangential ** 2,)
         rows = np.stack(rows)
         # The heights in the rows of the azimuthal means
@@ -606,7 +554,7 @@ def pressure_support(
     ).reshape(-1, len(z), len(r))
     gradient = np.gradient(pressure, r[:, 0], axis=-1, edge_order=2)
     support = r[:, 0] * gradient
-    if not isotropic:
+    if not same:
         # Rho (sigma_R^2 - sigma_phi^2)
         support = support + (pressure - tangential[0])
     support = np.divide(
@@ -765,33 +713,36 @@ class DiskProfiles(ComponentProfiles):
         return rotation(
             self._disk, self._plan, params, R, _disk_state(state))
 
-    def speed(
+    def isotropic(self) -> bool:
+        return isotropic(self._disk, _vertical_equilibrium(self._disk))
+
+    def density(self, params: ParamValues, R: np.ndarray) -> np.ndarray:
+        return surface_density(self._disk, self._plan, params, R)
+
+    def _speed(
             self, params: ParamValues, state: ComponentState | None,
             R: np.ndarray, direction: str
     ) -> np.ndarray:
         return speed(
             self._disk, self._plan, params, R, direction, _disk_state(state))
 
-    def dispersion(
+    def _dispersion(
             self, params: ParamValues, state: ComponentState | None,
-            R: np.ndarray, direction: str | None = None
+            R: np.ndarray, direction: str | None
     ) -> np.ndarray:
         state = _disk_state(state)
         return dispersion(
             self._disk, self._plan, params, R,
             None if state is None else state.equilibrium, direction)
 
-    def density(self, params: ParamValues, R: np.ndarray) -> np.ndarray:
-        return surface_density(self._disk, self._plan, params, R)
-
-    def orientation(
+    def _orientation(
             self, params: ParamValues, R: np.ndarray, which: str
     ) -> np.ndarray:
-        return self._disk.geometry_at(params, R, checked_angle(which))
+        return self._disk.geometry_at(params, R, which)
 
 
 def _disk_state(state: ComponentState | None) -> DiskState | None:
     """
     Return the state of a disk (see DiskStage), as its stage gives it.
     """
-    return typing.cast('DiskState | None', state)
+    return typing.cast(DiskState | None, state)

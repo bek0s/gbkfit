@@ -4,28 +4,21 @@ of each, which the stage of its galaxy makes from its image at the
 geometry of the disk at each evaluation (see traits.RPTraitImage).
 """
 
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
 
 import numpy as np
 
 from gbkfit.config import warn
 from gbkfit.params import ParamValues
-from ._common import disk_to_sky
-from .disks._nodal import TRAIT_KINDS
-from .traits import RPTraitImage, map_cell_centres
-
-if TYPE_CHECKING:
-    from .disks._nodal import NodalDisk
-
-
-__all__ = [
-    'ImageMaps'
-]
+from ...geometries import disk_to_sky
+from ..traits import RPTraitImage, map_cell_centres
+from ._nodal import NodalDisk, TRAIT_KINDS
 
 
 # The inclination (degrees) above which the image says little of the
 # face-on light (see ImageMaps.warn_inclination)
 _EDGE_ON_WARNING = 80.0
+
 
 class _ImageTrait(NamedTuple):
     """
@@ -45,12 +38,12 @@ class ImageMaps:
     The face-on light of the image traits of a disk
     (see traits.RPTraitImage), from the values of its parameters, in the
     frame of the parameters of its galaxy, whose origin on the sky is at
-    the given RA and Dec: that of the first observation on the sky
-    (see ObservationGroup). A warped disk takes the image at the
-    geometry of each cell's radius, its geometry interpolated (with the
-    interpolation of the disk) between its first node and its last. The
-    stage of the galaxy makes them at each evaluation, for all that
-    reads the values of the disk (see DiskStage).
+    the given RA and Dec. A warped disk takes the image at its geometry
+    at the radius of each cell, as it is evaluated
+    (see NodalDisk.geometry_at). The stage of the galaxy makes them at
+    each evaluation, for all that reads the values of the disk
+    (see DiskStage). A warning says if the image of a trait covers none
+    of the disk (see RPTraitImage.check_coverage).
 
     Parameters
     ----------
@@ -64,8 +57,7 @@ class ImageMaps:
     Raises
     ------
     ValueError
-        If there is no sky origin, or the image of a trait does not
-        cover the disk (see RPTraitImage.check_coverage).
+        If there is no sky origin.
     """
 
     def __init__(
@@ -100,10 +92,12 @@ class ImageMaps:
         the parameters of the disk (by its own names), by the names of
         their parameters in it (see traits.ImageInput).
         """
+        frame = self._disk.frame_params()
         values = {}
         for image in self._traits:
-            xpos, ypos, posa, incl = _geometry(
-                self._disk, params, image.radii)
+            xpos, ypos, posa, incl = (
+                self._disk.geometry_at(params, image.radii, name)
+                for name in (frame.x, frame.y, frame.posa, frame.incl))
             x, y, _ = disk_to_sky(image.x, image.y, 0, xpos, ypos, posa, incl)
             own = {name: params[full] for name, full in image.names.items()
                    if name not in image.trait.from_galaxy().params}
@@ -128,24 +122,3 @@ class ImageMaps:
                 f"{incl:.3g} degrees: its image traits stretch their "
                 f"images by 1 / |cos(incl)| = {1 / cosine:.3g} along its "
                 f"minor axis, which say little of its face-on light")
-
-
-def _geometry(
-        disk: NodalDisk, params: ParamValues, radii: np.ndarray
-) -> tuple[np.ndarray | float, ...]:
-    """
-    Return the centre (xpos, ypos), the position angle and the
-    inclination of a disk at the given radii (in its plane, arcsec),
-    from the values of its parameters: their values, or those at its
-    nodes interpolated with its interpolation, at the radii within its
-    first node and its last.
-    """
-    frame = disk.frame_params()
-    rnodes = np.asarray(disk.rnodes())
-    clipped = np.clip(radii, rnodes[0], rnodes[-1])
-    geometry = []
-    for name in (frame.x, frame.y, frame.posa, frame.incl):
-        value = np.asarray(params[name], dtype=float)
-        geometry.append(value if value.ndim == 0
-                        else disk.interp()(rnodes, value)(clipped))
-    return tuple(geometry)

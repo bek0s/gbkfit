@@ -91,7 +91,7 @@ def test_configurations_name_lines_of_the_catalogue():
         ['halpha', 'mine', dict(name='other', rest='5000 Angstrom')],
         dict(mine='4000 Angstrom')))
     component, = plan.group().galaxies()[0].components()
-    lines = component.light().lines().lines()
+    lines = component.light().lines().items()
     assert [line.name() for line in lines] == ['halpha', 'mine', 'other']
     assert [line.rest().to_value('Angstrom') for line in lines] \
         == pytest.approx([6564.61, 4000, 5000])

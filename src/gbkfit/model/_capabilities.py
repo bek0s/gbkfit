@@ -2,7 +2,7 @@
 What a galaxy gives the parts that need it (Capability: its mass, its
 distance, and what its gravity gives of its mass), and what a part needs
 of it (Need): the components and the mass components state them, and the
-galaxy checks them when it is made (see components._needs).
+galaxy checks them when it is made.
 """
 
 import enum
@@ -63,7 +63,7 @@ class Need(NamedTuple):
         vertical force of the gravity of its galaxy").
     densities : tuple of str
         The names of the mass components whose densities it takes
-        (e.g. the pressure support of a disk; see density_needs).
+        (e.g. the pressure support of a disk).
     surface : bool
         Whether it takes their surface densities, not their densities.
     fluid : bool

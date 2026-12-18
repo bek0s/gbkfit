@@ -15,13 +15,14 @@ import gbkfit.units
 from gbkfit.driver import DeviceArray
 from gbkfit.params import ModelEvaluationError, ParamValues
 from ._component_plans import ComponentPlans
-from .components.base import (
-    ComponentState, DepthAxis, NativeGrid, OpacityCubes, SceneTarget)
+from .components.plan import DepthAxis, NativeGrid, OpacityCubes, SceneTarget
+from .components.stage import ComponentState
 from .extras import Extras
 
 if TYPE_CHECKING:
+    from .components.base import Component
+    from .components.plan import ComponentPlan
     from .galaxy import Galaxy
-    from .components.base import Component, ComponentPlan
 
 
 __all__ = [
@@ -360,8 +361,9 @@ class TransferPlan:
         extras = None
         if out_extra is not None:
             extras = [{} for _ in self._plans]
-            for plans, galaxy_values in zip(self._plans, values):
-                plans.warn_truncation(galaxy_values)
+            for plans, galaxy_values, galaxy_states in zip(
+                    self._plans, values, states):
+                plans.warn_truncation(galaxy_values, galaxy_states)
         # Those of the volumes and the absorbers of each slab, by
         # galaxy
         slab_extras = []
