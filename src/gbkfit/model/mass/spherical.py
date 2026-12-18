@@ -1,7 +1,10 @@
 """
-The numerical methods of mass models: integrals of Bessel functions for
-axisymmetric disks, tables of spherical profiles (the deprojected Sersic
-profile), and the potential of a spherical density.
+The numerics of spherical densities, of mass and light alike: a
+projected density given at radial nodes (NodewiseSigma) and its exact
+deprojection, the tables of a profile (ProfileTables; those of the
+deprojected Sersic profile), the projected mass within circles and the
+surface density of a spherical density, its potential, and, of its
+enclosed mass, its circular velocity, forces and mass in cells.
 """
 
 import dataclasses
@@ -9,97 +12,260 @@ import functools
 from collections.abc import Callable
 
 import numpy as np
+import numpy.typing as npt
 import scipy.integrate
 import scipy.interpolate
 import scipy.special
 
 from gbkfit.constants import G
+from gbkfit.math.interpolation import INTERPOLATORS
 from gbkfit.params import ModelEvaluationError
 
 
-# The integrals of J1 (see bessel_j1_integral): integrated between the
-# first zeros of J1(u), with Gauss-Legendre nodes in each interval, and
-# in the first one in panels of geometric widths from u = 1e-9 (where
-# the integrand of a small R has its structure)
-_J1_NINTERVALS = 160
-_J1_NNODES = 12
-_J1_NPANELS = 40
-# The partial sums averaged repeatedly, for the alternating tail
-_J1_NAVERAGE = 12
+__all__ = [
+    'NodewiseSigma',
+    'ProfileTables',
+    'abel_projection',
+    'projected_mass',
+    'sersic_b',
+    'sersic_density_table',
+    'sersic_tables',
+    'spherical_cell_masses',
+    'spherical_forces',
+    'spherical_potential',
+    'spherical_vcirc2'
+]
 
 
-def _j1_nodes() -> tuple[np.ndarray, np.ndarray]:
+class NodewiseSigma:
     """
-    Return the nodes u of the panels between the first zeros of J1(u)
-    (an array of shape (panels, nodes); the first _J1_NPANELS panels
-    cover the first interval), and their weights times u J1(u).
+    A projected density S(R) given at radial nodes x_0 = 0 < x_1 < ... <
+    x_n (in any unit of length), interpolated between them (a polynomial
+    of R of degree 3 at most on each piece [x_i, x_i+1],
+    see math.interpolation), 0 at the last node and beyond it; seen as
+    the face-on surface density of a sphere. The density of the sphere
+    is its Abel deprojection
+
+        rho(r) = -1/pi int_r^inf S'(R) / sqrt(R^2 - r^2) dR,
+
+    with S' a quadratic alpha + beta R + gamma R^2 on each piece: the
+    sum over the pieces beyond r of alpha K_0 + beta K_1 + gamma K_2
+    between max(a, r) and b, K_n the antiderivative of R^n / sqrt(R^2 -
+    r^2) (K_0 = acosh(R / r), K_1 = sqrt(R^2 - r^2), K_n = R^(n-1) K_1 /
+    n + (n - 1) / n r^2 K_n-2). It has a logarithmic cusp at the centre
+    where S falls there (S'(0) < 0), and its derivative a singularity of
+    1 / sqrt(x^2 - r^2) within each node x where S' jumps (between
+    linear pieces), which integrals of it take. Its mass within the
+    sphere of radius r,
+
+        M(r) = -4 int_0^inf S'(R) I(R, r) dR,
+
+    I(R, r) = int_0^min(r, R) s^2 / sqrt(R^2 - s^2) ds (pi R^2 / 4
+    within r, (R^2 asin(r / R) - r sqrt(R^2 - r^2)) / 2 beyond it), and
+    the outer part of its potential, 4 pi int_r^inf rho s ds = -4
+    int_r^inf S'(R) sqrt(R^2 - r^2) dR, are as exact (see _k_terms). A
+    projected density that rises outward too steeply has a negative
+    density, of no model; the callers check
+    (see mass.profiles.ProfileNodewise).
+
+    Parameters
+    ----------
+    nodes : array_like
+        The radii of the nodes, from 0, increasing; at least two.
+    values : array_like
+        The projected density at each node, 0 at the last.
+    interp : str
+        The interpolation between the nodes: 'linear', 'akima' or
+        'pchip' (see math.interpolation.INTERPOLATORS).
     """
-    zeros = scipy.special.jn_zeros(1, _J1_NINTERVALS)
-    first = np.concatenate(
-        ([0], np.geomspace(1e-9 * zeros[0], zeros[0], _J1_NPANELS)))
-    edges = np.concatenate((first, zeros[1:]))
-    x, w = np.polynomial.legendre.leggauss(_J1_NNODES)
-    lo, hi = edges[:-1, None], edges[1:, None]
-    u = (hi - lo) / 2 * x + (hi + lo) / 2
-    return u, (hi - lo) / 2 * w * u * scipy.special.j1(u)
+
+    def __init__(
+            self, nodes: npt.ArrayLike, values: npt.ArrayLike, interp: str
+    ):
+        nodes = np.asarray(nodes, dtype=float)
+        values = np.asarray(values, dtype=float)
+        # The coefficients of the powers 3 to 0 of t = R - a on each
+        # piece [a, b], and those of the powers of R
+        local = INTERPOLATORS[interp](nodes, values).pieces()
+        a, b = nodes[:-1], nodes[1:]
+        d3, d2, d1, d0 = local
+        p3 = d3
+        p2 = d2 - 3 * d3 * a
+        p1 = d1 - 2 * d2 * a + 3 * d3 * a ** 2
+        p0 = d0 - d1 * a + d2 * a ** 2 - d3 * a ** 3
+        # S' at the end of each piece, and its jump there, to that of
+        # the next piece, or to 0 beyond the last node
+        h = b - a
+        end_slopes = d1 + 2 * d2 * h + 3 * d3 * h ** 2
+        self._nodes = nodes
+        self._local = local
+        self._a, self._b = a, b
+        self._powers = np.stack((p0, p1, p2, p3))
+        self._jumps = np.append(d1[1:], 0.0) - end_slopes
+
+    def nodes(self) -> np.ndarray:
+        """Return the radii of its nodes."""
+        return self._nodes
+
+    def local_pieces(self) -> np.ndarray:
+        """
+        Return its polynomial on each piece, of shape (4, n) for n
+        pieces: the coefficients of the powers 3, 2, 1 and 0 of R minus
+        the inner radius of the piece
+        (see math.interpolation.Interpolator.pieces).
+        """
+        return self._local
+
+    def surface_density(self, R: npt.ArrayLike) -> np.ndarray:
+        """Return its projected density S at the radii R (broadcast)."""
+        R = np.asarray(R, dtype=float)
+        last = len(self._a) - 1
+        i = np.clip(np.searchsorted(self._nodes, R, side='right') - 1, 0, last)
+        t = R - self._a[i]
+        d3, d2, d1, d0 = (c[i] for c in self._local)
+        value = ((d3 * t + d2) * t + d1) * t + d0
+        return np.where((R >= 0) & (R < self._nodes[-1]), value, 0.0)
+
+    def total(self) -> float:
+        """Return its total: 2 pi int_0^inf S(R) R dR."""
+        a, b = self._a, self._b
+        p0, p1, p2, p3 = self._powers
+        moments = sum(
+            p * (b ** (n + 2) - a ** (n + 2)) / (n + 2)
+            for n, p in enumerate((p0, p1, p2, p3)))
+        return float(2 * np.pi * np.sum(moments))
+
+    def density(self, r: npt.ArrayLike) -> np.ndarray:
+        """
+        Return the density of its sphere at the radii r (broadcast):
+        infinite at r = 0 where S falls there.
+        """
+        r, lower, beyond = self._spans(r)
+        alpha, beta, gamma = self._slope_powers()
+        with np.errstate(divide='ignore', invalid='ignore'):
+            k0, k1, k2 = (
+                hi - lo for hi, lo in zip(
+                    _k_terms(self._b, r, 2), _k_terms(lower, r, 2)))
+            terms = np.where(alpha != 0, alpha * k0, 0.0) + beta * k1 \
+                + gamma * k2
+        return -np.sum(np.where(beyond, terms, 0.0), axis=-1) / np.pi
+
+    def density_derivative(self, r: npt.ArrayLike) -> np.ndarray:
+        """
+        Return the derivative of the density of its sphere along the
+        radius at the radii r (> 0, broadcast): -1/pi times int_r^inf
+        S''(R) R / (r sqrt(R^2 - r^2)) dR of the pieces beyond r, with
+        S'' = 2 p2 + 6 p3 R, plus J x / (r sqrt(x^2 - r^2)) of each node
+        x beyond r where S' jumps by J.
+        """
+        r, lower, beyond = self._spans(r)
+        _, _, p2, p3 = self._powers
+        with np.errstate(divide='ignore', invalid='ignore'):
+            _, k1, k2 = (
+                hi - lo for hi, lo in zip(
+                    _k_terms(self._b, r, 2), _k_terms(lower, r, 2)))
+            pieces = np.where(beyond, 2 * p2 * k1 + 6 * p3 * k2, 0.0)
+            x = self._b
+            kinks = np.where(
+                (x > r) & (self._jumps != 0),
+                self._jumps * x / np.sqrt(np.maximum(x ** 2 - r ** 2, 0)),
+                0.0)
+            value = np.sum(pieces + kinks, axis=-1) / r[..., 0]
+        return -value / np.pi
+
+    def enclosed(self, r: npt.ArrayLike) -> np.ndarray:
+        """
+        Return the mass of its sphere within the radii r (broadcast): 0
+        at r = 0, its total at the last node and beyond.
+        """
+        r = np.asarray(r, dtype=float)[..., None]
+        a, b = self._a, self._b
+        alpha, beta, gamma = self._slope_powers()
+        # Within r: I = pi R^2 / 4
+        top = np.minimum(b, r)
+        inner = sum(
+            c * (top ** (n + 3) - np.minimum(a, r) ** (n + 3)) / (n + 3)
+            for n, c in enumerate((alpha, beta, gamma))) * np.pi / 4
+        # Beyond r: the antiderivatives of R^n I(R, r), n = 0, 1, 2
+        lower = np.maximum(a, r)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            outer = sum(
+                c * (hi - lo) for c, hi, lo in zip(
+                    (alpha, beta, gamma), _mass_terms(b, r),
+                    _mass_terms(lower, r)))
+        outer = np.where((b > r) & (r > 0), outer, 0.0)
+        return -4 * np.sum(inner + outer, axis=-1)
+
+    def outer_potential(self, r: npt.ArrayLike) -> np.ndarray:
+        """
+        Return 4 pi int_r^inf rho s ds of its sphere at the radii r
+        (broadcast): -4 int_r^inf S'(R) sqrt(R^2 - r^2) dR, the integral
+        of R^n sqrt(R^2 - r^2) being K_n+2 - r^2 K_n.
+        """
+        r, lower, beyond = self._spans(r)
+        alpha, beta, gamma = self._slope_powers()
+        with np.errstate(divide='ignore', invalid='ignore'):
+            hi, lo = _k_terms(self._b, r, 4), _k_terms(lower, r, 4)
+            k = [h - l_ for h, l_ in zip(hi, lo)]
+            terms = sum(
+                c * (k[n + 2] - np.where(r > 0, r ** 2 * k[n], 0.0))
+                for n, c in enumerate((alpha, beta, gamma)))
+        return -4 * np.sum(np.where(beyond, terms, 0.0), axis=-1)
+
+    def _slope_powers(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Return alpha, beta and gamma of S' on each piece."""
+        _, p1, p2, p3 = self._powers
+        return p1, 2 * p2, 3 * p3
+
+    def _spans(
+            self, r: npt.ArrayLike
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """
+        Return the radii r with an axis for the pieces, the inner end of
+        the part of each piece beyond r, and which pieces reach beyond
+        r.
+        """
+        r = np.asarray(r, dtype=float)[..., None]
+        return r, np.maximum(self._a, r), self._b > r
 
 
-_J1_U, _J1_WEIGHTS = _j1_nodes()
-
-
-def bessel_j1_integral(
-        R: np.ndarray, g: Callable[[np.ndarray], np.ndarray]
-) -> np.ndarray:
+def _k_terms(
+        R: np.ndarray, r: np.ndarray, n: int
+) -> list[np.ndarray]:
     """
-    Return the integral of k J1(k R) g(k) over k from 0 to infinity, for
-    each R (0 at R = 0), for a smooth g of g(0) = 1 that falls at least
-    like k^-1.5 (to about 1e-10, relative, for the thin exponential disk
-    at R / rd from 1e-3 to 1e3).
-
-    With u = k R, it is the integral of u J1(u) g(u / R) / R^2: summed
-    between the zeros of J1(u), where the terms alternate in sign, and
-    the last partial sums averaged repeatedly (the Euler transform of
-    the tail).
+    Return K_0 to K_n at R >= r (broadcast; see NodewiseSigma), up to
+    constants of r, which their differences at one r drop: K_0 as ln(R +
+    sqrt(R^2 - r^2)), finite at r = 0 but at R = 0.
     """
-    R = np.asarray(R, dtype=float)
-    out = np.zeros_like(R)
-    positive = R > 0
-    radii = R[positive]
-    panels = np.sum(
-        _J1_WEIGHTS * g(_J1_U / radii[:, None, None]), axis=-1)
-    terms = np.concatenate(
-        (panels[:, :_J1_NPANELS].sum(axis=1, keepdims=True),
-         panels[:, _J1_NPANELS:]), axis=1)
-    sums = np.cumsum(terms, axis=-1)[:, -_J1_NAVERAGE:]
-    while sums.shape[1] > 1:
-        sums = (sums[:, 1:] + sums[:, :-1]) / 2
-    out[positive] = sums[:, 0] / radii ** 2
-    return out
+    s = np.sqrt(np.maximum(R ** 2 - r ** 2, 0))
+    k = [np.log(R + s), s]
+    for m in range(2, n + 1):
+        # The term of r^2 is 0 at r = 0, where K_0 can be infinite
+        k.append(R ** (m - 1) * s / m + np.where(
+            r > 0, (m - 1) / m * r ** 2 * k[m - 2], 0.0))
+    return k
 
 
-# The log grid on which smooth radial functions are computed before they
-# are interpolated (see on_log_grid): points per decade
-_LOG_GRID_DENSITY = 32
-
-
-def on_log_grid(
-        x: np.ndarray, f: Callable[[np.ndarray], np.ndarray]
-) -> np.ndarray:
+def _mass_terms(R: np.ndarray, r: np.ndarray) -> list[np.ndarray]:
     """
-    Return a positive function f, smooth in ln x, at x > 0: computed on
-    a geometric grid that covers x (_LOG_GRID_DENSITY points per
-    decade), and interpolated by a cubic spline of ln f in ln x.
+    Return the antiderivatives of R^n I(R, r) beyond r (R >= r > 0,
+    broadcast; see NodewiseSigma), for n = 0, 1 and 2, up to constants
+    of r: (A_n+2 - r L_n) / 2, A_m = int R^m asin(r / R) dR = R^(m+1) /
+    (m + 1) asin(r / R) + r / (m + 1) K_m (by parts), L_n = int R^n
+    sqrt(R^2 - r^2) dR = K_n+2 - r^2 K_n.
     """
-    x = np.asarray(x, dtype=float)
-    lo, hi = x.min() / 1.5, x.max() * 1.5
-    grid = np.geomspace(lo, hi, max(
-        4, int(np.ceil(_LOG_GRID_DENSITY * np.log10(hi / lo))) + 1))
-    spline = scipy.interpolate.CubicSpline(np.log(grid), np.log(f(grid)))
-    return np.exp(spline(np.log(x)))
+    k = _k_terms(R, r, 4)
+    angle = np.arcsin(np.minimum(r / R, 1.0))
+    terms = []
+    for n in range(3):
+        m = n + 2
+        area = R ** (m + 1) / (m + 1) * angle + r / (m + 1) * k[m]
+        terms.append((area - r * (k[n + 2] - r ** 2 * k[n])) / 2)
+    return terms
 
 
 @dataclasses.dataclass(frozen=True)
-class SphericalTables:
+class ProfileTables:
     """
     The density, enclosed mass and potential of a spherical profile of
     unit total mass and scale radius (and G = 1), as cubic splines in
@@ -142,7 +308,7 @@ class SphericalTables:
         return np.where(r > self.r_max, outer, middle)
 
 
-def _spherical_tables(r: np.ndarray, density: np.ndarray) -> SphericalTables:
+def _spherical_tables(r: np.ndarray, density: np.ndarray) -> ProfileTables:
     """
     Return the tables of a spherical profile from its density on radii r
     (geometric), integrated by the trapezoidal rule in ln r.
@@ -160,7 +326,7 @@ def _spherical_tables(r: np.ndarray, density: np.ndarray) -> SphericalTables:
     outer = scipy.interpolate.CubicSpline(
         log_r, 4 * np.pi * density * r ** 2).antiderivative()
     potential = -(mass / r + outer(log_r[-1]) - outer(log_r))
-    return SphericalTables(
+    return ProfileTables(
         r_min=float(r[0]), r_max=float(r[-1]),
         log_density=scipy.interpolate.CubicSpline(
             log_r, np.log(np.maximum(density, 1e-300))),
@@ -185,7 +351,7 @@ def sersic_b(n: float) -> float:
 
 
 @functools.lru_cache(maxsize=64)
-def sersic_tables(n: float) -> SphericalTables:
+def sersic_tables(n: float) -> ProfileTables:
     """
     Return the tables of the spherical deprojection of the Sersic
     profile of index n, of unit total mass and effective radius.
@@ -318,8 +484,8 @@ def projected_mass(
     that the cylinder holds, integrated by parts), by Gauss-Legendre
     quadrature out to the sphere of the radius r_end (see _END_FACTOR),
     and beyond, of the power law M ~ r^p there: M(r_end) c^2 / (2 - p),
-    c = R / r_end (to about 1e-9, and 2e-8 near the core of a cored
-    profile).
+    c = R / r_end (to about 1e-9; some 5e-8 at 1e-4 scale radii of a
+    cusp, and 2e-8 near the core of a cored profile).
 
     Raises
     ------
@@ -402,21 +568,83 @@ def abel_projection(
 def spherical_potential(
         density: Callable[[np.ndarray], np.ndarray],
         enclosed_mass: Callable[[np.ndarray], np.ndarray],
-        r: np.ndarray
+        r: np.ndarray,
+        zero_at_infinity: bool = True
 ) -> np.ndarray:
     """
     Return the potential of a spherical density at the radii r, by
-    adaptive quadrature: -G (M(<r) / r + 4 pi int_r^inf rho r' dr'),
-    with 0 at infinity (and the limit at r = 0).
+    adaptive quadrature: 0 at infinity,
+
+        -G (M(<r) / r + 4 pi int_r^inf rho r' dr'),
+
+    or, of a density that falls as r^-2 or slower, 0 at the centre,
+
+        G (4 pi int_0^r rho r' dr' - M(<r) / r),
+
+    of the same gradient G M(<r) / r^2 (and the limit at r = 0).
     """
     r = np.asarray(r, dtype=float)
     unique, inverse = np.unique(r, return_inverse=True)
-    outer = np.array([
+    bounds = ((radius, np.inf) if zero_at_infinity else (0.0, radius)
+              for radius in unique)
+    integral = 4 * np.pi * np.array([
         scipy.integrate.quad(
-            lambda x: float(density(np.array(x))) * x, radius, np.inf,
+            lambda x: float(density(np.array(x))) * x, lower, upper,
             limit=200)[0]
-        for radius in unique])
+        for lower, upper in bounds])
     mass_term = np.divide(
         enclosed_mass(unique), unique, out=np.zeros_like(unique),
         where=unique > 0)
-    return (-G * (mass_term + 4 * np.pi * outer))[inverse].reshape(r.shape)
+    potential = -G * (mass_term + integral) if zero_at_infinity \
+        else G * (integral - mass_term)
+    return potential[inverse].reshape(r.shape)
+
+
+# The enclosed mass (Msun) of a spherical mass at spherical radii (kpc)
+EnclosedMass = Callable[[np.ndarray], np.ndarray]
+
+
+def spherical_vcirc2(
+        R: npt.ArrayLike, enclosed_mass: EnclosedMass) -> np.ndarray:
+    """
+    Return the square of the circular velocity ((km/s)^2) of a spherical
+    mass at the radii R (kpc), of its enclosed mass: G M(<R) / R, 0 at
+    the centre.
+    """
+    R = np.asarray(R, dtype=float)
+    return G * np.divide(
+        enclosed_mass(R), R, out=np.zeros_like(R), where=R > 0)
+
+
+def spherical_forces(
+        R: npt.ArrayLike,
+        z: npt.ArrayLike,
+        enclosed_mass: EnclosedMass
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the forces ((km/s)^2/kpc) of a spherical mass at the points
+    (R, z) (kpc), of its enclosed mass: -G M(<r) / r^3 (R, z), 0 at the
+    centre.
+    """
+    R, z = np.broadcast_arrays(
+        np.asarray(R, dtype=float), np.asarray(z, dtype=float))
+    r = np.hypot(R, z)
+    scale = -G * np.divide(
+        enclosed_mass(r), r ** 3, out=np.zeros_like(r), where=r > 0)
+    return scale * R, scale * z
+
+
+def spherical_cell_masses(
+        r_edges: np.ndarray,
+        b_edges: np.ndarray,
+        enclosed_mass: EnclosedMass
+) -> np.ndarray:
+    """
+    Return the masses (Msun) of a spherical mass in the cells between
+    spherical radii and latitudes (see MassComponent.cell_masses), of
+    its enclosed mass: the share of a shell between the latitudes
+    b1 < |b| < b2 is sin(b2) - sin(b1).
+    """
+    return np.outer(
+        np.diff(enclosed_mass(np.asarray(r_edges, dtype=float))),
+        np.diff(np.sin(b_edges)))

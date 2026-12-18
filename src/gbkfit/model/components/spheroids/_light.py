@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from gbkfit.model.mass._nodewise import NodewiseSigma
+from gbkfit.model.mass.spherical import NodewiseSigma
 
 
 __all__ = [

@@ -24,15 +24,13 @@ from .halo_params import Overdensity
 
 
 __all__ = [
-    'SIDM_PDESCS',
     'Contraction',
     'ContractionBlumenthal86',
     'ContractionCautun20',
     'ContractionGnedin04',
     'SIDMCore',
     'contraction_parser',
-    'sidm_core',
-    'sidm_vcirc2'
+    'sidm_core'
 ]
 
 
@@ -41,11 +39,15 @@ __all__ = [
 # calibration of the orbit-averaged radii of Gnedin et al. (2004)
 _VIRIAL = Overdensity('180m')
 
-# The bisections of the virial radius of a halo, in ln r (kpc)
+# The bisections of the virial radius of a halo, in ln r (kpc; to the
+# precision of floats)
 _VIRIAL_RANGE = (np.log(1e-3), np.log(1e5))
+_VIRIAL_BISECTIONS = 60
 
-# The bisections of the initial radius of a contracted shell, in ln r
-# over [ln r, ln r + _CONTRACTION_RANGE] (to the precision of floats)
+# The bisections of the initial radius of a shell, in ln r within
+# _CONTRACTION_RANGE of its final one (to the precision of floats): it
+# was further out where the baryons pull the halo in, closer in where
+# they hold less than their share (e.g. a hole) and it expands
 _CONTRACTION_RANGE = 50.0
 _CONTRACTION_BISECTIONS = 80
 
@@ -140,18 +142,23 @@ class ContractionBlumenthal86(Contraction):
     The adiabatic contraction of Blumenthal et al. 1986: the halo
     contracts in the pull of its baryons, each shell keeping r M(<r). It
     starts as a halo that holds the baryons that later cool, of the same
-    profile: the dark matter within r' ends within r, with r' M(r') / (1
-    - f_b) = r (M(r') + M_b(r)), of the masses within spheres of the
-      halo
-    before (of dark matter, M = v^2 r / G) and of the baryons, and f_b
-    the share of the baryons of the galaxy in its mass within the virial
-    radius r_vir (within which the mean density of the halo is 180 times
-    the mean matter density), M_b / (M_b + M) there: v^2(r) = G M(r') /
-    r = v^2(r') r' / r. (Burkert et al. 2010, Eq. 19, leaves out 1 -
-    f_b, which contracts the halo more: a few % locally, about 20% at
-    high redshift. Their Eq. 18, which DysmalPy's documentation quotes,
-    writes v^2(r') for this term, smaller by r / r': it does not keep
-    the mass that Eq. 19 moves within r.)
+    profile: the dark matter within r' ends within r, with
+
+        r' M(r') / (1 - f_b) = r (M(r') + M_b(r)),
+
+    of the masses within spheres of the halo before (of dark matter,
+    M = v^2 r / G) and of the baryons, and f_b the share of the baryons
+    of the galaxy in its mass within the virial radius r_vir (within
+    which the mean density of the halo is 180 times the mean matter
+    density), M_b / (M_b + M) there. Then
+
+        v^2(r) = G M(r') / r = v^2(r') r' / r,
+
+    within r_vir; beyond it, as before. Burkert et al. 2010 (Eq. 19)
+    leave out 1 - f_b, which contracts the halo more: a few % locally,
+    about 20% at high redshift. Their Eq. 18, which DysmalPy's
+    documentation quotes, writes v^2(r') for this term, smaller by
+    r / r': it does not keep the mass that Eq. 19 moves within r.
     """
 
     @staticmethod
@@ -184,7 +191,8 @@ class ContractionGnedin04(Contraction):
     masses, of the virial radius r_vir of their calibration (within
     which the mean density of the halo is 180 times the mean matter
     density). Its parameters: a0 and w, 0.85 and 0.8 by default (Gnedin
-    et al. 2004; a0 = 1.6 is the calibration of Gnedin et al. 2011).
+    et al. 2004). Gnedin et al. 2011 calibrate A0 = 1.6 and w = 0.8
+    about r0 = 0.03 r_vir: here a0 = A0 0.03^(1 - w), about 0.79.
     """
 
     @staticmethod
@@ -201,12 +209,12 @@ class ContractionGnedin04(Contraction):
                 title='Orbit-average scale',
                 desc="the scale a0 of the orbit-averaged radii, r_bar = a0 "
                      "r_vir (r / r_vir)^w",
-                min=0, unit='', default=0.85),
+                min=0, min_exclusive=True, unit='', default=0.85),
             w=ParamScalarDesc(
                 title='Orbit-average exponent',
                 desc="the exponent w of the orbit-averaged radii, r_bar = "
                      "a0 r_vir (r / r_vir)^w",
-                min=0, unit='', default=0.8))
+                min=0, min_exclusive=True, unit='', default=0.8))
 
     def vcirc2(
             self,
@@ -338,7 +346,7 @@ def sidm_vcirc2(
 
     Raises
     ------
-    ValueError
+    ModelEvaluationError
         If the halo scatters at every radius (to 1e4 kpc), or no core
         matches it at r1.
     """
@@ -371,7 +379,7 @@ def sidm_core(
 
     Raises
     ------
-    ValueError
+    ModelEvaluationError
         If the halo scatters at every radius (to 1e4 kpc), or no core
         matches it at r1.
     """
@@ -394,7 +402,7 @@ def _sidm_core(
 
     Raises
     ------
-    ValueError
+    ModelEvaluationError
         If the halo scatters at every radius of the grid, or no core
         matches the halo at r1.
     """
@@ -416,7 +424,7 @@ def _sidm_core(
         return None
     last = once[-1]
     if last + 1 == radii.size:
-        raise ValueError(
+        raise ModelEvaluationError(
             "the halo scatters within its age at every radius: it has no "
             "SIDM core of an outer halo")
     t = np.log(scatterings[last]) / np.log(
@@ -512,7 +520,7 @@ def _sidm_match(
 
     Raises
     ------
-    ValueError
+    ModelEvaluationError
         If no core matches.
     """
     def misfits(ln_rho0: np.ndarray, ln_v0: np.ndarray) -> np.ndarray:
@@ -541,7 +549,7 @@ def _sidm_match(
         np.isfinite(mass[:-1]) & np.isfinite(mass[1:])
         & (mass[:-1] < 0) & (mass[1:] >= 0))
     if crossing.size == 0:
-        raise ValueError(
+        raise ModelEvaluationError(
             "no isothermal SIDM core matches the density and the mass of "
             "the halo at r1")
     j = crossing[0]
@@ -558,7 +566,7 @@ def _sidm_match(
         x = x + step
         if np.max(np.abs(step)) < _SIDM_TOLERANCE:
             return float(x[0]), float(x[1])
-    raise ValueError(
+    raise ModelEvaluationError(
         "the isothermal SIDM core did not match the halo at r1 to the "
         "tolerance")
 
@@ -589,7 +597,7 @@ def _virial_radius(halo_vcirc2: _VCirc2, context: MassContext) -> float:
             f"the halo has no virial radius (of the overdensity {_VIRIAL}) "
             f"between {np.exp(lo):g} and {np.exp(hi):g} kpc, which its "
             f"contraction takes")
-    for _ in range(_CONTRACTION_BISECTIONS):
+    for _ in range(_VIRIAL_BISECTIONS):
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if excess(mid) > 0 else (lo, mid)
     return float(np.exp((lo + hi) / 2))
@@ -614,10 +622,15 @@ def _contracted(
     spheres of the halo before (M = v^2 r / G, of halo_vcirc2) and of
     the baryons (baryons_mass), functions of the radius, and the share
     of the baryons in the mass within r_vir, f_b = M_b / (M_b + M)
-    there: at R = r_bar, v^2 = G M(r_bar') / R.
+    there: at R = r_bar, v^2 = G M(r_bar') / R. Within r_vir only,
+    where f_b is defined; beyond it, as before (there the equation
+    would take the baryons that never fell in for gone and expand the
+    halo; at r_vir it gives the halo before).
     """
     out = np.zeros_like(R)
-    valid = R > 0
+    beyond = R >= r_vir
+    out[beyond] = halo_vcirc2(R[beyond])
+    valid = (R > 0) & ~beyond
     averaged = R[valid]
     # G M of both
     baryons = G * baryons_mass(averaged)
@@ -627,8 +640,8 @@ def _contracted(
     keep = 1 - baryons_vir / (baryons_vir + halo_vir)
     # The radius of the shell whose orbit-averaged radius is R
     r = r_vir * (averaged / (a0 * r_vir)) ** (1 / w)
-    lo = np.log(r)
-    hi = lo + _CONTRACTION_RANGE
+    lo = np.log(r) - _CONTRACTION_RANGE
+    hi = np.log(r) + _CONTRACTION_RANGE
     for _ in range(_CONTRACTION_BISECTIONS):
         mid = (lo + hi) / 2
         x = np.exp(mid)

@@ -18,6 +18,7 @@ from gbkfit.observation import (
     MockOptions, NoiseGauss, ObservationGroup,
     ObservationProfile, ObservationPixelBrightness, ObservationPixelSpectra,
     draw_mocks, observation_parser)
+from gbkfit.params import ModelEvaluationError
 
 
 # A galaxy of mass alone: a black hole and a halo, at 10 Mpc
@@ -360,7 +361,8 @@ def test_table_mass_of_its_curve(tmp_path):
         np.testing.assert_allclose(
             bound['vcirc'](radii * scale) ** 2 * np.sign(gas_v),
             1.5 * scale * gas_v * np.abs(gas_v), rtol=1e-12)
-    with pytest.raises(ValueError, match="has a table to the radius 4"):
+    with pytest.raises(
+            ModelEvaluationError, match="has a table to the radius 4"):
         bound['vcirc'](9.0)
 
 

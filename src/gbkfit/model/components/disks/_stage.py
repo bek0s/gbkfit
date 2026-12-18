@@ -20,7 +20,7 @@ from gbkfit.driver import Driver
 from gbkfit.params import ModelEvaluationError, ParamValues
 from ...extras import Extras
 from ...mass import MassContext, MassModel
-from ...mass.sky import RingGeometry
+from ...mass.placement import RingGeometry
 from .._images import ImageMaps
 from .._units import mass_per_unit
 from ..base import (

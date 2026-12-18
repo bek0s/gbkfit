@@ -14,8 +14,10 @@ from gbkfit.config import TypedParser, TypedSerializable
 from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
-from .base import MassContext, forces_in_plane
-from .profiles import SphericalProfile
+from . import _quadrature
+from .base import forces_in_plane
+from .profiles import SphericalDensity
+from .spherical import spherical_forces, spherical_vcirc2
 
 
 __all__ = [
@@ -26,22 +28,73 @@ __all__ = [
 ]
 
 
-def _flattened_nodes() -> tuple[np.ndarray, np.ndarray]:
+def _flattened_edges() -> np.ndarray:
     """
-    Return the nodes phi of the integral of ShapeFlattened.vcirc2 over
-    [0, pi / 2] and their weights: Gauss-Legendre points on panels of
-    geometric widths towards both ends (where the profile can have a
-    cusp, and where a flat spheroid changes on the scale q).
+    Return the edges of the panels of the integrals of ShapeFlattened
+    over phi in [0, pi / 2]: of geometric widths towards both ends
+    (where the profile can have a cusp, and where a flat spheroid
+    changes on the scale q).
     """
-    x, w = np.polynomial.legendre.leggauss(8)
     half = np.pi / 4
     widths = np.concatenate(([0], np.geomspace(1e-4, half, 10)))
-    edges = np.concatenate((widths, np.pi / 2 - widths[::-1][1:]))
-    lo, hi = edges[:-1, None], edges[1:, None]
-    return (((hi - lo) * x + hi + lo) / 2).ravel(), ((hi - lo) * w / 2).ravel()
+    return np.concatenate((widths, np.pi / 2 - widths[::-1][1:]))
 
 
-_FLATTENED_PHI, _FLATTENED_WEIGHTS = _flattened_nodes()
+_FLATTENED_EDGES = _flattened_edges()
+_FLATTENED_PHI, _FLATTENED_WEIGHTS = _quadrature.panel_nodes(
+    _FLATTENED_EDGES)
+
+
+def _flattened_quadrature(
+        R: np.ndarray, z: np.ndarray, q: float, knots: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the nodes phi of the integrals of ShapeFlattened at the
+    points (R, z) (flat arrays) and their weights: arrays of shape
+    (len(R), nodes), or (1, nodes) of the same nodes for all points.
+    Gauss-Legendre on the panels of _FLATTENED_EDGES, split where m =
+    sin(phi) (R^2 + z^2 / (1 - e^2 sin^2(phi)))^(1/2) crosses a knot k
+    of the profile, at the root s = sin^2(phi) of
+
+        -e^2 R^2 s^2 + (R^2 + z^2 + e^2 k^2) s - k^2 = 0
+
+    (m grows with phi; the root to which k^2 / (R^2 + z^2) tends as e^2
+    goes to 0, in a form stable for either sign of e^2; none if the
+    denominator is 0, on the axis of a prolate spheroid). A knot that m
+    does not cross before pi / 2 splits off a panel of no width there,
+    whose nodes have no weight (see _weighted_density).
+    """
+    knots = knots[knots > 0]
+    if not knots.size:
+        return _FLATTENED_PHI[None], _FLATTENED_WEIGHTS[None]
+    e2 = 1 - q ** 2
+    R2, z2, k2 = R[:, None] ** 2, z[:, None] ** 2, knots ** 2
+    b = R2 + z2 + e2 * k2
+    denominator = b + np.sqrt(b ** 2 - 4 * e2 * R2 * k2)
+    s = np.divide(2 * k2, denominator,
+                  out=np.ones_like(denominator), where=denominator > 0)
+    edges = np.sort(np.concatenate([
+        np.broadcast_to(_FLATTENED_EDGES, (len(R), len(_FLATTENED_EDGES))),
+        np.arcsin(np.sqrt(np.minimum(s, 1)))], axis=1), axis=1)
+    return _quadrature.panel_nodes(edges)
+
+
+def _weighted_density(
+        sphere: SphericalDensity, m: np.ndarray, weights: np.ndarray
+) -> np.ndarray:
+    """
+    Return the density of a sphere at the radii m of the nodes of a
+    flattened quadrature times their weights
+    (see _flattened_quadrature): 0 at the nodes of no weight, which can
+    lie on a knot, where the density can be infinite.
+    """
+    if np.all(weights > 0):
+        return sphere.density(m) * weights
+    weights = np.broadcast_to(weights, m.shape)
+    used = weights > 0
+    out = np.zeros(m.shape)
+    out[used] = sphere.density(m[used]) * weights[used]
+    return out
 
 
 def _cosine_nodes() -> tuple[np.ndarray, np.ndarray]:
@@ -63,9 +116,8 @@ _COSINE_MU, _COSINE_WEIGHTS = _cosine_nodes()
 
 def _flattened_enclosed_mass(
         r: np.ndarray,
-        profile: SphericalProfile,
-        params: ParamValues,
-        context: MassContext
+        sphere: SphericalDensity,
+        params: ParamValues
 ) -> np.ndarray:
     """
     Return the mass of a flattened spheroid (see ShapeFlattened) within
@@ -78,7 +130,7 @@ def _flattened_enclosed_mass(
     """
     q = params['q']
     shells = r[..., None] / np.sqrt(1 + (q ** 2 - 1) * _COSINE_MU ** 2)
-    return profile.enclosed_mass(shells, params, context) @ _COSINE_WEIGHTS
+    return sphere.enclosed_mass(shells) @ _COSINE_WEIGHTS
 
 
 class SpheroidShape(TypedSerializable, abc.ABC):
@@ -102,9 +154,8 @@ class SpheroidShape(TypedSerializable, abc.ABC):
     def vcirc2(
             self,
             R: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
         """
         Return the square of the circular velocity in the plane of the
@@ -118,9 +169,8 @@ class SpheroidShape(TypedSerializable, abc.ABC):
             self,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
         """
         Return the density of the spheroid at the points (R, z)
@@ -131,9 +181,8 @@ class SpheroidShape(TypedSerializable, abc.ABC):
     def enclosed_mass(
             self,
             r: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
         """
         Return the mass of the spheroid within the spheres of the radii
@@ -144,25 +193,23 @@ class SpheroidShape(TypedSerializable, abc.ABC):
             self,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Return the forces of the spheroid at the points (R, z)
         (see MassComponent.forces): in its plane only, here.
         """
         return forces_in_plane(
-            R, z, lambda radii: self.vcirc2(radii, profile, params, context),
+            R, z, lambda radii: self.vcirc2(radii, sphere, params),
             f"a spheroid of the shape '{self.type()}'")
 
     def potential(
             self,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
         """
         Return the potential of the spheroid at the points (R, z)
@@ -199,61 +246,45 @@ class ShapeSphere(SpheroidShape):
     def vcirc2(
             self,
             R: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
-        # G M(<r) / r, 0 at the centre
-        R = np.asarray(R, dtype=float)
-        return G * np.divide(
-            profile.enclosed_mass(R, params, context), R,
-            out=np.zeros_like(R), where=R > 0)
+        return spherical_vcirc2(R, sphere.enclosed_mass)
 
     def density(
             self,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
-        return profile.density(np.hypot(R, z), params, context)
+        return sphere.density(np.hypot(R, z))
 
     def enclosed_mass(
             self,
             r: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
-        return profile.enclosed_mass(r, params, context)
+        return sphere.enclosed_mass(r)
 
     def forces(
             self,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> tuple[np.ndarray, np.ndarray]:
-        # -G M(<r) / r^3 (R, z), 0 at the centre
-        R, z = np.broadcast_arrays(
-            np.asarray(R, dtype=float), np.asarray(z, dtype=float))
-        r = np.hypot(R, z)
-        scale = -G * np.divide(
-            profile.enclosed_mass(r, params, context), r ** 3,
-            out=np.zeros_like(r), where=r > 0)
-        return scale * R, scale * z
+        return spherical_forces(R, z, sphere.enclosed_mass)
 
     def potential(
             self,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
-        return profile.potential(np.hypot(R, z), params, context)
+        return sphere.potential(np.hypot(R, z))
 
 
 class ShapeFlattened(SpheroidShape):
@@ -265,17 +296,25 @@ class ShapeFlattened(SpheroidShape):
     parameters of the profile keep their meaning: e.g. the mass, the
     mass M_D within m < r_D of a halo (the parameters of the sphere
     before it is squashed), and seen face-on, the projected profile of
-    the sphere (e.g. a Sersic profile of the effective radius re). Its
-    circular velocity in its plane (Binney & Tremaine 2008, 2.132) is
-    v^2(R) = 4 pi G int_0^R rho_sph(m) m^2 dm / sqrt(R^2 - e^2 m^2), e^2
-    = 1 - q^2, computed by quadrature (160 nodes: to about 1e-8 for
-    Sersic and halo profiles, cusps too, and 1e-6 for Gaussians, down to
-    q = 0.05; to some 1e-3 for the kinks of nodewise profiles at their
-    nodes). Its forces anywhere (Binney & Tremaine 2008, 2.140, with x =
-    (1 + u)^-1/2): F_R = -4 pi G R int_0^1 rho_sph(m) x^2 dx / (1 - e^2
-    x^2)^(1/2) and F_z = -4 pi G z int_0^1 rho_sph(m) x^2 dx / (1 - e^2
-    x^2)^(3/2), m^2 = x^2 (R^2 + z^2 / (1 - e^2 x^2)), by the same
-    quadrature (x = sin(phi)). Its potential is not given.
+    the sphere (e.g. a Sersic profile of the effective radius re).
+
+    Its circular velocity in its plane (Binney & Tremaine 2008, Eq.
+    2.132), of e^2 = 1 - q^2, is
+
+        v^2(R) = 4 pi G int_0^R rho_sph(m) m^2 dm
+                 / (R^2 - e^2 m^2)^(1/2),
+
+    and its forces anywhere (their Eq. 2.140, with x = (1 + u)^(-1/2)),
+    of m^2 = x^2 (R^2 + z^2 / (1 - e^2 x^2)),
+
+        F_R = -4 pi G R int_0^1 rho_sph(m) x^2 dx / (1 - e^2 x^2)^(1/2),
+        F_z = -4 pi G z int_0^1 rho_sph(m) x^2 dx / (1 - e^2 x^2)^(3/2),
+
+    both by quadrature in phi (x = sin(phi)): 160 nodes, and 8 more a
+    knot of the profile, where its density bends and the panels split;
+    to about 1e-8 for Sersic and halo profiles, cusps too, 1e-6 for
+    Gaussians and 1e-4 for nodewise profiles, down to q = 0.05. Its
+    potential is not given.
     """
 
     @staticmethod
@@ -298,77 +337,74 @@ class ShapeFlattened(SpheroidShape):
     def vcirc2(
             self,
             R: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
         # With m = R sin(phi): 4 pi G R^2 int_0^(pi/2) rho_sph(R
         # sin(phi)) sin^2(phi) cos(phi) / sqrt(cos^2(phi) + q^2
         # sin^2(phi)) dphi
         R = np.asarray(R, dtype=float)
         q = params['q']
-        sin, cos = np.sin(_FLATTENED_PHI), np.cos(_FLATTENED_PHI)
-        weights = _FLATTENED_WEIGHTS * sin ** 2 * cos / np.sqrt(
-            cos ** 2 + q ** 2 * sin ** 2)
         radii = R.ravel()
         out = np.zeros_like(radii)
         positive = radii > 0
-        density = profile.density(
-            radii[positive, None] * sin, params, context)
-        out[positive] = 4 * np.pi * G * radii[positive] ** 2 \
-            * (density @ weights)
+        inside = radii[positive]
+        phi, weights = _flattened_quadrature(
+            inside, np.zeros(len(inside)), q, sphere.knots())
+        sin, cos = np.sin(phi), np.cos(phi)
+        density = _weighted_density(sphere, inside[:, None] * sin, weights)
+        out[positive] = 4 * np.pi * G * inside ** 2 * np.vecdot(
+            density, sin ** 2 * cos / np.sqrt(cos ** 2 + q ** 2 * sin ** 2))
         return out.reshape(R.shape)
 
     def density(
             self,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
         q = params['q']
-        return profile.density(
-            np.hypot(R, np.asarray(z, dtype=float) / q), params, context) / q
+        return sphere.density(np.hypot(R, np.asarray(z, dtype=float) / q)) / q
 
     def enclosed_mass(
             self,
             r: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> np.ndarray:
         r = np.asarray(r, dtype=float)
         if params['q'] == 1:
-            return profile.enclosed_mass(r, params, context)
-        return _flattened_enclosed_mass(r, profile, params, context)
+            return sphere.enclosed_mass(r)
+        return _flattened_enclosed_mass(r, sphere, params)
 
     def forces(
             self,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
-            profile: SphericalProfile,
-            params: ParamValues,
-            context: MassContext
+            sphere: SphericalDensity,
+            params: ParamValues
     ) -> tuple[np.ndarray, np.ndarray]:
         # With x = sin(phi), 1 - e^2 x^2 = cos^2(phi) + q^2 sin^2(phi)
         R, z = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(z, dtype=float))
         q = params['q']
-        sin, cos = np.sin(_FLATTENED_PHI), np.cos(_FLATTENED_PHI)
-        squashed = cos ** 2 + q ** 2 * sin ** 2
-        weights = _FLATTENED_WEIGHTS * sin ** 2 * cos
         radii, heights = R.ravel(), z.ravel()
         force_R, force_z = np.zeros_like(radii), np.zeros_like(radii)
         # No force at the centre
         off = (radii > 0) | (heights != 0)
+        R_off, z_off = radii[off], heights[off]
+        phi, weights = _flattened_quadrature(
+            R_off, z_off, q, sphere.knots())
+        sin, cos = np.sin(phi), np.cos(phi)
+        squashed = cos ** 2 + q ** 2 * sin ** 2
         m = sin * np.sqrt(
-            radii[off, None] ** 2 + heights[off, None] ** 2 / squashed)
-        density = profile.density(m, params, context) * weights
-        force_R[off] = -4 * np.pi * G * radii[off] * (
-            density @ squashed ** -0.5)
-        force_z[off] = -4 * np.pi * G * heights[off] * (
-            density @ squashed ** -1.5)
+            R_off[:, None] ** 2 + z_off[:, None] ** 2 / squashed)
+        density = _weighted_density(sphere, m, weights)
+        force_R[off] = -4 * np.pi * G * R_off * np.vecdot(
+            density, sin ** 2 * cos * squashed ** -0.5)
+        force_z[off] = -4 * np.pi * G * z_off * np.vecdot(
+            density, sin ** 2 * cos * squashed ** -1.5)
         return force_R.reshape(R.shape), force_z.reshape(R.shape)
 
 

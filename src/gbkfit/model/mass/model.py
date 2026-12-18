@@ -19,7 +19,8 @@ from ..geometries import geometry_pdesc
 from .base import FollowedDensity, MassComponent, MassContext
 from .disks import MassDisk, TracedDisk
 from .points import MassPoint
-from .sky import MassPlace, MassPlane, SkyMass, SkyPlacement, SkyProjected
+from .placement import MassPlace, MassPlane, SkyPlacement, SkyProjected
+from .sky import SkyMass
 from .spheroids import Halo, MassSpheroid, TracedSpheroid
 from .tables import MassTable
 from .user import MassUser
@@ -88,9 +89,10 @@ class MassModel(Serializable):
     ValueError
         If there are no components, their names repeat, or a component
         responds to one that the model does not have, to itself, or in a
-        loop (see MassComponent.responds_to), or takes the enclosed mass
+        loop (see MassComponent.responds_to), takes the enclosed mass
         of one that does not give it
-        (see MassComponent.takes_enclosed_masses).
+        (see MassComponent.takes_enclosed_masses), or cannot follow the
+        densities followed (see MassComponent.check_followed).
     """
 
     def dump(self) -> dict[str, Any]:
@@ -113,6 +115,8 @@ class MassModel(Serializable):
                 f"names; repeated: {repeated}")
         self._components = components
         self._followed = dict(followed or {})
+        for component in components:
+            component.check_followed(self._followed)
         self._check_responses()
         place = (('xpos', 'ypos') if self.takes_mass_centre() else ()) \
             + (('posa', 'incl') if self.takes_mass_plane() else ())
@@ -497,7 +501,7 @@ class MassModel(Serializable):
         """
         Return why its mass cannot be laid out on the sky
         (see sky_mass): the components that do not say where their mass
-        is (see sky.SkyProjected); None if it can.
+        is (see placement.SkyProjected); None if it can.
         """
         if gaps := [component.name() for component in self._components
                     if not isinstance(component, SkyProjected)]:
@@ -511,10 +515,10 @@ class MassModel(Serializable):
     def takes_mass_centre(self) -> bool:
         """
         Check whether a component lies at the centre of the mass
-        (see sky.SkyProjected.takes_mass_centre; e.g. a halo, a point
-        mass, or a mass disk of its own surface density), which it then
-        has (see place): not those that follow components of its galaxy,
-        which lie on them.
+        (see placement.SkyProjected.takes_mass_centre; e.g. a halo, a
+        point mass, or a mass disk of its own surface density), which it
+        then has (see place): not those that follow components of its
+        galaxy, which lie on them.
         """
         return any(
             isinstance(component, SkyProjected)
@@ -524,8 +528,8 @@ class MassModel(Serializable):
     def takes_mass_plane(self) -> bool:
         """
         Check whether a component lies in the plane of the mass
-        (see sky.SkyProjected.takes_mass_plane; e.g. a mass disk, or a
-        flattened halo), which it then has (see place). Those that
+        (see placement.SkyProjected.takes_mass_plane; e.g. a mass disk,
+        or a flattened halo), which it then has (see place). Those that
         follow components of its galaxy lie on them, and the others are
         round (e.g. a spherical halo, or a point mass), or do not say
         where their mass is (tables and functions of the user, whose
@@ -568,7 +572,7 @@ class MassModel(Serializable):
             If the context has no distance, or a component cannot lay
             out its mass on the sky (see projection_gaps).
         ModelEvaluationError
-            If the values give no layers (see sky.SkyProjected).
+            If the values give no layers (see placement.SkyProjected).
         """
         if context.kpc_per_arcsec is None:
             raise ValueError(

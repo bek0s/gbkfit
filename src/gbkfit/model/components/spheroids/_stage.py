@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from gbkfit.params import ParamValues
 from ...extras import Extras
 from ...mass import SpheroidDensity
-from ...mass.sky import SpheroidAxis
+from ...mass.placement import SpheroidAxis
 from ..base import GalaxyMass
 from ..base import ComponentStage, ComponentState, Frame, SkyPlacements
 

@@ -34,7 +34,9 @@ from gbkfit.model.mass import (
     TracedDisk, VerticalComponent, VerticalExponential, VerticalGauss,
     VerticalSech, VerticalSech2, VerticalThin, mass_component_parser,
     sidm_core)
-from gbkfit.model.mass import _cache, _disk_forces, _disk_gravity
+from gbkfit.model.mass import (
+    _cache, _disk_forces, _disk_gravity, _exponential, _rings)
+from gbkfit.model.mass.spherical import sersic_b
 from gbkfit.params import ModelEvaluationError, ParamSpace
 
 
@@ -123,7 +125,6 @@ def test_disks_of_any_profile_are_exponential_disks(vertical):
     # where it is negligible) against the exponential disk (Freeman's
     # closed form, or the Hankel transform when thick), at hz / rd from
     # 1e-3
-    from gbkfit.model.mass import surfaces
     log_m, rd = 10, 2.0
     knots = np.linspace(0, 30 * rd, 61)
     radius = knots[1:41]
@@ -140,7 +141,7 @@ def test_disks_of_any_profile_are_exponential_disks(vertical):
     for eta in (1e-3, 0.03, 0.3):
         result = gravity.vcirc2(
             sigma[None], LAWS[vertical].pdf(gravity.heights, eta * rd))
-        expected = G * 10 ** log_m / rd * surfaces._exponential_shape_direct(
+        expected = G * 10 ** log_m / rd * _exponential.vcirc2_shape_direct(
             radius / rd, functools.partial(LAWS[vertical].transform, h=eta))
         np.testing.assert_allclose(result, expected, rtol=1e-7)
 
@@ -393,8 +394,18 @@ def test_radial_forces_of_disks_are_the_pull_of_their_rings():
 
 def test_unresolved_heights_are_errors():
     disk = nodewise_disk([0, 1, 2], 'sech2')
-    with pytest.raises(ValueError, match="heights are not resolved"):
+    with pytest.raises(
+            ModelEvaluationError, match="heights are not resolved"):
         disk.vcirc2([0.5, 1], dict(log_sigma=[2, 2], hz=1e-12), CONTEXT)
+
+
+def test_pdfs_of_no_mass_are_errors():
+    # A pdf that is NaN (e.g. of a scale height of 0) integrates to no
+    # mass: an evaluation error, as one that the heights miss
+    grid = _rings.height_grid((), 10.0)
+    with pytest.raises(ModelEvaluationError, match="integrates to nan"):
+        _rings.check_pdfs(
+            np.ones(1), np.full((1, len(grid.nodes)), np.nan), 10.0, grid)
 
 
 @pytest.mark.parametrize('nodes, message', [
@@ -476,11 +487,11 @@ def test_the_heights_of_a_thick_disk_are_split_where_its_pdfs_end():
     def pdf(z):
         inside = np.abs(z) <= cut
         return np.where(inside, VerticalSech2.pdf(z, h) / np.tanh(cut / h), 0)
-    split = _disk_gravity.height_grid([cut], outer)
+    split = _rings.height_grid([cut], outer)
     assert np.any(np.isclose(split.edges, cut / outer, rtol=0, atol=1e-12))
     assert 2 * outer * (pdf(split.nodes * outer) @ split.weights) \
         == pytest.approx(1, abs=1e-9)
-    plain = _disk_gravity.height_grid([], outer)
+    plain = _rings.height_grid([], outer)
     assert abs(2 * outer * (pdf(plain.nodes * outer) @ plain.weights) - 1) \
         > 1e-6
 
@@ -495,9 +506,13 @@ def test_the_weights_of_disks_are_cached_by_their_bytes():
     _disk_gravity.thick_disk_gravity(knots, radius)
     _disk_forces.disk_force('z', knots, R, z)
     entries = dict(_cache._cache.items())
+    # Named by module and function, so that two of one name differ
     assert {key[0] for key in entries} >= {
-        '_thin_weights', '_thick_weights', '_height_grid', '_sheet_weights',
-        '_radial_weights'}
+        'gbkfit.model.mass._disk_gravity._thin_weights',
+        'gbkfit.model.mass._disk_gravity._thick_weights',
+        'gbkfit.model.mass._rings.height_grid_of',
+        'gbkfit.model.mass._disk_forces.sheet_weights',
+        'gbkfit.model.mass._disk_forces._radial_weights'}
     assert all(_cache.nbytes(entry) > 0 for entry in entries.values())
     assert _cache._cache.currsize <= _cache._MAX_BYTES
 
@@ -650,6 +665,32 @@ def test_disks_as_thick_as_a_component(surface, flare):
     np.testing.assert_allclose(result, expected, rtol=1e-6)
 
 
+@pytest.mark.parametrize('surface', ['exponential', 'nodewise'])
+def test_forces_of_disks_as_thick_as_a_flaring_component(surface):
+    # Off their plane, at several radii: those of the pull of their
+    # rings out to 40 rd (an exponential disk, of its tables to about
+    # 1e-3) or to its last node
+    context = MassContext(1, 1, 0, 0, dict(hi=Layers(flare=1)))
+    vertical = VerticalComponent('hi')
+    if surface == 'exponential':
+        disk = MassDisk('d', SurfaceExponential(), vertical)
+        params, outer, rtol = dict(log_m=10.3, rd=0.4), 16.0, 2e-3
+    else:
+        disk = MassDisk('d', NODEWISE_DISK.surface(), vertical)
+        params, outer, rtol = dict(log_sigma=NODEWISE_SIGMA), 10.0, 1e-9
+    R = np.array([0.3, 1.0, 2.0, 4.0, 8.0])
+    z = np.array([0.1, 0.4, 1.0, 0.25, 2.0])
+    knots = np.union1d(np.linspace(0, outer, 801), vertical.knots(context))
+    for axis, result in zip('Rz', disk.forces(R, z, params, context)):
+        rings = _disk_forces.disk_force(axis, knots, R, z, degree=5)
+        sigma = disk.surface().surface_density(rings.radii, params, context)
+        expected = rings.thick(
+            sigma[None],
+            vertical.shapes(rings.radii, rings.heights, context)[None],
+            lambda r, h: vertical.shapes(r, h, context)[None])
+        np.testing.assert_allclose(result, expected, rtol=rtol)
+
+
 # The density of the overdensity 200c (that of halos by default) at the
 # epoch of CONTEXT
 DENSITY_200C = Overdensity('200c').density(CONTEXT)
@@ -657,14 +698,12 @@ DENSITY_200C = Overdensity('200c').density(CONTEXT)
 
 def at(profile, params):
     """
-    The profile of a halo at the values of its parameters
-    (see HaloProfile.at), of the overdensity 200c; or a profile of a
-    spheroid, as it is. Both take the values of the parameters and the
-    context.
+    The sphere of a profile at the values of its parameters: of a halo
+    (see HaloProfile.at) of the overdensity 200c, or of a spheroid.
     """
     if isinstance(profile, HaloProfile):
         return profile.at(params, DENSITY_200C)
-    return profile
+    return profile.at(params)
 
 
 def spheroid(profile, shape=None):
@@ -721,11 +760,11 @@ def test_spheres_are_their_densities(profile, params):
     expected = [
         scipy.integrate.quad(
             lambda r: 4 * np.pi * r ** 2 * float(density.density(
-                np.array(r), params, CONTEXT)),
+                np.array(r))),
             0, radius_, points=[1e-5, 1e-3, 0.1, 0.5, 2, 8, 30], limit=400)[0]
         for radius_ in radius]
     np.testing.assert_allclose(
-        density.enclosed_mass(radius, params, CONTEXT), expected, rtol=1e-6)
+        density.enclosed_mass(radius), expected, rtol=1e-6)
     np.testing.assert_allclose(
         sphere.vcirc2(radius, params, CONTEXT),
         G * np.array(expected) / radius, rtol=1e-6)
@@ -751,12 +790,14 @@ def test_spheres_are_their_potentials(sphere, params):
 
 @pytest.mark.parametrize('profile, params', [
     SPHERES[-1], SPHERES[2],
-    (SPHERES[-1][0], dict(log_rho=[8.5, 7.6, 6.5, 6]))])
+    (SPHERES[-1][0], dict(log_rho=[8.5, 7.6, 6.5, 6])),
+    (SPHERES[4][0], dict(log_rho=6.5, rs=8, alpha=1, beta=2, gamma=0.5))])
 def test_potentials_are_zero_at_infinity_or_at_the_centre(profile, params):
     # 0 at infinity: -int_r^inf G M / s^2 ds; of a mass that grows so
-    # fast that this is infinite (the pseudo-isothermal halo, and a
-    # nodewise halo whose density falls less steeply than r^-2 beyond
-    # its last node), 0 at the centre: int_0^r G M / s^2 ds
+    # fast that this is infinite (the pseudo-isothermal halo, a nodewise
+    # halo whose density falls less steeply than r^-2 beyond its last
+    # node, and a Zhao halo of an outer slope of 2 or less), 0 at the
+    # centre: int_0^r G M / s^2 ds
     halo = at(profile, params)
     radius = np.array([0.1, 0.7, 3, 20, 60])
 
@@ -772,6 +813,48 @@ def test_potentials_are_zero_at_infinity_or_at_the_centre(profile, params):
         assert halo.potential(np.array([0.0]))[0] == 0
     assert halo.zero_at_infinity() == (params is SPHERES[-1][1])
     np.testing.assert_allclose(halo.potential(radius), expected, rtol=1e-9)
+
+
+def test_flattened_nodewise_spheroids_bend_at_their_nodes():
+    # Round, the sphere: of a linear nodewise profile too, whose density
+    # bends at the nodes (as a square root), where its quadrature splits
+    # (and a point at a node)
+    profile = ProfileNodewise([0, 1, 2, 5])
+    params = dict(log_sigma=[8, 7.5, 7])
+    flat = MassSpheroid('s', profile, shape=ShapeFlattened())
+    sphere = MassSpheroid('s', profile)
+    R, z = np.array([0.5, 1, 1.5, 2.5, 4, 4.9]), np.full(6, 0.7)
+    np.testing.assert_allclose(
+        flat.vcirc2(R, params | dict(q=1.0), CONTEXT),
+        sphere.vcirc2(R, params, CONTEXT), rtol=2e-4)
+    np.testing.assert_allclose(
+        flat.forces(R, z, params | dict(q=1.0), CONTEXT),
+        sphere.forces(R, z, params, CONTEXT), rtol=2e-4)
+
+
+def test_tables_do_not_overshoot():
+    # Between steep and flat radii, V |V| stays between its values there
+    # (monotone cubic), and positive from the centre
+    model = mass_model([dict(
+        type='table', name='gas',
+        radii=dict(value=[0.5, 1, 2, 4, 8], unit='kpc'),
+        velocities=[80, 150, 160, 160, 160])])
+    R = np.linspace(0, 8, 801)
+    v2 = model.vcirc2(R, dict(mass_gas_upsilon=1), CONTEXT)
+    assert np.all(v2 >= 0) and np.max(v2) == pytest.approx(160 ** 2)
+
+
+def test_potentials_infinite_everywhere_are_errors():
+    # Infinite at infinity and at the centre: a Zhao halo of beta <= 2
+    # and gamma >= 2, and a nodewise halo as steep as r^-2 within its
+    # first node and less steep than r^-2 beyond its last
+    zhao = at(SPHERES[4][0], dict(
+        log_rho=6.5, rs=8, alpha=1, beta=2, gamma=2))
+    nodewise = at(SPHERES[-1][0].__class__([0.5, 2, 8]),
+                  dict(log_rho=[9, 7.6, 7.6]))
+    for halo in (zhao, nodewise):
+        with pytest.raises(ModelEvaluationError, match="infinite potential"):
+            halo.potential(np.array([1.0]))
 
 
 def test_nodewise_halos_are_power_laws_between_their_nodes():
@@ -817,12 +900,11 @@ def test_sersic_of_index_1_is_the_deprojected_exponential():
     sigma0 = mass / (2 * np.pi * rd ** 2)
     radius = np.geomspace(1e-3, 10, 9)
     params = dict(log_m=np.log10(mass), re=re, n=1)
-    sersic = ProfileSersic()
+    sersic = ProfileSersic().at(params)
     np.testing.assert_allclose(
-        sersic.density(radius, params, CONTEXT),
+        sersic.density(radius),
         sigma0 / (np.pi * rd) * scipy.special.k0(radius / rd), rtol=1e-6)
-    assert sersic.enclosed_mass(1e3, params, CONTEXT) \
-        == pytest.approx(mass, rel=1e-8)
+    assert sersic.enclosed_mass(1e3) == pytest.approx(mass, rel=1e-8)
 
 
 NODEWISE_NODES = [0, 0.5, 1.5, 3, 6]
@@ -837,36 +919,31 @@ def test_nodewise_spheroids_are_the_deprojections_of_their_profile(interp):
     # beyond its nodes; linear between the nodes, or a cubic (pchip: an
     # Akima spline rises between these steeply falling values, of a
     # negative density)
-    profile = ProfileNodewise(NODEWISE_NODES, interp)
-    params = NODEWISE_PARAMS
+    sphere = ProfileNodewise(NODEWISE_NODES, interp).at(NODEWISE_PARAMS)
 
     def density(r):
-        return float(profile.density(np.array([r]), params, CONTEXT)[0])
+        return float(sphere.density(np.array([r]))[0])
     for R in (0.2, 1.0, 4.0):
         projected = scipy.integrate.quad(
             lambda t: 2 * R * np.cosh(t) * density(R * np.cosh(t)),
             0, np.arccosh(6 / R), epsrel=1e-10, limit=400)[0]
-        assert projected == pytest.approx(
-            profile.surface_density(R, params, CONTEXT), rel=1e-7)
+        assert projected == pytest.approx(sphere.surface_density(R), rel=1e-7)
     for r in (0.7, 2.5):
         mass = scipy.integrate.quad(
             lambda s: 4 * np.pi * s ** 2 * density(s), 0, r,
             points=[n for n in NODEWISE_NODES if n < r], epsrel=1e-10,
             limit=400)[0]
-        assert profile.enclosed_mass(r, params, CONTEXT) == pytest.approx(
-            mass, rel=1e-7)
+        assert sphere.enclosed_mass(r) == pytest.approx(mass, rel=1e-7)
     total = scipy.integrate.quad(
-        lambda R: 2 * np.pi * R * profile.surface_density(R, params, CONTEXT),
+        lambda R: 2 * np.pi * R * sphere.surface_density(R),
         0, 6, points=NODEWISE_NODES, epsrel=1e-12)[0]
-    assert profile.enclosed_mass(10.0, params, CONTEXT) == pytest.approx(
-        total, rel=1e-10)
+    assert sphere.enclosed_mass(10.0) == pytest.approx(total, rel=1e-10)
     r, step = np.array([0.3, 2.0, 5.0]), 1e-5
-    pull = (profile.potential(r + step, params, CONTEXT)
-            - profile.potential(r - step, params, CONTEXT)) / (2 * step)
+    pull = (sphere.potential(r + step) - sphere.potential(r - step)) \
+        / (2 * step)
     np.testing.assert_allclose(
-        pull, G * profile.enclosed_mass(r, params, CONTEXT) / r ** 2,
-        rtol=1e-6)
-    assert profile.potential(np.array([20.0]), params, CONTEXT)[0] \
+        pull, G * sphere.enclosed_mass(r) / r ** 2, rtol=1e-6)
+    assert sphere.potential(np.array([20.0]))[0] \
         == pytest.approx(-G * total / 20, rel=1e-10)
 
 
@@ -876,7 +953,7 @@ def test_nodewise_spheroids_of_a_sampled_sersic_are_the_sersic():
     sersic = dict(log_m=10.5, re=1.5, n=2.0)
     nodes = np.concatenate(([0], np.geomspace(1e-3, 30, 400)))
     params = dict(log_sigma=np.log10(
-        ProfileSersic().surface_density(nodes[:-1], sersic, CONTEXT)))
+        ProfileSersic().at(sersic).surface_density(nodes[:-1])))
     radius = np.array([0.2, 1, 3, 8])
     for shape, q in ((None, {}), (ShapeFlattened(), dict(q=0.6))):
         np.testing.assert_allclose(
@@ -929,7 +1006,7 @@ def test_flattened_spheroids_are_their_potential_integrals():
         def vcirc2(R):
             return 2 * np.pi * G * R ** 2 * scipy.integrate.quad(
                 lambda u: float(density.density(
-                    np.array(R / np.sqrt(1 + u)), params, CONTEXT))
+                    np.array(R / np.sqrt(1 + u))))
                 / ((1 + u) ** 2 * np.sqrt(q ** 2 + u)), 0, np.inf,
                 epsabs=0, epsrel=1e-10, limit=400)[0]
         np.testing.assert_allclose(
@@ -952,7 +1029,7 @@ def test_flattened_spheroids_give_their_forces_anywhere(q):
     def force(R, z, power, axis):
         def integrand(u):
             m = np.sqrt(R ** 2 / (1 + u) + z ** 2 / (q ** 2 + u))
-            return float(density.density(np.array(m), params, CONTEXT)) \
+            return float(density.density(np.array(m))) \
                 / ((1 + u) ** (2.5 - power) * (q ** 2 + u) ** power)
         return -2 * np.pi * G * axis * scipy.integrate.quad(
             integrand, 0, np.inf, epsabs=0, epsrel=1e-10, limit=400)[0]
@@ -1036,21 +1113,20 @@ def test_flat_sersic_spheroids_are_thin_disks():
     # Squashed to a sheet, a Sersic spheroid of index 1 is the thin
     # exponential disk of its mass and of the scale length re / b(1):
     # seen face-on, it is its profile at any axis ratio
-    from gbkfit.model.mass import _numerics
     params = dict(log_m=10, re=3, n=1)
     flat = MassSpheroid('b', ProfileSersic(), ShapeFlattened())
     radius = np.array([0.5, 2, 5, 12, 30])
     np.testing.assert_allclose(
         flat.vcirc2(radius, params | dict(q=1e-6), CONTEXT),
         exponential_disk().vcirc2(
-            radius, dict(log_m=10, rd=3 / _numerics.sersic_b(1)), CONTEXT),
+            radius, dict(log_m=10, rd=3 / sersic_b(1)), CONTEXT),
         rtol=1e-4)
     column = scipy.integrate.quad(
         lambda z: float(flat.density(2.0, z, params | dict(q=0.4), CONTEXT)),
         -np.inf, np.inf, epsrel=1e-10)[0]
     sphere = scipy.integrate.quad(
-        lambda z: float(ProfileSersic().density(
-            np.hypot(2.0, z), params, CONTEXT)), -np.inf, np.inf,
+        lambda z: float(ProfileSersic().at(params).density(
+            np.hypot(2.0, z))), -np.inf, np.inf,
         epsrel=1e-10)[0]
     assert column == pytest.approx(sphere, rel=1e-6)
 
@@ -1084,6 +1160,12 @@ BARYONS = [
 BARYON_VALUES = dict(
     mass_stars_log_m=10.6, mass_stars_rd=3, mass_bulge_log_m=10,
     mass_bulge_re=1, mass_bulge_n=4)
+
+
+# A thin Gaussian ring of gas, of a hole within 5 kpc
+RING = dict(type='disk', name='gas', surface=dict(type='gauss_ring'),
+            vertical=dict(type='thin'))
+RING_VALUES = dict(mass_gas_log_m=10, mass_gas_r_peak=8, mass_gas_fwhm=2)
 
 
 def responding_halo(**options):
@@ -1135,6 +1217,50 @@ def test_contracted_halos_keep_the_dark_matter_of_their_shells():
             lambda x: x * halo_mass(x) / keep - r * (halo_mass(x) + baryon),
             r, 1e4 * r, xtol=1e-14, rtol=1e-15)
         assert v2 == pytest.approx(halo_mass(initial) / r, rel=1e-9)
+
+
+def test_contracted_halos_expand_about_holes_and_end_at_the_virial_radius():
+    # Of baryons that hold less than their share within r (inside a
+    # ring), the shells move out, r' < r, as the same equation gives;
+    # beyond the virial radius, where f_b is not defined, the halo is as
+    # before
+    model = mass_model([RING, responding_halo(
+        baryons=['gas'], contraction=dict(type='blumenthal86'))])
+    params = RING_VALUES | dict(mass_halo_log_m=12, mass_halo_c=5)
+    halo = Halo('h', ProfileNFW())
+
+    def halo_mass(r):
+        return float(halo.vcirc2(
+            np.array([r]), dict(log_m=12, c=5), CONTEXT)[0]) * r
+    r_vir = virial_radius(halo_mass, CONTEXT)
+
+    def baryons_at(r):
+        return G * float(model.enclosed_mass_components(
+            np.array([r]), params, CONTEXT)['gas'][0])
+    keep = 1 - baryons_at(r_vir) / (baryons_at(r_vir) + halo_mass(r_vir))
+    radius = np.array([1, 3, 20, 1.5 * r_vir, 10 * r_vir])
+    parts = model.vcirc2_components(radius, params, CONTEXT)
+    for r, v2 in zip(radius, parts['halo']):
+        if r >= r_vir:
+            assert v2 == pytest.approx(halo_mass(r) / r, rel=1e-12)
+            continue
+        baryon = baryons_at(r)
+        initial = scipy.optimize.brentq(
+            lambda x: x * halo_mass(x) / keep - r * (halo_mass(x) + baryon),
+            1e-3 * r, 1e4 * r, xtol=1e-14, rtol=1e-15)
+        assert v2 == pytest.approx(halo_mass(initial) / r, rel=1e-9)
+    assert parts['halo'][0] < halo_mass(1.0)
+
+
+def test_dark_fractions_need_baryons_that_pull():
+    # Inside a ring, its pull is outwards: no share of dark matter there
+    model = mass_model([RING, dict(
+        type='halo', name='halo', baryons=['gas'],
+        profile=dict(type='nfw', parameterisation='dark_fraction_radius'))])
+    params = RING_VALUES | dict(
+        mass_halo_fdm=0.5, mass_halo_rfdm=2, mass_halo_rs=10)
+    with pytest.raises(ModelEvaluationError, match="pull nothing inwards"):
+        model.vcirc2(np.array([5.0]), params, CONTEXT)
 
 
 @pytest.mark.parametrize('a0, w', [(0.85, 0.8), (1.6, 0.7)])
@@ -1473,6 +1599,73 @@ def test_disks_enclose_the_mass_of_their_density_within_spheres(vertical):
         disk.enclosed_mass(radius, params, CONTEXT), expected, rtol=1e-8)
 
 
+@pytest.mark.parametrize('fwhm', [2, 0.1, 0.02])
+def test_gaussian_rings_hold_their_mass(fwhm):
+    # Within a cylinder, in closed form: of any width, all of it far
+    # beyond its peak, and in cells about its peak, the differences
+    disk = MassDisk('ring', SurfaceGaussRing(), VerticalThin())
+    params = dict(log_m=9, r_peak=10, fwhm=fwhm)
+    radius = np.array([5, 9.9, 10, 10.1, 50])
+
+    def ring(R):
+        return 2 * np.pi * R * float(
+            disk.surface_density(R, params, CONTEXT))
+    expected = [scipy.integrate.quad(
+        ring, 0, r, points=[10.0] if r > 10 else None, epsabs=0,
+        epsrel=1e-12, limit=400)[0] for r in radius]
+    masses = disk.enclosed_mass(radius, params, CONTEXT)
+    np.testing.assert_allclose(masses, expected, rtol=1e-10, atol=1e-3)
+    assert masses[-1] == pytest.approx(1e9, rel=1e-12)
+    cells = disk.cell_masses(
+        np.concatenate(([0], radius)), np.array([0.0, 1]), params, CONTEXT)
+    np.testing.assert_allclose(
+        np.cumsum(cells[:, 0]), masses, rtol=1e-12, atol=1e-3)
+
+
+def test_gaussian_rings_are_thin_only_and_not_cached():
+    # A thick ring is refused; the weights of its rings, which change
+    # with its parameters, are not kept (they would push out the others)
+    with pytest.raises(ValueError, match="thin only"):
+        MassModel([MassDisk('ring', SurfaceGaussRing(), VerticalSech2())])
+    disk = MassDisk('ring', SurfaceGaussRing(), VerticalThin())
+
+    def kept():
+        return sum(key[0].endswith('._sheet_weights')
+                   for key in _cache._cache)
+    before = kept()
+    disk.forces(np.array([3.0, 9]), np.array([0.5, 1]),
+                dict(log_m=9, r_peak=7.3, fwhm=1.7), CONTEXT)
+    assert kept() == before
+
+
+def test_thin_nodewise_disks_have_the_mass_of_their_cells():
+    # Linear between its nodes, where it bends: exactly, in cells that
+    # hold the bends
+    nodes = [1.0, 2, 5, 10]
+    disk = nodewise_disk(nodes)
+    params = dict(log_sigma=[8, 7.8, 7.5])
+    edges = np.array([0.0, 3, 6, 9, 12])
+
+    def ring(R):
+        return 2 * np.pi * R * float(
+            disk.surface_density(R, params, CONTEXT))
+    expected = [scipy.integrate.quad(
+        ring, a, b, points=nodes, epsabs=0, epsrel=1e-12, limit=200)[0]
+        for a, b in zip(edges[:-1], edges[1:])]
+    np.testing.assert_allclose(
+        disk.cell_masses(edges, np.array([0.0, 1]), params, CONTEXT)[:, 0],
+        expected, rtol=1e-12)
+
+
+def test_exponential_disks_pull_as_points_far_out():
+    # Near the ends of its tables (866 and 1000 rd) and beyond, as a
+    # point of its mass, to the precision of its tables there
+    R = np.array([500.0, 800, 870, 950, 1000, 2000])
+    force = _exponential.exponential_force('R', R, np.ones(R.shape), 1.0)
+    np.testing.assert_allclose(
+        force.thin(1e10), -G * 1e10 * R / np.hypot(R, 1) ** 3, rtol=1e-3)
+
+
 @pytest.mark.parametrize('vertical', ['thin', 'exponential'])
 def test_nodewise_disks_enclose_their_mass_of_every_radius(vertical):
     # Linear between its nodes, where it bends: 2 pi int Sigma(R) s(R,
@@ -1537,7 +1730,7 @@ def test_flattened_spheroids_enclose_the_mass_of_their_density(q):
     if q == 1:
         np.testing.assert_allclose(
             flat.enclosed_mass(radius, params, CONTEXT),
-            at(profile, params).enclosed_mass(radius, params, CONTEXT),
+            at(profile, params).enclosed_mass(radius),
             rtol=1e-12)
 
 
@@ -1894,13 +2087,12 @@ def test_mass_trait_mass_and_distance():
 def test_tables_of_thick_disks_are_their_integrals():
     # Inside the range of the table of a vertical law (hz / rd from 1e-3
     # to 1), against the integral computed directly (beyond it)
-    from gbkfit.model.mass import surfaces
     rng = np.random.default_rng(1)
     x = np.exp(rng.uniform(np.log(1e-3), np.log(1e3), 50))
     for eta in (2e-3, 0.08, 0.9):
         np.testing.assert_allclose(
-            surfaces._exponential_shape(x, VerticalSech2, eta),
-            surfaces._exponential_shape_direct(
+            _exponential.vcirc2_shape(x, VerticalSech2.transform, eta),
+            _exponential.vcirc2_shape_direct(
                 x, functools.partial(VerticalSech2.transform, h=eta)),
             rtol=1e-6)
 

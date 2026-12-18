@@ -9,16 +9,17 @@ from typing import Annotated, Any
 
 import numpy as np
 import numpy.typing as npt
-import scipy.integrate
 from annotated_types import Gt
 
 from gbkfit.config import check_name, check_options
 from gbkfit.params import ParamDesc, ParamValues
+from . import _quadrature
 from .base import (
     DiskDensity, FollowedDensity, MassComponent, MassContext, forces_in_plane)
+from .placement import SkyPlacement, plane_stretch, ring_geometry
 from .sky import (
-    LinearBetweenKnots, SkyLayer, SkyPlacement, band_layer, elliptical_layer,
-    fixed_geometry, height_profile, plane_stretch, ring_geometry)
+    LinearBetweenKnots, SkyLayer, band_layer, elliptical_layer,
+    fixed_geometry, height_profile)
 from .surfaces import DiskSurface, SurfaceComponent, disk_surface_parser
 from .vertical import DiskVertical, VerticalComponent, disk_vertical_parser
 
@@ -27,42 +28,6 @@ __all__ = [
     'MassDisk',
     'TracedDisk'
 ]
-
-
-# The composite Gauss-Legendre quadratures of the enclosed masses of
-# disks: the nodes of each panel, the largest widths of the panels in ln
-# R (and in ln theta, see MassDisk.enclosed_mass), and the smallest of
-# their edges but 0, relative to the largest one
-_ENCLOSED_NODES = 8
-_ENCLOSED_PANEL = 0.2
-_ENCLOSED_SMALLEST = 1e-8
-
-
-def _panel_edges(top: float, cuts: np.ndarray) -> np.ndarray:
-    """
-    Return the edges of the panels of a composite quadrature from 0 to
-    top: 0, then at most _ENCLOSED_PANEL apart in ln from
-    _ENCLOSED_SMALLEST times top, and the given cuts.
-    """
-    start = np.log(_ENCLOSED_SMALLEST * top)
-    count = int(np.ceil((np.log(top) - start) / _ENCLOSED_PANEL))
-    return np.unique(np.concatenate(
-        [[0.0], np.exp(np.linspace(start, np.log(top), count + 1)), cuts]))
-
-
-def _panel_nodes(edges: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the nodes and the weights of the Gauss-Legendre quadratures
-    of the panels between the edges (along the last axis; e.g. one row
-    for each of several quadratures), flat over the panels of each: of
-    shape (..., panels * _ENCLOSED_NODES).
-    """
-    nodes, weights = np.polynomial.legendre.leggauss(_ENCLOSED_NODES)
-    middle = (edges[..., 1:] + edges[..., :-1]) / 2
-    half = np.diff(edges, axis=-1) / 2
-    shape = edges.shape[:-1] + (-1,)
-    return ((middle[..., None] + half[..., None] * nodes).reshape(shape),
-            (half[..., None] * weights).reshape(shape))
 
 
 class MassDisk(MassComponent):
@@ -76,13 +41,13 @@ class MassDisk(MassComponent):
     force of its circular velocity; off it, the pull of its rings
     (see DiskSurface.force).
 
-    On the sky, for lenses (see sky.SkyProjected): a disk of the surface
-    density of a component lies on the rings of the component, as bands
-    of rings, each tilted, lifted and moved as the component draws it
-    (exact for its density, linear between the subnodes, but for the
-    geometry of each band, that of its middle); a disk of a law lies in
-    the plane of the mass at its centre, as bands (nodewise) or an
-    elliptical layer (on tables, to about 1e-7). A thick disk is its
+    On the sky, for lenses (see placement.SkyProjected): a disk of the
+    surface density of a component lies on the rings of the component,
+    as bands of rings, each tilted, lifted and moved as the component
+    draws it (exact for its density, linear between the subnodes, but
+    for the geometry of each band, that of its middle); a disk of a law
+    lies in the plane of the mass at its centre, as bands (nodewise) or
+    an elliptical layer (on tables, to about 1e-7). A thick disk is its
     surface density times the shape of its vertical structure
     (see sky.HeightProfile), which lensing integrates over the height at
     each ray, to any inclination, exactly edge-on too
@@ -165,6 +130,15 @@ class MassDisk(MassComponent):
     def followed_layer(self) -> str | None:
         return self._vertical.followed_component()
 
+    def check_followed(
+            self, followed: Mapping[str, FollowedDensity]) -> None:
+        if self._surface.thin_only() \
+                and not self._vertical.thin_given(followed):
+            raise ValueError(
+                f"the mass disk {self.name()!r} is thick, and its surface "
+                f"density '{self._surface.type()}' is thin only: give it "
+                f"the vertical structure 'thin'")
+
     @classmethod
     def followed_kind(cls) -> type[DiskDensity]:
         return DiskDensity
@@ -217,18 +191,12 @@ class MassDisk(MassComponent):
     ) -> np.ndarray:
         if not self._vertical.thin(context):
             return super().cell_masses(r_edges, b_edges, params, context)
-        # Thin: all the mass in the plane, in the cells next to it:
-        # that of the rings between the radii, by 4-point Gauss-Legendre
-        # in R
-        r_edges = np.asarray(r_edges, dtype=float)
-        nodes, weights = np.polynomial.legendre.leggauss(4)
-        middle, half = (r_edges[1:] + r_edges[:-1]) / 2, np.diff(r_edges) / 2
-        R = middle[:, None] + half[:, None] * nodes
-        sigma = self._surface.surface_density(R, params, context)
-        masses = np.zeros((r_edges.size - 1, np.size(b_edges) - 1))
+        # Thin: all the mass in the plane, in the cells next to it: that
+        # of the rings between the radii
+        masses = np.zeros((np.size(r_edges) - 1, np.size(b_edges) - 1))
         if b_edges[0] == 0:
-            masses[:, 0] = 2 * np.pi * half * np.sum(
-                weights * R * sigma, axis=1)
+            masses[:, 0] = np.diff(self._surface.cylinder_mass(
+                np.asarray(r_edges, dtype=float), params, context))
         return masses
 
     def gives_cell_masses(
@@ -242,43 +210,34 @@ class MassDisk(MassComponent):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # By composite Gauss-Legendre quadrature, of all the radii at
-        # once: of a thin disk, the mass within the cylinder of each
-        # radius, 2 pi int_0^r Sigma(R) R dR, summed over panels between
-        # the radii, at most _ENCLOSED_PANEL wide in ln R and cut at the
-        # knots of the surface density (exact to rounding); of a thick
-        # one, 2 pi int_0^r Sigma(R) s(R, sqrt(r^2 - R^2)) R dR (s the
-        # share of the mass at R within the height of the sphere there,
+        # Of a thin disk, its mass within the cylinder of each radius
+        # (see DiskSurface.cylinder_mass); of a thick one, by composite
+        # Gauss-Legendre quadrature, of all the radii at once,
+        # 2 pi int_0^r Sigma(R) s(R, sqrt(r^2 - R^2)) R dR (s the share
+        # of the mass at R within the height of the sphere there,
         # see DiskVertical.share_within) in theta, R = r sin(theta),
-        # where it is smooth, of panels at most _ENCLOSED_PANEL wide in
-        # ln theta and ln (pi/2 - theta), cut at the knots of the
-        # surface density and of the vertical structure (to about 1e-12)
+        # where it is smooth, of panels at most _quadrature.PANEL_WIDTH
+        # wide in ln theta and ln (pi/2 - theta), cut at the knots of
+        # the surface density and of the vertical structure (to about
+        # 1e-12)
         r = np.asarray(r, dtype=float)
+        if self._vertical.thin(context):
+            return self._surface.cylinder_mass(r, params, context)
         radii = r.ravel()
         inside = radii > 0
         out = np.zeros(radii.shape)
         if not np.any(inside):
             return out.reshape(r.shape)
-        if self._vertical.thin(context):
-            edges = _panel_edges(radii.max(), np.concatenate(
-                [radii[inside], self._surface.knots(context)]))
-            # Each panel alone: the masses between the edges
-            R, weights = _panel_nodes(
-                np.stack([edges[:-1], edges[1:]], axis=1))
-            masses = np.concatenate([[0], np.cumsum(2 * np.pi * np.sum(
-                weights * R * self._surface.surface_density(
-                    R, params, context), axis=1))])
-            return masses[np.searchsorted(edges, radii)].reshape(r.shape)
         # The knots beyond a radius cut it at pi/2: panels of no width
         radius = radii[inside, None]
-        quarter = _panel_edges(np.pi / 4, np.empty(0))
+        quarter = _quadrature.panel_edges(np.pi / 4, np.empty(0))
         common = np.union1d(quarter, np.pi / 2 - quarter)
         knots = np.union1d(
             self._surface.knots(context), self._vertical.knots(context))
         edges = np.sort(np.concatenate([
             np.broadcast_to(common, (len(radius), len(common))),
             np.arcsin(np.minimum(knots / radius, 1))], axis=1), axis=1)
-        theta, weights = _panel_nodes(edges)
+        theta, weights = _quadrature.panel_nodes(edges)
         R, h = radius * np.sin(theta), radius * np.cos(theta)
         out[inside] = 2 * np.pi * np.sum(
             weights * self._column_within(R, h, params, context) * R * h,
@@ -544,22 +503,20 @@ class TracedDisk(MassDisk):
     ) -> np.ndarray:
         if not self._own_layer:
             return super()._column_within(R, h, params, context)
-        # That of its density: of each subnode by adaptive quadrature,
-        # to 1e-10, and linear between them; the pdfs are even in z
+        # That of its density: of each subnode by composite quadrature
+        # (see _quadrature.cumulative_integral), and linear between
+        # them; the pdfs are even in z
         density, knots, sigmas, upsilon = self._knots(params, context)
 
         def at(k: int, heights: np.ndarray) -> np.ndarray:
             if not np.any(sigmas[:, k]):
                 return np.zeros(heights.shape)
 
-            def column(z: float) -> float:
-                pdfs = density.height_pdfs(knots[k:k + 1], np.array([z]))
-                return float(sigmas[:, k] @ pdfs[:, 0, 0])
-            return np.array([
-                2 * scipy.integrate.quad(
-                    column, 0, height, epsabs=0, epsrel=1e-10,
-                    limit=200)[0]
-                for height in heights])
+            def column(z: np.ndarray) -> np.ndarray:
+                pdfs = density.height_pdfs(knots[k:k + 1], z.ravel())
+                return (sigmas[:, k] @ pdfs[:, 0]).reshape(z.shape)
+            return 2 * _quadrature.cumulative_integral(
+                column, heights, density.height_cuts())
         R, h = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(h, dtype=float))
         return upsilon * _linear_between(R, h, knots, at)

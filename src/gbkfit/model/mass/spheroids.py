@@ -25,17 +25,16 @@ from gbkfit.params.pdescs import ParamScalarDesc
 from .base import (
     FollowedDensity, MassComponent, MassContext, SpheroidDensity)
 from .halo_params import DARK_FRACTIONS, Overdensity
-from .halos import (
-    HaloProfile, ScaledHaloProfile, SphericalHalo, halo_profile_parser)
+from .halos import HaloProfile, ScaledHaloProfile, halo_profile_parser
 from .profiles import (
-    ProfileNodewise, ProfileSersic, SphericalProfile, SpheroidProfile)
+    ProfileNodewise, ProfileSersic, SphericalDensity, SpheroidProfile)
 from .responses import (
     SIDM_PDESCS, Contraction, contraction_parser, sidm_vcirc2)
 from .shapes import ShapeSphere, SpheroidShape, spheroid_shape_parser
+from .spherical import spherical_cell_masses, spherical_forces
+from .placement import SkyPlacement, SpheroidAxis, spheroid_stretch
 from .sky import (
-    LinearBetweenKnots, SkyLayer, SkyPlacement, SpheroidAxis, band_layer,
-    elliptical_layer, fixed_geometry, round_layer, spheroid_stretch)
-from . import _numerics
+    SkyLayer, band_layer, elliptical_layer, fixed_geometry, round_layer)
 
 
 __all__ = [
@@ -74,12 +73,12 @@ class _ShapedMass(MassComponent, abc.ABC):
     A spheroid of a spherical profile laid out in a shape (a sphere, or
     flattened; see shapes): its density, circular velocity, forces and
     potential are those of the profile in the shape (see _profile_at).
-    On the sky, for lenses (see sky.SkyProjected): a sphere, a round
-    layer of the projection of its mass within spheres
-    (see _numerics.projected_mass; after its responses, for a halo);
-    flattened, the projection of its profile (see sky.spheroid_stretch)
-    in the plane of the mass at its centre, its axis along the normal of
-    the plane.
+    On the sky, for lenses (see placement.SkyProjected): a sphere, a
+    round layer of the projection of its mass within spheres
+    (see spherical.projected_mass; after its responses, for a halo);
+    flattened, the projection of its profile
+    (see placement.spheroid_stretch) in the plane of the mass at its
+    centre, its axis along the normal of the plane.
 
     Parameters
     ----------
@@ -105,10 +104,11 @@ class _ShapedMass(MassComponent, abc.ABC):
     @abc.abstractmethod
     def _profile_at(
             self, params: ParamValues, context: MassContext
-    ) -> SphericalProfile:
+    ) -> SphericalDensity:
         """
-        Return its profile, which its shape lays out at the values of
-        its parameters (see MassComponent.vcirc2 for the arguments).
+        Return the density of its profile, which its shape lays out, at
+        the values of its parameters (see MassComponent.vcirc2 for the
+        arguments).
         """
 
     def vcirc2(
@@ -118,7 +118,7 @@ class _ShapedMass(MassComponent, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         return self._shape.vcirc2(
-            R, self._profile_at(params, context), params, context)
+            R, self._profile_at(params, context), params)
 
     def enclosed_mass(
             self,
@@ -127,7 +127,7 @@ class _ShapedMass(MassComponent, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         return self._shape.enclosed_mass(
-            r, self._profile_at(params, context), params, context)
+            r, self._profile_at(params, context), params)
 
     def density(
             self,
@@ -137,7 +137,7 @@ class _ShapedMass(MassComponent, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         return self._shape.density(
-            R, z, self._profile_at(params, context), params, context)
+            R, z, self._profile_at(params, context), params)
 
     def gives_density(self, followed: Mapping[str, FollowedDensity]) -> bool:
         return True
@@ -155,7 +155,7 @@ class _ShapedMass(MassComponent, abc.ABC):
             context: MassContext
     ) -> tuple[np.ndarray, np.ndarray]:
         return self._shape.forces(
-            R, z, self._profile_at(params, context), params, context)
+            R, z, self._profile_at(params, context), params)
 
     def potential(
             self,
@@ -165,7 +165,7 @@ class _ShapedMass(MassComponent, abc.ABC):
             context: MassContext
     ) -> np.ndarray:
         return self._shape.potential(
-            R, z, self._profile_at(params, context), params, context)
+            R, z, self._profile_at(params, context), params)
 
     def takes_mass_centre(self) -> bool:
         return True
@@ -182,8 +182,8 @@ class _ShapedMass(MassComponent, abc.ABC):
     ) -> tuple[SkyLayer, ...]:
         # A sphere, of the projection of its mass within spheres;
         # flattened, of the projection of its profile
-        # (see sky.spheroid_stretch), in the plane of the mass, its axis
-        # along the normal of the plane
+        # (see placement.spheroid_stretch), in the plane of the mass,
+        # its axis along the normal of the plane
         scale, unit = self._sky_scale(params)
         centre = placement.centre()
         if self._shape.spherical():
@@ -191,8 +191,8 @@ class _ShapedMass(MassComponent, abc.ABC):
                 r, unit, context)),)
         plane = placement.plane()
         posa, stretch = spheroid_stretch(params['q'], plane.posa, plane.incl)
-        return (self._flattened_layer(
-            centre, scale, posa, stretch, unit, context),)
+        return (_flattened_layer(
+            self._profile_at(unit, context), centre, scale, posa, stretch),)
 
     @abc.abstractmethod
     def _sky_scale(self, params: ParamValues) -> tuple[float, ParamValues]:
@@ -201,22 +201,6 @@ class _ShapedMass(MassComponent, abc.ABC):
         its parameters of its unit shape (of a scale of 1).
         """
 
-    @abc.abstractmethod
-    def _flattened_layer(
-            self,
-            centre: tuple[float, float],
-            scale: float,
-            posa: float,
-            stretch: tuple[float, float],
-            unit: ParamValues,
-            context: MassContext
-    ) -> SkyLayer:
-        """
-        Return its layer on the sky, flattened: the projection of its
-        profile at the values of the parameters of its unit shape
-        (see _sky_scale), stretched (see sky.spheroid_stretch), about a
-        centre (kpc).
-        """
 
 
 class MassSpheroid(_ShapedMass):
@@ -276,7 +260,7 @@ class MassSpheroid(_ShapedMass):
         return self._profile.pdescs() | self._shape.pdescs()
 
     def gives_surface_density(self) -> bool:
-        return self._profile.gives_surface_density()
+        return True
 
     def surface_density(
             self,
@@ -286,12 +270,12 @@ class MassSpheroid(_ShapedMass):
     ) -> np.ndarray:
         # That of its profile, whatever its shape: squashing a sphere
         # with the mass of each shell kept keeps its face-on projection
-        return self._profile.surface_density(R, params, context)
+        return self._profile.at(params).surface_density(R)
 
     def _profile_at(
             self, params: ParamValues, context: MassContext
-    ) -> SphericalProfile:
-        return self._profile
+    ) -> SphericalDensity:
+        return self._profile.at(params)
 
     def _sky_scale(self, params: ParamValues) -> tuple[float, ParamValues]:
         # The mass of its profile, if it has one, which scales it
@@ -299,32 +283,6 @@ class MassSpheroid(_ShapedMass):
         if 'log_m' not in self._profile.pdescs():
             return 1.0, params
         return 10.0 ** params['log_m'], dict(params) | dict(log_m=0.0)
-
-    def _flattened_layer(
-            self,
-            centre: tuple[float, float],
-            scale: float,
-            posa: float,
-            stretch: tuple[float, float],
-            unit: ParamValues,
-            context: MassContext
-    ) -> SkyLayer:
-        # Bands, exactly, of a profile linear between knots; else
-        # elliptical, of its projected density, or of its density, by
-        # the Abel integral
-        profile = self._profile
-
-        def sigma(R: np.ndarray) -> np.ndarray:
-            if profile.gives_surface_density():
-                return profile.surface_density(R, unit, context)
-            return _numerics.abel_projection(
-                lambda r: profile.density(r, unit, context), R)
-        knots = profile.linear_knots() \
-            if isinstance(profile, LinearBetweenKnots) else None
-        if knots is not None:
-            return band_layer(
-                scale, knots, fixed_geometry(centre, posa, stretch), sigma)
-        return elliptical_layer(centre, scale, posa, stretch, sigma)
 
 
 class Halo(_ShapedMass):
@@ -355,7 +313,7 @@ class Halo(_ShapedMass):
     before plus the integral of the difference of v^2 / r from it (in ln
     r, between 1e-4 and 1e6 kpc; from infinity, or from the centre if
     the potential of the halo is given from there,
-    see halos.SphericalHalo.zero_at_infinity).
+    see halos.SphericalDensity.zero_at_infinity).
 
     Of a parameterisation of a dark matter fraction (see halo_params),
     it is solved for the scale that the fraction sets: fdm = v^2 / (v^2
@@ -575,11 +533,9 @@ class Halo(_ShapedMass):
     ) -> np.ndarray:
         if not self._responds():
             return super().cell_masses(r_edges, b_edges, params, context)
-        # Spherical: of its enclosed mass, as
-        # MassSpherical.cell_masses
-        return np.outer(
-            np.diff(self.enclosed_mass(r_edges, params, context)),
-            np.diff(np.sin(b_edges)))
+        return spherical_cell_masses(
+            r_edges, b_edges,
+            lambda r: self.enclosed_mass(r, params, context))
 
     def forces(
             self,
@@ -590,14 +546,8 @@ class Halo(_ShapedMass):
     ) -> tuple[np.ndarray, np.ndarray]:
         if not self._responds():
             return super().forces(R, z, params, context)
-        # Spherical: the pull of its mass within the spherical radius
-        R, z = np.broadcast_arrays(
-            np.asarray(R, dtype=float), np.asarray(z, dtype=float))
-        r = np.hypot(R, z)
-        scale = -np.divide(
-            self.vcirc2(r, params, context), r ** 2,
-            out=np.zeros_like(r), where=r > 0)
-        return scale * R, scale * z
+        return spherical_forces(
+            R, z, lambda r: self.enclosed_mass(r, params, context))
 
     def potential(
             self,
@@ -614,7 +564,7 @@ class Halo(_ShapedMass):
         halo = self._profile_at(params, context)
         radii = _POTENTIAL_RADII
         ln_radii = np.log(radii)
-        difference = self._shape.vcirc2(radii, halo, params, context) \
+        difference = self._shape.vcirc2(radii, halo, params) \
             - self._responding_vcirc2(halo, radii, params, context)
         integral = scipy.interpolate.CubicSpline(
             ln_radii, scipy.integrate.cumulative_simpson(
@@ -631,7 +581,7 @@ class Halo(_ShapedMass):
 
     def _profile_at(
             self, params: ParamValues, context: MassContext
-    ) -> SphericalHalo:
+    ) -> SphericalDensity:
         if self._profile.parameterisation() in DARK_FRACTIONS:
             return self._solved(params, context)
         return self._profile.at(params, self._overdensity.density(context))
@@ -640,25 +590,9 @@ class Halo(_ShapedMass):
         # No parameter scales a halo alone in every parameterisation
         return 1.0, params
 
-    def _flattened_layer(
-            self,
-            centre: tuple[float, float],
-            scale: float,
-            posa: float,
-            stretch: tuple[float, float],
-            unit: ParamValues,
-            context: MassContext
-    ) -> SkyLayer:
-        # Of the Abel integral of its density; a flattened halo does
-        # not respond, see the class
-        halo = self._profile_at(unit, context)
-        return elliptical_layer(
-            centre, scale, posa, stretch,
-            lambda R: _numerics.abel_projection(halo.density, R))
-
     def _halo_vcirc2(
             self,
-            halo: SphericalHalo,
+            halo: SphericalDensity,
             R: np.ndarray,
             params: ParamValues,
             context: MassContext
@@ -669,11 +603,11 @@ class Halo(_ShapedMass):
         """
         if self._responds():
             return self._responding_vcirc2(halo, R, params, context)
-        return self._shape.vcirc2(R, halo, params, context)
+        return self._shape.vcirc2(R, halo, params)
 
     def _responding_vcirc2(
             self,
-            halo: SphericalHalo,
+            halo: SphericalDensity,
             R: np.ndarray,
             params: ParamValues,
             context: MassContext
@@ -686,7 +620,7 @@ class Halo(_ShapedMass):
         contraction = self._contraction
 
         def before(radii: np.ndarray) -> np.ndarray:
-            return shape.vcirc2(radii, halo, params, context)
+            return shape.vcirc2(radii, halo, params)
 
         def contracted(radii: np.ndarray) -> np.ndarray:
             return contraction.vcirc2(
@@ -703,7 +637,7 @@ class Halo(_ShapedMass):
 
     def _solved(
             self, params: ParamValues, context: MassContext
-    ) -> SphericalHalo:
+    ) -> SphericalDensity:
         """
         Return the halo of a dark fraction at the values of its
         parameters: of the scale that the fraction sets (see the class).
@@ -711,7 +645,8 @@ class Halo(_ShapedMass):
         Raises
         ------
         ModelEvaluationError
-            If the fraction is not within (0, 1), or no scale gives it.
+            If the fraction is not within (0, 1), the baryons pull
+            nothing at rfdm, or no scale gives it.
         """
         profile: ScaledHaloProfile = self._profile
         base = DARK_FRACTIONS[profile.parameterisation()]
@@ -722,22 +657,28 @@ class Halo(_ShapedMass):
                 f"the dark matter fraction {fdm} of the halo "
                 f"{self.name()!r} at {radius[0]} kpc gives no halo: it must "
                 f"be within (0, 1)")
-        target = fdm / (1 - fdm) * sum(
+        baryons = sum(
             context.vcirc2s[name](radius)[0] for name in self._baryons)
+        if not baryons > 0:
+            raise ModelEvaluationError(
+                f"the baryons of the halo {self.name()!r} pull nothing "
+                f"inwards at {radius[0]} kpc (v^2 {baryons:g} (km/s)^2): "
+                f"no halo has a dark matter fraction there")
+        target = fdm / (1 - fdm) * baryons
         if base == 'density_radius':
             rs = params['rs']
             if not self._responds():
                 unit = profile.at_scales(1.0, rs, params)
                 return profile.at_scales(
-                    target / self._shape.vcirc2(
-                        radius, unit, params, context)[0], rs, params)
+                    target / self._shape.vcirc2(radius, unit, params)[0],
+                    rs, params)
 
-            def halo_at(log_scale: float) -> SphericalHalo:
+            def halo_at(log_scale: float) -> SphericalDensity:
                 return profile.at_scales(10 ** log_scale, rs, params)
         else:
             density = self._overdensity.density(context)
 
-            def halo_at(log_scale: float) -> SphericalHalo:
+            def halo_at(log_scale: float) -> SphericalDensity:
                 return profile.at_scales(*profile.scales(
                     dict(params) | dict(log_m=log_scale), density, base),
                     params)
@@ -786,8 +727,8 @@ class TracedSpheroid(MassComponent):
     light, in Msun/kpc^2 per unit of its surface brightness; with one,
     in Msun/pc^2 per unit (a mass-to-light ratio, in its first band).
 
-    On the sky, for lenses (see sky.SkyProjected): each term about the
-    centre of the spheroid, a round layer if spherical, else the
+    On the sky, for lenses (see placement.SkyProjected): each term about
+    the centre of the spheroid, a round layer if spherical, else the
     projection of its profile along the axis of the spheroid.
 
     Parameters
@@ -850,8 +791,8 @@ class TracedSpheroid(MassComponent):
             context: MassContext
     ) -> np.ndarray:
         return self._sum(
-            lambda shape, profile, values: shape.vcirc2(
-                R, profile, values, context), params, context)
+            lambda shape, sphere, values: shape.vcirc2(R, sphere, values),
+            params, context)
 
     def enclosed_mass(
             self,
@@ -860,8 +801,8 @@ class TracedSpheroid(MassComponent):
             context: MassContext
     ) -> np.ndarray:
         return self._sum(
-            lambda shape, profile, values: shape.enclosed_mass(
-                r, profile, values, context), params, context)
+            lambda shape, sphere, values: shape.enclosed_mass(
+                r, sphere, values), params, context)
 
     def density(
             self,
@@ -871,8 +812,8 @@ class TracedSpheroid(MassComponent):
             context: MassContext
     ) -> np.ndarray:
         return self._sum(
-            lambda shape, profile, values: shape.density(
-                R, z, profile, values, context), params, context)
+            lambda shape, sphere, values: shape.density(R, z, sphere, values),
+            params, context)
 
     def gives_density(self, followed: Mapping[str, FollowedDensity]) -> bool:
         return True
@@ -889,8 +830,8 @@ class TracedSpheroid(MassComponent):
         # That of the profile of each term, whatever its shape,
         # see MassSpheroid.surface_density
         return self._sum(
-            lambda shape, profile, values: profile.surface_density(
-                R, values, context), params, context)
+            lambda shape, sphere, values: sphere.surface_density(R),
+            params, context)
 
     def forces(
             self,
@@ -900,8 +841,8 @@ class TracedSpheroid(MassComponent):
             context: MassContext
     ) -> tuple[np.ndarray, np.ndarray]:
         forces = [
-            shape.forces(R, z, profile, values, context)
-            for shape, profile, values in self._terms(context)]
+            shape.forces(R, z, sphere, values)
+            for shape, sphere, values in self._terms(context)]
         scale = self._upsilon(params, context)
         return (scale * sum(force[0] for force in forces),
                 scale * sum(force[1] for force in forces))
@@ -914,8 +855,8 @@ class TracedSpheroid(MassComponent):
             context: MassContext
     ) -> np.ndarray:
         return self._sum(
-            lambda shape, profile, values: shape.potential(
-                R, z, profile, values, context), params, context)
+            lambda shape, sphere, values: shape.potential(R, z, sphere, values),
+            params, context)
 
     def takes_mass_centre(self) -> bool:
         # The spheroid it traces places it
@@ -933,21 +874,21 @@ class TracedSpheroid(MassComponent):
         # Each term about the centre of the spheroid it traces: a
         # sphere, of the projection of its mass within spheres;
         # flattened, of its projected profile
-        # (see sky.spheroid_stretch), along the axis of the spheroid
+        # (see placement.spheroid_stretch), along the axis of the
+        # spheroid
         axis = placement.axis(self._component)
         scale = self._upsilon(params, context)
         return tuple(
-            self._term_layer(shape, profile, values, axis, scale, context)
-            for shape, profile, values in self._terms(context))
+            self._term_layer(shape, sphere, values, axis, scale)
+            for shape, sphere, values in self._terms(context))
 
     def _term_layer(
             self,
             shape: SpheroidShape,
-            profile: SpheroidProfile,
+            sphere: SphericalDensity,
             values: ParamValues,
             axis: SpheroidAxis,
-            scale: float,
-            context: MassContext
+            scale: float
     ) -> SkyLayer:
         """
         Return the layer on the sky of a term of the spheroid it traces
@@ -961,31 +902,28 @@ class TracedSpheroid(MassComponent):
         centre = (axis.x, axis.y)
         if shape.spherical():
             return round_layer(centre, scale, lambda r: shape.enclosed_mass(
-                r, profile, values, context))
+                r, sphere, values))
         if axis.posa is None:
             raise ModelEvaluationError(
                 f"the mass component {self.name()!r} traces a flattened "
                 f"spheroid, {self._component!r}, which has no axis")
-
-        def sigma(R: np.ndarray) -> np.ndarray:
-            if profile.gives_surface_density():
-                return profile.surface_density(R, values, context)
-            return _numerics.abel_projection(
-                lambda r: profile.density(r, values, context), R)
         posa, stretch = spheroid_stretch(values['q'], axis.posa, axis.incl)
-        return elliptical_layer(centre, scale, posa, stretch, sigma)
+        return _flattened_layer(sphere, centre, scale, posa, stretch)
 
     def _terms(self, context: MassContext) -> tuple[tuple[
-            SpheroidShape, SpheroidProfile, ParamValues], ...]:
+            SpheroidShape, SphericalDensity, ParamValues], ...]:
         """
-        Return the terms of the density of the spheroid it follows.
+        Return the terms of the density of the spheroid it follows: the
+        shape, the density of the profile and the values of the
+        parameters of each (see SpheroidDensity).
         """
         density = context.density(self._component)
         if not isinstance(density, SpheroidDensity):
             raise ValueError(
                 f"the mass component {self.name()!r} follows the density of "
                 f"a spheroid, but that of {self._component!r} is not one")
-        return density.terms()
+        return tuple((shape, profile.at(values), values)
+                     for shape, profile, values in density.terms())
 
     def _upsilon(self, params: ParamValues, context: MassContext) -> float:
         """
@@ -1000,7 +938,7 @@ class TracedSpheroid(MassComponent):
     def _sum(
             self,
             of_term: Callable[
-                [SpheroidShape, SpheroidProfile, ParamValues], np.ndarray],
+                [SpheroidShape, SphericalDensity, ParamValues], np.ndarray],
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
@@ -1009,5 +947,28 @@ class TracedSpheroid(MassComponent):
         times upsilon (see _upsilon).
         """
         return self._upsilon(params, context) * sum(
-            of_term(shape, profile, values)
-            for shape, profile, values in self._terms(context))
+            of_term(shape, sphere, values)
+            for shape, sphere, values in self._terms(context))
+
+
+def _flattened_layer(
+        sphere: SphericalDensity,
+        centre: tuple[float, float],
+        scale: float,
+        posa: float,
+        stretch: tuple[float, float]
+) -> SkyLayer:
+    """
+    Return the layer on the sky of a flattened spheroid of the density
+    of its profile (of its unit shape, see sky.SkyMass): its projected
+    density, stretched (see placement.spheroid_stretch), about a centre
+    (kpc); in bands, exactly, if it is linear between knots
+    (see SphericalDensity.linear_knots), else elliptical.
+    """
+    knots = sphere.linear_knots()
+    if knots is not None:
+        return band_layer(
+            scale, knots, fixed_geometry(centre, posa, stretch),
+            sphere.surface_density)
+    return elliptical_layer(
+        centre, scale, posa, stretch, sphere.surface_density)

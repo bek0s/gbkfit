@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from ..gravity import GravityField
     from ..mass import (
         ComponentDensity, FollowedDensity, MassContext, MassModel)
-    from ..mass.sky import RingPlacement, SpheroidAxis
+    from ..mass.placement import RingPlacement, SpheroidAxis
     from ._needs import Need
     from ._profiles import ComponentProfiles
     from ._units import DataUnit

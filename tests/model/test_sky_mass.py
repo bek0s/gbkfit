@@ -1,10 +1,10 @@
 """
 Tests of the mass of galaxies laid out on the sky
-(see gbkfit.model.mass.sky): the layers of each mass component against
-direct integrals of its density (projected masses, lines of sight), the
-vertical structures of thick disks, the bands of traced disks, the
-placement and its errors, and the unit shapes that a change of a scale
-keeps.
+(see gbkfit.model.mass.sky and placement): the layers of each mass
+component against direct integrals of its density (projected masses,
+lines of sight), the vertical structures of thick disks, the bands of
+traced disks, the placement and its errors, and the unit shapes that a
+change of a scale keeps.
 """
 
 import math
@@ -15,12 +15,14 @@ import scipy.integrate
 
 from gbkfit.model.mass import (
     BandLayer, ContractionBlumenthal86, EllipticalLayer, Halo, MassContext,
-    MassDisk, MassModel, MassPoint, MassSpheroid, MassTable, MassUser,
-    PointLayer, ProfileNFW, ProfileNodewise, ProfilePseudoIsothermal,
-    ProfileSersic, RingGeometry, RoundLayer, ShapeFlattened, SkyPlacement,
-    SpheroidAxis, SpheroidDensity, SurfaceExponential, SurfaceNodewise,
-    TracedDisk, TracedSpheroid, VerticalComponent, VerticalSech2,
-    VerticalThin, sky)
+    MassDisk, MassModel, MassPlace, MassPlane, MassPoint, MassSpheroid,
+    MassTable, MassUser, PointLayer, ProfileNFW, ProfileNodewise,
+    ProfilePseudoIsothermal, ProfileSersic, RingGeometry, RoundLayer,
+    ShapeFlattened, SkyPlacement, SkyProjected, SpheroidAxis,
+    SpheroidDensity, SurfaceExponential, SurfaceNodewise, TracedDisk,
+    TracedSpheroid, VerticalComponent, VerticalSech2, VerticalThin,
+    plane_tilt, projected_ratio, sky)
+from gbkfit.model.mass.placement import plane_normal
 from gbkfit.model.mass.profiles import ProfileGauss
 from gbkfit.model.mass.shapes import ShapeSphere
 
@@ -32,7 +34,7 @@ def _context(**densities) -> MassContext:
 
 
 class _Rings:
-    """The rings of a disk, of one geometry (see sky.RingPlacement)."""
+    """The rings of a disk, of one geometry (see RingPlacement)."""
 
     def __init__(self, x=0.0, y=0.0, posa=0.0, incl=0.0, dincl=0.0):
         self._values = (x, y, posa, incl, dincl)
@@ -46,7 +48,7 @@ class _Rings:
 
 def _plane(posa=30.0, incl=50.0, centre=(0.4, -0.3)) -> SkyPlacement:
     return SkyPlacement(
-        centre, sky.MassPlane(posa, incl),
+        centre, MassPlane(posa, incl),
         disks={'gas': _Rings(*centre, posa=posa, incl=incl)})
 
 
@@ -147,7 +149,7 @@ def test_round_sersic_spheroid_against_its_projection():
     for R in (0.05, 0.5, 2.0, 8.0, 40.0):
         expected = scipy.integrate.quad(
             lambda r: 2 * np.pi * r * float(
-                profile.surface_density(r, params, _context())),
+                profile.at(params).surface_density(r)),
             0, R, limit=400, epsrel=1e-11, points=[R / 10])[0]
         assert layer.scale * layer.mass(R) == pytest.approx(
             expected, rel=2e-6)
@@ -215,12 +217,12 @@ def test_nodewise_spheroid_as_bands():
     assert isinstance(layer, BandLayer)
     rng = np.random.default_rng(3)
     x, y = 0.4 + rng.uniform(-7, 7, 50), -0.3 + rng.uniform(-7, 7, 50)
-    qp = float(sky.projected_ratio(0.7, 50.0))
+    qp = float(projected_ratio(0.7, 50.0))
     p = np.radians(30.0)
     dx, dy = x - 0.4, y + 0.3
     m = np.hypot(-dx * np.sin(p) + dy * np.cos(p),
                  (-dx * np.cos(p) - dy * np.sin(p)) / qp)
-    expected = profile.surface_density(m, params, _context()) / qp
+    expected = profile.at(params).surface_density(m) / qp
     np.testing.assert_allclose(_sky_density(layer, x, y), expected,
                                rtol=1e-12, atol=1e-6)
 
@@ -421,7 +423,7 @@ def test_traced_spheroid_terms():
     assert isinstance(ellipse, EllipticalLayer)
     assert ellipse.posa == 20.0
     assert ellipse.stretch[1] == pytest.approx(
-        float(sky.projected_ratio(0.5, 70.0)))
+        float(projected_ratio(0.5, 70.0)))
 
 
 def test_the_mass_plane_is_its_own():
@@ -432,7 +434,7 @@ def test_the_mass_plane_is_its_own():
     rings = {'gas': _Rings(posa=10.0, incl=20.0)}
     (layer,) = _layers(
         disk, dict(log_m=10.0, rd=3.0), placement=SkyPlacement(
-            (0.0, 0.0), sky.MassPlane(70.0, 60.0), disks=rings))
+            (0.0, 0.0), MassPlane(70.0, 60.0), disks=rings))
     assert layer.posa == 70.0
     assert layer.stretch[1] == pytest.approx(np.cos(np.radians(60.0)))
     with pytest.raises(ValueError, match='which has none'):
@@ -454,18 +456,18 @@ def test_the_place_of_the_mass():
     round_ = MassModel([MassPoint('bh'), Halo('halo', ProfileNFW())])
     assert list(round_.place_pdescs()) == ['mass_xpos', 'mass_ypos']
     assert round_.place(dict(mass_xpos=1.0, mass_ypos=-2.0)) \
-        == sky.MassPlace((1.0, -2.0), None)
+        == MassPlace((1.0, -2.0), None)
     flat = MassModel(Halo('halo', ProfileNFW(), shape=ShapeFlattened()))
     assert list(flat.place_pdescs()) == [
         'mass_xpos', 'mass_ypos', 'mass_posa', 'mass_incl']
     assert flat.place(dict(
         mass_xpos=0.0, mass_ypos=0.0, mass_posa=30.0, mass_incl=60.0)) \
-        == sky.MassPlace((0.0, 0.0), sky.MassPlane(30.0, 60.0))
+        == MassPlace((0.0, 0.0), MassPlane(30.0, 60.0))
     assert not flat.place_pdescs().keys() & flat.pdescs().keys()
     traced = MassModel([
         TracedDisk('disk', 'gas'), TracedSpheroid('bulge', 'bulge')])
     assert traced.place_pdescs() == {}
-    assert traced.place({}) == sky.MassPlace(None, None)
+    assert traced.place({}) == MassPlace(None, None)
     with pytest.raises(ValueError, match="which has none"):
         SkyPlacement().centre()
 
@@ -477,7 +479,7 @@ def test_projection_gaps():
     assert "['user']" in model.projection_gaps()
     with pytest.raises(ValueError, match='do not say where'):
         model.sky_mass({'mass_bh_log_m': 8.0}, _context(), _plane())
-    assert not issubclass(MassTable, sky.SkyProjected)
+    assert not issubclass(MassTable, SkyProjected)
     assert MassModel(MassPoint('bh')).projection_gaps() is None
 
 
@@ -546,11 +548,11 @@ def test_thick_disks_are_laid_out_edge_on_too(incl):
 def test_planes():
     # The angle between planes, exact near 0; a plane of its normal
     # flipped, posa + 180 and -incl, is the same
-    assert sky.plane_tilt((30.0, 50.0), (30.0, 50.0)) == 0
-    assert sky.plane_tilt((0.0, 30.0), (180.0, -30.0)) == pytest.approx(
+    assert plane_tilt((30.0, 50.0), (30.0, 50.0)) == 0
+    assert plane_tilt((0.0, 30.0), (180.0, -30.0)) == pytest.approx(
         0, abs=1e-12)
-    assert sky.plane_tilt((0.0, 10.0), (180.0, 10.0)) == pytest.approx(20)
-    assert sky.plane_tilt((30.0, 50.0), (30.0, 50.0 + 1e-6)) \
+    assert plane_tilt((0.0, 10.0), (180.0, 10.0)) == pytest.approx(20)
+    assert plane_tilt((30.0, 50.0), (30.0, 50.0 + 1e-6)) \
         == pytest.approx(1e-6, rel=1e-6)
     np.testing.assert_allclose(
-        sky.plane_normal(90.0, 90.0), [0, 1, 0], atol=1e-15)
+        plane_normal(90.0, 90.0), [0, 1, 0], atol=1e-15)

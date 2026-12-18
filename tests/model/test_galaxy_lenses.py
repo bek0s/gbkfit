@@ -499,7 +499,7 @@ def test_the_bands_of_a_warped_disk_are_where_it_draws_its_rings():
     # distortions, are where the kernels draw them (see disk_to_sky): on
     # the ellipse of the band of the mass on that ring
     from gbkfit.model.components._common import disk_to_sky
-    from gbkfit.model.mass.sky import SkyPlacement, ring_geometry
+    from gbkfit.model.mass.placement import SkyPlacement, ring_geometry
     galaxy = galaxy_parser.load(dict(
         name='deflector', redshift=LENS_Z, components=[WARPED],
         mass=[dict(type='traced_disk', name='gas', component='gas')],

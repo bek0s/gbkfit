@@ -34,12 +34,8 @@ from .base import MassContext
 
 __all__ = [
     'DARK_FRACTIONS',
-    'PARAMETERISATIONS',
     'Overdensity',
-    'ParameterisationChoice',
-    'halo_scale_radius',
-    'halo_scales',
-    'parameterisation_pdescs'
+    'ParameterisationChoice'
 ]
 
 
@@ -124,20 +120,21 @@ def parameterisation_pdescs(
         The parameters.
     """
     c = ParamScalarDesc(
-        title='Concentration', desc="the concentration, r_D / r_s", min=0,
-        unit='', default=10)
+        title='Concentration', desc="the concentration, r_D / r_s",
+        min=0, min_exclusive=True, unit='', default=10)
     rs = ParamScalarDesc(
-        title='Scale radius', desc="the scale radius r_s", min=0,
-        unit='kpc', default=20)
+        title='Scale radius', desc="the scale radius r_s",
+        min=0, min_exclusive=True, unit='kpc', default=20)
     dark_fraction = dict(
         fdm=ParamScalarDesc(
             title='Dark matter fraction',
             desc="the dark matter fraction (of v^2) at rfdm",
-            min=0, max=1, unit='', default=0.5),
+            min=0, max=1, min_exclusive=True, max_exclusive=True,
+            unit='', default=0.5),
         rfdm=ParamScalarDesc(
             title='Dark matter fraction radius',
             desc="the radius of the dark matter fraction",
-            min=0, unit='kpc', default=10))
+            min=0, min_exclusive=True, unit='kpc', default=10))
     return dict(
         mass_concentration=dict(
             log_m=ParamScalarDesc(
@@ -147,8 +144,8 @@ def parameterisation_pdescs(
         velocity_concentration=dict(
             v=ParamScalarDesc(
                 title='Circular velocity',
-                desc="the circular velocity V_D at r_D", min=0,
-                unit='km/s', default=150),
+                desc="the circular velocity V_D at r_D",
+                min=0, min_exclusive=True, unit='km/s', default=150),
             c=c),
         density_radius=dict(
             log_rho=ParamScalarDesc(
@@ -196,37 +193,6 @@ def halo_scales(
     c = params['c']
     r_s = radius / c
     return mass / (4 * np.pi * r_s ** 3 * mass_shape(c)), r_s
-
-
-def halo_scale_radius(
-        parameterisation: str,
-        params: ParamValues,
-        overdensity_density: float | None
-) -> float:
-    """
-    Return r_s (kpc) of a halo from the values of the parameters of its
-    parameterisation, and D rho_ref (see halo_scales): it does not
-    depend on the shape of its profile.
-
-    Parameters
-    ----------
-    parameterisation : str
-        The parameterisation.
-    params : ParamValues
-        The values of its parameters.
-    overdensity_density : float or None
-        D rho_ref (Msun/kpc^3).
-
-    Returns
-    -------
-    float
-        r_s (kpc).
-    """
-    if parameterisation == 'density_radius':
-        return params['rs']
-    _, radius = _mass_and_radius(
-        parameterisation, params, overdensity_density)
-    return radius / params['c']
 
 
 def _mass_and_radius(

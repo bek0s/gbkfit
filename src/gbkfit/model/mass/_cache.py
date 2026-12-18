@@ -23,12 +23,6 @@ import numpy as np
 import scipy.sparse
 
 
-__all__ = [
-    'cached',
-    'nbytes'
-]
-
-
 # The most bytes that the entries of the cache hold, together
 _MAX_BYTES = 2 ** 30
 
@@ -60,8 +54,10 @@ _lock = threading.Lock()
 def cached[F: Callable[..., Any]](function: F) -> F:
     """
     Decorate a function of the geometry of a disk, of hashable
-    arguments, to keep its results in the cache (by its name and its
-    arguments).
+    arguments, to keep its results in the cache (by its module, its
+    name and its arguments).
     """
-    key = functools.partial(cachetools.keys.hashkey, function.__qualname__)
+    key = functools.partial(
+        cachetools.keys.hashkey,
+        f"{function.__module__}.{function.__qualname__}")
     return cachetools.cached(_cache, key=key, lock=_lock)(function)

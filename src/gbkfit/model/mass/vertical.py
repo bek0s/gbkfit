@@ -7,12 +7,12 @@ which may change with radius.
 """
 
 import abc
+import functools
 from collections.abc import Callable, Mapping
 from typing import Annotated, Any, Self
 
 import numpy as np
 import numpy.typing as npt
-import scipy.integrate
 import scipy.special
 from annotated_types import Gt
 
@@ -20,9 +20,9 @@ from gbkfit.config import (
     TypedParser, TypedSerializable, check_options)
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
-from . import _disk_forces, _disk_gravity
+from . import _disk_forces, _disk_gravity, _disk_potential, _quadrature
 from .base import (
-    DiskDensity, FollowedDensity, FollowsComponent, MassContext,
+    Axis, DiskDensity, FollowedDensity, FollowsComponent, MassContext,
     height_potential)
 from .sky import HeightProfile, height_profile
 
@@ -114,7 +114,7 @@ class DiskVertical(TypedSerializable, abc.ABC):
 
     def force(
             self,
-            axis: _disk_forces.Axis,
+            axis: Axis,
             knots: np.ndarray,
             R: np.ndarray,
             z: np.ndarray,
@@ -170,7 +170,7 @@ class DiskVertical(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def _thick_force(
             self,
-            axis: _disk_forces.Axis,
+            axis: Axis,
             knots: np.ndarray,
             R: np.ndarray,
             z: np.ndarray,
@@ -249,8 +249,8 @@ class VerticalLaw(DiskVertical, abc.ABC):
 
     def pdescs(self) -> dict[str, ParamDesc]:
         return dict(hz=ParamScalarDesc(
-            title='Scale height', desc="the scale height", min=0,
-            unit='kpc', default=0.3))
+            title='Scale height', desc="the scale height",
+            min=0, min_exclusive=True, unit='kpc', default=0.3))
 
     def thin(self, context: MassContext) -> bool:
         return False
@@ -309,7 +309,7 @@ class VerticalLaw(DiskVertical, abc.ABC):
 
     def _thick_force(
             self,
-            axis: _disk_forces.Axis,
+            axis: Axis,
             knots: np.ndarray,
             R: np.ndarray,
             z: np.ndarray,
@@ -619,8 +619,8 @@ class VerticalComponent(FollowsComponent, DiskVertical):
             context: MassContext
     ) -> np.ndarray:
         # The shares of the shapes at the two subnodes around each
-        # radius (by adaptive quadrature, to 1e-10; the shapes are even
-        # in z)
+        # radius (by composite quadrature, see
+        # _quadrature.cumulative_integral; the shapes are even in z)
         R, h = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(h, dtype=float))
         if self.thin(context):
@@ -628,18 +628,20 @@ class VerticalComponent(FollowsComponent, DiskVertical):
         density, knots, sigmas, total = self._shape_knots(context)
         left, right, t = _between(R, knots)
 
-        def share(k: int, height: float) -> float:
-            def shape(z: float) -> float:
-                pdfs = density.height_pdfs(knots[k:k + 1], np.array([z]))
-                return float(sigmas[:, k] @ pdfs[:, 0, 0]) / total[k]
-            value, _ = scipy.integrate.quad(
-                shape, 0, height, epsabs=0, epsrel=1e-10, limit=200)
-            return 2 * value
-        shares = [
-            (1 - tk) * share(lk, hk) + tk * share(rk, hk)
-            for lk, rk, tk, hk in zip(
-                left.ravel(), right.ravel(), t.ravel(), h.ravel())]
-        return np.reshape(shares, R.shape)
+        def shape(k: int, z: np.ndarray) -> np.ndarray:
+            pdfs = density.height_pdfs(knots[k:k + 1], z.ravel())
+            return (sigmas[:, k] @ pdfs[:, 0]).reshape(z.shape) / total[k]
+
+        def shares(nodes: np.ndarray) -> np.ndarray:
+            # The shares at the subnodes of the given indices, within h
+            out = np.empty(R.shape)
+            for k in np.unique(nodes):
+                points = nodes == k
+                out[points] = 2 * _quadrature.cumulative_integral(
+                    functools.partial(shape, k), h[points],
+                    density.height_cuts())
+            return out
+        return (1 - t) * shares(left) + t * shares(right)
 
     def knots(self, context: MassContext) -> np.ndarray:
         """
@@ -686,7 +688,7 @@ class VerticalComponent(FollowsComponent, DiskVertical):
 
     def _thick_force(
             self,
-            axis: _disk_forces.Axis,
+            axis: Axis,
             knots: np.ndarray,
             R: np.ndarray,
             z: np.ndarray,
@@ -718,13 +720,12 @@ class VerticalComponent(FollowsComponent, DiskVertical):
                 knots, R, z, sigma, params, context)
         # Of a table, its shape linear between its nodes too, as its
         # force: see TabulatedPotential
-        potential = _disk_forces.tabulated_potential(
+        potential = _disk_potential.tabulated_potential(
             np.union1d(knots, self.knots(context)), R, z, nodes, degree=2,
             cuts=self.height_cuts(context))
         return potential(
             sigma(potential.radii)[None],
-            self.shapes(potential.radii, potential.heights, context)[None],
-            lambda r, h: self.shapes(r, h, context)[None])
+            self.shapes(potential.radii, potential.heights, context)[None])
 
     def shapes(
             self, R: np.ndarray, z: np.ndarray, context: MassContext

@@ -1,11 +1,12 @@
 """
-The profiles of spheroids (see spheroids.MassSpheroid): spherical
-densities, given as functions of the spherical radius r with their
-enclosed masses; the profiles of halos are in halos.
+Spherical densities (SphericalDensity), which the shapes of spheroids
+lay out (see shapes), and the profiles of spheroids
+(see spheroids.MassSpheroid), which give one at the values of their
+parameters; the profiles of halos are in halos.
 """
 
 import abc
-from typing import Any, Protocol
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -16,50 +17,88 @@ from gbkfit.constants import G
 from gbkfit.math.interpolation import Interp
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
-from . import _numerics
-from ._nodewise import Nodes, NodewiseSigma
-from .base import MassContext
+from . import spherical
+from .spherical import NodewiseSigma
+from .base import Nodes
 
 
 __all__ = [
     'ProfileNodewise',
     'ProfileSersic',
-    'SphericalProfile',
+    'SphericalDensity',
     'SpheroidProfile'
 ]
 
 
-class SphericalProfile(Protocol):
+class SphericalDensity(abc.ABC):
     """
-    A spherical density, which a shape lays out (see shapes): its
-    density (Msun/kpc^3), its mass within spheres (Msun) and its
-    potential ((km/s)^2) at the spherical radii r (kpc), of the values
-    of the parameters of its spheroid and of its context. The profile of
-    a spheroid (SpheroidProfile), or a halo at the values of its
-    parameters (halos.SphericalHalo).
+    A spherical density at the values of its parameters: its density
+    (Msun/kpc^3), its mass within spheres (Msun), its potential
+    ((km/s)^2) at the spherical radii r (kpc), and its projected density
+    (Msun/kpc^2) at the radii R (kpc). The profiles of spheroids
+    (see SpheroidProfile.at) and of halos (see halos.HaloProfile.at)
+    give one, which a shape lays out (see shapes).
     """
 
-    def density(
-            self, r: np.ndarray, params: ParamValues, context: MassContext
-    ) -> np.ndarray:
-        ...
+    @abc.abstractmethod
+    def density(self, r: npt.ArrayLike) -> np.ndarray:
+        """Return its density at the spherical radii r."""
 
-    def enclosed_mass(
-            self, r: npt.ArrayLike, params: ParamValues, context: MassContext
-    ) -> np.ndarray:
-        ...
+    @abc.abstractmethod
+    def enclosed_mass(self, r: npt.ArrayLike) -> np.ndarray:
+        """Return its mass within the spherical radii r."""
 
-    def potential(
-            self, r: np.ndarray, params: ParamValues, context: MassContext
-    ) -> np.ndarray:
-        ...
+    def potential(self, r: npt.ArrayLike) -> np.ndarray:
+        """
+        Return its potential at the spherical radii r: 0 at infinity, or
+        at the centre if it is infinite at infinity
+        (see zero_at_infinity); here by quadrature
+        (see spherical.spherical_potential).
+
+        Raises
+        ------
+        ModelEvaluationError
+            If it is infinite at every radius.
+        """
+        return spherical.spherical_potential(
+            self.density, self.enclosed_mass, np.asarray(r, dtype=float),
+            self.zero_at_infinity())
+
+    def zero_at_infinity(self) -> bool:
+        """
+        Check whether its potential is 0 at infinity (here), or at the
+        centre (of a mass that grows so fast that its potential at
+        infinity is infinite: e.g. the pseudo-isothermal halo).
+        """
+        return True
+
+    def surface_density(self, R: npt.ArrayLike) -> np.ndarray:
+        """
+        Return its projected density at the radii R: here, the Abel
+        integral of its density (see spherical.abel_projection).
+        """
+        return spherical.abel_projection(
+            self.density, np.asarray(R, dtype=float))
+
+    def knots(self) -> np.ndarray:
+        """
+        Return the radii (kpc) where its density bends (e.g. its nodes),
+        at which quadratures split their panels; none here.
+        """
+        return np.empty(0)
+
+    def linear_knots(self) -> np.ndarray | None:
+        """
+        Return the radii (kpc) between which its projected density is
+        linear, if it is (see sky.LinearBetweenKnots); here, it is not.
+        """
+        return None
 
 
 class SpheroidProfile(TypedSerializable, abc.ABC):
     """
-    The profile of a spheroid: its density and its enclosed mass, as
-    functions of the spherical radius r (kpc), and its potential
-    (numerically, unless a profile gives it exactly).
+    The profile of a spheroid: a spherical density of the values of its
+    parameters (see at).
     """
 
     def dump(self) -> dict[str, Any]:
@@ -70,74 +109,15 @@ class SpheroidProfile(TypedSerializable, abc.ABC):
         """Return its parameters, by name."""
 
     @abc.abstractmethod
-    def density(
-            self,
-            r: np.ndarray,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
+    def at(self, params: ParamValues) -> SphericalDensity:
         """
-        Return its density (Msun/kpc^3) at the spherical radii r (kpc;
-        see MassComponent.vcirc2 for the other arguments).
-        """
-
-    @abc.abstractmethod
-    def enclosed_mass(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        """
-        Return its mass (Msun) within the spherical radii r (kpc;
-        see MassComponent.vcirc2 for the other arguments).
-        """
-
-    def surface_density(
-            self,
-            R: npt.ArrayLike,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        """
-        Return its projected density (Msun/kpc^2) at the radii R (kpc;
-        see MassComponent.vcirc2 for the other arguments).
+        Return its density at the values of its parameters.
 
         Raises
         ------
-        NotImplementedError
-            If the profile does not give it (here).
+        ModelEvaluationError
+            If the values give no density.
         """
-        raise NotImplementedError(
-            f"the profile '{self.type()}' does not give its projected "
-            f"density")
-
-    def gives_surface_density(self) -> bool:
-        """
-        Check whether it gives its projected density
-        (see surface_density); here, it does not.
-        """
-        return False
-
-    def potential(
-            self,
-            r: np.ndarray,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        """
-        Return its potential ((km/s)^2), 0 at infinity, at the spherical
-        radii r (kpc; see MassComponent.vcirc2 for the other arguments).
-
-        Raises
-        ------
-        ValueError
-            If its potential is infinite.
-        """
-        # -G (M(<r) / r + 4 pi int_r^inf rho r' dr'), by quadrature
-        return _numerics.spherical_potential(
-            lambda x: self.density(x, params, context),
-            lambda x: self.enclosed_mass(x, params, context), r)
 
 
 class ProfileSersic(SpheroidProfile):
@@ -147,7 +127,7 @@ class ProfileSersic(SpheroidProfile):
     within which half of the projected mass is) and its index n: the
     surface density S_e exp(-b ((R / re)^(1/n) - 1)), with b(n) exact.
     The density, enclosed mass and potential are computed numerically
-    (see _numerics.sersic_tables), for n in [0.3, 12].
+    (see spherical.sersic_tables), for n in [0.3, 12].
     """
 
     @staticmethod
@@ -165,64 +145,49 @@ class ProfileSersic(SpheroidProfile):
                 unit='dex(solMass)', default=10),
             re=ParamScalarDesc(
                 title='Effective radius', desc="the effective radius",
-                min=0, unit='kpc', default=3),
+                min=0, min_exclusive=True, unit='kpc', default=3),
             n=ParamScalarDesc(
                 title='Sersic index', desc="the Sersic index", min=0.3,
                 max=12, unit='', default=4))
 
-    def density(
-            self,
-            r: np.ndarray,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        mass, re, tables = self._scales(params)
-        return mass / re ** 3 * tables.density(np.asarray(r) / re)
+    def at(self, params: ParamValues) -> SphericalDensity:
+        return _SersicDensity(
+            10 ** params['log_m'], params['re'], float(params['n']))
 
-    def enclosed_mass(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        mass, re, tables = self._scales(params)
-        return mass * tables.mass(np.asarray(r, dtype=float) / re)
 
-    def gives_surface_density(self) -> bool:
-        return True
+class _SersicDensity(SphericalDensity):
+    """
+    The density of a Sersic profile of the mass (Msun), the effective
+    radius re (kpc) and the index n (see ProfileSersic).
+    """
 
-    def surface_density(
-            self,
-            R: npt.ArrayLike,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
+    def __init__(self, mass: float, re: float, n: float):
+        self._mass = mass
+        self._re = re
+        self._n = n
+        self._tables = spherical.sersic_tables(n)
+
+    def density(self, r: npt.ArrayLike) -> np.ndarray:
+        return self._mass / self._re ** 3 * self._tables.density(
+            np.asarray(r, dtype=float) / self._re)
+
+    def enclosed_mass(self, r: npt.ArrayLike) -> np.ndarray:
+        return self._mass * self._tables.mass(
+            np.asarray(r, dtype=float) / self._re)
+
+    def potential(self, r: npt.ArrayLike) -> np.ndarray:
+        return G * self._mass / self._re * self._tables.potential(
+            np.asarray(r, dtype=float) / self._re)
+
+    def surface_density(self, R: npt.ArrayLike) -> np.ndarray:
         # S_e exp(-b ((R / re)^(1/n) - 1)), of the total mass 2 pi n
         # re^2 S_e e^b b^(-2n) Gamma(2n)
-        mass, re, _ = self._scales(params)
-        n = float(params['n'])
-        b = _numerics.sersic_b(n)
-        surface_e = mass * b ** (2 * n) / (
+        n, re = self._n, self._re
+        b = spherical.sersic_b(n)
+        surface_e = self._mass * b ** (2 * n) / (
             2 * np.pi * n * re ** 2 * np.exp(b) * scipy.special.gamma(2 * n))
         return surface_e * np.exp(
             -b * ((np.asarray(R, dtype=float) / re) ** (1 / n) - 1))
-
-    def potential(
-            self,
-            r: np.ndarray,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        mass, re, tables = self._scales(params)
-        return G * mass / re * tables.potential(r / re)
-
-    @staticmethod
-    def _scales(
-            params: ParamValues
-    ) -> tuple[float, float, _numerics.SphericalTables]:
-        """Return its mass, its effective radius and its unit tables."""
-        return (10 ** params['log_m'], params['re'],
-                _numerics.sersic_tables(float(params['n'])))
 
 
 class ProfileGauss(SpheroidProfile):
@@ -250,56 +215,46 @@ class ProfileGauss(SpheroidProfile):
                 title='Log mass', desc="log10 of the mass",
                 unit='dex(solMass)', default=9),
             sigma=ParamScalarDesc(
-                title='Dispersion', desc="the dispersion", min=0,
-                unit='kpc', default=1))
+                title='Dispersion', desc="the dispersion",
+                min=0, min_exclusive=True, unit='kpc', default=1))
 
-    def density(
-            self,
-            r: np.ndarray,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        mass, sigma = 10 ** params['log_m'], params['sigma']
-        return mass / ((2 * np.pi) ** 1.5 * sigma ** 3) * np.exp(
+    def at(self, params: ParamValues) -> SphericalDensity:
+        return _GaussDensity(10 ** params['log_m'], params['sigma'])
+
+
+class _GaussDensity(SphericalDensity):
+    """
+    The density of a spherical Gaussian of the mass (Msun) and the
+    dispersion sigma (kpc; see ProfileGauss).
+    """
+
+    def __init__(self, mass: float, sigma: float):
+        self._mass = mass
+        self._sigma = sigma
+
+    def density(self, r: npt.ArrayLike) -> np.ndarray:
+        sigma = self._sigma
+        return self._mass / ((2 * np.pi) ** 1.5 * sigma ** 3) * np.exp(
             -np.asarray(r, dtype=float) ** 2 / (2 * sigma ** 2))
 
-    def enclosed_mass(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        mass, sigma = 10 ** params['log_m'], params['sigma']
-        x = np.asarray(r, dtype=float) / sigma
-        return mass * (scipy.special.erf(x / np.sqrt(2))
-                       - np.sqrt(2 / np.pi) * x * np.exp(-x ** 2 / 2))
+    def enclosed_mass(self, r: npt.ArrayLike) -> np.ndarray:
+        x = np.asarray(r, dtype=float) / self._sigma
+        return self._mass * (scipy.special.erf(x / np.sqrt(2))
+                             - np.sqrt(2 / np.pi) * x * np.exp(-x ** 2 / 2))
 
-    def gives_surface_density(self) -> bool:
-        return True
-
-    def surface_density(
-            self,
-            R: npt.ArrayLike,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        mass, sigma = 10 ** params['log_m'], params['sigma']
-        return mass / (2 * np.pi * sigma ** 2) * np.exp(
-            -np.asarray(R, dtype=float) ** 2 / (2 * sigma ** 2))
-
-    def potential(
-            self,
-            r: np.ndarray,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
+    def potential(self, r: npt.ArrayLike) -> np.ndarray:
         # At r = 0, its limit -G M sqrt(2 / pi) / sigma
-        mass, sigma = 10 ** params['log_m'], params['sigma']
+        sigma = self._sigma
         r = np.asarray(r, dtype=float)
         inner = np.divide(
             scipy.special.erf(r / (np.sqrt(2) * sigma)), r,
             out=np.full_like(r, np.sqrt(2 / np.pi) / sigma), where=r > 0)
-        return -G * mass * inner
+        return -G * self._mass * inner
+
+    def surface_density(self, R: npt.ArrayLike) -> np.ndarray:
+        sigma = self._sigma
+        return self._mass / (2 * np.pi * sigma ** 2) * np.exp(
+            -np.asarray(R, dtype=float) ** 2 / (2 * sigma ** 2))
 
 
 class ProfileNodewise(SpheroidProfile):
@@ -316,7 +271,7 @@ class ProfileNodewise(SpheroidProfile):
     Its density, enclosed mass and potential are exact for that profile:
     the Abel deprojection of the projected density, a polynomial on each
     segment of the nodes, in closed form on each
-    (see _nodewise.NodewiseSigma); a logarithmic cusp at the centre,
+    (see spherical.NodewiseSigma); a logarithmic cusp at the centre,
     where the projected density falls. A projected density that rises
     outward (too steeply for its falls beyond) has a negative density
     and mass, of no model: an error (ModelEvaluationError).
@@ -375,73 +330,68 @@ class ProfileNodewise(SpheroidProfile):
         """Return the interpolation between its nodes."""
         return self._interp
 
-    def linear_knots(self) -> np.ndarray | None:
-        # Its projected density is linear between its nodes when it is
-        # interpolated linearly: see sky.LinearBetweenKnots
-        return self._nodes if self._interp == 'linear' else None
-
     def pdescs(self) -> dict[str, ParamDesc]:
         return dict(log_sigma=ParamVectorDesc(
             len(self._nodes) - 1, title='Log projected density',
             desc="log10 of the projected density at each node but the "
                  "last", unit='dex(solMass / kpc2)', default=7))
 
-    def density(
-            self,
-            r: np.ndarray,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
+    def at(self, params: ParamValues) -> SphericalDensity:
+        log_sigma = np.asarray(params['log_sigma'], dtype=float)
+        return _NodewiseDensity(
+            NodewiseSigma(
+                self._nodes, np.append(10 ** log_sigma, 0), self._interp),
+            log_sigma, self._interp == 'linear')
+
+
+class _NodewiseDensity(SphericalDensity):
+    """
+    The density of a nodewise profile of its projected density
+    (see ProfileNodewise), of the values log_sigma of its parameter (for
+    its errors), linear between its nodes or not.
+    """
+
+    def __init__(
+            self, sigma: NodewiseSigma, log_sigma: np.ndarray, linear: bool
+    ):
+        self._sigma = sigma
+        self._log_sigma = log_sigma
+        self._linear = linear
+
+    def density(self, r: npt.ArrayLike) -> np.ndarray:
         return _non_negative(
-            self._sigma(params).density(r), 'density', params)
+            self._sigma.density(r), 'density', self._log_sigma)
 
-    def enclosed_mass(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
+    def enclosed_mass(self, r: npt.ArrayLike) -> np.ndarray:
         return _non_negative(
-            self._sigma(params).enclosed(r), 'enclosed mass', params)
+            self._sigma.enclosed(r), 'enclosed mass', self._log_sigma)
 
-    def gives_surface_density(self) -> bool:
-        return True
-
-    def surface_density(
-            self,
-            R: npt.ArrayLike,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
-        return self._sigma(params).surface_density(R)
-
-    def potential(
-            self,
-            r: np.ndarray,
-            params: ParamValues,
-            context: MassContext
-    ) -> np.ndarray:
+    def potential(self, r: npt.ArrayLike) -> np.ndarray:
         # -G (M(<r) / r + 4 pi int_r^inf rho s ds)
         r = np.asarray(r, dtype=float)
-        mass = self.enclosed_mass(r, params, context)
-        outer = self._sigma(params).outer_potential(r)
+        mass = self.enclosed_mass(r)
+        outer = self._sigma.outer_potential(r)
         inner = np.divide(mass, r, out=np.zeros_like(r), where=r > 0)
         return -G * (inner + outer)
 
-    def _sigma(self, params: ParamValues) -> NodewiseSigma:
-        """
-        Return its projected density at the values of its parameters.
-        """
-        sigma = np.append(10 ** np.asarray(params['log_sigma']), 0)
-        return NodewiseSigma(self._nodes, sigma, self._interp)
+    def surface_density(self, R: npt.ArrayLike) -> np.ndarray:
+        return self._sigma.surface_density(R)
+
+    def knots(self) -> np.ndarray:
+        return self._sigma.nodes()
+
+    def linear_knots(self) -> np.ndarray | None:
+        # Its projected density is linear between its nodes when it is
+        # interpolated linearly: see sky.LinearBetweenKnots
+        return self._sigma.nodes() if self._linear else None
 
 
 def _non_negative(
-        values: np.ndarray, what: str, params: ParamValues
+        values: np.ndarray, what: str, log_sigma: np.ndarray
 ) -> np.ndarray:
     """
     Return values of what (the density or the enclosed mass) of a
-    nodewise profile of the given parameters, checked: negative where
+    nodewise profile of the values log_sigma, checked: negative where
     its projected density rises outward (only there: on falling
     segments, each term is not negative).
 
@@ -453,8 +403,8 @@ def _non_negative(
     # An error, not a negative mass, which the model would take
     # silently: audit 2026-10-31 #8, #30c
     if np.any(values < 0):
-        log_sigma = np.round(np.asarray(params['log_sigma']), 3).tolist()
         raise ModelEvaluationError(
             f"the nodewise profile has a negative {what}: its projected "
-            f"density (log_sigma {log_sigma}) rises outward too steeply")
+            f"density (log_sigma {np.round(log_sigma, 3).tolist()}) rises "
+            f"outward too steeply")
     return values

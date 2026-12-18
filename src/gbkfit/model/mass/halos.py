@@ -21,10 +21,9 @@ from gbkfit.config import (
 from gbkfit.constants import G
 from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
-from . import _numerics
-from .base import MassContext
+from .profiles import SphericalDensity
 from .halo_params import (
-    DARK_FRACTIONS, ParameterisationChoice, halo_scale_radius, halo_scales,
+    DARK_FRACTIONS, ParameterisationChoice, halo_scales,
     parameterisation_pdescs)
 
 
@@ -40,7 +39,6 @@ __all__ = [
     'ProfileTruncatedNFW',
     'ProfileZhao',
     'ScaledHaloProfile',
-    'SphericalHalo',
     'halo_profile_parser'
 ]
 
@@ -52,58 +50,6 @@ _X_SERIES = 1e-3
 # Below this |y|, expm1(y) / y is taken as its series
 # (see _power_integral)
 _Y_SERIES = 1e-8
-
-
-class SphericalHalo(abc.ABC):
-    """
-    A spherical halo at the values of its parameters
-    (see HaloProfile.at): its density, its mass within spheres and its
-    potential at the spherical radii r (kpc). It is the profile of its
-    spheroid (see shapes): it takes the values of the parameters of the
-    spheroid and its context, as profiles do
-    (see profiles.SpheroidProfile), and uses neither, since it has no
-    parameters left.
-    """
-
-    @abc.abstractmethod
-    def density(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues | None = None,
-            context: MassContext | None = None
-    ) -> np.ndarray:
-        """Return its density (Msun/kpc^3) at the spherical radii r."""
-
-    @abc.abstractmethod
-    def enclosed_mass(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues | None = None,
-            context: MassContext | None = None
-    ) -> np.ndarray:
-        """Return its mass (Msun) within the spherical radii r."""
-
-    def potential(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues | None = None,
-            context: MassContext | None = None
-    ) -> np.ndarray:
-        """
-        Return its potential ((km/s)^2) at the spherical radii r: 0 at
-        infinity, or at the centre if it is infinite at infinity
-        (see zero_at_infinity); here by quadrature.
-        """
-        return _numerics.spherical_potential(
-            self.density, self.enclosed_mass, np.asarray(r, dtype=float))
-
-    def zero_at_infinity(self) -> bool:
-        """
-        Check whether its potential is 0 at infinity (here), or at the
-        centre (of a mass that grows so fast that its potential at
-        infinity is infinite: the pseudo-isothermal halo).
-        """
-        return True
 
 
 class HaloProfile(TypedSerializable, abc.ABC):
@@ -130,7 +76,7 @@ class HaloProfile(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def at(
             self, params: ParamValues, overdensity_density: float
-    ) -> SphericalHalo:
+    ) -> SphericalDensity:
         """
         Return the halo of the values of its parameters and of D rho_ref
         (Msun/kpc^3), the density of the overdensity of its halo at the
@@ -194,14 +140,13 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
         one (not of a dark fraction), and D rho_ref (see at).
         """
         parameterisation = parameterisation or self._parameterisation
-        r_s = halo_scale_radius(parameterisation, params, overdensity_density)
         return halo_scales(
             parameterisation, params, overdensity_density,
-            lambda c: self._scaling_mass(c, params, r_s))
+            lambda c: self._scaling_mass(c, params))
 
     def at(
             self, params: ParamValues, overdensity_density: float
-    ) -> SphericalHalo:
+    ) -> SphericalDensity:
         """
         See HaloProfile.at; not of a dark fraction, which its halo
         solves (see at_scales).
@@ -220,7 +165,7 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
 
     def at_scales(
             self, rho_s: float, r_s: float, params: ParamValues
-    ) -> SphericalHalo:
+    ) -> SphericalDensity:
         """
         Return the halo of the scale density rho_s (Msun/kpc^3) and
         radius r_s (kpc), and of the values of the parameters of the
@@ -228,14 +173,14 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
         """
         return _ScaledHalo(self, rho_s, r_s, self._shape_values(params, r_s))
 
-    def _scaling_mass(
-            self, c: float, params: ParamValues, r_s: float) -> float:
+    def _scaling_mass(self, c: float, params: ParamValues) -> float:
         """
-        Return m(c), the mass shape at the concentration c of the halo
-        of the scale radius r_s (see halo_params): that of its profile.
+        Return m(c), the mass shape at the concentration c that scales
+        the halo (see halo_params): that of its profile. A profile whose
+        shape takes the scale radius (see _shape_values) gives its own.
         """
-        return float(self._mass_shape(
-            np.array(c, dtype=float), self._shape_values(params, r_s)))
+        shape = {name: params[name] for name in self._shape_pdescs()}
+        return float(self._mass_shape(np.array(c, dtype=float), shape))
 
     def _shape_values(
             self, params: ParamValues, r_s: float) -> dict[str, float]:
@@ -271,15 +216,16 @@ class ScaledHaloProfile(HaloProfile, abc.ABC):
         """
         return None
 
-    def _zero_at_infinity(self) -> bool:
+    def _zero_at_infinity(self, shape: dict[str, float]) -> bool:
         """
         Check whether its potential is 0 at infinity (here), or at the
-        centre (see SphericalHalo.zero_at_infinity).
+        centre, for the values of the shape parameters
+        (see SphericalDensity.zero_at_infinity).
         """
         return True
 
 
-class _ScaledHalo(SphericalHalo):
+class _ScaledHalo(SphericalDensity):
     """
     A halo of density rho_s f(r / r_s) at the values of its parameters
     (see ScaledHaloProfile.at_scales).
@@ -297,31 +243,16 @@ class _ScaledHalo(SphericalHalo):
         self._r_s = r_s
         self._shape = shape
 
-    def density(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues | None = None,
-            context: MassContext | None = None
-    ) -> np.ndarray:
+    def density(self, r: npt.ArrayLike) -> np.ndarray:
         return self._rho_s * self._profile._density_shape(
             np.asarray(r, dtype=float) / self._r_s, self._shape)
 
-    def enclosed_mass(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues | None = None,
-            context: MassContext | None = None
-    ) -> np.ndarray:
+    def enclosed_mass(self, r: npt.ArrayLike) -> np.ndarray:
         return 4 * np.pi * self._rho_s * self._r_s ** 3 \
             * self._profile._mass_shape(
                 np.asarray(r, dtype=float) / self._r_s, self._shape)
 
-    def potential(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues | None = None,
-            context: MassContext | None = None
-    ) -> np.ndarray:
+    def potential(self, r: npt.ArrayLike) -> np.ndarray:
         r = np.asarray(r, dtype=float)
         phi = self._profile._potential_shape(r / self._r_s, self._shape)
         if phi is None:
@@ -329,7 +260,7 @@ class _ScaledHalo(SphericalHalo):
         return 4 * np.pi * G * self._rho_s * self._r_s ** 2 * phi
 
     def zero_at_infinity(self) -> bool:
-        return self._profile._zero_at_infinity()
+        return self._profile._zero_at_infinity(self._shape)
 
 
 class ProfileNFW(ScaledHaloProfile):
@@ -448,7 +379,7 @@ class ProfilePseudoIsothermal(ScaledHaloProfile):
             x < _X_SERIES, x ** 2 / 6 - x ** 4 / 20,
             np.log1p(x_safe ** 2) / 2 + np.arctan(x_safe) / x_safe - 1)
 
-    def _zero_at_infinity(self) -> bool:
+    def _zero_at_infinity(self, shape: dict[str, float]) -> bool:
         return False
 
 
@@ -479,8 +410,8 @@ class ProfileEinasto(ScaledHaloProfile):
 
     def _shape_pdescs(self) -> dict[str, ParamScalarDesc]:
         return dict(alpha=ParamScalarDesc(
-            title='Shape parameter', desc="the shape of the profile", min=0,
-            unit='', default=0.17))
+            title='Shape parameter', desc="the shape of the profile",
+            min=0, min_exclusive=True, unit='', default=0.17))
 
     def _density_shape(
             self, x: np.ndarray, shape: dict[str, float]) -> np.ndarray:
@@ -516,7 +447,10 @@ class ProfileZhao(ScaledHaloProfile):
     2F1((3 - g) / a, (b - g) / a; (3 - g) / a + 1; -x^a). The
     generalised NFW halo is the case a = 1, b = 3, and NFW a = 1, b = 3,
     g = 1. Its scale radius r_s is that of this formula (not r_-2), and
-    its concentration r_D / r_s. Its potential is finite for b > 2.
+    its concentration r_D / r_s. Its potential is 0 at infinity for b >
+    2, and at the centre otherwise
+    (see SphericalDensity.zero_at_infinity); it is infinite at every
+    radius of b <= 2 and g >= 2 (ModelEvaluationError).
 
     Parameters
     ----------
@@ -536,14 +470,14 @@ class ProfileZhao(ScaledHaloProfile):
         return dict(
             alpha=ParamScalarDesc(
                 title='Transition sharpness',
-                desc="the sharpness of the transition", min=0,
-                unit='', default=1),
+                desc="the sharpness of the transition",
+                min=0, min_exclusive=True, unit='', default=1),
             beta=ParamScalarDesc(
                 title='Outer slope', desc="the outer slope", unit='',
                 default=3),
             gamma=ParamScalarDesc(
                 title='Inner slope', desc="the inner slope", max=3,
-                unit='', default=1))
+                max_exclusive=True, unit='', default=1))
 
     def _density_shape(
             self, x: np.ndarray, shape: dict[str, float]) -> np.ndarray:
@@ -556,6 +490,21 @@ class ProfileZhao(ScaledHaloProfile):
         p = (3 - g) / a
         return x ** (3 - g) / (3 - g) * scipy.special.hyp2f1(
             p, (b - g) / a, p + 1, -x ** a)
+
+    def _potential_shape(
+            self, x: np.ndarray, shape: dict[str, float]) -> None:
+        # By quadrature; from infinity it needs b > 2, from the centre
+        # g < 2
+        if not self._zero_at_infinity(shape) and shape['gamma'] >= 2:
+            raise ModelEvaluationError(
+                f"the Zhao halo of the outer slope {shape['beta']:g} and "
+                f"the inner slope {shape['gamma']:g} has an infinite "
+                f"potential at every radius: it needs beta > 2 or gamma "
+                f"< 2")
+        return None
+
+    def _zero_at_infinity(self, shape: dict[str, float]) -> bool:
+        return shape['beta'] > 2
 
 
 class ProfileDekelZhao(ScaledHaloProfile):
@@ -589,7 +538,8 @@ class ProfileDekelZhao(ScaledHaloProfile):
 
     def _shape_pdescs(self) -> dict[str, ParamScalarDesc]:
         return dict(gamma=ParamScalarDesc(
-            title='Inner slope', desc="the inner slope", max=3, unit='',
+            title='Inner slope', desc="the inner slope", max=3,
+                max_exclusive=True, unit='',
             default=1))
 
     def _density_shape(
@@ -639,8 +589,7 @@ class ProfileCoreNFW(ScaledHaloProfile):
     def type_title() -> str:
         return 'Cored NFW'
 
-    def _scaling_mass(
-            self, c: float, params: ParamValues, r_s: float) -> float:
+    def _scaling_mass(self, c: float, params: ParamValues) -> float:
         # That of the NFW halo it cores
         return float(_nfw_mass_shape(np.array(c, dtype=float)))
 
@@ -704,15 +653,14 @@ class ProfileTruncatedNFW(ScaledHaloProfile):
     def type_title() -> str:
         return 'Truncated NFW'
 
-    def _scaling_mass(
-            self, c: float, params: ParamValues, r_s: float) -> float:
+    def _scaling_mass(self, c: float, params: ParamValues) -> float:
         # That of the NFW halo it truncates
         return float(_nfw_mass_shape(np.array(c, dtype=float)))
 
     def _shape_pdescs(self) -> dict[str, ParamScalarDesc]:
         return dict(rt=ParamScalarDesc(
             title='Truncation radius', desc="the truncation radius r_t",
-            min=0, unit='kpc', default=200))
+            min=0, min_exclusive=True, unit='kpc', default=200))
 
     def _shape_values(
             self, params: ParamValues, r_s: float) -> dict[str, float]:
@@ -759,7 +707,9 @@ class ProfileNodewiseHalo(HaloProfile):
     fall less steeply than r^-3 (or an error, ModelEvaluationError). Its
     potential is 0 at infinity if its density beyond the last node falls
     more steeply than r^-2, and from the centre otherwise
-    (see SphericalHalo.zero_at_infinity).
+    (see SphericalDensity.zero_at_infinity); it is infinite at every
+    radius if also its density within its first node falls as r^-2 or
+    more steeply (ModelEvaluationError).
 
     Parameters
     ----------
@@ -812,7 +762,7 @@ class ProfileNodewiseHalo(HaloProfile):
 
     def at(
             self, params: ParamValues, overdensity_density: float
-    ) -> SphericalHalo:
+    ) -> SphericalDensity:
         log_rho = np.asarray(params['log_rho'], dtype=float)
         slope = (log_rho[1] - log_rho[0]) \
             / np.log10(self._nodes[1] / self._nodes[0])
@@ -824,7 +774,7 @@ class ProfileNodewiseHalo(HaloProfile):
         return _NodewiseHalo(self._nodes, 10 ** log_rho)
 
 
-class _NodewiseHalo(SphericalHalo):
+class _NodewiseHalo(SphericalDensity):
     """
     A halo of a density given at radial nodes, at the values of its
     parameters (see ProfileNodewiseHalo): on each segment [a, b], the
@@ -834,6 +784,7 @@ class _NodewiseHalo(SphericalHalo):
     """
 
     def __init__(self, nodes: np.ndarray, rho: np.ndarray):
+        self._nodes = nodes
         slopes = np.diff(np.log(rho)) / np.diff(np.log(nodes))
         self._a = np.concatenate(([0.0], nodes))
         self._b = np.concatenate((nodes, [np.inf]))
@@ -841,36 +792,21 @@ class _NodewiseHalo(SphericalHalo):
         self._rho = np.concatenate((rho[:1], rho))
         self._k = np.concatenate((slopes[:1], slopes, slopes[-1:]))
 
-    def density(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues | None = None,
-            context: MassContext | None = None
-    ) -> np.ndarray:
+    def density(self, r: npt.ArrayLike) -> np.ndarray:
         rr = np.asarray(r, dtype=float)[..., None]
         on = (rr >= self._a) & (rr < self._b)
         with np.errstate(divide='ignore'):
             values = self._rho * (rr / self._ref) ** self._k
         return np.sum(np.where(on, values, 0), axis=-1)
 
-    def enclosed_mass(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues | None = None,
-            context: MassContext | None = None
-    ) -> np.ndarray:
+    def enclosed_mass(self, r: npt.ArrayLike) -> np.ndarray:
         # 4 pi rho_ref r_ref^3 int t^(k + 2) dt over each segment, from
         # a / r_ref to x / r_ref, x = r within it (a before, b beyond)
         x = np.clip(np.asarray(r, dtype=float)[..., None], self._a, self._b)
         return 4 * np.pi * np.sum(
             self._rho * self._ref ** 3 * self._spans(self._a, x, 3), axis=-1)
 
-    def potential(
-            self,
-            r: npt.ArrayLike,
-            params: ParamValues | None = None,
-            context: MassContext | None = None
-    ) -> np.ndarray:
+    def potential(self, r: npt.ArrayLike) -> np.ndarray:
         # -G (M(<r) / r + 4 pi int_r^inf rho s ds) from infinity, and G
         # (4 pi int_0^r rho s ds - M(<r) / r) from the centre (of the
         # same gradient G M(<r) / r^2, and 0 at the centre), each
@@ -880,8 +816,14 @@ class _NodewiseHalo(SphericalHalo):
         x = np.clip(r[..., None], self._a, self._b)
         if self.zero_at_infinity():
             spans = self._spans(x, self._b, 2)
-        else:
+        elif self._k[0] > -2:
             spans = self._spans(self._a, x, 2)
+        else:
+            raise ModelEvaluationError(
+                f"the nodewise halo has an infinite potential at every "
+                f"radius: its density falls as r^{self._k[0]:.3g} within "
+                f"its first node and r^{self._k[-1]:.3g} beyond its last; "
+                f"it needs a slope above -2 within or below -2 beyond")
         outer = 4 * np.pi * np.sum(
             self._rho * self._ref ** 2 * spans, axis=-1)
         mass = self.enclosed_mass(r)
@@ -894,6 +836,9 @@ class _NodewiseHalo(SphericalHalo):
         # Of a finite potential at infinity: beyond its last node, a
         # density that falls more steeply than r^-2
         return self._k[-1] < -2
+
+    def knots(self) -> np.ndarray:
+        return self._nodes
 
     def _spans(
             self, lower: np.ndarray, upper: np.ndarray, power: int

@@ -24,7 +24,7 @@ from ._fixed_point import fixed_point
 from .components.base import Balanced, GalaxyMass, Placed, Thickened
 from .extras import Extras
 from .mass import MassContext
-from .mass.sky import (
+from .mass.placement import (
     MassPlace, MassPlane, RingPlacement, SkyPlacement, SpheroidAxis,
     plane_tilt)
 

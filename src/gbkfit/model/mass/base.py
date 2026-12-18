@@ -6,16 +6,21 @@ spherical components (MassSpherical).
 import abc
 import dataclasses
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import (
+    TYPE_CHECKING, Annotated, Any, Literal, Protocol, TypeAlias)
 
 import numpy as np
 import numpy.typing as npt
 import scipy.integrate
+from annotated_types import Ge, Len
+from pydantic import FiniteFloat
 
 from .._capabilities import Capability, Need
-from gbkfit.config import TypedSerializable, check_name, check_options
-from gbkfit.constants import G
+from gbkfit.config import (
+    TypedSerializable, Unit, check_name, check_options)
 from gbkfit.params import ParamDesc, ParamValues
+from .spherical import (
+    spherical_cell_masses, spherical_forces, spherical_vcirc2)
 
 if TYPE_CHECKING:
     from .profiles import SpheroidProfile
@@ -26,16 +31,21 @@ __all__ = [
     'ComponentDensity',
     'DiskDensity',
     'FollowedDensity',
-    'FollowsComponent',
     'MassComponent',
     'MassContext',
     'MassSpherical',
     'SpheroidDensity',
     'forces_in_plane',
-    'height_integral',
     'height_potential'
 ]
 
+
+# The radial nodes of a nodewise mass part (kpc), two at least
+Nodes: TypeAlias = Annotated[
+    Sequence[Annotated[FiniteFloat, Ge(0)]], Len(2), Unit('kpc')]
+
+# A force of a mass: radial ('R', -dPhi/dR) or vertical ('z', -dPhi/dz)
+Axis: TypeAlias = Literal['R', 'z']
 
 # The steps of the trapezoid rule between two heights of a height
 # potential (see height_potential)
@@ -212,8 +222,8 @@ class DiskDensity(ComponentDensity, Protocol):
         between which the pdfs of the height of all its terms are
         linear, and beyond the last 0 (a table, e.g. of the vertical
         equilibrium 'galaxy'), which its gravity takes as a linear map
-        of the pdfs there (see _disk_forces.TabulatedPotential); None if
-        they are not.
+        of the pdfs there (see _disk_potential.TabulatedPotential);
+        None if they are not.
         """
         ...
 
@@ -356,10 +366,6 @@ class FollowsComponent:
         self._component = component
         self._rstep = rstep
 
-    def component(self) -> str:
-        """Return the name of the component it follows."""
-        return self._component
-
     def rstep(self) -> float | None:
         """Return the width of the rings of its subnodes (see above)."""
         return self._rstep
@@ -422,6 +428,14 @@ class MassComponent(TypedSerializable, abc.ABC):
         vertical structure) it follows, if any; none here.
         """
         return None
+
+    def check_followed(
+            self, followed: Mapping[str, FollowedDensity]) -> None:
+        """
+        Raise ValueError if it cannot be made in a galaxy whose
+        components that the mass follows have the given densities, by
+        name (see FollowedDensity); here, it can.
+        """
 
     def needs(self) -> tuple[Need, ...]:
         """
@@ -772,11 +786,9 @@ class MassSpherical(MassComponent, abc.ABC):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # Of its enclosed mass: the share of a shell between the
-        # latitudes b1 < |b| < b2 is sin(b2) - sin(b1)
-        return np.outer(
-            np.diff(self.enclosed_mass(r_edges, params, context)),
-            np.diff(np.sin(b_edges)))
+        return spherical_cell_masses(
+            r_edges, b_edges,
+            lambda r: self.enclosed_mass(r, params, context))
 
     def vcirc2(
             self,
@@ -784,11 +796,8 @@ class MassSpherical(MassComponent, abc.ABC):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # G M(<r) / r, 0 at the centre
-        R = np.asarray(R, dtype=float)
-        return G * np.divide(
-            self.enclosed_mass(R, params, context), R,
-            out=np.zeros_like(R), where=R > 0)
+        return spherical_vcirc2(
+            R, lambda r: self.enclosed_mass(r, params, context))
 
     def density(
             self,
@@ -806,11 +815,5 @@ class MassSpherical(MassComponent, abc.ABC):
             params: ParamValues,
             context: MassContext
     ) -> tuple[np.ndarray, np.ndarray]:
-        # -G M(<r) / r^3 (R, z), 0 at the centre
-        R, z = np.broadcast_arrays(
-            np.asarray(R, dtype=float), np.asarray(z, dtype=float))
-        r = np.hypot(R, z)
-        scale = -G * np.divide(
-            self.enclosed_mass(r, params, context), r ** 3,
-            out=np.zeros_like(r), where=r > 0)
-        return scale * R, scale * z
+        return spherical_forces(
+            R, z, lambda r: self.enclosed_mass(r, params, context))

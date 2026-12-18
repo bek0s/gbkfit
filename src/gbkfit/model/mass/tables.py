@@ -17,7 +17,7 @@ from .._capabilities import Need
 from gbkfit.config import Column, FilePath, Unit, check_options, config_path
 from gbkfit.cosmology import Distance
 from gbkfit.io import read_column, read_table
-from gbkfit.params import ParamDesc, ParamValues
+from gbkfit.params import ModelEvaluationError, ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .base import MassComponent, MassContext
 
@@ -52,9 +52,10 @@ class MassTable(MassComponent):
     without D0, V^2 is as given, and lengths are physical radii (e.g. in
     the Milky Way).
 
-    Between its radii, V |V| is the cubic spline through them, exact at
-    them, from V = 0 at the centre (a radius of 0 is added if the table
-    has none); beyond its last radius, it has no values (ValueError).
+    Between its radii, V |V| is the monotone cubic (PCHIP) through them,
+    exact at them and never beyond its neighbours, from V = 0 at the
+    centre (a radius of 0 is added if the table has none); beyond its
+    last radius, it has no values (ModelEvaluationError).
 
     It gives its circular velocity in its plane only: no enclosed mass,
     density, forces off its plane or potential (NotImplementedError), as
@@ -184,13 +185,15 @@ class MassTable(MassComponent):
         self._velocities = velocities * (u.km / u.s)
         self._assumed_distance = None if assumed_distance is None \
             else float(assumed_distance)
-        # The spline of V |V| ((km/s)^2) in the radii of the table, from
-        # 0
+        # The monotone cubic of V |V| ((km/s)^2) in the radii of the
+        # table, from 0: a cubic spline overshoots between steep points
+        # and can turn V^2 negative there
         x = self._radii.value
         v = self._velocities.to_value(u.km / u.s)
         if x[0] > 0:
             x, v = np.concatenate([[0.0], x]), np.concatenate([[0.0], v])
-        self._spline = scipy.interpolate.CubicSpline(x, v * np.abs(v))
+        self._spline = scipy.interpolate.PchipInterpolator(
+            x, v * np.abs(v))
 
     def radii(self) -> u.Quantity:
         """Return the radii of the table."""
@@ -236,7 +239,7 @@ class MassTable(MassComponent):
         # round off: the last one can come out a hair beyond itself
         last = self._spline.x[-1]
         if np.any(x > last * (1 + _RADIUS_ROUNDING)):
-            raise ValueError(
+            raise ModelEvaluationError(
                 f"the mass component '{self.name()}' has a table to the "
                 f"radius {last:g} {self._radii.unit}; it was asked for radii "
                 f"up to {np.max(x):g}")

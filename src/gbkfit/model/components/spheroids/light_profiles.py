@@ -20,8 +20,8 @@ from gbkfit.params import (
     ModelEvaluationError, ParamDesc, ParamScalarDesc, ParamValues,
     ParamVectorDesc)
 from ...mass import projected_ratio
-from ...mass._nodewise import NodewiseSigma
-from ...mass._numerics import sersic_b, sersic_density_table, sersic_tables
+from ...mass.spherical import (
+    NodewiseSigma, sersic_b, sersic_density_table, sersic_tables)
 from ...mass.profiles import (
     ProfileGauss, ProfileNodewise, ProfileSersic, SpheroidProfile)
 from ...mass.shapes import ShapeFlattened, SpheroidShape
@@ -251,7 +251,7 @@ class LightSersic(LightProfile):
     (arcsec; within which half of its light is) and the index n, with
     b(n) exact, laid out in a shape (see Spheroid). Its density,
     infinite at the centre for n > 1, is computed numerically
-    (see mass._numerics.sersic_density_table), for n in [0.3, 12]: f(u)
+    (see mass.spherical.sersic_density_table), for n in [0.3, 12]: f(u)
     = exp(T(ln u) - b u^(1/n)), the table T of ln f + b u^(1/n) is
     smooth. Its projection is exact.
     """
@@ -342,7 +342,7 @@ class LightSersic(LightProfile):
 
 
 # The number of points of the tables of the Sersic profiles
-# (see mass._numerics.sersic_density_table)
+# (see mass.spherical.sersic_density_table)
 _SERSIC_TABLE_SIZE = 512
 
 
@@ -351,7 +351,7 @@ def _sersic_table(n: float) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the table of the Sersic profile of index n (see table): ln f
     + b u^(1/n), of f its deprojection
-    (see mass._numerics.sersic_density_table).
+    (see mass.spherical.sersic_density_table).
     """
     log_f, (zero, step, _) = sersic_density_table(n, _SERSIC_TABLE_SIZE)
     u = np.exp(zero + step * np.arange(len(log_f)))
@@ -500,7 +500,7 @@ class LightNodewise(LightProfile):
     or a cubic, akima or pchip), and 0 beyond the last node; e.g. the
     measured profile of a bulge, or a free one. Its density is the exact
     spherical deprojection of that, laid out in the shape
-    (see mass._nodewise.NodewiseSigma; a logarithmic cusp at the centre,
+    (see mass.spherical.NodewiseSigma; a logarithmic cusp at the centre,
     where the brightness falls), and its projection is exact. A
     brightness that rises outward too steeply has a negative density, of
     no model: an error (ModelEvaluationError).

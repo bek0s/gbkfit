@@ -25,8 +25,8 @@ from gbkfit.io import write_data
 from gbkfit.model import (
     Additive, MassSpheroid, ProfileNodewise, ProfileSersic, ShapeFlattened,
     ContinuumSpheroid, component_parser, galaxy_parser)
-from gbkfit.model.mass import _numerics
-from gbkfit.model.mass._nodewise import NodewiseSigma
+from gbkfit.model.mass.spherical import (
+    NodewiseSigma, sersic_b, sersic_tables)
 from gbkfit.params import ModelEvaluationError
 
 
@@ -74,7 +74,7 @@ def sky_frame(xpos, ypos, posa, incl, size=64):
 
 def sersic_light(n, ie, re):
     """The total light of a Sersic profile."""
-    b = _numerics.sersic_b(n)
+    b = sersic_b(n)
     return 2 * np.pi * n * re ** 2 * ie * np.exp(b) * b ** (-2 * n) \
         * scipy.special.gamma(2 * n)
 
@@ -99,7 +99,7 @@ def test_a_flattened_sersic_spheroid_projects_exactly(
     major, minor, projected = sky_frame(**GEOMETRY, size=96)
     qp = projected(0.6)
     m = np.sqrt(major ** 2 + (minor / qp) ** 2)
-    b = _numerics.sersic_b(1)
+    b = sersic_b(1)
     expected = 2 * np.exp(-b * (m / 3 - 1)) / qp
     model = data[0]['brightness'].data
     within = (m > 3) & (m < 9)
@@ -158,7 +158,7 @@ def test_without_a_depth_axis_a_spheroid_is_its_exact_projection(
     major, minor, projected = sky_frame(**GEOMETRY)
     if profile['type'] == 'sersic':
         qp = projected(0.6)
-        b = _numerics.sersic_b(4)
+        b = sersic_b(4)
         m = np.sqrt(major ** 2 + (minor / qp) ** 2)
         expected = 2 * np.exp(-b * ((m / 3) ** (1 / 4) - 1)) / qp
     else:
@@ -371,7 +371,7 @@ def test_the_cusp_of_a_sersic_sphere_keeps_its_light(
     model = data[0]['brightness'].data
     assert np.isfinite(model).all()
     flux = model.sum() * STEP ** 2
-    share = float(_numerics.sersic_tables(4).mass(12 / 2))
+    share = float(sersic_tables(4).mass(12 / 2))
     assert flux == pytest.approx(sersic_light(4, 1, 2) * share, rel=4e-3)
 
 
@@ -543,17 +543,18 @@ def test_the_mass_of_an_mge_is_that_of_its_gaussians():
     masses = [upsilon * 2 * np.pi * i0 * (s * kpc) ** 2
               for i0, s in ((3, 0.5), (1, 2))]
     shape, profile, values = mass.context.density('bulge').terms()[0]
+    sphere = profile.at(values)
     r = np.array([0.005, 0.02, 0.1])
     within = [scipy.integrate.quad(
-        lambda x: 4 * np.pi * x ** 2 * float(profile.density(
-            np.array(x), values, mass.context)), 0, radius)[0]
+        lambda x: 4 * np.pi * x ** 2 * float(sphere.density(np.array(x))),
+        0, radius)[0]
         for radius in r]
     np.testing.assert_allclose(
-        upsilon * shape.vcirc2(r, profile, values, mass.context),
+        upsilon * shape.vcirc2(r, sphere, values),
         G * upsilon * np.array(within) / r, rtol=1e-8)
     sigma = 0.5 * kpc
     np.testing.assert_allclose(
-        upsilon * profile.potential(r, values, mass.context),
+        upsilon * sphere.potential(r),
         -G * masses[0] * scipy.special.erf(r / (np.sqrt(2) * sigma)) / r,
         rtol=1e-12)
     total = stars.enclosed_mass(np.array([1e3]), own, mass.context)[0]
@@ -1030,7 +1031,7 @@ def test_the_spherical_jeans_tables_of_light_at_nodes_are_those_of_cylinders(
     # at each node
     ie, re, n = 2.0, 1.5, 2.0
     nodes = np.concatenate([[0], np.geomspace(0.05, 12, 40)])
-    b = _numerics.sersic_b(n)
+    b = sersic_b(n)
     brightness = ie * np.exp(-b * ((nodes / re) ** (1 / n) - 1))
     tables = {}
     for alignment, anisotropy in (('cylindrical', dict(stars_beta_z=0.0)),

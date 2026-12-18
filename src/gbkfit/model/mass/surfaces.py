@@ -10,13 +10,11 @@ from the pull of their rings there (see _disk_forces).
 """
 
 import abc
-import functools
 from collections.abc import Callable
 from typing import Annotated, Any
 
 import numpy as np
 import numpy.typing as npt
-import scipy.interpolate
 import scipy.special
 from annotated_types import Gt
 from astropy.stats import gaussian_fwhm_to_sigma
@@ -26,11 +24,13 @@ from gbkfit.config import (
 from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
-from . import _disk_forces, _disk_gravity, _numerics
-from ._nodewise import Nodes
+from . import (
+    _disk_forces, _disk_gravity, _disk_potential, _exponential, _quadrature,
+    _rings)
 from .base import (
-    ComponentDensity, FollowsComponent, MassContext, height_potential)
-from .vertical import DiskVertical, VerticalComponent, VerticalLaw
+    Axis, ComponentDensity, FollowsComponent, MassContext, Nodes,
+    height_potential)
+from .vertical import DiskVertical, VerticalComponent
 
 
 __all__ = [
@@ -42,12 +42,6 @@ __all__ = [
     'disk_surface_parser'
 ]
 
-
-# The table of the shape of thick exponential disks of each vertical law
-# (see _exponential_shape): ln F on grids of ln x (32 points per decade)
-# and ln eta, interpolated by a bicubic spline (to about 1e-6, relative)
-_TABLE_X = np.geomspace(1e-4, 1e4, 257)
-_TABLE_ETA = np.geomspace(1e-3, 1, 49)
 
 # The pull of the rings of an exponential disk as thick as a component
 # (see SurfaceExponential): polynomials of this degree, on panels of
@@ -64,7 +58,6 @@ _COMPONENT_PANELS = 64
 # a dispersion, and of widths that halve towards each radius (where the
 # kernel has a logarithm and a pole) down to 2^-40 of a dispersion
 _RING_REACH = 10
-_RING_X, _RING_W = np.polynomial.legendre.leggauss(8)
 _RING_STEPS = 2.0 ** -np.arange(0, 41)
 
 
@@ -77,7 +70,7 @@ def _ring_vcirc2(
     """
     Return v^2 at the radii R > 0 of a thin disk of the surface density
     surface (a function) within _RING_REACH sigma of peak: 2 G PV int
-    S(a) [a K / (a + R) - a E / (a - R)] da (see _disk_gravity), with
+    S(a) [a K / (a + R) - a E / (a - R)] da (see _rings), with
     the principal value of the pole -2 R / (a - R) as S(R) times that of
     1 / (a - R), analytic, plus the integral of (S(a) - S(R)) / (a - R).
     """
@@ -90,9 +83,7 @@ def _ring_vcirc2(
         np.broadcast_to(ring, (len(R), len(ring))), r - steps, r + steps,
         np.broadcast_to([lo, hi], (len(R), 2))), axis=1)
     cuts = np.sort(np.clip(cuts, lo, hi), axis=1)
-    a0, a1 = cuts[:, :-1, None], cuts[:, 1:, None]
-    a = (((a1 - a0) * _RING_X + a1 + a0) / 2).reshape(len(R), -1)
-    w = ((a1 - a0) * _RING_W / 2).reshape(len(R), -1)
+    a, w = _quadrature.panel_nodes(cuts)
     d = a - r
     # Points that round to R, of no weight, are left out
     used = d != 0
@@ -100,58 +91,11 @@ def _ring_vcirc2(
     density = surface(a)
     at_r = surface(r)
     with np.errstate(invalid='ignore', divide='ignore'):
-        kernel = np.where(used, _disk_gravity.thin_kernel(r, a, d_safe), 0)
+        kernel = np.where(used, _rings.thin_kernel(r, a, d_safe), 0)
         pole = np.sum(np.where(
             used, w * (density - at_r) / d_safe, 0), axis=1)
         pole += at_r[:, 0] * np.log(np.abs((hi - R) / (lo - R)))
     return G * (np.sum(w * density * kernel, axis=1) - 2 * R * pole)
-
-
-def _exponential_shape_direct(
-        x: np.ndarray, transform: Callable[[np.ndarray], np.ndarray]
-) -> np.ndarray:
-    """
-    Return F(x) of _exponential_shape at each x, for T(q) given in units
-    of 1 / rd.
-    """
-    return x * _numerics.bessel_j1_integral(
-        x, lambda q: (1 + q ** 2) ** -1.5 * transform(q))
-
-
-@functools.lru_cache(maxsize=None)
-def _exponential_shape_table(
-        law: type[VerticalLaw]) -> scipy.interpolate.RectBivariateSpline:
-    """
-    Return the table of the shape of thick disks of a vertical law.
-    """
-    table = [
-        _exponential_shape_direct(
-            _TABLE_X, functools.partial(law.transform, h=eta))
-        for eta in _TABLE_ETA]
-    return scipy.interpolate.RectBivariateSpline(
-        np.log(_TABLE_ETA), np.log(_TABLE_X), np.log(table))
-
-
-def _exponential_shape(
-        x: np.ndarray, law: type[VerticalLaw], eta: float) -> np.ndarray:
-    """
-    Return F(x) = x int_0^inf q J1(q x) (1 + q^2)^(-3/2) T(q eta) dq,
-    the shape of the circular velocity of a thick exponential disk of a
-    vertical law (v^2 = G M / rd F(R / rd), with eta = hz / rd), at x >
-    0: from its table where the table covers x and eta, and otherwise on
-    a log grid (see _numerics.on_log_grid).
-    """
-    out = np.empty_like(x)
-    inside = (x >= _TABLE_X[0]) & (x <= _TABLE_X[-1]) \
-        & (_TABLE_ETA[0] <= eta <= _TABLE_ETA[-1])
-    if inside.any():
-        out[inside] = np.exp(_exponential_shape_table(law).ev(
-            np.log(eta), np.log(x[inside])))
-    if not inside.all():
-        out[~inside] = _numerics.on_log_grid(
-            x[~inside], lambda xs: _exponential_shape_direct(
-                xs, functools.partial(law.transform, h=eta)))
-    return out
 
 
 def _component_knots(knots: np.ndarray, rd: float) -> np.ndarray:
@@ -192,6 +136,13 @@ class DiskSurface(TypedSerializable, abc.ABC):
         """
         return np.empty(0)
 
+    def thin_only(self) -> bool:
+        """
+        Check whether its disk must be thin (see MassDisk); here, it
+        need not.
+        """
+        return False
+
     @abc.abstractmethod
     def pdescs(self) -> dict[str, ParamDesc]:
         """Return its parameters, by name."""
@@ -221,6 +172,26 @@ class DiskSurface(TypedSerializable, abc.ABC):
             If it does not give its surface density.
         """
 
+    def cylinder_mass(
+            self,
+            R: npt.ArrayLike,
+            params: ParamValues,
+            context: MassContext
+    ) -> np.ndarray:
+        """
+        Return its mass (Msun) within the cylinders of the radii R
+        (kpc),
+
+            2 pi int_0^R Sigma(R') R' dR';
+
+        here by composite quadrature, cut at its knots (exact for a
+        surface density linear between them;
+        see _quadrature.cumulative_integral).
+        """
+        return 2 * np.pi * _quadrature.cumulative_integral(
+            lambda r: r * self.surface_density(r, params, context), R,
+            self.knots(context))
+
     @abc.abstractmethod
     def vcirc2(
             self,
@@ -239,7 +210,7 @@ class DiskSurface(TypedSerializable, abc.ABC):
     @abc.abstractmethod
     def force(
             self,
-            axis: _disk_forces.Axis,
+            axis: Axis,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
             vertical: DiskVertical,
@@ -310,8 +281,8 @@ class SurfaceExponential(DiskSurface):
                 title='Log mass', desc="log10 of the mass",
                 unit='dex(solMass)', default=10),
             rd=ParamScalarDesc(
-                title='Scale length', desc="the scale length", min=0,
-                unit='kpc', default=3))
+                title='Scale length', desc="the scale length",
+                min=0, min_exclusive=True, unit='kpc', default=3))
 
     def surface_density(
             self,
@@ -323,6 +294,16 @@ class SurfaceExponential(DiskSurface):
         rd = params['rd']
         return mass / (2 * np.pi * rd ** 2) * np.exp(
             -np.asarray(R, dtype=float) / rd)
+
+    def cylinder_mass(
+            self,
+            R: npt.ArrayLike,
+            params: ParamValues,
+            context: MassContext
+    ) -> np.ndarray:
+        # M (1 - (1 + x) e^-x), x = R / rd
+        x = np.maximum(np.asarray(R, dtype=float), 0) / params['rd']
+        return 10 ** params['log_m'] * (-np.expm1(-x) - x * np.exp(-x))
 
     def vcirc2(
             self,
@@ -345,13 +326,13 @@ class SurfaceExponential(DiskSurface):
                 - scipy.special.i1e(y_safe) * scipy.special.k1e(y_safe))
             return np.where(y > 0, 2 * G * mass / rd * y_safe ** 2 * bessel, 0)
         if (law := vertical.law()) is not None:
-            # v^2 = G M / rd F(R / rd) (see _exponential_shape)
+            # v^2 = G M / rd F(R / rd) (see _exponential)
             x = R / rd
             out = np.zeros_like(R)
             positive = x > 0
             if positive.any():
-                out[positive] = _exponential_shape(
-                    x[positive], type(law), params['hz'] / rd)
+                out[positive] = _exponential.vcirc2_shape(
+                    x[positive], type(law).transform, params['hz'] / rd)
             return G * mass / rd * out
         return self._vcirc2_component(R, vertical, params, context)
 
@@ -372,17 +353,18 @@ class SurfaceExponential(DiskSurface):
         outer = shapes[-1]
 
         # The outer shape at every radius: v^2 = G M / rd F(R / rd),
-        # with T(q / rd) of the shape, smooth in ln k (see on_log_grid)
+        # with T(q / rd) of the shape, smooth in ln k
+        # (see _exponential.on_log_grid)
         def transform(q: np.ndarray) -> np.ndarray:
-            return _numerics.on_log_grid(
+            return _exponential.on_log_grid(
                 q / rd, lambda k: gravity.height_transform(outer, k))
         x = R / rd
         out = np.zeros_like(R)
         positive = x > 0
         if positive.any():
-            out[positive] = _numerics.on_log_grid(
+            out[positive] = _exponential.on_log_grid(
                 x[positive],
-                lambda xs: _exponential_shape_direct(xs, transform))
+                lambda xs: _exponential.vcirc2_shape_direct(xs, transform))
         # The difference to the shape within the subnodes, of the rings
         sigma = self.surface_density(gravity.radii, params, context)
         inner = gravity.vcirc2(
@@ -392,7 +374,7 @@ class SurfaceExponential(DiskSurface):
 
     def force(
             self,
-            axis: _disk_forces.Axis,
+            axis: Axis,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
             vertical: DiskVertical,
@@ -400,14 +382,14 @@ class SurfaceExponential(DiskSurface):
             context: MassContext
     ) -> np.ndarray:
         # From the tables of the disk of M = rd = 1
-        # (see _disk_forces.ExponentialForce); as thick as a component,
+        # (see _exponential.ExponentialForce); as thick as a component,
         # as vcirc2: of the outer shape at every radius, and the
         # difference to the shape within the subnodes, of the rings
         mass = 10 ** params['log_m']
         rd = params['rd']
         R, z = np.broadcast_arrays(
             np.asarray(R, dtype=float), np.asarray(z, dtype=float))
-        force = _disk_forces.exponential_force(
+        force = _exponential.exponential_force(
             axis, R, z, rd, vertical.height_cuts(context))
         if vertical.thin(context):
             return force.thin(mass).reshape(R.shape)
@@ -420,7 +402,9 @@ class SurfaceExponential(DiskSurface):
         edge = vertical.knots(context)[-1:]
 
         def outer(r: np.ndarray, h: np.ndarray) -> np.ndarray:
-            return vertical.shapes(edge, h, context)[None]
+            # The shape at the last subnode, at every radius r
+            return np.broadcast_to(
+                vertical.shapes(edge, h, context), (len(r), len(h)))[None]
         rings = _disk_forces.disk_force(
             axis, _component_knots(vertical.knots(context), rd), R, z,
             _COMPONENT_DEGREE, vertical.height_cuts(context))
@@ -457,6 +441,9 @@ class SurfaceGaussRing(DiskSurface):
     def type_title() -> str:
         return 'Gaussian ring'
 
+    def thin_only(self) -> bool:
+        return True
+
     def pdescs(self) -> dict[str, ParamDesc]:
         return dict(
             log_m=ParamScalarDesc(
@@ -467,8 +454,8 @@ class SurfaceGaussRing(DiskSurface):
                 unit='kpc', default=5),
             fwhm=ParamScalarDesc(
                 title='Full width at half maximum',
-                desc="the full width at half maximum", min=0,
-                unit='kpc', default=2))
+                desc="the full width at half maximum",
+                min=0, min_exclusive=True, unit='kpc', default=2))
 
     def surface_density(
             self,
@@ -477,12 +464,21 @@ class SurfaceGaussRing(DiskSurface):
             context: MassContext
     ) -> np.ndarray:
         peak, sigma = params['r_peak'], self._sigma(params)
-        mass = 10 ** params['log_m']
-        integral = sigma ** 2 * np.exp(-peak ** 2 / (2 * sigma ** 2)) \
-            + peak * sigma * np.sqrt(np.pi / 2) * (
-                1 + scipy.special.erf(peak / (sigma * np.sqrt(2))))
-        return mass / (2 * np.pi * integral) * np.exp(
+        scale = 10 ** params['log_m'] / (
+            2 * np.pi * _gauss_ring_integral(np.inf, peak, sigma))
+        return scale * np.exp(
             -(np.asarray(R, dtype=float) - peak) ** 2 / (2 * sigma ** 2))
+
+    def cylinder_mass(
+            self,
+            R: npt.ArrayLike,
+            params: ParamValues,
+            context: MassContext
+    ) -> np.ndarray:
+        peak, sigma = params['r_peak'], self._sigma(params)
+        R = np.maximum(np.asarray(R, dtype=float), 0)
+        return 10 ** params['log_m'] * _gauss_ring_integral(R, peak, sigma) \
+            / _gauss_ring_integral(np.inf, peak, sigma)
 
     def vcirc2(
             self,
@@ -506,19 +502,17 @@ class SurfaceGaussRing(DiskSurface):
 
     def force(
             self,
-            axis: _disk_forces.Axis,
+            axis: Axis,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
             vertical: DiskVertical,
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # (polynomials of degree 8 on panels of half a dispersion,
-        # within _RING_REACH of the peak) TODO: speed. The weights of
-        # its rings change with its parameters, so that they are not
-        # cached in a fit (about 1 s a step at the heights of a layer at
-        # 40 radii); a table of the ring of unit dispersion over r_peak
-        # / s would scale
+        # Polynomials of degree 8 on panels of half a dispersion, within
+        # _RING_REACH of the peak; their weights change with its
+        # parameters, so they are built each time, not cached (about 1 s
+        # a step at the heights of a layer at 40 radii)
         if not vertical.thin(context):
             raise NotImplementedError(
                 "a Gaussian ring is thin only (vertical: thin)")
@@ -528,7 +522,7 @@ class SurfaceGaussRing(DiskSurface):
         knots = np.unique(np.clip(
             peak + sigma * np.arange(-_RING_REACH, _RING_REACH + 0.25, 0.5),
             0, None))
-        force = _disk_forces.disk_force(axis, knots, R, z, 8)
+        force = _disk_forces.disk_force(axis, knots, R, z, 8, keep=False)
         return force.thin(
             self.surface_density(force.radii, params, context)
         ).reshape(R.shape)
@@ -537,6 +531,23 @@ class SurfaceGaussRing(DiskSurface):
     def _sigma(params: ParamValues) -> float:
         """Return its dispersion s (kpc)."""
         return params['fwhm'] * gaussian_fwhm_to_sigma
+
+
+def _gauss_ring_integral(
+        R: float | np.ndarray, peak: float, sigma: float
+) -> np.ndarray:
+    """
+    Return int_0^R exp(-(R' - peak)^2 / (2 sigma^2)) R' dR', in closed
+    form:
+
+        sigma^2 (exp(-peak^2 / (2 sigma^2)) - exp(-(R - peak)^2
+        / (2 sigma^2))) + peak sigma (pi / 2)^(1/2) (erf((R - peak)
+        / (sigma 2^(1/2))) + erf(peak / (sigma 2^(1/2)))).
+    """
+    t = np.sqrt(2) * sigma
+    return sigma ** 2 * (np.exp(-(peak / t) ** 2) - np.exp(
+        -((R - peak) / t) ** 2)) + peak * sigma * np.sqrt(np.pi / 2) * (
+            scipy.special.erf((R - peak) / t) + scipy.special.erf(peak / t))
 
 
 class SurfaceNodewise(DiskSurface):
@@ -636,7 +647,7 @@ class SurfaceNodewise(DiskSurface):
 
     def force(
             self,
-            axis: _disk_forces.Axis,
+            axis: Axis,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
             vertical: DiskVertical,
@@ -777,7 +788,7 @@ class SurfaceComponent(FollowsComponent, DiskSurface):
 
     def force(
             self,
-            axis: _disk_forces.Axis,
+            axis: Axis,
             R: npt.ArrayLike,
             z: npt.ArrayLike,
             vertical: DiskVertical,
@@ -824,14 +835,13 @@ class SurfaceComponent(FollowsComponent, DiskSurface):
                 R, z, vertical, params, context)
         # In the thick layer of the same component, a table: each term,
         # as its force, see TabulatedPotential
-        potential = _disk_forces.tabulated_potential(
+        potential = _disk_potential.tabulated_potential(
             np.union1d(knots, vertical.knots(context)), R, z, nodes,
             cuts=vertical.height_cuts(context))
         return potential(
             self._upsilon(density, params)
             * density.surface_densities(potential.radii),
-            density.height_pdfs(potential.radii, potential.heights),
-            density.height_pdfs)
+            density.height_pdfs(potential.radii, potential.heights))
 
     def _own_layer(
             self, vertical: DiskVertical, context: MassContext) -> bool:

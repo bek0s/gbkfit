@@ -9,7 +9,8 @@ from gbkfit.constants import G
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
 from .base import MassContext, MassSpherical
-from .sky import PointLayer, SkyLayer, SkyPlacement
+from .placement import SkyPlacement
+from .sky import PointLayer, SkyLayer
 
 
 __all__ = [
@@ -21,7 +22,8 @@ class MassPoint(MassSpherical):
     """
     A point mass of 10^log_m Msun at the centre: v^2 = G M / r and the
     potential -G M / r. Its density is 0 away from the centre. On the
-    sky, a point at the centre of its galaxy (see sky.SkyProjected).
+    sky, a point at the centre of its galaxy
+    (see placement.SkyProjected).
 
     Parameters
     ----------
