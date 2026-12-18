@@ -11,11 +11,12 @@ from collections.abc import Sequence
 from gbkfit.config import ConfigError, config_path, item_prefixes
 from gbkfit.params import ParamDesc, pdescs_with_units
 from gbkfit.utils import iterutils
+from ._capabilities import Capability
 from .components import _units
 from .components._needs import Need, check_densities, check_needs
 from .components.base import Component, ComponentLinks, Followable
 from .distance import Distance
-from .gravity import Capability, Gravity, GravityNewton
+from .gravity import Gravity, GravityNewton
 from .mass import (
     ComponentDensity, DiskDensity, FollowedDensity, MassComponent, MassModel,
     SpheroidDensity, mass_component_parser)

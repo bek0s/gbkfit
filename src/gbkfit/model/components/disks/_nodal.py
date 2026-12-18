@@ -23,7 +23,7 @@ from .._nodal import (
     native_traits)
 from ..base import ComponentState, NativeGrid
 from .._needs import Need, density_needs
-from ...gravity import Capability
+from ..._capabilities import Capability
 from ...geometries import GEOMETRY_PARAMS, geometry_pdesc
 from ..traits import (
     DispersionEquilibrium, PressureSupport, RHTraitEquilibrium, Trait)

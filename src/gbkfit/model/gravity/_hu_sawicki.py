@@ -1,22 +1,24 @@
 """
-The scalar field of Hu-Sawicki f(R) gravity about an axisymmetric galaxy
-(see gravity.GravityHuSawicki): its quasi-static equation, solved on a
-grid in the spherical radius and the latitude, and the fifth force that
-it gives.
+The scalar field of Hu-Sawicki f(R) gravity about an axisymmetric
+galaxy: its quasi-static equation, solved on a grid in the spherical
+radius and the latitude (see FieldGrid), and the gradient that gives its
+fifth force.
 
 Of w = f_R / fbar_R (fbar_R < 0, the field of the background at the
-epoch of the galaxy), in physical units (Hu & Sawicki 2007; Oyaizu
-2008):
+epoch of the galaxy), in physical units (Hu & Sawicki 2007;
+Oyaizu 2008):
 
     laplacian(w) = -a (w^(-1/(n+1)) - 1) + b rho
 
 with a = Rbar / (3 |fbar_R|), b = 8 pi G / (3 c^2 |fbar_R|), Rbar the
 Ricci scalar of the background at the epoch and rho the density that
-sources the field. Its fifth force is (c^2 / 2) grad(f_R) = -(c^2
-|fbar_R| / 2) grad(w). Where the field is unscreened (w ~ 1), it is a
-third of the Newtonian force within the Compton wavelength sqrt((n+1) /
-a); where it is screened (w ~ 0, where the density is high enough), it
-vanishes.
+sources the field. Its fifth force is
+
+    (c^2 / 2) grad(f_R) = -(c^2 |fbar_R| / 2) grad(w)
+
+Where the field is unscreened (w ~ 1), it is a third of the Newtonian
+force within the Compton wavelength sqrt((n + 1) / a); where it is
+screened (w ~ 0, where the density is high enough), it vanishes.
 """
 
 import logging
@@ -27,20 +29,15 @@ import scipy.sparse
 import scipy.sparse.linalg
 
 from gbkfit.params import ModelEvaluationError
-from ._field_grid import CellMasses, FieldGrid
-
-
-__all__ = [
-    'solve_field'
-]
+from ._field_grid import DLNR, NLAT, CellMasses, FieldGrid, VectorField
 
 
 _log = logging.getLogger(__name__)
 
-# The field is solved on grids of these widths in ln r and numbers of
-# latitudes (see FieldGrid), coarse to fine, each from the solution of
-# the previous (its screened region in place)
-_LEVELS = ((0.32, 5), (0.16, 10), (0.08, 20), (0.04, 40))
+# The field is solved on grids coarse to fine, each from the solution of
+# the previous (its screened region in place): of cells this many times
+# as large as the finest (see DLNR and NLAT)
+_COARSENINGS = (8, 4, 2, 1)
 
 # The Newton iterations of the solution on each grid: at most this many,
 # until no change of ln w exceeds the tolerance; w grows at most by a
@@ -49,36 +46,58 @@ _MAX_ITERATIONS = 200
 _TOLERANCE = 1e-9
 
 
-def solve_field(
+def field_gradient(
         rmax: float,
         masses: CellMasses,
         a: float,
         b: float,
         n: float
-) -> tuple[FieldGrid, np.ndarray, np.ndarray]:
+) -> VectorField:
     """
-    Return the field w = f_R / fbar_R of a mass, of the constants a
-    (kpc^-2) and b (kpc / Msun) of the field equation and the index n of
-    Hu-Sawicki (see the module), to the radius rmax (kpc): the grid of
-    its solution, and w at the centres of its cells and at its outer
-    edge (at the latitudes of the cells). The source of each cell is its
-    mean density, of its mass (that within the inner radius sources
-    nothing). At the outer edge, beyond the Compton wavelength, w is in
-    equilibrium with the density of the outer cells: a (w^(-1/(n+1)) -
-    1) = b rho.
+    Return the gradient of the field w = f_R / fbar_R of a mass
+    (see the module), solved to an outer radius.
+
+    The source of each cell of the grid is its mean density, of its mass
+    (that within the inner radius sources nothing). At the outer edge,
+    beyond the Compton wavelength, w is in equilibrium with the density
+    of the outer cells:
+
+        a (w^(-1/(n+1)) - 1) = b rho
+
+    Parameters
+    ----------
+    rmax : float
+        The outer radius (kpc).
+    masses : CellMasses
+        The masses of the cells, of the mass that sources the field.
+    a, b : float
+        The constants of the field equation (kpc^-2 and kpc / Msun).
+    n : float
+        The index n of Hu & Sawicki.
+
+    Returns
+    -------
+    VectorField
+        The gradient (dw/dR, dw/dz) (kpc^-1) at any points (R, z) (kpc),
+        0 beyond the outer radius.
 
     Raises
     ------
-    RuntimeError
+    ModelEvaluationError
         If the Newton iterations do not converge.
+
+    References
+    ----------
+    Hu W., Sawicki I., 2007, PRD 76, 064004 (arXiv:0705.1158)
+    Oyaizu H., 2008, PRD 78, 123523 (arXiv:0807.2449)
     """
     grid, u = None, None
-    for dlnr, nlat in _LEVELS:
-        finer = FieldGrid(rmax, dlnr, nlat)
+    for coarsening in _COARSENINGS:
+        finer = FieldGrid(rmax, coarsening * DLNR, NLAT // coarsening)
         initial = None if grid is None else _interpolated(grid, u, finer)
         u, w_out = _solve(finer, masses, a, b, n, initial)
         grid = finer
-    return grid, np.exp(u).reshape(grid.shape), w_out
+    return grid.gradient(np.exp(u).reshape(grid.shape), w_out)
 
 
 def _solve(
@@ -91,11 +110,12 @@ def _solve(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Return ln w at the centres of the cells of a grid (flat) and w at
-    its outer edge (see solve_field), by Newton iterations from an
-    initial ln w; by default, from the larger of the field in
-    equilibrium with the density of each cell, where it is screened, and
-    that of the equation linear in w - 1, where it is not: laplacian(w)
-    = a (w - 1) / (n + 1) + b rho.
+    its outer edge (see field_gradient), by Newton iterations from an
+    initial ln w. By default, those start from the larger of the field
+    in equilibrium with the density of each cell, where it is screened,
+    and that of the equation linear in w - 1, where it is not:
+
+        laplacian(w) = a (w - 1) / (n + 1) + b rho
     """
     power = -1 / (n + 1)
     matrix, boundary = grid.flux_matrix()
@@ -107,8 +127,9 @@ def _solve(
     source = b * density.ravel()
     u = initial
     if u is None:
+        shifted = matrix - scipy.sparse.diags_array(volumes * a / (n + 1))
         linear = 1 + scipy.sparse.linalg.spsolve(
-            (matrix - scipy.sparse.diags_array(volumes * a / (n + 1))).tocsc(),
+            shifted.tocsc(),
             volumes * source - boundary - matrix @ np.ones(volumes.size))
         u = np.maximum(-(n + 1) * np.log1p(source / a),
                        np.log(np.maximum(linear, np.finfo(float).tiny)))

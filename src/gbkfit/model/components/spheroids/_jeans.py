@@ -17,7 +17,7 @@ import numpy as np
 
 from gbkfit.driver import Driver
 from gbkfit.params import ModelEvaluationError, ParamValues
-from ...gravity import Capability
+from ..._capabilities import Capability
 from .._native import ParamBuffer
 from .._needs import Need
 from ..base import ComponentState

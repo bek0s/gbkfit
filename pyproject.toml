@@ -198,6 +198,15 @@ source_modules = ['gbkfit']
 forbidden_modules = ['gbkfit_cli', 'gbkfit_server', 'gbkfit_studio']
 
 [[tool.importlinter.contracts]]
+name = 'The subpackages of gbkfit.model, in layers'
+type = 'layers'
+containers = ['gbkfit.model']
+layers = [
+    'components',
+    'gravity',
+    'mass']
+
+[[tool.importlinter.contracts]]
 name = 'The modules of gbkfit.config, in layers'
 type = 'layers'
 containers = ['gbkfit.config']
