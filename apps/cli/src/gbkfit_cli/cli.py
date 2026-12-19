@@ -741,13 +741,13 @@ def _run_prep(args: argparse.Namespace) -> None:
     elif task == 'gauss_hermite_moments':
         options = dict(
             file=args.table, columns=args.columns, errors=args.errors,
-            format_=args.format)
+            format=args.format)
     elif task in ('psf_muse', 'psf_casa_beams', 'psf_kmos3d', 'lsf_kmos3d'):
         options = dict(file=args.cube)
     elif task == 'lsf_resolving_power':
         options = dict(
             file=args.table, points=args.points, column=args.column,
-            points_unit=args.points_unit, format_=args.format)
+            points_unit=args.points_unit, format=args.format)
     else:
         options = {}
     if task in ('slit_spectra', 'pixel_spectra', 'region_spectra'):
@@ -823,7 +823,7 @@ def _run_plot(args: argparse.Namespace) -> None:
     """Run the plot task."""
     run('plot', dict(
         result_dir=args.result_dir, output_dir=args.output_dir,
-        if_exists=args.if_exists, format_=args.format,
+        if_exists=args.if_exists, format=args.format,
         dpi=args.dpi, only_best=args.only_best,
         posterior_mode=args.posterior_mode,
         posterior_params=args.posterior_params))

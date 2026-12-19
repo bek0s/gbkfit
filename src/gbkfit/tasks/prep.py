@@ -740,7 +740,7 @@ def prep_gauss_hermite_moments(
         file: str,
         columns: Sequence[str],
         errors: Sequence[str] | None = None,
-        format_: str | None = None,
+        format: str | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
@@ -762,7 +762,7 @@ def prep_gauss_hermite_moments(
         The columns of V, sigma, h3 and h4.
     errors : Sequence of str, optional
         The columns of their errors.
-    format_ : str, optional
+    format : str, optional
         The format of the table, if astropy cannot tell it.
     output_dir, if_exists : optional
         The output directory (see the module).
@@ -771,7 +771,7 @@ def prep_gauss_hermite_moments(
         raise ConfigError(
             "give the columns of V, sigma, h3 and h4, and of their errors "
             "if any, four each")
-    table = read_table(file, format_)
+    table = read_table(file, format)
     velocity = read_column(table, columns[0], None)
     unit = velocity.unit
 
@@ -857,7 +857,7 @@ def prep_lsf_resolving_power(
         points: str,
         column: str,
         points_unit: str | None = None,
-        format_: str | None = None,
+        format: str | None = None,
         output_dir: str = '.',
         if_exists: gbkfit.outputs.IfExists = 'overwrite'
 ) -> None:
@@ -879,13 +879,13 @@ def prep_lsf_resolving_power(
         The columns of the points and of the resolving powers.
     points_unit : str, optional
         The unit of the points, if their column has none.
-    format_ : str, optional
+    format : str, optional
         The format of the table file, if not of its extension.
     output_dir, if_exists : str, optional
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
     """
-    table = read_table(file, format_)
+    table = read_table(file, format)
     point_values = read_column(table, points, points_unit)
     if point_values.unit == astropy.units.dimensionless_unscaled:
         raise InputError(

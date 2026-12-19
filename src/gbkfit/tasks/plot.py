@@ -79,7 +79,7 @@ def plot(
         result_dir: str,
         output_dir: str | None,
         if_exists: gbkfit.outputs.IfExists,
-        format_: Literal['pdf', 'png'],
+        format: Literal['pdf', 'png'],
         dpi: int,
         only_best: bool,
         posterior_mode: Literal['none', 'corner', 'separate'],
@@ -116,7 +116,7 @@ def plot(
     if_exists : {'fail', 'overwrite', 'unique'}
         What to do if the directory of the figures exists
         (see gbkfit.outputs.create).
-    format_ : {'pdf', 'png'}
+    format : {'pdf', 'png'}
         The format of the figures.
     dpi : int
         Their resolution.
@@ -150,7 +150,7 @@ def plot(
         _log.warning(f"found nothing to plot in '{source.path}'")
     options = dict(
         source=os.path.relpath(source.path, os.path.abspath(output_dir)),
-        format=format_, dpi=dpi, only_best=only_best,
+        format=format, dpi=dpi, only_best=only_best,
         posterior_mode=posterior_mode,
         posterior_params=None if posterior_params is None
         else list(posterior_params))
@@ -160,9 +160,9 @@ def plot(
         for figure in figures:
             buffer = io.BytesIO()
             figure.figure.savefig(
-                buffer, format=format_, dpi=dpi, bbox_inches='tight')
+                buffer, format=format, dpi=dpi, bbox_inches='tight')
             run.write(
-                f'{figure.path}.{format_}', 'figure', buffer.getvalue(),
+                f'{figure.path}.{format}', 'figure', buffer.getvalue(),
                 sources=[p.path for p in figure.sources], **figure.ids)
     _log.info(f"wrote {len(figures)} figures to '{run.path}'")
 
