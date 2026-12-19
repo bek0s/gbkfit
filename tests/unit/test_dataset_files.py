@@ -227,3 +227,20 @@ def test_the_size_of_the_spectral_axis_is_given_by_the_data(tmp_path):
         spectral=dict(size=6))
     assert [(p.path, p.message) for p in check_files(config)] == [
         (['spectral', 'size'], "given by the data; remove it")]
+
+
+
+def test_a_file_that_is_missing_is_at_its_option(tmp_path):
+    # The file of the data was at the dataset as a whole, with the
+    # "[Errno 2]" of the system
+    from gbkfit.config import user_problems
+    missing = str(tmp_path / 'missing.fits')
+    for config, path in [
+            (dict(type='pixel_brightness', data=missing), ['data']),
+            (dict(type='pixel_brightness',
+                  data=write(tmp_path, 'data', (4, 5)), error=missing),
+             ['error'])]:
+        with pytest.raises(OSError) as caught:
+            dataset_parser.load(config)
+        assert user_problems(caught.value) == [ConfigProblem(
+            'error', path, f'{missing}: no such file or directory')]

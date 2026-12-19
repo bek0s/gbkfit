@@ -639,7 +639,8 @@ def open_arrays(
         raise InputError(
             f"the kind of the mask must be one of {list(_MASK_KINDS)}; it "
             f"is {mask_kind!r}")
-    values, header = _open(data, spectral, spectral_axis, stated, unit=unit)
+    values, header = _open(
+        data, spectral, spectral_axis, stated, unit=unit, path=['data'])
     filename = split_data_file(data)[0]
     beam = oriented_beam(
         filename, header, values.header, values.orientation)
@@ -1072,7 +1073,8 @@ def _open(
         spectral_axis: int | None,
         stated: Collection[str],
         unit: str | None = None,
-        check_unit: bool = True
+        check_unit: bool = True,
+        path: Sequence[str | int] = ()
 ) -> tuple[OpenedArray, astropy.io.fits.Header]:
     """
     Return the array of a file opened in the orientation of the model,
@@ -1081,10 +1083,12 @@ def _open(
     are raised together, first: of its world coordinates
     (see coordinate_errors), and of the unit of its values
     (see unit_errors), if check_unit (the values of the data are read
-    with their unit; other arrays need none).
+    with their unit; other arrays need none). A file that cannot be read
+    (e.g. missing) is at path, the option of the file (see config_path).
     """
     filename = split_data_file(file)[0]
-    stamp = _Stamp.of(filename)
+    with config_path(*path):
+        stamp = _Stamp.of(filename)
     header = read_header(file)
     shape = header_shape(header)
     errors = coordinate_errors(
