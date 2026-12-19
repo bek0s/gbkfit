@@ -62,6 +62,7 @@ export function CompareScreen({ name }: { name: string }) {
       ) : (
         <SheetLayout
           className="cp-body"
+          width={400}
           sheet={
             <aside className="lp-sheet ob-sheet cp-sheet" aria-label="The comparison">
               <DatasetGroup project={project} comparison={comparison} datasets={edited.blocks.datasets ?? []} defs={defs} onChange={change} />

@@ -183,6 +183,7 @@ export function Dataset({ name }: { name: string }) {
       {kind && options && (
         <SheetLayout
           className="ds-body"
+          width={380}
           picture={
             <div className="ds-view">
               <DatasetViewer resolved={resolved} edits={null} selection={selection} onSelection={setSelection} />
@@ -417,6 +418,7 @@ function EditorBody({ project, editor }: { project: string; editor: Editor }) {
   return (
     <SheetLayout
       className="ds-body"
+      width={380}
       picture={
         <div className="ds-view">
           <DatasetViewer
