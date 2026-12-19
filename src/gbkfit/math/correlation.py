@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 import numpy as np
 import scipy.fft
+import scipy.linalg
 import scipy.linalg.lapack
 
 
@@ -124,11 +125,16 @@ def whitening_matrix(matrix: np.ndarray, white_floor: float) -> np.ndarray:
         nearly not: a variance of a value given the values before it is
         below MIN_CONDITIONAL_VARIANCE.
     """
+    # One copy of the matrix, which the factor and then its inverse
+    # overwrite (the matrices are dense: n = 20000 takes 3.2 GB each)
     floored = (1 - white_floor) * matrix
     floored[np.diag_indices_from(floored)] += white_floor
-    factor = np.linalg.cholesky(floored)
+    # Symmetric: its transpose is the same matrix in Fortran order,
+    # which LAPACK overwrites without a copy
+    factor = scipy.linalg.cholesky(
+        floored.T, lower=True, overwrite_a=True, check_finite=False)
     if np.min(np.diag(factor), initial=1) ** 2 < MIN_CONDITIONAL_VARIANCE:
         raise np.linalg.LinAlgError("the matrix is nearly singular")
     # The inverse of a triangular matrix, n^3 / 3 operations
-    inverse, _ = scipy.linalg.lapack.dtrtri(factor, lower=1)
+    inverse, _ = scipy.linalg.lapack.dtrtri(factor, lower=1, overwrite_c=1)
     return inverse
