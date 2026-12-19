@@ -113,22 +113,6 @@ class UnitKinds:
             f"{name} ({', '.join(units)})" for name, units in self.kinds])
 
 
-def _either(words: list[str]) -> str:
-    """Return words joined by commas, the last by 'or'."""
-    if len(words) == 1:
-        return words[0]
-    return f"{', '.join(words[:-1])} or {words[-1]}"
-
-
-@functools.cache
-def _admits(unit: Any, units: tuple[str, ...]) -> bool:
-    """
-    Return whether a unit is of the kind of one of units
-    (see UnitKinds), found once for each: astropy takes long to tell.
-    """
-    return any(unit.is_equivalent(astropy.units.Unit(x)) for x in units)
-
-
 @dataclasses.dataclass(frozen=True, init=False)
 class Choices:
     """
@@ -202,32 +186,10 @@ class _ConfigForm:
     name: str
 
 
-def config_form(type_: Any) -> str | None:
-    """
-    Return the name of the form of their own that configurations give
-    the values of an annotation in (e.g. 'path', of FilePath;
-    see _ConfigForm), or None if none.
-
-    Parameters
-    ----------
-    type_ : Any
-        The type annotation.
-
-    Returns
-    -------
-    str or None
-        The name of its form, if any.
-    """
-    if typing.get_origin(type_) is not Annotated:
-        return None
-    return next((
-        x.name for x in type_.__metadata__ if isinstance(x, _ConfigForm)),
-        None)
-
-
 # A finite number greater than 0 (e.g. a standard deviation or a scale)
 FinitePositive: TypeAlias = Annotated[
     pydantic.FiniteFloat, annotated_types.Gt(0)]
+
 
 # The path of a file; in a configuration, relative to the directory of
 # the configuration (see resolve_path)
@@ -286,6 +248,10 @@ class Column(NamedTuple):
     unit: str | None = None
 
 
+# The origins of the annotations of sequences (e.g. Sequence[float])
+SEQUENCE_ORIGINS = (list, tuple, collections.abc.Sequence)
+
+
 # The bounds of the ranges of options, and finiteness (e.g. of
 # pydantic.FiniteFloat; see type_problem)
 _BOUNDS = (
@@ -293,8 +259,27 @@ _BOUNDS = (
     annotated_types.Le, annotated_types.Len, pydantic.AllowInfNan(False))
 
 
-# The origins of the annotations of sequences (e.g. Sequence[float])
-SEQUENCE_ORIGINS = (list, tuple, collections.abc.Sequence)
+def config_form(type_: Any) -> str | None:
+    """
+    Return the name of the form of their own that configurations give
+    the values of an annotation in (e.g. 'path', of FilePath;
+    see _ConfigForm), or None if none.
+
+    Parameters
+    ----------
+    type_ : Any
+        The type annotation.
+
+    Returns
+    -------
+    str or None
+        The name of its form, if any.
+    """
+    if typing.get_origin(type_) is not Annotated:
+        return None
+    return next((
+        x.name for x in type_.__metadata__ if isinstance(x, _ConfigForm)),
+        None)
 
 
 def option_types(func: Callable) -> dict[str, Any]:
@@ -315,17 +300,6 @@ def option_types(func: Callable) -> dict[str, Any]:
     return dict(_option_types(getattr(func, '__func__', func)))
 
 
-@functools.cache
-def _option_types(func: Callable) -> dict[str, Any]:
-    """
-    Return the annotations of a function, resolved once
-    (see option_types).
-    """
-    hints = typing.get_type_hints(func, include_extras=True)
-    hints.pop('return', None)
-    return hints
-
-
 def union_members(type_: Any) -> tuple[Any, ...]:
     """
     Return the members of a union annotation (e.g. ``int | None``), or
@@ -344,26 +318,6 @@ def union_members(type_: Any) -> tuple[Any, ...]:
     if typing.get_origin(type_) in (typing.Union, types.UnionType):
         return typing.get_args(type_)
     return (type_,)
-
-
-def without_none(type_: Any) -> Any:
-    """Return an annotation without None, if it is a union with it."""
-    members = [x for x in union_members(type_) if x is not type(None)]
-    if not members:
-        return type_
-    if len(members) == 1:
-        return members[0]
-    return functools.reduce(lambda a, b: a | b, members)
-
-
-def _is_bound(x: Any) -> bool:
-    """
-    Return whether the metadata of an Annotated is a bound
-    (see _BOUNDS).
-    """
-    return any(
-        x == bound if isinstance(bound, pydantic.AllowInfNan)
-        else isinstance(x, bound) for bound in _BOUNDS)
 
 
 def inclusive_bound(bound: Any) -> Any:
@@ -388,21 +342,6 @@ def inclusive_bound(bound: Any) -> Any:
         case annotated_types.Lt(lt=b):
             return annotated_types.Le(math.ceil(b) - 1)
     return bound
-
-
-def split_bounds(type_: Any) -> tuple[Any, list[Any]]:
-    """
-    Return an annotation without the bounds of its range (those of an
-    Annotated, see _BOUNDS), and the bounds (of an integer, inclusive).
-    """
-    if typing.get_origin(type_) is not Annotated:
-        return type_, []
-    inner, *metadata = typing.get_args(type_)
-    bounds = [x for x in metadata if _is_bound(x)]
-    if inner is int:
-        bounds = [inclusive_bound(x) for x in bounds]
-    others = [x for x in metadata if not _is_bound(x)]
-    return (Annotated[inner, *others] if others else inner), bounds
 
 
 def unit_kinds_of(type_: Any) -> UnitKinds | None:
@@ -457,23 +396,11 @@ def unit_of(type_: Any) -> str | None:
     return units.pop() if units else None
 
 
-def _units(type_: Any) -> set[str]:
-    """Return the units of the Unit markers in an annotation."""
-    origin = typing.get_origin(type_)
-    if origin is Annotated:
-        inner, *metadata = typing.get_args(type_)
-        return _units(inner) | {
-            x.unit for x in metadata if isinstance(x, Unit)}
-    if origin in (typing.Union, types.UnionType) or origin in SEQUENCE_ORIGINS:
-        return set().union(*(
-            _units(x) for x in typing.get_args(type_) if x is not Ellipsis))
-    return set()
-
-
 def is_quantity(type_: Any) -> bool:
     """
-    Return whether an option of a type annotation is a Quantity (e.g. a
-    ScalarQuantity, whose configurations give its text).
+    Return whether an option of a type annotation takes a Quantity: a
+    Quantity, or a union with one (e.g. ScalarQuantity, whose
+    configurations give its text, or QuantityOrText).
 
     Parameters
     ----------
@@ -483,12 +410,12 @@ def is_quantity(type_: Any) -> bool:
     Returns
     -------
     bool
-        Whether the option is a Quantity.
+        Whether the option takes a Quantity.
     """
     return any(
         x is astropy.units.Quantity
-        or typing.get_args(x)[:1] == (astropy.units.Quantity,)
-        for x in union_members(type_))
+        for member in union_members(type_)
+        for x in union_members(unannotated(member)))
 
 
 def is_record(type_: Any) -> bool:
@@ -552,3 +479,85 @@ def varying_options(func: Callable) -> tuple[str, ...]:
     return tuple(
         name for name, type_ in option_types(func).items()
         if varying_table(type_) is not None)
+
+
+def without_none(type_: Any) -> Any:
+    """Return an annotation without None, if it is a union with it."""
+    members = [x for x in union_members(type_) if x is not type(None)]
+    if not members:
+        return type_
+    if len(members) == 1:
+        return members[0]
+    return functools.reduce(lambda a, b: a | b, members)
+
+
+def split_bounds(type_: Any) -> tuple[Any, list[Any]]:
+    """
+    Return an annotation without the bounds of its range (those of an
+    Annotated, see _BOUNDS), and the bounds (of an integer, inclusive).
+    """
+    if typing.get_origin(type_) is not Annotated:
+        return type_, []
+    inner, *metadata = typing.get_args(type_)
+    bounds = [x for x in metadata if _is_bound(x)]
+    if inner is int:
+        bounds = [inclusive_bound(x) for x in bounds]
+    others = [x for x in metadata if not _is_bound(x)]
+    return (Annotated[inner, *others] if others else inner), bounds
+
+
+def unannotated(type_: Any) -> Any:
+    """Return the type of an Annotated, or the annotation itself."""
+    if typing.get_origin(type_) is Annotated:
+        return typing.get_args(type_)[0]
+    return type_
+
+
+def _either(words: list[str]) -> str:
+    """Return words joined by commas, the last by 'or'."""
+    if len(words) == 1:
+        return words[0]
+    return f"{', '.join(words[:-1])} or {words[-1]}"
+
+
+@functools.cache
+def _admits(unit: Any, units: tuple[str, ...]) -> bool:
+    """
+    Return whether a unit is of the kind of one of units
+    (see UnitKinds), found once for each: astropy takes long to tell.
+    """
+    return any(unit.is_equivalent(astropy.units.Unit(x)) for x in units)
+
+
+@functools.cache
+def _option_types(func: Callable) -> dict[str, Any]:
+    """
+    Return the annotations of a function, resolved once
+    (see option_types).
+    """
+    hints = typing.get_type_hints(func, include_extras=True)
+    hints.pop('return', None)
+    return hints
+
+
+def _is_bound(x: Any) -> bool:
+    """
+    Return whether the metadata of an Annotated is a bound
+    (see _BOUNDS).
+    """
+    return any(
+        x == bound if isinstance(bound, pydantic.AllowInfNan)
+        else isinstance(x, bound) for bound in _BOUNDS)
+
+
+def _units(type_: Any) -> set[str]:
+    """Return the units of the Unit markers in an annotation."""
+    origin = typing.get_origin(type_)
+    if origin is Annotated:
+        inner, *metadata = typing.get_args(type_)
+        return _units(inner) | {
+            x.unit for x in metadata if isinstance(x, Unit)}
+    if origin in (typing.Union, types.UnionType) or origin in SEQUENCE_ORIGINS:
+        return set().union(*(
+            _units(x) for x in typing.get_args(type_) if x is not Ellipsis))
+    return set()

@@ -23,9 +23,9 @@ if TYPE_CHECKING:
 __all__ = [
     'Family',
     'Member',
-    'families',
     'family_of',
-    'member_of'
+    'member_of',
+    'registered_families'
 ]
 
 
@@ -112,7 +112,7 @@ def register_family(name: str, parser: TypedParser) -> None:
     _PARSERS[name] = parser
 
 
-def families() -> dict[str, Family]:
+def registered_families() -> dict[str, Family]:
     """
     Return the families registered so far, and their members
     (see the module).

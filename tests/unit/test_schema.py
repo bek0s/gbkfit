@@ -277,3 +277,36 @@ def test_the_members_of_an_enum_option_are_its_titled_choices():
     assert {'const': 'lsrk', 'title': 'Kinematic LSR (LSRK)'} in frames
     assert len(frames) == 10
 
+
+
+# Code review 2026-12 (config pass)
+
+def test_the_schema_chooses_constructors_as_loading_does():
+    # {} was valid by __init__ (all optional), but loading chooses
+    # from_file, the form without options of its own, and refuses it
+    from gbkfit.observation.noise import NoiseGauss
+    schema = NoiseGauss.schema()
+    jsonschema.validate(dict(rms=0.5), schema)
+    jsonschema.validate(dict(error='err.fits'), schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({}, schema)
+
+
+@pytest.mark.parametrize('value, valid', [
+    ('a.fits', True), (dict(file='a.fits', hdu='SCI'), True),
+    (dict(file='a.fits', hdu=None), True),
+    (dict(file='a.ASDF', path='roman/data'), True),
+    (dict(file='a.fits', path='x'), False),
+    (dict(file='a.asdf', hdu=1), False),
+    (dict(file='a.asdf', path=3), False)])
+def test_the_schema_of_files_of_data_is_that_of_loading(value, valid):
+    from gbkfit.config import ConfigError, DataFile, parse_data_file
+    schema = SchemaWriter().option(DataFile)
+    errors = list(jsonschema.Draft202012Validator(schema).iter_errors(value))
+    assert (not errors) == valid
+    try:
+        parse_data_file(value)
+        loads = True
+    except ConfigError:
+        loads = False
+    assert loads == valid

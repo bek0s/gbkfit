@@ -36,6 +36,10 @@ __all__ = [
 ]
 
 
+# The value of a Quantity given as a dict (see dump_quantity)
+_QUANTITY_VALUE = float | Sequence[float]
+
+
 def parse_options_for_callable(
         info: dict[str, Any],
         func: Callable,
@@ -67,7 +71,8 @@ def parse_options_for_callable(
     Parameters
     ----------
     info : dict
-        The options.
+        The options; those read from text as plain values
+        (see plain_values).
     func : Callable
         The callable (e.g. the __init__ of a class).
     ignore_params : Iterable of str, optional
@@ -133,7 +138,8 @@ def from_config(value: Any, type_: Any) -> Any:
     Parameters
     ----------
     value : Any
-        The value in the configuration.
+        The value in the configuration; one read from text as plain
+        values (see plain_values).
     type_ : Any
         The annotation.
 
@@ -159,6 +165,10 @@ def from_config(value: Any, type_: Any) -> Any:
         return _from_dict(value, members)
     if isinstance(value, list | tuple):
         return _from_list(value, members)
+    # A whole number of an integer, as JSON Schema takes it (e.g. 1e3)
+    if (isinstance(value, float) and value.is_integer()
+            and int in members and float not in members):
+        return int(value)
     return value
 
 
@@ -170,8 +180,8 @@ def dump_quantity(quantity: astropy.units.Quantity) -> dict[str, Any]:
 
     Parameters
     ----------
-    quantity : astropy.units.Quantity
-        The quantity: a number, or an array.
+    quantity : Quantity
+        The quantity: a number, or a 1-D array.
 
     Returns
     -------
@@ -302,8 +312,7 @@ def _from_list(value: list | tuple, members: tuple[Any, ...]) -> Any:
 def _from_item(value: Any, type_: Any) -> Any:
     """
     Return the value of an item of a sequence or a Mapping of an
-    annotation. An item of objects given as dicts (e.g. of PSFs) is
-    checked against it, so that an error names the item.
+    annotation, checked against it, so that an error is at the item.
 
     Raises
     ------
@@ -311,8 +320,7 @@ def _from_item(value: Any, type_: Any) -> Any:
         If the item is invalid.
     """
     value = from_config(value, type_)
-    if (any(map(takes_dicts, union_members(type_)))
-            and (problem := type_problem(value, type_))):
+    if (problem := type_problem(value, type_)) is not None:
         raise ConfigError(problem)
     return value
 
@@ -320,15 +328,12 @@ def _from_item(value: Any, type_: Any) -> Any:
 def _quantity(info: Mapping[str, Any]) -> astropy.units.Quantity:
     """Return the Quantity of a dict with its value and unit."""
     options = parse_options(dict(info), required={'value', 'unit'})
+    if problem := type_problem(options['value'], _QUANTITY_VALUE):
+        raise ConfigError(problem, ['value'])
     # The unit is parsed here, so that what is wrong with it is a
     # mistake of the configuration
     try:
         unit = gbkfit.units.parse_unit(options['unit'])
     except ValueError as e:
         raise ConfigError(str(e), ['unit']) from e
-    try:
-        return astropy.units.Quantity(options['value'], unit, dtype=float)
-    except (TypeError, ValueError) as e:
-        raise ConfigError(
-            f"option 'value' must be a number or a list of numbers; it is "
-            f"{options['value']!r}") from e
+    return astropy.units.Quantity(options['value'], unit, dtype=float)

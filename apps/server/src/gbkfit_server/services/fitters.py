@@ -9,8 +9,8 @@ import dataclasses
 from collections.abc import Mapping
 from typing import Any
 
-from gbkfit.config import collect_problems, paths_relative_to, strict_mode
-from gbkfit.config import families
+from gbkfit.config import (
+    collect_problems, paths_relative_to, registered_families, strict_mode)
 from gbkfit.fitting import FITTER_FAMILY_TITLES, Fitter, fitter_parser
 
 from .workspace import Workspace
@@ -68,7 +68,7 @@ class Fitters:
         """
         kinds = [
             _kind(member.type, member.cls)
-            for member in families()['fitter'].members]
+            for member in registered_families()['fitter'].members]
         order = list(FITTER_FAMILY_TITLES)
         return sorted(kinds, key=lambda kind: order.index(kind.family))
 

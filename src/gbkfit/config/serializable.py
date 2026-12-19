@@ -22,6 +22,7 @@ __all__ = [
     'TypedSerializable',
     'constructor_name',
     'constructor_of',
+    'constructor_own_options',
     'describe_typed_class',
     'missing_modules',
     'option_names',
@@ -222,14 +223,7 @@ def constructor_name(
     names = cls.config_constructors
     if len(names) == 1:
         return names[0]
-    params = {}
-    for name in names:
-        func = constructor_function(cls, name)
-        params[name] = set(funcutils.parameter_names(func).all)
-    own = {
-        name: params[name].difference(
-            *(params[other] for other in names if other != name))
-        for name in names}
+    own = constructor_own_options(cls)
     given = [name for name in names if own[name] & set(info)]
     default = [name for name in names if not own[name]]
     if len(given) == 1 or (not given and len(default) == 1):
@@ -243,6 +237,32 @@ def constructor_name(
     raise ConfigError(
         f"give the options of one of its forms, which have {forms}; it has "
         f"{has}")
+
+
+def constructor_own_options(cls: type[Serializable]) -> dict[str, set[str]]:
+    """
+    Return the own options of each of the config_constructors of a
+    class: those that the others do not have (see constructor_name).
+
+    Parameters
+    ----------
+    cls : type
+        The class.
+
+    Returns
+    -------
+    dict of str to set of str
+        The own options of each constructor, by its name.
+    """
+    names = cls.config_constructors
+    params = {
+        name: set(funcutils.parameter_names(
+            constructor_function(cls, name)).all)
+        for name in names}
+    return {
+        name: params[name].difference(
+            *(params[other] for other in names if other != name))
+        for name in names}
 
 
 def constructor_of(

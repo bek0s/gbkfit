@@ -76,4 +76,5 @@ def test_a_galaxy_is_described_alone_with_its_problems():
         type='nonsense'))])
     described = describe_galaxy(broken)
     assert described.galaxy is None
-    assert [p.path for p in described.problems] == [['mass', 0, 'vertical']]
+    assert [p.path for p in described.problems] == [
+        ['mass', 0, 'vertical', 'type']]

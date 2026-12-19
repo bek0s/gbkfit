@@ -41,7 +41,8 @@ from .annotations import (
     is_record, option_types, unit_kinds_of, unit_of, varying_table)
 from .families import Family, Member, family_of, member_of
 from .serializable import (
-    Serializable, constructor_function, option_titles, start_config)
+    Serializable, constructor_function, constructor_own_options,
+    option_titles, start_config)
 from .validation import describe_type
 
 
@@ -55,11 +56,16 @@ __all__ = [
 _DIALECT = 'https://json-schema.org/draft/2020-12/schema'
 
 # The keywords of JSON Schema of the bounds of a range
-_BOUNDS = {
+_BOUND_KEYWORDS = {
     annotated_types.Gt: ('exclusiveMinimum', 'gt'),
     annotated_types.Ge: ('minimum', 'ge'),
     annotated_types.Lt: ('exclusiveMaximum', 'lt'),
     annotated_types.Le: ('maximum', 'le')}
+
+# The pattern of the filenames of ASDF files (see is_asdf_file): a
+# regular expression of ECMA-262, as JSON Schema takes, which has no
+# flag of case
+_ASDF = r'\.[aA][sS][dD][fF]$'
 
 # The types of units, which configurations give as strings (e.g. 'km/s')
 _UNITS = (astropy.units.UnitBase, astropy.units.FunctionUnitBase)
@@ -169,17 +175,7 @@ class SchemaWriter:
         if type_ == FilePath:
             return {'type': 'string', 'format': 'path'}
         if type_ == DataFile:
-            file = {'type': 'string', 'format': 'path', 'title': 'File'}
-            return {'anyOf': [
-                {'type': 'string', 'format': 'path'},
-                _object(
-                    {'file': file,
-                     'hdu': {'type': ['integer', 'string'], 'title': 'HDU'}},
-                    ['file']),
-                _object(
-                    {'file': dict(file),
-                     'path': {'type': 'string', 'title': 'Path in it'}},
-                    ['file', 'path'])]}
+            return _data_file()
         if type_ == npt.ArrayLike:
             return {'type': ['number', 'array']}
         if type_ is np.ndarray:
@@ -264,15 +260,22 @@ class SchemaWriter:
         dict
             The schema.
         """
-        forms = [
-            self._constructor(cls, name) for name in cls.config_constructors]
+        names = cls.config_constructors
+        forms = [self._constructor(cls, name) for name in names]
         if len(forms) == 1:
             schema = forms[0]
         else:
-            for form, name in zip(forms, cls.config_constructors):
+            own = constructor_own_options(cls)
+            default = not all(own.values())
+            for form, name in zip(forms, names):
                 summary = _summary(getattr(cls, name))
                 if name != '__init__' and summary:
                     form['description'] = summary
+                # As constructor_name chooses: if a form has no options
+                # of its own, the others only with one of theirs
+                if default and own[name]:
+                    form['anyOf'] = [
+                        {'required': [x]} for x in sorted(own[name])]
             schema = {'oneOf': forms}
         if start := start_config(cls):
             schema['examples'] = [start]
@@ -322,7 +325,7 @@ class SchemaWriter:
         for marker in metadata:
             if inner is int:
                 marker = inclusive_bound(marker)
-            if (bound := _BOUNDS.get(type(marker))) is not None:
+            if (bound := _BOUND_KEYWORDS.get(type(marker))) is not None:
                 keyword, attribute = bound
                 schema[keyword] = getattr(marker, attribute)
             if isinstance(marker, annotated_types.Len):
@@ -480,6 +483,26 @@ def _with_properties(
         return schema | {
             'oneOf': [_with_properties(x, extra) for x in schema['oneOf']]}
     return schema | {'properties': schema['properties'] | extra}
+
+
+def _data_file() -> dict[str, Any]:
+    """
+    Return the schema of a file of data (see DataFile and
+    parse_data_file): a filename, or a dict of a FITS file and its HDU,
+    or of an ASDF file and the path of the array in it.
+    """
+    file = {'type': 'string', 'format': 'path', 'title': 'File'}
+    asdf = {'pattern': _ASDF}
+    return {'anyOf': [
+        {'type': 'string', 'format': 'path'},
+        _object(
+            {'file': file | {'not': asdf},
+             'hdu': {'type': ['integer', 'string', 'null'], 'title': 'HDU'}},
+            ['file']),
+        _object(
+            {'file': file | asdf,
+             'path': {'type': ['string', 'null'], 'title': 'Path in it'}},
+            ['file'])]}
 
 
 def _object(

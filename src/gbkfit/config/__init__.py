@@ -9,7 +9,7 @@ with the option 'type' describes an object of one of several classes
 TypedParser). The errors in a configuration have the path to the part
 with the error (see ConfigError).
 
-The modules, from the bottom up:
+The modules, from the bottom up, then three that need none of them:
 
     errors        the errors of configurations, at their paths
     problems      the errors and warnings collected; strict mode
@@ -23,11 +23,15 @@ The modules, from the bottom up:
     values        the values of options, from their forms
     leaves        the files and references a configuration names
     schema        the JSON Schema of configurations
+
     plain         the plain values of configurations
     text          the text of configurations, YAML and JSON
     version       the version of the format
 """
 
+from . import (
+    annotations, errors, families, files, leaves, options, parsers, plain,
+    problems, schema, serializable, text, validation, values, version)
 from .annotations import *
 from .errors import *
 from .families import *
@@ -43,3 +47,21 @@ from .text import *
 from .validation import *
 from .values import *
 from .version import *
+
+
+__all__ = []
+__all__ += annotations.__all__
+__all__ += errors.__all__
+__all__ += families.__all__
+__all__ += files.__all__
+__all__ += leaves.__all__
+__all__ += options.__all__
+__all__ += parsers.__all__
+__all__ += plain.__all__
+__all__ += problems.__all__
+__all__ += schema.__all__
+__all__ += serializable.__all__
+__all__ += text.__all__
+__all__ += validation.__all__
+__all__ += values.__all__
+__all__ += version.__all__

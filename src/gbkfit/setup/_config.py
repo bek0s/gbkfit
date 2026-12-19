@@ -19,9 +19,9 @@ import ruamel.yaml
 from gbkfit.config import (
     FORMAT_VERSION, ConfigError, ConfigLeaf, ConfigProblem, Family,
     SchemaWriter,
-    collect_problems, config_leaves, config_path, families, from_config,
+    collect_problems, config_leaves, config_path, from_config,
     name_problem, paths_relative_to, plain_values, raise_all,
-    report_unknown, strict_mode, type_problem, warn)
+    registered_families, report_unknown, strict_mode, type_problem, warn)
 from gbkfit.cosmology import Cosmology, cosmology_parser
 from gbkfit.dataset import Dataset, dataset_parser
 import gbkfit.lensing
@@ -171,7 +171,7 @@ def catalogue() -> dict[str, Family]:
         The families, by name, in the order of their names.
     """
     # This module imports the whole library, and so every family
-    return families()
+    return registered_families()
 
 
 def setup_leaves(config: Mapping[str, Any]) -> Iterator[ConfigLeaf]:

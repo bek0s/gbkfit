@@ -1527,7 +1527,7 @@ def test_bootstrap_options_that_do_not_suit_the_fit_refused(
 def test_bootstrap_blocks_have_sizes_above_0():
     from gbkfit.fitting import BootstrapOptions
     with pytest.raises(
-            ConfigError, match=r"scheme.size: item \[1\] must be greater than 0"):
+            ConfigError, match=r"scheme.size\[1\]: must be greater than 0"):
         BootstrapOptions.load(
             dict(nsamples=5, scheme=dict(type='blocks', size=[4, 0])))
 

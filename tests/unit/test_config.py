@@ -4,6 +4,7 @@ Tests for the parsing of configurations.
 
 import copy
 import enum
+import os
 import re
 import typing
 from collections.abc import Mapping, Sequence
@@ -190,14 +191,17 @@ def test_item_prefixes_errors(names, message):
         item_prefixes(names, 'components', 'cmp', False)
 
 
-@pytest.mark.parametrize('name', ['disk', 'Disk_2', '_x', '2'])
+@pytest.mark.parametrize('name', ['disk', 'Disk_2', '_x', '_2'])
 def test_valid_names(name):
     check_name(name)
 
 
 @pytest.mark.parametrize('name, error', [
     ('', ValueError), ('my disk', ValueError), ('disk-1', ValueError),
-    ('disk.x', ValueError), (3, TypeError)])
+    ('disk.x', ValueError), (3, TypeError),
+    # A name starts the names of parameters (e.g. 2_vsys), which must be
+    # names of Python
+    ('2', ValueError), ('2disk', ValueError)])
 def test_invalid_names(name, error):
     with pytest.raises(error, match="invalid name"):
         check_name(name)
@@ -405,7 +409,9 @@ def test_options_of_classes_are_loaded_by_their_annotation():
     with pytest.raises(ConfigError) as error:
         Instrument.load(dict(psf=dict(type='sum', weights=[1], psfs=[
             dict(type='gaus', sigma=1)])))
-    assert str(error.value).startswith("psf.psfs[0]: unknown type 'gaus'")
+    # At its type, as a missing type is
+    assert str(error.value).startswith(
+        "psf.psfs[0].type: unknown type 'gaus'")
     with pytest.raises(ConfigError) as error:
         Instrument.load(dict(psf=dict(type='sum', weights=[1], psfs=[5])))
     assert str(error.value) == "psf.psfs[0]: must be of type PSF; it is 5"
@@ -516,3 +522,233 @@ def test_the_text_of_a_configuration_has_short_collections_on_one_line():
         "type: gauss\nsigma: 1.5\n")
     assert config_text(dict(type='gauss', sigma=1.5), 'json') == (
         '{\n  "type": "gauss",\n  "sigma": 1.5\n}\n')
+
+
+# Code review 2026-12 (config pass)
+
+def test_the_files_of_the_tables_of_varying_options_are_leaves():
+    # A width given as a table read from a file: the file was missed,
+    # so a project moved elsewhere lost it
+    from gbkfit.config import config_leaves, with_files
+    from gbkfit.instrument import PSF
+    config = dict(type='gauss', sigma=dict(
+        file='sigma.ecsv', points='wave', column='sigma'))
+    assert [(x.path, x.value) for x in config_leaves(config, PSF)] == [
+        (('sigma', 'file'), 'sigma.ecsv')]
+    moved = with_files(config, PSF, lambda f: f'moved/{f}')
+    assert moved['sigma']['file'] == 'moved/sigma.ecsv'
+
+
+def test_paths_in_the_home_directory_are_not_relative(tmp_path):
+    # A path of ~ was joined to the directory of the configuration
+    from gbkfit.config import resolve_path
+    with paths_relative_to(str(tmp_path)):
+        assert resolve_path('~/data/a.fits') == os.path.expanduser(
+            '~/data/a.fits')
+        assert resolve_path('a.fits') == str(tmp_path / 'a.fits')
+
+
+@pytest.mark.parametrize('type_, message', [
+    ('gaus', "unknown type 'gaus'"), (None, "required; the types are")])
+def test_the_errors_of_types_are_at_the_type(type_, message):
+    # An unknown or null type was at the part, a missing one at its type
+    from gbkfit.instrument import Instrument
+    with pytest.raises(ConfigError, match=message) as error:
+        Instrument.load(dict(psf=dict(type=type_, sigma=1)))
+    assert error_location(error.value)[0] == ['psf', 'type']
+
+
+def test_whole_floats_are_integers():
+    # As JSON Schema takes them: the schema took 1e3 for an integer, the
+    # loading did not
+    from gbkfit.config import from_config
+    assert type(from_config(1e3, Annotated[int, Ge(1)])) is int
+    assert type(from_config(1e3, int | float)) is float
+    assert from_config(1.5, int) == 1.5
+    assert from_config([2.0], Sequence[int]) == [2]
+
+
+def test_the_items_of_mappings_are_checked_at_their_keys():
+    # A bad weight was at the option, as of a wrong type
+    from gbkfit.config import from_config
+    type_ = Annotated[float, Ge(0)] | Mapping[str, Annotated[float, Ge(0)]]
+    with pytest.raises(ConfigError) as error:
+        from_config(dict(velocity=-1.0), type_)
+    assert str(error.value) == "velocity: must be at least 0; it is -1.0"
+
+
+@pytest.mark.parametrize('value, path, message', [
+    (dict(file=3), ['file'], "must be of type str"),
+    (dict(file='a.fits', hdu=1.5), ['hdu'], "must be of type int"),
+    (dict(file='a.asdf', path=3), ['path'], "must be of type str"),
+    (dict(file='a.fits', path='x'), ['path'], "given by its hdu"),
+    (dict(file='a.asdf', hdu=1), ['hdu'], "given by its path")])
+def test_files_of_data_given_as_dicts_are_checked(value, path, message):
+    # Any value was taken (e.g. a number for the filename)
+    from gbkfit.config import parse_data_file
+    with pytest.raises(ConfigError, match=message) as error:
+        parse_data_file(value)
+    assert error_location(error.value)[0] == path
+
+
+def test_a_null_hdu_or_path_is_not_given():
+    from gbkfit.config import parse_data_file
+    assert parse_data_file(dict(file='/a.fits', hdu=None)) == '/a.fits'
+    assert parse_data_file(dict(file='/a.asdf', path=None)) == '/a.asdf'
+    assert parse_data_file(dict(file='/a.fits', hdu='SCI')) == (
+        '/a.fits', 'SCI')
+
+
+@pytest.mark.parametrize('value', ['5 km', True, [1, 'a']])
+def test_the_values_of_quantities_given_as_dicts_are_numbers(value):
+    # A string was parsed as a quantity of its own (5 km in m), and the
+    # error was in prose at the quantity
+    from gbkfit.config import from_config
+    with pytest.raises(ConfigError) as error:
+        from_config(dict(value=value, unit='m'), u.Quantity)
+    assert error_location(error.value)[0] == ['value']
+    quantity = from_config(dict(value=[1, 2.5], unit='km'), u.Quantity)
+    assert quantity.unit == u.km
+
+
+def test_objects_and_arrays_given_in_python_are_not_copied():
+    # The whole configuration was deep-copied (an array of 8 MB too)
+    from gbkfit.config import BasicParser
+
+    class Holder(Serializable):
+        def __init__(self, data: typing.Any, other: typing.Any = None):
+            self.data, self.other = data, other
+
+        def dump(self):
+            return {}
+
+    array = np.zeros(10)
+    held = Holder(array)
+    info = dict(data=array, other=[held, dict(a=1)])
+    loaded = BasicParser(Holder).load(info)
+    assert loaded.data is array
+    assert loaded.other[0] is held
+    # The dicts and lists are copied, as the loads take their options
+    assert loaded.other is not info['other']
+    assert info == dict(data=array, other=[held, dict(a=1)])
+
+
+def test_a_parser_registers_only_its_subclasses():
+    # A class without a type failed on its type, not on the check
+    class NotAShape:
+        pass
+
+    with pytest.raises(RuntimeError, match="not a subclass"):
+        TypedParser(Shape).register(NotAShape)
+
+
+def test_the_text_of_groups_of_errors():
+    from gbkfit.config import ConfigErrors, raise_all
+    # Nested: the inner errors were lost
+    inner = ConfigErrors("inner", [
+        ConfigError("bad", ['a']), ConfigError("worse", ['b'])])
+    with config_path('items'), config_path(0):
+        outer = ConfigErrors("outer", [inner, ConfigError("bad", ['c'])])
+    assert str(outer) == "a: bad; b: worse; c: bad"
+    # No path: there was a stray ': '
+    group = ConfigErrors("all", [
+        ConfigError("bad a", ['a']), ConfigError("wrong")])
+    assert str(group) == "a: bad a; wrong"
+    # In a typed part, the error at the part has its type, as alone
+    with pytest.raises(ConfigError) as error:
+        with config_path('psf'), config_path(context='gauss'):
+            raise_all([
+                ConfigError("bad a", ['a']), ConfigError("bad here")],
+                "errors")
+    assert str(error.value) == "psf.a: bad a; psf [gauss]: bad here"
+    with collect_problems() as problems:
+        raise error.value
+    assert problems == [
+        ConfigProblem('error', ['psf', 'a'], "bad a"),
+        ConfigProblem('error', ['psf'], "[gauss] bad here")]
+
+
+def test_errors_at_puts_groups_at_the_path():
+    # A group kept the path inside the block, one error did not
+    from gbkfit.config import InputError, InputErrors, errors_at, raise_all
+    for n in (1, 2):
+        with pytest.raises(InputError) as error:
+            with config_path('dataset'), errors_at('file'):
+                with config_path('spectral', context='header'):
+                    raise_all(
+                        [InputError(f"bad {i}") for i in range(n)], "bad")
+        errors = (error.value.exceptions
+                  if isinstance(error.value, InputErrors) else [error.value])
+        assert str(error.value) == '; '.join(
+            f"dataset.file: bad {i}" for i in range(n))
+        assert all(not getattr(e, '__notes__', []) for e in errors)
+
+
+def test_groups_split_by_except_star_keep_their_path():
+    from gbkfit.config import ConfigErrors, raise_all
+    with pytest.raises(ConfigErrors) as error:
+        try:
+            with config_path('models', 0):
+                raise_all([
+                    ConfigError("bad a", ['a']),
+                    ConfigError("bad b", ['b'])], "errors")
+        except* ConfigError:
+            raise
+    assert error_location(error.value)[0] == ['models', 0]
+    assert str(error.value) == "models[0].a: bad a; models[0].b: bad b"
+
+
+def test_problems_of_a_group_of_errors_of_several_types(caplog):
+    # The user errors were lost in one "ExceptionGroup" problem
+    from gbkfit.config import raise_all
+    with collect_problems() as problems, config_path('galaxies', 0):
+        raise_all([
+            ConfigError("must be greater than 0", ['rnodes']),
+            ZeroDivisionError("division by zero")], "problems")
+    assert problems == [
+        ConfigProblem('error', ['galaxies', 0, 'rnodes'],
+                      "must be greater than 0"),
+        ConfigProblem('error', ['galaxies', 0],
+                      "ZeroDivisionError: division by zero")]
+    assert "ZeroDivisionError" in caplog.text
+
+
+def test_the_messages_of_errors_of_files_have_no_type():
+    # As their problems have none: a user fixes them
+    with pytest.raises(FileNotFoundError) as error:
+        with config_path('dataset', 'file'):
+            raise FileNotFoundError(2, "No such file or directory", 'a.fits')
+    assert error_message(error.value) == (
+        "dataset.file: [Errno 2] No such file or directory: 'a.fits'")
+
+
+def test_yaml_dumps_write_shared_objects_in_each_place():
+    # An object in two places was written with an anchor and an alias,
+    # which round trips read as one object; anchors read are kept
+    import io
+    from gbkfit.config import config_yaml
+    yaml = config_yaml()
+    shared = dict(type='gauss', sigma=1)
+    stream = io.StringIO()
+    yaml.dump(dict(a=shared, b=shared), stream)
+    assert '&' not in stream.getvalue() and '*' not in stream.getvalue()
+    text = "base: &psf {type: gauss}\nother: *psf\n"
+    stream = io.StringIO()
+    yaml.dump(yaml.load(text), stream)
+    assert stream.getvalue() == text
+
+
+def test_options_take_quantities_of_their_unions_only():
+    from gbkfit.config import QuantityOrText, ScalarQuantity, is_quantity
+    assert is_quantity(QuantityOrText)
+    assert is_quantity(ScalarQuantity | None)
+    assert not is_quantity(list[u.Quantity])
+    assert not is_quantity(float)
+
+
+def test_the_types_in_messages_have_no_markers():
+    # Those of Mappings showed Annotated[float, Ge(ge=0)]
+    assert describe_type(Mapping[str, Annotated[float, Ge(0)]]) == (
+        'Mapping[str, float]')
+    assert describe_type(tuple[Annotated[int, Ge(1)], ...]) == (
+        'tuple[int, ...]')

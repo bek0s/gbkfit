@@ -30,9 +30,10 @@ __all__ = [
 ]
 
 
-# The names of items of lists (e.g. components): letters, digits and
-# underscores
-_NAME = re.compile(r'[A-Za-z0-9_]+')
+# The names of items of lists (e.g. components), which start the names
+# of their parameters: those of Python, of ASCII letters, digits and
+# underscores, which do not start with a digit
+_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 
 
 def name_problem(name: Any) -> str | None:
@@ -43,7 +44,8 @@ def name_problem(name: Any) -> str | None:
     Parameters
     ----------
     name : Any
-        The name: letters, digits and underscores; or None.
+        The name: letters, digits and underscores, not starting with a
+        digit; or None.
 
     Returns
     -------
@@ -54,7 +56,7 @@ def name_problem(name: Any) -> str | None:
         return None
     return (
         f"invalid name {name!r}: use only letters, digits and "
-        f"underscores")
+        f"underscores, and start with a letter or an underscore")
 
 
 def check_name(name: str | None) -> None:
@@ -65,14 +67,14 @@ def check_name(name: str | None) -> None:
     Parameters
     ----------
     name : str or None
-        The name: letters, digits and underscores; or None.
+        The name (see name_problem), or None.
 
     Raises
     ------
     TypeError
         If the name is not a string (or None).
     ValueError
-        If the name has other characters.
+        If the string is not a valid name.
     """
     if (problem := name_problem(name)) is not None:
         raise (ValueError if isinstance(name, str) else TypeError)(problem)
@@ -95,8 +97,7 @@ def check_names(names: Iterable[str], label: str) -> None:
     TypeError
         If a name is not a string.
     ValueError
-        If a name has other characters than letters, digits and
-        underscores, or names repeat.
+        If a name is not valid, or names repeat.
     """
     names = list(names)
     for name in names:
@@ -189,6 +190,8 @@ def parse_options(
         If the options are not a dictionary, a required option is
         missing, or an option is unknown (unless in lenient mode,
         see strict_mode).
+    RuntimeError
+        If an option is both required and optional.
     """
     required = iterutils.setify(required)
     optional = iterutils.setify(optional)
@@ -198,7 +201,7 @@ def parse_options(
             f"{quoted_names(both)}")
     if not isinstance(info, Mapping):
         raise ConfigError(
-            f"the options must be a dictionary; they are {info!r}")
+            f"must be a dictionary of options; it is {info!r}")
     known = required | optional
     if unknown := set(info) - known:
         report_unknown("unknown options", unknown, known)
@@ -279,7 +282,9 @@ def load_option(
     Raises
     ------
     ConfigError
-        If a required option is missing or null, or the loader fails.
+        If a required option is missing or null. The errors of the
+        loader pass as they are, at the path of the option
+        (see config_path).
     """
     if info.get(key) is None:
         if required:

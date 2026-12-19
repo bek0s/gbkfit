@@ -8,6 +8,7 @@ that it does not (e.g. "must be greater than 0; it is -1").
 import enum
 import functools
 import math
+import operator
 import re
 import types
 import typing
@@ -23,7 +24,8 @@ import pydantic.warnings
 
 import gbkfit.units
 from .annotations import (
-    SEQUENCE_ORIGINS, split_bounds, union_members, unit_kinds_of, without_none)
+    SEQUENCE_ORIGINS, split_bounds, unannotated, union_members, unit_kinds_of,
+    without_none)
 from .families import member_of
 from .serializable import TypedSerializable
 
@@ -34,56 +36,6 @@ __all__ = [
     'type_error',
     'type_problem'
 ]
-
-
-@functools.cache
-def _adapter(type_: Any) -> pydantic.TypeAdapter:
-    """
-    Return the strict pydantic validator of a type annotation.
-
-    Raise TypeError if pydantic cannot validate values of the
-    annotation. For an annotation that is not a type (e.g. 5), pydantic
-    would instead warn and accept any value.
-    """
-    # pydantic only warns of an annotation that is not a type, so its
-    # warning is made an error while the validator is made. That changes
-    # the warning filters of the whole process for a moment, but only
-    # once per annotation (the validator is cached), and pydantic has no
-    # other way to tell. Another thread changing the filters at the same
-    # moment can lose a filter, which can only show or hide a warning. A
-    # program that validates in threads avoids it with context-aware
-    # warnings, which give each thread filters of its own
-    # (-X context_aware_warnings, or PYTHON_CONTEXT_AWARE_WARNINGS=1).
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter(
-                'error', pydantic.warnings.ArbitraryTypeWarning)
-            return pydantic.TypeAdapter(
-                _lax_enums(type_), config=pydantic.ConfigDict(
-                    strict=True, arbitrary_types_allowed=True))
-    except (pydantic.PydanticUserError,
-            pydantic.warnings.ArbitraryTypeWarning) as e:
-        raise TypeError(
-            f"unknown type of option: {describe_type(type_)}") from e
-
-
-def _lax_enums(type_: Any) -> Any:
-    """
-    Return an annotation with each Enum in it validated laxly
-    (pydantic.Strict(False)): configurations give the values of enums
-    (e.g. 'radio'), which strict validation refuses (it takes members).
-    """
-    if isinstance(type_, type) and issubclass(type_, enum.Enum):
-        return Annotated[type_, pydantic.Strict(False)]
-    origin, args = typing.get_origin(type_), typing.get_args(type_)
-    if origin is Annotated:
-        return Annotated[_lax_enums(args[0]), *args[1:]]
-    if origin in (typing.Union, types.UnionType):
-        return typing.Union[tuple(_lax_enums(x) for x in args)]
-    if args and origin in SEQUENCE_ORIGINS:
-        return origin[tuple(
-            x if x is Ellipsis else _lax_enums(x) for x in args)]
-    return type_
 
 
 def matches_type(value: Any, type_: Any) -> bool:
@@ -138,15 +90,11 @@ def describe_type(type_: Any) -> str:
         return describe_type(typing.get_args(type_)[0])
     if len(members := union_members(type_)) > 1:
         return ' | '.join(describe_type(x) for x in members)
-    origin, args = typing.get_origin(type_), typing.get_args(type_)
-    if origin in SEQUENCE_ORIGINS and args:
-        # Of its items without their markers, e.g. Sequence[int], not
-        # Sequence[Annotated[int, Ge(ge=1)]]
-        type_ = origin[tuple(
-            typing.get_args(x)[0] if typing.get_origin(x) is Annotated
-            else x for x in args)]
+    # Of its arguments without their markers, e.g. Sequence[int], not
+    # Sequence[Annotated[int, Ge(ge=1)]]
+    type_ = _without_markers(type_)
     name = getattr(type_, '__name__', None)
-    label = str(type_) if args or name is None else name
+    label = str(type_) if typing.get_args(type_) or name is None else name
     return re.sub(r'\b(collections\.abc|types|typing)\.', '', label)
 
 
@@ -227,7 +175,7 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
         # A union of one value and a list of them (e.g. one value for
         # every axis, or one for each): the error of the member of the
         # form of the value
-        members = union_members(_unmarked(type_))
+        members = union_members(unannotated(type_))
         if (len(members) > 1
                 and (member := _member_of_form(value, members)) is not None):
             return type_error(value, member)
@@ -240,7 +188,7 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
         if (choices := _choices(type_)) is not None:
             listed = ', '.join(repr(x) for x in choices)
             return ValueError(f"must be one of {listed}; it is {value!r}")
-        if (item := _item_error(value, _unmarked(type_))) is not None:
+        if (item := _item_error(value, unannotated(type_))) is not None:
             return item
         # A list of a given length, as such
         if any(isinstance(x, annotated_types.Len) for x in bounds):
@@ -265,6 +213,56 @@ def type_error(value: Any, type_: Any) -> TypeError | ValueError | None:
     return None
 
 
+@functools.cache
+def _adapter(type_: Any) -> pydantic.TypeAdapter:
+    """
+    Return the strict pydantic validator of a type annotation.
+
+    Raise TypeError if pydantic cannot validate values of the
+    annotation. For an annotation that is not a type (e.g. 5), pydantic
+    would instead warn and accept any value.
+    """
+    # pydantic only warns of an annotation that is not a type, so its
+    # warning is made an error while the validator is made. That changes
+    # the warning filters of the whole process for a moment, but only
+    # once per annotation (the validator is cached), and pydantic has no
+    # other way to tell. Another thread changing the filters at the same
+    # moment can lose a filter, which can only show or hide a warning. A
+    # program that validates in threads avoids it with context-aware
+    # warnings, which give each thread filters of its own
+    # (-X context_aware_warnings, or PYTHON_CONTEXT_AWARE_WARNINGS=1).
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter(
+                'error', pydantic.warnings.ArbitraryTypeWarning)
+            return pydantic.TypeAdapter(
+                _lax_enums(type_), config=pydantic.ConfigDict(
+                    strict=True, arbitrary_types_allowed=True))
+    except (pydantic.PydanticUserError,
+            pydantic.warnings.ArbitraryTypeWarning) as e:
+        raise TypeError(
+            f"unknown type of option: {describe_type(type_)}") from e
+
+
+def _lax_enums(type_: Any) -> Any:
+    """
+    Return an annotation with each Enum in it validated laxly
+    (pydantic.Strict(False)): configurations give the values of enums
+    (e.g. 'radio'), which strict validation refuses (it takes members).
+    """
+    if isinstance(type_, type) and issubclass(type_, enum.Enum):
+        return Annotated[type_, pydantic.Strict(False)]
+    origin, args = typing.get_origin(type_), typing.get_args(type_)
+    if origin is Annotated:
+        return Annotated[_lax_enums(args[0]), *args[1:]]
+    if origin in (typing.Union, types.UnionType):
+        return typing.Union[tuple(_lax_enums(x) for x in args)]
+    if args and origin in SEQUENCE_ORIGINS:
+        return origin[tuple(
+            x if x is Ellipsis else _lax_enums(x) for x in args)]
+    return type_
+
+
 def _typed_error(value: Any, members: tuple[Any, ...]) -> TypeError | None:
     """
     Return the error of a value not of an annotation of members of
@@ -282,15 +280,21 @@ def _typed_error(value: Any, members: tuple[Any, ...]) -> TypeError | None:
         f"must be of the type{plural} {expected}; it is {shown}")
 
 
-def _unmarked(type_: Any) -> Any:
+def _without_markers(type_: Any) -> Any:
     """
-    Return an annotation without the markers of an Annotated of markers
-    that are not bounds (e.g. a Unit, which type_error checks first),
-    for the errors of its members or its items.
+    Return an annotation without the markers of the Annotated in it, of
+    its arguments too (e.g. Mapping[str, float], of
+    ``Mapping[str, Annotated[float, Ge(0)]]``).
     """
     if typing.get_origin(type_) is Annotated:
-        return typing.get_args(type_)[0]
-    return type_
+        return _without_markers(typing.get_args(type_)[0])
+    origin, args = typing.get_origin(type_), typing.get_args(type_)
+    if not args or origin is Literal:
+        return type_
+    args = tuple(map(_without_markers, args))
+    if origin in (typing.Union, types.UnionType):
+        return functools.reduce(operator.or_, args)
+    return origin[args]
 
 
 def _member_of_form(value: Any, members: tuple[Any, ...]) -> Any:
@@ -395,7 +399,7 @@ def _describe_member(type_: Any) -> str:
     inner, bounds = split_bounds(type_)
     lengths = [x for x in bounds if isinstance(x, annotated_types.Len)]
     # The sequence under its other markers (e.g. a unit)
-    base = _unmarked(inner)
+    base = unannotated(inner)
     args = typing.get_args(base)
     # A list of a given length: its length and its items
     # (e.g. "a list of 2 values of type int at least 1")

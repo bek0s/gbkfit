@@ -14,6 +14,7 @@ from typing import Any
 from .annotations import DataFile
 from .errors import ConfigError
 from .options import parse_options
+from .validation import type_problem
 
 
 __all__ = [
@@ -31,6 +32,11 @@ __all__ = [
 # while they are loaded (see paths_relative_to)
 _base_dir: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     'base_dir', default=None)
+
+
+# The types of the options of a file of data given as a dict (null is
+# not given)
+_DATA_FILE_TYPES = dict(file=str, hdu=int | str | None, path=str | None)
 
 
 @contextlib.contextmanager
@@ -56,7 +62,7 @@ def resolve_path(path: str) -> str:
     """
     Return a path of a configuration: a relative path is relative to the
     directory of paths_relative_to, if any (and to the current directory
-    otherwise).
+    otherwise); one that starts with ~ is in the home directory.
 
     Parameters
     ----------
@@ -68,6 +74,7 @@ def resolve_path(path: str) -> str:
     str
         The path, absolute or relative to the current directory.
     """
+    path = os.path.expanduser(path)
     base = _base_dir.get()
     if base is None or os.path.isabs(path):
         return path
@@ -134,21 +141,26 @@ def parse_data_file(
     Raises
     ------
     ConfigError
-        If the dict has no filename, or the key of the array is not that
-        of the kind of the file.
+        If the dict has no filename, an option of the wrong type, or the
+        key of the array is not that of the kind of the file.
     """
     if isinstance(value, str):
         return resolve_path(value)
     options = parse_options(
         dict(value), required={'file'}, optional={'hdu', 'path'})
+    for name, type_ in _DATA_FILE_TYPES.items():
+        if name in options and (
+                problem := type_problem(options[name], type_)):
+            raise ConfigError(problem, [name])
     file = resolve_path(options['file'])
     asdf = is_asdf_file(file)
     key, wrong = ('path', 'hdu') if asdf else ('hdu', 'path')
-    if wrong in options:
+    if options.get(wrong) is not None:
         raise ConfigError(
-            f"{file}: the array of {'an ASDF' if asdf else 'a FITS'} file is "
-            f"given by its {key}, not by its {wrong}")
-    return (file, options[key]) if key in options else file
+            f"the array of {'an ASDF' if asdf else 'a FITS'} file is given "
+            f"by its {key}, not by its {wrong}", [wrong])
+    at = options.get(key)
+    return file if at is None else (file, at)
 
 
 def dump_data_file(file: DataFile) -> str | dict[str, Any]:

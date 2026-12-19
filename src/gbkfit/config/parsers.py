@@ -5,7 +5,6 @@ their type (TypedParser).
 """
 
 import abc
-import copy
 from collections.abc import Sequence
 from typing import Any, TypeAlias
 
@@ -63,7 +62,10 @@ class Parser(abc.ABC):
         """
         Load an object, or a list of objects, from its configuration.
 
-        The configuration is not changed.
+        The configuration is not changed: its dicts and lists are
+        copied, its other values (e.g. arrays) are not. It holds plain
+        values (see plain_values; e.g. not those read in round trips,
+        whose anchored booleans are integers).
 
         Parameters
         ----------
@@ -82,6 +84,9 @@ class Parser(abc.ABC):
         ------
         ConfigError
             If the configuration has an error.
+        ValueError
+            If, for a list, args or kwargs are not sequences of a value
+            for each item.
         """
         if iterutils.is_sequence(x):
             return self.load_many(x, *args, **kwargs)
@@ -159,6 +164,12 @@ class Parser(abc.ABC):
         -------
         dict or list of dict or None
             The configuration.
+
+        Raises
+        ------
+        ValueError
+            If, for a list, args or kwargs are not sequences of a value
+            for each item.
         """
         if iterutils.is_sequence(x):
             return self.dump_many(x, *args, **kwargs)
@@ -206,7 +217,7 @@ class Parser(abc.ABC):
 
         Returns
         -------
-        list of dict
+        list of (dict or None)
             The configurations.
         """
         args_list, kwargs_list = _per_item(len(x), args, kwargs)
@@ -226,7 +237,7 @@ class Parser(abc.ABC):
         index (None of one alone), at its path.
         """
         # A copy: the loads take the options out of their configurations
-        x = copy.deepcopy(x)
+        x = _copied(x)
         with config_path(*([] if index is None else [index])):
             if not isinstance(x, dict | None):
                 raise ConfigError(
@@ -325,15 +336,16 @@ class TypedParser(Parser):
             If a class is not a subclass, or its type is registered.
         """
         for cls in iterutils.listify(classes):
-            what = f"{cls.__qualname__} (type '{cls.type()}')"
             if not issubclass(cls, self.cls()):
                 raise RuntimeError(
-                    f"{self.cls_name()} parser could not register {what}; "
-                    f"it is not a subclass of {self.cls_name()}")
+                    f"{self.cls_name()} parser could not register "
+                    f"{cls.__qualname__}; it is not a subclass of "
+                    f"{self.cls_name()}")
             if cls.type() in self._classes:
                 raise RuntimeError(
-                    f"{self.cls_name()} parser could not register {what}; "
-                    f"a class of the same type is already registered")
+                    f"{self.cls_name()} parser could not register "
+                    f"{cls.__qualname__} (type '{cls.type()}'); a class of "
+                    f"the same type is already registered")
             self._classes[cls.type()] = cls
 
     def types(self) -> list[str]:
@@ -392,12 +404,13 @@ class TypedParser(Parser):
             *args: Any,
             **kwargs: Any
     ) -> TypedSerializable:
-        if 'type' not in x:
+        type_ = x.pop('type', None)
+        if type_ is None:
             raise ConfigError(
                 f"required; the types are: {quoted_names(self.types())}",
                 ['type'])
-        type_ = x.pop('type')
-        cls = self.registered_class(type_)
+        with config_path('type'):
+            cls = self.registered_class(type_)
         with config_path(context=type_):
             return cls.load(x, *args, **kwargs)
 
@@ -413,6 +426,22 @@ class TypedParser(Parser):
                 f"{self.cls_name()} parser dumps typed objects; {x!r} is "
                 f"not one")
         return dict(type=x.type()) | x.dump(*args, **kwargs)
+
+
+def _copied(x: Any) -> Any:
+    """
+    Return a copy of the dicts, lists and tuples of a configuration,
+    with its other values as they are (e.g. objects or arrays given in
+    Python).
+    """
+    if isinstance(x, Serializable):
+        return x
+    if isinstance(x, dict):
+        return {key: _copied(value) for key, value in x.items()}
+    if isinstance(x, list) or type(x) is tuple:
+        items = [_copied(item) for item in x]
+        return items if isinstance(x, list) else tuple(items)
+    return x
 
 
 def _per_item(

@@ -26,7 +26,17 @@ ConfigFormat: TypeAlias = Literal['yaml', 'json']
 
 
 class _Representer(ruamel.yaml.representer.RoundTripRepresenter):
-    """The representer of round trips, which writes null as null."""
+    """
+    The representer of round trips, which writes null as null, and an
+    object in several places in each (with an anchor only if read with
+    one).
+    """
+
+    def ignore_aliases(self, data: Any) -> bool:
+        # The anchors that ruamel makes for an object in several places
+        # would join them: in round trips, an edit of one would edit all
+        anchor = getattr(data, 'anchor', None)
+        return anchor is None or anchor.value is None
 
 
 _Representer.add_representer(
@@ -38,13 +48,14 @@ _Representer.add_representer(
 def config_yaml() -> ruamel.yaml.YAML:
     """
     Return a new YAML of round trips of configurations: what it reads
-    keeps its comments, quotes and layout when written back; null is
-    written as null; and lines are not broken (ruamel would break a long
-    flow collection off its key).
+    keeps its comments, quotes, layout and anchors when written back;
+    null is written as null; an object in several places is written in
+    each; and lines are not broken (ruamel would break a long flow
+    collection off its key).
 
     Returns
     -------
-    ruamel.yaml.YAML
+    YAML
         The YAML.
     """
     yaml = ruamel.yaml.YAML()
@@ -60,6 +71,10 @@ def config_text(value: Any, format: ConfigFormat = 'yaml') -> str:
     plain_values): YAML in block style, with the lists and dictionaries
     of plain values below the top on one line (e.g. psf: {type: gauss,
     sigma: 1.5}), or JSON indented by two spaces.
+
+    YAML is YAML 1.2. In JSON, NaN and infinities are written as
+    Python's json writes them (NaN, Infinity), which it reads back,
+    though RFC 8259 has no such values.
 
     Parameters
     ----------

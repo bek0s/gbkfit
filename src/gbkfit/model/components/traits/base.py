@@ -175,7 +175,8 @@ class Trait(TypedSerializable, abc.ABC):
     *options : TraitOption
         Its options (given by its class).
     name : str, optional
-        The name: letters, digits and underscores.
+        The name: letters, digits and underscores, not starting with a
+        digit.
 
     Raises
     ------

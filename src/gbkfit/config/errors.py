@@ -7,7 +7,7 @@ several together (see raise_all), and the words of their messages.
 
 import contextlib
 import contextvars
-from collections.abc import Generator, Iterable, Sequence
+from collections.abc import Generator, Iterable, Iterator, Sequence
 from typing import TypeAlias
 
 
@@ -125,15 +125,14 @@ class _Several:
         self.config_context = None
 
     def derive(self, errors: Sequence[Exception]) -> _Several:
-        """Return a group of the same type of other errors."""
-        return type(self)(self.message, errors)
+        """Return a group of the same type and path of other errors."""
+        group = type(self)(self.message, errors)
+        group.config_path = list(self.config_path)
+        group.config_context = self.config_context
+        return group
 
     def __str__(self) -> str:
-        return '; '.join(
-            f"{format_location(self.config_path + path, context)}: "
-            f"{getattr(error, 'message', error)}"
-            for error in self.exceptions
-            for path, context in [error_location(error)])
+        return error_message(self)
 
 
 class ConfigErrors(_Several, ExceptionGroup, ConfigError):
@@ -142,6 +141,11 @@ class ConfigErrors(_Several, ExceptionGroup, ConfigError):
 
 class InputErrors(_Several, ExceptionGroup, InputError):
     """Several InputErrors together (see raise_all), an InputError."""
+
+
+# The errors that a user fixes, whose messages need no type: of a
+# configuration, of what it is given, and of files and folders
+USER_ERRORS = (ConfigError, InputError, OSError)
 
 
 def raise_all(errors: Sequence[Exception], message: str) -> None:
@@ -252,7 +256,7 @@ def error_message(error: BaseException) -> str:
     """
     Return the message of an error raised while a configuration was
     loaded, with its path in the configuration, if any
-    (see config_path).
+    (see config_path): of each of a group, joined by semicolons.
 
     Parameters
     ----------
@@ -262,14 +266,16 @@ def error_message(error: BaseException) -> str:
     Returns
     -------
     str
-        That of a ConfigError, or that of another error after its type
+        The message: that of an error that a user fixes, or that of
+        another after its type
         (e.g. "galaxies[0]: ValueError: rnodes must start at 0").
     """
-    if isinstance(error, ConfigError | InputError):
-        return str(error)
-    where = format_location(*error_location(error))
-    message = f"{type(error).__name__}: {error}"
-    return f"{where}: {message}" if where else message
+    parts = []
+    for path, context, inner in flat_errors(error):
+        where = format_location(path, context)
+        text = error_text(inner)
+        parts.append(f"{where}: {text}" if where else text)
+    return '; '.join(parts)
 
 
 # The parts of a configuration being loaded (see config_path): the
@@ -293,9 +299,9 @@ def config_path(
     Add to the path in the configuration of the errors raised in the
     block, and of the warnings of warn.
 
-    A ConfigError has the path in its message. Any other error passes as
-    it is, of its own type, with the path (see error_location) and a
-    note of it in its traceback
+    A ConfigError or an InputError has the path in its message. Any
+    other error passes as it is, of its own type, with the path
+    (see error_location) and a note of it in its traceback
     (e.g. "in the configuration at galaxies[0]").
 
     Parameters
@@ -321,27 +327,6 @@ def config_path(
         _location.reset(token)
 
 
-def _add_location(
-        error: BaseException,
-        segments: Sequence[str | int],
-        context: str | None
-) -> None:
-    """Add the segments and the context of a part to an error."""
-    path = getattr(error, 'config_path', None)
-    if path is None:
-        path = error.config_path = []
-        error.config_context = None
-    if error.config_context is None and not path:
-        error.config_context = context
-    path[:0] = segments
-    if not isinstance(error, ConfigError) and path:
-        notes = [
-            note for note in getattr(error, '__notes__', [])
-            if not note.startswith(_NOTE)]
-        error.__notes__ = notes + [
-            _NOTE + format_location(path, error.config_context)]
-
-
 @contextlib.contextmanager
 def errors_at(*segments: str | int) -> Generator[None]:
     """
@@ -357,18 +342,15 @@ def errors_at(*segments: str | int) -> Generator[None]:
     try:
         yield
     except InputError as e:
-        for error in e.exceptions if isinstance(e, InputErrors) else [e]:
+        several = isinstance(e, InputErrors)
+        # A group is at the path of the block, each of its errors at the
+        # path given
+        if several:
+            e.config_path, e.config_context = [], None
+        for error in e.exceptions if several else [e]:
             error.config_path = list(segments)
+            error.config_context = None
         raise
-
-
-def locate(error: BaseException) -> None:
-    """
-    Add to an error the path of the parts being loaded, as the blocks of
-    config_path around would on its way out of them.
-    """
-    for segments, context in reversed(_location.get()):
-        _add_location(error, segments, context)
 
 
 def quoted_names(names: Iterable) -> str:
@@ -403,3 +385,66 @@ def shape_text(shape: Sequence[int]) -> str:
         Its sizes from the fastest axis (e.g. 'nx×ny×nz').
     """
     return '×'.join(str(size) for size in reversed(shape))
+
+
+def flat_errors(
+        error: BaseException
+) -> Iterator[tuple[list[str | int], str | None, BaseException]]:
+    """
+    Yield the errors of an error, each with its full path and the type
+    of its part (see error_location): the error itself, or each of a
+    group (and of the groups in it), after the path of the group.
+    """
+    path, context = error_location(error)
+    if not isinstance(error, BaseExceptionGroup):
+        yield path, context, error
+        return
+    for inner in error.exceptions:
+        for inner_path, inner_context, found in flat_errors(inner):
+            # One at the part of the group is of the type of the part
+            if not inner_path and inner_context is None:
+                inner_context = context
+            yield path + inner_path, inner_context, found
+
+
+def error_text(error: BaseException) -> str:
+    """
+    Return the message of an error without its path: that of an error
+    that a user fixes alone (see USER_ERRORS), that of another after its
+    type (e.g. 'ValueError: ...').
+    """
+    if isinstance(error, _AtPath):
+        return error.message
+    if isinstance(error, USER_ERRORS):
+        return str(error)
+    return f"{type(error).__name__}: {error}"
+
+
+def locate(error: BaseException) -> None:
+    """
+    Add to an error the path of the parts being loaded, as the blocks of
+    config_path around would on its way out of them.
+    """
+    for segments, context in reversed(_location.get()):
+        _add_location(error, segments, context)
+
+
+def _add_location(
+        error: BaseException,
+        segments: Sequence[str | int],
+        context: str | None
+) -> None:
+    """Add the segments and the context of a part to an error."""
+    path = getattr(error, 'config_path', None)
+    if path is None:
+        path = error.config_path = []
+        error.config_context = None
+    if error.config_context is None and not path:
+        error.config_context = context
+    path[:0] = segments
+    if not isinstance(error, _AtPath) and path:
+        notes = [
+            note for note in getattr(error, '__notes__', [])
+            if not note.startswith(_NOTE)]
+        error.__notes__ = notes + [
+            _NOTE + format_location(path, error.config_context)]

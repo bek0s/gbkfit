@@ -14,7 +14,8 @@ from typing import Any, NamedTuple
 
 import astropy.units
 
-from .annotations import config_form, is_record, option_types, union_members
+from .annotations import (
+    config_form, is_record, option_types, union_members, varying_table)
 from .errors import ConfigError
 from .serializable import Serializable, constructor_of
 from .values import (
@@ -199,7 +200,8 @@ def _options_leaves(
     Yield the leaves of the options of a callable (of its parameters) of
     a class (None for a record): those that name other parts of the
     configuration (see Serializable.config_references), and those of
-    the others, by their annotations.
+    the others, by their annotations (of an option that can vary given
+    as a dict, those of its table; see Varying).
     """
     types = option_types(func)
     references = getattr(owner, 'config_references', {})
@@ -216,4 +218,8 @@ def _options_leaves(
                 if isinstance(x, str):
                     yield ConfigLeaf(at, references[name], x)
         elif name in types:
-            yield from _leaves(item, types[name], (*path, name))
+            table = varying_table(types[name])
+            if table is not None and isinstance(item, Mapping):
+                yield from _object_leaves(item, table, (*path, name))
+            else:
+                yield from _leaves(item, types[name], (*path, name))

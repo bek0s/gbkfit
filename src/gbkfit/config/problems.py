@@ -13,7 +13,8 @@ from collections.abc import Generator, Iterable
 from typing import Literal, NamedTuple
 
 from .errors import (
-    ConfigError, InputError, UnknownNamesError, error_location, locate)
+    USER_ERRORS, ConfigError, UnknownNamesError, error_location, error_text,
+    flat_errors, locate)
 
 
 __all__ = [
@@ -29,10 +30,6 @@ __all__ = [
 
 
 _log = logging.getLogger(__name__)
-
-
-# The errors that a user fixes (see user_problems)
-_USER_ERRORS = (ConfigError, InputError, OSError)
 
 
 # Whether unknown options are errors (strict, the default) or warnings
@@ -186,20 +183,10 @@ def user_problems(error: BaseException) -> list[ConfigProblem] | None:
         The problems, or None if the error is not one that a user
         fixes.
     """
-    # A group first: those of one type are of that type too
-    if not isinstance(error, ExceptionGroup):
-        if not isinstance(error, _USER_ERRORS):
-            return None
-        return [_problem('error', error)]
-    path = error_location(error)[0]
-    problems = []
-    for inner in error.exceptions:
-        found = user_problems(inner)
-        if found is None:
-            return None
-        problems += [
-            problem._replace(path=path + problem.path) for problem in found]
-    return problems
+    errors = list(flat_errors(error))
+    if not all(isinstance(inner, USER_ERRORS) for *_, inner in errors):
+        return None
+    return [_problem('error', *found) for found in errors]
 
 
 # The problems collected in this context (thread or task), if any
@@ -222,7 +209,8 @@ def collect_problems() -> Generator[list[ConfigProblem]]:
     The error that ends the block is of any type: a ConfigError, or one
     of what the configuration is used for (e.g. a ValueError of a
     constructor, or a bug), whose message starts with its type and whose
-    traceback is logged.
+    traceback is logged. Each error of a group is a problem of its own
+    (see raise_all).
 
     Yields
     ------
@@ -237,31 +225,26 @@ def collect_problems() -> Generator[list[ConfigProblem]]:
     # error at its path, not only ConfigErrors
     except Exception as e:
         locate(e)
-        found = user_problems(e)
-        if found is None:
-            _log.error(
-                "the configuration could not be loaded", exc_info=e)
-            found = [_problem('error', e)]
-        problems += found
+        for path, context, inner in flat_errors(e):
+            if not isinstance(inner, USER_ERRORS):
+                _log.error(
+                    "the configuration could not be loaded", exc_info=inner)
+            problems.append(_problem('error', path, context, inner))
     finally:
         _problems.reset(token)
 
 
 def _problem(
-        severity: Literal['error', 'warning'], error: Exception
+        severity: Literal['error', 'warning'],
+        path: list[str | int],
+        context: str | None,
+        error: BaseException
 ) -> ConfigProblem:
     """
-    Return the problem of an error (or of a warning): its message alone,
-    of an error that a user fixes (see user_problems), else after its
-    type (e.g. 'ValueError: ...').
+    Return the problem of an error (or of a warning) at a path, in a
+    part of a type (see error_text).
     """
-    path, context = error_location(error)
-    if isinstance(error, ConfigError | InputError):
-        message = error.message
-    elif isinstance(error, _USER_ERRORS):
-        message = str(error)
-    else:
-        message = f"{type(error).__name__}: {error}"
+    message = error_text(error)
     if context is not None:
         message = f"[{context}] {message}"
     return ConfigProblem(severity, path, message)
@@ -279,4 +262,4 @@ def _log_problem(error: ConfigError, note: str | None = None) -> None:
     if (problems := _problems.get()) is not None:
         severity = (
             'error' if isinstance(error, UnknownNamesError) else 'warning')
-        problems.append(_problem(severity, error))
+        problems.append(_problem(severity, *error_location(error), error))
