@@ -4,8 +4,7 @@
 // a new comparison of it with the run; either opens.
 import { useQueries } from '@tanstack/react-query';
 import { api, data } from '../../api/client';
-import { keys, useCreateBlock, useFileText, useProject, useRun, useUpdateBlock } from '../../api/queries';
-import { joinPath } from '../../components/FilePicker';
+import { blockPath, keys, useCreateBlock, useFileText, useProject, useRun, useUpdateBlock } from '../../api/queries';
 import { Button } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { useStudio } from '../../studio';
@@ -27,10 +26,11 @@ export function CompareRunsMenu({ project, run, setup }: { project: string; run:
       return [];
     }
   })();
-  const names = useProject(project).data?.pieces.comparisons ?? [];
+  const info = useProject(project).data;
+  const names = info?.pieces.comparisons ?? [];
   const pieces = useQueries({
     queries: names.map((name) => {
-      const path = joinPath(project, `comparisons/${name}.yaml`);
+      const path = blockPath(project, info, 'comparisons', name);
       return { queryKey: keys.piece(path), queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path } } })) };
     }),
   });
@@ -43,7 +43,7 @@ export function CompareRunsMenu({ project, run, setup }: { project: string; run:
         label: name,
         description: comparison.runs.includes(relative) ? 'it is in it' : `${comparison.runs.length} results: add it`,
         onClick: async () => {
-          if (!comparison.runs.includes(relative)) await update.mutateAsync({ path: joinPath(project, `comparisons/${name}.yaml`), content: { ...(pieces[names.indexOf(name)]?.data as Record<string, unknown>), runs: [...comparison.runs, relative] } });
+          if (!comparison.runs.includes(relative)) await update.mutateAsync({ path: blockPath(project, info, 'comparisons', name), content: { ...(pieces[names.indexOf(name)]?.data as Record<string, unknown>), runs: [...comparison.runs, relative] } });
           go({ kind: 'block', folder: 'comparisons', name });
         },
       })),

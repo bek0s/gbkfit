@@ -6,7 +6,7 @@
 // and when its file last changed. A click on the head of a column sorts by
 // it, as the page remembers; each opens from its row.
 import { useMemo } from 'react';
-import { useFittedRuns, usePiece, useProject } from '../../api/queries';
+import { useBlockPath, useFittedRuns, usePiece, useProject } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
 import { when } from '../../components/format';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
@@ -59,7 +59,7 @@ export function CompareOverview() {
 }
 
 function ComparisonRow({ project, name, modified, focus, onValues }: { project: string; name: string; modified: string | null; focus: RowFocus; onValues: (name: string, row: RowValues | null) => void }) {
-  const piece = usePiece(joinPath(project, `comparisons/${name}.yaml`)).data;
+  const piece = usePiece(useBlockPath(project, 'comparisons', name)).data;
   const { dataset, runs } = comparisonOf(piece);
   const fitted = useFittedRuns(project, dataset).data ?? [];
   // (the BIC of each result that fitted the dataset alone: those compare)
