@@ -5,6 +5,8 @@ the uncertainty) and the fitters, on a mock image with known parameters.
 
 import inspect
 import math
+import os
+import signal
 import threading
 import time
 
@@ -2258,3 +2260,125 @@ def test_a_fit_of_a_seed_gives_the_same_result_again(fitter, library, samples):
     if first.posterior is not None:
         np.testing.assert_array_equal(
             first.posterior.samples, second.posterior.samples)
+
+
+# Code review 2026-12 (parallel pass)
+
+
+def _interrupted(copy, item):
+    """A function whose process gets the interrupt of a terminal."""
+    os.kill(os.getpid(), signal.SIGINT)
+    time.sleep(0.1)
+    return item
+
+
+def _run_for(seconds, item, control):
+    """Return item after some seconds, or raise Stopped once stopped."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if control.stopped():
+            raise Stopped("stopped")
+        time.sleep(0.01)
+    return item
+
+
+def _running_a_second(copy, item, control):
+    """A sub-fit that runs for a second."""
+    return _run_for(1, item, control)
+
+
+def _failing_at_one(copy, item, control):
+    """A sub-fit of a bug at item 1, the others running for 3 s."""
+    if item == 1:
+        raise ValueError("a bug")
+    return _run_for(3, item, control)
+
+
+class _Alarm(Exception):
+    """The error of an alarm in the thread that waits for workers."""
+
+
+def test_worker_processes_leave_interrupts_to_the_program():
+    # Ctrl-C reaches every process of the group of the terminal: the
+    # workers raised KeyboardInterrupt as the result of their function
+    driver = DriverHost()
+    with two_workers('processes', driver).start(
+            mock_objective(driver)) as pool:
+        try:
+            assert pool.map(_interrupted, [1, 2]) == [1, 2]
+        except KeyboardInterrupt:
+            pytest.fail("a worker process took the interrupt")
+
+
+def test_a_worker_process_raises_the_error_of_its_copy(monkeypatch):
+    # Its initializer raised it, which only broke the pool, without a
+    # word of why. Run here: its process limits are not this one's
+    from gbkfit.parallel import processes
+    from gbkfit.parallel._workers import CopyParts
+    monkeypatch.setattr(processes.signal, 'signal', lambda *args: None)
+    monkeypatch.setattr(
+        processes.threadpoolctl, 'threadpool_limits', lambda threads: None)
+    monkeypatch.setattr(processes, '_process_copy', None, raising=False)
+    processes._start_process(
+        CopyParts(None, {}, None), ((), ()), 1, threading.Event())
+    with pytest.raises(AttributeError, match="group"):
+        processes._run_in_process(_interrupted, [1])
+
+
+def test_an_error_of_the_waiting_thread_stops_the_workers():
+    # E.g. KeyboardInterrupt: it came once every item had run, here 8 s
+    def alarm(signum, frame):
+        raise _Alarm()
+    driver = DriverHost()
+    previous = signal.signal(signal.SIGALRM, alarm)
+    try:
+        with two_workers('threads', driver).start(
+                mock_objective(driver)) as pool:
+            begin = time.perf_counter()
+            signal.setitimer(signal.ITIMER_REAL, 0.3)
+            with pytest.raises(_Alarm):
+                pool.map_lazily(_running_a_second, lambda i: i, 8)
+            assert time.perf_counter() - begin < 2.5
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def test_a_bug_in_an_item_stops_the_items_running():
+    # The item of the other worker ran to its end (3 s); the error is
+    # the bug, not the Stopped of the item that it stopped
+    driver = DriverHost()
+    with two_workers('processes', driver).start(
+            mock_objective(driver)) as pool:
+        # The processes start
+        assert pool.map_lazily(_running_a_second, lambda i: i, 2) == [0, 1]
+        begin = time.perf_counter()
+        with pytest.raises(ValueError, match="a bug"):
+            pool.map_lazily(_failing_at_one, lambda i: i, 2)
+        assert time.perf_counter() - begin < 2
+
+
+def test_a_pool_closes_every_worker_when_one_fails_to():
+    # It stopped at the first that raised
+    closed = []
+
+    class Failing(WorkersThreads):
+        def launch(self, objective, placements):
+            workers = super().launch(objective, placements)
+            for k, worker in enumerate(workers):
+                worker.close = closing(k, worker.close)
+            return workers
+
+    def closing(k, close):
+        def close_and_record():
+            closed.append(k)
+            close()
+            if k == 0:
+                raise RuntimeError("cannot close")
+        return close_and_record
+    driver = DriverHost()
+    pool = Failing([driver, driver]).start(mock_objective(driver))
+    assert pool.map(lambda copy, item: item, [1, 2]) == [1, 2]
+    with pytest.raises(RuntimeError, match="cannot close"):
+        pool.close()
+    assert closed == [0, 1]

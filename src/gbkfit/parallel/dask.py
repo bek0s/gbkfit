@@ -3,6 +3,7 @@ Workers in actors of a Dask cluster.
 """
 
 import concurrent.futures
+import typing
 import uuid
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -16,6 +17,9 @@ from ._workers import (
     ActorCopy, Drivers, PolledFlag, Worker, copy_parts, own_placement)
 from .pool import Workers
 
+if typing.TYPE_CHECKING:
+    import distributed
+
 
 __all__ = [
     'WorkersDask'
@@ -26,9 +30,10 @@ class WorkersDask(Workers):
     """
     Workers in actors of a Dask cluster, each with its copy of the
     objective. There are a number of them, each on a worker of the
-    cluster (of its own, while there are enough); the objective goes to
-    each pickled (see Objective). Like processes (see WorkersProcesses),
-    they evaluate at the same time the parts of the models that run in
+    cluster (of its own, while there are enough: the actors of a Dask
+    worker run one at a time); the objective goes to each pickled
+    (see Objective). Like processes (see WorkersProcesses), they
+    evaluate at the same time the parts of the models that run in
     Python, and run stoppable functions at once (e.g. sub-fits), on the
     machines of the cluster.
 
@@ -46,7 +51,13 @@ class WorkersDask(Workers):
         this process.
     threads : int, optional
         The threads of the host of each worker (of the kernels of the
-        host driver, and of BLAS); by default, those of its Dask worker.
+        host driver, and of BLAS), and so of every actor of its Dask
+        worker; by default, those of its Dask worker.
+
+    Raises
+    ------
+    RuntimeError
+        If the cluster has no workers, on the first use of the workers.
     """
 
     requires = {'distributed': "pip install 'gbkfit[dask]'"}
@@ -90,29 +101,45 @@ class WorkersDask(Workers):
         # A client of the address is the pool's, which closes it; it is
         # the default client meanwhile, through which actors call theirs
         own = self._address is not None
-        client = distributed.Client(self._address) if own \
-            else distributed.get_client()
-        hosts = list(client.scheduler_info()['workers'])
-        return [
-            _DaskWorker(client.submit(
-                ActorCopy, copy_parts(objective), placement, self._threads,
-                actor=True, pure=False,
-                workers=[hosts[k % len(hosts)]]).result(),
-                client, own)
-            for k, placement in enumerate(placements)]
+        client = (
+            distributed.Client(self._address) if own
+            else distributed.get_client())
+        try:
+            # Every worker: scheduler_info lists only a few
+            hosts = list(client.nthreads())
+            if not hosts:
+                raise RuntimeError("the Dask cluster has no workers")
+            # The actors start at once
+            futures = [
+                client.submit(
+                    ActorCopy, copy_parts(objective), placement,
+                    self._threads, actor=True, pure=False,
+                    workers=[hosts[k % len(hosts)]])
+                for k, placement in enumerate(placements)]
+            return [
+                _DaskWorker(future.result(), client, own)
+                for future in futures]
+        except BaseException:
+            if own:
+                client.close()
+            raise
 
 
 class _DaskWorker(Worker):
     """
     A worker that is an actor of Dask (see WorkersDask): a thread of its
     own waits for its results. The flag of each function it runs is an
-    event of the cluster of its own (see distributed.Event), which it
-    sets through its client. A client it owns is closed with it: the
-    workers of a pool share it, and closing a closed client does
-    nothing.
+    event of its own of the cluster (see distributed.Event), set through
+    its client. A client it owns is closed with it: the workers of a
+    pool share it, and closing a closed client does nothing.
     """
 
-    def __init__(self, actor: Any, client: Any, owned: bool):
+    def __init__(
+            self,
+            actor: distributed.Actor,
+            client: distributed.Client,
+            owned: bool
+    ):
         self._actor = actor
         self._client = client
         self._owned = owned
@@ -124,7 +151,7 @@ class _DaskWorker(Worker):
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
-    ) -> concurrent.futures.Future:
+    ) -> concurrent.futures.Future[list[Result]]:
         return self._executor.submit(
             lambda: self._actor.run(function, items).result())
 
@@ -132,7 +159,7 @@ class _DaskWorker(Worker):
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item
-    ) -> concurrent.futures.Future:
+    ) -> concurrent.futures.Future[Result]:
         self._event = f'gbkfit-stop-{uuid.uuid4().hex}'
         flag = _DaskFlag(self._event)
         return self._executor.submit(

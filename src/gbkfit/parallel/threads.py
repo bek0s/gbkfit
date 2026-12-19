@@ -84,10 +84,11 @@ class WorkersThreads(Workers):
         # One stoppable function at a time, see the class
         lock = threading.Lock()
         workers = []
+        own_used = False
         for placement in placements:
-            if placement == own and objective not in (
-                    w.copy for w in workers):
+            if placement == own and not own_used:
                 workers.append(_ThreadWorker(objective, False, lock))
+                own_used = True
             else:
                 workers.append(_ThreadWorker(
                     objective_on(copy_parts(objective), placement), True,
@@ -105,7 +106,7 @@ class _ThreadWorker(LocalWorker):
 
     def __init__(self, copy: Objective, owned: bool, lock: threading.Lock):
         super().__init__(threading.Event())
-        self.copy = copy
+        self._copy = copy
         self._owned = owned
         self._lock = lock
         self._control = StopControl(self._flag)
@@ -116,21 +117,21 @@ class _ThreadWorker(LocalWorker):
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
-    ) -> concurrent.futures.Future:
+    ) -> concurrent.futures.Future[list[Result]]:
         return self._executor.submit(
-            lambda: [function(self.copy, item) for item in items])
+            lambda: [function(self._copy, item) for item in items])
 
     def submit_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item
-    ) -> concurrent.futures.Future:
+    ) -> concurrent.futures.Future[Result]:
         def run() -> Result:
             with self._lock:
-                return function(self.copy, item, self._control)
+                return function(self._copy, item, self._control)
         return self._executor.submit(run)
 
     def close(self) -> None:
         self._executor.shutdown()
         if self._owned:
-            self.copy.close()
+            self._copy.close()

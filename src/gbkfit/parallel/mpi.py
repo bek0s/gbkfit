@@ -6,12 +6,16 @@ them (see main).
 import collections
 import concurrent.futures
 import itertools
+import os
+import pickle
 import runpy
 import sys
 import threading
 import time
+import traceback
+import typing
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Any, NamedTuple, Self
 
 from pydantic import PositiveInt
 import threadpoolctl
@@ -21,9 +25,12 @@ from gbkfit.control import StopControl
 from gbkfit.driver import Driver
 from gbkfit.objective import Objective
 from ._workers import (
-    CopyParts, Drivers, PolledFlag, Worker, copy_parts, dump_placements,
-    objective_on, own_placement, placement_drivers)
-from .pool import Placement, Workers
+    CopyParts, Drivers, Placement, PolledFlag, Worker, copy_parts,
+    dump_placements, objective_on, own_placement, placement_drivers)
+from .pool import Workers
+
+if typing.TYPE_CHECKING:
+    from mpi4py import MPI
 
 
 __all__ = [
@@ -31,11 +38,28 @@ __all__ = [
 ]
 
 
+# Whether the program runs under the launcher of GBKFIT (see main), and
+# the keys of the pools of its workers
+_launched = False
+_pool_keys = itertools.count()
+
+# The tag of the messages of the first rank to a worker. As a function
+# runs on a worker, the first rank sends it stops, and the other pools
+# of the program may send it messages of their own (see _serve); the
+# replies of each pool have a tag of their own (see _reply_tag)
+_TO_WORKER = 1
+
+# The lock of the calls of MPI of the first rank, from several threads,
+# and how often a thread of a worker looks for its reply (s)
+_lock = threading.Lock()
+_REPLY_POLL_INTERVAL = 0.001
+
+
 class WorkersMPI(Workers):
     """
     Workers in the processes (ranks) of an MPI job, one on each rank but
     the first. The first rank runs the program, started by the launcher
-    of GBKFIT (see main), e.g. with 4 workers:
+    of GBKFIT (see main), e.g. with 4 workers::
 
         mpiexec -n 5 python -m gbkfit.parallel script.py [arguments]
         mpiexec -n 5 python -m gbkfit.parallel -m module [arguments]
@@ -45,7 +69,8 @@ class WorkersMPI(Workers):
     Like processes (see WorkersProcesses), they evaluate at the same
     time the parts of the models that run in Python and models on the
     host, and run stoppable functions at once (e.g. sub-fits), on the
-    machines of the job.
+    machines of the job. The functions go to them pickled too, by name:
+    those of the script itself (its __main__) cannot be found there.
 
     Parameters
     ----------
@@ -102,7 +127,7 @@ class WorkersMPI(Workers):
             placement_drivers(objective, placement)
 
     def placements(self, objective: Objective) -> list[Drivers]:
-        nworkers = _mpi_size() - 1
+        nworkers = _job_size() - 1
         if self._drivers is None:
             return [own_placement(objective)] * nworkers
         if len(self._drivers) != nworkers:
@@ -118,7 +143,7 @@ class WorkersMPI(Workers):
             placements: Sequence[Drivers]
     ) -> list[Worker]:
         from mpi4py import MPI
-        key = next(_mpi_pools)
+        key = next(_pool_keys)
         return [
             _MPIWorker(
                 MPI.COMM_WORLD, rank, key, copy_parts(objective), placement,
@@ -126,29 +151,156 @@ class WorkersMPI(Workers):
             for rank, placement in enumerate(placements, 1)]
 
 
-# Whether the program runs under the launcher of GBKFIT (see main), and
-# the keys of the pools of its workers of MPI
-_mpi_launched = False
-_mpi_pools = itertools.count()
+class _MPIWorker(Worker):
+    """
+    A worker on a rank of an MPI job (see WorkersMPI): the first rank
+    sends it messages, and a thread of its own waits for its results.
+    """
 
-# The tags of the messages of MPI: of the first rank to a worker, and of
-# a worker to the first rank. As a function runs on a worker, the first
-# rank sends it stops, and the other pools of the program may send it
-# messages of their own (see _serve_mpi)
-_MPI_TO_WORKER = 1
-_MPI_TO_FIRST = 2
+    def __init__(
+            self,
+            comm: MPI.Intracomm,
+            rank: int,
+            key: int,
+            parts: CopyParts,
+            placement: Drivers,
+            threads: int | None
+    ):
+        self._comm = comm
+        self._rank = rank
+        self._key = key
+        self._executor = concurrent.futures.ThreadPoolExecutor(
+            1, thread_name_prefix='gbkfit-mpi')
+        self._send(_message('start', key, parts, placement, threads))
 
-# The lock of the calls of MPI of the first rank, from several threads
-_mpi_lock = threading.Lock()
+    def submit[Item, Result](
+            self,
+            function: Callable[[Objective, Item], Result],
+            items: Sequence[Item]
+    ) -> concurrent.futures.Future[list[Result]]:
+        return self._executor.submit(
+            self._call, _message('run', self._key, function, items))
+
+    def submit_controlled[Item, Result](
+            self,
+            function: Callable[[Objective, Item, StopControl], Result],
+            item: Item
+    ) -> concurrent.futures.Future[Result]:
+        return self._executor.submit(
+            self._call, _message('run_controlled', self._key, function, item))
+
+    def interrupt(self) -> None:
+        self._send(('stop', self._key))
+
+    def clear(self) -> None:
+        # A function on a rank has a flag of its own, see _serve
+        pass
+
+    def close(self) -> None:
+        self._executor.shutdown()
+        self._send(('close', self._key))
+
+    def _send(self, message: tuple) -> None:
+        """Send a message to the rank."""
+        with _lock:
+            self._comm.send(message, dest=self._rank, tag=_TO_WORKER)
+
+    def _call(self, message: tuple) -> Any:
+        """
+        Send a message of a function to the rank, and return its result
+        (or raise its error, whose cause is its traceback on the rank).
+        """
+        self._send(message)
+        while (reply := self._reply()) is None:
+            time.sleep(_REPLY_POLL_INTERVAL)
+        ok, value = reply
+        if not ok:
+            raise value.error from _RemoteTraceback(value.text)
+        return value
+
+    def _reply(self) -> tuple[bool, Any] | None:
+        """
+        Return the reply of the rank to the call, if it came: found and
+        received in one step (a matched probe), so that no other thread
+        takes it.
+        """
+        with _lock:
+            found = self._comm.improbe(
+                source=self._rank, tag=_reply_tag(self._key))
+            return None if found is None else found.recv()
 
 
-def _mpi_size() -> int:
+class _Failure(NamedTuple):
+    """
+    The error of a call on a rank, or of the copy of its pool, and its
+    traceback there, without its frames: those of a copy that failed
+    half made would keep its memory.
+    """
+    error: Exception
+    text: str
+
+    @classmethod
+    def of(cls, error: Exception) -> Self:
+        """Return the failure of an error."""
+        text = ''.join(traceback.format_exception(error))
+        return cls(error.with_traceback(None), text)
+
+
+class _RemoteTraceback(Exception):
+    """
+    The traceback of the error of a call on a rank: the cause of the
+    error, as concurrent.futures gives those of worker processes.
+    """
+
+    def __str__(self) -> str:
+        return f'\n"""\n{self.args[0]}"""'
+
+
+def main(argv: Sequence[str]) -> None:
+    """
+    Run a program under MPI with workers of MPI (see WorkersMPI): on the
+    first rank, the Python file or the module (-m) of argv, with the
+    arguments after it; on the others, the workers.
+    """
+    from mpi4py import MPI
+    global _launched
+    _launched = True
+    comm = MPI.COMM_WORLD
+    if comm.Get_rank() != 0:
+        try:
+            _serve(comm)
+        except BaseException:
+            # The first rank would wait for its replies forever: the job
+            # ends, as under mpi4py.run
+            traceback.print_exc()
+            comm.Abort(1)
+        return
+    # The other ranks exit however the program ends, a wrong command too
+    try:
+        if not argv or (argv[0] == '-m' and len(argv) < 2):
+            raise SystemExit(
+                "usage: mpiexec -n N python -m gbkfit.parallel "
+                "(file | -m module) [arguments]")
+        if argv[0] == '-m':
+            sys.argv = list(argv[1:])
+            runpy.run_module(argv[1], run_name='__main__', alter_sys=True)
+        else:
+            # The folder of the file first on the path, as python file
+            sys.argv = list(argv)
+            sys.path[0] = os.path.dirname(os.path.realpath(argv[0]))
+            runpy.run_path(argv[0], run_name='__main__')
+    finally:
+        for rank in range(1, comm.Get_size()):
+            comm.send(('exit',), dest=rank, tag=_TO_WORKER)
+
+
+def _job_size() -> int:
     """
     Return the number of ranks of the MPI job, or raise RuntimeError
     unless the launcher of GBKFIT started the program, and the job has
     ranks of workers.
     """
-    if not _mpi_launched:
+    if not _launched:
         raise RuntimeError(
             "workers of MPI need the program to run under the launcher of "
             "GBKFIT: mpiexec -n N python -m gbkfit.parallel <program>")
@@ -161,81 +313,27 @@ def _mpi_size() -> int:
     return size
 
 
-class _MPIWorker(Worker):
+def _message(kind: str, key: int, *payload: Any) -> tuple[str, int, bytes]:
     """
-    A worker on a rank of an MPI job (see WorkersMPI): the first rank
-    sends it messages, and a thread of its own waits for its results.
+    Return a message of a pool to a rank, with its payload pickled: the
+    rank unpickles it as it serves it, so that one it cannot unpickle
+    (e.g. a function of the program's __main__) fails the call, not the
+    rank.
     """
-
-    def __init__(
-            self,
-            comm: Any,
-            rank: int,
-            key: int,
-            parts: CopyParts,
-            placement: Drivers,
-            threads: int | None
-    ):
-        self._comm = comm
-        self._rank = rank
-        self._key = key
-        self._executor = concurrent.futures.ThreadPoolExecutor(
-            1, thread_name_prefix='gbkfit-mpi')
-        self._send(('start', key, parts, placement, threads))
-
-    def submit[Item, Result](
-            self,
-            function: Callable[[Objective, Item], Result],
-            items: Sequence[Item]
-    ) -> concurrent.futures.Future:
-        return self._executor.submit(
-            self._call, ('run', self._key, function, items))
-
-    def submit_controlled[Item, Result](
-            self,
-            function: Callable[[Objective, Item, StopControl], Result],
-            item: Item
-    ) -> concurrent.futures.Future:
-        return self._executor.submit(
-            self._call, ('run_controlled', self._key, function, item))
-
-    def interrupt(self) -> None:
-        self._send(('stop',))
-
-    def clear(self) -> None:
-        # A function on a rank has a flag of its own, see _serve_mpi
-        pass
-
-    def close(self) -> None:
-        self._executor.shutdown()
-        self._send(('close', self._key))
-
-    def _send(self, message: tuple) -> None:
-        """Send a message to the rank."""
-        with _mpi_lock:
-            self._comm.send(message, dest=self._rank, tag=_MPI_TO_WORKER)
-
-    def _call(self, message: tuple) -> Any:
-        """
-        Send a message of a function to the rank, and return its result
-        (or raise its exception).
-        """
-        self._send(message)
-        with _mpi_lock:
-            request = self._comm.irecv(source=self._rank, tag=_MPI_TO_FIRST)
-        while True:
-            with _mpi_lock:
-                done, reply = request.test()
-            if done:
-                break
-            time.sleep(0.001)
-        ok, value = reply
-        if not ok:
-            raise value
-        return value
+    return kind, key, pickle.dumps(payload)
 
 
-def _serve_mpi(comm: Any) -> None:
+def _reply_tag(key: int) -> int:
+    """
+    Return the tag of the replies to the calls of a pool, so that pools
+    used at once from threads of the first rank take their own: one of
+    its own among those of the pools alive at once (tags go up to at
+    least 32767; MPI Standard 4.1, Sect. 3.2.3).
+    """
+    return _TO_WORKER + 1 + key % (32767 - _TO_WORKER)
+
+
+def _serve(comm: MPI.Intracomm) -> None:
     """
     Serve the workers of the pools of the program on a rank of an MPI
     job (see WorkersMPI), until the first rank says to exit.
@@ -244,101 +342,109 @@ def _serve_mpi(comm: Any) -> None:
     rank that failed: a copy that cannot be made fails the calls of its
     pool with its error.
     """
-    copies: dict[int, Objective | Exception] = {}
-    # The messages that came as a function ran (see _mpi_stop_sent)
+    copies: dict[int, Objective | _Failure] = {}
+    # The messages that came as a function ran (see _stop_sent)
     pending: collections.deque[tuple] = collections.deque()
     while True:
-        kind, *args = pending.popleft() if pending \
-            else comm.recv(source=0, tag=_MPI_TO_WORKER)
-        if kind == 'exit':
-            return
-        if kind == 'start':
-            key, parts, placement, threads = args
-            try:
-                copies[key] = objective_on(parts, placement)
-            except Exception as e:
-                copies[key] = e
-            if threads is not None:
-                threadpoolctl.threadpool_limits(threads)
-        elif kind == 'close':
-            copy = copies.pop(args[0])
-            if isinstance(copy, Objective):
-                copy.close()
-        elif kind in ('run', 'run_controlled'):
-            key, function, payload = args
-            try:
-                copy = copies[key]
-                if isinstance(copy, Exception):
-                    raise copy
-                if kind == 'run':
-                    value = [function(copy, item) for item in payload]
-                else:
-                    control = StopControl(PolledFlag(
-                        lambda: _mpi_stop_sent(comm, pending)))
-                    value = function(copy, payload, control)
-                reply = (True, value)
-            except Exception as e:
-                reply = (False, e)
-            _mpi_reply(comm, reply)
-        # Else a stop that came after its function ended, which is
-        # dropped
+        message = (
+            pending.popleft() if pending
+            else comm.recv(source=0, tag=_TO_WORKER))
+        match message:
+            case ('exit',):
+                return
+            case ('start', key, payload):
+                copies[key] = _copy_of(payload)
+            case ('close', key):
+                if isinstance(copy := copies.pop(key), Objective):
+                    copy.close()
+            case ('run' | 'run_controlled' as kind, key, payload):
+                reply = _run(comm, pending, kind, key, copies[key], payload)
+                _reply(comm, key, reply)
+            case ('stop', _):
+                # Of a function that has ended: dropped
+                pass
 
 
-def _mpi_reply(comm: Any, reply: tuple[bool, Any]) -> None:
+def _copy_of(payload: bytes) -> Objective | _Failure:
     """
-    Send the reply of a call to the first rank: a value or an error that
-    cannot be pickled goes as a RuntimeError that says what it was.
+    Return the copy of an objective that a rank makes of the payload of
+    the start of its pool, or the failure to make it.
     """
     try:
-        comm.send(reply, dest=0, tag=_MPI_TO_FIRST)
+        parts, placement, threads = pickle.loads(payload)
+        copy = objective_on(parts, placement)
+    except Exception as e:
+        return _Failure.of(e)
+    if threads is not None:
+        threadpoolctl.threadpool_limits(threads)
+    return copy
+
+
+def _run(
+        comm: MPI.Intracomm,
+        pending: collections.deque[tuple],
+        kind: str,
+        key: int,
+        copy: Objective | _Failure,
+        payload: bytes
+) -> tuple[bool, Any]:
+    """
+    Return the reply of a call of a function on a rank: (True, its
+    result), or (False, the failure of the call or of the copy).
+    """
+    if isinstance(copy, _Failure):
+        return False, copy
+    try:
+        if kind == 'run':
+            function, items = pickle.loads(payload)
+            return True, [function(copy, item) for item in items]
+        function, item = pickle.loads(payload)
+        control = StopControl(PolledFlag(
+            lambda: _stop_sent(comm, pending, key)))
+        return True, function(copy, item, control)
+    except Exception as e:
+        return False, _Failure.of(e)
+
+
+def _reply(
+        comm: MPI.Intracomm,
+        key: int,
+        reply: tuple[bool, Any]
+) -> None:
+    """
+    Send the reply of a call of a pool to the first rank: a result or an
+    error that cannot be pickled goes as a RuntimeError that says what
+    it was.
+    """
+    tag = _reply_tag(key)
+    try:
+        comm.send(reply, dest=0, tag=tag)
     except Exception as e:
         ok, value = reply
-        what = f"the result of type {type(value).__name__}" if ok \
-            else f"the error {type(value).__name__}: {value}"
-        comm.send(
-            (False, RuntimeError(f"{what} could not be sent: {e}")),
-            dest=0, tag=_MPI_TO_FIRST)
+        what = (
+            f"the result of type {type(value).__name__}" if ok
+            else f"the error {type(value.error).__name__}: {value.error}")
+        error = RuntimeError(f"{what} could not be sent: {e}")
+        comm.send((False, _Failure.of(error)), dest=0, tag=tag)
 
 
-def _mpi_stop_sent(comm: Any, pending: collections.deque[tuple]) -> bool:
+def _stop_sent(
+        comm: MPI.Intracomm,
+        pending: collections.deque[tuple],
+        key: int
+) -> bool:
     """
-    Return whether the first rank sent a rank a stop (and take it), as a
-    function runs there; the other messages that came (e.g. of another
-    pool) are kept for after it, in order.
+    Return whether the first rank sent a rank a stop of the function of
+    a pool that runs there (and take it), as it runs. Stops of other
+    pools are of functions that ended, and are dropped; the other
+    messages that came (e.g. of another pool) are kept for after it, in
+    the order that they were sent (as MPI receives them;
+    MPI Standard 4.1, Sect. 3.5).
     """
-    while comm.iprobe(source=0, tag=_MPI_TO_WORKER):
-        message = comm.recv(source=0, tag=_MPI_TO_WORKER)
-        if message[0] == 'stop':
+    while comm.iprobe(source=0, tag=_TO_WORKER):
+        message = comm.recv(source=0, tag=_TO_WORKER)
+        if message == ('stop', key):
             return True
-        pending.append(message)
+        if message[0] != 'stop':
+            pending.append(message)
     return False
-
-
-def main(argv: Sequence[str]) -> None:
-    """
-    Run a program under MPI with workers of MPI (see WorkersMPI): on the
-    first rank, the Python file or the module (-m) of argv, with the
-    arguments after it; on the others, the workers.
-    """
-    from mpi4py import MPI
-    global _mpi_launched
-    _mpi_launched = True
-    comm = MPI.COMM_WORLD
-    if comm.Get_rank() != 0:
-        _serve_mpi(comm)
-        return
-    # The other ranks exit however the program ends, a wrong command too
-    try:
-        if not argv or (argv[0] == '-m' and len(argv) < 2):
-            raise SystemExit(
-                "usage: mpiexec -n N python -m gbkfit.parallel "
-                "(file | -m module) [arguments]")
-        if argv[0] == '-m':
-            sys.argv = list(argv[1:])
-            runpy.run_module(argv[1], run_name='__main__', alter_sys=True)
-        else:
-            sys.argv = list(argv)
-            runpy.run_path(argv[0], run_name='__main__')
-    finally:
-        for rank in range(1, comm.Get_size()):
-            comm.send(('exit',), dest=rank, tag=_MPI_TO_WORKER)

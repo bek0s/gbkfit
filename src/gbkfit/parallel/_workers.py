@@ -21,14 +21,18 @@ from gbkfit.objective import Likelihoods, Objective
 from gbkfit.observation import GroupPlan, place_drivers
 from gbkfit.params import ParamValues, Solve
 
-if typing.TYPE_CHECKING:
-    from .pool import Placement
-
 
 # How often the feeders of the workers look whether to stop them, as
-# they wait for their results (s; see WorkerPool.map_lazily)
+# they wait for their results (see WorkerPool.map_lazily), and flags
+# kept elsewhere are asked (see PolledFlag), in seconds
 POLL_INTERVAL = 0.2
 
+
+# Where a worker evaluates its copy of an objective: a driver for all
+# its work, or one with other drivers of some of its galaxies and
+# observations, by label (e.g. (gpu0, {'hi': gpu1}): a copy split over
+# two GPUs, for models too big for one; see place_drivers)
+Placement: TypeAlias = Driver | tuple[Driver, Mapping[str, Driver]]
 
 # The drivers of a copy: of each galaxy and of each observation
 # (see place_drivers)
@@ -46,10 +50,10 @@ class Worker(abc.ABC):
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
-    ) -> concurrent.futures.Future:
+    ) -> concurrent.futures.Future[list[Result]]:
         """
-        Return the future of function(copy, item) for each item, in
-        order.
+        Return the future of the list of function(copy, item) of each
+        item, in order.
         """
 
     @abc.abstractmethod
@@ -57,7 +61,7 @@ class Worker(abc.ABC):
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item
-    ) -> concurrent.futures.Future:
+    ) -> concurrent.futures.Future[Result]:
         """
         Return the future of function(copy, item, control), with the
         control of its flag (see interrupt).
@@ -127,23 +131,24 @@ class PolledFlag:
 class CopyParts(typing.NamedTuple):
     """
     What a worker makes a copy of an objective of (see objective_on),
-    sent to it pickled: its likelihoods (see Objective.likelihoods),
-    whose group it plans (the group and the likelihoods of its
-    observations share it), its solves, and the values of the parameters
-    at which its plan lays out what it lays out once
-    (see GroupPlan.reference; e.g. the grids of the planes behind
-    lenses), if any.
+    sent to it pickled.
+
+    Attributes
+    ----------
+    likelihoods : Likelihoods
+        The likelihoods of the objective (see Objective.likelihoods),
+        whose group the copy plans (the group and the likelihoods of its
+        observations share it).
+    solves : Mapping of str to Solve
+        Its solves.
+    reference : ParamValues or None
+        The values of the parameters at which its plan lays out what it
+        lays out once (see GroupPlan.reference; e.g. the grids of the
+        planes behind lenses), if any.
     """
     likelihoods: Likelihoods
     solves: Mapping[str, Solve]
     reference: ParamValues | None
-
-
-def copy_parts(objective: Objective) -> CopyParts:
-    """Return what a worker makes a copy of an objective of."""
-    return CopyParts(
-        objective.likelihoods(), objective.solves(),
-        objective.group_plan().reference())
 
 
 class ActorCopy:
@@ -196,14 +201,19 @@ class ActorCopy:
         self._flag.clear()
 
 
+def copy_parts(objective: Objective) -> CopyParts:
+    """Return what a worker makes a copy of an objective of."""
+    return CopyParts(
+        objective.likelihoods(), objective.solves(),
+        objective.group_plan().reference())
+
+
 def cores() -> int:
     """
     Return the cores that this process may run on (e.g. those of a job
     of a cluster), or those of the machine where that is not known.
     """
-    if hasattr(os, 'sched_getaffinity'):
-        return len(os.sched_getaffinity(0))
-    return os.cpu_count() or 1
+    return os.process_cpu_count() or 1
 
 
 def objective_on(parts: CopyParts, placement: Drivers) -> Objective:

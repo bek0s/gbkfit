@@ -4,17 +4,20 @@ Workers in actors of a Ray cluster.
 
 import concurrent.futures
 import math
+import typing
 from collections.abc import Callable, Sequence
-from typing import Annotated, Any
+from typing import Any
 
-from annotated_types import Ge, Gt
-from pydantic import PositiveInt
+from pydantic import NonNegativeFloat, PositiveFloat, PositiveInt
 
 from gbkfit.config import check_options
 from gbkfit.control import StopControl
 from gbkfit.objective import Objective
 from ._workers import ActorCopy, Drivers, Worker, copy_parts, own_placement
 from .pool import Workers
+
+if typing.TYPE_CHECKING:
+    import ray
 
 
 __all__ = [
@@ -24,14 +27,13 @@ __all__ = [
 
 class WorkersRay(Workers):
     """
-    Workers in actors of a Ray cluster, each on CPUs and GPUs of the
-    cluster with its copy of the objective. There are a number of them;
-    the objective goes to each pickled (see Objective). Ray gives an
-    actor its GPUs: the CUDA drivers of its copy of device 0 are on the
-    first. Like processes (see WorkersProcesses), they evaluate at the
-    same time the parts of the models that run in Python, and run
-    stoppable functions at once (e.g. sub-fits), on the machines of the
-    cluster.
+    Workers in actors of a Ray cluster, each on CPUs and GPUs of it with
+    its copy of the objective. There are a number of them; the objective
+    goes to each pickled (see Objective). Ray gives an actor its GPUs:
+    the CUDA drivers of its copy of device 0 are on the first. Like
+    processes (see WorkersProcesses), they evaluate at the same time the
+    parts of the models that run in Python, and run stoppable functions
+    at once (e.g. sub-fits), on the machines of the cluster.
 
     The cluster is that of Ray in this process, if it has one
     (see ray.init), or else that of the address.
@@ -67,8 +69,8 @@ class WorkersRay(Workers):
             self,
             count: PositiveInt,
             address: str | None = None,
-            cpus: Annotated[float, Gt(0)] = 1.0,
-            gpus: Annotated[float, Ge(0)] = 0.0,
+            cpus: PositiveFloat = 1.0,
+            gpus: NonNegativeFloat = 0.0,
             threads: PositiveInt | None = None
     ):
         check_options(WorkersRay.__init__, locals())
@@ -110,21 +112,21 @@ class WorkersRay(Workers):
 class _RayWorker(Worker):
     """A worker that is an actor of Ray (see WorkersRay)."""
 
-    def __init__(self, actor: Any):
+    def __init__(self, actor: ray.actor.ActorHandle):
         self._actor = actor
 
     def submit[Item, Result](
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
-    ) -> concurrent.futures.Future:
+    ) -> concurrent.futures.Future[list[Result]]:
         return self._actor.run.remote(function, items).future()
 
     def submit_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item
-    ) -> concurrent.futures.Future:
+    ) -> concurrent.futures.Future[Result]:
         return self._actor.run_controlled.remote(function, item).future()
 
     def interrupt(self) -> None:

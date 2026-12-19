@@ -26,7 +26,7 @@ from gbkfit.fitting import (
 from gbkfit.params import ParamSpace
 from gbkfit.parallel import Workers, WorkersDask, WorkersRay
 from gbkfit.parallel._workers import copy_parts, own_placement
-from gbkfit.parallel.mpi import _serve_mpi
+from gbkfit.parallel.mpi import _message, _serve
 
 from test_fitting import bounded_properties, mock_objective, run_until_stopped
 
@@ -172,7 +172,7 @@ class FakeComm:
 
 def start_message(key, objective):
     """The message that starts a copy of an objective on a rank."""
-    return (
+    return _message(
         'start', key, copy_parts(objective), own_placement(objective), None)
 
 
@@ -183,14 +183,24 @@ def stop_on_control(copy, item, control):
     return 'stopped'
 
 
+def plus_one(copy, item):
+    """A function of an item."""
+    return item + 1
+
+
+def a_function(copy, item):
+    """A function whose result cannot be pickled."""
+    return lambda: item
+
+
 def test_a_rank_whose_copy_failed_answers_the_calls_of_its_pool():
     # It used to exit, and the first rank waited for its reply forever
     comm = FakeComm([
-        ('start', 0, None, ((), ()), None),
-        ('run', 0, stop_on_control, [1]),
-        ('run_controlled', 0, stop_on_control, 1),
+        _message('start', 0, None, ((), ()), None),
+        _message('run', 0, stop_on_control, [1]),
+        _message('run_controlled', 0, stop_on_control, 1),
         ('close', 0), ('exit',)])
-    _serve_mpi(comm)
+    _serve(comm)
     assert [ok for ok, _ in comm.replies] == [False, False]
 
 
@@ -200,10 +210,10 @@ def test_a_rank_keeps_the_messages_that_come_as_a_function_runs():
     objective = mock_objective(DriverHost())
     comm = FakeComm([
         start_message(0, objective), start_message(1, objective),
-        ('run_controlled', 0, stop_on_control, None),
-        ('run', 1, lambda copy, item: item + 1, [41]), ('stop',),
+        _message('run_controlled', 0, stop_on_control, None),
+        _message('run', 1, plus_one, [41]), ('stop', 0),
         ('close', 0), ('close', 1), ('exit',)])
-    _serve_mpi(comm)
+    _serve(comm)
     assert comm.replies == [(True, 'stopped'), (True, [42])]
 
 
@@ -211,11 +221,11 @@ def test_a_rank_sends_an_error_for_a_result_it_cannot_send():
     objective = mock_objective(DriverHost())
     comm = FakeComm([
         start_message(0, objective),
-        ('run', 0, lambda copy, item: lambda: item, [1]),
+        _message('run', 0, a_function, [1]),
         ('close', 0), ('exit',)])
-    _serve_mpi(comm)
-    [(ok, error)] = comm.replies
-    assert not ok and 'could not be sent' in str(error)
+    _serve(comm)
+    [(ok, failure)] = comm.replies
+    assert not ok and 'could not be sent' in str(failure.error)
 
 
 def test_workers_of_mpi_are_made_outside_their_job():
@@ -225,3 +235,126 @@ def test_workers_of_mpi_are_made_outside_their_job():
     pool = WorkersMPI().start(mock_objective(DriverHost()))
     with pytest.raises(RuntimeError, match="launcher of GBKFIT"):
         pool.size()
+
+
+# Code review 2026-12 (parallel pass)
+
+
+def a_megabyte(copy, item):
+    """A result of a megabyte."""
+    return bytes(2 ** 20)
+
+
+def echo(copy, item):
+    """The item."""
+    return item
+
+
+def failing(copy, item):
+    """A function that fails."""
+    raise ValueError(f"item {item} failed")
+
+
+def stopped_at_once(copy, item, control):
+    """Whether the control of the function is stopped as it starts."""
+    return control.stopped()
+
+
+# The program of the job of the test of the code review: results over
+# 32 KiB used to corrupt the heap of the first rank, and the job hung; a
+# function of the program killed its rank (the job hung); the errors of
+# the ranks came without their traceback; two pools used at once from
+# threads could swap their replies; and the program could not import
+# the modules next to it
+_MPI_REVIEW_PROGRAM = '''
+import threading
+from gbkfit.driver.drivers.host import DriverHost
+from gbkfit.parallel import WorkersMPI
+from test_fitting import mock_objective
+from test_parallel import a_megabyte, echo, failing
+
+
+def of_this_program(copy, item):
+    return item
+
+
+objective = mock_objective(DriverHost())
+with WorkersMPI().start(objective) as pool:
+    print('sizes:', {len(r) for r in pool.map(a_megabyte, range(4))})
+    try:
+        pool.map(of_this_program, [1])
+    except AttributeError as e:
+        print('of the program:', 'of_this_program' in str(e))
+    try:
+        pool.map(failing, [1])
+    except ValueError as e:
+        print('traceback:', 'in failing' in str(e.__cause__))
+
+own = {}
+
+
+def use(label):
+    with WorkersMPI().start(objective) as pool:
+        own[label] = all(
+            pool.map(echo, [(label, i), (label, i + 1)])
+            == [(label, i), (label, i + 1)] for i in range(200))
+
+
+threads = [threading.Thread(target=use, args=(label,)) for label in 'ab']
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
+print('pools at once:', own)
+import next_to_it
+print('next to it:', next_to_it.VALUE)
+'''
+
+
+def test_workers_of_mpi_of_the_code_review(tmp_path):
+    program = tmp_path / 'program.py'
+    program.write_text(_MPI_REVIEW_PROGRAM)
+    (tmp_path / 'next_to_it.py').write_text("VALUE = 'found'\n")
+    result = run_mpi_job(
+        3, str(program), timeout=180, PYTHONPATH=path_of_tests())
+    assert result.stdout.splitlines() == [
+        'sizes: {1048576}', 'of the program: True', 'traceback: True',
+        "pools at once: {'a': True, 'b': True}", 'next to it: found'
+    ], result.stderr[-3000:]
+
+
+def test_a_rank_stops_only_for_its_pool():
+    # A stop of another pool stopped the function that ran
+    objective = mock_objective(DriverHost())
+    comm = FakeComm([
+        start_message(0, objective),
+        _message('run_controlled', 0, stopped_at_once, None),
+        ('stop', 1), ('close', 0), ('exit',)])
+    _serve(comm)
+    assert comm.replies == [(True, False)]
+
+
+def test_a_rank_answers_a_function_it_cannot_unpickle():
+    # E.g. one of the program's __main__: the rank died, and the first
+    # waited for its reply forever
+    objective = mock_objective(DriverHost())
+    comm = FakeComm([
+        start_message(0, objective),
+        ('run', 0, b'c__main__\nno_such_function\n.'),
+        _message('run', 0, plus_one, [41]), ('close', 0), ('exit',)])
+    _serve(comm)
+    [(ok, failure), reply] = comm.replies
+    assert not ok and isinstance(failure.error, AttributeError)
+    assert reply == (True, [42])
+
+
+def test_the_errors_of_a_rank_carry_its_traceback():
+    objective = mock_objective(DriverHost())
+    comm = FakeComm([
+        start_message(0, objective), _message('run', 0, failing, [3]),
+        ('close', 0), ('exit',)])
+    _serve(comm)
+    [(ok, failure)] = comm.replies
+    assert not ok and str(failure.error) == "item 3 failed"
+    assert failure.error.__traceback__ is None
+    assert 'in failing' in failure.text

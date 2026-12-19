@@ -4,6 +4,7 @@ Workers in processes of this machine.
 
 import concurrent.futures
 import multiprocessing
+import signal
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -23,6 +24,13 @@ from .pool import Placement, Workers
 __all__ = [
     'WorkersProcesses'
 ]
+
+
+# The copy of the objective of a worker process (or the error that
+# made it fail), and the control of its flag: set as it starts
+# (see _start_process)
+_process_copy: Objective | Exception
+_process_control: StopControl
 
 
 class WorkersProcesses(Workers):
@@ -128,24 +136,19 @@ class _ProcessWorker(LocalWorker):
             self,
             function: Callable[[Objective, Item], Result],
             items: Sequence[Item]
-    ) -> concurrent.futures.Future:
+    ) -> concurrent.futures.Future[list[Result]]:
         return self._executor.submit(_run_in_process, function, items)
 
     def submit_controlled[Item, Result](
             self,
             function: Callable[[Objective, Item, StopControl], Result],
             item: Item
-    ) -> concurrent.futures.Future:
-        return self._executor.submit(_run_controlled_in_process, function, item)
+    ) -> concurrent.futures.Future[Result]:
+        return self._executor.submit(
+            _run_controlled_in_process, function, item)
 
     def close(self) -> None:
         self._executor.shutdown()
-
-
-# The copy of the objective of a worker process, and the control of its
-# flag (see _start_process)
-_process_copy: Objective | None = None
-_process_control: StopControl | None = None
 
 
 def _start_process(
@@ -158,11 +161,30 @@ def _start_process(
     Make the copy of the objective of a worker process and the control
     of its flag, and give its host its threads (those of the libraries
     loaded by then, as the host driver loads its own).
+
+    Its functions raise the error of a copy that fails (a failing
+    initializer only breaks the pool, without a word of why), and the
+    interrupts of the terminal (Ctrl-C, which reaches every process of
+    its group) are left to the program, which stops the workers.
     """
     global _process_copy, _process_control
-    _process_copy = objective_on(parts, placement)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        _process_copy = objective_on(parts, placement)
+    except Exception as e:
+        _process_copy = e
     _process_control = StopControl(flag)
     threadpoolctl.threadpool_limits(threads)
+
+
+def _process_objective() -> Objective:
+    """
+    Return the copy of the objective of a worker process, or raise the
+    error that made it fail.
+    """
+    if isinstance(_process_copy, Exception):
+        raise _process_copy
+    return _process_copy
 
 
 def _run_in_process[Item, Result](
@@ -172,7 +194,8 @@ def _run_in_process[Item, Result](
     """
     Return function(copy, item) for each item, in a worker process.
     """
-    return [function(_process_copy, item) for item in items]
+    copy = _process_objective()
+    return [function(copy, item) for item in items]
 
 
 def _run_controlled_in_process[Item, Result](
@@ -180,4 +203,4 @@ def _run_controlled_in_process[Item, Result](
         item: Item
 ) -> Result:
     """Return function(copy, item, control), in a worker process."""
-    return function(_process_copy, item, _process_control)
+    return function(_process_objective(), item, _process_control)

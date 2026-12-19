@@ -5,15 +5,15 @@ which evaluate functions of copies of an objective at the same time.
 
 import abc
 import concurrent.futures
+import contextlib
 import threading
-from collections.abc import Callable, Mapping, Sequence
-from typing import Self, TypeAlias
+from collections.abc import Callable, Sequence
+from typing import Self
 
 from gbkfit.config import TypedParser, TypedSerializable
 from gbkfit.control import StopControl, Stopped
-from gbkfit.driver import Driver
 from gbkfit.objective import Objective
-from ._workers import POLL_INTERVAL, Drivers, Worker
+from ._workers import POLL_INTERVAL, Drivers, Placement, Worker
 
 
 __all__ = [
@@ -22,13 +22,6 @@ __all__ = [
     'Workers',
     'workers_parser'
 ]
-
-
-# Where a worker evaluates its copy of an objective: a driver for all
-# its work, or one with other drivers of some of its galaxies and
-# observations, by label (e.g. (gpu0, {'hi': gpu1}): a copy split over
-# two GPUs, for models too big for one; see ObservationGroup.plan)
-Placement: TypeAlias = Driver | tuple[Driver, Mapping[str, Driver]]
 
 
 class Workers(TypedSerializable, abc.ABC):
@@ -61,7 +54,7 @@ class Workers(TypedSerializable, abc.ABC):
         ------
         ValueError
             If a placement names unknown galaxies or observations
-            (see ObservationGroup.placement).
+            (see place_drivers).
         """
         return WorkerPool(objective, self)
 
@@ -86,7 +79,8 @@ class Workers(TypedSerializable, abc.ABC):
         Raises
         ------
         ValueError
-            If a placement names unknown galaxies or observations.
+            If a placement names unknown galaxies or observations, or
+            the placements do not suit the job (see WorkersMPI).
         RuntimeError
             If the job of the workers is not running (see WorkersMPI).
         """
@@ -127,7 +121,7 @@ class WorkerPool:
     ------
     ValueError
         If a placement names unknown galaxies or observations
-        (see ObservationGroup.placement).
+        (see place_drivers).
     """
 
     def __init__(self, objective: Objective, workers: Workers):
@@ -142,7 +136,14 @@ class WorkerPool:
         return self._objective
 
     def size(self) -> int:
-        """Return the number of workers."""
+        """
+        Return the number of workers.
+
+        Raises
+        ------
+        ValueError, RuntimeError
+            As Workers.placements, which it makes on the first call.
+        """
         return len(self._placed())
 
     def map[Item, Result](
@@ -152,19 +153,36 @@ class WorkerPool:
     ) -> list[Result]:
         """
         Return function(copy, item) for each item, in order: item i on
-        worker i mod N, the workers at once. It returns once every
-        worker has finished, also when one raises an exception (then it
-        raises that of the first worker that raised one). In workers of
-        other processes, the function and the items are pickled.
+        worker i mod N, the workers at once. In workers of other
+        processes, the function and the items are pickled.
+
+        It returns once every worker has finished, also when a function
+        raises an exception: then it raises that of the lowest-numbered
+        worker that raised one.
+
+        Parameters
+        ----------
+        function : Callable
+            Of a copy of the objective and an item, its result.
+        items : Sequence
+            The items.
+
+        Returns
+        -------
+        list of Result
+            The result of each item, in order.
+
+        Raises
+        ------
+        ValueError, RuntimeError
+            As size, on the first use of the workers.
         """
         workers = self._start()
-        n = len(workers)
         futures = [
-            workers[k].submit(function, items[k::n])
-            for k in range(min(n, len(items)))]
+            worker.submit(function, items[k::len(workers)])
+            for k, worker in enumerate(workers[:len(items)])]
         concurrent.futures.wait(futures)
-        chunks = [future.result() for future in futures]
-        return [chunks[i % n][i // n] for i in range(len(items))]
+        return _interleaved(_results(futures), len(items))
 
     def map_lazily[Item, Result](
             self,
@@ -181,28 +199,58 @@ class WorkerPool:
         of the refits of a bootstrap), and its result goes to on_result,
         if given, as it comes. Workers of threads run one item at a time
         (see WorkersThreads). make and on_result are called in threads
-        of this process, one per worker. It returns once every worker
-        has finished, also when one raises an exception (then it raises
-        that of the first worker that raised one).
+        of this process, one per worker.
 
         The function takes the control of its worker (control_k;
-        see StopControl), which stops it (e.g. a sub-fit;
-        see run_subfits) once the given control is stopped: then no item
-        is made any more, and it raises Stopped once the workers have
-        finished (the results that came went to on_result).
+        see StopControl), which stops it (e.g. a refit of a bootstrap;
+        see run_bootstrap) once the given control is stopped: then no
+        item is made any more, and it raises Stopped once the workers
+        have finished (the results that came went to on_result).
+
+        When a function raises an exception (e.g. a bug of an item), or
+        this thread does (e.g. KeyboardInterrupt), the workers are
+        stopped in the same way, and it raises that exception once they
+        have finished (of the lowest-numbered worker, if several raised
+        one).
+
+        Parameters
+        ----------
+        function : Callable
+            Of a copy of the objective, an item and a control, its
+            result.
+        make : Callable
+            Of the index of an item, the item.
+        count : int
+            The number of items.
+        on_result : Callable, optional
+            Of the index of an item and its result: what takes each
+            result as it comes.
+        control : StopControl, optional
+            The control that stops the work.
+
+        Returns
+        -------
+        list of Result
+            The result of each item, in order.
+
+        Raises
+        ------
+        Stopped
+            If the control was stopped before every item finished.
+        ValueError, RuntimeError
+            As size, on the first use of the workers.
         """
         workers = self._start()
         n = len(workers)
         for worker in workers:
             worker.clear()
+        # Set once a function or this thread raises: the workers take no
+        # new items, and those running are stopped, so that the error
+        # comes at once, not after the rest of the items
+        failed = threading.Event()
 
         def stopped() -> bool:
             return control is not None and control.stopped()
-
-        # Set by the first feeder that raises, e.g. of a bug in an item:
-        # the others take no new items, so that the error comes at once,
-        # not after the rest of the items
-        failed = threading.Event()
 
         def run(k: int) -> list[Result]:
             results = []
@@ -215,7 +263,7 @@ class WorkerPool:
                     future = workers[k].submit_controlled(function, make(i))
                     while not concurrent.futures.wait(
                             [future], timeout=POLL_INTERVAL).done:
-                        if stopped():
+                        if failed.is_set() or stopped():
                             workers[k].interrupt()
                     result = future.result()
                     if on_result is not None:
@@ -226,11 +274,31 @@ class WorkerPool:
                 raise
             return results
         with concurrent.futures.ThreadPoolExecutor(
-                max(1, n), thread_name_prefix='gbkfit-feeder') as feeders:
+                n, thread_name_prefix='gbkfit-feeder') as feeders:
             futures = [feeders.submit(run, k) for k in range(min(n, count))]
-            concurrent.futures.wait(futures)
-            chunks = [future.result() for future in futures]
-        return [chunks[i % n][i // n] for i in range(count)]
+            try:
+                concurrent.futures.wait(futures)
+            except BaseException:
+                failed.set()
+                raise
+        return _interleaved(_results(futures), count)
+
+    def close(self) -> None:
+        """
+        Stop the workers, if started: every one, also when one fails to
+        (then it raises its error).
+        """
+        workers, self._started = self._started or [], None
+        with contextlib.ExitStack() as stack:
+            # The stack closes them in the reverse of this order
+            for worker in reversed(workers):
+                stack.callback(worker.close)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
 
     def _placed(self) -> list[Drivers]:
         """Return the placements, made on the first call."""
@@ -245,17 +313,31 @@ class WorkerPool:
                 self._objective, self._placed())
         return self._started
 
-    def close(self) -> None:
-        """Stop the workers, if started."""
-        for worker in self._started or ():
-            worker.close()
-        self._started = None
 
-    def __enter__(self) -> Self:
-        return self
+def _results[Result](
+        futures: Sequence[concurrent.futures.Future[Result]]
+) -> list[Result]:
+    """
+    Return the results of the futures of the workers, or raise the error
+    of the first that raised one other than Stopped (that of the workers
+    that the error stopped), or else the first Stopped.
+    """
+    errors = [e for f in futures if (e := f.exception()) is not None]
+    if errors:
+        raise next(
+            (e for e in errors if not isinstance(e, Stopped)), errors[0])
+    return [future.result() for future in futures]
 
-    def __exit__(self, *exc_info: object) -> None:
-        self.close()
+
+def _interleaved[Result](
+        chunks: Sequence[Sequence[Result]],
+        count: int
+) -> list[Result]:
+    """
+    Return the results of count items dealt round robin to the workers
+    (item i to worker i mod N), in order, from those of each worker.
+    """
+    return [chunks[i % len(chunks)][i // len(chunks)] for i in range(count)]
 
 
 workers_parser = TypedParser(Workers, family='workers')
