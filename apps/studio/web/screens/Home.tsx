@@ -1,7 +1,8 @@
 // The home of the project: what it is and where it stands. A project with
 // nothing yet shows the four steps to a first model. One with something
-// shows its map (its datasets, observations, fits and galaxies, and the
-// links between them: data and models meet in the fits), what runs, the
+// shows its map (its datasets, observations, fits, galaxies and lenses,
+// and the links between them: data and models meet in the fits), what
+// runs, the
 // next steps (what its links say is missing), its runs, the blocks opened
 // last, and its notes (its README.md).
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -20,11 +21,12 @@ type Link = components['schemas']['PieceLink'];
 // The columns of the map, as the work is said: a model is fitted to data
 // (with a fitter). The data are the observations (how an instrument sees
 // the galaxies; the fits pair each with its dataset), the models the
-// galaxies, and the fits between them, where they meet.
+// galaxies and the lenses in front of them, and the fits between them,
+// where they meet.
 const COLUMNS = [
-  { folder: 'observations', title: 'Data' },
-  { folder: 'setups', title: 'Fits' },
-  { folder: 'galaxies', title: 'Models' },
+  { folders: ['observations'], title: 'Data' },
+  { folders: ['setups'], title: 'Fits' },
+  { folders: ['galaxies', 'lenses'], title: 'Models' },
 ];
 
 // What the head of Home makes, in the order of the work (PSFs, LSFs and
@@ -37,7 +39,7 @@ const MAKE = [
 
 // The links the map draws (of a source folder to a target folder); the
 // others (e.g. of a fit to its fitter) are said on the boxes
-const DRAWN = new Set(['setups>observations', 'setups>galaxies']);
+const DRAWN = new Set(['setups>observations', 'setups>galaxies', 'setups>lenses']);
 
 export function Home() {
   const { project, startAdding } = useStudio();
@@ -52,6 +54,8 @@ export function Home() {
     [names('datasets').length, 'dataset', 'datasets'],
     [names('observations').length, 'observation', 'observations'],
     [names('galaxies').length, 'galaxy', 'galaxies'],
+    // (lenses, of a project that has some)
+    ...(names('lenses').length ? [[names('lenses').length, 'lens', 'lenses'] as const] : []),
     [names('setups').length, 'fit', 'fits'],
     [info.data?.runs.length ?? 0, 'run', 'runs'],
   ] as const;
@@ -203,16 +207,15 @@ function ProjectMap() {
             ))}
           </svg>
           {COLUMNS.map((column) => {
-            const names = order[column.folder] ?? [];
-            const boxes = names.filter((name) => linked.has(id(column.folder, name)));
-            const loose = names.filter((name) => !linked.has(id(column.folder, name)));
+            const blocks = column.folders.flatMap((folder) => (order[folder] ?? []).map((name) => ({ folder, name })));
+            const boxes = blocks.filter(({ folder, name }) => linked.has(id(folder, name)));
             return (
-              <div key={column.folder} className="pmap-column">
+              <div key={column.title} className="pmap-column">
                 <small>
-                  {column.title} · {names.length}
+                  {column.title} · {blocks.length}
                 </small>
-                {boxes.map((name) => {
-                  const key = id(column.folder, name);
+                {boxes.map(({ folder, name }) => {
+                  const key = id(folder, name);
                   return (
                     <button
                       key={key}
@@ -225,26 +228,31 @@ function ProjectMap() {
                       onMouseLeave={() => setHovered(null)}
                       onFocus={() => setHovered(key)}
                       onBlur={() => setHovered(null)}
-                      onClick={() => go({ kind: 'block', folder: column.folder, name })}
+                      onClick={() => go({ kind: 'block', folder, name })}
                     >
                       <b>{name}</b>
-                      <span>{column.folder === 'setups' && project !== null ? <FitterWord project={project} name={name} /> : describe(column.folder, name, info.data?.links ?? [])}</span>
+                      <span>{folder === 'setups' && project !== null ? <FitterWord project={project} name={name} /> : describe(folder, name, info.data?.links ?? [])}</span>
                     </button>
                   );
                 })}
-                {loose.length > 0 && (
-                  <div className="pmap-loose">
-                    <span>{LOOSE[column.folder]}</span>
-                    <div className="pmap-chips">
-                      {loose.map((name) => (
-                        <button key={name} type="button" className="pmap-chip" onClick={() => go({ kind: 'block', folder: column.folder, name })}>
-                          {name}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {column.folder === 'observations' && unpaired.length > 0 && (
+                {column.folders.map((folder) => {
+                  const loose = (order[folder] ?? []).filter((name) => !linked.has(id(folder, name)));
+                  return (
+                    loose.length > 0 && (
+                      <div key={folder} className="pmap-loose">
+                        <span>{LOOSE[folder]}</span>
+                        <div className="pmap-chips">
+                          {loose.map((name) => (
+                            <button key={name} type="button" className="pmap-chip" onClick={() => go({ kind: 'block', folder, name })}>
+                              {name}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  );
+                })}
+                {column.folders.includes('observations') && unpaired.length > 0 && (
                   <div className="pmap-loose">
                     <span>datasets in no fit yet</span>
                     <div className="pmap-chips">
@@ -256,7 +264,7 @@ function ProjectMap() {
                     </div>
                   </div>
                 )}
-                {names.length === 0 && <p className="pmap-none">None yet.</p>}
+                {blocks.length === 0 && <p className="pmap-none">None yet.</p>}
               </div>
             );
           })}
@@ -271,11 +279,13 @@ const LOOSE: Record<string, string> = {
   observations: 'in no fit yet',
   setups: 'of nothing yet',
   galaxies: 'in no fit yet',
+  lenses: 'lenses in no fit yet',
 };
 
 // The order of the blocks of each column of the map, so that its links
-// cross little: the fits by the place of their data, the galaxies by that
-// of their fits, and the data again by that of their fits (each by the
+// cross little: the fits by the place of their data, the galaxies and the
+// lenses by that of their fits, and the data again by that of their fits
+// (each by the
 // mean place of what it links to; those that link to nothing last, in the
 // order of their names)
 function mapOrder(pieces: Record<string, string[]>, links: Link[]): Record<string, string[]> {
@@ -298,6 +308,7 @@ function mapOrder(pieces: Record<string, string[]>, links: Link[]): Record<strin
   };
   order.setups = by('setups', 'observations', pieces.setups ?? []);
   order.galaxies = by('galaxies', 'setups', pieces.galaxies ?? []);
+  order.lenses = by('lenses', 'setups', pieces.lenses ?? []);
   order.observations = by('observations', 'setups', order.observations);
   return order;
 }
@@ -308,11 +319,12 @@ function unpairedOf(pieces: Record<string, string[]>, links: Link[]): string[] {
   return (pieces.datasets ?? []).filter((name) => !links.some((link) => link.source.folder === 'setups' && link.target.folder === 'datasets' && link.target.name === name));
 }
 
-// A word on a galaxy or an observation of the map: how many fits it is in
-// (not the comparisons of the Studio)
+// A word on a galaxy, a lens or an observation of the map: how many fits
+// it is in (not the comparisons of the Studio); a lens says it is one,
+// beside the galaxies of its column
 function describe(folder: string, name: string, links: Link[]): string {
   const fits = links.filter((link) => link.source.folder === 'setups' && link.target.folder === folder && link.target.name === name).length;
-  return `in ${fits} ${fits === 1 ? 'fit' : 'fits'}`;
+  return `${folder === 'lenses' ? 'lens · ' : ''}in ${fits} ${fits === 1 ? 'fit' : 'fits'}`;
 }
 
 // A word on a fit of the map: its fitter, a block of the project or its
@@ -372,15 +384,17 @@ function NextSteps() {
       run: () => go({ kind: 'block', folder: 'datasets', name }),
       tone: 'warn' as const,
     })),
-    ...names('galaxies')
-      .filter((name) => !used('galaxies', name))
-      .map((name) => ({
-        key: `fit/${name}`,
-        text: `The galaxy ${name} is in no fit yet.`,
-        act: 'Open it',
-        run: () => go({ kind: 'block', folder: 'galaxies', name }),
-        tone: 'go' as const,
-      })),
+    ...(['galaxies', 'lenses'] as const).flatMap((folder) =>
+      names(folder)
+        .filter((name) => !used(folder, name))
+        .map((name) => ({
+          key: `fit/${folder}/${name}`,
+          text: `The ${kindOf(folder).toLowerCase()} ${name} is in no fit yet.`,
+          act: 'Open it',
+          run: () => go({ kind: 'block', folder, name }),
+          tone: 'go' as const,
+        })),
+    ),
   ];
   return (
     <Panel title="Next steps" note="from the links of the project">
