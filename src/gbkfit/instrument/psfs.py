@@ -1093,4 +1093,4 @@ psf_parser = TypedParser(PSF, [
     PSFImage,
     PSFSum,
     PSFConvolution,
-    PSFImages], family='psf')
+    PSFImages], family='psf', family_title='PSF')

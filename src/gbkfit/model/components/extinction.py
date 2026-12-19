@@ -274,4 +274,4 @@ class ExtinctionTable(ExtinctionLaw):
 extinction_law_parser = TypedParser(ExtinctionLaw, [
     ExtinctionCCM,
     ExtinctionCalzetti,
-    ExtinctionTable], family='extinction_law')
+    ExtinctionTable], family='extinction_law', family_title='Extinction law')

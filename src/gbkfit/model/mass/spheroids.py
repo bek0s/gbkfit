@@ -47,7 +47,8 @@ __all__ = [
 
 spheroid_profile_parser = TypedParser(SpheroidProfile, [
     ProfileSersic,
-    ProfileNodewise], family='spheroid_profile')
+    ProfileNodewise], family='spheroid_profile',
+    family_title='Spheroid profile')
 
 # The density of a halo that responds to its baryons: its mass within
 # spheres differentiated by central differences of this step in ln r; at

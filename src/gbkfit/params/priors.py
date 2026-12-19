@@ -897,4 +897,4 @@ prior_parser = TypedParser(Prior, [
     PriorGaussTrunc,
     PriorHalfGauss,
     PriorHalfCauchy,
-    PriorScipy], family='prior')
+    PriorScipy], family='prior', family_title='Prior')

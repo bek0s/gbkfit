@@ -186,4 +186,4 @@ class ParamModeIncrements(_OriginMode):
 
 param_mode_parser = TypedParser(ParamMode, [
     ParamModeIncrements,
-    ParamModeOffsets], family='param_mode')
+    ParamModeOffsets], family='param_mode', family_title='Parameter mode')

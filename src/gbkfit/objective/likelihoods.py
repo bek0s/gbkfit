@@ -845,7 +845,8 @@ class LikelihoodUser(Likelihood):
 
 
 likelihood_parser = TypedParser(
-    Likelihood, [LikelihoodGauss, LikelihoodUser], family='likelihood')
+    Likelihood, [LikelihoodGauss, LikelihoodUser], family='likelihood',
+    family_title='Likelihood')
 
 
 class Likelihoods:

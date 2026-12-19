@@ -759,7 +759,7 @@ class GravityPalatini(Gravity):
 
 gravity_parser = TypedParser(
     Gravity, [GravityNewton, GravityMOND, GravityHuSawicki, GravityPalatini],
-    family='gravity')
+    family='gravity', family_title='Gravity')
 
 
 class _NewtonField(GravityField):

@@ -166,4 +166,4 @@ class SlitMaskShutters(SlitMask):
 
 
 slit_mask_parser = TypedParser(
-    SlitMask, [SlitMaskShutters], family='slit_mask')
+    SlitMask, [SlitMaskShutters], family='slit_mask', family_title='Slit mask')

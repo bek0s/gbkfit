@@ -607,4 +607,4 @@ def make_param_unit(
 
 pdesc_parser = TypedParser(ParamDesc, [
     ParamScalarDesc,
-    ParamVectorDesc], family='pdesc')
+    ParamVectorDesc], family='pdesc', family_title='Parameter description')

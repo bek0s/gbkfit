@@ -274,7 +274,8 @@ class ContractionCautun20(Contraction):
 contraction_parser = TypedParser(Contraction, [
     ContractionBlumenthal86,
     ContractionGnedin04,
-    ContractionCautun20], family='halo_contraction')
+    ContractionCautun20], family='halo_contraction',
+    family_title='Halo contraction')
 
 
 class SIDMCore(NamedTuple):

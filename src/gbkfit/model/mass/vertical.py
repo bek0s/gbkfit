@@ -798,4 +798,5 @@ disk_vertical_parser = TypedParser(DiskVertical, [
     VerticalSech2,
     VerticalSech,
     VerticalGauss,
-    VerticalComponent], family='disk_vertical')
+    VerticalComponent], family='disk_vertical',
+    family_title='Vertical structure')

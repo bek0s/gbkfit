@@ -66,7 +66,8 @@ class GaussKinematics(PointKinematics):
 
 
 point_kinematics_parser = TypedParser(PointKinematics, [
-    GaussKinematics], family='point_kinematics')
+    GaussKinematics], family='point_kinematics',
+    family_title='Point kinematics')
 
 
 def _point_pdescs(

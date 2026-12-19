@@ -161,7 +161,7 @@ rpt_parser = TypedParser(RPTrait, [
     RPTraitNWDistortion,
     RPTraitSpiral,
     RPTraitMap,
-    RPTraitImage], family='rpt')
+    RPTraitImage], family='rpt', family_title='Density polar trait')
 
 # Density height traits parser
 rht_parser = TypedParser(RHTrait, [
@@ -172,7 +172,7 @@ rht_parser = TypedParser(RHTrait, [
     RHTraitLorentz,
     RHTraitMoffat,
     RHTraitSech2,
-    RHTraitEquilibrium], family='rht')
+    RHTraitEquilibrium], family='rht', family_title='Density height trait')
 
 
 # Velocity polar traits parser
@@ -195,7 +195,7 @@ vpt_parser = TypedParser(VPTrait, [
     VPTraitBar,
     VPTraitNWBar,
     VPTraitSpiral,
-    VPTraitMass], family='vpt')
+    VPTraitMass], family='vpt', family_title='Velocity polar trait')
 
 # Velocity height traits parser
 vht_parser = TypedParser(VHTrait, [
@@ -203,7 +203,7 @@ vht_parser = TypedParser(VHTrait, [
     VHTraitLinear,
     VHTraitExponential,
     VHTraitGauss,
-    VHTraitMass], family='vht')
+    VHTraitMass], family='vht', family_title='Velocity height trait')
 
 # Dispersion polar traits parser
 dpt_parser = TypedParser(DPTrait, [
@@ -220,22 +220,24 @@ dpt_parser = TypedParser(DPTrait, [
     DPTraitMixtureMoffat,
     DPTraitNWUniform,
     DPTraitNWHarmonic,
-    DPTraitNWDistortion], family='dpt')
+    DPTraitNWDistortion], family='dpt', family_title='Dispersion polar trait')
 
 # Dispersion height traits parser
 dht_parser = TypedParser(DHTrait, [
     DHTraitOne,
     DHTraitLinear,
     DHTraitExponential,
-    DHTraitGauss], family='dht')
+    DHTraitGauss], family='dht', family_title='Dispersion height trait')
 
 # Vertical polar distortion traits parser
 zpt_parser = TypedParser(ZPTrait, [
     ZPTraitNWUniform,
-    ZPTraitNWHarmonic], family='zpt')
+    ZPTraitNWHarmonic], family='zpt',
+    family_title='Vertical distortion polar trait')
 
 # Selection polar traits parser
 spt_parser = TypedParser(SPTrait, [
     SPTraitAzimuthalRange,
     SPTraitRadialRange,
-    SPTraitNWAzimuthalRange], family='spt')
+    SPTraitNWAzimuthalRange], family='spt',
+    family_title='Selection polar trait')

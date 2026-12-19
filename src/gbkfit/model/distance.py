@@ -133,4 +133,4 @@ class DistanceCosmological(Distance):
 
 distance_parser = TypedParser(Distance, [
     DistanceParameter,
-    DistanceCosmological], family='distance')
+    DistanceCosmological], family='distance', family_title='Distance')

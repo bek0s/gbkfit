@@ -135,4 +135,4 @@ class AnisotropyFormula(JeansAnisotropy):
 
 
 jeans_anisotropy_parser = TypedParser(JeansAnisotropy, [
-    AnisotropyFormula], family='jeans_anisotropy')
+    AnisotropyFormula], family='jeans_anisotropy', family_title='Anisotropy')

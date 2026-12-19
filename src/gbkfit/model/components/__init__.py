@@ -58,7 +58,7 @@ component_parser = TypedParser(Component, [
     ContinuumParticles,
     DustThickDisk,
     DustCone,
-    DustSpheroid], family='component')
+    DustSpheroid], family='component', family_title='Component')
 
 
 # Not in it: check_line_units_agree and mass_ratio_unit, the units of

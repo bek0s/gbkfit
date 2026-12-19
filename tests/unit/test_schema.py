@@ -123,12 +123,23 @@ class Square(Shape):
 
 
 def test_members_whose_modules_are_missing_say_what_to_install():
-    family = Family('shape', TypedParser(Shape, Square), (
+    family = Family('shape', 'Shape', TypedParser(Shape, Square), (
         Member('square', Square, {'missing': 'pip install missing'}),))
-    square, = SchemaWriter()._family(family)['oneOf']
+    schema = SchemaWriter()._family(family)
+    square, = schema['oneOf']
     assert (square['available'], square['requires']) == (
         False, 'pip install missing')
     assert list(square['properties']) == ['type', 'side']
+    # The family with its title, for people
+    assert schema['title'] == 'Shape'
+
+
+def test_a_family_is_named_with_its_title():
+    with pytest.raises(TypeError, match='with its title'):
+        TypedParser(Shape, Square, family='shape')
+    defs = gbkfit.schema()['$defs']
+    assert (defs['lsf']['title'], defs['lens_piece']['title']) == (
+        'LSF', 'Lens piece')
 
 
 def test_the_schema_has_the_sections_of_configurations():

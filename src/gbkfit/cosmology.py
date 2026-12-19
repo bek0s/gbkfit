@@ -309,7 +309,7 @@ class CosmologyFlatLambdaCDM(Cosmology):
 
 cosmology_parser = TypedParser(Cosmology, [
     CosmologyPublished,
-    CosmologyFlatLambdaCDM], family='cosmology')
+    CosmologyFlatLambdaCDM], family='cosmology', family_title='Cosmology')
 
 # The cosmology of galaxies evaluated on their own, without a setup
 DEFAULT = CosmologyPublished()

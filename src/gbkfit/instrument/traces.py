@@ -561,4 +561,4 @@ def _cubic_spline(
 trace_parser = TypedParser(Trace, [
     TracePolynomial,
     TraceGrismConf,
-    TraceTable], family='trace')
+    TraceTable], family='trace', family_title='Trace')

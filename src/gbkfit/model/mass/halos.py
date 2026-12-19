@@ -881,4 +881,4 @@ halo_profile_parser = TypedParser(HaloProfile, [
     ProfileDekelZhao,
     ProfileCoreNFW,
     ProfileTruncatedNFW,
-    ProfileNodewiseHalo], family='halo_profile')
+    ProfileNodewiseHalo], family='halo_profile', family_title='Halo profile')

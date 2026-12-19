@@ -414,4 +414,4 @@ aperture_parser = TypedParser(Aperture, [
     ApertureEllipse,
     ApertureField,
     AperturePolygon,
-    ApertureRectangle], family='aperture')
+    ApertureRectangle], family='aperture', family_title='Aperture')

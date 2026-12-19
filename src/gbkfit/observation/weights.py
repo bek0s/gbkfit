@@ -145,7 +145,7 @@ class WeightAzimuthRange(WeightTrait):
 
 weight_trait_parser = TypedParser(WeightTrait, [
     WeightAzimuthPower,
-    WeightAzimuthRange], family='weight_trait')
+    WeightAzimuthRange], family='weight_trait', family_title='Weight trait')
 
 
 class Weights(Serializable):

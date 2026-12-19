@@ -889,4 +889,5 @@ def _prior(solve: Solve) -> GaussianPrior:
     return prior
 
 
-solve_parser = TypedParser(Solve, [SolveGauss], family='solve')
+solve_parser = TypedParser(Solve, [SolveGauss], family='solve',
+    family_title='Solve')

@@ -695,4 +695,4 @@ def _checked_terms(terms: np.ndarray) -> np.ndarray:
 light_profile_parser = TypedParser(LightProfile, [
     LightSersic,
     LightMGE,
-    LightNodewise], family='light_profile')
+    LightNodewise], family='light_profile', family_title='Light profile')

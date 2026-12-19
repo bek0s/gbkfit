@@ -606,4 +606,4 @@ class View:
 tracer_parser = TypedParser(Tracer, [
     LinesTracer,
     ContinuumTracer,
-    LosvdTracer], family='tracer')
+    LosvdTracer], family='tracer', family_title='Tracer')

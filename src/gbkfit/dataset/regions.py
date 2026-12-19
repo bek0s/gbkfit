@@ -382,4 +382,4 @@ class RegionsApertures(Regions):
 
 regions_parser = TypedParser(Regions, [
     RegionsApertures,
-    RegionsBins], family='regions')
+    RegionsBins], family='regions', family_title='Regions')

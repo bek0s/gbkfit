@@ -81,4 +81,5 @@ class PressureSupportJeans(PressureSupport):
 
 
 pressure_support_parser = TypedParser(
-    PressureSupport, [PressureSupportJeans], family='pressure_support')
+    PressureSupport, [PressureSupportJeans], family='pressure_support',
+    family_title='Pressure support')

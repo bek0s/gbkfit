@@ -340,4 +340,4 @@ def _interleaved[Result](
     return [chunks[i % len(chunks)][i // len(chunks)] for i in range(count)]
 
 
-workers_parser = TypedParser(Workers, family='workers')
+workers_parser = TypedParser(Workers, family='workers', family_title='Workers')

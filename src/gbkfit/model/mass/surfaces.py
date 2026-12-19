@@ -879,4 +879,4 @@ class SurfaceComponent(FollowsComponent, DiskSurface):
 disk_surface_parser = TypedParser(DiskSurface, [
     SurfaceExponential,
     SurfaceNodewise,
-    SurfaceGaussRing], family='disk_surface')
+    SurfaceGaussRing], family='disk_surface', family_title='Disk surface')

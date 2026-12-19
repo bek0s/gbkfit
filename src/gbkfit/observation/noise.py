@@ -747,4 +747,5 @@ def _correlated(
 
 
 noise_parser = TypedParser(
-    Noise, [NoiseGauss, NoiseStudentT, NoisePoisson], family='noise')
+    Noise, [NoiseGauss, NoiseStudentT, NoisePoisson], family='noise',
+    family_title='Noise')

@@ -40,7 +40,7 @@ mass_component_parser = TypedParser(MassComponent, [
     MassSpheroid,
     TracedSpheroid,
     MassTable,
-    MassUser], family='mass_component')
+    MassUser], family='mass_component', family_title='Mass component')
 
 # The descriptions of the parameters of where the mass is
 # (see MassModel.place), as those of the geometries of the components

@@ -328,4 +328,4 @@ class PrimaryBeamImage(PrimaryBeam):
 primary_beam_parser = TypedParser(PrimaryBeam, [
     PrimaryBeamAiry,
     PrimaryBeamGauss,
-    PrimaryBeamImage], family='primary_beam')
+    PrimaryBeamImage], family='primary_beam', family_title='Primary beam')

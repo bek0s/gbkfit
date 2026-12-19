@@ -870,7 +870,8 @@ class Observation(TypedSerializable, abc.ABC):
         return {}
 
 
-observation_parser = TypedParser(Observation, family='observation')
+observation_parser = TypedParser(Observation, family='observation',
+    family_title='Observation')
 
 
 def needed_without_data(names: Sequence[str | Sequence[str]]) -> None:

@@ -558,4 +558,4 @@ joint_prior_parser = TypedParser(JointPrior, [
     JointPriorSmooth,
     JointPriorSmooth2D,
     JointPriorBound,
-    JointPriorMVN], family='joint_prior')
+    JointPriorMVN], family='joint_prior', family_title='Joint prior')

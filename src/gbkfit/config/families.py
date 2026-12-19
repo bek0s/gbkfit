@@ -71,6 +71,8 @@ class Family:
     ----------
     name : str
         Its name (e.g. 'psf').
+    title : str
+        Its name for people, in sentence case (e.g. 'PSF').
     parser : TypedParser
         The parser of its configurations.
     members : tuple of Member
@@ -78,6 +80,7 @@ class Family:
     """
 
     name: str
+    title: str
     parser: TypedParser
     members: tuple[Member, ...]
 
@@ -175,4 +178,4 @@ def _family(name: str, parser: TypedParser) -> Family:
     members = tuple(
         Member(type_, cls, missing_modules(cls))
         for type_, cls in sorted(parser.registered_classes().items()))
-    return Family(name, parser, members)
+    return Family(name, parser.family_title(), parser, members)

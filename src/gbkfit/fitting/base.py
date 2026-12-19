@@ -804,4 +804,4 @@ def _versions(libraries: tuple[str, ...]) -> dict[str, str]:
     return versions
 
 
-fitter_parser = TypedParser(Fitter, family='fitter')
+fitter_parser = TypedParser(Fitter, family='fitter', family_title='Fitter')

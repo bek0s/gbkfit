@@ -360,7 +360,9 @@ class SchemaWriter:
 
     def _family(self, family: Family) -> dict[str, Any]:
         """Return the schema of the configurations of a family."""
-        return {'oneOf': [self._member(member) for member in family.members]}
+        return {
+            'title': family.title,
+            'oneOf': [self._member(member) for member in family.members]}
 
     def _member(self, member: Member) -> dict[str, Any]:
         """

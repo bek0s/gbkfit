@@ -702,7 +702,7 @@ class DatasetTypedParser(TypedParser):
     """
 
     def __init__(self):
-        super().__init__(Dataset, family='dataset')
+        super().__init__(Dataset, family='dataset', family_title='Dataset')
 
     def dump_many(
             self,

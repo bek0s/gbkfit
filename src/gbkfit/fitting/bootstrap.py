@@ -214,7 +214,7 @@ class BootstrapGauss(BootstrapScheme):
 
 bootstrap_scheme_parser = TypedParser(
     BootstrapScheme, [BootstrapBlocks, BootstrapGauss],
-    family='bootstrap_scheme')
+    family='bootstrap_scheme', family_title='Bootstrap scheme')
 
 
 class BootstrapOptions(Serializable):

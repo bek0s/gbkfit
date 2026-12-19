@@ -410,4 +410,4 @@ class ShapeFlattened(SpheroidShape):
 
 spheroid_shape_parser = TypedParser(SpheroidShape, [
     ShapeSphere,
-    ShapeFlattened], family='spheroid_shape')
+    ShapeFlattened], family='spheroid_shape', family_title='Spheroid shape')

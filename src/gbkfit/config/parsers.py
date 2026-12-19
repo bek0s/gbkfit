@@ -306,6 +306,14 @@ class TypedParser(Parser):
     family : str, optional
         The name of the family of the class, which the parser registers
         (e.g. 'psf'; see families).
+    family_title : str, optional
+        The name of the family for people, in sentence case (e.g.
+        'PSF', 'Lens piece'); given with family.
+
+    Raises
+    ------
+    TypeError
+        If family is given without family_title, or the other way.
     """
 
     def __init__(
@@ -313,13 +321,21 @@ class TypedParser(Parser):
             cls: type[TypedSerializable],
             classes: _Classes = None,
             *,
-            family: str | None = None
+            family: str | None = None,
+            family_title: str | None = None
     ):
+        if (family is None) != (family_title is None):
+            raise TypeError("a family is given with its title")
         super().__init__(cls)
         self._classes: dict[str, type[TypedSerializable]] = {}
+        self._family_title = family_title
         self.register(classes)
         if family is not None:
             register_family(family, self)
+
+    def family_title(self) -> str | None:
+        """Return the name for people of its family, if it names one."""
+        return self._family_title
 
     def register(self, classes: _Classes) -> None:
         """

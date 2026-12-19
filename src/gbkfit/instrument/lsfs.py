@@ -1198,4 +1198,4 @@ lsf_parser = TypedParser(LSF, [
     LSFSum,
     LSFConvolution,
     LSFHanning,
-    LSFProfiles], family='lsf')
+    LSFProfiles], family='lsf', family_title='LSF')

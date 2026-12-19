@@ -35,7 +35,7 @@ __all__ = [
 
 lens_piece_parser = TypedParser(LensPiece, [
     LensDeflectionMap, LensEPL, LensGalaxyMass, LensNFW, LensSIE, LensShear,
-    LensSheet], family='lens_piece')
+    LensSheet], family='lens_piece', family_title='Lens piece')
 
 
 class Lens(Serializable):

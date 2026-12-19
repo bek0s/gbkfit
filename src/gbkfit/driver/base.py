@@ -763,7 +763,7 @@ class Driver(TypedSerializable, abc.ABC):
         """
 
 
-driver_parser = TypedParser(Driver, family='driver')
+driver_parser = TypedParser(Driver, family='driver', family_title='Driver')
 
 
 def driver_by_name[T](
