@@ -215,7 +215,7 @@ export function CurvePlot({
             <b>{significant(at, 3)}″</b>
             {read.map(({ c, i }) => (
               <span key={c.name}>
-                <i style={{ background: `var(--${c.colour})` }} />
+                <i style={{ background: paintOf(c.colour) }} />
                 {c.label}
                 <em>{significant(c.values[i!] as number, 4)}</em>
               </span>
