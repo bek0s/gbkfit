@@ -203,9 +203,10 @@ class Likelihood(TypedSerializable, abc.ABC):
         Return the names of the items of the given data whose values
         count with a noise of 1 in their unit (see noise): here, those
         without errors. Their chi-square, and the uncertainties of a
-        fit, are then of that noise, not of theirs.
+        fit, are then of that noise, not of theirs. It reads no values
+        of the data.
         """
-        return [key for key, item in data.items() if item.error() is None]
+        return [key for key, item in data.items() if not item.has_error()]
 
     @abc.abstractmethod
     def takes_missing_values(self) -> bool:
