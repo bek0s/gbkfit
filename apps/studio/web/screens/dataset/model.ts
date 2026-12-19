@@ -357,7 +357,9 @@ export function errorKindOf(item: Item, arrays: Arrays): ErrorKind | null {
 
 export type Spectrum = 'wave' | 'freq';
 
-export const LINE_UNITS: Record<Spectrum, string[]> = { wave: ['Angstrom', 'nm', 'micron'], freq: ['GHz', 'MHz'] };
+// The units of the rest of a line offered, by what the axis is (those of
+// the units of an axis offered)
+export const LINE_UNITS: Record<Spectrum, string[]> = { wave: ['Angstrom', 'nm', 'um', 'm'], freq: ['GHz', 'MHz', 'kHz', 'Hz'] };
 
 // Whether the channels of an array are of wavelengths or frequencies,
 // which a rest makes velocities (null: velocities, no spectral axis, or
@@ -395,8 +397,9 @@ export function mediumOfKind(kind: SpectralKind): 'air' | 'vacuum' | null {
   return kind.includes('air_') ? 'air' : kind.endsWith('wavelength') ? 'vacuum' : null;
 }
 
-// The size of each unit of a line (see LINE_UNITS), in m or Hz
-const UNIT_SIZES: Record<string, number> = { Angstrom: 1e-10, nm: 1e-9, micron: 1e-6, GHz: 1e9, MHz: 1e6 };
+// The size of each unit of a line (see LINE_UNITS, and micron, which the
+// Studio wrote before), in m or Hz
+const UNIT_SIZES: Record<string, number> = { Angstrom: 1e-10, nm: 1e-9, um: 1e-6, micron: 1e-6, m: 1, GHz: 1e9, MHz: 1e6, kHz: 1e3, Hz: 1 };
 
 // The lines of the catalogue (see the server's /lines) that a spectral
 // axis of wavelengths in a medium, or of frequencies, takes, each with
@@ -404,7 +407,7 @@ const UNIT_SIZES: Record<string, number> = { Angstrom: 1e-10, nm: 1e-9, micron: 
 // digits, within 0.015 km/s)
 export function catalogueRests(catalogue: CatalogueLine[], spectrum: Spectrum, medium: 'air' | 'vacuum' | null, unit: string): { name: string; rest: string }[] {
   const size = UNIT_SIZES[unit];
-  if (size === undefined || !LINE_UNITS[spectrum].includes(unit)) return [];
+  if (size === undefined || unit.endsWith('Hz') !== (spectrum === 'freq')) return [];
   return catalogue.flatMap((line) => {
     const value = spectrum === 'freq' ? line.frequency : medium === 'air' ? line.air : line.wavelength;
     return value === null ? [] : [{ name: line.name, rest: String(Number((value / size).toPrecision(8))) }];

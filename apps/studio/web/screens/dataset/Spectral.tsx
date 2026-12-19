@@ -37,10 +37,15 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
   // (the type of the axis in its header, and the kind given, if any)
   const axis = data ? keptAxes(data)[2] : '';
   const said = SPECTRAL_KINDS.find(({ kind }) => kind === spectral.kind);
-  // (the unit of the line: one of those of the axis)
-  const units = spectrum ? LINE_UNITS[spectrum] : [];
+  // (the unit of the line: one of those of the axis, or the one given; none,
+  // or one of the other kind of axis with its number, becomes the first of
+  // those of the axis)
+  const listed = spectrum ? LINE_UNITS[spectrum] : [];
+  const units = spectral.unit === '' || listed.includes(spectral.unit) ? listed : [...listed, spectral.unit];
   useEffect(() => {
-    if (onChange && spectrum && !units.includes(spectral.unit)) onChange({ ...spectral, unit: units[0] });
+    if (!onChange || !spectrum) return;
+    if (spectral.unit === '') onChange({ ...spectral, unit: listed[0] });
+    else if (LINE_UNITS[spectrum === 'wave' ? 'freq' : 'wave'].includes(spectral.unit)) onChange({ ...spectral, unit: listed[0], line: '' });
   });
   // (the lines of the catalogue, in the medium of the axis, and the one
   // whose rest is typed)
