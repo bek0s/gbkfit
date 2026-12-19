@@ -15,6 +15,7 @@ import { titleOf, type Defs } from '../../components/SchemaForm';
 import { significant } from '../../components/format';
 import { useEdits } from '../../components/history';
 import { Button } from '../../components/ui/basics';
+import { ProblemCounter, ProblemsProvider, type Problem as FieldProblem } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
@@ -23,6 +24,7 @@ import { useUnsaved } from '../editing';
 import { isObject } from '../galaxy/options';
 import { settingOf, valueAt, withValues } from '../galaxy/params';
 import { asParam } from './FitParams';
+import { problemText } from '../galaxy/Model';
 import { FitSheet, type SetupParam } from './Recipe';
 import { itemsOf, withOwnProperty, type Options } from './recipe';
 import { RunCard, RunPage, useFitRuns } from './Runs';
@@ -75,7 +77,9 @@ export function FitScreen({ name }: { name: string }) {
   const [settled] = useDebouncedValue(draft.state, 300);
   const description = useSetupDescription(path, settled);
   const params = (description.data?.parameters ?? []) as unknown as SetupParam[];
-  const problems = (description.data?.problems ?? []) as { severity: string; path: (string | number)[]; message: string }[];
+  const problems = useMemo(() => description.data?.problems ?? [], [description.data]);
+  // (each at the field that fixes it, see components/Problems)
+  const shownProblems = useMemo<FieldProblem[]>(() => problems.map((p) => ({ ...p, message: problemText(p.message) })), [problems]);
   const samplings = description.data?.observations ?? [];
   // (the run shown: by its key, or the id of its job; null: the next one)
   const [shown, setShown] = useState<string | null>(null);
@@ -110,12 +114,14 @@ export function FitScreen({ name }: { name: string }) {
   const fitter = setup?.fitter;
   const fitterText = typeof fitter === 'string' ? fitter : isObject(fitter) && typeof fitter.type === 'string' ? titleOf(defs, 'fitter', fitter.type) : 'no fitter';
   return (
+    <ProblemsProvider problems={shownProblems}>
     <section className="screen fx-screen">
       <ScreenHead
         up="fit"
         tags={[`${observations} ${observations === 1 ? 'observation' : 'observations'}`, fitterText]}
         title={head.title}
       >
+        <ProblemCounter />
         <SaveControls saving={draft} primary={false} />
         {submit.error && <span className="error">{submit.error.message}</span>}
         <Button
@@ -135,7 +141,7 @@ export function FitScreen({ name }: { name: string }) {
         <SheetLayout
           className="fx-body"
           width={420}
-          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} problems={problems} samplings={samplings} described={description.isSuccess && !description.isPlaceholderData} />}
+          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} described={description.isSuccess && !description.isPlaceholderData} />}
           picture={
             <FitPicture project={project} name={name} path={path} shown={shown} onShow={setShown} onStarts={startFrom} edited={draft.dirty} setup={settled}>
               <StartView path={path} setup={settled} params={params} problems={problems} pending={description.isPending} failed={description.error?.message ?? null} />
@@ -144,6 +150,7 @@ export function FitScreen({ name }: { name: string }) {
         />
       )}
     </section>
+    </ProblemsProvider>
   );
 }
 

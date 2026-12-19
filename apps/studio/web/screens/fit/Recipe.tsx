@@ -18,7 +18,7 @@ import { useState } from 'react';
 import { api, data } from '../../api/client';
 import { blockPath, keys, useFitterKinds, usePiece, useProject, useSchema, type useSetupDescription } from '../../api/queries';
 import { significant } from '../../components/format';
-import { ProblemField, ProblemsProvider, type Problem as FieldProblem } from '../../components/Problems';
+import { ProblemField } from '../../components/Problems';
 import type { Defs } from '../../components/SchemaForm';
 import { Button } from '../../components/ui/basics';
 import { Choice, Choices } from '../../components/ui/inputs';
@@ -54,7 +54,9 @@ export interface SetupParam {
   source: string | null;
 }
 
-interface Problem {
+// A problem of the fit as the library reports it, at the path of its
+// option
+export interface Reported {
   severity: string;
   path: (string | number)[];
   message: string;
@@ -70,7 +72,6 @@ export function FitSheet({
   setup,
   draft,
   params,
-  problems,
   samplings,
   described,
 }: {
@@ -79,7 +80,6 @@ export function FitSheet({
   setup: Options;
   draft: SetupDraft;
   params: SetupParam[];
-  problems: Problem[];
   // (of each observation, in its order)
   samplings: Sampling[];
   described: boolean;
@@ -92,8 +92,6 @@ export function FitSheet({
   const valued = new Set(pieces?.params ?? []);
   const galaxies = useItemOptions(project, setup, 'galaxies');
   return (
-    // (the problems of the library at the fields that fix them)
-    <ProblemsProvider problems={problems as FieldProblem[]}>
       <section className="gm-sheet fx-sheet" aria-label="The fit">
         <div className="gm-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'recipe'} onClick={() => setTab('recipe')}>
@@ -123,12 +121,11 @@ export function FitSheet({
             </div>
           ) : (
             <div className="fx-params-tab">
-              <FitParams project={project} path={path} setup={setup} draft={draft} params={params} problems={problems} valued={valued} galaxies={galaxies} defs={defs} />
+              <FitParams project={project} path={path} setup={setup} draft={draft} params={params} valued={valued} galaxies={galaxies} defs={defs} />
             </div>
           )}
         </div>
       </section>
-    </ProblemsProvider>
   );
 }
 
@@ -677,6 +674,7 @@ function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project:
 function ParamsLine({ params, described, onShow }: { params: SetupParam[]; described: boolean; onShow: () => void }) {
   const { free, fixed, tied } = countsOf(params.map(settingOfParam));
   return (
+    <ProblemField path={['params']} label="The parameters">
     <section className="sh-block" id="fx-params">
       <h3 className="sh-head">
         Parameters <span className="sh-say">{params.length ? [`${free} free`, `${fixed} fixed`, tied && `${tied} tied`].filter(Boolean).join(' · ') : described ? 'none yet' : '…'}</span>
@@ -688,6 +686,7 @@ function ParamsLine({ params, described, onShow }: { params: SetupParam[]; descr
         </button>
       </p>
     </section>
+    </ProblemField>
   );
 }
 

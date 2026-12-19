@@ -10,6 +10,7 @@ import { significant } from '../../components/format';
 import { useMemo } from 'react';
 import { useFileText, useRuns, useSchema } from '../../api/queries';
 import type { Defs } from '../../components/SchemaForm';
+import { problemText } from '../galaxy/Model';
 import { FitBoard, typeOf } from './Board';
 import { countsOf, settingOfParam } from './FitParams';
 import { useItemOptions, type SetupParam } from './Recipe';
@@ -75,7 +76,7 @@ function useLastResult(project: string, name: string, path: string): { title: st
 function Checks({ setup, params, problems, pending, failed }: { setup: Options | undefined; params: SetupParam[]; problems: Problem[]; pending: boolean; failed: string | null }) {
   const lines: { sign: 'ok' | 'warn' | 'error' | 'info'; text: string }[] = [];
   if (failed) lines.push({ sign: 'error', text: failed });
-  for (const p of problems) lines.push({ sign: p.severity === 'error' ? 'error' : 'warn', text: `${plain(p.message)}${p.path.length ? ` (${p.path.join(' › ')})` : ''}` });
+  for (const p of problems) lines.push({ sign: p.severity === 'error' ? 'error' : 'warn', text: `${problemText(p.message)}${p.path.length ? ` (${p.path.join(' › ')})` : ''}` });
   if (setup && !pending && !failed && !problems.some((p) => p.severity === 'error') && params.length > 0) {
     const { free, fixed, tied } = countsOf(params.map(settingOfParam));
     lines.unshift({ sign: 'ok', text: `The library sets the fit up: ${free} free parameters, ${fixed} fixed${tied ? `, ${tied} tied` : ''}.` });
@@ -101,9 +102,4 @@ function Checks({ setup, params, problems, pending, failed }: { setup: Options |
       </ul>
     </div>
   );
-}
-
-// (a message of the library without the class of its error)
-export function plain(message: string): string {
-  return message.replace(/^[A-Za-z]+Error: /, '');
 }

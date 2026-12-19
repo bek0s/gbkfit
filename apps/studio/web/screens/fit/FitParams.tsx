@@ -19,6 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { api, data } from '../../api/client';
 import { blockPath, keys, useCreateBlock, useProject, useUpdateBlock } from '../../api/queries';
+import { ProblemField } from '../../components/Problems';
 import type { Defs } from '../../components/SchemaForm';
 import { Segments } from '../../components/ui/inputs';
 import { ParamRow, Row } from '../../components/ui/rows';
@@ -29,7 +30,6 @@ import { titled } from '../galaxy/schema';
 import type { SetupDraft } from './FitScreen';
 import type { SetupParam } from './Recipe';
 import { itemsOf, ownProperties, sourceOf, withItems, withOwnProperty, type Options } from './recipe';
-import { plain } from './Start';
 
 // The reach of the sliders of the lengths and positions of a fit that has
 // no fit range for them (arcsec): about the half-width of the field of an
@@ -45,19 +45,12 @@ interface Group {
   params: SetupParam[];
 }
 
-interface Problem {
-  severity: string;
-  path: (string | number)[];
-  message: string;
-}
-
 export function FitParams({
   project,
   path,
   setup,
   draft,
   params,
-  problems,
   valued,
   galaxies,
   defs,
@@ -67,7 +60,6 @@ export function FitParams({
   setup: Options;
   draft: SetupDraft;
   params: SetupParam[];
-  problems: Problem[];
   // (the pieces that have values, params/<piece>)
   valued: Set<string>;
   // The options of each galaxy of the fit, in its order (null: not read)
@@ -184,7 +176,6 @@ export function FitParams({
     } else if (event.key === 'Escape') setOpened(null);
   };
 
-  const paramProblems = problems.filter((p) => p.path[0] === 'params');
   return (
     <div className="gp fx-params">
       <p className="fx-params-count">{params.length ? [`${counts.free} free`, `${counts.fixed} fixed`, counts.tied && `${counts.tied} tied`].filter(Boolean).join(' · ') : 'None yet'}</p>
@@ -208,6 +199,7 @@ export function FitParams({
           </span>
         )}
       </div>
+      <ProblemField path={['params']} label="The parameters">
       <div
         className="gp-list"
         ref={list}
@@ -228,7 +220,8 @@ export function FitParams({
               {g.sub && <span className="fx-ghead-sub">{g.sub}</span>}
             </div>
             {g.params.map((p) => (
-              <div key={p.name} id={`fp-${p.name}`} data-name={p.name}>
+              <ProblemField key={p.name} path={['params', 'properties', p.name]} label={p.name}>
+              <div id={`fp-${p.name}`} data-name={p.name}>
                 <ParamLine
                   param={p}
                   setting={settings.get(p.name)!}
@@ -244,16 +237,13 @@ export function FitParams({
                   onSet={(property) => void set(p.name, property)}
                 />
               </div>
+              </ProblemField>
             ))}
           </div>
         ))}
       </div>
+      </ProblemField>
       {writing && <p className="fx-problem">{writing}</p>}
-      {paramProblems.map((p, i) => (
-        <p key={i} className="fx-problem">
-          {plain(p.message)}
-        </p>
-      ))}
       <div className="gp-foot">
         <span>
           <span className="gp-kbd">↑</span>
