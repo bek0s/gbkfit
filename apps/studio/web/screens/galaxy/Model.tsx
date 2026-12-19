@@ -1887,13 +1887,13 @@ function RingsRows({ ctx, unit, value, onChange, onRemove }: { ctx: Ctx; unit: s
         <>
           <Row
             title="Largest radius"
-            box={<NumberInput value={numberOr(options.max)} label="The largest radius" valid={positive} onChange={(m) => onChange({ ...options, max: m })} />}
+            box={<NumberInput value={numberOr(options.max)} label="The largest radius" valid={positive} settled onChange={(m) => onChange({ ...options, max: m })} />}
             unit="″"
           />
           {form === 'sep' ? (
-            <Row title="Separation" box={<NumberInput value={numberOr(options.sep)} label="The separation" valid={positive} onChange={(sep) => onChange({ ...options, sep })} />} unit="″" />
+            <Row title="Separation" box={<NumberInput value={numberOr(options.sep)} label="The separation" valid={positive} settled onChange={(sep) => onChange({ ...options, sep })} />} unit="″" />
           ) : (
-            <Row title="Number" box={<NumberInput value={numberOr(options.len)} label="The number" valid={(n) => Number.isInteger(n) && n >= 2} onChange={(len) => onChange({ ...options, len })} />} />
+            <Row title="Number" box={<NumberInput value={numberOr(options.len)} label="The number" valid={(n) => Number.isInteger(n) && n >= 2} settled onChange={(len) => onChange({ ...options, len })} />} />
           )}
         </>
       )}
@@ -1908,8 +1908,10 @@ function RingsRows({ ctx, unit, value, onChange, onRemove }: { ctx: Ctx; unit: s
   );
 }
 
-// Radii given as a list, as typed (by commas or spaces): set once each
-// reads as a number
+// Radii given as a list, as typed (by commas or spaces): set as it is
+// left, if each reads as a number (not as typed: a list on the way to
+// another, e.g. shorter, would resample the values of each ring, see
+// NumberInput settled)
 function RadiiText({ radii, onCommit }: { radii: number[]; onCommit: (radii: number[]) => void }) {
   const [text, setText] = useState<string | null>(null);
   return (
@@ -1917,13 +1919,12 @@ function RadiiText({ radii, onCommit }: { radii: number[]; onCommit: (radii: num
       className="gm-radii"
       value={text ?? radii.join(', ')}
       rows={2}
-      onChange={(event) => {
-        const next = event.currentTarget.value;
-        setText(next);
-        const numbers = next.split(/[\s,]+/).filter(Boolean).map(Number);
-        if (numbers.length >= 2 && numbers.every(Number.isFinite)) onCommit(numbers);
+      onChange={(event) => setText(event.currentTarget.value)}
+      onBlur={() => {
+        const numbers = (text ?? '').split(/[\s,]+/).filter(Boolean).map(Number);
+        if (text !== null && numbers.length >= 2 && numbers.every(Number.isFinite) && numbers.join() !== radii.join()) onCommit(numbers);
+        setText(null);
       }}
-      onBlur={() => setText(null)}
       aria-label="The radii (arcsec)"
       spellCheck={false}
     />

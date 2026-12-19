@@ -215,10 +215,13 @@ const BOX_CHARS = 9;
 // set as it is typed once it is a valid one (not before: e.g. not 0 on
 // the way to 0.5), cleared once typed away, if it can be; Enter keeps
 // it, Escape puts back the value it had as it took the focus (both leave
-// it); shown to 6 digits, small and large ones with an exponent (see
-// significant), fewer if they do not fit the box (see fitted; its value
-// is kept whole), not rounded as in a summary (see useScrub for the
-// drag); what is done as it is left, if given
+// it); or, settled, set only as it is left (of a value whose every change
+// costs, e.g. the number of rings, which resamples the values of each:
+// not 3 on the way to 30), Escape dropping what is typed; shown to 6
+// digits, small and large ones with an exponent (see significant), fewer
+// if they do not fit the box (see fitted; its value is kept whole), not
+// rounded as in a summary (see useScrub for the drag); what is done as it
+// is left, if given
 export function NumberInput({
   value,
   label,
@@ -227,6 +230,7 @@ export function NumberInput({
   onDone,
   placeholder,
   valid = Number.isFinite,
+  settled = false,
 }: {
   value: number | undefined;
   label: string;
@@ -235,10 +239,18 @@ export function NumberInput({
   onDone?: () => void;
   placeholder?: string;
   valid?: (value: number) => boolean;
+  settled?: boolean;
 }) {
   const [typing, setTyping] = useState<string | null>(null);
   // (the value as it took the focus, which Escape puts back)
   const before = useRef<number | undefined>(undefined);
+  // (settled: what is typed, to set as it is left)
+  const pending = useRef<string | null>(null);
+  const take = (text: string) => {
+    const parsed = Number(text);
+    if (text === '') onClear?.();
+    else if (valid(parsed) && !(settled && parsed === value)) onChange(parsed);
+  };
   return (
     <input
       className="sh-num"
@@ -252,20 +264,24 @@ export function NumberInput({
       }}
       onChange={(event) => {
         setTyping(event.target.value);
-        const text = event.target.value.trim();
-        const parsed = Number(text);
-        if (text === '') onClear?.();
-        else if (valid(parsed)) onChange(parsed);
+        if (settled) pending.current = event.target.value.trim();
+        else take(event.target.value.trim());
       }}
       onBlur={() => {
+        if (pending.current !== null) take(pending.current);
+        pending.current = null;
         setTyping(null);
         onDone?.();
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && typing !== null) {
           setTyping(null);
-          if (before.current === undefined) onClear?.();
-          else if (before.current !== value) onChange(before.current);
+          pending.current = null;
+          // (the value it had put back; settled, none was set)
+          if (!settled) {
+            if (before.current === undefined) onClear?.();
+            else if (before.current !== value) onChange(before.current);
+          }
         }
         if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
       }}
