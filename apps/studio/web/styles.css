@@ -1209,6 +1209,10 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ob-sheet .sh-pill-room { display: none; }
 .ob-sheet .sh-row > .sh-num { justify-self: end; width: 88px; }
 .ob-sheet .sh-wide-box { grid-column: 2; }
+/* (a box across the row: to its end, not to the end of the four columns
+   of other sheets, which would add a fifth of no width and its gap, and
+   start the box 8 px left of the others) */
+.ob-sheet .sh-wide { grid-column: 2 / -1; }
 /* (a group of options: its head, as the title of a row, and its rows,
    indented by a rule; of a list of typed items, a button that adds one) */
 .ob-group-head { padding: 6px 6px 2px 4px; }
