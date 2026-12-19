@@ -96,7 +96,13 @@ class UnitKinds:
 
     def admits(self, unit: Any) -> bool:
         """Return whether a unit is of one of the kinds."""
-        return _admits(unit, tuple(units[0] for _, units in self.kinds))
+        return self.kind_of(unit) is not None
+
+    def kind_of(self, unit: Any) -> str | None:
+        """Return the name of the kind of a unit, or None if of none."""
+        return next(
+            (name for name, units in self.kinds if _admits(unit, units[:1])),
+            None)
 
     def names(self) -> str:
         """

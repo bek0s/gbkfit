@@ -63,18 +63,22 @@ __all__ = [
     'LSFTables',
     'UnitChannel',
     'VelocityChannel',
+    'WIDTH_KINDS',
     'lsf_parser'
 ]
 
 
 _KMS = u.km / u.s
 
-# A width of the light in one of these units (e.g. '2.5 Angstrom')
-_Width: TypeAlias = Annotated[ScalarQuantity, Gt(0), UnitKinds(
+# The kinds of the units of the widths of the light of LSFs
+WIDTH_KINDS = UnitKinds(
     wavelength=('Angstrom', 'nm', 'um'),
     frequency=('Hz', 'kHz', 'MHz', 'GHz'),
     velocity=('m/s', 'km/s'),
-    pixels=('pix',))]
+    pixels=('pix',))
+
+# A width of the light in one of their units (e.g. '2.5 Angstrom')
+_Width: TypeAlias = Annotated[ScalarQuantity, Gt(0), WIDTH_KINDS]
 
 # The width of an analytic LSF, which can vary along the spectral axis
 _VaryingWidth: TypeAlias = Annotated[_Width, Varying(SpectralTable)]
@@ -362,10 +366,11 @@ class LSF(_responses.SpreadFunction):
     @abc.abstractmethod
     def width_units(self) -> frozenset[u.UnitBase]:
         """
-        Return the units of its widths, which tell what it needs to be
-        drawn at the channels of data (see VelocityChannel.span): those
-        of wavelength or frequency, the rest of a line; pix (e.g. of
-        the Hanning smoothing), the width of the channels.
+        Return the units of its widths (of WIDTH_KINDS), which tell what
+        it needs to be drawn at the channels of data
+        (see VelocityChannel.span): those of wavelength or frequency,
+        the rest of a line; pix (e.g. of the Hanning smoothing), the
+        width of the channels.
         """
 
     @abc.abstractmethod

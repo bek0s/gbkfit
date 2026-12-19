@@ -865,3 +865,7 @@ def test_an_lsf_gives_the_units_of_its_widths(tmp_path):
              {u.m / u.s})]:
         assert lsf_parser.load(info).width_units() == units, info
     assert LSFPoint().width_units() == set()
+    # Each of a kind of the widths of LSFs, as their units read
+    assert [WIDTH_KINDS.kind_of(unit) for unit in (
+        u.m / u.s, u.nm, u.Hz, u.pix, u.arcsec)] == [
+        'velocity', 'wavelength', 'frequency', 'pixels', None]
