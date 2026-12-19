@@ -105,11 +105,12 @@ def _parameters_by_part(
     own (with the parts of its mass that follow it or no component, and
     have no problem), then of its distance, gravity and mass (with the
     components made on their own, and the parts of the mass that follow
-    none of the others and have no problem), each with the path of its
-    option in the whole galaxy. A part made without the mass is made
-    without its gravity too (which can follow the mass). The parameters
-    of a part that is not made are not known. A component keeps its name
-    on its own, and so the names of its parameters.
+    none of the others and have no problem, else those of them made
+    with their components), each with the path of its option in the
+    whole galaxy. A part made without the mass is made without its
+    gravity too (which can follow the mass). The parameters of a part
+    that is not made are not known. A component keeps its name on its
+    own, and so the names of its parameters.
     """
     components = listify(galaxy.get('components'))
     mass = listify(galaxy.get('mass'))
@@ -127,22 +128,29 @@ def _parameters_by_part(
 
     parameters = []
     made = []
+    # The parts of the mass made with the components they follow
+    proven = set()
     for index, component in enumerate(components):
-        found = _made_part(root, lines, galaxy, [component], mass, kept(
-            {names[index]}))
+        found = _made_part(root, lines, galaxy, [component], mass, [kept(
+            {names[index]})])
         if found is None:
             continue
+        found, used = found
         made.append(index)
+        proven.update(used)
         parameters += [
             dict(p, owner=['components', index, *p['owner'][2:]])
             for p in found if p['owner'][:1] == ['components']]
+    # The problems of a galaxy stop at its first: a part of its mass can
+    # have one that is found only when it is made with its components
     indices = kept({names[i] for i in made})
-    found = _made_part(
-        root, lines, galaxy, [components[i] for i in made], mass, indices)
-    for p in found or []:
+    found, used = _made_part(
+        root, lines, galaxy, [components[i] for i in made], mass,
+        [indices, [j for j in indices if j in proven]]) or ([], [])
+    for p in found:
         if p['owner'][:1] == ['mass']:
             parameters.append(
-                dict(p, owner=['mass', indices[p['owner'][1]],
+                dict(p, owner=['mass', used[p['owner'][1]],
                                *p['owner'][2:]]))
         elif p['owner'][:1] != ['components']:
             parameters.append(p)
@@ -152,26 +160,31 @@ def _parameters_by_part(
 def _made_part(
         root: str, lines: LineCatalogue, galaxy: Mapping[str, Any],
         components: list[dict[str, Any]], mass: list[dict[str, Any]],
-        indices: list[int]
-) -> list[dict[str, Any]] | None:
+        choices: list[list[int]]
+) -> tuple[list[dict[str, Any]], list[int]] | None:
     """
-    Return the parameters of a galaxy of the given components and parts
-    of its mass (by their indices), else of the components alone
-    (without mass and gravity); None if neither is made.
+    Return the parameters of a galaxy of the given components and the
+    first of the given choices of parts of its mass (by their indices)
+    that makes it, else of the components alone (without mass and
+    gravity), and the indices of the parts made; None if none is made.
     """
     part = {
         key: value for key, value in galaxy.items()
         if key not in ('components', 'mass')}
     part['components'] = components
-    if indices:
+    tried = []
+    for indices in choices:
+        if not indices or indices in tried:
+            continue
+        tried.append(indices)
         made = describe_galaxy(
             part | dict(mass=[mass[j] for j in indices]), root,
             lines).galaxy
         if made is not None:
-            return _parameters(made)
+            return _parameters(made), indices
     part.pop('gravity', None)
     made = describe_galaxy(part, root, lines).galaxy
-    return None if made is None else _parameters(made)
+    return None if made is None else (_parameters(made), [])
 
 
 def _followed(part: Any) -> set[str]:

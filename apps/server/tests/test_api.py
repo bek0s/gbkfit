@@ -874,6 +874,37 @@ def test_a_problem_in_a_part_of_a_galaxy_keeps_the_parameters_of_the_others(
     assert not any(name.startswith('stars_') for name in owners)
 
 
+def test_a_galaxy_with_two_problems_in_its_mass_keeps_its_distance(client):
+    # Only the problem of the halo is told; that of the traced disk is
+    # found when it is made with its component. The bulge needs the
+    # mass, so the distance is made with the mass that works.
+    disk = dict(
+        type='line_thin_disk', name='gas', rnodes=[0, 2, 4],
+        rptraits=dict(type='exponential'),
+        vptraits=dict(type='arctan', direction='tan'),
+        dptraits=dict(type='uniform'))
+    bulge = dict(
+        type='continuum_jeans_spheroid', name='bulge', rmax=3,
+        profile=dict(type='sersic'), shape=dict(type='flattened'),
+        alignment='cylindrical')
+    galaxy = dict(
+        components=[disk, bulge], distance=dict(type='parameter'),
+        mass=[
+            dict(type='halo', name='halo', profile=dict(type='nfw'),
+                 baryons=['gas']),
+            dict(type='traced_disk', name='gas', component='gas',
+                 vertical=dict(type='component', component='gas')),
+            dict(type='traced_spheroid', name='bulge',
+                 component='bulge')])
+    info = client.post('/api/v1/parameters', json=dict(
+        project='study', galaxy=galaxy)).json()
+    assert [p['path'][:2] for p in info['problems']] == [['mass', 0]]
+    owners = {p['name']: p['owner'] for p in info['parameters']}
+    assert owners['distance'] == ['distance']
+    assert owners['gas_vpt_vt'] == ['components', 0, 'vptraits', 0]
+    assert any(owner[:2] == ['components', 1] for owner in owners.values())
+
+
 def test_the_schema_of_the_configurations_is_served(client):
     schema = client.get('/api/v1/schema').json()
     assert {'psf', 'lsf'} <= set(schema['$defs'])
