@@ -5,6 +5,7 @@ measurement, are those of gbkfit.moments).
 """
 
 import logging
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -13,11 +14,14 @@ from gbkfit.config import warn
 from gbkfit.dataset import Dataset
 from gbkfit.grid import SpectralAxis, make_cube_grid
 from gbkfit.instrument import Instrument
-from gbkfit.moments import DeviceMomentMaps
+from gbkfit.moments import (
+    DeviceMomentMaps, check_moment_items, check_moment_orders,
+    moment_item)
 from gbkfit.utils import numutils
 from . import _model_cube
 from ._checks import check_convention
 from ..plan import ModelData, ModelItem
+from .base import ObservationSky
 
 if TYPE_CHECKING:
     from .._scene import SeenScenes
@@ -50,6 +54,81 @@ _MIN_DISPERSION = 100
 # values within three dispersions of the range between them; of moment2,
 # the upper one
 _PERCENTILES = (0.5, 99.5)
+
+
+class ObservationMoments(ObservationSky):
+    """
+    The base of the observations of moments (ObservationPixelMoments
+    and ObservationRegionMoments, the first base of each): the orders
+    of the moments, how they are measured, the flux floor, and the
+    spectral axis of the cube they are measured from, with what follows
+    from them.
+    """
+
+    _orders: tuple[int, ...]
+    _spectral: SpectralAxis
+    _flux_floor: float
+    _method: str
+
+    def _set_moments(
+            self,
+            spectral: SpectralAxis,
+            orders: Sequence[int] | None,
+            flux_floor: float,
+            method: str
+    ) -> None:
+        """Check and keep the options of the moments."""
+        self._orders = check_moment_orders(orders, method)
+        self._spectral = cube_spectral_axis(spectral)
+        self._flux_floor = flux_floor
+        self._method = method
+
+    def orders(self) -> tuple[int, ...]:
+        """Return the orders of the moments, sorted."""
+        return self._orders
+
+    def flux_floor(self) -> float:
+        """
+        Return the fraction of the largest moment 0 of the model that
+        the moment 0 of a spectrum must be above to have moments.
+        """
+        return self._flux_floor
+
+    def method(self) -> str:
+        """
+        Return how the moments are measured
+        (see gbkfit.moments.MOMENT_METHODS).
+        """
+        return self._method
+
+    def spectral(self) -> SpectralAxis:
+        """
+        Return the spectral axis of the cube the moments are measured
+        from.
+        """
+        return self._spectral
+
+    def keys(self) -> tuple[str, ...]:
+        return tuple(moment_item(i, self._method) for i in self._orders)
+
+    def light_items(self) -> tuple[str, ...]:
+        return ('moment0',) if 0 in self._orders else ()
+
+    def model_can_have_missing_values(self) -> bool:
+        # Moment 0, the flux, always has a value
+        return any(order >= 1 for order in self._orders)
+
+    def _check_options(self, options: SkyOptions) -> None:
+        super()._check_options(options)
+        warn_unmasked_noise(self._flux_floor, options.instrument)
+
+    def _check_scenes(self, scenes: SeenScenes) -> None:
+        check_one_line(scenes)
+        super()._check_scenes(scenes)
+
+    def check_dataset(self, dataset: Dataset) -> None:
+        check_moment_items(dataset, self._method)
+        super().check_dataset(dataset)
 
 
 def cube_spectral_axis(

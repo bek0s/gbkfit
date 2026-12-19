@@ -18,8 +18,7 @@ from gbkfit.lensing import SourceGrid
 from gbkfit.model import DataUnit, LinesTracer, LosvdTracer
 from gbkfit.model.components.spheroids import SkyGrid
 from gbkfit.moments import (
-    FluxFloor, Method, MomentOrders, MomentsPlan, check_moment_items,
-    check_moment_orders, moment_item, split_moments)
+    FluxFloor, Method, MomentOrders, MomentsPlan, split_moments)
 from .._scene import SeenScenes
 from ..depth import Depth
 from ..noise import Noise
@@ -44,7 +43,8 @@ __all__ = [
 ]
 
 
-class ObservationRegionMoments(ObservationRegions):
+class ObservationRegionMoments(
+        _moments.ObservationMoments, ObservationRegions):
     """
     Moments of the spectra in regions of the sky (e.g. fibres or Voronoi
     bins): the moments of the summed spectrum of each region. The
@@ -185,10 +185,9 @@ class ObservationRegionMoments(ObservationRegions):
         options = self._options(dict(
             spectral=spectral, regions=regions, size=size, step=step,
             rpix=rpix, rval=rval, rota=rota, orders=orders))
-        self._orders = check_moment_orders(options.pop('orders'), method)
-        self._spectral = _moments.cube_spectral_axis(options.pop('spectral'))
-        self._flux_floor = flux_floor
-        self._method = method
+        self._set_moments(
+            options.pop('spectral'), options.pop('orders'), flux_floor,
+            method)
         grid = self._regions_grid(**options)
         if self._regions.valid_channels() is not None:
             raise ValueError(
@@ -199,30 +198,12 @@ class ObservationRegionMoments(ObservationRegions):
             grid, source_grid, instrument, tracer, pixel_weights, flux_scale,
             offsets, noise, oversampling, depth, dtype, fft_dtype, name, unit)
 
-    def orders(self) -> tuple[int, ...]:
-        """Return the orders of the moments, sorted."""
-        return self._orders
-
     def flux_floor(self) -> float:
         """
         Return the fraction of the largest moment 0 of the regions that
         the moment 0 of a region must be above to have moments.
         """
         return self._flux_floor
-
-    def method(self) -> str:
-        """
-        Return how the moments are measured
-        (see gbkfit.moments.MOMENT_METHODS).
-        """
-        return self._method
-
-    def spectral(self) -> SpectralAxis:
-        """
-        Return the spectral axis of the cube the moments are measured
-        from.
-        """
-        return self._spectral
 
     def orbit_sky_grid(self) -> SkyGrid:
         """
@@ -233,9 +214,6 @@ class ObservationRegionMoments(ObservationRegions):
         """
         return bins_sky_grid(
             self.regions(), self.instrument(), self.oversampling())
-
-    def keys(self) -> tuple[str, ...]:
-        return tuple(moment_item(i, self._method) for i in self._orders)
 
     def make_dataset(self, items: Mapping[str, Data]) -> DatasetRegionMoments:
         moments, hermite = split_moments(items)
@@ -249,26 +227,10 @@ class ObservationRegionMoments(ObservationRegions):
         return flux_data_unit(
             units, 'moment0' if 0 in self._orders else None, True, light)
 
-    def light_items(self) -> tuple[str, ...]:
-        return ('moment0',) if 0 in self._orders else ()
-
-    def model_can_have_missing_values(self) -> bool:
-        # Moment 0, the flux, always has a value
-        return any(order >= 1 for order in self._orders)
-
-    def _check_options(self, options: SkyOptions) -> None:
-        super()._check_options(options)
-        _moments.warn_unmasked_noise(self._flux_floor, options.instrument)
-
     def _check_scenes(self, scenes: SeenScenes) -> None:
-        _moments.check_one_line(scenes)
         super()._check_scenes(scenes)
         if scenes.orbit_emitters():
             check_orbits(self, scenes, self._sky_options)
-
-    def check_dataset(self, dataset: Dataset) -> None:
-        check_moment_items(dataset, self._method)
-        super().check_dataset(dataset)
 
     def _output(self, data: np.ndarray) -> GridData | np.ndarray:
         """

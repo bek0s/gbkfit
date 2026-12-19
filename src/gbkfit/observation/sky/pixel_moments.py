@@ -15,9 +15,7 @@ from gbkfit.instrument import Instrument
 from gbkfit.lensing import SourceGrid
 from gbkfit.model import DataUnit, LinesTracer, LosvdTracer
 from gbkfit.moments import (
-    FluxFloor, Method, MomentOrders, MomentsPlan, check_moment_items,
-    check_moment_orders, moment_item, split_moments)
-from .._scene import SeenScenes
+    FluxFloor, Method, MomentOrders, MomentsPlan, split_moments)
 from ..depth import Depth
 from ..noise import Noise
 from ..plan import ModelData
@@ -34,7 +32,7 @@ __all__ = [
 ]
 
 
-class ObservationPixelMoments(ObservationSky):
+class ObservationPixelMoments(_moments.ObservationMoments):
     """
     Moments of the spectra on a grid of pixels: moment maps of a
     spectral cube of the model, seen through the instrument. The maps
@@ -199,10 +197,9 @@ class ObservationPixelMoments(ObservationSky):
             spectral=spectral, orders=orders))
         check_median_size(median_size)
         self._median_size = median_size
-        self._orders = check_moment_orders(options.pop('orders'), method)
-        self._spectral = _moments.cube_spectral_axis(options.pop('spectral'))
-        self._flux_floor = flux_floor
-        self._method = method
+        self._set_moments(
+            options.pop('spectral'), options.pop('orders'), flux_floor,
+            method)
         super().__init__(
             self._make_grid(**options), source_grid, instrument, tracer,
             pixel_weights, flux_scale, offsets, noise, oversampling, depth,
@@ -210,9 +207,6 @@ class ObservationPixelMoments(ObservationSky):
 
     def _data_pixels_shape(self) -> tuple[int, int]:
         return self._grid.size[1::-1]
-
-    def keys(self) -> tuple[str, ...]:
-        return tuple(moment_item(i, self._method) for i in self._orders)
 
     def make_dataset(self, items: Mapping[str, Data]) -> DatasetPixelMoments:
         return DatasetPixelMoments(
@@ -228,51 +222,12 @@ class ObservationPixelMoments(ObservationSky):
             units, 'moment0' if 0 in self._orders else None,
             abs(self.step()[0] * self.step()[1]), True, light)
 
-    def light_items(self) -> tuple[str, ...]:
-        return ('moment0',) if 0 in self._orders else ()
-
-    def model_can_have_missing_values(self) -> bool:
-        # Moment 0, the flux, always has a value
-        return any(order >= 1 for order in self._orders)
-
-    def orders(self) -> tuple[int, ...]:
-        """Return the orders of the moments, sorted."""
-        return self._orders
-
-    def flux_floor(self) -> float:
-        """
-        Return the fraction of the largest moment 0 of the model that
-        the moment 0 of a spectrum must be above to have moments.
-        """
-        return self._flux_floor
-
-    def method(self) -> str:
-        """
-        Return how the moments are measured
-        (see gbkfit.moments.MOMENT_METHODS).
-        """
-        return self._method
-
-    def spectral(self) -> SpectralAxis:
-        """
-        Return the spectral axis of the cube the maps are measured from.
-        """
-        return self._spectral
-
     def _check_options(self, options: SkyOptions) -> None:
         if options.pixel_weights is not None and self._method != 'moments':
             raise ValueError(
                 f"the method {self._method} does not support pixel_weights "
                 f"yet")
-        _moments.warn_unmasked_noise(self._flux_floor, options.instrument)
-
-    def _check_scenes(self, scenes: SeenScenes) -> None:
-        _moments.check_one_line(scenes)
-        super()._check_scenes(scenes)
-
-    def check_dataset(self, dataset: Dataset) -> None:
-        check_moment_items(dataset, self._method)
-        super().check_dataset(dataset)
+        super()._check_options(options)
 
     def _plan(self, driver: Driver, drawing: SkyDrawing) -> PixelMomentsPlan:
         options = self._sky_options
