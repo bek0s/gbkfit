@@ -117,7 +117,7 @@ export function SamplingBlock({
             ),
           )}
           {placed.length > 0 && (
-            <FoldItem id="ob-place" title="On the sky" summary={placeText(options, placed)} count={givenCount(options, placed)}>
+            <FoldItem id="ob-place" title="On the sky" summary={valuesText(options, placed)} count={givenCount(options, placed)}>
               <OptionRows ctx={ctx} node={member} keys={placed} value={options} path={[]} onChange={onChange} />
             </FoldItem>
           )}
@@ -138,7 +138,7 @@ function ChannelRows({ ctx, node, value, range, onChange }: { ctx: RowsContext; 
     <ProblemField path={['spectral']} label="Channels">
       <div className="sh-rows">
         <OptionRows ctx={ctx} node={axis} keys={CHANNEL_KEYS} value={value} path={['spectral']} subs={{ rval: range }} onChange={onChange} />
-        <FoldItem id="ob-channels-more" title="More of the channels" summary={moreText(value, more)} count={givenCount(value, more)}>
+        <FoldItem id="ob-channels-more" title="More of the channels" summary={valuesText(value, more)} count={givenCount(value, more)}>
           <OptionRows ctx={ctx} node={axis} keys={more} value={value} path={['spectral']} onChange={onChange} />
         </FoldItem>
       </div>
@@ -146,12 +146,9 @@ function ChannelRows({ ctx, node, value, range, onChange }: { ctx: RowsContext; 
   );
 }
 
-function placeText(options: Options, keys: string[]): string {
-  const given = keys.filter((key) => options[key] != null);
-  return given.length ? given.map((key) => `${key} ${textOf(options[key])}`).join(' · ') : 'as by default';
-}
-
-function moreText(options: Options, keys: string[]): string {
+// The summary of a fold of options: those of its keys given, each with
+// its value, or 'as by default'
+function valuesText(options: Options, keys: string[]): string {
   const given = keys.filter((key) => options[key] != null);
   return given.length ? given.map((key) => `${key} ${textOf(options[key])}`).join(' · ') : 'as by default';
 }
