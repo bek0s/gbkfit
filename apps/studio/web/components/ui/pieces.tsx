@@ -139,13 +139,14 @@ export function PieceHead({
   );
 }
 
-// A name, as typed: set as it is entered or left, if it is a name (else
-// as it was); Escape: as it was
+// A name, as typed: set as it is entered or left, unless empty (then as
+// it was; a name the library refuses is its problem, shown at the piece);
+// Escape: as it was
 export function NameText({ value, onCommit, onCancel }: { value: string; onCommit: (name: string) => void; onCancel: () => void }) {
   const [text, setText] = useState<string | null>(null);
   const commit = () => {
     const name = (text ?? value).trim();
-    if (name !== value && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) onCommit(name);
+    if (name && name !== value) onCommit(name);
     else onCancel();
     setText(null);
   };
