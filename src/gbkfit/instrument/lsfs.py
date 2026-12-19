@@ -447,6 +447,7 @@ class LSFGauss(_AnalyticLSF):
     """
 
     config_titles = dict(sigma='Dispersion')
+    config_start = dict(fwhm='35 km/s')
 
     @staticmethod
     def type() -> str:
@@ -511,6 +512,9 @@ class LSFGGauss(_AnalyticLSF):
     config_titles = dict(
         alpha='Scale',
         beta='Shape')
+    config_start = dict(
+        fwhm='35 km/s',
+        beta=2)
 
     @staticmethod
     def type() -> str:
@@ -585,6 +589,7 @@ class LSFLorentz(_AnalyticLSF):
     """
 
     config_titles = dict(gamma='HWHM')
+    config_start = dict(fwhm='35 km/s')
 
     @staticmethod
     def type() -> str:
@@ -648,6 +653,9 @@ class LSFMoffat(_AnalyticLSF):
     config_titles = dict(
         alpha='Core scale',
         beta='Wing slope')
+    config_start = dict(
+        fwhm='35 km/s',
+        beta=3)
 
     @staticmethod
     def type() -> str:
@@ -834,6 +842,9 @@ class LSFSum(_responses.SpreadFunctionSum, LSF):
     config_titles = dict(
         lsfs='LSFs',
         weights='Weights')
+    config_start = dict(
+        lsfs=[dict(type='gauss', fwhm='35 km/s')],
+        weights=[1])
 
     def __init__(self, lsfs: Sequence[LSF], weights: _responses.Weights):
         check_options(LSFSum.__init__, locals())
@@ -863,6 +874,7 @@ class LSFConvolution(_responses.SpreadFunctionConvolution, LSF):
     """
 
     config_titles = dict(lsfs='LSFs')
+    config_start = dict(lsfs=[dict(type='gauss', fwhm='35 km/s')])
 
     def __init__(self, lsfs: Sequence[LSF]):
         check_options(LSFConvolution.__init__, locals())
