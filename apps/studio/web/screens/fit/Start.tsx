@@ -80,7 +80,7 @@ function Checks({ setup, params, problems, pending, failed }: { setup: Options |
     const { free, fixed, tied } = countsOf(params.map(settingOfParam));
     lines.unshift({ sign: 'ok', text: `The library sets the fit up: ${free} free parameters, ${fixed} fixed${tied ? `, ${tied} tied` : ''}.` });
   }
-  if (setup && setup.fitter === undefined) lines.push({ sign: 'warn', text: 'No fitter yet: choose one to run the fit.' });
+  if (setup && setup.fitter == null) lines.push({ sign: 'warn', text: 'No fitter yet: choose one to run the fit.' });
   if (setup && itemsOf(setup, 'galaxies').length === 0) lines.push({ sign: 'warn', text: 'No galaxy yet: add one in the recipe.' });
   if (setup && itemsOf(setup, 'observations').length === 0) lines.push({ sign: 'warn', text: 'No observation yet: add one in the recipe.' });
   const signs = { ok: '✓', warn: '!', error: '✕', info: '·' };

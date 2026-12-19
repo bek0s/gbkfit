@@ -636,7 +636,7 @@ function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project:
             // (the control of the kind of an observation, the same choice)
             <button type="button" className="ob-kind" title={choice?.description}>
               <span>
-                <b>{named ?? choice?.label ?? (fitter === undefined ? 'Choose a fitter' : String(own?.type ?? ''))}</b>
+                <b>{named ?? choice?.label ?? (fitter == null ? 'Choose a fitter' : String(own?.type ?? ''))}</b>
                 <small>{named ? `shared · ${choice?.label ?? '…'}` : own ? `written in this fit${family ? ` · ${family.toLowerCase()}` : ''}` : 'a fit needs one to run'}</small>
               </span>
             </button>

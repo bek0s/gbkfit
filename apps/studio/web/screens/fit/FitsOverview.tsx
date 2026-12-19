@@ -212,8 +212,8 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
         ) : (
           <Button
             kind="small"
-            disabled={fitter === undefined || errors || submit.isPending}
-            title={fitter === undefined ? 'The fit needs a fitter' : errors ? 'Its errors first' : 'Runs it on the server (it waits if the server is busy)'}
+            disabled={fitter == null || errors || submit.isPending}
+            title={fitter == null ? 'The fit needs a fitter' : errors ? 'Its errors first' : 'Runs it on the server (it waits if the server is busy)'}
             onClick={() => submit.mutate({ task: 'fit', options: { config: path }, preview: false })}
           >
             Run

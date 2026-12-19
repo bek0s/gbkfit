@@ -118,8 +118,8 @@ export function FitScreen({ name }: { name: string }) {
         {submit.error && <span className="error">{submit.error.message}</span>}
         <Button
           kind="primary"
-          disabled={!setup || setup.fitter === undefined || errors || description.isPending || submit.isPending}
-          title={setup?.fitter === undefined ? 'The fit needs a fitter' : errors ? 'The recipe has an error (see Before it runs)' : 'Saves the recipe, and runs it on the server (it waits if the server is busy)'}
+          disabled={!setup || setup.fitter == null || errors || description.isPending || submit.isPending}
+          title={setup?.fitter == null ? 'The fit needs a fitter' : errors ? 'The recipe has an error (see Before it runs)' : 'Saves the recipe, and runs it on the server (it waits if the server is busy)'}
           onClick={() => void run()}
         >
           Run
