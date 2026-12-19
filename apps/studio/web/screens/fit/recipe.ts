@@ -118,9 +118,57 @@ export function withItemName(setup: Options, section: Section, index: number, na
     const renamed = prefix(name) + key.slice(prefix(old).length);
     next = withOwnProperty(withOwnProperty(next, key, undefined), renamed, own[key]);
   }
-  if (Array.isArray(next.depth_order) && old !== null) next = { ...next, depth_order: next.depth_order.map((n) => (n === old ? name : n)) };
+  if (section === 'galaxies' && old !== null) next = withDepthRenamed(next, old, name);
   if (section === 'galaxies') next = withSeenRenamed(next, old, name);
   return next;
+}
+
+// The setup without an item of a section, nor what names it: the keys of
+// the fit's own layer of its parameters (given their names), and of a
+// galaxy, its place in the depth order and what the observations see of
+// it (one that saw nothing else sees everything)
+export function withoutItem(setup: Options, section: Section, index: number, parameters: string[], valued: Set<string>): Options {
+  const items = itemsOf(setup, section);
+  const old = items[index].name;
+  let next = withItems(setup, section, items.filter((_, i) => i !== index), valued);
+  for (const key of Object.keys(ownProperties(next))) {
+    if (parameters.includes(key.split('[', 1)[0].trim())) next = withOwnProperty(next, key, undefined);
+  }
+  if (section === 'galaxies' && old !== null) {
+    const others = (names: string[]) => names.filter((entry) => entry.split('.', 1)[0] !== old);
+    next = withSeens(withDepthRenamed(next, old, null), seensOf(next).map((names) => (names && others(names).length ? others(names) : null)));
+  }
+  return next;
+}
+
+// The setup with a galaxy of its depth order renamed, or taken out
+// (null), in its groups ({name: [galaxies]}) too: a group left with one
+// galaxy is that galaxy alone (a group needs two), and an order left with
+// none is no order
+function withDepthRenamed(setup: Options, old: string, name: string | null): Options {
+  if (!Array.isArray(setup.depth_order)) return setup;
+  const renamed = (names: unknown[]) => names.flatMap((n) => (n !== old ? [n] : name === null ? [] : [name]));
+  const order = setup.depth_order.flatMap((item) => {
+    const group = isObject(item) ? Object.entries(item) : [];
+    if (group.length !== 1 || !Array.isArray(group[0][1])) return renamed([item]);
+    const [[title, galaxies]] = group as [string, unknown[]][];
+    const members = renamed(galaxies);
+    return members.length < 2 && galaxies.length >= 2 ? members : [{ [title]: members }];
+  });
+  if (order.length) return { ...setup, depth_order: order };
+  const { depth_order: _, ...rest } = setup;
+  return rest;
+}
+
+// The depth order of a setup as people read it, in front first: its
+// galaxies, and its groups of galaxies (e.g. 'merger (a, b)')
+export function depthText(order: unknown[]): string {
+  return order
+    .map((item) => {
+      const group = isObject(item) ? Object.entries(item) : [];
+      return group.length === 1 && Array.isArray(group[0][1]) ? `${group[0][0]} (${group[0][1].join(', ')})` : String(item);
+    })
+    .join(' › ');
 }
 
 // The setup with what its observations see of a galaxy renamed: its name,

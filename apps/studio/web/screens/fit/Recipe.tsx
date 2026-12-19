@@ -34,7 +34,7 @@ import { FitParams } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
 import type { SetupDraft } from './FitScreen';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries } from './fitter';
-import { datasetOf, itemsOf, nameFor, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withObservation, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
+import { datasetOf, depthText, itemsOf, nameFor, ownProperties, seenOf, withDataset, withDatasetsSwapped, withItemName, withItems, withObservation, withoutItem, withoutObservation, withSeen, type Item, type Options, type Section } from './recipe';
 
 // A parameter of the setup, as the server describes it (see SetupInfo):
 // owner, the option of the setup that makes it (e.g. ['galaxies', 0,
@@ -327,7 +327,7 @@ function ItemsBlock({
             const menu: MenuEntry[] = [
               ...(item.piece !== null ? [{ label: `Open ${item.piece}`, onClick: () => go({ kind: 'block', folder: section, name: item.piece! }) }] : []),
               ...(all.length > 1 ? [{ label: `Another ${kind}`, entries: all.filter((n) => n !== item.piece).map((n) => ({ label: n, onClick: () => onChange(items.map((it, j) => (j === i ? { ...it, piece: n } : it))) })) }] : []),
-              { label: 'Take it out of the fit', onClick: () => onChange(items.filter((_, j) => j !== i)) },
+              { label: 'Take it out of the fit', onClick: () => draft.edit((s) => withoutItem(s, section, i, parametersOf(item.name), valued)) },
             ];
             const head = (
               <div className="sh-piece fx-piece">
@@ -373,7 +373,7 @@ function ItemsBlock({
       />
       {section === 'galaxies' && Array.isArray(setup.depth_order) && (
         <p className="sh-say">
-          In front first: <code>{setup.depth_order.join(' › ')}</code>
+          In front first: <code>{depthText(setup.depth_order)}</code>
         </p>
       )}
     </section>
