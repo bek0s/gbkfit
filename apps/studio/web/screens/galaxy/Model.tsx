@@ -2108,13 +2108,6 @@ function LinesLine({ lines: value, onChange }: { lines: unknown; onChange: (line
   );
 }
 
-// A problem as people read it: without the place the library prefixes
-// (e.g. '[pieces.0] ') nor the names of the errors of Python (e.g.
-// 'ValueError: ')
-export function problemText(message: string): string {
-  return message.replace(/^\[[^\]]*\] /, '').replace(/\b[A-Za-z]+Error: /g, '');
-}
-
 function numberOr(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }

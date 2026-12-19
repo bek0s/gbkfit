@@ -10,7 +10,7 @@
 // written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
 import { useFitterKinds, useFitterProblems, useReferences } from '../../api/queries';
-import { ProblemCounter, ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
+import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { type Defs, type Options } from '../../components/SchemaForm';
 import { DropMenu } from '../../components/ui/overlays';
 import { SheetLayout } from '../../components/ui/sheet';
@@ -18,7 +18,6 @@ import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
-import { problemText } from '../galaxy/Model';
 import { typesOf, type TypeChoice } from '../galaxy/schema';
 import { type RowsContext } from '../observation/OptionRows';
 import { FitterOptionRows, fitterOptionKeys, fitterTypeEntries, type FitterKind } from './fitter';

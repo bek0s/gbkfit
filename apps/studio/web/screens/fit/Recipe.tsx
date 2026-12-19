@@ -54,14 +54,6 @@ export interface SetupParam {
   source: string | null;
 }
 
-// A problem of the fit as the library reports it, at the path of its
-// option
-export interface Reported {
-  severity: string;
-  path: (string | number)[];
-  message: string;
-}
-
 // The sampling of an observation of the fit as the library makes it (the
 // data win: e.g. the grid of its data; see the server's SetupInfo)
 type Sampling = NonNullable<ReturnType<typeof useSetupDescription>['data']>['observations'][number];

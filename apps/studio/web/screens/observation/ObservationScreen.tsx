@@ -8,14 +8,13 @@
 // edited as a whole, and saved or reverted (see editing).
 import { useEffect, useState } from 'react';
 import { blockPath, useDatasetGives, useLsfView, useObservationProblems, useObservationSampling, usePiece, useProject, usePsfView } from '../../api/queries';
-import { ProblemCounter, ProblemsProvider, type Problem } from '../../components/Problems';
+import { ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { propertiesOf, resolve, titleOf, type Defs, type Options } from '../../components/SchemaForm';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
-import { problemText } from '../galaxy/Model';
 import { InstrumentBlock } from './Instrument';
 import { hasOption, instrumentParts, isObject, noiseOf, objectAt, observationMember, psfEllipse, samplingKeys, textAt, withKey } from './model';
 import type { RowsContext } from './OptionRows';

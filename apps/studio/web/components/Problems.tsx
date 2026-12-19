@@ -18,6 +18,9 @@ import { isWithin, openFolds, useFold, type Fold } from './ui/fold';
 
 export type Severity = 'error' | 'warning';
 
+// A problem of the options of a piece, as the server reports it (see
+// its Problem): an error or a warning, the path of the option that fixes
+// it ([] if none), and its message
 export interface Problem {
   severity: Severity;
   path: (string | number)[];
@@ -25,6 +28,13 @@ export interface Problem {
 }
 
 type Path = Problem['path'];
+
+// A problem as people read it: without the place the library prefixes
+// (e.g. '[pieces.0] ') nor the names of the errors of Python (e.g.
+// 'ValueError: ')
+export function problemText(message: string): string {
+  return message.replace(/^\[[^\]]*\] /, '').replace(/\b[A-Za-z]+Error: /g, '');
+}
 
 // A field that fixes problems: its path, its name in the list of the
 // counter, the prefix whose otherwise homeless problems it takes (if any),

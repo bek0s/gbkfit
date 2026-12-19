@@ -17,7 +17,7 @@
 import { useMemo } from 'react';
 import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useReferences, useRun, useSchema, useSetupChanged, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
-import { ProblemSign, type Severity } from '../../components/Problems';
+import { ProblemSign, problemText, type Severity } from '../../components/Problems';
 import { titleOf, type Defs } from '../../components/SchemaForm';
 import { Button } from '../../components/ui/basics';
 import { Cut } from '../../components/ui/cut';
@@ -27,7 +27,6 @@ import { useRemembered } from '../../shell/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
-import { problemText } from '../galaxy/Model';
 import { isObject } from '../galaxy/options';
 import { fitterOptionsText } from './fitter';
 import { datasetOf, itemsOf } from './recipe';

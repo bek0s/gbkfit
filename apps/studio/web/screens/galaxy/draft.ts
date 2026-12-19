@@ -23,12 +23,6 @@ export interface State {
   properties: Properties;
 }
 
-// A problem of the galaxy, at the path of its option (relative to it)
-export interface Problem {
-  severity: string;
-  path: Path;
-  message: string;
-}
 
 // How an edit is made: the map of what it moved (for the properties of
 // the parameters; see params.transition), and a key that makes the edits
@@ -122,7 +116,7 @@ export function useGalaxyDraft(project: string, name: string) {
   const description = useGalaxyParameters(project, settled);
   const fresh = description.isSuccess && !description.isPlaceholderData;
   const params = (description.data?.parameters ?? []) as unknown as Param[];
-  const problems = (description.data?.problems ?? []) as unknown as Problem[];
+  const problems = description.data?.problems ?? [];
   // (valid: the library made the galaxy as a whole; it has parameters, or
   // no components to have them)
   const whole = description.data?.whole ?? true;

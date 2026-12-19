@@ -8,7 +8,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { RenderLabel, useProject } from '../../api/queries';
-import { ProblemCounter, ProblemsProvider, type Problem } from '../../components/Problems';
+import { ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
@@ -16,7 +16,7 @@ import { useRemembered } from '../../shell/remember';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
 import { useGalaxyDraft } from './draft';
-import { kpcPerArcsecOf, Model, problemText } from './Model';
+import { kpcPerArcsecOf, Model } from './Model';
 import { Params } from './Params';
 import { useComponentTypes } from '../../api/queries';
 import type { ComponentTypes } from './types';
@@ -89,7 +89,7 @@ export function GalaxyScreen({ name }: { name: string }) {
   // to describe the galaxy, if it fails)
   const problems = useMemo<Problem[]>(
     () => [
-      ...draft.problems.map((p) => ({ severity: p.severity === 'warning' ? ('warning' as const) : ('error' as const), path: p.path, message: problemText(p.message) })),
+      ...draft.problems.map((p) => ({ ...p, message: problemText(p.message) })),
       ...(draft.describeError ? [{ severity: 'error' as const, path: [], message: draft.describeError.message }] : []),
     ],
     [draft.problems, draft.describeError],

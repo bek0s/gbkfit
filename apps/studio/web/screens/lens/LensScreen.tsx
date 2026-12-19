@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLensDescription, useLensView, type LensFrame } from '../../api/queries';
 import { membersOf, propertiesOf, titleOf, typeOf, type Defs, type Options } from '../../components/SchemaForm';
 import { fmt, significant } from '../../components/format';
-import { ProblemCounter, ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
+import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
 import { NumberInput, Row, useScrub } from '../../components/ui/rows';
 import { SheetLayout } from '../../components/ui/sheet';
@@ -24,7 +24,6 @@ import { settled, snap } from '../../components/values';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
-import { problemText } from '../galaxy/Model';
 import { unitText } from '../../components/units';
 import { typesOf } from '../galaxy/schema';
 import { isObject, useLensDraft, type LensDraft } from './draft';
@@ -49,7 +48,6 @@ interface PiecesView {
 }
 
 // (a problem as the server describes it)
-type Described = { severity: string; message: string; path?: (string | number)[] };
 
 export function LensScreen({ name }: { name: string }) {
   const { project } = useStudio();
@@ -63,12 +61,12 @@ export function LensScreen({ name }: { name: string }) {
   // (the description of the options as they are: none while it comes; its
   // problems, or those of the options before, while it comes)
   const current = description.data && !description.isPlaceholderData ? description.data : undefined;
-  const problems = (description.data?.problems ?? []) as Described[];
+  const problems = description.data?.problems ?? [];
   // (each at its field, see components/Problems; a failure to describe the
   // lens, one more)
   const shownProblems = useMemo<Problem[]>(
     () => [
-      ...((description.data?.problems ?? []) as Described[]).map((p) => ({ severity: p.severity === 'warning' ? ('warning' as const) : ('error' as const), path: p.path ?? [], message: problemText(p.message) })),
+      ...problems.map((p) => ({ ...p, message: problemText(p.message) })),
       ...(description.error ? [{ severity: 'error' as const, path: [], message: problemText(description.error.message) }] : []),
     ],
     [description.data, description.error],

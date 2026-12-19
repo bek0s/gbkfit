@@ -10,19 +10,13 @@ import { significant } from '../../components/format';
 import { useMemo } from 'react';
 import { useFileText, useRuns, useSchema } from '../../api/queries';
 import type { Defs } from '../../components/SchemaForm';
-import { problemText } from '../galaxy/Model';
 import { FitBoard, typeOf } from './Board';
 import { countsOf, settingOfParam } from './FitParams';
 import { useItemOptions, type SetupParam } from './Recipe';
 import { itemsOf, type Options } from './recipe';
 import { useFitRuns } from './Runs';
 import { SetupMap } from './SetupMap';
-
-interface Problem {
-  severity: string;
-  path: (string | number)[];
-  message: string;
-}
+import { problemText, type Problem } from '../../components/Problems';
 
 export function StartView({ path, setup, params, problems, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; pending: boolean; failed: string | null }) {
   const errors = problems.filter((p) => p.severity === 'error');
