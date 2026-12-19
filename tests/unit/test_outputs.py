@@ -230,3 +230,32 @@ def test_make_directory_refuses_unknown_choices(tmp_path):
     with pytest.raises(ValueError, match="if_exists"):
         outputs.make_directory(str(tmp_path / 'out'), 'overwite')
     assert not (tmp_path / 'out').exists()
+
+
+# Code review 2026-12 (top-level pass)
+
+
+def test_a_running_run_is_not_reopened():
+    # A second writer dropped the products of the first from the
+    # manifest
+    with outputs.create('run', 'fit'):
+        with pytest.raises(ValueError, match="still running"):
+            outputs.reopen('run')
+    outputs.reopen('run').close()
+
+
+def test_a_product_of_ids_that_are_not_strings_is_not_written():
+    # Its file was written, and left out of the manifest
+    with outputs.create('run', 'eval') as run:
+        with pytest.raises(TypeError, match="ids are strings"):
+            run.write('a.json', 'value', 1, item=1)
+        assert not pathlib.Path('run/a.json').exists()
+
+
+def test_a_run_stopped_by_its_control_is_interrupted():
+    # It read 'failed'
+    from gbkfit.control import Stopped
+    with pytest.raises(Stopped):
+        with outputs.create('run', 'fit'):
+            raise Stopped("asked to stop")
+    assert outputs.open('run').state == 'interrupted'

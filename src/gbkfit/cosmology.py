@@ -1,10 +1,10 @@
 """
 The cosmology of a setup: the background universe of the epochs of its
 galaxies, of their distances given by their redshifts and of the
-quantities of their mass and gravity
-that depend on it (e.g. the overdensities that define the masses of
-halos). It is a published one (a realization of astropy: Planck18 by
-default) or a flat Lambda-CDM one of given parameters.
+quantities of their mass and gravity that depend on it (e.g. the
+overdensities that define the masses of halos). It is a published one
+(a realization of astropy: Planck18 by default) or a flat Lambda-CDM
+one of given parameters.
 
 A galaxy evaluated on its own, without a setup (e.g. to preview it),
 takes the cosmology by default (DEFAULT).
@@ -57,8 +57,8 @@ _Published: TypeAlias = Annotated[Literal[_PUBLISHED], Choices({
 class Cosmology(TypedSerializable, abc.ABC):
     """
     A cosmology: the quantities of the background universe at the epochs
-    of galaxies (their redshifts), of the cosmology of astropy that it
-    is (see astropy_cosmology).
+    of galaxies (their redshifts), those of a cosmology of astropy
+    (see astropy_cosmology).
     """
 
     def dump(self) -> dict[str, Any]:
@@ -145,8 +145,9 @@ class Cosmology(TypedSerializable, abc.ABC):
     def omega_m(self, redshift: float) -> float:
         """
         Return the matter density parameter at a redshift, with the
-        massive neutrinos (which astropy keeps apart from the matter),
-        as Planck's Omega_m has them.
+        neutrinos, which astropy keeps apart from the matter, as
+        Planck's Omega_m has its massive ones (astropy counts the
+        massless ones too: radiation, some 3e-5 today).
 
         Parameters
         ----------
@@ -215,6 +216,11 @@ class CosmologyPublished(Cosmology):
     ------
     ValueError
         If the name is not that of a realization.
+
+    References
+    ----------
+    Planck Collaboration, 2020, A&A 641, A6
+    (doi:10.1051/0004-6361/201833910)
     """
 
     @staticmethod

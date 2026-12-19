@@ -30,6 +30,7 @@ configurations in a project, and of its pieces, are relative to its
 folder.
 """
 
+import io
 import json
 import os
 import string
@@ -43,6 +44,7 @@ from gbkfit.config import (
     FORMAT_VERSION, ConfigError, ConfigFormat, config_path, config_text,
     config_yaml, plain_values)
 from gbkfit.params import merge_layers, prefixed_params
+from gbkfit.utils import pathutils
 from gbkfit.utils.iterutils import listify
 
 
@@ -343,6 +345,11 @@ class Project:
         """
         Return the version of the format of its pieces and setups
         (see FORMAT_VERSION), from its marker.
+
+        Raises
+        ------
+        ValueError
+            If the marker is gone, or is not one of a project.
         """
         return _marker(self._path)['version']
 
@@ -407,7 +414,8 @@ class Project:
             raise ConfigError(
                 f"the project has no piece '{name}' of {folder} "
                 f"({stem}.yaml or .json)") from None
-        except (ruamel.yaml.YAMLError, json.JSONDecodeError) as e:
+        except (ruamel.yaml.YAMLError, json.JSONDecodeError,
+                UnicodeDecodeError) as e:
             raise ConfigError(
                 f"the piece {relative} is not "
                 f"{_FORMATS[os.path.splitext(filename)[1]]}: {e}") from e
@@ -649,12 +657,13 @@ class Project:
             If the piece does not exist.
         """
         filename = self._existing(folder, name)
+        content = plain_values(content)
         try:
             old = _load_editable(filename)
         except (ruamel.yaml.YAMLError, json.JSONDecodeError):
             old = None
         if filename.endswith('.json') or not isinstance(old, Mapping):
-            _save(filename, dict(content))
+            _save(filename, content)
             return filename
         for key in [key for key in old if key not in content]:
             del old[key]
@@ -812,7 +821,8 @@ class Project:
         text = TEMPLATES[folder]
         if folder == 'setups':
             text = string.Template(text).substitute({
-                f: next(iter(self.names(f)), '') for f in _FOLDER_OF.values()})
+                f: _yaml_name(next(iter(self.names(f)), ''))
+                for f in _FOLDER_OF.values()})
         return text
 
     def _prune(self, folder: str, filename: str) -> None:
@@ -1337,15 +1347,31 @@ def _load_editable(filename: str) -> Any:
 
 def _save(filename: str, content: Any) -> None:
     """
-    Write the content of the file of a piece (or a setup): JSON, or YAML
-    with the comments and layout of what _load_editable read.
+    Write the content of the file of a piece (or a setup), atomically
+    (a failed write leaves the old file): JSON, or YAML with the
+    comments and layout of what _load_editable read.
     """
     if filename.endswith('.json'):
-        Path(filename).write_text(
-            config_text(content, 'json'), encoding='utf-8')
-        return
-    with Path(filename).open('w', encoding='utf-8') as f:
-        config_yaml().dump(content, f)
+        text = config_text(content, 'json')
+    else:
+        stream = io.StringIO()
+        config_yaml().dump(content, stream)
+        text = stream.getvalue()
+    pathutils.write_atomic(
+        filename, lambda f: Path(f).write_text(text, encoding='utf-8'))
+
+
+def _yaml_name(name: str) -> str:
+    """
+    Return a name as an item of a list of YAML (see TEMPLATES): as it
+    is, or quoted where YAML would read it as another value (e.g. 1, or
+    true).
+    """
+    try:
+        plain = not name or _yaml().load(f'[{name}]') == [name]
+    except ruamel.yaml.YAMLError:
+        plain = False
+    return name if plain else json.dumps(name)
 
 
 def _yaml() -> ruamel.yaml.YAML:

@@ -8,6 +8,9 @@ sets (see read_measurement_set); data written as FITS files; and tables
 (see read_table).
 """
 
+from . import (
+    arrays, beams, coords, describe, formats, headers, measurement_sets,
+    orientation, references, spectral, statements, tables, writing)
 from .arrays import *
 from .beams import *
 from .coords import *
@@ -21,3 +24,19 @@ from .spectral import *
 from .statements import *
 from .tables import *
 from .writing import *
+
+
+__all__ = []
+__all__ += arrays.__all__
+__all__ += beams.__all__
+__all__ += coords.__all__
+__all__ += describe.__all__
+__all__ += formats.__all__
+__all__ += headers.__all__
+__all__ += measurement_sets.__all__
+__all__ += orientation.__all__
+__all__ += references.__all__
+__all__ += spectral.__all__
+__all__ += statements.__all__
+__all__ += tables.__all__
+__all__ += writing.__all__

@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 
+import numpy as np
 import pytest
 import ruamel.yaml
 
@@ -374,3 +375,35 @@ def test_links_name_their_pieces(study):
     [link] = study.links()
     assert link.source == project.PieceRef('setups', 'fit')
     assert (link.target.folder, link.target.name) == ('galaxies', 'arctan')
+
+
+# Code review 2026-12 (top-level pass)
+
+
+def test_a_piece_is_updated_with_numpy_values_and_never_emptied(study):
+    # A value that YAML could not write left the piece empty
+    path = study.create_piece('psfs', 'beam')
+    study.update_piece(
+        'psfs', 'beam', dict(type='gauss', sigma=np.float64(2.5)))
+    assert yaml.load(Path(path)) == dict(type='gauss', sigma=2.5)
+    before = Path(path).read_text(encoding='utf-8')
+    with pytest.raises(ruamel.yaml.representer.RepresenterError):
+        study.update_piece('psfs', 'beam', dict(type='gauss', sigma=object()))
+    assert Path(path).read_text(encoding='utf-8') == before
+
+
+def test_a_setup_from_its_template_names_pieces_of_any_name(study):
+    # A galaxy named 1 became the number 1
+    study.delete_piece('galaxies', 'arctan')
+    write(Path(study.path, 'galaxies/1.yaml'), GALAXY)
+    study.create_piece('setups', 'new')
+    setup = study.piece('setups', 'new')
+    assert setup['galaxies'] == ['1']
+    assert setup['observations'] == ['ngc1313/hi']
+
+
+def test_a_piece_that_is_not_text_is_a_config_error(study):
+    Path(study.path, 'psfs').mkdir(exist_ok=True)
+    Path(study.path, 'psfs/beam.yaml').write_bytes(b'\xff\xfe\x00')
+    with pytest.raises(ConfigError, match="is not YAML"):
+        study.piece('psfs', 'beam')

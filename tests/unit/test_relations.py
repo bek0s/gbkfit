@@ -109,3 +109,13 @@ def test_a_stellar_mass_beyond_a_relation_has_no_halo():
     # their stellar mass tops out below it, however massive the halo
     with pytest.raises(ValueError, match='beyond the stellar masses'):
         relations.log_mhalo_behroozi13(11.4, 2.6)
+
+
+# Code review 2026-12 (top-level pass)
+
+
+def test_a_stellar_mass_beyond_a_relation_names_the_limit_it_passes():
+    # The message gave the stellar masses over halos of 10^4 to 10^20
+    # Msun, e.g. -4.474 to 11.4
+    with pytest.raises(ValueError, match=r"\(at most 11\.\d+\)$"):
+        relations.log_mhalo_behroozi13(11.6, 2.6)

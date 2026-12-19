@@ -129,6 +129,11 @@ def parse_unit(text: str) -> AnyUnit:
     ------
     ValueError
         If the text is not a unit; the message says why.
+
+    References
+    ----------
+    IAU FITS Working Group, 2016, Definition of the Flexible Image
+    Transport System (FITS), version 4.0
     """
     try:
         return _expression(text)
@@ -285,7 +290,9 @@ def spatial_unit(unit: AnyUnit) -> astropy.units.UnitBase:
     It is one of:
 
     - beam, for a unit per beam, e.g. Jy/beam;
-    - sr, for a unit per solid angle, e.g. MJy/sr or erg/s/cm2/arcsec2;
+    - sr, for a unit per solid angle, e.g. MJy/sr or erg/s/cm2/arcsec2,
+      and for a brightness temperature, e.g. K or K km/s, which stands
+      for an intensity (light per solid angle);
     - pix, for a unit per pixel, e.g. Jy/pixel;
     - dimensionless, for a unit per nothing, e.g. erg/s/cm2/Angstrom.
 
@@ -330,6 +337,10 @@ def spatial_unit(unit: AnyUnit) -> astropy.units.UnitBase:
             pixels += power
         elif base.physical_type == 'angle':
             angles += power
+    # A brightness temperature stands for an intensity
+    if (astropy.units.K in decomposed.bases
+            and (beams, pixels, angles) == (0, 0, 0)):
+        return astropy.units.sr
     try:
         return _PER[beams, pixels, angles]
     except KeyError:
@@ -476,6 +487,10 @@ def _function(operand: str) -> AnyUnit | None:
     name, argument = call['name'], call['argument']
     if name == 'sqrt':
         return _expression(argument) ** Fraction(1, 2)
+    if name in ('log', 'ln', 'exp'):
+        raise ValueError(
+            f"the functions log, ln and exp of the FITS standard have no "
+            f"units in astropy; log10 is dex (e.g. 'dex({argument})')")
     try:
         function = astropy.units.Unit(name)
     except ValueError:
@@ -529,7 +544,8 @@ def _power(text: str) -> Fraction:
     if not match:
         raise _FitsSyntaxError(
             f"the power {text!r} is neither an integer nor, in brackets, "
-            f"a decimal or a ratio")
+            f"a decimal or a ratio (to multiply by it, put a space or '*' "
+            f"before it)")
     try:
         return Fraction(match['number'].strip('()'))
     except ZeroDivisionError:

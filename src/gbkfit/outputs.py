@@ -21,7 +21,6 @@ import math
 import os
 import threading
 import typing
-import uuid
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from types import TracebackType
@@ -35,6 +34,7 @@ from astropy.table import Table
 import gbkfit.units
 from gbkfit._version import __version__
 from gbkfit.config import config_text
+from gbkfit.control import Stopped
 from gbkfit.grid import GridData, SpectraData
 from gbkfit.io import read_image, write_data, write_image, write_spectra
 from gbkfit.utils import numutils, pathutils
@@ -49,6 +49,7 @@ __all__ = [
     'Product',
     'Run',
     'RunWriter',
+    'Status',
     'create',
     'make_directory',
     'open',
@@ -384,7 +385,8 @@ class RunWriter:
 
     Use it as a context manager: on leaving, the status of the run is
     'complete'; 'failed' if an error left, and 'interrupted' if a
-    request to stop did (e.g. KeyboardInterrupt, of Ctrl-C).
+    request to stop did (e.g. KeyboardInterrupt, of Ctrl-C, or Stopped,
+    of a StopControl).
     """
 
     def __init__(
@@ -417,12 +419,14 @@ class RunWriter:
             exc: BaseException | None,
             traceback: TracebackType | None
     ) -> None:
-        # An exception that is not an Exception is a request to stop
-        # (KeyboardInterrupt, SystemExit), not an error
+        # A request to stop is not an error: Stopped, or an exception
+        # that is not an Exception (KeyboardInterrupt, SystemExit)
+        stopped = exc_type is not None and (
+            issubclass(exc_type, Stopped)
+            or not issubclass(exc_type, Exception))
         self.close(
             'complete' if exc_type is None
-            else 'failed' if issubclass(exc_type, Exception)
-            else 'interrupted')
+            else 'interrupted' if stopped else 'failed')
 
     def write(
             self,
@@ -485,10 +489,11 @@ class RunWriter:
         ValueError
             If the path is invalid, or its extension is not of a format.
         TypeError
-            If the value does not suit the format, or a unit is given
-            for a value that carries its own.
+            If the value does not suit the format, a unit is given for a
+            value that carries its own, or an id is not a string.
         """
         path = _check_path(path)
+        _check_ids(path, ids)
         extension = PurePosixPath(path).suffix
         if extension not in _EXTENSIONS:
             raise ValueError(
@@ -496,7 +501,7 @@ class RunWriter:
                 f"{list(_EXTENSIONS)}")
         format_ = extension[1:]
         write, unit, shape = self._writer(path, format_, kind, value, unit)
-        _write_atomic(self.filename(path), write)
+        pathutils.write_atomic(self.filename(path), write)
         return self._add(Product(
             path, kind, ids, format_, unit, shape, title, description,
             None if sources is None else tuple(sources)))
@@ -534,8 +539,16 @@ class RunWriter:
         -------
         Product
             Its entry in the manifest.
+
+        Raises
+        ------
+        ValueError
+            If the path is invalid.
+        TypeError
+            If an id is not a string.
         """
         path = _check_path(path)
+        _check_ids(path, ids)
         return self._add(Product(
             path, kind, ids, format, None, None, title, description))
 
@@ -558,16 +571,18 @@ class RunWriter:
         os.makedirs(os.path.dirname(filename), exist_ok=True)
         return filename
 
-    def close(self, status: Status = 'complete') -> None:
+    def close(
+            self,
+            status: Literal['complete', 'failed', 'interrupted'] = 'complete'
+    ) -> None:
         """
         Write the final status of the run to its manifest, and stop
         rewriting it.
 
         Parameters
         ----------
-        status : str, optional
-            The status: 'running', 'complete' (the default), 'failed' or
-            'interrupted'.
+        status : {'complete', 'failed', 'interrupted'}, optional
+            The status (see Status).
         """
         self._closed.set()
         self._heartbeat.join()
@@ -627,10 +642,6 @@ class RunWriter:
 
     def _add(self, product: Product) -> Product:
         """Add a product to the manifest (replacing one of its path)."""
-        if bad := {k: v for k, v in product.ids.items()
-                   if not isinstance(v, str)}:
-            raise TypeError(
-                f"{product.path}: ids are strings; these are not: {bad}")
         with self._lock:
             self._products.pop(product.path, None)
             self._products[product.path] = product
@@ -646,7 +657,7 @@ class RunWriter:
             updated=_now(),
             products=[p.dump() for p in self._products.values()])
         text = config_text(_strict(manifest), 'json')
-        _write_atomic(
+        pathutils.write_atomic(
             os.path.join(self.path, MANIFEST),
             lambda f: Path(f).write_text(text, encoding='utf-8'))
 
@@ -711,7 +722,7 @@ def create(
         What to do if the directory exists: raise an error, use it (its
         manifest is replaced; files of the earlier run that this one
         does not rewrite stay, but are not in the manifest), or create
-        the first free path with a numeric suffix (e.g. 'out_2').
+        the first free path with a numeric suffix (e.g. 'out_1').
     options : Mapping, optional
         The options of the task that tell its products apart (JSON
         values; e.g. the mode of eval).
@@ -723,6 +734,8 @@ def create(
 
     Raises
     ------
+    ValueError
+        If if_exists is none of its choices.
     FileExistsError
         If the directory exists and if_exists is 'fail', or the path
         is a file.
@@ -733,8 +746,9 @@ def create(
 
 def reopen(path: str) -> RunWriter:
     """
-    Reopen a run to write more products (status 'running' again; e.g. to
-    resume a fit, or to add a bootstrap to it), keeping its products.
+    Reopen a run that is not running to write more products (status
+    'running' again; e.g. to resume a fit, or to add a bootstrap to it),
+    keeping its products.
 
     Parameters
     ----------
@@ -749,9 +763,16 @@ def reopen(path: str) -> RunWriter:
     Raises
     ------
     ValueError
-        If the directory is not a run that this GBKFIT reads (see open).
+        If the directory is not a run that this GBKFIT reads (see open),
+        or the run is running (see Run.state): two writers would drop
+        each other's products from its manifest.
     """
     run = open(path)
+    if run.state == 'running':
+        raise ValueError(
+            f"run {run.path} is still running (one whose process died "
+            f"reads 'interrupted' {_STALE / 60:.0f} minutes after it was "
+            f"last updated)")
     return RunWriter(
         run.path, run.task, run.options, run.created, run.products())
 
@@ -770,7 +791,7 @@ def make_directory(path: str, if_exists: IfExists) -> str:
         The directory.
     if_exists : {'fail', 'overwrite', 'unique'}
         What to do if it exists: fail, use it, or create the first free
-        path with a numeric suffix (e.g. output_2).
+        path with a numeric suffix (e.g. output_1).
 
     Returns
     -------
@@ -963,24 +984,13 @@ def _check_path(path: str) -> str:
     return path
 
 
-def _write_atomic(filename: str, write: Callable[[str], None]) -> None:
+def _check_ids(path: str, ids: Mapping[str, Any]) -> None:
     """
-    Write a file atomically: write it to a temporary file next to it,
-    then rename that, so that readers see the old file or the new one,
-    never a part.
+    Check that the ids of a product (of its path) are strings, before it
+    is written; raise TypeError if not.
     """
-    directory, name = os.path.split(filename)
-    os.makedirs(directory, exist_ok=True)
-    # A unique name, rather than a tempfile, whose files only their
-    # owner can read
-    temporary = os.path.join(directory, f'.{name}.{uuid.uuid4().hex}.tmp')
-    try:
-        write(temporary)
-        os.replace(temporary, filename)
-    except BaseException:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
-        raise
+    if bad := {k: v for k, v in ids.items() if not isinstance(v, str)}:
+        raise TypeError(f"{path}: ids are strings; these are not: {bad}")
 
 
 def _strict(x: Any) -> Any:

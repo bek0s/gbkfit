@@ -564,3 +564,23 @@ def test_data_per_pixel_named_so():
     # E.g. BUNIT Jy/pixel: the light of a pixel, as without the name
     assert factors('Jy km/s/arcsec2', 'Jy/pixel')(470) \
         == pytest.approx(PIXEL * doppler(470) ** -4, rel=1e-12)
+
+
+# Code review 2026-12 (top-level pass)
+
+
+def test_a_brightness_temperature_is_light_per_solid_angle():
+    # It read as light per nothing, so that data of fluxes took it
+    from gbkfit.observation.sky._data_units import flux_per_area
+    assert spatial_unit(u.K) == u.sr
+    assert spatial_unit(u.K * u.km / u.s) == u.sr
+    with pytest.raises(ValueError, match="'K' is not"):
+        flux_per_area(u.K)
+
+
+@pytest.mark.parametrize('text, message', [
+    ('(Jy/beam)(km/s)', r"put a space or '\*' before it"),
+    ('log(Hz)', r"log10 is dex \(e.g. 'dex\(Hz\)'\)")])
+def test_the_messages_of_units_say_how_to_write_them(text, message):
+    with pytest.raises(ValueError, match=message):
+        parse_unit(text)
