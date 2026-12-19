@@ -12,7 +12,8 @@ from annotated_types import Ge, Gt
 from pydantic import PositiveInt
 
 from gbkfit.config import FinitePositive, Seed, check_options
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
+from gbkfit.fitting.base import (
+    FitRun, Fitter, FitterInfo, MeritChoice, NoSolutionError)
 from gbkfit.fitting.fitparams import FitParam, FitParamBounded
 from gbkfit.fitting.fitters._detail import seeded_globals
 from gbkfit.fitting.problem import FitProblem
@@ -255,7 +256,7 @@ class FitterCMAES(Fitter):
                 restarts=self._restarts, bipop=self._bipop,
                 parallel_objective=cost)
         if problem.best() is None:
-            raise RuntimeError("CMA-ES found no point with a finite chi2")
+            raise NoSolutionError("CMA-ES found no point with a finite chi2")
         stop = {str(k): v for k, v in es.stop().items()}
         # The best point of its runs (not that of the problem: e.g. a
         # multistart runs it from many starts on one problem); its

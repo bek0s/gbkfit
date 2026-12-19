@@ -1482,6 +1482,32 @@ def test_a_bootstrap_keeps_refits_that_do_not_converge():
     assert boot.info()['nunconverged'] == 3
 
 
+def test_a_bootstrap_counts_refits_without_a_solution_and_no_bugs(
+        monkeypatch):
+    # A refit whose fitter finds no point is a failed refit; any other
+    # error (e.g. a bug of the fitter) ends the bootstrap
+    from gbkfit.fitting import (
+        BootstrapGauss, BootstrapOptions, NoSolutionError, fitter_parser,
+        run_bootstrap)
+    objective = mock_objective(DriverHost())
+    params = ParamSpace.from_properties(
+        objective.pdescs(), bounded_properties())
+    fitter = fitter_parser.load(dict(type='scipy.least_squares'))
+    best = fitter.fit(objective, params).best().elements
+
+    def run(error):
+        def raising(*args, **kwargs):
+            raise error
+        monkeypatch.setattr(type(fitter), '_run', raising)
+        return run_bootstrap(
+            objective, params, best, fitter,
+            BootstrapOptions(2, BootstrapGauss()))
+    boot = run(NoSolutionError("no point"))
+    assert boot.failures == ("no point", "no point")
+    with pytest.raises(RuntimeError, match="a bug"):
+        run(RuntimeError("a bug"))
+
+
 def test_a_bootstrap_refits_fits_of_solved_values():
     # The refits start at copies of the parameters, whose solves are
     # equal to those of the objective

@@ -17,13 +17,13 @@ from gbkfit.config import Seed, check_options, config_path
 from gbkfit.control import StopControl
 from gbkfit.fitting._subfits import Outcome, run_subfits
 from gbkfit.fitting.base import (
-    Bounds, FitRun, Fitter, FitterInfo, fitter_parser)
+    Bounds, FitRun, Fitter, FitterInfo, NoSolutionError, fitter_parser)
 from gbkfit.fitting.fitparams import FitParam, FitParamBounded, FitParamClass
 from gbkfit.fitting.fitters._detail import library_seed
 from gbkfit.fitting.problem import FitCounts, FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
 from gbkfit.objective import Objective
-from gbkfit.params import ParamSpace, Prior
+from gbkfit.params import EvaluationError, ParamSpace, Prior
 
 
 __all__ = [
@@ -196,7 +196,7 @@ class FitterMultiStart(Fitter):
             {key: x[key] for key in ('error', 'cost', 'success') if key in x}
             | dict(nevals=x['counts']['nevals']) for x in outcomes]
         if not runs:
-            raise RuntimeError(
+            raise NoSolutionError(
                 f"every start of multistart failed; the first: "
                 f"{starts_info[0]['error']}")
         # The minima, best first, and the distinct ones among them
@@ -261,12 +261,11 @@ def _run_start(
             solution=np.asarray(x, dtype=float).tolist(),
             cost=float(problem.cost(x)), success=bool(run.success),
             message=str(run.message))
-    except (RuntimeError, ValueError) as e:
+    except (EvaluationError, NoSolutionError, ValueError) as e:
         # A failed start, not a failed fit: one whose parameters cannot
-        # be evaluated (see EvaluationError), or whose fitter fails
-        # (e.g. CMA-ES without a point of a finite chi2, or a
-        # ValueError of scipy's least_squares at a start whose
-        # residuals are not finite)
+        # be evaluated, or whose fitter fails (e.g. CMA-ES without a
+        # point of a finite chi2, or a ValueError of scipy's
+        # least_squares at a start whose residuals are not finite)
         outcome = dict(error=str(e))
     finally:
         problem.close()

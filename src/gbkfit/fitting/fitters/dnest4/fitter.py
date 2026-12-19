@@ -16,7 +16,8 @@ from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options, config_path
 from gbkfit.control import Stopped
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo
+from gbkfit.fitting.base import (
+    FitRun, Fitter, FitterInfo, NoSolutionError)
 from gbkfit.fitting.fitparams import FitParam, FitParamPrior
 from gbkfit.fitting.fitters._detail import (
     LOWEST_LOG_LIKELIHOOD, library_seed)
@@ -247,7 +248,7 @@ class FitterDNest4(Fitter):
         samples, unused, counts = _samples(problem, layout, output)
         best = problem.best()
         if best is None:
-            raise RuntimeError("dnest4 found no point with a finite chi2")
+            raise NoSolutionError("dnest4 found no point with a finite chi2")
         evidence = None
         if not problem.has_joint_priors():
             evidence = Evidence(post.log_z, post.log_z_error)

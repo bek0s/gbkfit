@@ -16,12 +16,13 @@ from gbkfit.config import (
     config_path)
 from gbkfit.dataset import Dataset
 from gbkfit.fitting._subfits import Outcome, run_subfits
-from gbkfit.fitting.base import Fitter
+from gbkfit.fitting.base import Fitter, NoSolutionError
 from gbkfit.control import StopControl, Stopped
 from gbkfit.fitting.evaluation_log import SubFitLog
 from gbkfit.fitting.result import Bootstrap
 from gbkfit.objective import Likelihoods, Objective
-from gbkfit.params import ParamEvaluationError, ParamSpace, ParamValues
+from gbkfit.params import (
+    EvaluationError, ParamEvaluationError, ParamSpace, ParamValues)
 
 if TYPE_CHECKING:
     from gbkfit.parallel import WorkerPool
@@ -558,9 +559,9 @@ def _refit(
         with objective.with_datasets(refit.datasets) as refit_objective:
             result = refit.fitter.fit(
                 refit_objective, refit.params, control=control)
-    # EvaluationError (the parameters fail at the start) is one, and so
-    # is a fitter that finds no point with a finite chi-square
-    except RuntimeError as e:
+    # The parameters fail at the start, or the fitter finds no point
+    # with a finite chi-square
+    except (EvaluationError, NoSolutionError) as e:
         if control.stopped():
             raise Stopped("the bootstrap was asked to stop") from e
         return dict(error=str(e))

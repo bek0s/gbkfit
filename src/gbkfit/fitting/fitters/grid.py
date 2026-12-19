@@ -13,7 +13,8 @@ from pydantic import PositiveInt
 
 from gbkfit.config import Seed, check_options
 from gbkfit.control import Stopped
-from gbkfit.fitting.base import FitRun, Fitter, FitterInfo, MeritChoice
+from gbkfit.fitting.base import (
+    FitRun, Fitter, FitterInfo, MeritChoice, NoSolutionError)
 from gbkfit.fitting.fitparams import FitParam
 from gbkfit.fitting.problem import FitProblem
 from gbkfit.fitting.uncertainty import UncertaintyOptions
@@ -223,7 +224,8 @@ class FitterGrid(Fitter):
         if best is None and stopped:
             raise Stopped("the grid was stopped before a finite cost")
         if best is None:
-            raise RuntimeError("the grid found no point with a finite cost")
+            raise NoSolutionError(
+                "the grid found no point with a finite cost")
         nevaluated = int(np.count_nonzero(~np.isnan(costs)))
         message = (
             f'stopped after {nevaluated} of {npoints} points' if stopped
