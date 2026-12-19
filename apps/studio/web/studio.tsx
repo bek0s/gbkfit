@@ -77,7 +77,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // (back and forward ask first too: until the user leaves, the address
-  // goes back to the screen)
+  // goes back to the screen, an entry after the one asked for; leaving
+  // goes back to that one, so that the history stays as it was made)
   const shown = useRef(screen);
   shown.current = screen;
   useEffect(() => {
@@ -91,8 +92,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setAsking({
         then: () => {
           unsaved.current = false;
-          showScreen(next);
-          window.history.pushState(null, '', address(next));
+          window.history.back();
         },
       });
     };
