@@ -51,8 +51,7 @@ def light_unit(
         If the unit is not a unit, or a unit per beam has no PSF, or one
         without a beam.
     """
-    with config_path('unit'):
-        unit = gbkfit.units.parse_unit(unit)
+    unit = gbkfit.units.parse_unit(unit)
     if gbkfit.units.spatial_unit(unit) != astropy.units.beam:
         return LightUnit(unit), None
     psf = instrument.psf()
@@ -63,7 +62,7 @@ def light_unit(
     if not psf.varies():
         beam = psf.beam()
         return LightUnit(unit, beam.area()), beam
-    velocities, convention = _channels(observation)
+    velocities, convention = _channel_velocities(observation)
     beams = [channel.beam() for channel in psf.at(velocities, convention)]
     beam = Beam(
         np.array([b.bmaj for b in beams]), np.array([b.bmin for b in beams]),
@@ -91,7 +90,7 @@ def check_psf_sampling(observation: ObservationSky, psf: PSF | None) -> None:
     if psf is None:
         return
     pixels, oversampling = observation.model_sky_sampling()
-    psfs = psf.at(*_channels(observation)) if psf.varies() else [psf]
+    psfs = psf.at(*_channel_velocities(observation)) if psf.varies() else [psf]
 
     def spread(factor: int) -> float:
         step = tuple(s / (n * factor) for s, n in zip(pixels, oversampling))
@@ -146,7 +145,7 @@ def _least_factor(passes: Callable[[int], bool]) -> int:
     return high
 
 
-def _channels(
+def _channel_velocities(
         observation: ObservationSky
 ) -> tuple[astropy.units.Quantity, VelocityConvention]:
     """
@@ -165,8 +164,8 @@ def _channels(
             "with one")
     velocities = (
         spectral.rval() + spectral.step()
-        * (np.arange(spectral.size()) - spectral.rpix())) \
-        * astropy.units.km / astropy.units.s
+        * (np.arange(spectral.size()) - spectral.rpix())
+    ) * astropy.units.km / astropy.units.s
     return velocities, VelocityConvention(
         spectral.rest(), spectral.medium(), spectral.convention())
 
@@ -177,8 +176,9 @@ def check_convention(spectral: SpectralAxis) -> None:
     spectral axis of the model of an observation is known: given, or
     that of its rest. No convention is right for all data (radio for HI,
     optical for lines of ionised gas, log for the stars of pPXF; at
-    5000 km/s their rotations differ by 1.6%), so the model must say
-    which.
+    5000 km/s, rotations differ by 3.4% between radio and optical
+    velocities, and by 1.7% between either and log ones), so the model
+    must say which.
     """
     if spectral.convention() is None and spectral.rest() is None:
         raise ValueError(
@@ -198,9 +198,9 @@ def check_offsets(
     """
     if offsets is None:
         return {}
-    if not isinstance(offsets, Mapping) \
-            or not set(offsets) <= {'position', 'velocity'} \
-            or not all(isinstance(v, bool) for v in offsets.values()):
+    if (not isinstance(offsets, Mapping)
+            or not set(offsets) <= {'position', 'velocity'}
+            or not all(isinstance(v, bool) for v in offsets.values())):
         raise ValueError(
             f"offsets are 'position' and 'velocity', true or false; they "
             f"are {offsets!r}")
@@ -225,8 +225,12 @@ def check_flux_scale(
     if flux_scale is None:
         return
     kinds = observation.flux_scale_kinds()
+    desc = describe_typed_class(observation.__class__, 'observation')
+    if not kinds:
+        raise ValueError(
+            f"{desc} has no data of light (e.g. velocities only): it takes "
+            f"no flux scale")
     if flux_scale not in kinds:
-        desc = describe_typed_class(observation.__class__, 'observation')
         raise ValueError(
             f"{desc} has the flux scales {list(kinds)}; not {flux_scale!r}")
     if name is None:

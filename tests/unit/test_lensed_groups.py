@@ -157,8 +157,23 @@ def test_a_lens_that_bends_nothing_seen_is_warned_of(caplog):
         ObservationGroup(
             [galaxy('near', 0.1), galaxy('deflector', 0.3)],
             image(), [lens()])
-    assert "bends the light of no galaxy that an observation sees" \
-        in caplog.text
+    assert "bends the light of no galaxy that an observation on the sky " \
+        "sees" in caplog.text
+
+
+def test_a_lens_in_front_of_what_only_profiles_see_is_warned_of(caplog):
+    # A profile is of the galaxy itself: no lens bends it
+    arc = galaxy_parser.load(dict(
+        name='arc', redshift=2.0, components=[disk()],
+        mass=[dict(type='halo', name='halo', profile=dict(type='nfw'))],
+        distance=dict(type='parameter')))
+    with caplog.at_level(logging.WARNING):
+        ObservationGroup(
+            [galaxy('deflector', 0.3), arc],
+            [image(name='hst'),
+             ObservationProfile(['vcirc'], [1, 2] * u.arcsec, name='rc')],
+            [lens()], seen=[['deflector'], ['arc']])
+    assert "lens 'lens' bends the light of no galaxy" in caplog.text
 
 
 def test_an_observation_of_the_deflector_alone_reads_no_lens():

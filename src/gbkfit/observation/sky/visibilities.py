@@ -50,8 +50,9 @@ _Transform: TypeAlias = Annotated[
 # rounding of their values (that FINUFFT reaches, for float64)
 _EPS = {np.dtype(np.float32): 1e-7, np.dtype(np.float64): 1e-12}
 
-# The default step of the pixels, of the longest baseline: 1 / (2 f
-# u_max), of the Nyquist rate f (that of galario, Tazzari et al. 2018)
+# The default step of the pixels, of the longest baseline:
+# 1 / (2 f u_max), of the Nyquist rate f (that of galario,
+# Tazzari et al. 2018)
 _NYQUIST_RATE = 2.5
 
 # The checks of the sampling of a model at its first evaluation
@@ -98,7 +99,8 @@ class ObservationVisibilities(ObservationSky):
     The spatial weights of data do not apply (the data are not pixels);
     a mosaic is one observation for each pointing, fitted jointly. Not
     supported yet: averaging the visibilities in time or frequency (an
-    approximation, to be opt-in).
+    approximation, to be opt-in; for now, the data are averaged
+    beforehand, e.g. by CASA split with timebin and width).
 
     Parameters
     ----------
@@ -114,6 +116,8 @@ class ObservationVisibilities(ObservationSky):
         The reference pixel; by default the centre.
     rval : float or Sequence of float, optional
         The RA and Dec of the reference pixel (degrees); by default the
+        phase centre. The pointing of the primary beam of the
+        instrument is an offset from it (see PrimaryBeam), not from the
         phase centre.
     rota : float, optional
         The rotation of the grid on the sky (see Coords).
@@ -131,11 +135,15 @@ class ObservationVisibilities(ObservationSky):
         If the field is not positive, the transform is not one of those,
         eps is not positive, or an option of every observation on the
         sky is not valid (see ObservationSky).
-    """
 
-    # TODO: averaging the visibilities in time or frequency, as an
-    # opt-in approximation (for now, the data are averaged by CASA, e.g.
-    # split with timebin and width)
+    References
+    ----------
+    Barnett, A. H., et al. 2019, SIAM J. Sci. Comput., 41, C479
+        (FINUFFT)
+    Tazzari, M., et al. 2018, MNRAS, 476, 4527 (galario)
+    Thompson, A. R., Moran, J. M., & Swenson, G. W. 2017,
+        Interferometry and Synthesis in Radio Astronomy, 3rd ed.
+    """
 
     dataset_class = DatasetVisibilities
 
@@ -201,8 +209,9 @@ class ObservationVisibilities(ObservationSky):
             eps=self._eps)
 
     def _kind_options(self) -> dict[str, Any]:
-        return dict(coverage=self._coverage) \
-            | self._dump_options('', True, False)
+        return (
+            dict(coverage=self._coverage)
+            | self._dump_options('', True, False))
 
     def __init__(
             self,
@@ -369,8 +378,9 @@ class ObservationVisibilities(ObservationSky):
         peaks at S there), on the grid; without values where the weights
         are not finite or the visibilities are NaN.
         """
-        w = np.ones(visibilities.shape) if weights is None \
-            else np.asarray(weights['re'], float)
+        w = (
+            np.ones(visibilities.shape) if weights is None
+            else np.asarray(weights['re'], float))
         valid = np.isfinite(visibilities) & np.isfinite(w)
         w = np.where(valid, w, 0)
         weighted = np.where(valid, visibilities, 0) * w
@@ -383,18 +393,27 @@ class ObservationVisibilities(ObservationSky):
         transform.adjoint(
             driver.mem_copy_h2d(np.ascontiguousarray(weighted)), images)
         with np.errstate(divide='ignore', invalid='ignore'):
-            image = driver.mem_copy_d2h(images).real \
-                / w.sum(axis=1)[:, None, None]
+            image = (
+                driver.mem_copy_d2h(images).real
+                / w.sum(axis=1)[:, None, None])
         return GridData(image, self._grid.coords, 2)
+
+    def _refined(self) -> ObservationVisibilities:
+        """
+        Return it at half its step, which checks its first evaluation
+        (see _check_sampling): of the field its pixels cover (fov
+        rounded up to whole pixels) and the same reference point.
+        """
+        field = tuple(
+            n * abs(s) for n, s in zip(self.size()[:2], self.step()[:2]))
+        return ObservationVisibilities(
+            field, self._coverage, tuple(x / 2 for x in self.step()[:2]),
+            tuple(2 * x + 0.5 for x in self.rpix()[:2]), self.rval()[:2],
+            self.rota(), self._transform, self._eps)
 
     def _plan(self, driver: Driver, drawing: SkyDrawing) -> VisibilitiesPlan:
         options = self._sky_options
-        # Of the same field at half the step, with the same reference
-        # point, for the check of the first evaluation
-        refined = ObservationVisibilities(
-            self._fov, self._coverage, tuple(x / 2 for x in self.step()[:2]),
-            tuple(2 * x + 0.5 for x in self.rpix()[:2]), self.rval()[:2],
-            self.rota(), self._transform, self._eps)
+        refined = self._refined()
         # Whose cube is of its own pixels, from which the rays through
         # lenses are traced
         refined_drawing = drawing._replace(measured=refined._measured_pixels)
@@ -526,8 +545,8 @@ class VisibilitiesPlan(CubePlan):
             for x in (data, refined))
         largest = np.abs(finer).max(initial=0)
         if largest > 0 and (
-                change := np.abs(model - finer).max() / largest) \
-                > _STEP_TOLERANCE:
+                (change := np.abs(model - finer).max() / largest)
+                > _STEP_TOLERANCE):
             _log.warning(
                 f"the visibilities of the model change by {change:.2%} of "
                 f"the largest at half the step of its pixels, which then do "
@@ -537,8 +556,8 @@ class VisibilitiesPlan(CubePlan):
         edges[:, 1:-1, 1:-1] = 0
         total = flux.sum(axis=(1, 2)).max(initial=0)
         if total > 0 and (
-                edge := edges.sum(axis=(1, 2)).max() / total) \
-                > _EDGE_TOLERANCE:
+                (edge := edges.sum(axis=(1, 2)).max() / total)
+                > _EDGE_TOLERANCE):
             _log.warning(
                 f"{edge:.2%} of the flux of the model is at the edges of the "
                 f"field of its visibilities, which then cuts it: give a "
@@ -588,9 +607,9 @@ class VisibilitiesPlan(CubePlan):
 
 def _default_step(coverage: UVCoverage) -> float:
     """
-    Return the default step (arcsec) of the pixels of a coverage: 1 / (2
-    f u_max), of its longest baseline at its highest frequency and the
-    Nyquist rate f (_NYQUIST_RATE).
+    Return the default step (arcsec) of the pixels of a coverage:
+    1 / (2 f u_max), of its longest baseline at its highest frequency
+    and the Nyquist rate f (_NYQUIST_RATE).
     """
     uv = np.hypot(*coverage.uvw()[:, :2].T).max(initial=0)
     u_max = uv * coverage.frequencies().max() / C_MS

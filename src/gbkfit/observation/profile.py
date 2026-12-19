@@ -4,7 +4,7 @@ galaxy at radii (e.g. its rotation curve).
 """
 
 from collections.abc import Mapping, Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, TypeAlias
 
 import astropy.units as u
 import numpy as np
@@ -34,6 +34,9 @@ __all__ = [
 # The families of the functions of rotation velocities
 # (see GalaxyFunctions.family), which an inclination scales
 _ROTATIONS = ('vcirc', 'vnewton', 'rotation')
+
+# The inclination of a deprojected rotation curve (see inclination)
+_Inclination: TypeAlias = Annotated[float, Gt(0), Le(90), Unit('deg')]
 
 
 class ObservationProfile(Observation):
@@ -108,6 +111,10 @@ class ObservationProfile(Observation):
         (see check_profile_radii), a slope has a radius of 0, the
         inclination is not above 0 and at most 90, or it has no name or
         no rotation velocities, or see Observation.
+
+    References
+    ----------
+    Li, P., Lelli, F., McGaugh, S., & Schombert, J. 2018, A&A, 615, A3
     """
 
     dataset_class = DatasetProfile
@@ -202,10 +209,8 @@ class ObservationProfile(Observation):
             self,
             functions: Sequence[str] | None = None,
             radii: u.Quantity | None = None,
-            assumed_distance:
-            Distance | None = None,
-            inclination:
-            Annotated[float, Gt(0), Le(90), Unit('deg')] | None = None,
+            assumed_distance: Distance | None = None,
+            inclination: _Inclination | None = None,
             noise: Noise | None = None,
             name: str | None = None
     ):
@@ -245,8 +250,8 @@ class ObservationProfile(Observation):
                     "rotation_gas); the profile has none")
         self._radii = radii
         self._assumed_distance = assumed_distance
-        self._inclination = None if inclination is None \
-            else float(inclination)
+        self._inclination = (
+            None if inclination is None else float(inclination))
         # Slopes have no values where the galaxy has no density
         super().__init__(
             keys, noise, name,
@@ -356,14 +361,15 @@ class ObservationProfile(Observation):
         radii and their assumed distance of its data, and the
         inclination.
         """
-        if not isinstance(other, ObservationProfile) \
-                or not super().same_plan(other, seen):
+        if (not isinstance(other, ObservationProfile)
+                or not super().same_plan(other, seen)):
             return False
         # The radii as the plan takes them: in arcsec, or in kpc
-        return self.keys() == other.keys() \
+        return (
+            self.keys() == other.keys()
             and all(_same_radii(a, b) for a, b in zip(
-                self._radii_of(), other._radii_of())) \
-            and self._inclination == other._inclination
+                self._radii_of(), other._radii_of()))
+            and self._inclination == other._inclination)
 
     def output(
             self,
@@ -400,11 +406,11 @@ class ObservationProfile(Observation):
         if len(seen.galaxies) > 1:
             raise ValueError(
                 f"a profile is of one galaxy; it sees {list(seen.labels)}: "
-                f"choose one (the section seen of its setup)")
+                f"choose one (the option seen of its group)")
         if seen.components[0] is not None:
             raise ValueError(
                 "a profile is of a whole galaxy: choose the galaxy, not its "
-                "components (the section seen of its setup)")
+                "components (the option seen of its group)")
         galaxy, label = seen.galaxies[0], seen.labels[0]
         names = galaxy.function_names()
         if missing := [k for k in self.keys() if k not in names]:
@@ -542,12 +548,13 @@ def _checked_data(
         raise ValueError(
             f"the profile has the functions {sorted(keys)}, but the data "
             f"have {sorted(dataset.keys())}")
-    same_distance = dataset.assumed_distance() is None if distance is None \
-        else dataset.assumed_distance() is not None \
-        and u.isclose(dataset.assumed_distance(), distance)
-    if dataset.radii().unit != radii.unit \
-            or not np.array_equal(dataset.radii(), radii) \
-            or not same_distance:
+    given = dataset.assumed_distance()
+    same_distance = (
+        given is None if distance is None
+        else given is not None and u.isclose(given, distance))
+    if (dataset.radii().unit != radii.unit
+            or not np.array_equal(dataset.radii(), radii)
+            or not same_distance):
         raise ValueError(
             "the data are not at the radii of the profile, or of their "
             "distance")

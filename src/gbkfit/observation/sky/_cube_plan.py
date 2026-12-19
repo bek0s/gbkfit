@@ -13,11 +13,10 @@ from gbkfit.driver import Driver
 from gbkfit.grid import Grid, GridData
 from gbkfit.model import Extras, Reference, SceneState
 from gbkfit.params import ParamValues
-from .._scene import SeenScenes
-from ..depth import plan_scenes
-from ..weights import plan_weights
 from ._model_cube import ExtraFunction, ModelCube, cube_extra
 from ..plan import HostModelData, ModelData, ModelItem, ObservationPlan
+from .._scene import SeenScenes, plan_scenes
+from ..weights import plan_weights
 
 if TYPE_CHECKING:
     from ..noise import Noise
@@ -91,8 +90,8 @@ class CubePlan(ObservationPlan):
         self._flux_scale_param = options.flux_scale_param
         # The unit of the light of the model, if known
         data_unit = scenes.data_unit()
-        self._light_unit = None if data_unit is None \
-            else data_unit.cube_unit()
+        self._light_unit = (
+            None if data_unit is None else data_unit.cube_unit())
         self._model_cube_plan = model_cube_plan = model_cube.plan(
             driver, has_weights=options.pixel_weights is not None)
         grid = self._model_grid()
@@ -103,8 +102,9 @@ class CubePlan(ObservationPlan):
                 model_cube_plan.high_res_grid().spatial(), driver, dtype)
         # The smoothing of the spectra checks the resolution of the
         # light; an image has none
-        smoothing = None if grid.spectral_axis is None \
-            else model_cube.spectral_smoothing()
+        smoothing = (
+            None if grid.spectral_axis is None
+            else model_cube.spectral_smoothing())
         self._model_plan = plan_scenes(
             scenes, options.depth, options.source_grid, driver, grid, dtype,
             smoothing,
@@ -233,8 +233,9 @@ class CubePlan(ObservationPlan):
 
     def _flux_scale(self, params: ParamValues) -> float | None:
         """Return the flux scale of the observation, if one value."""
-        return None if self._flux_scale_param is None \
-            else params[self._flux_scale_param]
+        return (
+            None if self._flux_scale_param is None
+            else params[self._flux_scale_param])
 
     def _evaluate_model(
             self,

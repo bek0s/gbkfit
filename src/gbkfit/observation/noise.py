@@ -267,17 +267,20 @@ class NoiseGauss(NoiseOfDispersion):
     correlated on the sky or along the spectral axis.
 
     The correlation of the noise of two values at the separation
-    (dx, dy) on the sky and dz along the spectral axis is C_xy(dx, dy)
-    C_z(dz): the shapes of the PSF spatial_correlation and of the LSF
-    spectral_correlation, divided by their values at their centres. The
-    PSF of the instrument ('instrument') is the correlation of the noise
-    of a radio interferometer, which the beam correlates; a correlation
-    measured on data (e.g. in a region without light) can be given as an
-    image (PSFImage). A shape that is not that of a correlation, whose
-    Fourier transform is negative somewhere (e.g. a box), takes the
-    nearest one: its symmetric part, without the negative parts of its
-    transform. A PSF that varies along the spectral axis is the spatial
-    correlation of each channel.
+    (dx, dy) on the sky and dz along the spectral axis is
+
+        C(dx, dy, dz) = C_xy(dx, dy) C_z(dz),
+
+    where C_xy and C_z are the shapes of the PSF spatial_correlation and
+    of the LSF spectral_correlation, divided by their values at their
+    centres. The PSF of the instrument ('instrument') is the correlation
+    of the noise of a radio interferometer, which the beam correlates; a
+    correlation measured on data (e.g. in a region without light) can be
+    given as an image (PSFImage). A shape that is not that of a
+    correlation, whose Fourier transform is negative somewhere (e.g. a
+    box), takes the nearest one: its symmetric part, without the
+    negative parts of its transform. A PSF that varies along the
+    spectral axis is the spatial correlation of each channel.
 
     Configurations give the error map by its FITS file (see from_file).
 
@@ -482,8 +485,11 @@ class NoiseStudentT(NoiseOfDispersion):
     to test how fits take them. It is of mean 0 and of dof degrees of
     freedom (above 2), of the dispersion rms at every value or of an
     error map (as NoiseGauss), independent from value to value; Gaussian
-    as dof grows. Its values are t draws times sigma sqrt((dof - 2) /
-    dof), whose dispersion is sigma.
+    as dof grows. Its values are t draws times
+
+        sigma sqrt((dof - 2) / dof),
+
+    whose dispersion is sigma.
 
     Configurations give the error map by its FITS file (see from_file).
 
@@ -519,8 +525,9 @@ class NoiseStudentT(NoiseOfDispersion):
             self, prefix: str = '', dump_path: bool = True,
             overwrite: bool = False
     ) -> dict[str, Any]:
-        return dict(type=self.type(), dof=self._dof) \
-            | self._dump_dispersion(prefix, dump_path, overwrite)
+        return (
+            dict(type=self.type(), dof=self._dof)
+            | self._dump_dispersion(prefix, dump_path, overwrite))
 
     @classmethod
     def from_file(
@@ -582,11 +589,14 @@ class NoisePoisson(Noise):
     are noisy too.
 
     The data become counts / gain - background, the counts Poisson draws
-    of (signal + background) gain, of the dispersion sqrt((signal +
-    background) gain) / gain (a signal below -background, e.g. of the
-    ringing of a convolution, counts as none). Without a background, the
-    data without signal have no noise, and so errors of 0, which leave
-    them out of fits (see Data).
+    of (signal + background) gain, of the dispersion
+
+        sqrt((signal + background) gain) / gain
+
+    (a signal below -background, e.g. of the ringing of a convolution,
+    counts as none). Without a background, the data without signal have
+    no noise, and so errors of 0, which leave them out of fits
+    (see Data).
 
     Parameters
     ----------

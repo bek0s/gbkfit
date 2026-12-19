@@ -29,19 +29,19 @@ if TYPE_CHECKING:
 
 
 def check_orbits(
-        moments: ObservationRegionMoments,
+        observation: ObservationRegionMoments,
         scenes: SeenScenes,
         options: SkyOptions
 ) -> None:
     """
     Raise ValueError unless moments of regions can see stars on orbits
-    whose weights are solved (see OrbitMomentsPlan) in what they
-    see (see SeenScenes), with the options of the observation
-    (see ObservationSky._check_scenes): only them, in bins, of the
-    method gauss_hermite and the orders 1 to M (V, sigma, h3 ... hM),
-    without a flux scale; through a PSF that does not vary, without an
-    LSF (pPXF takes it out of their kinematics), a primary beam, a lens
-    or dust, which the recording of the orbits does not apply.
+    whose weights are solved (see OrbitMomentsPlan) in what they see
+    (see SeenScenes), with the options of the observation: only them, in
+    bins, of the method gauss_hermite and the orders 1 to M (V, sigma,
+    h3 ... hM), without a flux scale; through a PSF that does not vary,
+    without an LSF (pPXF takes it out of their kinematics), a primary
+    beam, a lens or dust, which the recording of the orbits does not
+    apply.
     """
     instrument = options.instrument
     # Refused here, before the plan: it ignored them, or failed on a
@@ -66,19 +66,19 @@ def check_orbits(
             "are solved (e.g. of a spheroid of Schwarzschild kinematics) "
             "see only them, of one component: choose that component for "
             "the observation (the section seen of its setup)")
-    if moments.regions().grid() is None:
+    if observation.regions().grid() is None:
         raise ValueError(
             "moments of stars on orbits whose weights are solved are of "
             "bins of the pixels of a grid (e.g. Voronoi bins), not of "
             "apertures")
-    orders = moments.orders()
-    if moments.method() != 'gauss_hermite' or len(orders) < 2 \
-            or orders != tuple(range(1, len(orders) + 1)):
+    orders = observation.orders()
+    if (observation.method() != 'gauss_hermite' or len(orders) < 2
+            or orders != tuple(range(1, len(orders) + 1))):
         raise ValueError(
             f"moments of stars on orbits whose weights are solved are "
             f"Gauss-Hermite series (method gauss_hermite) of the orders "
             f"1 to M (V, sigma, h3 ... hM); they are of the method "
-            f"{moments.method()!r} and the orders {list(orders)}")
+            f"{observation.method()!r} and the orders {list(orders)}")
     if options.flux_scale_param is not None:
         raise ValueError(
             "moments of stars on orbits whose weights are solved have "
@@ -88,11 +88,11 @@ def check_orbits(
 class OrbitMomentsPlan(ObservationPlan):
     """
     The moments of the bins of stars on orbits whose weights are solved
-    (see linearity.orbit_weights), at given weights: the orbits of the
-    state of their spheroid (see OrbitLibraryState), integrated and
-    recorded with the light of their weights in the bins, through the
-    PSF (see ObservationRegionMoments.orbit_sky_grid), as the spectrum
-    of each bin on the spectral axis of the moments, whose moments are
+    (see orbit_weights), at given weights: the orbits of the state of
+    their spheroid (see OrbitLibraryState), integrated and recorded with
+    the light of their weights in the bins, through the PSF
+    (see ObservationRegionMoments.orbit_sky_grid), as the spectrum of
+    each bin on the spectral axis of the moments, whose moments are
     measured as those of the spectra of any regions
     (see RegionMomentsPlan). An objective compares the data of the bins
     with another model, linear in the weights, which it solves: the
@@ -116,8 +116,8 @@ class OrbitMomentsPlan(ObservationPlan):
 
     Parameters
     ----------
-    moments : ObservationRegionMoments
-        The moments.
+    observation : ObservationRegionMoments
+        The observation.
     driver : Driver
         The driver.
     scene : Scene
@@ -129,7 +129,7 @@ class OrbitMomentsPlan(ObservationPlan):
 
     def __init__(
             self,
-            moments: ObservationRegionMoments,
+            observation: ObservationRegionMoments,
             driver: Driver,
             scene: Scene,
             options: SkyOptions
@@ -149,28 +149,28 @@ class OrbitMomentsPlan(ObservationPlan):
         self._ids = dict(
             galaxy=scene.galaxy_label(galaxy),
             component=spheroid.label(component))
-        self._grid = moments.orbit_sky_grid()
+        self._grid = observation.orbit_sky_grid()
         self._driver = driver
         self._dtype = dtype
-        nregions = moments.regions().nregions()
+        nregions = observation.regions().nregions()
         self._nregions = nregions
         # The spectral axis: its channels, their width, and the
         # velocity of the centre of the first
-        spectral = moments.spectral()
+        spectral = observation.spectral()
         self._nchannels = spectral.size()
         self._step = spectral.step()
         self._zero = spectral.rval() - spectral.rpix() * self._step
         self._spectra = driver.mem_alloc_d(
             (self._nchannels, 1, nregions), dtype)
         self._moments = MomentsPlan(
-            driver, (nregions, 1), moments.orders(), moments.flux_floor(),
-            moments.method(), dtype)
+            driver, (nregions, 1), observation.orders(),
+            observation.flux_floor(), observation.method(), dtype)
         self._integrator: OrbitIntegrator | None = None
         # The pixels of the grid of the bins, their cube on the spectral
         # axis of the moments and their moments, for the extra outputs
-        grid = moments.regions().grid()
+        grid = observation.regions().grid()
         assert grid is not None
-        shape = moments.regions().index().shape
+        shape = observation.regions().index().shape
         self._pixels = PixelCube(
             grid, shape, instrument, oversampling)
         coords = grid.coords
@@ -184,11 +184,11 @@ class OrbitMomentsPlan(ObservationPlan):
         self._map_coords = coords
         self._cube_grid = Grid(
             (shape[1], shape[0], self._nchannels), self._cube_coords, 2)
-        self._bin_weights = moments.regions().weights(grid)
+        self._bin_weights = observation.regions().weights(grid)
         self._psf = instrument.psf()
-        self._orders = moments.orders()
-        self._flux_floor = moments.flux_floor()
-        self._method = moments.method()
+        self._orders = observation.orders()
+        self._flux_floor = observation.flux_floor()
+        self._method = observation.method()
         self._outputs: tuple[
             OrbitIntegrator, MomentsPlan] | None = None
 

@@ -17,16 +17,6 @@ from gbkfit.params import ParamValues
 from .observation import SkyFrame
 
 
-__all__ = [
-    'FrameShift',
-    'alignments',
-    'check_offsets',
-    'first_on_sky',
-    'frame_shift',
-    'warn_frames'
-]
-
-
 # Warn of observations whose origins are further apart on the sky (deg),
 # or whose frames turn by more (deg; see alignments)
 _ALIGNMENT_SEPARATION_WARNING = 1.0
@@ -154,8 +144,8 @@ def alignments(
         elif separation > 0:
             # The convergence of the meridians: the bearing from the
             # origin to the first, less the bearing back, less 180 deg
-            bearings = origin.position_angle(first) \
-                - first.position_angle(origin)
+            bearings = (
+                origin.position_angle(first) - first.position_angle(origin))
             rotation = bearings.to_value('deg') % 360 - 180
             if abs(rotation) > _ALIGNMENT_ROTATION_WARNING:
                 warn(

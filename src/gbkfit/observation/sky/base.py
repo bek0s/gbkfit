@@ -15,7 +15,8 @@ import astropy.units
 import numpy as np
 
 import gbkfit.units
-from gbkfit.config import Choices, describe_typed_class, option_types
+from gbkfit.config import (
+    Choices, config_path, describe_typed_class, option_types)
 from gbkfit.dataset import Dataset, DatasetGrid, Deferred
 from gbkfit.driver import Driver
 from gbkfit.grid import (
@@ -28,8 +29,8 @@ from gbkfit.model import (
     Additive, DataUnit, Orbits, Reference, Tracer, View,
     tracer_parser)
 from gbkfit.params import ParamDesc, ParamScalarDesc, ParamVectorDesc
-from .._scene import SeenScenes, make_scenes
-from ..depth import Depth, check_scene
+from .._scene import SeenScenes, check_scene, make_scenes
+from ..depth import Depth
 from ..noise import Noise, noise_parser
 from ..observation import (
     DataProperties, Observation, SeenGalaxies, SkyFrame, needed_without_data,
@@ -73,12 +74,10 @@ class SkyOptions(NamedTuple):
     ----------
     depth : Depth
         The depth axis along the line of sight, for the scenes that need
-        one, on which its plan plans its scene (see plan_scene of
-        gbkfit.observation.depth).
+        one, on which its plan plans its scene (see plan_scene).
     source_grid : SourceGrid
         How the grids of the planes behind lenses are laid out, which
-        its plan draws them on (see plan_scenes of
-        gbkfit.observation.depth).
+        its plan draws them on (see plan_scenes).
     instrument : Instrument
         The telescope and the instrument.
     oversampling : tuple of int
@@ -275,8 +274,14 @@ class ObservationSky(Observation, abc.ABC):
         its kind cannot be seen through the instrument
         (see _check_options), the dtype or the fft_dtype is not one of
         the native modules (see Driver.dtypes), or the fft_dtype is less
-        precise than the dtype, or the unit is not a unit, or is per
-        beam without a beam (see light_unit).
+        precise than the dtype, or the unit is not a unit, is per beam
+        without a beam (see light_unit) or is not one of the light of
+        its data (e.g. per beam of data of fluxes).
+
+    References
+    ----------
+    Danhaive, A. L., & Tacchella, S. 2026, MNRAS, 553, stag1965 (geko)
+    Koribalski, B. S., et al. 2018, MNRAS, 478, 1611 (LVHIS)
     """
 
     spectral_axis: ClassVar[int | None]
@@ -286,7 +291,7 @@ class ObservationSky(Observation, abc.ABC):
     spectral_view: ClassVar[bool]
 
     # What it sees of the stars on orbits whose weights are solved
-    # (see linearity.orbit_weights and _check_scenes): their light
+    # (see gbkfit.model.orbit_weights and _check_scenes): their light
     # ('light', of an image), their moments ('moments',
     # see ObservationRegionMoments), or nothing
     orbit_stars: ClassVar[Literal['light', 'moments'] | None]
@@ -331,117 +336,9 @@ class ObservationSky(Observation, abc.ABC):
         rval=(0, 0),
         rota=0)
 
-    def dump(
-            self, prefix: str = '', dump_path: bool = True,
-            overwrite: bool = False
-    ) -> dict[str, Any]:
-        """
-        Dump the observation to its configuration: its type, the options
-        of its kind but those its data give, if it is made for data
-        (see options_from_data), and those of every observation on the
-        sky. It has no data (a setup makes it for its dataset).
-
-        Parameters
-        ----------
-        prefix : str, optional
-            The start of the names of the files of its parts
-            (e.g. images; see Dataset.dump), and of its options
-            (e.g. the table of a trace).
-        dump_path : bool, optional
-            Whether the configuration has the paths of the files, or
-            only their names.
-        overwrite : bool, optional
-            Whether to overwrite existing files.
-
-        Returns
-        -------
-        dict
-            The options.
-        """
-        kwargs = dict(prefix=prefix, dump_path=dump_path, overwrite=overwrite)
-        options = self._sky_options
-        name = dict(name=self._name) if self._name is not None else {}
-        # Only a tracer other than that of the kind by default
-        tracer = tracer_parser.dump(self._tracer)
-        tracer = {} if tracer == self.tracer_types()[0]().dump() \
-            else dict(tracer=tracer)
-        pixel_weights = {} if options.pixel_weights is None else dict(
-            pixel_weights=options.pixel_weights.dump())
-        flux_scale = {} if self._flux_scale is None else dict(
-            flux_scale=self._flux_scale)
-        offsets = {} if not self._offsets else dict(offsets=dict(
-            self._offsets))
-        unit = {} if self._light is None else dict(
-            unit=gbkfit.units.format_unit(self._light.unit))
-        noise = {} if self._noise is None else dict(
-            noise=noise_parser.dump(self._noise, **kwargs))
-        # Only a given dtype: one the data chose is chosen again by the
-        # data it is loaded with, e.g. mock data of correlated noise
-        dtype = {} if self._given_dtype is None else dict(
-            dtype=self._given_dtype)
-        return dict(type=self.type()) | name \
-            | self._dump_kind(prefix, dump_path, overwrite) | tracer \
-            | pixel_weights \
-            | flux_scale | offsets | unit | noise | dtype | dict(
-                depth=options.depth.dump(),
-                source_grid=options.source_grid.dump(),
-                instrument=instrument_parser.dump(
-                    options.instrument, **kwargs),
-                oversampling=options.oversampling,
-                fft_dtype=options.fft_dtype.name)
-
-    def _dump_kind(
-            self, prefix: str, dump_path: bool, overwrite: bool
-    ) -> dict[str, Any]:
-        """
-        Return the configuration of the options of its kind (see dump):
-        its grid (see _dump_grid) and its other options
-        (see _dump_options), without those that its data give, if any
-        (see options_from_data). Kinds with options in files that their
-        data give (e.g. regions) override this: such a file is written
-        only without data. prefix, dump_path and overwrite are those of
-        dump.
-        """
-        return without_options_from_data(
-            self._dump_grid()
-            | self._dump_options(prefix, dump_path, overwrite),
-            self._data_properties)
-
-    def _dump_grid(self) -> dict[str, Any]:
-        """
-        Return the configuration of its grid (see dump_grid); kinds
-        whose options give their grid otherwise (e.g. a slit by its
-        position angle) override this.
-        """
-        return dump_grid(self._grid)
-
-    @abc.abstractmethod
-    def _dump_options(
-            self, prefix: str, dump_path: bool, overwrite: bool
-    ) -> dict[str, Any]:
-        """
-        Return the configuration of the options of its kind but its grid
-        (see _dump_kind), in their order in the configuration; prefix,
-        dump_path and overwrite are those of dump.
-        """
-
     # The entries of the option oversampling that oversample the sky
     # (those of x and y; see model_sky_sampling)
     sky_oversampling: ClassVar[tuple[int, ...]] = (0, 1)
-
-    def model_sky_sampling(
-            self
-    ) -> tuple[tuple[float, float], tuple[int, int]]:
-        """
-        Return how its model samples the sky: the step of its pixels on
-        the sky (x, y; arcsec) and their oversampling (x, y), which
-        those of the option oversampling raise (see sky_oversampling).
-        Here, those of its grid; kinds whose model is on pixels of their
-        own override this (e.g. a slit, one pixel across).
-        """
-        oversampling = self._sky_options.oversampling
-        step = self._grid.coords.step
-        return (step[0], step[1]), (oversampling[0], oversampling[1])
 
     @classmethod
     def tracer_types(cls) -> tuple[type[Tracer], ...]:
@@ -636,9 +533,124 @@ class ObservationSky(Observation, abc.ABC):
         self._check_options(self._sky_options)
         check_psf_sampling(self, instrument.psf())
         # The unit of the model without data, and its beam, of a unit
-        # per beam: those of data of the model, e.g. mock data
-        self._light, self._light_beam = (None, None) if unit is None \
-            else light_unit(unit, self, instrument)
+        # per beam: those of data of the model, e.g. mock data, which
+        # its kind takes (see _data_unit)
+        self._light, self._light_beam = None, None
+        if unit is not None:
+            with config_path('unit'):
+                self._light, self._light_beam = light_unit(
+                    unit, self, instrument)
+                self._data_unit(None, self._light)
+
+    def dump(
+            self, prefix: str = '', dump_path: bool = True,
+            overwrite: bool = False
+    ) -> dict[str, Any]:
+        """
+        Dump the observation to its configuration: its type, the options
+        of its kind but those its data give, if it is made for data
+        (see options_from_data), and those of every observation on the
+        sky. It has no data (a setup makes it for its dataset).
+
+        Parameters
+        ----------
+        prefix : str, optional
+            The start of the names of the files of its parts
+            (e.g. images; see Dataset.dump), and of its options
+            (e.g. the table of a trace).
+        dump_path : bool, optional
+            Whether the configuration has the paths of the files, or
+            only their names.
+        overwrite : bool, optional
+            Whether to overwrite existing files.
+
+        Returns
+        -------
+        dict
+            The options.
+        """
+        kwargs = dict(prefix=prefix, dump_path=dump_path, overwrite=overwrite)
+        options = self._sky_options
+        name = dict(name=self._name) if self._name is not None else {}
+        # Only a tracer other than that of the kind by default
+        tracer = tracer_parser.dump(self._tracer)
+        tracer = (
+            {} if tracer == self.tracer_types()[0]().dump()
+            else dict(tracer=tracer))
+        pixel_weights = {} if options.pixel_weights is None else dict(
+            pixel_weights=options.pixel_weights.dump())
+        flux_scale = {} if self._flux_scale is None else dict(
+            flux_scale=self._flux_scale)
+        offsets = {} if not self._offsets else dict(offsets=dict(
+            self._offsets))
+        unit = {} if self._light is None else dict(
+            unit=gbkfit.units.format_unit(self._light.unit))
+        noise = {} if self._noise is None else dict(
+            noise=noise_parser.dump(self._noise, **kwargs))
+        # Only a given dtype: one the data chose is chosen again by the
+        # data it is loaded with, e.g. mock data of correlated noise
+        dtype = {} if self._given_dtype is None else dict(
+            dtype=self._given_dtype)
+        return (
+            dict(type=self.type()) | name
+            | self._dump_kind(prefix, dump_path, overwrite) | tracer
+            | pixel_weights | flux_scale | offsets | unit | noise | dtype
+            | dict(
+                depth=options.depth.dump(),
+                source_grid=options.source_grid.dump(),
+                instrument=instrument_parser.dump(
+                    options.instrument, **kwargs),
+                oversampling=options.oversampling,
+                fft_dtype=options.fft_dtype.name))
+
+    def _dump_kind(
+            self, prefix: str, dump_path: bool, overwrite: bool
+    ) -> dict[str, Any]:
+        """
+        Return the configuration of the options of its kind (see dump):
+        its grid (see _dump_grid) and its other options
+        (see _dump_options), without those that its data give, if any
+        (see options_from_data). Kinds with options in files that their
+        data give (e.g. regions) override this: such a file is written
+        only without data. prefix, dump_path and overwrite are those of
+        dump.
+        """
+        return without_options_from_data(
+            self._dump_grid()
+            | self._dump_options(prefix, dump_path, overwrite),
+            self._data_properties)
+
+    def _dump_grid(self) -> dict[str, Any]:
+        """
+        Return the configuration of its grid (see dump_grid); kinds
+        whose options give their grid otherwise (e.g. a slit by its
+        position angle) override this.
+        """
+        return dump_grid(self._grid)
+
+    @abc.abstractmethod
+    def _dump_options(
+            self, prefix: str, dump_path: bool, overwrite: bool
+    ) -> dict[str, Any]:
+        """
+        Return the configuration of the options of its kind but its grid
+        (see _dump_kind), in their order in the configuration; prefix,
+        dump_path and overwrite are those of dump.
+        """
+
+    def model_sky_sampling(
+            self
+    ) -> tuple[tuple[float, float], tuple[int, int]]:
+        """
+        Return how its model samples the sky: the step of its pixels on
+        the sky (x, y; arcsec) and their oversampling (x, y), which
+        those of the option oversampling raise (see sky_oversampling).
+        Here, those of its grid; kinds whose model is on pixels of their
+        own override this (e.g. a slit, one pixel across).
+        """
+        oversampling = self._sky_options.oversampling
+        step = self._grid.coords.step
+        return (step[0], step[1]), (oversampling[0], oversampling[1])
 
     def _data_properties_of(self, dataset: Dataset) -> DataProperties:
         """
@@ -682,8 +694,9 @@ class ObservationSky(Observation, abc.ABC):
 
     def _constructor_options(self) -> dict[str, Any]:
         options = self._sky_options
-        unit = None if self._light is None \
-            else gbkfit.units.format_unit(self._light.unit)
+        unit = (
+            None if self._light is None
+            else gbkfit.units.format_unit(self._light.unit))
         return self._kind_options() | dict(
             source_grid=options.source_grid, instrument=options.instrument,
             tracer=self._tracer,
@@ -954,11 +967,12 @@ class ObservationSky(Observation, abc.ABC):
         if (scale := self.flux_scale()) is not None:
             name, kind = scale
             desc = f"the flux scale of observation {self._name}"
-            flux_scale[name] = ParamScalarDesc(
-                title='Flux scale', desc=desc, min=0, unit='', default=1) \
+            flux_scale[name] = (
+                ParamScalarDesc(
+                    title='Flux scale', desc=desc, min=0, unit='', default=1)
                 if kind.axis is None else ParamVectorDesc(
                     kind.size, title='Flux scale', desc=desc, min=0,
-                    unit='', default=1)
+                    unit='', default=1))
         descs = (
             ('Offset to the west', "the offset of its frame to the west",
              'arcsec'),
@@ -1032,8 +1046,8 @@ class ObservationSky(Observation, abc.ABC):
         the beam of the PSF of its instrument for a unit per beam
         (see light_unit), and the others none.
         """
-        if self._data_properties is not None or self._light is None \
-                or key not in self.light_items():
+        if (self._data_properties is not None or self._light is None
+                or key not in self.light_items()):
             return super().model_unit(key)
         return self._light.unit, self._light_beam
 
@@ -1247,10 +1261,10 @@ class ObservationSky(Observation, abc.ABC):
         Plan the evaluation of what it draws (see SkyDrawing) as its
         kind of data, with its options of every observation on the sky:
         its depth axis, for a scene that needs one, and the grids of the
-        planes behind lenses (see plan_scenes of
-        gbkfit.observation.depth), its instrument, the oversampling and
-        the floating types of its model, its pixel weights and its flux
-        scale of one value, if any (see SkyOptions).
+        planes behind lenses (see plan_scenes), its instrument, the
+        oversampling and the floating types of its model, its pixel
+        weights and its flux scale of one value, if any
+        (see SkyOptions).
 
         Parameters
         ----------

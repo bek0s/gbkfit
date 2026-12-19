@@ -910,7 +910,8 @@ def plan_galaxies(
     number of sub-channels of the march.
     """
     from gbkfit.model import DepthUnit, Scene
-    from gbkfit.observation.depth import Depth, depth_axes, plan_scene
+    from gbkfit.observation import Depth
+    from gbkfit.observation._scene import depth_axes, plan_scene
     loaded = galaxy_parser.load(galaxies)
     mappings = [
         {name: f'{galaxy.name()}_{name}' for name in galaxy.pdescs()}

@@ -91,6 +91,19 @@ def test_a_model_that_is_its_cube_has_no_cube_extras_of_the_data(
     assert bool(extra.find('psf_hi')) == (name == 'pixel_brightness')
 
 
+def test_the_kernel_cube_is_that_of_a_convolution_by_one(
+        driver, evaluate_cases):
+    # Drivers whose FFT convolves by the PSF and the LSF apart
+    # (see DriverFFT.separable) have no cube of their product
+    observable, galaxy, _, _ = CASES['pixel_spectra']
+    case = flat_case(observable, galaxy) | dict(
+        driver=dict(type=driver.type()))
+    _, extra = evaluate_cases([case], galaxy_properties('pixel_spectra'))
+    separable = driver.fft(np.float32).separable
+    assert bool(extra.find('pcube_hi')) == (not separable)
+    assert isinstance(extra.get('psf_lo'), np.ndarray)
+
+
 def test_dcube_extras_have_the_coordinates_of_the_observable(evaluate_cases):
     # The cube of moments, which their model data are measured from; on
     # a grid without oversampling and padding, the high-resolution cube

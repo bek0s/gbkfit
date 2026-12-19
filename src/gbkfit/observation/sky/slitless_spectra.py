@@ -16,12 +16,12 @@ from pydantic import FiniteFloat, PositiveInt
 
 from gbkfit.config import (
     BasicParser, Serializable, check_options)
-from gbkfit.constants import C_KMS
 from gbkfit.dataset import Data, DatasetSlitlessSpectra
 from gbkfit.driver import Driver
 from gbkfit.grid import (
-    Grid, Offset, Rota, Rpix, Rval, Size, SpectralAxis, Step, grid_options,
-    make_convention, make_cube_grid, vacuum_wavelength)
+    Grid, Offset, Rota, Rpix, Rval, Size, SpectralAxis, Step,
+    VelocityConvention, grid_options, make_convention, make_cube_grid,
+    vacuum_wavelength)
 from gbkfit.instrument import (
     Instrument, SlitMask, Trace, slit_mask_parser, trace_parser)
 from gbkfit.lensing import SourceGrid
@@ -69,190 +69,6 @@ _PIXEL_RESPONSES = dict(
         1 - np.clip(1 - u, 0.0, 1.0) ** 2 / 2)))
 
 
-def _overlap(
-        s: np.ndarray, width: np.ndarray, response: str
-) -> np.ndarray:
-    """
-    Return the light that a pixel of a response takes from an interval
-    of light of a width, whose centre is s from its own (the integral of
-    the response over the interval).
-    """
-    integral = _PIXEL_RESPONSES[response][2]
-    return integral(s + width / 2) - integral(s - width / 2)
-
-
-def pixel_footprint(
-        start: tuple[float, float],
-        end: tuple[float, float],
-        size: tuple[float, float] = (1, 1),
-        response: str = 'box'
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Return where the light of a box (a pixel, or a part of it) lands
-    when it is moved uniformly along a straight segment: the light of
-    the box centred at 0, spread evenly over the copies of the box
-    centred on the segment from start to end (in pixels), in each pixel
-    (p, q) of the grid.
-
-    The fraction in a pixel is the mean over the segment of the overlap
-    of the moved box with it, over the area of the box: the integral
-    over t in [0, 1] of o_x(p - x(t)) o_y(q - y(t)) / (w_x w_y), where
-    (x, y) moves from start to end and o_x(s) is the integral of the
-    response of the pixel along x over an interval of the width w_x of
-    the box, s from its centre (likewise o_y): of a box of a pixel (the
-    pixels of the detector), or of a triangle of two (pixels resampled
-    from those of the detector by drizzle, of a square kernel of a
-    pixel). Between the values of t where either factor has a kink, the
-    product is a polynomial (a quadratic, or a quartic), so Simpson's
-    rule (or that of Gauss and Legendre of 3 nodes) on each such
-    interval is exact. The fractions add up to 1.
-
-    Parameters
-    ----------
-    start, end : tuple of float
-        The ends of the segment (x, y).
-    size : tuple of float, optional
-        The widths of the box (pixels); a pixel by default.
-    response : str, optional
-        The response of the pixels: 'box' (the default) or 'triangle'.
-
-    Returns
-    -------
-    p, q : np.ndarray
-        The pixels that get light (integers).
-    weights : np.ndarray
-        The fraction of the light in each.
-    """
-    _, p, q, weights = pixel_footprints([start], [end], [size], response)
-    return p, q, weights
-
-
-def pixel_footprints(
-        starts: npt.ArrayLike,
-        ends: npt.ArrayLike,
-        sizes: npt.ArrayLike | None = None,
-        response: str = 'box'
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Return the footprints of boxes moved along segments
-    (see pixel_footprint), from starts to ends (of shape (n, 2),
-    pixels), of the given sizes (of shape (n, 2); pixels by default), on
-    pixels of a response: the segment of each fraction, its pixel (p, q)
-    and the fraction (none, of no segments).
-
-    Parameters
-    ----------
-    starts, ends : array_like
-        The ends of the segments (x, y; of shape (n, 2)).
-    sizes : array_like, optional
-        The widths of the boxes (pixels; of shape (n, 2)); a pixel by
-        default.
-    response : str, optional
-        The response of the pixels: 'box' (the default) or 'triangle'.
-
-    Returns
-    -------
-    index : np.ndarray
-        The segment of each fraction (integers).
-    p, q : np.ndarray
-        The pixel of each fraction (integers).
-    weights : np.ndarray
-        The fractions.
-    """
-    starts = np.asarray(starts, dtype=float).reshape(-1, 2)
-    ends = np.asarray(ends, dtype=float).reshape(-1, 2)
-    sizes = np.ones_like(starts) if sizes is None \
-        else np.asarray(sizes, dtype=float).reshape(-1, 2)
-    if not len(starts):
-        return (np.empty(0, dtype=int), np.empty(0, dtype=int),
-                np.empty(0, dtype=int), np.empty(0))
-    out: list[list[np.ndarray]] = [[], [], [], []]
-    for first in range(0, len(starts), _FOOTPRINT_CHUNK):
-        chunk = slice(first, first + _FOOTPRINT_CHUNK)
-        for k, part in enumerate(_footprints(
-                starts[chunk], ends[chunk], sizes[chunk], response, first)):
-            out[k].append(part)
-    index, p, q, weights = (np.concatenate(parts) for parts in out)
-    return index, p.astype(int), q.astype(int), weights
-
-
-def _footprints(
-        starts: np.ndarray,
-        ends: np.ndarray,
-        sizes: np.ndarray,
-        response: str,
-        first: int
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Return the footprints of a chunk of boxes and segments on pixels of
-    a response (see pixel_footprints), the first of which is of the
-    index first.
-    """
-    knots, degree, _ = _PIXEL_RESPONSES[response]
-    ax, ay = starts[:, 0:1], starts[:, 1:2]
-    lx, ly = ends[:, 0:1] - ax, ends[:, 1:2] - ay
-    wx, wy = sizes[:, 0:1], sizes[:, 1:2]
-    # The pixels within w / 2 of the segment and the response
-    reach = sizes / 2 + max(knots)
-    corner = np.floor(np.minimum(starts, ends) - reach)
-    span = (np.ceil(np.maximum(starts, ends) + reach) + 1 - corner).max(
-        axis=0)
-    ox, oy = (o.ravel() for o in np.meshgrid(
-        np.arange(span[0]), np.arange(span[1])))
-    p, q = corner[:, 0:1] + ox, corner[:, 1:2] + oy
-    # The kinks: p - x(t) or q - y(t) at a knot of the response, less
-    # or plus w / 2
-    breaks = [np.zeros_like(p), np.ones_like(p)]
-    for pixel, origin, length, width in (
-            (p, ax, lx, wx), (q, ay, ly, wy)):
-        for knot in knots:
-            for side in (-0.5, 0.5):
-                breaks.append(np.divide(
-                    pixel - knot - side * width - origin, length,
-                    out=np.zeros_like(pixel), where=length != 0))
-    t = np.sort(np.clip(np.stack(breaks, axis=-1), 0, 1), axis=-1)
-
-    def overlap(t_: np.ndarray) -> np.ndarray:
-        return (_overlap(p[..., None] - ax[..., None] - t_ * lx[..., None],
-                         wx[..., None], response)
-                * _overlap(q[..., None] - ay[..., None] - t_ * ly[..., None],
-                           wy[..., None], response))
-    t0, t1 = t[..., :-1], t[..., 1:]
-    if degree == 1:
-        # Simpson's rule on each interval, of the values at the breaks
-        # shared by the intervals on either side
-        at_breaks = overlap(t)
-        weights = np.sum((t1 - t0) / 6 * (
-            at_breaks[..., :-1] + 4 * overlap((t0 + t1) / 2)
-            + at_breaks[..., 1:]), axis=-1)
-    else:
-        # That of Gauss and Legendre of 3 nodes, exact for quintics
-        weights = sum(
-            weight * np.sum((t1 - t0) / 2 * overlap(
-                (t0 + t1) / 2 + node * (t1 - t0) / 2), axis=-1)
-            for node, weight in _GAUSS_LEGENDRE_3)
-    weights = weights / (wx * wy)
-    keep = weights > 0
-    index = np.broadcast_to(
-        first + np.arange(len(starts))[:, None], p.shape)
-    return index[keep], p[keep], q[keep], weights[keep]
-
-
-def _unique_rows(rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the distinct rows of an array and the index of the distinct
-    row of each row (as np.unique with axis=0, by a faster lexical
-    sort).
-    """
-    order = np.lexsort(rows.T[::-1])
-    ordered = rows[order]
-    new = np.ones(len(rows), dtype=bool)
-    new[1:] = np.any(ordered[1:] != ordered[:-1], axis=1)
-    inverse = np.empty(len(rows), dtype=int)
-    inverse[order] = np.cumsum(new) - 1
-    return ordered[new], inverse
-
-
 # An offset on the sky or on the detector (x, y; arcsec)
 _Offset: TypeAlias = Annotated[Sequence[Offset], Len(2, 2)]
 
@@ -264,8 +80,9 @@ class Exposure(Serializable):
     instrument (e.g. after a nod of the telescope), with its image moved
     by an offset (e.g. back by the nod, when the reduction aligns the
     exposures on the sky) and weighted. Spectra whose background is
-    subtracted with the exposures of the other nods (e.g. A - (B + C) /
-    2) are the exposures of the nods of weights 1, -1/2 and -1/2.
+    subtracted with the exposures of the other nods
+    (e.g. A - (B + C) / 2) are the exposures of the nods of weights 1,
+    -1/2 and -1/2.
 
     Parameters
     ----------
@@ -416,6 +233,10 @@ class ObservationSlitlessSpectra(ObservationSky):
         are no exposures, sky_sampling is not an integer of at least 1,
         or an option of every observation on the sky is not valid
         (see ObservationSky).
+
+    References
+    ----------
+    Fruchter, A. S., & Hook, R. N. 2002, PASP, 114, 144 (drizzle)
     """
 
     dataset_class = DatasetSlitlessSpectra
@@ -498,16 +319,20 @@ class ObservationSlitlessSpectra(ObservationSky):
         grid = self._options(dict(
             size=size, step=step, rpix=rpix, rval=rval, rota=rota))
         rest = spectral.rest()
-        if spectral.step() is None or rest is None \
-                or rest.unit != astropy.units.m:
+        if spectral.step() is None:
             raise ValueError(
                 "the spectral axis of slitless spectra needs the width of its "
-                "channels (step) and a rest wavelength (rest)")
-        self._spectral = _moments.spectral_axis(spectral.replaced(
+                "channels (step)")
+        if rest is None or rest.unit != astropy.units.m:
+            raise ValueError(
+                f"the spectral axis of slitless spectra needs a rest "
+                f"wavelength (rest); it is {rest}")
+        self._spectral = _moments.cube_spectral_axis(spectral.replaced(
             SpectralAxis(convention=make_convention(
                 spectral.convention(), rest))))
-        exposures = (Exposure(),) if exposures is None \
-            else iterutils.tuplify(exposures)
+        exposures = (
+            (Exposure(),) if exposures is None
+            else iterutils.tuplify(exposures))
         if not exposures:
             raise ValueError("slitless spectra need at least one exposure")
         self._trace = trace
@@ -567,8 +392,9 @@ class ObservationSlitlessSpectra(ObservationSky):
         axis = 1 if abs(dx[1] - dx[0]) >= abs(dy[1] - dy[0]) else 0
         # The image is of the shape (y, x): a line along x at each y
         nrows = self.size()[1] if axis == 1 else self.size()[0]
-        return super().flux_scale_kinds() \
-            | dict(per_row=FluxScale(('spectra',), axis, nrows))
+        return (
+            super().flux_scale_kinds()
+            | dict(per_row=FluxScale(('spectra',), axis, nrows)))
 
     def make_dataset(
             self, items: Mapping[str, Data]
@@ -623,8 +449,8 @@ class ObservationSlitlessSpectra(ObservationSky):
         offset, size = self._sky(edges)
         rpix, k = self.rpix(), self._sky_sampling
         pixels, _ = self.model_sky_sampling()
-        # The centre of sub-pixel i of the sky is at offset - 1/2 + (i
-        # + 1/2) / k pixels of the image
+        # The centre of sub-pixel i of the sky is at offset - 1/2 +
+        # (i + 1/2) / k pixels of the image
         model_cube = _model_cube.ModelCube.from_options(
             make_cube_grid(
                 (size[0] * k, size[1] * k), pixels,
@@ -641,8 +467,9 @@ class ObservationSlitlessSpectra(ObservationSky):
         """
         Return the wavelengths (m, in vacuum, as the traces take them)
         of the edges of each channel of the model (one row each) at
-        their velocities: rest (1 + v / c) of optical velocities, rest
-        exp(v / c) of log ones, of the rest wavelength in vacuum.
+        their velocities: the rest wavelength in vacuum times their
+        1 + z (see VelocityConvention.factor; of optical velocities
+        1 + v / c, of log ones exp(v / c)).
         """
         spectral = self._spectral
         step, rest = spectral.step(), spectral.rest().value
@@ -654,9 +481,9 @@ class ObservationSlitlessSpectra(ObservationSky):
         centres = spectral.rval() + step * (
             np.arange(spectral.size()) - spectral.rpix())
         velocities = centres[:, None] + np.array([-0.5, 0.5]) * step
-        if spectral.convention() == 'log':
-            return rest * np.exp(velocities / C_KMS)
-        return rest * (1 + velocities / C_KMS)
+        convention = VelocityConvention(
+            spectral.rest(), spectral.medium(), spectral.convention())
+        return rest * convention.factor(velocities)
 
     def _pixels(self, offset: Sequence[float]) -> np.ndarray:
         """
@@ -716,8 +543,9 @@ class ObservationSlitlessSpectra(ObservationSky):
                 np.linspace(lo[0], hi[0], 5), np.linspace(lo[1], hi[1], 5)))
             dx, dy = self._trace.offsets(edges.ravel()[:, None], x, y)
             lo = np.array([-dx.max(), -dy.max()]) - image_offset
-            hi = np.array([width - 1 - dx.min(), height - 1 - dy.min()]) \
-                - image_offset
+            hi = (
+                np.array([width - 1 - dx.min(), height - 1 - dy.min()])
+                - image_offset)
         return lo, hi
 
     def _dispersion(
@@ -822,13 +650,15 @@ class ObservationSlitlessSpectra(ObservationSky):
         first = np.cumsum(counts) - counts
         counts, first = counts[inverse], first[inverse]
         row = np.repeat(np.arange(len(inverse)), counts)
-        entry = np.repeat(first - (np.cumsum(counts) - counts), counts) \
-            + np.arange(counts.sum())
+        entry = (
+            np.repeat(first - (np.cumsum(counts) - counts), counts)
+            + np.arange(counts.sum()))
         channel, box = np.divmod(row, nboxes)
         p = p[entry] + base[box, 0]
         q = q[entry] + base[box, 1]
-        weights = weights[entry] * np.prod(sizes[box], axis=-1) \
-            * abs(self._spectral.step()) * weight
+        weights = (
+            weights[entry] * np.prod(sizes[box], axis=-1)
+            * abs(self._spectral.step()) * weight)
         inside = (p >= 0) & (p < width) & (q >= 0) & (q < height)
         voxel = channel * npixels + index[box]
         return scipy.sparse.coo_array(
@@ -893,3 +723,188 @@ class SlitlessSpectraPlan(CubePlan):
         """Return the image (on the host) of the recorded cube."""
         self._driver.mem_copy_h2d(recorded, self._model_cube_plan.cube())
         return self._to_host(self._measure())['spectra'].data
+
+
+def pixel_footprint(
+        start: tuple[float, float],
+        end: tuple[float, float],
+        size: tuple[float, float] = (1, 1),
+        response: str = 'box'
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Return where the light of a box (a pixel, or a part of it) lands
+    when it is moved uniformly along a straight segment: the light of
+    the box centred at 0, spread evenly over the copies of the box
+    centred on the segment from start to end (in pixels), in each pixel
+    (p, q) of the grid.
+
+    The fraction in a pixel is the mean over the segment of the overlap
+    of the moved box with it, over the area of the box: the integral
+    over t in [0, 1] of o_x(p - x(t)) o_y(q - y(t)) / (w_x w_y), where
+    (x, y) moves from start to end and o_x(s) is the integral of the
+    response of the pixel along x over an interval of the width w_x of
+    the box, s from its centre (likewise o_y): of a box of a pixel (the
+    pixels of the detector), or of a triangle of two (pixels resampled
+    from those of the detector by drizzle, of a square kernel of a
+    pixel). Between the values of t where either factor has a kink, the
+    product is a polynomial (a quadratic, or a quartic), so Simpson's
+    rule (or that of Gauss and Legendre of 3 nodes) on each such
+    interval is exact. The fractions add up to 1.
+
+    Parameters
+    ----------
+    start, end : tuple of float
+        The ends of the segment (x, y).
+    size : tuple of float, optional
+        The widths of the box (pixels); a pixel by default.
+    response : str, optional
+        The response of the pixels: 'box' (the default) or 'triangle'.
+
+    Returns
+    -------
+    p, q : np.ndarray
+        The pixels that get light (integers).
+    weights : np.ndarray
+        The fraction of the light in each.
+    """
+    _, p, q, weights = pixel_footprints([start], [end], [size], response)
+    return p, q, weights
+
+
+def pixel_footprints(
+        starts: npt.ArrayLike,
+        ends: npt.ArrayLike,
+        sizes: npt.ArrayLike | None = None,
+        response: str = 'box'
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Return the footprints of boxes moved along segments
+    (see pixel_footprint), from starts to ends (of shape (n, 2),
+    pixels), of the given sizes (of shape (n, 2); pixels by default), on
+    pixels of a response: the segment of each fraction, its pixel (p, q)
+    and the fraction (none, of no segments).
+
+    Parameters
+    ----------
+    starts, ends : array_like
+        The ends of the segments (x, y; of shape (n, 2)).
+    sizes : array_like, optional
+        The widths of the boxes (pixels; of shape (n, 2)); a pixel by
+        default.
+    response : str, optional
+        The response of the pixels: 'box' (the default) or 'triangle'.
+
+    Returns
+    -------
+    index : np.ndarray
+        The segment of each fraction (integers).
+    p, q : np.ndarray
+        The pixel of each fraction (integers).
+    weights : np.ndarray
+        The fractions.
+    """
+    starts = np.asarray(starts, dtype=float).reshape(-1, 2)
+    ends = np.asarray(ends, dtype=float).reshape(-1, 2)
+    sizes = (
+        np.ones_like(starts) if sizes is None
+        else np.asarray(sizes, dtype=float).reshape(-1, 2))
+    if not len(starts):
+        return (np.empty(0, dtype=int), np.empty(0, dtype=int),
+                np.empty(0, dtype=int), np.empty(0))
+    out: list[list[np.ndarray]] = [[], [], [], []]
+    for first in range(0, len(starts), _FOOTPRINT_CHUNK):
+        chunk = slice(first, first + _FOOTPRINT_CHUNK)
+        for k, part in enumerate(_footprints(
+                starts[chunk], ends[chunk], sizes[chunk], response, first)):
+            out[k].append(part)
+    index, p, q, weights = (np.concatenate(parts) for parts in out)
+    return index, p.astype(int), q.astype(int), weights
+
+
+def _overlap(
+        s: np.ndarray, width: np.ndarray, response: str
+) -> np.ndarray:
+    """
+    Return the light that a pixel of a response takes from an interval
+    of light of a width, whose centre is s from its own (the integral of
+    the response over the interval).
+    """
+    integral = _PIXEL_RESPONSES[response][2]
+    return integral(s + width / 2) - integral(s - width / 2)
+
+
+def _footprints(
+        starts: np.ndarray,
+        ends: np.ndarray,
+        sizes: np.ndarray,
+        response: str,
+        first: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Return the footprints of a chunk of boxes and segments on pixels of
+    a response (see pixel_footprints), the first of which is of the
+    index first.
+    """
+    knots, degree, _ = _PIXEL_RESPONSES[response]
+    ax, ay = starts[:, 0:1], starts[:, 1:2]
+    lx, ly = ends[:, 0:1] - ax, ends[:, 1:2] - ay
+    wx, wy = sizes[:, 0:1], sizes[:, 1:2]
+    # The pixels within w / 2 of the segment and the response
+    reach = sizes / 2 + max(knots)
+    corner = np.floor(np.minimum(starts, ends) - reach)
+    span = (np.ceil(np.maximum(starts, ends) + reach) + 1 - corner).max(
+        axis=0)
+    ox, oy = (o.ravel() for o in np.meshgrid(
+        np.arange(span[0]), np.arange(span[1])))
+    p, q = corner[:, 0:1] + ox, corner[:, 1:2] + oy
+    # The kinks: p - x(t) or q - y(t) at a knot of the response, less
+    # or plus w / 2
+    breaks = [np.zeros_like(p), np.ones_like(p)]
+    for pixel, origin, length, width in (
+            (p, ax, lx, wx), (q, ay, ly, wy)):
+        for knot in knots:
+            for side in (-0.5, 0.5):
+                breaks.append(np.divide(
+                    pixel - knot - side * width - origin, length,
+                    out=np.zeros_like(pixel), where=length != 0))
+    t = np.sort(np.clip(np.stack(breaks, axis=-1), 0, 1), axis=-1)
+
+    def overlap(t_: np.ndarray) -> np.ndarray:
+        return (_overlap(p[..., None] - ax[..., None] - t_ * lx[..., None],
+                         wx[..., None], response)
+                * _overlap(q[..., None] - ay[..., None] - t_ * ly[..., None],
+                           wy[..., None], response))
+    t0, t1 = t[..., :-1], t[..., 1:]
+    if degree == 1:
+        # Simpson's rule on each interval, of the values at the breaks
+        # shared by the intervals on either side
+        at_breaks = overlap(t)
+        weights = np.sum((t1 - t0) / 6 * (
+            at_breaks[..., :-1] + 4 * overlap((t0 + t1) / 2)
+            + at_breaks[..., 1:]), axis=-1)
+    else:
+        # That of Gauss and Legendre of 3 nodes, exact for quintics
+        weights = sum(
+            weight * np.sum((t1 - t0) / 2 * overlap(
+                (t0 + t1) / 2 + node * (t1 - t0) / 2), axis=-1)
+            for node, weight in _GAUSS_LEGENDRE_3)
+    weights = weights / (wx * wy)
+    keep = weights > 0
+    index = np.broadcast_to(
+        first + np.arange(len(starts))[:, None], p.shape)
+    return index[keep], p[keep], q[keep], weights[keep]
+
+
+def _unique_rows(rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the distinct rows of an array and the index of the distinct
+    row of each row (as np.unique with axis=0, by a faster lexical
+    sort).
+    """
+    order = np.lexsort(rows.T[::-1])
+    ordered = rows[order]
+    new = np.ones(len(rows), dtype=bool)
+    new[1:] = np.any(ordered[1:] != ordered[:-1], axis=1)
+    inverse = np.empty(len(rows), dtype=int)
+    inverse[order] = np.cumsum(new) - 1
+    return ordered[new], inverse

@@ -2,6 +2,13 @@
 The visibilities of the channels of model cubes: transforms of the
 images of the channels to the visibilities of their baselines, by the
 NUFFTs of the drivers (see UVTransform).
+
+References
+----------
+Barnett, A. H., et al. 2019, SIAM J. Sci. Comput., 41, C479 (FINUFFT)
+NIST Digital Library of Mathematical Functions, 10.12.1 and 10.14.4
+Thompson, A. R., Moran, J. M., & Swenson, G. W. 2017, Interferometry
+    and Synthesis in Radio Astronomy, 3rd ed.
 """
 
 import abc
@@ -14,16 +21,6 @@ import scipy.special
 from gbkfit.constants import ARCSEC_PER_RADIAN, C_MS
 from gbkfit.driver import DeviceArray, Driver, NUFFT
 from gbkfit.grid import Grid, sky_positions
-
-
-__all__ = [
-    'UVTransform',
-    'UVTransformExact',
-    'UVTransformFlat',
-    'UVTransformSin',
-    'uv_transforms'
-]
-
 
 
 class UVTransform(abc.ABC):
@@ -43,8 +40,7 @@ class UVTransform(abc.ABC):
 
     One NUFFT (and one of the adjoint), made in the first call, is moved
     to the points of each channel in each call (see NUFFT.set_points),
-    which is faster than making one (e.g. 0.2 ms rather than 3 ms on a
-    GPU, of a transform of 5 ms), and the memory of the device holds
+    which is faster than making one, and the memory of the device holds
     that of one channel. Keeping a NUFFT for each channel would save the
     moves too (1 to 20% of the time of the transforms), but needs the
     memory of one for each.
@@ -88,8 +84,6 @@ class UVTransform(abc.ABC):
         self._driver = driver
         self._nufft = driver.nufft()
         self._eps = eps
-        # TODO: a NUFFT for each channel, kept where the memory allows,
-        # which saves the moves too (1 to 20% of the time)
         self._forward: NUFFT | None = None
         self._backward: NUFFT | None = None
         size_x, size_y = grid.size[:2]
@@ -194,9 +188,9 @@ class UVTransform(abc.ABC):
             out: DeviceArray
     ) -> None:
         """
-        Transform the data of the terms of a channel (of shape (nterms,
-        ny, nx)) into out (of shape (nterms, nrows)), in the frame of
-        the reference pixel.
+        Transform the data of the terms of a channel (of shape
+        (nterms, ny, nx)) into out (of shape (nterms, nrows)), in the
+        frame of the reference pixel.
         """
 
     @abc.abstractmethod
@@ -218,8 +212,8 @@ class UVTransformExact(UVTransform):
     The exact visibilities (see UVTransform): the pixels at their
     directions on the sky, those of a gnomonic (TAN) projection of the
     grid about its reference pixel, as for all the observations
-    (see pixels_on); the w-term exact. A type-3 NUFFT from the (l, m,
-    n - 1) of the pixels to the baselines of each channel.
+    (see pixels_on); the w-term exact. A type-3 NUFFT from the
+    (l, m, n - 1) of the pixels to the baselines of each channel.
     """
 
     def __init__(
@@ -278,6 +272,12 @@ class _UVTransformGrid(UVTransform):
     ----------
     _w_term : type of _WTerm
         The w-term (of the subclasses).
+
+    Raises
+    ------
+    ValueError
+        If a pixel is 90 degrees or more from the reference pixel, or
+        as UVTransform.
     """
 
     _w_term: type[_WTerm]
@@ -344,8 +344,8 @@ class _UVTransformGrid(UVTransform):
 
 class _WTerm(abc.ABC):
     """
-    The w-term of the visibilities of pixels, exp(-2 pi i w d_j), d_j =
-    n_j - 1, as a sum of terms: of factors of the pixels, times
+    The w-term of the visibilities of pixels, exp(-2 pi i w d_j),
+    d_j = n_j - 1, as a sum of terms: of factors of the pixels, times
     coefficients of the w of each baseline.
 
     Parameters
@@ -378,8 +378,9 @@ class _WTerm(abc.ABC):
 class _ChebyshevWTerm(_WTerm):
     """
     The w-term as its Chebyshev series in the pixels (from the
-    generating function of the Bessel functions, e^(-i a cos t) = sum_p
-    eps_p (-i)^p J_p(a) cos(p t)): with d = d_c + h x,
+    generating function of the Bessel functions,
+    e^(-i a cos t) = sum_p eps_p (-i)^p J_p(a) cos(p t)): with
+    d = d_c + h x,
 
         exp(-2 pi i w d) = exp(-2 pi i w d_c)
             * sum_p eps_p (-i)^p J_p(2 pi w h) T_p(x),
@@ -394,8 +395,9 @@ class _ChebyshevWTerm(_WTerm):
         self._centre = (d.max() + d.min()) / 2
         self._half_range = (d.max() - d.min()) / 2
         nterms = _chebyshev_terms(2 * np.pi * w_max * self._half_range, eps)
-        x = (d - self._centre) / self._half_range if self._half_range \
-            else np.zeros_like(d)
+        x = (
+            (d - self._centre) / self._half_range if self._half_range
+            else np.zeros_like(d))
         self._images = np.moveaxis(
             np.polynomial.chebyshev.chebvander(x, nterms - 1), -1, 0)
         orders = np.arange(nterms)
@@ -408,8 +410,9 @@ class _ChebyshevWTerm(_WTerm):
     def coefficients(self, w: np.ndarray) -> np.ndarray:
         orders = np.arange(len(self._factors))[:, None]
         bessel = scipy.special.jv(orders, 2 * np.pi * self._half_range * w)
-        return self._factors[:, None] * bessel \
-            * np.exp(-2j * np.pi * self._centre * w)
+        return (
+            self._factors[:, None] * bessel
+            * np.exp(-2j * np.pi * self._centre * w))
 
 
 class _NoWTerm(_WTerm):
@@ -550,8 +553,8 @@ def _steps(grid: Grid) -> np.ndarray:
 def _chebyshev_terms(a: float, eps: float) -> int:
     """
     Return the number of terms n of the Chebyshev series of exp(-i a x)
-    (see _ChebyshevWTerm) whose rest, the sum of 2 (a / 2)^p / p! from p
-    = n, is at most eps.
+    (see _ChebyshevWTerm) whose rest, the sum of 2 (a / 2)^p / p! from
+    p = n, is at most eps.
     """
     if a == 0:
         return 1

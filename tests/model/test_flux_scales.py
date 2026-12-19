@@ -270,7 +270,7 @@ def test_a_likelihood_of_no_weight_has_no_terms_of_solved_scales(driver):
 
 def test_flux_scales_need_light_and_a_name():
     data = DatasetPixelMoments({1: Data(np.zeros((4, 4)))})
-    with pytest.raises(ValueError, match=r"has the flux scales \[\]"):
+    with pytest.raises(ValueError, match="it takes no flux scale"):
         ObservationPixelMoments.from_data(
             data, spectral=SpectralAxis(convention='relativistic'),
             flux_scale='one', name='obs')

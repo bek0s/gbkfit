@@ -96,6 +96,11 @@ class ObservationRegionMoments(ObservationRegions):
         (see ObservationPixelMoments), the regions take valid pixels of
         each channel, or an option of every observation on the sky is
         not valid (see ObservationSky).
+
+    References
+    ----------
+    Cappellari, M. 2017, MNRAS, 466, 798 (pPXF)
+    Cappellari, M., & Emsellem, E. 2004, PASP, 116, 138 (pPXF)
     """
 
     dataset_class = DatasetRegionMoments
@@ -132,8 +137,9 @@ class ObservationRegionMoments(ObservationRegions):
         # The regions, which give the spatial grid of regions on a
         # grid, the orders, and the spectral axis of the cube, as that
         # of ObservationPixelMoments
-        return dict(regions=dataset.regions(), orders=dataset.orders()) \
-            | _moments.covered(options.get('spectral'), dataset)
+        return (
+            dict(regions=dataset.regions(), orders=dataset.orders())
+            | _moments.covered(options.get('spectral'), dataset))
 
     def _dump_options(
             self, prefix: str, dump_path: bool, overwrite: bool
@@ -180,7 +186,7 @@ class ObservationRegionMoments(ObservationRegions):
             spectral=spectral, regions=regions, size=size, step=step,
             rpix=rpix, rval=rval, rota=rota, orders=orders))
         self._orders = check_moment_orders(options.pop('orders'), method)
-        self._spectral = _moments.spectral_axis(options.pop('spectral'))
+        self._spectral = _moments.cube_spectral_axis(options.pop('spectral'))
         self._flux_floor = flux_floor
         self._method = method
         grid = self._regions_grid(**options)
@@ -255,10 +261,10 @@ class ObservationRegionMoments(ObservationRegions):
         _moments.warn_unmasked_noise(self._flux_floor, options.instrument)
 
     def _check_scenes(self, scenes: SeenScenes) -> None:
-        options = self._sky_options
         _moments.check_one_line(scenes)
+        super()._check_scenes(scenes)
         if scenes.orbit_emitters():
-            check_orbits(self, scenes, options)
+            check_orbits(self, scenes, self._sky_options)
 
     def check_dataset(self, dataset: Dataset) -> None:
         check_moment_items(dataset, self._method)
@@ -306,7 +312,7 @@ class RegionMomentsPlan(RegionsPlan):
 
     def __init__(
             self,
-            moments: ObservationRegionMoments,
+            observation: ObservationRegionMoments,
             weights: scipy.sparse.csr_array,
             model_cube: _model_cube.ModelCube,
             driver: Driver,
@@ -318,8 +324,8 @@ class RegionMomentsPlan(RegionsPlan):
         # The spectra of the regions, as a cube of one row of regions
         self._spectra_cube = self._spectra.reshape(nchannels, 1, nregions)
         self._moments = MomentsPlan(
-            driver, (nregions, 1), moments.orders(), moments.flux_floor(),
-            moments.method(), options.dtype)
+            driver, (nregions, 1), observation.orders(),
+            observation.flux_floor(), observation.method(), options.dtype)
 
     def _measure(self, draw: bool = False) -> ModelData:
         # Of the model, or of a mock draw: data, see _measure_draw

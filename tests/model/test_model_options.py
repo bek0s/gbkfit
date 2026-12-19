@@ -213,7 +213,7 @@ def test_opacity_cannot_be_selected(kind):
     # light of the components its setup chooses
     info = config(kind, with_dust(kind)) | dict(seen=[['dust']])
     message = load_error(info)
-    assert "the setup chose component 'dust' for the observation, which " \
+    assert "the group chose component 'dust' for the observation, which " \
         "is" in message
 
 
@@ -245,9 +245,10 @@ def test_invalid_depths_are_rejected(options, message):
     # longer, in voxels of the step of the longer of the axes (x, in
     # arcsec; y has more pixels)
     (Depth(), (10, 1, -4.5)),
-    # Legacy: those of the longer of the x and y axes
+    # Legacy: the longer of the x and y axes (8 arcsec), in voxels of
+    # the given step too
     (Depth(extent='legacy'), (8, 1, -3.5)),
-    (Depth(extent='legacy', step=0.25), (8, 0.25, -0.875))])
+    (Depth(extent='legacy', step=0.25), (32, 0.25, -3.875))])
 def test_depth_axis(depth, axis, caplog):
     grid = Grid(
         (8, 12), Coords((1, 0.5), (3.5, 5.5), (0, 0), 0), None)

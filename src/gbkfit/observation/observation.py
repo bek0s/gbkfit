@@ -95,24 +95,6 @@ class DataProperties(NamedTuple):
             and _same_values(self.footprint, other.footprint))
 
 
-def _same_values(a: Any, b: Any) -> bool:
-    """
-    Check whether two values are the same: arrays by value, those read
-    when first used (see Deferred) too unless they are one (e.g. of the
-    same data: none is read then), and tuples (e.g. a unit and a beam,
-    whose fields can be arrays) item by item.
-    """
-    if isinstance(a, tuple) and isinstance(b, tuple):
-        return len(a) == len(b) and all(map(_same_values, a, b))
-    if isinstance(a, Deferred) or isinstance(b, Deferred):
-        return a is b or (
-            isinstance(a, Deferred) and isinstance(b, Deferred)
-            and a.shape == b.shape and np.array_equal(a.values(), b.values()))
-    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
-        return np.array_equal(a, b)
-    return a == b
-
-
 class SeenPlane(NamedTuple):
     """
     A plane of the galaxies an observation sees (see SeenGalaxies),
@@ -390,7 +372,7 @@ class Observation(TypedSerializable, abc.ABC):
 
         Raises
         ------
-        ValueError
+        InputError
             If the data are not of the dataset class of its kind.
         """
 
@@ -425,8 +407,9 @@ class Observation(TypedSerializable, abc.ABC):
         out, with a line in the log; those needed without data (e.g. the
         grid of its model) can be left out. It keeps what the data say
         of how they were measured (see DataProperties), not the data.
-        E.g. one observation fitted to the data of many galaxies, each
-        with its own grid, is made of its options for each dataset.
+        For example, one observation fitted to the data of many
+        galaxies, each with its own grid, is made of its options for
+        each dataset.
 
         Parameters
         ----------
@@ -734,8 +717,9 @@ class Observation(TypedSerializable, abc.ABC):
         bool
             True if the plan is also that of the other.
         """
-        return _same_unit(self.data_unit(), other.data_unit()) \
-            and self.dtype() == other.dtype()
+        return (
+            _same_unit(self.data_unit(), other.data_unit())
+            and self.dtype() == other.dtype())
 
     def linear_params(self, seen: SeenGalaxies) -> dict[str, Linearity]:
         """
@@ -886,6 +870,9 @@ class Observation(TypedSerializable, abc.ABC):
         return {}
 
 
+observation_parser = TypedParser(Observation, family='observation')
+
+
 def needed_without_data(names: Sequence[str | Sequence[str]]) -> None:
     """
     Raise the errors of the options that an observation needs without
@@ -911,6 +898,24 @@ def needed_without_data(names: Sequence[str | Sequence[str]]) -> None:
         "options needed without data")
 
 
+def _same_values(a: Any, b: Any) -> bool:
+    """
+    Check whether two values are the same: arrays by value, those read
+    when first used (see Deferred) too unless they are one (e.g. of the
+    same data: none is read then), and tuples (e.g. a unit and a beam,
+    whose fields can be arrays) item by item.
+    """
+    if isinstance(a, tuple) and isinstance(b, tuple):
+        return len(a) == len(b) and all(map(_same_values, a, b))
+    if isinstance(a, Deferred) or isinstance(b, Deferred):
+        return a is b or (
+            isinstance(a, Deferred) and isinstance(b, Deferred)
+            and a.shape == b.shape and np.array_equal(a.values(), b.values()))
+    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+        return np.array_equal(a, b)
+    return a == b
+
+
 def _same_unit(a: DataUnit | None, b: DataUnit | None) -> bool:
     """
     Return whether two units of the light of data are the same for a
@@ -921,10 +926,4 @@ def _same_unit(a: DataUnit | None, b: DataUnit | None) -> bool:
     see check_data_unit), e.g. mock data of an observation without data.
     """
     a, b = (None if x is None or x.unit is None else x for x in (a, b))
-    if a is None or b is None:
-        return a is b
-    return all(np.array_equal(x, y) if isinstance(x, np.ndarray)
-               else x == y for x, y in zip(a, b))
-
-
-observation_parser = TypedParser(Observation, family='observation')
+    return _same_values(a, b)

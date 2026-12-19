@@ -21,61 +21,6 @@ from ._sparse_sums import SparseSumsPlan
 from .base import ObservationSky, SkyOptions
 
 
-def spatial_grid_of_regions(
-        regions: Regions,
-        size: Size | None,
-        step: Step | None,
-        rpix: Rpix | None,
-        rval: Rval | None,
-        rota: float | None
-) -> Grid:
-    """
-    Return the spatial grid of the cube of an observation of data in
-    regions: that of the regions if they have one (bins), when the grid
-    options must not be given; else (apertures) the grid of the options
-    (see make_grid), of which size is required.
-    """
-    grid = regions.grid()
-    given = [
-        key for key, value in zip(
-            GRID_OPTIONS, (size, step, rpix, rval, rota))
-        if value is not None]
-    if grid is not None and given:
-        raise ValueError(
-            f"the regions are on a grid, which is that of the model; "
-            f"remove the options {given}")
-    if grid is None:
-        if size is None:
-            raise ValueError(
-                "the regions are on the sky; the size of the grid of the "
-                "model is required")
-        grid = make_grid(
-            per_axis('size', size, 2), step, rpix, rval, rota)
-    return grid
-
-
-def spatial_options_from_regions(regions: Regions) -> tuple[str, ...]:
-    """
-    Return the options of the spatial grid of an observation of data in
-    regions that the regions give (see spatial_grid_of_regions).
-    """
-    return GRID_OPTIONS if regions.grid() is not None else ()
-
-
-def flux_weights(
-        regions: Regions, grid: Grid
-) -> scipy.sparse.csr_array:
-    """
-    Return the weights of the pixels of a spatial grid in regions
-    (see Regions.weights) times the area of a pixel (arcsec^2): the area
-    of each pixel inside each region. The sums of the surface brightness
-    of the model with them are the fluxes of the regions, whatever the
-    size of the pixels of the grid.
-    """
-    step_x, step_y = grid.coords.step[:2]
-    return regions.weights(grid) * abs(step_x * step_y)
-
-
 class ObservationRegions(ObservationSky):
     """
     The base of the observations of data in regions of the sky
@@ -213,3 +158,58 @@ class RegionsPlan(CubePlan):
         """
         self._sums.evaluate(cube, self._spectra)
         return self._spectra
+
+
+def spatial_options_from_regions(regions: Regions) -> tuple[str, ...]:
+    """
+    Return the options of the spatial grid of an observation of data in
+    regions that the regions give (see spatial_grid_of_regions).
+    """
+    return GRID_OPTIONS if regions.grid() is not None else ()
+
+
+def spatial_grid_of_regions(
+        regions: Regions,
+        size: Size | None,
+        step: Step | None,
+        rpix: Rpix | None,
+        rval: Rval | None,
+        rota: Rota | None
+) -> Grid:
+    """
+    Return the spatial grid of the cube of an observation of data in
+    regions: that of the regions if they have one (bins), when the grid
+    options must not be given; else (apertures) the grid of the options
+    (see make_grid), of which size is required.
+    """
+    grid = regions.grid()
+    given = [
+        key for key, value in zip(
+            GRID_OPTIONS, (size, step, rpix, rval, rota))
+        if value is not None]
+    if grid is not None and given:
+        raise ValueError(
+            f"the regions are on a grid, which is that of the model; "
+            f"remove the options {given}")
+    if grid is None:
+        if size is None:
+            raise ValueError(
+                "the regions are on the sky; the size of the grid of the "
+                "model is required")
+        grid = make_grid(
+            per_axis('size', size, 2), step, rpix, rval, rota)
+    return grid
+
+
+def flux_weights(
+        regions: Regions, grid: Grid
+) -> scipy.sparse.csr_array:
+    """
+    Return the weights of the pixels of a spatial grid in regions
+    (see Regions.weights) times the area of a pixel (arcsec^2): the area
+    of each pixel inside each region. The sums of the surface brightness
+    of the model with them are the fluxes of the regions, whatever the
+    size of the pixels of the grid.
+    """
+    step_x, step_y = grid.coords.step[:2]
+    return regions.weights(grid) * abs(step_x * step_y)

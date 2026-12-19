@@ -43,8 +43,7 @@ class ObservationPixelMoments(ObservationSky):
     (see gbkfit.moments.moment_item).
 
     The moments are measured from a spectral cube with the spatial axes
-    of the maps, and a spectral axis (spectral;
-    see _moments.spectral_axis for its defaults).
+    of the maps, and a spectral axis (spectral).
 
     Its options are those below, then those of every observation on the
     sky (see ObservationSky). Data it is made for give those of its grid
@@ -105,6 +104,13 @@ class ObservationPixelMoments(ObservationSky):
         known, median_size is not an odd number of at least 3, or an
         option of every observation on the sky is not valid
         (see ObservationSky).
+
+    References
+    ----------
+    Cappellari, M. 2017, MNRAS, 466, 798 (pPXF)
+    Cappellari, M., & Emsellem, E. 2004, PASP, 116, 138 (pPXF)
+    van der Marel, R. P., & Franx, M. 1993, ApJ, 407, 525
+    Wisnioski, E., et al. 2015, ApJ, 799, 209 (KMOS3D)
     """
 
     dataset_class = DatasetPixelMoments
@@ -140,10 +146,10 @@ class ObservationPixelMoments(ObservationSky):
         # The grid and the orders of the maps, and the spectral axis of
         # the cube, if given, which covers the velocities of the data
         # unless its size and rval are given,
-        # see _moments.spectral_axis
-        return grid_options(dataset.grid()) \
-            | dict(orders=dataset.orders()) \
-            | _moments.covered(options.get('spectral'), dataset)
+        # see _moments.cube_spectral_axis
+        return (
+            grid_options(dataset.grid()) | dict(orders=dataset.orders())
+            | _moments.covered(options.get('spectral'), dataset))
 
     def _dump_options(
             self, prefix: str, dump_path: bool, overwrite: bool
@@ -194,7 +200,7 @@ class ObservationPixelMoments(ObservationSky):
         check_median_size(median_size)
         self._median_size = median_size
         self._orders = check_moment_orders(options.pop('orders'), method)
-        self._spectral = _moments.spectral_axis(options.pop('spectral'))
+        self._spectral = _moments.cube_spectral_axis(options.pop('spectral'))
         self._flux_floor = flux_floor
         self._method = method
         super().__init__(
@@ -285,7 +291,7 @@ class PixelMomentsPlan(CubePlan):
 
     def __init__(
             self,
-            moments: ObservationPixelMoments,
+            observation: ObservationPixelMoments,
             model_cube: _model_cube.ModelCube,
             driver: Driver,
             drawing: SkyDrawing,
@@ -293,8 +299,8 @@ class PixelMomentsPlan(CubePlan):
     ):
         super().__init__(model_cube, driver, drawing, options)
         self._moments = MomentsPlan(
-            driver, moments.size(), moments.orders(), moments.flux_floor(),
-            moments.method(), options.dtype)
+            driver, observation.size(), observation.orders(),
+            observation.flux_floor(), observation.method(), options.dtype)
 
     def _measure(self, draw: bool = False) -> ModelData:
         # The moment maps, with the mask and the weight map they share:

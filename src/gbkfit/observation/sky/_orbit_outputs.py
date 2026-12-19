@@ -4,6 +4,12 @@ The extra outputs of the moments of stars on orbits
 velocities in the cells of their spheroid and of each orbit (the cube of
 their light in the pixels of the grid of the bins is made by
 _orbit_sky.PixelCube).
+
+References
+----------
+Binney, J., & Tremaine, S. 2008, Galactic Dynamics, 2nd ed. (beta)
+Cappellari, M., et al. 2007, MNRAS, 379, 418 (beta_z)
+Zhu, L., et al. 2018, Nature Astronomy, 2, 233 (lambda_z)
 """
 
 import astropy.units as u
@@ -11,15 +17,6 @@ import numpy as np
 from astropy.table import Table
 
 from gbkfit.model.components.spheroids import OrbitLibraryState
-
-
-__all__ = [
-    'CELLS_DESCRIPTION',
-    'ORBITS_DESCRIPTION',
-    'PROFILE_DESCRIPTION',
-    'cell_tables',
-    'orbit_table'
-]
 
 
 _KMS = u.km / u.s
@@ -67,8 +64,8 @@ def cell_tables(
     """
     radii, angles = state.cell_edges
     k = state.kpc_per_arcsec
-    # The volume of each cell, both sides of the plane: 4 pi / 3 (r_1^3
-    # - r_0^3) (sin b_1 - sin b_0)
+    # The volume of each cell, both sides of the plane:
+    # 4 pi / 3 (r_1^3 - r_0^3) (sin b_1 - sin b_0)
     volume = 4 * np.pi / 3 * np.outer(
         np.diff(radii ** 3), np.diff(np.sin(angles)))
     r0, b0 = np.meshgrid(radii[:-1], angles[:-1], indexing='ij')

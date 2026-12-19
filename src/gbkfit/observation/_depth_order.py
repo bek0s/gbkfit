@@ -13,17 +13,11 @@ from gbkfit.model import DepthUnit
 from gbkfit.params import ParamDesc, ParamScalarDesc
 
 
-__all__ = [
-    'DepthGroup',
-    'DepthOrder'
-]
-
-
 class DepthGroup(NamedTuple):
     """
     Galaxies that can pass through each other along the line of sight
     (e.g. a merger), by name, which radiative transfer evaluates
-    together (see TransferPlan), and the name of the group (the id
+    together (see TransferScenePlan), and the name of the group (the id
     'group' of its extra outputs). Each galaxy after the first has a
     parameter of its position along the line of sight from the first,
     '{galaxy}_separation' (arcsec; positive behind it, away from the

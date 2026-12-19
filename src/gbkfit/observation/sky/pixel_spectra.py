@@ -171,8 +171,9 @@ class ObservationPixelSpectra(ObservationSky):
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
         # Each spectrum runs along the first axis, at each pixel
         nspectra = self.size()[0] * self.size()[1]
-        return super().flux_scale_kinds() \
-            | dict(per_spectrum=FluxScale(('spectra',), 0, nspectra))
+        return (
+            super().flux_scale_kinds()
+            | dict(per_spectrum=FluxScale(('spectra',), 0, nspectra)))
 
     def linear_in_light(self) -> bool:
         # Its spectra of the light, through its instrument: linear; not

@@ -18,50 +18,9 @@ from gbkfit.instrument import Instrument
 from gbkfit.model.components.spheroids import SkyGrid
 
 
-__all__ = [
-    'PixelCube',
-    'bins_sky_grid'
-]
-
-
 # The smallest share of a bin in the light of a point of the sky that
 # the sky grids of orbits keep (see bins_sky_grid)
 _SHARE_FLOOR = 1e-6
-
-
-class _PSFCells(NamedTuple):
-    """
-    The PSF on the cells of a grid of the sky for orbits
-    (see _psf_cells): its image (ny, nx; a point without a PSF), its
-    half size along y and x (the margins of cells around the pixels),
-    and the affine map from the sky to the cells (see SkyGrid).
-    """
-    kernel: np.ndarray
-    margins: tuple[int, int]
-    to_cells: np.ndarray
-
-
-def _psf_cells(
-        grid: Grid, instrument: Instrument, oversampling: Sequence[int]
-) -> _PSFCells:
-    """
-    Return the PSF of an instrument on the cells of the pixels of a
-    grid, of the given oversampling (along x and y, as that of the
-    model), with margins of half the size of the PSF around them
-    (see _PSFCells).
-    """
-    fx, fy = oversampling[:2]
-    step = grid.coords.step[:2]
-    psf = instrument.psf()
-    kernel = np.ones((1, 1)) if psf is None else psf.asarray(
-        (step[0] / fx, step[1] / fy), rota=grid.coords.rota)
-    my, mx = kernel.shape[0] // 2, kernel.shape[1] // 2
-    # Pixel p covers [p - 1/2, p + 1/2), and f cells along each axis
-    matrix, offset = sky_to_pixel(grid)
-    f = np.array([fx, fy], dtype=float)
-    to_cells = np.column_stack(
-        (f[:, None] * matrix, f * (offset + 0.5) + (mx, my)))
-    return _PSFCells(kernel, (my, mx), to_cells)
 
 
 def bins_sky_grid(
@@ -84,8 +43,8 @@ def bins_sky_grid(
     grid = regions.grid()
     if grid is None:
         raise ValueError(
-            "orbits are recorded in bins of the pixels of a grid, not in "
-            "apertures")
+            "orbits are recorded in bins of the pixels of a grid (e.g. "
+            "Voronoi bins), not in apertures")
     fx, fy = oversampling[:2]
     psf = _psf_cells(grid, instrument, oversampling)
     my, mx = psf.margins
@@ -165,12 +124,48 @@ class PixelCube:
         cells of each pixel, and per arcsec^2 (as the model cubes of
         other stars).
         """
-        (ny, nx), (fy, fx), (my, mx) = \
-            self.shape, self._oversampling, self._margins
+        (ny, nx), (fy, fx), (my, mx) = (
+            self.shape, self._oversampling, self._margins)
         nchannels = len(spectra)
         cube = spectra.reshape(nchannels, *self.grid.shape)
         cube = scipy.signal.fftconvolve(
             cube, self._kernel[None], mode='same', axes=(1, 2))
         cube = cube[:, my:my + ny * fy, mx:mx + nx * fx]
-        return cube.reshape(nchannels, ny, fy, nx, fx).sum(axis=(2, 4)) \
-            / self._area
+        return (
+            cube.reshape(nchannels, ny, fy, nx, fx).sum(axis=(2, 4))
+            / self._area)
+
+
+class _PSFCells(NamedTuple):
+    """
+    The PSF on the cells of a grid of the sky for orbits
+    (see _psf_cells): its image (ny, nx; a point without a PSF), its
+    half size along y and x (the margins of cells around the pixels),
+    and the affine map from the sky to the cells (see SkyGrid).
+    """
+    kernel: np.ndarray
+    margins: tuple[int, int]
+    to_cells: np.ndarray
+
+
+def _psf_cells(
+        grid: Grid, instrument: Instrument, oversampling: Sequence[int]
+) -> _PSFCells:
+    """
+    Return the PSF of an instrument on the cells of the pixels of a
+    grid, of the given oversampling (along x and y, as that of the
+    model), with margins of half the size of the PSF around them
+    (see _PSFCells).
+    """
+    fx, fy = oversampling[:2]
+    step = grid.coords.step[:2]
+    psf = instrument.psf()
+    kernel = np.ones((1, 1)) if psf is None else psf.asarray(
+        (step[0] / fx, step[1] / fy), rota=grid.coords.rota)
+    my, mx = kernel.shape[0] // 2, kernel.shape[1] // 2
+    # Pixel p covers [p - 1/2, p + 1/2), and f cells along each axis
+    matrix, offset = sky_to_pixel(grid)
+    f = np.array([fx, fy], dtype=float)
+    to_cells = np.column_stack(
+        (f[:, None] * matrix, f * (offset + 0.5) + (mx, my)))
+    return _PSFCells(kernel, (my, mx), to_cells)

@@ -1,7 +1,8 @@
 """
-The options of the kinds of observations on the sky: the types of the
-options of their grids, the configuration of grids and of the options
-their data give, and checks of options.
+The options of the kinds of observations on the sky: the types of their
+oversampling and median filter (those of their grids are those of every
+grid on the sky, see gbkfit.grid.options), the configuration of grids
+and of the options their data give, and checks of options.
 """
 
 from collections.abc import Sequence
@@ -23,9 +24,6 @@ if TYPE_CHECKING:
 # The options of the axes on the sky of the grid of an observation
 # (see grid_options)
 GRID_OPTIONS = ('size', 'step', 'rpix', 'rval', 'rota')
-
-# The types of the options of the grids of observations on the sky are
-# those of every grid on the sky: see gbkfit.grid.options
 
 # How many times the model is oversampled along each axis of the data
 # (see ObservationSky), of data of two axes (an image, moment maps,
@@ -112,8 +110,8 @@ def warn_unsmoothed_weights(
     Warn if the weights are to be smoothed, but the instrument has no
     PSF or LSF to smooth them with.
     """
-    if smooth_weights and instrument.psf() is None \
-            and instrument.lsf() is None:
+    if (smooth_weights and instrument.psf() is None
+            and instrument.lsf() is None):
         warn(
             "smooth_weights is true, but the instrument has no PSF or LSF "
             "to smooth the weights with")

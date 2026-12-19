@@ -360,3 +360,18 @@ def test_region_spectra_spatial_grid_options():
             regions=circle,
             spectral=SpectralAxis(size=5, convention='relativistic'),
             size=[8, 8])
+
+
+def test_a_unit_per_beam_is_refused_where_it_is_given():
+    # The spectra of regions are fluxes: the option unit says so, not
+    # the plan of the observation
+    from gbkfit.config import error_location
+    from gbkfit.observation import observation_parser
+    info = {
+        k: v for k, v in aspec_of_apertures(APERTURES[:2]).items()
+        if k not in INSTRUMENT}
+    with pytest.raises(ValueError) as error:
+        observation_parser.load(
+            info | dict(instrument=INSTRUMENT, unit='Jy/beam'))
+    assert error_location(error.value)[0] == ['unit']
+    assert 'are fluxes' in str(error.value)

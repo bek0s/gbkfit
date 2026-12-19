@@ -239,6 +239,17 @@ def test_the_default_step_samples_the_longest_baseline_five_times():
         int(np.ceil(8 / step)) for step in observable.step()[:2])
 
 
+def test_the_check_of_the_sampling_is_of_the_same_field():
+    # At half the step, of the field the pixels cover: a fov of 10 in
+    # pixels of 3 is 4 pixels, 12 arcsec, not 7 half pixels (10.5)
+    from gbkfit.observation import ObservationVisibilities
+    observable = ObservationVisibilities(coverage=COVERAGE, fov=10, step=3)
+    refined = observable._refined()
+    assert refined.size()[:2] == (8, 8)
+    assert refined.rpix()[:2] == tuple(
+        2 * x + 0.5 for x in observable.rpix()[:2])
+
+
 @pytest.mark.parametrize('options, message', [
     (dict(fov=60), None),
     (dict(fov=40, step=1.25), "change by"),

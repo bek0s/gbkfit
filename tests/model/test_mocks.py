@@ -360,6 +360,14 @@ def test_each_observation_has_its_own_noise(driver):
         np.testing.assert_allclose(mock['brightness'].error(), rms)
 
 
+def test_mocks_take_a_dataset_for_each_observation(driver):
+    plan = plan_of(
+        driver, dict(type='pixel_brightness') | RECORDED['pixel_brightness'])
+    _, _, params = evaluate(plan)
+    with pytest.raises(ValueError, match="2 items for 1 observations"):
+        draw_mocks(plan, params, MockOptions(), [None, None])
+
+
 @pytest.mark.parametrize('name', ['pixel_brightness', 'pixel_spectra'])
 def test_the_noise_of_recorded_data_is_that_of_their_errors(driver, name):
     # Without a noise of its own, an observation of what its instrument

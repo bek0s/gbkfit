@@ -5,7 +5,7 @@ sums of the light of pixels (e.g. of regions, or visibilities).
 """
 
 from collections.abc import Mapping
-from typing import NamedTuple
+from typing import NamedTuple, TypeAlias
 
 import astropy.units
 import numpy as np
@@ -17,7 +17,8 @@ from gbkfit.model import DataUnit
 
 # The unit and the beam of each item of data, by name
 # (see DataProperties.units)
-ItemUnits = Mapping[str, tuple[astropy.units.UnitBase | None, Beam | None]]
+ItemUnits: TypeAlias = Mapping[
+    str, tuple[astropy.units.UnitBase | None, Beam | None]]
 
 
 class LightUnit(NamedTuple):
@@ -87,7 +88,8 @@ def flux_per_area(unit: astropy.units.UnitBase) -> astropy.units.UnitBase:
     """
     if gbkfit.units.spatial_unit(unit) != astropy.units.dimensionless_unscaled:
         raise ValueError(
-            f"the data of regions are fluxes, sums over their pixels: their "
-            f"unit is one of flux (e.g. 'Jy', '1e-20 erg/s/cm2/Angstrom', "
-            f"'Jy km/s'); {gbkfit.units.format_unit(unit)!r} is not")
+            f"the data are fluxes, sums over pixels (e.g. of regions, or "
+            f"visibilities): their unit is one of flux (e.g. 'Jy', "
+            f"'1e-20 erg/s/cm2/Angstrom', 'Jy km/s'); "
+            f"{gbkfit.units.format_unit(unit)!r} is not")
     return unit / astropy.units.arcsec ** 2

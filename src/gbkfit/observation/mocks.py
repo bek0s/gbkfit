@@ -4,6 +4,7 @@ options: the section 'mock' of configurations, which the task eval draws
 (see MockOptions).
 """
 
+import warnings
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -186,8 +187,8 @@ def draw_mocks(
     see objective.OrbitBlock).
 
     The noise of each observation is its own, or of the errors of its
-    data, if given (see noise_of). The draws
-    write over the models of the plan, which evaluates them again after
+    data, if given (see noise_of). The draws write over the models of
+    the plan, which evaluates them again after
     (see GroupPlan.borrow_plans).
 
     Parameters
@@ -209,13 +210,14 @@ def draw_mocks(
     -------
     list of list of Dataset
         The mock data, in the units of the models: those of each mock, a
-        dataset for each observation (e.g. the datasets of
-        GroupPlan.for_datasets).
+        dataset for each observation in their order (e.g. for
+        GroupPlan.for_datasets, by index).
 
     Raises
     ------
     ValueError
-        If an observation has no noise and its data cannot give one
+        If datasets has not one item for each observation, an
+        observation has no noise and its data cannot give one
         (see noise_of), or a noise does not suit the data of its
         observation (see Noise.draw) or is correlated on the sky by a
         PSF that varies along the spectral axis, which the errors of
@@ -224,6 +226,11 @@ def draw_mocks(
     observations = plan.group().observations()
     if datasets is None:
         datasets = [None] * len(observations)
+    elif len(datasets) != len(observations):
+        raise ValueError(
+            f"datasets has {len(datasets)} items for {len(observations)} "
+            f"observations: give one for each, in their order (None for "
+            f"one without data)")
     streams = np.random.SeedSequence(options.seed()).spawn(len(observations))
     with plan.borrow_plans() as plans:
         states = plan.galaxy_states(params)
@@ -325,12 +332,9 @@ def _scatter(draws: Sequence[HostModelData]) -> dict[str, np.ndarray]:
     scatter = {}
     for key in draws[0]:
         values = np.stack([draw[key].data for draw in draws])
-        finite = np.isfinite(values)
-        count = finite.sum(axis=0)
-        values = np.where(finite, values, 0)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            mean = values.sum(axis=0) / count
-            variance = np.where(
-                finite, (values - mean) ** 2, 0).sum(axis=0) / (count - 1)
-        scatter[key] = np.where(count >= 2, np.sqrt(variance), np.nan)
+        values = np.where(np.isfinite(values), values, np.nan)
+        # NaN, without a warning, of fewer than two finite values
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)
+            scatter[key] = np.nanstd(values, axis=0, ddof=1)
     return scatter

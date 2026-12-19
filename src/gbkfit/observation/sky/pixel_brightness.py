@@ -33,8 +33,8 @@ __all__ = [
 
 def _image_extra(data: np.ndarray, grid: Grid) -> GridData:
     """
-    Make an extra output on a grid of ModelCube an image (its one
-    channel).
+    Return an extra output of a ModelCube on its grid as an image (its
+    one channel).
     """
     return GridData(data[0], grid.spatial().coords, None)
 

@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from gbkfit.config import warn
-from gbkfit.grid import SpectralAxis, make_cube_grid
 from gbkfit.dataset import Dataset
+from gbkfit.grid import SpectralAxis, make_cube_grid
 from gbkfit.instrument import Instrument
 from gbkfit.moments import DeviceMomentMaps
 from gbkfit.utils import numutils
@@ -42,41 +42,57 @@ OPTION_TITLES = dict(
     method='Measurement method')
 
 # The smallest dispersion (km/s) a spectral axis derived from the data
-# leaves room for (see spectral_axis)
+# leaves room for (see cube_spectral_axis)
 _MIN_DISPERSION = 100
 
 # The percentiles of the moments of the data that a spectral axis
-# derived from them takes (see spectral_axis): of moment1, the values
-# within three dispersions of the range between them; of moment2, the
-# upper one
+# derived from them takes (see cube_spectral_axis): of moment1, the
+# values within three dispersions of the range between them; of moment2,
+# the upper one
 _PERCENTILES = (0.5, 99.5)
 
 
-def spectral_axis(
+def cube_spectral_axis(
         spectral: SpectralAxis,
         dataset: Dataset | None = None
 ) -> SpectralAxis:
     """
     Return the spectral axis of the cube that moments are measured from:
-    the given one, with the defaults of the options not given: the step
-    SPEC_STEP; the size and the velocity rval, at the channel rpix (the
-    centre by default), that cover the velocities of the moments of the
-    data, if they have moment 1, or else SPEC_RANGE and 0. The
-    velocities of the data are the range of moment1, and three times the
-    largest dispersion on each side: that of moment2, but at least
-    _MIN_DISPERSION (also without moment2), so that the lines of a model
-    with a larger dispersion than the data's are not cut. So that a few
-    bad values (e.g. at noisy edges) do not make the axis long, the
-    largest dispersion is the upper percentile of _PERCENTILES of
-    moment2, and the range that of the values of moment1 within three of
-    it of the range between its percentiles; a warning tells how many
-    are not (the velocities of the model there are its own, but such
-    data are likely bad: mask them, e.g. by the sigma clipping of
-    gbkfit.prep). A given size, rpix or rval is kept. Without rval, the
-    axis is centred on the range (or on 0), and rval is the velocity of
-    its channel rpix: a given rpix only refers to a channel of the same
-    axis. With rval, the size covers the range around rval, at the
-    centre (or from the first channel, rval - rpix step, given rpix).
+    the given one, with the defaults of the options not given. A given
+    size, rpix or rval is kept.
+
+    - The step is SPEC_STEP.
+    - The size and the velocity rval, at the channel rpix (the centre by
+      default), cover the velocities of the data, if they have moment 1,
+      or else SPEC_RANGE and 0.
+    - The velocities of the data are the range of moment1, and three
+      times the largest dispersion on each side: that of moment2, but at
+      least _MIN_DISPERSION (also without moment2), so that the lines of
+      a model with a larger dispersion than the data's are not cut.
+    - So that a few bad values (e.g. at noisy edges) do not make the
+      axis long, the largest dispersion is the upper percentile of
+      _PERCENTILES of moment2, and the range that of the values of
+      moment1 within three of it of the range between its percentiles;
+      a warning tells how many are not (the velocities of the model
+      there are its own, but such data are likely bad: mask them, e.g.
+      by the sigma clipping of gbkfit.prep).
+    - Without rval, the axis is centred on the range (or on 0), and rval
+      is the velocity of its channel rpix: a given rpix only refers to a
+      channel of the same axis. With rval, the size covers the range
+      around rval, at the centre (or from the first channel,
+      rval - rpix step, given rpix).
+
+    Parameters
+    ----------
+    spectral : SpectralAxis
+        The spectral axis, of the options given.
+    dataset : Dataset, optional
+        The data of the moments, if any.
+
+    Returns
+    -------
+    SpectralAxis
+        The spectral axis, complete.
 
     Raises
     ------
@@ -133,13 +149,13 @@ def covered(
     Return the spectral axis of the cube that the moments of an
     observation made for data are measured from, as its option spectral:
     the given one, that covers the velocities of the data unless its
-    size and rval are given (see spectral_axis); none if it is not
+    size and rval are given (see cube_spectral_axis); none if it is not
     given, or they are.
     """
     if spectral is None or (
             spectral.size() is not None and spectral.rval() is not None):
         return {}
-    return dict(spectral=spectral_axis(spectral, dataset))
+    return dict(spectral=cube_spectral_axis(spectral, dataset))
 
 
 def warn_unmasked_noise(flux_floor: float, instrument: Instrument) -> None:
@@ -165,8 +181,8 @@ def spectra_model_cube(
     Return the ModelCube of the spectra that the moments of an
     observation are measured from, as it sees them with its options
     (see SkyOptions): on its spatial grid and its spectral axis
-    (see spectral_axis), smoothed by the median filter of median_size
-    (if given; see ModelCube).
+    (see cube_spectral_axis), smoothed by the median filter of
+    median_size (if given; see ModelCube).
     """
     grid = observation.grid()
     coords = grid.coords

@@ -3,7 +3,7 @@ The observation of spectra along a long slit.
 """
 
 from collections.abc import Mapping
-from typing import Any, TypeAlias
+from typing import Any
 
 import numpy as np
 
@@ -29,21 +29,6 @@ from .base import DType, ObservationSky, SkyOptions
 __all__ = [
     'ObservationSlitSpectra'
 ]
-
-
-# The width of a slit
-_Width: TypeAlias = Length
-
-
-def _slit_grid_options(grid: Grid, sizes: bool = True) -> dict[str, Any]:
-    """
-    Return the options of the grid of a slit (see grid_options) but its
-    rotation, which the position angle of the slit gives
-    (see x_axis_rota).
-    """
-    options = grid_options(grid, sizes)
-    del options['rota']
-    return options
 
 
 class ObservationSlitSpectra(ObservationSky):
@@ -131,8 +116,9 @@ class ObservationSlitSpectra(ObservationSky):
     ) -> dict[str, Any]:
         # Oriented by the slit of the data, not the rotation of its
         # grid
-        return _slit_grid_options(dataset.grid()) \
-            | dict(slit_pa=dataset.slit_pa())
+        return (
+            _slit_grid_options(dataset.grid())
+            | dict(slit_pa=dataset.slit_pa()))
 
     @classmethod
     def sampling_from_data(cls, dataset: Dataset) -> tuple[str, ...]:
@@ -170,7 +156,7 @@ class ObservationSlitSpectra(ObservationSky):
             rpix: SlitRpix | None = None,
             rval: SlitRval | None = None,
             slit_pa: Rota | None = None,
-            slit_width: _Width | None = None,
+            slit_width: Length | None = None,
             sky_rval: SkyPosition = (0, 0),
             smooth_weights: bool = False,
             source_grid: SourceGrid | None = None,
@@ -198,11 +184,6 @@ class ObservationSlitSpectra(ObservationSky):
             options['spectral'])
         if slit_width is None:
             slit_width = grid.coords.step[0]
-        sky_rval = tuple(sky_rval)
-        if len(sky_rval) != 2:
-            raise ValueError(
-                f"sky_rval is the RA and Dec of the reference point of the "
-                f"slit; it is {sky_rval}")
         self._sky_rval = float(sky_rval[0]), float(sky_rval[1])
         self._slit_width = slit_width
         self._smooth_weights = smooth_weights
@@ -219,6 +200,11 @@ class ObservationSlitSpectra(ObservationSky):
         return self._slit_width
 
     def sky_rval(self) -> tuple[float, float]:
+        """
+        Return the RA and Dec (degrees) of the reference point of the
+        slit (rpix along it), the origin of the frame of its model
+        (see ObservationSky.sky_rval).
+        """
         return self._sky_rval
 
     def _data_pixels_shape(self) -> tuple[int, int]:
@@ -250,8 +236,9 @@ class ObservationSlitSpectra(ObservationSky):
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
         # Each spectrum runs along the first axis, at each position
         # along the slit
-        return super().flux_scale_kinds() \
-            | dict(per_spectrum=FluxScale(('spectra',), 0, self.size()[0]))
+        return (
+            super().flux_scale_kinds()
+            | dict(per_spectrum=FluxScale(('spectra',), 0, self.size()[0])))
 
     def linear_in_light(self) -> bool:
         # Its spectra of the light, through its instrument: linear
@@ -326,3 +313,14 @@ class SlitSpectraPlan(CubePlan):
         return dict(spectra=ModelItem(
             plan.cube()[:, 0, :],
             weights=None if weights is None else weights[:, 0, :]))
+
+
+def _slit_grid_options(grid: Grid, sizes: bool = True) -> dict[str, Any]:
+    """
+    Return the options of the grid of a slit (see grid_options) but its
+    rotation, which the position angle of the slit gives
+    (see x_axis_rota).
+    """
+    options = grid_options(grid, sizes)
+    del options['rota']
+    return options

@@ -113,12 +113,13 @@ class ObservationRegionSpectra(ObservationRegions):
     def _dump_options(
             self, prefix: str, dump_path: bool, overwrite: bool
     ) -> dict[str, Any]:
-        return dict(spectral=self.spectral().dump()) \
-            | self._dump_spatial_grid()
+        return (
+            dict(spectral=self.spectral().dump()) | self._dump_spatial_grid())
 
     def _kind_options(self) -> dict[str, Any]:
-        return dict(regions=self._regions, spectral=self.spectral()) \
-            | self._dump_spatial_grid()
+        return (
+            dict(regions=self._regions, spectral=self.spectral())
+            | self._dump_spatial_grid())
 
     def __init__(
             self,
@@ -182,8 +183,9 @@ class ObservationRegionSpectra(ObservationRegions):
     def flux_scale_kinds(self) -> dict[str, FluxScale]:
         # Each spectrum runs along the first axis, of each region
         nregions = self._regions.nregions()
-        return super().flux_scale_kinds() \
-            | dict(per_spectrum=FluxScale(('spectra',), 0, nregions))
+        return (
+            super().flux_scale_kinds()
+            | dict(per_spectrum=FluxScale(('spectra',), 0, nregions)))
 
     def linear_in_light(self) -> bool:
         # The sums of its spectra of the light, through its instrument:
@@ -210,8 +212,6 @@ class ObservationRegionSpectra(ObservationRegions):
             self, driver: Driver, drawing: SkyDrawing
     ) -> RegionSpectraPlan:
         options = self._sky_options
-        # The masking of ModelCube is disabled: every pixel of a region
-        # adds to its spectrum
         model_cube = _model_cube.ModelCube.from_options(
             self._grid, options, oversampling=options.oversampling,
             smooth_weights=False)

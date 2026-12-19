@@ -128,9 +128,8 @@ class GroupPlan:
     Raises
     ------
     ValueError
-        If there is not one driver per galaxy and one per observation.
-    ValueError
-        If what an observation sees does not go with it
+        If there is not one driver per galaxy and one per observation,
+        what an observation sees does not go with it
         (see Observation.plan), a galaxy cannot plan its stage
         (see Galaxy.plan_stage), or the mass of a galaxy cannot be laid
         out on the sky at the reference values.
@@ -144,8 +143,8 @@ class GroupPlan:
             reference: ParamValues | None = None
     ):
         galaxies, observations = group.galaxies(), group.observations()
-        if len(galaxy_drivers) != len(galaxies) \
-                or len(observation_drivers) != len(observations):
+        if (len(galaxy_drivers) != len(galaxies)
+                or len(observation_drivers) != len(observations)):
             raise ValueError(
                 f"a group of {len(galaxies)} galaxies and "
                 f"{len(observations)} observations needs a driver for each; "
@@ -168,8 +167,8 @@ class GroupPlan:
                     group.sky_origin(), driver, group.cosmology(),
                     g in lensing))
         self._stages = tuple(stages)
-        self._reference_state = None if reference is None \
-            else self._reference_of(reference)
+        self._reference_state = (
+            None if reference is None else self._reference_of(reference))
         plans = []
         for i, (observation, driver) in enumerate(
                 zip(observations, self._observation_drivers)):
@@ -187,9 +186,10 @@ class GroupPlan:
         for i, driver in enumerate(self._observation_drivers):
             on_driver.setdefault(id(driver), []).append(i)
         self._on_drivers = tuple(tuple(on) for on in on_driver.values())
-        self._executor = None if len(self._on_drivers) == 1 \
+        self._executor = (
+            None if len(self._on_drivers) == 1
             else concurrent.futures.ThreadPoolExecutor(
-                len(self._on_drivers), thread_name_prefix='gbkfit-driver')
+                len(self._on_drivers), thread_name_prefix='gbkfit-driver'))
         self._init_evaluations()
 
     def _reference_of(self, values: ParamValues) -> Reference:
@@ -513,11 +513,11 @@ class GroupPlan:
         value of the last evaluation (see StageCache).
 
         After the stages of the galaxies (on their drivers), the
-        observations on each driver are
-        evaluated one after the other, and those on different drivers at
-        the same time, each driver in a thread of its own (the extra
-        outputs of each observation go to out_extra after, in their
-        order); an error of one is raised once all are done.
+        observations on each driver are evaluated one after the other,
+        and those on different drivers at the same time, each driver in
+        a thread of its own (the extra outputs of each observation go to
+        out_extra after, in their order); an error of one is raised once
+        all are done.
 
         Parameters
         ----------
@@ -587,8 +587,9 @@ class GroupPlan:
         with (self._lock, self._timers.measure('model_pieces'),
               threadutils.single_threaded_blas()):
             for k in range(len(elements) + 1):
-                values = base if k == 0 \
-                    else with_elements(base, [elements[k - 1]], 1.0)
+                values = (
+                    base if k == 0
+                    else with_elements(base, [elements[k - 1]], 1.0))
                 states = self._galaxy_states(values, None)
                 self._evaluate_models(observations, values, states, None)
                 for i in observations:
@@ -836,6 +837,8 @@ def place_drivers(
 
     Parameters
     ----------
+    group : ObservationGroup
+        The group.
     driver : Driver, optional
         The driver of those that the placement leaves out; the host by
         default.

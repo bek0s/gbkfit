@@ -613,6 +613,17 @@ def test_what_an_observation_sees_is_checked(seen, message):
         seen_group(seen)
 
 
+def test_a_name_alone_is_what_the_one_observation_sees():
+    # Not its letters, as if each were what an observation sees
+    from gbkfit.model import galaxy_parser
+    galaxies = [
+        galaxy_parser.load(dict(name=name, components=[band_disk('disk')]))
+        for name in ('a', 'b')]
+    group = ObservationGroup(
+        galaxies, ObservationPixelBrightness(size=(8, 8)), seen='b')
+    assert group.seen_galaxies(0) == (1,)
+
+
 def test_a_component_chosen_must_emit_what_the_observation_sees():
     # An image sees light in bands; a cube of lines without the
     # continuum does not see them

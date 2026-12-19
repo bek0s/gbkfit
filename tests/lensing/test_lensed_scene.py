@@ -385,7 +385,8 @@ def test_the_extra_outputs_of_a_scene_hold_fields_of_each_component():
 
 
 def test_observations_plan_planes_on_their_depth_axis():
-    from gbkfit.observation.depth import Depth, depth_axes
+    from gbkfit.observation import Depth
+    from gbkfit.observation._scene import depth_axes
     galaxy = galaxy_parser.load(dict(
         name='arc', redshift=1.5, components=[dict(
             type='continuum_thick_disk', loose=False, tilted=False,

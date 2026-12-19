@@ -401,11 +401,10 @@ class Scene:
 class ScenePlan(abc.ABC):
     """
     The evaluation of a scene on a grid (e.g. along the line of sight of
-    an observation, as it needs, see Scene.evaluation and
-    gbkfit.observation.plan_scene): the plan of each galaxy, whose light
-    adds up in the image or spectral cube, and of a scene with light
-    from behind it (see Scene.behind), the transmission of its column at
-    each evaluation (see transmission).
+    an observation, as it needs, see Scene.evaluation): the plan of each
+    galaxy, whose light adds up in the image or spectral cube, and of a
+    scene with light from behind it (see Scene.behind), the transmission
+    of its column at each evaluation (see transmission).
     """
 
     def __init__(self, scene: Scene, grid: Grid, target: SceneTarget):

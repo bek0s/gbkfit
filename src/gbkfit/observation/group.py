@@ -10,7 +10,6 @@ import logging
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any, NamedTuple, Self
 
-
 from gbkfit.config import config_path, item_prefixes, warn
 from gbkfit.cosmology import DEFAULT, Cosmology
 from gbkfit.dataset import Dataset
@@ -89,13 +88,13 @@ class ObservationGroup:
     meet on the sky as their coordinates say. (The frames are aligned by
     that shift alone: those of reference pixels far apart near a pole
     also turn, by about their separation times tan(Dec), which is warned
-    of; e.g. 0.04 deg for 1 arcmin at Dec -66.5 deg.) An observation
-    with offsets of its frame (see ObservationSky) sees the galaxies
-    moved by them too, for what the coordinates do not know (e.g. the
-    errors of their astrometry); each galaxy seen on the sky needs an
-    observation on the sky without them. The rays of its pixels meet the
-    lenses moved as the galaxies (see Tracer). The observations that are
-    not on the sky see the parameters as they are.
+    of above 0.1 deg: e.g. 0.11 deg for 3 arcmin at Dec -66.5 deg.) An
+    observation with offsets of its frame (see ObservationSky) sees the
+    galaxies moved by them too, for what the coordinates do not know
+    (e.g. the errors of their astrometry); each galaxy seen on the sky
+    needs an observation on the sky without them. The rays of its pixels
+    meet the lenses moved as the galaxies (see Tracer). The observations
+    that are not on the sky see the parameters as they are.
 
     The group describes the galaxies and the observations; its
     evaluation is planned on devices by plan (see GroupPlan), where the
@@ -131,15 +130,16 @@ class ObservationGroup:
         The cosmology of the galaxies, that of their setup
         (see Galaxy.plan_stage); Planck18 by default
         (see gbkfit.cosmology.DEFAULT).
-    seen : Sequence, optional
-        What each observation sees, one item for each, in their order:
-        None for everything (every galaxy, and of each, the components
-        whose light it sees, e.g. in its band), or names, one or a
-        sequence of them: of galaxies, which it sees whole, and of
-        components ('galaxy.component', or the name of the component
-        alone when there is one galaxy), whose galaxies it sees with the
-        light of those components alone (e.g. a map of the moments of
-        one component of a decomposition of the spectra). The opacity of
+    seen : str or Sequence, optional
+        What each observation sees, one item for each, in their order
+        (or the item alone, of one observation): None for everything
+        (every galaxy, and of each, the components whose light it sees,
+        e.g. in its band), or names, one or a sequence of them: of
+        galaxies, which it sees whole, and of components
+        ('galaxy.component', or the name of the component alone when
+        there is one galaxy), whose galaxies it sees with the light of
+        those components alone (e.g. a map of the moments of one
+        component of a decomposition of the spectra). The opacity of
         every component of the galaxies it sees applies. None by default
         (each observation sees everything).
 
@@ -166,7 +166,7 @@ class ObservationGroup:
             lenses: Lens | Sequence[Lens] = (),
             depth_order: Sequence[str | DepthGroup] | None = None,
             cosmology: Cosmology | None = None,
-            seen: Sequence[str | Sequence[str] | None] | None = None
+            seen: str | Sequence[str | Sequence[str] | None] | None = None
     ):
         self._galaxies = iterutils.tuplify(galaxies)
         observations = iterutils.tuplify(observations)
@@ -203,8 +203,8 @@ class ObservationGroup:
              for galaxy in self._galaxies], self._prefixes)
         # The separations of the galaxies of groups, by galaxy
         separations = {} if self._depth is None else self._depth.pdescs()
-        self._separations = {} if self._depth is None \
-            else self._depth.separations()
+        self._separations = (
+            {} if self._depth is None else self._depth.separations())
         if taken := sorted(separations.keys() & galaxy_pdescs.keys()):
             raise ValueError(
                 f"the parameters of the separations of galaxies have the "
@@ -246,7 +246,9 @@ class ObservationGroup:
         self._sky_origin = None if first is None else frames[first].origin
         if seen is None:
             seen = [None] * len(observations)
-        elif len(seen) != len(observations):
+        elif isinstance(seen, str):
+            seen = [seen]
+        if len(seen) != len(observations):
             with config_path('seen'):
                 raise ValueError(
                     f"seen has {len(seen)} items for {len(observations)} "
@@ -267,7 +269,7 @@ class ObservationGroup:
             in zip(observations, labels, chosen, frames, alignments(frames)))
         check_offsets(self._galaxies, frames, seen)
         warn_frames(self._galaxies, frames, seen)
-        _warn_unused_masses(self._galaxies, observations, seen, self._lensing)
+        self._warn_unused_masses()
         self._warn_idle_lenses()
         self._check_observations()
 
@@ -357,25 +359,52 @@ class ObservationGroup:
         name = self._galaxies[index].name()
         return str(index) if name is None else repr(name)
 
+    def _warn_unused_masses(self) -> None:
+        """
+        Warn (see warn) of each galaxy with mass that neither its
+        components, the observations that see it nor a lens takes
+        (e.g. of components without 'mass' velocity traits): only
+        derived values can then use it.
+        """
+        for g, galaxy in enumerate(self._galaxies):
+            if (galaxy.mass_model() is None or galaxy.components_use_mass()
+                    or g in self._lensing):
+                continue
+            if any(g in member.seen and member.observation.takes_mass()
+                   for member in self._members):
+                continue
+            with config_path('galaxies', g):
+                warn(
+                    f"the mass of galaxy {self._galaxy_label(g)} is used by "
+                    f"none of its components ('mass' velocity traits or a "
+                    f"vertical equilibrium), none of its observations "
+                    f"(profiles of its mass) and no lens: only derived "
+                    f"values can use it")
+
     def _warn_idle_lenses(self) -> None:
         """
         Warn (see warn) of each lens that bends the light of no galaxy
-        that an observation sees: of none behind it.
+        that an observation on the sky sees: of none behind it (the
+        others, e.g. profiles, see no light).
         """
         if self._tracer is None:
             return
         planes = self._tracer.planes()
         plane_of = {
             g: p for p, plane in enumerate(planes) for g in plane.galaxies}
-        farthest = max(
-            plane_of[g] for member in self._members for g in member.seen)
+        farthest = max((
+            plane_of[g] for member in self._members
+            if member.observation.sky_frame() is not None
+            for g in member.seen), default=-1)
         for p, plane in enumerate(planes):
             for i in plane.lenses:
                 if p >= farthest:
-                    warn(
-                        f"lens {self._lenses[i].name()!r} bends the light of "
-                        f"no galaxy that an observation sees: none is behind "
-                        f"it (at redshift {self._lenses[i].redshift()})")
+                    with config_path('lenses', i):
+                        warn(
+                            f"lens {self._lenses[i].name()!r} bends the "
+                            f"light of no galaxy that an observation on the "
+                            f"sky sees: none is behind it (at redshift "
+                            f"{self._lenses[i].redshift()})")
 
     def _check_observations(self) -> None:
         """
@@ -649,9 +678,9 @@ class ObservationGroup:
         """
         Check whether the galaxy of the given index follows the
         observations that see it onto their driver, unless placed
-        (see drivers): whether it has no mass, so that its stage is for
-        them alone. (The functions of a galaxy with mass, of the derived
-        values, run on its own driver; see GroupPlan.functions.)
+        (see place_drivers): whether it has no mass, so that its stage
+        is for them alone. (The functions of a galaxy with mass, of the
+        derived values, run on its own driver; see GroupPlan.functions.)
         """
         return self._galaxies[index].mass_model() is None
 
@@ -948,31 +977,3 @@ def _with_observation_pdescs(
                 f"observations: {repeated}; rename the observations")
         pdescs |= own
     return pdescs
-
-
-def _warn_unused_masses(
-        galaxies: Sequence[Galaxy],
-        observations: Sequence[Observation],
-        seen: Sequence[Sequence[int]],
-        lensing: Collection[int]
-) -> None:
-    """
-    Log a warning for each galaxy with mass that neither its components,
-    the observations that see it nor a lens (those of the given indices
-    are the masses of pieces of lenses) take (e.g. of components without
-    'mass' velocity traits): only derived values can then use it.
-    """
-    for g, galaxy in enumerate(galaxies):
-        if galaxy.mass_model() is None or galaxy.components_use_mass() \
-                or g in lensing:
-            continue
-        if any(g in indices and observation.takes_mass()
-               for observation, indices in zip(observations, seen)):
-            continue
-        name = f"galaxy {g}" if galaxy.name() is None \
-            else f"galaxy {galaxy.name()!r}"
-        _log.warning(
-            f"the mass of {name} is used by none of its components ('mass' "
-            f"velocity traits or a vertical equilibrium), none of its "
-            f"observations (profiles of its mass) and no lens: only derived "
-            f"values can use it")

@@ -21,7 +21,8 @@ class FluxScaledPlan(ObservationPlan):
     The plan of an observation times a flux scale of several values
     (see ObservationSky): its items of light are times the values, each
     along the axis of the scale (one value at each point of the other
-    axes).
+    axes). Its extra outputs (e.g. the cubes of the model) are those of
+    the plan, before the scale, which is of its items alone.
     """
 
     def __init__(

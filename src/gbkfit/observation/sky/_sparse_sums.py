@@ -41,9 +41,9 @@ class SparseSumsPlan:
         self._backend = driver.native_class('DModel', dtype)()
 
         def to_device(
-                values: npt.ArrayLike, dtype_: npt.DTypeLike
+                values: npt.ArrayLike, item_dtype: npt.DTypeLike
         ) -> DeviceArray:
-            return driver.mem_copy_h2d(np.asarray(values).astype(dtype_))
+            return driver.mem_copy_h2d(np.asarray(values).astype(item_dtype))
 
         # The chunks of each row: from each start, at most _CHUNK pixels
         # to its end (the rows are contiguous in the matrix, and empty

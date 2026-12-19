@@ -14,12 +14,11 @@ import numpy as np
 import scipy.ndimage
 from astropy.stats import gaussian_fwhm_to_sigma
 
-from gbkfit.grid import Grid, GridData, VelocityConvention
 import gbkfit.units
 from gbkfit.driver import DeviceArray, Driver, DriverFFT, check_array_size
+from gbkfit.grid import Grid, GridData, VelocityConvention
 from gbkfit.instrument import (
-    LSF, PSF, ChannelLSF, PrimaryBeam, VelocityChannel)
-from gbkfit.instrument import LSFPoint, PSFPoint
+    LSF, PSF, ChannelLSF, LSFPoint, PSFPoint, PrimaryBeam, VelocityChannel)
 from gbkfit.model import Extras
 from gbkfit.utils import numutils
 
@@ -100,153 +99,6 @@ _CUBE_EXTRAS = dict(
         f"each channel). {_ON_THE_HIGH_RES}"))
 
 
-def cube_extra(data: np.ndarray, grid: Grid) -> GridData:
-    """
-    Make an extra output on a grid of ModelCube a sky and velocity cube.
-    """
-    return GridData(data, grid.coords, grid.spectral_axis)
-
-
-def plain_extra(data: np.ndarray, grid: Grid) -> np.ndarray:
-    """Make an extra output on a grid of ModelCube a plain array."""
-    return data
-
-
-def _distinct[T](items: Sequence[T]) -> list[T]:
-    """Return the distinct objects of a list (by identity), in order."""
-    return list({id(item): item for item in items}.values())
-
-
-def _separable_padding(
-        model_cube: ModelCube,
-        size_high_res: tuple[int, int, int],
-        step_high_res: tuple[float, float, float],
-        backend_fft: DriverFFT
-) -> tuple[tuple[int, int, int], tuple[int, int, int], int]:
-    """
-    Return the size and the padding (edge) of the high-resolution cube
-    of a ModelCube whose PSF and LSF are convolved separately
-    (see ModelCubePlan), for the largest PSF and LSF of the channels of
-    the data, and the size of the LSF arrays. Along z there is no FFT,
-    so the padding is that of the LSF only. Raise ValueError if a
-    channel of the data is beyond the velocities where the PSF or the
-    LSF is known.
-    """
-    psf, lsf = model_cube.psf(), model_cube.lsf()
-    grid_lo = model_cube.grid()
-    convention = VelocityConvention.of(grid_lo.coords.spectral)
-    step_lo = grid_lo.coords.step
-    velocities_lo = grid_lo.zero()[2] \
-        + step_lo[2] * np.arange(grid_lo.size[2])
-    for kernel, desc in ((psf, 'the PSF'), (lsf, 'the LSF')):
-        if kernel is not None:
-            kernel.check_covers(velocities_lo, convention, desc)
-    # The high-resolution channels of the data (before the padding)
-    first = velocities_lo[0] - step_lo[2] / 2 + step_high_res[2] / 2
-    velocities = first + step_high_res[2] * np.arange(size_high_res[2])
-    psf_size = (1, 1)
-    if psf is not None:
-        psf_size = tuple(np.max([
-            p.size(step_high_res[:2])
-            for p in _distinct(psf.at(velocities * _KMS, convention))],
-            axis=0).tolist())
-    lsf_size = 1
-    if lsf is not None:
-        lsf_size = max(
-            x.size(step_high_res[2])
-            for x in _distinct(model_cube.axis_lsfs(velocities)))
-    size, edge = backend_fft.convolution_shape(
-        size_high_res, psf_size + (lsf_size,))
-    return ((int(size[0]), int(size[1]), size_high_res[2] + lsf_size - 1),
-            (int(edge[0]), int(edge[1]), lsf_size // 2),
-            lsf_size)
-
-
-def _equivalent_dispersion(lsf: ChannelLSF, step: float) -> float:
-    """
-    Return the dispersion of the Gaussian of the FWHM of an LSF (in the
-    units of step), from its kernel sampled 16 times finer than step: 0
-    for a kernel narrower than that.
-    """
-    fine = step / 16
-    kernel = lsf.asarray(fine, lsf.size(fine))
-    half = kernel.max() / 2
-    above = np.flatnonzero(kernel >= half)
-    lo, hi = above[0], above[-1]
-    if lo == hi:
-        return 0.0
-
-    def crossing(inside: int, outside: int) -> float:
-        # Where the kernel crosses half its peak between two samples (at
-        # the end of the kernel if it does not)
-        if not 0 <= outside < len(kernel):
-            return float(inside)
-        k_in, k_out = kernel[inside], kernel[outside]
-        return inside + (outside - inside) * (k_in - half) / (k_in - k_out)
-    fwhm = (crossing(hi, hi + 1) - crossing(lo, lo - 1)) * fine
-    return fwhm * gaussian_fwhm_to_sigma
-
-
-def _separable_kernels(
-        model_cube: ModelCube, grid_high_res: Grid, lsf_size: int
-) -> tuple[np.ndarray | None, np.ndarray | None]:
-    """
-    Return the images of the PSF of a ModelCube on its high-resolution
-    grid: one for each channel (nz, ny, nx), or one for all if the PSF
-    does not vary; and its LSF of each channel (on the spectral axis:
-    see ModelCube.axis_lsfs), of size lsf_size (nz, lsf_size). None for
-    no PSF or no LSF. The channels of the padding take the PSF and the
-    LSF of the nearest velocity where they are known, with the arrays of
-    the channels of the data.
-    """
-    psf, lsf = model_cube.psf(), model_cube.lsf()
-    convention = VelocityConvention.of(grid_high_res.coords.spectral)
-    size, step = grid_high_res.size, grid_high_res.coords.step
-    velocities = grid_high_res.zero()[2] + step[2] * np.arange(size[2])
-    psf_images = None
-    if psf is not None:
-        # Like the PSF/LSF cube of ModelCubePlan: an even size puts the
-        # centre one pixel before the middle
-        offset = numutils.is_odd(size[:2]) - 1
-        psfs = psf.at(velocities * _KMS, convention) if psf.varies() \
-            else [psf]
-        psf_images = np.stack([
-            p.asarray(step[:2], size[:2], offset, grid_high_res.coords.rota)
-            for p in psfs])
-    lsf_kernels = None
-    if lsf is not None:
-        lsfs = model_cube.axis_lsfs(velocities)
-        kernels = {
-            id(x): x.asarray(step[2], lsf_size) for x in _distinct(lsfs)}
-        lsf_kernels = np.stack([kernels[id(x)] for x in lsfs])
-    return psf_images, lsf_kernels
-
-
-def _kernel_cube(
-        model_cube: ModelCube, grid_high_res: Grid
-) -> np.ndarray:
-    """
-    Return the PSF/LSF cube of a ModelCube whose PSF and LSF do not
-    vary, on its (padded) high-resolution grid: the product of the PSF
-    and the LSF (on the spectral axis: see ModelCube.axis_lsf; a point
-    for the one not given), with its centre rolled to the first pixel,
-    for the FFT convolution. Kernels of an even size are offset by
-    -1 pixel, since they mostly have a central peak.
-    """
-    psf, lsf = model_cube.psf(), model_cube.axis_lsf()
-    size, step = grid_high_res.size, grid_high_res.coords.step
-    offset = numutils.is_odd(size) - 1
-    psf_args = (step[:2], size[:2], offset[:2], grid_high_res.coords.rota)
-    lsf_args = (step[2], size[2], offset[2])
-    # Rolled before their product, which is then the only cube made
-    psf_image = DriverFFT.shift_kernel(
-        (psf or PSFPoint()).asarray(*psf_args))
-    lsf_profile = DriverFFT.shift_kernel(
-        (lsf or LSFPoint().on(VelocityChannel(0.0, step[2]))).asarray(
-            *lsf_args))
-    return psf_image * lsf_profile[:, None, None]
-
-
 class ModelCube:
     """
     A cube of the data of an observation, of the given grid (x, y and
@@ -302,7 +154,6 @@ class ModelCube:
                     for x in dispersions) <= _LSF_TOLERANCE:
                 self._axis_lsf = middle
 
-
     @classmethod
     def from_options(
             cls,
@@ -328,6 +179,7 @@ class ModelCube:
             dtype=options.dtype,
             fft_dtype=options.fft_dtype,
             median_size=median_size)
+
     def grid(self) -> Grid:
         """Return its grid, that of the data."""
         return self._grid_lo
@@ -539,12 +391,14 @@ class ModelCubePlan:
         self._pbeam_high_res = None
         beam = model_cube.primary_beam()
         if beam is not None:
-            velocities = grid_high_res.zero()[2] \
-                + step_high_res[2] * np.arange(size_high_res[2])
-            beams = beam.at(
-                velocities * _KMS,
-                VelocityConvention.of(grid_high_res.coords.spectral)) \
-                if beam.varies() else [beam]
+            velocities = (
+                grid_high_res.zero()[2]
+                + step_high_res[2] * np.arange(size_high_res[2]))
+            beams = (
+                beam.at(
+                    velocities * _KMS,
+                    VelocityConvention.of(grid_high_res.coords.spectral))
+                if beam.varies() else [beam])
             pbeam_high_res = np.array(
                 [x.response(grid_high_res) for x in beams])
             self._pbeam_high_res = driver.mem_copy_h2d(
@@ -821,11 +675,164 @@ class ModelCubePlan:
                 add('lsf_lo', lsf.asarray(step_lo[2]))
                 if step_high_res[2] != step_lo[2]:
                     add('lsf_hi', lsf.asarray(step_high_res[2]))
-            if psf or lsf:
-                # Made again: it is not kept
+            # The cube that convolves the model, made again (it is not
+            # kept); a separable convolution has none (see record)
+            if (psf or lsf) and not self._separable:
                 add('pcube_hi', _kernel_cube(
                     model_cube, self._grid_high_res).astype(
                         model_cube.fft_dtype(), copy=False))
         if pbeam_high_res is not None:
             pbeam = driver.mem_copy_d2h(pbeam_high_res)
             add('pbeam_hi', pbeam[0] if len(pbeam) == 1 else pbeam)
+
+
+def cube_extra(data: np.ndarray, grid: Grid) -> GridData:
+    """
+    Return the data of an extra output on a grid of ModelCube with the
+    world coordinates of the grid (see GridData).
+    """
+    return GridData(data, grid.coords, grid.spectral_axis)
+
+
+def plain_extra(data: np.ndarray, grid: Grid) -> np.ndarray:
+    """
+    Return the data of an extra output on a grid of ModelCube as they
+    are: a plain array.
+    """
+    return data
+
+
+def _distinct[T](items: Sequence[T]) -> list[T]:
+    """Return the distinct objects of a list (by identity), in order."""
+    return list({id(item): item for item in items}.values())
+
+
+def _separable_padding(
+        model_cube: ModelCube,
+        size_high_res: tuple[int, int, int],
+        step_high_res: tuple[float, float, float],
+        backend_fft: DriverFFT
+) -> tuple[tuple[int, int, int], tuple[int, int, int], int]:
+    """
+    Return the size and the padding (edge) of the high-resolution cube
+    of a ModelCube whose PSF and LSF are convolved separately
+    (see ModelCubePlan), for the largest PSF and LSF of the channels of
+    the data, and the size of the LSF arrays. Along z there is no FFT,
+    so the padding is that of the LSF only. Raise ValueError if a
+    channel of the data is beyond the velocities where the PSF or the
+    LSF is known.
+    """
+    psf, lsf = model_cube.psf(), model_cube.lsf()
+    grid_lo = model_cube.grid()
+    convention = VelocityConvention.of(grid_lo.coords.spectral)
+    step_lo = grid_lo.coords.step
+    velocities_lo = (
+        grid_lo.zero()[2] + step_lo[2] * np.arange(grid_lo.size[2]))
+    for kernel, desc in ((psf, 'the PSF'), (lsf, 'the LSF')):
+        if kernel is not None:
+            kernel.check_covers(velocities_lo, convention, desc)
+    # The high-resolution channels of the data (before the padding)
+    first = velocities_lo[0] - step_lo[2] / 2 + step_high_res[2] / 2
+    velocities = first + step_high_res[2] * np.arange(size_high_res[2])
+    psf_size = (1, 1)
+    if psf is not None:
+        psf_size = tuple(np.max([
+            p.size(step_high_res[:2])
+            for p in _distinct(psf.at(velocities * _KMS, convention))],
+            axis=0).tolist())
+    lsf_size = 1
+    if lsf is not None:
+        lsf_size = max(
+            x.size(step_high_res[2])
+            for x in _distinct(model_cube.axis_lsfs(velocities)))
+    size, edge = backend_fft.convolution_shape(
+        size_high_res, psf_size + (lsf_size,))
+    return ((int(size[0]), int(size[1]), size_high_res[2] + lsf_size - 1),
+            (int(edge[0]), int(edge[1]), lsf_size // 2),
+            lsf_size)
+
+
+def _equivalent_dispersion(lsf: ChannelLSF, step: float) -> float:
+    """
+    Return the dispersion of the Gaussian of the FWHM of an LSF (in the
+    units of step), from its kernel sampled 16 times finer than step: 0
+    for a kernel narrower than that.
+    """
+    fine = step / 16
+    kernel = lsf.asarray(fine, lsf.size(fine))
+    half = kernel.max() / 2
+    above = np.flatnonzero(kernel >= half)
+    lo, hi = above[0], above[-1]
+    if lo == hi:
+        return 0.0
+
+    def crossing(inside: int, outside: int) -> float:
+        # Where the kernel crosses half its peak between two samples (at
+        # the end of the kernel if it does not)
+        if not 0 <= outside < len(kernel):
+            return float(inside)
+        k_in, k_out = kernel[inside], kernel[outside]
+        return inside + (outside - inside) * (k_in - half) / (k_in - k_out)
+    fwhm = (crossing(hi, hi + 1) - crossing(lo, lo - 1)) * fine
+    return fwhm * gaussian_fwhm_to_sigma
+
+
+def _separable_kernels(
+        model_cube: ModelCube, grid_high_res: Grid, lsf_size: int
+) -> tuple[np.ndarray | None, np.ndarray | None]:
+    """
+    Return the images of the PSF of a ModelCube on its high-resolution
+    grid: one for each channel (nz, ny, nx), or one for all if the PSF
+    does not vary; and its LSF of each channel (on the spectral axis:
+    see ModelCube.axis_lsfs), of size lsf_size (nz, lsf_size). None for
+    no PSF or no LSF. The channels of the padding take the PSF and the
+    LSF of the nearest velocity where they are known, with the arrays of
+    the channels of the data.
+    """
+    psf, lsf = model_cube.psf(), model_cube.lsf()
+    convention = VelocityConvention.of(grid_high_res.coords.spectral)
+    size, step = grid_high_res.size, grid_high_res.coords.step
+    velocities = grid_high_res.zero()[2] + step[2] * np.arange(size[2])
+    psf_images = None
+    if psf is not None:
+        # Like the PSF/LSF cube of ModelCubePlan: an even size puts the
+        # centre one pixel before the middle
+        offset = numutils.is_odd(size[:2]) - 1
+        psfs = (
+            psf.at(velocities * _KMS, convention) if psf.varies()
+            else [psf])
+        psf_images = np.stack([
+            p.asarray(step[:2], size[:2], offset, grid_high_res.coords.rota)
+            for p in psfs])
+    lsf_kernels = None
+    if lsf is not None:
+        lsfs = model_cube.axis_lsfs(velocities)
+        kernels = {
+            id(x): x.asarray(step[2], lsf_size) for x in _distinct(lsfs)}
+        lsf_kernels = np.stack([kernels[id(x)] for x in lsfs])
+    return psf_images, lsf_kernels
+
+
+def _kernel_cube(
+        model_cube: ModelCube, grid_high_res: Grid
+) -> np.ndarray:
+    """
+    Return the PSF/LSF cube of a ModelCube whose PSF and LSF do not
+    vary, on its (padded) high-resolution grid: the product of the PSF
+    and the LSF (on the spectral axis: see ModelCube.axis_lsf; a point
+    for the one not given), with its centre rolled to the first pixel,
+    for the FFT convolution. Kernels of an even size are offset by
+    -1 pixel, since they mostly have a central peak.
+    """
+    psf, lsf = model_cube.psf(), model_cube.axis_lsf()
+    size, step = grid_high_res.size, grid_high_res.coords.step
+    offset = numutils.is_odd(size) - 1
+    psf_args = (step[:2], size[:2], offset[:2], grid_high_res.coords.rota)
+    lsf_args = (step[2], size[2], offset[2])
+    # Rolled before their product, which is then the only cube made
+    psf_image = DriverFFT.shift_kernel(
+        (psf or PSFPoint()).asarray(*psf_args))
+    lsf_profile = DriverFFT.shift_kernel(
+        (lsf or LSFPoint().on(VelocityChannel(0.0, step[2]))).asarray(
+            *lsf_args))
+    return psf_image * lsf_profile[:, None, None]
