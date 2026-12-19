@@ -106,20 +106,23 @@ export function SamplingBlock({
           <DropMenu label="Its sampling" width={260} at="end" entries={menu} target={moreButton('Copy the sampling of a dataset, or remove it')} />
         </span>
       </h3>
-      <div className="sh-rows">
-        {shown.map((key) =>
-          key === 'spectral' ? (
-            <ChannelRows key={key} ctx={ctx} node={properties.spectral} value={objectAt(options, 'spectral')} range={range} onChange={(value) => set('spectral', Object.keys(value).length ? value : undefined)} />
-          ) : (
-            <OptionRow key={key} ctx={ctx} name={key} node={properties[key]} value={options[key]} path={[key]} sub={key === 'step' ? across : undefined} hold={key === 'step'} onChange={(value) => set(key, value)} />
-          ),
-        )}
-        {placed.length > 0 && (
-          <FoldItem id="ob-place" title="On the sky" summary={placeText(options, placed)} count={givenCount(options, placed)}>
-            <OptionRows ctx={ctx} node={member} keys={placed} value={options} path={[]} onChange={onChange} />
-          </FoldItem>
-        )}
-      </div>
+      {/* (a dataset that cannot be copied: a problem of the sampling) */}
+      <ProblemField path={['sampling']} label="Sampling">
+        <div className="sh-rows">
+          {shown.map((key) =>
+            key === 'spectral' ? (
+              <ChannelRows key={key} ctx={ctx} node={properties.spectral} value={objectAt(options, 'spectral')} range={range} onChange={(value) => set('spectral', Object.keys(value).length ? value : undefined)} />
+            ) : (
+              <OptionRow key={key} ctx={ctx} name={key} node={properties[key]} value={options[key]} path={[key]} sub={key === 'step' ? across : undefined} hold={key === 'step'} onChange={(value) => set(key, value)} />
+            ),
+          )}
+          {placed.length > 0 && (
+            <FoldItem id="ob-place" title="On the sky" summary={placeText(options, placed)} count={givenCount(options, placed)}>
+              <OptionRows ctx={ctx} node={member} keys={placed} value={options} path={[]} onChange={onChange} />
+            </FoldItem>
+          )}
+        </div>
+      </ProblemField>
     </section>
   );
 }

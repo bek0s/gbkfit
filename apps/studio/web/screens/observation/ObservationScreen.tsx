@@ -69,7 +69,7 @@ export function ObservationScreen({ name }: { name: string }) {
       const kept = Object.fromEntries(Object.entries(options).filter(([key]) => !keys.includes(key)));
       set({ ...kept, ...given.sampling });
     } catch (e) {
-      setCopyProblem({ severity: 'error', path: [], message: `${dataset}: ${(e as Error).message}` });
+      setCopyProblem({ severity: 'error', path: ['sampling'], message: `${dataset}: ${(e as Error).message}` });
     }
   };
   const copyBeam = async (dataset: string) => {
