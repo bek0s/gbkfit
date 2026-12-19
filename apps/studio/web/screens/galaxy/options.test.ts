@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { asList, freshName, getAt, ringRadii, roundStep, setAt, withOpacitiesInStep } from './options';
+import { asList } from '../../components/SchemaForm';
+import { freshName, getAt, ringRadii, roundStep, setAt, withOpacitiesInStep } from './options';
 
 test('an option of one item or a list reads as a list', () => {
   expect(asList(undefined)).toEqual([]);

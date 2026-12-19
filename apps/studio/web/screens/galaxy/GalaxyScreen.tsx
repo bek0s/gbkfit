@@ -7,8 +7,10 @@
 // Keys: Ctrl+Z undoes, Ctrl+Shift+Z (or Ctrl+Y) redoes, Ctrl+S saves.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
-import { RenderLabel, useProject } from '../../api/queries';
+import { RenderLabel, useComponentTypes, useProject } from '../../api/queries';
+import { asList } from '../../components/SchemaForm';
 import { ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { pieceColour } from '../../components/ui/pieces';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
@@ -18,16 +20,10 @@ import { useUnsaved } from '../editing';
 import { useGalaxyDraft } from './draft';
 import { kpcPerArcsecOf, Model } from './Model';
 import { Params } from './Params';
-import { useComponentTypes } from '../../api/queries';
 import type { ComponentTypes } from './types';
-import { asList, componentName, componentsOf, ringRadii, type Options } from './options';
+import { componentName, componentsOf, ringRadii, type Options } from './options';
 import { forRender } from './params';
 import { Views } from './Views';
-
-// The colours of the components, in turn (tokens): the first colour of a
-// theme is of the hue of its accent, which marks what is chosen, free or
-// to act on; it comes last, so that a component of that colour is rare
-export const COLOURS = ['cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat1'];
 
 // The component a part of the mass follows, if any (e.g. of a traced disk;
 // of a disk of the mass, by its surface or its heights)
@@ -44,7 +40,7 @@ function massColoursOf(mass: Options[], components: Options[], colours: string[]
   let next = components.length;
   return mass.map((item) => {
     const at = components.findIndex((c, i) => componentName(c, i) === followedOf(item));
-    return at >= 0 ? colours[at] : COLOURS[next++ % COLOURS.length];
+    return at >= 0 ? colours[at] : pieceColour(next++);
   });
 }
 
@@ -71,7 +67,7 @@ export function GalaxyScreen({ name }: { name: string }) {
   const types = useComponentTypes().data as ComponentTypes | undefined;
   const options = useMemo(() => draft.state?.options ?? {}, [draft.state]);
   const components = componentsOf(options);
-  const colours = components.map((_, i) => COLOURS[i % COLOURS.length]);
+  const colours = components.map((_, i) => pieceColour(i));
   const mass = asList(options.mass);
   const massColours = massColoursOf(mass, components, colours);
 
@@ -165,7 +161,7 @@ export function GalaxyScreen({ name }: { name: string }) {
               galaxy={rendered && something(options) && something(rendered.options) ? rendered.options : undefined}
               why={!something(options) ? 'empty' : draft.problems.length > 0 ? 'problems' : 'waiting'}
               properties={renderProperties}
-              components={renderedComponents.map((c, i) => ({ name: componentName(c, i), colour: COLOURS[i % COLOURS.length] }))}
+              components={renderedComponents.map((c, i) => ({ name: componentName(c, i), colour: pieceColour(i) }))}
               mass={mass.map((m, i) => ({ name: String(m.name ?? ''), colour: massColours[i] }))}
               isolated={isolated}
               options={options}

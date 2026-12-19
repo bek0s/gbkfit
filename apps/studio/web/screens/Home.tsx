@@ -147,10 +147,7 @@ function ProjectMap() {
   const id = (folder: string, name: string) => `${folder}/${name}`;
   const order = mapOrder(info.data?.pieces ?? {}, links);
   const linked = new Set(links.flatMap((link) => [id(link.source.folder, link.source.name), id(link.target.folder, link.target.name)]));
-  // (the datasets no fit pairs with an observation)
-  const unpaired = (info.data?.pieces.datasets ?? []).filter(
-    (name) => !(info.data?.links ?? []).some((link) => link.source.folder === 'setups' && link.target.folder === 'datasets' && link.target.name === name),
-  );
+  const unpaired = unpairedOf(info.data?.pieces ?? {}, info.data?.links ?? []);
   // (the edges, drawn once the boxes are laid out, and again as they move)
   useLayoutEffect(() => {
     const element = map.current;
@@ -305,6 +302,12 @@ function mapOrder(pieces: Record<string, string[]>, links: Link[]): Record<strin
   return order;
 }
 
+// The datasets no fit pairs with an observation (a comparison does not
+// fit them)
+function unpairedOf(pieces: Record<string, string[]>, links: Link[]): string[] {
+  return (pieces.datasets ?? []).filter((name) => !links.some((link) => link.source.folder === 'setups' && link.target.folder === 'datasets' && link.target.name === name));
+}
+
 // A word on a galaxy or an observation of the map: how many fits it is in
 // (not the comparisons of the Studio)
 function describe(folder: string, name: string, links: Link[]): string {
@@ -362,16 +365,13 @@ function NextSteps() {
         run: () => go({ kind: 'block', folder: link.source.folder, name: link.source.name }),
         tone: 'err' as const,
       })),
-    // (of the data, those no fit pairs: a comparison does not fit them)
-    ...names('datasets')
-      .filter((name) => !links.some((link) => link.source.folder === 'setups' && link.target.folder === 'datasets' && link.target.name === name))
-      .map((name) => ({
-        key: `pair/${name}`,
-        text: `The dataset ${name} is in no fit yet.`,
-        act: 'Open it',
-        run: () => go({ kind: 'block', folder: 'datasets', name }),
-        tone: 'warn' as const,
-      })),
+    ...unpairedOf(info.data?.pieces ?? {}, links).map((name) => ({
+      key: `pair/${name}`,
+      text: `The dataset ${name} is in no fit yet.`,
+      act: 'Open it',
+      run: () => go({ kind: 'block', folder: 'datasets', name }),
+      tone: 'warn' as const,
+    })),
     ...names('galaxies')
       .filter((name) => !used('galaxies', name))
       .map((name) => ({

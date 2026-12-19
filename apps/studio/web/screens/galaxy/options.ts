@@ -4,17 +4,12 @@
 // Several options of the library are one item or a list of them (e.g.
 // components, ptraits, the lines of a light): read as lists, and
 // written back as one item when one is left.
-import { isObject, type Options } from '../../components/SchemaForm';
+import { asList, isObject, type Options } from '../../components/SchemaForm';
 
 export type { Options };
 export type Path = (string | number)[];
 
 
-// A value as a list of options: a list, one item, or none
-export function asList(value: unknown): Options[] {
-  if (Array.isArray(value)) return value.filter(isObject);
-  return isObject(value) ? [value] : [];
-}
 
 // Items as an option that is one item or a list: none (undefined), the
 // one, or the list

@@ -15,7 +15,7 @@
 // and the counter in the head of the screen lists them.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
-import { choicesOf, isObject, resolve, SchemaField, SchemaForm, withinBounds, type Defs, type Schema } from '../../components/SchemaForm';
+import { asList, choicesOf, isObject, resolve, SchemaField, SchemaForm, withinBounds, type Defs, type Schema } from '../../components/SchemaForm';
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { Close, Tag, TextField } from '../../components/ui/basics';
@@ -26,7 +26,7 @@ import { useRemembered } from '../../shell/remember';
 import type { EditHow, GalaxyDraft } from './draft';
 import { DirectionMark, RingMark } from './Marks';
 import { freeCount, ParamLine, paramText, type NumbersContext } from './Numbers';
-import { asList, asOneOrList, componentName, componentsOf, freshName, getAt, itemText, lineList, lineName, ringRadii, roundStep, setAt, startsWith, type Options, type Path } from './options';
+import { asOneOrList, componentName, componentsOf, freshName, getAt, itemText, lineList, lineName, ringRadii, roundStep, setAt, startsWith, type Options, type Path } from './options';
 import { unitText } from '../../components/units';
 import { ownedBy, settingOf, type Param } from './params';
 import { memberOf, propertiesOf, restOf, retyped, startOf, titled, typesOf, type TypeChoice } from './schema';

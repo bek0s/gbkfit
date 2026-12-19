@@ -4,7 +4,7 @@
 // of its mock data, and more), and what each is in a few words. An
 // observation stands alone, on a sampling of its own: the data it is
 // fitted to are paired with it by the fits.
-import { isObject, membersOf, propertiesOf, resolve, typeOf, type Defs, type Options, type Schema } from '../../components/SchemaForm';
+import { isObject, membersOf, propertiesOf, resolve, typeOf, withKey, type Defs, type Options, type Schema } from '../../components/SchemaForm';
 import { firstSentence } from '../galaxy/schema';
 
 // The options of an observation by the block of the sheet that sets them
@@ -212,11 +212,6 @@ export function textAt(options: Options, key: string): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-// A value set or removed (undefined) in options
-export function withKey(options: Options, key: string, value: unknown): Options {
-  const { [key]: _old, ...rest } = options;
-  return value === undefined ? rest : { ...rest, [key]: value };
-}
 
 // An option set or removed at a path of options (an object made on the
 // way, one left empty removed)

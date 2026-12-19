@@ -8,7 +8,7 @@
 // the beam of a dataset (a PSF), uses a shared one, makes a shared one its
 // own, opens it, gives it another type, or none.
 import { useState, type ReactNode } from 'react';
-import { isObject, propertiesOf, type Options, type Schema } from '../../components/SchemaForm';
+import { isObject, propertiesOf, withKey, type Options, type Schema } from '../../components/SchemaForm';
 import { ProblemField } from '../../components/Problems';
 import { FoldAll, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, Row } from '../../components/ui/rows';
@@ -16,7 +16,7 @@ import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { Button } from '../../components/ui/basics';
 import { unitText } from '../../components/units';
 import { retyped, typesOf } from '../galaxy/schema';
-import { formsOf, objectAt, short, withKey, type Ellipse } from './model';
+import { formsOf, objectAt, short, type Ellipse } from './model';
 import { optionTitle, OptionRow, pairText, type RowsContext } from './OptionRows';
 import { significant } from '../../components/format';
 

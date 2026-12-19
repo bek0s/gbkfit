@@ -9,14 +9,14 @@
 import { useEffect, useState } from 'react';
 import { blockPath, useDatasetGives, useLsfView, useObservationProblems, useObservationSampling, usePiece, useProject, usePsfView } from '../../api/queries';
 import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { isObject, propertiesOf, resolve, titleOf, type Defs, type Options } from '../../components/SchemaForm';
+import { isObject, propertiesOf, resolve, titleOf, withKey, type Defs, type Options } from '../../components/SchemaForm';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useEditedBlock } from '../editing';
 import { InstrumentBlock } from './Instrument';
-import { hasOption, instrumentParts, noiseOf, objectAt, observationMember, psfEllipse, samplingKeys, textAt, withKey } from './model';
+import { hasOption, instrumentParts, noiseOf, objectAt, observationMember, psfEllipse, samplingKeys, textAt } from './model';
 import type { RowsContext } from './OptionRows';
 import { ObservationPicture } from './Picture';
 import { KindBlock, MoreBlock, NoiseBlock, SamplingBlock, SeesBlock } from './Sheet';

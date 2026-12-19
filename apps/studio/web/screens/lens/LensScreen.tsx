@@ -13,10 +13,10 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { useLensDescription, useLensView, type LensFrame } from '../../api/queries';
-import { isObject, membersOf, propertiesOf, titleOf, typeOf, type Defs, type Options } from '../../components/SchemaForm';
+import { asList, isObject, membersOf, propertiesOf, titleOf, typeOf, withKey, type Defs, type Options } from '../../components/SchemaForm';
 import { fmt, significant } from '../../components/format';
 import { hasError, ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
-import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
+import { AddMenu, FoldAll, PieceHead, pieceColour } from '../../components/ui/pieces';
 import { NumberInput, Row, useScrub } from '../../components/ui/rows';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useLast } from '../../components/useLast';
@@ -30,10 +30,6 @@ import { useLensDraft, type LensDraft } from './draft';
 import { LightPath } from './LightPath';
 import { bareView, LensPicture, zoomed, type PictureNote, type Source } from './Picture';
 import { naturalSpan, numberOf, SliderRow, type LensParam, type ParamValue } from './SliderRow';
-
-// The colours of the pieces, in order (those of the components of a
-// galaxy)
-const PIECE_COLOURS = ['cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat1'];
 
 // What the screen shows of the pieces, by their names (not saved; kept as
 // pieces are added, removed or renamed, and through undo): those unfolded
@@ -517,7 +513,7 @@ function firstOpen(pieces: Options[]): Set<string> {
 
 // The colour of the piece at a place
 function colourOf(i: number): string {
-  return `var(--${PIECE_COLOURS[i % PIECE_COLOURS.length]})`;
+  return `var(--${pieceColour(i)})`;
 }
 
 // A redshift as written (to 6 digits)
@@ -531,13 +527,4 @@ function canBeQuoted(defs: Defs | undefined, type: string): boolean {
   if (!defs) return false;
   const member = membersOf(defs.lens_piece ?? {}, defs).find((m) => typeOf(m) === type);
   return member !== undefined && 'source_redshift' in propertiesOf(member);
-}
-
-function asList(value: unknown): Options[] {
-  return (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]).filter(isObject);
-}
-
-function withKey(options: Options, key: string, value: unknown): Options {
-  const { [key]: _, ...rest } = options;
-  return value === undefined ? rest : { ...rest, [key]: value };
 }

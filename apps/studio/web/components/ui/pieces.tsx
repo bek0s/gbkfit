@@ -8,6 +8,16 @@ import { DropMenu, type MenuEntry } from './overlays';
 
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
+// The colours of the pieces, in turn (tokens): the first colour of a
+// theme is of the hue of its accent, which marks what is chosen, free or
+// to act on; it comes last, so that a piece of that colour is rare
+const PIECE_COLOURS = ['cat2', 'cat3', 'cat4', 'cat5', 'cat6', 'cat1'];
+
+// The colour of the piece at a place (a token)
+export function pieceColour(i: number): string {
+  return PIECE_COLOURS[i % PIECE_COLOURS.length];
+}
+
 // The line of a piece: its chevron, which folds or unfolds it, and only
 // that (none if it has nothing to unfold); its colour (that of the piece,
 // --piece), name and type (words, or a box that changes it), and,

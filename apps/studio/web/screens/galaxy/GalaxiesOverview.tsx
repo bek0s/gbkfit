@@ -12,17 +12,17 @@ import { useMemo } from 'react';
 import { useBlockPath, useComponentTypes, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema } from '../../api/queries';
 import { when } from '../../components/format';
 import type { Severity } from '../../components/Problems';
-import { isObject, type Defs } from '../../components/SchemaForm';
+import { asList, isObject, type Defs } from '../../components/SchemaForm';
 import { Cut } from '../../components/ui/cut';
+import { pieceColour } from '../../components/ui/pieces';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../shell/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
-import { COLOURS } from './GalaxyScreen';
 import { valueText } from './Numbers';
-import { asList, componentName, componentsOf, type Options } from './options';
+import { componentName, componentsOf, type Options } from './options';
 import { unitText } from '../../components/units';
 import { settingOf, type Param, type Properties } from './params';
 import { titled } from './schema';
@@ -144,7 +144,7 @@ function GalaxyRow({
           <span className="ov-parts">
             {components.slice(0, PARTS_SHOWN).map((component, i) => (
               <span key={i} className="ov-part" title={componentName(component, i)}>
-                <span className="ov-dot" style={{ background: `var(--${COLOURS[i % COLOURS.length]})` }} />
+                <span className="ov-dot" style={{ background: `var(--${pieceColour(i)})` }} />
                 {kinds[i]}
               </span>
             ))}

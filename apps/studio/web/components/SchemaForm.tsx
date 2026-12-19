@@ -363,6 +363,18 @@ export function isObject(value: unknown): value is Options {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// A value as a list of options: a list, one item, or none
+export function asList(value: unknown): Options[] {
+  if (Array.isArray(value)) return value.filter(isObject);
+  return isObject(value) ? [value] : [];
+}
+
+// Options with an option set, or removed (undefined)
+export function withKey(options: Options, key: string, value: unknown): Options {
+  const { [key]: _old, ...rest } = options;
+  return value === undefined ? rest : { ...rest, [key]: value };
+}
+
 // The fields of the options of an object (but its type), each in a row
 function ObjectFields({ node, value, onChange }: { node: Schema; value: Options; onChange: (value: Options) => void }) {
   const required = (node.required as string[] | undefined) ?? [];
