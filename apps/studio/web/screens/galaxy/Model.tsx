@@ -556,23 +556,26 @@ function ComponentPiece({
     );
   };
   const duplicate = () => {
-    const oldName = typeof component.name === 'string' ? component.name : null;
-    const copyName = freshName(
-      components.map((c) => c.name),
-      `${oldName ?? String(component.type)}_copy`.replace(/^_/, ''),
-    );
+    // (two components need names: one without a name is named after its
+    // type, as one is added, and its parameters, of no prefix, with it)
+    const named = typeof component.name === 'string' && component.name ? component.name : null;
+    const ownName = named ?? freshName(components.map((c) => c.name), component.type ? nameBase(String(component.type)) : `component${index + 1}`);
+    const prefix = named ? `${named}_` : '';
+    const copyName = freshName([...components.map((c) => c.name), ownName], `${ownName}_copy`);
+    if (!named) {
+      ctx.folds.rename(name, ownName);
+      onRekey(name, ownName);
+    }
     draft.edit(
       (s) => {
         const list = componentsOf(s.options);
-        // (its values too: the parameters of a named component are named
-        // after it)
+        // (its values too: the parameters of the copy are named after it)
         const properties = { ...s.properties };
-        if (oldName) {
-          for (const p of ownedBy(params, base)) {
-            if (p.name.startsWith(`${oldName}_`) && p.name in s.properties) properties[`${copyName}${p.name.slice(oldName.length)}`] = s.properties[p.name];
-          }
+        for (const p of ownedBy(params, base)) {
+          if (p.name.startsWith(prefix) && p.name in s.properties) properties[`${copyName}_${p.name.slice(prefix.length)}`] = s.properties[p.name];
         }
-        return { options: { ...s.options, components: [...list.slice(0, index + 1), { ...structuredClone(component), name: copyName }, ...list.slice(index + 1)] }, properties };
+        const own = { ...list[index], name: ownName };
+        return { options: { ...s.options, components: [...list.slice(0, index), own, { ...structuredClone(component), name: copyName }, ...list.slice(index + 1)] }, properties };
       },
       // (those after it, a place on)
       { moved: (owner) => (owner[0] === 'components' && typeof owner[1] === 'number' && owner[1] > index ? ['components', owner[1] + 1, ...owner.slice(2)] : owner) },
