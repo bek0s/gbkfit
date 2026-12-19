@@ -306,15 +306,15 @@ def test_only_linear_parameters_of_gaussian_likelihoods_are_solved(
 
 def test_mocks_take_flux_scales_per_spectrum_of_1_only(driver):
     # Of the noise of the errors of the data, 1
-    from gbkfit.observation import MockOptions, draw_mocks
+    from gbkfit.observation import draw_mocks
     obj, params = objective(driver, np.zeros(SIZE[::-1]), 1.0, scale=1)
-    options = MockOptions(nsamples=2, seed=1)
+    options = dict(nsamples=2, seed=1)
     datasets = obj.likelihoods().datasets()
-    draw_mocks(obj.group_plan(), params.evaluate(), options, datasets)
+    draw_mocks(obj.group_plan(), params.evaluate(), datasets, **options)
     values = params.evaluate() | dict(
         obs_flux_scale=np.full(SIZE[0] * SIZE[1], 2.0))
     with pytest.raises(ValueError, match="of 1 only"):
-        draw_mocks(obj.group_plan(), values, options, datasets)
+        draw_mocks(obj.group_plan(), values, datasets, **options)
 
 
 def test_the_outputs_have_the_solved_scales(driver):

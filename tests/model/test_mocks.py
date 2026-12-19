@@ -12,8 +12,8 @@ import pytest
 
 from gbkfit.config import FORMAT_VERSION, ConfigError
 from gbkfit.model import Extras
-from gbkfit.observation import (
-    MockOptions, NoiseGauss, NoisePoisson, draw_mocks)
+from gbkfit.observation import NoiseGauss, NoisePoisson, draw_mocks
+from gbkfit.setup import MockOptions
 from modelutils import group_plan
 
 
@@ -68,8 +68,7 @@ def mock_data(plan, params, data=None, **options):
     """
     return [
         dataset for dataset, in draw_mocks(
-            plan, params, MockOptions(**options),
-            None if data is None else [data])]
+            plan, params, None if data is None else [data], **options)]
 
 
 @pytest.mark.parametrize('name', ['pixel_brightness', 'pixel_spectra'])
@@ -355,7 +354,7 @@ def test_each_observation_has_its_own_noise(driver):
             for rms in (0.01, 0.02)]))
     params = gbkfit.params.ParamSpace.from_properties(
         group.pdescs(), PROPERTIES).evaluate()
-    [mocks] = draw_mocks(group.plan(driver), params, MockOptions(seed=1))
+    [mocks] = draw_mocks(group.plan(driver), params, seed=1)
     for mock, rms in zip(mocks, (0.01, 0.02), strict=True):
         np.testing.assert_allclose(mock['brightness'].error(), rms)
 
@@ -365,7 +364,7 @@ def test_mocks_take_a_dataset_for_each_observation(driver):
         driver, dict(type='pixel_brightness') | RECORDED['pixel_brightness'])
     _, _, params = evaluate(plan)
     with pytest.raises(ValueError, match="2 items for 1 observations"):
-        draw_mocks(plan, params, MockOptions(), [None, None])
+        draw_mocks(plan, params, [None, None])
 
 
 @pytest.mark.parametrize('name', ['pixel_brightness', 'pixel_spectra'])

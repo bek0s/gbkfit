@@ -15,7 +15,7 @@ from gbkfit.grid import SpectralAxis
 from gbkfit.model import galaxy_parser
 from gbkfit.objective import Likelihoods, Objective
 from gbkfit.observation import (
-    MockOptions, NoiseGauss, ObservationGroup,
+    NoiseGauss, ObservationGroup,
     ObservationProfile, ObservationPixelBrightness, ObservationPixelSpectra,
     draw_mocks, observation_parser)
 from gbkfit.params import ModelEvaluationError
@@ -193,7 +193,7 @@ def test_mock_profiles():
     observation = ObservationProfile(
         ['vcirc'], [1.0, 3.0] * u.kpc, noise=NoiseGauss(rms=5.0))
     group = ObservationGroup(galaxy, observation)
-    [[mock]] = draw_mocks(group.plan(), PARAMS, MockOptions(seed=1))
+    [[mock]] = draw_mocks(group.plan(), PARAMS, seed=1)
     assert isinstance(mock, DatasetProfile)
     np.testing.assert_array_equal(mock['vcirc'].error(), [5, 5])
     assert np.all(np.abs(mock['vcirc'].data() - model(group, PARAMS)['vcirc'])
@@ -207,7 +207,7 @@ def test_mock_profiles_refuse_noise_correlated_by_an_instrument():
             rms=5.0, spatial_correlation='instrument')))
     with pytest.raises(
             ValueError, match="profile observations have no instrument"):
-        draw_mocks(group.plan(), PARAMS, MockOptions(seed=1))
+        draw_mocks(group.plan(), PARAMS, seed=1)
 
 
 def test_profiles_refuse_what_they_cannot_measure():

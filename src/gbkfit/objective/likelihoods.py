@@ -852,7 +852,7 @@ class Likelihoods:
     They are those of the observations with data, which an objective
     compares; of a setup of mock data (mocked), those of every
     observation, which the fits of its mock data compare
-    (see MockOptions), with or without data. The likelihood of each is
+    (see draw_mocks), with or without data. The likelihood of each is
     checked against its data (see Likelihood.check), without data as far
     as its data items tell, and so is one given for another observation
     without data (which it compares once it has data). The parameters of
@@ -876,7 +876,7 @@ class Likelihoods:
         observation name; Gaussian by default.
     mocked : bool, optional
         Whether they are those of a setup of mock data
-        (see MockOptions), of every observation; False by default.
+        (see draw_mocks), of every observation; False by default.
 
     Raises
     ------

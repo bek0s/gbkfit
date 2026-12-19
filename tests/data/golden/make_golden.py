@@ -282,7 +282,7 @@ def make_data(case: Case, folder: pathlib.Path) -> None:
     """
     from gbkfit.dataset import dataset_parser
     from gbkfit.objective import LikelihoodGauss, likelihood_parser
-    from gbkfit.observation import MockOptions, draw_mocks
+    from gbkfit.observation import draw_mocks
     from gbkfit.observation import observation_parser
     from gbkfit.model import LineCatalogue, lines_from
     from gbkfit.config import FORMAT_VERSION
@@ -324,8 +324,9 @@ def make_data(case: Case, folder: pathlib.Path) -> None:
                 LikelihoodGauss() if info is None
                 else likelihood_parser.load(info))
             for info in likelihoods]
-    [datasets] = draw_mocks(group_plan, params.evaluate(), MockOptions(
-        nsamples=case.nsamples, seed=case.seed))
+    [datasets] = draw_mocks(
+        group_plan, params.evaluate(), nsamples=case.nsamples,
+        seed=case.seed)
     data_options = case.data_options or [{}] * len(case.observations)
     prefix = str(folder) + os.sep
     observations = []

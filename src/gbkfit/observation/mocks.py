@@ -1,18 +1,14 @@
 """
-Mock data of a group of observations (see draw_mocks), and their
-options: the section 'mock' of configurations, which the task eval draws
-(see MockOptions).
+Mock data of a group of observations (see draw_mocks).
 """
 
 import warnings
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from annotated_types import Ge
-from pydantic import PositiveInt
 
-from gbkfit.config import Seed, Serializable, check_options, config_path
+from gbkfit.config import config_path
 from gbkfit.dataset import Data, Dataset
 from gbkfit.model import GalaxyState
 from gbkfit.params import ParamValues
@@ -26,84 +22,9 @@ if TYPE_CHECKING:
 
 
 __all__ = [
-    'MockOptions',
     'draw_mocks',
     'noise_of'
 ]
-
-
-class MockOptions(Serializable):
-    """
-    The options of mock data of the observations of a group
-    (see draw_mocks): how many, and their random numbers. The noise of
-    the mock data of each observation is its own (see Observation: its
-    option noise; by default, that of the errors of its data). Fits of
-    the mock data compare them with the models under the likelihoods of
-    the setup (see Likelihoods), which a setup of mock data can give for
-    them.
-
-    Parameters
-    ----------
-    nmocks : int, optional
-        The number of mock datasets of each observation.
-    nsamples : int, optional
-        The number of draws of the errors of measured data
-        (e.g. moments; see draw_mocks).
-    seed : int, optional
-        The seed of the random numbers; the same seed gives the same
-        mock data. By default, the mock data differ from run to run.
-
-    Raises
-    ------
-    ValueError
-        If nmocks is below 1, or nsamples below 2.
-
-    Examples
-    --------
-    Ten mock datasets of each observation, the same from run to run (the
-    noise of each in the observation):
-
-    .. code-block:: yaml
-
-        observations:
-        - type: pixel_spectra
-          noise: {type: gauss, rms: 0.01}
-          ...
-        mock:
-          nmocks: 10
-          seed: 1
-    """
-
-    def __init__(
-            self,
-            nmocks: PositiveInt = 1,
-            nsamples: Annotated[int, Ge(2)] = 100,
-            seed: Seed | None = None
-    ):
-        check_options(MockOptions.__init__, locals())
-        self._nmocks = nmocks
-        self._nsamples = nsamples
-        self._seed = seed
-
-    def dump(self) -> dict[str, Any]:
-        """Dump the options to their configuration."""
-        info: dict[str, Any] = dict(
-            nmocks=self._nmocks, nsamples=self._nsamples)
-        if self._seed is not None:
-            info['seed'] = self._seed
-        return info
-
-    def nmocks(self) -> int:
-        """Return the number of mock datasets of each observation."""
-        return self._nmocks
-
-    def nsamples(self) -> int:
-        """Return the number of draws of the errors of measured data."""
-        return self._nsamples
-
-    def seed(self) -> int | None:
-        """Return the seed of the random numbers, if any."""
-        return self._seed
 
 
 def noise_of(
@@ -164,11 +85,14 @@ def noise_of(
 def draw_mocks(
         plan: GroupPlan,
         params: ParamValues,
-        options: MockOptions,
-        datasets: Sequence[Dataset | None] | None = None
+        datasets: Sequence[Dataset | None] | None = None,
+        *,
+        nmocks: int = 1,
+        nsamples: int = 100,
+        seed: int | None = None
 ) -> list[list[Dataset]]:
     """
-    Draw mock data of the observations of a group plan, by the options:
+    Draw mock data of the observations of a group plan:
     their model data measured from what their instruments record of the
     model plus noise (see ObservationPlan.mock), with their errors.
 
@@ -197,14 +121,19 @@ def draw_mocks(
         The plan of the group of the observations.
     params : dict
         The parameters of the group (see ObservationGroup.pdescs).
-    options : MockOptions
-        The options: the number of mock datasets and of draws of the
-        errors of measured data, and the seed of the random numbers.
     datasets : Sequence, optional
         The data of each observation, in their order, None for one
         without (see Likelihoods.datasets), whose errors are the noise
         of the observations without their own (see noise_of); none by
         default.
+    nmocks : int, optional
+        The number of mock datasets of each observation.
+    nsamples : int, optional
+        The number of draws of the errors of measured data
+        (e.g. moments).
+    seed : int, optional
+        The seed of the random numbers; the same seed gives the same
+        mock data. By default, the mock data differ from run to run.
 
     Returns
     -------
@@ -216,13 +145,18 @@ def draw_mocks(
     Raises
     ------
     ValueError
-        If datasets has not one item for each observation, an
+        If nmocks is below 1, nsamples below 2, datasets has not one
+        item for each observation, an
         observation has no noise and its data cannot give one
         (see noise_of), or a noise does not suit the data of its
         observation (see Noise.draw) or is correlated on the sky by a
         PSF that varies along the spectral axis, which the errors of
         data cannot take (see Data).
     """
+    if nmocks < 1 or nsamples < 2:
+        raise ValueError(
+            f"mock data need nmocks of at least 1 and nsamples of at least "
+            f"2; they are {nmocks} and {nsamples}")
     observations = plan.group().observations()
     if datasets is None:
         datasets = [None] * len(observations)
@@ -231,12 +165,12 @@ def draw_mocks(
             f"datasets has {len(datasets)} items for {len(observations)} "
             f"observations: give one for each, in their order (None for "
             f"one without data)")
-    streams = np.random.SeedSequence(options.seed()).spawn(len(observations))
+    streams = np.random.SeedSequence(seed).spawn(len(observations))
     with plan.borrow_plans() as plans:
         states = plan.galaxy_states(params)
         mocks = [
             _draw(plan, plans[i], i, datasets[i], params, states, stream,
-                  options)
+                  nmocks, nsamples)
             for i, stream in enumerate(streams)]
     return [list(mock) for mock in zip(*mocks)]
 
@@ -249,7 +183,8 @@ def _draw(
         params: ParamValues,
         states: Sequence[GalaxyState],
         stream: np.random.SeedSequence,
-        options: MockOptions
+        nmocks: int,
+        nsamples: int
 ) -> list[Dataset]:
     """
     Draw the mock datasets of the observation of the given index of a
@@ -259,7 +194,6 @@ def _draw(
     """
     group = plan.group()
     observation = group.observations()[index]
-    nmocks = options.nmocks()
     with config_path('observations', index):
         exact = observation_plan.has_exact_errors()
         noise = noise_of(observation, dataset, exact)
@@ -267,7 +201,7 @@ def _draw(
         draws, errors = observation_plan.mock(
             group.moved(index, params), plan.scene_state(index, states),
             noise, np.random.default_rng(stream),
-            nmocks + (0 if exact else options.nsamples()))
+            nmocks + (0 if exact else nsamples))
     if errors is None:
         errors = _scatter(draws[nmocks:])
     return [

@@ -1789,7 +1789,7 @@ def test_bootstrap_errors_take_the_noise_the_beam_correlates():
     # on average over 8 mocks, 1/2 in blocks of 2 pixels)
     from gbkfit.fitting import (
         BootstrapBlocks, BootstrapOptions, fitter_parser, run_bootstrap)
-    from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
+    from gbkfit.observation import NoiseGauss, draw_mocks
 
     def group(dataset, noise=None):
         observation = ObservationPixelBrightness.from_data(
@@ -1806,7 +1806,7 @@ def test_bootstrap_errors_take_the_noise_the_beam_correlates():
     fitter = fitter_parser.load(dict(type='scipy.least_squares'))
     fits = []
     for [mock] in draw_mocks(
-            group(blank, noise), values, MockOptions(nmocks=41, seed=5)):
+            group(blank, noise), values, nmocks=41, seed=5):
         # Without the correlation that mocks declare
         dataset = DatasetPixelBrightness(Data(
             mock['brightness'].data(), error=mock['brightness'].error()))

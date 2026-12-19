@@ -488,7 +488,7 @@ def test_mock_data_of_orbits_are_the_model_plus_noise(driver):
     # 0.04 in h3): their errors (of 30 draws) hold the model without
     # data, about one error from it
     from gbkfit.model import Extras
-    from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
+    from gbkfit.observation import NoiseGauss, draw_mocks
     plan = ObservationGroup(
         [galaxy()], [without_data(observation(bins()))]).plan(driver)
     values = PROPERTIES | dict(stars_weights=np.ones(400))
@@ -499,7 +499,7 @@ def test_mock_data_of_orbits_are_the_model_plus_noise(driver):
     noisy = ObservationGroup([galaxy()], [without_data(
         observation(bins()), NoiseGauss(rms=rms))]).plan(driver)
     [[dataset]] = draw_mocks(
-        noisy, values, MockOptions(nsamples=30, seed=1))
+        noisy, values, nsamples=30, seed=1)
     z = np.concatenate([
         (dataset[key].data() - model[key].data) / dataset[key].error()
         for key in model])

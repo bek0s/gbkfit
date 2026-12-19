@@ -161,7 +161,7 @@ def test_a_fit_to_mock_data_of_particles_recovers_their_disk(tmp_path):
     from gbkfit.fitting import fitter_parser
     from gbkfit.objective import Likelihoods, Objective
     from gbkfit.observation import (
-        MockOptions, NoiseGauss, ObservationGroup, draw_mocks)
+        NoiseGauss, ObservationGroup, draw_mocks)
     particles = dict(components=[dict(
         type='line_particles', file=disk_particles(tmp_path / 'disk.npz'))])
     plan = group_plan([dict(
@@ -173,7 +173,7 @@ def test_a_fit_to_mock_data_of_particles_recovers_their_disk(tmp_path):
     noisy = group_plan([dict(
         driver=dict(type='host'), galaxy=particles,
         observation=CUBE | dict(noise=NoiseGauss(rms=0.01 * peak)))])
-    [[mock]] = draw_mocks(noisy, values, MockOptions(seed=2))
+    [[mock]] = draw_mocks(noisy, values, seed=2)
     disk = observation_group([dict(
         driver=dict(type='host'), galaxy=DISK,
         observation=CUBE | dict(oversampling=[4, 4, 1]))])

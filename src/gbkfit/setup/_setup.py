@@ -6,8 +6,12 @@ set up on drivers (see Setup), and their evaluations.
 import dataclasses
 import logging
 from collections.abc import Mapping, Sequence
-from typing import Self
+from typing import Annotated, Any, Self
 
+from annotated_types import Ge
+from pydantic import PositiveInt
+
+from gbkfit.config import Seed, Serializable, check_options
 from gbkfit.control import StopControl
 from gbkfit.dataset import Dataset
 from gbkfit.driver import Driver
@@ -15,8 +19,7 @@ from gbkfit.fitting import (
     Bootstrap, BootstrapOptions, EvaluationLog, Fitter, FitResult,
     ProgressObserver, SubFitLog, run_bootstrap)
 from gbkfit.objective import Likelihoods, Objective, ObjectiveEvaluation
-from gbkfit.observation import (
-    GroupPlan, MockOptions, ObservationGroup, draw_mocks)
+from gbkfit.observation import GroupPlan, ObservationGroup, draw_mocks
 from gbkfit.outputs import Output
 from gbkfit.parallel import WorkerPool, Workers
 from gbkfit.params import ParamSpace, ParamValues
@@ -24,6 +27,7 @@ from ._outputs import data_outputs, evaluation_outputs
 
 
 __all__ = [
+    'MockOptions',
     'Setup',
     'SetupEvaluation'
 ]
@@ -51,6 +55,81 @@ class SetupEvaluation:
     """
     values: ParamValues
     objective: ObjectiveEvaluation | None
+
+
+class MockOptions(Serializable):
+    """
+    The options of mock data of the observations of a setup (its
+    section 'mock'; see Setup.mock and draw_mocks): how many, and their
+    random numbers. The noise of
+    the mock data of each observation is its own (see Observation: its
+    option noise; by default, that of the errors of its data). Fits of
+    the mock data compare them with the models under the likelihoods of
+    the setup (see Likelihoods), which a setup of mock data can give for
+    them.
+
+    Parameters
+    ----------
+    nmocks : int, optional
+        The number of mock datasets of each observation.
+    nsamples : int, optional
+        The number of draws of the errors of measured data
+        (e.g. moments; see draw_mocks).
+    seed : int, optional
+        The seed of the random numbers; the same seed gives the same
+        mock data. By default, the mock data differ from run to run.
+
+    Raises
+    ------
+    ValueError
+        If nmocks is below 1, or nsamples below 2.
+
+    Examples
+    --------
+    Ten mock datasets of each observation, the same from run to run (the
+    noise of each in the observation):
+
+    .. code-block:: yaml
+
+        observations:
+        - type: pixel_spectra
+          noise: {type: gauss, rms: 0.01}
+          ...
+        mock:
+          nmocks: 10
+          seed: 1
+    """
+
+    def __init__(
+            self,
+            nmocks: PositiveInt = 1,
+            nsamples: Annotated[int, Ge(2)] = 100,
+            seed: Seed | None = None
+    ):
+        check_options(MockOptions.__init__, locals())
+        self._nmocks = nmocks
+        self._nsamples = nsamples
+        self._seed = seed
+
+    def dump(self) -> dict[str, Any]:
+        """Dump the options to their configuration."""
+        info: dict[str, Any] = dict(
+            nmocks=self._nmocks, nsamples=self._nsamples)
+        if self._seed is not None:
+            info['seed'] = self._seed
+        return info
+
+    def nmocks(self) -> int:
+        """Return the number of mock datasets of each observation."""
+        return self._nmocks
+
+    def nsamples(self) -> int:
+        """Return the number of draws of the errors of measured data."""
+        return self._nsamples
+
+    def seed(self) -> int | None:
+        """Return the seed of the random numbers, if any."""
+        return self._seed
 
 
 class Setup:
@@ -432,7 +511,9 @@ class Setup:
         if options is None:
             raise ValueError("mock data need their options (section 'mock')")
         return draw_mocks(
-            self._group_plan, values, options, self._likelihoods.datasets())
+            self._group_plan, values, self._likelihoods.datasets(),
+            nmocks=options.nmocks(), nsamples=options.nsamples(),
+            seed=options.seed())
 
     def close(self) -> None:
         """

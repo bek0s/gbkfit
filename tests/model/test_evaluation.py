@@ -298,15 +298,15 @@ def test_mocks_and_plans_with_other_data_evaluate_again(driver):
     # Mocks write their draws over the models; plans with other data
     # share the models (of data of the same unit), and the last
     # evaluations
-    from gbkfit.observation import MockOptions, NoiseGauss, draw_mocks
+    from gbkfit.observation import NoiseGauss, draw_mocks
     noise = NoiseGauss(rms=1.0)
     [mocks] = draw_mocks(
-        two_observations(driver, noise), TWO_PARAMS, MockOptions(seed=1))
+        two_observations(driver, noise), TWO_PARAMS, seed=1)
     first = two_observations(driver, noise).for_datasets(
         dict(enumerate(mocks)))
     counts = counted(first)
     models = spectra(first.model_h(TWO_PARAMS))
-    [mocks] = draw_mocks(first, TWO_PARAMS, MockOptions(seed=2))
+    [mocks] = draw_mocks(first, TWO_PARAMS, seed=2)
     for got, want in zip(spectra(first.model_h(TWO_PARAMS)), models):
         np.testing.assert_array_equal(got, want)
     assert counts == dict(a=2, b=2)

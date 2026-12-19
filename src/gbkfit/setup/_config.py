@@ -35,13 +35,13 @@ from gbkfit.driver import Driver, driver_by_name, driver_parser
 from gbkfit.driver.drivers import DriverHost
 from gbkfit.fitting import BootstrapOptions, Fitter, fitter_parser
 from gbkfit.objective import Likelihood, Likelihoods, check_solves
-from gbkfit.observation import DepthGroup, MockOptions, ObservationGroup
+from gbkfit.observation import DepthGroup, ObservationGroup
 from gbkfit.parallel import Workers, workers_parser
 from gbkfit.params import (
     ParamDesc, ParamSpace, ParamSpaceConfig, load_pdescs,
     param_space_parser)
 from gbkfit.utils import iterutils
-from ._setup import Setup
+from ._setup import MockOptions, Setup
 
 
 __all__ = [
