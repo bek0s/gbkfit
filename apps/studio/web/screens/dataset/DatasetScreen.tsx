@@ -25,7 +25,7 @@ import { ScreenHead } from '../../shell/ScreenHead';
 import { useUnsaved } from '../editing';
 import { Files } from './Files';
 import { DataProperties } from './Properties';
-import { dataKey, requestKey, useDatasetProblems, useDraftState, usePrepJob, useResolved, type DraftState } from './hooks';
+import { dataKey, requestKey, useDatasetProblems, useDraftState, useDatasetTitle, usePrepJob, useResolved, type DraftState } from './hooks';
 import { MadeFrom, originalsOf, preparedFilesOf } from './MadeFrom';
 import {
   dataFiles,
@@ -78,6 +78,7 @@ export function NewDataset({ kind }: { kind: Kind }) {
   const root = project ?? '.';
   const taken = useProject(project).data?.pieces.datasets ?? [];
   const editor = useEditor(root, kind, newDraft(kind));
+  const title = useDatasetTitle(KINDS[kind].type);
   const create = useCreateBlock(root);
   // (the name follows the file of the data until the user types one)
   const [name, setName] = useState('');
@@ -105,7 +106,7 @@ export function NewDataset({ kind }: { kind: Kind }) {
       <section className="screen ds-screen">
         <ScreenHead
           up="data"
-          tags={[`New ${KINDS[kind].title.toLowerCase()}`]}
+          tags={title ? [title, 'New'] : ['New']}
           title={
             <ProblemField path={['name']} label="Name" className="ds-name-field">
               <input
@@ -145,6 +146,7 @@ export function Dataset({ name }: { name: string }) {
   const piece = usePiece(project === null ? null : path);
   const options = piece.data as Record<string, unknown> | undefined;
   const kind = kindOfType(options?.type);
+  const title = useDatasetTitle(options?.type);
   const head = useBlockHead(root, 'datasets', name);
   const draft = useMemo(() => (kind && options ? draftOfDataset(kind, options, root) : NOTHING), [kind, options, root]);
   const resolved = useResolved(kind ?? 'cube', draft);
@@ -173,7 +175,7 @@ export function Dataset({ name }: { name: string }) {
   return (
     <ProblemsProvider problems={datasetProblems}>
     <section className="screen ds-screen">
-      <ScreenHead up="data" title={head.title} tags={kind ? [KINDS[kind].title] : []}>
+      <ScreenHead up="data" title={head.title} tags={title ? [title] : []}>
         <ProblemCounter />
         {options && <CopyConfig options={options} />}
         {kind && <Button onClick={startEditing}>Edit</Button>}
@@ -237,6 +239,7 @@ function EditDataset({
   const root = project ?? '.';
   const path = useBlockPath(root, 'datasets', name);
   const editor = useEditor(root, kind, initial);
+  const title = useDatasetTitle(KINDS[kind].type);
   const update = useUpdateBlock();
   const remove = useDeleteData();
   const client = useQueryClient();
@@ -258,7 +261,7 @@ function EditDataset({
   return (
     <ProblemsProvider problems={problems}>
       <section className="screen ds-screen">
-        <ScreenHead up="data" title={name} tags={[KINDS[kind].title, 'Editing']}>
+        <ScreenHead up="data" title={name} tags={title ? [title, 'Editing'] : ['Editing']}>
           {commit.phase && <span className="note">{commit.phase}</span>}
           <ProblemCounter />
           <CopyConfig options={savedAgain(kind, saved, editor.options, false)} />

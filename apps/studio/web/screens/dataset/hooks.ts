@@ -3,7 +3,8 @@
 // user edits it, and a job of prep that the screen follows.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
-import { useDatasetCheck, useDescriptions, useJob, useSubmitJob, type Reading } from '../../api/queries';
+import { useDatasetCheck, useDescriptions, useJob, useSchema, useSubmitJob, type Reading } from '../../api/queries';
+import { titleOf, type Defs } from '../../components/SchemaForm';
 import { problemText, type Problem } from '../../components/Problems';
 import {
   arraysOf,
@@ -26,6 +27,13 @@ import {
   type Resolved,
   type Spectral,
 } from './model';
+
+// The library's title of a type of dataset (e.g. "Pixel spectra (cube)");
+// null of none
+export function useDatasetTitle(type: unknown): string | null {
+  const defs = useSchema().data?.$defs as Defs | undefined;
+  return typeof type === 'string' ? titleOf(defs, 'dataset', type) : null;
+}
 
 // A draft with the arrays of the files of its items, as the server
 // describes them, and how the data of its first item are read (by those

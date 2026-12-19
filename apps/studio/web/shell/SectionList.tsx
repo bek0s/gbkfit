@@ -14,7 +14,6 @@ import { useProject, useSchema } from '../api/queries';
 import { PinIcon } from '../components/icons';
 import { titleOf, type Defs } from '../components/SchemaForm';
 import { Button, IconButton, NavItem, TextField } from '../components/ui/basics';
-import { KINDS } from '../screens/dataset/model';
 import { useStudio } from '../studio';
 import { sectionNamed, type Group as GroupInfo, type SectionKey } from './sections';
 
@@ -219,17 +218,13 @@ function Group({
 
 // The families of the schema of the blocks of a folder that are told by
 // their type
-const FAMILIES: Record<string, string> = { observations: 'observation', psfs: 'psf', lsfs: 'lsf', noise: 'noise', fitters: 'fitter' };
+const FAMILIES: Record<string, string> = { datasets: 'dataset', observations: 'observation', psfs: 'psf', lsfs: 'lsf', noise: 'noise', fitters: 'fitter' };
 
 // What a block of the list is, in a word or two (none where its name says
-// enough): a dataset its kind, an observation, a PSF, LSF, noise or fitter
-// its type, a fit how its latest run went
+// enough): a dataset, an observation, a PSF, LSF, noise or fitter its
+// type, a fit how its latest run went
 function detailOf(folder: string, name: string, info: ProjectInfo, defs: Defs | undefined): ReactNode {
   const type = info.types?.[folder]?.[name];
-  if (folder === 'datasets') {
-    const kind = Object.values(KINDS).find((each) => each.type === type);
-    return detail(kind?.title ?? (type ? titleOf(defs, 'dataset', type) : null));
-  }
   if (folder in FAMILIES) return detail(type ? titleOf(defs, FAMILIES[folder], type) : null);
   if (folder === 'setups') {
     const status = info.latest?.[name];

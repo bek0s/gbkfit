@@ -19,8 +19,8 @@ import { useRemembered } from '../../shell/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
-import { useDatasetProblems, useResolved } from './hooks';
-import { draftOfDataset, isReading, KINDS, kindOfType, NO_DRAFT, presentSlots, slotTitle } from './model';
+import { useDatasetProblems, useDatasetTitle, useResolved } from './hooks';
+import { draftOfDataset, isReading, kindOfType, NO_DRAFT, presentSlots, slotTitle } from './model';
 
 type ArrayInfo = components['schemas']['ArrayInfo'];
 
@@ -112,7 +112,7 @@ function DatasetRow({
     : [];
   const perMap = new Set(units.map(({ unit }) => unit)).size > 1;
   // (what the row sorts by)
-  const kindTitle = kind ? KINDS[kind].title : options ? String(options.type ?? '') : null;
+  const kindTitle = useDatasetTitle(options?.type);
   const unit = perMap ? 'per map' : (units[0]?.unit ?? null);
   const [pixels, pixelSize, channelCount, beamSize] = array ? [array.shape[0] * array.shape[1], pixelSide(array), kind === 'cube' ? array.shape[2] : null, beamSide(array)] : [null, null, null, null];
   const prepared = preparation.isLoading ? null : preparation.data ? 'yes' : 'no';

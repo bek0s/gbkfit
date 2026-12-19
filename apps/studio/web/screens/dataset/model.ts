@@ -56,10 +56,10 @@ export interface KindInfo {
   // The type of the dataset in GBKFIT, and the task of prep of its files
   type: string;
   task: PrepTask;
-  title: string;
-  // What the data of an item are, in a sentence ("the cube"), and their
-  // number of axes
-  what: string;
+  // What its data are, in a sentence ("no cube"; its title is the
+  // library's, of its type: see useDatasetTitle), and their number of
+  // axes
+  noun: string;
   ndim: 2 | 3;
   slots: Slot[];
   // The items a new dataset starts with
@@ -80,8 +80,7 @@ export const KINDS: Record<Kind, KindInfo> = {
     kind: 'cube',
     type: 'pixel_spectra',
     task: 'prep_pixel_spectra',
-    title: 'Cube',
-    what: 'the cube',
+    noun: 'cube',
     ndim: 3,
     slots: [{ key: 'cube', title: 'Cube', short: 'C', colours: 'sequential' }],
     first: ['cube'],
@@ -90,8 +89,7 @@ export const KINDS: Record<Kind, KindInfo> = {
     kind: 'image',
     type: 'pixel_brightness',
     task: 'prep_pixel_brightness',
-    title: 'Flux map',
-    what: 'the flux map',
+    noun: 'flux map',
     ndim: 2,
     slots: [{ key: 'image', title: 'Flux', short: 'F', colours: 'sequential' }],
     first: ['image'],
@@ -100,8 +98,7 @@ export const KINDS: Record<Kind, KindInfo> = {
     kind: 'moments',
     type: 'pixel_moments',
     task: 'prep_pixel_moments',
-    title: 'Moment maps',
-    what: 'the maps',
+    noun: 'maps',
     ndim: 2,
     slots: MOMENT_SLOTS,
     first: ['moment0', 'moment1', 'moment2'],

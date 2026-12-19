@@ -172,7 +172,7 @@ function Empty({ resolved }: { resolved: Resolved }) {
   const info = KINDS[kind];
   const slots = presentSlots(kind, draft);
   const chosen = slots.find((slot) => draft.items[slot.key].files.data !== undefined);
-  let title = kind === 'moments' ? 'No maps' : `No ${info.title.toLowerCase()}`;
+  let title = `No ${info.noun}`;
   let text = '';
   if (chosen) {
     const of = arrays[chosen.key] ?? NO_ARRAYS;
