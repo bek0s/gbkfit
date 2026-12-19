@@ -5,6 +5,7 @@
 // the section of the screen first, until that is let go.
 import { Fragment, useCallback, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useCreateBlock, useProject } from '../api/queries';
+import { inSentence } from '../components/format';
 import { Button, TextField } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
 import { useStudio } from '../studio';
@@ -111,12 +112,6 @@ export function NamingDialog({ project, folder, onDone }: AdderProps) {
       </div>
     </Dialog>
   );
-}
-
-// A kind of block within a sentence: lower case, but an acronym (e.g.
-// 'PSF' stays, 'Galaxy' is 'galaxy')
-function inSentence(kind: string): string {
-  return /^[A-Z]{2}/.test(kind) ? kind : kind.charAt(0).toLowerCase() + kind.slice(1);
 }
 
 interface Found {

@@ -11,7 +11,7 @@ import { NumberInput, Slider } from '@mantine/core';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useDescription } from '../api/queries';
 import { arrayRef } from './arrays';
-import { significant } from './format';
+import { significant, withArticle } from './format';
 import { ArrayButton, FileLine, SourceButton, sourceEntries } from './FileEditor';
 import { useFileSource } from './FileSources';
 import { Button, Close, TextField } from './ui/basics';
@@ -129,6 +129,9 @@ export function membersOf(node: Schema, defs: Defs): Schema[] {
   // form)
   // (and what a new one starts with, the example of the member; see the
   // library's start_config)
+  // (a definition, e.g. of a family, titled 'PSF', gives its members none
+  // of its own)
+  if (Object.values(defs).includes(resolved)) return choices.flatMap((choice) => membersOf(choice, defs));
   return choices.flatMap((choice) =>
     membersOf(choice, defs).map((member) => ({
       ...member,
@@ -778,6 +781,8 @@ function parseNumbers(text: string): number[] | null {
 function ListField({ node, value, onChange }: { node: Schema; value: unknown; onChange: (value: unknown) => void }) {
   const { defs, firstTypes } = useForm();
   const family = familyOf(node) ?? '';
+  // (its name for people, as the library gives it: e.g. 'LSF')
+  const title = typeof defs[family]?.title === 'string' ? defs[family].title : family;
   const items = Array.isArray(value) ? value : [];
   return (
     <div className="schema-list">
@@ -785,15 +790,15 @@ function ListField({ node, value, onChange }: { node: Schema; value: unknown; on
         <div key={i} className="schema-item">
           <div className="schema-item-head">
             <span className="eyebrow">
-              {family} {i + 1}
+              {title} {i + 1}
             </span>
-            <Close label={`Remove ${family} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))} />
+            <Close label={`Remove ${title} ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))} />
           </div>
           <Field node={node} family={family} value={item} onChange={(next) => onChange(items.map((old, j) => (j === i ? next : old)))} />
         </div>
       ))}
       <Button kind="small" onClick={() => onChange([...items, newMember(defs, family, firstTypes[family])])}>
-        + Add a {family}
+        + Add {withArticle(title)}
       </Button>
     </div>
   );

@@ -1,4 +1,4 @@
-// How the page writes numbers, and times.
+// How the page writes numbers, times, and names within sentences.
 
 // A value to a number of significant digits, without trailing zeros
 export function significant(value: number, digits: number): string {
@@ -71,4 +71,19 @@ export function duration(seconds: number): string {
   if (h) return `${h} h ${String(m).padStart(2, '0')} min`;
   if (m) return `${m} min ${String(s).padStart(2, '0')} s`;
   return `${s} s`;
+}
+
+// A name (e.g. of a kind of block) within a sentence: lower case, but an
+// acronym (e.g. 'PSF' stays, 'Galaxy' is 'galaxy')
+export function inSentence(name: string): string {
+  return /^[A-Z]{2}/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+// A name within a sentence after its article, as it is said: 'an' before
+// a vowel, or an acronym of a letter said with one (e.g. 'an LSF', 'a
+// PSF', 'an observation')
+export function withArticle(name: string): string {
+  const said = inSentence(name);
+  const vowel = /^[A-Z]{2}/.test(said) ? 'AEFHILMNORSX'.includes(said[0]) : 'aeiou'.includes(said[0]);
+  return `${vowel ? 'an' : 'a'} ${said}`;
 }
