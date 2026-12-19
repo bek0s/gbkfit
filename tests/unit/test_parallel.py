@@ -305,7 +305,7 @@ for thread in threads:
     thread.start()
 for thread in threads:
     thread.join()
-print('pools at once:', own)
+print('pools at once:', dict(sorted(own.items())))
 import next_to_it
 print('next to it:', next_to_it.VALUE)
 '''
