@@ -11,7 +11,7 @@
 import { Combobox, Menu, UnstyledButton } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { blockPath, useDescription, useLsfView, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
+import { blockPath, useDescription, useLsfView, usePartProblems, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
 import { kept } from '../components/arrays';
 import { ColourBar } from '../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../components/colours';
@@ -22,6 +22,7 @@ import { CutPlot } from '../components/CutPlot';
 import { contourPath, widthAt, type Width } from '../components/contour';
 import { LinkIcon, UnlinkIcon } from '../components/icons';
 import { MapView } from '../components/MapView';
+import { ProblemCounter, ProblemField, ProblemsProvider, type Problem } from '../components/Problems';
 import { SchemaForm, titleOf, unitKinds, type Defs, type Options } from '../components/SchemaForm';
 import { SpectrumPlot } from '../components/SpectrumPlot';
 import { Choice, NumberField, QuantityInput, Segments, splitQuantity } from '../components/ui/inputs';
@@ -31,6 +32,7 @@ import { UsedBy } from '../shell/UsedBy';
 import { SaveControls, ScreenHead } from '../shell/ScreenHead';
 import { useStudio } from '../studio';
 import { useUnsaved } from './editing';
+import { problemText } from './galaxy/Model';
 import { objectAt, textAt } from './observation/model';
 import { SheetLayout } from '../components/ui/sheet';
 
@@ -194,11 +196,23 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   // (of an LSF not drawn, that of what it is drawn on: not of the last one
   // drawn)
   const used: Step = family === 'psf' ? (psfView.data?.step ?? null) : lsf.drawable && lsfView.data ? [lsfView.data.step] : step;
+  // The problems of its options, as the library finds them (and a failure
+  // to describe them, one more), all at its options (see Problems)
+  const described = usePartProblems(project ?? '', family, project === null ? undefined : shown);
+  const problems = useMemo<Problem[]>(
+    () => [
+      ...(described.data ?? []).map((p) => ({ severity: p.severity === 'warning' ? ('warning' as const) : ('error' as const), path: p.path ?? [], message: problemText(p.message) })),
+      ...(described.error ? [{ severity: 'error' as const, path: [], message: problemText(described.error.message) }] : []),
+    ],
+    [described.data, described.error],
+  );
   const head = useBlockHead(project ?? '', folder, name);
   if (project === null || path === null) return null;
   return (
+    <ProblemsProvider problems={problems}>
     <section className="screen response-screen">
       <ScreenHead up="observations" tags={options && typeof options.type === 'string' ? [titleOf(defs, family, options.type)] : []} title={head.title}>
+        <ProblemCounter />
         <SaveControls saving={saving} />
         {head.menu}
       </ScreenHead>
@@ -225,7 +239,9 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
             <Dock label={`The ${family.toUpperCase()}`}>
               <DockSection id={`${family}-options`} title="Options">
                 {schema.data ? (
-                  <SchemaForm defs={defs} def={family} project={project} value={options} onChange={setDraft} starts={STARTS} sliders />
+                  <ProblemField path={[]} label="Options">
+                    <SchemaForm defs={defs} def={family} project={project} value={options} onChange={setDraft} starts={STARTS} sliders />
+                  </ProblemField>
                 ) : (
                   <p className="note">Reading the options of the library…</p>
                 )}
@@ -241,6 +257,7 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
         />
       )}
     </section>
+    </ProblemsProvider>
   );
 }
 
