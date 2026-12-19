@@ -79,6 +79,7 @@ export function FitScreen({ name }: { name: string }) {
   // (each at the field that fixes it, see components/Problems)
   const shownProblems = useMemo<FieldProblem[]>(() => problems.map((p) => ({ ...p, message: problemText(p.message) })), [problems]);
   const samplings = description.data?.observations ?? [];
+  const dataErrors = description.data?.errors ?? [];
   // (the run shown: by its key, or the id of its job; null: the next one)
   const [shown, setShown] = useState<string | null>(null);
   const submit = useSubmitJob();
@@ -141,7 +142,7 @@ export function FitScreen({ name }: { name: string }) {
         <SheetLayout
           className="fx-body"
           width={420}
-          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} described={description.isSuccess && !description.isPlaceholderData} />}
+          sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} errors={dataErrors} described={description.isSuccess && !description.isPlaceholderData} />}
           picture={
             <FitPicture project={project} name={name} path={path} shown={shown} onShow={setShown} onStarts={startFrom} edited={draft.dirty} setup={settled}>
               <StartView path={path} setup={settled} params={params} problems={problems} pending={description.isPending} failed={description.error?.message ?? null} />

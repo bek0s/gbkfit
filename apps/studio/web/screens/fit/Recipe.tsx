@@ -19,6 +19,7 @@ import { api, data } from '../../api/client';
 import { blockPath, keys, useFitterKinds, usePiece, useProject, useSchema, type useSetupDescription } from '../../api/queries';
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
+import { unitText } from '../../components/units';
 import { isObject, type Defs } from '../../components/SchemaForm';
 import { Button } from '../../components/ui/basics';
 import { Choice, Choices } from '../../components/ui/inputs';
@@ -58,6 +59,11 @@ export interface SetupParam {
 // data win: e.g. the grid of its data; see the server's SetupInfo)
 type Sampling = NonNullable<ReturnType<typeof useSetupDescription>['data']>['observations'][number];
 
+// The errors of the data of an observation of the fit, of each item, as
+// the fit counts them (null: no data, or mock data; see the server's
+// SetupInfo)
+type DataErrors = NonNullable<ReturnType<typeof useSetupDescription>['data']>['errors'][number];
+
 export function FitSheet({
   project,
   path,
@@ -65,6 +71,7 @@ export function FitSheet({
   draft,
   params,
   samplings,
+  errors,
   described,
 }: {
   project: string;
@@ -74,6 +81,7 @@ export function FitSheet({
   params: SetupParam[];
   // (of each observation, in its order)
   samplings: Sampling[];
+  errors: DataErrors[];
   described: boolean;
 }) {
   const [tab, setTab] = useRemembered<'recipe' | 'params'>('fit-sheet-tab', 'recipe');
@@ -106,7 +114,7 @@ export function FitSheet({
                 </h3>
                 <ItemsBlock section="galaxies" project={project} setup={setup} draft={draft} all={pieces?.galaxies ?? []} params={params} valued={valued} galaxies={galaxies} defs={defs} />
                 <ItemsBlock section="lenses" project={project} setup={setup} draft={draft} all={pieces?.lenses ?? []} params={params} valued={valued} galaxies={galaxies} defs={defs} />
-                <ObservationsBlock project={project} setup={setup} draft={draft} all={pieces?.observations ?? []} datasets={pieces?.datasets ?? []} valued={valued} galaxies={galaxies} samplings={samplings} defs={defs} />
+                <ObservationsBlock project={project} setup={setup} draft={draft} all={pieces?.observations ?? []} datasets={pieces?.datasets ?? []} valued={valued} galaxies={galaxies} samplings={samplings} errors={errors} defs={defs} />
               </div>
               {defs && <FitterBlock project={project} setup={setup} draft={draft} shared={pieces?.fitters ?? []} blocks={pieces ?? {}} defs={defs} />}
               <ParamsLine params={params} described={described} onShow={() => setTab('params')} />
@@ -374,9 +382,9 @@ function ItemsBlock({
 
 // The observations of the fit: each its piece (its kind, its data and what
 // it sees in a few words), unfolded to its data first (a dataset of the
-// project, or none: a model alone), what it sees of the galaxies and the
-// noise of its mock data; an observation added unfolds, to its data; and
-// their likelihood (one for all)
+// project, or none: a model alone), what it sees of the galaxies, the
+// errors of its data and the noise of its mock data; an observation added
+// unfolds, to its data; and their likelihood (one for all)
 function ObservationsBlock({
   project,
   setup,
@@ -386,6 +394,7 @@ function ObservationsBlock({
   valued,
   galaxies,
   samplings,
+  errors,
   defs,
 }: {
   project: string;
@@ -396,6 +405,7 @@ function ObservationsBlock({
   valued: Set<string>;
   galaxies: (Options | null)[];
   samplings: Sampling[];
+  errors: DataErrors[];
   defs: Defs | undefined;
 }) {
   const { go } = useStudio();
@@ -451,11 +461,19 @@ function ObservationsBlock({
                         box={<Choices label="What the observation sees of the galaxies" items={seeable} value={names ?? []} all="everything" onChange={(next) => draft.edit((s) => withSeen(s, i, next.length ? next : null))} />}
                       />
                     </ProblemField>
+                    {errors[i] && (
+                      <Row
+                        title="Errors"
+                        titleProps={{ title: 'The errors of its data, as the fit counts them: their noise' }}
+                        wideBox
+                        box={<span className="sh-num ob-ro fx-ro" title={errorsText(errors[i])}>{errorsText(errors[i])}</span>}
+                      />
+                    )}
                     <Row
                       title="Noise"
                       titleProps={{ title: 'The noise of its mock data (its option noise)' }}
                       wideBox
-                      box={<span className="sh-num ob-ro fx-ro">{typeof noise === 'string' ? noise : isObject(noise) ? `${String(noise.type)}, its own` : 'not set'}</span>}
+                      box={<span className="sh-num ob-ro fx-ro">{typeof noise === 'string' ? `${noise}, for mock data` : isObject(noise) ? `${String(noise.type)}, its own, for mock data` : 'none: no mock data'}</span>}
                     />
                     {samplings[i] && (
                       <Row
@@ -536,6 +554,21 @@ function LikelihoodRows({ project, setup, draft, defs }: { project: string; setu
       )}
     </ProblemField>
   );
+}
+
+// The errors of the data of an observation in a few words, of each item
+// (named, of several): their value, or the median of a map; or none, and
+// then each value counts with an error of 1 in its unit (the library
+// warns of it, at the dataset), unless the fit fits its noise (e.g.
+// "0.0017 Jy/beam", "moment0: none (an error of 1 each) · moment1: 4.2
+// km/s (the median of a map)")
+function errorsText(errors: NonNullable<DataErrors>): string {
+  const text = (item: NonNullable<DataErrors>[number]) => {
+    const unit = item.unit === null ? '' : ` ${unitText(item.unit)}`;
+    if (item.median === null) return item.unit_noise ? `none (an error of 1${unit} each)` : 'none (its noise is fitted)';
+    return `${significant(item.median, 3)}${unit}${item.uniform ? '' : ' (the median of a map)'}`;
+  };
+  return errors.length === 1 ? text(errors[0]) : errors.map((item) => `${item.item}: ${text(item)}`).join(' · ');
 }
 
 // The grid of an observation in a few words: whose it is (its data's, or
