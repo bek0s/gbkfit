@@ -199,6 +199,9 @@ export function OptionRow({
   const { defs } = ctx;
   const shape = shapeOf(node, defs, value);
   const all = alternatives(node, defs);
+  // (of a quantity: the unit picked while it has no number, which the
+  // number typed next takes)
+  const [pickedUnit, setPickedUnit] = useState<string | null>(null);
   const heading = title ?? optionTitle(node, name);
   const about = optionAbout(node);
   const unit = typeof node.unit === 'string' ? node.unit : (all.find((n) => typeof n.unit === 'string')?.unit as string | undefined);
@@ -292,7 +295,7 @@ export function OptionRow({
     const units = Object.values(kinds ?? {}).flat();
     const squash = (u: string) => u.replace(/\s+/g, '');
     const preferred = units.find((u) => (ctx.units ?? []).some((p) => squash(p) === squash(u)));
-    const chosen = valueUnit || preferred || units[0] || '';
+    const chosen = valueUnit || pickedUnit || preferred || units[0] || '';
     return row(
       <NumberInput
         value={number === '' ? undefined : Number(number)}
@@ -307,7 +310,7 @@ export function OptionRow({
           <DropMenu
             label={`The unit of ${heading.toLowerCase()}`}
             width={200}
-            entries={Object.entries(kinds).flatMap(([kind, list]) => [{ section: kind }, ...list.map((u) => ({ label: unitText(u), current: u === chosen, onClick: () => onChange(number === '' ? undefined : `${number} ${u}`) }))])}
+            entries={Object.entries(kinds).flatMap(([kind, list]) => [{ section: kind }, ...list.map((u) => ({ label: unitText(u), current: u === chosen, onClick: () => (number === '' ? setPickedUnit(u) : onChange(`${number} ${u}`)) }))])}
             target={
               <button type="button" className="ob-unit-pick" title="Its unit">
                 {unitText(chosen)}
