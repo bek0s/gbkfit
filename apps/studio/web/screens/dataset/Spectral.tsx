@@ -14,7 +14,7 @@ import { ProblemField } from '../../components/Problems';
 import { choicesOf, type Defs, type Schema } from '../../components/SchemaForm';
 import { Choice, NumberField } from '../../components/ui/inputs';
 import type { Velocity } from '../../api/queries';
-import { catalogueLineOf, catalogueRests, LINE_UNITS, mediumOf, mediumOfKind, restOf, SPECTRAL_KINDS, spectrumOf, type Resolved, type Spectral, type SpectralKind } from './model';
+import { catalogueLineOf, catalogueRests, LINE_UNITS, mediumOf, mediumOfKind, restOf, spectrumOf, type AxisChoice, type Resolved, type Spectral, type SpectralKind } from './model';
 import { significant } from '../../components/format';
 
 // The problem of an array at an option (e.g. 'spectral.unit'), if any
@@ -38,8 +38,9 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
   const spectrum = spectrumOf(data, spectral.kind);
   // (the type of the axis in its header, and the kind given, if any)
   const axis = data ? keptAxes(data)[2] : '';
-  const said = SPECTRAL_KINDS.find(({ kind }) => kind === spectral.kind);
-  const conventions = conventionsOf(useSchema().data?.$defs as Defs | undefined);
+  const kinds = useAxisChoices('kind');
+  const said = kinds.find(({ value }) => value === spectral.kind);
+  const conventions = useAxisChoices('convention');
   // (the unit of the line: one of those of the axis, or the one given; none,
   // or one of the other kind of axis with its number, becomes the first of
   // those of the axis)
@@ -77,14 +78,14 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
           fixed(axis)
         ) : onChange ? (
           <Choice
-            items={SPECTRAL_KINDS.map(({ kind, text }) => ({ value: kind, label: text }))}
+            items={kinds.map(({ value, title }) => ({ value, label: title }))}
             value={spectral.kind ?? ''}
             placeholder="Choose"
             label="What the values of the spectral axis are"
             onChange={(kind) => onChange({ ...spectral, kind: kind as SpectralKind })}
           />
         ) : (
-          fixed(said ? said.text : '')
+          fixed(said ? said.title : '')
         )}
       </Row>
       <Row label="Unit" option="unit">
@@ -106,7 +107,7 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
         <Row label="Velocities" option="convention">
           {onChange ? (
             <Choice
-              items={conventions.map(({ value, title }) => ({ value: String(value), label: title }))}
+              items={conventions.map(({ value, title }) => ({ value, label: title }))}
               value={spectral.convention ?? ''}
               placeholder="Choose"
               label="The convention of the velocities"
@@ -175,11 +176,13 @@ function Row({ label, option, note, children }: { label: string; option?: string
   );
 }
 
-// The conventions of velocities of the library (the choices of the
-// option of its spectral axis), each with its title
-function conventionsOf(defs: Defs | undefined): { value: unknown; title: string }[] {
-  const node = (defs?.SpectralAxis?.properties as Record<string, Schema> | undefined)?.convention;
-  return ((node?.anyOf ?? []) as Schema[]).map(choicesOf).find((choices) => choices !== null) ?? [];
+// The choices of an option of a spectral axis in the library (e.g. its
+// kinds, or the conventions of its velocities), each with its title
+export function useAxisChoices(option: 'kind' | 'convention'): AxisChoice[] {
+  const defs = useSchema().data?.$defs as Defs | undefined;
+  const node = (defs?.SpectralAxis?.properties as Record<string, Schema> | undefined)?.[option];
+  const choices = ((node?.anyOf ?? []) as Schema[]).map(choicesOf).find((found) => found !== null) ?? [];
+  return choices.map(({ value, title }) => ({ value: String(value), title }));
 }
 
 // The units a spectral axis can be given, by what its values are (the

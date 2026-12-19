@@ -7,7 +7,8 @@ import { Fragment } from 'react';
 import type { ArrayInfo } from '../../api/client';
 import { kept, keptAxes } from '../../components/arrays';
 import { significant } from '../../components/format';
-import { isReading, NO_ARRAYS, presentSlots, restOf, slotTitle, SPECTRAL_KINDS, spectrumOf, type Resolved, type SpectralKind } from './model';
+import { isReading, NO_ARRAYS, presentSlots, restOf, slotTitle, spectrumOf, type Resolved, type SpectralKind } from './model';
+import { useAxisChoices } from './Spectral';
 
 // Of a dataset as it is given (see Resolved)
 export function DataProperties({ resolved }: { resolved: Resolved }) {
@@ -44,6 +45,7 @@ function PropertyList({
   spectralKind?: SpectralKind | null;
   waiting?: boolean;
 }) {
+  const said = useAxisChoices('kind').find(({ value }) => value === spectralKind);
   if (array === undefined) {
     return <p className="note">{waiting ? 'Reading…' : '—'}</p>;
   }
@@ -51,7 +53,6 @@ function PropertyList({
   const [nx, ny, nz] = kept(array);
   const axis = keptAxes(array)[2];
   const spectrum = spectrumOf(array, spectralKind);
-  const said = SPECTRAL_KINDS.find((k) => k.kind === spectralKind);
   const step = array.step;
   return (
     <>
@@ -65,7 +66,7 @@ function PropertyList({
             <dt>Channels</dt>
             <dd>
               {axis || 'no type'}
-              {said && ` → ${said.text.toLowerCase()}`}
+              {said && ` → ${said.title.toLowerCase()}`}
               {spectrum && rest && ` → velocities of ${rest}`}
               {step && step.length === 3 && ` · ${significant(Math.abs(step[2]), 3)} km/s`}
             </dd>

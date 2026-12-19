@@ -11,7 +11,7 @@
 import type { ArrayInfo, ArrayProblem, CatalogueLine } from '../../api/client';
 import type { Problem } from '../../components/Problems';
 import { arrayRef, kept, keptAxes, sameShape } from '../../components/arrays';
-import type { Reading, Velocity } from '../../api/queries';
+import type { Reading, SpectralKindOption, Velocity } from '../../api/queries';
 
 export type Kind = 'cube' | 'moments' | 'image';
 export type Role = 'data' | 'error' | 'mask';
@@ -149,7 +149,7 @@ export const EMPTY_ITEM: Item = { files: {}, errorValue: null, errorKind: null, 
 
 // The spectral axis of a cube, as the user gives it: what its values are
 // where its header gives it a type FITS does not define (e.g. CALIFA's
-// WAVELENGTH: never taken from its name, see SPECTRAL_KINDS), the
+// WAVELENGTH: never taken from its name, see SpectralKind), the
 // convention of velocities a header leaves ambiguous, and the line (and
 // the redshift it is seen at) that makes channels of wavelengths or
 // frequencies velocities
@@ -167,20 +167,17 @@ export interface Spectral {
 export const NO_SPECTRAL: Spectral = { kind: null, convention: null, line: '', unit: '', redshift: '', axisUnit: '' };
 
 // What the values of a spectral axis whose header gives it a type FITS
-// does not define can be said to be (see gbkfit.grid.SPECTRAL_KINDS)
-export type SpectralKind = 'wavelength' | 'air_wavelength' | 'log_wavelength' | 'log_air_wavelength' | 'frequency' | 'radio_velocity' | 'optical_velocity';
-export const SPECTRAL_KINDS: { kind: SpectralKind; text: string }[] = [
-  { kind: 'wavelength', text: 'Wavelengths in vacuum' },
-  { kind: 'air_wavelength', text: 'Wavelengths in air' },
-  { kind: 'log_wavelength', text: 'Logarithmic wavelengths in vacuum' },
-  { kind: 'log_air_wavelength', text: 'Logarithmic wavelengths in air' },
-  { kind: 'frequency', text: 'Frequencies' },
-  { kind: 'radio_velocity', text: 'Radio velocities' },
-  { kind: 'optical_velocity', text: 'Optical velocities' },
-];
+// does not define can be said to be (see the library's SpectralKind; the
+// screens have their titles from the schema, see useAxisChoices)
+export type SpectralKind = SpectralKindOption;
 
+// A choice of an option of a spectral axis, with its title (see
+// useAxisChoices)
+export type AxisChoice = { value: string; title: string };
+
+// (one given that the library has not, it says so)
 function spectralKindOption(value: unknown): SpectralKind | null {
-  return SPECTRAL_KINDS.find(({ kind }) => kind === value)?.kind ?? null;
+  return typeof value === 'string' ? (value as SpectralKind) : null;
 }
 
 // A range typed (the first and the last, inclusive; blank: open)
@@ -1023,7 +1020,7 @@ export function draftOfPreparation(kind: Kind, dataset: Record<string, unknown>,
 
 // The edits of a draft in words, one line each (for the record of how a
 // dataset was made)
-export function editsInWords(kind: Kind, draft: Draft): string[] {
+export function editsInWords(kind: Kind, draft: Draft, kinds: AxisChoice[]): string[] {
   const { edits } = draft;
   const lines: string[] = [];
   const range = (r: Range) => `${r[0] || '0'}–${r[1] || 'end'}`;
@@ -1052,8 +1049,8 @@ export function editsInWords(kind: Kind, draft: Draft): string[] {
   const rest = restOf(draft.spectral);
   if (rest) lines.push(`Velocities of the line at ${rest}`);
   if (draft.spectral.convention) lines.push(`Velocities read as ${draft.spectral.convention}`);
-  const said = SPECTRAL_KINDS.find(({ kind }) => kind === draft.spectral.kind);
-  if (said) lines.push(`Spectral axis read as ${said.text.toLowerCase()}`);
+  const said = kinds.find(({ value }) => value === draft.spectral.kind);
+  if (said) lines.push(`Spectral axis read as ${said.title.toLowerCase()}`);
   if (draft.spectral.axisUnit) lines.push(`Spectral axis read in ${draft.spectral.axisUnit}`);
   return lines;
 }

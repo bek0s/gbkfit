@@ -8,6 +8,7 @@ import { useDeleteData, useDescriptions } from '../../api/queries';
 import { whenInFull } from '../../components/format';
 import { Button } from '../../components/ui/basics';
 import { draftOfPreparation, editsInWords, inProject, type Kind, type Preparation } from './model';
+import { useAxisChoices } from './Spectral';
 
 export function MadeFrom({
   project,
@@ -25,10 +26,11 @@ export function MadeFrom({
   const describe = useDescriptions(originals);
   const remove = useDeleteData();
   const [confirming, setConfirming] = useState(false);
+  const kinds = useAxisChoices('kind');
   // (no record of a preparation: its files as they are; nothing is read
   // from their names)
   if (record === null) return <p className="ds-text">Original files</p>;
-  const lines = editsInWords(kind, draftOfPreparation(kind, dataset, record, project));
+  const lines = editsInWords(kind, draftOfPreparation(kind, dataset, record, project), kinds);
   const present = originals.filter((path) => !describe(path).error);
   const deleteAll = async () => {
     for (const path of present) await remove.mutateAsync(path).catch(() => undefined);
