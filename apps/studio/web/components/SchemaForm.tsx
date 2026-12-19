@@ -329,7 +329,7 @@ function MemberField({
         <div className="schema-row">
           <span className="schema-label text">Given by</span>
           <Choice
-            items={ofType.map((m, i) => ({ value: String(i), label: formLabel(m), description: m.form as string | undefined }))}
+            items={ofType.map((m, i) => ({ value: String(i), label: formLabel(m, ofType), description: m.form as string | undefined }))}
             value={String(ofType.indexOf(member))}
             label={`How the ${family} is given`}
             onChange={(next) => chooseForm(Number(next))}
@@ -346,12 +346,20 @@ function MemberField({
 // the library)
 const TYPE_ORDER = ['point', 'gauss', 'moffat', 'ggauss', 'lorentz', 'hanning', 'image', 'images', 'profile', 'profiles', 'sum', 'convolution'];
 
-// A form of a member, by the titles of the options it requires (e.g.
-// Major FWHM, Minor FWHM), as the rows of an observation name it
-function formLabel(form: Schema): string {
+// A form of a member among the forms of its type, by the titles of what
+// sets it apart: the options it requires that not all of them do (e.g.
+// 'Core scale length', 'FWHM' of a Moffat, which all give a wing slope),
+// else those that the others do not have (e.g. 'RMS', of a noise that can
+// be of an error map instead), else all that it requires
+export function formLabel(form: Schema, forms: Schema[]): string {
   const properties = propertiesOf(form);
-  const required = ((form.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
-  return required.map((key) => (typeof properties[key]?.title === 'string' ? (properties[key].title as string) : key)).join(', ') || 'its defaults';
+  const titles = (keys: string[]) => keys.map((key) => (typeof properties[key]?.title === 'string' ? (properties[key].title as string) : key)).join(', ');
+  const required = (f: Schema) => ((f.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
+  const own = required(form);
+  const apart = own.filter((key) => !forms.every((f) => required(f).includes(key)));
+  if (apart.length) return titles(apart);
+  const alone = Object.keys(properties).filter((key) => key !== 'type' && !forms.some((f) => f !== form && key in propertiesOf(f)));
+  return titles(alone) || titles(own) || 'its defaults';
 }
 
 export function propertiesOf(node: Schema): Record<string, Schema> {

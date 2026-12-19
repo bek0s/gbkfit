@@ -8,7 +8,7 @@
 // the beam of a dataset (a PSF), uses a shared one, makes a shared one its
 // own, opens it, gives it another type, or none.
 import { useState, type ReactNode } from 'react';
-import { isObject, propertiesOf, withKey, type Options, type Schema } from '../../components/SchemaForm';
+import { formLabel, isObject, propertiesOf, withKey, type Options, type Schema } from '../../components/SchemaForm';
 import { ProblemField } from '../../components/Problems';
 import { FoldAll, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, Row } from '../../components/ui/rows';
@@ -314,13 +314,10 @@ function requiredOf(form: Schema): string[] {
   return ((form.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
 }
 
-// The forms of a type to choose, each by its required options (e.g.
-// 'Major FWHM, Minor FWHM')
+// The forms of a type to choose, each by what sets it apart (see
+// formLabel: e.g. 'Major FWHM, Minor FWHM')
 function FormPick({ forms, form, onPick }: { forms: Schema[]; form: Schema; onPick: (form: Schema) => void }) {
-  const label = (m: Schema) => {
-    const properties = propertiesOf(m);
-    return requiredOf(m).map((key) => optionTitle(properties[key], key)).join(', ') || 'its defaults';
-  };
+  const label = (m: Schema) => formLabel(m, forms);
   return <ChoiceBox label="The form of its options" text={label(form)} width={260} entries={forms.map((m) => ({ label: label(m), current: m === form, onClick: () => m !== form && onPick(m) }))} />;
 }
 
