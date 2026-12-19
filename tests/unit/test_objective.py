@@ -442,9 +442,10 @@ def test_the_reduced_chi2_of_all_and_of_each_observation(driver):
         residuals = (data.data() - models[i]['brightness'].data) \
             / data.error()
         assert each[i] == pytest.approx(np.mean(residuals ** 2), rel=1e-5)
-    assert objective.dof(2) == 24 * 32 + 12 * 16 - 2
-    assert objective.reduced_chi2(2) == pytest.approx(
-        evaluation.data_chi2 / objective.dof(2), rel=1e-6)
+    statistics = objective.statistics(evaluation, 2)
+    assert statistics.dof == 24 * 32 + 12 * 16 - 2
+    assert statistics.reduced_chi2 == pytest.approx(
+        evaluation.data_chi2 / statistics.dof, rel=1e-6)
 
 
 KINEMATICS = dict(components=[dict(
@@ -903,9 +904,7 @@ def test_the_methods_of_the_last_evaluation_need_one(driver):
     data = Data(np.random.default_rng(1).normal(0.1, 1, (24, 32)),
                 error=np.full((24, 32), 0.5))
     objective, params = make_objective(driver, data)
-    methods = [
-        lambda: objective.reduced_chi2(0),
-        objective.observation_reduced_chi2, objective.censored_chi2]
+    methods = [objective.observation_reduced_chi2, objective.censored_chi2]
     for method in methods:
         with pytest.raises(RuntimeError, match="no evaluation"):
             method()

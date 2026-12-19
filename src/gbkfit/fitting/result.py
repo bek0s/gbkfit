@@ -399,46 +399,22 @@ class FitSolution:
     nresiduals : int
         The number of residuals that count (not masked).
     nfitted : float
-        The number of fitted quantities: the free elements and the
-        effective number of the nuisance parameters that the objective
-        solves (see ObjectiveEvaluation.nnuisance).
+        The number of fitted quantities (see FitStatistics).
     dof : float
-        The degrees of freedom: the number of independent residuals
-        (see Objective.nindependent; nresiduals, but fewer for
-        correlated noise), minus those of censored values
-        (see Objective.censored_chi2) and nfitted.
+        The degrees of freedom (see FitStatistics).
     reduced_chi2 : float
-        The chi-square of the data alone (without the residuals of the
-        priors of solved values, the noise residuals of a fitted noise
-        and the residuals of censored values) over dof (nan if
-        dof <= 0).
+        The reduced chi-square of the data (see FitStatistics).
     log_likelihood : float
         The log-likelihood (-chi2 / 2, unless the objective has nuisance
         parameters; see Objective.log_likelihood).
     log_prior : float or None
         The log of the prior density, if the fit has priors.
     aic : float
-        The Akaike information criterion, -2 ln L + 2 k, of a likelihood
-        L and a number k of fitted quantities: the lower, the better a
-        model, of several fitted to the same data. k counts the free
-        elements. Values solved 'integrated' (see Solve.likelihood) are
-        integrated out of L under their prior (the log-likelihood), and
-        not counted in k: the marginal AIC. Values solved 'profiled'
-        count in k by their effective number (see nfitted), and L leaves
-        out the residuals of their prior: the conditional AIC
-        (see aicp).
+        The Akaike information criterion (see FitStatistics).
     bic : float
-        The Bayesian information criterion, -2 ln L + k ln n, of the L
-        and k of aic and the number n of independent values
-        (see Objective.nindependent: of correlated noise, e.g. the
-        pixels within a beam, fewer than the residuals).
+        The Bayesian information criterion (see FitStatistics).
     aicp : float
-        The AICp (Lipka & Thomas 2021): the chi-square of the data
-        (see Objective.aicp) plus twice the number of fitted quantities
-        (see nfitted): the lower, the better a model, of several fitted
-        to the same data, whose solved values are regularised by their
-        priors (e.g. Schwarzschild models). Without solved values, it is
-        the chi-square plus twice the number of the free elements.
+        The AICp, with the free elements counted (see FitStatistics).
     covariance : Covariance or None
         The covariance, or None if disabled, if the parameters cannot be
         evaluated at a step of its Jacobian, or if the fit was asked to

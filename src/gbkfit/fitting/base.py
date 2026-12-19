@@ -618,11 +618,7 @@ class Fitter(TypedSerializable, abc.ABC):
         params = problem.params()
         x = np.asarray(x, dtype=float)
         evaluation = objective.evaluate(params.evaluate(x))
-        merits = evaluation.merits
-        # Of this evaluation, the last of the objective
-        nfitted = problem.ndim() + evaluation.nnuisance
-        dof = objective.dof(nfitted)
-        reduced_chi2 = objective.reduced_chi2(nfitted)
+        statistics = objective.statistics(evaluation, problem.ndim())
         # With the values of the solved elements there
         values = params.evaluate(x, evaluation.solved)
         problems = []
@@ -631,17 +627,7 @@ class Fitter(TypedSerializable, abc.ABC):
         except ParamEvaluationError as e:
             derived = {}
             problems.append(('derived_errors', f"no derived values: {e}"))
-        nresiduals = objective.nresiduals()
         nevals = 1
-        # The information criteria: of values solved 'integrated', the
-        # marginal (the log-likelihood holds their Occam factor, so they
-        # do not count again); of values solved 'profiled', the
-        # conditional (they count by their m_eff, and the residuals of
-        # their prior, a penalty, are not of the likelihood; Vaida &
-        # Blanchard 2005, Hastie & Tibshirani 1990, sec. 6.8)
-        deviance = (
-            -2 * merits.log_likelihood - evaluation.profiled_prior_chi2)
-        ncounted = problem.ndim() + evaluation.profiled_nnuisance
         log_prior = (
             None if problem.priors() is None else problem.log_prior(x))
         cov = laplace = None
@@ -650,7 +636,7 @@ class Fitter(TypedSerializable, abc.ABC):
             try:
                 cov, cov_nevals = covariance(
                     problem, x, bounds.lower, bounds.upper, bounds.scales,
-                    options, reduced_chi2, tuple(derived))
+                    options, statistics.reduced_chi2, tuple(derived))
                 nevals += cov_nevals
             except EvaluationError as e:
                 problems.append(('uncertainty_errors', f"no covariance: {e}"))
@@ -673,17 +659,16 @@ class Fitter(TypedSerializable, abc.ABC):
             values=values,
             elements=params.element_values(values),
             derived=derived,
-            chi2=merits.chi2,
-            nresiduals=nresiduals,
-            nfitted=nfitted,
-            dof=dof,
-            reduced_chi2=reduced_chi2,
-            log_likelihood=merits.log_likelihood,
+            chi2=evaluation.merits.chi2,
+            nresiduals=objective.nresiduals(),
+            nfitted=statistics.nfitted,
+            dof=statistics.dof,
+            reduced_chi2=statistics.reduced_chi2,
+            log_likelihood=evaluation.merits.log_likelihood,
             log_prior=log_prior,
-            aic=deviance + 2 * ncounted,
-            bic=deviance + ncounted * float(
-                np.log(objective.nindependent())),
-            aicp=merits.aicp + 2 * problem.ndim(),
+            aic=statistics.aic,
+            bic=statistics.bic,
+            aicp=statistics.aicp,
             covariance=cov,
             laplace=laplace), nevals, problems
 

@@ -21,6 +21,7 @@ from .likelihoods import Likelihoods, _observation_named
 
 
 __all__ = [
+    'FitStatistics',
     'Merits',
     'Objective',
     'ObjectiveEvaluation'
@@ -64,6 +65,9 @@ class ObjectiveEvaluation:
         The sum of the squared noise residuals (see LikelihoodGauss):
         the part of data_chi2 that is not of the data (0 without a
         fitted noise).
+    censored_chi2 : float
+        The part of data_chi2 of censored values
+        (see Comparison.censored_chi2).
     prior_chi2 : float
         The sum of the squared residuals of the priors of the solved
         values (and of the constraints of the light of orbits): the rest
@@ -83,11 +87,65 @@ class ObjectiveEvaluation:
     merits: Merits
     data_chi2: float
     noise_chi2: float
+    censored_chi2: float
     prior_chi2: float
     nnuisance: float
     profiled_prior_chi2: float
     profiled_nnuisance: float
     solved: dict[str, float]
+
+
+@dataclasses.dataclass(frozen=True)
+class FitStatistics:
+    """
+    The statistics of a fit at an evaluation of an objective
+    (see Objective.statistics): of its free elements, fitted, and its
+    solved values, which count by how much the data decide them.
+
+    Attributes
+    ----------
+    nfitted : float
+        The number of fitted quantities: the free elements and the
+        effective number of the solved values
+        (see ObjectiveEvaluation.nnuisance).
+    dof : float
+        The degrees of freedom: the number of independent residuals
+        (see Objective.nindependent; fewer than the residuals for
+        correlated noise), less those of censored values
+        (see Objective.ncensored) and nfitted.
+    reduced_chi2 : float
+        The chi-square of the data alone (without the residuals of the
+        priors of solved values, the noise residuals of a fitted noise
+        and the residuals of censored values) over dof; NaN if
+        dof <= 0.
+    aic : float
+        The Akaike information criterion, -2 ln L + 2 k, of a likelihood
+        L and a number k of fitted quantities: the lower, the better a
+        model, of several fitted to the same data. k counts the free
+        elements. Values solved 'integrated' (see Solve.likelihood) are
+        integrated out of L under their prior (the log-likelihood), and
+        not counted in k: the marginal AIC. Values solved 'profiled'
+        count in k by their effective number (see nfitted), and L leaves
+        out the residuals of their prior: the conditional AIC (Vaida &
+        Blanchard 2005; Hastie & Tibshirani 1990, sec. 6.8).
+    bic : float
+        The Bayesian information criterion, -2 ln L + k ln n, of the L
+        and k of aic and the number n of independent residuals
+        (see Objective.nindependent).
+    aicp : float
+        The AICp (Lipka & Thomas 2021): the chi-square of the data
+        (see Objective.aicp) plus twice the number of fitted quantities
+        (see nfitted): the lower, the better a model, of several fitted
+        to the same data, whose solved values are regularised by their
+        priors (e.g. Schwarzschild models). Without solved values, it is
+        the chi-square plus twice the number of the free elements.
+    """
+    nfitted: float
+    dof: float
+    reduced_chi2: float
+    aic: float
+    bic: float
+    aicp: float
 
 
 class Objective:
@@ -130,8 +188,8 @@ class Objective:
     (see GroupPlan), with memory of its own. Threads can share one
     objective: each evaluation holds the lock of its plan
     (see GroupPlan.lock) until it has read its memory; the methods of
-    the last evaluation (e.g. reduced_chi2) are of the one that ran
-    last.
+    the last evaluation (e.g. observation_reduced_chi2) are of the one
+    that ran last.
 
     The methods for fitters return totals over all observations and new
     arrays (chi2, log_likelihood, aicp, merits, residuals). The others
@@ -491,6 +549,7 @@ class Objective:
             Merits(chi2, log_likelihood,
                    data_chi2 + constant + 2 * nnuisance),
             data_chi2=data_chi2, noise_chi2=self._noise_chi2(),
+            censored_chi2=float(sum(c.censored_chi2() for c in comparisons)),
             prior_chi2=prior_chi2, nnuisance=nnuisance,
             profiled_prior_chi2=float(sum(
                 np.sum(solution.residuals ** 2) for solution in profiled)),
@@ -695,61 +754,42 @@ class Objective:
         return float(sum(
             c.censored_chi2() for c in self._comparisons.values()))
 
-    def dof(self, nfitted: float) -> float:
+    def statistics(
+            self, evaluation: ObjectiveEvaluation, nfree: int
+    ) -> FitStatistics:
         """
-        Return the degrees of freedom of a fit: the independent
-        residuals of the data (see nindependent), but those of censored
-        values (see ncensored), less the values fitted.
-
-        Parameters
-        ----------
-        nfitted : float
-            The number of values fitted: the free elements, and the
-            effective number of the solved values
-            (see ObjectiveEvaluation.nnuisance).
-
-        Returns
-        -------
-        float
-            The degrees of freedom.
+        Return the statistics of a fit at an evaluation of it, of nfree
+        free elements (see FitStatistics).
         """
-        return self.nindependent() - self.ncensored() - nfitted
-
-    def reduced_chi2(self, nfitted: float) -> float:
-        """
-        Return the reduced chi-square of the data of the last evaluation
-        (see evaluate): the chi-square of the data over the degrees of
-        freedom; NaN without any.
-
-        Parameters
-        ----------
-        nfitted : float
-            The number of values fitted (see dof).
-
-        Returns
-        -------
-        float
-            The reduced chi-square.
-
-        Raises
-        ------
-        RuntimeError
-            If it has no evaluation.
-        """
-        self._check_evaluated()
-        dof = self.dof(nfitted)
-        if dof <= 0:
-            return np.nan
-        return self._data_chi2(self._comparisons.values()) / dof
+        merits = evaluation.merits
+        nfitted = nfree + evaluation.nnuisance
+        dof = self.nindependent() - self.ncensored() - nfitted
+        data_chi2 = (
+            evaluation.data_chi2 - evaluation.noise_chi2
+            - evaluation.censored_chi2)
+        # The information criteria: of values solved 'integrated', the
+        # marginal (the log-likelihood holds their Occam factor, so they
+        # do not count again); of values solved 'profiled', the
+        # conditional (they count by their m_eff, and the residuals of
+        # their prior, a penalty, are not of the likelihood)
+        deviance = (
+            -2 * merits.log_likelihood - evaluation.profiled_prior_chi2)
+        ncounted = nfree + evaluation.profiled_nnuisance
+        return FitStatistics(
+            nfitted=nfitted, dof=dof,
+            reduced_chi2=data_chi2 / dof if dof > 0 else np.nan,
+            aic=deviance + 2 * ncounted,
+            bic=deviance + ncounted * float(np.log(self.nindependent())),
+            aicp=merits.aicp + 2 * nfree)
 
     def observation_reduced_chi2(self) -> dict[int, float]:
         """
         Return the reduced chi-square of the data of each observation
         that it compares, of the last evaluation, by its index in the
         group (see observations): the chi-square of its data (as
-        reduced_chi2) over its independent residuals but those of
-        censored values (no fitted values count against one observation:
-        they are shared by all); NaN without any.
+        FitStatistics.reduced_chi2) over its independent residuals but
+        those of censored values (no fitted values count against one
+        observation: they are shared by all); NaN without any.
 
         Returns
         -------
@@ -790,7 +830,7 @@ class Objective:
         # of the priors of solved values and the noise residuals of a
         # fitted noise are not of the data, and those of censored
         # values, about 0 well below their limits, have no degree of
-        # freedom (see dof)
+        # freedom (see FitStatistics.dof)
         return float(sum(
             c.chi2() - c.noise_chi2() - c.censored_chi2()
             for c in comparisons))

@@ -272,7 +272,7 @@ class Merits:
     """
     The merits of a setup evaluated (see Renders.setup_observed): the
     reduced chi-square of the data of its observations with data, as a
-    fit of its free parameters counts it (see Objective.reduced_chi2),
+    fit of its free parameters counts it (see FitStatistics),
     and of each of its observations, in their order, its label and that
     of its data (see Objective.observation_reduced_chi2; NaN without
     data).
@@ -1309,13 +1309,11 @@ def _merits(
     if objective is None or evaluation.objective is None:
         return None
     group = setup.group()
-    # Its free elements are fitted, and its solved values count by how
-    # much the data decide them, as in the solutions of a fit
-    nfitted = len(setup.params().free_elements()) \
-        + evaluation.objective.nnuisance
+    statistics = objective.statistics(
+        evaluation.objective, len(setup.params().free_elements()))
     each = objective.observation_reduced_chi2()
     return Merits(
-        objective.reduced_chi2(nfitted),
+        statistics.reduced_chi2,
         [(group.observation_label(i), each.get(i, np.nan))
          for i in range(group.nobservations())])
 
