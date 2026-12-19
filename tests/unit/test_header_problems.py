@@ -215,13 +215,20 @@ def test_a_stated_unit_replaces_bunit(tmp_path):
 
 
 def test_prep_reads_at_its_options(tmp_path):
-    # The options of a dataset are those of prep: velocity, not
-    # spectral.convention
+    # The errors of reading are at the options of a dataset that fix
+    # them; the prep tasks put them at theirs (velocity, not
+    # spectral.convention), which the library did, for any caller
+    from gbkfit.tasks.prep import prep_pixel_spectra
     header = SKY | SPECTRAL | dict(CTYPE3='VELO-HEL', BUNIT='JY/BEAM')
     path = write(tmp_path / 'cube.fits', header)
     with pytest.raises(ExceptionGroup) as e:
         FitsArrays.read(path)
     assert [error.config_path for error in e.value.exceptions] == [
+        ['spectral', 'convention'], ['unit']]
+    with pytest.raises(ExceptionGroup) as e:
+        prep_pixel_spectra(
+            path, None, None, *[None] * 9, False, None, 'float32')
+    assert [error.config_path for error in e.value.exceptions] == [
         ['velocity'], ['unit']]
-    arrays = FitsArrays.read(path, velocity='radio', unit='Jy/beam')
+    arrays = FitsArrays.read(path, convention='radio', unit='Jy/beam')
     assert str(arrays.unit) == 'Jy / beam'

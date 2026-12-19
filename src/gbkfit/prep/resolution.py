@@ -50,8 +50,9 @@ def resolving_power_lsf_table(
     power = np.asarray(resolving_power, dtype=float)
     if power.shape != np.shape(points):
         raise ValueError(
-            f"there must be a resolving power at each point; there are "
-            f"{np.size(points)} points and {power.size} resolving powers")
+            f"there must be a resolving power at each point; the points "
+            f"have shape {np.shape(points)}, the resolving powers "
+            f"{power.shape}")
     if not np.all(power > 0):
         raise ValueError(
             f"resolving powers must be positive; the lowest is "

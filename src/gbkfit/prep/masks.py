@@ -35,14 +35,14 @@ def range_mask(
 
     Parameters
     ----------
-    data : ndarray
+    data : np.ndarray
         The values.
     minimum, maximum : float, optional
         The range.
 
     Returns
     -------
-    ndarray of bool
+    np.ndarray of bool
         The mask.
     """
     with np.errstate(invalid='ignore'):
@@ -67,9 +67,9 @@ def sigma_clip_mask(
 
     Parameters
     ----------
-    data : ndarray
+    data : np.ndarray
         The values.
-    mask : ndarray
+    mask : np.ndarray
         The mask of the values that count (nonzero).
     sigma : float
         The standard deviations at which values are rejected.
@@ -78,7 +78,7 @@ def sigma_clip_mask(
 
     Returns
     -------
-    ndarray of bool
+    np.ndarray of bool
         The mask.
     """
     kept = np.ma.masked_array(data, mask=(mask == 0))
@@ -89,15 +89,18 @@ def sigma_clip_mask(
 def noise_errors(data: np.ndarray, mask: np.ndarray) -> np.ndarray:
     """
     Return the errors of the values of a cube from its noise: for each
-    channel, the robust dispersion of its negative values (of those the
-    mask keeps), 1.4826 times the median of their absolute values; NaN
-    for channels with fewer than 5 negative values. The noise must be of
-    mean 0 (e.g. of a cube without continuum, as the models are).
-    Emission (positive) biases it less than it does the dispersion of
-    all the values, even sigma-clipped (its faint wings stay), but faint
-    emission over much of a channel biases it low, as it makes values of
-    noise less negative: to 0.95 of the noise where 30% of the channel
-    holds emission at 1 sigma, 0.85 where 60% does.
+    channel, the robust dispersion of its negative values v (of those
+    the mask keeps; NaN for channels with fewer than 5 of them):
+
+        error = 1.4826 median(|v|)
+
+    The noise must be of mean 0: the cube must have no continuum (as
+    the models have none). Emission (positive) biases the error less
+    than it does the dispersion of all the values, even sigma-clipped
+    (its faint wings stay), but faint emission over much of a channel
+    biases it low, as it makes values of noise less negative: to 0.95
+    of the noise where 30% of the channel holds emission at 1 sigma,
+    0.85 where 60% does.
 
     Parameters
     ----------
@@ -111,6 +114,11 @@ def noise_errors(data: np.ndarray, mask: np.ndarray) -> np.ndarray:
     np.ndarray
         The errors, of the shape of the cube: the same at every pixel of
         a channel.
+
+    References
+    ----------
+    Serra, P., et al. 2015, MNRAS, 448, 1922 (SoFiA; the noise of the
+        negative values)
     """
     errors = np.full(data.shape[0], np.nan)
     for channel, (values, kept) in enumerate(zip(data, mask)):
@@ -127,28 +135,35 @@ def grown_mask(
 ) -> np.ndarray:
     """
     Return the mask (True where kept) grown from seeds: the values whose
-    signal-to-noise reaches grow and that connect (through neighbours
-    along the axes) to one that reaches seed (seed >= grow), as the
-    masks of SoFiA, 3D Barolo or qubefit keep faint emission next to
-    bright emission and drop isolated noise. Of a map or a cube (or any
-    number of axes); NaN values are not kept.
+    signal-to-noise ratio reaches grow and that connect (through
+    neighbours along the axes, not the corners) to one that reaches
+    seed (seed >= grow), as the masks of SoFiA, 3D Barolo or qubefit
+    keep faint emission next to bright emission and drop isolated noise.
+    Of a map or a cube (or any number of axes); NaN values are not kept.
 
     Parameters
     ----------
-    snr : ndarray
-        The signal-to-noise of each value.
+    snr : np.ndarray
+        The signal-to-noise ratio of each value.
     seed, grow : float
-        The signal-to-noise of the seeds, and of the values grown.
+        The signal-to-noise ratios of the seeds and of their growth.
 
     Returns
     -------
-    ndarray of bool
+    np.ndarray of bool
         The mask.
 
     Raises
     ------
     ValueError
         If seed is below grow.
+
+    References
+    ----------
+    Westmeier, T., et al. 2021, MNRAS, 506, 3962 (SoFiA 2)
+    Di Teodoro, E. M., & Fraternali, F. 2015, MNRAS, 451, 3021
+        (3D Barolo)
+    Neeleman, M., et al. 2021, ApJ, 911, 141 (qubefit)
     """
     if seed < grow:
         raise ValueError(
@@ -212,7 +227,8 @@ def subtract_continuum(
     Return a cube less its continuum, and the continuum: of each
     spectrum, the polynomial of the given degree in the channel fitted
     by least squares to its channels outside the line (and with values;
-    NaN where a spectrum has fewer of them than the degree needs).
+    NaN where a spectrum has fewer of them than the degree needs). Both
+    are of the floating type of the cube (at least float32).
 
     Parameters
     ----------
@@ -235,25 +251,30 @@ def subtract_continuum(
         If line is not one value per channel, or the degree is negative.
     """
     line = np.asarray(line, dtype=bool)
-    if line.shape != data.shape[:1] or degree < 0:
-        raise ValueError(
-            "line must have one value per channel, and the degree be at "
-            "least 0")
     nz = data.shape[0]
+    if line.shape != (nz,):
+        raise ValueError(
+            f"line must have one value for each of the {nz} channels; it "
+            f"has shape {line.shape}")
+    if degree < 0:
+        raise ValueError(f"the degree must be at least 0, not {degree}")
     spectra = data.reshape(nz, -1)
     # The channels about the middle, for a well-conditioned fit
     z = np.arange(nz) - (nz - 1) / 2
     design = np.vander(z, degree + 1)
-    continuum = np.full(spectra.shape, np.nan)
+    continuum = np.full(
+        spectra.shape, np.nan, np.result_type(data.dtype, np.float32))
     usable = ~line[:, None] & np.isfinite(spectra)
     # The spectra of the same usable channels share one fit
     patterns, which = np.unique(usable.T, axis=0, return_inverse=True)
-    for k, pattern in enumerate(patterns):
-        columns = np.flatnonzero(which.ravel() == k)
+    which = which.ravel()
+    groups = np.split(
+        np.argsort(which, kind='stable'), np.cumsum(np.bincount(which))[:-1])
+    for pattern, columns in zip(patterns, groups):
         if pattern.sum() <= degree:
             continue
         coefficients, *_ = np.linalg.lstsq(
-            design[pattern], spectra[pattern][:, columns], rcond=None)
+            design[pattern], spectra[np.ix_(pattern, columns)], rcond=None)
         continuum[:, columns] = design @ coefficients
     continuum = continuum.reshape(data.shape)
     return data - continuum, continuum
@@ -267,38 +288,38 @@ def largest_regions_mask(
 ) -> np.ndarray:
     """
     Return the mask (True where kept) of the largest connected regions
-    of the pixels a mask keeps: the count largest, those of at least
-    min_pixels pixels, and those at least min_ratio times the largest
-    (each criterion if given).
+    of the pixels a mask keeps (connected through their sides or
+    corners): the count largest, those of at least min_pixels pixels,
+    and those at least min_ratio times the largest (each criterion if
+    given).
 
     Parameters
     ----------
-    mask : ndarray
+    mask : np.ndarray
         The mask (nonzero where kept).
     count : int, optional
         The number of regions kept.
     min_pixels : int, optional
         The fewest pixels of a region kept.
     min_ratio : float, optional
-        The smallest area of a region kept over that of the largest.
+        The fewest pixels of a region kept over those of the largest.
 
     Returns
     -------
-    ndarray of bool
+    np.ndarray of bool
         The mask.
     """
-    # Pixels connected through their sides or corners
     labels, nregions = scipy.ndimage.label(
         mask != 0, structure=np.ones((3,) * mask.ndim))
-    areas = np.bincount(labels.ravel(), minlength=nregions + 1)[1:]
-    # The largest first; of equal areas, in the order of their labels
-    order = np.argsort(-areas, kind='stable')
+    sizes = np.bincount(labels.ravel(), minlength=nregions + 1)[1:]
+    # The largest first; of equal sizes, in the order of their labels
+    order = np.argsort(-sizes, kind='stable')
     if count is not None:
         order = order[:count]
     if min_pixels is not None:
-        order = order[areas[order] >= min_pixels]
+        order = order[sizes[order] >= min_pixels]
     if min_ratio is not None and order.size:
-        order = order[areas[order] / areas[order[0]] >= min_ratio]
+        order = order[sizes[order] / sizes[order[0]] >= min_ratio]
     return np.isin(labels, order + 1)
 
 
@@ -309,7 +330,7 @@ def bounding_box(mask: np.ndarray) -> tuple[slice, ...]:
 
     Parameters
     ----------
-    mask : ndarray
+    mask : np.ndarray
         The mask (nonzero where kept).
 
     Returns
@@ -324,7 +345,5 @@ def bounding_box(mask: np.ndarray) -> tuple[slice, ...]:
     """
     nonzero = np.nonzero(mask)
     if not nonzero[0].size:
-        raise ValueError(
-            "no valid pixels are left to crop the data to; relax the "
-            "clipping, or do not minify")
+        raise ValueError("the mask keeps no pixel")
     return tuple(slice(i.min(), i.max() + 1) for i in nonzero)

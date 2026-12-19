@@ -1181,7 +1181,8 @@ def test_resolving_powers_are_checked():
     # not every power); the column of the points is named for their kind
     import astropy.units as u
     from gbkfit.prep import resolving_power_lsf_table
-    with pytest.raises(ValueError, match="1000 points and 999 resolving"):
+    with pytest.raises(
+            ValueError, match=r"\(1000,\), the resolving powers \(999,\)"):
         resolving_power_lsf_table(
             np.linspace(1, 2, 1000) * u.um, np.full(999, 3000.0))
     with pytest.raises(ValueError, match="positive; the lowest is -1$"):
@@ -1252,3 +1253,102 @@ def test_a_prep_that_cannot_read_makes_no_folder(tmp_path):
     with pytest.raises(OSError):
         prep_pixel_spectra('missing.fits', output_dir=output_dir)
     assert not (tmp_path / 'out').exists()
+
+
+# Code review 2026-12 (prep pass)
+
+def test_a_unit_per_solid_angle_of_no_angle_is_per_steradian():
+    # The rayleigh: 1e10 / (4 pi) photons / s / m2 / sr (it failed to
+    # make a factor of the area of a pixel in deg2)
+    import astropy.units as u
+    from gbkfit.prep import FitsArrays, pixel_fluxes
+    write_cube('cube.fits', HEADER | dict(
+        CDELT1=-2 / 3600, CDELT2=2 / 3600, BUNIT='R'))
+    cube = FitsArrays.read('cube.fits')
+    scale, flux_unit = pixel_fluxes(
+        cube.header, cube.unit, cube.beam, 'cube.fits')
+    assert scale == pytest.approx(4 / 206264.806 ** 2, rel=1e-9)
+    assert flux_unit == u.R * u.sr
+
+
+def test_a_crop_takes_one_slice_of_step_1_for_each_axis():
+    # One slice shifted the reference pixel of every axis by its start;
+    # a step was ignored
+    from gbkfit.prep import FitsArrays
+    write_cube('cube.fits')
+    cube = FitsArrays.read('cube.fits')
+    with pytest.raises(ValueError, match="one slice for each of the 3 axes"):
+        cube.crop((slice(1, 3),))
+    with pytest.raises(ValueError, match="of step 1"):
+        cube.crop((slice(None), slice(None, None, 2), slice(None)))
+
+
+def test_voronoi_bins_need_a_pixel_of_signal_and_noise():
+    # Not "an S/N of nan, below the target"
+    import gbkfit.prep
+    with pytest.raises(ValueError, match="no pixel has finite signal"):
+        gbkfit.prep.voronoi_bins(
+            np.full((4, 4), np.nan), np.ones((4, 4)), 5)
+
+
+def test_the_values_of_bins_are_those_of_their_pixels():
+    # NaN for a bin without finite pixels; pixels of a bin that differ
+    # are an error that names the bin
+    from gbkfit.prep import bin_values
+    index = np.array([[0, 0, -1], [2, 2, 1]])
+    data = np.array([[3.0, 3.0, 7.0], [5.0, 5.0, np.nan]])
+    np.testing.assert_array_equal(
+        bin_values(index, 3, data), [3, np.nan, 5])
+    data[1, 1] = 6
+    with pytest.raises(ValueError, match="bin 2 hold different values"):
+        bin_values(index, 3, data)
+
+
+def test_the_bounding_box_of_a_mask_without_pixels_is_an_error():
+    # The message is of the mask, not of the options of the prep task
+    from gbkfit.prep import bounding_box
+    assert bounding_box(np.eye(4)[1:3]) == (slice(0, 2), slice(1, 3))
+    with pytest.raises(ValueError, match="^the mask keeps no pixel$"):
+        bounding_box(np.zeros((3, 3)))
+
+
+def test_the_continuum_checks_its_options_and_keeps_the_type():
+    # Each check says what is wrong; a cube of float32 stays so
+    import gbkfit.prep
+    cube = np.ones((10, 2, 2), np.float32)
+    with pytest.raises(ValueError, match="10 channels; it has shape"):
+        gbkfit.prep.subtract_continuum(cube, np.zeros(9, bool))
+    with pytest.raises(ValueError, match="at least 0, not -1"):
+        gbkfit.prep.subtract_continuum(cube, np.zeros(10, bool), -1)
+    less, continuum = gbkfit.prep.subtract_continuum(
+        cube, np.zeros(10, bool))
+    assert less.dtype == continuum.dtype == np.float32
+    np.testing.assert_allclose(continuum, 1)
+
+
+@pytest.mark.parametrize('keywords, message', [
+    (dict(FSFMODE='MOFFAT3'), "MOFFAT1 or MOFFAT2; it is 'MOFFAT3'"),
+    (dict(FSFMODE='MOFFAT1'), "FSFMODE MOFFAT1, but no field"),
+    # A KeyError before
+    (dict(FSFMODE='MOFFAT1', FSF00BET=2.5, FSF00FWA=0.9),
+     "incomplete: .*FSF00FWB"),
+    (dict(FSFMODE='MOFFAT1', FSF00FNC=2), "incomplete: .*FSF00FWA")])
+def test_psf_of_muse_says_what_the_header_lacks(keywords, message):
+    from gbkfit.prep import muse_psf_table
+    with pytest.raises(ValueError, match=message):
+        muse_psf_table(fits.Header(keywords))
+
+
+def test_keywords_that_kmos3d_lacks_are_named():
+    # A KeyError before
+    from gbkfit.prep import kmos3d_lsf_table, kmos3d_psf
+    with pytest.raises(ValueError, match="lacks ESO K3D RES COEFF1$"):
+        kmos3d_lsf_table(fits.Header({
+            'ESO K3D RES ORDER': 1, 'ESO K3D RES COEFF0': 1000.0}),
+            fits.Header())
+    with pytest.raises(
+            ValueError,
+            match="lacks ESO K3D PSF MOFFAT BETA, ESO K3D PSF MOFFAT PA$"):
+        kmos3d_psf(fits.Header({
+            'ESO K3D PSF MOFFAT FWHM_MAJ': 0.5,
+            'ESO K3D PSF MOFFAT FWHM_MIN': 0.4}))

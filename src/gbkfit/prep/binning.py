@@ -5,13 +5,14 @@ and the values, the fluxes and the spectra of the bins.
 """
 
 import logging
-from typing import Literal
+from typing import Literal, TypeAlias
 
 import astropy.io.fits as fits
 import astropy.units
 import astropy.wcs
 import astropy.wcs.utils
 import numpy as np
+import numpy.typing as npt
 import scipy.spatial
 
 import gbkfit.units
@@ -30,6 +31,9 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
+# The tessellations of the iterations of Voronoi binning
+_Tessellation: TypeAlias = Literal['wvt', 'cvt']
+
 
 # The bin accretion of Voronoi binning (Cappellari & Copin 2003): a bin
 # stops growing above this roundness, and is kept if its S/N reaches
@@ -43,10 +47,10 @@ _VORONOI_MAX_ITERATIONS = 1000
 
 
 def voronoi_bins(
-        signal: np.ndarray,
-        noise: np.ndarray,
+        signal: npt.ArrayLike,
+        noise: npt.ArrayLike,
         target: float,
-        tessellation: Literal['wvt', 'cvt'] | None = 'wvt'
+        tessellation: _Tessellation | None = 'wvt'
 ) -> np.ndarray:
     """
     Return Voronoi bins of a map of about a target signal-to-noise each
@@ -69,9 +73,9 @@ def voronoi_bins(
 
     Parameters
     ----------
-    signal : np.ndarray
+    signal : array_like
         The signal of each pixel (a map).
-    noise : np.ndarray
+    noise : array_like
         The noise of each pixel (its standard deviation).
     target : float
         The target S/N of the bins.
@@ -87,7 +91,13 @@ def voronoi_bins(
     ------
     ValueError
         If the signal and the noise are not maps of the same shape, the
-        tessellation is unknown, or no bin reaches the target.
+        tessellation is unknown, no pixel has finite signal and positive
+        noise, or no bin reaches the target.
+
+    References
+    ----------
+    Cappellari, M., & Copin, Y. 2003, MNRAS, 342, 345
+    Diehl, S., & Statler, T. S. 2006, MNRAS, 368, 497
     """
     signal = np.asarray(signal, dtype=float)
     noise = np.asarray(noise, dtype=float)
@@ -101,10 +111,12 @@ def voronoi_bins(
             f"{tessellation!r}")
     with np.errstate(invalid='ignore'):
         valid = np.isfinite(signal) & np.isfinite(noise) & (noise > 0)
+    if not valid.any():
+        raise ValueError("no pixel has finite signal and positive noise")
     total = signal[valid].sum() / np.sqrt(np.sum(noise[valid] ** 2))
-    if not total >= target:
+    if total < target:
         raise ValueError(
-            f"all the pixels together have a S/N of {total:.3g}, below the "
+            f"all the pixels together have an S/N of {total:.3g}, below the "
             f"target ({target})")
     labels, kept = _voronoi_accretion(signal, noise, valid, target)
     if not kept.any():
@@ -128,6 +140,196 @@ def voronoi_bins(
     bins[valid] = labels
     _log.info(f"{labels.max() + 1} Voronoi bins")
     return bins
+
+
+def bin_index(bins: np.ndarray) -> tuple[np.ndarray, int]:
+    """
+    Return the bins of a map numbered from 0 (in the order of their
+    numbers; -1 for no bin), and their number.
+
+    Parameters
+    ----------
+    bins : np.ndarray
+        The number of the bin of each pixel (negative or NaN for no
+        bin).
+
+    Returns
+    -------
+    np.ndarray
+        The bin of each pixel (int32), from 0; -1 for no bin.
+    int
+        The number of bins.
+
+    Raises
+    ------
+    ValueError
+        If the bins are not integers.
+    """
+    valid = np.isfinite(bins) & (bins >= 0)
+    if np.any(bins[valid] != np.round(bins[valid])):
+        raise ValueError("the bins must be integers")
+    numbers = np.unique(bins[valid])
+    index = np.full(bins.shape, -1, dtype=np.int32)
+    index[valid] = np.searchsorted(numbers, bins[valid])
+    return index, len(numbers)
+
+
+def bin_values(index: np.ndarray, nbins: int, data: np.ndarray) -> np.ndarray:
+    """
+    Return the value of each bin of a map whose pixels hold the value of
+    their bin (NaN for a bin without finite pixels).
+
+    Parameters
+    ----------
+    index : np.ndarray
+        The bin of each pixel, from 0 (-1 for none; see bin_index).
+    nbins : int
+        The number of bins.
+    data : np.ndarray
+        The map.
+
+    Returns
+    -------
+    np.ndarray
+        The value of each bin.
+
+    Raises
+    ------
+    ValueError
+        If the finite pixels of a bin hold different values (by more
+        than one part in a million).
+    """
+    finite = (index >= 0) & np.isfinite(data)
+    bins, pixels = index[finite], data[finite]
+    low = np.full(nbins, np.inf)
+    high = np.full(nbins, -np.inf)
+    np.minimum.at(low, bins, pixels)
+    np.maximum.at(high, bins, pixels)
+    # The bins without finite pixels stay at inf and -inf
+    if (differ := np.flatnonzero(high - low > 1e-6 * np.abs(low))).size:
+        raise ValueError(
+            f"the pixels of bin {differ[0]} hold different values; the map "
+            f"must hold the value of each bin on its pixels")
+    return np.where(np.isfinite(low), low, np.nan)
+
+
+def pixel_fluxes(
+        header: fits.Header,
+        unit: gbkfit.units.AnyUnit | None,
+        beam: Beam | None,
+        filename: str
+) -> tuple[float | np.ndarray, astropy.units.UnitBase] | None:
+    """
+    Return how the values of the pixels of data of a header and a unit
+    (e.g. those of FitsArrays) become their fluxes: a factor, and the
+    unit of the fluxes. Values per pixel (e.g. of a spaxel, or per pix)
+    are fluxes (factor 1); per solid angle, they are times that of a
+    pixel (per steradian for a unit of no angle, e.g. the rayleigh);
+    per beam (e.g. Jy/beam), times that of a pixel over that of the
+    Gaussian beam of the data, of their header or of each channel of a
+    cube of CASA (a factor for each of its channels, in their order;
+    see Arrays):
+
+        area = pi / (4 ln 2) bmaj bmin
+
+    Parameters
+    ----------
+    header : Header
+        The header of the data (their world coordinates).
+    unit : AnyUnit or None
+        The unit of the data, if any.
+    beam : Beam or None
+        The beam of the data, if any.
+    filename : str
+        The file of the data (for messages).
+
+    Returns
+    -------
+    tuple of float or np.ndarray and UnitBase, or None
+        The factor (one, or one for each channel) and the unit of the
+        fluxes; None if the data have no unit.
+
+    Raises
+    ------
+    ValueError
+        If the unit is a brightness temperature (whose sums over pixels
+        are not fluxes), or neither light per pixel, solid angle or beam
+        (see gbkfit.units.spatial_unit), or is per beam and the data
+        have no beam.
+    """
+    if unit is None:
+        return None
+    if unit.is_equivalent(astropy.units.K):
+        raise ValueError(
+            f"{filename}: the data are a brightness temperature "
+            f"({gbkfit.units.format_unit(unit)!r}), whose sums over pixels "
+            f"are not fluxes: convert them to flux density (e.g. Jy/beam) "
+            f"first")
+    spatial = gbkfit.units.spatial_unit(unit)
+    if spatial in (astropy.units.dimensionless_unscaled, astropy.units.pix):
+        return 1.0, unit * spatial
+    wcs = astropy.wcs.WCS(header).celestial
+    pixel = (astropy.wcs.utils.proj_plane_pixel_area(wcs)
+             * astropy.units.deg ** 2)
+    if spatial == astropy.units.sr:
+        # The angles of the unit, e.g. 1/arcsec^2; of a unit of none,
+        # e.g. the rayleigh, 1/sr
+        angles = astropy.units.dimensionless_unscaled
+        for base, power in zip(unit.bases, unit.powers):
+            if base.physical_type in ('solid angle', 'angle'):
+                angles = angles * base ** power
+        if angles == astropy.units.dimensionless_unscaled:
+            angles = astropy.units.sr ** -1
+        return float((pixel * angles).decompose()), unit / angles
+    if beam is None:
+        raise ValueError(
+            f"{filename}: the data are per beam, but have no beam (BMAJ and "
+            f"BMIN in the header, or a table BEAMS)")
+    return (pixel.to_value(astropy.units.arcsec ** 2) / beam.area(),
+            unit * astropy.units.beam)
+
+
+def bin_spectra(
+        index: np.ndarray,
+        nbins: int,
+        cube: FitsArrays
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """
+    Return the spectrum of each bin of a cube: the sum of the valid
+    spectra of its pixels (a flux, as the region datasets compare; in
+    float64), and its errors (added in quadrature). A channel of a bin
+    without valid pixels is NaN.
+
+    Parameters
+    ----------
+    index : np.ndarray
+        The bin of each pixel, from 0 (-1 for none; see bin_index).
+    nbins : int
+        The number of bins.
+    cube : FitsArrays
+        The cube (channels first).
+
+    Returns
+    -------
+    np.ndarray
+        The spectra, of shape (nchannels, nbins).
+    np.ndarray or None
+        Their errors, if the cube has some.
+    """
+    nchannels = cube.data.shape[0]
+    spectra = np.full((nchannels, nbins), np.nan)
+    errors = None if cube.error is None else spectra.copy()
+    valid = cube.mask != 0
+    for i in range(nbins):
+        pixels = index == i
+        counts = valid[:, pixels].sum(axis=1)
+        sums = np.nansum(cube.data[:, pixels], axis=1, dtype=np.float64)
+        spectra[:, i] = np.where(counts > 0, sums, np.nan)
+        if errors is not None:
+            variances = np.nansum(
+                cube.error[:, pixels].astype(np.float64) ** 2, axis=1)
+            errors[:, i] = np.where(counts > 0, np.sqrt(variances), np.nan)
+    return spectra, errors
 
 
 def _voronoi_accretion(
@@ -158,7 +360,7 @@ def _voronoi_accretion(
         # No pixel brings a bin at the target closer to it
         while sn < target:
             # A pixel next to the bin is within r_max + 1 of its
-            # centre
+            # centre; the search goes half a pixel further
             radius = np.sqrt(np.max(
                 np.sum((members[:size] - centre) ** 2, axis=1))) + 1.5
             pixel = _nearest_free(labels, centre, radius)
@@ -167,7 +369,8 @@ def _voronoi_accretion(
             members[size] = pixel
             grown = members[:size + 1]
             grown_centre = grown.mean(axis=0)
-            r_max = np.sqrt(np.max(np.sum((grown - grown_centre) ** 2, axis=1)))
+            r_max = np.sqrt(
+                np.max(np.sum((grown - grown_centre) ** 2, axis=1)))
             roundness = r_max / np.sqrt((size + 1) / np.pi) - 1
             pixel = tuple(pixel)
             grown_sn = (sum_signal + signal[pixel]) / np.sqrt(
@@ -224,7 +427,7 @@ def _voronoi_tessellation(
         signal: np.ndarray,
         noise2: np.ndarray,
         labels: np.ndarray,
-        tessellation: Literal['wvt', 'cvt']
+        tessellation: _Tessellation
 ) -> np.ndarray:
     """
     Return the bins of points (from 0) after the iterations of the
@@ -302,177 +505,3 @@ def _nearest_generators(
         todo = todo[~sure]
         k *= 4
     return which
-
-
-def bin_index(bins: np.ndarray) -> tuple[np.ndarray, int]:
-    """
-    Return the bins of a map numbered from 0 (in the order of their
-    numbers; -1 for no bin), and their number.
-
-    Parameters
-    ----------
-    bins : np.ndarray
-        The number of the bin of each pixel (negative or NaN for no
-        bin).
-
-    Raises
-    ------
-    ValueError
-        If the bins are not integers.
-    """
-    valid = np.isfinite(bins) & (bins >= 0)
-    if np.any(bins[valid] != np.round(bins[valid])):
-        raise ValueError("the bins must be integers")
-    numbers = np.unique(bins[valid])
-    index = np.full(bins.shape, -1, dtype=np.int32)
-    index[valid] = np.searchsorted(numbers, bins[valid])
-    return index, len(numbers)
-
-
-def bin_values(index: np.ndarray, nbins: int, data: np.ndarray) -> np.ndarray:
-    """
-    Return the value of each bin of a map whose pixels hold the value of
-    their bin (NaN for a bin without finite pixels).
-
-    Parameters
-    ----------
-    index : ndarray
-        The bin of each pixel.
-    nbins : int
-        The number of bins.
-    data : ndarray
-        The map.
-
-    Returns
-    -------
-    ndarray
-        The value of each bin.
-
-    Raises
-    ------
-    ValueError
-        If the finite pixels of a bin hold different values.
-    """
-    values = np.full(nbins, np.nan)
-    for i in range(nbins):
-        pixels = data[(index == i) & np.isfinite(data)]
-        if pixels.size == 0:
-            continue
-        if not np.allclose(pixels, pixels[0], rtol=1e-6, atol=0):
-            raise ValueError(
-                f"the pixels of bin {i} hold different values; the map must "
-                f"hold the value of each bin on its pixels")
-        values[i] = pixels[0]
-    return values
-
-
-def pixel_fluxes(
-        header: fits.Header,
-        unit: gbkfit.units.AnyUnit | None,
-        beam: Beam | None,
-        filename: str
-) -> tuple[float | np.ndarray, gbkfit.units.AnyUnit] | None:
-    """
-    Return how the values of the pixels of data of a header and a unit
-    (e.g. those of FitsArrays) become their fluxes: a factor, and the
-    unit of the fluxes. Values per pixel (e.g. of a spaxel, or per pix)
-    are fluxes (factor 1); per solid angle, they are times that of a
-    pixel; per beam (e.g. Jy/beam), times that of a pixel over that of
-    the Gaussian beam of the data, pi / (4 ln 2) bmaj bmin: of their
-    header, or of each channel of a cube of CASA (a factor for each of
-    its channels, in their order; see Arrays).
-
-    Parameters
-    ----------
-    header : fits.Header
-        The header of the data (their world coordinates).
-    unit : AnyUnit or None
-        The unit of the data, if any.
-    beam : Beam or None
-        The beam of the data, if any.
-    filename : str
-        The file of the data (for messages).
-
-    Returns
-    -------
-    tuple of float or np.ndarray and astropy.units.UnitBase, or None
-        The factor (one, or one for each channel) and the unit of the
-        fluxes; None if the data have no unit.
-
-    Raises
-    ------
-    ValueError
-        If the unit is a brightness temperature (whose sums over pixels
-        are not fluxes), or neither light per pixel, solid angle or beam
-        (see gbkfit.units.spatial_unit), or is per beam and the data
-        have no beam.
-    """
-    u = astropy.units
-    if unit is None:
-        return None
-    if unit.is_equivalent(u.K):
-        raise ValueError(
-            f"{filename}: the data are a brightness temperature "
-            f"({gbkfit.units.format_unit(unit)!r}), whose sums over pixels "
-            f"are not fluxes: convert them to flux density (e.g. Jy/beam) "
-            f"first")
-    spatial = gbkfit.units.spatial_unit(unit)
-    if spatial in (u.dimensionless_unscaled, u.pix):
-        return 1.0, unit * spatial
-    wcs = astropy.wcs.WCS(header).celestial
-    pixel = astropy.wcs.utils.proj_plane_pixel_area(wcs) * u.deg ** 2
-    if spatial == u.sr:
-        # The angles of the unit, e.g. 1/arcsec^2
-        angles = u.dimensionless_unscaled
-        for base, power in zip(unit.bases, unit.powers):
-            if base.physical_type in ('solid angle', 'angle'):
-                angles = angles * base ** power
-        return float((pixel * angles).decompose()), unit / angles
-    if beam is None:
-        raise ValueError(
-            f"{filename}: the data are per beam, but have no beam (BMAJ and "
-            f"BMIN in the header, or a table BEAMS)")
-    return pixel.to_value(u.arcsec ** 2) / beam.area(), unit * u.beam
-
-
-def bin_spectra(
-        index: np.ndarray,
-        nbins: int,
-        cube: FitsArrays
-) -> tuple[np.ndarray, np.ndarray | None]:
-    """
-    Return the spectrum of each bin of a cube: the sum of the valid
-    spectra of its pixels (a flux, as the region datasets compare; in
-    float64), and its errors (added in quadrature). A channel of a bin
-    without valid pixels is NaN.
-
-    Parameters
-    ----------
-    index : np.ndarray
-        The bin of each pixel, from 0 (-1 for none; see bin_index).
-    nbins : int
-        The number of bins.
-    cube : FitsArrays
-        The cube (channels first).
-
-    Returns
-    -------
-    np.ndarray
-        The spectra, of shape (nchannels, nbins).
-    np.ndarray or None
-        Their errors, if the cube has some.
-    """
-    nchannels = cube.data.shape[0]
-    spectra = np.full((nchannels, nbins), np.nan)
-    errors = None if cube.error is None else spectra.copy()
-    valid = cube.mask != 0
-    for i in range(nbins):
-        pixels = index == i
-        counts = valid[:, pixels].sum(axis=1)
-        sums = np.nansum(cube.data[:, pixels], axis=1, dtype=np.float64)
-        spectra[:, i] = np.where(counts > 0, sums, np.nan)
-        if errors is not None:
-            variances = np.nansum(
-                cube.error[:, pixels].astype(np.float64) ** 2, axis=1)
-            errors[:, i] = np.where(counts > 0, np.sqrt(variances), np.nan)
-    return spectra, errors

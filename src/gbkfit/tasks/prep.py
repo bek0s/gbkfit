@@ -59,6 +59,16 @@ _log = logging.getLogger(__name__)
 # A region of interest: of each axis, its first pixel and its last + 1
 _Range: TypeAlias = Sequence[int]
 
+# The options of the tasks that fix the errors of reading files, by the
+# options of a dataset that gbkfit.io puts them at; the others are
+# named alike (e.g. unit)
+_TASK_OPTIONS = {
+    ('spectral', 'rest'): 'velocity_rest',
+    ('spectral', 'convention'): 'velocity',
+    ('spectral', 'kind'): 'spectral_kind',
+    ('spectral', 'unit'): 'spectral_unit',
+    ('footprint',): 'file_f'}
+
 
 def output_files(
         output_dir: str,
@@ -181,9 +191,9 @@ def prep_pixel_brightness(
         not above 0.
     """
     _errors_once(file_e, False, add_noise)
-    arrays = FitsArrays.read(
+    arrays = _read_arrays(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
-        unit=unit, footprint=file_f)
+        unit=unit, file_f=file_f)
     if roi_spat is not None:
         xs, ys = _roi_slices(roi_spat, 2, 'roi_spat')
         arrays = arrays.crop((ys, xs))
@@ -281,11 +291,11 @@ def prep_slit_spectra(
     file_f : DataFile, optional
         Where the instrument looked (see read_footprint).
     """
-    arrays = FitsArrays.read(
-        file_d, file_e, file_m, velocity, rest=velocity_rest,
+    arrays = _read_arrays(
+        file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
+        unit=unit, velocity=velocity, velocity_rest=velocity_rest,
         spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-        error_kind=error_kind, mask_kind=mask_kind, unit=unit,
-        footprint=file_f)
+        file_f=file_f)
     (rows,) = _roi_slices(roi_spec, 1, 'roi_spec')
     (columns,) = _roi_slices(roi_spat, 1, 'roi_spat')
     arrays = _clip(
@@ -398,11 +408,11 @@ def prep_pixel_spectra(
         are given, or add_noise is not above 0.
     """
     _errors_once(file_e, noise_error, add_noise)
-    arrays = FitsArrays.read(
-        file_d, file_e, file_m, velocity, rest=velocity_rest,
+    arrays = _read_arrays(
+        file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
+        unit=unit, velocity=velocity, velocity_rest=velocity_rest,
         spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-        error_kind=error_kind, mask_kind=mask_kind, unit=unit,
-        footprint=file_f)
+        file_f=file_f)
     xs, ys = _roi_slices(roi_spat, 2, 'roi_spat')
     (channels,) = _roi_slices(roi_spec, 1, 'roi_spec')
     arrays = arrays.crop((channels, ys, xs))
@@ -499,9 +509,9 @@ def prep_pixel_moments(
     _check_distinct([_output(output_dir, file) for file in file_d])
     maps = []
     for i in range(nmaps):
-        arrays = FitsArrays.read(
+        arrays = _read_arrays(
             file_d[i], file_e[i], file_m[i], error_kind=error_kind,
-            mask_kind=mask_kind, unit=units[i], footprint=footprints[i])
+            mask_kind=mask_kind, unit=units[i], file_f=footprints[i])
         if roi_spat is not None:
             xs, ys = _roi_slices(roi_spat, 2, 'roi_spat')
             arrays = arrays.crop((ys, xs))
@@ -519,7 +529,7 @@ def prep_pixel_moments(
     if ccl_lcount is not None or ccl_pcount is not None or ccl_lratio:
         mask &= prep.largest_regions_mask(
             mask, ccl_lcount, ccl_pcount, ccl_lratio)
-    box = prep.bounding_box(mask) if minify else None
+    box = _minify_box(mask) if minify else None
     output_dir = _output_dir(output_dir, if_exists)
     for i, arrays in enumerate(maps):
         outputs = output_files(
@@ -587,7 +597,7 @@ def prep_region_moments(
         [_output(output_dir, file_bins)]
         + [_output(output_dir, file) for file in file_d])
     maps = [
-        FitsArrays.read(
+        _read_arrays(
             file_d[i], file_e[i], file_m[i], error_kind=error_kind,
             mask_kind=mask_kind, unit=units[i])
         for i in range(nmaps)]
@@ -689,10 +699,10 @@ def prep_region_spectra(
     """
     _check_distinct(
         [_output(output_dir, file_bins), _output(output_dir, file_d)])
-    cube = FitsArrays.read(
-        file_d, file_e, file_m, velocity, rest=velocity_rest,
-        spectral_kind=spectral_kind, spectral_unit=spectral_unit,
-        error_kind=error_kind, mask_kind=mask_kind, unit=unit)
+    cube = _read_arrays(
+        file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
+        unit=unit, velocity=velocity, velocity_rest=velocity_rest,
+        spectral_kind=spectral_kind, spectral_unit=spectral_unit)
     bins_header, index, nbins = _read_bins(file_bins, bins_plane, cube)
     _log.info(f"{nbins} bins")
     fluxes = prep.pixel_fluxes(cube.header, cube.unit, cube.beam, file_d)
@@ -988,6 +998,40 @@ def prep_psf_casa_beams(
         f"(and bmin and bpa)")
 
 
+def _read_arrays(
+        file_d: DataFile,
+        file_e: DataFile | None,
+        file_m: DataFile | None,
+        *,
+        error_kind: ErrorKind,
+        mask_kind: MaskKind,
+        unit: str | None,
+        velocity: str | None = None,
+        velocity_rest: str | None = None,
+        spectral_kind: str | None = None,
+        spectral_unit: str | None = None,
+        file_f: DataFile | None = None
+) -> FitsArrays:
+    """
+    Read the files of a task (see FitsArrays.read), with the errors of
+    reading them (and those of a group of them) at the options of the
+    task that fix them (see _TASK_OPTIONS).
+    """
+    try:
+        return FitsArrays.read(
+            file_d, file_e, file_m, convention=velocity, rest=velocity_rest,
+            error_kind=error_kind, mask_kind=mask_kind, unit=unit,
+            spectral_kind=spectral_kind, spectral_unit=spectral_unit,
+            footprint=file_f)
+    except Exception as e:
+        for error in (
+                e.exceptions if isinstance(e, ExceptionGroup) else [e]):
+            path = tuple(getattr(error, 'config_path', ()))
+            if path in _TASK_OPTIONS:
+                error.config_path = [_TASK_OPTIONS[path]]
+        raise
+
+
 def _output_dir(output_dir: str, if_exists: gbkfit.outputs.IfExists) -> str:
     """
     Create the output directory, and return its absolute path
@@ -1123,10 +1167,22 @@ def _write(
     footprint (see output_files).
     """
     if minify:
-        arrays = arrays.minified()
+        arrays = arrays.crop(_minify_box(arrays.mask))
     if nanpad:
         arrays = arrays.padded(nanpad)
     arrays.write(*outputs, dtype=dtype)
+
+
+def _minify_box(mask: np.ndarray) -> tuple[slice, ...]:
+    """
+    Return the ranges of pixels that hold the valid pixels of a mask, to
+    crop arrays to (minify; see gbkfit.prep.bounding_box).
+    """
+    if not mask.any():
+        raise ValueError(
+            "no valid pixels are left to crop the data to; relax the "
+            "clipping, or do not minify")
+    return prep.bounding_box(mask)
 
 
 def _read_bins(

@@ -4,9 +4,8 @@ Data read from files and prepared for the datasets of gbkfit
 masked and clipped.
 """
 
-import contextlib
 import dataclasses
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Sequence
 
 import astropy.io.fits as fits
 import astropy.units
@@ -15,6 +14,7 @@ import numpy as np
 import numpy.typing as npt
 
 from gbkfit.config import DataFile
+from gbkfit.grid import DopplerConvention, SpectralKind
 from gbkfit.io import (
     Arrays, Beam, ErrorKind, MaskKind, SpectralReading, read_arrays,
     read_footprint, read_sky_map, shifted_header, write_image)
@@ -24,35 +24,6 @@ from .masks import bounding_box
 __all__ = [
     'FitsArrays'
 ]
-
-
-# The options of the prep tasks of the options of a dataset that fix the
-# errors of reading files (see gbkfit.io, e.g. ['spectral', 'rest']):
-# the others are named alike (e.g. unit)
-_TASK_OPTIONS = {
-    ('spectral', 'rest'): 'velocity_rest',
-    ('spectral', 'convention'): 'velocity',
-    ('spectral', 'kind'): 'spectral_kind',
-    ('spectral', 'unit'): 'spectral_unit',
-    ('footprint',): 'file_f'}
-
-
-@contextlib.contextmanager
-def _at_task_options() -> Iterator[None]:
-    """
-    Put the errors of reading files raised in the block (and those of a
-    group of them) at the options of the prep tasks that fix them
-    (see _TASK_OPTIONS) instead of those of a dataset.
-    """
-    try:
-        yield
-    except Exception as e:
-        for error in (
-                e.exceptions if isinstance(e, ExceptionGroup) else [e]):
-            path = tuple(getattr(error, 'config_path', ()))
-            if path in _TASK_OPTIONS:
-                error.config_path = [_TASK_OPTIONS[path]]
-        raise
 
 
 @dataclasses.dataclass(frozen=True)
@@ -79,12 +50,12 @@ class FitsArrays(Arrays):
             data: DataFile,
             error: DataFile | None = None,
             mask: DataFile | None = None,
-            velocity: str | None = None,
             *,
+            convention: DopplerConvention | None = None,
             rest: str | astropy.units.Quantity | None = None,
             error_kind: ErrorKind = 'sigma',
             mask_kind: MaskKind = 'valid',
-            spectral_kind: str | None = None,
+            spectral_kind: SpectralKind | None = None,
             spectral_unit: str | None = None,
             unit: str | None = None,
             footprint: DataFile | None = None
@@ -104,17 +75,17 @@ class FitsArrays(Arrays):
             HDU.
         error, mask : DataFile, optional
             The files of the errors and the mask.
-        velocity : str, optional
+        convention : DopplerConvention, optional
             The convention of the velocities of the spectral axis,
             'radio' or 'optical', where the header does not state it.
         rest : str or Quantity, optional
             The rest that turns a spectral axis of wavelengths or
             frequencies into velocities (see model_header).
-        error_kind : str, optional
+        error_kind : ErrorKind, optional
             What the file of the errors holds (see read_arrays).
-        mask_kind : str, optional
+        mask_kind : MaskKind, optional
             What the file of the mask marks (see read_arrays).
-        spectral_kind : str, optional
+        spectral_kind : SpectralKind, optional
             The type of a spectral axis whose header gives one that FITS
             does not define, or none (see model_header).
         spectral_unit : str, optional
@@ -138,18 +109,18 @@ class FitsArrays(Arrays):
         ValueError
             If the files cannot be read as data, errors, mask and
             footprint (see read_arrays and read_footprint; their errors
-            at the options of the prep tasks, see _TASK_OPTIONS), or the
-            rest is given for data without a spectral axis.
+            at the options of a dataset that fix them, e.g.
+            ['spectral', 'rest']), or the rest is given for data without
+            a spectral axis.
         """
         spectral = SpectralReading(
-            rest=rest, convention=velocity, kind=spectral_kind,
+            rest=rest, convention=convention, kind=spectral_kind,
             unit=spectral_unit)
-        with _at_task_options():
-            arrays = read_arrays(
-                data, error, mask, error_kind=error_kind,
-                mask_kind=mask_kind, unit=unit, spectral=spectral)
-            footprints = None if footprint is None else read_footprint(
-                footprint, data, spectral=spectral)
+        arrays = read_arrays(
+            data, error, mask, error_kind=error_kind, mask_kind=mask_kind,
+            unit=unit, spectral=spectral)
+        footprints = (None if footprint is None else read_footprint(
+            footprint, data, spectral=spectral))
         header = arrays.header
         # A header without world coordinates has no spectral axis
         if rest is not None and astropy.wcs.WCS(header).wcs.spec < 0:
@@ -166,6 +137,18 @@ class FitsArrays(Arrays):
         as their errors and mask are read (see gbkfit.io.read_sky_map),
         and its header.
 
+        Parameters
+        ----------
+        file : DataFile
+            The file of the image.
+        plane : int, optional
+            The plane of a file of several.
+
+        Returns
+        -------
+        np.ndarray, Header
+            The image and its header.
+
         Raises
         ------
         ValueError
@@ -177,20 +160,49 @@ class FitsArrays(Arrays):
         """
         Return the arrays with the pixels a mask marks invalid (0 or
         False) also invalid.
+
+        Parameters
+        ----------
+        mask : ArrayLike
+            The mask, of the shape of the data.
+
+        Returns
+        -------
+        FitsArrays
+            The arrays masked.
         """
         valid = (self.mask != 0) & (np.asarray(mask) != 0)
         data = np.where(valid, self.data, np.nan)
-        error = None if self.error is None \
-            else np.where(valid, self.error, np.nan)
+        error = (None if self.error is None
+                 else np.where(valid, self.error, np.nan))
         return dataclasses.replace(
             self, data=data, error=error, mask=valid.astype(float))
 
     def crop(self, slices: Sequence[slice]) -> FitsArrays:
         """
-        Return the arrays cropped to ranges of pixels (one slice per
-        numpy axis, of step 1).
+        Return the arrays cropped to ranges of pixels.
+
+        Parameters
+        ----------
+        slices : Sequence of slice
+            The ranges: one slice for each numpy axis, of step 1.
+
+        Returns
+        -------
+        FitsArrays
+            The arrays cropped.
+
+        Raises
+        ------
+        ValueError
+            If the slices are not one for each axis, or of step 1.
         """
         slices = tuple(slices)
+        if (len(slices) != self.data.ndim
+                or any(s.step not in (None, 1) for s in slices)):
+            raise ValueError(
+                f"the ranges must be one slice for each of the "
+                f"{self.data.ndim} axes, of step 1; they are {slices}")
         offset = [s.indices(n)[0] for s, n in zip(slices, self.data.shape)]
         return dataclasses.replace(
             self, data=self.data[slices],
@@ -198,8 +210,8 @@ class FitsArrays(Arrays):
             mask=self.mask[slices], header=shifted_header(self.header, offset),
             beam=self._channels(lambda values: values[slices[0]]),
             # Of the sky of a cube, its slices on the sky
-            footprint=None if self.footprint is None
-            else self.footprint[slices[-self.footprint.ndim:]],
+            footprint=(None if self.footprint is None
+                       else self.footprint[slices[-self.footprint.ndim:]]),
             orientation=None)
 
     def minified(self) -> FitsArrays:
@@ -217,6 +229,16 @@ class FitsArrays(Arrays):
     def padded(self, size: int) -> FitsArrays:
         """
         Return the arrays padded with invalid pixels on every side.
+
+        Parameters
+        ----------
+        size : int
+            The number of pixels on each side.
+
+        Returns
+        -------
+        FitsArrays
+            The arrays padded.
         """
         def pad(array: np.ndarray, value: float) -> np.ndarray:
             return np.pad(array, size, 'constant', constant_values=value)
@@ -228,8 +250,8 @@ class FitsArrays(Arrays):
             mask=pad(self.mask, 0),
             header=shifted_header(self.header, [-size] * self.data.ndim),
             beam=self._channels(lambda values: np.pad(values, size, 'edge')),
-            footprint=None if self.footprint is None
-            else pad(self.footprint, 0),
+            footprint=(None if self.footprint is None
+                       else pad(self.footprint, 0)),
             orientation=None)
 
     def _channels(
@@ -240,8 +262,8 @@ class FitsArrays(Arrays):
         those) changed as its channels (by change, of an array along the
         channels, its first axis).
         """
-        if self.beam is None or self.beam.spectral is None \
-                or self.data.ndim != 3:
+        if (self.beam is None or self.beam.spectral is None
+                or self.data.ndim != 3):
             return self.beam
         return Beam(*(change(value) for value in self.beam))
 
