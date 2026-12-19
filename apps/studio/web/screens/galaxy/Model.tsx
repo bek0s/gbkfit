@@ -714,7 +714,7 @@ const RING_OPTIONS = ['tilted', 'loose', 'sides', 'interp', 'rstep'];
 const EXTENT_OPTIONS = ['rmax'];
 // The options of the motion of a spheroid (of its orbits), with the
 // parameters of its motion
-const MOTION_OPTIONS = ['norbits', 'turns', 'seed'];
+const MOTION_OPTIONS = ['norbits', 'turns', 'seed', 'tolerance', 'dither'];
 // The parts of the light of a component (of its role: its lines or
 // bands, its self-absorption, the extinction law of its dust), its
 // setting in the light (the unit of its light), and the parts of its

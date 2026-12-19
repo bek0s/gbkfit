@@ -565,28 +565,31 @@ orbits_potential(
     }
 }
 
-// Integrate and record the orbits (see gbkfit::OrbitArgs), a chunk at a
-// time: each orbit integrated by one thread, its samples kept (see
-// gbkfit::orbits_trajectory), then recorded by one thread (see
-// gbkfit::orbits_record_orbit); their times differ, so they are handed
-// out one by one; they add to the spectra atomically
+// Integrate and record the orbits (see gbkfit::OrbitArgs), a chunk of
+// starts at a time: each start integrated by one thread, its samples kept
+// (see gbkfit::orbits_trajectory), then each orbit (of its starts)
+// recorded by one thread (see gbkfit::orbits_record_orbit); their times
+// differ, so they are handed out one by one; they add to the spectra
+// atomically
 template<typename T> void
 orbits_integrate(const OrbitArgs<T>& a)
 {
-    for (int first = 0; first < a.norbits; first += a.nchunk) {
-        const int last = std::min(first + a.nchunk, a.norbits);
+    const int nstarts = a.norbits * a.bundle;
+    for (int first = 0; first < nstarts; first += a.nchunk) {
+        const int last = std::min(first + a.nchunk, nstarts);
 
         // (none if the samples are those of the last integration)
         #pragma omp parallel for schedule(dynamic)
-        for (int k = first; k < (a.record_only ? first : last); ++k) {
+        for (int s = first; s < (a.record_only ? first : last); ++s) {
             gbkfit::orbits_trajectory(
-                    k, a, a.samples + 6LL * a.nsamples * (k - first));
+                    s, a, a.samples + 6LL * a.nsamples * (s - first));
         }
 
         #pragma omp parallel for schedule(dynamic)
-        for (int k = first; k < last; ++k) {
+        for (int k = first / a.bundle; k < last / a.bundle; ++k) {
             gbkfit::orbits_record_orbit<atomic_add<T>>(
-                    k, a, a.samples + 6LL * a.nsamples * (k - first));
+                    k, a, a.samples
+                    + 6LL * a.nsamples * (k * a.bundle - first));
         }
     }
 }

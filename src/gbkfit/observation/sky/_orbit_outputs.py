@@ -42,13 +42,13 @@ PROFILE_DESCRIPTION = (
     "spheroid (its cells summed over the angles): " + _MOMENTS_DESCRIPTION)
 
 ORBITS_DESCRIPTION = (
-    "Each orbit of the library and its twin (reversed in time): its energy, "
-    "its angular momentum about the axis L_z, the radius R_c of the "
-    "circular orbit of its energy in the plane and its circularity "
-    "lambda_z = L_z / L_c (L_c that of the circular orbit: 1 circular, 0 "
-    "radial or polar, negative counter-rotating), its weight (the solved "
-    "factor of its share of the light) and its light (in the units of the "
-    "light of the spheroid).")
+    "Each orbit of the library and its twin (reversed in time): its energy "
+    "and its angular momentum about the axis L_z (the means of those of its "
+    "starts), the radius R_c of the circular orbit of its energy in the "
+    "plane and its circularity lambda_z = L_z / L_c (L_c that of the "
+    "circular orbit: 1 circular, 0 radial or polar, negative "
+    "counter-rotating), its weight (the solved factor of its share of the "
+    "light) and its light (in the units of the light of the spheroid).")
 
 
 def cell_tables(
@@ -127,12 +127,16 @@ def orbit_table(
     """
     Return the table of the orbits of a library
     (see ORBITS_DESCRIPTION), of the weights and the light of each orbit
-    and its twin (2k and 2k + 1), and the energy of each orbit at its
-    start ((km/s)^2; see OrbitRecords.energies).
+    and its twin (2k and 2k + 1), and the energy of each start of the
+    orbits at its start ((km/s)^2; see OrbitRecords.energies). The
+    energy and the L_z of an orbit are the means of those of its starts.
     """
     starts = state.starts
     k = state.kpc_per_arcsec
-    lz = starts[:, 0] * starts[:, 4] - starts[:, 1] * starts[:, 3]
+    norbits = len(state.shares)
+    lz = (starts[:, 0] * starts[:, 4] - starts[:, 1] * starts[:, 3]) \
+        .reshape(norbits, -1).mean(axis=1)
+    energies = np.reshape(energies, (norbits, -1)).mean(axis=1)
     # The circular orbit of each energy in the plane: of the radius
     # where Phi + v_c^2 / 2 is the energy, v_c^2 = dPhi / d(ln r);
     # linear in the energy between the radii of the table, those of its
@@ -144,8 +148,8 @@ def orbit_table(
     rc = np.exp(np.interp(energies, energy, lnr))
     lc = rc * np.sqrt(np.interp(energies, energy, plane[:, 1]))
     orbits = Table()
-    orbits['start'] = np.repeat(np.arange(len(starts)), 2)
-    orbits['twin'] = np.tile([False, True], len(starts))
+    orbits['orbit'] = np.repeat(np.arange(norbits), 2)
+    orbits['twin'] = np.tile([False, True], norbits)
     orbits['energy'] = np.repeat(energies, 2) * _KMS ** 2
     signed = np.column_stack((lz, -lz)).ravel()
     orbits['L_z'] = signed * u.arcsec * _KMS

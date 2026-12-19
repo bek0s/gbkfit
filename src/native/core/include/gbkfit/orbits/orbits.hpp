@@ -506,10 +506,11 @@ orbits_sky(const OrbitArgs<T>& a, T (&sky)[3][3])
     }
 }
 
-// Add a sample of orbit k at the position x and the velocity v (in the
-// frame of its spheroid) to the time of the orbit in its cell, and of its
-// twin (see OrbitRows; if any), with AddRowFunT, and to the moments of the
-// light of the orbits there (see OrbitArgs; if wanted), with AddFunT
+// Add a sample of a start of orbit k at the position x and the velocity v
+// (in the frame of its spheroid) to the time of the orbit in its cell, and
+// of its twin (see OrbitRows; if any), with AddRowFunT, and to the moments
+// of the light of the orbits there (see OrbitArgs; if wanted), with
+// AddFunT
 template<auto AddFunT, auto AddRowFunT, typename T, typename S>
 constexpr void
 orbits_record_cell(
@@ -523,7 +524,7 @@ orbits_record_cell(
             a.cell_b, a.ncell_b, std::atan2(std::abs(x[2]), R));
     if (i < 0 || j < 0)
         return;
-    const T weight = T{1} / a.nsamples;
+    const T weight = T{1} / (a.nsamples * a.bundle);
     if (rows.cells)
     {
         S* cell = rows.cells + i * a.ncell_b + j;
@@ -560,13 +561,14 @@ orbits_record_cell(
     }
 }
 
-// Record copy c (of 2 nphi) of sample n of orbit k, at the position x and
-// the velocity v (in the frame of its spheroid; see OrbitArgs), on the
-// sky, projected by the matrix sky (see orbits_sky), into rows (see
-// orbits_record_sky): turned about the axis by the angle of copy c / 2
-// (nphi of them evenly spaced, from a fraction of a turn that changes
-// from sample to sample by the golden ratio), and mirrored about the
-// plane if c is odd
+// Record copy c (of 2 nphi) of sample n of orbit k (of the samples of all
+// its starts, one after the other), at the position x and the velocity v
+// (in the frame of its spheroid; see OrbitArgs), on the sky, projected by
+// the matrix sky (see orbits_sky), into rows (see orbits_record_sky):
+// turned about the axis by the angle of copy c / 2 (nphi of them evenly
+// spaced, from a fraction of a turn that changes from sample to sample of
+// its start by the golden ratio), and mirrored about the plane if c is
+// odd
 template<auto AddFunT, auto AddRowFunT, typename T, typename S>
 constexpr void
 orbits_record_copy(
@@ -575,7 +577,8 @@ orbits_record_copy(
         const OrbitRows<S>& rows)
 {
     constexpr T GOLDEN = 0.6180339887498949;
-    const T offset = n * GOLDEN - std::floor(n * GOLDEN);
+    const int m = n % a.nsamples;
+    const T offset = m * GOLDEN - std::floor(m * GOLDEN);
     const T phi = 2 * PI<T> * (c / 2 + offset) / a.nphi;
     const T cos = std::cos(phi);
     const T sin = std::sin(phi);
@@ -592,20 +595,21 @@ orbits_record_copy(
     const T sv = a.velocity_scale
             * (sky[2][0] * pvx + sky[2][1] * pvy + sky[2][2] * pvz);
     orbits_record_sky<AddFunT, AddRowFunT>(
-            k, sx, sy, sv, T{1} / (2 * a.nphi * a.nsamples), a, rows);
+            k, sx, sy, sv, T{1} / (2 * a.nphi * a.nsamples * a.bundle), a,
+            rows);
 }
 
-// Integrate orbit k (see OrbitArgs) and keep its samples: sample n at
+// Integrate start s (see OrbitArgs) and keep its samples: sample n at
 // samples + 6 n (x, y, z and vx, vy, vz; NaN for those past max_steps),
 // with its steps and energies, if wanted
 template<typename T> constexpr void
-orbits_trajectory(int k, const OrbitArgs<T>& a, T* samples)
+orbits_trajectory(int s, const OrbitArgs<T>& a, T* samples)
 {
     OrbitPoint<T> start, end;
     for (int c = 0; c < 3; ++c)
     {
-        start.x[c] = a.starts[6 * k + c];
-        start.v[c] = a.starts[6 * k + 3 + c];
+        start.x[c] = a.starts[6LL * s + c];
+        start.v[c] = a.starts[6LL * s + 3 + c];
     }
     orbits_point_gravity(a.potential, start);
     const auto energy = [](const OrbitPoint<T>& point) {
@@ -656,17 +660,18 @@ orbits_trajectory(int k, const OrbitArgs<T>& a, T* samples)
         samples[6LL * n] = std::numeric_limits<T>::quiet_NaN();
 
     if (a.steps)
-        a.steps[k] = steps;
+        a.steps[s] = steps;
     if (a.energies)
     {
-        a.energies[2 * k] = start_energy;
-        a.energies[2 * k + 1] = energy(start);
+        a.energies[2LL * s] = start_energy;
+        a.energies[2LL * s + 1] = energy(start);
     }
 }
 
-// Record orbit k from its samples (see orbits_trajectory), one after the
-// other, into its outputs (see OrbitArgs), which only it writes to, from
-// 0, and the spectra, which AddFunT adds to (from 0 before)
+// Record orbit k from the samples of its starts (see orbits_trajectory),
+// one after the other, into its outputs (see OrbitArgs), which only it
+// writes to, from 0, and the spectra, which AddFunT adds to (from 0
+// before)
 template<auto AddFunT, typename T> constexpr void
 orbits_record_orbit(int k, const OrbitArgs<T>& a, const T* samples)
 {
@@ -690,7 +695,7 @@ orbits_record_orbit(int k, const OrbitArgs<T>& a, const T* samples)
     }
     T sky[3][3];
     orbits_sky(a, sky);
-    for (int n = 0; n < a.nsamples; ++n)
+    for (int n = 0; n < a.nsamples * a.bundle; ++n)
     {
         const T* sample = samples + 6LL * n;
         if (std::isnan(sample[0]))

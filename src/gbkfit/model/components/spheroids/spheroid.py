@@ -16,6 +16,7 @@ import abc
 from collections.abc import Callable, Sequence
 from typing import Annotated, Any, Literal, TypeAlias
 
+from annotated_types import Gt, Lt
 from pydantic import PositiveInt
 
 import astropy.units
@@ -720,10 +721,14 @@ class JeansSpheroid(Spheroid, abc.ABC):
         return JeansSpheroidProfiles(self)
 
 
-# The number of the orbits of an OrbitSpheroid, and how long each is
-# integrated (in periods of the circular orbit of its energy)
+# The number of the orbits of an OrbitSpheroid, how long each is
+# integrated (in periods of the circular orbit of its energy), the
+# tolerance of the steps of the integration, and the number of the
+# starts of each orbit
 Norbits: TypeAlias = PositiveInt
 Turns: TypeAlias = FinitePositive
+Tolerance: TypeAlias = Annotated[float, Gt(0), Lt(1)]
+Dither: TypeAlias = PositiveInt
 
 
 class OrbitSpheroid(Spheroid, abc.ABC):
@@ -745,18 +750,34 @@ class OrbitSpheroid(Spheroid, abc.ABC):
         orbit of its energy.
     seed : int, optional
         The seed of the random numbers of the starts.
+    tolerance : float, optional
+        The tolerance of the error of each step of the integration of
+        the orbits (relative to the length of the position and of the
+        velocity). The orbits of a smaller one are more exact, and the
+        fit smoother in the parameters of the gravity (the records of
+        nearly radial orbits through the centre change with the errors
+        of their integration), but slower: 1e-12 takes about twice the
+        time of 1e-10.
+    dither : int, optional
+        The number of the starts of each orbit (nearby; see
+        orbit_library), whose records are their mean: as the dithering
+        of van den Bosch et al. (2008), more starts smooth the records
+        of chaotic orbits, in as many times the time.
 
     Raises
     ------
     ValueError
         As Spheroid, or if norbits is not a positive integer, turns not
-        a positive number, or seed not a non-negative integer.
+        a positive number, seed not a non-negative integer, tolerance
+        not within (0, 1), or dither not a positive integer.
     """
 
     shape_name = 'orbit_spheroid'
     shape_title = 'Orbit spheroid'
 
-    config_titles = dict(norbits='Orbits', turns='Turns', seed='Seed')
+    config_titles = dict(
+        norbits='Orbits', turns='Turns', seed='Seed', tolerance='Tolerance',
+        dither='Dither')
 
     def __init__(
             self,
@@ -768,12 +789,16 @@ class OrbitSpheroid(Spheroid, abc.ABC):
             norbits: Norbits,
             turns: Turns,
             seed: Seed,
+            tolerance: Tolerance,
+            dither: Dither,
             rnodes: Nodes | RNodes | None,
             interp: Interp,
             name: str | None
     ):
         # The options are checked by the constructor of the subclass
-        motion = SchwarzschildMotion(norbits, float(turns), seed, float(rmax))
+        motion = SchwarzschildMotion(
+            norbits, float(turns), seed, float(tolerance), dither,
+            float(rmax))
         super().__init__(
             profile=profile, rmax=rmax, light=light, shape=shape,
             motion=motion, name=name,
@@ -785,7 +810,8 @@ class OrbitSpheroid(Spheroid, abc.ABC):
         orbits = self._orbits
         return dict(
             norbits=orbits.norbits(), turns=orbits.turns(),
-            seed=orbits.seed())
+            seed=orbits.seed(), tolerance=orbits.tolerance(),
+            dither=orbits.dither())
 
 
 class LineSpheroid(SelfAbsorbingRole, TraitSpheroid):
@@ -1004,6 +1030,8 @@ class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):
             norbits: Norbits = 3000,
             turns: Turns = 100,
             seed: Seed = 0,
+            tolerance: Tolerance = 1e-12,
+            dither: Dither = 1,
             bands: str | Band | Sequence[str | Band] | None = None,
             unit: str | astropy.units.UnitBase | None = None,
             rnodes: Nodes | RNodes | None = None,
@@ -1014,7 +1042,8 @@ class ContinuumOrbitSpheroid(ContinuumRole, OrbitSpheroid):
         super().__init__(
             profile=profile, rmax=rmax, light=self.make_light(bands, unit),
             shape=shape, norbits=norbits, turns=turns, seed=seed,
-            rnodes=rnodes, interp=interp, name=name)
+            tolerance=tolerance, dither=dither, rnodes=rnodes,
+            interp=interp, name=name)
 
 
 class SpheroidPlan(BufferedPlan):

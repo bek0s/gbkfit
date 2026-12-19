@@ -18,11 +18,12 @@ OrbitsWrapper<T>::orbits_potential(
             p, n, points, potential, forces);
 }
 
-// A chunk at a time: its orbits integrated, one per thread, in blocks of a
-// warp (an orbit is long, and a library has thousands, not millions, so
-// small blocks spread them over all the multiprocessors), then recorded,
-// one per block (see kernels::orbits_record), with as many targets at a
-// time as the shared memory of a block holds (of a long long each)
+// A chunk of starts at a time: its starts integrated, one per thread, in
+// blocks of a warp (a start is long, and a library has thousands, not
+// millions, so small blocks spread them over all the multiprocessors),
+// then its orbits recorded, one per block (see kernels::orbits_record),
+// with as many targets at a time as the shared memory of a block holds
+// (of a long long each)
 template<typename T> void
 OrbitsWrapper<T>::orbits_integrate(const OrbitArgs<T>& a)
 {
@@ -54,15 +55,16 @@ OrbitsWrapper<T>::orbits_integrate(const OrbitArgs<T>& a)
         }
     }
     const size_t shared = 8 * twins * (ntile * width + ncells);
-    for (int first = 0; first < a.norbits; first += a.nchunk) {
-        const int count = std::min(a.nchunk, a.norbits - first);
+    const int nstarts = a.norbits * a.bundle;
+    for (int first = 0; first < nstarts; first += a.nchunk) {
+        const int count = std::min(a.nchunk, nstarts - first);
         // (none if the samples are those of the last integration)
         if (!a.record_only) {
             launch_blocks("orbits_trajectories", count, 32,
                     kernels::orbits_trajectories<T>, a, first, count);
         }
-        launch_grid("orbits_record", count, BLOCK_SIZE, shared,
-                kernels::orbits_record<T>, a, first, ntile);
+        launch_grid("orbits_record", count / a.bundle, BLOCK_SIZE, shared,
+                kernels::orbits_record<T>, a, first / a.bundle, ntile);
     }
 }
 
