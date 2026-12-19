@@ -11,7 +11,7 @@ import numpy as np
 import numpy.typing as npt
 
 from gbkfit.config import (
-    Serializable, TypedParser, check_options)
+    Serializable, TypedParser, check_options, config_path)
 from gbkfit.cosmology import Cosmology
 from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.utils import iterutils
@@ -137,12 +137,16 @@ class MassModel(Serializable):
         responses = {
             component.name(): component.responds_to()
             for component in self._components}
-        for name, others in responses.items():
-            if unknown := sorted(set(others) - set(names)):
-                raise ValueError(
-                    f"the mass component {name!r} responds to "
-                    f"{unknown}, which the mass model does not have; its "
-                    f"components: {names}")
+        # (each at the option that names it, of the component at its
+        # index)
+        for index, (name, others) in enumerate(responses.items()):
+            for other, option in others.items():
+                if other not in names:
+                    with config_path(index, *option):
+                        raise ValueError(
+                            f"the mass component {name!r} responds to "
+                            f"{other!r}, which the mass model does not "
+                            f"have; its components: {names}")
 
         def visit(name: str, path: tuple[str, ...]) -> None:
             if name in path:

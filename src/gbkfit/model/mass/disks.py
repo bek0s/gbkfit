@@ -111,10 +111,11 @@ class MassDisk(MassComponent):
         self._surface = surface
         self._vertical = vertical
         # The components it follows, by its surface density and by its
-        # vertical structure: one, two, or none
-        self._followed = tuple(dict.fromkeys(
-            c for c in (surface.followed_component(),
-                        vertical.followed_component()) if c is not None))
+        # vertical structure (one, two, or none), each with its option
+        self._followed: dict[str, tuple[str | int, ...]] = {}
+        for option, part in (('surface', surface), ('vertical', vertical)):
+            if (followed := part.followed_component()) is not None:
+                self._followed.setdefault(followed, (option, 'component'))
 
     def surface(self) -> DiskSurface:
         """Return its surface density."""
@@ -124,8 +125,8 @@ class MassDisk(MassComponent):
         """Return its vertical structure."""
         return self._vertical
 
-    def followed_components(self) -> tuple[str, ...]:
-        return self._followed
+    def followed_components(self) -> dict[str, tuple[str | int, ...]]:
+        return dict(self._followed)
 
     def followed_layer(self) -> str | None:
         return self._vertical.followed_component()
@@ -473,6 +474,12 @@ class TracedDisk(MassDisk):
     def component(self) -> str:
         """Return the name of the component whose density it traces."""
         return self._component
+
+    def followed_components(self) -> dict[str, tuple[str | int, ...]]:
+        # Its component is an option of its own (its surface is made of
+        # it)
+        return super().followed_components() | {
+            self._component: ('component',)}
 
     def density(
             self,

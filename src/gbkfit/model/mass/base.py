@@ -415,12 +415,14 @@ class MassComponent(TypedSerializable, abc.ABC):
         """Return its name."""
         return self._name
 
-    def followed_components(self) -> tuple[str, ...]:
+    def followed_components(self) -> dict[str, tuple[str | int, ...]]:
         """
         Return the names of the components of its galaxy whose densities
-        it follows (see ComponentDensity); none here.
+        it follows (see ComponentDensity), each with the path of its
+        option that names it (e.g. ('vertical', 'component')), for the
+        errors of the name; none here.
         """
-        return ()
+        return {}
 
     def followed_layer(self) -> str | None:
         """
@@ -467,14 +469,16 @@ class MassComponent(TypedSerializable, abc.ABC):
         """Check whether it is spherically symmetric; not here."""
         return False
 
-    def responds_to(self) -> tuple[str, ...]:
+    def responds_to(self) -> dict[str, tuple[str | int, ...]]:
         """
         Return the names of the mass components of its model whose
         gravity it responds to (e.g. a halo contracted by the baryons),
         whose squared circular velocities and masses within spheres its
-        context gives (see MassContext); none here.
+        context gives (see MassContext), each with the path of its option
+        that names it (e.g. ('baryons', 0)), for the errors of the name;
+        none here.
         """
-        return ()
+        return {}
 
     def takes_enclosed_masses(self) -> bool:
         """

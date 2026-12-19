@@ -535,11 +535,14 @@ def test_the_bytes_of_an_entry_are_those_of_its_arrays():
 
 def test_mass_disks_follow_one_component_or_two():
     # E.g. H2 of a CO surface density in the layer of the HI
+    # (each with its option)
     disk = MassDisk('d', SurfaceExponential(), VerticalComponent('hi'))
-    assert disk.followed_components() == ('hi',)
-    assert TracedDisk('gas', 'hi').followed_components() == ('hi',)
+    assert disk.followed_components() == dict(hi=('vertical', 'component'))
+    assert TracedDisk('gas', 'hi').followed_components() == dict(
+        hi=('component',))
     h2 = TracedDisk('h2', 'co', vertical=VerticalComponent('hi'))
-    assert h2.followed_components() == ('co', 'hi')
+    assert h2.followed_components() == dict(
+        co=('component',), hi=('vertical', 'component'))
     with pytest.raises(ValueError, match="leave vertical out"):
         TracedDisk('gas', 'hi', vertical=VerticalComponent('hi'))
 

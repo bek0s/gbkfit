@@ -166,12 +166,13 @@ def _with_mass(
         name: density.kind
         for name, density in mass_model.followed().items()}
     for index, mass_component in enumerate(mass_model.components()):
-        for name in mass_component.followed_components():
+        for name, option in mass_component.followed_components().items():
             if kinds.get(name) is not mass_component.followed_kind():
-                with config_path('mass', index):
+                with config_path('mass', index, *option):
                     raise ValueError(
                         _follow_error(mass_component, name, kinds))
-    gravity.check_mass_model(mass_model)
+    with config_path('gravity'):
+        gravity.check_mass_model(mass_model)
     followers: dict[str, tuple[str, ...]] = {}
     for mass_component in mass_model.components():
         for name in mass_component.followed_components():

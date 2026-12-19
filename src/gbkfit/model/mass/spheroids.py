@@ -452,8 +452,8 @@ class Halo(_ShapedMass):
         """Check whether it is of self-interacting dark matter."""
         return self._sidm
 
-    def responds_to(self) -> tuple[str, ...]:
-        return self._baryons
+    def responds_to(self) -> dict[str, tuple[str | int, ...]]:
+        return {name: ('baryons', i) for i, name in enumerate(self._baryons)}
 
     def needs(self) -> tuple[Need, ...]:
         # A dark fraction takes the shares of the components in the
@@ -768,8 +768,8 @@ class TracedSpheroid(MassComponent):
         """Return the name of the spheroid it follows."""
         return self._component
 
-    def followed_components(self) -> tuple[str, ...]:
-        return (self._component,)
+    def followed_components(self) -> dict[str, tuple[str | int, ...]]:
+        return {self._component: ('component',)}
 
     @classmethod
     def followed_kind(cls) -> type[SpheroidDensity]:

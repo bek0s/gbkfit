@@ -7,7 +7,8 @@ from typing import Annotated, Any
 
 from annotated_types import Gt
 
-from gbkfit.config import BasicParser, Serializable, check_name, check_options
+from gbkfit.config import (
+    BasicParser, Serializable, check_name, check_options, config_path)
 from gbkfit.cosmology import Cosmology
 from gbkfit.driver import Driver
 from gbkfit.driver.drivers import DriverHost
@@ -123,8 +124,10 @@ class Galaxy(Serializable):
         mass = iterutils.tuplify(mass)
         self._components = components = iterutils.tuplify(components)
         self._distance = distance
-        self._mass_model = mass_model = MassModel(
-            mass, followed_densities(components)) if mass else None
+        # (its errors at the mass, of which it is made)
+        with config_path('mass'):
+            self._mass_model = mass_model = MassModel(
+                mass, followed_densities(components)) if mass else None
         # As given, for its configuration; and the gravity of its mass
         self._gravity = gravity
         self._field_gravity = GravityNewton() if gravity is None else gravity

@@ -374,6 +374,25 @@ def test_hu_sawicki_thin_disks():
         np.testing.assert_allclose(added[0], added[1], atol=0.1)
 
 
+def test_a_name_the_galaxy_lacks_is_at_its_option():
+    # Of a followed component, a baryon or a screened component: each
+    # was at the mass component, or at the galaxy as a whole
+    halo = HALO | dict(
+        baryons=['stars', 'ghost'], contraction=dict(type='blumenthal86'))
+    disk = THICK[0] | dict(vertical=dict(type='component', component='x'))
+    traced = dict(type='traced_disk', name='traced', component='x')
+    for info, path in [
+            (dict(mass=THICK, gravity=dict(
+                type='hu_sawicki', screened=['ghost'])),
+             ['gravity', 'screened']),
+            (dict(mass=[THICK[0], halo]), ['mass', 1, 'baryons', 1]),
+            (dict(mass=[disk]), ['mass', 0, 'vertical', 'component']),
+            (dict(mass=[THICK[0], traced]), ['mass', 1, 'component'])]:
+        with pytest.raises(ValueError) as caught:
+            galaxy(distance=DISTANCE, **info)
+        assert caught.value.config_path == path
+
+
 def test_hu_sawicki_options(tmp_path):
     # The screened components are of the mass model; those not screened
     # give where their mass is (not user components); n is positive; the

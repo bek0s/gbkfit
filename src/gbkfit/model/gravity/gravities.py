@@ -17,7 +17,7 @@ import numpy.typing as npt
 from annotated_types import Gt
 
 from gbkfit.config import (
-    Choices, TypedParser, TypedSerializable, check_options)
+    Choices, TypedParser, TypedSerializable, check_options, config_path)
 from gbkfit.constants import C_KMS, G
 from gbkfit.params import ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc
@@ -616,9 +616,10 @@ class GravityHuSawicki(Gravity):
     def check_mass_model(self, mass_model: MassModel) -> None:
         names = _all_names(mass_model)
         if unknown := [name for name in self._screened if name not in names]:
-            raise ValueError(
-                f"the screened mass components {unknown} are not in the "
-                f"mass model; its components: {names}")
+            with config_path('screened'):
+                raise ValueError(
+                    f"the screened mass components {unknown} are not in "
+                    f"the mass model; its components: {names}")
         if cellless := _without_cell_masses(
                 mass_model, self._sources(mass_model)):
             raise ValueError(
