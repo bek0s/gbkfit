@@ -676,7 +676,7 @@ def make_rest(value: Rest) -> astropy.units.Quantity | None:
     Returns
     -------
     Quantity or None
-        The rest, in m or Hz, or None for None.
+        The rest, in the unit given, or None for None.
 
     Raises
     ------
@@ -696,7 +696,7 @@ def make_rest(value: Rest) -> astropy.units.Quantity | None:
         raise error from e
     for unit in (astropy.units.m, astropy.units.Hz):
         if rest.unit.is_equivalent(unit) and rest.isscalar and rest.value > 0:
-            return rest.to(unit)
+            return rest
     raise error
 
 

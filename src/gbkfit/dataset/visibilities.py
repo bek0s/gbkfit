@@ -197,7 +197,7 @@ class UVCoverage(Serializable):
                 f"the phase centre must be an RA and a Dec; it is "
                 f"{phase_centre}")
         rest = make_rest(rest)
-        if rest is None or rest.unit != astropy.units.Hz:
+        if rest is None or not rest.unit.is_equivalent(astropy.units.Hz):
             raise ValueError(
                 f"the rest of visibilities must be a frequency; it is {rest}")
         self._uvw = uvw

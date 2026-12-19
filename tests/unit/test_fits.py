@@ -521,10 +521,11 @@ def test_rest_round_trip(rest, convention, ctype, keyword):
     if rest is None:
         assert coords.spectral.rest is None
     else:
-        # FITS keeps about 16 significant digits
-        assert coords.spectral.rest.unit == grid.coords.spectral.rest.unit
+        # FITS keeps about 16 significant digits (in m or Hz)
+        given = grid.coords.spectral.rest
         np.testing.assert_allclose(
-            coords.spectral.rest.value, grid.coords.spectral.rest.value, rtol=1e-14)
+            coords.spectral.rest.to_value(given.unit), given.value,
+            rtol=1e-14)
 
 
 @pytest.mark.parametrize('ctype, keywords, medium, expected', [

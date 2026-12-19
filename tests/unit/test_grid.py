@@ -298,3 +298,13 @@ def test_cube_grids_take_a_default_for_each_axis_not_given():
     assert grid.coords.rpix == (1.5, 0.0, 2.0)
     assert grid.coords.rval == (0.0, 0.0, 0.0)
     assert grid.spectral_axis == 2
+
+
+def test_a_rest_keeps_the_unit_it_is_given():
+    # A dump shows the rest as written, not as '6.562800000000002e-07 m'
+    from gbkfit.grid import SpectralAxis
+    rest = make_rest('6562.8 Angstrom')
+    assert (rest.value, rest.unit) == (6562.8, u.AA)
+    assert make_rest('1420.405752 MHz').unit == u.MHz
+    axis = SpectralAxis(size=10, step=5.0, rest='6562.8 Angstrom')
+    assert axis.dump()['rest'] == '6562.8 Angstrom'

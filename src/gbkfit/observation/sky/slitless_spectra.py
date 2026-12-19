@@ -323,7 +323,7 @@ class ObservationSlitlessSpectra(ObservationSky):
             raise ValueError(
                 "the spectral axis of slitless spectra needs the width of its "
                 "channels (step)")
-        if rest is None or rest.unit != astropy.units.m:
+        if rest is None or not rest.unit.is_equivalent(astropy.units.m):
             raise ValueError(
                 f"the spectral axis of slitless spectra needs a rest "
                 f"wavelength (rest); it is {rest}")
@@ -472,7 +472,8 @@ class ObservationSlitlessSpectra(ObservationSky):
         1 + v / c, of log ones exp(v / c)).
         """
         spectral = self._spectral
-        step, rest = spectral.step(), spectral.rest().value
+        step = spectral.step()
+        rest = spectral.rest().to_value(astropy.units.m)
         if spectral.medium() == 'air':
             # The axis takes the refractive index of air at the rest
             # wavelength, see VelocityConvention: the wavelengths in air

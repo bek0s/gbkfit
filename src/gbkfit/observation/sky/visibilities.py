@@ -256,7 +256,7 @@ class ObservationVisibilities(ObservationSky):
         # The spectral axis: the radio velocities of the channels, from
         # the highest frequency
         frequencies = coverage.frequencies()
-        rest = coverage.rest().value
+        rest = coverage.rest().to_value(astropy.units.Hz)
         channel = C_KMS * abs(frequencies[1] - frequencies[0]) / rest
         velocity = C_KMS * (1 - frequencies.max() / rest)
         grid = self._make_grid(

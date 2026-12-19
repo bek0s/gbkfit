@@ -666,7 +666,7 @@ def velocity_axis_keywords(
         vacuum_wavelength(rest.to_value(u.m)) if medium == Medium.AIR
         else rest.to_value(u.m))
     if convention == DopplerConvention.LOG and rest is not None:
-        crval = rest.value * np.exp(coords.rval[index] / C_KMS)
+        crval = rest.to_value(u.m) * np.exp(coords.rval[index] / C_KMS)
         return {
             f'CTYPE{n}': _LOG_TYPES[medium], f'CUNIT{n}': 'm',
             f'CDELT{n}': coords.step[index] * crval / C_KMS,
@@ -682,7 +682,7 @@ def velocity_axis_keywords(
             'RESTWAV': vacuum,
             'AIRORVAC': _HEADER_MEDIUMS[medium]})
     elif rest is not None:
-        header.update(RESTFRQ=rest.value)
+        header.update(RESTFRQ=rest.to_value(u.Hz))
     return header
 
 
