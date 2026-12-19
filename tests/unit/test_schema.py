@@ -134,9 +134,11 @@ def test_members_whose_modules_are_missing_say_what_to_install():
 def test_the_schema_has_the_sections_of_configurations():
     schema = gbkfit.schema()
     json.dumps(schema)
-    assert schema['required'] == ['galaxies', 'observations', 'params']
+    assert schema['required'] == [
+        'version', 'galaxies', 'observations', 'params']
     assert schema['properties']['fitter'] == {
-        '$ref': '#/$defs/fitter', 'description': 'The fitter.'}
+        'anyOf': [{'$ref': '#/$defs/fitter'}, {'type': 'null'}],
+        'description': 'The fitter.'}
     galaxy = schema['$defs']['Galaxy_with_driver']['properties']
     assert galaxy['driver'] == {'type': 'string'}
 
@@ -310,3 +312,18 @@ def test_the_schema_of_files_of_data_is_that_of_loading(value, valid):
     except ConfigError:
         loads = False
     assert loads == valid
+
+
+def test_the_schema_takes_null_sections_as_loading_does(validator):
+    # Loading took 'mock: null' (as defaults), which the schema refused;
+    # the schema took a configuration without its version, or with a
+    # group of two names in depth_order, which loading refuses
+    path = sorted(GOLDEN_DIR.glob('*/config.yaml'))[0]
+    config = ruamel.yaml.YAML(typ='safe').load(path)
+    nulls = dict(mock=None, likelihoods=None, depth_order=None, lenses=None)
+    assert not list(validator.iter_errors(config | nulls))
+    assert list(validator.iter_errors(config | dict(galaxies=None)))
+    assert list(validator.iter_errors(
+        {key: value for key, value in config.items() if key != 'version'}))
+    assert list(validator.iter_errors(
+        config | dict(depth_order=[dict(a=['b'], c=['d'])])))

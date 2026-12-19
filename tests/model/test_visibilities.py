@@ -189,7 +189,8 @@ def test_the_outputs_have_the_dirty_images(driver):
     objective = Objective(plan, Likelihoods(plan.group(), [dataset]))
     outputs = gbkfit.setup.data_outputs(plan, [dataset]) \
         | gbkfit.setup.evaluation_outputs(
-            plan, [dataset], objective, params, True, True)
+            plan, [dataset], objective, params, model=True,
+            residuals=True)
     images = {
         (x.kind, x.ids['image']): x.value.data for x in outputs.values()
         if x.kind.endswith('_image')}

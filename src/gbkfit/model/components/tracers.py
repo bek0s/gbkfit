@@ -18,7 +18,8 @@ import astropy.units
 import numpy as np
 
 from gbkfit.config import (
-    TypedParser, TypedSerializable, check_name, check_options, config_path)
+    ConfigError, TypedParser, TypedSerializable, check_name, check_options,
+    config_path)
 from gbkfit.params import ParamValues
 from ..geometries import systemic_velocity
 from ._units import (
@@ -106,10 +107,15 @@ class LightSetup:
 
 
 def _band(band: str | Band | None) -> Band | None:
-    """Return a band, looked up in the catalogue in use if a name."""
+    """
+    Return a band, looked up in the catalogue in use if a name; an
+    unknown name is a ConfigError at the option band.
+    """
     if isinstance(band, str):
-        with config_path('band'):
+        try:
             return catalogue_in_use().band(band)
+        except ValueError as e:
+            raise ConfigError(str(e), ['band']) from e
     return band
 
 

@@ -13,7 +13,7 @@ from typing import Any
 import astropy.units
 
 import gbkfit.units
-from gbkfit.config import check_options, config_path
+from gbkfit.config import ConfigError, check_options
 from gbkfit.params import ParamDesc
 from gbkfit.utils import iterutils
 from . import _units
@@ -44,13 +44,17 @@ def _named(
 ) -> list[Line | Band]:
     """
     Return the items of an option (one or a sequence), each name
-    replaced by its line or band of the catalogue (lookup); the error of
-    an unknown name has the path of its item (e.g. lines[1]).
+    replaced by its line or band of the catalogue (lookup); an unknown
+    name is a ConfigError at the path of its item (e.g. lines[1]).
     """
     named = []
     for i, item in enumerate(iterutils.listify(items)):
-        with config_path(option, i):
-            named.append(lookup(item) if isinstance(item, str) else item)
+        if isinstance(item, str):
+            try:
+                item = lookup(item)
+            except ValueError as e:
+                raise ConfigError(str(e), [option, i]) from e
+        named.append(item)
     return named
 
 

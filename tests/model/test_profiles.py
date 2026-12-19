@@ -324,7 +324,7 @@ def test_outputs_of_profiles_are_tables():
     # With the extra outputs of the gravity of a galaxy of mass alone
     outputs = gbkfit.setup.evaluation_outputs(
         plan, [data], Objective(plan, Likelihoods(group, [data])), PARAMS,
-        True, True)
+        model=True, residuals=True, extra=True)
     assert {
         f'observations/rc/{kind}/vcirc.ecsv'
         for kind in ('model', 'residual', 'wresidual')} <= set(outputs)

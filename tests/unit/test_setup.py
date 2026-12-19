@@ -182,7 +182,7 @@ def test_the_likelihoods_are_one_for_all_or_by_observation_name(tmp_path):
     (dict(b=dict(type='gaus')), ['likelihoods', 'b'], "unknown type"),
     (dict(type='gauss', fitted_noise=dict(moment0=dict(jitter=True))),
      ['likelihoods'], r"observation 'a': the options of the likelihood"),
-    ('gauss', [], "section 'likelihoods' must be a dictionary")])
+    ('gauss', ['likelihoods'], "must be a dictionary; it is 'gauss'")])
 def test_the_likelihoods_have_the_paths_of_their_errors(
         tmp_path, likelihoods, path, message):
     datasets = [
@@ -541,7 +541,7 @@ def test_depth_order_has_galaxies_and_groups_of_them():
     from gbkfit.observation import DepthGroup
     order = _config._load_depth_order(['fg', {'pair': ['a', 'b']}])
     assert order == ['fg', DepthGroup('pair', ('a', 'b'))]
-    with pytest.raises(ConfigError, match="a group of depth_order is"):
+    with pytest.raises(ConfigError, match="a group is"):
         _config._load_depth_order([{'pair': ['a', 'b'], 'other': ['c']}])
 
 
@@ -747,3 +747,121 @@ def test_the_datasets_of_a_setup_are_those_of_its_observations(tmp_path):
     assert [(p.path, p.message) for p in described.problems] == [
         (['observations', 1, 'size'],
          "needed without data; give it, or pair the observation with data")]
+
+
+# Code review 2026-12 (setup pass)
+
+def describe_problems(**sections):
+    """The problems of the description of a configuration of GALAXY."""
+    config = dict(
+        version=VERSION, galaxies=[GALAXY], observations=[observation()],
+        params=PARAMS) | sections
+    return [(p.severity, p.path, p.message)
+            for p in gbkfit.describe(config).problems]
+
+
+def test_a_driver_error_does_not_hide_the_rest():
+    # One driver typo left the galaxies and parameters undescribed
+    config = dict(
+        version=VERSION, galaxies=[GALAXY], observations=[observation()],
+        params=PARAMS, driver=dict(type='hostt'))
+    description = gbkfit.describe(config)
+    assert description.group is not None and description.params is not None
+    [(severity, path, _)] = describe_problems(driver=dict(type='hostt'))
+    assert (severity, path) == ('error', ['driver'])
+
+
+@pytest.mark.parametrize('sections, path', [
+    (dict(fitter='scipy.least_squares'), ['fitter']),
+    (dict(lines=['halpha']), ['lines']),
+    (dict(galaxies=3), ['galaxies']),
+    (dict(root=3), ['root'])])
+def test_sections_of_the_wrong_type_have_their_paths(sections, path):
+    # They were at the root of the configuration
+    [(_, at, message)] = describe_problems(**sections)
+    assert at == path and 'section' not in message
+
+
+@pytest.mark.parametrize('sections, path', [
+    (dict(drivers=dict(cpu=HOST),
+          workers=dict(type='threads', drivers=['cpu', 'gpu'])),
+     ['workers', 'drivers', 1]),
+    (dict(workers=dict(type='threads', drivers=[HOST, dict(type='hostt')])),
+     ['workers', 'drivers', 1]),
+    (dict(depth_order=['a', dict(b=['c'], d=['e'])]), ['depth_order', 1])])
+def test_items_have_their_index_in_their_paths(sections, path):
+    # Of the workers' drivers, inline ones were not checked by describe
+    [(severity, at, _)] = describe_problems(**sections)
+    assert (severity, at) == ('error', path)
+
+
+def test_null_sections_load_as_absent_or_empty(tmp_path):
+    # datasets: null (an observation without data, as the schema has
+    # it) was [{}], a dataset without a type; galaxies: null was a
+    # galaxy without components
+    assert describe_problems(
+        datasets=None, mock=None, likelihoods=None, seen=None,
+        depth_order=None, lenses=None) == []
+    [(_, path, message)] = describe_problems(galaxies=None)
+    assert path == [] and "needs the sections ['galaxies']" in message
+
+
+def test_a_configuration_of_mock_data_can_be_fitted():
+    # It was warned that a fit needs data
+    fitter = dict(type='scipy.least_squares')
+    assert describe_problems(fitter=fitter, mock={}) == []
+    [(severity, path, _)] = describe_problems(fitter=fitter)
+    assert (severity, path) == ('warning', ['fitter'])
+
+
+def test_a_parameter_of_the_likelihoods_cannot_be_declared_again():
+    # The message said it was a parameter of the galaxies
+    likelihoods = dict(
+        type='gauss',
+        fitted_noise=dict(brightness=dict(scale=True, scale_min=0.5)))
+    [(_, path, message)] = describe_problems(
+        observations=[observation(name='obs')], mock={},
+        likelihoods=likelihoods,
+        pdescs=dict(obs_noise_scale_brightness=dict(type='scalar')))
+    assert path == ['pdescs'] and 'likelihoods' in message
+
+
+@pytest.mark.parametrize('text, message', [
+    ('[1, 2]', "dictionary of sections; it is a list"),
+    ('3', "dictionary of sections; it is 3"),
+    (f'version: "{VERSION}"', "must be an integer")])
+def test_configuration_files_of_the_wrong_form(tmp_path, text, message):
+    # A list was "the configuration has no version"
+    filename = tmp_path / 'config.yaml'
+    filename.write_text(text)
+    with pytest.raises(ConfigError, match=message):
+        setup.read_config(str(filename))
+
+
+def test_names_repeated_in_json_are_refused(tmp_path):
+    # The last one won, silently (YAML refuses them)
+    filename = tmp_path / 'config.json'
+    filename.write_text(
+        f'{{"version": {VERSION}, "params": {{}}, "params": {{}}}}')
+    with pytest.raises(ConfigError, match="'params'"):
+        setup.read_config(str(filename))
+
+
+def test_a_configuration_in_python_has_no_sources():
+    # It had {} for a Sources
+    config = dict(
+        version=VERSION, galaxies=[GALAXY], observations=[observation()],
+        params=PARAMS)
+    assert gbkfit.describe(config).sources is None
+
+
+def test_an_unknown_line_is_an_error_of_the_configuration():
+    # It was a ValueError, logged as a bug with its traceback
+    galaxy = dict(components=[dict(
+        type='line_thin_disk', loose=False, tilted=False,
+        rnodes=dict(max=4, sep=1), rptraits=dict(type='exponential'),
+        vptraits=dict(type='arctan', direction='tan'),
+        dptraits=dict(type='uniform'), lines=['halpha', 'nope'])])
+    with pytest.raises(ConfigError, match="no line 'nope'") as error:
+        gbkfit.model.galaxy_parser.load(galaxy)
+    assert error.value.config_path == ['components', 0, 'lines', 1]

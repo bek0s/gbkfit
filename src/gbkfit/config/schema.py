@@ -329,9 +329,14 @@ class SchemaWriter:
                 keyword, attribute = bound
                 schema[keyword] = getattr(marker, attribute)
             if isinstance(marker, annotated_types.Len):
-                schema['minItems'] = marker.min_length
+                # Of the items of an array, or the names of an object
+                least, most = (
+                    ('minProperties', 'maxProperties')
+                    if schema.get('type') == 'object'
+                    else ('minItems', 'maxItems'))
+                schema[least] = marker.min_length
                 if marker.max_length is not None:
-                    schema['maxItems'] = marker.max_length
+                    schema[most] = marker.max_length
             if isinstance(marker, Choices):
                 schema = _titled_choices(schema, marker)
         return schema

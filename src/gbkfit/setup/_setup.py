@@ -275,8 +275,8 @@ class Setup:
             extra: bool = False
     ) -> dict[str, Output]:
         """
-        Return the outputs of an evaluation, as the tasks write them, by
-        their paths in a run (see evaluation_outputs).
+        Return the outputs of an evaluation, by their paths in a run
+        (see evaluation_outputs).
 
         Parameters
         ----------
@@ -303,7 +303,7 @@ class Setup:
         datasets = self._likelihoods.datasets()
         outputs = evaluation_outputs(
             self._group_plan, datasets, self._objective, evaluation.values,
-            True, residuals, extra)
+            model=True, residuals=residuals, extra=extra)
         if data:
             outputs |= data_outputs(self._group_plan, datasets)
         return outputs
@@ -405,8 +405,8 @@ class Setup:
         Draw mock data of its observations at values of the parameters,
         by its options (see MockOptions): their models measured from
         what their instruments record of the models plus noise, with
-        their errors (see draw_mocks), the noise of each observation
-        without its own that of the errors of its data. A fit of them
+        their errors (see draw_mocks); an observation without noise of
+        its own has that of the errors of its data. A fit of them
         compares them with the models under its likelihoods
         (see likelihoods), its observations made for them
         (see Observation.for_data).

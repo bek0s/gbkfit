@@ -599,7 +599,7 @@ def residual_products(objective, params, name):
     from gbkfit.setup import evaluation_outputs
     outputs = evaluation_outputs(
         objective.group_plan(), objective.likelihoods().datasets(),
-        objective, params, False, True, False)
+        objective, params, model=False, residuals=True)
     return {
         output.kind: output.value.data for output in outputs.values()
         if output.ids == dict(observation=name, item='brightness')}
