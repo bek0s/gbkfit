@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useBlockPath, useCreateBlock, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
 import { useEdits } from '../../components/history';
-import type { Defs, Options } from '../../components/SchemaForm';
+import { isObject, type Defs, type Options } from '../../components/SchemaForm';
 import { useUnsaved } from '../editing';
 
 export interface LensState {
@@ -74,6 +74,3 @@ export function useLensDraft(project: string, name: string) {
 
 export type LensDraft = ReturnType<typeof useLensDraft>;
 
-export function isObject(value: unknown): value is Options {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}

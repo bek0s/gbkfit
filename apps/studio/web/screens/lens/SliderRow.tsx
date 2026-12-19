@@ -5,7 +5,7 @@
 import { ParamRow } from '../../components/ui/rows';
 import { rangeOf } from '../../components/values';
 import { unitText } from '../../components/units';
-import { isObject } from './draft';
+import { isObject } from '../../components/SchemaForm';
 
 // A parameter as the server describes it (see LensInfo): its name in the
 // lens (e.g. main_theta_e) and in its piece (theta_e), and its piece

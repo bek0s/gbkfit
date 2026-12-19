@@ -4,7 +4,7 @@
 // of its mock data, and more), and what each is in a few words. An
 // observation stands alone, on a sampling of its own: the data it is
 // fitted to are paired with it by the fits.
-import { membersOf, propertiesOf, resolve, typeOf, type Defs, type Options, type Schema } from '../../components/SchemaForm';
+import { isObject, membersOf, propertiesOf, resolve, typeOf, type Defs, type Options, type Schema } from '../../components/SchemaForm';
 import { firstSentence } from '../galaxy/schema';
 
 // The options of an observation by the block of the sheet that sets them
@@ -199,9 +199,6 @@ export function pairOf(value: unknown): [number, number] {
   return [Number(a) || 1, Number(b ?? a) || 1];
 }
 
-export function isObject(value: unknown): value is Options {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 // An option of an observation as an object (none: an empty one)
 export function objectAt(options: Options, key: string): Options {

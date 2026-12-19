@@ -16,7 +16,8 @@
 // section seen says what each observation sees, by position too: names of
 // galaxies and of components ('galaxy.component', or the component alone
 // of one galaxy), or null (everything); no section, everything for all.
-import { isObject, type Options } from '../galaxy/options';
+import { isObject } from '../../components/SchemaForm';
+import type { Options } from '../galaxy/options';
 
 export type { Options };
 

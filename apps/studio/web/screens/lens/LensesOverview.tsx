@@ -10,14 +10,14 @@ import { useMemo } from 'react';
 import { useBlockPath, useLensDescription, usePiece, useProject, useSchema } from '../../api/queries';
 import { when } from '../../components/format';
 import type { Severity } from '../../components/Problems';
-import { titleOf, type Defs } from '../../components/SchemaForm';
+import { isObject, titleOf, type Defs } from '../../components/SchemaForm';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../shell/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
-import { asList, isObject } from '../galaxy/options';
+import { asList } from '../galaxy/options';
 
 const COLUMNS: Column[] = [
   { key: 'name', title: 'Lens', by: 'name' },

@@ -5,8 +5,8 @@
 // list of them, or options of their own, e.g. the rings), whether it can
 // be left out, the types of its family it takes and the directions of its
 // traits; its other options are its settings.
-import type { Defs, Schema } from '../../components/SchemaForm';
-import { isObject, lineList, lineName, type Options } from './options';
+import { isObject, type Defs, type Schema } from '../../components/SchemaForm';
+import { lineList, lineName, type Options } from './options';
 import { memberOf, propertiesOf } from './schema';
 
 // A type of component, as the server gives it

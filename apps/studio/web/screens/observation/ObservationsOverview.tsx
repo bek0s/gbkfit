@@ -14,14 +14,14 @@ import { useMemo, type ReactNode } from 'react';
 import { blockPath, useBlockPath, useLsfView, useObservationProblems, usePartProblems, usePiece, useProject, usePsfView, useSchema } from '../../api/queries';
 import { significant, when } from '../../components/format';
 import { LinkIcon } from '../../components/icons';
-import { titleOf, type Defs, type Options } from '../../components/SchemaForm';
+import { isObject, titleOf, type Defs, type Options } from '../../components/SchemaForm';
 import { sortedKeys, TableTabs, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, problemsOf, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../shell/remember';
 import { ScreenHead } from '../../shell/ScreenHead';
 import { kindOf, sectionNamed } from '../../shell/sections';
 import { useStudio } from '../../studio';
-import { isObject, noiseOf, objectAt, pairOf, textAt } from './model';
+import { noiseOf, objectAt, pairOf, textAt } from './model';
 
 // The folders of the section, a tab each
 type Folder = 'observations' | 'psfs' | 'lsfs' | 'noise';

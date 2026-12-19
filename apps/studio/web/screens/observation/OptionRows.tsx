@@ -13,7 +13,7 @@
 // Problems), its title the library's, and what it is in its tooltip.
 import { useEffect, useState, type ReactNode } from 'react';
 import { ProblemField } from '../../components/Problems';
-import { choicesOf, FileBox, membersOf, propertiesOf, resolve, SchemaForm, typeOf, withinBounds, type Defs, type Options, type Schema } from '../../components/SchemaForm';
+import { choicesOf, FileBox, isObject, membersOf, propertiesOf, resolve, SchemaForm, typeOf, withinBounds, type Defs, type Options, type Schema } from '../../components/SchemaForm';
 import { splitQuantity } from '../../components/ui/inputs';
 import { DropMenu } from '../../components/ui/overlays';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
@@ -818,9 +818,6 @@ function alternativesHaveNull(node: Schema): boolean {
   return Array.isArray(any) && any.some((n) => n.type === 'null');
 }
 
-function isObject(value: unknown): value is Options {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function pick(node: Schema, keys: string[]): Schema {
   return Object.fromEntries(keys.filter((key) => node[key] !== undefined).map((key) => [key, node[key]]));

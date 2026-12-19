@@ -20,13 +20,13 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { blockPath, useGalaxyRender, useMaps, useMoments, useObserved, useOptionalPiece, usePiece, useProject, useSpectrum, type ObservationSampling, type Observed } from '../../api/queries';
-import type { Options } from '../../components/SchemaForm';
+import { isObject, type Options } from '../../components/SchemaForm';
 import { DropMenu } from '../../components/ui/overlays';
 import { useLast } from '../../components/useLast';
 import { snap } from '../../components/values';
 import { problemText, useProblemList } from '../../components/Problems';
 import { roundText, zoomed } from '../lens/Picture';
-import { isObject, short, type Ellipse } from './model';
+import { short, type Ellipse } from './model';
 import { Chips, Knob, MapBar, mapRange, psfPixels, SkyPlane, SpectrumStrip, type Chip, type SkyMap } from './Planes';
 import { knobSpans, startKnobs, testGalaxy, type TestKnobs } from './testGalaxy';
 

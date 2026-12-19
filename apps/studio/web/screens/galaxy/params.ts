@@ -11,7 +11,8 @@
 // number of rings), so that its properties are kept in step with them as
 // they change (see transition).
 import { rangeOf } from '../../components/values';
-import { getAt, isObject, startsWith, type Options, type Path } from './options';
+import { isObject } from '../../components/SchemaForm';
+import { getAt, startsWith, type Options, type Path } from './options';
 
 export interface Param {
   name: string;

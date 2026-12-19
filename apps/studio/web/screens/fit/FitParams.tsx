@@ -20,11 +20,11 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { api, data } from '../../api/client';
 import { blockPath, keys, useCreateBlock, useProject, useUpdateBlock } from '../../api/queries';
 import { ProblemField } from '../../components/Problems';
-import type { Defs } from '../../components/SchemaForm';
+import { isObject, type Defs } from '../../components/SchemaForm';
 import { Segments } from '../../components/ui/inputs';
 import { ParamRow, Row } from '../../components/ui/rows';
 import { unitText } from '../../components/units';
-import { componentName, componentsOf, isObject } from '../galaxy/options';
+import { componentName, componentsOf } from '../galaxy/options';
 import { naturalSpan, settingOf, withFreedom, withRange, withValues, type Param, type Setting } from '../galaxy/params';
 import { titled } from '../galaxy/schema';
 import type { SetupDraft } from './FitScreen';

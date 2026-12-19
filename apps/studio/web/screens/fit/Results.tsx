@@ -12,7 +12,7 @@ import { duration, grouped, significant } from '../../components/format';
 import { unitText } from '../../components/units';
 import { CurvePlot, massCurves, type Curve } from '../galaxy/Curves';
 import { Button } from '../../components/ui/basics';
-import { isObject } from '../galaxy/options';
+import { isObject } from '../../components/SchemaForm';
 import { keyName } from '../galaxy/params';
 import { FitBoard, typeOf } from './Board';
 import { PosteriorCard } from './Posterior';

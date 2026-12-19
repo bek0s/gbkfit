@@ -2,9 +2,8 @@
 // recipe of a fit, and in a comparison): a dataset (what it is, and a map
 // of it) and a galaxy (the light of its model).
 import { blockPath, useDatasetPicture, useGalaxyRender, usePiece, useProject } from '../../api/queries';
-import type { Defs } from '../../components/SchemaForm';
+import { isObject, type Defs } from '../../components/SchemaForm';
 import { Thumbnail } from '../../components/Thumbnail';
-import { isObject } from '../galaxy/options';
 import { titled } from '../galaxy/schema';
 import type { Item, Options } from './recipe';
 

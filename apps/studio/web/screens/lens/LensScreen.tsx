@@ -13,7 +13,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { useLensDescription, useLensView, type LensFrame } from '../../api/queries';
-import { membersOf, propertiesOf, titleOf, typeOf, type Defs, type Options } from '../../components/SchemaForm';
+import { isObject, membersOf, propertiesOf, titleOf, typeOf, type Defs, type Options } from '../../components/SchemaForm';
 import { fmt, significant } from '../../components/format';
 import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
@@ -26,7 +26,7 @@ import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { unitText } from '../../components/units';
 import { typesOf } from '../galaxy/schema';
-import { isObject, useLensDraft, type LensDraft } from './draft';
+import { useLensDraft, type LensDraft } from './draft';
 import { LightPath } from './LightPath';
 import { bareView, LensPicture, zoomed, type PictureNote, type Source } from './Picture';
 import { naturalSpan, numberOf, SliderRow, type LensParam, type ParamValue } from './SliderRow';

@@ -358,7 +358,8 @@ export function propertiesOf(node: Schema): Record<string, Schema> {
   return (node.properties as Record<string, Schema> | undefined) ?? {};
 }
 
-function isObject(value: unknown): value is Options {
+// A mapping of options: an object that is not null or an array.
+export function isObject(value: unknown): value is Options {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

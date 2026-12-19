@@ -11,7 +11,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useBlockPath, usePiece, useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
-import { titleOf, type Defs } from '../../components/SchemaForm';
+import { isObject, titleOf, type Defs } from '../../components/SchemaForm';
 import { significant } from '../../components/format';
 import { useEdits } from '../../components/history';
 import { Button } from '../../components/ui/basics';
@@ -21,7 +21,6 @@ import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
-import { isObject } from '../galaxy/options';
 import { settingOf, valueAt, withValues } from '../galaxy/params';
 import { asParam } from './FitParams';
 import { FitSheet, type SetupParam } from './Recipe';

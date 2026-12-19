@@ -14,8 +14,8 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keys, useBlockPath, useCreateBlock, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
-import type { Defs } from '../../components/SchemaForm';
-import { getAt, isObject, ringRadii, withOpacitiesInStep, type Options, type Path } from './options';
+import { isObject, type Defs } from '../../components/SchemaForm';
+import { getAt, ringRadii, withOpacitiesInStep, type Options, type Path } from './options';
 import { transition, type OwnerMap, type Param, type Properties } from './params';
 
 export interface State {

@@ -7,9 +7,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { components } from '../api/schema';
 import { useBlockPath, useJobs, useNotes, usePiece, useProject, useRenders, useSaveNotes, useSchema } from '../api/queries';
-import { titleOf, type Defs } from '../components/SchemaForm';
+import { isObject, titleOf, type Defs } from '../components/SchemaForm';
 import { Button } from '../components/ui/basics';
-import { isObject } from './galaxy/options';
 import { ScreenHead } from '../shell/ScreenHead';
 import { kindOf } from '../shell/sections';
 import { useStudio } from '../studio';

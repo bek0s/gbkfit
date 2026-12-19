@@ -2,8 +2,8 @@
 // screen reads it: the types of a family (e.g. the velocity traits), what
 // each is, the options a new item of a type starts with, and the options
 // of an item that the screen leaves to a form of the schema.
-import { membersOf, resolve, startOfMember, typeOf, type Defs, type Schema } from '../../components/SchemaForm';
-import { freshName, isObject, type Options } from './options';
+import { isObject, membersOf, resolve, startOfMember, typeOf, type Defs, type Schema } from '../../components/SchemaForm';
+import { freshName, type Options } from './options';
 
 export interface TypeChoice {
   value: string;

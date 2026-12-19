@@ -4,7 +4,8 @@
 // name others, which then follow their names; see the server's Workspace),
 // and runs, the runs whose best fits it compares, by their folders
 // relative to the project (e.g. 'runs/disk/2').
-import { isObject, type Options } from '../galaxy/options';
+import { isObject } from '../../components/SchemaForm';
+import type { Options } from '../galaxy/options';
 
 export interface Comparison {
   dataset: string | null;
