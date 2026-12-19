@@ -833,3 +833,35 @@ def test_convolutions_are_cut_to_the_arrays_they_are_drawn_on():
         small, whole[cut:-cut] / whole[cut:-cut].sum(), rtol=1e-12)
     psf = PSFConvolution([PSFGauss(1.0), PSFGauss(1.0)])
     assert psf.asarray((0.5, 0.5), (9, 9)).sum() == pytest.approx(1)
+
+
+def test_an_lsf_gives_the_units_of_its_widths(tmp_path):
+    # Which tell what it needs to be drawn at the channels of data: a
+    # rest, of widths of wavelength or frequency; the width of the
+    # channels, of those in pixels (the Hanning smoothing's too)
+    from astropy.io import fits
+    fits.writeto(tmp_path / 'lsf.fits', np.array([0.0, 1.0, 2.0, 1.0, 0.0]),
+                 fits.Header(dict(CTYPE1='FREQ', CUNIT1='kHz', CDELT1=2.0,
+                                  CRPIX1=3, CRVAL1=1.4e6)))
+    fits.writeto(tmp_path / 'lsfs.fits', np.ones((2, 5)), fits.Header(dict(
+        CTYPE1='VRAD', CUNIT1='km/s', CDELT1=5.0, CRPIX1=3, CRVAL1=0.0,
+        CTYPE2='WAVE', CUNIT2='Angstrom', CDELT2=1000.0, CRPIX2=1,
+        CRVAL2=5000.0)))
+    sum_of = dict(type='sum', weights=[1, 1], lsfs=[
+        dict(type='gauss', fwhm='2 Angstrom'),
+        dict(type='convolution', lsfs=[
+            dict(type='lorentz', gamma='10 km/s'), dict(type='hanning')])])
+    varying = dict(type='moffat', beta=2.5, alpha=dict(
+        points=dict(value=[-100, 100], unit='km/s'), values=[1.0, 2.0],
+        unit='GHz'))
+    for info, units in [
+            (dict(type='gauss', sigma='15 km/s'), {u.km / u.s}),
+            (sum_of, {u.AA, u.km / u.s, u.pix}),
+            (varying, {u.GHz}),
+            # (of the axes of their files, in SI as WCS reads them)
+            (dict(type='profile', file=str(tmp_path / 'lsf.fits')),
+             {u.Hz}),
+            (dict(type='profiles', file=str(tmp_path / 'lsfs.fits')),
+             {u.m / u.s})]:
+        assert lsf_parser.load(info).width_units() == units, info
+    assert LSFPoint().width_units() == set()

@@ -360,6 +360,15 @@ class LSF(_responses.SpreadFunction):
         return self._asarray_impl(step, size, offset, channel)
 
     @abc.abstractmethod
+    def width_units(self) -> frozenset[u.UnitBase]:
+        """
+        Return the units of its widths, which tell what it needs to be
+        drawn at the channels of data (see VelocityChannel.span): those
+        of wavelength or frequency, the rest of a line; pix (e.g. of
+        the Hanning smoothing), the width of the channels.
+        """
+
+    @abc.abstractmethod
     def _size_impl(self, step: float, channel: AnyChannel) -> float:
         """
         The size of the array that holds the LSF at a channel, before
@@ -396,6 +405,9 @@ class LSFPoint(LSF):
     ) -> dict[str, Any]:
         return dict(type=self.type())
 
+    def width_units(self) -> frozenset[u.UnitBase]:
+        return frozenset()
+
     def _size_impl(self, step: float, channel: AnyChannel) -> float:
         return 1
 
@@ -421,6 +433,9 @@ class _AnalyticLSF(_responses.AnalyticSpreadFunction, LSF):
     @staticmethod
     def _tables_class() -> type[LSFTables]:
         return LSFTables
+
+    def width_units(self) -> frozenset[u.UnitBase]:
+        return frozenset({self._scale.unit})
 
     def _size_impl(self, step: float, channel: AnyChannel) -> float:
         return 2 * self._extent(channel.span(self._scale)) / step
@@ -814,6 +829,9 @@ class LSFProfile(LSF):
         self._data = data
         self._step = step
 
+    def width_units(self) -> frozenset[u.UnitBase]:
+        return frozenset({self._step.unit})
+
     def _size_impl(self, step: float, channel: AnyChannel) -> float:
         return channel.span(self._step) / step * self._data.shape[0]
 
@@ -850,6 +868,9 @@ class LSFSum(_responses.SpreadFunctionSum, LSF):
         check_options(LSFSum.__init__, locals())
         super().__init__(lsfs, weights, "a sum of LSFs")
 
+    def width_units(self) -> frozenset[u.UnitBase]:
+        return frozenset().union(*(lsf.width_units() for lsf in self._terms))
+
     def _size_impl(self, step: float, channel: AnyChannel) -> float:
         return max(lsf.size(step, channel) for lsf in self._terms)
 
@@ -879,6 +900,9 @@ class LSFConvolution(_responses.SpreadFunctionConvolution, LSF):
     def __init__(self, lsfs: Sequence[LSF]):
         check_options(LSFConvolution.__init__, locals())
         super().__init__(lsfs, "a convolution of LSFs")
+
+    def width_units(self) -> frozenset[u.UnitBase]:
+        return frozenset().union(*(lsf.width_units() for lsf in self._terms))
 
     def _size_impl(self, step: float, channel: AnyChannel) -> float:
         # The sum of the (odd) sizes of the terms, less one for each
@@ -932,6 +956,10 @@ class LSFHanning(LSF):
     def __init__(self, channels: Annotated[float, Gt(0)] = 1.0):
         check_options(LSFHanning.__init__, locals())
         self._channels = channels
+
+    def width_units(self) -> frozenset[u.UnitBase]:
+        # (of channels of the data)
+        return frozenset({u.pix})
 
     def _tap_spacing(self, step: float, channel: AnyChannel) -> int:
         """
@@ -1091,6 +1119,9 @@ class LSFProfiles(_responses.SpreadFunctionImages, LSF):
         super().__init__(data, points, "LSF profiles")
         self._step = step
 
+    def width_units(self) -> frozenset[u.UnitBase]:
+        return frozenset({self._step.unit})
+
     def _of_image(self, data: np.ndarray) -> LSFProfile:
         return LSFProfile(data, self._step)
 
@@ -1102,6 +1133,14 @@ class LSFTables(_responses.SpreadFunctionTables, LSF):
     (see at). It is not drawn itself. It is made by the varying of the
     class of the type (e.g. LSFGauss.varying).
     """
+
+    def width_units(self) -> frozenset[u.UnitBase]:
+        # (its options with a unit are widths: of those given, and of
+        # the tables of those that vary)
+        return frozenset(
+            {value.unit for value in self._constants.values()
+             if isinstance(value, u.Quantity)}
+            | {self._tables[name].unit() for name in self._quantities})
 
 
 def _read_profiles(
