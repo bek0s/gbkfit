@@ -238,10 +238,11 @@ def nirspec_msa_rectified(
     come from the centre of the shutter, or from a point source, and
     that of the s2d). The exposures are those of the cal file, each of
     the sky moved to where it was in it and its image moved back (the
-    pipeline aligned them on the sky), weighted by their exposure times;
-    and, if the pipeline subtracted the background of each with the
-    others, those of the others, of weights -1 / (n - 1) of the
-    exposure.
+    pipeline aligned them on the sky), weighted by their exposure times
+    (the inverse variances that the pipeline weights them by, by
+    default, scale nearly as those); and, if the pipeline subtracted
+    the background of each with the others, those of the others, of
+    weights -1 / (n - 1) of the exposure.
 
     The correction of the pipeline for the path losses through the
     shutters (pathloss), a function of the wavelength, is undone at the
