@@ -10,12 +10,15 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
 import ruamel.yaml
 
 import gbkfit.migration
 import gbkfit.outputs
 import gbkfit.setup
 from gbkfit.config import ConfigError, config_text
+from gbkfit.dataset import Data
+from gbkfit.objective import Likelihoods
 from gbkfit.observation import ObservationGroup
 
 from .observations import Sampling, channels_of, field_of
@@ -23,9 +26,26 @@ from .workspace import Workspace
 
 
 __all__ = [
+    'DataErrors',
     'SetupDescription',
     'Setups'
 ]
+
+
+@dataclasses.dataclass
+class DataErrors:
+    """
+    The errors of a data item of an observation, as the fits of a setup
+    count them: the name of the item; its unit, if it has one; the
+    median of its errors, None without errors; whether they are all
+    one value; and whether its values count with a noise of 1 in its
+    unit (see Likelihood.unit_noise_items).
+    """
+    item: str
+    unit: str | None
+    median: float | None
+    uniform: bool
+    unit_noise: bool
 
 
 @dataclasses.dataclass
@@ -44,13 +64,18 @@ class SetupDescription:
     severities, paths in the setup and messages); and the sampling of
     each of its observations as a fit makes it (the data win: e.g. the
     grid of its data; see Sampling), in their order, if the library
-    could make them; and why it cannot be fitted, if it cannot (see
-    Description.fit_refusal).
+    could make them; why it cannot be fitted, if it cannot (see
+    Description.fit_refusal); and the errors of the data of each of its
+    observations (see DataErrors), in their order, if the library could
+    read them: None for one without data, and for all of a setup of
+    mock data, whose fits compare its mock data.
     """
     parameters: list[dict[str, Any]]
     problems: list[dict[str, Any]]
     observations: list[Sampling] = dataclasses.field(default_factory=list)
     fit_refusal: str | None = None
+    errors: list[list[DataErrors] | None] = dataclasses.field(
+        default_factory=list)
 
 
 class Setups:
@@ -108,9 +133,11 @@ class Setups:
         observations = [] if group is None else [
             Sampling(field_of(o), channels_of(o))
             for o in group.observations()]
+        likelihoods = description.likelihoods
+        errors = [] if likelihoods is None else _errors(likelihoods)
         return SetupDescription(
-            parameters, problems, observations, description.fit_refusal())
-
+            parameters, problems, observations, description.fit_refusal(),
+            errors)
 
     def changed(self, path: str, run: str) -> bool | None:
         """
@@ -133,6 +160,40 @@ class Setups:
         # Its version and root are of its file, not of the recipe
         ran = {k: v for k, v in ran.items() if k not in ('version', 'root')}
         return _plain(ran) != _plain(now)
+
+
+def _errors(likelihoods: Likelihoods) -> list[list[DataErrors] | None]:
+    """
+    Return the errors of the data of each observation of likelihoods,
+    in their order (see SetupDescription).
+    """
+    if likelihoods.mocked():
+        return [None] * len(likelihoods.datasets())
+    errors = []
+    for i, data in enumerate(likelihoods.datasets()):
+        if data is None:
+            errors.append(None)
+            continue
+        unit_noise = likelihoods.of(i).unit_noise_items(data)
+        errors.append([
+            _data_errors(key, item, key in unit_noise)
+            for key, item in data.items()])
+    return errors
+
+
+def _data_errors(key: str, item: Data, unit_noise: bool) -> DataErrors:
+    """
+    Return the errors of a data item of a name (see DataErrors), of
+    those of its values that count (Data makes the others NaN).
+    """
+    unit = None if item.unit() is None else str(item.unit())
+    error = item.error()
+    finite = np.empty(0) if error is None else error[np.isfinite(error)]
+    if not finite.size:
+        return DataErrors(key, unit, None, False, unit_noise)
+    return DataErrors(
+        key, unit, float(np.median(finite)),
+        bool(np.all(finite == finite[0])), unit_noise)
 
 
 def _plain(config: Any) -> Any:

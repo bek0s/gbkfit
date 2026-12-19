@@ -18,6 +18,7 @@ __all__ = [
     'CheckResult',
     'ComponentPartInfo',
     'ComponentType',
+    'DataErrorsInfo',
     'DatasetGivesInfo',
     'DatasetGivesRequest',
     'DatasetPictureInfo',
@@ -357,6 +358,21 @@ class SamplingInfo(BaseModel):
     channels: ChannelsInfo | None
 
 
+class DataErrorsInfo(BaseModel):
+    """
+    The errors of a data item of an observation, as the fits of a setup
+    count them (see DataErrors): the name of the item, its unit (null
+    without one), the median of its errors (null without errors),
+    whether they are all one value, and whether its values count with a
+    noise of 1 in its unit.
+    """
+    item: str
+    unit: str | None
+    median: float | None
+    uniform: bool
+    unit_noise: bool
+
+
 class SetupInfo(BaseModel):
     """
     A setup as the library describes it (see Setups.describe): its
@@ -367,13 +383,16 @@ class SetupInfo(BaseModel):
     those its layers give them, by key; source the file of the layer
     that gives them, relative to the project), its problems ({severity,
     path, message}; paths in the setup), the sampling of each of its
-    observations as a fit makes it (the data win), in their order, and
-    why it cannot be fitted (no fitter, or no data), if it cannot.
+    observations as a fit makes it (the data win), in their order, why
+    it cannot be fitted (no fitter, or no data), if it cannot, and the
+    errors of the data of each of its observations, in their order (null
+    for one without data, and for all of a setup of mock data).
     """
     parameters: list[dict[str, Any]]
     problems: list[Problem]
     observations: list[SamplingInfo] = []
     fit_refusal: str | None = None
+    errors: list[list[DataErrorsInfo] | None] = []
 
 
 class SetupChangeRequest(BaseModel):

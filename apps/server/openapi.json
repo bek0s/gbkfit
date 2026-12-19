@@ -2316,7 +2316,7 @@
     "/api/v1/setups/describe": {
       "post": {
         "summary": "Setup Description",
-        "description": "Describe a setup of a project of the given options (e.g. as it is\nedited), as the library does without devices: its parameters, each\nwith the properties its layers give it and the file of the layer\nthat does, and its problems.",
+        "description": "Describe a setup of a project of the given options (e.g. as it is\nedited), as the library does without devices: its parameters, each\nwith the properties its layers give it and the file of the layer\nthat does, its problems, and the errors of the data of each of its\nobservations, as its fits count them.",
         "operationId": "setup_description_api_v1_setups_describe_post",
         "requestBody": {
           "content": {
@@ -3838,6 +3838,54 @@
         ],
         "title": "CubeRenderInfo",
         "description": "The cube of a galaxy rendered (see Renders.cube): the path the views\nof cubes take it at (its array 0; kept for a while, see Views.put),\nits shape in the order of the model (nx, ny, nchannels), the unit of\nthe coordinates of its channels (km/s), the size of its pixels\n(arcsec), and how the velocities of the galaxy land on its channels\n(see CubeAxis): the convention of their velocities ('optical',\n'radio' or 'relativistic') and the 1 + z of its lines (shift)."
+      },
+      "DataErrorsInfo": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "title": "Item"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "uniform": {
+            "type": "boolean",
+            "title": "Uniform"
+          },
+          "unit_noise": {
+            "type": "boolean",
+            "title": "Unit Noise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item",
+          "unit",
+          "median",
+          "uniform",
+          "unit_noise"
+        ],
+        "title": "DataErrorsInfo",
+        "description": "The errors of a data item of an observation, as the fits of a setup\ncount them (see DataErrors): the name of the item, its unit (null\nwithout one), the median of its errors (null without errors),\nwhether they are all one value, and whether its values count with a\nnoise of 1 in its unit."
       },
       "DatasetGivesInfo": {
         "properties": {
@@ -6490,6 +6538,24 @@
               }
             ],
             "title": "Fit Refusal"
+          },
+          "errors": {
+            "items": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/DataErrorsInfo"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Errors",
+            "default": []
           }
         },
         "type": "object",
@@ -6498,7 +6564,7 @@
           "problems"
         ],
         "title": "SetupInfo",
-        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nitem, owner, properties, source}, in the order of the library; item\nthe name of the item they are of, '' for one galaxy without a name;\nowner the option of the setup that makes them, as a path; properties\nthose its layers give them, by key; source the file of the layer\nthat gives them, relative to the project), its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, and\nwhy it cannot be fitted (no fitter, or no data), if it cannot."
+        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nitem, owner, properties, source}, in the order of the library; item\nthe name of the item they are of, '' for one galaxy without a name;\nowner the option of the setup that makes them, as a path; properties\nthose its layers give them, by key; source the file of the layer\nthat gives them, relative to the project), its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, why\nit cannot be fitted (no fitter, or no data), if it cannot, and the\nerrors of the data of each of its observations, in their order (null\nfor one without data, and for all of a setup of mock data)."
       },
       "SetupObservedRequest": {
         "properties": {

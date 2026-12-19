@@ -854,7 +854,8 @@ export interface paths {
          * @description Describe a setup of a project of the given options (e.g. as it is
          *     edited), as the library does without devices: its parameters, each
          *     with the properties its layers give it and the file of the layer
-         *     that does, and its problems.
+         *     that does, its problems, and the errors of the data of each of its
+         *     observations, as its fits count them.
          */
         post: operations["setup_description_api_v1_setups_describe_post"];
         delete?: never;
@@ -1614,6 +1615,26 @@ export interface components {
             convention: "optical" | "radio" | "relativistic";
             /** Shift */
             shift: number;
+        };
+        /**
+         * DataErrorsInfo
+         * @description The errors of a data item of an observation, as the fits of a setup
+         *     count them (see DataErrors): the name of the item, its unit (null
+         *     without one), the median of its errors (null without errors),
+         *     whether they are all one value, and whether its values count with a
+         *     noise of 1 in its unit.
+         */
+        DataErrorsInfo: {
+            /** Item */
+            item: string;
+            /** Unit */
+            unit: string | null;
+            /** Median */
+            median: number | null;
+            /** Uniform */
+            uniform: boolean;
+            /** Unit Noise */
+            unit_noise: boolean;
         };
         /**
          * DatasetGivesInfo
@@ -2875,8 +2896,10 @@ export interface components {
          *     those its layers give them, by key; source the file of the layer
          *     that gives them, relative to the project), its problems ({severity,
          *     path, message}; paths in the setup), the sampling of each of its
-         *     observations as a fit makes it (the data win), in their order, and
-         *     why it cannot be fitted (no fitter, or no data), if it cannot.
+         *     observations as a fit makes it (the data win), in their order, why
+         *     it cannot be fitted (no fitter, or no data), if it cannot, and the
+         *     errors of the data of each of its observations, in their order (null
+         *     for one without data, and for all of a setup of mock data).
          */
         SetupInfo: {
             /** Parameters */
@@ -2892,6 +2915,11 @@ export interface components {
             observations: components["schemas"]["SamplingInfo"][];
             /** Fit Refusal */
             fit_refusal?: string | null;
+            /**
+             * Errors
+             * @default []
+             */
+            errors: (components["schemas"]["DataErrorsInfo"][] | null)[];
         };
         /**
          * SetupObservedRequest

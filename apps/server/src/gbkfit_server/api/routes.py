@@ -759,7 +759,8 @@ def setup_description(server: ServerDep, request: SetupRequest) -> SetupInfo:
     Describe a setup of a project of the given options (e.g. as it is
     edited), as the library does without devices: its parameters, each
     with the properties its layers give it and the file of the layer
-    that does, and its problems.
+    that does, its problems, and the errors of the data of each of its
+    observations, as its fits count them.
     """
     return SetupInfo.model_validate(
         server.setups.describe(request.path, request.setup),

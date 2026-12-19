@@ -428,6 +428,32 @@ def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
     assert observation['channels'] is None
 
 
+def test_a_setup_gives_the_errors_of_the_data_of_each_observation(
+        client, root, setup):
+    # As its fits count them: the errors of 0.1 of the dataset; without
+    # errors, each value counts with an error of 1 in its unit, which
+    # the library warns of
+    write_data(root)
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+
+    def described(dataset):
+        content['datasets'] = [dataset]
+        return client.post('/api/v1/setups/describe', json=dict(
+            path=setup, setup=content)).json()
+    [[errors]] = described('map')['errors']
+    assert errors == dict(
+        item='brightness', unit=None, median=pytest.approx(0.1),
+        uniform=True, unit_noise=False)
+    info = described(dict(
+        type='pixel_brightness', data='data/map.fits', unit='Jy/beam'))
+    assert info['errors'] == [[dict(
+        item='brightness', unit='Jy / beam', median=None, uniform=False,
+        unit_noise=True)]]
+    [warning] = info['problems']
+    assert warning['path'] == ['datasets', 0]
+    assert "each value counts with an error of 1" in warning['message']
+
+
 def test_a_dataset_is_drawn_small(client, root):
     # An image of 6 x 5 pixels of ones: drawn whole within 8 pixels,
     # and in 3 x 3 within 4, each pixel the mean of those it covers
