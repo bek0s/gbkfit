@@ -1620,19 +1620,16 @@ export interface components {
          * DataErrorsInfo
          * @description The errors of a data item of an observation, as the fits of a setup
          *     count them (see DataErrors): the name of the item, its unit (null
-         *     without one), the median of its errors (null without errors),
-         *     whether they are all one value, and whether its values count with a
-         *     noise of 1 in its unit.
+         *     without one), whether it has errors, and whether its values count
+         *     with a noise of 1 in its unit.
          */
         DataErrorsInfo: {
             /** Item */
             item: string;
             /** Unit */
             unit: string | null;
-            /** Median */
-            median: number | null;
-            /** Uniform */
-            uniform: boolean;
+            /** Given */
+            given: boolean;
             /** Unit Noise */
             unit_noise: boolean;
         };

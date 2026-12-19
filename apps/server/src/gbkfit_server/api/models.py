@@ -362,14 +362,12 @@ class DataErrorsInfo(BaseModel):
     """
     The errors of a data item of an observation, as the fits of a setup
     count them (see DataErrors): the name of the item, its unit (null
-    without one), the median of its errors (null without errors),
-    whether they are all one value, and whether its values count with a
-    noise of 1 in its unit.
+    without one), whether it has errors, and whether its values count
+    with a noise of 1 in its unit.
     """
     item: str
     unit: str | None
-    median: float | None
-    uniform: bool
+    given: bool
     unit_noise: bool
 
 

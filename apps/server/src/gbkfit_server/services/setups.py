@@ -10,14 +10,12 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-import numpy as np
 import ruamel.yaml
 
 import gbkfit.migration
 import gbkfit.outputs
 import gbkfit.setup
 from gbkfit.config import ConfigError, config_text
-from gbkfit.dataset import Data
 from gbkfit.objective import Likelihoods
 from gbkfit.observation import ObservationGroup
 
@@ -36,15 +34,15 @@ __all__ = [
 class DataErrors:
     """
     The errors of a data item of an observation, as the fits of a setup
-    count them: the name of the item; its unit, if it has one; the
-    median of its errors, None without errors; whether they are all
-    one value; and whether its values count with a noise of 1 in its
-    unit (see Likelihood.unit_noise_items).
+    count them: the name of the item; its unit, if it has one; whether
+    it has errors; and whether its values count with a noise of 1 in its
+    unit (see Likelihood.unit_noise_items). Not their values: a
+    description reads no values of the data (e.g. a cube of hundreds of
+    MB, at each edit).
     """
     item: str
     unit: str | None
-    median: float | None
-    uniform: bool
+    given: bool
     unit_noise: bool
 
 
@@ -176,24 +174,11 @@ def _errors(likelihoods: Likelihoods) -> list[list[DataErrors] | None]:
             continue
         unit_noise = likelihoods.of(i).unit_noise_items(data)
         errors.append([
-            _data_errors(key, item, key in unit_noise)
+            DataErrors(
+                key, None if item.unit() is None else str(item.unit()),
+                item.has_error(), key in unit_noise)
             for key, item in data.items()])
     return errors
-
-
-def _data_errors(key: str, item: Data, unit_noise: bool) -> DataErrors:
-    """
-    Return the errors of a data item of a name (see DataErrors), of
-    those of its values that count (Data makes the others NaN).
-    """
-    unit = None if item.unit() is None else str(item.unit())
-    error = item.error()
-    finite = np.empty(0) if error is None else error[np.isfinite(error)]
-    if not finite.size:
-        return DataErrors(key, unit, None, False, unit_noise)
-    return DataErrors(
-        key, unit, float(np.median(finite)),
-        bool(np.all(finite == finite[0])), unit_noise)
 
 
 def _plain(config: Any) -> Any:

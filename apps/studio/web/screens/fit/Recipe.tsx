@@ -557,16 +557,16 @@ function LikelihoodRows({ project, setup, draft, defs }: { project: string; setu
 }
 
 // The errors of the data of an observation in a few words, of each item
-// (named, of several): their value, or the median of a map; or none, and
-// then each value counts with an error of 1 in its unit (the library
-// warns of it, at the dataset), unless the fit fits its noise (e.g.
-// "0.0017 Jy/beam", "moment0: none (an error of 1 each) · moment1: 4.2
-// km/s (the median of a map)")
+// (named, of several): its dataset's, or none, and then each value counts
+// with an error of 1 in its unit (the library warns of it, at the
+// dataset), unless the fit fits its noise (e.g. "none (an error of 1
+// Jy/beam each)", "moment0: none (an error of 1 each) · moment1: its
+// dataset's")
 function errorsText(errors: NonNullable<DataErrors>): string {
   const text = (item: NonNullable<DataErrors>[number]) => {
     const unit = item.unit === null ? '' : ` ${unitText(item.unit)}`;
-    if (item.median === null) return item.unit_noise ? `none (an error of 1${unit} each)` : 'none (its noise is fitted)';
-    return `${significant(item.median, 3)}${unit}${item.uniform ? '' : ' (the median of a map)'}`;
+    if (item.given) return "its dataset's";
+    return item.unit_noise ? `none (an error of 1${unit} each)` : 'none (its noise is fitted)';
   };
   return errors.length === 1 ? text(errors[0]) : errors.map((item) => `${item.item}: ${text(item)}`).join(' · ');
 }

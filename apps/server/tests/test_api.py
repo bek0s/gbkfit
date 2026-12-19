@@ -430,9 +430,9 @@ def test_a_setup_gives_the_grid_of_each_observation_as_a_fit_makes_it(
 
 def test_a_setup_gives_the_errors_of_the_data_of_each_observation(
         client, root, setup):
-    # As its fits count them: the errors of 0.1 of the dataset; without
-    # errors, each value counts with an error of 1 in its unit, which
-    # the library warns of
+    # As its fits count them: the errors of the dataset; without errors,
+    # each value counts with an error of 1 in its unit, which the
+    # library warns of
     write_data(root)
     content = client.get(f'/api/v1/pieces/{setup}').json()
 
@@ -442,12 +442,11 @@ def test_a_setup_gives_the_errors_of_the_data_of_each_observation(
             path=setup, setup=content)).json()
     [[errors]] = described('map')['errors']
     assert errors == dict(
-        item='brightness', unit=None, median=pytest.approx(0.1),
-        uniform=True, unit_noise=False)
+        item='brightness', unit=None, given=True, unit_noise=False)
     info = described(dict(
         type='pixel_brightness', data='data/map.fits', unit='Jy/beam'))
     assert info['errors'] == [[dict(
-        item='brightness', unit='Jy / beam', median=None, uniform=False,
+        item='brightness', unit='Jy / beam', given=False,
         unit_noise=True)]]
     [warning] = info['problems']
     assert warning['path'] == ['datasets', 0]

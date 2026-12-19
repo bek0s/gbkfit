@@ -3856,20 +3856,9 @@
             ],
             "title": "Unit"
           },
-          "median": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Median"
-          },
-          "uniform": {
+          "given": {
             "type": "boolean",
-            "title": "Uniform"
+            "title": "Given"
           },
           "unit_noise": {
             "type": "boolean",
@@ -3880,12 +3869,11 @@
         "required": [
           "item",
           "unit",
-          "median",
-          "uniform",
+          "given",
           "unit_noise"
         ],
         "title": "DataErrorsInfo",
-        "description": "The errors of a data item of an observation, as the fits of a setup\ncount them (see DataErrors): the name of the item, its unit (null\nwithout one), the median of its errors (null without errors),\nwhether they are all one value, and whether its values count with a\nnoise of 1 in its unit."
+        "description": "The errors of a data item of an observation, as the fits of a setup\ncount them (see DataErrors): the name of the item, its unit (null\nwithout one), whether it has errors, and whether its values count\nwith a noise of 1 in its unit."
       },
       "DatasetGivesInfo": {
         "properties": {
