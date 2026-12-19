@@ -28,7 +28,7 @@ import { Row } from '../../components/ui/rows';
 import { useRemembered } from '../../shell/remember';
 import { useStudio } from '../../studio';
 import { componentsOf, isObject } from '../galaxy/options';
-import { titled, typesOf } from '../galaxy/schema';
+import { retyped, titled, typesOf } from '../galaxy/schema';
 import type { RowsContext } from '../observation/OptionRows';
 import { FitParams } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
@@ -416,8 +416,6 @@ function ObservationsBlock({
   // (the observations unfolded, by index; the first at first)
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
   const fold = (i: number) => setOpen((o) => (o.has(i) ? new Set([...o].filter((j) => j !== i)) : new Set([...o, i])));
-  const likelihoods = setup.likelihoods;
-  const likelihood = likelihoods === undefined ? 'gauss' : isObject(likelihoods) && typeof likelihoods.type === 'string' ? likelihoods.type : null;
   return (
     <section className="sh-block" id="fx-observations">
       <h3 className="sh-head">
@@ -508,18 +506,31 @@ function ObservationsBlock({
       />
       {items.length > 0 && (
         <div className="sh-rows">
-          {likelihood === null ? (
-            <Row title="Likelihood" wideBox box={<span className="sh-num ob-ro fx-ro">by observation, in the file</span>} />
-          ) : (
-            <Row
-              title="Likelihood"
-              wideBox
-              box={<Choice label="The likelihood of the observations" value={likelihood} onChange={(type) => draft.edit((s) => (type === 'gauss' ? withoutKey(s, 'likelihoods') : { ...s, likelihoods: { type } }))} items={typesOf(defs, 'likelihood')} />}
-            />
-          )}
+          <LikelihoodRows setup={setup} draft={draft} defs={defs} />
         </div>
       )}
     </section>
+  );
+}
+
+// The likelihood of the observations: one for all, Gaussian while none
+// is given (its type a choice; a new type keeps the options it shares
+// with the old), or likelihoods by observation, as the file gives them;
+// the home of their problems
+function LikelihoodRows({ setup, draft, defs }: { setup: Options; draft: SetupDraft; defs: Defs | undefined }) {
+  const likelihoods = setup.likelihoods;
+  const own = isObject(likelihoods) && typeof likelihoods.type === 'string' ? likelihoods : null;
+  const type = own ? String(own.type) : 'gauss';
+  // (one with nothing but the Gaussian type: none, the default)
+  const set = (next: Options) => draft.edit((s) => (Object.keys(next).length === 1 && next.type === 'gauss' ? withoutKey(s, 'likelihoods') : { ...s, likelihoods: next }));
+  return (
+    <ProblemField path={['likelihoods']} label="The likelihood">
+      {isObject(likelihoods) && !own ? (
+        <Row title="Likelihood" wideBox box={<span className="sh-num ob-ro fx-ro">by observation, in the file</span>} />
+      ) : (
+        <Row title="Likelihood" wideBox box={<Choice label="The likelihood of the observations" value={type} onChange={(next) => set(retyped(defs, 'likelihood', own ?? {}, next))} items={typesOf(defs, 'likelihood')} />} />
+      )}
+    </ProblemField>
   );
 }
 
