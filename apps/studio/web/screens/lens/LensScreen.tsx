@@ -11,7 +11,7 @@
 // over a field fitted to the lens as the screen opens (or fitted again,
 // or zoomed), kept as it is edited.
 import { useDebouncedValue } from '@mantine/hooks';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLensDescription, useLensView, type LensFrame } from '../../api/queries';
 import { asList, isObject, membersOf, propertiesOf, titleOf, typeOf, withKey, type Defs, type Options } from '../../components/SchemaForm';
 import { fmt, significant } from '../../components/format';
@@ -42,8 +42,6 @@ interface PiecesView {
   selected: string | null;
   row: string | null;
 }
-
-// (a problem as the server describes it)
 
 export function LensScreen({ name }: { name: string }) {
   const { project } = useStudio();
@@ -76,6 +74,8 @@ export function LensScreen({ name }: { name: string }) {
   const byPiece = useMemo(() => paramsByPiece(pieces, sound), [pieces, sound]);
   const params = useMemo(() => [...byPiece.values()].flat(), [byPiece]);
   const [ui, setUi] = useState<PiecesView>({ open: null, hidden: new Set(), selected: null, row: null });
+  // (of the picture's Esc, which listens once)
+  const clearPick = useCallback(() => setUi((u) => ({ ...u, selected: null })), []);
   const [source, setSource] = useState<Source>({ x: 0.1, y: 0.05, size: 0.1 });
   // (the field of the picture: null until the server fits one to the lens)
   const [frame, setFrame] = useState<LensFrame | null>(null);
@@ -175,7 +175,7 @@ export function LensScreen({ name }: { name: string }) {
                 handles={selected === null ? null : handlesOf(byPiece.get(selected), values)}
                 dots={centresOf(pieces, byPiece, values, ui.hidden, selected)}
                 onPick={(piece) => setUi((u) => ({ ...u, selected: piece, open: new Set([...(u.open ?? firstOpen(pieces)), piece]) }))}
-                onClearPick={() => setUi((u) => ({ ...u, selected: null }))}
+                onClearPick={clearPick}
                 onHandle={setValue}
               />
             }

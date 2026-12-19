@@ -21,7 +21,7 @@ import { FitterScreen } from './screens/fit/FitterScreen';
 import { LensesOverview } from './screens/lens/LensesOverview';
 import { ObservationsOverview } from './screens/observation/ObservationsOverview';
 import { LensScreen } from './screens/lens/LensScreen';
-import { Pending } from './screens/Pending';
+import { Pending, PendingBlock } from './screens/Pending';
 import { ResponseScreen } from './screens/Response';
 import { Welcome } from './screens/Welcome';
 import { ActivityPill } from './shell/Activity';
@@ -31,7 +31,7 @@ import { ProjectMenu } from './shell/ProjectMenu';
 import { Rail } from './shell/Rail';
 import { hasList, LIST_WIDTHS, SectionList, useCtrlKey } from './shell/SectionList';
 import { useRemembered } from './shell/remember';
-import { kindOf, sectionNamed, sectionOf, type SectionKey } from './shell/sections';
+import { sectionNamed, sectionOf, type SectionKey } from './shell/sections';
 import { StudioProvider, useStudio } from './studio';
 
 export function App() {
@@ -129,11 +129,11 @@ function ScreenView({ screen }: { screen: Screen }) {
       if (screen.folder === 'galaxies') return <GalaxyScreen name={screen.name} />;
       if (screen.folder === 'observations') return <ObservationScreen name={screen.name} />;
       if (screen.folder === 'lenses') return <LensScreen name={screen.name} />;
-      if (screen.folder === 'noise') return <Pending up="observations" eyebrow={kindOf(screen.folder)} title={screen.name} folder={screen.folder} />;
+      if (screen.folder === 'noise') return <PendingBlock up="observations" folder={screen.folder} name={screen.name} />;
       if (screen.folder === 'comparisons') return <CompareScreen name={screen.name} />;
       if (screen.folder === 'setups') return <FitScreen name={screen.name} />;
       if (screen.folder === 'fitters') return <FitterScreen name={screen.name} />;
-      return <Pending eyebrow={kindOf(screen.folder)} title={screen.name} folder={screen.folder} />;
+      return <PendingBlock folder={screen.folder} name={screen.name} />;
     case 'new-dataset':
       if (!isKind(screen.data)) return <Pending eyebrow="New dataset" title="This kind of data comes later" />;
       return <NewDataset kind={screen.data} />;
