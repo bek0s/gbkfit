@@ -722,6 +722,7 @@ export function datasetOptions(resolved: Resolved, project: string): Record<stri
     if (draft.spectral.convention !== null) spectral.convention = draft.spectral.convention;
     const rest = spectrumOf(data, draft.spectral.kind) !== null ? restOf(draft.spectral) : null;
     if (rest !== null) spectral.rest = rest;
+    if (draft.spectral.axisUnit) spectral.unit = draft.spectral.axisUnit;
     if (Object.keys(spectral).length > 0) options.spectral = spectral;
   }
   return options;
