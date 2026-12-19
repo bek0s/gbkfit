@@ -41,7 +41,7 @@ from typing import Any, NamedTuple
 import ruamel.yaml
 
 from gbkfit.config import (
-    FORMAT_VERSION, ConfigError, ConfigFormat, config_path, config_text,
+    FORMAT_VERSION, ConfigError, TextFormat, config_path, config_text,
     config_yaml, plain_values)
 from gbkfit.params import merge_layers, prefixed_params
 from gbkfit.utils import pathutils
@@ -577,7 +577,7 @@ class Project:
             folder: str,
             name: str,
             content: Mapping[str, Any] | None = None,
-            format: ConfigFormat = 'yaml'
+            format: TextFormat = 'yaml'
     ) -> str:
         """
         Create a piece (or a setup) with its content, or from the

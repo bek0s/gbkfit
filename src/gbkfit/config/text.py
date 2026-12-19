@@ -15,14 +15,14 @@ from .plain import plain_values
 
 
 __all__ = [
-    'ConfigFormat',
+    'TextFormat',
     'config_text',
     'config_yaml'
 ]
 
 
 # The formats of the text of configurations
-ConfigFormat: TypeAlias = Literal['yaml', 'json']
+TextFormat: TypeAlias = Literal['yaml', 'json']
 
 
 class _Representer(ruamel.yaml.representer.RoundTripRepresenter):
@@ -65,7 +65,7 @@ def config_yaml() -> ruamel.yaml.YAML:
     return yaml
 
 
-def config_text(value: Any, format: ConfigFormat = 'yaml') -> str:
+def config_text(value: Any, format: TextFormat = 'yaml') -> str:
     """
     Return the text of a configuration (or of any plain values; see
     plain_values): YAML in block style, with the lists and dictionaries
