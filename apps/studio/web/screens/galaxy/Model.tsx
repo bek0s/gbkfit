@@ -1605,6 +1605,14 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
   );
 }
 
+// The options of a height, as its rows show them under those of its
+// trait: its name, as its profile, titled as the height's (else two rows
+// of the block are 'Name')
+function heightProperties(member: Schema | undefined): Record<string, Schema> {
+  const properties = (member?.properties ?? {}) as Record<string, Schema>;
+  return 'name' in properties ? { ...properties, name: { ...properties.name, title: 'Height name' } } : properties;
+}
+
 // The height trait paired with a trait (or the one they share): its type,
 // or none if it can be, and its parameters a row each under it
 function HeightLine({ ctx, part, path, count, rings, all }: { ctx: Ctx; part: PartInfo; path: Path; count: number; rings: number[] | null; all?: boolean }) {
@@ -1643,7 +1651,7 @@ function HeightLine({ ctx, part, path, count, rings, all }: { ctx: Ctx; part: Pa
           />
         }
       />
-      {item && <OptionRows ctx={ctx} properties={(member?.properties ?? {}) as Record<string, Schema>} keys={optionsOf(defs, member, new Set(['type']))} item={item} onChange={(key, next) => set(next === undefined ? omit(item, key) : { ...item, [key]: next })} />}
+      {item && <OptionRows ctx={ctx} properties={heightProperties(member)} keys={optionsOf(defs, member, new Set(['type']))} item={item} onChange={(key, next) => set(next === undefined ? omit(item, key) : { ...item, [key]: next })} />}
       {item && <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} limit={typeof item.zmax === 'number' ? item.zmax : undefined} />}
     </>
   );
