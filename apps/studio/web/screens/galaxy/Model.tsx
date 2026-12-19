@@ -1102,7 +1102,7 @@ function OtherOptions({ ctx, owner, family = 'component', base, keys }: { ctx: C
 // Whether an option can be set in a row of its own (see OptionLine): a
 // yes or no, a choice of a few, or a number
 function lineable(node: Schema): boolean {
-  if (node.type === 'boolean' || choicesOf(node)) return true;
+  if (node.type === 'boolean' || choicesOf(node) || typeof node.references === 'string') return true;
   const branches = ((node.anyOf as Schema[] | undefined) ?? [node]).filter((b) => b.type !== 'null');
   return branches.length === 1 && (branches[0].type === 'number' || branches[0].type === 'integer');
 }
@@ -1180,19 +1180,23 @@ function propertiesOfType(defs: Defs | undefined, type: unknown, family = 'compo
 // of the configuration.
 function OptionLine({ ctx, owner, family = 'component', base, option, note }: { ctx: Ctx; owner: Options; family?: string; base: Path; option: string; note?: ReactNode }) {
   const node = propertiesOfType(ctx.defs, owner.type, family)[option] ?? {};
-  return <OptionRow node={node} option={option} value={owner[option]} note={note} onChange={(next) => ctx.set([...base, option], next, { moved: inPlace })} />;
+  return <OptionRow node={node} option={option} value={owner[option]} note={note} names={namesOf(ctx.options)} onChange={(next) => ctx.set([...base, option], next, { moved: inPlace })} />;
 }
 
 // An option as a row (see OptionLine), of its node of the schema and its
-// value, and what sets it (undefined: left out, at its default)
-function OptionRow({ node, option, value, note, onChange }: { node: Schema; option: string; value: unknown; note?: ReactNode; onChange: (value: unknown) => void }) {
+// value, the names of the galaxy that it can give (see namesOf), and what
+// sets it (undefined: left out, at its default)
+function OptionRow({ node, option, value, note, names, onChange }: { node: Schema; option: string; value: unknown; note?: ReactNode; names?: Names; onChange: (value: unknown) => void }) {
   const title = typeof node.title === 'string' ? node.title : option;
   const fallback = node.default;
   const setOption = (next: unknown) => onChange(next === fallback ? undefined : next);
   const choices = choicesOf(node);
+  const named = typeof node.references === 'string' ? names?.[node.references] : undefined;
   let box: ReactNode;
   let unit = '';
-  if (node.type === 'boolean') {
+  if (named) {
+    box = <NamePicker label={title} node={node} names={named} value={value} onChange={onChange} />;
+  } else if (node.type === 'boolean') {
     const on = (value ?? fallback) === true;
     box = (
       <ChoiceBox
@@ -1237,7 +1241,7 @@ function OptionRow({ node, option, value, note, onChange }: { node: Schema; opti
 // no, a choice of a few, a number, or a short text (e.g. a name; or none)
 function inBox(defs: Defs | undefined, node: Schema): boolean {
   const resolved = defs ? resolve(node, defs) : node;
-  if (resolved.type === 'boolean' || choicesOf(resolved) || isText(resolved)) return true;
+  if (resolved.type === 'boolean' || choicesOf(resolved) || isText(resolved) || typeof node.references === 'string') return true;
   const branches = ((resolved.anyOf as Schema[] | undefined) ?? [resolved]).filter((b) => b.type !== 'null');
   return branches.length > 0 && branches.every((b) => b.type === 'number' || b.type === 'integer');
 }
@@ -1294,7 +1298,7 @@ function OptionRows({ ctx, properties, keys, item, onChange }: { ctx: Ctx; prope
     .filter((key) => key in properties)
     .map((key) =>
       inBox(defs, properties[key]) ? (
-        <OptionRow key={key} node={properties[key]} option={key} value={item[key]} onChange={(next) => onChange(key, next)} />
+        <OptionRow key={key} node={properties[key]} option={key} value={item[key]} names={namesOf(ctx.options)} onChange={(next) => onChange(key, next)} />
       ) : (
         <WideOptionRow key={key} defs={defs} project={project} node={properties[key]} option={key} value={item[key]} onChange={(next) => onChange(key, next)} />
       ),
@@ -1373,32 +1377,58 @@ function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; bas
   const path = [...base, 'fluid'];
   const node = propertiesOfType(defs, component.type).fluid ?? {};
   const title = typeof node.title === 'string' ? node.title : 'fluid';
-  const value = component.fluid;
-  const chosen = typeof value === 'string' ? [value] : Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
-  const names = asList(options.mass)
-    .map((m) => m.name)
-    .filter((name): name is string => typeof name === 'string' && name !== '');
-  const choose = (next: string[]) => set(path, next.length === 0 ? undefined : next.length === 1 ? next[0] : next, { moved: inPlace });
-  const followers = 'The disks that follow it';
   return (
     <ProblemField path={path} label={title}>
       <Row
         title={title}
         titleProps={{ title: about(node.description, 'fluid') }}
-        box={
-          <ChoiceBox
-            label={title}
-            width={260}
-            text={chosen.length > 0 ? chosen.join(', ') : 'auto'}
-            title={chosen.length > 0 ? chosen.join(', ') : followers}
-            entries={[
-              { label: followers, current: chosen.length === 0, onClick: () => choose([]) },
-              ...names.map((name) => ({ label: name, current: chosen.includes(name), onClick: () => choose(chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]) })),
-            ]}
-          />
-        }
+        box={<NamePicker label={title} node={node} names={namesOf(options).mass ?? []} value={component.fluid} none="The disks that follow it" onChange={(next) => set(path, next, { moved: inPlace })} />}
       />
     </ProblemField>
+  );
+}
+
+// The names of a galaxy that its options can give, by what they name (see
+// referencesOf): of its components (those named), and of the parts of its
+// mass
+type Names = Partial<Record<string, string[]>>;
+
+function namesOf(options: Options): Names {
+  const named = (items: unknown) => asList(items).map((item) => item.name).filter((name): name is string => typeof name === 'string' && name !== '');
+  return { components: named(options.components), mass: named(options.mass) };
+}
+
+// An option that gives names of the galaxy (see namesOf), one or several
+// as its schema takes them: a menu of those it can give, each chosen (of
+// one) or in or out (of several); what none is, if it can be none (e.g.
+// "The disks that follow it", by default); a name given that the galaxy
+// has not is kept (in the menu, as missing). One name of an option that
+// takes one or a list is given alone.
+function NamePicker({ label, node, names, value, none = 'None', onChange }: { label: string; node: Schema; names: string[]; value: unknown; none?: string; onChange: (value: unknown) => void }) {
+  const branches = (node.anyOf as Schema[] | undefined) ?? [node];
+  const one = branches.some((b) => b.type === 'string');
+  const many = branches.some((b) => b.type === 'array');
+  const chosen = typeof value === 'string' ? [value] : Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
+  const set = (next: string[]) => onChange(next.length === 0 ? undefined : one && next.length === 1 ? next[0] : next);
+  const shown = (name: string) => (names.includes(name) ? name : `${name} (missing)`);
+  const text = chosen.length > 0 ? chosen.join(', ') : one && !many && node.default === undefined ? 'none' : none;
+  return (
+    <ChoiceBox
+      label={label}
+      width={260}
+      text={<span data-default={chosen.length === 0 || undefined}>{text}</span>}
+      title={text}
+      entries={[
+        // (none, if it can be: an option of one name required cannot)
+        ...(many || node.default !== undefined ? [{ label: none, current: chosen.length === 0, onClick: () => set([]) }] : []),
+        ...[...names, ...chosen.filter((name) => !names.includes(name))].map((name) => ({
+          label: shown(name),
+          current: chosen.includes(name),
+          onClick: () => set(many ? (chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name]) : [name]),
+        })),
+        ...(names.length === 0 && chosen.length === 0 ? [{ label: 'The galaxy has none to name', onClick: () => {}, disabled: true }] : []),
+      ]}
+    />
   );
 }
 
