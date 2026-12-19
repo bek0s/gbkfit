@@ -19,8 +19,10 @@ uniform vec3 eye;
 out vec3 vOrigin;
 out vec3 vDirection;
 void main() {
+  // (from the eye to the corner, both in the scene: the box is scaled to
+  // the proportions of the volume)
   vOrigin = eye;
-  vDirection = position - eye;
+  vDirection = (modelMatrix * vec4(position, 1.0)).xyz - eye;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -120,6 +122,8 @@ export default function Volume3D({ volume }: { volume: GalaxyVolume }) {
     scene.current = { renderer, camera, controls, material, mesh, draw };
     return () => {
       controls.dispose();
+      material.uniforms.volume.value?.dispose();
+      material.uniforms.ramp.value?.dispose();
       material.dispose();
       mesh.geometry.dispose();
       renderer.dispose();
