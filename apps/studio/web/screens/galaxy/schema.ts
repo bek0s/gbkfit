@@ -76,15 +76,20 @@ export function startOf(defs: Defs | undefined, family: string, type: string, na
 }
 
 // An item given another type: it keeps the options of the old that the
-// new type has too (e.g. the zmax and name of a height trait), and starts
-// those it requires that it does not have (see startOf)
+// new type has too, in any of its forms (e.g. the zmax and name of a
+// height trait), and starts those it requires that it does not have, as
+// the library starts it (see startOf), of the form of that start (e.g. a
+// Moffat PSF by its FWHM, not by its alpha)
 export function retyped(defs: Defs | undefined, family: string, item: unknown, type: string): Options {
-  const member = memberOf(defs, family, type);
-  if (!defs || !member) return { type };
-  const { properties, required } = propertiesOf(member, defs);
-  const kept = isObject(item) ? Object.entries(item).filter(([key]) => key !== 'type' && key in properties) : [];
-  const start = Object.entries(startOf(defs, family, type)).filter(([key]) => key === 'type' || required.includes(key));
-  return { ...Object.fromEntries(start), ...Object.fromEntries(kept) };
+  const forms = defs?.[family] ? membersOf(defs[family], defs).filter((m) => typeOf(m) === type) : [];
+  if (!defs || forms.length === 0) return { type };
+  const start = startOf(defs, family, type);
+  const known = new Set(forms.flatMap((m) => Object.keys(propertiesOf(m, defs).properties)));
+  const kept = isObject(item) ? Object.entries(item).filter(([key]) => key !== 'type' && known.has(key)) : [];
+  const form = forms.find((m) => propertiesOf(m, defs).required.every((key) => key in start)) ?? forms[0];
+  const { required } = propertiesOf(form, defs);
+  const begun = Object.entries(start).filter(([key]) => key === 'type' || required.includes(key));
+  return { ...Object.fromEntries(begun), ...Object.fromEntries(kept) };
 }
 
 // The options of a member that a form shows, without those the screen
