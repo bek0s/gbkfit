@@ -98,10 +98,3 @@ export function restOf(defs: Defs | undefined, member: Schema | undefined, witho
   if (kept.length === 0) return null;
   return { ...resolved, properties: Object.fromEntries(kept), required: required.filter((key) => !without.has(key)) };
 }
-
-// The description of an option of a member (its first sentence)
-export function describe(defs: Defs | undefined, member: Schema | undefined, key: string): string | undefined {
-  if (!defs || !member) return undefined;
-  const text = propertiesOf(member, defs).properties[key]?.description;
-  return typeof text === 'string' ? firstSentence(text) : undefined;
-}

@@ -114,7 +114,7 @@ export function Views(props: ViewsProps) {
   const { project, galaxy, properties, seenBy, observations, onSeenBy } = props;
   const seen = seenBy !== null && observations.includes(seenBy) ? seenBy : null;
   const render = useGalaxyRender(project, galaxy, properties, 'sky', 64).data;
-  const data = useMemo<ViewsData>(() => ({ ...props, seenBy: seen, render }), [props, seen, render]);
+  const data: ViewsData = { ...props, seenBy: seen, render };
   const api = useRef<DockviewApi | null>(null);
   const fetching = useIsFetching({ queryKey: ['view'] });
   const onReady = (event: DockviewReadyEvent) => {
