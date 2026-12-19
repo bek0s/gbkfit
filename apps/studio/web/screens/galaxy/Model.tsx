@@ -1453,12 +1453,13 @@ function TraitGroup({ ctx, part, base, rings, fold }: { ctx: Ctx; part: PartInfo
       { moved: (owner) => moves.reduce<Path | null>((path, move) => (path === null ? null : move(path)), owner) },
     );
   };
+  // (one height for all: the first given; a height for each, of one they
+  // shared: a copy of it each, so that none changes, those that may have
+  // none too)
   const share = (one: boolean) =>
     draft.edit((s) => {
-      const current = Array.isArray(getAt(s.options, hpath!)) ? (getAt(s.options, hpath!) as unknown[]) : [getAt(s.options, hpath!)];
-      const first = current.find(isObject) ?? newHeight();
-      const next = one ? first : items.map((_, i) => structuredClone(isObject(current[i]) ? current[i] : heights!.nullable ? null : first));
-      return { ...s, options: setAt(s.options, hpath!, next) };
+      const first = asList(getAt(s.options, hpath!))[0] ?? newHeight();
+      return { ...s, options: setAt(s.options, hpath!, one ? first : items.map(() => structuredClone(first))) };
     });
   const types = typesOf(defs, family, part.types);
   // (heights that can be none show where they are given; none given, what
