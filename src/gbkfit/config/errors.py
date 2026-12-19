@@ -410,11 +410,15 @@ def flat_errors(
 def error_text(error: BaseException) -> str:
     """
     Return the message of an error without its path: that of an error
-    that a user fixes alone (see USER_ERRORS), that of another after its
-    type (e.g. 'ValueError: ...').
+    that a user fixes alone (see USER_ERRORS; of a file, its name and
+    what is wrong, e.g. "a.fits: no such file or directory"), that of
+    another after its type (e.g. 'ValueError: ...').
     """
     if isinstance(error, _AtPath):
         return error.message
+    if isinstance(error, OSError) and error.filename and error.strerror:
+        what = error.strerror
+        return f"{error.filename}: {what[:1].lower()}{what[1:]}"
     if isinstance(error, USER_ERRORS):
         return str(error)
     return f"{type(error).__name__}: {error}"

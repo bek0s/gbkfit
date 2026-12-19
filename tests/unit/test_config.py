@@ -714,12 +714,14 @@ def test_problems_of_a_group_of_errors_of_several_types(caplog):
 
 
 def test_the_messages_of_errors_of_files_have_no_type():
-    # As their problems have none: a user fixes them
+    # As their problems have none: a user fixes them; the file first,
+    # as the library's own messages of files (was "[Errno 2] No such
+    # file or directory: 'a.fits'")
     with pytest.raises(FileNotFoundError) as error:
         with config_path('dataset', 'file'):
             raise FileNotFoundError(2, "No such file or directory", 'a.fits')
     assert error_message(error.value) == (
-        "dataset.file: [Errno 2] No such file or directory: 'a.fits'")
+        "dataset.file: a.fits: no such file or directory")
 
 
 def test_yaml_dumps_write_shared_objects_in_each_place():
