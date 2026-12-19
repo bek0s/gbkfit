@@ -239,6 +239,7 @@ export function FitBoard({
   const chi2 = (i: number) => merits?.observations[i]?.reduced_chi2 ?? null;
   const models: BoardModel[] = shown ? [{ key: 'model', name: model, colour: null, chi2: chi2(index), observed: shown, items: itemArrays(shown) }] : [];
   const view = views[index] ?? 'channels';
+  const missed = shown ? placementMiss(shown) : null;
   return (
     <section className="fx-card fx-board">
       <div className="fx-card-head fx-bd-head">
@@ -268,6 +269,12 @@ export function FitBoard({
         ))}
         <BoardTools display={display} models={models} name={[name, label(index)].join('-')} view={models[0]?.items.some((item) => item.model.shape[2] > 1) ? view : 'maps'} />
       </div>
+      {missed && (
+        <div className="fx-alert fx-bd-alert">
+          <span className="fx-sign">!</span>
+          <span>{missed}</span>
+        </div>
+      )}
       {observed.error ? (
         <p className="fx-bd-error">No board: {observed.error.message}</p>
       ) : models.length === 0 ? (
@@ -287,6 +294,19 @@ export function FitBoard({
       )}
     </section>
   );
+}
+
+// Why the model of an observation can be all but empty, if it is: the
+// galaxy, at these values, outside its field or its channels (as the
+// server places it; see the observation screen's placementChip)
+function placementMiss(observed: SetupObserved): string | null {
+  const { placement, velocities } = observed;
+  if (placement?.in_field === false) return "At these values the galaxy's centre is outside the field: move it into the field.";
+  if (placement?.in_channels === false && placement.velocity !== null && velocities?.length) {
+    const range = `${significant(Math.min(...velocities), 4)} … ${significant(Math.max(...velocities), 4)} km/s`;
+    return `At these values the galaxy's vsys, ${significant(placement.velocity, 4)} km/s, is outside the channels (${range}).`;
+  }
+  return null;
 }
 
 // The arrays of each data item of an observation observed, in the order of

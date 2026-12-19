@@ -1955,6 +1955,8 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .fx-bd-main { min-width: 0; }
 .fx-bd-empty, .fx-bd-error { margin: 0; padding: 14px; font: var(--text-body); color: var(--muted); overflow-wrap: anywhere; }
 .fx-bd-error { color: var(--err); }
+/* (why the model can be all but empty: e.g. the galaxy off the field) */
+.fx-bd-alert { margin: 10px 14px 0; }
 .fx-bd-wait { height: 240px; padding: 14px; }
 .fx-bd-plot-wait { height: 260px; border-radius: 8px; }
 .fx-bd-plotcard { max-width: 860px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
