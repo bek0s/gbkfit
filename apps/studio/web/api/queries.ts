@@ -1271,10 +1271,12 @@ export function useFittedRuns(project: string, dataset: string | null) {
 // A dataset of a project drawn small (see the server's /datasets/picture):
 // of a cube, its light summed over its channels; of maps, its velocities
 // (centred on their median), if it has them, else its first map; at most
-// size pixels across (none: nothing)
+// size pixels across (none: nothing); a dataset by name, drawn anew as
+// it is saved (by its time, as its project gives it)
 export function useDatasetPicture(project: string, dataset: string | Record<string, unknown> | null, size = 48) {
+  const saved = useProject(project).data?.modified.datasets?.[typeof dataset === 'string' ? dataset : ''] ?? '';
   return useQuery({
-    queryKey: keys.view('dataset-picture', project, JSON.stringify(dataset), size),
+    queryKey: keys.view('dataset-picture', project, JSON.stringify(dataset), size, saved),
     enabled: dataset !== null,
     retry: false,
     staleTime: Infinity,
