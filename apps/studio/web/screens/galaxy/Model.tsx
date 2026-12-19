@@ -15,7 +15,7 @@
 // and the counter in the head of the screen lists them.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
-import { choicesOf, resolve, SchemaField, SchemaForm, type Defs, type Schema } from '../../components/SchemaForm';
+import { choicesOf, resolve, SchemaField, SchemaForm, withinBounds, type Defs, type Schema } from '../../components/SchemaForm';
 import { significant } from '../../components/format';
 import { ProblemField } from '../../components/Problems';
 import { Close, Tag, TextField } from '../../components/ui/basics';
@@ -417,6 +417,9 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
   const distanceParam = params.find((p) => p.owner.length === 1 && p.owner[0] === 'distance');
   const distanceType = String(distance?.type ?? '');
   const z = typeof options.redshift === 'number' ? options.redshift : undefined;
+  // (of the bounds of the library: e.g. blueshifts, above -1)
+  const redshift = ((defs?.Galaxy as Schema | undefined)?.properties as Record<string, Schema> | undefined)?.redshift;
+  const redshiftValid = (v: number) => withinBounds(v, redshift ? ((redshift.anyOf as Schema[] | undefined) ?? [redshift]).filter((b) => b.type === 'number') : []);
   const kind = (
     <DropMenu
       label="The distance of the galaxy"
@@ -455,7 +458,7 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
           <Row
             title="Redshift"
             titleProps={{ title: 'The redshift of the galaxy: of its lines, and the dimming of its light' }}
-            box={<NumberInput value={z} label="The redshift of the galaxy" placeholder="0" valid={(v) => Number.isFinite(v) && v >= 0} onChange={(v) => set(['redshift'], v > 0 ? v : undefined)} onClear={() => set(['redshift'], undefined)} />}
+            box={<NumberInput value={z} label="The redshift of the galaxy" placeholder="0" valid={redshiftValid} onChange={(v) => set(['redshift'], v !== 0 ? v : undefined)} onClear={() => set(['redshift'], undefined)} />}
           />
         </ProblemField>
       </div>
@@ -1211,7 +1214,6 @@ function OptionRow({ node, option, value, note, onChange }: { node: Schema; opti
     const nullable = branches.some((b) => b.type === 'null');
     const number = branches.find((b) => b.type !== 'null') ?? node;
     const whole = (n: number) => (number.type === 'integer' ? Math.round(n) : n);
-    const fits = (n: number) => n >= 0 && (typeof number.exclusiveMinimum === 'number' ? n > number.exclusiveMinimum : typeof number.minimum === 'number' ? n >= number.minimum : true);
     const given = node.unit ?? number.unit;
     unit = unitText(typeof given === 'string' ? given : null);
     box = (
@@ -1219,7 +1221,7 @@ function OptionRow({ node, option, value, note, onChange }: { node: Schema; opti
         value={typeof value === 'number' ? value : undefined}
         label={title}
         placeholder={nullable ? 'auto' : typeof fallback === 'number' ? String(fallback) : undefined}
-        valid={(n) => Number.isFinite(n) && fits(whole(n))}
+        valid={(n) => withinBounds(whole(n), [number])}
         onChange={(n) => setOption(whole(n))}
         onClear={nullable || fallback !== undefined ? () => setOption(undefined) : undefined}
       />

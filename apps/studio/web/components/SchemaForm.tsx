@@ -165,6 +165,20 @@ export function choicesOf(node: Schema | undefined): { value: unknown; title: st
 }
 
 // The type of a member of a family (the const of its option type)
+// Whether a number is one an option takes, as its schema bounds it (of
+// any of its branches given)
+export function withinBounds(value: number, nodes: Schema[]): boolean {
+  if (!Number.isFinite(value)) return false;
+  return nodes.some((n) => {
+    if (n.type === 'integer' && !Number.isInteger(value)) return false;
+    if (typeof n.minimum === 'number' && value < n.minimum) return false;
+    if (typeof n.exclusiveMinimum === 'number' && value <= n.exclusiveMinimum) return false;
+    if (typeof n.maximum === 'number' && value > n.maximum) return false;
+    if (typeof n.exclusiveMaximum === 'number' && value >= n.exclusiveMaximum) return false;
+    return true;
+  });
+}
+
 export function typeOf(node: Schema): string | undefined {
   const type = (node.properties as Record<string, Schema> | undefined)?.type;
   return typeof type?.const === 'string' ? type.const : undefined;

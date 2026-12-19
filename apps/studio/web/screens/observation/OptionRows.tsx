@@ -13,7 +13,7 @@
 // Problems), its title the library's, and what it is in its tooltip.
 import { useEffect, useState, type ReactNode } from 'react';
 import { ProblemField } from '../../components/Problems';
-import { choicesOf, FileBox, membersOf, propertiesOf, resolve, SchemaForm, typeOf, type Defs, type Options, type Schema } from '../../components/SchemaForm';
+import { choicesOf, FileBox, membersOf, propertiesOf, resolve, SchemaForm, typeOf, withinBounds, type Defs, type Options, type Schema } from '../../components/SchemaForm';
 import { splitQuantity } from '../../components/ui/inputs';
 import { DropMenu } from '../../components/ui/overlays';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
@@ -151,19 +151,6 @@ export function shapeOf(node: Schema, defs: Defs, value: unknown): Shape {
     return texts[0].format === 'quantity' ? 'quantity' : texts[0].format === 'path' ? 'file' : texts[0].format === undefined ? 'text' : 'form';
   }
   return 'form';
-}
-
-// Whether a number is one an option takes, as its schema bounds it
-function withinBounds(value: number, nodes: Schema[]): boolean {
-  if (!Number.isFinite(value)) return false;
-  return nodes.some((n) => {
-    if (n.type === 'integer' && !Number.isInteger(value)) return false;
-    if (typeof n.minimum === 'number' && value < n.minimum) return false;
-    if (typeof n.exclusiveMinimum === 'number' && value <= n.exclusiveMinimum) return false;
-    if (typeof n.maximum === 'number' && value > n.maximum) return false;
-    if (typeof n.exclusiveMaximum === 'number' && value >= n.exclusiveMaximum) return false;
-    return true;
-  });
 }
 
 // The title of an option (the library's, else its key), and what it is
