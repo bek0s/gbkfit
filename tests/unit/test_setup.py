@@ -760,6 +760,22 @@ def describe_problems(**sections):
             for p in gbkfit.describe(config).problems]
 
 
+def test_a_description_says_why_it_cannot_be_fitted():
+    # A fit without data was only a warning: a tool could not tell
+    # that it would fail before running it
+    def refusal(**sections):
+        config = dict(
+            version=VERSION, galaxies=[GALAXY], observations=[observation()],
+            params=PARAMS) | sections
+        return gbkfit.describe(config).fit_refusal()
+    fitter = dict(type='scipy.least_squares')
+    assert "needs a fitter" in refusal()
+    assert "needs data" in refusal(fitter=fitter)
+    assert refusal(fitter=fitter, mock={}) is None
+    # An error comes first
+    assert refusal(fitter=fitter, galaxies=3) is None
+
+
 def test_a_driver_error_does_not_hide_the_rest():
     # One driver typo left the galaxies and parameters undescribed
     config = dict(

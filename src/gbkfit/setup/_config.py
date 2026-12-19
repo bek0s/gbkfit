@@ -40,7 +40,7 @@ from gbkfit.params import (
     ParamDesc, ParamSpace, ParamSpaceConfig, load_pdescs,
     param_space_parser)
 from gbkfit.utils import iterutils
-from ._setup import MockOptions, Setup
+from ._setup import _NO_DATA, MockOptions, Setup
 
 
 __all__ = [
@@ -529,9 +529,7 @@ def _load_sections(
         fitter.check(params, likelihoods)
         if described and not likelihoods.compared():
             with config_path('fitter'):
-                warn(
-                    "a fit needs data, and no observation has any: the "
-                    "configuration can only be evaluated")
+                warn(f"{_NO_DATA}: the configuration can only be evaluated")
     sections.mock = _load_mock(cfg)
     sections.bootstrap = _load_bootstrap(cfg, likelihoods, params)
     if drivers is None:

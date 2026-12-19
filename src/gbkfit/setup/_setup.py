@@ -35,6 +35,11 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
+# Why a configuration cannot be fitted (see Setup.fit and
+# Description.fit_refusal)
+_NO_FITTER = "a fit needs a fitter (section 'fitter')"
+_NO_DATA = "a fit needs data, and no observation has any"
+
 
 @dataclasses.dataclass(frozen=True)
 class SetupEvaluation:
@@ -421,9 +426,9 @@ class Setup:
             data), or the fit cannot start (see Fitter.fit).
         """
         if self._fitter is None:
-            raise ValueError("a fit needs a fitter (section 'fitter')")
+            raise ValueError(_NO_FITTER)
         if self._objective is None:
-            raise ValueError("a fit needs data, and no observation has any")
+            raise ValueError(_NO_DATA)
         return self._fitter.fit(
             self._objective, self._params, observers, control, log,
             self._pool)
