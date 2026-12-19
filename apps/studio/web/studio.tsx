@@ -20,6 +20,10 @@ export interface Studio {
   openProject: (path: string | null) => void;
   recent: string[];
   screen: Screen;
+  // The key of the screen shown: another as another screen is shown; the
+  // same as its block is renamed on it, so that the screen stays, with
+  // its edits not saved
+  screenKey: number;
   go: (screen: Screen) => void;
   // The blocks of the open project opened last, the latest first
   visited: Screen[];
@@ -52,6 +56,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [visited, setVisited] = useRemembered<Record<string, Screen[]>>('visited', {});
   const [places, setPlaces] = useRemembered<Record<string, Partial<Record<SectionKey, Screen>>>>('places', {});
   const [screen, setScreen] = useState<Screen>(() => parseAddress(window.location.hash));
+  const [screenKey, setScreenKey] = useState(0);
+  // (another screen shown, of another key)
+  const showScreen = useCallback((next: Screen) => {
+    setScreen(next);
+    setScreenKey((key) => key + 1);
+  }, []);
   const [adding, setAdding] = useState<string | null>(null);
 
   // (the screen has edits not saved: what leaves it is asked first, and
@@ -74,21 +84,21 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const onPop = () => {
       const next = parseAddress(window.location.hash);
       if (!unsaved.current) {
-        setScreen(next);
+        showScreen(next);
         return;
       }
       window.history.pushState(null, '', address(shown.current));
       setAsking({
         then: () => {
           unsaved.current = false;
-          setScreen(next);
+          showScreen(next);
           window.history.pushState(null, '', address(next));
         },
       });
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [showScreen]);
 
   // (projects gone from the workspace are closed and forgotten)
   useEffect(() => {
@@ -104,11 +114,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     (next: Screen, then?: () => void) =>
       leaving(() => {
         unsaved.current = false;
-        setScreen(next);
+        showScreen(next);
         window.history.pushState(null, '', address(next));
         then?.();
       }),
-    [leaving],
+    [leaving, showScreen],
   );
 
   const go = useCallback((next: Screen) => show(next), [show]);
@@ -163,14 +173,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const { [key]: _gone, ...others } = all[project] ?? {};
         return { ...all, [project]: next ? { ...others, [key]: next } : others };
       });
-      // (the screen of the block shows it as renamed, or the home)
-      const shown: Screen | null = was(screen) ? (next ?? { kind: 'home' }) : null;
-      if (shown !== null) {
-        setScreen(shown);
-        window.history.replaceState(null, '', address(shown));
-      }
+      // (the screen of the block stays, as renamed; deleted, the home
+      // shows)
+      if (!was(screen)) return;
+      if (next !== null) setScreen(next);
+      else showScreen({ kind: 'home' });
+      window.history.replaceState(null, '', address(next ?? { kind: 'home' }));
     },
-    [project, screen, setVisited, setPlaces],
+    [project, screen, setVisited, setPlaces, showScreen],
   );
 
   const startAdding = useCallback((folder: string | null) => setAdding(folder), []);
@@ -181,6 +191,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       openProject,
       recent,
       screen,
+      screenKey,
       go,
       visited: project === null ? [] : (visited[project] ?? []),
       places: project === null ? {} : (places[project] ?? {}),
@@ -190,7 +201,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       movedBlock,
       setUnsaved,
     }),
-    [project, openProject, recent, screen, go, visited, places, adding, startAdding, movedProject, movedBlock, setUnsaved],
+    [project, openProject, recent, screen, screenKey, go, visited, places, adding, startAdding, movedProject, movedBlock, setUnsaved],
   );
   return (
     <StudioContext.Provider value={studio}>

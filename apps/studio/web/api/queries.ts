@@ -556,19 +556,43 @@ export function useRenameBlock(project: string) {
     onSuccess: (renamed, { path, folder, from, to }) => {
       // (the block is known by its new name at once, as it was by its old,
       // while the project is read again: what shows it neither shows its
-      // old name again nor reads it again)
-      const piece = client.getQueryData(keys.piece(path));
-      if (piece !== undefined) client.setQueryData(keys.piece(renamed), piece);
-      client.setQueryData<ProjectInfo>(keys.project(project), (info) => info && withRenamed(info, folder, from, to, renamed));
+      // old name again nor reads it again; so is the params block of a
+      // galaxy or a lens, which the server renames with it)
+      const info = client.getQueryData<ProjectInfo>(keys.project(project));
+      const oldParams = info && VALUED.includes(folder) && info.pieces.params?.includes(from) ? blockPath(project, info, 'params', from) : null;
+      const newParams = oldParams && renamedFile(oldParams, from, to);
+      const moved = (oldPath: string, newPath: string) => {
+        const piece = client.getQueryData(keys.piece(oldPath));
+        if (piece !== undefined) client.setQueryData(keys.piece(newPath), piece);
+      };
+      moved(path, renamed);
+      if (oldParams && newParams) moved(oldParams, newParams);
+      client.setQueryData<ProjectInfo>(keys.project(project), (info) => {
+        const named = info && withRenamed(info, folder, from, to, renamed);
+        return named && newParams ? withRenamed(named, 'params', from, to, newParams) : named;
+      });
       client.invalidateQueries({ queryKey: keys.project(project) });
-      // (but its old path, which names nothing now)
-      client.invalidateQueries({ queryKey: ['piece'], predicate: (query) => query.queryKey[1] !== path });
-      client.invalidateQueries({ queryKey: ['references'] });
+      // (but of their old paths, which name nothing now)
+      const gone = [path, oldParams];
+      const named = (query: { queryKey: readonly unknown[] }) => !gone.includes(query.queryKey[1] as string);
+      client.invalidateQueries({ queryKey: ['piece'], predicate: named });
+      client.invalidateQueries({ queryKey: ['references'], predicate: named });
     },
   });
 }
 
 type ProjectInfo = components['schemas']['ProjectInfo'];
+
+// The folders of the blocks whose values the Studio keeps in the params
+// block of their name (e.g. the galaxy disk in params/disk.yaml)
+const VALUED = ['galaxies', 'lenses'];
+
+// The file of a block renamed (from its file): of the same folder and
+// format
+function renamedFile(file: string, from: string, to: string): string {
+  const format = file.slice(file.lastIndexOf('.'));
+  return `${file.slice(0, -(from + format).length)}${to}${format}`;
+}
 
 // A project as it is once a block of a folder of it is renamed, as far as
 // its lists say (its blocks, their files, types and times; the rest is as

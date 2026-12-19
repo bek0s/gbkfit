@@ -26,7 +26,7 @@ import { ResponseScreen } from './screens/Response';
 import { Welcome } from './screens/Welcome';
 import { ActivityPill } from './shell/Activity';
 import { Adding, GoTo, NewMenu } from './shell/Making';
-import { address, type Screen } from './shell/navigation';
+import type { Screen } from './shell/navigation';
 import { ProjectMenu } from './shell/ProjectMenu';
 import { Rail } from './shell/Rail';
 import { hasList, LIST_WIDTHS, SectionList, useCtrlKey } from './shell/SectionList';
@@ -43,7 +43,7 @@ export function App() {
 }
 
 function Layout() {
-  const { project, screen } = useStudio();
+  const { project, screen, screenKey } = useStudio();
   const [pinned, setPinned] = useRemembered('list-pinned', false);
   const [width, setWidth] = useRemembered('list-width', LIST_WIDTHS.start);
   const [peeking, setPeeking] = useState<SectionKey | null>(null);
@@ -101,13 +101,15 @@ function Layout() {
             <SectionList section={peeking} pinned={false} onPin={pin} onOpen={() => setPeeking(null)} />
           </div>
         )}
-        {project === null ? <Welcome /> : <ScreenView screen={screen} />}
+        {project === null ? <Welcome /> : <ScreenView key={screenKey} screen={screen} />}
       </main>
       <Adding />
     </div>
   );
 }
 
+// The screen shown (made anew as another is shown: see the key of the
+// screen, useStudio().screenKey)
 function ScreenView({ screen }: { screen: Screen }) {
   switch (screen.kind) {
     case 'home':
@@ -121,20 +123,20 @@ function ScreenView({ screen }: { screen: Screen }) {
       if (screen.key === 'observations') return <ObservationsOverview />;
       return <EmptySection section={screen.key} />;
     case 'block':
-      if (screen.folder === 'datasets') return <Dataset key={address(screen)} name={screen.name} />;
-      if (screen.folder === 'psfs') return <ResponseScreen key={address(screen)} family="psf" name={screen.name} />;
-      if (screen.folder === 'lsfs') return <ResponseScreen key={address(screen)} family="lsf" name={screen.name} />;
-      if (screen.folder === 'galaxies') return <GalaxyScreen key={address(screen)} name={screen.name} />;
-      if (screen.folder === 'observations') return <ObservationScreen key={address(screen)} name={screen.name} />;
-      if (screen.folder === 'lenses') return <LensScreen key={address(screen)} name={screen.name} />;
-      if (screen.folder === 'noise') return <Pending key={address(screen)} up="observations" eyebrow={kindOf(screen.folder)} title={screen.name} folder={screen.folder} />;
-      if (screen.folder === 'comparisons') return <CompareScreen key={address(screen)} name={screen.name} />;
-      if (screen.folder === 'setups') return <FitScreen key={address(screen)} name={screen.name} />;
-      if (screen.folder === 'fitters') return <FitterScreen key={address(screen)} name={screen.name} />;
-      return <Pending key={address(screen)} eyebrow={kindOf(screen.folder)} title={screen.name} folder={screen.folder} />;
+      if (screen.folder === 'datasets') return <Dataset name={screen.name} />;
+      if (screen.folder === 'psfs') return <ResponseScreen family="psf" name={screen.name} />;
+      if (screen.folder === 'lsfs') return <ResponseScreen family="lsf" name={screen.name} />;
+      if (screen.folder === 'galaxies') return <GalaxyScreen name={screen.name} />;
+      if (screen.folder === 'observations') return <ObservationScreen name={screen.name} />;
+      if (screen.folder === 'lenses') return <LensScreen name={screen.name} />;
+      if (screen.folder === 'noise') return <Pending up="observations" eyebrow={kindOf(screen.folder)} title={screen.name} folder={screen.folder} />;
+      if (screen.folder === 'comparisons') return <CompareScreen name={screen.name} />;
+      if (screen.folder === 'setups') return <FitScreen name={screen.name} />;
+      if (screen.folder === 'fitters') return <FitterScreen name={screen.name} />;
+      return <Pending eyebrow={kindOf(screen.folder)} title={screen.name} folder={screen.folder} />;
     case 'new-dataset':
       if (!isKind(screen.data)) return <Pending eyebrow="New dataset" title="This kind of data comes later" />;
-      return <NewDataset key={address(screen)} kind={screen.data} />;
+      return <NewDataset kind={screen.data} />;
   }
 }
 
