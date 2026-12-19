@@ -151,7 +151,7 @@ def test_a_schwarzschild_spheroid_round_trips():
     dumped = galaxy_parser.dump(loaded)['components'][0]
     assert dumped['type'] == 'continuum_orbit_spheroid'
     assert (dumped['norbits'], dumped['turns'], dumped['seed'],
-            dumped['tolerance'], dumped['dither']) == (200, 20.0, 0, 1e-12, 1)
+            dumped['tolerance']) == (200, 20.0, 0, 1e-12)
     # An element for each orbit and its twin
     assert loaded.pdescs()['stars_weights'].size() == 400
     assert orbit_weights(loaded.components()[0]) == 'weights'
@@ -163,7 +163,6 @@ def test_a_schwarzschild_spheroid_round_trips():
     (dict(seed=-1), "seed: must be at least 0"),
     (dict(tolerance=0), "tolerance: must be greater than 0 and less than 1"),
     (dict(tolerance=1), "tolerance: must be greater than 0 and less than 1"),
-    (dict(dither=0), "dither: must be at least 1"),
 ])
 def test_invalid_schwarzschild_kinematics_are_refused(options, message):
     spheroid = SPHEROID | options
@@ -333,40 +332,6 @@ def test_orbits_cut_by_the_most_steps_are_warned_of(
         group.plan(driver), likelihoods_of(group), params.solves())
     objective.chi2(params.evaluate())
     assert any('took the most steps' in r.message for r in caplog.records)
-
-
-def test_dithered_orbits_start_about_their_first_start(driver, monkeypatch):
-    # The first start of each orbit is that of the library without
-    # dithering, and its others are about it (within 5 steps of their
-    # spread, 0.05 of the radius and of the dispersion): drawn after
-    # the first starts, which they do not change; an orbit is still one
-    # weight and one row of the table of the orbits (with its twin)
-    from gbkfit.model import Extras
-    from gbkfit.model.components.spheroids import _schwarzschild
-    states = []
-
-    def orbit_library(*args):
-        states.append(library(*args))
-        return states[-1]
-    library = _schwarzschild.orbit_library
-    monkeypatch.setattr(_schwarzschild, 'orbit_library', orbit_library)
-    obs = without_data(observation(bins()))
-    for dither in (1, 3):
-        extras = Extras()
-        loaded = galaxy(components=[SPHEROID | dict(dither=dither)])
-        assert loaded.pdescs()['stars_weights'].size() == 400
-        ObservationGroup([loaded], [obs]).plan(driver).model_h(
-            PROPERTIES | dict(stars_weights=np.ones(400)), extras)
-        assert len(extras.get('orbits', component='stars')) == 400
-    single, dithered = states[0], states[-1]
-    assert dithered.dither == 3 and dithered.starts.shape == (600, 6)
-    np.testing.assert_array_equal(dithered.starts[::3], single.starts)
-    np.testing.assert_array_equal(dithered.shares, single.shares)
-    first = np.repeat(single.starts, 3, axis=0)
-    r = np.linalg.norm(first[:, :3], axis=1)
-    offsets = np.linalg.norm(dithered.starts[:, :3] - first[:, :3], axis=1)
-    assert np.all(offsets <= 5 * 0.05 * np.sqrt(3) * r)
-    assert np.median(offsets) > 0.01 * np.median(r)
 
 
 def test_the_weights_of_the_orbits_are_solved(driver):

@@ -40,26 +40,22 @@ struct OrbitArgs
 {
     PotentialArgs<T> potential;
 
-    // The orbits: norbits of them, each of bundle starts (orbit k of the
-    // starts k bundle to (k + 1) bundle - 1; start s at starts[6s] to
-    // starts[6s + 5]: x, y, z (arcsec) and vx, vy, vz (km/s), in the
-    // frame of the spheroid), each start integrated for turns periods of
-    // the circular orbit of its energy in the plane (see
-    // orbits_circular_period), in steps of DOP853 (the 8th-order
-    // Runge-Kutta method of Dormand and Prince, as FORSTAND), each of an
-    // error at most tolerance relative to the length of the position and
-    // of the velocity, and at most max_steps of them (taken or taken
-    // again). Each start is recorded at nsamples times evenly spaced in
-    // its time (each at the time of its fraction 1 / nsamples) and, on
-    // the sky, each time in 2 nphi copies (each a share of it): turned
-    // about the axis by nphi angles evenly spaced (by a fraction of the
-    // turn that changes from time to time), each also mirrored about the
-    // plane. An orbit is the mean of its starts (each 1 / bundle of its
-    // time and its light). With twins, each orbit k is also recorded
+    // The orbits: the start of each (starts[6k] to starts[6k + 5]: x, y, z
+    // (arcsec) and vx, vy, vz (km/s), in the frame of the spheroid), each
+    // integrated for turns periods of the circular orbit of its energy in
+    // the plane (see orbits_circular_period), in steps of DOP853 (the
+    // 8th-order Runge-Kutta method of Dormand and Prince, as FORSTAND),
+    // each of an error at most tolerance relative to the length of the
+    // position and of the velocity, and at most max_steps of them (taken
+    // or taken again). Each orbit is recorded at nsamples times evenly
+    // spaced in its time (each at the time of its fraction 1 / nsamples)
+    // and, on the sky, each time in 2 nphi copies (each a share of it):
+    // turned about the axis by nphi angles evenly spaced (by a fraction
+    // of the turn that changes from time to time), each also mirrored
+    // about the plane. With twins, each orbit k is also recorded
     // reversed in time (its velocities negated): the orbits 2k and 2k + 1
     // of the outputs; otherwise k.
     int norbits = 0;
-    int bundle = 1;
     const T* starts = nullptr;
     T turns = 0;
     T tolerance = 0;
@@ -142,15 +138,15 @@ struct OrbitArgs
     // orbits mirrored about the plane, which the sky sees)
     T* cell_moments = nullptr;
 
-    // The number of steps of each start (optional), and its energy
-    // ((km/s)^2, optional) at its start (energies[2s]) and its end
-    // (energies[2s + 1])
+    // The number of steps of each orbit (optional), and its energy
+    // ((km/s)^2, optional) at its start (energies[2k]) and its end
+    // (energies[2k + 1])
     int* steps = nullptr;
     T* energies = nullptr;
-    // The samples of the starts, kept from their integration to their
-    // recording: they are integrated, then recorded, nchunk at a time (a
-    // multiple of bundle: whole orbits), sample n of the s-th start of a
-    // chunk at samples[6 (s nsamples + n)] (see orbits_trajectory)
+    // The samples of the orbits, kept from their integration to their
+    // recording: they are integrated, then recorded, nchunk at a time,
+    // sample n of the k-th orbit of a chunk at samples[6 (k nsamples +
+    // n)] (see orbits_trajectory)
     int nchunk = 0;
     T* samples = nullptr;
 };

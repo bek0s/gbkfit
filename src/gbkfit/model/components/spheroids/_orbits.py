@@ -138,13 +138,13 @@ class OrbitRecords:
     gamma h_n for n in [0, order] of its velocities, see the native
     OrbitArgs); the spectrum of the light of the orbits in each target
     (of shape (nchannels, ntargets)); and the steps of the integration
-    of each start of the orbits and its energy ((km/s)^2) at its start
-    and its end (of shape (nstarts, 2)). With twins, orbit 2k + 1 of
-    the cells and the moments is orbit 2k reversed in time, both of the
-    starts of orbit k. The moments of the light of all the orbits in
-    each cell (of shape (ncell_r, ncell_b, 9): the light, and its sums
-    of v_r, v_R, v_phi, v_r^2, v_theta^2, v_phi^2, v_R^2 and v_z^2; see
-    the native OrbitArgs) are optional too.
+    of each orbit and its energy ((km/s)^2) at its start and its end (of
+    shape (n, 2)). With twins, orbit 2k + 1 of the cells and the moments
+    is orbit 2k reversed in time, both of start k. The moments of the
+    light of all the orbits in each cell (of shape (ncell_r, ncell_b,
+    9): the light, and its sums of v_r, v_R, v_phi, v_r^2, v_theta^2,
+    v_phi^2, v_R^2 and v_z^2; see the native OrbitArgs) are optional
+    too.
     """
     cells: np.ndarray | None
     moments: np.ndarray | None
@@ -157,12 +157,10 @@ class OrbitRecords:
 class OrbitIntegrator:
     """
     The integration of orbits in the potential of a galaxy and their
-    records (see the native OrbitArgs), on the device of a driver, each
-    orbit the mean of a bundle of starts (e.g. nearby, to smooth the
-    records of chaotic orbits; van den Bosch et al. 2008): each start
-    for some turns of the circular orbit of its energy, in steps of
-    DOP853 (the 8th-order Runge-Kutta method of Dormand and Prince, as
-    FORSTAND) of errors at most the given tolerance (relative to the
+    records (see the native OrbitArgs), on the device of a driver: each
+    orbit for some turns of the circular orbit of its energy, in steps
+    of DOP853 (the 8th-order Runge-Kutta method of Dormand and Prince,
+    as FORSTAND) of errors at most the given tolerance (relative to the
     length of the position and of the velocity), at most max_steps of
     them (taken or taken again), recorded at nsamples times, on the sky
     in 2 nphi copies (turned about the axis and mirrored about the
@@ -170,9 +168,9 @@ class OrbitIntegrator:
     each orbit in cells (and, of the light of all, its moments there),
     and in the targets of the sky its moments in their series (with an
     order) or the spectrum of all their light (with channels), or both.
-    It keeps the samples of the starts from their integration to their
+    It keeps the samples of the orbits from their integration to their
     recording: 6 values each, at most 1 GiB (e.g. 480 MB for 10000
-    starts of 2000 samples in float32).
+    orbits of 2000 samples in float32).
 
     The orbits of a potential s Phi from starts of velocities sqrt(s) v
     are those of Phi from v, faster by sqrt(s) (for the same turns):
@@ -191,8 +189,6 @@ class OrbitIntegrator:
         The precision of its arrays and of the integration.
     norbits : int
         The number of the orbits integrated.
-    bundle : int
-        The number of the starts of each orbit.
     tolerance : float
         The tolerance of the error of each step (relative).
     max_steps : int
@@ -231,7 +227,6 @@ class OrbitIntegrator:
             dtype: npt.DTypeLike,
             norbits: int,
             *,
-            bundle: int = 1,
             tolerance: float,
             max_steps: int,
             nsamples: int,
@@ -252,10 +247,9 @@ class OrbitIntegrator:
         self._dtype = np.dtype(dtype)
         self._orbits = driver.native_class('Orbits', dtype)
         self._norbits = norbits
-        self._nstarts = norbits * bundle
         self._options = dict(
-            bundle=bundle, tolerance=tolerance, max_steps=max_steps,
-            nsamples=nsamples, nphi=nphi, twins=twins)
+            tolerance=tolerance, max_steps=max_steps, nsamples=nsamples,
+            nphi=nphi, twins=twins)
         self._order = order
         recorded = norbits * (2 if twins else 1)
 
@@ -309,15 +303,14 @@ class OrbitIntegrator:
         # The potential, the starts and the turns of the last
         # integration, on the host, see _velocity_scale
         self._last: tuple[PotentialTable, np.ndarray, float] | None = None
-        self._steps = driver.mem_alloc_d((self._nstarts,), np.int32)
-        self._energies = driver.mem_alloc_d((self._nstarts, 2), dtype)
-        # The samples of the starts, from their integration to their
-        # recording: of all of them, or of as many whole orbits as
-        # _SAMPLES_MEMORY holds
-        nchunk = _SAMPLES_MEMORY // (
-            nsamples * bundle * 6 * self._dtype.itemsize)
+        self._steps = driver.mem_alloc_d((norbits,), np.int32)
+        self._energies = driver.mem_alloc_d((norbits, 2), dtype)
+        # The samples of the orbits, from their integration to their
+        # recording: of all of them, or as many as _SAMPLES_MEMORY
+        # holds
+        nchunk = _SAMPLES_MEMORY // (nsamples * 6 * self._dtype.itemsize)
         self._samples = driver.mem_alloc_d(
-            (min(norbits, max(nchunk, 1)) * bundle, nsamples, 6), dtype)
+            (min(norbits, max(nchunk, 1)), nsamples, 6), dtype)
 
     def integrate(
             self,
@@ -339,10 +332,9 @@ class OrbitIntegrator:
         table : PotentialTable
             The potential.
         starts : np.ndarray
-            The starts of the orbits, an array of shape
-            (norbits bundle, 6): x, y, z (arcsec) and vx, vy, vz (km/s),
-            in the frame of the spheroid; those of each orbit one after
-            the other.
+            The start of each orbit, an array of shape (norbits, 6): x,
+            y, z (arcsec) and vx, vy, vz (km/s), in the frame of the
+            spheroid.
         turns : float
             How long each orbit is integrated, in periods of the
             circular orbit of its energy in the plane.
@@ -376,8 +368,8 @@ class OrbitIntegrator:
         Raises
         ------
         ValueError
-            If the starts are not bundle for each orbit, or the edges,
-            the centres, the series, the light or the channels are given
+            If the starts are not one for each orbit, or the edges, the
+            centres, the series, the light or the channels are given
             without what they go with, or missing with it.
         """
         driver, dtype = self._driver, self._dtype
@@ -397,10 +389,10 @@ class OrbitIntegrator:
                 "the centres of the grids go with a sky, the series of the "
                 "targets with moments, the channels with spectra, and the "
                 "light with spectra or the moments of the cells")
-        if len(starts) != self._nstarts:
+        if len(starts) != self._norbits:
             raise ValueError(
-                f"the integrator has {self._nstarts} starts; it is given "
-                f"{len(starts)}")
+                f"the integrator has {self._norbits} orbits; it is given "
+                f"{len(starts)} starts")
 
         def device(array: npt.ArrayLike) -> DeviceArray:
             return driver.mem_copy_h2d(np.ascontiguousarray(array, dtype))
@@ -465,7 +457,7 @@ class OrbitIntegrator:
         s, and the starts are its starts with their velocities times
         sqrt(s) (see the class); else None (the orbits are integrated).
         """
-        if self._last is None or len(self._samples) < self._nstarts:
+        if self._last is None or len(self._samples) < self._norbits:
             return None
         last_table, last_starts, last_turns = self._last
         starts = np.asarray(starts, dtype=float)

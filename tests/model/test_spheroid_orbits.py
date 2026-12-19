@@ -158,63 +158,6 @@ def test_the_orbits_of_a_scaled_potential_are_recorded_again(driver):
         again.cell_moments.sum(axis=(0, 1)),
         anew.cell_moments.sum(axis=(0, 1)), rtol=1e-4)
 
-@pytest.mark.parametrize('chunked', [False, True])
-def test_an_orbit_of_a_bundle_is_the_mean_of_its_starts(
-        driver, monkeypatch, chunked):
-    # 4 orbits of 3 starts each, recorded in cells, on a sky and in
-    # spectra, are the means of the 12 starts recorded alone (each a
-    # third of the light of its orbit): of all the starts in one chunk,
-    # or of one orbit at a time
-    from gbkfit.model.components.spheroids import _orbits
-    if chunked:
-        monkeypatch.setattr(_orbits, '_SAMPLES_MEMORY', 5 * 100 * 6 * 8)
-    rng = np.random.default_rng(4)
-    x = random_points(rng, 12, (0.5, 5))
-    table = potential_of()
-    _, forces = potential_at(driver, np.float64, table, x)
-    speed = np.sqrt(np.linalg.norm(x, axis=1) * np.linalg.norm(forces, axis=1))
-    v = random_points(rng, 12, (1, 1)) \
-        * (speed * rng.uniform(0.5, 1, 12))[:, None]
-    size = 20
-    grid = SkyGrid(
-        cells=np.array([[1, 0, 10], [0, 1, 10]]), shape=(size, size),
-        shares=scipy.sparse.identity(size * size, format='csr'))
-    edges = (np.array([0, 1, 2, 4, 1e5]), np.array([0, 0.3, 0.8, np.pi / 2]))
-    light = rng.uniform(1, 2, 8)
-
-    def records(norbits, bundle, light):
-        integrator = OrbitIntegrator(
-            driver, np.float64, norbits, bundle=bundle, tolerance=1e-8,
-            max_steps=10 ** 6, nsamples=100, nphi=2, twins=True,
-            cells=(4, 3), sky=[grid], order=2, nchannels=8,
-            cell_moments=True)
-        return integrator.integrate(
-            table, np.hstack((x, v)), 3, (30, 60), edges,
-            centres=np.zeros((1, 2)),
-            series=(np.zeros(size * size), np.full(size * size, 100.0)),
-            light=light, channels=(0.02, 4))
-    bundled = records(4, 3, light)
-    # (the light of each start a third of that of its orbit, of the
-    # starts 3k to 3k + 2 of orbit k, and of their twins)
-    alone = records(
-        12, 1, np.repeat(light.reshape(4, 1, 2) / 3, 3, axis=1).ravel())
-
-    def mean(rows):
-        return rows.reshape(4, 3, 2, *rows.shape[1:]).mean(axis=1) \
-            .reshape(8, *rows.shape[1:])
-    np.testing.assert_allclose(
-        bundled.cells, mean(alone.cells), rtol=0, atol=1e-12)
-    np.testing.assert_allclose(
-        bundled.moments, mean(alone.moments), rtol=0, atol=1e-12)
-    np.testing.assert_allclose(
-        bundled.spectra, alone.spectra, rtol=1e-12, atol=1e-12)
-    np.testing.assert_allclose(
-        bundled.cell_moments, alone.cell_moments, rtol=1e-12, atol=1e-9)
-    np.testing.assert_array_equal(bundled.steps, alone.steps)
-    np.testing.assert_array_equal(bundled.energies, alone.energies)
-    assert bundled.moments[:, :, 0].sum() > 0
-
-
 def test_an_orbit_is_seen_in_the_geometry_of_its_spheroid(driver):
     # A circular orbit of the radius R in the plane of the spheroid,
     # seen in the cells of a grid of the sky (each a target) at the

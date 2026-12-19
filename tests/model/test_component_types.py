@@ -34,7 +34,7 @@ SHAPES = dict(
         'interp', 'name'},
     orbit_spheroid={
         'profile', 'rmax', 'shape', 'norbits', 'turns', 'seed', 'tolerance',
-        'dither', 'rnodes', 'interp', 'name'},
+        'rnodes', 'interp', 'name'},
     point={'depth', 'name'},
     particles={'file', 'name'})
 KINEMATICS = dict(

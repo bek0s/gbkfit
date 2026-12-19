@@ -18,13 +18,13 @@ orbits_potential(
     gbkfit::orbits_potential_point(tid, p, points, potential, forces);
 }
 
-// Integrate the count starts of a chunk, from start first, and keep their
+// Integrate the count orbits of a chunk, from orbit first, and keep their
 // samples (see gbkfit::orbits_trajectory)
 template<typename T> __global__ void
 orbits_trajectories(
         GBKFIT_GRID_CONSTANT const OrbitArgs<T> a, int first, int count)
 {
-    // Parallelization: per start
+    // Parallelization: per orbit
     const int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= count)
         return;
@@ -53,11 +53,10 @@ orbits_record_add(unsigned long long* addr, T val)
     atomicAdd(addr, (unsigned long long)record);
 }
 
-// Record the orbits of a chunk, from orbit first, from the samples of
-// their starts (see gbkfit::orbits_trajectory) into their outputs (see
-// gbkfit::OrbitArgs), and add them to the spectra: each orbit by a block,
-// whose threads share out its samples and their copies, and add its
-// records (and its twin's)
+// Record the orbits of a chunk, from orbit first, from their samples (see
+// gbkfit::orbits_trajectory) into their outputs (see gbkfit::OrbitArgs),
+// and add them to the spectra: each orbit by a block, whose threads share
+// out its samples and their copies, and add its records (and its twin's)
 // in shared memory, as integers (see ORBITS_RECORD_UNIT), those of ntile
 // targets at a time (as many as it holds), then write them out (one
 // record of an orbit in global memory at a time, from the threads of all
@@ -69,8 +68,7 @@ orbits_record(GBKFIT_GRID_CONSTANT const OrbitArgs<T> a, int first, int ntile)
     // (thread)
     extern __shared__ unsigned long long shared[];
     const int k = first + blockIdx.x;
-    const long long nsamples = (long long)a.nsamples * a.bundle;
-    const T* samples = a.samples + 6LL * nsamples * blockIdx.x;
+    const T* samples = a.samples + 6LL * a.nsamples * blockIdx.x;
     const int twins = a.twins ? 2 : 1;
     const long long orbit = (long long)k * twins;
     const int width = a.order + 2;
@@ -96,7 +94,7 @@ orbits_record(GBKFIT_GRID_CONSTANT const OrbitArgs<T> a, int first, int ntile)
             shared[i] = 0;
         __syncthreads();
 
-        for (long long i = threadIdx.x; i < nsamples * ncopies;
+        for (long long i = threadIdx.x; i < (long long)a.nsamples * ncopies;
              i += blockDim.x)
         {
             const int n = int(i / ncopies);

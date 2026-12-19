@@ -64,27 +64,27 @@ struct Orbits
 
     // Integrate orbits in the potential of a table and range and record
     // them (see gbkfit::OrbitArgs): from starts (rows of x, y, z, vx, vy,
-    // vz; bundle of them per orbit, one orbit after the other), each for
-    // turns circular periods; their cells (between the edges cell_r and
-    // cell_b) into cells (of shape (norbits, ncell_r, ncell_b), norbits
-    // twice the orbits with twins); on the sky (the arguments from
-    // grid_sizes to shares; grid_sizes and grids, the 6 values of the map
-    // of each, a row per grid), their moments in the series of the targets
-    // (target_v and target_s) into moments (of shape (norbits, ntargets,
-    // order + 2)), and the spectrum of their light (light) on the channels
-    // of the map of their velocities (channel_scale and channel_offset)
-    // into spectra (of shape (nchannels, ntargets), added to); the moments
-    // of their light in the cells into cell_moments (of shape (ncell_r,
-    // ncell_b, 9), added to; with the cells); and their steps and energies
-    // (a row per start, at its start and its end). The cells, the sky, the
-    // moments, the spectra, the cell moments and the steps and energies are
-    // optional (None). Their samples are kept in samples (of shape (nchunk,
-    // nsamples, 6)), nchunk starts (whole orbits) at a time.
+    // vz), each for turns circular periods; their cells (between the
+    // edges cell_r and cell_b) into cells (of shape (norbits, ncell_r,
+    // ncell_b), norbits twice the orbits with twins); on the sky (the
+    // arguments from grid_sizes to shares; grid_sizes and grids, the 6
+    // values of the map of each, a row per grid), their moments in the
+    // series of the targets (target_v and target_s) into moments (of
+    // shape (norbits, ntargets, order + 2)), and the spectrum of their
+    // light (light) on the channels of the map of their velocities
+    // (channel_scale and channel_offset) into spectra (of shape
+    // (nchannels, ntargets), added to); the moments of their light in the
+    // cells into cell_moments (of shape (ncell_r, ncell_b, 9), added to;
+    // with the cells); and their steps and energies (a row per orbit, at
+    // its start and its end). The cells, the sky, the moments, the
+    // spectra, the cell moments and the steps and energies are optional
+    // (None). Their samples are kept in samples (of shape (nchunk,
+    // nsamples, 6)), nchunk orbits at a time.
     static void
     integrate(
             Table table, Range range,
-            Rows starts, int bundle, T turns, bool record_only,
-            T velocity_scale, T tolerance, int max_steps,
+            Rows starts, T turns, bool record_only, T velocity_scale,
+            T tolerance, int max_steps,
             int nsamples, int nphi, bool twins, T posa, T incl,
             Values cell_r, Values cell_b, Out3 cells,
             Array<Device, const int, nb::ndim<2>> grid_sizes, Rows grids,
@@ -98,12 +98,9 @@ struct Orbits
         OrbitArgs<T> a;
         a.potential = potential_args(table, range);
 
+        a.norbits = int(starts.shape(0));
         require(starts.shape(1) == 6,
                 "starts must have rows of x, y, z, vx, vy, vz");
-        require(bundle > 0 && starts.shape(0) % size_t(bundle) == 0,
-                "starts must be bundle (positive) per orbit");
-        a.norbits = int(starts.shape(0) / size_t(bundle));
-        a.bundle = bundle;
         require(turns > 0 && max_steps > 0 && nsamples > 0 && nphi > 0,
                 "turns, max_steps, nsamples and nphi must be positive");
         require(tolerance >= 100 * std::numeric_limits<T>::epsilon(),
@@ -115,7 +112,7 @@ struct Orbits
         a.nsamples = nsamples;
         a.nphi = nphi;
         a.twins = twins;
-        const size_t norbits = size_t(a.norbits) * (twins ? 2 : 1);
+        const size_t norbits = starts.shape(0) * (twins ? 2 : 1);
 
         a.posa = posa;
         a.incl = incl;
@@ -213,11 +210,11 @@ struct Orbits
         }
 
         require(!steps.is_valid() || steps.shape(0) == starts.shape(0),
-                "steps needs one value per start");
+                "steps needs one value per orbit");
         require(!energies.is_valid()
                 || (energies.shape(0) == starts.shape(0)
                     && energies.shape(1) == 2),
-                "energies needs a row of 2 values per start");
+                "energies needs a row of 2 values per orbit");
         a.steps = data(steps);
         a.energies = data(energies);
 
@@ -226,10 +223,8 @@ struct Orbits
                 && samples.shape(2) == 6,
                 "samples must have the shape (nchunk, nsamples, 6)");
         a.nchunk = int(samples.shape(0));
-        require(a.nchunk % bundle == 0,
-                "samples must hold whole orbits (bundle starts each)");
-        require(!record_only || size_t(a.nchunk) >= starts.shape(0),
-                "record_only takes the samples of all the starts");
+        require(!record_only || a.nchunk >= a.norbits,
+                "record_only takes the samples of all the orbits");
         require(velocity_scale > 0, "velocity_scale must be positive");
         a.record_only = record_only;
         a.velocity_scale = velocity_scale;
@@ -255,7 +250,6 @@ struct Orbits
                         nb::arg("table").noconvert(),
                         nb::arg("range").noconvert(),
                         nb::arg("starts").noconvert(),
-                        nb::arg("bundle"),
                         nb::arg("turns"),
                         nb::arg("record_only"),
                         nb::arg("velocity_scale"),

@@ -299,23 +299,23 @@ class OrbitRecording:
             series)
         if (not self._cut_warned
                 and (cut := int(np.sum(records.steps >= state.max_steps())))):
-            # A start cut by the most steps records its samples only up
-            # to there, and loses the light of the rest of its time
+            # An orbit cut by the most steps records its samples only
+            # up to there, and loses the light of the rest of its time
             _log.warning(
-                f"{cut} of the {len(records.steps)} starts of the orbits of "
-                f"the spheroid {self._spheroid.name()!r} took the most steps "
-                f"of their integration ({state.max_steps()}) before the end "
-                f"of their time: the light of the rest of it is left out")
+                f"{cut} orbits of the spheroid {self._spheroid.name()!r} "
+                f"took the most steps of their integration "
+                f"({state.max_steps()}) before the end of their time: the "
+                f"light of the rest of it is left out")
             self._cut_warned = True
         if not self._drift_warned:
-            # A start whose energy drifts is recorded as other orbits
+            # An orbit whose energy drifts is recorded as other orbits
             start, end = records.energies.astype(np.float64).T
             drift = np.abs(end - start) / np.abs(start)
             if drifted := int(np.sum(drift > _ENERGY_DRIFT)):
                 _log.warning(
-                    f"{drifted} of the {len(drift)} starts of the orbits of "
-                    f"the spheroid {self._spheroid.name()!r} changed their "
-                    f"energy by more than {_ENERGY_DRIFT:g} of it (at most "
+                    f"{drifted} orbits of the spheroid "
+                    f"{self._spheroid.name()!r} changed their energy by "
+                    f"more than {_ENERGY_DRIFT:g} of it (at most "
                     f"{np.max(drift):.2g}) in their integration: their "
                     f"records are of other orbits")
                 self._drift_warned = True
