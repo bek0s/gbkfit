@@ -75,6 +75,10 @@ class FittedNoise(NamedTuple):
         Whether a fitted jitter adds to its errors in quadrature.
     """
 
+    config_titles = dict(
+        scale='Fitted scale', scale_min='Smallest scale',
+        jitter='Fitted jitter')
+
     scale: bool = False
     scale_min: FinitePositive | None = None
     jitter: bool = False
@@ -92,6 +96,8 @@ class UpperLimit(NamedTuple):
     error : float
         The noise of the non-detections, in the units of the data.
     """
+
+    config_titles = dict(limit='Limit', error='Noise')
 
     limit: FiniteFloat
     error: FinitePositive
@@ -386,6 +392,13 @@ class LikelihoodGauss(Likelihood):
     Sawicki, M. 2012, PASP, 124, 1208 (the likelihood of upper limits)
     """
 
+    config_titles = dict(
+        weights='Weights',
+        missing_residual='Residual of a missing value',
+        upper_limits='Upper limits',
+        fitted_noise='Fitted noise',
+        white_floor='White floor')
+
     @staticmethod
     def type() -> str:
         return 'gauss'
@@ -669,6 +682,10 @@ class LikelihoodUser(Likelihood):
     """
 
     config_constructors = ('from_file',)
+
+    config_titles = dict(
+        file='File', func='Function', form='Returns',
+        params='Parameters')
 
     @staticmethod
     def type() -> str:

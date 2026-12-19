@@ -2,9 +2,9 @@
 Tests that what configurations choose and what models fit is named for
 people: the type of each member of a family has a title
 (see TypedSerializable.type_title), every choice of an option has one
-(see Choices), every option of a galaxy and of an observation has one
-(see Serializable.config_titles), and every parameter that the library
-declares has a title and a description (see ParamDesc).
+(see Choices), every option of a galaxy, an observation, a fitter and a
+likelihood has one (see Serializable.config_titles), and every parameter
+that the library declares has a title and a description (see ParamDesc).
 """
 
 import ast
@@ -18,6 +18,7 @@ import gbkfit.fitting
 import gbkfit.grid
 import gbkfit.instrument
 import gbkfit.model
+import gbkfit.objective
 import gbkfit.observation
 from gbkfit import catalogue
 from gbkfit.config import Choices, option_titles, option_types
@@ -198,6 +199,13 @@ def test_every_option_of_a_fitter_has_a_title():
     schema = gbkfit.fitting.Fitter.schema()
     problems = dict(_untitled_options(
         schema, schema['$defs'], set(), 'Fitter'))
+    assert problems == {}
+
+
+def test_every_option_of_a_likelihood_has_a_title():
+    schema = gbkfit.objective.Likelihood.schema()
+    problems = dict(_untitled_options(
+        schema, schema['$defs'], set(), 'Likelihood'))
     assert problems == {}
 
 
