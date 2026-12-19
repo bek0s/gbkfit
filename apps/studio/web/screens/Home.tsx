@@ -9,6 +9,7 @@ import type { components } from '../api/schema';
 import { useBlockPath, useJobs, useNotes, usePiece, useProject, useRenders, useSaveNotes, useSchema } from '../api/queries';
 import { isObject, titleOf, type Defs } from '../components/SchemaForm';
 import { Button } from '../components/ui/basics';
+import { projectName } from '../shell/ProjectMenu';
 import { ScreenHead } from '../shell/ScreenHead';
 import { kindOf } from '../shell/sections';
 import { useStudio } from '../studio';
@@ -54,7 +55,7 @@ export function Home() {
   ] as const;
   return (
     <section className="screen home-screen">
-      <ScreenHead title={project ?? ''} note={<span className="home-counts">{counts.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(' · ')}</span>}>
+      <ScreenHead title={project === null ? '' : projectName(project)} note={<span className="home-counts">{counts.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(' · ')}</span>}>
         {MAKE.map(({ folder, label }) => (
           <Button key={folder} kind={folder === next ? 'primary' : undefined} onClick={() => startAdding(folder)}>
             {label}

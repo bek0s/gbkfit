@@ -2,7 +2,7 @@
 // or one of those opened last.
 import { Button, NavItem } from '../components/ui/basics';
 import { useState } from 'react';
-import { ProjectDialogs } from '../shell/ProjectMenu';
+import { ProjectDialogs, projectName } from '../shell/ProjectMenu';
 import { useStudio } from '../studio';
 
 export function Welcome() {
@@ -23,7 +23,7 @@ export function Welcome() {
           <div className="recent">
             <div className="eyebrow">Recent</div>
             {recent.map((path) => (
-              <NavItem key={path} mono label={path} onClick={() => openProject(path)} />
+              <NavItem key={path} mono label={projectName(path)} onClick={() => openProject(path)} />
             ))}
           </div>
         )}

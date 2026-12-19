@@ -11,6 +11,12 @@ import { useStudio } from '../studio';
 // The projects the menu lists to switch to
 const SWITCH = 8;
 
+// The name of a project for people: its folder in the workspace, or the
+// workspace itself ('.')
+export function projectName(path: string): string {
+  return path === '.' ? '(the workspace)' : path;
+}
+
 export function ProjectMenu() {
   const { project, openProject, recent } = useStudio();
   const others = useProjects().data ?? [];
@@ -19,7 +25,7 @@ export function ProjectMenu() {
   const listed = [...recent, ...others.filter((path) => !recent.includes(path))].slice(0, SWITCH);
   const entries: MenuEntry[] = [
     ...(listed.length > 0 ? [{ section: 'Projects' }] : []),
-    ...listed.map((path) => ({ label: path, onClick: () => openProject(path), current: path === project })),
+    ...listed.map((path) => ({ label: projectName(path), onClick: () => openProject(path), current: path === project })),
     { section: 'More' },
     { label: 'New project…', onClick: () => setDialog('new') },
     { label: 'Open a project…', onClick: () => setDialog('open') },
@@ -38,7 +44,7 @@ export function ProjectMenu() {
         entries={entries}
         target={
           <Button full right="▾" title="The projects">
-            <span className="project-name">{project ?? 'No project'}</span>
+            <span className="project-name">{project === null ? 'No project' : projectName(project)}</span>
           </Button>
         }
       />
@@ -112,7 +118,7 @@ function OpenProjectDialog({ onClose }: { onClose: () => void }) {
           <NavItem
             key={path}
             mono
-            label={path === '.' ? '(the workspace)' : path}
+            label={projectName(path)}
             active={path === project}
             onClick={() => {
               onClose();
