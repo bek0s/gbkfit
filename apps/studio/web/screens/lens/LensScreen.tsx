@@ -199,9 +199,9 @@ function LensBlock({ draft, options, viewSource }: { draft: LensDraft; options: 
   const set = (key: string, value: number | undefined) => draft.edit((s) => ({ ...s, options: withKey(s.options, key, value) }));
   const z = typeof options.redshift === 'number' ? options.redshift : undefined;
   const zs = typeof options.source_redshift === 'number' ? options.source_redshift : undefined;
-  const positive = (v: number) => Number.isFinite(v) && v > 0;
-  const setZ = (v: number) => positive(v) && set('redshift', v);
-  const setZs = (v: number) => positive(v) && set('source_redshift', v);
+  // (any number: the library says which it cannot take, at its field)
+  const setZ = (v: number) => set('redshift', v);
+  const setZs = (v: number) => set('source_redshift', v);
   const scrubZ = useScrub(z, [0, 2], setZ);
   const scrubZs = useScrub(zs, [0, 4], setZs);
   return (
@@ -216,14 +216,14 @@ function LensBlock({ draft, options, viewSource }: { draft: LensDraft; options: 
           <Row
             title="Lens redshift"
             titleProps={scrubZ}
-            box={<NumberInput value={z} label="The redshift of the lens" placeholder="needed" valid={positive} onChange={setZ} onClear={() => set('redshift', undefined)} />}
+            box={<NumberInput value={z} label="The redshift of the lens" placeholder="needed" onChange={setZ} onClear={() => set('redshift', undefined)} />}
           />
         </ProblemField>
         <ProblemField path={['source_redshift']} label="Source redshift">
           <Row
             title="Source redshift"
             titleProps={{ ...scrubZs, title: 'The redshift of the source its quoted strengths (e.g. an Einstein radius) are those of, of the pieces without their own (drag sideways to change it)' }}
-            box={<NumberInput value={zs} label="The source redshift of the lens" placeholder="none" valid={positive} onChange={setZs} onClear={() => set('source_redshift', undefined)} />}
+            box={<NumberInput value={zs} label="The source redshift of the lens" placeholder="none" onChange={setZs} onClear={() => set('source_redshift', undefined)} />}
           />
         </ProblemField>
       </div>
