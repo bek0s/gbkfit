@@ -79,6 +79,11 @@ _PREP_FILE = DataFile | Sequence[DataFile | None] | None
 # pieces of the Studio that name it follow.
 _STUDIO_PIECES = {'comparisons': ('datasets',)}
 
+# The folders of the pieces whose values of parameters the Studio keeps
+# in the piece of params of their name (e.g. galaxies/disk.yaml in
+# params/disk.yaml): as one is renamed, that piece follows
+_VALUED = ('galaxies', 'lenses')
+
 
 @dataclasses.dataclass
 class ProjectInfo:
@@ -353,7 +358,8 @@ class Workspace:
         Rename a piece (or a setup) of a project by its path, and the
         pieces and setups that name it with it
         (see gbkfit.project.Project.rename_piece), and the pieces of the
-        Studio that do; return its new path.
+        Studio that do; a galaxy or a lens with its piece of params
+        (see _VALUED). Return its new path.
 
         Raises
         ------
@@ -374,7 +380,13 @@ class Workspace:
                 source.rename(path)
                 _prune(Path(target.path, folder), source.parent)
                 return self.relative(str(path))
+            valued = folder in _VALUED and old in target.names('params')
+            if valued and name in target.names('params'):
+                raise FileExistsError(
+                    f"the project has a piece '{name}' of params")
             renamed = target.rename_piece(folder, old, name)
+            if valued:
+                target.rename_piece('params', old, name)
         except (ValueError, FileExistsError) as e:
             raise Invalid(f"cannot rename the piece '{old}': {e}") from e
         _rename_in_studio(target.path, folder, old, name)

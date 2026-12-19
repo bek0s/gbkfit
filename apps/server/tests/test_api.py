@@ -248,6 +248,25 @@ def test_pieces_are_renamed_with_their_names_and_deleted(client):
         '/api/v1/pieces/study/observations/sky/image.yaml').status_code == 404
 
 
+def test_a_galaxy_is_renamed_with_its_values(client):
+    # The piece of params of its name follows it, and the setups that
+    # name either; a piece of params of the new name stops the rename
+    response = client.patch(
+        '/api/v1/pieces/study/galaxies/disk.yaml', json=dict(name='thin'))
+    assert response.json() == 'study/galaxies/thin.yaml'
+    pieces = client.get('/api/v1/projects/study').json()['pieces']
+    assert pieces['galaxies'] == ['thin'] and pieces['params'] == ['thin']
+    setup = client.get('/api/v1/pieces/study/setups/disk.yaml').json()
+    assert (setup['galaxies'], setup['params']) == (['thin'], ['thin'])
+    client.post('/api/v1/pieces', json=dict(
+        project='study', folder='params', name='thick', content={}))
+    assert client.patch(
+        '/api/v1/pieces/study/galaxies/thin.yaml', json=dict(name='thick')
+    ).status_code == 400
+    assert client.get('/api/v1/projects/study').json()['pieces'][
+        'galaxies'] == ['thin']
+
+
 def test_a_project_gives_the_links_of_its_pieces(client):
     # Each piece or setup that names a piece, and whether that is
     # missing: the setup names its galaxy, observation and params; once
