@@ -84,10 +84,13 @@ def test_names_are_unique_among_galaxies_observations_and_lenses(
 
 
 def test_lenses_need_the_redshifts_of_the_galaxies():
-    with pytest.raises(ValueError, match="needs a redshift above 0"):
+    # At the redshift of the galaxy (was at the group, naming the galaxy
+    # by its index alone)
+    with pytest.raises(ValueError, match="needs a redshift above 0") as e:
         ObservationGroup(
-            [galaxy('deflector'), galaxy('arc', 2.0)],
+            [galaxy('arc', 2.0), galaxy('deflector')],
             image(), [lens()])
+    assert e.value.config_path == ['galaxies', 1, 'redshift']
 
 
 def test_an_observation_sees_the_image_plane_and_those_behind_lenses():

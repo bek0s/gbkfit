@@ -280,14 +280,12 @@ class ObservationGroup:
         has no redshift (or one of 0, which places it nowhere among
         them), or the planes cannot be laid out.
         """
-        if missing := [
-                self._galaxy_label(g)
-                for g, galaxy in enumerate(self._galaxies)
-                if not galaxy.redshift() > 0]:
-            raise ValueError(
-                f"with lenses, every galaxy needs a redshift above 0 (its "
-                f"option redshift), which places it among them; these have "
-                f"none: {missing}")
+        for g, galaxy in enumerate(self._galaxies):
+            if not galaxy.redshift() > 0:
+                with config_path('galaxies', g, 'redshift'):
+                    raise ValueError(
+                        "with lenses, a galaxy needs a redshift above 0, "
+                        "which places it among them")
         depth_items = () if self._depth is None else [
             [self._galaxies[g].name() for g in members]
             for _, members in self._depth.items()]
