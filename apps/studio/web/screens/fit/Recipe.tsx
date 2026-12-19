@@ -466,7 +466,7 @@ function ObservationsBlock({
                       title="Noise"
                       titleProps={{ title: 'The noise of its mock data (its option noise)' }}
                       wideBox
-                      box={<span className="sh-num ob-ro fx-ro">{typeof noise === 'string' ? noise : isObject(noise) ? `${String(noise.type)}, its own` : dataset !== null ? 'Gaussian, of the errors of its data' : 'none'}</span>}
+                      box={<span className="sh-num ob-ro fx-ro">{typeof noise === 'string' ? noise : isObject(noise) ? `${String(noise.type)}, its own` : 'not set'}</span>}
                     />
                     {samplings[i] && (
                       <Row
