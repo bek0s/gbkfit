@@ -8,7 +8,7 @@ export type Screen =
   // A section of blocks with none open (e.g. a project without galaxies)
   | { kind: 'section'; key: SectionKey }
   | { kind: 'block'; folder: string; name: string }
-  // A dataset being added: the key of its kind of data (see DATA_KINDS)
+  // A dataset being added: its kind of data (see KINDS, screens/dataset)
   | { kind: 'new-dataset'; data: string };
 
 export function address(screen: Screen): string {
