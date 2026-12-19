@@ -504,6 +504,7 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .ui-segments-small { height: 22px; padding: 1px; }
 .ui-segments-small .mantine-SegmentedControl-label { height: 18px; padding: 0 8px; font: var(--text-caption); }
 .ui-choice-option { display: grid; gap: 1px; }
+.ui-caret { color: var(--faint); font-size: 10px; }
 /* (a long description, e.g. of a fitter, in three lines; all of it on hover) */
 .ui-choice-option small { font: var(--text-caption); color: var(--faint); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ui-menu .mantine-Menu-label { font: var(--text-overline); letter-spacing: var(--caps); text-transform: uppercase; color: var(--faint); }

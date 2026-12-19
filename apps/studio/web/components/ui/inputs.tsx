@@ -4,7 +4,7 @@
 // choice of a few (segments) or of a list (a field whose list drops as the
 // menus do), or of several of a list (a field of the same look); and a
 // check.
-import { Autocomplete, Checkbox, Combobox, defaultOptionsFilter, Input, NumberInput, SegmentedControl, Select, TextInput, type ComboboxItem, type ComboboxItemGroup, type OptionsFilter } from '@mantine/core';
+import { Autocomplete, Checkbox, defaultOptionsFilter, Input, NumberInput, SegmentedControl, Select, TextInput, type ComboboxItem, type ComboboxItemGroup, type OptionsFilter } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { DropMenu } from './overlays';
 
@@ -12,12 +12,14 @@ import { DropMenu } from './overlays';
 // searched, as it is typed into
 const SEARCHED = 10;
 
-// One of a list of choices (some can be off, and each can say what it
-// is under its label, and be of a group, under its heading: consecutive
-// choices of one group are), as a field whose list drops as the menus do
-// (see overlays); searched, if long (see SEARCHED). A click on the field
-// opens its list (and leaves it open as the field is searched, to place
-// the caret); one on its chevron opens or closes it.
+// The caret of a field that drops a menu, as that of the menus of the
+// rows (see ChoiceBox)
+const CARET = (
+  <span className="ui-caret" aria-hidden="true">
+    {'\u25BE'}
+  </span>
+);
+
 // Several of a list of choices, or all of them (none chosen), as a field
 // of the look of Choice whose menu toggles each (those chosen marked);
 // those chosen that the list has not stay, to be taken out
@@ -32,7 +34,7 @@ export function Choices({ items, value, onChange, label, all }: { items: string[
         ...[...new Set([...items, ...value])].map((item) => ({ label: item, current: value.includes(item), onClick: () => onChange(toggled(item)) })),
       ]}
       target={
-        <Input component="button" type="button" size="xs" pointer className="ui-choice ui-choices" title={text} aria-label={label} rightSection={<Combobox.Chevron size="xs" />} rightSectionPointerEvents="none">
+        <Input component="button" type="button" size="xs" pointer className="ui-choice ui-choices" title={text} aria-label={label} rightSection={CARET} rightSectionPointerEvents="none">
           <span data-default={value.length ? undefined : true}>{text}</span>
         </Input>
       }
@@ -40,6 +42,12 @@ export function Choices({ items, value, onChange, label, all }: { items: string[
   );
 }
 
+// One of a list of choices (some can be off, and each can say what it
+// is under its label, and be of a group, under its heading: consecutive
+// choices of one group are), as a field whose list drops as the menus do
+// (see overlays); searched, if long (see SEARCHED). A click on the field
+// opens its list (and leaves it open as the field is searched, to place
+// the caret); one on its chevron opens or closes it.
 export function Choice({
   items,
   value,
@@ -80,6 +88,7 @@ export function Choice({
       dropdownOpened={opened}
       onDropdownOpen={() => setOpened(true)}
       onDropdownClose={() => setOpened(false)}
+      rightSection={CARET}
       rightSectionPointerEvents="all"
       rightSectionProps={{
         onMouseDown: (event) => {
