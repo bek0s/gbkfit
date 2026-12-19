@@ -6,7 +6,7 @@
 // centre. Light can be shown on a linear, square-root or logarithmic
 // scale.
 import { useDebouncedValue, useElementSize } from '@mantine/hooks';
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useGalaxyRender, type GalaxyRender } from '../../api/queries';
 import { MapPanel } from '../../components/MapPanel';
 import type { Region } from '../../components/MapView';
@@ -233,6 +233,9 @@ function finiteRange(values: Float32Array): [number, number] | null {
 // The motions in the plane of the sky (vx, vy) as arrows over the map,
 // where there is light; in the pixels of the window
 function Arrows({ render, component, window }: { render: GalaxyRender; component: string | null; window: Region }) {
+  // (the ids of its markers, its own: another view may show arrows too,
+  // and a marker of a hidden one draws none)
+  const marker = useId();
   const prefix = component === null ? '' : `${component}/`;
   const vx = render.maps[`${prefix}vx`];
   const vy = render.maps[`${prefix}vy`];
@@ -268,21 +271,21 @@ function Arrows({ render, component, window }: { render: GalaxyRender; component
   return (
     <svg className="gx-arrows" viewBox={`${x0} ${n - 1 - y1} ${w} ${y1 - y0 + 1}`} preserveAspectRatio="none" aria-hidden="true">
       <defs>
-        <marker id="gx-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto">
+        <marker id={`${marker}-arrow`} viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto">
           <path d="M0,0 L6,3 L0,6 z" />
         </marker>
-        <marker id="gx-arrow-halo" viewBox="-1 -1 8 8" refX="5" refY="3" markerWidth="3" markerHeight="3" orient="auto">
+        <marker id={`${marker}-halo`} viewBox="-1 -1 8 8" refX="5" refY="3" markerWidth="3" markerHeight="3" orient="auto">
           <path d="M0,0 L6,3 L0,6 z" />
         </marker>
       </defs>
       {/* (each over a dark halo, to read on light and dark alike) */}
       <g className="gx-arrow-halo">
         {arrows.map((a) => (
-          <line key={a.key} x1={a.x - a.dx / 2} y1={a.y - a.dy / 2} x2={a.x + a.dx / 2} y2={a.y + a.dy / 2} markerEnd="url(#gx-arrow-halo)" />
+          <line key={a.key} x1={a.x - a.dx / 2} y1={a.y - a.dy / 2} x2={a.x + a.dx / 2} y2={a.y + a.dy / 2} markerEnd={`url(#${marker}-halo)`} />
         ))}
       </g>
       {arrows.map((a) => (
-        <line key={a.key} x1={a.x - a.dx / 2} y1={a.y - a.dy / 2} x2={a.x + a.dx / 2} y2={a.y + a.dy / 2} markerEnd="url(#gx-arrow)" />
+        <line key={a.key} x1={a.x - a.dx / 2} y1={a.y - a.dy / 2} x2={a.x + a.dx / 2} y2={a.y + a.dy / 2} markerEnd={`url(#${marker}-arrow)`} />
       ))}
     </svg>
   );
