@@ -42,7 +42,6 @@ export function ValueRange({
         ...(mark === undefined ? [] : [{ value: mark, label: format(mark) }]),
         { value: max, label: '∞' },
       ]}
-      thumbLabel={label}
       thumbFromLabel={`${label}: the low end`}
       thumbToLabel={`${label}: the high end`}
       size="md"
