@@ -51,7 +51,9 @@ export function useGalaxyDraft(project: string, name: string) {
   // (a params block that is not there yet: none, made as it is saved)
   const paramsBlock = isObject(paramsPiece.data) ? paramsPiece.data : undefined;
   const savedProperties = useMemo(() => (isObject(paramsBlock?.properties) ? (paramsBlock.properties as Properties) : {}), [paramsBlock]);
-  const loaded = savedOptions !== undefined && !paramsPiece.isPending;
+  // (not of a params block that cannot be read: its values are not the
+  // defaults)
+  const loaded = savedOptions !== undefined && !paramsPiece.isPending && !paramsPiece.error;
 
   // The history: the states before, the one shown (null: as saved), and
   // those undone
@@ -191,7 +193,7 @@ export function useGalaxyDraft(project: string, name: string) {
 
   return {
     loaded,
-    error: (galaxyPiece.error ?? schema.error) as Error | null,
+    error: (galaxyPiece.error ?? paramsPiece.error ?? schema.error) as Error | null,
     state,
     // The state as saved (its properties: what Changed compares with)
     saved,

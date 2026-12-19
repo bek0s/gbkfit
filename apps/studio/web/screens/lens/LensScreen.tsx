@@ -153,7 +153,7 @@ export function LensScreen({ name }: { name: string }) {
           {head.menu}
         </ScreenHead>
         {draft.error && <p className="error screen-error">{draft.error.message}</p>}
-        {!draft.loaded || !options ? (
+        {draft.error && !draft.loaded ? null : !draft.loaded || !options ? (
           <p className="note screen-error">Reading the lens…</p>
         ) : (
           <SheetLayout

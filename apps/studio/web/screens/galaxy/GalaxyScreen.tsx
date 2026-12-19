@@ -117,7 +117,7 @@ export function GalaxyScreen({ name }: { name: string }) {
         {head.menu}
       </ScreenHead>
       {draft.error && <p className="error screen-error">{draft.error.message}</p>}
-      {!draft.loaded ? (
+      {draft.error && !draft.loaded ? null : !draft.loaded ? (
         <div className="gx-loading" aria-busy="true">
           <div className="gx-map-wait" />
         </div>

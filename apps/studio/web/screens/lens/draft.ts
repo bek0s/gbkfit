@@ -61,8 +61,10 @@ export function useLensDraft(project: string, name: string) {
   }, [draft, saving, lensDirty, paramsDirty, lensPath, paramsPath, paramsBlock, updateBlock, createBlock, name, settle]);
   return {
     state,
-    loaded: saved !== undefined && !paramsPiece.isPending,
-    error: lensPiece.error ?? schema.error,
+    // (not of a params block that cannot be read: its values are not
+    // the defaults)
+    loaded: saved !== undefined && !paramsPiece.isPending && !paramsPiece.error,
+    error: lensPiece.error ?? paramsPiece.error ?? schema.error,
     defs: schema.data?.$defs as Defs | undefined,
     dirty,
     edit: (next: (state: LensState) => LensState) => saved && edits.set((current) => next(current ?? saved)),
