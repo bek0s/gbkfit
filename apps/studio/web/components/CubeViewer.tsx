@@ -20,7 +20,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FrameArray } from '../api/frames';
 import { useChannel, useMoments, useSpectrum, type Reading } from '../api/queries';
-import { significant } from './format';
+import { channelCoordinate, significant } from './format';
 import { ClearIcon, ZoomSelectionIcon, ZoomWholeIcon } from './icons';
 import { MapPanel, robustRange } from './MapPanel';
 import type { Region } from './MapView';
@@ -187,7 +187,7 @@ export function CubeViewer({
   // The text of a channel (its number, from 0 as pixels are, and its
   // coordinate) and of a band of channels (their coordinates, or numbers
   // if unknown)
-  const spectralOf = (c: number) => spectrum.data?.spectral?.[c];
+  const spectralOf = (c: number) => (spectrum.data?.spectral ? channelCoordinate(spectrum.data.spectral, c) : undefined);
   const spectralUnit = spectrum.data?.unit ?? '';
   const channelText = (c: number) => {
     const at = spectralOf(c);

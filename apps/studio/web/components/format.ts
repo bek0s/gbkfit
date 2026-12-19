@@ -11,6 +11,17 @@ export function significant(value: number, digits: number): string {
   return String(Number(value.toPrecision(digits)));
 }
 
+// The coordinate of a channel of an axis of channels (undefined: none
+// such): one far smaller than the channels are wide is a residue of its
+// arithmetic (e.g. the velocity of the line itself, -4e-11 km/s), which
+// is 0
+export function channelCoordinate(axis: readonly number[], channel: number): number | undefined {
+  const at = axis[channel];
+  if (at === undefined || axis.length < 2) return at;
+  const width = Math.abs((axis[axis.length - 1] - axis[0]) / (axis.length - 1));
+  return Math.abs(at) < 1e-6 * width ? 0 : at;
+}
+
 // A value in at most a number of characters (e.g. what a number box shows
 // of it): of 6 significant digits, or of as many fewer (down to 3) as fit
 export function fitted(value: number, chars: number): string {

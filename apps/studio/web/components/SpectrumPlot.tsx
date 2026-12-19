@@ -17,7 +17,7 @@
 // click opens a menu of what can be done there (e.g. zoom), if any.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Width } from './contour';
-import { significant } from './format';
+import { channelCoordinate, significant } from './format';
 import { PointMenu, type MenuEntry } from './ui/overlays';
 
 const WIDTH = 800;
@@ -235,7 +235,7 @@ export function SpectrumPlot({
             >
               {scrubbing && (
                 <span className="spectrum-bubble">
-                  {spectral ? `${significant(spectral[channel], 4)}${unit ? ` ${unit}` : ''}` : `channel ${channel}`}
+                  {spectral ? `${significant(channelCoordinate(spectral, channel) ?? NaN, 4)}${unit ? ` ${unit}` : ''}` : `channel ${channel}`}
                 </span>
               )}
             </span>
