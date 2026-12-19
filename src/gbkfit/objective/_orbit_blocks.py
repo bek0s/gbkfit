@@ -20,12 +20,6 @@ from ._orbit_series import OrbitRecording, OrbitSeries
 from ._solvable import OrbitElements
 
 
-__all__ = [
-    'OrbitBlock',
-    'orbit_block'
-]
-
-
 # The most threads of BLAS in the solves of the weights of orbits
 # (see OrbitBlock.solve): more lose to their overheads (an AICp solve of
 # 20000 weights on 1, 4, 8 and 22 threads of a 16-core laptop: 0.84,
@@ -44,12 +38,12 @@ class OrbitBlock(BasisBlock):
     It records the orbits of the state of the spheroid (in the plan of
     the group, see GroupPlan.galaxy_states) in the series of the data of
     the bins (see OrbitRecording): the model of each moment of a bin is
-    linear in the weights f there (see OrbitSeries), base + slope
-    (moments @ f). Its comparison gives its residual c (model - data)
-    (see Comparison.pointwise_factors): the rows of the data, c slope
-    moments, and their targets, c (data - base). The constraints of the
-    light of the orbits give the rows of constraints, which count with
-    the prior of the weights (see solve_together_rows).
+    linear in the weights f there (see OrbitSeries),
+    base + slope (moments @ f). Its comparison gives its residual
+    c (model - data) (see Comparison.pointwise_factors): the rows of the
+    data, c slope moments, and their targets, c (data - base). The
+    constraints of the light of the orbits give the rows of constraints,
+    which count with the prior of the weights (see solve_together_rows).
 
     The orbits are recorded again only when the parameters the recording
     reads (see OrbitRecording.reads) or the state of the spheroid
@@ -139,8 +133,8 @@ class OrbitBlock(BasisBlock):
         of its last solve if the parameters of the likelihoods of its
         observations and the recording are the same (see the class).
         """
-        with self._group_plan.timers().measure('objective_orbits'), \
-                threadutils.blas_limit(_BLAS_THREADS):
+        with (self._group_plan.timers().measure('objective_orbits'),
+              threadutils.blas_limit(_BLAS_THREADS)):
             series = self.series(params)
             return self._cache.evaluate(
                 params, functools.partial(self._solved, series))
@@ -161,8 +155,8 @@ class OrbitBlock(BasisBlock):
         plan = self._group_plan
         with plan.lock():
             states = plan.galaxy_states(params)
-            with plan.timers().measure('model_orbits'), \
-                    threadutils.single_threaded_blas():
+            with (plan.timers().measure('model_orbits'),
+                  threadutils.single_threaded_blas()):
                 return self._series_cache.evaluate(params, functools.partial(
                     self._recording.record, states=states))
 

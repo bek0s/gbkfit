@@ -9,12 +9,6 @@ from gbkfit.observation import ModelData
 from gbkfit.params import ParamValues, Solution
 
 
-__all__ = [
-    'BasisBlock',
-    'Block'
-]
-
-
 class Block(abc.ABC):
     """
     Solved elements that the objective solves together, by the form in

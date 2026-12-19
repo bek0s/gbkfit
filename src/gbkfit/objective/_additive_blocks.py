@@ -20,11 +20,6 @@ from ._block import BasisBlock
 from ._comparisons import Comparison
 
 
-__all__ = [
-    'AdditiveBlock'
-]
-
-
 class _Sums(NamedTuple):
     """
     The memory of the sums of the elements of an observation

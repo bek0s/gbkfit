@@ -244,5 +244,20 @@ def test_what_can_be_solved_is_known_without_devices():
         "core_xpos cannot be solved: the model is not linear in it; fit it "
         "instead",
         "core_i0 cannot be solved with the solved flux scale of observation "
-        "0 (obs_flux_scale): the model is not linear in both"]
+        "'obs' (obs_flux_scale): the model is not linear in both"]
     assert check_solves(group, likelihoods, {'envelope_ie': solve}) == []
+
+
+def test_a_setup_of_mock_data_solves_what_its_observations_take():
+    # Its fits compare every observation; without data yet, it was told
+    # that no observation with data takes them
+    from gbkfit.model import Additive
+    from gbkfit.objective import check_solves, solvable
+    from gbkfit.params import SolveGauss
+    group = ObservationGroup(
+        [galaxy_parser.load(dict(components=copy.deepcopy([CORE, ENVELOPE])))],
+        [observation((8, 8))])
+    likelihoods = Likelihoods(group, mocked=True)
+    assert isinstance(solvable(group, likelihoods)['core_i0'], Additive)
+    assert check_solves(
+        group, likelihoods, {'core_i0[0]': SolveGauss(1, 1)}) == []

@@ -2,8 +2,8 @@
 The likelihoods: how the model of an observation is compared with its
 data, the noise model of the data (see Likelihood): Gaussian (with
 fitted noise, upper limits and correlated noise), or a Python function
-of the user; and the likelihoods of the observations of a group, which
-setups give (see Likelihoods).
+of the user; and the likelihoods of the observations of a group
+(see Likelihoods).
 """
 
 import abc
@@ -47,10 +47,15 @@ __all__ = [
 # The weight of the data of an item in the chi-square, at least 0
 _Weight: TypeAlias = Annotated[float, Ge(0)]
 
+# What the function of a LikelihoodUser returns
+_Form: TypeAlias = Annotated[
+    Literal['residuals', 'log_likelihood'],
+    Choices(residuals='Residuals', log_likelihood='Log-likelihood')]
+
 
 # The most pixels of the sky over which the noise of a data item can be
-# correlated (see LikelihoodGauss): its dense correlation matrix takes
-# 8 n^2 bytes (3.2 GB)
+# correlated (see LikelihoodGauss): working out its whitening holds four
+# dense n x n matrices of float64 at once, 32 n^2 bytes (12.8 GB)
 MAX_CORRELATED_PIXELS = 20000
 
 
@@ -137,7 +142,7 @@ class Likelihood(TypedSerializable, abc.ABC):
         """
         return True
 
-    def check(self, keys: Sequence[str], data: Dataset | None) -> None:
+    def check(self, keys: Collection[str], data: Dataset | None) -> None:
         """
         Check that it suits an observation of the given data items, of
         the given data; without data, as far as their items tell
@@ -146,7 +151,7 @@ class Likelihood(TypedSerializable, abc.ABC):
 
         Parameters
         ----------
-        keys : Sequence of str
+        keys : Collection of str
             The names of the data items of the observation.
         data : Dataset or None
             The data, if any.
@@ -166,9 +171,9 @@ class Likelihood(TypedSerializable, abc.ABC):
     ) -> np.ndarray:
         """
         Return the noise of the values of the data item of the given
-        name, of its errors, at the values of the parameters (e.g. with
-        a fitted noise; see LikelihoodGauss): the errors here, 1 where
-        it has none.
+        name, of its errors, at the values of the parameters
+        (e.g. with a fitted noise; see LikelihoodGauss): the errors
+        here, 1 where it has none.
 
         Parameters
         ----------
@@ -203,9 +208,20 @@ class Likelihood(TypedSerializable, abc.ABC):
         observation are not W (m - d), linear in the model m by a map W
         of their own, or None if they are: elements of the form Additive
         can then be solved from them (see solvable, and
-        Comparison.weighted_pieces); of the given data, or without data,
-        as far as their items tell (see check). Here, they are not known
-        to be.
+        Comparison.weighted_pieces). Here, they are not known to be.
+
+        Parameters
+        ----------
+        keys : Collection of str
+            The names of the data items.
+        data : Dataset or None
+            The data, if any; without, as far as the items tell
+            (see check).
+
+        Returns
+        -------
+        str or None
+            Why they are not, or None.
         """
         return (
             f"the likelihood of the observation, {self.type()}, is not "
@@ -220,8 +236,17 @@ class Likelihood(TypedSerializable, abc.ABC):
         value alone (W of linear_form diagonal), or None if it is:
         elements of the forms Orbits and FluxScale can then be solved
         from them (see solvable, Comparison.pointwise_factors and
-        Comparison.scale_sums); of the given data, or without data, as
-        far as their items tell. Here, the reason of linear_form.
+        Comparison.scale_sums). Here, the reason of linear_form.
+
+        Parameters
+        ----------
+        keys, data
+            See linear_form.
+
+        Returns
+        -------
+        str or None
+            Why it is not, or None.
         """
         return self.linear_form(keys, data)
 
@@ -241,15 +266,15 @@ class LikelihoodGauss(Likelihood):
 
     The value is a choice, with no right answer, so it has no default:
     an observation whose model can have missing values needs it
-    (see ObservationSky.model_can_have_missing_values; e.g. moment maps
-    of order 1 and above). It is in errors, or in the units of the data
-    where the data have no errors (e.g. km/s for velocities). A larger
-    value guards better against a model with missing values, but weighs
-    more where the data are odd; a missed value costs as much as a miss
-    of missing_residual errors (e.g. 3). A better guard is to fit moment
-    0 (the flux, which the model always has) with the higher moments:
-    where the model is too faint, its flux then counts with its own
-    residual.
+    (e.g. moment maps of order 1 and above;
+    see ObservationSky.model_can_have_missing_values). It is in errors,
+    or in the units of the data where the data have no errors (e.g. km/s
+    for velocities). A larger value guards better against a model with
+    missing values, but weighs more where the data are odd; a missed
+    value costs as much as a miss of missing_residual errors (e.g. 3). A
+    better guard is to fit moment 0 (the flux, which the model always
+    has) with the higher moments: where the model is too faint, its flux
+    then counts with its own residual.
 
     The values the data mask count nothing, unless their data item has
     an upper limit (upper_limits): then every masked value is a
@@ -258,7 +283,7 @@ class LikelihoodGauss(Likelihood):
     the data keep no errors where they are masked), both in the units of
     the data, and the model m pays where it is above it: the chi-square
     of the value is -2 log Phi((L - m) / e), Phi the normal cdf, the
-    log-likelihood of censored data (about 0 for a model below the
+    log-likelihood of censored data (about 0 for a model well below the
     limit, about ((m - L) / e)^2 well above it). Without limits a model
     could put light where the data are blank for free (e.g. a disk too
     large). The limits are for values of light (brightness, spectra,
@@ -279,8 +304,8 @@ class LikelihoodGauss(Likelihood):
     errors it is the noise itself, in the unit of the data; the jitter,
     in the unit of the data, is for scatter that the model cannot make
     (e.g. turbulence in a velocity map, or clumps). Both at once need
-    errors that differ between values: with equal errors only (f e)^2 +
-    j^2 counts.
+    errors that differ between values: with equal errors only
+    (f e)^2 + j^2 counts.
 
     A fitted noise makes the normalisation of the Gaussian count: each
     value adds c^2 log sigma^2 to -2 log L, c the factor of its residual
@@ -355,6 +380,10 @@ class LikelihoodGauss(Likelihood):
     ValueError
         If the noise of an item fits neither its scale nor its jitter,
         or has scale_min without the scale or the scale without it.
+
+    References
+    ----------
+    Sawicki, M. 2012, PASP, 124, 1208 (the likelihood of upper limits)
     """
 
     @staticmethod
@@ -372,11 +401,10 @@ class LikelihoodGauss(Likelihood):
         fitted = {} if not self._fitted_noise else dict(fitted_noise={
             key: _record_config(item)
             for key, item in self._fitted_noise.items()})
-        return dict(
-            type=self.type(), weights=self._weights,
-            missing_residual=self._missing_residual) \
-            | limits | fitted \
-            | dict(white_floor=self._white_floor)
+        return (
+            dict(type=self.type(), weights=self._weights,
+                 missing_residual=self._missing_residual)
+            | limits | fitted | dict(white_floor=self._white_floor))
 
     def __init__(
             self,
@@ -387,10 +415,10 @@ class LikelihoodGauss(Likelihood):
             white_floor: Annotated[float, Ge(0), Lt(1)] = 0.01
     ):
         check_options(LikelihoodGauss.__init__, locals())
-        self._weights = weights if isinstance(weights, Real) \
-            else dict(weights)
-        self._missing_residual = None if missing_residual is None \
-            else float(missing_residual)
+        self._weights = (
+            weights if isinstance(weights, Real) else dict(weights))
+        self._missing_residual = (
+            None if missing_residual is None else float(missing_residual))
         self._upper_limits = dict(upper_limits or {})
         for key, item in (fitted_noise or {}).items():
             _check_noise(key, item)
@@ -430,13 +458,14 @@ class LikelihoodGauss(Likelihood):
             scale, jitter = self.noise_params(key)
             item = data[key]
             if scale is not None:
-                units[scale] = item.unit() if item.error() is None \
-                    else astropy.units.dimensionless_unscaled
+                units[scale] = (
+                    item.unit() if item.error() is None
+                    else astropy.units.dimensionless_unscaled)
             if jitter is not None:
                 units[jitter] = item.unit()
         return units
 
-    def check(self, keys: Sequence[str], data: Dataset | None) -> None:
+    def check(self, keys: Collection[str], data: Dataset | None) -> None:
         """
         Check that it suits an observation of the given data items, of
         the given data; without data, only that its options name its
@@ -444,7 +473,7 @@ class LikelihoodGauss(Likelihood):
 
         Parameters
         ----------
-        keys : Sequence of str
+        keys : Collection of str
             The names of the data items of the observation.
         data : Dataset or None
             The data, if any.
@@ -504,13 +533,24 @@ class LikelihoodGauss(Likelihood):
         """
         Return the noise of the values of the data item of the given
         name, of its errors (1 where it has none), at the values of the
-        parameters: the errors, or with a fitted noise, sqrt((f e)^2 +
-        j^2).
+        parameters: the errors, or with a fitted noise,
+        sqrt((f e)^2 + j^2).
         """
         error = np.ones(()) if error is None else error
+        scale, jitter = self.noise_values(key, params)
+        return np.hypot(scale * error, jitter)
+
+    def noise_values(
+            self, key: str, params: ParamValues
+    ) -> tuple[float, float]:
+        """
+        Return the scale and the jitter of the noise of the data item of
+        the given name at the values of the parameters: 1 and 0 for
+        those that are not fitted.
+        """
         scale, jitter = self.noise_params(key)
-        return np.hypot(
-            (1.0 if scale is None else float(params[scale])) * error,
+        return (
+            1.0 if scale is None else float(params[scale]),
             0.0 if jitter is None else float(params[jitter]))
 
     def weight(self, key: str) -> float:
@@ -579,130 +619,6 @@ class LikelihoodGauss(Likelihood):
         return self._white_floor
 
 
-def channel_mask(dataset: Dataset, key: str) -> np.ndarray:
-    """
-    Return the mask of a data item of a dataset by its channels, as the
-    whitening of correlated noise takes it (see Whitening): of shape
-    (nchannels, ...), of its channels (the spectral axis, the first of
-    data in numpy order; one for data without a spectral axis, e.g. an
-    image) by its positions (the others: the pixels of the sky, the
-    positions along a slit, or the regions).
-
-    Parameters
-    ----------
-    dataset : Dataset
-        The dataset.
-    key : str
-        The data item.
-
-    Returns
-    -------
-    ndarray
-        The mask.
-    """
-    mask = dataset[key].mask()
-    return mask if dataset.spectral_axis is not None else mask[None]
-
-
-def correlated_pixels(
-        key: str, mask: np.ndarray, spatial: bool
-) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the positions (e.g. the pixels of the sky) and the channels
-    that a data item whose noise is correlated keeps (see Whitening), of
-    its mask.
-
-    The mask must keep whole spectra: the same positions in every
-    channel that it keeps (those it masks everywhere, e.g. a blank
-    plane, are left out).
-
-    Parameters
-    ----------
-    key : str
-        The name of the data item.
-    mask : np.ndarray
-        Its mask, of its channels by its positions (see channel_mask).
-    spatial : bool
-        Whether its noise is correlated on the sky, whose dense matrix
-        allows at most MAX_CORRELATED_PIXELS pixels.
-
-    Returns
-    -------
-    pixels : np.ndarray
-        The flat indices of the positions it keeps.
-    channels : np.ndarray
-        The indices of the channels it keeps (0 without a spectral
-        axis).
-
-    Raises
-    ------
-    ValueError
-        If its mask does not keep whole spectra, or keeps too many
-        pixels of noise correlated on the sky.
-    """
-    planes = mask.reshape(mask.shape[0], -1) != 0
-    pixels = np.any(planes, axis=0)
-    channels = np.any(planes, axis=1)
-    if not np.array_equal(planes, channels[:, None] & pixels):
-        raise ValueError(
-            f"the noise of '{key}' is correlated, so its mask must keep "
-            f"whole spectra (the same positions in every channel it keeps, "
-            f"e.g. not a mask of the emission); it does not. The option "
-            f"mask_whole_spectra of the data masks every spectrum with a "
-            f"masked channel, but for the channels masked in every "
-            f"spectrum, which it leaves out")
-    pixels = np.flatnonzero(pixels)
-    if spatial and pixels.size > MAX_CORRELATED_PIXELS:
-        raise ValueError(
-            f"the noise of '{key}' is correlated on the sky over "
-            f"{pixels.size} pixels; at most {MAX_CORRELATED_PIXELS} can be "
-            f"(mask more of them)")
-    return pixels, np.flatnonzero(channels)
-
-
-def _check_errors_differ(key: str, data: Dataset) -> None:
-    """
-    Raise ValueError unless the values of a data item whose scale and
-    jitter of the noise are fitted have errors that differ (with equal
-    errors, or none, the two are one).
-    """
-    error = data[key].error()
-    used = None if error is None else error[data[key].mask() != 0]
-    if used is None or used.size == 0 or np.all(used == used[0]):
-        raise ValueError(
-            f"the scale and the jitter of the noise of '{key}' cannot both "
-            f"be fitted: its errors are all equal, or it has none, so only "
-            f"(scale error)^2 + jitter^2 counts; fit one of them")
-
-
-def _check_noise(key: str, noise: FittedNoise) -> None:
-    """
-    Raise ValueError unless the fitted noise of a data item fits its
-    scale, its jitter or both, and has scale_min with the scale, and
-    only with it.
-    """
-    if not (noise.scale or noise.jitter):
-        raise ValueError(
-            f"fitted_noise of '{key}': fit its scale, its jitter, or both")
-    if noise.scale != (noise.scale_min is not None):
-        raise ValueError(
-            f"fitted_noise of '{key}': 'scale_min' (the smallest scale of "
-            f"its errors, e.g. 0.01) goes with 'scale', and only with it")
-
-
-def _record_config(record: NamedTuple) -> dict[str, Any]:
-    """
-    Return the configuration of a record: its fields that are not None.
-    """
-    return {k: v for k, v in record._asdict().items() if v is not None}
-
-
-# What the function of a LikelihoodUser returns
-_Form: TypeAlias = Annotated[
-    Literal['residuals', 'log_likelihood'],
-    Choices(residuals='Residuals', log_likelihood='Log-likelihood')]
-
-
 class LikelihoodUser(Likelihood):
     """
     A likelihood given by a Python function (as BayesianBBarolo's
@@ -717,12 +633,12 @@ class LikelihoodUser(Likelihood):
     them to change them). It returns, by its form:
 
     - 'residuals': the residual r of each value (an array of the shape
-      of the data), of the log-likelihood -r^2 / 2 (e.g. (model - data)
-      / error for Gaussian noise; sign(x) sqrt(2 log(1 + x^2)) of x =
-      (model
-      - data) / s for Cauchy noise of the scale s), which the objective
-      takes as those of LikelihoodGauss (times the weights of the
-      model and of the data mask); every fitter takes them;
+      of the data), of the log-likelihood -r^2 / 2 (e.g.
+      (model - data) / error for Gaussian noise;
+      sign(x) sqrt(2 log(1 + x^2)) of x = (model - data) / s for Cauchy
+      noise of the scale s), which the objective takes as those of
+      LikelihoodGauss (times the weights of the model and of the data
+      mask); every fitter takes them;
     - 'log_likelihood': the log-likelihood of the item (a number, of the
       values its mask keeps); the chi-square of the item is -2 log L,
       and least squares do not take it (they need residuals).
@@ -780,7 +696,7 @@ class LikelihoodUser(Likelihood):
             func: str,
             form: _Form,
             params: Sequence[str] = ()
-    ) -> LikelihoodUser:
+    ) -> Self:
         """
         Make a likelihood of a function of a Python file.
 
@@ -803,8 +719,8 @@ class LikelihoodUser(Likelihood):
         Raises
         ------
         ValueError
-            If the file does not define the function, or the names of
-            the parameters are not valid or repeat.
+            If the file cannot be run or does not define the function,
+            or the names of the parameters are not valid or repeat.
         """
         check_options(LikelihoodUser.from_file, locals())
         try:
@@ -831,7 +747,7 @@ class LikelihoodUser(Likelihood):
         # file: its configuration; see from_file and dump
         self._source: tuple[str, str] | None = None
 
-    def form(self) -> str:
+    def form(self) -> _Form:
         """Return what its function returns: its form."""
         return self._form
 
@@ -884,7 +800,7 @@ class LikelihoodUser(Likelihood):
         ------
         ValueError
             If the function returns residuals not of the shape of the
-            data, or not one log-likelihood.
+            data, or not one real log-likelihood.
         """
         values = {name: params[f'{self._prefix}{name}']
                   for name in self._params}
@@ -897,12 +813,18 @@ class LikelihoodUser(Likelihood):
                     f"returned residuals of shape {residuals.shape} for the "
                     f"data item '{key}' of shape {data.shape}")
             return residuals
-        if np.ndim(result) != 0:
+        value = np.asarray(result)
+        if value.ndim != 0:
             raise ValueError(
                 f"the function '{self._func_name}' of the likelihood "
-                f"returned {np.shape(result)} values for the data item "
-                f"'{key}': a log-likelihood is one number")
-        return float(result)
+                f"returned {value.shape} values for the data item '{key}': "
+                f"a log-likelihood is one number")
+        if value.dtype.kind not in 'iuf':
+            raise ValueError(
+                f"the function '{self._func_name}' of the likelihood "
+                f"returned a {type(result).__name__} for the data item "
+                f"'{key}': a log-likelihood is a real number")
+        return float(value)
 
 
 likelihood_parser = TypedParser(
@@ -914,8 +836,7 @@ class Likelihoods:
     The likelihoods of the observations of a group
     (see ObservationGroup), with the data of each: how an objective
     compares the model of each observation with data with them
-    (see Objective). In configurations, the sections 'likelihoods' and
-    'datasets' of a setup. The observations never hold data: each is
+    (see Objective). The observations never hold data: each is
     made for its data (see Observation.from_data), and the data are
     checked against it once here, as its model is compared with them
     (see Observation.compared_data).
@@ -1020,8 +941,9 @@ class Likelihoods:
         # The observations compared: with data, or all of a setup of
         # mock data, whose fits compare its mock data of every
         # observation
-        compared = tuple(range(len(observations))) if mocked \
-            else self._with_data()
+        compared = (
+            tuple(range(len(observations))) if mocked
+            else self.observations())
         by_name = isinstance(likelihoods, Mapping)
         given = {} if likelihoods is None else group.per_observation(
             likelihoods, 'likelihoods', compared, complete=False)
@@ -1055,9 +977,10 @@ class Likelihoods:
     def given(self) -> Likelihood | dict[str, Likelihood] | None:
         """
         Return the likelihoods as given: one for every observation, by
-        observation name, or None (the Gaussian for all).
+        observation name (a new dict), or None (the Gaussian for all).
         """
-        return self._given
+        given = self._given
+        return dict(given) if isinstance(given, dict) else given
 
     def mocked(self) -> bool:
         """
@@ -1065,12 +988,6 @@ class Likelihoods:
         observation.
         """
         return self._mocked
-
-    def _with_data(self) -> tuple[int, ...]:
-        """Return the observations with data, by index."""
-        return tuple(
-            i for i, dataset in enumerate(self._datasets)
-            if dataset is not None)
 
     def datasets(self) -> tuple[Dataset | None, ...]:
         """
@@ -1085,7 +1002,17 @@ class Likelihoods:
         Return the observations with data, by index: those whose models
         an objective compares with their data.
         """
-        return tuple(i for i in self._compared if i in self._with_data())
+        return tuple(
+            i for i, dataset in enumerate(self._datasets)
+            if dataset is not None)
+
+    def compared(self) -> tuple[int, ...]:
+        """
+        Return the observations compared, by index: those with data, or
+        all of a setup of mock data (see mocked), whose fits compare its
+        mock data of every observation.
+        """
+        return self._compared
 
     def of(self, index: int) -> Likelihood:
         """
@@ -1134,11 +1061,141 @@ class Likelihoods:
         """
         Return the likelihoods as given of another group of the same
         observations made for other data
-        (see ObservationGroup.for_datasets), with those data (one for
-        each observation, in their order, None for one without), checked
+        (see ObservationGroup.for_datasets), with those data, checked
         against them, of a setup of mock data if they are.
+
+        Parameters
+        ----------
+        group : ObservationGroup
+            The other group.
+        datasets : Sequence
+            The data of each observation, in their order, None for one
+            without.
+
+        Returns
+        -------
+        Likelihoods
+            The likelihoods.
         """
         return Likelihoods(group, datasets, self._given, self._mocked)
+
+
+def channel_mask(dataset: Dataset, key: str) -> np.ndarray:
+    """
+    Return the mask of a data item of a dataset by its channels, as the
+    whitening of correlated noise takes it (see Whitening): of shape
+    (nchannels, ...), of its channels (the spectral axis, the first of
+    data in numpy order; one for data without a spectral axis, e.g. an
+    image) by its positions (the others: the pixels of the sky, the
+    positions along a slit, or the regions).
+
+    Parameters
+    ----------
+    dataset : Dataset
+        The dataset.
+    key : str
+        The data item.
+
+    Returns
+    -------
+    np.ndarray
+        The mask.
+    """
+    mask = dataset[key].mask()
+    return mask if dataset.spectral_axis is not None else mask[None]
+
+
+def correlated_pixels(
+        key: str, mask: np.ndarray, spatial: bool
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the positions (e.g. the pixels of the sky) and the channels
+    that a data item whose noise is correlated keeps (see Whitening), of
+    its mask.
+
+    The mask must keep whole spectra: the same positions in every
+    channel that it keeps (those it masks everywhere, e.g. a blank
+    plane, are left out).
+
+    Parameters
+    ----------
+    key : str
+        The name of the data item.
+    mask : np.ndarray
+        Its mask, of its channels by its positions (see channel_mask).
+    spatial : bool
+        Whether its noise is correlated on the sky, whose dense matrix
+        allows at most MAX_CORRELATED_PIXELS pixels.
+
+    Returns
+    -------
+    pixels : np.ndarray
+        The flat indices of the positions it keeps.
+    channels : np.ndarray
+        The indices of the channels it keeps (0 without a spectral
+        axis).
+
+    Raises
+    ------
+    ValueError
+        If its mask does not keep whole spectra, or keeps too many
+        pixels of noise correlated on the sky.
+    """
+    planes = mask.reshape(mask.shape[0], -1) != 0
+    pixels = np.any(planes, axis=0)
+    channels = np.any(planes, axis=1)
+    if not np.array_equal(planes, channels[:, None] & pixels):
+        raise ValueError(
+            f"the noise of '{key}' is correlated, so its mask must keep "
+            f"whole spectra (the same positions in every channel it keeps, "
+            f"e.g. not a mask of the emission); it does not. The option "
+            f"mask_whole_spectra of the data masks every spectrum with a "
+            f"masked channel, but for the channels masked in every "
+            f"spectrum, which it leaves out")
+    pixels = np.flatnonzero(pixels)
+    if spatial and pixels.size > MAX_CORRELATED_PIXELS:
+        raise ValueError(
+            f"the noise of '{key}' is correlated on the sky over "
+            f"{pixels.size} pixels; at most {MAX_CORRELATED_PIXELS} can be "
+            f"(mask more of them)")
+    return pixels, np.flatnonzero(channels)
+
+
+def _check_errors_differ(key: str, data: Dataset) -> None:
+    """
+    Raise ValueError unless the values of a data item whose scale and
+    jitter of the noise are fitted have errors that differ (with equal
+    errors, or none, the two are one).
+    """
+    error = data[key].error()
+    used = None if error is None else error[data[key].mask() != 0]
+    if used is None or used.size == 0 or np.all(used == used[0]):
+        raise ValueError(
+            f"the scale and the jitter of the noise of '{key}' cannot both "
+            f"be fitted: its errors are all equal, or it has none, so only "
+            f"(scale error)^2 + jitter^2 counts; fit one of them")
+
+
+def _check_noise(key: str, noise: FittedNoise) -> None:
+    """
+    Raise ValueError unless the fitted noise of a data item fits its
+    scale, its jitter or both, and has scale_min with the scale, and
+    only with it.
+    """
+    if not (noise.scale or noise.jitter):
+        raise ValueError(
+            f"fitted_noise of '{key}': fit its scale, its jitter, or both")
+    if noise.scale != (noise.scale_min is not None):
+        raise ValueError(
+            f"fitted_noise of '{key}': 'scale_min' (the smallest scale of "
+            f"its errors, e.g. 0.01) goes with 'scale', and only with it")
+
+
+def _record_config(record: NamedTuple) -> dict[str, Any]:
+    """
+    Return the configuration of a record: its fields that are not None.
+    """
+    return {k: v for k, v in record._asdict().items() if v is not None}
 
 
 def _bound(
@@ -1163,8 +1220,8 @@ def _bound(
                 "a likelihood with parameters (e.g. a fitted noise) needs a "
                 "name of its observation, which names them (e.g. "
                 "'{name}_noise_scale_moment1')")
-        if observation.model_can_have_missing_values() \
-                and not likelihood.takes_missing_values():
+        if (observation.model_can_have_missing_values()
+                and not likelihood.takes_missing_values()):
             raise ValueError(
                 "the model of the observation can have missing values where "
                 "the data have some (e.g. the velocity of a spectrum below "
@@ -1174,6 +1231,16 @@ def _bound(
     except ValueError as e:
         if index is None:
             raise
-        which = index if name is None else repr(name)
-        raise ValueError(f"observation {which}: {e}") from e
+        raise ValueError(f"{_observation_named(name, index)}: {e}") from e
     return likelihood.with_prefix('' if name is None else f'{name}_')
+
+
+def _observation_named(name: str | None, index: int) -> str:
+    """
+    Return how messages name an observation: by its name, or by its
+    index in its group without one (e.g. "observation 'halpha'",
+    "observation 0").
+    """
+    if name is None:
+        return f"observation {index}"
+    return f"observation {name!r}"

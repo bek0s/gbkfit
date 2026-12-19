@@ -35,9 +35,10 @@ class Whitening:
     spectral R spatial^T, with the whitening of each axis whose noise is
     correlated (None for the others; only the pixels of the sky can be
     correlated). That of the channels is of those the mask keeps, with
-    rows and columns of 0 for the others, whose residuals, 0, it leaves
-    0. Noise of exactly the correlation C of the data (without the white
-    floor) gives them the chi-square tr(C C'^-1) on average,
+    rows and columns of 0 for the others, whose residuals, 0, it
+    leaves 0. Noise of exactly the correlation C of the data (without
+    the white floor) gives them the chi-square tr(C C'^-1) on average,
+    of C' = (1 - f) C + f I of the white floor f (see LikelihoodGauss),
     nindependent: the number of independent values they are worth
     (e.g. one in 4.5 of the pixels of moment maps of a beam of 6.6 by
     5.4 pixels, with a floor of 0.01).
@@ -109,48 +110,10 @@ def whitening(
         spectral = np.zeros((nchannels, nchannels))
         spectral[np.ix_(channels, channels)] = _whitening(
             key, correlation.spectral, channels[:, None], white_floor)
-    nindependent = _nindependent(spatial, pixels.size, white_floor) \
-        * _nindependent(spectral, channels.size, white_floor)
+    nindependent = (
+        _nindependent(spatial, pixels.size, white_floor)
+        * _nindependent(spectral, channels.size, white_floor))
     return Whitening(pixels, spatial, spectral, nindependent)
-
-
-def _nindependent(
-        whitening: np.ndarray | None, size: int, white_floor: float
-) -> float:
-    """
-    Return the number of independent values that the values of an axis
-    of a size are worth, of their whitening (see Whitening; all of them
-    without one): tr(C C'^-1) of their correlation C, with C' = (1 - f)
-    C + f I, which is (size - f tr(C'^-1)) / (1 - f), and tr(C'^-1) the
-    sum of the squares of the whitening W (C'^-1 = W^T W).
-    """
-    if whitening is None:
-        return size
-    return (size - white_floor * np.sum(whitening ** 2)) / (1 - white_floor)
-
-
-def _whitening(
-        key: str,
-        shape: np.ndarray,
-        points: np.ndarray,
-        white_floor: float
-) -> np.ndarray:
-    """
-    Return the whitening of the values at points of a grid
-    (see whitening_matrix), of the shape of the correlation of the noise
-    of data item key on the separations of the grid
-    (see NoiseCorrelation), with a white floor; raise ValueError if it
-    is not positive definite.
-    """
-    matrix = correlation_matrix(
-        periodic_correlation(shape, shape.shape), points)
-    try:
-        return whitening_matrix(matrix, white_floor)
-    except np.linalg.LinAlgError:
-        raise ValueError(
-            f"the correlation of the noise of '{key}' is singular with the "
-            f"white floor {white_floor} (see LikelihoodGauss): raise it"
-        ) from None
 
 
 class Whitener:
@@ -193,11 +156,13 @@ class Whitener:
         Return the whitening on the device of a driver, for residuals of
         a number of channels (see Whitening) and a type.
         """
-        spatial = None if whitening_.spatial is None \
+        spatial = (
+            None if whitening_.spatial is None
             else driver.mem_copy_h2d(np.ascontiguousarray(
-                whitening_.spatial.T, dtype))
-        spectral = None if whitening_.spectral is None \
-            else driver.mem_copy_h2d(whitening_.spectral.astype(dtype))
+                whitening_.spatial.T, dtype)))
+        spectral = (
+            None if whitening_.spectral is None
+            else driver.mem_copy_h2d(whitening_.spectral.astype(dtype)))
         return cls(
             driver, driver.mem_copy_h2d(whitening_.pixels), spatial,
             spectral, nchannels, dtype)
@@ -227,3 +192,41 @@ class Whitener:
             driver.math_matmul(self._spectral, values, out=products)
             values, products = products, values
         driver.mem_scatter(values, self._pixels, flat)
+
+
+def _nindependent(
+        whitening: np.ndarray | None, size: int, white_floor: float
+) -> float:
+    """
+    Return the number of independent values that the values of an axis
+    of a size are worth, of their whitening (see Whitening; all of them
+    without one): tr(C C'^-1) of their correlation C, with
+    C' = (1 - f) C + f I, which is (size - f tr(C'^-1)) / (1 - f), and
+    tr(C'^-1) the sum of the squares of the whitening W (C'^-1 = W^T W).
+    """
+    if whitening is None:
+        return size
+    return (size - white_floor * np.sum(whitening ** 2)) / (1 - white_floor)
+
+
+def _whitening(
+        key: str,
+        correlation: np.ndarray,
+        points: np.ndarray,
+        white_floor: float
+) -> np.ndarray:
+    """
+    Return the whitening of the values at points of a grid
+    (see whitening_matrix), of the correlation of the noise of data item
+    key on the separations of the grid (see NoiseCorrelation), with a
+    white floor; raise ValueError if it is not positive definite.
+    """
+    matrix = correlation_matrix(
+        periodic_correlation(correlation, correlation.shape), points)
+    try:
+        return whitening_matrix(matrix, white_floor)
+    except np.linalg.LinAlgError:
+        raise ValueError(
+            f"the correlation of the noise of '{key}' is singular with the "
+            f"white floor {white_floor} (see LikelihoodGauss): raise it"
+        ) from None

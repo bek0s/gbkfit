@@ -7,7 +7,6 @@ chi-square.
 import abc
 import math
 from collections.abc import Collection, Mapping, Sequence
-from typing import NamedTuple
 
 import numpy as np
 
@@ -226,13 +225,19 @@ class Comparison(abc.ABC):
 
         Parameters
         ----------
-        model : Mapping
+        model : ModelData
             The model of the observation (see GroupPlan.model_d).
         params : ParamValues
             The parameters, prefixed (see Objective.pdescs).
-        scales : Mapping
+        scales : Mapping of str to DeviceArray
             The scales of data items, by name (none for the others):
             arrays on the device that broadcast to the item.
+
+        Raises
+        ------
+        ModelEvaluationError
+            If the model cannot be compared (e.g. a likelihood function
+            of the user fails).
         """
 
     def pointwise_factors(
@@ -254,9 +259,14 @@ class Comparison(abc.ABC):
 
         Returns
         -------
-        dict
+        dict of str to np.ndarray
             The factors of each item, by name: new arrays of its shape,
             in float64.
+
+        Raises
+        ------
+        NotImplementedError
+            If its weighted residuals are not pointwise.
         """
         raise NotImplementedError
 
@@ -283,6 +293,11 @@ class Comparison(abc.ABC):
         out : DeviceArray
             The rows (float64), of the number of pieces by that of its
             residuals.
+
+        Raises
+        ------
+        NotImplementedError
+            If its weighted residuals are not linear in the model.
         """
         raise NotImplementedError
 
@@ -333,9 +348,16 @@ class Comparison(abc.ABC):
         """
         return np.zeros(0)
 
+    def noise_chi2(self) -> float:
+        """
+        Return the sum of its squared noise residuals, of the last
+        evaluation.
+        """
+        return float(np.sum(self.noise_residuals() ** 2))
+
     def noise_constant(self) -> float:
         """
-        Return the constant that its noise residuals add to -2 ln L
+        Return the constant that its noise residuals add to -2 log L
         (see LikelihoodGauss): none here.
         """
         return 0.0
@@ -356,7 +378,7 @@ class Comparison(abc.ABC):
         Return the part of its chi-square beyond its residuals, of the
         last evaluation.
         """
-        return float(np.sum(self.noise_residuals() ** 2))
+        return self.noise_chi2()
 
     def copy_to_host(self) -> None:
         """Copy the residuals of the last evaluation to the host."""
@@ -424,9 +446,8 @@ class Comparison(abc.ABC):
         # weights are low: in a Monte Carlo of velocity fields, the
         # inclination ran 1 to 4 degrees high, and to the end of its
         # range with cos^2 weights. Normalised, only the shape of the
-        # weights counts, and the bias is gone. (A choice over weights
-        # fixed at a given geometry, which remove it as well but stop
-        # following the disk.)
+        # weights counts, and the bias is gone. Weights fixed at a given
+        # geometry remove it as well, but stop following the disk.
         weights = model[key].weights
         if weights is None:
             return 1.0
@@ -439,20 +460,9 @@ class Comparison(abc.ABC):
             flat, self._d_mask[key].reshape(-1),
             out=self._d_residual_nddata[key].reshape(-1))
         total = float(driver.math_matmul(unmasked, flat))
-        return float(np.sqrt(self._nunmasked[key] / total)) \
-            if total > 0 else 1.0
-
-
-class _NoiseParams(NamedTuple):
-    """
-    The parameters of the fitted noise of a data item
-    (see LikelihoodGauss): the names of those of its scale and of its
-    jitter (None for those not fitted), and the smallest scale (1 if the
-    scale is not fitted).
-    """
-    scale: str | None
-    jitter: str | None
-    scale_min: float
+        if total <= 0:
+            return 1.0
+        return float(np.sqrt(self._nunmasked[key] / total))
 
 
 class ComparisonGauss(Comparison):
@@ -460,9 +470,9 @@ class ComparisonGauss(Comparison):
     The comparison of a Gaussian likelihood (see LikelihoodGauss).
 
     The residual of each value is (model - data) / error, times the
-    weights of the model (if any; their pixel weights, normalised to a
-    mean square of 1 over the values the data do not mask,
-    see _pixel_weight) and of the data item. Values the data mask have a
+    weights of the model (if any; their pixel weights, see Weights,
+    normalised to a mean square of 1 over the values the data do not
+    mask) and of the data item. Values the data mask have a
     residual of 0 and do not count. Where the data have a value but the
     model none (NaN, e.g. the velocity of a spectrum without flux), the
     residual is the missing_residual of the likelihood (times the weight
@@ -482,6 +492,8 @@ class ComparisonGauss(Comparison):
     ----------
     observation : Observation
         The observation, with data.
+    dataset : Dataset
+        Its data (see Comparison).
     likelihood : LikelihoodGauss
         Its likelihood (see Comparison).
     driver : Driver
@@ -504,10 +516,10 @@ class ComparisonGauss(Comparison):
         # that failed), even with a missing_residual
         self._weights = {key: likelihood.weight(key) for key in keys}
         missing = likelihood.missing_residual()
-        self._missing_residual = missing \
-            if missing is not None \
-            and observation.model_can_have_missing_values() \
-            else np.nan
+        takes = (
+            missing is not None
+            and observation.model_can_have_missing_values())
+        self._missing_residual = missing if takes else np.nan
         # The upper limit of the data items that have one, where they
         # are masked, by name, and the footprints of those that have
         # both
@@ -517,16 +529,14 @@ class ComparisonGauss(Comparison):
         self._footprints = {
             key: footprint for key in self._upper_limits
             if (footprint := self._dataset.footprint_of(key)) is not None}
-        # The parameters of the noise of the data items whose noise is
-        # fitted, by name, and their noise residuals, in float64 (each
-        # sums a term of every value of its item: float32 would round it
-        # off)
-        self._noise_params = {
-            key: _NoiseParams(
-                *likelihood.noise_params(key),
-                noise.scale_min if noise.scale else 1.0)
+        # The smallest scale of the noise of each data item whose noise
+        # is fitted (1 if its scale is not), by name, and their noise
+        # residuals, in float64 (each sums a term of every value of its
+        # item: float32 would round it off)
+        self._scale_mins = {
+            key: noise.scale_min if noise.scale else 1.0
             for key, noise in likelihood.fitted_noise().items()}
-        self._noise_residuals = np.zeros(len(self._noise_params))
+        self._noise_residuals = np.zeros(len(self._scale_mins))
         self._white_floor = likelihood.white_floor()
 
     def _reset_memory(self) -> None:
@@ -631,17 +641,17 @@ class ComparisonGauss(Comparison):
         """
         Take the whitening of the residuals of the data items whose
         noise is correlated from a comparison of the same observation
-        with other data, if worked out (see prepare), for those of the
-        same correlation and mask.
+        and likelihood with other data, if worked out (see prepare), for
+        those of the same correlation and mask.
         """
         if not isinstance(other, ComparisonGauss):
             return
         for key, whitener in other._whiteners.items():
             item, old = self._dataset[key], other._dataset[key]
-            if item.spatial_correlation() is old.spatial_correlation() \
-                    and item.spectral_correlation() \
-                    is old.spectral_correlation() \
-                    and np.array_equal(item.mask(), old.mask()):
+            if (item.spatial_correlation() is old.spatial_correlation()
+                    and item.spectral_correlation()
+                    is old.spectral_correlation()
+                    and np.array_equal(item.mask(), old.mask())):
                 self._shared[key] = (whitener, other._nindependent[key])
 
     def _prepare(
@@ -655,6 +665,7 @@ class ComparisonGauss(Comparison):
         """
         for key in self._observation.keys():
             data = self._dataset[key]
+            correlation = self._dataset.noise_correlation(key)
             self._d_data[key] = driver.mem_copy_h2d(
                 np.asarray(data.data(), dtype))
             if data.error() is not None:
@@ -669,18 +680,17 @@ class ComparisonGauss(Comparison):
                 whitener, nindependent = self._shared.pop(key)
                 self._whiteners[key] = whitener.shared()
                 self._nindependent[key] = nindependent
-            elif (correlation := self._dataset.noise_correlation(key)) \
-                    is not None:
+            elif correlation is not None:
                 mask = channel_mask(self._dataset, key)
                 whitening_ = whitening(
                     key, mask, correlation, self._white_floor)
                 self._whiteners[key] = Whitener.on_device(
                     driver, whitening_, mask.shape[0], dtype)
                 self._nindependent[key] = whitening_.nindependent
-        if self._noise_params:
+        if self._scale_mins:
             (self._h_noise_sums,
              self._d_noise_sums) = driver.mem_alloc_s(
-                len(self._noise_params), np.float64)
+                len(self._scale_mins), np.float64)
         # The terms of the noise residual of an item whose noise is
         # correlated count by the share n_ind / n of the n values that
         # count, n_ind the independent values they are worth
@@ -692,11 +702,11 @@ class ComparisonGauss(Comparison):
         # of LVHIS, f = 0.47 of the true noise, and errors half the
         # scatter of the fits; counting n_ind, f = 1.00 and errors of
         # the scatter. Hence n_ind, rather than the exact Gaussian.
-        self._noise_shares = np.ones(len(self._noise_params))
-        for j, key in enumerate(self._noise_params):
+        self._noise_shares = np.ones(len(self._scale_mins))
+        for j, key in enumerate(self._scale_mins):
             if key in self._nindependent:
-                self._noise_shares[j] = \
-                    self._nindependent[key] / self._nunmasked[key]
+                self._noise_shares[j] = (
+                    self._nindependent[key] / self._nunmasked[key])
 
     def evaluate(
             self,
@@ -708,11 +718,11 @@ class ComparisonGauss(Comparison):
         scaled_models = {
             key: self._scaled_model(model, key, scales)
             for key in self._observation.keys()}
-        # The weight of each data item, times the normalisation of the
-        # pixel weights of its model, which its noise residual takes too
+        # The weight of the residuals of each data item, which its noise
+        # residual takes too
         weights = {}
         for key in self._observation.keys():
-            weights[key] = self._weights[key] * self._pixel_weight(model, key)
+            weights[key] = self._item_weight(model, key)
             residual = self._d_residual_nddata[key]
             self._backend.residual(
                 self._d_data[key],
@@ -723,7 +733,7 @@ class ComparisonGauss(Comparison):
                 weights[key],
                 self._missing_residual,
                 *self._upper_limits.get(key, _NO_UPPER_LIMIT),
-                *self._noise_values(key, params),
+                *self._likelihood.noise_values(key, params),
                 residual)
             if key in self._d_footprints:
                 # The limits count nothing outside the footprint
@@ -731,7 +741,7 @@ class ComparisonGauss(Comparison):
                     residual, self._d_footprints[key], out=residual)
             if key in self._whiteners:
                 self._whiteners[key](residual)
-        if self._noise_params:
+        if self._scale_mins:
             self._update_noise_residuals(
                 model, scaled_models, weights, params)
 
@@ -750,8 +760,9 @@ class ComparisonGauss(Comparison):
         for key in keys:
             item = self._dataset[key]
             mask = np.asarray(item.mask(), np.float64)
-            error = None if item.error() is None \
-                else np.asarray(item.error(), np.float64)
+            error = (
+                None if item.error() is None
+                else np.asarray(item.error(), np.float64))
             # The errors are NaN where the data mask the values
             factors[key] = np.where(
                 mask != 0,
@@ -772,11 +783,9 @@ class ComparisonGauss(Comparison):
         keys = self._observation.keys()
         if not self._d_zeros:
             self._alloc_zeros()
-        weights = {
-            key: self._weights[key] * self._pixel_weight(pieces.base, key)
-            for key in keys}
+        weights = {key: self._item_weight(pieces.base, key) for key in keys}
         noise_values = {
-            key: self._noise_values(key, params) for key in keys}
+            key: self._likelihood.noise_values(key, params) for key in keys}
         for k, row in enumerate(out):
             for key in keys:
                 residual = self._d_residual_nddata[key]
@@ -831,26 +840,34 @@ class ComparisonGauss(Comparison):
         self._backend.amplitude_sums(
             self._d_data[key], self._d_error.get(key), self._d_mask[key],
             model[key].data, model[key].weights,
-            *self._noise_values(key, params), axis, *d_sums)
+            *self._likelihood.noise_values(key, params), axis, *d_sums)
         for h, d in zip(h_sums, d_sums):
             driver.mem_copy_d2h(d, h)
-        weight = (self._weights[key] * self._pixel_weight(model, key)) ** 2
+        weight = self._item_weight(model, key) ** 2
         return weight * h_sums[0], weight * h_sums[1]
 
+    def _item_weight(self, model: ModelData, key: str) -> float:
+        """
+        Return the weight of the residuals of data item key: that of the
+        item times the normalisation of the pixel weights of its model
+        (see _pixel_weight), which overwrites the residuals of the item.
+        """
+        return self._weights[key] * self._pixel_weight(model, key)
+
     def noise_constant(self) -> float:
-        # The noise residual of a fitted scale is sum c^2 ln(sigma^2 /
-        # (f_ref e)^2), f_ref = min(f_min, 1), for least squares never
-        # negative, and those of the values missing from the model c^2
-        # ln(1 / f_ref^2): its part sum c^2 ln(f_ref^2), with sum c^2
-        # over the values compared (the pixel weights normalised to
-        # their number; fewer independent values of correlated noise),
-        # is a constant of scale_min alone, which -2 ln L and the AICp
-        # must not hold
+        # The noise residual of a fitted scale is
+        # sum c^2 log(sigma^2 / (f_ref e)^2), f_ref = min(f_min, 1), for
+        # least squares never negative, and those of the values missing
+        # from the model c^2 log(1 / f_ref^2): its part
+        # sum c^2 log(f_ref^2), with sum c^2 over the values compared
+        # (the pixel weights normalised to their number; fewer
+        # independent values of correlated noise), is a constant of
+        # scale_min alone, which -2 log L and the AICp must not hold
         return float(sum(
             self._weights[key] ** 2 * self._nunmasked[key] * share
-            * 2 * np.log(min(noise.scale_min, 1.0))
-            for (key, noise), share in zip(
-                self._noise_params.items(), self._noise_shares)))
+            * 2 * np.log(min(scale_min, 1.0))
+            for (key, scale_min), share in zip(
+                self._scale_mins.items(), self._noise_shares)))
 
     def noise_residuals(self) -> np.ndarray:
         """
@@ -859,20 +876,6 @@ class ComparisonGauss(Comparison):
         without); not a copy.
         """
         return self._noise_residuals
-
-    def _noise_values(
-            self, key: str, params: ParamValues
-    ) -> tuple[float, float]:
-        """
-        Return the scale and the jitter of the noise of data item key: 1
-        and 0 for those that are not fitted.
-        """
-        noise = self._noise_params.get(key)
-        if noise is None:
-            return 1.0, 0.0
-        scale = 1.0 if noise.scale is None else float(params[noise.scale])
-        jitter = 0.0 if noise.jitter is None else float(params[noise.jitter])
-        return scale, jitter
 
     def _update_noise_residuals(
             self,
@@ -886,13 +889,14 @@ class ComparisonGauss(Comparison):
         items, with the weight of each item that its residuals take
         (see evaluate).
         """
-        # The noise residual of an item is sqrt(sum c^2 log(sigma^2 /
-        # (f_ref e)^2)), f_ref the minimum of the scale, at most 1 (1 if
-        # the scale is not fitted): its part of -2 log L, sum c^2 log
-        # sigma^2, less sum c^2 log (f_ref e)^2, which does not depend
-        # on the noise, so that the sum is never negative, as a residual
-        # needs (the scale is at least its minimum, the jitter at least
-        # 0; see noise_constant). A value missing from the model costs
+        # The noise residual of an item is
+        # sqrt(sum c^2 log(sigma^2 / (f_ref e)^2)), f_ref the minimum of
+        # the scale, at most 1 (1 if the scale is not fitted): its part
+        # of -2 log L, sum c^2 log sigma^2, less
+        # sum c^2 log (f_ref e)^2, which does not depend on the noise,
+        # so that the sum is never negative, as a residual needs (the
+        # scale is at least its minimum, the jitter at least 0;
+        # see noise_constant). A value missing from the model costs
         # missing_residual, which does not take the noise, and adds the
         # term of the noise of its error, c^2 log(1 / f_ref^2), which
         # the noise does not change: taking its noise would bias the
@@ -901,15 +905,15 @@ class ComparisonGauss(Comparison):
         # a minimum scale of 0.01, against a missing_residual of 3
         # costing 9).
         driver = self._driver
-        for j, (key, noise) in enumerate(self._noise_params.items()):
+        for j, (key, scale_min) in enumerate(self._scale_mins.items()):
             self._backend.noise_sum(
                 self._d_error.get(key),
                 self._d_mask[key],
                 scaled_models[key],
                 model[key].weights,
                 weights[key],
-                *self._noise_values(key, params),
-                noise.scale_min,
+                *self._likelihood.noise_values(key, params),
+                scale_min,
                 self._d_noise_sums[j:j + 1])
         driver.mem_copy_d2h(self._d_noise_sums, self._h_noise_sums)
         # Each term is at least 0, but rounding can leave a sum of
@@ -931,6 +935,8 @@ class ComparisonUser(Comparison):
     ----------
     observation : Observation
         The observation, with data.
+    dataset : Dataset
+        Its data (see Comparison).
     likelihood : LikelihoodUser
         Its likelihood (see Comparison).
     driver : Driver
@@ -982,8 +988,9 @@ class ComparisonUser(Comparison):
             if (weights := model[key].weights) is not None:
                 # Normalised as those of every comparison, before the
                 # residuals of the item are written: see _pixel_weight
-                result = result * self._pixel_weight(model, key) \
-                    * np.asarray(driver.mem_copy_d2h(weights), float)
+                result = (
+                    result * self._pixel_weight(model, key)
+                    * np.asarray(driver.mem_copy_d2h(weights), float))
             residuals[...] = np.where(mask != 0, result * mask, 0)
         driver.mem_copy_h2d(self._h_residual_vector, self._d_residual_vector)
 

@@ -16,11 +16,6 @@ from ._scale_blocks import FluxScales, ScaleBlock
 from ._solvable import SolvedElements
 
 
-__all__ = [
-    'make_blocks'
-]
-
-
 def make_blocks(
         group_plan: GroupPlan,
         comparisons: Mapping[int, Comparison],

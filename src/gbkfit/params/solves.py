@@ -664,7 +664,7 @@ def solve_together(
         The solves.
     sizes : Sequence of int
         The number of values of each.
-    normal, rhs : ndarray
+    normal, rhs : np.ndarray
         The normal matrix N and the right-hand side b of their sums.
 
     Returns
@@ -676,10 +676,14 @@ def solve_together(
     ------
     ValueError
         If they cannot be solved together (see check_together).
+    ModelEvaluationError
+        If there are several and their sums are not finite (e.g. of a
+        model that failed; one value alone is then NaN).
     """
     check_together(solves, sizes)
     if len(rhs) == 1:
         return solves[0].solve(normal[0], rhs)
+    _check_finite(normal, rhs)
     return _chosen_together(
         solves, lambda std: _together_with(
             solves, sizes, normal, rhs, std))
@@ -740,12 +744,25 @@ def solve_together_rows(
     ValueError
         If they cannot be solved together (see check_together).
     ModelEvaluationError
-        If the Newton steps do not reach the solution, or their matrix
-        is singular.
+        If the rows are not finite (e.g. of a model that failed), or
+        the Newton steps do not reach the solution, or their matrix is
+        singular.
     """
     check_together(solves, sizes)
+    _check_finite(rows, target)
     return _chosen_together(
         solves, _RowsSolver(solves, sizes, rows, target, ndata).solve)
+
+
+def _check_finite(*arrays: np.ndarray) -> None:
+    """
+    Raise ModelEvaluationError unless the arrays of values solved
+    together are finite: those of a model that failed (e.g. NaN) have
+    no solution, which a fitter takes as a point it cannot evaluate.
+    """
+    if not all(np.all(np.isfinite(array)) for array in arrays):
+        raise ModelEvaluationError(
+            "the solved values cannot be solved: the model is not finite")
 
 
 def _together_with(

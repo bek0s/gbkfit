@@ -14,6 +14,7 @@ import astropy.units as u
 import numpy as np
 import pytest
 import scipy.integrate
+import yaml
 
 from gbkfit.config import ConfigError
 from gbkfit.dataset import Data, DatasetRegionMoments, RegionsBins
@@ -23,12 +24,12 @@ from gbkfit.model import LosvdTracer, galaxy_parser, orbit_weights
 from gbkfit.model.components.spheroids._schwarzschild import (
     _averaged_light)
 from gbkfit.objective import (
-    FittedNoise, LikelihoodGauss, Likelihoods, Objective)
+    FittedNoise, LikelihoodGauss, Likelihoods, Objective, check_solves)
 from gbkfit.observation import (
     Depth, ObservationGroup, ObservationPixelSpectra,
     ObservationRegionMoments)
 from gbkfit.objective._orbit_series import _bins_light
-from gbkfit.params import ParamSpace
+from gbkfit.params import ParamSpace, solve_parser
 from test_spheroids import hernquist_mge
 
 
@@ -331,12 +332,22 @@ def test_orbits_cut_by_the_most_steps_are_warned_of(
 
 
 def test_the_weights_of_the_orbits_are_solved(driver):
+    # The solve the message suggests is one (it had sigma for std), and
+    # the weights can take it by several keys of equal solves
     group = ObservationGroup([galaxy()], [observation(bins())])
     params = ParamSpace.from_properties(group.pdescs(), PROPERTIES | dict(
         stars_weights=[1.0] * 400))
-    with pytest.raises(ValueError, match="give them a solve"):
+    with pytest.raises(ValueError, match="give them a solve") as error:
         Objective(
             group.plan(driver), likelihoods_of(group), params.solves())
+    example = yaml.safe_load(str(error.value).split('e.g. ')[1])
+    solve_parser.load(example['stars_weights']['solve'])
+    halves = {
+        f'stars_weights[{a}:{b}]': copy.deepcopy(SOLVE)
+        for a, b in [(0, 200), (200, 400)]}
+    params = ParamSpace.from_properties(
+        group.pdescs(), PROPERTIES | halves)
+    assert check_solves(group, likelihoods_of(group), params.solves()) == []
 
 
 @pytest.mark.parametrize('rota, oversampling', [(0, (1, 1)), (30, (2, 2))])

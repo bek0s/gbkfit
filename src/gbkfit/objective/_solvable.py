@@ -4,7 +4,7 @@ fit, and the rules of the solves of an objective (see solvable and
 check_solves): from the galaxies, the observations and their
 likelihoods, without devices, for an objective (see Objective, which
 solves them by the record of solved_elements) and for whoever asks
-before one exists (e.g. a description of a configuration).
+before one exists.
 """
 
 from collections.abc import Mapping
@@ -16,7 +16,7 @@ from gbkfit.model import Additive, Orbits
 from gbkfit.observation import FluxScale, Linearity, ObservationGroup
 from gbkfit.params import (
     ElementId, Solve, check_together, element_name, element_names)
-from .likelihoods import Likelihoods
+from .likelihoods import Likelihoods, _observation_named
 
 
 __all__ = [
@@ -93,8 +93,8 @@ def solvable(
     objective can solve its elements (see Linearity), or why it cannot.
 
     The models are those of the observations compared
-    (see Likelihoods.observations): those with data, or every
-    observation of a setup of mock data. Each that takes a parameter
+    (see Likelihoods.compared): those with data, or every observation of
+    a setup of mock data. Each that takes a parameter
     says how its model is linear in it, or why not
     (see ObservationGroup.linear_params), and its likelihood whether its
     residuals allow the form (see Likelihood.linear_form and
@@ -112,7 +112,7 @@ def solvable(
 
     Returns
     -------
-    dict
+    dict of str to Linearity
         The form of each parameter, or why it cannot be solved (a str),
         by name.
     """
@@ -167,8 +167,17 @@ def solved_elements(
     """
     Return the solved elements of an objective of a group of
     observations and of their likelihoods, by form (see SolvedElements),
-    of the solve of each solved element, by element name, which the
-    objective solves in blocks (see make_blocks).
+    which the objective solves in blocks (see make_blocks).
+
+    Parameters
+    ----------
+    group, likelihoods, solves
+        See check_solves.
+
+    Returns
+    -------
+    SolvedElements
+        The solved elements.
 
     Raises
     ------
@@ -231,11 +240,11 @@ def _solved(
             problems.append(
                 f"the weights of the orbits {param!r} are solved to fit the "
                 f"data: give them a solve, e.g. {param}: {{solve: {{type: "
-                f"gauss, mean: 1, sigma: 1, min: 0, likelihood: profiled}}}}")
-        elif len({id(solves[element]) for element in elements}) > 1:
+                f"gauss, mean: 1, std: 1, min: 0, likelihood: profiled}}}}")
+        elif any(solves[e] != solves[elements[0]] for e in elements):
             problems.append(
-                f"the weights of the orbits {param!r} are solved by one "
-                f"solve")
+                f"the weights of the orbits {param!r} must all have the "
+                f"same solve")
         else:
             orbits.append(OrbitElements(
                 *_component_of(group, param), tuple(sorted(taking[param])),
@@ -249,9 +258,10 @@ def _solved(
             other for other in indices
             if other != param and not isinstance(answers[other], str)
             and i in taking[other]]
+        which = _observation_named(group.observations()[i].name(), i)
         problems += [
             f"{other} cannot be solved with the solved flux scale of "
-            f"observation {i} ({param}): the model is not linear in both"
+            f"{which} ({param}): the model is not linear in both"
             for other in taken]
         # The elements of each solve: a block each
         of_solve: dict[int, tuple[Solve, list[int | None]]] = {}
@@ -263,15 +273,15 @@ def _solved(
                 i, param, None if values == [None] else np.array(values),
                 form, solve)
             for solve, values in of_solve.values()]
-    return SolvedElements(tuple(additive), tuple(orbits), tuple(scales)), \
-        problems
+    solved = SolvedElements(tuple(additive), tuple(orbits), tuple(scales))
+    return solved, problems
 
 
 def _taking(
         group: ObservationGroup, likelihoods: Likelihoods
 ) -> dict[str, dict[int, Linearity]]:
     """
-    Return the observations compared (see Likelihoods.observations) that
+    Return the observations compared (see Likelihoods.compared) that
     take each parameter of the group, by name, each with how its model
     is linear in it, or why not (see ObservationGroup.linear_params):
     also why not when its likelihood does not allow the form
@@ -281,7 +291,7 @@ def _taking(
     observations = group.observations()
     datasets = likelihoods.datasets()
     taking: dict[str, dict[int, Linearity]] = {}
-    for i in likelihoods.observations():
+    for i in likelihoods.compared():
         likelihood = likelihoods.of(i)
         for param, form in group.linear_params(i).items():
             if isinstance(form, Additive):
@@ -295,7 +305,8 @@ def _taking(
             else:
                 reason = None
             if reason is not None:
-                form = f"{reason} (observation {i})"
+                which = _observation_named(observations[i].name(), i)
+                form = f"{reason} ({which})"
             taking.setdefault(param, {})[i] = form
     return taking
 

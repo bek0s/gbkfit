@@ -4,6 +4,7 @@ residuals, and the residuals are new arrays.
 """
 
 import concurrent.futures
+import time
 
 import numpy as np
 import pytest
@@ -87,8 +88,8 @@ def test_what_is_returned_on_the_host_is_the_callers(driver):
 
 
 def test_the_log_likelihoods_of_the_points_sum_to_it(driver):
-    # And the samples of a fit give them, one evaluation each; not with
-    # a fitted noise, whose terms are sums over the points
+    # And the samples of a fit give them, one evaluation each; not yet
+    # with a fitted noise
     from gbkfit.analysis import pointwise_log_likelihoods
     # The points the data mask are no points: LOO and WAIC count them
     rng = np.random.default_rng(1)
@@ -189,6 +190,34 @@ def test_objectives_evaluate_in_several_threads_at_once(driver):
     for residuals in results:
         for got, want in zip(residuals, expected):
             np.testing.assert_array_equal(got, want)
+
+
+def test_one_objective_evaluates_in_two_threads_at_once(
+        driver, monkeypatch):
+    # As emcee with a pool of threads over its log-likelihood does: the
+    # merits were read after the lock, and mixed two evaluations (here
+    # with the time between the residuals and their sum made longer)
+    from gbkfit.objective import ComparisonGauss
+    chi2 = ComparisonGauss.chi2
+
+    def slow_chi2(self):
+        time.sleep(0.002)
+        return chi2(self)
+    monkeypatch.setattr(ComparisonGauss, 'chi2', slow_chi2)
+    rng = np.random.default_rng(2)
+    data = Data(rng.normal(0.1, 1, (24, 32)), error=np.full((24, 32), 0.5))
+    objective, params = make_objective(driver, data)
+    points = [params | dict(incl=incl) for incl in (30, 45, 60, 75)] * 5
+    expected = [objective.chi2(point) for point in points]
+
+    def evaluate(indices):
+        return [(k, objective.chi2(points[k])) for k in indices]
+
+    halves = [range(0, len(points), 2), range(1, len(points), 2)]
+    with concurrent.futures.ThreadPoolExecutor(2) as executor:
+        results = [r for half in executor.map(evaluate, halves) for r in half]
+    assert [chi2 for _, chi2 in sorted(results)] == pytest.approx(
+        expected, rel=1e-9)
 
 
 def test_copies_with_other_data_evaluate_in_two_threads_at_once(driver):
@@ -845,6 +874,19 @@ def test_invalid_sigmas_chosen_by_aicp_are_refused(options, message):
         SolveGauss(1.0, **options)
 
 
+def test_values_of_a_model_that_failed_are_not_solved_together():
+    # A NaN model gives a NaN chi-square with one solved value, and
+    # scipy's ValueError, which aborted the fit, with several
+    from gbkfit.params import ModelEvaluationError
+    solve = SolveGauss(mean=0, std=100)
+    normal = np.array([[np.nan, 0], [0, 1]])
+    with pytest.raises(ModelEvaluationError, match="not finite"):
+        solve_together([solve, solve], [1, 1], normal, np.ones(2))
+    with pytest.raises(ModelEvaluationError, match="not finite"):
+        solve_together_rows(
+            [solve], [2], np.array([[np.nan, 1.0], [1.0, 2.0]]), np.ones(2))
+
+
 @pytest.mark.parametrize('mean, minimum, default', [
     (1.0, None, 1.0), (1.0, 0.0, 1.0), (-1.0, 0.0, 0.0)])
 @pytest.mark.parametrize('sigma', [dict(std=2.0), dict(std_aicp=[0.1, 10])])
@@ -854,6 +896,26 @@ def test_the_value_of_a_solve_without_data_is_its_mean(
     solve = SolveGauss(mean, min=minimum, likelihood='profiled', **sigma)
     assert solve.default() == default
     assert solve.solve(np.zeros(1), np.zeros(1)).values[0] == default
+
+
+def test_the_methods_of_the_last_evaluation_need_one(driver):
+    # Before any, or after close, they read memory of no evaluation
+    data = Data(np.random.default_rng(1).normal(0.1, 1, (24, 32)),
+                error=np.full((24, 32), 0.5))
+    objective, params = make_objective(driver, data)
+    methods = [
+        lambda: objective.reduced_chi2(0),
+        objective.observation_reduced_chi2, objective.censored_chi2]
+    for method in methods:
+        with pytest.raises(RuntimeError, match="no evaluation"):
+            method()
+    objective.evaluate(params)
+    for method in methods:
+        method()
+    objective.close()
+    for method in methods:
+        with pytest.raises(RuntimeError, match="no evaluation"):
+            method()
 
 
 def test_a_closed_objective_releases_its_memory_and_evaluates_again(driver):
@@ -993,6 +1055,24 @@ def test_user_likelihoods_take_parameters_of_their_observation(
         np.sum(2 * np.log1p(x[kept] ** 2)), rel=1e-5)
     with pytest.raises(ValueError, match="needs a name"):
         make_objective(driver, user_data(), cauchy)
+
+
+def test_user_log_likelihoods_are_one_real_number(driver):
+    # A function without a return gave float()'s TypeError
+    from gbkfit.objective import LikelihoodUser
+
+    def forgotten(item, data, model, error, mask, params):
+        -0.5 * np.sum(((model - data) / error)[mask != 0] ** 2)
+
+    def many(item, data, model, error, mask, params):
+        return np.zeros(2)
+    for function, message in [
+            (forgotten, "returned a NoneType .* a real number"),
+            (many, r"returned \(2,\) values .* one number")]:
+        objective, params = make_objective(
+            driver, user_data(), LikelihoodUser(function, 'log_likelihood'))
+        with pytest.raises(ValueError, match=message):
+            objective.chi2(params)
 
 
 def test_user_likelihoods_cannot_change_the_data(driver):

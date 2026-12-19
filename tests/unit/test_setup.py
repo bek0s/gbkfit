@@ -69,7 +69,8 @@ def test_a_configuration_with_data_sets_up_its_objective(tmp_path):
 def test_the_solves_are_checked_before_any_plan(tmp_path):
     # Describe gives the problems of the solved elements at the
     # parameters, as the objective would raise them; without data there
-    # is no objective, and nothing to check
+    # is no objective, and nothing to check, but in a setup of mock
+    # data, whose fits compare every observation (they were skipped)
     properties = PARAMS['properties'] | dict(
         rpt_a=dict(solve=dict(type='gauss', mean=1, std=1)))
     config = dict(
@@ -84,6 +85,9 @@ def test_the_solves_are_checked_before_any_plan(tmp_path):
     del config['datasets']
     config['observations'] = [observation()]
     assert not gbkfit.describe(config).problems
+    config['mock'] = dict(seed=1)
+    (mocked,) = gbkfit.describe(config).problems
+    assert mocked.message == problem.message
 
 
 def test_a_setup_in_python_is_that_of_its_configuration(tmp_path):

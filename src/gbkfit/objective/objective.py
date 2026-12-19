@@ -18,7 +18,7 @@ from ._block import Block
 from ._blocks import make_blocks
 from ._comparisons import Comparison, comparison_of
 from ._solvable import solved_elements
-from .likelihoods import Likelihoods
+from .likelihoods import Likelihoods, _observation_named
 
 
 __all__ = [
@@ -104,35 +104,23 @@ class Objective:
     fitted noise; see LikelihoodGauss). The objective sums them. It
     evaluates the models of those observations only: those of the others
     (e.g. a prediction of a band without data, at the values a fit
-    finds) are evaluated by who wants them (see GroupPlan.model_h, and
-    the outputs of a setup).
+    finds) are evaluated by who wants them (see GroupPlan.model_h).
 
     The elements of parameters can be solved at each evaluation, rather
     than fitted (see Solve and ParamSpace): those that the models are
-    linear in (see solvable, and check_solves for the rules), in blocks
-    solved together, by the form in which the models are linear in them.
-    Sums of parts (see model.Additive; AdditiveBlock), e.g. amplitudes
-    of the light of components, solved together where their parts of the
-    model fall on the same data (in one or several observations): the
-    plan gives the models with them at 0 and the piece of each
-    (see GroupPlan.linear_pieces_d), the comparisons weigh the pieces
-    (see Comparison.weighted_pieces), and the models are evaluated at
-    their values. The weights of the orbits of the stars of a spheroid
-    (see model.Orbits; OrbitBlock): the models of the observations with
-    data that measure them are linear in them in the series of their
-    data (see OrbitRecording), which it compares with the data in place
-    of the models of their plans (see model_h). A flux scale of an
-    observation (see FluxScale; ScaleBlock): the model is evaluated with
-    it at 1, the comparison of the observation gives its sums, its solve
-    its values, and the comparison then compares the model times them
-    (see Comparison.evaluate); it goes alone (the model is not linear in
-    it together with another solved value of the same observation). The
-    values are solved from the observations with data alone. The priors
-    of the solved values add residuals after those of the data; the
-    log-likelihood has the values integrated out, or at their best
-    values (see Solve). They are nuisance parameters
-    (see ObjectiveEvaluation.nnuisance); an evaluation gives their
-    values (see evaluate).
+    linear in, in blocks solved together by the form in which they are
+    (see solvable for the forms, and check_solves for the rules). Sums
+    of parts (e.g. amplitudes of the light of components) are solved
+    together where their parts of the model fall on the same data; the
+    weights of the orbits of the stars of a spheroid are solved in the
+    series of the data that measure them, which it compares in place of
+    the models of their plans (see model_h); a flux scale of an
+    observation is solved alone. The values are solved from the
+    observations with data alone. The priors of the solved values add
+    residuals after those of the data; the log-likelihood has the values
+    integrated out, or at their best values (see Solve). They are
+    nuisance parameters (see ObjectiveEvaluation.nnuisance); an
+    evaluation gives their values (see evaluate).
 
     Its memory on the devices (and the host) is allocated on the first
     evaluation, and released by close, or when Python collects it. An
@@ -140,7 +128,11 @@ class Objective:
     it alive after a fit (e.g. lmfit, in reference cycles), with its
     memory, until Python collects it. A copy of it (e.g. pickled for
     another process) is an objective of a copy of its plan
-    (see GroupPlan), with memory of its own.
+    (see GroupPlan), with memory of its own. Threads can share one
+    objective: each evaluation holds the lock of its plan
+    (see GroupPlan.lock) until it has read its memory; the methods of
+    the last evaluation (e.g. reduced_chi2) are of the one that ran
+    last.
 
     The methods for fitters return totals over all observations and new
     arrays (chi2, log_likelihood, aicp, merits, residuals). The others
@@ -215,13 +207,15 @@ class Objective:
         Drop its memory (see prepare and close): the next evaluation
         allocates it again.
         """
-        for comparison_ in self._comparisons.values():
-            comparison_.close()
+        for c in self._comparisons.values():
+            c.close()
         for block in self._blocks:
             block.close()
         self._scales.close()
-        # The solution of each block of the last evaluation
+        # The solution of each block of the last evaluation, and whether
+        # its memory holds one (see _check_evaluated)
         self._solutions: dict[Block, Solution] = {}
+        self._evaluated = False
         # The memory is allocated on the first evaluation (see prepare)
         self._prepared = False
 
@@ -263,6 +257,16 @@ class Objective:
         they can with its own (see Comparison.share): e.g. the refits of
         a bootstrap work out the whitening of correlated noise once.
 
+        Parameters
+        ----------
+        datasets : Sequence of Dataset
+            The data of each observation it compares.
+
+        Returns
+        -------
+        Objective
+            The copy.
+
         Raises
         ------
         ValueError
@@ -281,16 +285,16 @@ class Objective:
             new.get(i, dataset)
             for i, dataset in enumerate(self._likelihoods.datasets())])
         objective = Objective(plan, likelihoods, self._solves)
-        for i, comparison_ in objective._comparisons.items():
-            comparison_.share(self._comparisons[i])
+        for i, c in objective._comparisons.items():
+            c.share(self._comparisons[i])
         return objective
 
     def close(self) -> None:
         """
         Release its memory on the devices and the host now, rather than
         when Python collects it (e.g. hundreds of megabytes of the
-        whitening of correlated noise, see LikelihoodGauss; the samples
-        of orbits, see OrbitRecording), with that of its plan
+        whitening of correlated noise, see LikelihoodGauss, or of the
+        samples of orbits), with that of its plan
         (see GroupPlan.close). The next evaluation allocates it again.
         """
         self._reset_memory()
@@ -322,8 +326,8 @@ class Objective:
         """
         if self._prepared:
             return
-        for comparison_ in self._comparisons.values():
-            comparison_.prepare()
+        for c in self._comparisons.values():
+            c.prepare()
         self._scales.prepare()
         self._prepared = True
 
@@ -335,14 +339,14 @@ class Objective:
         """
         Return the chi-square of all observations: the sum of their
         squared weighted residuals (with those of the priors of solved
-        values and the noise residuals, if any; see residuals).
+        values and the noise residuals, if any; see residuals), or -2
+        times the log-likelihood of a likelihood without residuals
+        (see LikelihoodUser).
 
         Parameters
         ----------
-        params : ParamValues
-            The parameters of the models, prefixed (see pdescs).
-        out_extra : Extras, optional
-            Where the extra outputs of the models go, if wanted.
+        params, out_extra
+            See evaluate.
 
         Returns
         -------
@@ -357,18 +361,18 @@ class Objective:
             out_extra: Extras | None = None
     ) -> float:
         """
-        Return the log-likelihood of all observations: -chi2 / 2, and
-        with solved values, their integral (see Solve). The part of the
-        Gaussian normalisation that depends only on the errors of the
-        data is left out (with a fitted noise, the rest is in the
-        chi-square, as its noise residuals).
+        Return the log-likelihood of all observations: -chi2 / 2 (but
+        the constant of scale_min that the noise residuals of a fitted
+        noise hold; see LikelihoodGauss), and with solved values, their
+        integral (see Solve). The part of the Gaussian normalisation
+        that depends only on the errors of the data is left out (with a
+        fitted noise, the rest is in the chi-square, as its noise
+        residuals).
 
         Parameters
         ----------
-        params : ParamValues
-            The parameters of the models, prefixed (see pdescs).
-        out_extra : Extras, optional
-            Where the extra outputs of the models go, if wanted.
+        params, out_extra
+            See evaluate.
 
         Returns
         -------
@@ -391,19 +395,22 @@ class Objective:
         solved values are regularised by their priors (e.g. the weights
         of orbits), the lower, the better: the chi-square alone prefers
         the weakest regularisation, which fits the noise. Without solved
-        values, it is the chi-square.
+        values, it is the chi-square, but the constant of a fitted noise
+        (as log_likelihood).
 
         Parameters
         ----------
-        params : ParamValues
-            The parameters of the models, prefixed (see pdescs).
-        out_extra : Extras, optional
-            Where the extra outputs of the models go, if wanted.
+        params, out_extra
+            See evaluate.
 
         Returns
         -------
         float
             The AICp.
+
+        References
+        ----------
+        Lipka, M., & Thomas, J. 2021, MNRAS, 504, 4599
         """
         return self.merits(params, out_extra).aicp
 
@@ -415,6 +422,16 @@ class Objective:
         """
         Return the chi-square, the log-likelihood and the AICp of all
         observations, of one evaluation (see evaluate).
+
+        Parameters
+        ----------
+        params, out_extra
+            See evaluate.
+
+        Returns
+        -------
+        Merits
+            The merits.
         """
         return self.evaluate(params, out_extra).merits
 
@@ -439,9 +456,16 @@ class Objective:
         -------
         ObjectiveEvaluation
             The evaluation.
+
+        Raises
+        ------
+        ModelEvaluationError
+            If the models cannot be evaluated at the values (fitters
+            count such values as ones they cannot evaluate).
         """
-        self._update_residual_d(params, out_extra)
-        return self._evaluation()
+        with self._group_plan.lock():
+            self._update_residual_d(params, out_extra)
+            return self._evaluation()
 
     def _evaluation(self) -> ObjectiveEvaluation:
         """
@@ -451,7 +475,7 @@ class Objective:
         comparisons = self._comparisons.values()
         with self._group_plan.timers().measure('objective_residual_sum_eval'):
             data_chi2 = float(sum(
-                comparison_.chi2() for comparison_ in comparisons))
+                c.chi2() for c in comparisons))
         prior_chi2 = float(sum(
             np.sum(residuals ** 2) for residuals in self._solve_residuals()))
         chi2 = data_chi2 + prior_chi2
@@ -489,10 +513,8 @@ class Objective:
 
         Parameters
         ----------
-        params : ParamValues
-            The parameters of the models, prefixed (see pdescs).
-        out_extra : Extras, optional
-            Where the extra outputs of the models go, if wanted.
+        params, out_extra
+            See evaluate.
 
         Returns
         -------
@@ -506,15 +528,20 @@ class Objective:
         ValueError
             If an observation gives no residuals
             (see require_residuals).
+        ModelEvaluationError
+            If the models cannot be evaluated at the values
+            (see evaluate).
         """
         self.require_residuals()
-        self._update_residual_h(params, out_extra)
-        comparisons = self._comparisons.values()
-        # Joined from the memory of the comparisons into a new array
-        vectors = [c.residual_vector_h() for c in comparisons]
-        noise = [c.noise_residuals() for c in comparisons]
-        return np.concatenate(
-            [*vectors, *self._solve_residuals(), *noise], dtype=np.float64)
+        with self._group_plan.lock():
+            self._update_residual_h(params, out_extra)
+            comparisons = self._comparisons.values()
+            # Joined from the memory of the comparisons into a new array
+            vectors = [c.residual_vector_h() for c in comparisons]
+            noise = [c.noise_residuals() for c in comparisons]
+            return np.concatenate(
+                [*vectors, *self._solve_residuals(), *noise],
+                dtype=np.float64)
 
     def residuals_and_merits(
             self,
@@ -527,10 +554,8 @@ class Objective:
 
         Parameters
         ----------
-        params : ParamValues
-            The parameters of the models, prefixed (see pdescs).
-        out_extra : Extras, optional
-            Where the extra outputs of the models go, if wanted.
+        params, out_extra
+            See evaluate.
 
         Returns
         -------
@@ -539,8 +564,9 @@ class Objective:
         Merits
             The merits.
         """
-        residuals = self.residuals(params, out_extra)
-        return residuals, self._evaluation().merits
+        with self._group_plan.lock():
+            residuals = self.residuals(params, out_extra)
+            return residuals, self._evaluation().merits
 
     def pointwise_log_likelihood(self, params: ParamValues) -> np.ndarray:
         """
@@ -548,9 +574,9 @@ class Objective:
         that counts (see Comparison.counted; not the values the data
         mask), in the order of residuals: -r^2 / 2 of its weighted
         residual r, so that they sum to the log-likelihood
-        (see log_likelihood); for comparisons of models that leave
-        points out (e.g. analysis.loo). With correlated noise, the
-        points are the components of the whitening, not the pixels.
+        (see log_likelihood); for criteria of models that leave points
+        out (e.g. PSIS-LOO; Vehtari et al. 2017). With correlated noise,
+        the points are the components of the whitening, not the pixels.
 
         Parameters
         ----------
@@ -564,19 +590,30 @@ class Objective:
 
         Raises
         ------
-        NotImplementedError
-            If an observation fits its noise, or values are solved
-            (see Solve), whose terms are sums over many points.
         ValueError
-            If an observation gives no residuals
+            If values are solved (see Solve), whose terms are not of
+            single points, or an observation gives no residuals
             (see require_residuals).
+        NotImplementedError
+            If an observation fits its noise.
+        ModelEvaluationError
+            If the models cannot be evaluated at the values
+            (see evaluate).
+
+        References
+        ----------
+        Vehtari, A., Gelman, A., & Gabry, J. 2017, Stat. Comput., 27,
+            1413
         """
-        comparisons = self._comparisons.values()
-        if self._blocks or any(c.noise_residuals().size for c in comparisons):
+        if self._blocks:
+            raise ValueError(
+                "the log-likelihood with solved values (e.g. flux scales) "
+                "is not a sum over single points")
+        if any(c.noise_residuals().size for c in self._comparisons.values()):
             raise NotImplementedError(
-                "the log-likelihood of each point is not given with a fitted "
-                "noise or solved values (e.g. flux scales): their terms are "
-                "sums over many points")
+                "the log-likelihood of each point with a fitted noise is not "
+                "implemented")
+        comparisons = self._comparisons.values()
         counted = np.concatenate([c.counted() for c in comparisons])
         return -0.5 * self.residuals(params)[counted] ** 2
 
@@ -585,9 +622,7 @@ class Objective:
         Return the sum of the squared noise residuals of all
         observations (see LikelihoodGauss), of the last evaluation.
         """
-        return float(sum(
-            np.sum(c.noise_residuals() ** 2)
-            for c in self._comparisons.values()))
+        return float(sum(c.noise_chi2() for c in self._comparisons.values()))
 
     def solves(self) -> dict[str, Solve]:
         """Return the solve of each solved element, by element name."""
@@ -613,10 +648,7 @@ class Objective:
         # m_eff: 1 decided by the data, 0 by its prior or at its
         # minimum), not as 1: a value its data decide uses up a degree
         # of freedom, and the residual of its prior, about 0 then, is
-        # not a residual of the data (see nresiduals). Counting it as 1
-        # with its prior residual as a residual (net 0) left the degrees
-        # of freedom too large by about 1 for each value the data
-        # decide.
+        # not a residual of the data (see nresiduals)
         return float(sum(
             solution.m_eff for solution in self._solutions.values()))
 
@@ -654,30 +686,62 @@ class Objective:
         """
         Return the part of the chi-square of the data of the last
         evaluation of censored values (see Comparison.censored_chi2).
+
+        Raises
+        ------
+        RuntimeError
+            If it has no evaluation (see evaluate).
         """
+        self._check_evaluated()
         return float(sum(
             c.censored_chi2() for c in self._comparisons.values()))
 
     def dof(self, nfitted: float) -> float:
         """
-        Return the degrees of freedom of a fit of nfitted values (its
-        free elements, and the effective number of its solved values,
-        see ObjectiveEvaluation.nnuisance): the independent residuals of
-        the data (see nindependent), but those of censored values
-        (see censored_chi2), less nfitted.
+        Return the degrees of freedom of a fit: the independent
+        residuals of the data (see nindependent), but those of censored
+        values (see ncensored), less the values fitted.
+
+        Parameters
+        ----------
+        nfitted : float
+            The number of values fitted: the free elements, and the
+            effective number of the solved values
+            (see ObjectiveEvaluation.nnuisance).
+
+        Returns
+        -------
+        float
+            The degrees of freedom.
         """
         return self.nindependent() - self.ncensored() - nfitted
 
     def reduced_chi2(self, nfitted: float) -> float:
         """
         Return the reduced chi-square of the data of the last evaluation
-        (see evaluate), of a fit of nfitted values (see dof): the
-        chi-square of the data over the degrees of freedom; NaN without
-        any.
+        (see evaluate): the chi-square of the data over the degrees of
+        freedom; NaN without any.
+
+        Parameters
+        ----------
+        nfitted : float
+            The number of values fitted (see dof).
+
+        Returns
+        -------
+        float
+            The reduced chi-square.
+
+        Raises
+        ------
+        RuntimeError
+            If it has no evaluation.
         """
+        self._check_evaluated()
         dof = self.dof(nfitted)
-        return self._data_chi2(self._comparisons.values()) / dof \
-            if dof > 0 else np.nan
+        if dof <= 0:
+            return np.nan
+        return self._data_chi2(self._comparisons.values()) / dof
 
     def observation_reduced_chi2(self) -> dict[int, float]:
         """
@@ -687,13 +751,33 @@ class Objective:
         reduced_chi2) over its independent residuals but those of
         censored values (no fitted values count against one observation:
         they are shared by all); NaN without any.
+
+        Returns
+        -------
+        dict of int to float
+            The reduced chi-square of each observation.
+
+        Raises
+        ------
+        RuntimeError
+            If it has no evaluation.
         """
+        self._check_evaluated()
         result = {}
-        for i, comparison_ in self._comparisons.items():
-            count = comparison_.nindependent() - comparison_.ncensored()
-            result[i] = self._data_chi2([comparison_]) / count \
-                if count > 0 else np.nan
+        for i, c in self._comparisons.items():
+            count = c.nindependent() - c.ncensored()
+            result[i] = self._data_chi2([c]) / count if count > 0 else np.nan
         return result
+
+    def _check_evaluated(self) -> None:
+        """
+        Raise RuntimeError unless its memory holds an evaluation, which
+        the methods of the last evaluation read (e.g. not before the
+        first, after close, or after one that failed).
+        """
+        if not self._evaluated:
+            raise RuntimeError(
+                "the objective has no evaluation: evaluate it first")
 
     @staticmethod
     def _data_chi2(comparisons: Iterable[Comparison]) -> float:
@@ -703,17 +787,13 @@ class Objective:
         the residuals of censored values, nor those of the priors of
         solved values, which are not of the data.
         """
-        # Of the data alone: the residuals of the priors of solved
-        # values are not of the data, as the degrees of freedom leave
-        # out their nnuisance, nor the noise residuals of a fitted
-        # noise; with them, it was ~13 for ~2.5 in a Schwarzschild fit,
-        # and it scales the covariance. Nor of censored values, the
-        # probabilities of being below their limits, ~0 well below them,
-        # which with a degree of freedom each made a fit of a moment map
-        # with upper limits look of errors overestimated, 0.72, for
-        # errors underestimated, 1.32
+        # Of the data alone, as the degrees of freedom: the residuals
+        # of the priors of solved values and the noise residuals of a
+        # fitted noise are not of the data, and those of censored
+        # values, about 0 well below their limits, have no degree of
+        # freedom (see dof)
         return float(sum(
-            c.chi2() - np.sum(c.noise_residuals() ** 2) - c.censored_chi2()
+            c.chi2() - c.noise_chi2() - c.censored_chi2()
             for c in comparisons))
 
     def _solve_residuals(self) -> list[np.ndarray]:
@@ -742,12 +822,13 @@ class Objective:
         ValueError
             If an observation gives no residuals.
         """
-        for i, comparison_ in self._comparisons.items():
-            if not comparison_.gives_residuals():
+        observations = self._group.observations()
+        for i, c in self._comparisons.items():
+            if not c.gives_residuals():
+                which = _observation_named(observations[i].name(), i)
                 raise ValueError(
-                    f"the likelihood of observation "
-                    f"{self._group.observation_label(i)} is a function of "
-                    f"the log-likelihood, which has no residuals (e.g. for "
+                    f"the likelihood of {which} is a function of the "
+                    f"log-likelihood, which has no residuals (e.g. for "
                     f"least squares); give the residuals instead "
                     f"(form 'residuals'), or use another fitter")
 
@@ -762,23 +843,30 @@ class Objective:
         other, in a new array (without its noise residuals;
         see residuals). They are the residuals of its comparison, whose
         squares sum to its chi-square (see Comparison): weighted, and
-        whitened where the noise is correlated.
+        whitened where the noise is correlated; 0 of a likelihood
+        without residuals (see gives_residuals).
 
         Parameters
         ----------
-        params : ParamValues
-            The parameters of the models, prefixed (see pdescs).
-        out_extra : Extras, optional
-            Where the extra outputs of the models go, if wanted.
+        params, out_extra
+            See evaluate.
 
         Returns
         -------
         list of np.ndarray
             The residuals of each observation.
+
+        Raises
+        ------
+        ModelEvaluationError
+            If the models cannot be evaluated at the values
+            (see evaluate).
         """
-        self._update_residual_h(params, out_extra)
-        return [
-            c.residual_vector_h().copy() for c in self._comparisons.values()]
+        with self._group_plan.lock():
+            self._update_residual_h(params, out_extra)
+            return [
+                c.residual_vector_h().copy()
+                for c in self._comparisons.values()]
 
     def residual_nddata_h(
             self,
@@ -789,23 +877,44 @@ class Objective:
         Return the residuals of each data item of each observation it
         compares, on the host, as new arrays of the shape of the data
         (see residual_vector_h).
+
+        Parameters
+        ----------
+        params, out_extra
+            See evaluate.
+
+        Returns
+        -------
+        list of dict of str to np.ndarray
+            The residuals of each data item, by name, of each
+            observation.
+
+        Raises
+        ------
+        ModelEvaluationError
+            If the models cannot be evaluated at the values
+            (see evaluate).
         """
-        self._update_residual_h(params, out_extra)
-        return [
-            {key: residual.copy()
-             for key, residual in c.residual_nddata_h().items()}
-            for c in self._comparisons.values()]
+        with self._group_plan.lock():
+            self._update_residual_h(params, out_extra)
+            return [
+                {key: residual.copy()
+                 for key, residual in c.residual_nddata_h().items()}
+                for c in self._comparisons.values()]
 
     def _update_residual_h(
             self,
             params: ParamValues,
             out_extra: Extras | None = None
     ) -> None:
-        """Evaluate the residuals, and copy them to the host."""
+        """
+        Evaluate the residuals, and copy them to the host. The caller
+        holds the lock of the plan.
+        """
         self._update_residual_d(params, out_extra)
         with self._group_plan.timers().measure('objective_residual_d2h'):
-            for comparison_ in self._comparisons.values():
-                comparison_.copy_to_host()
+            for c in self._comparisons.values():
+                c.copy_to_host()
 
     def _update_residual_d(
             self,
@@ -824,6 +933,8 @@ class Objective:
         group_plan = self._group_plan
         solutions: dict[Block, Solution] = {}
         with group_plan.lock():
+            # Its memory holds no evaluation until this one ends
+            self._evaluated = False
             values = self._scales.neutral(params)
             for block in self._basis_blocks:
                 solutions[block] = solution = block.solve(values)
@@ -832,9 +943,10 @@ class Objective:
             with group_plan.timers().measure('objective_residual_eval'):
                 scaled, scales = self._scales.solve(models, values)
                 solutions |= scaled
-                for i, comparison_ in self._comparisons.items():
-                    comparison_.evaluate(models[i], values, scales.get(i, {}))
-        self._solutions = solutions
+                for i, c in self._comparisons.items():
+                    c.evaluate(models[i], values, scales.get(i, {}))
+            self._solutions = solutions
+            self._evaluated = True
 
     def model_h(
             self,
@@ -844,8 +956,8 @@ class Objective:
         """
         Evaluate the model data of every observation of the group as it
         compares them with their data, on the host, in new arrays: those
-        that its blocks give (e.g. the orbits in the series of the data,
-        see OrbitBlock), and the others as the plan evaluates them
+        of solved values that it gives (e.g. the orbits in the series of
+        their data), and the others as the plan evaluates them
         (see GroupPlan.model_h). The values of the parameters must have
         those of the solved elements (see evaluate and
         ObjectiveEvaluation.solved), which the models take.
@@ -863,6 +975,12 @@ class Objective:
         -------
         list of HostModelData
             The model data of each observation.
+
+        Raises
+        ------
+        ModelEvaluationError
+            If the models cannot be evaluated at the values
+            (see evaluate).
         """
         group_plan = self._group_plan
         with group_plan.lock():
@@ -890,8 +1008,9 @@ class Objective:
         for block in self._basis_blocks:
             given |= block.models(values)
         observations = list(observations)
-        evaluated = observations if out_extra is not None \
-            else [i for i in observations if i not in given]
+        evaluated = (
+            observations if out_extra is not None
+            else [i for i in observations if i not in given])
         models = list(self._group_plan.model_d(values, out_extra, evaluated))
         for i, model in given.items():
             models[i] = model

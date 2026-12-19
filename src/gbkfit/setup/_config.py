@@ -672,7 +672,7 @@ def _load_sections(
     # The rules of the solved elements, as the objective of
     # observations compared checks them, but before any plan;
     # see check_solves
-    if likelihoods.observations():
+    if likelihoods.compared():
         with config_path('params'):
             raise_all(
                 [ConfigError(problem) for problem in check_solves(

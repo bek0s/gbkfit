@@ -1,7 +1,7 @@
 """
 The recordings of orbits of an objective (OrbitRecording): the orbits of
 the stars of a spheroid whose weights are solved
-(see linearity.orbit_weights), recorded in the bins of the observations
+(see model.orbit_weights), recorded in the bins of the observations
 with data that see them, in the series of their data, where the models
 of the bins are linear in the weights (see OrbitSeries).
 """
@@ -21,16 +21,10 @@ from gbkfit.model.components.spheroids import (
 from gbkfit.moments import gauss_hermite_norm, moment_item
 from gbkfit.observation import ModelData, ModelItem
 from gbkfit.params import ModelEvaluationError, ParamValues
+from .likelihoods import _observation_named
 
 if TYPE_CHECKING:
     from gbkfit.observation import ObservationGroup, ObservationRegionMoments
-
-
-__all__ = [
-    'LinearMoment',
-    'OrbitRecording',
-    'OrbitSeries'
-]
 
 
 _log = logging.getLogger(__name__)
@@ -39,10 +33,13 @@ _log = logging.getLogger(__name__)
 # fraction of it, before a warning (the target of the design)
 _ENERGY_DRIFT = 1e-3
 
-
 # The relative error of the light of the spheroid in the bins and in the
 # cells, which the orbits must hold (the constraints)
 _LIGHT_ERROR = 0.01
+
+# The share of the light of the spheroid below which a cell holds none:
+# its constraint, relative to its light, is left out
+_EMPTY_CELL = 1e-12
 
 # The integral of the light over each cell of a sky grid: Gauss-Legendre
 # nodes along each axis of a square, and a square is split in four while
@@ -56,10 +53,10 @@ _CELL_DEPTH = 12
 class LinearMoment(NamedTuple):
     """
     A moment of the bins of an observation, linear in the weights f of
-    the orbits that it sees (see OrbitSeries): base + slope (moments @
-    f), of the base and the slope of each bin, and the moments of the
-    orbits in the series of each bin at weights 1 (an array of shape
-    (nbins, norbits)).
+    the orbits that it sees (see OrbitSeries):
+    base + slope (moments @ f), of the base and the slope of each bin,
+    and the moments of the orbits in the series of each bin at weights 1
+    (an array of shape (nbins, norbits)).
     """
     base: np.ndarray
     slope: np.ndarray
@@ -92,7 +89,7 @@ class OrbitSeries:
 class OrbitRecording:
     """
     The orbits of the stars of a spheroid whose weights are solved
-    (see linearity.orbit_weights), recorded in the bins of the
+    (see model.orbit_weights), recorded in the bins of the
     observations with data that see them (see OrbitBlock), whose models
     are linear in the weights there (see OrbitSeries).
 
@@ -144,7 +141,12 @@ class OrbitRecording:
         If an observation of it has a bin with some of its moments
         masked and not others, or with a sigma that is not positive
         (what its instrument and its scene may have is checked by its
-        plan, see RegionMoments).
+        plan, see RegionMomentsPlan).
+
+    References
+    ----------
+    Rix, H.-W., et al. 1997, ApJ, 488, 702
+    van der Marel, R. P., & Franx, M. 1993, ApJ, 407, 525
     """
 
     def __init__(
@@ -295,8 +297,8 @@ class OrbitRecording:
             (values[frame.posa], values[frame.incl]), state.cell_edges,
             centres,
             series)
-        if not self._cut_warned \
-                and (cut := int(np.sum(records.steps >= state.max_steps()))):
+        if (not self._cut_warned
+                and (cut := int(np.sum(records.steps >= state.max_steps())))):
             # An orbit cut by the most steps records its samples only
             # up to there, and loses the light of the rest of its time
             _log.warning(
@@ -339,7 +341,7 @@ class OrbitRecording:
             first += data.nbins
         cells = records.cells.reshape(len(scales), -1) * scales[:, None]
         cell_light = state.cell_light.ravel()
-        held = cell_light > 1e-12 * cell_light.sum()
+        held = cell_light > _EMPTY_CELL * cell_light.sum()
         rows = np.vstack((
             moments[:, :, 0].T / bins_light[:, None],
             cells[:, held].T / cell_light[held, None])) / _LIGHT_ERROR
@@ -410,21 +412,21 @@ class _BinsData:
             for key in self.keys.values()}
         masks = [np.asarray(dataset[key].mask(), bool)
                  for key in self.keys.values()]
+        which = _observation_named(observation.name(), index)
         if not all(np.array_equal(mask, masks[0]) for mask in masks):
             raise ValueError(
-                f"the bins of observation {index}, of stars on orbits, have "
-                f"all their moments or none (their series is of their V and "
+                f"the bins of {which}, of stars on orbits, must have all "
+                f"their moments or none (their series is of their V and "
                 f"sigma)")
         self.seen = masks[0]
         self.nbins = len(self.seen)
         # The series of a bin is about its sigma, which scales it: a
-        # sigma of 0 made every evaluation NaN, with a message of no
-        # use
-        if not np.all(self.values['moment2'][self.seen] > 0):
+        # sigma of 0 would make every evaluation NaN
+        if not np.all(self.values[self.keys[2]][self.seen] > 0):
             raise ValueError(
-                f"the bins of observation {index}, of stars on orbits, have "
-                f"a positive sigma (the series of each bin is about its V "
-                f"and sigma); mask those that do not")
+                f"the bins of {which}, of stars on orbits, must have a "
+                f"positive sigma (the series of each bin is about its V and "
+                f"sigma); mask those that do not")
         # The h_m of the masked bins, NaN, add nothing to their N_b
         self.norms = np.broadcast_to(gauss_hermite_norm({
             m: np.nan_to_num(self.values[self.keys[m]])
@@ -436,8 +438,9 @@ class _BinsData:
         dispersion of the series of each bin (0 and 1 where they are
         masked).
         """
-        return (np.where(self.seen, self.values['moment1'] - vsys, 0.0),
-                np.where(self.seen, self.values['moment2'], 1.0))
+        mean, sigma = self.values[self.keys[1]], self.values[self.keys[2]]
+        return (np.where(self.seen, mean - vsys, 0.0),
+                np.where(self.seen, sigma, 1.0))
 
     def moments(
             self, moments: np.ndarray, gamma: np.ndarray
@@ -446,11 +449,11 @@ class _BinsData:
         Return each moment of its bins, linear in the weights of the
         orbits (by key), of the moments of the orbits in its bins at
         weights 1 (of shape (norbits, nbins, order + 2)) and the
-        strength gamma of the line of each bin: the order m is m0 + a
-        g_m, of gamma h_m of the orbits g_m.
+        strength gamma of the line of each bin: the order m is
+        m0 + a g_m, of gamma h_m of the orbits g_m.
         """
-        mean = np.where(self.seen, self.values['moment1'], 0.0)
-        sigma = np.where(self.seen, self.values['moment2'], 0.0)
+        mean = np.where(self.seen, self.values[self.keys[1]], 0.0)
+        sigma = np.where(self.seen, self.values[self.keys[2]], 0.0)
         parts = {1: (mean, np.sqrt(2) * sigma / gamma),
                  2: (sigma, np.sqrt(2) * sigma / gamma)}
         for m in range(3, self.order + 1):
@@ -478,8 +481,9 @@ def _bins_light(
     area = abs(np.linalg.det(inverse))
 
     def density(u: np.ndarray, v: np.ndarray) -> np.ndarray:
-        x, y = inverse @ (np.stack((u, v)) - grid.cells[:, 2:]) \
-            - centre[:, None]
+        x, y = (
+            inverse @ (np.stack((u, v)) - grid.cells[:, 2:])
+            - centre[:, None])
         return spheroid.surface_density(values, x, y)
 
     light = _cells_integral(density, cells % nx, cells // nx) * area

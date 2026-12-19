@@ -16,12 +16,6 @@ from ._block import Block
 from ._comparisons import Comparison
 
 
-__all__ = [
-    'FluxScales',
-    'ScaleBlock'
-]
-
-
 class ScaleBlock(Block):
     """
     Elements of the flux scale of an observation solved by one solve
@@ -36,7 +30,7 @@ class ScaleBlock(Block):
         The observation, by index.
     param : str
         The parameter of its flux scale.
-    indices : np.ndarray, optional
+    indices : np.ndarray or None
         The indices of the elements (None for a scalar parameter).
     scale : FluxScale
         How the scale scales the model of the observation.
@@ -176,8 +170,8 @@ class FluxScales:
                 1 if scale.axis in (None, k) else n
                 for k, n in enumerate(
                     self._comparisons[i].dataset().shape()))
-            self._h_scales[i], self._d_scales[i] = \
-                self._drivers[i].mem_alloc_s(shape, observation.dtype())
+            self._h_scales[i], self._d_scales[i] = (
+                self._drivers[i].mem_alloc_s(shape, observation.dtype()))
 
     def close(self) -> None:
         """Release its memory; prepare allocates it again."""
