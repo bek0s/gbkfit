@@ -366,7 +366,7 @@ function ParamLine({
 
 // A parameter of the fit, as one of a galaxy (its owner relative to the
 // galaxy that makes it), for the parts of the galaxy's rows
-function asParam(param: SetupParam): Param {
+export function asParam(param: SetupParam): Param {
   return { name: param.name, title: param.title, desc: param.desc, size: param.size, default: param.default, unit: param.unit, range: param.range ?? '(-inf, inf)', period: param.period ?? null, owner: param.owner[0] === 'galaxies' ? param.owner.slice(2) : [] };
 }
 

@@ -20,6 +20,8 @@ import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
 import { isObject } from '../galaxy/options';
+import { settingOf, valueAt, withValues } from '../galaxy/params';
+import { asParam } from './FitParams';
 import { FitSheet, type SetupParam } from './Recipe';
 import { itemsOf, withOwnProperty, type Options } from './recipe';
 import { RunCard, RunPage, useFitRuns } from './Runs';
@@ -84,14 +86,20 @@ export function FitScreen({ name }: { name: string }) {
     setShown(job.id);
   };
   // (the best values of a run as the starts of the free parameters: in the
-  // fit's own layer, their ranges kept; the elements of vectors set apart
-  // are left as they are)
+  // fit's own layer, their ranges kept; of a vector, its elements fitted
+  // (e.g. 'vrot[3]') each its own, the others as they were; elements set
+  // apart (e.g. 'vrot[0:3]') are left as they are)
   const startFrom = (values: Record<string, number>) =>
     draft.edit((s) =>
-      Object.entries(values).reduce((next, [key, value]) => {
-        if (key.includes('[')) return next;
-        const property = params.find((p) => p.name === key)?.properties[key];
-        return withOwnProperty(next, key, isObject(property) ? { ...property, value } : { value });
+      params.reduce((next, p) => {
+        const property = p.properties[p.name];
+        const value = values[p.name];
+        if (value !== undefined) return withOwnProperty(next, p.name, isObject(property) ? { ...property, value } : { value });
+        const best = Array.from({ length: p.size }, (_, i) => values[`${p.name}[${i}]`]);
+        const setting = settingOf(p.properties, asParam(p));
+        if (setting.kind !== 'free' || best.every((v) => v === undefined)) return next;
+        const starts = best.map((v, i) => v ?? valueAt(setting.values, i) ?? 0);
+        return withOwnProperty(next, p.name, withValues(property, asParam(p), starts, false));
       }, s),
     );
   if (project === null) return null;
