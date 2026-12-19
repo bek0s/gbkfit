@@ -1898,9 +1898,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /** Problems */
-            problems: {
-                [key: string]: unknown;
-            }[];
+            problems: components["schemas"]["Problem"][];
             /** Whole */
             whole: boolean;
         };
@@ -2147,9 +2145,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /** Problems */
-            problems: {
-                [key: string]: unknown;
-            }[];
+            problems: components["schemas"]["Problem"][];
         };
         /**
          * LensRequest
@@ -2861,9 +2857,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /** Problems */
-            problems: {
-                [key: string]: unknown;
-            }[];
+            problems: components["schemas"]["Problem"][];
             /**
              * Observations
              * @default []

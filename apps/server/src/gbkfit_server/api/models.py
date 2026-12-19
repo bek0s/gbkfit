@@ -183,6 +183,17 @@ class CatalogueLine(BaseModel):
     frequency: float | None
 
 
+class Problem(BaseModel):
+    """
+    A problem of the options of a piece (see gbkfit's ConfigProblem): an
+    error or a warning, the path of the option that fixes it ([] if
+    none) and its message.
+    """
+    severity: Literal['error', 'warning']
+    path: list[str | int]
+    message: str
+
+
 class GalaxyInfo(BaseModel):
     """
     A galaxy as the library describes it (see Galaxies.describe): its
@@ -192,7 +203,7 @@ class GalaxyInfo(BaseModel):
     parameters are those of its parts made on their own).
     """
     parameters: list[dict[str, Any]]
-    problems: list[dict[str, Any]]
+    problems: list[Problem]
     whole: bool
 
 
@@ -212,7 +223,7 @@ class LensInfo(BaseModel):
     owner, their piece: ['pieces', i]), and its problems.
     """
     parameters: list[dict[str, Any]]
-    problems: list[dict[str, Any]]
+    problems: list[Problem]
 
 
 class ObservationRequest(BaseModel):
@@ -336,7 +347,7 @@ class SetupInfo(BaseModel):
     observations as a fit makes it (the data win), in their order.
     """
     parameters: list[dict[str, Any]]
-    problems: list[dict[str, Any]]
+    problems: list[Problem]
     observations: list[SamplingInfo] = []
 
 
@@ -751,17 +762,6 @@ class FolderInfo(BaseModel):
     path: str
     folders: list[str]
     files: list[FileEntry]
-
-
-class Problem(BaseModel):
-    """
-    A problem of the options of a piece (see gbkfit's ConfigProblem): an
-    error or a warning, the path of the option that fixes it ([] if
-    none) and its message.
-    """
-    severity: Literal['error', 'warning']
-    path: list[str | int]
-    message: str
 
 
 class ArrayProblem(Problem):

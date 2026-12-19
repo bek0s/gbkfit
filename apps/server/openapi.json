@@ -4407,8 +4407,7 @@
           },
           "problems": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/Problem"
             },
             "type": "array",
             "title": "Problems"
@@ -4903,8 +4902,7 @@
           },
           "problems": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/Problem"
             },
             "type": "array",
             "title": "Problems"
@@ -6433,8 +6431,7 @@
           },
           "problems": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/Problem"
             },
             "type": "array",
             "title": "Problems"
