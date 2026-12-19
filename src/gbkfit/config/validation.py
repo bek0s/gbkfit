@@ -24,8 +24,8 @@ import pydantic.warnings
 
 import gbkfit.units
 from .annotations import (
-    SEQUENCE_ORIGINS, split_bounds, unannotated, union_members, unit_kinds_of,
-    without_none)
+    SEQUENCE_ORIGINS, item_annotation, split_bounds, unannotated,
+    union_members, unit_kinds_of, without_none)
 from .families import member_of
 from .serializable import TypedSerializable
 
@@ -87,7 +87,7 @@ def describe_type(type_: Any) -> str:
     if type_ is type(None):
         return 'None'
     if typing.get_origin(type_) is Annotated:
-        return describe_type(typing.get_args(type_)[0])
+        return describe_type(unannotated(type_))
     if len(members := union_members(type_)) > 1:
         return ' | '.join(describe_type(x) for x in members)
     # Of its arguments without their markers, e.g. Sequence[int], not
@@ -306,9 +306,7 @@ def _member_of_form(value: Any, members: tuple[Any, ...]) -> Any:
     number, its one number member; else None.
     """
     def form(member: Any) -> str | None:
-        inner = split_bounds(member)[0]
-        if typing.get_origin(inner) is Annotated:
-            inner = typing.get_args(inner)[0]
+        inner = unannotated(split_bounds(member)[0])
         if typing.get_origin(inner) in SEQUENCE_ORIGINS:
             return 'sequence'
         if inner in (int, float):
@@ -354,14 +352,10 @@ def _item_error(value: Any, type_: Any) -> TypeError | ValueError | None:
     """
     if type(value) is np.ndarray:
         value = value.tolist()
-    origin = typing.get_origin(type_)
-    args = typing.get_args(type_)
-    if not isinstance(value, list | tuple) or origin not in SEQUENCE_ORIGINS:
-        return None
     # Of the tuples, only those of any length (e.g. tuple[int, ...])
-    if origin is tuple and (len(args) != 2 or args[1] is not Ellipsis):
+    item_type = item_annotation(type_)
+    if not isinstance(value, list | tuple) or item_type is None:
         return None
-    item_type = args[0] if args else Any
     for i, item in enumerate(value):
         if (error := type_error(item, item_type)) is not None:
             wrong = str(error)
@@ -379,8 +373,7 @@ def _choices(type_: Any) -> tuple[Any, ...] | None:
     Return the choices of an annotation of choices (a Literal or an
     Enum, or one with markers, e.g. Choices), or None if it is not one.
     """
-    if typing.get_origin(type_) is Annotated:
-        type_ = typing.get_args(type_)[0]
+    type_ = unannotated(type_)
     if typing.get_origin(type_) is Literal:
         return typing.get_args(type_)
     if isinstance(type_, type) and issubclass(type_, enum.Enum):

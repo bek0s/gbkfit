@@ -275,11 +275,8 @@ def config_form(type_: Any) -> str | None:
     str or None
         The name of its form, if any.
     """
-    if typing.get_origin(type_) is not Annotated:
-        return None
-    return next((
-        x.name for x in type_.__metadata__ if isinstance(x, _ConfigForm)),
-        None)
+    form = _marker(type_, _ConfigForm)
+    return None if form is None else form.name
 
 
 def option_types(func: Callable) -> dict[str, Any]:
@@ -360,11 +357,7 @@ def unit_kinds_of(type_: Any) -> UnitKinds | None:
     UnitKinds or None
         Its kinds of unit, if any.
     """
-    type_ = without_none(type_)
-    if typing.get_origin(type_) is not Annotated:
-        return None
-    kinds = [x for x in type_.__metadata__ if isinstance(x, UnitKinds)]
-    return kinds[0] if kinds else None
+    return _marker(without_none(type_), UnitKinds)
 
 
 def unit_of(type_: Any) -> str | None:
@@ -453,11 +446,8 @@ def varying_table(type_: Any) -> type | None:
     type or None
         The class of its tables, if it can vary.
     """
-    type_ = without_none(type_)
-    if typing.get_origin(type_) is not Annotated:
-        return None
-    return next((
-        x.table for x in type_.__metadata__ if isinstance(x, Varying)), None)
+    varying = _marker(without_none(type_), Varying)
+    return None if varying is None else varying.table
 
 
 def varying_options(func: Callable) -> tuple[str, ...]:
@@ -513,6 +503,21 @@ def unannotated(type_: Any) -> Any:
     return type_
 
 
+def item_annotation(type_: Any) -> Any:
+    """
+    Return the annotation of the items of a sequence annotation
+    (e.g. ``Sequence[PSF]``, or ``tuple[PSF, ...]``; Any of a bare
+    ``list``), or None if it is not one (a tuple of a given length is
+    not).
+    """
+    origin, args = typing.get_origin(type_), typing.get_args(type_)
+    if origin in (list, collections.abc.Sequence):
+        return args[0] if args else Any
+    if origin is tuple and len(args) == 2 and args[1] is Ellipsis:
+        return args[0]
+    return None
+
+
 def _either(words: list[str]) -> str:
     """Return words joined by commas, the last by 'or'."""
     if len(words) == 1:
@@ -527,6 +532,16 @@ def _admits(unit: Any, units: tuple[str, ...]) -> bool:
     (see UnitKinds), found once for each: astropy takes long to tell.
     """
     return any(unit.is_equivalent(astropy.units.Unit(x)) for x in units)
+
+
+def _marker[T](type_: Any, cls: type[T]) -> T | None:
+    """
+    Return the first marker of a class in an Annotated, or None if it
+    has none (or is not one).
+    """
+    if typing.get_origin(type_) is not Annotated:
+        return None
+    return next((x for x in type_.__metadata__ if isinstance(x, cls)), None)
 
 
 @functools.cache

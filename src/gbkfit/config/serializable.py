@@ -9,7 +9,6 @@ see Serializable.config_constructors).
 import abc
 import copy
 import importlib.util
-import inspect
 from collections.abc import Callable, Mapping
 from typing import Any, ClassVar, Self
 
@@ -314,11 +313,8 @@ def option_names(cls: type[Serializable]) -> set[str]:
     """
     names = set(cls.config_options)
     for name in cls.config_constructors:
-        params = inspect.signature(constructor_function(cls, name)).parameters
-        names.update(
-            key for key, param in params.items()
-            if key not in ('self', 'cls') and param.kind not in (
-                param.VAR_POSITIONAL, param.VAR_KEYWORD))
+        names.update(funcutils.parameter_names(
+            constructor_function(cls, name)).all)
     return names
 
 

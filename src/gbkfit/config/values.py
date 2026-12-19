@@ -10,14 +10,16 @@ a class by its options.
 import inspect
 import typing
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Annotated, Any
+from typing import Any
 
 import astropy.units
 import numpy as np
 
 import gbkfit.units
 from gbkfit.utils import funcutils, iterutils
-from .annotations import config_form, is_record, option_types, union_members
+from .annotations import (
+    config_form, is_record, item_annotation, option_types, unannotated,
+    union_members)
 from .errors import ConfigError, config_path, quoted_names
 from .families import family_of, member_of
 from .files import parse_data_file, resolve_path
@@ -156,9 +158,7 @@ def from_config(value: Any, type_: Any) -> Any:
     # An object given in Python, which may be a mapping (e.g. a Dataset)
     if isinstance(value, Serializable):
         return value
-    members = tuple(
-        member for x in union_members(type_)
-        for member in union_members(without_metadata(x)))
+    members = config_members(type_)
     if isinstance(value, str):
         return _from_string(value, members)
     if isinstance(value, Mapping):
@@ -200,9 +200,7 @@ def without_metadata(type_: Any) -> Any:
     form in configurations is that of its type; but for the types of a
     form of their own (e.g. FilePath), which are annotations.
     """
-    if typing.get_origin(type_) is Annotated and config_form(type_) is None:
-        return typing.get_args(type_)[0]
-    return type_
+    return type_ if config_form(type_) is not None else unannotated(type_)
 
 
 def takes_dicts(type_: Any) -> bool:
@@ -220,18 +218,42 @@ def takes_dicts(type_: Any) -> bool:
             and not inspect.isabstract(type_)))
 
 
-def item_annotation(type_: Any) -> Any:
+def config_members(type_: Any) -> tuple[Any, ...]:
     """
-    Return the annotation of the items of a sequence annotation
-    (e.g. ``Sequence[PSF]``, or ``tuple[PSF, ...]``), or None if it is
-    not one.
+    Return the members of a union annotation (itself, if it is not one),
+    each without its metadata (see without_metadata), of whose forms
+    configurations give its values in (see from_config).
     """
-    origin, args = typing.get_origin(type_), typing.get_args(type_)
-    if origin in (list, Sequence) and args:
-        return args[0]
-    if origin is tuple and len(args) == 2 and args[1] is Ellipsis:
-        return args[0]
-    return None
+    return tuple(
+        member for x in union_members(type_)
+        for member in union_members(without_metadata(x)))
+
+
+def dict_member(
+        value: Mapping[str, Any], members: tuple[Any, ...]
+) -> Any:
+    """
+    Return the member of a union annotation (see config_members) that a
+    dict is in the form of: a member of a family, if the dict has a
+    type (or no other member takes dicts), or else the first other
+    member that takes dicts; None if none does.
+    """
+    forms = [x for x in members if takes_dicts(x)]
+    families = [x for x in forms if family_parser(x) is not None]
+    others = [x for x in forms if family_parser(x) is None]
+    if families and ('type' in value or not others):
+        return families[0]
+    return others[0] if others else None
+
+
+def list_items(members: tuple[Any, ...]) -> Any:
+    """
+    Return the annotation of the items of a list of a union annotation
+    (see config_members): that of its first sequence member, or None if
+    it has none.
+    """
+    return next(
+        (x for x in map(item_annotation, members) if x is not None), None)
 
 
 def family_parser(type_: Any) -> TypedParser | None:
@@ -271,14 +293,11 @@ def _from_dict(value: Mapping[str, Any], members: tuple[Any, ...]) -> Any:
     """
     Return the value of a dict, of the members of a union annotation.
     """
-    forms = [x for x in members if takes_dicts(x)]
-    parsers = [p for p in map(family_parser, forms) if p is not None]
-    others = [x for x in forms if family_parser(x) is None]
-    if parsers and ('type' in value or not others):
-        return parsers[0].load(dict(value))
-    if not others:
+    member = dict_member(value, members)
+    if member is None:
         return value
-    member = others[0]
+    if (parser := family_parser(member)) is not None:
+        return parser.load(dict(value))
     if config_form(member) == 'data_file':
         return parse_data_file(value)
     if member is astropy.units.Quantity:
@@ -299,13 +318,13 @@ def _from_list(value: list | tuple, members: tuple[Any, ...]) -> Any:
     """
     Return the value of a list, of the members of a union annotation.
     """
-    annotations = [x for x in map(item_annotation, members) if x is not None]
-    if not annotations:
+    annotation = list_items(members)
+    if annotation is None:
         return value
     items = []
     for i, item in enumerate(value):
         with config_path(i):
-            items.append(_from_item(item, annotations[0]))
+            items.append(_from_item(item, annotation))
     return tuple(items) if isinstance(value, tuple) else items
 
 

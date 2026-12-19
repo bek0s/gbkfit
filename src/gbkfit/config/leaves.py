@@ -15,11 +15,10 @@ from typing import Any, NamedTuple
 import astropy.units
 
 from .annotations import (
-    config_form, is_record, option_types, union_members, varying_table)
+    config_form, is_record, option_types, varying_table)
 from .errors import ConfigError
 from .serializable import Serializable, constructor_of
-from .values import (
-    family_parser, item_annotation, takes_dicts, without_metadata)
+from .values import config_members, dict_member, family_parser, list_items
 
 
 __all__ = [
@@ -122,20 +121,17 @@ def _leaves(
     """Yield the leaves of a value of an annotation, at a path."""
     if isinstance(value, Serializable):
         return
-    members = tuple(
-        member for x in union_members(type_)
-        for member in union_members(without_metadata(x)))
+    members = config_members(type_)
     if isinstance(value, str):
         if any(config_form(m) in ('path', 'data_file') for m in members):
             yield ConfigLeaf(path, _FILE, value)
     elif isinstance(value, Mapping):
         yield from _dict_leaves(value, members, path)
     elif isinstance(value, list | tuple):
-        annotations = [
-            x for x in map(item_annotation, members) if x is not None]
-        if annotations:
+        annotation = list_items(members)
+        if annotation is not None:
             for i, item in enumerate(value):
-                yield from _leaves(item, annotations[0], (*path, i))
+                yield from _leaves(item, annotation, (*path, i))
 
 
 def _dict_leaves(
@@ -147,17 +143,14 @@ def _dict_leaves(
     Yield the leaves of a dict of the members of a union annotation, as
     from_config chooses the member that reads it.
     """
-    forms = [x for x in members if takes_dicts(x)]
-    parsers = [p for p in map(family_parser, forms) if p is not None]
-    others = [x for x in forms if family_parser(x) is None]
-    if parsers and ('type' in value or not others):
-        cls = parsers[0].registered_classes().get(value.get('type'))
+    member = dict_member(value, members)
+    if member is None:
+        return
+    if (parser := family_parser(member)) is not None:
+        cls = parser.registered_classes().get(value.get('type'))
         if cls is not None:
             yield from _object_leaves(value, cls, path)
         return
-    if not others:
-        return
-    member = others[0]
     if config_form(member) == 'data_file':
         if isinstance(value.get('file'), str):
             yield ConfigLeaf((*path, 'file'), _FILE, value['file'])
