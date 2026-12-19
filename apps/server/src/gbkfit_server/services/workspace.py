@@ -81,7 +81,7 @@ _STUDIO_PIECES = {'comparisons': ('datasets',)}
 
 # The folders of the pieces whose values of parameters the Studio keeps
 # in the piece of params of their name (e.g. galaxies/disk.yaml in
-# params/disk.yaml): as one is renamed, that piece follows
+# params/disk.yaml): as one is renamed or deleted, that piece follows
 _VALUED = ('galaxies', 'lenses')
 
 
@@ -414,7 +414,8 @@ class Workspace:
     def delete_piece(self, relative: str) -> None:
         """
         Delete a piece (or a setup) of a project by its path; its files
-        of data stay.
+        of data stay. A galaxy or a lens goes with its piece of params
+        (see _VALUED): a new one of its name starts from its defaults.
 
         Raises
         ------
@@ -424,6 +425,8 @@ class Workspace:
         target, folder, name = self._piece_of(relative)
         if folder not in _STUDIO_PIECES:
             target.delete_piece(folder, name)
+            if folder in _VALUED and name in target.names('params'):
+                target.delete_piece('params', name)
             return
         path = _studio_file(target.path, folder, name)
         path.unlink()

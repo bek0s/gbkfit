@@ -7,7 +7,7 @@
 // end of the actions of the screen.
 import { Tooltip } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
-import { useBlockPath, useDeleteBlock, useReferences, useRenameBlock } from '../api/queries';
+import { useBlockPath, useDeleteBlock, useReferences, useRenameBlock, VALUED } from '../api/queries';
 import { MoreIcon } from '../components/icons';
 import { Button } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
@@ -188,7 +188,8 @@ function DeleteDialog({ project, folder, name, path, onClose }: DialogProps) {
     <Dialog title={`Delete the ${what}`} onClose={onClose}>
       <div className="dialog-form">
         <p>
-          This deletes the {what} <b className="mono">{name}</b>.
+          This deletes the {what} <b className="mono">{name}</b>
+          {VALUED.includes(folder) ? ', with the values of its parameters.' : '.'}
           {folder === 'datasets' && ' Its files of data stay in the project.'}
         </p>
         {named.length > 0 && (

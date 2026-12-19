@@ -267,6 +267,15 @@ def test_a_galaxy_is_renamed_with_its_values(client):
         'galaxies'] == ['thin']
 
 
+def test_a_galaxy_is_deleted_with_its_values(client):
+    # The piece of params of its name goes too: a new galaxy of the
+    # name does not take the values of the one deleted
+    assert client.delete(
+        '/api/v1/pieces/study/galaxies/disk.yaml').status_code == 204
+    pieces = client.get('/api/v1/projects/study').json()['pieces']
+    assert pieces['galaxies'] == [] and pieces['params'] == []
+
+
 def test_a_project_gives_the_links_of_its_pieces(client):
     # Each piece or setup that names a piece, and whether that is
     # missing: the setup names its galaxy, observation and params; once

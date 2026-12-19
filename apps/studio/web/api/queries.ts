@@ -578,8 +578,9 @@ export function useRenameBlock(project: string) {
 type ProjectInfo = components['schemas']['ProjectInfo'];
 
 // The folders of the blocks whose values the Studio keeps in the params
-// block of their name (e.g. the galaxy disk in params/disk.yaml)
-const VALUED = ['galaxies', 'lenses'];
+// block of their name (e.g. the galaxy disk in params/disk.yaml); the
+// server renames and deletes that block with them
+export const VALUED = ['galaxies', 'lenses'];
 
 // The file of a block renamed (from its file): of the same folder and
 // format
@@ -616,7 +617,8 @@ export function useDeleteBlock(project: string) {
     onSuccess: (_, path) => {
       client.invalidateQueries({ queryKey: keys.project(project) });
       client.removeQueries({ queryKey: keys.piece(path) });
-      client.invalidateQueries({ queryKey: ['references'] });
+      // (but of the piece, which names nothing now)
+      client.invalidateQueries({ queryKey: ['references'], predicate: (query) => query.queryKey[1] !== path });
     },
   });
 }
