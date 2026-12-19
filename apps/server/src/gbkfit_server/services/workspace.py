@@ -118,7 +118,8 @@ class ProjectInfo:
 class FolderInfo:
     """
     A folder: its path, and the names of its folders and the names and
-    sizes (bytes) of its files ({name, size}), but the hidden ones.
+    sizes (bytes) of its files, and whether each is a file of data that
+    GBKFIT reads ({name, size, data}), but the hidden ones.
     """
     path: str
     folders: list[str]
@@ -525,7 +526,8 @@ class Workspace:
         return FolderInfo(
             self.relative(str(path)),
             [entry.name for entry in entries if entry.is_dir()],
-            [dict(name=entry.name, size=entry.stat().st_size)
+            [dict(name=entry.name, size=entry.stat().st_size,
+                  data=entry.name.lower().endswith(_DATA_FILES))
              for entry in entries if entry.is_file()])
 
     def describe(

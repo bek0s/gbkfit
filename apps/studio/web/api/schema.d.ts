@@ -1760,13 +1760,16 @@ export interface components {
         };
         /**
          * FileEntry
-         * @description A file of a folder: its name, and its size (bytes).
+         * @description A file of a folder: its name, its size (bytes), and whether it is a
+         *     file of data that GBKFIT reads (FITS).
          */
         FileEntry: {
             /** Name */
             name: string;
             /** Size */
             size: number;
+            /** Data */
+            data: boolean;
         };
         /**
          * FittedRunInfo

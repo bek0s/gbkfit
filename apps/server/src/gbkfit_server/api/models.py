@@ -749,9 +749,13 @@ class LSFViewInfo(BaseModel):
 
 
 class FileEntry(BaseModel):
-    """A file of a folder: its name, and its size (bytes)."""
+    """
+    A file of a folder: its name, its size (bytes), and whether it is a
+    file of data that GBKFIT reads (FITS).
+    """
     name: str
     size: int
+    data: bool
 
 
 class FolderInfo(BaseModel):

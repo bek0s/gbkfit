@@ -885,9 +885,12 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     fits.writeto(
         pathlib.Path(root, 'study/data/cube.fits'),
         np.zeros((4, 3, 2), np.float32), header)
+    pathlib.Path(root, 'study/data/notes.txt').write_text(
+        'a cube', encoding='utf-8')
     folder = client.get('/api/v1/folders/study/data').json()
     assert folder['folders'] == []
-    assert [f['name'] for f in folder['files']] == ['cube.fits']
+    assert [(f['name'], f['data']) for f in folder['files']] == [
+        ('cube.fits', True), ('notes.txt', False)]
     assert client.get('/api/v1/folders/study/none').status_code == 404
     (array,) = client.get('/api/v1/describe/study/data/cube.fits').json()
     assert array['shape'] == [2, 3, 4]

@@ -47,6 +47,9 @@ export function useFileSource(project: string, onFile: (path: string) => void): 
     ) : null;
   const hidden = (
     <>
+      {/* (the endings the dialog of files offers: a hint, by the last
+      ending of a name, e.g. .gz of .fits.gz; the server refuses the files
+      GBKFIT does not read, saying so) */}
       <input
         ref={input}
         type="file"

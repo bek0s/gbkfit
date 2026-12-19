@@ -1,17 +1,10 @@
 // A dialog to choose a file of data in a folder of the workspace, whose
 // folders are browsed but never above it; only the files of data that
-// GBKFIT reads are shown.
+// GBKFIT reads are shown (as the server marks them).
 import { useState } from 'react';
 import { useFolder } from '../api/queries';
 import { NavItem } from './ui/basics';
 import { Dialog } from './ui/overlays';
-
-// The endings of the names of the files of data that GBKFIT reads (FITS)
-const DATA_FILES = ['.fits', '.fit', '.fts', '.fits.gz'];
-
-export function isDataFile(name: string): boolean {
-  return DATA_FILES.some((ending) => name.toLowerCase().endsWith(ending));
-}
 
 // A path of the workspace joined to a name in it ('.': the workspace)
 export function joinPath(folder: string, name: string): string {
@@ -38,7 +31,7 @@ export function FilePicker({
 }) {
   const [folder, setFolder] = useState(root);
   const listing = useFolder(folder);
-  const files = (listing.data?.files ?? []).filter((file) => isDataFile(file.name));
+  const files = (listing.data?.files ?? []).filter((file) => file.data);
   const inside = folder === root ? '' : folder.slice(root === '.' ? 0 : root.length + 1);
   return (
     <Dialog title={title} onClose={onClose}>

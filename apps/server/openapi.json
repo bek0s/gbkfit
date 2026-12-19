@@ -4139,15 +4139,20 @@
           "size": {
             "type": "integer",
             "title": "Size"
+          },
+          "data": {
+            "type": "boolean",
+            "title": "Data"
           }
         },
         "type": "object",
         "required": [
           "name",
-          "size"
+          "size",
+          "data"
         ],
         "title": "FileEntry",
-        "description": "A file of a folder: its name, and its size (bytes)."
+        "description": "A file of a folder: its name, its size (bytes), and whether it is a\nfile of data that GBKFIT reads (FITS)."
       },
       "FittedRunInfo": {
         "properties": {
