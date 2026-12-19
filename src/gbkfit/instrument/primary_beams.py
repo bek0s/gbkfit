@@ -4,6 +4,7 @@ where it points (e.g. the primary beam of a radio interferometer).
 """
 
 import abc
+from collections.abc import Sequence
 from typing import Annotated, Any
 
 import astropy.units as u
@@ -16,7 +17,8 @@ from gbkfit.config import (
     DataFile, TypedParser, Unit, check_options, dumped_file, split_data_file)
 from gbkfit.grid import (
     GRID_TITLES, Grid, Length, Offset, Rota, Rpix, Rval, Step,
-    VelocityConvention, check_overlap, make_grid, pixels_on, sky_positions)
+    VelocityConvention, check_overlap, frame_to_frame, make_grid, pixels_on,
+    sky_positions)
 from gbkfit.io import header_shape, read_data, read_header, write_data
 from . import _responses, varying
 
@@ -41,7 +43,9 @@ class PrimaryBeam(_responses.Response):
     and at).
     """
 
-    def response(self, grid: Grid) -> np.ndarray:
+    def response(
+            self, grid: Grid, centre: Sequence[float] | None = None
+    ) -> np.ndarray:
         """
         Return the response at the pixels of a grid.
 
@@ -49,6 +53,11 @@ class PrimaryBeam(_responses.Response):
         ----------
         grid : Grid
             The grid; only its x and y axes are used.
+        centre : Sequence of float, optional
+            The RA and Dec (degrees) that the pointing of a beam is an
+            offset from (e.g. the phase centre of visibilities); by
+            default the reference pixel of the grid. An image of a beam
+            is placed by its own RA and Dec.
 
         Returns
         -------
@@ -62,10 +71,12 @@ class PrimaryBeam(_responses.Response):
             each channel; see at).
         """
         self._check_not_varying()
-        return self._response_impl(grid)
+        return self._response_impl(grid, centre)
 
     @abc.abstractmethod
-    def _response_impl(self, grid: Grid) -> np.ndarray:
+    def _response_impl(
+            self, grid: Grid, centre: Sequence[float] | None
+    ) -> np.ndarray:
         """The response at the pixels of a grid (see response)."""
 
 
@@ -136,8 +147,12 @@ class _RadialPrimaryBeam(PrimaryBeam):
                        self._y)
             for frequency in varying.to_frequencies(points, convention)]
 
-    def _response_impl(self, grid: Grid) -> np.ndarray:
+    def _response_impl(
+            self, grid: Grid, centre: Sequence[float] | None
+    ) -> np.ndarray:
         x, y = sky_positions(grid)
+        if centre is not None:
+            x, y = frame_to_frame(x, y, grid.coords.rval, centre)
         radius = np.hypot(x - self._x, y - self._y)
         return self._profile(radius / self._fwhm)
 
@@ -300,7 +315,10 @@ class PrimaryBeamImage(PrimaryBeam):
         self._grid = make_grid(
             data.shape[::-1], step, rpix, rval, rota)
 
-    def _response_impl(self, grid: Grid) -> np.ndarray:
+    def _response_impl(
+            self, grid: Grid, centre: Sequence[float] | None
+    ) -> np.ndarray:
+        # Placed by its own RA and Dec, whatever the centre
         check_overlap(grid, self._grid, "the primary beam image")
         pixel_x, pixel_y = pixels_on(grid, self._grid)
         return scipy.ndimage.map_coordinates(

@@ -117,8 +117,8 @@ class ObservationVisibilities(ObservationSky):
     rval : float or Sequence of float, optional
         The RA and Dec of the reference pixel (degrees); by default the
         phase centre. The pointing of the primary beam of the
-        instrument is an offset from it (see PrimaryBeam), not from the
-        phase centre.
+        instrument is an offset from the phase centre, wherever the
+        reference pixel is (see PrimaryBeam).
     rota : float, optional
         The rotation of the grid on the sky (see Coords).
     transform : str, optional
@@ -442,7 +442,8 @@ class ObservationVisibilities(ObservationSky):
             lsf=options.instrument.lsf(),
             smooth_weights=False,
             dtype=options.dtype,
-            fft_dtype=options.fft_dtype)
+            fft_dtype=options.fft_dtype,
+            beam_centre=self._coverage.phase_centre())
         transform, increasing_frequency = self._make_transform(
             driver, options.dtype)
         return VisibilitiesPlan(

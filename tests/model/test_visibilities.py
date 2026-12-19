@@ -269,3 +269,29 @@ def test_the_first_evaluation_checks_the_sampling(
     warnings = [r.message for r in caplog.records
                 if r.levelno == logging.WARNING]
     assert any(message in w for w in warnings) if message else not warnings
+
+
+# Code review 2026-12 (observation proposals)
+
+
+def test_the_primary_beam_of_visibilities_points_from_the_phase_centre(
+        driver):
+    # A point at the phase centre, 3.6 arcsec from the reference pixel:
+    # a beam of no offset points at it and barely dims it (the point is
+    # on the pixel nearest to it, 0.5 arcsec away), not by half
+    from gbkfit.grid import frame_to_frame
+    x, y = frame_to_frame(0, 0, COVERAGE.phase_centre(), GRID['rval'])
+    point = dict(components=[dict(
+        type='line_point', kinematics=dict(type='gauss'))])
+    properties = dict(xpos=float(x), ypos=float(y), flux=2, vsys=0, disp=5)
+    COVERAGE.write('coverage.npz', overwrite=True)
+    observation = dict(
+        type='visibilities', coverage=dict(file='coverage.npz')) | GRID
+    plain = evaluate(driver, point, observation, properties)
+    dimmed = evaluate(
+        driver, point,
+        observation | dict(primary_beam=dict(type='gauss', fwhm=8)),
+        properties)
+    ratio = (np.hypot(dimmed['re'], dimmed['im']).sum()
+             / np.hypot(plain['re'], plain['im']).sum())
+    assert 0.95 < ratio <= 1

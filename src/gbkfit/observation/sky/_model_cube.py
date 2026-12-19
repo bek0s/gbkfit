@@ -104,7 +104,9 @@ class ModelCube:
     A cube of the data of an observation, of the given grid (x, y and
     the spectral axis, its third axis), made from a model evaluated on a
     finer grid (oversampling times finer along each axis): the primary
-    beam attenuates it, the PSF and the LSF convolve it, it is
+    beam attenuates it (pointing at an offset from beam_centre, an RA
+    and Dec, e.g. the phase centre of visibilities; by default from the
+    reference pixel of the grid), the PSF and the LSF convolve it, it is
     downscaled to the grid, smoothed by a median filter of median_size
     pixels on the sky if given (as the data were: each channel takes the
     median of the median_size by median_size pixels about each, with
@@ -124,13 +126,15 @@ class ModelCube:
             smooth_weights: bool,
             dtype: np.dtype,
             fft_dtype: np.dtype,
-            median_size: int | None = None
+            median_size: int | None = None,
+            beam_centre: Sequence[float] | None = None
     ):
         # The low-resolution grid (the grid of the data); the
         # high-resolution one is made by the plan
         self._grid_lo = grid
         self._oversampling = oversampling
         self._primary_beam = primary_beam
+        self._beam_centre = beam_centre
         self._psf = psf
         self._lsf = lsf
         self._smooth_weights = smooth_weights
@@ -191,6 +195,13 @@ class ModelCube:
     def primary_beam(self) -> PrimaryBeam | None:
         """Return the primary beam that attenuates it, if any."""
         return self._primary_beam
+
+    def beam_centre(self) -> Sequence[float] | None:
+        """
+        Return the RA and Dec that the pointing of its primary beam is
+        an offset from, or None for the reference pixel of its grid.
+        """
+        return self._beam_centre
 
     def psf(self) -> PSF | None:
         """Return the PSF that convolves it, if any."""
@@ -400,7 +411,8 @@ class ModelCubePlan:
                     VelocityConvention.of(grid_high_res.coords.spectral))
                 if beam.varies() else [beam])
             pbeam_high_res = np.array(
-                [x.response(grid_high_res) for x in beams])
+                [x.response(grid_high_res, model_cube.beam_centre())
+                 for x in beams])
             self._pbeam_high_res = driver.mem_copy_h2d(
                 pbeam_high_res.astype(dtype))
 
