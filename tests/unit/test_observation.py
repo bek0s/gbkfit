@@ -534,9 +534,10 @@ def test_oversampling_has_a_value_for_each_axis_of_each_kind():
     import annotated_types
     from gbkfit.config import option_types
     from gbkfit.observation.sky import base
-    # The kinds of configurations, not their bases, e.g. of regions
+    # The kinds of configurations, not their bases, e.g. of regions;
+    # each once (region moments derive from two bases)
     kinds = [
-        cls for cls in _subclasses(base.ObservationSky)
+        cls for cls in dict.fromkeys(_subclasses(base.ObservationSky))
         if 'type' in vars(cls) and 'oversampling' in option_types(
             cls.__init__)]
     assert len(kinds) == 8
