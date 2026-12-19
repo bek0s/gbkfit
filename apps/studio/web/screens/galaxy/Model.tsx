@@ -1114,9 +1114,9 @@ function OtherOptions({ ctx, owner, family = 'component', base, keys }: { ctx: C
 }
 
 // Whether an option can be set in a row of its own (see OptionLine): a
-// yes or no, a choice of a few, or a number
+// yes or no, a choice of a few, a name, a short text, or a number
 function lineable(node: Schema): boolean {
-  if (node.type === 'boolean' || choicesOf(node) || typeof node.references === 'string') return true;
+  if (node.type === 'boolean' || choicesOf(node) || typeof node.references === 'string' || isText(node)) return true;
   const branches = ((node.anyOf as Schema[] | undefined) ?? [node]).filter((b) => b.type !== 'null');
   return branches.length === 1 && (branches[0].type === 'number' || branches[0].type === 'integer');
 }
