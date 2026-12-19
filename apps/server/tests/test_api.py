@@ -768,9 +768,10 @@ def test_each_type_of_component_is_given_with_its_parts(client):
     assert ('lines', None) in parts and ('self_absorption', None) in parts
     assert [part['option'] for part in types['dust_cone']['parts']] == [
         'rnodes', 'rptraits', 'sptraits', 'law']
-    # A type without traits takes none
+    # A type without traits takes none (a point: its kinematics and its
+    # light)
     assert [part['option'] for part in types['continuum_point']['parts']] \
-        == ['bands']
+        == ['kinematics', 'bands']
     assert types['continuum_point']['traits'] == {}
     assert types['continuum_point']['directions'] == []
 

@@ -174,6 +174,21 @@ def test_point_round_trip():
     assert galaxy_parser.dump(galaxy_parser.load(dumped)) == dumped
 
 
+def test_a_point_is_made_of_its_kinematics_and_its_light():
+    # Its kinematics was a setting, its dispersion of the point itself;
+    # its systemic velocity is of its frame
+    from gbkfit.model import galaxy_parser
+    galaxy = galaxy_parser.load(dict(components=[dict(
+        type='line_point', name='agn',
+        lines=[dict(name='ha', rest='6562.8 Angstrom')],
+        kinematics=dict(type='gauss'))]))
+    [point] = galaxy.components()
+    assert [part.option for part in point.parts()] == ['kinematics', 'lines']
+    owners = galaxy.param_owners()
+    assert owners['agn_disp'] == ('components', 0, 'kinematics')
+    assert owners['agn_vsys'] == ('components', 0)
+
+
 def test_point_plan_takes_a_dtype_or_its_type(driver):
     # The plans of the components take the dtype as np.dtype or its type
     from gbkfit.model import galaxy_parser

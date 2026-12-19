@@ -16,7 +16,7 @@ from gbkfit.params import ParamScalarDesc, ParamValues
 from ..geometries import geometry_pdesc
 from ._host import grid_pixels, line_spectra, line_window, optical_depths
 from ._maps import host_maps
-from .base import Component, FrameParams, dump_name
+from .base import Component, ComponentPart, FrameParams, dump_name
 from .lines import Band, Line
 from .plan import ComponentPlan, FieldsLayout, NativeGrid, SceneTarget
 from .roles import ContinuumRole, Light, LineRole, light_pdescs, role_options
@@ -317,6 +317,9 @@ class Point(Component, abc.ABC):
 
     shape_name = 'point'
     shape_title = 'Point'
+    shape_parts = (
+        ComponentPart('kinematics'), ComponentPart('light'),
+        ComponentPart('opacity'))
 
     config_titles = dict(kinematics='Kinematics', depth='Depth a parameter')
     config_start = dict(kinematics=dict(type='gauss'))
@@ -367,6 +370,14 @@ class Point(Component, abc.ABC):
     def frame_params(self) -> FrameParams:
         vsys = 'vsys' if 'vsys' in self._pdescs else None
         return FrameParams('xpos', 'ypos', vsys, None, None)
+
+    def param_owners(self) -> dict[str, tuple[str | int, ...]]:
+        # Its dispersion, of its kinematics (its systemic velocity is of
+        # its frame, see frame_params)
+        owners = super().param_owners()
+        if 'disp' in owners:
+            owners['disp'] = ('kinematics',)
+        return owners
 
     def pdescs(self) -> dict[str, ParamScalarDesc]:
         return self._pdescs
