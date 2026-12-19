@@ -2085,6 +2085,13 @@ def test_the_parameters_of_a_lens_are_described(client):
         project='study', lens=LENS | dict(source_redshift=None))).json()
     assert info['parameters'] == []
     assert 'source_redshift' in info['problems'][0]['message']
+    # Each problem at its path, of several at once too
+    lens = {key: value for key, value in LENS.items()
+            if key not in ('name', 'redshift')}
+    info = client.post('/api/v1/lenses/describe', json=dict(
+        project='study', lens=lens)).json()
+    assert [(p['path'], p['severity']) for p in info['problems']] == [
+        (['name'], 'error'), (['redshift'], 'error')]
 
 
 def test_the_field_of_a_lens_is_fitted_to_it(client):

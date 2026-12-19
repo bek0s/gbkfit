@@ -14,7 +14,7 @@ from typing import Any
 import contourpy
 import numpy as np
 
-from gbkfit.config import ConfigError, error_message
+from gbkfit.config import ConfigError, error_message, user_problems
 from gbkfit.cosmology import DEFAULT
 from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.lensing import (
@@ -96,9 +96,15 @@ class Lenses:
         try:
             made = _made(lens)
         except (ConfigError, ValueError, TypeError) as e:
-            return LensDescription([], [dict(
-                severity='error', path=list(getattr(e, 'path', []) or []),
-                message=error_message(e))])
+            # Each at its path, as the library finds them (several at
+            # once, e.g. its name and its redshift missing); another
+            # error, at the lens
+            found = user_problems(e)
+            return LensDescription([], [
+                dict(severity=p.severity, path=list(p.path),
+                     message=p.message) for p in found
+            ] if found else [dict(
+                severity='error', path=[], message=error_message(e))])
         owners = _owners(made)
         return LensDescription([
             dict(name=name, key=owners[name][1], title=desc.title(),
