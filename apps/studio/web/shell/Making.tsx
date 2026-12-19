@@ -3,7 +3,7 @@
 // of its own of a dataset; see SectionList's adders), and Go to (Ctrl+K),
 // which finds a section, a block of the project or an action by name: in
 // the section of the screen first, until that is let go.
-import { Fragment, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { Fragment, useCallback, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useCreateBlock, useProject } from '../api/queries';
 import { Button, TextField } from '../components/ui/basics';
 import { Dialog, DropMenu, type MenuEntry } from '../components/ui/overlays';
@@ -11,6 +11,7 @@ import { useStudio } from '../studio';
 import { DataKindDialog } from './DataKindDialog';
 import { ObservationKindDialog } from './ObservationKindDialog';
 import { useOpenSection } from './Rail';
+import { useCtrlKey } from './SectionList';
 import { kindOf, sectionNamed, sectionOf, SECTIONS, type Section, type SectionKey } from './sections';
 
 // How a new block of a folder is made: by its name, from the template of
@@ -163,17 +164,13 @@ export function GoTo() {
     setScoped(false);
     setChosen(0);
   };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setScoped(true);
-        setOpen((was) => !was);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  useCtrlKey(
+    'k',
+    useCallback(() => {
+      setScoped(true);
+      setOpen((was) => !was);
+    }, []),
+  );
   const all = useMemo<Found[]>(() => {
     const sections = SECTIONS.map((section) => ({
       key: `section/${section.key}`,

@@ -2,7 +2,7 @@
 // its cache (which the events of the server refresh, see events.ts).
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react';
-import { api, data, errorMessage } from './client';
+import { api, checked, data } from './client';
 import { decodeFrame } from './frames';
 import type { components, operations } from './schema';
 
@@ -28,12 +28,7 @@ export function useProjects() {
 // name as a galaxy): asked for only if the project has it (exists;
 // undefined: not known yet), so that a missing one is no error
 export function useOptionalPiece(path: string, exists: boolean | undefined) {
-  const piece = useQuery({
-    queryKey: keys.piece(path),
-    enabled: exists === true,
-    retry: false,
-    queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path } } })),
-  });
+  const piece = useQuery({ ...pieceQuery(exists === true ? path : null), retry: false });
   return { data: exists ? piece.data : undefined, isPending: exists === undefined || (exists && piece.isPending), error: exists ? piece.error : null };
 }
 
@@ -61,23 +56,22 @@ export function useBlockPath(project: string, folder: string, name: string): str
 
 // A block of a project (a piece): its options
 export function usePiece(path: string | null) {
-  return useQuery({
-    queryKey: keys.piece(path ?? ''),
-    enabled: path !== null,
-    queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: path ?? '' } } })),
-  });
+  return useQuery(pieceQuery(path));
 }
 
 // Pieces of the workspace (as usePiece), in their order (undefined until
 // read; none of a path not given)
 export function usePieces(paths: (string | null)[]) {
-  return useQueries({
-    queries: paths.map((path) => ({
-      queryKey: keys.piece(path ?? ''),
-      enabled: path !== null,
-      queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: path ?? '' } } })),
-    })),
-  }).map((result) => result.data);
+  return useQueries({ queries: paths.map(pieceQuery) }).map((result) => result.data);
+}
+
+// The query of a piece (none: of no path)
+function pieceQuery(path: string | null) {
+  return {
+    queryKey: keys.piece(path ?? ''),
+    enabled: path !== null,
+    queryFn: () => data(api.GET('/api/v1/pieces/{path}', { params: { path: { path: path ?? '' } } })),
+  };
 }
 
 // A folder of the workspace: its folders and files
@@ -341,25 +335,24 @@ function momentsQuery(path: string, hdu: number, snr: number, enabled: boolean, 
 // A run of a project (see the server's /runs): its manifest (its task,
 // status, times and products), asked again as the server says it changed
 export function useRun(path: string | null) {
-  return useQuery({
-    queryKey: ['run', path ?? ''],
-    enabled: path !== null,
-    // (a run just made has no manifest yet: its event asks again)
-    retry: false,
-    queryFn: () => data(api.GET('/api/v1/runs/{path}', { params: { path: { path: path ?? '' } } })),
-  });
+  return useQuery(runQuery(path));
 }
 
 // The manifests of several runs (as useRun), in their order (undefined
 // until read)
 export function useRuns(paths: string[]) {
-  return useQueries({
-    queries: paths.map((path) => ({
-      queryKey: ['run', path],
-      retry: false,
-      queryFn: () => data(api.GET('/api/v1/runs/{path}', { params: { path: { path } } })),
-    })),
-  }).map((result) => result.data);
+  return useQueries({ queries: paths.map(runQuery) }).map((result) => result.data);
+}
+
+// The query of the manifest of a run (none: of no path)
+function runQuery(path: string | null) {
+  return {
+    queryKey: ['run', path ?? ''],
+    enabled: path !== null,
+    // (a run just made has no manifest yet: its event asks again)
+    retry: false,
+    queryFn: () => data(api.GET('/api/v1/runs/{path}', { params: { path: { path: path ?? '' } } })),
+  };
 }
 
 // The text of a file of the workspace (e.g. the log of a run), asked again
@@ -375,8 +368,7 @@ export function useFileText(path: string | null, every: number | false = false, 
 }
 
 async function readText(path: string): Promise<string> {
-  const { data: text, error, response } = await api.GET('/api/v1/files/{path}', { params: { path: { path } }, parseAs: 'text' });
-  if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
+  const { data: text } = checked(await api.GET('/api/v1/files/{path}', { params: { path: { path } }, parseAs: 'text' }));
   return text ?? '';
 }
 
@@ -400,7 +392,7 @@ export function useRunCurves(runs: string[]) {
 export function useRunProductTexts(runs: string[], kind: string): (string | undefined)[] {
   const manifests = useQueries({
     // (none of a run not known: '')
-    queries: runs.map((run) => ({ queryKey: ['run', run], enabled: run !== '', retry: false, queryFn: () => data(api.GET('/api/v1/runs/{path}', { params: { path: { path: run } } })) })),
+    queries: runs.map((run) => runQuery(run === '' ? null : run)),
   });
   const paths = runs.map((run, i) => {
     const product = manifests[i]?.data?.products.find((p) => p.kind === kind);
@@ -475,8 +467,7 @@ export function useDeleteData() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (path: string) => {
-      const { error, response } = await api.DELETE('/api/v1/data/{path}', { params: { path: { path } } });
-      if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
+      checked(await api.DELETE('/api/v1/data/{path}', { params: { path: { path } } }));
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['folder'] });
@@ -529,8 +520,7 @@ export function useDeleteProject() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (path: string) => {
-      const { error, response } = await api.DELETE('/api/v1/projects/{path}', { params: { path: { path } } });
-      if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
+      checked(await api.DELETE('/api/v1/projects/{path}', { params: { path: { path } } }));
     },
     onSuccess: () => client.invalidateQueries({ queryKey: keys.projects }),
   });
@@ -617,8 +607,7 @@ export function useDeleteBlock(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (path: string) => {
-      const { error, response } = await api.DELETE('/api/v1/pieces/{path}', { params: { path: { path } } });
-      if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
+      checked(await api.DELETE('/api/v1/pieces/{path}', { params: { path: { path } } }));
     },
     onSuccess: (_, path) => {
       client.invalidateQueries({ queryKey: keys.project(project) });
@@ -674,14 +663,13 @@ export function useNotes(project: string | null) {
     queryKey: ['notes', project ?? ''],
     enabled: project !== null,
     queryFn: async () => {
-      const { data: text, error, response } = await api.GET('/api/v1/files/{path}', {
+      const read = await api.GET('/api/v1/files/{path}', {
         params: { path: { path: `${project}/README.md` } },
         parseAs: 'text',
       });
-      if (response.status === 404) return '';
-      if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
+      if (read.response.status === 404) return '';
       // (an empty file has no body)
-      return text ?? '';
+      return checked(read).data ?? '';
     },
   });
 }
@@ -691,38 +679,34 @@ export function useSaveNotes(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (text: string) => {
-      const { error, response } = await api.PUT('/api/v1/files/{path}', {
+      checked(await api.PUT('/api/v1/files/{path}', {
         params: { path: { path: `${project}/README.md` } },
         body: text,
         bodySerializer: (body?: string) => body ?? '',
         headers: { 'Content-Type': 'text/plain' },
-      });
-      if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
+      }));
     },
     // (the project says whether it has notes)
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['notes', project] }), client.invalidateQueries({ queryKey: keys.project(project) })]),
   });
 }
 
-// Write the options of a block of a project (by its path)
 // The text of a piece of a project of a content, as the project writes it
 // (YAML, block style)
 export function usePieceText() {
   return useMutation({
     mutationFn: async (content: Record<string, unknown>) => {
-      const { data: text, error, response } = await api.POST('/api/v1/piece-text', { body: { content }, parseAs: 'text' });
-      if (!response.ok || text === undefined) throw new Error(errorMessage(error, response.status, response.statusText));
-      return text;
+      return data(api.POST('/api/v1/piece-text', { body: { content }, parseAs: 'text' }));
     },
   });
 }
 
+// Write the options of a block of a project (by its path)
 export function useUpdateBlock() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ path, content }: { path: string; content: Record<string, unknown> }) => {
-      const { error, response } = await api.PUT('/api/v1/pieces/{path}', { params: { path: { path } }, body: content });
-      if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
+      checked(await api.PUT('/api/v1/pieces/{path}', { params: { path: { path } }, body: content }));
     },
     onSuccess: (_, { path }) => {
       client.invalidateQueries({ queryKey: keys.piece(path) });
@@ -1254,9 +1238,6 @@ export function useObservationSampling(project: string, observation: Record<stri
 // The sampling of an observation (see useObservationSampling)
 export type ObservationSampling = NonNullable<ReturnType<typeof useObservationSampling>['data']>;
 
-// What a dataset of a project gives an observation of a type, to copy
-// into it (see the server's /observations/of-dataset): the options of its
-// sampling, and the Gaussian of its beam, if it has one
 // The runs of fits of a project that fitted a dataset of it (by name; see
 // the server's /fitted), newest first, each with the observation paired
 // with it: what a comparison of the dataset can compare (none: nothing)
@@ -1287,6 +1268,9 @@ export function useDatasetPicture(project: string, dataset: string | Record<stri
   });
 }
 
+// What a dataset of a project gives an observation of a type, to copy
+// into it (see the server's /observations/of-dataset): the options of its
+// sampling, and the Gaussian of its beam, if it has one
 export function useDatasetGives() {
   return useMutation({
     mutationFn: ({ project, type, dataset }: { project: string; type: string; dataset: string }) => data(api.POST('/api/v1/observations/of-dataset', { body: { project, type, dataset } })),

@@ -66,6 +66,15 @@ export async function data<T>(request: Promise<{ data?: T; error?: unknown; resp
   return value;
 }
 
+// A response that has no data (e.g. of a delete) or may have none (e.g.
+// an empty file), checked: its error, with the detail the server gave, if
+// it failed
+export function checked<R extends { error?: unknown; response: Response }>(result: R): R {
+  const { error, response } = result;
+  if (!response.ok) throw new Error(errorMessage(error, response.status, response.statusText));
+  return result;
+}
+
 // Send a file of this computer into a project (see the server's
 // /uploads), reporting the fraction sent; resolves to the path of the
 // file. (A request of XMLHttpRequest, as fetch does not report what it
