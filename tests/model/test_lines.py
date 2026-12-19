@@ -99,7 +99,8 @@ def test_configurations_name_lines_of_the_catalogue():
 
 def test_configurations_name_known_lines():
     from modelutils import config_group_plan, located_message
-    with pytest.raises(ValueError) as error:
+    from gbkfit.config import ConfigError
+    with pytest.raises(ConfigError) as error:
         config_group_plan(lines_config(['halpha', 'oi6300']))
     message = located_message(error.value)
     assert "there is no line 'oi6300' in the catalogue" in message
