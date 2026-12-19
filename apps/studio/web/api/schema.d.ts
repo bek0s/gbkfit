@@ -1721,6 +1721,12 @@ export interface components {
             message: string;
         };
         /**
+         * DopplerConvention
+         * @description The velocity conventions of spectral axes (see VelocityConvention).
+         * @enum {string}
+         */
+        DopplerConvention: "optical" | "log" | "radio" | "relativistic";
+        /**
          * FieldInfo
          * @description The field of an observation on the sky (see Field): its centre (x,
          *     y; arcsec, as the model measures positions, from its reference
@@ -3320,7 +3326,7 @@ export interface operations {
             query?: {
                 stated?: string[] | null;
                 rest?: string | null;
-                velocity?: ("radio" | "optical") | null;
+                velocity?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;
@@ -3524,7 +3530,7 @@ export interface operations {
                 hdu: number;
                 channel: number;
                 rest?: string | null;
-                velocity?: ("radio" | "optical") | null;
+                velocity?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;
@@ -3568,7 +3574,7 @@ export interface operations {
                 y0?: number | null;
                 y1?: number | null;
                 rest?: string | null;
-                velocity?: ("radio" | "optical") | null;
+                velocity?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;
@@ -3609,7 +3615,7 @@ export interface operations {
                 method?: "moments" | "gauss_hermite";
                 mask?: string | null;
                 rest?: string | null;
-                velocity?: ("radio" | "optical") | null;
+                velocity?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;
@@ -3718,7 +3724,7 @@ export interface operations {
                 y?: number | null;
                 width?: number;
                 rest?: string | null;
-                velocity?: ("radio" | "optical") | null;
+                velocity?: components["schemas"]["DopplerConvention"] | null;
                 spectral_kind?: components["schemas"]["SpectralKind"] | null;
                 spectral_unit?: string | null;
                 unit?: string | null;

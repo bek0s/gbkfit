@@ -425,7 +425,7 @@ function spectralOfRest(rest: unknown, convention: unknown, kind: unknown, axisU
   const [line = '', unit = ''] = typeof rest === 'string' ? rest.trim().split(/\s+/, 2) : [];
   return {
     kind: spectralKindOption(kind),
-    convention: convention === 'radio' || convention === 'optical' ? convention : null,
+    convention: typeof convention === 'string' ? (convention as Velocity) : null,
     line,
     unit,
     redshift: '',

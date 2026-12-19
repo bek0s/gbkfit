@@ -8,10 +8,12 @@
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import type { ArrayProblem } from '../../api/client';
-import { useLines } from '../../api/queries';
+import { useLines, useSchema } from '../../api/queries';
 import { keptAxes, keptAxisUnits } from '../../components/arrays';
 import { ProblemField } from '../../components/Problems';
-import { Choice, NumberField, Segments } from '../../components/ui/inputs';
+import { choicesOf, type Defs, type Schema } from '../../components/SchemaForm';
+import { Choice, NumberField } from '../../components/ui/inputs';
+import type { Velocity } from '../../api/queries';
 import { catalogueLineOf, catalogueRests, LINE_UNITS, mediumOf, mediumOfKind, restOf, SPECTRAL_KINDS, spectrumOf, type Resolved, type Spectral, type SpectralKind } from './model';
 import { significant } from '../../components/format';
 
@@ -37,6 +39,7 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
   // (the type of the axis in its header, and the kind given, if any)
   const axis = data ? keptAxes(data)[2] : '';
   const said = SPECTRAL_KINDS.find(({ kind }) => kind === spectral.kind);
+  const conventions = conventionsOf(useSchema().data?.$defs as Defs | undefined);
   // (the unit of the line: one of those of the axis, or the one given; none,
   // or one of the other kind of axis with its number, becomes the first of
   // those of the axis)
@@ -101,12 +104,17 @@ export function SpectralFields({ resolved, onChange }: { resolved: Resolved; onC
       </Row>
       {(conventionProblem || spectral.convention !== null) && (
         <Row label="Velocities" option="convention">
-          <Segments
-            items={(['radio', 'optical'] as const).map((value) => ({ value, label: value === 'radio' ? 'Radio' : 'Optical', disabled: !onChange }))}
-            value={spectral.convention}
-            label="The convention of the velocities"
-            onChange={(convention) => onChange?.({ ...spectral, convention })}
-          />
+          {onChange ? (
+            <Choice
+              items={conventions.map(({ value, title }) => ({ value: String(value), label: title }))}
+              value={spectral.convention ?? ''}
+              placeholder="Choose"
+              label="The convention of the velocities"
+              onChange={(convention) => onChange({ ...spectral, convention: convention as Velocity })}
+            />
+          ) : (
+            fixed(conventions.find(({ value }) => value === spectral.convention)?.title ?? spectral.convention ?? '')
+          )}
         </Row>
       )}
       {(restProblem || spectral.line.trim() !== '') && (
@@ -165,6 +173,13 @@ function Row({ label, option, note, children }: { label: string; option?: string
       {body}
     </ProblemField>
   );
+}
+
+// The conventions of velocities of the library (the choices of the
+// option of its spectral axis), each with its title
+function conventionsOf(defs: Defs | undefined): { value: unknown; title: string }[] {
+  const node = (defs?.SpectralAxis?.properties as Record<string, Schema> | undefined)?.convention;
+  return ((node?.anyOf ?? []) as Schema[]).map(choicesOf).find((choices) => choices !== null) ?? [];
 }
 
 // The units a spectral axis can be given, by what its values are (the

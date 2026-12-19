@@ -896,6 +896,11 @@ def test_folders_are_listed_and_files_of_data_described(client, root):
     (array,) = client.get(
         '/api/v1/describe/study/data/velo.fits?velocity=radio').json()
     assert [abs(step) for step in array['step']] == pytest.approx([1, 1, 10])
+    # (the library says which conventions it takes, at the option)
+    (array,) = client.get(
+        '/api/v1/describe/study/data/velo.fits?velocity=relativistic').json()
+    assert [problem['path'] for problem in array['problems']] == [
+        ['spectral', 'convention']]
 
 
 def test_the_files_of_a_dataset_are_checked_together(client, root):

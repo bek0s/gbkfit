@@ -22,7 +22,7 @@ from starlette.requests import HTTPConnection
 import gbkfit
 import gbkfit.config
 import gbkfit.model
-from gbkfit.grid import SpectralKind, air_refractive_index
+from gbkfit.grid import DopplerConvention, SpectralKind, air_refractive_index
 
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Failed, Invalid, NotFound
@@ -70,7 +70,7 @@ ServerDep = Annotated[Server, Depends(_server)]
 
 def _reading(
         rest: str | None = None,
-        velocity: Literal['radio', 'optical'] | None = None,
+        velocity: DopplerConvention | None = None,
         spectral_kind: SpectralKind | None = None,
         spectral_unit: str | None = None,
         unit: str | None = None
@@ -80,12 +80,13 @@ def _reading(
     dataset of it reads it (see Reading), of the query: rest, the rest
     of a line (e.g. '6562.8 Angstrom'), which makes wavelengths or
     frequencies velocities; velocity, the convention of velocities that
-    its header leaves ambiguous; spectral_kind, what the values of an
-    axis whose header gives a type FITS does not define, or none, are
-    (e.g. 'air_wavelength'); spectral_unit, the unit of an axis whose
-    header gives none, or one that is not valid (e.g. 'km/s'); and unit,
-    the unit of the values, which replaces that of the header
-    (e.g. 'Jy/beam' for a BUNIT 'JY/BEAM', which is not a unit).
+    its header leaves ambiguous (the library says which it takes);
+    spectral_kind, what the values of an axis whose header gives a type
+    FITS does not define, or none, are (e.g. 'air_wavelength');
+    spectral_unit, the unit of an axis whose header gives none, or one
+    that is not valid (e.g. 'km/s'); and unit, the unit of the values,
+    which replaces that of the header (e.g. 'Jy/beam' for a BUNIT
+    'JY/BEAM', which is not a unit).
     """
     return Reading(rest, velocity, spectral_kind, spectral_unit, unit)
 

@@ -530,11 +530,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "radio",
-                    "optical"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/DopplerConvention"
                 },
                 {
                   "type": "null"
@@ -909,11 +905,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "radio",
-                    "optical"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/DopplerConvention"
                 },
                 {
                   "type": "null"
@@ -1134,11 +1126,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "radio",
-                    "optical"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/DopplerConvention"
                 },
                 {
                   "type": "null"
@@ -1307,11 +1295,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "radio",
-                    "optical"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/DopplerConvention"
                 },
                 {
                   "type": "null"
@@ -1608,11 +1592,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "radio",
-                    "optical"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/DopplerConvention"
                 },
                 {
                   "type": "null"
@@ -4064,6 +4044,17 @@
         ],
         "title": "Diagnostic",
         "description": "A problem of a text: its line (from 1), severity and message."
+      },
+      "DopplerConvention": {
+        "type": "string",
+        "enum": [
+          "optical",
+          "log",
+          "radio",
+          "relativistic"
+        ],
+        "title": "DopplerConvention",
+        "description": "The velocity conventions of spectral axes (see VelocityConvention)."
       },
       "FieldInfo": {
         "properties": {

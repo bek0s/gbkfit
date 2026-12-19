@@ -88,9 +88,10 @@ export function useFolder(path: string) {
   });
 }
 
-// The convention of velocities that a header leaves ambiguous (see the
-// server's ArrayInfo)
-export type Velocity = 'radio' | 'optical';
+// A convention of velocities (see the library's DopplerConvention): of
+// those made of a rest, or that a header leaves ambiguous (which the
+// library takes only some of)
+export type Velocity = components['schemas']['DopplerConvention'];
 // (what the values of a spectral axis whose header gives it a type FITS
 // does not define are said to be; see the server's describe)
 export type SpectralKindOption = NonNullable<NonNullable<operations['describe_api_v1_describe__path__get']['parameters']['query']>['spectral_kind']>;
