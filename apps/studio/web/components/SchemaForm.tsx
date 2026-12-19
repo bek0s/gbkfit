@@ -26,12 +26,13 @@ export type Defs = Record<string, Schema>;
 export type Options = Record<string, unknown>;
 
 // What the fields share: the definitions of the schema, the project (the
-// files are its own, relative to it), and the options a member of a
-// family starts with, by family and type (e.g. a Gaussian PSF of 1.5")
+// files are its own, relative to it), and the type a new member of a
+// family starts as, by family (e.g. a Gaussian PSF added to a sum; its
+// options are the library's start of it, see newMember)
 interface FormContext {
   defs: Defs;
   project: string;
-  starts: Record<string, Record<string, Options>>;
+  firstTypes: Record<string, string>;
   // The blocks of the project by folder (their names), and how one opens
   blocks: Record<string, string[]>;
   openBlock?: (folder: string, name: string) => void;
@@ -60,7 +61,7 @@ export function SchemaForm({
   project,
   value,
   onChange,
-  starts = {},
+  firstTypes = {},
   blocks = {},
   openBlock,
   sliders = false,
@@ -71,7 +72,7 @@ export function SchemaForm({
   project: string;
   value: Options;
   onChange: (value: Options) => void;
-  starts?: Record<string, Record<string, Options>>;
+  firstTypes?: Record<string, string>;
   blocks?: Record<string, string[]>;
   openBlock?: (folder: string, name: string) => void;
   sliders?: boolean;
@@ -79,7 +80,7 @@ export function SchemaForm({
   const node = given ?? (def === undefined ? undefined : defs[def]);
   if (node === undefined) return <p className="error">The schema has no {def}.</p>;
   return (
-    <Context.Provider value={{ defs, project, starts, blocks, openBlock, sliders }}>
+    <Context.Provider value={{ defs, project, firstTypes, blocks, openBlock, sliders }}>
       <div className="schema-form">
         <Field node={node} family={def} value={value} onChange={(next) => onChange(next as Options)} />
       </div>
@@ -103,7 +104,7 @@ export function SchemaField({
   onChange: (value: unknown) => void;
 }) {
   return (
-    <Context.Provider value={{ defs, project, starts: {}, blocks: {}, sliders: false }}>
+    <Context.Provider value={{ defs, project, firstTypes: {}, blocks: {}, sliders: false }}>
       <Field node={node} value={value} onChange={onChange} />
     </Context.Provider>
   );
@@ -145,6 +146,14 @@ export function startOfMember(member: Schema | undefined): Options {
   if (!isObject(example)) return {};
   const { type: _, ...rest } = example;
   return rest;
+}
+
+// A new member of a family (e.g. one added to a list): of the type it
+// starts as (see FormContext), with the library's start of it
+function newMember(defs: Defs, family: string, type: string | undefined): Options {
+  if (type === undefined) return {};
+  const member = defs[family] ? membersOf(defs[family], defs).find((m) => typeOf(m) === type) : undefined;
+  return { type, ...startOfMember(member) };
 }
 
 // The title of a type of a family (that of its members), or the type
@@ -225,10 +234,9 @@ function Field({
 // instrument): its name, which can be another, or options in place
 // instead; it opens
 function BlockField({ family, value, onChange }: { family: string; value: string; onChange: (value: unknown) => void }) {
-  const { blocks, starts, openBlock } = useForm();
+  const { defs, blocks, firstTypes, openBlock } = useForm();
   const folder = BLOCK_FOLDERS[family];
   const names = blocks[folder] ?? [];
-  const first = Object.entries(starts[family] ?? {})[0];
   return (
     <div className="schema-block">
       <Choice
@@ -239,7 +247,7 @@ function BlockField({ family, value, onChange }: { family: string; value: string
         ]}
         value={value}
         label={`The ${family} of the project`}
-        onChange={(next) => onChange(next === '\u0000' ? (first ? { type: first[0], ...first[1] } : {}) : next)}
+        onChange={(next) => onChange(next === '\u0000' ? newMember(defs, family, firstTypes[family]) : next)}
       />
       {openBlock && names.includes(value) && (
         <Button kind="small" title={`Open the ${family} ${value}`} onClick={() => openBlock(folder, value)}>
@@ -265,7 +273,7 @@ function MemberField({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
-  const { starts, blocks } = useForm();
+  const { blocks } = useForm();
   // (a family of blocks of the project can name one instead)
   const named = BLOCK_FOLDERS[family] ? (blocks[BLOCK_FOLDERS[family]] ?? []) : [];
   const options = isObject(value) ? value : {};
@@ -286,7 +294,7 @@ function MemberField({
   const chooseForm = (index: number) => {
     const target = ofType[index];
     setChosen(index);
-    const start = Object.entries(starts[family]?.[type!] ?? startOfMember(target)).filter(([key]) => key in propertiesOf(target));
+    const start = Object.entries(startOfMember(target)).filter(([key]) => key in propertiesOf(target));
     const kept = Object.entries(options).filter(([key]) => key !== 'type' && key in propertiesOf(target));
     onChange({ type, ...Object.fromEntries(start), ...Object.fromEntries(kept) });
   };
@@ -294,7 +302,7 @@ function MemberField({
     if (next === '') return onChange(undefined);
     if (next.startsWith('block:')) return onChange(next.slice(6));
     const target = members.find((m) => typeOf(m) === next);
-    const start = starts[family]?.[next] ?? startOfMember(target);
+    const start = startOfMember(target);
     const kept = Object.fromEntries(Object.entries(options).filter(([key]) => key !== 'type' && target && key in propertiesOf(target)));
     onChange({ type: next, ...start, ...kept });
   };
@@ -747,10 +755,9 @@ function parseNumbers(text: string): number[] | null {
 // A list of members of a family (e.g. the PSFs of a sum): a form each,
 // which can go, and a button for another
 function ListField({ node, value, onChange }: { node: Schema; value: unknown; onChange: (value: unknown) => void }) {
-  const { starts } = useForm();
+  const { defs, firstTypes } = useForm();
   const family = familyOf(node) ?? '';
   const items = Array.isArray(value) ? value : [];
-  const first = Object.entries(starts[family] ?? {})[0];
   return (
     <div className="schema-list">
       {items.map((item, i) => (
@@ -764,7 +771,7 @@ function ListField({ node, value, onChange }: { node: Schema; value: unknown; on
           <Field node={node} family={family} value={item} onChange={(next) => onChange(items.map((old, j) => (j === i ? next : old)))} />
         </div>
       ))}
-      <Button kind="small" onClick={() => onChange([...items, first ? { type: first[0], ...first[1] } : {}])}>
+      <Button kind="small" onClick={() => onChange([...items, newMember(defs, family, firstTypes[family])])}>
         + Add a {family}
       </Button>
     </div>

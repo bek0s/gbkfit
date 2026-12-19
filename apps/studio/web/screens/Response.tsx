@@ -37,32 +37,9 @@ import { SheetLayout } from '../components/ui/sheet';
 
 export type Family = 'psf' | 'lsf';
 
-// A width of an LSF of km/s (of the light; its widths carry their unit)
-const kms = (value: number) => `${value} km/s`;
-
-// What the members of each family start with, when chosen (their options
-// that must be given): a PSF of a seeing of about 3.5", an LSF of about
-// 35 km/s
-export const STARTS: Record<string, Record<string, Options>> = {
-  psf: {
-    gauss: { fwhm: 3.5 },
-    moffat: { fwhm: 3.5, beta: 2.5 },
-    ggauss: { fwhm: 3.5, beta: 2 },
-    point: {},
-    sum: { psfs: [{ type: 'gauss', sigma: 1 }, { type: 'gauss', sigma: 3 }], weights: [0.8, 0.2] },
-    convolution: { psfs: [{ type: 'gauss', sigma: 1 }, { type: 'moffat', alpha: 2, beta: 2.5 }] },
-  },
-  lsf: {
-    gauss: { fwhm: kms(35) },
-    moffat: { fwhm: kms(35), beta: 2.5 },
-    ggauss: { fwhm: kms(35), beta: 2 },
-    lorentz: { fwhm: kms(20) },
-    hanning: {},
-    point: {},
-    sum: { lsfs: [{ type: 'gauss', sigma: kms(10) }, { type: 'gauss', sigma: kms(30) }], weights: [0.8, 0.2] },
-    convolution: { lsfs: [{ type: 'gauss', sigma: kms(10) }, { type: 'hanning' }] },
-  },
-};
+// The type a new PSF or LSF starts as (e.g. one added to a sum; its
+// options are the library's start of it)
+const FIRST_TYPES: Record<string, string> = { psf: 'gauss', lsf: 'gauss' };
 
 const UNITS: Record<Family, { step: string; what: string; of: string }> = {
   psf: { step: 'arcsec', what: 'The size of the pixels', of: 'pixels' },
@@ -239,7 +216,7 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
               <DockSection id={`${family}-options`} title="Options">
                 {schema.data ? (
                   <ProblemField path={[]} label="Options">
-                    <SchemaForm defs={defs} def={family} project={project} value={options} onChange={setDraft} starts={STARTS} sliders />
+                    <SchemaForm defs={defs} def={family} project={project} value={options} onChange={setDraft} firstTypes={FIRST_TYPES} sliders />
                   </ProblemField>
                 ) : (
                   <p className="note">Reading the options of the library…</p>
