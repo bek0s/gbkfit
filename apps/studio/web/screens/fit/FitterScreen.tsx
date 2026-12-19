@@ -53,7 +53,6 @@ export function FitterScreen({ name }: { name: string }) {
         ) : (
           <SheetLayout
             className="ft-body"
-            width={400}
             sheet={
               // (its options take the rows of the sheet of an observation)
               <aside className="lp-sheet ob-sheet ft-sheet" aria-label="The fitter">

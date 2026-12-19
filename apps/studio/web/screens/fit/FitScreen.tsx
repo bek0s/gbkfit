@@ -139,7 +139,6 @@ export function FitScreen({ name }: { name: string }) {
       ) : (
         <SheetLayout
           className="fx-body"
-          width={420}
           sheet={<FitSheet project={project} path={path} setup={setup} draft={draft} params={params} samplings={samplings} described={description.isSuccess && !description.isPlaceholderData} />}
           picture={
             <FitPicture project={project} name={name} path={path} shown={shown} onShow={setShown} onStarts={startFrom} edited={draft.dirty} setup={settled}>

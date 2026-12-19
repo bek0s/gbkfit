@@ -197,7 +197,6 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
       {options !== undefined && shown !== undefined && (
         <SheetLayout
           className="rs-body"
-          width={400}
           picture={
             <div className="rs-view">
             <Preview

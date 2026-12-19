@@ -127,7 +127,6 @@ export function ObservationScreen({ name }: { name: string }) {
         ) : (
           <SheetLayout
             className="ob-body"
-            width={400}
             sheet={
               <aside className="lp-sheet ob-sheet" aria-label="The observation">
                 <KindBlock ctx={ctx} options={options} member={member} onChange={set} />

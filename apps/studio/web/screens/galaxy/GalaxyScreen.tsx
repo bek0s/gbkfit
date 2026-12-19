@@ -124,7 +124,6 @@ export function GalaxyScreen({ name }: { name: string }) {
       ) : (
         <SheetLayout
           className="gx-body"
-          width={400}
           sheet={
             <section className="gm-sheet" aria-label="The galaxy">
               <div className="gm-tabs" role="tablist">

@@ -19,21 +19,13 @@ export function setSheetSide(side: SheetSide): void {
   setPreference('sheet-side', side);
 }
 
-export function SheetLayout({
-  sheet,
-  picture,
-  width = 400,
-  className,
-}: {
-  sheet: ReactNode;
-  picture: ReactNode;
-  // The width of the sheet (px)
-  width?: number;
-  className?: string;
-}) {
+// The width of the sheet (px), one on every screen
+const SHEET_WIDTH = 400;
+
+export function SheetLayout({ sheet, picture, className }: { sheet: ReactNode; picture: ReactNode; className?: string }) {
   const side = useSheetSide();
   return (
-    <div className={`sheet-layout ${className ?? ''}`} data-side={side} style={{ '--sheet': `${width}px` } as CSSProperties}>
+    <div className={`sheet-layout ${className ?? ''}`} data-side={side} style={{ '--sheet': `${SHEET_WIDTH}px` } as CSSProperties}>
       {side === 'left' ? (
         <>
           {sheet}
