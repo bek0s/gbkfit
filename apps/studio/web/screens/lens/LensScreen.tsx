@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLensDescription, useLensView, type LensFrame } from '../../api/queries';
 import { membersOf, propertiesOf, titleOf, typeOf, type Defs, type Options } from '../../components/SchemaForm';
 import { fmt, significant } from '../../components/format';
-import { NeedsNote } from '../../components/ui/dock';
+import { ProblemCounter, ProblemField, ProblemsProvider, type Problem } from '../../components/Problems';
 import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
 import { NumberInput, Row, useScrub } from '../../components/ui/rows';
 import { SheetLayout } from '../../components/ui/sheet';
@@ -48,7 +48,8 @@ interface PiecesView {
   row: string | null;
 }
 
-type Problem = { message: string; path?: (string | number)[] };
+// (a problem as the server describes it)
+type Described = { severity: string; message: string; path?: (string | number)[] };
 
 export function LensScreen({ name }: { name: string }) {
   const { project } = useStudio();
@@ -62,8 +63,16 @@ export function LensScreen({ name }: { name: string }) {
   // (the description of the options as they are: none while it comes; its
   // problems, or those of the options before, while it comes)
   const current = description.data && !description.isPlaceholderData ? description.data : undefined;
-  const problems = (description.data?.problems ?? []) as Problem[];
-  const badPieces = new Set(problems.flatMap((p) => (p.path?.[0] === 'pieces' && typeof p.path[1] === 'number' ? [nameOf(asList(description.data?.of.pieces)[p.path[1]] ?? {})] : [])));
+  const problems = (description.data?.problems ?? []) as Described[];
+  // (each at its field, see components/Problems; a failure to describe the
+  // lens, one more)
+  const shownProblems = useMemo<Problem[]>(
+    () => [
+      ...((description.data?.problems ?? []) as Described[]).map((p) => ({ severity: p.severity === 'warning' ? ('warning' as const) : ('error' as const), path: p.path ?? [], message: problemText(p.message) })),
+      ...(description.error ? [{ severity: 'error' as const, path: [], message: problemText(description.error.message) }] : []),
+    ],
+    [description.data, description.error],
+  );
   // (the parameters of each piece: of the last description of no problem,
   // so that the rows stay while the next comes and while the lens has a
   // problem; see paramsByPiece)
@@ -136,47 +145,49 @@ export function LensScreen({ name }: { name: string }) {
   };
   const selected = ui.selected !== null && !ui.hidden.has(ui.selected) ? ui.selected : null;
   return (
-    <section className="screen">
-      <ScreenHead up="lenses" title={head.title}>
-        <NeedsNote needs={problems.map((p) => ({ text: problemText(p.message), at: p.path?.[0] === 'pieces' ? 'ln-pieces' : 'ln-lens' }))} />
-        <SaveControls saving={draft} />
-        {head.menu}
-      </ScreenHead>
-      {draft.error && <p className="error screen-error">{draft.error.message}</p>}
-      {!draft.loaded || !options ? (
-        <p className="note screen-error">Reading the lens…</p>
-      ) : (
-        <SheetLayout
-          className="ob-body"
-          width={400}
-          sheet={
-            <aside className="lp-sheet" aria-label="The lens">
-              <LensBlock draft={draft} options={options} viewSource={drawn?.source_redshift ?? null} />
-              <PiecesBlock draft={draft} options={options} pieces={pieces} byPiece={byPiece} properties={properties} badPieces={badPieces} field={field} ui={ui} onUi={setUi} onProperty={setProperty} />
-            </aside>
-          }
-          picture={
-            <LensPicture
-              view={drawn}
-              note={note}
-              onZoom={(wider) => {
-                // (of the field kept, else of that drawn, e.g. of no piece)
-                const at = frame ?? (drawn && { half: drawn.half, centre: [drawn.centre[0], drawn.centre[1]] as [number, number] });
-                if (at) setFrame({ ...at, half: zoomed(2 * at.half, wider) / 2 });
-              }}
-              onFit={() => setFrame(null)}
-              source={source}
-              onSource={setSource}
-              handles={selected === null ? null : handlesOf(byPiece.get(selected), values)}
-              dots={centresOf(pieces, byPiece, values, ui.hidden, selected)}
-              onPick={(piece) => setUi((u) => ({ ...u, selected: piece, open: new Set([...(u.open ?? firstOpen(pieces)), piece]) }))}
-              onClearPick={() => setUi((u) => ({ ...u, selected: null }))}
-              onHandle={setValue}
-            />
-          }
-        />
-      )}
-    </section>
+    <ProblemsProvider problems={shownProblems}>
+      <section className="screen">
+        <ScreenHead up="lenses" title={head.title}>
+          <ProblemCounter />
+          <SaveControls saving={draft} />
+          {head.menu}
+        </ScreenHead>
+        {draft.error && <p className="error screen-error">{draft.error.message}</p>}
+        {!draft.loaded || !options ? (
+          <p className="note screen-error">Reading the lens…</p>
+        ) : (
+          <SheetLayout
+            className="ob-body"
+            width={400}
+            sheet={
+              <aside className="lp-sheet" aria-label="The lens">
+                <LensBlock draft={draft} options={options} viewSource={drawn?.source_redshift ?? null} />
+                <PiecesBlock draft={draft} options={options} pieces={pieces} byPiece={byPiece} properties={properties} field={field} ui={ui} onUi={setUi} onProperty={setProperty} />
+              </aside>
+            }
+            picture={
+              <LensPicture
+                view={drawn}
+                note={note}
+                onZoom={(wider) => {
+                  // (of the field kept, else of that drawn, e.g. of no piece)
+                  const at = frame ?? (drawn && { half: drawn.half, centre: [drawn.centre[0], drawn.centre[1]] as [number, number] });
+                  if (at) setFrame({ ...at, half: zoomed(2 * at.half, wider) / 2 });
+                }}
+                onFit={() => setFrame(null)}
+                source={source}
+                onSource={setSource}
+                handles={selected === null ? null : handlesOf(byPiece.get(selected), values)}
+                dots={centresOf(pieces, byPiece, values, ui.hidden, selected)}
+                onPick={(piece) => setUi((u) => ({ ...u, selected: piece, open: new Set([...(u.open ?? firstOpen(pieces)), piece]) }))}
+                onClearPick={() => setUi((u) => ({ ...u, selected: null }))}
+                onHandle={setValue}
+              />
+            }
+          />
+        )}
+      </section>
+    </ProblemsProvider>
   );
 }
 
@@ -195,20 +206,27 @@ function LensBlock({ draft, options, viewSource }: { draft: LensDraft; options: 
   const scrubZ = useScrub(z, [0, 2], setZ);
   const scrubZs = useScrub(zs, [0, 4], setZs);
   return (
-    <section className="sh-block" id="ln-lens">
-      <h3 className="sh-head">Lens</h3>
+    <section className="sh-block">
+      {/* (the home of the problems of no other place) */}
+      <ProblemField path={[]} label="Lens">
+        <h3 className="sh-head">Lens</h3>
+      </ProblemField>
       <LightPath lens={z} source={zs ?? viewSource ?? undefined} />
       <div className="sh-rows">
-        <Row
-          title="Lens redshift"
-          titleProps={scrubZ}
-          box={<NumberInput value={z} label="The redshift of the lens" placeholder="needed" valid={positive} onChange={setZ} onClear={() => set('redshift', undefined)} />}
-        />
-        <Row
-          title="Source redshift"
-          titleProps={{ ...scrubZs, title: 'The redshift of the source its quoted strengths (e.g. an Einstein radius) are those of, of the pieces without their own (drag sideways to change it)' }}
-          box={<NumberInput value={zs} label="The source redshift of the lens" placeholder="none" valid={positive} onChange={setZs} onClear={() => set('source_redshift', undefined)} />}
-        />
+        <ProblemField path={['redshift']} label="Lens redshift">
+          <Row
+            title="Lens redshift"
+            titleProps={scrubZ}
+            box={<NumberInput value={z} label="The redshift of the lens" placeholder="needed" valid={positive} onChange={setZ} onClear={() => set('redshift', undefined)} />}
+          />
+        </ProblemField>
+        <ProblemField path={['source_redshift']} label="Source redshift">
+          <Row
+            title="Source redshift"
+            titleProps={{ ...scrubZs, title: 'The redshift of the source its quoted strengths (e.g. an Einstein radius) are those of, of the pieces without their own (drag sideways to change it)' }}
+            box={<NumberInput value={zs} label="The source redshift of the lens" placeholder="none" valid={positive} onChange={setZs} onClear={() => set('source_redshift', undefined)} />}
+          />
+        </ProblemField>
       </div>
     </section>
   );
@@ -227,7 +245,6 @@ function PiecesBlock({
   pieces,
   byPiece,
   properties,
-  badPieces,
   field,
   ui,
   onUi,
@@ -238,7 +255,6 @@ function PiecesBlock({
   pieces: Options[];
   byPiece: Map<string, LensParam[]>;
   properties: Options;
-  badPieces: Set<string>;
   field: number;
   ui: PiecesView;
   onUi: (change: (ui: PiecesView) => PiecesView) => void;
@@ -296,20 +312,22 @@ function PiecesBlock({
   const alone = (name: string) => names.length > 1 && !ui.hidden.has(name) && names.every((n) => n === name || ui.hidden.has(n));
   const lensSource = typeof options.source_redshift === 'number' ? options.source_redshift : null;
   return (
-    <section className="sh-block" id="ln-pieces">
-      <h3 className="sh-head">
-        Pieces <span className="sh-count">{pieces.length}</span>
-        <span className="sh-acts">
-          <FoldAll
-            what="piece"
-            canUnfold={!names.every((n) => open.has(n))}
-            canFold={!names.every((n) => !open.has(n))}
-            onUnfold={() => onUi((u) => ({ ...u, open: new Set(names) }))}
-            onFold={() => onUi((u) => ({ ...u, open: new Set() }))}
-          />
-          <AddMenu label="Add a piece" entries={types.map((t) => ({ label: t.label, description: t.description, onClick: () => add(t.value) }))} />
-        </span>
-      </h3>
+    <section className="sh-block">
+      <ProblemField path={['pieces']} label="Pieces">
+        <h3 className="sh-head">
+          Pieces <span className="sh-count">{pieces.length}</span>
+          <span className="sh-acts">
+            <FoldAll
+              what="piece"
+              canUnfold={!names.every((n) => open.has(n))}
+              canFold={!names.every((n) => !open.has(n))}
+              onUnfold={() => onUi((u) => ({ ...u, open: new Set(names) }))}
+              onFold={() => onUi((u) => ({ ...u, open: new Set() }))}
+            />
+            <AddMenu label="Add a piece" entries={types.map((t) => ({ label: t.label, description: t.description, onClick: () => add(t.value) }))} />
+          </span>
+        </h3>
+      </ProblemField>
       {pieces.length === 0 && <p className="sh-note">No piece yet: + adds an SIE, a power law, an NFW halo, a shear, a sheet, deflection maps or the mass of a galaxy.</p>}
       <div className="sh-pieces">
         {pieces.map((piece, i) => {
@@ -319,53 +337,55 @@ function PiecesBlock({
           const isHidden = ui.hidden.has(name);
           const zs = typeof piece.source_redshift === 'number' ? piece.source_redshift : null;
           return (
-            <div key={i} className="sh-piece" data-open={isOpen || undefined} data-selected={name === ui.selected || undefined} data-hidden={isHidden || undefined} data-bad={badPieces.has(name) || undefined} style={{ ['--piece' as string]: colourOf(i) }}>
-              <PieceHead
-                kind="piece"
-                name={name}
-                type={titleOf(defs, 'lens_piece', String(piece.type))}
-                summary={piece.type === 'mass' ? `the mass of ${String(piece.galaxy ?? '?')}` : summary(own, properties)}
-                badge={zs !== null && `z_s ${zText(zs)}`}
-                badgeTitle={zs === null ? undefined : `Its own source redshift (not the lens's)`}
-                open={isOpen}
-                selected={name === ui.selected}
-                onFold={() => onUi((u) => ({ ...u, open: toggled(u.open ?? firstOpen(pieces), name) }))}
-                onSelect={() =>
-                  // (selected, and unfolded; or, if it was, folded and
-                  // selected no longer)
-                  onUi((u) => {
-                    const open = u.open ?? firstOpen(pieces);
-                    return u.selected === name
-                      ? { ...u, selected: null, open: new Set([...open].filter((n) => n !== name)) }
-                      : { ...u, selected: name, open: new Set([...open, name]) };
-                  })
-                }
-                onRename={(to) => rename(name, to)}
-                eye={
-                  <button
-                    type="button"
-                    className="sh-icon"
-                    title={isHidden ? 'Show it in the picture' : 'Hide it in the picture (not saved)'}
-                    aria-label={isHidden ? 'Show the piece in the picture' : 'Hide the piece in the picture'}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onUi((u) => ({ ...u, hidden: toggled(u.hidden, name) }));
-                    }}
-                  >
-                    {isHidden ? (
-                      <svg viewBox="0 0 16 16"><path d="M2 2l12 12" /><path d="M6.2 4c.6-.3 1.2-.5 1.8-.5 4 0 6.5 4.5 6.5 4.5s-.7 1.3-2 2.5M4 5.6C2.4 6.8 1.5 8 1.5 8s2.5 4.5 6.5 4.5c.9 0 1.8-.2 2.6-.6" /></svg>
-                    ) : (
-                      <svg viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" /><circle cx="8" cy="8" r="1.8" /></svg>
-                    )}
-                  </button>
-                }
-                menu={[
-                  { label: alone(name) ? 'Show all in the picture' : 'Show it alone in the picture', onClick: () => onUi((u) => ({ ...u, hidden: alone(name) ? new Set() : new Set(names.filter((n) => n !== name)) })) },
-                  { label: 'Duplicate', onClick: () => duplicate(name) },
-                  { label: 'Remove', onClick: () => remove(name) },
-                ]}
-                menuTitle="Rename, show alone, duplicate, remove"
-              />
+            <div key={i} className="sh-piece" data-open={isOpen || undefined} data-selected={name === ui.selected || undefined} data-hidden={isHidden || undefined} style={{ ['--piece' as string]: colourOf(i) }}>
+              <ProblemField path={['pieces', i]} label={name}>
+                <PieceHead
+                  kind="piece"
+                  name={name}
+                  type={titleOf(defs, 'lens_piece', String(piece.type))}
+                  summary={piece.type === 'mass' ? `the mass of ${String(piece.galaxy ?? '?')}` : summary(own, properties)}
+                  badge={zs !== null && `z_s ${zText(zs)}`}
+                  badgeTitle={zs === null ? undefined : `Its own source redshift (not the lens's)`}
+                  open={isOpen}
+                  selected={name === ui.selected}
+                  onFold={() => onUi((u) => ({ ...u, open: toggled(u.open ?? firstOpen(pieces), name) }))}
+                  onSelect={() =>
+                    // (selected, and unfolded; or, if it was, folded and
+                    // selected no longer)
+                    onUi((u) => {
+                      const open = u.open ?? firstOpen(pieces);
+                      return u.selected === name
+                        ? { ...u, selected: null, open: new Set([...open].filter((n) => n !== name)) }
+                        : { ...u, selected: name, open: new Set([...open, name]) };
+                    })
+                  }
+                  onRename={(to) => rename(name, to)}
+                  eye={
+                    <button
+                      type="button"
+                      className="sh-icon"
+                      title={isHidden ? 'Show it in the picture' : 'Hide it in the picture (not saved)'}
+                      aria-label={isHidden ? 'Show the piece in the picture' : 'Hide the piece in the picture'}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onUi((u) => ({ ...u, hidden: toggled(u.hidden, name) }));
+                      }}
+                    >
+                      {isHidden ? (
+                        <svg viewBox="0 0 16 16"><path d="M2 2l12 12" /><path d="M6.2 4c.6-.3 1.2-.5 1.8-.5 4 0 6.5 4.5 6.5 4.5s-.7 1.3-2 2.5M4 5.6C2.4 6.8 1.5 8 1.5 8s2.5 4.5 6.5 4.5c.9 0 1.8-.2 2.6-.6" /></svg>
+                      ) : (
+                        <svg viewBox="0 0 16 16"><path d="M1.5 8s2.5-4.5 6.5-4.5 6.5 4.5 6.5 4.5-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" /><circle cx="8" cy="8" r="1.8" /></svg>
+                      )}
+                    </button>
+                  }
+                  menu={[
+                    { label: alone(name) ? 'Show all in the picture' : 'Show it alone in the picture', onClick: () => onUi((u) => ({ ...u, hidden: alone(name) ? new Set() : new Set(names.filter((n) => n !== name)) })) },
+                    { label: 'Duplicate', onClick: () => duplicate(name) },
+                    { label: 'Remove', onClick: () => remove(name) },
+                  ]}
+                  menuTitle="Rename, show alone, duplicate, remove"
+                />
+              </ProblemField>
               {isOpen && (
                 <div className="sh-piece-body">
                   {piece.type === 'mass' && <p className="sh-note">The mass of the galaxy {String(piece.galaxy ?? '?')}: its parameters are the galaxy's, which its setups lay out. Not drawn here.</p>}

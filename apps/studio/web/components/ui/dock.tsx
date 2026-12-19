@@ -72,39 +72,3 @@ export function DockSection({
     </section>
   );
 }
-
-// Brings a section of the dock into view, and flashes it
-export function showSection(id: string) {
-  const section = document.getElementById(id);
-  if (!section) return;
-  section.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  section.classList.remove('dock-flash');
-  // (restarted: a reflow between the two)
-  void section.offsetWidth;
-  section.classList.add('dock-flash');
-}
-
-// What a screen needs before it can go on (the first, and how many more),
-// leading to where it is given: a section of the dock (or a field, which
-// takes the focus)
-export interface Need {
-  text: string;
-  // The id of the element where it is given
-  at: string;
-}
-
-export function NeedsNote({ needs }: { needs: Need[] }) {
-  if (needs.length === 0) return null;
-  const [first, ...others] = needs;
-  const go = () => {
-    const element = document.getElementById(first.at);
-    if (element instanceof HTMLInputElement) element.focus();
-    else showSection(first.at);
-  };
-  return (
-    <button className="ds-need" title={needs.map((need) => need.text).join('\n')} onClick={go}>
-      <span className="ds-need-text">{first.text}</span>
-      {others.length > 0 && <span className="ds-need-more">+{others.length}</span>}
-    </button>
-  );
-}
