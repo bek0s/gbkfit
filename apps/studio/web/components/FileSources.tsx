@@ -29,6 +29,7 @@ export function useFileSource(project: string, onFile: (path: string) => void): 
   const input = useRef<HTMLInputElement>(null);
   const send = (file: File) => {
     setFailure(null);
+    importing.reset();
     setSent(0);
     upload(project, file, setSent)
       .then(onFile)
