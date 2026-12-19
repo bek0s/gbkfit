@@ -10,7 +10,8 @@
 // queues a run of it on the server.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { useBlockPath, usePiece, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
+import { useBlockPath, usePiece, useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
+import { titleOf, type Defs } from '../../components/SchemaForm';
 import { significant } from '../../components/format';
 import { useEdits } from '../../components/history';
 import { Button } from '../../components/ui/basics';
@@ -79,6 +80,7 @@ export function FitScreen({ name }: { name: string }) {
   // (the run shown: by its key, or the id of its job; null: the next one)
   const [shown, setShown] = useState<string | null>(null);
   const submit = useSubmitJob();
+  const defs = useSchema().data?.$defs as Defs | undefined;
   const errors = problems.some((p) => p.severity === 'error');
   const run = async () => {
     if (draft.dirty) await draft.save();
@@ -106,7 +108,7 @@ export function FitScreen({ name }: { name: string }) {
   const setup = draft.state;
   const observations = setup ? itemsOf(setup, 'observations').length : 0;
   const fitter = setup?.fitter;
-  const fitterText = typeof fitter === 'string' ? fitter : isObject(fitter) && typeof fitter.type === 'string' ? fitter.type : 'no fitter';
+  const fitterText = typeof fitter === 'string' ? fitter : isObject(fitter) && typeof fitter.type === 'string' ? titleOf(defs, 'fitter', fitter.type) : 'no fitter';
   return (
     <section className="screen fx-screen">
       <ScreenHead
