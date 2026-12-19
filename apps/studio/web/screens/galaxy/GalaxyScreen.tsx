@@ -9,7 +9,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { RenderLabel, useComponentTypes, useProject } from '../../api/queries';
 import { asList } from '../../components/SchemaForm';
-import { ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { pieceColour } from '../../components/ui/pieces';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
@@ -159,7 +159,7 @@ export function GalaxyScreen({ name }: { name: string }) {
               onSeenBy={setSeenBy}
               observations={observations}
               galaxy={rendered && something(options) && something(rendered.options) ? rendered.options : undefined}
-              why={!something(options) ? 'empty' : draft.problems.length > 0 ? 'problems' : 'waiting'}
+              why={!something(options) ? 'empty' : hasError(draft.problems) ? 'problems' : 'waiting'}
               properties={renderProperties}
               components={renderedComponents.map((c, i) => ({ name: componentName(c, i), colour: pieceColour(i) }))}
               mass={mass.map((m, i) => ({ name: String(m.name ?? ''), colour: massColours[i] }))}

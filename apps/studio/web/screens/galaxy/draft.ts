@@ -13,6 +13,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlockPath, useCreateBlock, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
+import { hasError } from '../../components/Problems';
 import { isObject, type Defs } from '../../components/SchemaForm';
 import { getAt, ringRadii, withOpacitiesInStep, type Options, type Path } from './options';
 import { transition, type OwnerMap, type Param, type Properties } from './params';
@@ -120,7 +121,7 @@ export function useGalaxyDraft(project: string, name: string) {
   // (valid: the library made the galaxy as a whole; it has parameters, or
   // no components to have them)
   const whole = description.data?.whole ?? true;
-  const valid = fresh && whole && (params.length > 0 || problems.length === 0);
+  const valid = fresh && whole && (params.length > 0 || !hasError(problems));
   // (of a galaxy not made as a whole, the parameters of its parts made on
   // their own, shown while it is as it is; the properties are not carried
   // over to them, so that those of a part with a problem stay as they
