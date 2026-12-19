@@ -17,8 +17,10 @@ export function ActivityPill() {
   const renders = useRenders().data ?? [];
   const jobs = (useJobs().data ?? []).filter((job) => !job.preview);
   const [open, setOpen] = useState(false);
-  const running = renders.length + jobs.filter((job) => job.state === 'running').length;
-  const waiting = jobs.filter((job) => job.state === 'queued').length;
+  // (a render waits for a worker, as a job waits in its queue)
+  const waitingRenders = renders.filter((render) => render.stage === 'waiting').length;
+  const running = renders.length - waitingRenders + jobs.filter((job) => job.state === 'running').length;
+  const waiting = waitingRenders + jobs.filter((job) => job.state === 'queued').length;
   const text = !connected
     ? 'not connected'
     : running || waiting
