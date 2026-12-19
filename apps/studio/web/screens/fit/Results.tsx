@@ -12,6 +12,7 @@ import { duration, significant } from '../../components/format';
 import { CurvePlot, massCurves, type Curve } from '../galaxy/Curves';
 import { Button } from '../../components/ui/basics';
 import { isObject } from '../galaxy/options';
+import { keyName } from '../galaxy/params';
 import { FitBoard, typeOf } from './Board';
 import { PosteriorCard } from './Posterior';
 import { itemsOf } from './recipe';
@@ -185,13 +186,13 @@ function BestParams({ result, best }: { result: FitResult; best: Solution }) {
         </thead>
         <tbody>
           {names.map((name) => {
-            const property = properties[name];
+            const property = propertyOf(properties, name);
             const [min, max] = isObject(property) ? [property.min, property.max] : [undefined, undefined];
             const value = best.free[name];
             const ranged = typeof min === 'number' && typeof max === 'number' && max > min;
             const span = ranged ? (value - min) / (max - min) : null;
             const bound = span !== null && (span < 1e-3 ? 'min' : span > 1 - 1e-3 ? 'max' : null);
-            const unit = unitText(result.units[name]);
+            const unit = unitText(unitOf(result.units, name));
             return (
               <tr key={name} data-bound={bound || undefined}>
                 <td className="fx-name">{name}</td>
@@ -226,6 +227,22 @@ function BestParams({ result, best }: { result: FitResult; best: Solution }) {
   );
 }
 
+
+// The properties of an element of a parameter of a result (e.g.
+// 'vt[3]'): its own, else those of its parameter (as the library keys
+// them), of a list of one each, its own
+function propertyOf(properties: Record<string, unknown>, name: string): unknown {
+  if (name in properties) return properties[name];
+  const property = properties[keyName(name)];
+  const index = Number(name.slice(name.indexOf('[') + 1, -1));
+  return Array.isArray(property) && Number.isInteger(index) ? property[index] : property;
+}
+
+// The unit of an element of a parameter of a result (e.g. 'vt[3]'): that
+// of its parameter, by which the library keys them
+export function unitOf(units: Record<string, string>, name: string): string | undefined {
+  return units[name] ?? units[keyName(name)];
+}
 
 // A whole number, its thousands apart (e.g. 21 175)
 export function grouped(value: number): string {

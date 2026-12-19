@@ -17,7 +17,7 @@ import { duration, significant } from '../../components/format';
 import { CurvePlot, type Curve } from '../galaxy/Curves';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
-import { grouped, unitText, withBands, type FitResult, type RunCurves } from '../fit/Results';
+import { grouped, unitOf, unitText, withBands, type FitResult, type RunCurves } from '../fit/Results';
 
 export interface CompareResult {
   // The run (its folder, relative to the workspace), its title, its colour
@@ -283,7 +283,7 @@ function Values({ known }: { known: Known[] }) {
   const cell = (k: Known, name: string): ReactNode => {
     const solution = k.fit?.solutions[0];
     if (!solution || !(name in solution.elements)) return <span className="fx-faint">—</span>;
-    const unit = unitText(k.fit!.units[name]);
+    const unit = unitText(unitOf(k.fit!.units, name));
     if (!(name in solution.free)) return <span className="fx-faint">{significant(solution.elements[name], 4)}</span>;
     const value = solution.free[name];
     const error = solution.covariance?.std?.[name];
@@ -319,7 +319,7 @@ function Values({ known }: { known: Known[] }) {
           </thead>
           <tbody>
             {names.map((name) => {
-              const unit = known.map((k) => k.fit?.units[name]).find(Boolean);
+              const unit = known.map((k) => k.fit && unitOf(k.fit.units, name)).find(Boolean);
               return (
                 <tr key={name}>
                   <td>
