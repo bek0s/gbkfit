@@ -363,10 +363,15 @@ def _fwhm(values: np.ndarray, step: float) -> float | None:
     """
     Return the full width at half maximum of a profile of one peak on
     channels of a width, between its crossings of half its peak (linear
-    between channels); none if it does not cross it on both sides.
+    between channels); none if it does not cross it on both sides, or
+    if it has another peak above half of it (e.g. the spikes of a
+    Hanning smoothing of channels of the data drawn on finer ones).
     """
     peak = int(np.argmax(values))
     half = values[peak] / 2
+    high = np.flatnonzero(values >= half)
+    if high[-1] - high[0] + 1 != high.size:
+        return None
     below = np.flatnonzero(values[:peak] < half)
     above = np.flatnonzero(values[peak:] < half)
     if below.size == 0 or above.size == 0:

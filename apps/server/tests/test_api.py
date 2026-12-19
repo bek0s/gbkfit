@@ -671,6 +671,7 @@ def test_psfs_and_lsfs_are_drawn_with_their_widths(client, root):
     hanning = client.post('/api/v1/views/lsf', json=dict(
         project='study', options=dict(type='hanning'), channel=20)).json()
     assert np.isclose(np.sum(hanning['values']), 1, atol=1e-4)
+    assert hanning['fwhm'] is None
     for request, message in [
             (dict(unit='pix', channel=2), "of width 1"),
             (dict(unit='Angstrom', rest='6562.8 Angstrom'), "axis of velocities"),
