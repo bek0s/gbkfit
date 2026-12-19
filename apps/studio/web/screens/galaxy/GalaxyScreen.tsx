@@ -8,6 +8,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { RenderLabel, useProject } from '../../api/queries';
+import { ProblemCounter, ProblemsProvider, type Problem } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
@@ -15,7 +16,7 @@ import { useRemembered } from '../../shell/remember';
 import { useStudio } from '../../studio';
 import { useUnsaved } from '../editing';
 import { useGalaxyDraft } from './draft';
-import { kpcPerArcsecOf, Model } from './Model';
+import { kpcPerArcsecOf, Model, problemText } from './Model';
 import { Params } from './Params';
 import { useComponentTypes } from '../../api/queries';
 import type { ComponentTypes } from './types';
@@ -84,6 +85,16 @@ export function GalaxyScreen({ name }: { name: string }) {
   const names = components.map((c, i) => componentName(c, i));
   const open = unfolded ?? names.slice(0, 1);
 
+  // (the problems the library finds, as people read them, and its failure
+  // to describe the galaxy, if it fails)
+  const problems = useMemo<Problem[]>(
+    () => [
+      ...draft.problems.map((p) => ({ severity: p.severity === 'warning' ? ('warning' as const) : ('error' as const), path: p.path, message: problemText(p.message) })),
+      ...(draft.describeError ? [{ severity: 'error' as const, path: [], message: draft.describeError.message }] : []),
+    ],
+    [draft.problems, draft.describeError],
+  );
+
   if (project === null) return null;
 
   // The field of the view (half its width, arcsec), for the reach of the
@@ -98,8 +109,10 @@ export function GalaxyScreen({ name }: { name: string }) {
   return (
     // (its renders are of it, in the Activity drawer)
     <RenderLabel.Provider value={name}>
+    <ProblemsProvider problems={problems}>
     <section className="screen gx-screen">
       <ScreenHead up="galaxies" title={head.title}>
+        <ProblemCounter />
         <SaveControls saving={draft} />
         {head.menu}
       </ScreenHead>
@@ -165,6 +178,7 @@ export function GalaxyScreen({ name }: { name: string }) {
         />
       )}
     </section>
+    </ProblemsProvider>
     </RenderLabel.Provider>
   );
 }

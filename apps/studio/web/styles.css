@@ -963,15 +963,14 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gm-sec { display: grid; gap: 2px; }
 .gm-cap { margin: 8px 0 2px; padding-left: 4px; font: var(--text-overline); font-size: 10px; line-height: 12px; letter-spacing: var(--caps); text-transform: uppercase; color: var(--faint); }
 .gm-item { display: grid; gap: 2px; }
-.gm-item-head { display: grid; grid-template-columns: 12px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 4px; border: 0; border-radius: 6px; background: none; color: var(--fg); text-align: left; cursor: pointer; }
+.gm-item-head { display: grid; width: 100%; grid-template-columns: 12px auto minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 4px; border: 0; border-radius: 6px; background: none; color: var(--fg); text-align: left; cursor: pointer; }
 .gm-item-head:hover { background: var(--panel2); }
 .gm-item-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .gm-item-head b { font: var(--text-label); font-weight: 400; white-space: nowrap; }
-.gm-item[data-open] > .gm-item-head .sh-chev { transform: rotate(90deg); }
+.gm-item[data-open] > .gm-item-head .sh-chev, .gm-item[data-open] > .problem-field > .gm-item-head .sh-chev { transform: rotate(90deg); }
 .gm-item-sum { min-width: 0; overflow: hidden; color: var(--faint); font: var(--text-data-small); text-overflow: ellipsis; white-space: nowrap; }
 .gm-free { color: var(--accent-text); font: var(--text-caption); white-space: nowrap; }
 .gm-item-body { display: grid; gap: 2px; margin-left: 20px; }
-.gm-item[data-bad] > .gm-item-head, .sh-row[data-bad] { background: color-mix(in srgb, var(--err-fill) 8%, transparent); box-shadow: inset 2px 0 0 var(--err-fill); }
 /* (a subtitle of an item, e.g. the centre of a frame, with the switch of
    a value per ring) */
 .gm-sub { display: flex; align-items: center; gap: 8px; height: 26px; padding-left: 4px; font: var(--text-label); font-weight: 600; color: var(--fg); }
@@ -1026,11 +1025,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .gm-rmark { flex: none; width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .gm-dmark { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .gm-dmark .gm-mark-dot { fill: currentColor; stroke: none; }
-.gm-why { margin: 2px 0 0; padding-left: 4px; color: var(--err); font: var(--text-caption); white-space: pre-wrap; }
-.gm-why-top { padding: 8px 0 0; }
 /* (the problems, if any: how many, and those of the galaxy as a whole) */
-.gm-problems { display: grid; gap: 4px; padding: 12px 14px; font: var(--text-label); color: var(--err); }
-.gm-problems > span::before { content: "!"; margin-right: 7px; font-weight: 600; }
 .gm-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .gm-link:hover { text-decoration-thickness: 2px; }
 /* (a button that adds, e.g. in the recipe of a fit) */
@@ -1236,7 +1231,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .ob-piece > .problem-field > .sh-piece-head { grid-template-columns: 12px minmax(0, 1fr) auto auto; }
 .ob-piece .sh-dot { display: none; }
 .ob-piece[data-none] .sh-piece-type { color: var(--faint); }
-.ob-piece[data-open] > .problem-field > .sh-piece-head .sh-chev { transform: rotate(90deg); }
 .ob-piece .sh-piece-body { border-left-color: var(--line2); }
 .ob-none-note { padding: 4px 4px 6px; }
 /* (a value set elsewhere, read only: dashed; a text, from its left; the
@@ -1361,7 +1355,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-piece-head { display: grid; grid-template-columns: 12px 10px minmax(0, 1fr) auto auto; align-items: start; gap: 8px; margin: 2px 0; padding: 6px 6px 6px 2px; border-radius: 6px; cursor: pointer; outline: none; }
 .sh-piece-head:hover { background: var(--panel2); }
 .sh-piece-head:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-.sh-piece[data-selected] > .sh-piece-head { background: var(--sel); }
+.sh-piece[data-selected] > .sh-piece-head, .sh-piece[data-selected] > .problem-field > .sh-piece-head { background: var(--sel); }
 .sh-piece[data-bad] > .sh-piece-head { box-shadow: inset 2px 0 0 var(--err-fill); }
 .sh-piece[data-hidden] .sh-piece-text, .sh-piece[data-hidden] .sh-dot { opacity: .4; }
 /* (its chevron a button of its own, which folds and unfolds; larger than
@@ -1370,7 +1364,7 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
 .sh-fold:hover .sh-chev { stroke: var(--fg); }
 .sh-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .sh-chev { width: 12px; height: 12px; fill: none; stroke: var(--faint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .12s; }
-.sh-piece[data-open] > .sh-piece-head .sh-chev { transform: rotate(90deg); }
+.sh-piece[data-open] > .sh-piece-head .sh-chev, .sh-piece[data-open] > .problem-field > .sh-piece-head .sh-chev { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .sh-chev { transition: none; } }
 .sh-dot { margin-top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--piece); }
 .sh-piece-text { display: grid; gap: 2px; min-width: 0; }

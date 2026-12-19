@@ -50,7 +50,6 @@ export function Row({
   open,
   onOpen,
   current,
-  bad,
   className,
   ref,
   children,
@@ -70,7 +69,6 @@ export function Row({
   onOpen?: () => void;
   // (the row the keys act on, in a list)
   current?: boolean;
-  bad?: boolean;
   className?: string;
   ref?: Ref<HTMLDivElement>;
   children?: ReactNode;
@@ -82,7 +80,6 @@ export function Row({
       className={['sh-row', onOpen && 'sh-opens', className].filter(Boolean).join(' ')}
       data-open={open || undefined}
       data-current={current || undefined}
-      data-bad={bad || undefined}
       onClick={
         onOpen &&
         ((event) => {

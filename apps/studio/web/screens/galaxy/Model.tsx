@@ -11,18 +11,19 @@
 // fit frees; which are open is remembered), and rows of single settings.
 // Every row is on the grid of the sheet: what it is, its value (one
 // column for the whole sheet), its unit, how a fit takes it. A problem
-// shows where it is, and the count of them at the foot goes to each in
-// turn.
+// marks where it is, the piece, item or row of its option (see Problems),
+// and the counter in the head of the screen lists them.
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useComponentTypes, useLines } from '../../api/queries';
 import { choicesOf, resolve, SchemaField, SchemaForm, type Defs, type Schema } from '../../components/SchemaForm';
 import { significant } from '../../components/format';
+import { ProblemField } from '../../components/Problems';
 import { Close, Tag, TextField } from '../../components/ui/basics';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
 import { useRemembered } from '../../shell/remember';
-import type { EditHow, GalaxyDraft, Problem } from './draft';
+import type { EditHow, GalaxyDraft } from './draft';
 import { DirectionMark, RingMark } from './Marks';
 import { freeCount, ParamLine, paramText, type NumbersContext } from './Numbers';
 import { asList, asOneOrList, componentName, componentsOf, freshName, getAt, isObject, itemText, lineList, lineName, ringRadii, roundStep, setAt, startsWith, type Options, type Path } from './options';
@@ -35,7 +36,6 @@ interface Ctx extends NumbersContext {
   defs: Defs | undefined;
   types: ComponentTypes | undefined;
   project: string;
-  problems: Problem[];
   set: (path: Path, value: unknown, how?: EditHow) => void;
   // The length of an arcsec at the distance of the galaxy (kpc), if known
   kpcPerArcsec: number | null;
@@ -154,7 +154,6 @@ export function Model({ draft, project, galaxy, field, colours, massColours, ope
     defs: draft.defs,
     types,
     project,
-    problems: draft.problems,
     set,
     kpcPerArcsec: kpcPerArcsecOf(draft),
     folds,
@@ -252,40 +251,21 @@ export function Model({ draft, project, galaxy, field, colours, massColours, ope
       onFold={() => onOpen((o) => o.filter((k) => !keys.includes(k)))}
     />
   );
-  const general = draft.problems.filter((p) => !startsWith(p.path, ['components']) && !startsWith(p.path, ['mass']));
-  // (the problems of a component or a part of the mass: the count goes to
-  // each in turn, unfolding it and bringing its first problem in sight)
-  const placed = draft.problems.filter((p) => !general.includes(p) && typeof p.path[1] === 'number');
-  const [turn, setTurn] = useState(0);
-  const goToProblem = () => {
-    const problem = placed[turn % placed.length];
-    setTurn(turn + 1);
-    const [section, index] = problem.path as [string, number];
-    const key = section === 'mass' ? massKeys[index] : componentKeys[index];
-    if (key !== undefined) onOpen((o) => (o.includes(key) ? o : [...o, key]));
-    // (once it is unfolded)
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        const piece = document.querySelector(`[data-at="${section}/${index}"]`);
-        (piece?.querySelector('.gm-why') ?? piece)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }),
-    );
-  };
-  const problemCount = `${draft.problems.length} ${draft.problems.length === 1 ? 'problem' : 'problems'}`;
-
   return (
     <div className="gm">
       <GalaxyBlock ctx={ctx} />
 
       <section className="sh-block">
-        <h3 className="sh-head">
-          Mass <span className="sh-count">{mass.length}</span>
-          <Gravity ctx={ctx} hasMass={mass.length > 0} />
-          <span className="sh-acts">
-            {foldAll('part of the mass', massKeys)}
-            <AddMenu label="Add a part of the mass" width={320} entries={massTypes.map((t) => ({ label: t.label, description: t.description, onClick: () => addMass(t.value) }))} />
-          </span>
-        </h3>
+        <ProblemField path={['mass']} label="Mass">
+          <h3 className="sh-head">
+            Mass <span className="sh-count">{mass.length}</span>
+            <Gravity ctx={ctx} hasMass={mass.length > 0} />
+            <span className="sh-acts">
+              {foldAll('part of the mass', massKeys)}
+              <AddMenu label="Add a part of the mass" width={320} entries={massTypes.map((t) => ({ label: t.label, description: t.description, onClick: () => addMass(t.value) }))} />
+            </span>
+          </h3>
+        </ProblemField>
         <GravityRows ctx={ctx} />
         {mass.length === 0 ? (
           <p className="sh-note">No mass: the motions are as the traits give them.</p>
@@ -311,13 +291,15 @@ export function Model({ draft, project, galaxy, field, colours, massColours, ope
       </section>
 
       <section className="sh-block">
-        <h3 className="sh-head">
-          Components <span className="sh-count">{components.length}</span>
-          <span className="sh-acts">
-            {foldAll('component', componentKeys)}
-            <AddMenu label="Add a component" width={320} entries={componentEntries} filters />
-          </span>
-        </h3>
+        <ProblemField path={['components']} label="Components">
+          <h3 className="sh-head">
+            Components <span className="sh-count">{components.length}</span>
+            <span className="sh-acts">
+              {foldAll('component', componentKeys)}
+              <AddMenu label="Add a component" width={320} entries={componentEntries} filters />
+            </span>
+          </h3>
+        </ProblemField>
         {components.length === 0 ? (
           <p className="sh-note">No components: nothing emits light.</p>
         ) : (
@@ -343,28 +325,6 @@ export function Model({ draft, project, galaxy, field, colours, massColours, ope
         )}
       </section>
 
-      {(draft.problems.length > 0 || draft.describeError) && (
-        <div className="gm-problems">
-          {draft.problems.length > 0 && (
-            <span>
-              {placed.length > 0 ? (
-                <button className="gm-link" onClick={goToProblem} title="Unfold where the next one is">
-                  {problemCount}
-                </button>
-              ) : (
-                problemCount
-              )}
-              {placed.length > 0 && ', shown where they are'}
-            </span>
-          )}
-          {general.map((p, i) => (
-            <p key={i} className="gm-why">
-              {problemText(p.message)}
-            </p>
-          ))}
-          {draft.describeError && <p className="gm-why">{draft.describeError.message}</p>}
-        </div>
-      )}
       <div ref={room} aria-hidden />
     </div>
   );
@@ -471,8 +431,12 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
   );
   return (
     <section className="sh-block">
-      <h3 className="sh-head">Galaxy</h3>
+      {/* (the home of the problems of no other place) */}
+      <ProblemField path={[]} label="Galaxy">
+        <h3 className="sh-head">Galaxy</h3>
+      </ProblemField>
       <div className="sh-rows">
+        <ProblemField path={['distance']} label="Distance">
         {distance && distanceParam ? (
           <ParamLine
             ctx={ctx}
@@ -486,11 +450,14 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
         ) : (
           <Row title={kind} sub={distance ? titled(defs, 'distance', distanceType).label.toLowerCase() : 'none: angles only'} />
         )}
-        <Row
-          title="Redshift"
-          titleProps={{ title: 'The redshift of the galaxy: of its lines, and the dimming of its light' }}
-          box={<NumberInput value={z} label="The redshift of the galaxy" placeholder="0" valid={(v) => Number.isFinite(v) && v >= 0} onChange={(v) => set(['redshift'], v > 0 ? v : undefined)} onClear={() => set(['redshift'], undefined)} />}
-        />
+        </ProblemField>
+        <ProblemField path={['redshift']} label="Redshift">
+          <Row
+            title="Redshift"
+            titleProps={{ title: 'The redshift of the galaxy: of its lines, and the dimming of its light' }}
+            box={<NumberInput value={z} label="The redshift of the galaxy" placeholder="0" valid={(v) => Number.isFinite(v) && v >= 0} onChange={(v) => set(['redshift'], v > 0 ? v : undefined)} onClear={() => set(['redshift'], undefined)} />}
+          />
+        </ProblemField>
       </div>
     </section>
   );
@@ -524,10 +491,10 @@ function GravityRows({ ctx }: { ctx: Ctx }) {
   if (!gravity) return null;
   const keys = Object.keys(propertiesOfType(defs, gravity.type, 'gravity')).filter((key) => key !== 'type');
   return (
-    <div className="sh-rows">
+    <ProblemField path={['gravity']} label="Gravity" className="sh-rows">
       <ParamRows ctx={ctx} owned={ownedBy(params, ['gravity'])} rings={null} />
       <OtherOptions ctx={ctx} owner={gravity} family="gravity" base={['gravity']} keys={keys} />
-    </div>
+    </ProblemField>
   );
 }
 
@@ -562,13 +529,12 @@ function ComponentPiece({
   isolated: boolean;
   onIsolate: (name: string | null) => void;
 }) {
-  const { defs, types, problems, draft, options, params, set } = ctx;
+  const { defs, types, draft, options, params, set } = ctx;
   const base: Path = ['components', index];
   const components = componentsOf(options);
   const name = componentName(component, index);
   const parts = partsOfType(defs, types, component.type);
   const radii = ringRadii(component.rnodes);
-  const own = problems.filter((p) => startsWith(p.path, base));
 
   // (what refers to it by name, e.g. the mass that follows it, with it;
   // its open items, and what the sheet shows of it)
@@ -618,7 +584,8 @@ function ComponentPiece({
     onRekey(name, null);
   };
   return (
-    <div className="sh-piece" data-open={open || undefined} data-selected={selected || undefined} data-bad={own.length > 0 || undefined} data-at={`components/${index}`} style={{ ['--piece' as string]: `var(--${colour})` }}>
+    <div className="sh-piece" data-open={open || undefined} data-selected={selected || undefined} style={{ ['--piece' as string]: `var(--${colour})` }}>
+      <ProblemField path={base} label={name}>
       <PieceHead
         kind="component"
         name={name}
@@ -639,6 +606,7 @@ function ComponentPiece({
         ]}
         menuTitle="Rename, show alone, duplicate, remove"
       />
+      </ProblemField>
       {open && (
         <div className="sh-piece-body">
           <ComponentBody ctx={ctx} index={index} component={component} parts={parts} rings={radii.length ? radii : null} />
@@ -775,13 +743,14 @@ function about(description: unknown, key: string): string {
 // An item of a piece: its line (its chevron and title; folded, what it
 // has in a few words, unfolded, its keys; how many of its numbers a fit
 // frees), which folds or unfolds it; unfolded, its rows under it, and at
-// their foot what adds to it; its problems under it
+// their foot what adds to it. Its line is the home of the problems of its
+// option (its path), if it has one.
 function Group({
   title,
   keys,
   description,
   add,
-  problems = [],
+  path,
   fold,
   summary,
   free = 0,
@@ -791,43 +760,38 @@ function Group({
   keys?: string | null;
   description?: string;
   add?: ReactNode;
-  problems?: Problem[];
+  path?: Path;
   fold: Fold;
   summary: ReactNode;
   free?: number;
   children: ReactNode;
 }) {
+  const head = (
+    <button type="button" className="gm-item-head" aria-expanded={fold.open} title={`${fold.open ? 'Fold' : 'Unfold'} it (Alt: every item)`} onClick={(event) => fold.toggle(event.currentTarget, event.altKey)}>
+      <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M6 4l4 4-4 4" />
+      </svg>
+      <b title={description}>{title}</b>
+      <span className="gm-item-sum">{fold.open ? keys : summary}</span>
+      <span className="gm-free">{free > 0 && `${free} free`}</span>
+    </button>
+  );
   return (
-    <div className="gm-item" data-open={fold.open || undefined} data-bad={problems.length > 0 || undefined}>
-      <button type="button" className="gm-item-head" aria-expanded={fold.open} title={`${fold.open ? 'Fold' : 'Unfold'} it (Alt: every item)`} onClick={(event) => fold.toggle(event.currentTarget, event.altKey)}>
-        <svg className="sh-chev" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M6 4l4 4-4 4" />
-        </svg>
-        <b title={description}>{title}</b>
-        <span className="gm-item-sum">{fold.open ? keys : summary}</span>
-        <span className="gm-free">{free > 0 && `${free} free`}</span>
-      </button>
+    <div className="gm-item" data-open={fold.open || undefined}>
+      {path ? (
+        <ProblemField path={path} label={title}>
+          {head}
+        </ProblemField>
+      ) : (
+        head
+      )}
       {fold.open && (
         <div className="gm-item-body">
           {children}
           {add && <div className="gm-adds">{add}</div>}
         </div>
       )}
-      <Problems list={problems} />
     </div>
-  );
-}
-
-// The problems of a part or an item, under it
-function Problems({ list }: { list: Problem[] }) {
-  return (
-    <>
-      {list.map((p, i) => (
-        <p key={i} className="gm-why">
-          {problemText(p.message)}
-        </p>
-      ))}
-    </>
   );
 }
 
@@ -843,14 +807,13 @@ function ParamRows({ ctx, owned, rings, limit }: { ctx: Ctx; owned: Param[]; rin
 }
 
 function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; index: number; component: Options; parts: PartInfo[]; rings: number[] | null }) {
-  const { defs, types, params, problems } = ctx;
+  const { defs, types, params } = ctx;
   const base: Path = ['components', index];
   const settings = settingsOfType(defs, types, component.type);
   const has = (part: PartInfo) => {
     const value = component[part.option];
     return value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
   };
-  const problemsOf = (options: string[]) => problems.filter((p) => options.some((option) => startsWith(p.path, [...base, option])));
   // (its own parameters: those that place it, its frame; of a spheroid
   // that moves by the Jeans equations or orbits, the others those of its
   // motion; of others, those of its light, e.g. the flux of a point)
@@ -873,9 +836,6 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   // line of its frame that has them, not an option of its rings)
   const switches = FRAME_LINES.filter((line) => ringOptions.includes(line.option) && frame.some((p) => line.keys.some((key) => isOfKey(p, key)))).map((line) => line.option);
   const ringLines = ringOptions.filter((key) => !switches.includes(key));
-  // (the problems of the component itself, not of one of its parts)
-  const partOptions = new Set(parts.flatMap((p) => [p.option, ...(p.heights ? [p.heights.option] : [])]));
-  const general = problems.filter((p) => startsWith(p.path, base) && !(typeof p.path[2] === 'string' && partOptions.has(p.path[2])));
   const foldOf = foldsOf(ctx, componentName(component, index));
   // (the section of its light; of dust, its dust, which emits none)
   const dust = types?.[String(component.type)]?.role === 'dust';
@@ -929,11 +889,10 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
     const section = sectionOf(part);
     const title = subtitleOf(part, section);
     const path = [...base, part.option];
-    const own = problemsOf([part.option, ...(part.heights ? [part.heights.option] : [])]);
     // (added, it opens)
     const shown = () => ctx.folds.set(componentName(component, index), [part.option], true);
     if (section === 'traits') {
-      if (has(part) || !part.optional) groups.traits.push(<TraitGroup key={part.option} ctx={ctx} part={part} base={base} rings={rings} problems={own} fold={foldOf(part.option)} />);
+      if (has(part) || !part.optional) groups.traits.push(<TraitGroup key={part.option} ctx={ctx} part={part} base={base} rings={rings} fold={foldOf(part.option)} />);
       else {
         feet.traits.push(
           <AddPart key={part.option} ctx={ctx} part={part} base={base} onAdded={shown}>
@@ -960,7 +919,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
         </Fragment>,
       );
     } else if (part.option === 'self_absorption') {
-      if (has(part)) groups.light.push(<SelfAbsorptionGroup key="self_absorption" ctx={ctx} part={part} parts={parts} base={base} component={component} rings={rings} problems={own} foldOf={foldOf} />);
+      if (has(part)) groups.light.push(<SelfAbsorptionGroup key="self_absorption" ctx={ctx} part={part} parts={parts} base={base} component={component} rings={rings} foldOf={foldOf} />);
       else {
         feet.light.push(
           <AddPart key="self_absorption" ctx={ctx} part={part} base={base} onAdded={shown}>
@@ -977,7 +936,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
           title={title}
           keys={keysOf(title, [part.option])}
           description={part.description}
-          problems={own}
+          path={path}
           add={has(part) ? undefined : <AddPart ctx={ctx} part={part} base={base} onAdded={shown} />}
           fold={foldOf(part.option)}
           summary={itemText(component[part.option])}
@@ -988,7 +947,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
           {!has(part) && <Row title={title} sub="none" />}
         </Group>,
       );
-    } else groups[section].push(<SingleLine key={part.option} ctx={ctx} part={part} path={path} rings={rings} problems={own} />);
+    } else groups[section].push(<SingleLine key={part.option} ctx={ctx} part={part} path={path} rings={rings} />);
   }
   if (shining.length > 0) groups.light.unshift(<ParamRows key="own" ctx={ctx} owned={shining} rings={rings} />);
   if (settings.includes('fluid')) groups.physics.push(<FluidLine key="fluid" ctx={ctx} component={component} base={base} />);
@@ -1002,11 +961,6 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
 
   return (
     <>
-      {general.length > 0 && (
-        <div className="gm-why-top">
-          <Problems list={general} />
-        </div>
-      )}
       {SECTIONS.filter((s) => groups[s.key].length > 0 || feet[s.key].length > 0).map((s) => (
         <section key={s.key} className="gm-sec" aria-label={sectionTitle(s)}>
           <div className="gm-cap">{sectionTitle(s)}</div>
@@ -1031,12 +985,11 @@ function optionText(component: Options, key: string): string {
 // component can be without (a spheroid's: by default, 0 and its largest
 // radius) can be added and removed.
 function RingsGroup({ ctx, component, base, option, title, keys, fold }: { ctx: Ctx; component: Options; base: Path; option: string; title: string; keys: string[]; fold: Fold }) {
-  const { defs, set, problems } = ctx;
+  const { defs, set } = ctx;
   const path = [...base, option];
   const value = component[option];
   const given = value !== undefined && value !== null;
   const required = !!defs && propertiesOf(memberOf(defs, 'component', component.type), defs).required.includes(option);
-  const own = problems.filter((p) => [option, ...keys].some((key) => startsWith(p.path, [...base, key])));
   const unset = 'at 0 and its largest radius';
   // (added: to the largest radius of the component, in a few)
   const start = () => {
@@ -1047,7 +1000,7 @@ function RingsGroup({ ctx, component, base, option, title, keys, fold }: { ctx: 
     <Group
       title={title}
       keys={option}
-      problems={own}
+      path={path}
       fold={fold}
       summary={given ? ringsText(component, value) : unset}
       add={
@@ -1357,7 +1310,7 @@ function optionsOf(defs: Defs | undefined, member: Schema | undefined, without: 
 // extinction law of its dust), a row of its own: its title, and in its box
 // its type (or none), its options a row each and its parameters under it;
 // of options of their own (e.g. clouds), on or off and those options
-function SingleLine({ ctx, part, path, rings, problems }: { ctx: Ctx; part: PartInfo; path: Path; rings: number[] | null; problems: Problem[] }) {
+function SingleLine({ ctx, part, path, rings }: { ctx: Ctx; part: PartInfo; path: Path; rings: number[] | null }) {
   const { defs, options, params, set } = ctx;
   const value = getAt(options, path);
   const item = isObject(value) ? value : null;
@@ -1398,10 +1351,11 @@ function SingleLine({ ctx, part, path, rings, problems }: { ctx: Ctx; part: Part
   }
   return (
     <>
-      <Row title={part.title} titleProps={{ title: about(part.description, String(path[path.length - 1])) }} bad={problems.length > 0} box={pick} />
+      <ProblemField path={path} label={part.title}>
+        <Row title={part.title} titleProps={{ title: about(part.description, String(path[path.length - 1])) }} box={pick} />
+      </ProblemField>
       {rows}
       {item && part.family !== null && <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />}
-      <Problems list={problems} />
     </>
   );
 }
@@ -1410,7 +1364,7 @@ function SingleLine({ ctx, part, path, rings, problems }: { ctx: Ctx; part: Part
 // disk takes (by default, the disks of the mass that follow it): a row of
 // its own, a menu of the parts of the mass, each in or out
 function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; base: Path }) {
-  const { defs, options, problems, set } = ctx;
+  const { defs, options, set } = ctx;
   const path = [...base, 'fluid'];
   const node = propertiesOfType(defs, component.type).fluid ?? {};
   const title = typeof node.title === 'string' ? node.title : 'fluid';
@@ -1420,14 +1374,12 @@ function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; bas
     .map((m) => m.name)
     .filter((name): name is string => typeof name === 'string' && name !== '');
   const choose = (next: string[]) => set(path, next.length === 0 ? undefined : next.length === 1 ? next[0] : next, { moved: inPlace });
-  const own = problems.filter((p) => startsWith(p.path, path));
   const followers = 'The disks that follow it';
   return (
-    <>
+    <ProblemField path={path} label={title}>
       <Row
         title={title}
         titleProps={{ title: about(node.description, 'fluid') }}
-        bad={own.length > 0}
         box={
           <ChoiceBox
             label={title}
@@ -1441,8 +1393,7 @@ function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; bas
           />
         }
       />
-      <Problems list={own} />
-    </>
+    </ProblemField>
   );
 }
 
@@ -1451,7 +1402,7 @@ function FluidLine({ ctx, component, base }: { ctx: Ctx; component: Options; bas
 // with the height paired with it (or one that they share, after them),
 // and at their foot what adds one; folded, their types, directions and
 // heights
-function TraitGroup({ ctx, part, base, rings, problems, fold }: { ctx: Ctx; part: PartInfo; base: Path; rings: number[] | null; problems: Problem[]; fold: Fold }) {
+function TraitGroup({ ctx, part, base, rings, fold }: { ctx: Ctx; part: PartInfo; base: Path; rings: number[] | null; fold: Fold }) {
   const { defs, draft, options, params } = ctx;
   const family = part.family!;
   const listPath = [...base, part.option];
@@ -1539,7 +1490,7 @@ function TraitGroup({ ctx, part, base, rings, problems, fold }: { ctx: Ctx; part
       title={part.title}
       keys={keysOf(part.title, [part.option, ...(heights ? [heights.option] : [])])}
       description={part.description}
-      problems={problems}
+      path={listPath}
       fold={fold}
       summary={summary}
       free={freeCount(ctx, [...ownedBy(params, listPath), ...(hpath ? ownedBy(params, hpath) : [])])}
@@ -1744,12 +1695,11 @@ function MassPiece({
   onSelect: (line: HTMLElement) => void;
   onRekey: (from: string, to: string | null) => void;
 }) {
-  const { defs, options, params, problems, set } = ctx;
+  const { defs, options, params, set } = ctx;
   const path: Path = ['mass', index];
   const refs = referencesOf(defs, 'mass_component', item.type);
   const follows = Object.entries(refs).filter(([, what]) => what === 'components').map(([key]) => key);
   const followed = follows.map((key) => item[key]).find((name) => typeof name === 'string');
-  const own = problems.filter((p) => startsWith(p.path, path));
   // (its options, each where it goes: the components it follows; its parts
   // of a type, e.g. the profile of a halo, a row each as a single setting
   // of a component; the others with its options)
@@ -1776,8 +1726,6 @@ function MassPiece({
     directions: null,
     heights: null,
   });
-  const within = (key: string) => own.filter((p) => startsWith(p.path, [...path, key]));
-  const general = own.filter((p) => !typed.some((key) => startsWith(p.path, [...path, key])));
   const name = String(item.name ?? '');
   const key = massKey(name);
   // (in a few words: the types of what it is made of, e.g. the profile of a
@@ -1809,7 +1757,8 @@ function MassPiece({
     onRekey(key, null);
   };
   return (
-    <div className="sh-piece" data-open={open || undefined} data-selected={selected || undefined} data-bad={own.length > 0 || undefined} data-at={`mass/${index}`} style={{ ['--piece' as string]: `var(--${colour})` }}>
+    <div className="sh-piece" data-open={open || undefined} data-selected={selected || undefined} style={{ ['--piece' as string]: `var(--${colour})` }}>
+      <ProblemField path={path} label={name}>
       <PieceHead
         kind="part of the mass"
         name={name}
@@ -1823,6 +1772,7 @@ function MassPiece({
         menu={[{ label: 'Remove', onClick: remove }]}
         menuTitle="Rename, remove"
       />
+      </ProblemField>
       {open && (
         <div className="sh-piece-body">
           {follows.map((option) => (
@@ -1845,7 +1795,7 @@ function MassPiece({
             />
           ))}
           {typed.map((option) => (
-            <SingleLine key={option} ctx={ctx} part={partOf(option)} path={[...path, option]} rings={null} problems={within(option)} />
+            <SingleLine key={option} ctx={ctx} part={partOf(option)} path={[...path, option]} rings={null} />
           ))}
           {owned.length > 0 && (
             <Group title="Parameters" fold={foldOf('parameters')} summary={owned.map((p) => paramText(ctx, p)).join(' · ')} free={freeCount(ctx, owned)}>
@@ -1856,11 +1806,6 @@ function MassPiece({
             <Group title="Options" keys={others.join(' · ')} fold={foldOf('options')} summary={others.filter((option) => item[option] !== undefined).map((option) => optionText(item, option)).join(' · ') || 'as by default'}>
               <OtherOptions ctx={ctx} owner={item} family="mass_component" base={path} keys={others} />
             </Group>
-          )}
-          {general.length > 0 && (
-            <div className="gm-why-top">
-              <Problems list={general} />
-            </div>
           )}
         </div>
       )}
@@ -2030,7 +1975,6 @@ function SelfAbsorptionGroup({
   base,
   component,
   rings,
-  problems,
   foldOf,
 }: {
   ctx: Ctx;
@@ -2039,7 +1983,6 @@ function SelfAbsorptionGroup({
   base: Path;
   component: Options;
   rings: number[] | null;
-  problems: Problem[];
   foldOf: (key: string) => Fold;
 }) {
   const path = [...base, part.option];
@@ -2058,12 +2001,11 @@ function SelfAbsorptionGroup({
     directions: null,
     heights: null,
   });
-  const within = (key: string) => problems.filter((p) => startsWith(p.path, [...path, 'coefficients', ...(key ? [key] : [])]));
   return (
     <Group
       title={part.title}
       description={part.description}
-      problems={problems.filter((p) => !startsWith(p.path, [...path, 'coefficients']))}
+      path={path}
       fold={foldOf(part.option)}
       summary={names.length > 0 ? `of ${names.join(', ')}` : 'of its line'}
       free={freeCount(ctx, ownedBy(ctx.params, path))}
@@ -2074,9 +2016,9 @@ function SelfAbsorptionGroup({
       }
     >
       {names.length === 0 ? (
-        <TraitGroup ctx={ctx} part={coefficients('coefficients', 'Coefficients')} base={path} rings={rings} problems={within('')} fold={foldOf(`${part.option}.coefficients`)} />
+        <TraitGroup ctx={ctx} part={coefficients('coefficients', 'Coefficients')} base={path} rings={rings} fold={foldOf(`${part.option}.coefficients`)} />
       ) : (
-        names.map((name) => <TraitGroup key={name} ctx={ctx} part={coefficients(name, `Coefficients of ${name}`)} base={[...path, 'coefficients']} rings={rings} problems={within(name)} fold={foldOf(`${part.option}.${name}`)} />)
+        names.map((name) => <TraitGroup key={name} ctx={ctx} part={coefficients(name, `Coefficients of ${name}`)} base={[...path, 'coefficients']} rings={rings} fold={foldOf(`${part.option}.${name}`)} />)
       )}
     </Group>
   );
