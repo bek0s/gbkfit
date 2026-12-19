@@ -1366,7 +1366,9 @@ vp_trait_brandt(T& out, T r, const T* params)
 // A pseudo-isothermal sphere: v sqrt(1 - atan(u) / u), with u = r / rt,
 // the core radius rt and the asymptotic speed v (0 at the centre). Near
 // the centre, where 1 - atan(u) / u loses its precision (and can round
-// below 0), by its series u^2 / 3 - u^4 / 5 + u^6 / 7.
+// below 0), by its series u^2 / 3 - u^4 / 5 + ... + u^14 / 15: below
+// u = 0.1, the next term is 2e-15 of the sum, and the formula is exact
+// to 3e-14 there.
 template<typename T> constexpr void
 vp_trait_iso(T& out, T r, const T* params)
 {
@@ -1375,7 +1377,9 @@ vp_trait_iso(T& out, T r, const T* params)
     const T u = r / rt;
     const T u2 = u * u;
     const T g = std::abs(u) < T{0.1}
-            ? u2 * (T{1} / 3 - u2 * (T{1} / 5 - u2 / 7))
+            ? u2 * (T{1} / 3 - u2 * (T{1} / 5 - u2 * (T{1} / 7
+              - u2 * (T{1} / 9 - u2 * (T{1} / 11 - u2 * (T{1} / 13
+              - u2 / 15))))))
             : 1 - std::atan(u) / u;
     out = v * std::sqrt(g);
 }

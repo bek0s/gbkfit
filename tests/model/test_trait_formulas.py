@@ -120,22 +120,7 @@ DENSITY = {
 }
 
 
-# Known differences of the kernels from their formulas, by trait
-KNOWN = {
-    # vp_trait_iso (traits.hpp) takes the series of 1 - atan(u) / u
-    # below u = r / rt = 0.1, to u^6: its next term, u^8 / 9, is 1.7e-7
-    # of the speed at u = 0.1, where the formula itself is exact to
-    # 1e-13 (the series pays only below about u = 0.014). Found
-    # 2026-11-28; not fixed
-    'iso': "the series near the centre is cut too early (1.7e-7)",
-}
-
-
-@pytest.mark.parametrize('trait', [
-    pytest.param(trait, marks=pytest.mark.xfail(reason=KNOWN[trait],
-                                                strict=True))
-    if trait in KNOWN else trait
-    for trait in sorted(ROTATION)])
+@pytest.mark.parametrize('trait', sorted(ROTATION))
 def test_rotation_curves_are_their_formulas(driver, evaluate_cases, trait):
     params, formula = ROTATION[trait]
     _, velocity, radius, cos_theta = maps(
