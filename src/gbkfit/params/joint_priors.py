@@ -14,7 +14,8 @@ from annotated_types import Len
 from pydantic import FiniteFloat, PositiveInt
 
 from gbkfit.config import (
-    Choices, FinitePositive, TypedParser, TypedSerializable, check_options)
+    Choices, ExpressionText, FinitePositive, TypedParser, TypedSerializable,
+    check_options)
 from .errors import ParamEvaluationError
 from .priors import check_range
 from .values import ParamValues
@@ -119,7 +120,7 @@ class JointPriorGauss(JointPrior):
 
     def __init__(
             self,
-            expr: str,
+            expr: ExpressionText,
             mean: FiniteFloat | Sequence[FiniteFloat],
             std: FinitePositive | Sequence[FinitePositive]
     ):
@@ -195,7 +196,7 @@ class JointPriorSmooth(JointPrior):
 
     def __init__(
             self,
-            expr: str,
+            expr: ExpressionText,
             order: _Order,
             std: FinitePositive,
             positions: str | None = None
@@ -322,7 +323,7 @@ class JointPriorSmooth2D(JointPrior):
 
     def __init__(
             self,
-            expr: str,
+            expr: ExpressionText,
             size: Annotated[Sequence[PositiveInt], Len(2, 2)],
             order: _Order,
             std: FinitePositive
@@ -401,7 +402,7 @@ class JointPriorBound(JointPrior):
 
     def __init__(
             self,
-            expr: str,
+            expr: ExpressionText,
             std: FinitePositive,
             min: float | None = None,
             max: float | None = None

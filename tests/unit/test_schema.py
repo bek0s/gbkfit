@@ -338,3 +338,12 @@ def test_the_schema_takes_null_sections_as_loading_does(validator):
         {key: value for key, value in config.items() if key != 'version'}))
     assert list(validator.iter_errors(
         config | dict(depth_order=[dict(a=['b'], c=['d'])])))
+
+
+def test_an_expression_is_told_from_a_short_text():
+    # (an editor gives it a field of its own)
+    defs = gbkfit.schema()['$defs']
+    formula = next(
+        m for m in defs['jeans_anisotropy']['oneOf']
+        if m['properties']['type'] == {'const': 'formula'})
+    assert formula['properties']['expr']['format'] == 'expression'

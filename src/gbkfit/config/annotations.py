@@ -26,6 +26,7 @@ __all__ = [
     'Choices',
     'Column',
     'DataFile',
+    'ExpressionText',
     'FilePath',
     'FinitePositive',
     'LabelledEnum',
@@ -200,6 +201,11 @@ FinitePositive: TypeAlias = Annotated[
 # The path of a file; in a configuration, relative to the directory of
 # the configuration (see resolve_path)
 FilePath: TypeAlias = Annotated[str, _ConfigForm('path')]
+
+
+# An expression (e.g. of parameters, 'vmax * 0.9'): in a configuration,
+# its text, which the callee reads
+ExpressionText: TypeAlias = Annotated[str, _ConfigForm('expression')]
 
 
 # A quantity of one value (e.g. a width of the light): in a

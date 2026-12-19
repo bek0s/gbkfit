@@ -37,8 +37,9 @@ import numpy as np
 import numpy.typing as npt
 
 from .annotations import (
-    Choices, DataFile, FilePath, LabelledEnum, config_form, inclusive_bound,
-    is_record, option_types, unit_kinds_of, unit_of, varying_table)
+    Choices, DataFile, ExpressionText, FilePath, LabelledEnum, config_form,
+    inclusive_bound, is_record, option_types, unit_kinds_of, unit_of,
+    varying_table)
 from .families import Family, Member, family_of, member_of
 from .serializable import (
     Serializable, constructor_function, constructor_own_options,
@@ -174,6 +175,8 @@ class SchemaWriter:
             return dict(_PLAIN[type_])
         if type_ == FilePath:
             return {'type': 'string', 'format': 'path'}
+        if type_ == ExpressionText:
+            return {'type': 'string', 'format': 'expression'}
         if type_ == DataFile:
             return _data_file()
         if type_ == npt.ArrayLike:

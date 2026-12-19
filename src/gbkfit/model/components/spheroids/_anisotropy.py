@@ -15,7 +15,8 @@ from typing import Any
 
 import numpy as np
 
-from gbkfit.config import TypedParser, TypedSerializable, check_options
+from gbkfit.config import (
+    ExpressionText, TypedParser, TypedSerializable, check_options)
 from gbkfit.params import (
     Expression, InvalidExpressionError, ParamDesc, ParamScalarDesc,
     ParamValues, expression_names)
@@ -94,7 +95,7 @@ class AnisotropyFormula(JeansAnisotropy):
     def dump(self) -> dict[str, Any]:
         return super().dump() | dict(expr=self._expr)
 
-    def __init__(self, expr: str):
+    def __init__(self, expr: ExpressionText):
         check_options(AnisotropyFormula.__init__, locals())
         # Its names but those of the points: its parameters
         try:

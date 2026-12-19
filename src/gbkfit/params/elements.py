@@ -13,7 +13,7 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TypeAlias
 
-from gbkfit.config import parse_options_for_callable
+from gbkfit.config import ExpressionText, parse_options_for_callable
 from .priors import (
     Prior, PriorTruncated, PriorUniform, check_range, prior_parser)
 from .solves import Solve
@@ -208,7 +208,7 @@ class Tied:
     Elements tied to an expression of other parameters and constants
     (e.g. Tied('vmax * 0.9'); see ParamSpace for what it can use).
     """
-    expr: str
+    expr: ExpressionText
 
 
 @dataclasses.dataclass(frozen=True)

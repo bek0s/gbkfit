@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 
+from gbkfit.config import ExpressionText
 from .errors import ParamEvaluationError
 from .expressions import (
     Expression, InvalidExpressionError, param_name_problem)
@@ -53,7 +54,7 @@ class DerivedValue:
     its values (an astropy unit, or a label as those of parameters;
     see ParamDesc), if any.
     """
-    expr: str
+    expr: ExpressionText
     unit: ParamUnit | str | None = None
 
 
