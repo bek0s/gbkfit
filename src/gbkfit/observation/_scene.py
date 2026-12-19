@@ -617,7 +617,5 @@ def _observed_wavelengths(grid: Grid, view: View) -> np.ndarray | None:
     convention = VelocityConvention.of(grid.coords.spectral)
     if convention.rest() is None:
         return None
-    step = grid.coords.step[axis]
-    edges = grid.zero()[axis] - step / 2 + step * np.arange(
-        grid.size[axis] + 1)
+    edges = grid.edges(axis)
     return C_MS / convention.frequency(edges) * 1e6

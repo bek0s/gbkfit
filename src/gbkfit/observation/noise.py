@@ -453,7 +453,7 @@ class NoiseGauss(NoiseOfDispersion):
             raise ValueError(
                 "the spatial correlation of the noise varies along the "
                 "spectral axis, but the data have none")
-        velocities = _velocities(grid)
+        velocities = grid.centres(2)
         convention = VelocityConvention.of(grid.coords.spectral)
         spatial.check_covers(
             velocities, convention, "the spatial correlation of the noise")
@@ -719,12 +719,6 @@ def _check_same_sky(error_grid: Grid, grid: Grid) -> None:
             f"({size_x - 1}, {size_y - 1}); check the world coordinates "
             f"(step, rpix, rval and rota) of the file of the map against "
             f"those of the data")
-
-
-def _velocities(grid: Grid) -> np.ndarray:
-    """Return the velocities of the channels of a grid (km/s)."""
-    step = grid.coords.step[2]
-    return grid.zero()[2] + step * np.arange(grid.size[2])
 
 
 def _correlated(

@@ -152,6 +152,42 @@ class Grid(NamedTuple):
             zero.append(reference - rpix[axis] * step[axis])
         return tuple(zero)
 
+    def centres(self, axis: int) -> np.ndarray:
+        """
+        Return the world positions of the centres of the pixels of an
+        axis (e.g. the velocities of the channels of a cube).
+
+        Parameters
+        ----------
+        axis : int
+            The axis, in FITS order.
+
+        Returns
+        -------
+        ndarray
+            The positions, in model units (see zero).
+        """
+        return (self.zero()[axis]
+                + self.coords.step[axis] * np.arange(self.size[axis]))
+
+    def edges(self, axis: int) -> np.ndarray:
+        """
+        Return the world positions of the edges of the pixels of an
+        axis, one more than the pixels (see centres).
+
+        Parameters
+        ----------
+        axis : int
+            The axis, in FITS order.
+
+        Returns
+        -------
+        ndarray
+            The positions, in model units (see zero).
+        """
+        return self.zero()[axis] + self.coords.step[axis] * (
+            np.arange(self.size[axis] + 1) - 0.5)
+
     def spatial(self) -> Grid:
         """
         Return the grid of the axes on the sky: all but the spectral

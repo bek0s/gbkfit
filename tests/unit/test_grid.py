@@ -308,3 +308,14 @@ def test_a_rest_keeps_the_unit_it_is_given():
     assert make_rest('1420.405752 MHz').unit == u.MHz
     axis = SpectralAxis(size=10, step=5.0, rest='6562.8 Angstrom')
     assert axis.dump()['rest'] == '6562.8 Angstrom'
+
+
+def test_a_grid_gives_the_centres_and_edges_of_its_pixels():
+    grid = make_grid((4, 3, 6), (1, 2, 10), spectral_axis=2)
+    for axis, step in enumerate((1, 2, 10)):
+        centres = grid.centres(axis)
+        np.testing.assert_allclose(
+            centres, grid.zero()[axis] + step * np.arange(grid.size[axis]))
+        np.testing.assert_allclose(
+            grid.edges(axis), np.append(centres - step / 2,
+                                        centres[-1] + step / 2))

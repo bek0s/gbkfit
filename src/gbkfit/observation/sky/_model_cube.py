@@ -275,7 +275,7 @@ class ModelCube:
         channel = grid.coords.step[2]
         dispersion = 0.0
         if self._lsf is not None:
-            velocities = grid.zero()[2] + channel * np.arange(grid.size[2])
+            velocities = grid.centres(2)
             dispersion = min(
                 _equivalent_dispersion(x, channel)
                 for x in _distinct(self.axis_lsfs(velocities)))
@@ -402,9 +402,7 @@ class ModelCubePlan:
         self._pbeam_high_res = None
         beam = model_cube.primary_beam()
         if beam is not None:
-            velocities = (
-                grid_high_res.zero()[2]
-                + step_high_res[2] * np.arange(size_high_res[2]))
+            velocities = grid_high_res.centres(2)
             beams = (
                 beam.at(
                     velocities * _KMS,
@@ -738,8 +736,7 @@ def _separable_padding(
     grid_lo = model_cube.grid()
     convention = VelocityConvention.of(grid_lo.coords.spectral)
     step_lo = grid_lo.coords.step
-    velocities_lo = (
-        grid_lo.zero()[2] + step_lo[2] * np.arange(grid_lo.size[2]))
+    velocities_lo = grid_lo.centres(2)
     for kernel, desc in ((psf, 'the PSF'), (lsf, 'the LSF')):
         if kernel is not None:
             kernel.check_covers(velocities_lo, convention, desc)
@@ -804,7 +801,7 @@ def _separable_kernels(
     psf, lsf = model_cube.psf(), model_cube.lsf()
     convention = VelocityConvention.of(grid_high_res.coords.spectral)
     size, step = grid_high_res.size, grid_high_res.coords.step
-    velocities = grid_high_res.zero()[2] + step[2] * np.arange(size[2])
+    velocities = grid_high_res.centres(2)
     psf_images = None
     if psf is not None:
         # Like the PSF/LSF cube of ModelCubePlan: an even size puts the
