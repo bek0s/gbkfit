@@ -663,7 +663,8 @@ def velocity_axis_keywords(
         make_convention(spectral.convention, rest)
         or DopplerConvention.RELATIVISTIC)
     vacuum = None if medium is None else (
-        vacuum_wavelength(rest.value) if medium == 'air' else rest.value)
+        vacuum_wavelength(rest.to_value(u.m)) if medium == Medium.AIR
+        else rest.to_value(u.m))
     if convention == DopplerConvention.LOG and rest is not None:
         crval = rest.value * np.exp(coords.rval[index] / C_KMS)
         return {
@@ -676,7 +677,7 @@ def velocity_axis_keywords(
         f'CDELT{n}': coords.step[index],
         f'CRPIX{n}': coords.rpix[index] + 1,
         f'CRVAL{n}': coords.rval[index]}
-    if rest is not None and rest.unit == u.m:
+    if rest is not None and rest.unit.is_equivalent(u.m):
         header.update({
             'RESTWAV': vacuum,
             'AIRORVAC': _HEADER_MEDIUMS[medium]})

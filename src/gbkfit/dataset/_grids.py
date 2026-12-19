@@ -328,9 +328,10 @@ def cube_coords(
     without converting them: for a header that states the wrong one; a
     warning says so (see warn), as a convention copied by mistake puts
     the lines off (by 3.4% at 5000 km/s), and a frame the velocities (by
-    up to some 30 km/s). The rest of the files is then that of the same
-    line for the convention given (see rest_of_convention; e.g. the
-    wavelength of a rest frequency).
+    up to some 30 km/s between topocentric and barycentric ones, some
+    230 km/s for galactocentric ones). The rest of the files is then
+    that of the same line for the convention given
+    (see rest_of_convention; e.g. the wavelength of a rest frequency).
     """
     spectral = spectral or SpectralAxis()
     known = coords.spectral or SpectralCoords()

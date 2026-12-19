@@ -160,7 +160,7 @@ class Grid(NamedTuple):
         Returns
         -------
         Grid
-            The grid, without a spectral axis.
+            The grid, without a spectral axis or spectral coordinates.
         """
         sky = [
             axis for axis in range(len(self.size))
@@ -197,7 +197,7 @@ class GridData(NamedTuple):
     Attributes
     ----------
     data : ndarray
-        The data.
+        The data, in numpy order (the reverse of FITS order).
     coords : Coords
         The world coordinates of its axes, in FITS order.
     spectral_axis : int or None
@@ -289,8 +289,8 @@ def make_grid(
         The number of pixels of each axis, in FITS order.
     step, rpix, rval : float or Sequence of float, optional
         The world coordinates (see Coords): a value for all axes, or one
-        for each. By default, a step of 1, the reference pixel at the
-        centre and a reference value of 0.
+        for each (None for the default). By default, a step of 1, the
+        reference pixel at the centre and a reference value of 0.
     rota : float, optional
         The rotation of the grid on the sky (see Coords); by default 0.
     spectral_axis : int, optional
@@ -314,11 +314,13 @@ def make_grid(
     Raises
     ------
     ValueError
-        If the sizes are not positive integers, the world coordinates do
-        not have a value for each axis, a step is not positive, or the
-        spectral axis is not an axis of the grid, if a grid without a
+        If the sizes are not positive integers, a step is not positive,
+        the spectral axis is not an axis of the grid, a grid without a
         spectral axis has a rest, a medium, a convention or a frame, or
-        if one of them is not valid.
+        one of them is not valid.
+    InputError
+        If the world coordinates have neither one value nor one for
+        each axis (at the option).
     """
     ndim = len(size)
     if not all(isinstance(n, numbers.Integral) and not isinstance(n, bool)
@@ -326,17 +328,18 @@ def make_grid(
         raise ValueError(
             f"the sizes of a grid must be positive integers; they are "
             f"{tuple(size)}")
-    if step is None:
-        step = 1
-    if rpix is None:
-        rpix = tuple((np.asarray(size) / 2 - 0.5).tolist())
-    if rval is None:
-        rval = 0
+    step = tuple(
+        1.0 if value is None else value
+        for value in per_axis('step', step, ndim))
+    # The reference pixel at the centre (0-based)
+    rpix = tuple(
+        n / 2 - 0.5 if value is None else value
+        for n, value in zip(size, per_axis('rpix', rpix, ndim)))
+    rval = tuple(
+        0.0 if value is None else value
+        for value in per_axis('rval', rval, ndim))
     if rota is None:
-        rota = 0
-    step = per_axis('step', step, ndim)
-    rpix = per_axis('rpix', rpix, ndim)
-    rval = per_axis('rval', rval, ndim)
+        rota = 0.0
     if not all(value > 0 for value in step):
         raise ValueError(f"step must be positive; it is {step}")
     if spectral_axis is not None and spectral_axis not in range(ndim):
@@ -391,20 +394,27 @@ def make_cube_grid(
     ValueError
         If the spectral axis has no size, or the grid is not valid
         (see make_grid).
+    InputError
+        If the world coordinates on the sky have neither one value nor
+        one for each axis (at the option).
     """
     if spectral.size() is None:
         raise ValueError(
             "the spectral axis of a cube grid needs its number of channels")
-    coords = make_grid(tuple(size), step, rpix, rval, rota).coords
-    nchannels = spectral.size()
+    nsky = len(size)
+
+    def joined(
+            option: str,
+            sky: float | Sequence[float] | None,
+            value: float | None
+    ) -> tuple[float | None, ...]:
+        return (*per_axis(option, sky, nsky), value)
     return make_grid(
-        tuple(size) + (nchannels,),
-        coords.step + (1.0 if spectral.step() is None else spectral.step(),),
-        coords.rpix + (
-            nchannels / 2 - 0.5 if spectral.rpix() is None
-            else spectral.rpix(),),
-        coords.rval + (0.0 if spectral.rval() is None else spectral.rval(),),
-        coords.rota, len(size), spectral.rest(), spectral.medium(),
+        (*size, spectral.size()),
+        joined('step', step, spectral.step()),
+        joined('rpix', rpix, spectral.rpix()),
+        joined('rval', rval, spectral.rval()),
+        rota, nsky, spectral.rest(), spectral.medium(),
         spectral.convention(), spectral.frame())
 
 

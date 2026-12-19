@@ -19,7 +19,7 @@ from gbkfit.config import (
     BasicParser, Serializable, check_name, check_options)
 from gbkfit.grid import (
     Grid, Medium, RestValue, SpectralCoords, VelocityConvention,
-    air_refractive_index, doppler, make_rest)
+    air_refractive_index, doppler, make_rest, rest_frequency)
 from gbkfit.params.pdescs import ParamScalarDesc
 
 
@@ -566,11 +566,8 @@ class Lines(Spectrum[Line]):
             raise ValueError(
                 "a line without a name is at the rest of the spectral axis, "
                 "which its frequency needs: give the spectral axis its rest")
-        frequency = rest.to_value(astropy.units.Hz, astropy.units.spectral())
-        if _spectral_coords(spectral).medium == Medium.AIR:
-            frequency /= air_refractive_index(
-                rest.to_value(astropy.units.m))
-        return np.array([frequency])
+        return np.array(
+            [rest_frequency(rest, _spectral_coords(spectral).medium)])
 
 
 class LinePlacement:

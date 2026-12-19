@@ -33,9 +33,8 @@ def sky_positions(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
     Return the positions on the sky of the pixels of a grid.
 
     The positions are in the frame of the model: arcsec from the
-    reference pixel, with x and y like xpos and ypos (+y to the north,
-    +x to the west), so the pixel grid is rotated in it by its rotation
-    (see Coords).
+    reference pixel, +x to the west and +y to the north, so the pixel
+    grid is rotated in it by its rotation (see Coords).
 
     Parameters
     ----------
@@ -63,8 +62,10 @@ def sky_to_pixel(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the map from the sky to the pixels of a grid.
 
-    The map is the inverse of sky_positions: pixel = matrix @ sky +
-    offset, with the sky in the frame of the model.
+    The map is the inverse of sky_positions, with the sky in the frame
+    of the model:
+
+        pixel = matrix @ sky + offset
 
     Parameters
     ----------
@@ -147,13 +148,17 @@ def pixels_on(grid: Grid, other: Grid) -> tuple[np.ndarray, np.ndarray]:
     tuple of ndarray
         The x and y pixel coordinates (0-based) on other of the centres
         of the pixels of grid, each of shape (ny, nx) of grid.
+
+    References
+    ----------
+    Calabretta, M. R., & Greisen, E. W. 2002, A&A, 395, 1077 (TAN)
     """
     return frame_to_pixels(*sky_positions(grid), grid.coords.rval, other)
 
 
 def frame_to_pixels(
-        x: np.ndarray,
-        y: np.ndarray,
+        x: npt.ArrayLike,
+        y: npt.ArrayLike,
         rval: Sequence[float],
         other: Grid
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -164,9 +169,9 @@ def frame_to_pixels(
 
     Parameters
     ----------
-    x, y : np.ndarray
+    x, y : array_like
         The positions (arcsec from the reference, +x to the west and +y
-        to the north, as xpos and ypos; see sky_positions).
+        to the north; see sky_positions).
     rval : Sequence of float
         The RA and Dec (degrees) of the reference of the frame.
     other : Grid
@@ -199,7 +204,7 @@ def frame_to_frame(
     ----------
     x, y : array_like
         The positions (arcsec from the reference, +x to the west and +y
-        to the north, as xpos and ypos; see sky_positions).
+        to the north; see sky_positions).
     rval, other_rval : Sequence of float
         The RA and Dec (degrees) of the two references.
 
@@ -208,6 +213,10 @@ def frame_to_frame(
     tuple of ndarray
         The x and y (arcsec) of the positions in the frame of
         other_rval, of their shape.
+
+    References
+    ----------
+    Calabretta, M. R., & Greisen, E. W. 2002, A&A, 395, 1077 (TAN)
     """
     return _from_sky(*_to_sky(x, y, rval), other_rval)
 
@@ -238,7 +247,7 @@ def positions_to_pixels(
             matrix[1, 0] * x + matrix[1, 1] * y + offset[1])
 
 
-def check_overlap(grid: Grid, other: Grid, desc: str) -> None:
+def check_overlap(grid: Grid, other: Grid, name: str) -> None:
     """
     Check that another grid covers some of the pixels of a grid on the
     sky.
@@ -249,7 +258,7 @@ def check_overlap(grid: Grid, other: Grid, desc: str) -> None:
         The grid whose pixels must be covered.
     other : Grid
         The grid that must cover them.
-    desc : str
+    name : str
         What other is, for messages (e.g. 'the primary beam image').
 
     Raises
@@ -265,8 +274,10 @@ def check_overlap(grid: Grid, other: Grid, desc: str) -> None:
             & (pixel_y >= -0.5) & (pixel_y <= size_y - 0.5)):
         x, y = _from_sky(
             *np.radians(other.coords.rval[:2]), grid.coords.rval)
+        # Adding 0 makes -0 (of the same RA or Dec) 0
+        x, y = x + 0.0, y + 0.0
         raise ValueError(
-            f"{desc} does not cover any of the pixels it is used on: by "
+            f"{name} does not cover any of the pixels it is used on: by "
             f"their RA and Dec, its reference pixel is at x = {x:.6g}, "
             f"y = {y:.6g} arcsec from theirs; check the world coordinates "
             f"of both, or give its rval")
@@ -280,9 +291,9 @@ def _to_sky(
     (arcsec; see sky_positions) with the reference RA and Dec rval
     (degrees), as a gnomonic (TAN) projection.
 
-    It is written out, not that of astropy.wcs, which gives the same
-    (see test_grid) but takes 2.5 times as long: the map traits and the
-    deflection maps of lenses project on every evaluation.
+    It is written out, not that of astropy.wcs, which gives the same but
+    takes some 2.75 times as long, for callers that project on every
+    evaluation.
     """
     ra0, dec0 = np.radians(rval[:2])
     east = -np.asarray(x) / ARCSEC_PER_RADIAN

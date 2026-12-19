@@ -206,3 +206,95 @@ def test_frame_to_frame_and_back():
     assert not np.allclose(moved, [x, y])
     np.testing.assert_allclose(
         frame_to_frame(*moved, other, reference), [x, y], atol=1e-9)
+
+
+# Code review 2026-12 (grid pass)
+
+def test_a_medium_without_a_rest_is_that_of_the_rest_of_the_data():
+    # The rest comes from the header; a rest frequency has no medium
+    from gbkfit.grid import SpectralAxis
+    assert SpectralAxis(medium='air').dump() == dict(medium='air')
+    with pytest.raises(ValueError, match="rest wavelength have a medium"):
+        SpectralAxis(medium='air', rest='1420.405752 MHz')
+
+
+def test_a_rest_wavelength_in_any_unit_has_a_medium():
+    # Angstrom were refused a medium, and the convention of one was
+    # another than that of the same rest in m
+    from gbkfit.grid import Medium, make_medium
+    assert make_medium('air', 6562.8 * u.AA) == Medium.AIR
+    air = VelocityConvention(6562.8 * u.AA, 'air')
+    assert air == VelocityConvention('656.28 nm', 'air')
+    assert hash(air) == hash(VelocityConvention('656.28 nm', 'air'))
+    assert VelocityConvention(6562.8 * u.AA) == VelocityConvention(
+        make_rest('6562.8 Angstrom'))
+
+
+def test_the_frequency_of_an_air_rest_is_of_its_vacuum_wavelength():
+    # The refractive index of air at the vacuum wavelength (it was taken
+    # at the air wavelength: 2e-9 off at Halpha, 4e-8 near 2100 A)
+    from gbkfit.grid import rest_frequency, rest_of_convention
+    for air in (6562.8e-10, 2100e-10):
+        vacuum = vacuum_of(air)
+        rest = air * u.m
+        expected = 299792458 / vacuum
+        assert VelocityConvention(rest, 'air').frequency(0) == (
+            pytest.approx(expected, rel=1e-14))
+        assert rest_frequency(rest, 'air') == pytest.approx(
+            expected, rel=1e-14)
+        frequency, _ = rest_of_convention(rest, 'air', 'radio')
+        assert frequency.to_value(u.Hz) == pytest.approx(expected, rel=1e-14)
+
+
+def vacuum_of(air):
+    """The vacuum wavelength of an air one, by bisection."""
+    from gbkfit.grid import air_refractive_index
+    low, high = air, air * 1.001
+    for _ in range(200):
+        middle = (low + high) / 2
+        if middle / air_refractive_index(middle) < air:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2
+
+
+def test_frequencies_on_an_air_axis_are_in_vacuum():
+    # A width in GHz and the equivalency of frequencies took the air
+    # wavelength as one in vacuum (82.8 km/s at v = 0)
+    from gbkfit.grid import rest_frequency
+    air = VelocityConvention('6562.8 Angstrom', 'air')
+    frequency = rest_frequency(make_rest('6562.8 Angstrom'), 'air')
+    assert (frequency * u.Hz).to_value(
+        u.km / u.s, air.equivalency()) == pytest.approx(0, abs=1e-6)
+    assert (6562.8 * u.AA).to_value(
+        u.km / u.s, air.equivalency()) == pytest.approx(0, abs=1e-6)
+    width = 1e-3 * frequency * u.Hz
+    assert air.span(width, 0.0) == pytest.approx(
+        299792.458 * 1e-3, rel=1e-12)
+
+
+def test_the_refractive_index_of_air_says_what_is_below_2000_A():
+    from gbkfit.grid import air_refractive_index
+    with pytest.raises(
+            ValueError, match="above 2000 Angstrom only; this one is 1500.0"):
+        air_refractive_index(1500e-10)
+
+
+def test_grids_that_do_not_overlap_say_where_without_minus_0():
+    far = make_grid((10, 10), rval=(150.0, 2.1))
+    with pytest.raises(ValueError, match=r"x = 0, y = 360 arcsec"):
+        check_overlap(make_grid((10, 10), rval=(150.0, 2.0)), far, 'it')
+
+
+def test_cube_grids_take_a_default_for_each_axis_not_given():
+    # Of the axes on the sky as make_grid, and of the spectral axis; one
+    # call of make_grid
+    from gbkfit.grid import SpectralAxis, make_cube_grid
+    grid = make_cube_grid(
+        (4, 3), None, (None, 0.0), None, None,
+        SpectralAxis(size=5, step=10.0))
+    assert grid.coords.step == (1.0, 1.0, 10.0)
+    assert grid.coords.rpix == (1.5, 0.0, 2.0)
+    assert grid.coords.rval == (0.0, 0.0, 0.0)
+    assert grid.spectral_axis == 2

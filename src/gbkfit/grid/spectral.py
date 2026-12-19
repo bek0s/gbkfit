@@ -42,6 +42,7 @@ __all__ = [
     'make_frame',
     'make_medium',
     'make_rest',
+    'rest_frequency',
     'rest_of_convention',
     'spectral_axis_parser',
     'spectral_unit',
@@ -98,354 +99,9 @@ RestValue: TypeAlias = Annotated[QuantityOrText, UnitKinds(
     wavelength=('Angstrom', 'nm', 'um', 'm'),
     frequency=('Hz', 'MHz', 'GHz'))]
 
+
 # The rest of a spectral axis, if any
 Rest: TypeAlias = RestValue | None
-
-
-def make_rest(value: Rest) -> astropy.units.Quantity | None:
-    """
-    Make the rest wavelength or frequency of a spectral axis.
-
-    Parameters
-    ----------
-    value : str or Quantity or None
-        The rest, with units (e.g. '6562.8 Angstrom',
-        '1420.405752 MHz').
-
-    Returns
-    -------
-    Quantity or None
-        The rest, in m or Hz, or None for None.
-
-    Raises
-    ------
-    ValueError
-        If the value is not a positive wavelength or frequency.
-    """
-    if value is None:
-        return None
-    error = ValueError(
-        f"the rest of a spectral axis must be a positive wavelength or "
-        f"frequency with units (e.g. '6562.8 Angstrom'); it is {value!r}")
-    try:
-        rest = gbkfit.units.parse_quantity(value) if isinstance(value, str) \
-            else astropy.units.Quantity(value)
-    except (TypeError, ValueError) as e:
-        raise error from e
-    for unit in (astropy.units.m, astropy.units.Hz):
-        if rest.unit.is_equivalent(unit) and rest.isscalar and rest.value > 0:
-            return rest.to(unit)
-    raise error
-
-
-def make_convention(
-        convention: str | None, rest: astropy.units.Quantity | None
-) -> DopplerConvention | None:
-    """
-    Make the convention of the velocities of a spectral axis of the
-    given rest (see make_rest and VelocityConvention).
-
-    The conventions of each rest:
-
-    - a rest wavelength w0: 'optical', c (w / w0 - 1), the default, or
-      'log', c ln(w / w0) (exactly linear on an axis uniform in ln w,
-      as FITS WAVE-LOG);
-    - a rest frequency f0: 'radio', c (1 - f / f0);
-    - no rest: any of DopplerConvention, each of which maps velocities
-      to 1 + z by itself; none if not given (relativistic too, or an
-      axis that is not spectral).
-
-    Parameters
-    ----------
-    convention : str or None
-        The convention, if given.
-    rest : Quantity or None
-        The rest of the spectral axis.
-
-    Returns
-    -------
-    DopplerConvention or None
-        The convention.
-
-    Raises
-    ------
-    ValueError
-        If the convention is not one of those of the rest.
-    """
-    if rest is None:
-        allowed, default = (None, *DopplerConvention), None
-    elif rest.unit.is_equivalent(astropy.units.m):
-        allowed = (DopplerConvention.OPTICAL, DopplerConvention.LOG)
-        default = DopplerConvention.OPTICAL
-    else:
-        allowed = (DopplerConvention.RADIO,)
-        default = DopplerConvention.RADIO
-    convention = default if convention is None else convention
-    if convention not in allowed:
-        of = 'without a rest' if rest is None else f"of the rest {rest}"
-        raise ValueError(
-            f"the convention of the velocities {of} must be one of "
-            f"{[c.value for c in allowed if c is not None]}; it is "
-            f"'{convention}'")
-    return None if convention is None else DopplerConvention(convention)
-
-
-def make_medium(
-        medium: str | None, rest: astropy.units.Quantity | None
-) -> Medium | None:
-    """
-    Make the medium of the wavelengths of a spectral axis of optical
-    velocities, those of the given rest (see make_rest).
-
-    Parameters
-    ----------
-    medium : str or None
-        One of Medium; vacuum by default.
-    rest : Quantity or None
-        The rest of the spectral axis.
-
-    Returns
-    -------
-    Medium or None
-        The medium, or None without a rest wavelength.
-
-    Raises
-    ------
-    ValueError
-        If the medium is not one of those, or there is a medium without
-        a rest wavelength.
-    """
-    if rest is None or rest.unit != astropy.units.m:
-        if medium is not None:
-            raise ValueError(
-                f"only the wavelengths of a rest wavelength have a medium; "
-                f"the rest is {rest}")
-        return None
-    if medium is None:
-        return Medium.VACUUM
-    if medium not in Medium:
-        raise ValueError(
-            f"the medium must be one of {[m.value for m in Medium]}; it is "
-            f"{medium!r}")
-    return Medium(medium)
-
-
-def make_frame(frame: str | None) -> RestFrame | None:
-    """
-    Make the rest frame of the velocities of a spectral axis.
-
-    Parameters
-    ----------
-    frame : str or None
-        One of RestFrame, if known.
-
-    Returns
-    -------
-    RestFrame or None
-        The rest frame, if known.
-
-    Raises
-    ------
-    ValueError
-        If the frame is not one of RestFrame.
-    """
-    if frame is None:
-        return None
-    if frame not in RestFrame:
-        raise ValueError(
-            f"the rest frame must be one of {[f.value for f in RestFrame]}; "
-            f"it is {frame!r}")
-    return RestFrame(frame)
-
-
-def doppler(velocity: float | np.ndarray) -> float | np.ndarray:
-    """
-    Return the Doppler factor of a radial velocity: the 1 + z of its
-    light, sqrt((1 + v / c) / (1 - v / c)).
-
-    Parameters
-    ----------
-    velocity : float or ndarray
-        The radial velocity (km/s, relativistic).
-
-    Returns
-    -------
-    float or ndarray
-        The Doppler factor.
-    """
-    beta = velocity / C_KMS
-    return np.sqrt((1 + beta) / (1 - beta))
-
-
-def air_refractive_index(wavelength: float) -> float:
-    """
-    Return the refractive index of standard air at a wavelength in
-    vacuum (m), as the IAU adopted it (Morton 2000, ApJS 130, 403, eq.
-    8; from Edlen 1966 and Birch & Downs 1994): air wavelengths are
-    those in vacuum over it.
-
-    Parameters
-    ----------
-    wavelength : float
-        The wavelength in vacuum (m).
-
-    Returns
-    -------
-    float
-        The refractive index.
-
-    Raises
-    ------
-    ValueError
-        Below 2000 Angstrom, where air wavelengths are not used.
-    """
-    if not wavelength >= 2e-7:
-        raise ValueError(
-            f"wavelengths in air are used above 2000 Angstrom only; a line "
-            f"is at {wavelength * 1e10:.1f} Angstrom (in vacuum)")
-    # The wavenumber (1 / um), squared
-    s2 = (1e-6 / wavelength) ** 2
-    return 1 + 8.34254e-5 + 2.406147e-2 / (130 - s2) + 1.5998e-4 / (38.9 - s2)
-
-
-def vacuum_wavelength(air: float) -> float:
-    """
-    Return the wavelength in vacuum of one in air.
-
-    It is the inverse of dividing by air_refractive_index, by fixed
-    point (the refractive index of air changes by about 1e-9 between the
-    two, so that three steps leave rounding).
-
-    Parameters
-    ----------
-    air : float
-        The wavelength in air (m).
-
-    Returns
-    -------
-    float
-        The wavelength in vacuum (m).
-
-    Raises
-    ------
-    ValueError
-        Below 2000 Angstrom (see air_refractive_index).
-    """
-    vacuum = air
-    for _ in range(3):
-        vacuum = air * air_refractive_index(vacuum)
-    return vacuum
-
-
-def rest_of_convention(
-        rest: astropy.units.Quantity | None,
-        medium: str | None,
-        convention: str
-) -> tuple[astropy.units.Quantity | None, Medium | None]:
-    """
-    Return the rest of a line for velocities of a convention
-    (see make_convention), and the medium of its wavelength: a rest
-    wavelength for optical or log velocities (c / f0 in vacuum, of a
-    rest frequency f0), a rest frequency for radio ones (c over the rest
-    wavelength in vacuum), and none for relativistic ones, which have no
-    rest.
-
-    Parameters
-    ----------
-    rest : Quantity or None
-        The rest (see make_rest).
-    medium : str or None
-        The medium of the wavelength of a rest wavelength
-        (see make_medium).
-    convention : str
-        The convention.
-
-    Returns
-    -------
-    Quantity or None
-        The rest, in m or Hz.
-    Medium or None
-        The medium of its wavelength, or None for a frequency or no
-        rest.
-    """
-    if rest is None or convention == DopplerConvention.RELATIVISTIC:
-        return None, None
-    is_wavelength = rest.unit.is_equivalent(astropy.units.m)
-    if convention == DopplerConvention.RADIO:
-        if not is_wavelength:
-            return rest, None
-        wavelength = rest.to_value(astropy.units.m)
-        if medium == Medium.AIR:
-            wavelength = vacuum_wavelength(wavelength)
-        return (wavelength * astropy.units.m).to(
-            astropy.units.Hz, astropy.units.spectral()), None
-    if is_wavelength:
-        return rest, None if medium is None else Medium(medium)
-    return rest.to(astropy.units.m, astropy.units.spectral()), Medium.VACUUM
-
-
-# A function of a rest wavelength or frequency (Quantity) to the astropy
-# equivalency of velocities and wavelengths or frequencies
-_RestEquivalency: TypeAlias = Callable[
-    [astropy.units.Quantity], astropy.units.Equivalency]
-
-
-def _log_equivalency(
-        rest: astropy.units.Quantity
-) -> astropy.units.Equivalency:
-    """
-    Return the astropy equivalency of log velocities (km/s; v = c ln D)
-    and wavelengths or frequencies, of a rest wavelength or frequency.
-    """
-    wavelength = rest.to_value(astropy.units.m, astropy.units.spectral())
-    return astropy.units.Equivalency([
-        (_KMS, astropy.units.m,
-         lambda v: wavelength * np.exp(v / C_KMS),
-         lambda w: C_KMS * np.log(w / wavelength)),
-        (_KMS, astropy.units.Hz,
-         lambda v: C_MS / (wavelength * np.exp(v / C_KMS)),
-         lambda f: C_KMS * np.log(C_MS / (f * wavelength)))],
-        'doppler_log')
-
-
-@dataclasses.dataclass(frozen=True)
-class _Formulas:
-    """
-    The formulas of a convention of velocities (see VelocityConvention):
-    the 1 + z of the light at velocities of the axis (factor, D(v);
-    km/s), the velocities of light of 1 + z (velocity, v(D)), d ln D /
-    dv (log_slope; 1 / (km/s)), and the astropy equivalency of a rest
-    (equivalency).
-    """
-    factor: Callable[[np.ndarray], np.ndarray]
-    velocity: Callable[[np.ndarray], np.ndarray]
-    log_slope: Callable[[np.ndarray], np.ndarray]
-    equivalency: _RestEquivalency
-
-
-# The formulas of each convention (those of relativistic are also those
-# of none; relativistic velocities have no rest)
-_FORMULAS = {
-    DopplerConvention.OPTICAL: _Formulas(
-        factor=lambda v: 1 + v / C_KMS,
-        velocity=lambda d: C_KMS * (d - 1),
-        log_slope=lambda v: 1 / (C_KMS + v),
-        equivalency=astropy.units.doppler_optical),
-    DopplerConvention.LOG: _Formulas(
-        factor=lambda v: np.exp(v / C_KMS),
-        velocity=lambda d: C_KMS * np.log(d),
-        log_slope=lambda v: np.full_like(v, 1 / C_KMS),
-        equivalency=_log_equivalency),
-    DopplerConvention.RADIO: _Formulas(
-        factor=lambda v: 1 / (1 - v / C_KMS),
-        velocity=lambda d: C_KMS * (1 - 1 / d),
-        log_slope=lambda v: 1 / (C_KMS - v),
-        equivalency=astropy.units.doppler_radio),
-    DopplerConvention.RELATIVISTIC: _Formulas(
-        factor=doppler,
-        velocity=lambda d: C_KMS * (d ** 2 - 1) / (d ** 2 + 1),
-        log_slope=lambda v: 1 / (C_KMS * (1 - (v / C_KMS) ** 2)),
-        equivalency=astropy.units.doppler_relativistic)}
 
 
 class VelocityConvention:
@@ -461,38 +117,46 @@ class VelocityConvention:
     - 'log' (of a rest wavelength, if any; an axis uniform in ln w, as
       FITS WAVE-LOG and pPXF): v = c ln D;
     - 'radio' (of a rest frequency, if any): v = c (1 - 1 / D);
-    - 'relativistic' or none (without a rest): v = c (D^2 - 1) /
-      (D^2 + 1).
+    - 'relativistic', or none (without a rest):
+      v = c (D^2 - 1) / (D^2 + 1).
 
-    None needs the rest to map velocities to D; wavelengths and
-    frequencies do (e.g. of lines of other rests).
+    No convention needs the rest to map velocities to D; wavelengths and
+    frequencies need it (e.g. of lines of other rests).
 
     The wavelengths of the axis and of its rest are in its medium, its
     frequencies in vacuum: the refractive index of air is taken at the
-    rest wavelength (it changes by about 1e-8 across 1000 km/s).
+    rest wavelength (it changes by some 3e-8 to 8e-8 across 1000 km/s).
 
     Parameters
     ----------
-    rest : Quantity, optional
+    rest : str or Quantity, optional
         The rest wavelength or frequency (see make_rest).
-    medium : str, optional
+    medium : Medium, optional
         The medium of the wavelengths of a rest wavelength
         (see make_medium).
-    convention : str, optional
+    convention : DopplerConvention, optional
         The convention of the velocities of the rest
         (see make_convention).
 
     Raises
     ------
     ValueError
-        If the convention or the medium is not one of those of the rest.
+        If the rest is not a positive wavelength or frequency, the
+        convention or the medium is not one of those of the rest, or a
+        rest wavelength in air is below 2000 Angstrom.
+
+    References
+    ----------
+    Greisen, E. W., et al. 2006, A&A, 446, 747 (the conventions, and
+        WAVE-LOG)
+    Cappellari, M. 2017, MNRAS, 466, 798 (log velocities, as pPXF)
     """
 
     @classmethod
     def of(cls, spectral: SpectralCoords | None) -> VelocityConvention:
         """
-        Return the convention of velocities (of none known, without a
-        rest).
+        Return the convention of velocities: of what they are, or
+        relativistic without a rest if that is not known.
 
         Parameters
         ----------
@@ -510,10 +174,11 @@ class VelocityConvention:
 
     def __init__(
             self,
-            rest: astropy.units.Quantity | None = None,
-            medium: str | None = None,
-            convention: str | None = None
+            rest: Rest = None,
+            medium: Medium | None = None,
+            convention: DopplerConvention | None = None
     ):
+        rest = make_rest(rest)
         self._name = make_convention(convention, rest)
         self._medium = make_medium(medium, rest)
         self._rest = rest
@@ -523,26 +188,24 @@ class VelocityConvention:
         # (m, in the medium; of a rest frequency, in vacuum)
         self._rest_frequency = self._rest_wavelength = None
         if rest is not None:
-            self._rest_frequency = rest.to_value(
-                astropy.units.Hz, astropy.units.spectral())
+            self._rest_frequency = rest_frequency(rest, self._medium)
             self._rest_wavelength = rest.to_value(
                 astropy.units.m, astropy.units.spectral())
-            if self._medium == Medium.AIR:
-                self._rest_frequency /= air_refractive_index(
-                    self._rest_wavelength)
 
     def __eq__(self, other: object) -> bool:
         # A convention is its value: its name, its medium and the light
         # of its rest
-        return isinstance(other, VelocityConvention) \
-            and self._key() == other._key()
+        return (
+            isinstance(other, VelocityConvention)
+            and self._key() == other._key())
 
     def __hash__(self) -> int:
         return hash(self._key())
 
     def __repr__(self) -> str:
-        rest = None if self._rest is None \
-            else gbkfit.units.format_quantity(self._rest)
+        rest = (
+            None if self._rest is None
+            else gbkfit.units.format_quantity(self._rest))
         medium = None if self._medium is None else self._medium.value
         name = None if self._name is None else self._name.value
         return (
@@ -552,8 +215,14 @@ class VelocityConvention:
     def _key(
             self
     ) -> tuple[DopplerConvention | None, Medium | None, float | None]:
-        """Return what makes it the convention it is."""
-        return self._name, self._medium, self._rest_frequency
+        """
+        Return what makes it the convention it is: the rest frequency
+        to 12 digits, the same of a rest in any unit.
+        """
+        frequency = (
+            None if self._rest_frequency is None
+            else float(f'{self._rest_frequency:.12g}'))
+        return self._name, self._medium, frequency
 
     def name(self) -> DopplerConvention | None:
         """
@@ -642,13 +311,13 @@ class VelocityConvention:
         an LSF) spans at velocities of the axis.
 
         The width is in km/s of the light (c dw / w at its wavelength w;
-        c / R for a resolving power R), or in a unit of wavelength or of
-        frequency (e.g. Angstrom, or kHz; any unit of the spectrum, of
-        the light there). Either is a relative width of the light, dw /
-        w (or df / f), which spans dw / w / log_slope km/s of the axis:
-        the same along an axis of optical velocities for a width in
-        wavelength, of radio velocities for one in frequency, and of log
-        velocities for one in km/s.
+        c / R for a resolving power R), or in a unit of the spectrum
+        (e.g. Angstrom, of the wavelength in the medium of the axis, or
+        kHz, of the frequency). Either is a relative width of the light,
+        dw / w or df / f, which spans (dw / w) / log_slope km/s of the
+        axis: the same along an axis of optical velocities for a width
+        in wavelength, of radio velocities for one in frequency, and of
+        log velocities for one in km/s.
 
         Parameters
         ----------
@@ -672,10 +341,15 @@ class VelocityConvention:
         unit = width.unit
         if unit.is_equivalent(_KMS):
             relative = width.to_value(_KMS) / C_KMS
-        elif unit.is_equivalent(astropy.units.m, astropy.units.spectral()):
-            # The light at the velocities, in the unit of the width
-            # (e.g. its frequency, for a width in kHz)
-            light = (self.wavelength(v) * astropy.units.m).to_value(
+        elif unit.is_equivalent(astropy.units.m):
+            # The wavelength of the light at the velocities, in the
+            # medium of the axis and in the unit of the width
+            light = (self.wavelength(v) * astropy.units.m).to_value(unit)
+            relative = width.value / light
+        elif unit.is_equivalent(astropy.units.Hz, astropy.units.spectral()):
+            # Its frequency (or energy, or wavenumber), of the light in
+            # vacuum
+            light = (self.frequency(v) * astropy.units.Hz).to_value(
                 unit, astropy.units.spectral())
             relative = width.value / light
         else:
@@ -704,8 +378,8 @@ class VelocityConvention:
         ValueError
             If the axis has no rest.
         """
-        return self._require_rest(self._rest_frequency) \
-            / self.factor(velocity)
+        return (
+            self._require_rest(self._rest_frequency) / self.factor(velocity))
 
     def wavelength(self, velocity: npt.ArrayLike) -> np.ndarray:
         """
@@ -727,8 +401,8 @@ class VelocityConvention:
         ValueError
             If the axis has no rest.
         """
-        return self._require_rest(self._rest_wavelength) \
-            * self.factor(velocity)
+        return (
+            self._require_rest(self._rest_wavelength) * self.factor(velocity))
 
     def velocity_at(self, frequency: npt.ArrayLike) -> np.ndarray:
         """
@@ -757,8 +431,8 @@ class VelocityConvention:
     def equivalency(self) -> astropy.units.Equivalency:
         """
         Return the astropy equivalency between the velocities of the
-        axis and wavelengths or frequencies (those of the rest, ignoring
-        the medium: e.g. the points of a table of a varying PSF).
+        axis (km/s) and wavelengths (in its medium) or frequencies (in
+        vacuum), e.g. of the points of a table of a varying PSF.
 
         Returns
         -------
@@ -770,7 +444,12 @@ class VelocityConvention:
         ValueError
             If the axis has no rest.
         """
-        return self._formulas.equivalency(self._require_rest(self._rest))
+        rest_wavelength = self._require_rest(self._rest_wavelength)
+        return astropy.units.Equivalency([
+            (_KMS, astropy.units.m, self.wavelength,
+             lambda w: self.velocity(w / rest_wavelength)),
+            (_KMS, astropy.units.Hz, self.frequency, self.velocity_at)],
+            f'doppler_{self._name.value}')
 
     def _require_rest[T](self, value: T) -> T:
         """Return a value of the rest, or raise if the axis has none."""
@@ -782,43 +461,12 @@ class VelocityConvention:
         return value
 
 
-def spectral_unit(unit: str) -> str:
-    """
-    Return a unit of a spectral axis (see SpectralAxis, option unit) as
-    gbkfit writes units (see gbkfit.units.format_unit; e.g. 'km s-1'
-    for 'km/s').
-
-    Parameters
-    ----------
-    unit : str
-        The unit.
-
-    Returns
-    -------
-    str
-        The text of the unit.
-
-    Raises
-    ------
-    ValueError
-        If it is not a unit of velocities, wavelengths or frequencies.
-    """
-    parsed = gbkfit.units.parse_unit(unit)
-    if not any(parsed.is_equivalent(of) for of in (
-            _KMS, astropy.units.m, astropy.units.Hz)):
-        raise ValueError(
-            f"the unit of a spectral axis is of velocities, wavelengths or "
-            f"frequencies (e.g. 'km/s', 'Angstrom' or 'MHz'); it is "
-            f"{unit!r}")
-    return gbkfit.units.format_unit(parsed)
-
-
 class SpectralAxis(Serializable):
     """
     The spectral axis of an observation or of data: its channels, of
     velocities (km/s) of a convention, and what light is at each
     velocity (see VelocityConvention). The options not given are those
-    of the data, or the defaults of the observation.
+    of the data, if any, or defaults.
 
     Parameters
     ----------
@@ -842,9 +490,9 @@ class SpectralAxis(Serializable):
         The medium of the wavelengths of a rest wavelength
         (see make_medium).
     frame : RestFrame, optional
-        The rest frame of the velocities: velocities of one galaxy in
-        two frames differ (by up to some 30 km/s), which a joint fit of
-        them must know.
+        The rest frame of the velocities: those of one galaxy in two
+        frames differ (topocentric and barycentric ones by up to some
+        30 km/s, galactocentric ones by some 230 km/s).
     kind : SpectralKind, optional
         What the values of the spectral axis of data are
         (e.g. 'air_wavelength', linear wavelengths in air), where their
@@ -861,7 +509,7 @@ class SpectralAxis(Serializable):
     ValueError
         If size is not a positive integer, step is not positive, or the
         rest, the medium, the convention, the frame or the kind is not
-        valid.
+        valid (the medium and the convention for a rest, if given).
     """
 
     config_titles = dict(
@@ -933,8 +581,10 @@ class SpectralAxis(Serializable):
         check_options(SpectralAxis.__init__, locals())
         self._rest = make_rest(rest)
         # The medium and the convention are checked against the rest,
-        # and kept as given (not with the defaults of the rest)
-        make_medium(medium, self._rest)
+        # and kept as given (not with the defaults of the rest); a
+        # medium without a rest is of the rest of the data
+        if self._rest is not None:
+            make_medium(medium, self._rest)
         make_convention(convention, self._rest)
         self._size = None if size is None else int(size)
         self._step = None if step is None else float(step)
@@ -942,7 +592,7 @@ class SpectralAxis(Serializable):
         self._rval = None if rval is None else float(rval)
         self._convention = _member(DopplerConvention, convention)
         self._medium = _member(Medium, medium)
-        self._frame = _member(RestFrame, frame)
+        self._frame = make_frame(frame)
         self._kind = _member(SpectralKind, kind)
         self._unit = None if unit is None else spectral_unit(unit)
 
@@ -1010,9 +660,392 @@ class SpectralAxis(Serializable):
         return SpectralAxis(**self.dump() | other.dump())
 
 
+spectral_axis_parser = BasicParser(SpectralAxis)
+
+
+def make_rest(value: Rest) -> astropy.units.Quantity | None:
+    """
+    Make the rest wavelength or frequency of a spectral axis.
+
+    Parameters
+    ----------
+    value : str or Quantity or None
+        The rest, with units (e.g. '6562.8 Angstrom',
+        '1420.405752 MHz').
+
+    Returns
+    -------
+    Quantity or None
+        The rest, in m or Hz, or None for None.
+
+    Raises
+    ------
+    ValueError
+        If the value is not a positive wavelength or frequency.
+    """
+    if value is None:
+        return None
+    error = ValueError(
+        f"the rest of a spectral axis must be a positive wavelength or "
+        f"frequency with units (e.g. '6562.8 Angstrom'); it is {value!r}")
+    try:
+        rest = (
+            gbkfit.units.parse_quantity(value) if isinstance(value, str)
+            else astropy.units.Quantity(value))
+    except (TypeError, ValueError) as e:
+        raise error from e
+    for unit in (astropy.units.m, astropy.units.Hz):
+        if rest.unit.is_equivalent(unit) and rest.isscalar and rest.value > 0:
+            return rest.to(unit)
+    raise error
+
+
+def make_convention(
+        convention: str | None, rest: astropy.units.Quantity | None
+) -> DopplerConvention | None:
+    """
+    Make the convention of the velocities of a spectral axis of the
+    given rest (see make_rest and VelocityConvention).
+
+    The conventions of each rest:
+
+    - a rest wavelength w0: 'optical', c (w / w0 - 1), the default, or
+      'log', c ln(w / w0) (exactly linear on an axis uniform in ln w,
+      as FITS WAVE-LOG);
+    - a rest frequency f0: 'radio', c (1 - f / f0);
+    - no rest: any of DopplerConvention, each of which maps velocities
+      to 1 + z by itself; none if not given (relativistic too, or an
+      axis that is not spectral).
+
+    Parameters
+    ----------
+    convention : str or None
+        The convention, if given.
+    rest : Quantity or None
+        The rest of the spectral axis.
+
+    Returns
+    -------
+    DopplerConvention or None
+        The convention.
+
+    Raises
+    ------
+    ValueError
+        If the convention is not one of those of the rest.
+    """
+    if rest is None:
+        allowed, default = (None, *DopplerConvention), None
+    elif rest.unit.is_equivalent(astropy.units.m):
+        allowed = (DopplerConvention.OPTICAL, DopplerConvention.LOG)
+        default = DopplerConvention.OPTICAL
+    else:
+        allowed = (DopplerConvention.RADIO,)
+        default = DopplerConvention.RADIO
+    convention = default if convention is None else convention
+    if convention not in allowed:
+        of = 'without a rest' if rest is None else f"of the rest {rest}"
+        raise ValueError(
+            f"the convention of the velocities {of} must be one of "
+            f"{[c.value for c in allowed if c is not None]}; it is "
+            f"'{convention}'")
+    return None if convention is None else DopplerConvention(convention)
+
+
+def make_medium(
+        medium: str | None, rest: astropy.units.Quantity | None
+) -> Medium | None:
+    """
+    Make the medium of the wavelengths of a spectral axis of a rest
+    wavelength, and of the rest (see make_rest).
+
+    Parameters
+    ----------
+    medium : str or None
+        One of Medium; vacuum by default.
+    rest : Quantity or None
+        The rest of the spectral axis.
+
+    Returns
+    -------
+    Medium or None
+        The medium, or None without a rest wavelength.
+
+    Raises
+    ------
+    ValueError
+        If the medium is not one of those, or there is a medium without
+        a rest wavelength.
+    """
+    if rest is None or not rest.unit.is_equivalent(astropy.units.m):
+        if medium is not None:
+            of = 'no rest' if rest is None else f"the rest {rest}"
+            raise ValueError(
+                f"only the wavelengths of a rest wavelength have a medium; "
+                f"the axis has {of}")
+        return None
+    if medium is None:
+        return Medium.VACUUM
+    if medium not in Medium:
+        raise ValueError(
+            f"the medium must be one of {[m.value for m in Medium]}; it is "
+            f"{medium!r}")
+    return Medium(medium)
+
+
+def make_frame(frame: str | None) -> RestFrame | None:
+    """
+    Make the rest frame of the velocities of a spectral axis.
+
+    Parameters
+    ----------
+    frame : str or None
+        One of RestFrame, if known.
+
+    Returns
+    -------
+    RestFrame or None
+        The rest frame, if known.
+
+    Raises
+    ------
+    ValueError
+        If the frame is not one of RestFrame.
+    """
+    if frame is None:
+        return None
+    if frame not in RestFrame:
+        raise ValueError(
+            f"the rest frame must be one of {[f.value for f in RestFrame]}; "
+            f"it is {frame!r}")
+    return RestFrame(frame)
+
+
+def doppler[T: (float, np.ndarray)](velocity: T) -> T:
+    """
+    Return the Doppler factor of a radial velocity: the 1 + z of its
+    light, sqrt((1 + v / c) / (1 - v / c)).
+
+    Parameters
+    ----------
+    velocity : float or ndarray
+        The radial velocity (km/s, relativistic).
+
+    Returns
+    -------
+    float or ndarray
+        The Doppler factor.
+    """
+    beta = velocity / C_KMS
+    return np.sqrt((1 + beta) / (1 - beta))
+
+
+def air_refractive_index(wavelength: float) -> float:
+    """
+    Return the refractive index of standard air at a wavelength in
+    vacuum (m), as the IAU adopted it (Morton 2000, eq. 8; from Edlen
+    1966 and Birch & Downs 1994): air wavelengths are those in vacuum
+    over it.
+
+    Parameters
+    ----------
+    wavelength : float
+        The wavelength in vacuum (m).
+
+    Returns
+    -------
+    float
+        The refractive index.
+
+    Raises
+    ------
+    ValueError
+        Below 2000 Angstrom, where air wavelengths are not used.
+
+    References
+    ----------
+    Morton, D. C. 2000, ApJS, 130, 403
+    Edlen, B. 1966, Metrologia, 2, 71
+    Birch, K. P., & Downs, M. J. 1994, Metrologia, 31, 315
+    """
+    if not wavelength >= 2e-7:
+        raise ValueError(
+            f"wavelengths in air are used above 2000 Angstrom only; this "
+            f"one is {wavelength * 1e10:.1f} Angstrom")
+    # The wavenumber (1 / um), squared
+    s2 = (1e-6 / wavelength) ** 2
+    return 1 + 8.34254e-5 + 2.406147e-2 / (130 - s2) + 1.5998e-4 / (38.9 - s2)
+
+
+def vacuum_wavelength(air: float) -> float:
+    """
+    Return the wavelength in vacuum of one in air.
+
+    It is the inverse of dividing by air_refractive_index, by fixed
+    point (the refractive index of air changes by up to some 4e-8
+    between the two, so that three steps leave rounding).
+
+    Parameters
+    ----------
+    air : float
+        The wavelength in air (m).
+
+    Returns
+    -------
+    float
+        The wavelength in vacuum (m).
+
+    Raises
+    ------
+    ValueError
+        Below 2000 Angstrom (see air_refractive_index).
+
+    References
+    ----------
+    Morton, D. C. 2000, ApJS, 130, 403
+    """
+    vacuum = air
+    for _ in range(3):
+        vacuum = air * air_refractive_index(vacuum)
+    return vacuum
+
+
+def rest_frequency(
+        rest: astropy.units.Quantity, medium: Medium | None
+) -> float:
+    """
+    Return the frequency in vacuum of a rest wavelength in a medium, or
+    of a rest frequency.
+
+    Parameters
+    ----------
+    rest : Quantity
+        The rest (see make_rest).
+    medium : Medium or None
+        The medium of a rest wavelength (see make_medium); None is
+        vacuum.
+
+    Returns
+    -------
+    float
+        The frequency (Hz).
+
+    Raises
+    ------
+    ValueError
+        If the rest is in air below 2000 Angstrom.
+    """
+    if medium == Medium.AIR:
+        return C_MS / vacuum_wavelength(rest.to_value(astropy.units.m))
+    return rest.to_value(astropy.units.Hz, astropy.units.spectral())
+
+
+def rest_of_convention(
+        rest: astropy.units.Quantity | None,
+        medium: Medium | None,
+        convention: DopplerConvention
+) -> tuple[astropy.units.Quantity | None, Medium | None]:
+    """
+    Return the rest of a line for velocities of a convention
+    (see make_convention), and the medium of its wavelength: a rest
+    wavelength for optical or log velocities (c / f0 in vacuum, of a
+    rest frequency f0), a rest frequency for radio ones (c over the rest
+    wavelength in vacuum), and none for relativistic ones, which have no
+    rest.
+
+    Parameters
+    ----------
+    rest : Quantity or None
+        The rest (see make_rest).
+    medium : Medium or None
+        The medium of the wavelength of a rest wavelength
+        (see make_medium).
+    convention : DopplerConvention
+        The convention.
+
+    Returns
+    -------
+    Quantity or None
+        The rest, in m or Hz.
+    Medium or None
+        The medium of its wavelength: that given of a rest wavelength,
+        vacuum of one of a rest frequency; None for a frequency or no
+        rest.
+    """
+    if rest is None or convention == DopplerConvention.RELATIVISTIC:
+        return None, None
+    if convention == DopplerConvention.RADIO:
+        return rest_frequency(rest, medium) * astropy.units.Hz, None
+    if rest.unit.is_equivalent(astropy.units.m):
+        return rest, None if medium is None else Medium(medium)
+    return rest.to(astropy.units.m, astropy.units.spectral()), Medium.VACUUM
+
+
+def spectral_unit(unit: str) -> str:
+    """
+    Return a unit of a spectral axis (see SpectralAxis, option unit) as
+    gbkfit writes units (see gbkfit.units.format_unit; e.g. 'km s-1'
+    for 'km/s').
+
+    Parameters
+    ----------
+    unit : str
+        The unit.
+
+    Returns
+    -------
+    str
+        The text of the unit.
+
+    Raises
+    ------
+    ValueError
+        If it is not a unit of velocities, wavelengths or frequencies.
+    """
+    parsed = gbkfit.units.parse_unit(unit)
+    if not any(parsed.is_equivalent(of) for of in (
+            _KMS, astropy.units.m, astropy.units.Hz)):
+        raise ValueError(
+            f"the unit of a spectral axis is of velocities, wavelengths or "
+            f"frequencies (e.g. 'km/s', 'Angstrom' or 'MHz'); it is "
+            f"{unit!r}")
+    return gbkfit.units.format_unit(parsed)
+
+
+@dataclasses.dataclass(frozen=True)
+class _Formulas:
+    """
+    The formulas of a convention of velocities (see VelocityConvention),
+    of velocities v (km/s) of the axis and the 1 + z of their light, D:
+    D(v) (factor), v(D) (velocity), and d ln D / dv (log_slope;
+    1 / (km/s)).
+    """
+    factor: Callable[[np.ndarray], np.ndarray]
+    velocity: Callable[[np.ndarray], np.ndarray]
+    log_slope: Callable[[np.ndarray], np.ndarray]
+
+
+# The formulas of each convention (those of relativistic are also those
+# of none; relativistic velocities have no rest)
+_FORMULAS = {
+    DopplerConvention.OPTICAL: _Formulas(
+        factor=lambda v: 1 + v / C_KMS,
+        velocity=lambda d: C_KMS * (d - 1),
+        log_slope=lambda v: 1 / (C_KMS + v)),
+    DopplerConvention.LOG: _Formulas(
+        factor=lambda v: np.exp(v / C_KMS),
+        velocity=lambda d: C_KMS * np.log(d),
+        log_slope=lambda v: np.full_like(v, 1 / C_KMS)),
+    DopplerConvention.RADIO: _Formulas(
+        factor=lambda v: 1 / (1 - v / C_KMS),
+        velocity=lambda d: C_KMS * (1 - 1 / d),
+        log_slope=lambda v: 1 / (C_KMS - v)),
+    DopplerConvention.RELATIVISTIC: _Formulas(
+        factor=doppler,
+        velocity=lambda d: C_KMS * (d ** 2 - 1) / (d ** 2 + 1),
+        log_slope=lambda v: 1 / (C_KMS * (1 - (v / C_KMS) ** 2)))}
+
+
 def _member[E: enum.Enum](enum_type: type[E], value: Any) -> E | None:
     """Return the member of an enum of a value, or None for None."""
     return None if value is None else enum_type(value)
-
-
-spectral_axis_parser = BasicParser(SpectralAxis)

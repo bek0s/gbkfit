@@ -1,12 +1,11 @@
 """
 The types of the options of grids on the sky (see make_grid and Coords).
 
-The configurations of everything on a grid share them
-(e.g. observations, datasets, images of PSFs and of primary beams,
-deflection maps of lenses). An option of the two axes on the sky (x, y)
-is one value for both, or one for each; an option of a single axis
-(along a slit) is one value, or a list of one. Their parts (a length, an
-offset and an angle on the sky) are the types of other options too.
+Every configuration of a grid on the sky shares them. An option of the
+two axes on the sky (x, y) is one value for both, or one for each; an
+option of a single axis (along a slit) is one value, or a list of one.
+Their parts (a length, an offset and an angle on the sky) are the types
+of other options too.
 """
 
 from collections.abc import Sequence
