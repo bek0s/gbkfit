@@ -43,7 +43,8 @@ export function Home() {
   const { project, startAdding } = useStudio();
   const info = useProject(project);
   const names = (folder: string) => info.data?.pieces[folder] ?? [];
-  const empty = ['datasets', 'observations', 'galaxies', 'setups'].every((folder) => names(folder).length === 0);
+  // (a new project: no piece of any kind, e.g. no lens, nor notes)
+  const empty = Object.values(info.data?.pieces ?? {}).every((list) => list.length === 0) && !info.data?.notes;
   // (the next thing to make, the button that stands out: the first of the
   // data, an observation and a galaxy that the project has none of)
   const next = MAKE.find(({ folder }) => names(folder).length === 0)?.folder ?? null;
