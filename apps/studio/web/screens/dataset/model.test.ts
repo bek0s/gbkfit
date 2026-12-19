@@ -16,6 +16,7 @@ import {
   preparedOptions,
   prepRequest,
   problemsOf,
+  savedAgain,
   siblings,
   type Draft,
   type Kind,
@@ -136,5 +137,21 @@ describe('the lines of the catalogue', () => {
     expect(catalogueLineOf(rests, '6562.7973')).toBe('halpha');
     expect(catalogueLineOf(rests, '6562.8')).toBeNull();
     expect(catalogueLineOf(rests, '')).toBeNull();
+  });
+});
+
+describe('a dataset saved again', () => {
+  it('keeps the options saved that its draft does not hold', () => {
+    const saved = { type: 'pixel_spectra', data: 'a.fits', mask: 'm.fits', beam: { bmaj: 3 }, rpix: [1, 2], spectral: { rest: '1 GHz', frame: 'lsrk', rpix: 4 } };
+    const options = { type: 'pixel_spectra', data: 'b.fits', spectral: { convention: 'radio' } };
+    expect(savedAgain('cube', saved, options, false)).toEqual({ ...options, beam: { bmaj: 3 }, rpix: [1, 2], spectral: { convention: 'radio', frame: 'lsrk', rpix: 4 } });
+    // (of files that prep made, not the reference pixels, which a crop moves)
+    expect(savedAgain('cube', saved, options, true)).toEqual({ ...options, beam: { bmaj: 3 }, spectral: { convention: 'radio', frame: 'lsrk' } });
+  });
+
+  it('keeps the options of each moment map saved', () => {
+    const saved = { type: 'pixel_moments', moment0: { data: 'a.fits', beam: { bmaj: 3 } }, moment1: { data: 'v.fits' }, rota: 10 };
+    const options = { type: 'pixel_moments', moment0: { data: 'b.fits' } };
+    expect(savedAgain('moments', saved, options, false)).toEqual({ type: 'pixel_moments', moment0: { data: 'b.fits', beam: { bmaj: 3 } }, rota: 10 });
   });
 });

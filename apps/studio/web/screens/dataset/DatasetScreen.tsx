@@ -45,6 +45,7 @@ import {
   presentSlots,
   preparedOptions,
   prepRequest,
+  savedAgain,
   suggestName,
   type Draft,
   type Kind,
@@ -157,7 +158,7 @@ export function Dataset({ name }: { name: string }) {
   const [selection, setSelection] = useState(NO_SELECTION);
   if (project === null) return null;
   if (editing && kind && options) {
-    return <EditDataset name={name} kind={kind} record={record} initial={editing} onDone={() => setEditing(null)} />;
+    return <EditDataset name={name} kind={kind} saved={options} record={record} initial={editing} onDone={() => setEditing(null)} />;
   }
   // (edited from the originals and the edits that made it, if its files
   // were prepared and the originals are there; or else from its files)
@@ -215,17 +216,20 @@ export function Dataset({ name }: { name: string }) {
   );
 }
 
-// A dataset of the project being edited: saved over it; the copies that
-// prep made before and no longer used go
+// A dataset of the project being edited: saved over it (with the options
+// saved that its draft does not hold); the copies that prep made before
+// and no longer used go
 function EditDataset({
   name,
   kind,
+  saved,
   record,
   initial,
   onDone,
 }: {
   name: string;
   kind: Kind;
+  saved: Record<string, unknown>;
   record: Preparation | null;
   initial: Draft;
   onDone: () => void;
@@ -237,7 +241,8 @@ function EditDataset({
   const update = useUpdateBlock();
   const remove = useDeleteData();
   const client = useQueryClient();
-  const commit = useCommit(root, editor, async (content) => {
+  const commit = useCommit(root, editor, async (options, prepared) => {
+    const content = savedAgain(kind, saved, options, prepared);
     await update.mutateAsync({ path, content });
     // (the copies of the last preparation that the dataset no longer reads;
     // the server keeps any that the project still names)
@@ -257,7 +262,7 @@ function EditDataset({
         <ScreenHead up="data" title={name} tags={[KINDS[kind].title, 'Editing']}>
           {commit.phase && <span className="note">{commit.phase}</span>}
           <ProblemCounter />
-          <CopyConfig options={editor.options} />
+          <CopyConfig options={savedAgain(kind, saved, editor.options, false)} />
           <Button onClick={onDone}>Cancel</Button>
           <Button kind="primary" disabled={hasErrors(problems) || editor.reading || commit.busy || !dirty} onClick={commit.commit}>
             Save
@@ -320,7 +325,8 @@ function useEditor(project: string, kind: Kind, initial: Draft): Editor {
 
 // Adds (or saves) the dataset of an editor: of its files as they are, or
 // of the copies of its preview (kept), or of copies that prep writes now
-function useCommit(project: string, editor: Editor, write: (content: Record<string, unknown>) => Promise<void>) {
+// (prepared)
+function useCommit(project: string, editor: Editor, write: (content: Record<string, unknown>, prepared: boolean) => Promise<void>) {
   const keep = useKeepJob();
   const run = usePrepJob(dataKey(editor.state.draft.items));
   const [writing, setWriting] = useState(false);
@@ -330,7 +336,7 @@ function useCommit(project: string, editor: Editor, write: (content: Record<stri
     setWriting(true);
     setError(null);
     try {
-      await write(prepared ? preparedOptions(editor.resolved, prepared, project) : datasetOptions(editor.resolved, project));
+      await write(prepared ? preparedOptions(editor.resolved, prepared, project) : datasetOptions(editor.resolved, project), prepared !== null);
     } catch (failure) {
       setError((failure as Error).message);
     } finally {

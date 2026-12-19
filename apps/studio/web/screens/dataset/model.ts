@@ -728,6 +728,35 @@ export function datasetOptions(resolved: Resolved, project: string): Record<stri
   return options;
 }
 
+// The options of an item that a draft holds (see itemOptions), and of
+// the spectral axis of a cube (see datasetOptions)
+const ITEM_OPTIONS = ['data', 'mask', 'error', 'error_kind', 'mask_kind', 'unit'];
+const SPECTRAL_OPTIONS = ['kind', 'convention', 'rest', 'unit'];
+
+// Options but those of some keys
+function without(options: unknown, keys: string[]): Record<string, unknown> {
+  const all = options !== null && typeof options === 'object' ? (options as Record<string, unknown>) : {};
+  return Object.fromEntries(Object.entries(all).filter(([key]) => !keys.includes(key)));
+}
+
+// The options of a dataset saved again from its draft: those of the draft
+// and those saved that it does not hold (e.g. a beam, or world coordinates
+// given in place of those of a header), but for reference pixels given if
+// prep made its files (a crop moves them)
+export function savedAgain(kind: Kind, saved: Record<string, unknown>, options: Record<string, unknown>, prepared: boolean): Record<string, unknown> {
+  const pixels = prepared ? ['rpix'] : [];
+  if (kind === 'moments') {
+    const slots = KINDS.moments.slots.map((slot) => slot.key);
+    const merged = { ...options, ...without(saved, ['type', 'footprint', ...slots, ...pixels]) };
+    for (const key of slots) if (options[key] !== undefined) merged[key] = { ...(options[key] as object), ...without(saved[key], ITEM_OPTIONS) };
+    return merged;
+  }
+  const merged = { ...options, ...without(saved, ['type', 'footprint', 'spectral', ...ITEM_OPTIONS, ...pixels]) };
+  const spectral = { ...(options.spectral as object | undefined), ...without(saved.spectral, [...SPECTRAL_OPTIONS, ...pixels]) };
+  if (Object.keys(spectral).length > 0) merged.spectral = spectral;
+  return merged;
+}
+
 // Whether the draft needs prep to be a dataset: only its edits do (a cube
 // of wavelengths becomes velocities by the rest of its dataset)
 export function needsPrep({ kind, draft }: Resolved): boolean {
