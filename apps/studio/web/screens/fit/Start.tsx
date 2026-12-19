@@ -10,8 +10,8 @@ import { significant } from '../../components/format';
 import { useMemo } from 'react';
 import { useFileText, useRuns, useSchema } from '../../api/queries';
 import type { Defs } from '../../components/SchemaForm';
-import { isObject } from '../galaxy/options';
 import { FitBoard, typeOf } from './Board';
+import { countsOf, settingOfParam } from './FitParams';
 import { useItemOptions, type SetupParam } from './Recipe';
 import { itemsOf, type Options } from './recipe';
 import { useFitRuns } from './Runs';
@@ -77,14 +77,8 @@ function Checks({ setup, params, problems, pending, failed }: { setup: Options |
   if (failed) lines.push({ sign: 'error', text: failed });
   for (const p of problems) lines.push({ sign: p.severity === 'error' ? 'error' : 'warn', text: `${plain(p.message)}${p.path.length ? ` (${p.path.join(' › ')})` : ''}` });
   if (setup && !pending && !failed && !problems.some((p) => p.severity === 'error') && params.length > 0) {
-    const free = params.filter((p) => isObject(p.properties[p.name]));
-    const tied = params.filter((p) => typeof p.properties[p.name] === 'string').length;
-    lines.unshift({ sign: 'ok', text: `The library sets the fit up: ${free.length} free parameters, ${params.length - free.length - tied} fixed${tied ? `, ${tied} tied` : ''}.` });
-    const loose = free.filter((p) => {
-      const property = p.properties[p.name] as Options;
-      return typeof property.min !== 'number' || typeof property.max !== 'number';
-    });
-    if (loose.length) lines.push({ sign: 'info', text: `Free without a range: ${loose.map((p) => p.name).join(', ')}. Samplers need one (least squares does not).` });
+    const { free, fixed, tied } = countsOf(params.map(settingOfParam));
+    lines.unshift({ sign: 'ok', text: `The library sets the fit up: ${free} free parameters, ${fixed} fixed${tied ? `, ${tied} tied` : ''}.` });
   }
   if (setup && setup.fitter === undefined) lines.push({ sign: 'warn', text: 'No fitter yet: choose one to run the fit.' });
   if (setup && itemsOf(setup, 'galaxies').length === 0) lines.push({ sign: 'warn', text: 'No galaxy yet: add one in the recipe.' });

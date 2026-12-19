@@ -95,12 +95,7 @@ export function FitParams({
   // of a galaxy is: for the settings of the galaxy's own rows)
   const properties = useMemo(() => Object.assign({}, ...params.map((p) => p.properties)) as Record<string, unknown>, [params]);
   const settings = useMemo(() => new Map(params.map((p) => [p.name, settingOf(properties, asParam(p))])), [params, properties]);
-  const counts = { free: 0, fixed: 0, tied: 0 };
-  for (const setting of settings.values()) {
-    if (setting.kind === 'free') counts.free += 1;
-    else if (setting.kind === 'fixed') counts.fixed += 1;
-    else if (setting.kind === 'tied') counts.tied += 1;
-  }
+  const counts = countsOf([...settings.values()]);
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = params.filter((p) => words.every((w) => `${p.title ?? ''} ${p.name}`.toLowerCase().includes(w)));
@@ -362,6 +357,18 @@ function ParamLine({
       current={current}
     />
   );
+}
+
+// How many parameters of the fit are free, fixed and tied, of their
+// settings (those set otherwise, e.g. by elements apart, in none)
+export function countsOf(settings: Setting[]): { free: number; fixed: number; tied: number } {
+  const count = (kind: Setting['kind']) => settings.filter((setting) => setting.kind === kind).length;
+  return { free: count('free'), fixed: count('fixed'), tied: count('tied') };
+}
+
+// The setting of a parameter of the fit, by its properties
+export function settingOfParam(param: SetupParam): Setting {
+  return settingOf(param.properties, asParam(param));
 }
 
 // A parameter of the fit, as one of a galaxy (its owner relative to the

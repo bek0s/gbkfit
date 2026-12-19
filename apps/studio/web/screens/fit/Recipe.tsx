@@ -30,7 +30,7 @@ import { useStudio } from '../../studio';
 import { componentsOf, isObject } from '../galaxy/options';
 import { memberOf, propertiesOf, retyped, titled, typesOf } from '../galaxy/schema';
 import { OptionRows, type RowsContext } from '../observation/OptionRows';
-import { FitParams } from './FitParams';
+import { countsOf, FitParams, settingOfParam } from './FitParams';
 import { DatasetKind, DatasetPicture, GalaxyPicture } from './pictures';
 import type { SetupDraft } from './FitScreen';
 import { FitterOptionRows, fitterOptionsText, fitterTypeEntries } from './fitter';
@@ -675,9 +675,7 @@ function FitterBlock({ project, setup, draft, shared, blocks, defs }: { project:
 // How many parameters the fit frees, fixes and ties, and what shows them
 // (the tab of the parameters)
 function ParamsLine({ params, described, onShow }: { params: SetupParam[]; described: boolean; onShow: () => void }) {
-  const free = params.filter((p) => isObject(p.properties[p.name])).length;
-  const tied = params.filter((p) => typeof p.properties[p.name] === 'string').length;
-  const fixed = params.length - free - tied;
+  const { free, fixed, tied } = countsOf(params.map(settingOfParam));
   return (
     <section className="sh-block" id="fx-params">
       <h3 className="sh-head">
