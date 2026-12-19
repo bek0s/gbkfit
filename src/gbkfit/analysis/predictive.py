@@ -1,9 +1,11 @@
 """
-The predictive accuracy of fits, for comparing models: the expected log
-predictive density of new data, estimated from the log-likelihood of
-each data point under posterior samples, by leave-one-out cross
-validation with Pareto-smoothed importance sampling (PSIS-LOO; Vehtari,
-Gelman & Gabry 2017) or by WAIC (Watanabe 2010).
+Predictive checks of models. Prior predictive checks: data that the
+models give at parameters drawn from their priors, against the data,
+before a fit. The predictive accuracy of fits, for comparing models:
+the expected log predictive density of new data, estimated from the
+log-likelihood of each data point under posterior samples, by
+leave-one-out cross validation with Pareto-smoothed importance sampling
+(PSIS-LOO; Vehtari, Gelman & Gabry 2017) or by WAIC (Watanabe 2010).
 """
 
 import dataclasses
@@ -13,6 +15,8 @@ import numpy as np
 import numpy.typing as npt
 import scipy.special
 
+from gbkfit.params import EvaluationError
+
 if typing.TYPE_CHECKING:
     from gbkfit.objective import Objective
     from gbkfit.params import ParamSpace
@@ -20,11 +24,40 @@ if typing.TYPE_CHECKING:
 
 __all__ = [
     'PredictiveScore',
+    'PriorPredictive',
     'compare',
     'loo',
     'pointwise_log_likelihoods',
-    'waic'
+    'prior_predictive',
+    'waic',
 ]
+
+
+
+@dataclasses.dataclass(frozen=True)
+class PriorPredictive:
+    """
+    A prior predictive check (see prior_predictive).
+
+    Attributes
+    ----------
+    chi2 : np.ndarray
+        The chi-square of the models at each draw (inf where the
+        parameters cannot be evaluated, or the model or a solve fails,
+        as a fit takes such a point: see EvaluationError).
+    bands : list of dict of str to np.ndarray
+        Of each observation with data (see Objective.observations), by
+        data item: the 5th, 50th and 95th percentiles of the data the
+        draws predict at each value (3, *the shape of the data).
+    coverage : list of dict of str to float
+        Of each observation with data, by data item: the share of the
+        values of the data within the 5-95 band (low: the priors do not
+        reach the data).
+    """
+    chi2: np.ndarray
+    bands: list[dict[str, np.ndarray]]
+    coverage: list[dict[str, float]]
+
 
 
 @dataclasses.dataclass(frozen=True)
@@ -53,6 +86,89 @@ class PredictiveScore:
     p_eff: float
     pointwise: np.ndarray
     pareto_k: np.ndarray | None = None
+
+
+
+def prior_predictive(
+        objective: Objective,
+        params: ParamSpace,
+        ndraws: int = 100,
+        seed: int | None = None
+) -> PriorPredictive:
+    """
+    Return a prior predictive check of a fit before it runs: the models
+    at ndraws values of the free elements drawn from their priors (as
+    samplers read them: see FreeElement.proper_prior), each with noise
+    of the errors of the data (none without errors), as data they
+    predict; their percentiles at each value of the data, and the share
+    of the data within them. The noise is independent and Gaussian, of
+    the errors alone: the fitted noise, the correlation and the upper
+    limits of the likelihood are not drawn. A draw where the parameters
+    or the model fail is left out (its chi-square is inf). The solved
+    elements (see Solve) are solved at each draw, as the fit solves them
+    (the models and the chi-square are of those values): the check is of
+    the priors of the free elements, which a nuisance value drawn far
+    from the data (e.g. a flux scale) must not condemn.
+
+    Parameters
+    ----------
+    objective : Objective
+        The objective of the fit (its data, and the models of its
+        observations).
+    params : ParamSpace
+        Its parameters, each free element with a prior (or min and max).
+    ndraws : int, optional
+        The number of draws.
+    seed : int, optional
+        The seed of the random numbers.
+
+    Returns
+    -------
+    PriorPredictive
+        The check.
+
+    Raises
+    ------
+    ValueError
+        If a free element has no prior and a bound is missing, or no
+        draw can be evaluated (see EvaluationError).
+    """
+    priors = [element.proper_prior()
+              for element in params.free_elements().values()]
+    rng = np.random.default_rng(seed)
+    datasets = objective.datasets()
+    observed = objective.observations()
+    chi2 = np.full(ndraws, np.inf)
+    predicted: list[dict[str, list[np.ndarray]]] = [{} for _ in datasets]
+    for k in range(ndraws):
+        x = np.array([float(p.ppf(rng.uniform())) for p in priors])
+        try:
+            # The models at the solved values that the chi-square
+            # takes
+            evaluation = objective.evaluate(params.evaluate(x))
+            models = objective.model_h(params.evaluate(x, evaluation.solved))
+        except EvaluationError:
+            continue
+        chi2[k] = evaluation.merits.chi2
+        for i, (dataset, index) in enumerate(zip(datasets, observed)):
+            for key, item in models[index].items():
+                error = dataset[key].error()
+                noise = (
+                    0.0 if error is None
+                    else error * rng.standard_normal(error.shape))
+                predicted[i].setdefault(key, []).append(item.data + noise)
+    if not np.isfinite(chi2).any():
+        raise ValueError("the parameters cannot be evaluated at any draw")
+    bands, coverage = [], []
+    for dataset, items in zip(datasets, predicted):
+        bands.append({
+            key: np.nanpercentile(draws, [5, 50, 95], axis=0)
+            for key, draws in items.items()})
+        coverage.append({
+            key: _coverage(dataset[key].data(), band)
+            for key, band in bands[-1].items()})
+    return PriorPredictive(chi2=chi2, bands=bands, coverage=coverage)
+
 
 
 def pointwise_log_likelihoods(
@@ -95,6 +211,7 @@ def pointwise_log_likelihoods(
         for x in np.atleast_2d(np.asarray(samples, dtype=float))])
 
 
+
 def waic(
         log_likelihoods: npt.ArrayLike,
         blocks: npt.ArrayLike | None = None
@@ -131,6 +248,7 @@ def waic(
     lppd = _lppd(ll)
     pointwise = lppd - np.var(ll, axis=0, ddof=1)
     return _score(pointwise, lppd, None)
+
 
 
 def loo(
@@ -189,6 +307,7 @@ def loo(
     return _score(pointwise, lppd, pareto_k)
 
 
+
 def compare(a: PredictiveScore, b: PredictiveScore) -> tuple[float, float]:
     """
     Return the difference of the elpd of two fits of the same data
@@ -223,6 +342,15 @@ def compare(a: PredictiveScore, b: PredictiveScore) -> tuple[float, float]:
     return float(difference.sum()), _error(difference)
 
 
+
+def _coverage(data: np.ndarray, band: np.ndarray) -> float:
+    """Return the share of the finite data within the 5-95 band."""
+    good = np.isfinite(data) & np.isfinite(band[0]) & np.isfinite(band[2])
+    inside = (data[good] >= band[0][good]) & (data[good] <= band[2][good])
+    return float(inside.mean()) if good.any() else float('nan')
+
+
+
 def _blocked(
         log_likelihoods: npt.ArrayLike,
         blocks: npt.ArrayLike | None
@@ -246,12 +374,14 @@ def _blocked(
     return summed
 
 
+
 def _lppd(ll: np.ndarray) -> np.ndarray:
     """
     Return the log of the mean likelihood of each point over the
     samples of log-likelihoods (samples, points).
     """
     return scipy.special.logsumexp(ll, axis=0) - np.log(len(ll))
+
 
 
 def _score(
@@ -266,9 +396,11 @@ def _score(
         pareto_k=pareto_k)
 
 
+
 def _error(pointwise: np.ndarray) -> float:
     """Return the standard error of the sum of values of points."""
     return float(np.sqrt(len(pointwise) * np.var(pointwise, ddof=1)))
+
 
 
 def _smoothed_log_weights(
@@ -298,6 +430,7 @@ def _smoothed_log_weights(
             # None above the largest ratio
             log_ratios = np.minimum(log_ratios, 0)
     return log_ratios - scipy.special.logsumexp(log_ratios), float(k)
+
 
 
 def _fit_generalised_pareto(x: np.ndarray) -> tuple[float, float]:

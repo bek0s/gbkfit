@@ -10,12 +10,20 @@ models (PSIS-LOO and WAIC); and prior predictive checks. The moment maps
 of spectral cubes are those of gbkfit.moments (see moment_maps).
 """
 
+from . import (
+    asymmetry, information, kinematics, predictive, pv, structure)
 from .asymmetry import *
 from .information import *
-from .kinematic_pa import *
-from .kinemetry import *
-from .pattern_speed import *
+from .kinematics import *
 from .predictive import *
-from .prior_predictive import *
 from .pv import *
 from .structure import *
+
+
+__all__ = []
+__all__ += asymmetry.__all__
+__all__ += information.__all__
+__all__ += kinematics.__all__
+__all__ += predictive.__all__
+__all__ += pv.__all__
+__all__ += structure.__all__
