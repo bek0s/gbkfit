@@ -27,7 +27,7 @@ from gbkfit.setup import describe_observation
 
 from .datasets import load_dataset
 from .errors import Invalid
-from .workspace import Workspace
+from .workspace import Workspace, setup_lines
 
 
 __all__ = [
@@ -179,15 +179,17 @@ class Observations:
         could make it (see describe_observation).
         """
         resolved = None
+        project = gbkfit.project.open(root)
         # The pieces it names, in place: as the observation of a setup
         with collect_problems() as problems:
             resolved = gbkfit.project.resolve(
                 dict(observations=[dict(observation)]),
-                os.path.join(root, 'observe.yaml'), gbkfit.project.open(root))
+                os.path.join(root, 'observe.yaml'), project)
         if resolved is None:
             return list(problems), None
+        # It may name the lines that the setups of the project declare
         description = describe_observation(
-            resolved.config['observations'][0], root)
+            resolved.config['observations'][0], root, setup_lines(project))
         return list(description.problems), description.observation
 
     def describe_part(

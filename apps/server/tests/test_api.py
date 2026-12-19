@@ -2168,3 +2168,23 @@ def test_a_lens_shows_its_critical_curves_and_caustics(client):
         project='study', lens=LENS, properties=dict(sie_theta_e=1),
         size=32))
     assert response.status_code in (400, 422)
+
+
+# Code review 2026-12 (setup proposals)
+
+
+def test_a_galaxy_may_name_a_driver_and_the_lines_of_the_setups(
+        client, root):
+    # The setups of the project declare the line; one places it on a
+    # driver
+    pathlib.Path(root, 'study/setups').mkdir(exist_ok=True)
+    pathlib.Path(root, 'study/setups/mg.yaml').write_text(
+        "lines: {mgii2796: 2796.35 Angstrom}\n", encoding='utf-8')
+    disk = dict(
+        type='line_thin_disk', rnodes=[0, 2, 4],
+        rptraits=dict(type='exponential'),
+        vptraits=dict(type='arctan', direction='tan'),
+        dptraits=dict(type='uniform'), lines=['mgii2796'])
+    info = client.post('/api/v1/parameters', json=dict(
+        project='study', galaxy=dict(driver='gpu', components=[disk]))).json()
+    assert info['problems'] == [] and info['parameters']

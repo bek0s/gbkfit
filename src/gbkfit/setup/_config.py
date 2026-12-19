@@ -533,13 +533,16 @@ def describe(
 
 
 def describe_galaxy(
-        config: Mapping[str, Any], root: str | None = None
+        config: Mapping[str, Any],
+        root: str | None = None,
+        lines: gbkfit.model.LineCatalogue | None = None
 ) -> GalaxyDescription:
     """
     Describe the configuration of a galaxy alone, without devices or
     observations: load it, with every rule of the galaxy checked (those
     of what observations see of it are theirs), and collect its
-    problems, past its unknown names (see collect_problems).
+    problems, past its unknown names (see collect_problems). Its option
+    driver, which places it in a setup, is not looked at.
 
     Parameters
     ----------
@@ -548,6 +551,9 @@ def describe_galaxy(
     root : str, optional
         The directory that its relative paths are relative to; the
         current directory by default.
+    lines : LineCatalogue, optional
+        The lines and bands that it may name (e.g. those that the setups
+        of its project declare); by default those of GBKFIT.
 
     Returns
     -------
@@ -555,11 +561,13 @@ def describe_galaxy(
         The galaxy, if it could be loaded, and its problems.
     """
     return GalaxyDescription(
-        *_load_alone(gbkfit.model.galaxy_parser, config, root))
+        *_load_alone(gbkfit.model.galaxy_parser, config, root, lines))
 
 
 def describe_observation(
-        config: Mapping[str, Any], root: str | None = None
+        config: Mapping[str, Any],
+        root: str | None = None,
+        lines: gbkfit.model.LineCatalogue | None = None
 ) -> ObservationDescription:
     """
     Describe the configuration of an observation alone, without devices,
@@ -567,7 +575,8 @@ def describe_observation(
     place, with every rule of the observation without data checked
     (those of what it sees of galaxies, and of the data it is made for,
     are of the setups that have them), and collect its problems, past
-    its unknown names (see collect_problems).
+    its unknown names (see collect_problems). Its option driver, which
+    places it in a setup, is not looked at.
 
     Parameters
     ----------
@@ -578,6 +587,9 @@ def describe_observation(
     root : str, optional
         The directory that its relative paths are relative to; the
         current directory by default.
+    lines : LineCatalogue, optional
+        The lines and bands that it may name (e.g. those that the setups
+        of its project declare); by default those of GBKFIT.
 
     Returns
     -------
@@ -585,7 +597,8 @@ def describe_observation(
         The observation, if it could be loaded, and its problems.
     """
     return ObservationDescription(
-        *_load_alone(gbkfit.observation.observation_parser, config, root))
+        *_load_alone(
+            gbkfit.observation.observation_parser, config, root, lines))
 
 
 def load(
@@ -731,17 +744,22 @@ def _load_sections(
 
 
 def _load_alone(
-        parser: Parser, config: Mapping[str, Any], root: str | None
+        parser: Parser,
+        config: Mapping[str, Any],
+        root: str | None,
+        lines: gbkfit.model.LineCatalogue | None
 ) -> tuple[tuple[ConfigProblem, ...], Any]:
     """
     Load the configuration of a galaxy or an observation alone
-    (see describe_galaxy), leniently, and return its problems and what
-    it loads, if it can be loaded.
+    (see describe_galaxy), leniently, of the given lines, without its
+    option driver, and return its problems and what it loads, if it
+    can be loaded.
     """
     loaded = None
     with (strict_mode(False), collect_problems() as problems,
-          paths_relative_to(root or os.getcwd())):
-        loaded = parser.load(dict(config))
+          paths_relative_to(root or os.getcwd()),
+          gbkfit.model.lines_from(lines or gbkfit.model.LineCatalogue())):
+        loaded = parser.load(_without_driver([dict(config)])[0])
     return tuple(problems), loaded
 
 

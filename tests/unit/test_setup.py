@@ -865,3 +865,22 @@ def test_an_unknown_line_is_an_error_of_the_configuration():
     with pytest.raises(ConfigError, match="no line 'nope'") as error:
         gbkfit.model.galaxy_parser.load(galaxy)
     assert error.value.config_path == ['components', 0, 'lines', 1]
+
+
+# Code review 2026-12 (setup proposals)
+
+
+def test_a_galaxy_alone_may_name_a_driver_and_lines_of_its_setups():
+    # A setup places it on a driver, and may declare its lines: neither
+    # is a problem of the galaxy alone
+    galaxy = dict(driver='gpu', components=[dict(
+        type='line_thin_disk', loose=False, tilted=False,
+        rnodes=dict(max=4, sep=1), rptraits=dict(type='exponential'),
+        vptraits=dict(type='arctan', direction='tan'),
+        dptraits=dict(type='uniform'), lines=['mgii2796'])])
+    lines = gbkfit.model.LineCatalogue({'mgii2796': '2796.35 Angstrom'})
+    described = setup.describe_galaxy(galaxy, lines=lines)
+    assert described.problems == () and described.galaxy is not None
+    # Without the lines, the line is unknown, and only the line
+    problems = setup.describe_galaxy(galaxy).problems
+    assert [list(p.path) for p in problems] == [['components', 0, 'lines', 0]]

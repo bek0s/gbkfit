@@ -32,7 +32,9 @@ import gbkfit.grid
 import gbkfit.io
 import gbkfit.outputs
 from gbkfit.config import (
-    DataFile, config_leaves, config_text, paths_relative_to, with_files)
+    ConfigError, DataFile, config_leaves, config_text, paths_relative_to,
+    with_files)
+import gbkfit.model
 import gbkfit.project
 import gbkfit.units
 
@@ -941,6 +943,27 @@ class Workspace:
                     f"'{relative}' of shape {data.shape} has no plane {plane}")
             data = data[plane]
         return np.ascontiguousarray(data, dtype=np.float32)
+
+
+def setup_lines(project: gbkfit.project.Project) -> gbkfit.model.LineCatalogue:
+    """
+    Return the lines and bands that the setups of a project declare
+    (their sections 'lines' and 'bands'), which its pieces may name.
+    A setup that cannot be read, or whose lines are not valid, adds
+    none (its own checks say why); a name declared twice is that of
+    the first setup.
+    """
+    lines, bands = {}, {}
+    for name in project.names('setups'):
+        try:
+            setup = project.piece('setups', name)
+            declared = setup.get('lines') or {}, setup.get('bands') or {}
+            gbkfit.model.LineCatalogue(*declared)
+        except (ConfigError, ValueError, TypeError, AttributeError):
+            continue
+        lines = declared[0] | lines
+        bands = declared[1] | bands
+    return gbkfit.model.LineCatalogue(lines, bands)
 
 
 def _rest_text(coords: gbkfit.grid.Coords | None) -> str | None:

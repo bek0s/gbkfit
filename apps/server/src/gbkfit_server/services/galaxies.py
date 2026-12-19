@@ -10,12 +10,13 @@ import dataclasses
 from collections.abc import Mapping
 from typing import Any
 
+import gbkfit.project
 from gbkfit.config import config_leaves
-from gbkfit.model import Galaxy, MassComponent
+from gbkfit.model import Galaxy, LineCatalogue, MassComponent
 from gbkfit.setup import describe_galaxy
 from gbkfit.utils.iterutils import listify
 
-from .workspace import Workspace
+from .workspace import Workspace, setup_lines
 
 
 __all__ = [
@@ -64,10 +65,13 @@ class Galaxies:
         those of its parts made on their own (see _parameters_by_part).
         """
         root = self._workspace.path(project)
-        description = describe_galaxy(galaxy, root)
+        # It may name the lines that the setups of the project declare
+        lines = setup_lines(gbkfit.project.open(root))
+        description = describe_galaxy(galaxy, root, lines)
         made = description.galaxy
         parameters = _parameters(made) if made is not None \
-            else _parameters_by_part(root, galaxy, description.problems)
+            else _parameters_by_part(
+                root, lines, galaxy, description.problems)
         problems = [
             dict(severity=p.severity, path=list(p.path), message=p.message)
             for p in description.problems]
@@ -90,7 +94,10 @@ def _parameters(galaxy: Galaxy) -> list[dict[str, Any]]:
 
 
 def _parameters_by_part(
-        root: str, galaxy: Mapping[str, Any], problems: list[Any]
+        root: str,
+        lines: LineCatalogue,
+        galaxy: Mapping[str, Any],
+        problems: list[Any]
 ) -> list[dict[str, Any]]:
     """
     Return the parameters of the parts of a galaxy that the library does
@@ -121,7 +128,7 @@ def _parameters_by_part(
     parameters = []
     made = []
     for index, component in enumerate(components):
-        found = _made_part(root, galaxy, [component], mass, kept(
+        found = _made_part(root, lines, galaxy, [component], mass, kept(
             {names[index]}))
         if found is None:
             continue
@@ -131,7 +138,7 @@ def _parameters_by_part(
             for p in found if p['owner'][:1] == ['components']]
     indices = kept({names[i] for i in made})
     found = _made_part(
-        root, galaxy, [components[i] for i in made], mass, indices)
+        root, lines, galaxy, [components[i] for i in made], mass, indices)
     for p in found or []:
         if p['owner'][:1] == ['mass']:
             parameters.append(
@@ -143,7 +150,7 @@ def _parameters_by_part(
 
 
 def _made_part(
-        root: str, galaxy: Mapping[str, Any],
+        root: str, lines: LineCatalogue, galaxy: Mapping[str, Any],
         components: list[dict[str, Any]], mass: list[dict[str, Any]],
         indices: list[int]
 ) -> list[dict[str, Any]] | None:
@@ -158,11 +165,12 @@ def _made_part(
     part['components'] = components
     if indices:
         made = describe_galaxy(
-            part | dict(mass=[mass[j] for j in indices]), root).galaxy
+            part | dict(mass=[mass[j] for j in indices]), root,
+            lines).galaxy
         if made is not None:
             return _parameters(made)
     part.pop('gravity', None)
-    made = describe_galaxy(part, root).galaxy
+    made = describe_galaxy(part, root, lines).galaxy
     return None if made is None else _parameters(made)
 
 
