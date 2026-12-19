@@ -1180,13 +1180,14 @@ function propertiesOfType(defs: Defs | undefined, type: unknown, family = 'compo
 // of the configuration.
 function OptionLine({ ctx, owner, family = 'component', base, option, note }: { ctx: Ctx; owner: Options; family?: string; base: Path; option: string; note?: ReactNode }) {
   const node = propertiesOfType(ctx.defs, owner.type, family)[option] ?? {};
-  return <OptionRow node={node} option={option} value={owner[option]} note={note} names={namesOf(ctx.options)} onChange={(next) => ctx.set([...base, option], next, { moved: inPlace })} />;
+  return <OptionRow node={node} option={option} path={[...base, option]} value={owner[option]} note={note} names={namesOf(ctx.options)} onChange={(next) => ctx.set([...base, option], next, { moved: inPlace })} />;
 }
 
-// An option as a row (see OptionLine), of its node of the schema and its
-// value, the names of the galaxy that it can give (see namesOf), and what
-// sets it (undefined: left out, at its default)
-function OptionRow({ node, option, value, note, names, onChange }: { node: Schema; option: string; value: unknown; note?: ReactNode; names?: Names; onChange: (value: unknown) => void }) {
+// An option as a row (see OptionLine), of its node of the schema, its path
+// (the home of its problems) and its value, the names of the galaxy that it
+// can give (see namesOf), and what sets it (undefined: left out, at its
+// default)
+function OptionRow({ node, option, path, value, note, names, onChange }: { node: Schema; option: string; path: Path; value: unknown; note?: ReactNode; names?: Names; onChange: (value: unknown) => void }) {
   const title = typeof node.title === 'string' ? node.title : option;
   const fallback = node.default;
   const setOption = (next: unknown) => onChange(next === fallback ? undefined : next);
@@ -1234,7 +1235,11 @@ function OptionRow({ node, option, value, note, names, onChange }: { node: Schem
       />
     );
   }
-  return <Row title={title} titleProps={{ title: about(node.description, option) }} sub={note} box={box} unit={unit} />;
+  return (
+    <ProblemField path={path} label={title}>
+      <Row title={title} titleProps={{ title: about(node.description, option) }} sub={note} box={box} unit={unit} />
+    </ProblemField>
+  );
 }
 
 // Whether an option fits in the box of a row (see OptionLine): a yes or
@@ -1271,36 +1276,39 @@ function TextBox({ value, placeholder, label, onChange }: { value: string; place
 }
 
 // An option that does not fit in the box of a row (e.g. a formula, a list
-// of numbers, options of their own), a row of its own: its title, and its
-// field across the row under it, in its unit
-function WideOptionRow({ defs, project, node, option, value, onChange }: { defs: Defs; project: string; node: Schema; option: string; value: unknown; onChange: (value: unknown) => void }) {
+// of numbers, options of their own), a row of its own (the home of its
+// problems, at its path): its title, and its field across the row under
+// it, in its unit
+function WideOptionRow({ defs, project, node, option, path, value, onChange }: { defs: Defs; project: string; node: Schema; option: string; path: Path; value: unknown; onChange: (value: unknown) => void }) {
   const resolved = resolve(node, defs);
   const title = typeof node.title === 'string' ? node.title : typeof resolved.title === 'string' ? resolved.title : option;
   const given = node.unit ?? resolved.unit;
   return (
-    <Row title={title} titleProps={{ title: about(node.description ?? resolved.description, option) }} wide>
-      <div className="sh-under">
-        <SchemaField defs={defs} node={node} project={project} value={value} onChange={onChange} />
-        {typeof given === 'string' && <span className="sh-unit">{unitText(given)}</span>}
-      </div>
-    </Row>
+    <ProblemField path={path} label={title}>
+      <Row title={title} titleProps={{ title: about(node.description ?? resolved.description, option) }} wide>
+        <div className="sh-under">
+          <SchemaField defs={defs} node={node} project={project} value={value} onChange={onChange} />
+          {typeof given === 'string' && <span className="sh-unit">{unitText(given)}</span>}
+        </div>
+      </Row>
+    </ProblemField>
   );
 }
 
 // The options of an item (e.g. the formula of an anisotropy, the largest
 // height of a height profile, the R_V of an extinction law), a row each:
 // in its box if it fits (see inBox), else across the row; of the options
-// of its type (properties), its values (item), and what sets one
-function OptionRows({ ctx, properties, keys, item, onChange }: { ctx: Ctx; properties: Record<string, Schema>; keys: string[]; item: Options; onChange: (option: string, value: unknown) => void }) {
+// of its type (properties), its path, its values (item), and what sets one
+function OptionRows({ ctx, properties, keys, path, item, onChange }: { ctx: Ctx; properties: Record<string, Schema>; keys: string[]; path: Path; item: Options; onChange: (option: string, value: unknown) => void }) {
   const { defs, project } = ctx;
   if (!defs) return null;
   return keys
     .filter((key) => key in properties)
     .map((key) =>
       inBox(defs, properties[key]) ? (
-        <OptionRow key={key} node={properties[key]} option={key} value={item[key]} names={namesOf(ctx.options)} onChange={(next) => onChange(key, next)} />
+        <OptionRow key={key} node={properties[key]} option={key} path={[...path, key]} value={item[key]} names={namesOf(ctx.options)} onChange={(next) => onChange(key, next)} />
       ) : (
-        <WideOptionRow key={key} defs={defs} project={project} node={properties[key]} option={key} value={item[key]} onChange={(next) => onChange(key, next)} />
+        <WideOptionRow key={key} defs={defs} project={project} node={properties[key]} option={key} path={[...path, key]} value={item[key]} onChange={(next) => onChange(key, next)} />
       ),
     );
 }
@@ -1339,7 +1347,7 @@ function SingleLine({ ctx, part, path, rings }: { ctx: Ctx; part: PartInfo; path
     );
     if (item && part.def && defs?.[part.def]) {
       const node = defs[part.def];
-      rows = <OptionRows ctx={ctx} properties={(node.properties ?? {}) as Record<string, Schema>} keys={optionsOf(defs, node, new Set())} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />;
+      rows = <OptionRows ctx={ctx} properties={(node.properties ?? {}) as Record<string, Schema>} keys={optionsOf(defs, node, new Set())} path={path} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />;
     }
   } else {
     const family = part.family;
@@ -1355,7 +1363,7 @@ function SingleLine({ ctx, part, path, rings }: { ctx: Ctx; part: PartInfo; path
     );
     const member = memberOf(defs, family, item?.type);
     if (item) {
-      rows = <OptionRows ctx={ctx} properties={(member?.properties ?? {}) as Record<string, Schema>} keys={optionsOf(defs, member, new Set(['type']))} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />;
+      rows = <OptionRows ctx={ctx} properties={(member?.properties ?? {}) as Record<string, Schema>} keys={optionsOf(defs, member, new Set(['type']))} path={path} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />;
     }
   }
   return (
@@ -1629,7 +1637,7 @@ function ItemLine({ ctx, part, path, item, rings, onRemove }: { ctx: Ctx; part: 
           }
         />
       )}
-      <OptionRows ctx={ctx} properties={properties} keys={optionsOf(defs, member, without)} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />
+      <OptionRows ctx={ctx} properties={properties} keys={optionsOf(defs, member, without)} path={path} item={item} onChange={(key, next) => set([...path, key], next, { moved: inPlace })} />
       <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} />
     </>
   );
@@ -1681,7 +1689,7 @@ function HeightLine({ ctx, part, path, count, rings, all }: { ctx: Ctx; part: Pa
           />
         }
       />
-      {item && <OptionRows ctx={ctx} properties={heightProperties(member)} keys={optionsOf(defs, member, new Set(['type']))} item={item} onChange={(key, next) => set(next === undefined ? omit(item, key) : { ...item, [key]: next })} />}
+      {item && <OptionRows ctx={ctx} properties={heightProperties(member)} keys={optionsOf(defs, member, new Set(['type']))} path={path} item={item} onChange={(key, next) => set(next === undefined ? omit(item, key) : { ...item, [key]: next })} />}
       {item && <ParamRows ctx={ctx} owned={ownedBy(params, path)} rings={rings} limit={typeof item.zmax === 'number' ? item.zmax : undefined} />}
     </>
   );
