@@ -5,7 +5,7 @@
 // free values at it.
 import { useMemo, useState } from 'react';
 import { useFileText } from '../../api/queries';
-import { significant } from '../../components/format';
+import { duration, significant } from '../../components/format';
 
 interface Report {
   stage: string;
@@ -134,10 +134,4 @@ function Trace({ reports, merit }: { reports: Report[]; merit: string }) {
       <span className="fx-trace-read">{hover ? `${hover.nevals} models · ${duration(hover.elapsed)} · best ${merit} ${hover.best_chi2.toPrecision(7)}` : ' '}</span>
     </div>
   );
-}
-
-function duration(seconds: number): string {
-  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)} s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
-  return `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`;
 }

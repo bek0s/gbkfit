@@ -17,7 +17,9 @@ import { duration, significant } from '../../components/format';
 import { CurvePlot, type Curve } from '../galaxy/Curves';
 import { BoardBody, BoardTools, itemArrays, useBoardDisplay, type CubeView } from '../fit/Board';
 import { NO_MARKS, type BoardModel, type Marks } from '../fit/BoardParts';
-import { grouped, unitOf, unitText, withBands, type FitResult, type RunCurves } from '../fit/Results';
+import { unitOf, withBands, type FitResult, type RunCurves } from '../fit/Results';
+import { grouped } from '../../components/format';
+import { unitText } from '../../components/units';
 
 export interface CompareResult {
   // The run (its folder, relative to the workspace), its title, its colour
@@ -283,7 +285,7 @@ function Values({ known }: { known: Known[] }) {
   const cell = (k: Known, name: string): ReactNode => {
     const solution = k.fit?.solutions[0];
     if (!solution || !(name in solution.elements)) return <span className="fx-faint">—</span>;
-    const unit = unitText(unitOf(k.fit!.units, name));
+    const unit = unitText(unitOf(k.fit!.units, name) ?? null);
     if (!(name in solution.free)) return <span className="fx-faint">{significant(solution.elements[name], 4)}</span>;
     const value = solution.free[name];
     const error = solution.covariance?.std?.[name];

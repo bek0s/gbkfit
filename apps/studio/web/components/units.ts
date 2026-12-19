@@ -6,7 +6,7 @@
 // by a dot
 export function unitText(unit: string | null): string {
   if (unit === null) return '';
-  const known = { 'km / s': 'km/s', deg: '°', arcsec: '″', arcmin: '′', Angstrom: 'Å', um: 'µm', micron: 'µm', 'km / (Mpc s)': 'km/s/Mpc', solMass: 'M☉', 'dex(solMass)': 'dex M☉', 'solMass / solLum': 'M☉/L☉' }[unit];
+  const known = { 'km / s': 'km/s', 'km s-1': 'km/s', deg: '°', arcsec: '″', arcmin: '′', Angstrom: 'Å', um: 'µm', micron: 'µm', 'km / (Mpc s)': 'km/s/Mpc', solMass: 'M☉', 'dex(solMass)': 'dex M☉', 'solMass / solLum': 'M☉/L☉' }[unit];
   if (known) return known;
   const scaled = /^1e([+-]?\d+)\s+(.*)$/.exec(unit);
   const rest = (scaled ? scaled[2] : unit)

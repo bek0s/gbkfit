@@ -16,7 +16,7 @@
 // opens from its row.
 import { useMemo } from 'react';
 import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useReferences, useRun, useSchema, useSetupChanged, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
-import { duration, significant, when } from '../../components/format';
+import { duration, grouped, significant, when } from '../../components/format';
 import { ProblemSign, type Severity } from '../../components/Problems';
 import { titleOf, type Defs } from '../../components/SchemaForm';
 import { Button } from '../../components/ui/basics';
@@ -203,7 +203,7 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
         )}
       </td>
       <td className="ov-num">{number(result?.chi2, (v) => significant(v, 4))}</td>
-      <td className="ov-num">{number(result?.bic, (v) => Math.round(v).toLocaleString('en-GB').replace(/,/g, ' '))}</td>
+      <td className="ov-num">{number(result?.bic, grouped)}</td>
       <td className="fx-act" onClick={(event) => event.stopPropagation()}>
         {running && latest?.job ? (
           <Button kind="small" onClick={() => stop.mutate(latest.job!.id)}>

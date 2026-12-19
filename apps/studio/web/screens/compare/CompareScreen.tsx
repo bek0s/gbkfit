@@ -15,7 +15,7 @@
 import { useState } from 'react';
 import { useFittedRuns, useSchema } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
-import { significant, when } from '../../components/format';
+import { grouped, significant, when } from '../../components/format';
 import type { Defs } from '../../components/SchemaForm';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { PieceHead } from '../../components/ui/pieces';
@@ -195,7 +195,7 @@ function ResultsGroup({
                   </div>
                   <span className="cp-merit">
                     {glance?.chi2 != null ? significant(glance.chi2, 4) : '—'}
-                    <small>{bic === null ? (run && run.ndatasets > 1 ? 'χ²ᵣ, of all its data' : 'χ²ᵣ') : bic === best ? 'χ²ᵣ · best' : `ΔBIC +${Math.round(bic - best).toLocaleString('en-GB').replace(/,/g, ' ')}`}</small>
+                    <small>{bic === null ? (run && run.ndatasets > 1 ? 'χ²ᵣ, of all its data' : 'χ²ᵣ') : bic === best ? 'χ²ᵣ · best' : `ΔBIC +${grouped(bic - best)}`}</small>
                   </span>
                   <button type="button" className="cp-eye" aria-pressed={!off} title={off ? 'Show it in the picture' : 'Hide it from the picture'} onClick={() => onHide(result.run)}>
                     {off ? '◌' : '◉'}

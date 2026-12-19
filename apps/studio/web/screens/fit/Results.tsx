@@ -8,7 +8,8 @@
 // bound is flagged); the curves of its galaxy, and its posterior.
 import { useMemo } from 'react';
 import { useFileText, usePiece, useRunCurves } from '../../api/queries';
-import { duration, significant } from '../../components/format';
+import { duration, grouped, significant } from '../../components/format';
+import { unitText } from '../../components/units';
 import { CurvePlot, massCurves, type Curve } from '../galaxy/Curves';
 import { Button } from '../../components/ui/basics';
 import { isObject } from '../galaxy/options';
@@ -192,7 +193,7 @@ function BestParams({ result, best }: { result: FitResult; best: Solution }) {
             const ranged = typeof min === 'number' && typeof max === 'number' && max > min;
             const span = ranged ? (value - min) / (max - min) : null;
             const bound = span !== null && (span < 1e-3 ? 'min' : span > 1 - 1e-3 ? 'max' : null);
-            const unit = unitText(unitOf(result.units, name));
+            const unit = unitText(unitOf(result.units, name) ?? null);
             return (
               <tr key={name} data-bound={bound || undefined}>
                 <td className="fx-name">{name}</td>
@@ -242,16 +243,4 @@ function propertyOf(properties: Record<string, unknown>, name: string): unknown 
 // of its parameter, by which the library keys them
 export function unitOf(units: Record<string, string>, name: string): string | undefined {
   return units[name] ?? units[keyName(name)];
-}
-
-// A whole number, its thousands apart (e.g. 21 175)
-export function grouped(value: number): string {
-  return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-}
-
-
-// A unit of a parameter of a result, as it is written beside a value
-export function unitText(unit: string | undefined): string {
-  if (!unit) return '';
-  return unit === 'deg' ? '°' : unit === 'arcsec' ? '″' : unit === 'km s-1' ? 'km/s' : unit;
 }

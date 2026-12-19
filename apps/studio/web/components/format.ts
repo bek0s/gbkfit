@@ -59,6 +59,11 @@ export function whenInFull(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+// A whole number, its thousands apart (e.g. 21 175)
+export function grouped(value: number): string {
+  return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
 // A time in a few words (e.g. '41 s', '14 min 06 s', '2 h 11 min')
 export function duration(seconds: number): string {
   const whole = Math.max(0, Math.round(seconds));

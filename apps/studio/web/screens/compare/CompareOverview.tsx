@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import { useBlockPath, useFittedRuns, usePiece, useProject } from '../../api/queries';
 import { joinPath } from '../../components/FilePicker';
-import { when } from '../../components/format';
+import { grouped, when } from '../../components/format';
 import { sortedKeys, TableHeading, useRowFocus, type RowFocus, type Sort } from '../../components/ui/table';
 import { BlockRow, ColumnHeads, useReportRow, useRowValues, type Column, type RowValues } from '../../shell/BlockTable';
 import { useRemembered } from '../../shell/remember';
@@ -77,7 +77,7 @@ function ComparisonRow({ project, name, modified, focus, onValues }: { project: 
       <td>{dataset ?? <span className="ov-faint">none yet</span>}</td>
       <td className="ov-num">{runs.length}</td>
       <td>{best ? best.title : runs.length === 1 ? <span className="ov-faint">one result</span> : dash}</td>
-      <td className="ov-num">{next === null ? dash : `+${Math.round(next).toLocaleString('en-GB').replace(/,/g, ' ')}`}</td>
+      <td className="ov-num">{next === null ? dash : `+${grouped(next)}`}</td>
       <td className="ov-time">{modified === null ? dash : when(modified)}</td>
     </BlockRow>
   );
