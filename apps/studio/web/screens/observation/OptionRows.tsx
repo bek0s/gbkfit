@@ -14,7 +14,7 @@
 // Problems), its title the library's, and what it is in its tooltip.
 import { useEffect, useState, type ReactNode } from 'react';
 import { ProblemField } from '../../components/Problems';
-import { choicesOf, FileBox, isObject, membersOf, propertiesOf, resolve, SchemaForm, typeOf, withinBounds, type Defs, type Options, type Schema } from '../../components/SchemaForm';
+import { choicesOf, FileBox, isObject, membersOf, propertiesOf, resolve, SchemaForm, typeOf, withinBounds, withKey, type Defs, type Options, type Schema } from '../../components/SchemaForm';
 import { splitQuantity } from '../../components/ui/inputs';
 import { DropMenu } from '../../components/ui/overlays';
 import { ChoiceBox, NumberInput, Row } from '../../components/ui/rows';
@@ -505,6 +505,70 @@ export function OptionRows({
         ))}
     </>
   );
+}
+
+// The rows of an item of a family of its own (e.g. a PSF): the form of
+// its type (if it has several, e.g. a Gaussian by its dispersion, its
+// FWHM, the axes of a beam, or a header), and its options. A form is told
+// by its required options (see formsOf): those still to give are null,
+// not left out, so that the form stays as it is chosen or emptied
+export function OwnRows({ ctx, family, path, value, onChange, subs = {} }: { ctx: RowsContext; family: string; path: (string | number)[]; value: Options; onChange: (value: Options) => void; subs?: Record<string, ReactNode> }) {
+  const { defs } = ctx;
+  const { form, forms } = formsOf(defs, family, value);
+  const properties = form ? propertiesOf(form) : {};
+  const keys = Object.keys(properties).filter((key) => key !== 'type');
+  const base = path;
+  return (
+    <>
+      {forms.length > 1 && form && (
+        <Row
+          title="Given by"
+          wide
+          box={
+            <FormPick
+              forms={forms}
+              form={form}
+              onPick={(next) => {
+                // (the options of the new form that the old has kept; its
+                // required others to give)
+                const kept = Object.keys(propertiesOf(next)).filter((key) => key in value);
+                const given = requiredOf(next).filter((key) => !(key in value));
+                onChange({ type: value.type, ...Object.fromEntries(kept.map((key) => [key, value[key]])), ...Object.fromEntries(given.map((key) => [key, null])) });
+              }}
+            />
+          }
+        />
+      )}
+      {keys.map((key) => (
+        <OptionRow
+          key={key}
+          ctx={ctx}
+          name={key}
+          node={properties[key]}
+          value={value[key]}
+          path={[...base, key]}
+          sub={subs[key]}
+          hold={key in subs}
+          onChange={(next) => onChange(withKey(value, key, next === undefined && form && requiredOf(form).includes(key) ? null : next))}
+        />
+      ))}
+    </>
+  );
+}
+
+// The options a form of a type requires (but its type)
+function requiredOf(form: Schema): string[] {
+  return ((form.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
+}
+
+// The forms of a type to choose, each by its required options (e.g.
+// 'Major FWHM, Minor FWHM')
+function FormPick({ forms, form, onPick }: { forms: Schema[]; form: Schema; onPick: (form: Schema) => void }) {
+  const label = (m: Schema) => {
+    const properties = propertiesOf(m);
+    return requiredOf(m).map((key) => optionTitle(properties[key], key)).join(', ') || 'its defaults';
+  };
+  return <ChoiceBox label="The form of its options" text={label(form)} width={260} entries={forms.map((m) => ({ label: label(m), current: m === form, onClick: () => m !== form && onPick(m) }))} />;
 }
 
 // The values of an option of one for each of a few axes, side by side: a

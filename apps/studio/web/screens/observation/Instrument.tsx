@@ -8,16 +8,16 @@
 // the beam of a dataset (a PSF), uses a shared one, makes a shared one its
 // own, opens it, gives it another type, or none.
 import { useState, type ReactNode } from 'react';
-import { isObject, propertiesOf, withKey, type Options, type Schema } from '../../components/SchemaForm';
+import { isObject, propertiesOf, withKey, type Options } from '../../components/SchemaForm';
 import { ProblemField } from '../../components/Problems';
 import { FoldAll, PieceHead } from '../../components/ui/pieces';
-import { ChoiceBox, Row } from '../../components/ui/rows';
+import { Row } from '../../components/ui/rows';
 import { DropMenu, type MenuEntry } from '../../components/ui/overlays';
 import { Button } from '../../components/ui/basics';
 import { unitText } from '../../components/units';
 import { retyped, typesOf } from '../galaxy/schema';
 import { formsOf, objectAt, short, type Ellipse } from './model';
-import { optionTitle, OptionRow, pairText, type RowsContext } from './OptionRows';
+import { optionTitle, OwnRows, pairText, type RowsContext } from './OptionRows';
 import { significant } from '../../components/format';
 
 // A piece of options of an observation (a part of its instrument, its
@@ -258,70 +258,6 @@ export function Part({
       )}
     </div>
   );
-}
-
-// The rows of a part of its own: the form of its type (if it has several,
-// e.g. a Gaussian by its dispersion, its FWHM, the axes of a beam, or a
-// header), and its options. A form is told by its required options (see
-// formsOf): those still to give are null, not left out, so that the form
-// stays as it is chosen or emptied
-function OwnRows({ ctx, family, path, value, onChange, subs }: { ctx: RowsContext; family: PartKey; path: (string | number)[]; value: Options; onChange: (value: unknown) => void; subs: Record<string, ReactNode> }) {
-  const { defs } = ctx;
-  const { form, forms } = formsOf(defs, family, value);
-  const properties = form ? propertiesOf(form) : {};
-  const keys = Object.keys(properties).filter((key) => key !== 'type');
-  const base = path;
-  return (
-    <>
-      {forms.length > 1 && form && (
-        <Row
-          title="Given by"
-          wide
-          box={
-            <FormPick
-              forms={forms}
-              form={form}
-              onPick={(next) => {
-                // (the options of the new form that the old has kept; its
-                // required others to give)
-                const kept = Object.keys(propertiesOf(next)).filter((key) => key in value);
-                const given = requiredOf(next).filter((key) => !(key in value));
-                onChange({ type: value.type, ...Object.fromEntries(kept.map((key) => [key, value[key]])), ...Object.fromEntries(given.map((key) => [key, null])) });
-              }}
-            />
-          }
-        />
-      )}
-      {keys.map((key) => (
-        <OptionRow
-          key={key}
-          ctx={ctx}
-          name={key}
-          node={properties[key]}
-          value={value[key]}
-          path={[...base, key]}
-          sub={subs[key]}
-          hold={key in subs}
-          onChange={(next) => onChange(withKey(value, key, next === undefined && form && requiredOf(form).includes(key) ? null : next))}
-        />
-      ))}
-    </>
-  );
-}
-
-// The options a form of a type requires (but its type)
-function requiredOf(form: Schema): string[] {
-  return ((form.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
-}
-
-// The forms of a type to choose, each by its required options (e.g.
-// 'Major FWHM, Minor FWHM')
-function FormPick({ forms, form, onPick }: { forms: Schema[]; form: Schema; onPick: (form: Schema) => void }) {
-  const label = (m: Schema) => {
-    const properties = propertiesOf(m);
-    return requiredOf(m).map((key) => optionTitle(properties[key], key)).join(', ') || 'its defaults';
-  };
-  return <ChoiceBox label="The form of its options" text={label(form)} width={260} entries={forms.map((m) => ({ label: label(m), current: m === form, onClick: () => m !== form && onPick(m) }))} />;
 }
 
 // The options of a shared part as they are there, a row each, read only
