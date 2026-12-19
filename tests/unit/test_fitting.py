@@ -1097,7 +1097,7 @@ def test_a_stopped_grid_keeps_the_points_it_evaluated():
     assert not result.success and result.message.startswith('stopped')
     assert np.count_nonzero(np.isfinite(chi2)) == 20
     # Stopped before its first point: stopped, not without finite costs
-    with pytest.raises(RuntimeError, match="stopped before any point"):
+    with pytest.raises(Stopped, match="stopped before any point"):
         FitterGrid(batch=10).fit(objective, params, control=StopAfter(0))
     with pytest.raises(ValueError, match="more than max_points"):
         FitterGrid(max_points=50).fit(objective, params)

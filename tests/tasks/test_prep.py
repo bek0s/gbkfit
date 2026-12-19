@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 import scipy.ndimage
 
-from gbkfit.config import ConfigError
+from gbkfit.config import ConfigError, InputError
 from gbkfit.grid import VelocityConvention
 from gbkfit.io import read_data
 from gbkfit.tasks import prep
@@ -1156,7 +1156,7 @@ def test_lsf_of_resolving_powers(tmp_path):
     from gbkfit.instrument import lsf_parser
     path = tmp_path / 'r.csv'
     path.write_text('wave,R\n1.0,2000\n2.0,3000\n')
-    with pytest.raises(ConfigError, match="'wave', has no unit"):
+    with pytest.raises(InputError, match="'wave', has no unit"):
         prep.prep_lsf_resolving_power(str(path), 'wave', 'R', None, None,
                                       str(tmp_path))
     prep.prep_lsf_resolving_power(
@@ -1171,7 +1171,7 @@ def test_lsf_of_resolving_powers(tmp_path):
     wrong = tmp_path / 'r.ecsv'
     astropy.table.QTable(dict(
         wave=[1.0, 2.0] * u.um, R=[1.0, 2.0] * u.AA)).write(wrong)
-    with pytest.raises(ConfigError, match="'R', has a unit"):
+    with pytest.raises(InputError, match="'R', has a unit"):
         prep.prep_lsf_resolving_power(
             str(wrong), 'wave', 'R', output_dir=str(tmp_path))
 
@@ -1229,3 +1229,26 @@ def test_psf_and_lsf_of_kmos3d(tmp_path):
     # R = 1000 + 1500 x 2.2 at 2.2 micron
     assert u.isclose(lsf.at([2.2] * u.um)[0]._scale * np.sqrt(8 * np.log(2)),
                      299792.458 / 4300 * u.km / u.s)
+
+
+# Code review 2026-12 (tasks pass)
+
+@pytest.mark.parametrize('options, option', [
+    (dict(roi_spec=[5]), 'roi_spec'),
+    (dict(roi_spat=[0, 10, 0]), 'roi_spat'),
+    (dict(roi_spat=[10, 5, 0, 8]), 'roi_spat')])
+def test_regions_of_interest_are_checked(options, option):
+    # roi_spec [5] cropped to channels 0-4
+    write_cube('cube.fits')
+    with pytest.raises(ConfigError, match="pixel indices") as error:
+        prep_pixel_spectra('cube.fits', **options)
+    assert error.value.config_path == [option]
+
+
+def test_a_prep_that_cannot_read_makes_no_folder(tmp_path):
+    # Each failed attempt left an empty folder (with 'unique', a new
+    # one)
+    output_dir = str(tmp_path / 'out')
+    with pytest.raises(OSError):
+        prep_pixel_spectra('missing.fits', output_dir=output_dir)
+    assert not (tmp_path / 'out').exists()

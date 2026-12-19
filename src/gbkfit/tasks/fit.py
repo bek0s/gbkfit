@@ -25,6 +25,13 @@ from gbkfit.utils import numutils
 from . import _progress, _runs
 
 
+__all__ = [
+    'bootstrap',
+    'fit',
+    'resume'
+]
+
+
 _log = logging.getLogger(__name__)
 
 
@@ -70,8 +77,9 @@ def fit(
     (see bootstrap).
 
     Ctrl-C stops the fit, which ends with the best point so far (and the
-    chain so far of an MCMC sampler; see Fitter.fit), or the bootstrap,
-    which ends without its result; a second Ctrl-C quits at once. Unless
+    chain so far of an MCMC sampler; see Fitter.fit) and is not
+    bootstrapped, or the bootstrap, which ends without its result; a
+    second Ctrl-C quits at once. Unless
     turned off, the evaluations are logged (logs/evaluations.bin,
     'evaluations'; see EvaluationLog), and so are the refits of the
     bootstrap (logs/bootstrap.jsonl, 'bootstrap_log'; see SubFitLog),
@@ -104,15 +112,14 @@ def fit(
     """
     file = _read_config(config)
     directory, if_exists = _runs.run_dir(output_dir, if_exists, file)
-    with gbkfit.outputs.create(directory, 'fit', if_exists) as run, \
-            _runs.run_log(run):
+    with (gbkfit.outputs.create(directory, 'fit', if_exists) as run,
+          _runs.run_log(run)):
         _log.info(f"output will be stored under directory: {run.path}")
         _runs.write_config(run, _CONFIG, 'config', file.config, file.root)
         _runs.write_setup(run, file)
         log = bootstrap_log = None
         if evaluation_log:
             log = gbkfit.fitting.EvaluationLog(run.filename(_EVALUATIONS))
-            run.record(_EVALUATIONS, 'evaluations', 'bin')
             bootstrap_log = gbkfit.fitting.SubFitLog(
                 run.filename(_BOOTSTRAP_LOG))
         with gbkfit.setup.load(file) as setup:
@@ -141,13 +148,12 @@ def resume(output_dir: str, extra_outputs: bool = False) -> None:
 
     Raises
     ------
-    ValueError
+    ConfigError
         If the directory is not the run of a fit with a configuration
-        and a log.
+        and a log, or it is still running; or if the configuration is
+        invalid.
     FileNotFoundError
         If a file of the run is missing.
-    ConfigError
-        If the configuration is invalid.
     """
     config, evaluations = _products_of_fit(
         output_dir, 'resume', 'config', 'evaluations')
@@ -155,8 +161,9 @@ def resume(output_dir: str, extra_outputs: bool = False) -> None:
     log = gbkfit.fitting.EvaluationLog.resume(evaluations)
     bootstrap_log = gbkfit.fitting.SubFitLog.resume(os.path.join(
         output_dir, _BOOTSTRAP_LOG))
-    with gbkfit.outputs.reopen(output_dir) as run, _runs.run_log(run), \
-            gbkfit.setup.load(file) as setup:
+    # Loaded first: a setup that no longer loads leaves the run as it is
+    with (gbkfit.setup.load(file) as setup,
+          gbkfit.outputs.reopen(output_dir) as run, _runs.run_log(run)):
         _fit(
             file.config, file.root, setup, run, log, bootstrap_log,
             extra_outputs)
@@ -183,13 +190,12 @@ def bootstrap(output_dir: str, config: str) -> None:
 
     Raises
     ------
-    ValueError
+    ConfigError
         If the directory is not the run of a fit with a configuration
-        and a result.
+        and a result, or it is still running; or if a configuration is
+        invalid.
     FileNotFoundError
         If a file of the run is missing.
-    ConfigError
-        If a configuration is invalid.
     """
     config_file, _ = _products_of_fit(
         output_dir, 'bootstrap', 'config', 'fit_result')
@@ -212,7 +218,7 @@ def bootstrap(output_dir: str, config: str) -> None:
             run.write(
                 'fit/bootstrap.yaml', 'bootstrap_config',
                 dict(version=FORMAT_VERSION) | bootstrap_cfg)
-    _log.info(f"bootstrap:\n{_bootstrap_summary(best, boot)}")
+            _log.info(f"bootstrap:\n{_bootstrap_summary(best, boot)}")
 
 
 def _products_of_fit(output_dir: str, action: str, *kinds: str) -> list[str]:
@@ -222,9 +228,9 @@ def _products_of_fit(output_dir: str, action: str, *kinds: str) -> list[str]:
 
     Raises
     ------
-    ValueError
-        If the directory is not the run of a fit, or it has not one of
-        each of the products.
+    ConfigError
+        If the directory is not the run of a fit, it is still running,
+        or it has not one of each of the products (at output_dir).
     FileNotFoundError
         If their files are missing.
     """
@@ -232,10 +238,16 @@ def _products_of_fit(output_dir: str, action: str, *kinds: str) -> list[str]:
         run = gbkfit.outputs.open(output_dir)
         if run.task != 'fit':
             raise ValueError(f"it is a run of the task {run.task!r}")
+        # Two processes would write one run
+        if run.state == 'running':
+            raise ValueError(
+                "it is still running (one killed reads 'interrupted' ten "
+                "minutes after it stopped)")
         files = [run.filename(run.product(kind)) for kind in kinds]
     except (ValueError, LookupError) as e:
-        raise ValueError(f"cannot {action} the fit in {output_dir}: {e}") \
-            from e
+        raise ConfigError(
+            f"cannot {action} the fit in {output_dir}: {e}",
+            ['output_dir']) from e
     if missing := [f for f in files if not os.path.isfile(f)]:
         raise FileNotFoundError(
             f"cannot {action} the fit in {output_dir}: missing {missing}")
@@ -335,12 +347,24 @@ def _fit(
     progress = _progress.JsonLinesProgress(
         run.filename('logs/progress.jsonl'))
     run.record('logs/progress.jsonl', 'progress', 'jsonl')
+    if log is not None:
+        run.record(_EVALUATIONS, 'evaluations', 'bin')
     best = _progress.BestValues(write_best)
     control = StopControl()
-    with _stop_on_interrupt(control), \
-            _progress.console_progress(_log) as console:
-        result = setup.fit((console, progress, best), control, log)
-    _log.info(f"model-fitting completed (elapsed time: {result.time:.1f} s)")
+    try:
+        with (_stop_on_interrupt(control),
+              _progress.console_progress(_log) as console):
+            result = setup.fit((console, progress, best), control, log)
+    except Stopped:
+        # With no point to keep, the Ctrl-C that stopped it interrupts
+        _log.warning(
+            "model-fitting stopped before any point with a finite "
+            "chi-square")
+        raise KeyboardInterrupt from None
+    stopped = control.stopped()
+    _log.info(
+        f"model-fitting {'stopped' if stopped else 'completed'} (elapsed "
+        f"time: {result.time:.1f} s)")
 
     _log.info(f"saving result under '{run.path}'...")
     result.write(run)
@@ -350,13 +374,22 @@ def _fit(
     _write_config(
         run, 'fit/restart.yaml', 'restart_config', cfg, root, params,
         result.best().elements)
-    if setup.bootstrap_options() is not None:
-        if bootstrap_log is not None:
-            run.record(_BOOTSTRAP_LOG, 'bootstrap_log', 'jsonl')
+    if setup.bootstrap_options() is not None and stopped:
+        _log.warning(
+            "the fit was stopped: it is not bootstrapped (resume it, or "
+            "bootstrap it later)")
+    elif setup.bootstrap_options() is not None:
         control = StopControl()
-        with _stop_on_interrupt(control):
-            boot = _bootstrap(
-                setup, result.best().elements, control, bootstrap_log)
+        try:
+            with _stop_on_interrupt(control):
+                boot = _bootstrap(
+                    setup, result.best().elements, control, bootstrap_log)
+        finally:
+            if bootstrap_log is not None:
+                bootstrap_log.close()
+                # Written at its first refit
+                if os.path.isfile(bootstrap_log.filename()):
+                    run.record(_BOOTSTRAP_LOG, 'bootstrap_log', 'jsonl')
         if boot is not None:
             result = dataclasses.replace(result, bootstrap=boot)
             result.write(run)
@@ -376,9 +409,7 @@ def _stop_on_interrupt(control: StopControl) -> Generator[None]:
 
     def stop(signum: int, frame: Any) -> None:
         signal.signal(signal.SIGINT, previous)
-        _log.warning(
-            "stopping the fit at its next evaluation (Ctrl-C again to quit "
-            "at once)...")
+        _log.warning("stopping (Ctrl-C again to quit at once)...")
         control.stop()
 
     previous = signal.signal(signal.SIGINT, stop)

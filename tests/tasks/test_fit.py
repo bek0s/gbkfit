@@ -13,6 +13,7 @@ from astropy.io import fits
 
 from gbkfit import outputs
 from gbkfit.config import FORMAT_VERSION
+from gbkfit.control import StopControl
 from test_eval import data_grid, pair
 
 
@@ -211,3 +212,113 @@ def test_a_fit_is_bootstrapped_as_it_ends_or_later(tmp_path):
     assert result['bootstrap']['options']['fitter']['method'] == 'lm'
     assert len(read(tmp_path / 'fit', 'bootstrap')) == 4
     assert read(tmp_path / 'fit', 'bootstrap_config') == later
+
+
+# Code review 2026-12 (tasks pass)
+
+GOLDEN = pathlib.Path(__file__).parents[1] / 'data' / 'golden'
+
+
+class StopAfter(StopControl):
+    """A control that stops a fit after n questions (Ctrl-C then)."""
+
+    def __init__(self, n):
+        super().__init__()
+        self._n = n
+
+    def stopped(self):
+        self._n -= 1
+        return self._n < 0
+
+
+def golden_fit(tmp_path, **sections):
+    """Write a quick fit of a golden case, and return its file."""
+    config = yaml.load(GOLDEN / 'params_features' / 'config.yaml')
+    config |= dict(
+        root=str(GOLDEN / 'params_features'),
+        fitter=dict(type='scipy.least_squares', max_nfev=3)) | sections
+    yaml.dump(config, tmp_path / 'fit.yaml')
+    return str(tmp_path / 'fit.yaml')
+
+
+def test_a_stopped_fit_is_not_bootstrapped(tmp_path, monkeypatch, caplog):
+    # The bootstrap (maybe hours) ran after the Ctrl-C that stopped the
+    # fit, which was logged as completed
+    from gbkfit.tasks import fit as fit_task
+    caplog.set_level('INFO', logger='gbkfit')
+    controls = iter([StopAfter(10), StopControl()])
+    monkeypatch.setattr(fit_task, 'StopControl', lambda: next(controls))
+    config = golden_fit(
+        tmp_path, fitter=dict(type='scipy.least_squares', max_nfev=50),
+        bootstrap=dict(
+            nsamples=2, scheme=dict(type='blocks', size=[3, 3, 2])))
+    fit_task.fit(config, str(tmp_path / 'fit'), 'fail')
+    run = outputs.open(tmp_path / 'fit')
+    assert run.state == 'complete'
+    assert read(tmp_path / 'fit', 'fit_result').get('bootstrap') is None
+    assert not run.products('bootstrap_log')
+    assert "model-fitting stopped" in caplog.text
+    assert "not bootstrapped" in caplog.text
+
+
+def test_a_fit_stopped_before_any_point_is_interrupted(tmp_path, monkeypatch):
+    # It raised a RuntimeError: a traceback and a failed run
+    from gbkfit.tasks import fit as fit_task
+    monkeypatch.setattr(fit_task, 'StopControl', lambda: StopAfter(0))
+    with pytest.raises(KeyboardInterrupt):
+        fit_task.fit(golden_fit(tmp_path), str(tmp_path / 'fit'), 'fail')
+    assert outputs.open(tmp_path / 'fit').state == 'interrupted'
+
+
+def test_the_log_of_a_failed_run_has_its_error(tmp_path):
+    # The log ended before the error, and the run listed the log of the
+    # evaluations, which was never written
+    from gbkfit.config import ConfigError
+    from gbkfit.tasks import fit as fit_task
+    config = golden_fit(
+        tmp_path, fitter=dict(type='scipy.least_squares', max_nfev='x'))
+    with pytest.raises(ConfigError):
+        fit_task.fit(config, str(tmp_path / 'fit'), 'fail')
+    run = outputs.open(tmp_path / 'fit')
+    assert run.state == 'failed'
+    log = pathlib.Path(run.filename(run.product('log'))).read_text('utf-8')
+    assert "the run failed" in log and "max_nfev" in log
+    assert not run.products('evaluations')
+
+
+def test_a_resume_that_cannot_load_leaves_the_run(tmp_path):
+    # A setup that no longer loads marked a complete fit 'failed'
+    from gbkfit.config import ConfigError
+    from gbkfit.tasks import fit as fit_task
+    fit_task.fit(golden_fit(tmp_path), str(tmp_path / 'fit'), 'fail')
+    run = outputs.open(tmp_path / 'fit')
+    config_file = pathlib.Path(run.filename(run.product('config')))
+    config = yaml.load(config_file)
+    config['fitter']['max_nfev'] = 'x'
+    yaml.dump(config, config_file)
+    with pytest.raises(ConfigError):
+        fit_task.resume(str(tmp_path / 'fit'))
+    assert outputs.open(tmp_path / 'fit').state == 'complete'
+
+
+def test_a_running_fit_is_not_resumed(tmp_path):
+    # Two processes would write one run
+    from gbkfit.config import ConfigError
+    from gbkfit.tasks import fit as fit_task
+    fit_task.fit(golden_fit(tmp_path), str(tmp_path / 'fit'), 'fail')
+    manifest = tmp_path / 'fit' / outputs.MANIFEST
+    info = json.loads(manifest.read_text())
+    info['status'] = 'running'
+    manifest.write_text(json.dumps(info))
+    with pytest.raises(ConfigError, match="still running") as error:
+        fit_task.resume(str(tmp_path / 'fit'))
+    assert error.value.config_path == ['output_dir']
+
+
+def test_the_progress_line_shows_slow_rates_and_hours():
+    from gbkfit.fitting import FitProgress
+    from gbkfit.tasks._progress import _summary
+    progress = FitProgress(
+        stage='fit', nevals=45, elapsed=3725.0, chi2=1.0, best_chi2=1.0,
+        best=None)
+    assert "1:02:05 (0.012/s)" in _summary(progress)

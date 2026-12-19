@@ -8,6 +8,7 @@ import pytest
 from astropy.table import Table
 
 from gbkfit import outputs
+from gbkfit.config import ConfigError
 from gbkfit.fitting import FitResult, FitSolution, Posterior
 from gbkfit.tasks.plot import plot
 
@@ -101,7 +102,7 @@ def test_separate_corner_plots_of_chosen_elements(tmp_path):
     assert corners == [
         'fit/posterior/a_b.png', 'fit/posterior/a_c.png',
         'fit/posterior/c_b.png']
-    with pytest.raises(ValueError, match="not in the samples"):
+    with pytest.raises(ConfigError, match="not in the samples"):
         plot(str(tmp_path), str(tmp_path / 'figures'), 'overwrite', 'png',
              50, True, 'corner', ['d'])
 
@@ -110,3 +111,46 @@ def test_an_evaluation_of_the_objective_has_no_posterior(tmp_path):
     write_run(tmp_path, 'eval')
     plot(str(tmp_path), None, 'overwrite', 'png', 50, False, 'corner', None)
     assert figures(tmp_path / 'plots') == ITEM_FIGURES
+
+
+# Code review 2026-12 (tasks pass)
+
+def test_derived_values_of_the_samples_are_marked(tmp_path):
+    # The truth of a derived value was looked up in the elements:
+    # KeyError
+    import dataclasses
+    write_run(tmp_path, 'fit')
+    run = outputs.open(tmp_path)
+    fit = FitResult.read(run)
+    solutions = tuple(
+        dataclasses.replace(
+            s, elements=dict(a=1.0, b=2.0), derived=dict(c=3.0))
+        for s in fit.solutions)
+    writer = outputs.reopen(str(tmp_path))
+    dataclasses.replace(fit, solutions=solutions).write(writer)
+    writer.close()
+    plot(str(tmp_path), None, 'overwrite', 'png', 50, True, 'corner',
+         ['a', 'c'])
+    assert 'fit/solutions/0/laplace.png' in figures(tmp_path / 'plots')
+
+
+def test_the_moment_0_of_a_masked_cube_is_of_its_data():
+    # Columns without data summed to 0 (the residual was -model), and
+    # the model was summed over the channels the data do not have
+    from gbkfit.tasks.plot import _moment0
+    model = np.ones((4, 3, 3))
+    data = model.copy()
+    data[:, :, 2] = np.nan
+    data[:2, 0, :] = np.nan
+    data_sum, model_sum = _moment0(data, model)
+    residual = data_sum - model_sum
+    assert np.all(np.isnan(residual[:, 2]))
+    np.testing.assert_array_equal(residual[:, :2], 0)
+    assert data_sum[0, 0] == 2 and data_sum[1, 0] == 4
+
+
+def test_posterior_plots_asked_for_without_samples_warn(tmp_path, caplog):
+    # A run without samples plotted no posterior, silently
+    write_run(tmp_path, 'eval')
+    plot(str(tmp_path), None, 'overwrite', 'png', 50, True, 'corner', ['a'])
+    assert "has no samples of a posterior" in caplog.text

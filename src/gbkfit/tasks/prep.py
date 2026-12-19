@@ -15,6 +15,7 @@ import dataclasses
 import logging
 import os
 from collections.abc import Sequence
+from typing import TypeAlias
 
 import astropy.table
 import astropy.units
@@ -24,7 +25,7 @@ from astropy.io import fits
 
 import gbkfit.units
 from gbkfit.config import (
-    ConfigError, DataFile, config_text, split_data_file)
+    ConfigError, DataFile, InputError, config_text, split_data_file)
 from gbkfit.instrument import psf_parser
 from gbkfit.io import (
     ErrorKind, MaskKind, casa_beam_table, read_column, read_header,
@@ -55,44 +56,8 @@ __all__ = [
 
 _log = logging.getLogger(__name__)
 
-# A range of pixels, as given: its first and last + 1
-_Range = Sequence[int]
-
-
-def _output_dir(output_dir: str, if_exists: gbkfit.outputs.IfExists) -> str:
-    """
-    Create the output directory, and return its absolute path
-    (see gbkfit.outputs.make_directory).
-    """
-    output_dir = gbkfit.outputs.make_directory(output_dir, if_exists)
-    _log.info(f"output will be stored under directory: {output_dir}")
-    return output_dir
-
-
-def _output(output_dir: str, file: DataFile, role: str = '') -> str:
-    """
-    Return the name of a prepared file of an input file (with its HDU,
-    or the path of its array in an ASDF file, if given):
-    prep_<name>.fits, or prep_<name>_<role>.fits for a role.
-    """
-    filename, key = (file, None) if isinstance(file, str) else file
-    name = os.path.splitext(os.path.basename(filename))[0]
-    if key is not None:
-        name += '_' + str(key).replace('/', '_')
-    if role:
-        name += f'_{role}'
-    return os.path.join(output_dir, f'prep_{name}.fits')
-
-
-def _check_distinct(outputs: Sequence[str]) -> None:
-    """Raise ConfigError if two inputs have one prepared file."""
-    seen = set()
-    for output in outputs:
-        if output in seen:
-            raise ConfigError(
-                f"two inputs would be prepared into {output}: inputs of one "
-                f"name (e.g. in two directories) must be renamed")
-        seen.add(output)
+# A region of interest: of each axis, its first pixel and its last + 1
+_Range: TypeAlias = Sequence[int]
 
 
 def output_files(
@@ -129,94 +94,14 @@ def output_files(
     tuple of str and (str or None)
         The prepared files of the data, errors, mask and footprint.
     """
-    error = _output(output_dir, file_d, 'error') \
-        if file_e is not None or made_error else None
+    error = (
+        _output(output_dir, file_d, 'error')
+        if file_e is not None or made_error else None)
     mask = _output(output_dir, file_d, 'mask') if file_m is not None else None
-    footprint = _output(output_dir, file_d, 'footprint') \
-        if file_f is not None else None
+    footprint = (
+        _output(output_dir, file_d, 'footprint') if file_f is not None
+        else None)
     return _output(output_dir, file_d), error, mask, footprint
-
-
-def _clip(
-        arrays: FitsArrays,
-        clip_min: float | None,
-        clip_max: float | None,
-        sclip_sigma: float | None,
-        sclip_iters: int | None,
-        ccl_lcount: int | None,
-        ccl_pcount: int | None,
-        ccl_lratio: float | None
-) -> FitsArrays:
-    """
-    Return the arrays without the values out of a range, those sigma
-    clipping rejects (among the others), and those out of the largest
-    connected regions (see gbkfit.prep).
-    """
-    arrays = arrays.masked(prep.range_mask(arrays.data, clip_min, clip_max))
-    if sclip_sigma is not None:
-        arrays = arrays.masked(prep.sigma_clip_mask(
-            arrays.data, arrays.mask, sclip_sigma, sclip_iters))
-    if ccl_lcount is not None or ccl_pcount is not None or ccl_lratio:
-        arrays = arrays.masked(prep.largest_regions_mask(
-            arrays.mask, ccl_lcount, ccl_pcount, ccl_lratio))
-    return arrays
-
-
-def _errors_once(
-        file_e: DataFile | None, noise_error: bool, add_noise: float | None
-) -> None:
-    """
-    Raise ConfigError unless the errors of data come from one place at
-    most: a file of errors, the noise of the data (noise_error), or the
-    noise added to them (add_noise, which must be above 0).
-    """
-    given = [
-        name for name, on in (
-            ('a file of the errors', file_e is not None),
-            ('the noise of the data (noise_error)', noise_error),
-            ('the noise added (add_noise)', add_noise is not None)) if on]
-    if len(given) > 1:
-        raise ConfigError(
-            f"the errors come from one of a file of the errors, the noise of "
-            f"the data and the noise added; given: {', '.join(given)}")
-    if add_noise is not None and not add_noise > 0:
-        raise ConfigError(
-            f"the noise added must have a dispersion above 0; it is "
-            f"{add_noise}")
-
-
-def _with_noise(
-        arrays: FitsArrays, rms: float, seed: int | None
-) -> FitsArrays:
-    """
-    Return arrays with Gaussian noise of a dispersion added to their
-    valid values (e.g. those of a simulation without noise), and that
-    dispersion as their errors; the noise of a seed is the same from run
-    to run. The noise is independent from value to value.
-    """
-    noise = np.random.default_rng(seed).normal(0.0, rms, arrays.data.shape)
-    data = arrays.data + noise
-    return dataclasses.replace(
-        arrays, data=data, error=np.where(np.isfinite(data), rms, np.nan))
-
-
-def _write(
-        arrays: FitsArrays,
-        minify: bool,
-        nanpad: int | None,
-        outputs: tuple[str, str | None, str | None, str | None],
-        dtype: npt.DTypeLike
-) -> None:
-    """
-    Crop the arrays to their valid pixels (minify), pad them (nanpad),
-    and write them in the prepared files of the data, errors, mask and
-    footprint (see output_files).
-    """
-    if minify:
-        arrays = arrays.minified()
-    if nanpad:
-        arrays = arrays.padded(nanpad)
-    arrays.write(*outputs, dtype=dtype)
 
 
 def prep_pixel_brightness(
@@ -296,18 +181,18 @@ def prep_pixel_brightness(
         not above 0.
     """
     _errors_once(file_e, False, add_noise)
-    output_dir = _output_dir(output_dir, if_exists)
     arrays = FitsArrays.read(
         file_d, file_e, file_m, error_kind=error_kind, mask_kind=mask_kind,
         unit=unit, footprint=file_f)
     if roi_spat is not None:
-        x0, x1, y0, y1 = roi_spat
-        arrays = arrays.crop((slice(y0, y1), slice(x0, x1)))
+        xs, ys = _roi_slices(roi_spat, 2, 'roi_spat')
+        arrays = arrays.crop((ys, xs))
     if add_noise is not None:
         arrays = _with_noise(arrays, add_noise, seed)
     arrays = _clip(
         arrays, clip_min, clip_max, sclip_sigma, sclip_iters, ccl_lcount,
         ccl_pcount, ccl_lratio)
+    output_dir = _output_dir(output_dir, if_exists)
     _write(arrays, minify, nanpad,
            output_files(
                output_dir, file_d, file_e, file_m, add_noise is not None,
@@ -396,20 +281,17 @@ def prep_slit_spectra(
     file_f : DataFile, optional
         Where the instrument looked (see read_footprint).
     """
-    output_dir = _output_dir(output_dir, if_exists)
     arrays = FitsArrays.read(
         file_d, file_e, file_m, velocity, rest=velocity_rest,
         spectral_kind=spectral_kind, spectral_unit=spectral_unit,
         error_kind=error_kind, mask_kind=mask_kind, unit=unit,
         footprint=file_f)
-    rows, columns = slice(None), slice(None)
-    if roi_spec is not None:
-        rows = slice(*roi_spec)
-    if roi_spat is not None:
-        columns = slice(*roi_spat)
+    (rows,) = _roi_slices(roi_spec, 1, 'roi_spec')
+    (columns,) = _roi_slices(roi_spat, 1, 'roi_spat')
     arrays = _clip(
         arrays.crop((rows, columns)), clip_min, clip_max, sclip_sigma,
         sclip_iters, ccl_lcount, ccl_pcount, ccl_lratio)
+    output_dir = _output_dir(output_dir, if_exists)
     _write(arrays, minify, nanpad,
            output_files(output_dir, file_d, file_e, file_m, file_f=file_f),
            dtype)
@@ -516,17 +398,13 @@ def prep_pixel_spectra(
         are given, or add_noise is not above 0.
     """
     _errors_once(file_e, noise_error, add_noise)
-    output_dir = _output_dir(output_dir, if_exists)
     arrays = FitsArrays.read(
         file_d, file_e, file_m, velocity, rest=velocity_rest,
         spectral_kind=spectral_kind, spectral_unit=spectral_unit,
         error_kind=error_kind, mask_kind=mask_kind, unit=unit,
         footprint=file_f)
-    channels, ys, xs = slice(None), slice(None), slice(None)
-    if roi_spat is not None:
-        xs, ys = slice(*roi_spat[0:2]), slice(*roi_spat[2:4])
-    if roi_spec is not None:
-        channels = slice(*roi_spec)
+    xs, ys = _roi_slices(roi_spat, 2, 'roi_spat')
+    (channels,) = _roi_slices(roi_spec, 1, 'roi_spec')
     arrays = arrays.crop((channels, ys, xs))
     if noise_error:
         # Of the noise before the clipping, which masks some of it
@@ -537,6 +415,7 @@ def prep_pixel_spectra(
     arrays = _clip(
         arrays, clip_min, clip_max, sclip_sigma, sclip_iters, ccl_lcount,
         ccl_pcount, ccl_lratio)
+    output_dir = _output_dir(output_dir, if_exists)
     _write(arrays, minify, nanpad,
            output_files(
                output_dir, file_d, file_e, file_m,
@@ -609,7 +488,6 @@ def prep_pixel_moments(
     file_f : DataFile, optional
         Where the instrument looked (see read_footprint).
     """
-    output_dir = _output_dir(output_dir, if_exists)
     nmaps = len(file_d)
     file_e = file_e or [None] * nmaps
     file_m = file_m or [None] * nmaps
@@ -618,20 +496,15 @@ def prep_pixel_moments(
         sclip_iters = [sclip_iters] * nmaps
     # The footprint, one for all, with the first map
     footprints = [file_f] + [None] * (nmaps - 1)
-    outputs = [
-        output_files(
-            output_dir, file_d[i], file_e[i], file_m[i],
-            file_f=footprints[i])
-        for i in range(nmaps)]
-    _check_distinct([output[0] for output in outputs])
+    _check_distinct([_output(output_dir, file) for file in file_d])
     maps = []
     for i in range(nmaps):
         arrays = FitsArrays.read(
             file_d[i], file_e[i], file_m[i], error_kind=error_kind,
             mask_kind=mask_kind, unit=units[i], footprint=footprints[i])
         if roi_spat is not None:
-            x0, x1, y0, y1 = roi_spat
-            arrays = arrays.crop((slice(y0, y1), slice(x0, x1)))
+            xs, ys = _roi_slices(roi_spat, 2, 'roi_spat')
+            arrays = arrays.crop((ys, xs))
         maps.append(arrays)
     # One mask for all the maps (the sigma clipping of each sees the
     # pixels the maps before it left)
@@ -647,40 +520,15 @@ def prep_pixel_moments(
         mask &= prep.largest_regions_mask(
             mask, ccl_lcount, ccl_pcount, ccl_lratio)
     box = prep.bounding_box(mask) if minify else None
+    output_dir = _output_dir(output_dir, if_exists)
     for i, arrays in enumerate(maps):
+        outputs = output_files(
+            output_dir, file_d[i], file_e[i], file_m[i],
+            file_f=footprints[i])
         arrays = arrays.masked(mask)
         if box is not None:
             arrays = arrays.crop(box)
-        _write(arrays, False, nanpad, outputs[i], dtype)
-
-
-def _read_bins(
-        file: DataFile, plane: int | None, data: FitsArrays
-) -> tuple[fits.Header, np.ndarray, int]:
-    """
-    Return the header of a map of bins (of a plane of a file of them, if
-    given), read on the pixels of the sky of data as their errors and
-    mask are (see FitsArrays.read_sky_map), the bin of each pixel
-    numbered from 0 (-1 for none; see gbkfit.prep.bin_index), and the
-    number of bins.
-    """
-    bins, header = data.read_sky_map(file, plane)
-    try:
-        index, nbins = prep.bin_index(bins)
-    except ValueError as e:
-        raise ConfigError(f"{split_data_file(file)[0]}: {e}") from e
-    return header, index, nbins
-
-
-def _write_bins(
-        header: fits.Header,
-        index: np.ndarray,
-        filename: str,
-        output_dir: str
-) -> None:
-    """Write the bins numbered from 0 (prep_<bins>.fits)."""
-    FitsArrays(index, None, np.ones(index.shape), header).write(
-        _output(output_dir, filename), dtype=np.int32)
+        _write(arrays, False, nanpad, outputs, dtype)
 
 
 def prep_region_moments(
@@ -731,7 +579,6 @@ def prep_region_moments(
     unit : str, optional
         The unit of the data, which replaces BUNIT.
     """
-    output_dir = _output_dir(output_dir, if_exists)
     nmaps = len(file_d)
     file_e = file_e or [None] * nmaps
     file_m = file_m or [None] * nmaps
@@ -749,9 +596,10 @@ def prep_region_moments(
     for file, arrays in zip(file_d[1:], maps[1:]):
         if not np.array_equal(
                 _read_bins(file_bins, bins_plane, arrays)[1], index):
-            raise ConfigError(
+            raise InputError(
                 f"{file}: the bins on its pixels are not those on the "
                 f"pixels of {file_d[0]}")
+    output_dir = _output_dir(output_dir, if_exists)
     _write_bins(bins_header, index, file_bins, output_dir)
     for i, arrays in enumerate(maps):
         # The errors are in the unit of the map, see read_arrays
@@ -763,7 +611,7 @@ def prep_region_moments(
             try:
                 values = prep.bin_values(index, nbins, data)
             except ValueError as e:
-                raise ConfigError(f"{filename}: {e}") from e
+                raise InputError(f"{filename}: {e}") from e
             write_image(
                 _output(output_dir, file_d[i], role), values.astype(dtype),
                 unit=arrays.unit, overwrite=True)
@@ -839,7 +687,6 @@ def prep_region_spectra(
     unit : str, optional
         The unit of the data, which replaces BUNIT.
     """
-    output_dir = _output_dir(output_dir, if_exists)
     _check_distinct(
         [_output(output_dir, file_bins), _output(output_dir, file_d)])
     cube = FitsArrays.read(
@@ -850,9 +697,10 @@ def prep_region_spectra(
     _log.info(f"{nbins} bins")
     fluxes = prep.pixel_fluxes(cube.header, cube.unit, cube.beam, file_d)
     if roi_spec is not None:
-        cube = cube.crop((slice(*roi_spec), slice(None), slice(None)))
+        (channels,) = _roi_slices(roi_spec, 1, 'roi_spec')
+        cube = cube.crop((channels, slice(None), slice(None)))
         if fluxes is not None and np.ndim(fluxes[0]):
-            fluxes = (fluxes[0][slice(*roi_spec)], fluxes[1])
+            fluxes = (fluxes[0][channels], fluxes[1])
     spectra, errors = prep.bin_spectra(index, nbins, cube)
     header = spectra_header(split_data_file(file_d)[0], cube.header, nbins)
     # The sums of the fluxes of the pixels: the values of the pixels
@@ -863,6 +711,7 @@ def prep_region_spectra(
         spectra = spectra * factor
         errors = None if errors is None else errors * factor
         unit = fluxes[1]
+    output_dir = _output_dir(output_dir, if_exists)
     _write_bins(bins_header, index, file_bins, output_dir)
     FitsArrays(
         spectra, errors, np.isfinite(spectra).astype(float), header,
@@ -875,15 +724,6 @@ def prep_region_spectra(
     write_image(
         _output(output_dir, file_d, 'valid'),
         (cube.mask != 0).astype(np.uint8), valid, overwrite=True)
-
-
-def _write_table(
-        table: astropy.table.QTable, output_dir: str, name: str
-) -> str:
-    """Write a table (ECSV) as prep_<name>.ecsv; return its path."""
-    filename = os.path.join(output_dir, f'prep_{name}.ecsv')
-    table.write(filename, overwrite=True)
-    return filename
 
 
 def prep_gauss_hermite_moments(
@@ -1038,12 +878,12 @@ def prep_lsf_resolving_power(
     table = read_table(file, format_)
     point_values = read_column(table, points, points_unit)
     if point_values.unit == astropy.units.dimensionless_unscaled:
-        raise ConfigError(
-            f"the column of the points, {points!r}, has no unit; give it "
-            f"(points_unit)")
+        raise InputError(
+            f"the column of the points, {points!r}, has no unit; give it",
+            ['points_unit'])
     power = read_column(table, column, None)
     if power.unit != astropy.units.dimensionless_unscaled:
-        raise ConfigError(
+        raise InputError(
             f"the column of the resolving powers, {column!r}, has a unit "
             f"({gbkfit.units.format_unit(power.unit)}): a resolving power "
             f"is a number")
@@ -1107,7 +947,7 @@ def prep_psf_kmos3d(
     with fits.open(file) as hdus:
         headers = [x.header for x in hdus if x.name.endswith(' PSF')]
     if not headers:
-        raise ConfigError(
+        raise InputError(
             f"{file}: there is no image of the PSF (an HDU whose name ends "
             f"in ' PSF')")
     psf = psf_parser.dump(prep.kmos3d_psf(headers[0]))
@@ -1137,8 +977,8 @@ def prep_psf_casa_beams(
         The folder of the files written, and what to do if it exists:
         'fail', 'overwrite' or 'unique'.
     """
-    output_dir = _output_dir(output_dir, if_exists)
     table = casa_beam_table(file)
+    output_dir = _output_dir(output_dir, if_exists)
     filename = _write_table(table, output_dir, 'psf')
     # The first column of the table is that of the points
     points = table.colnames[0]
@@ -1146,3 +986,182 @@ def prep_psf_casa_beams(
         f"the beams are in {filename}; use them as psf: {{type: gauss, "
         f"bmaj: {{file: {filename}, points: {points}, column: bmaj}}, ...}} "
         f"(and bmin and bpa)")
+
+
+def _output_dir(output_dir: str, if_exists: gbkfit.outputs.IfExists) -> str:
+    """
+    Create the output directory, and return its absolute path
+    (see gbkfit.outputs.make_directory).
+    """
+    output_dir = gbkfit.outputs.make_directory(output_dir, if_exists)
+    _log.info(f"output will be stored under directory: {output_dir}")
+    return output_dir
+
+
+def _output(output_dir: str, file: DataFile, role: str = '') -> str:
+    """
+    Return the name of a prepared file of an input file (with its HDU,
+    or the path of its array in an ASDF file, if given):
+    prep_<name>.fits, or prep_<name>_<role>.fits for a role.
+    """
+    filename, key = (file, None) if isinstance(file, str) else file
+    name = os.path.splitext(os.path.basename(filename))[0]
+    if key is not None:
+        name += '_' + str(key).replace('/', '_')
+    if role:
+        name += f'_{role}'
+    return os.path.join(output_dir, f'prep_{name}.fits')
+
+
+def _roi_slices(
+        roi: _Range | None, naxes: int, option: str
+) -> tuple[slice, ...]:
+    """
+    Return the slices of a region of interest (an option: from and to,
+    in pixels, of each of a number of axes), or of the whole axes if
+    none.
+
+    Raises
+    ------
+    ConfigError
+        If it has not a pair of increasing pixels for each axis.
+    """
+    if roi is None:
+        return (slice(None),) * naxes
+    pairs = [roi[i:i + 2] for i in range(0, len(roi), 2)]
+    if len(roi) != 2 * naxes or any(a >= b for a, b in pairs):
+        raise ConfigError(
+            f"must be {2 * naxes} pixel indices: from and to (from < to) "
+            f"of each axis; it is {list(roi)}", [option])
+    return tuple(slice(a, b) for a, b in pairs)
+
+
+def _check_distinct(outputs: Sequence[str]) -> None:
+    """Raise ConfigError if two inputs have one prepared file."""
+    seen = set()
+    for output in outputs:
+        if output in seen:
+            raise ConfigError(
+                f"two inputs would be prepared into {output}: inputs of one "
+                f"name (e.g. in two directories) must be renamed")
+        seen.add(output)
+
+
+def _clip(
+        arrays: FitsArrays,
+        clip_min: float | None,
+        clip_max: float | None,
+        sclip_sigma: float | None,
+        sclip_iters: int | None,
+        ccl_lcount: int | None,
+        ccl_pcount: int | None,
+        ccl_lratio: float | None
+) -> FitsArrays:
+    """
+    Return the arrays without the values out of a range, those sigma
+    clipping rejects (among the others), and those out of the largest
+    connected regions (see gbkfit.prep).
+    """
+    arrays = arrays.masked(prep.range_mask(arrays.data, clip_min, clip_max))
+    if sclip_sigma is not None:
+        arrays = arrays.masked(prep.sigma_clip_mask(
+            arrays.data, arrays.mask, sclip_sigma, sclip_iters))
+    if ccl_lcount is not None or ccl_pcount is not None or ccl_lratio:
+        arrays = arrays.masked(prep.largest_regions_mask(
+            arrays.mask, ccl_lcount, ccl_pcount, ccl_lratio))
+    return arrays
+
+
+def _errors_once(
+        file_e: DataFile | None, noise_error: bool, add_noise: float | None
+) -> None:
+    """
+    Raise ConfigError unless the errors of data come from one place at
+    most: a file of errors, the noise of the data (noise_error), or the
+    noise added to them (add_noise, which must be above 0).
+    """
+    given = [
+        name for name, on in (
+            ('a file of the errors', file_e is not None),
+            ('the noise of the data (noise_error)', noise_error),
+            ('the noise added (add_noise)', add_noise is not None)) if on]
+    if len(given) > 1:
+        raise ConfigError(
+            f"the errors come from one of a file of the errors, the noise of "
+            f"the data and the noise added; given: {', '.join(given)}")
+    if add_noise is not None and not add_noise > 0:
+        raise ConfigError(
+            f"the noise added must have a dispersion above 0; it is "
+            f"{add_noise}")
+
+
+def _with_noise(
+        arrays: FitsArrays, rms: float, seed: int | None
+) -> FitsArrays:
+    """
+    Return arrays with Gaussian noise of a dispersion added to their
+    valid values (e.g. those of a simulation without noise), and that
+    dispersion as their errors; the noise of a seed is the same from run
+    to run. The noise is independent from value to value.
+    """
+    noise = np.random.default_rng(seed).normal(0.0, rms, arrays.data.shape)
+    data = arrays.data + noise
+    return dataclasses.replace(
+        arrays, data=data, error=np.where(np.isfinite(data), rms, np.nan))
+
+
+def _write(
+        arrays: FitsArrays,
+        minify: bool,
+        nanpad: int | None,
+        outputs: tuple[str, str | None, str | None, str | None],
+        dtype: npt.DTypeLike
+) -> None:
+    """
+    Crop the arrays to their valid pixels (minify), pad them (nanpad),
+    and write them in the prepared files of the data, errors, mask and
+    footprint (see output_files).
+    """
+    if minify:
+        arrays = arrays.minified()
+    if nanpad:
+        arrays = arrays.padded(nanpad)
+    arrays.write(*outputs, dtype=dtype)
+
+
+def _read_bins(
+        file: DataFile, plane: int | None, data: FitsArrays
+) -> tuple[fits.Header, np.ndarray, int]:
+    """
+    Return the header of a map of bins (of a plane of a file of them, if
+    given), read on the pixels of the sky of data as their errors and
+    mask are (see FitsArrays.read_sky_map), the bin of each pixel
+    numbered from 0 (-1 for none; see gbkfit.prep.bin_index), and the
+    number of bins.
+    """
+    bins, header = data.read_sky_map(file, plane)
+    try:
+        index, nbins = prep.bin_index(bins)
+    except ValueError as e:
+        raise InputError(f"{split_data_file(file)[0]}: {e}") from e
+    return header, index, nbins
+
+
+def _write_bins(
+        header: fits.Header,
+        index: np.ndarray,
+        filename: str,
+        output_dir: str
+) -> None:
+    """Write the bins numbered from 0 (prep_<bins>.fits)."""
+    FitsArrays(index, None, np.ones(index.shape), header).write(
+        _output(output_dir, filename), dtype=np.int32)
+
+
+def _write_table(
+        table: astropy.table.QTable, output_dir: str, name: str
+) -> str:
+    """Write a table (ECSV) as prep_<name>.ecsv; return its path."""
+    filename = os.path.join(output_dir, f'prep_{name}.ecsv')
+    table.write(filename, overwrite=True)
+    return filename

@@ -10,10 +10,13 @@ import logging
 import signal
 import sys
 import threading
+import typing
 from collections.abc import Generator, Mapping
-from typing import Any
+from typing import Any, Literal
 
-from gbkfit.config import format_location, strict_mode, user_problems
+from gbkfit.config import (
+    ConfigError, format_location, strict_mode, type_problem, union_members,
+    user_problems)
 
 
 __all__ = [
@@ -49,8 +52,9 @@ def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
     options of configurations, sections and parameters, unless lenient
     (see strict_mode). A request to end the process (SIGTERM, e.g. of
     kill or of the time limit of a job of a cluster, or SIGHUP, of a
-    closed terminal) exits as Ctrl-C does, so that the run of the task
-    says it was interrupted (see gbkfit.outputs.RunWriter).
+    closed terminal) exits at once (as a second Ctrl-C does: a fit
+    keeps no result), so that the run of the task says it was
+    interrupted (see gbkfit.outputs.RunWriter).
 
     Parameters
     ----------
@@ -63,46 +67,31 @@ def run(task: str, options: Mapping[str, Any], lenient: bool = False) -> None:
 
     Raises
     ------
-    TypeError
+    ValueError
+        If the task is unknown.
+    ConfigError
         If the options are not the arguments of the function of the
-        task.
+        task, or an option of choices (e.g. if_exists) is none of them.
     """
+    if task not in TASKS:
+        raise ValueError(f"unknown task {task!r}")
     module, name = TASKS[task]
     function = getattr(importlib.import_module(f'gbkfit.tasks.{module}'), name)
     try:
         bound = inspect.signature(function).bind(**options)
     except TypeError as e:
-        raise TypeError(f"invalid options of task {task}: {e}") from None
+        raise ConfigError(f"invalid options of task {task}: {e}") from None
+    # Of choices: another value would pick another branch quietly (the
+    # options of other types fail where they are used)
+    hints = typing.get_type_hints(function)
+    for key, value in bound.arguments.items():
+        type_ = hints.get(key)
+        if (any(typing.get_origin(x) is Literal
+                for x in union_members(type_))
+                and (problem := type_problem(value, type_))):
+            raise ConfigError(problem, [key])
     with strict_mode(not lenient), _exit_on_termination():
         function(*bound.args, **bound.kwargs)
-
-
-@contextlib.contextmanager
-def _exit_on_termination() -> Generator[None]:
-    """
-    In the block, exit (SystemExit, status 128 + the signal) at SIGTERM
-    and SIGHUP, which otherwise end the process at once, without its
-    blocks finishing (only in the main thread, which receives the
-    signals).
-    """
-    if threading.current_thread() is not threading.main_thread():
-        yield
-        return
-
-    def exit_(signum: int, frame: Any) -> None:
-        _log.warning(f"{signal.Signals(signum).name}: stopping")
-        sys.exit(128 + signum)
-
-    # SIGHUP is not on Windows
-    signums = [
-        getattr(signal, name) for name in ('SIGTERM', 'SIGHUP')
-        if hasattr(signal, name)]
-    previous = {signum: signal.signal(signum, exit_) for signum in signums}
-    try:
-        yield
-    finally:
-        for signum, handler in previous.items():
-            signal.signal(signum, handler)
 
 
 @contextlib.contextmanager
@@ -131,3 +120,31 @@ def exit_on_user_errors(verbose: bool) -> Generator[None]:
                 f"error: {where}: {problem.message}" if where
                 else f"error: {problem.message}")
         sys.exit(1)
+
+
+@contextlib.contextmanager
+def _exit_on_termination() -> Generator[None]:
+    """
+    In the block, exit (SystemExit, status 128 + the signal) at SIGTERM
+    and SIGHUP, which otherwise end the process at once, without its
+    blocks finishing (only in the main thread, which receives the
+    signals).
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def exit_(signum: int, frame: Any) -> None:
+        _log.warning(f"{signal.Signals(signum).name}: stopping")
+        sys.exit(128 + signum)
+
+    # SIGHUP is not on Windows
+    signums = [
+        getattr(signal, name) for name in ('SIGTERM', 'SIGHUP')
+        if hasattr(signal, name)]
+    previous = {signum: signal.signal(signum, exit_) for signum in signums}
+    try:
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)

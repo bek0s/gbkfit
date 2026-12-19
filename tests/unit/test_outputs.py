@@ -223,3 +223,10 @@ def test_make_directory(tmp_path):
     (tmp_path / 'file').write_text('')
     with pytest.raises(FileExistsError, match="exists as a file"):
         outputs.make_directory(str(tmp_path / 'file'), 'overwrite')
+
+
+def test_make_directory_refuses_unknown_choices(tmp_path):
+    # A mistyped if_exists made a new numbered directory, as 'unique'
+    with pytest.raises(ValueError, match="if_exists"):
+        outputs.make_directory(str(tmp_path / 'out'), 'overwite')
+    assert not (tmp_path / 'out').exists()

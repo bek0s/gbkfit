@@ -401,3 +401,43 @@ def test_configuration_errors_are_reported_without_a_traceback(
     assert result.returncode == 1
     assert re.search(message, result.stderr)
     assert 'Traceback' not in result.stderr
+
+
+# Code review 2026-12 (tasks pass)
+
+def test_mock_data_are_those_of_the_run_alone(tmp_path):
+    # A file an earlier run left in the folder of an observation was
+    # recorded as mock data of a run into the same directory
+    from gbkfit.tasks.eval import eval_
+    config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
+    config['observations'][0]['noise'] = dict(type='gauss', rms=0.01)
+    config['mock'] = dict(nmocks=1, seed=3)
+    yaml.dump(config, tmp_path / 'config.yaml')
+    output = str(tmp_path / 'output')
+
+    def mock_files():
+        return sorted(
+            p.path for p in outputs.open(output).products('mock_data'))
+
+    eval_('mock', 'config.yaml', 0, output, 'overwrite')
+    first = mock_files()
+    folder = pathlib.Path(output, first[0]).parent
+    (folder / 'stale.fits').write_bytes(b'stale')
+    eval_('mock', 'config.yaml', 0, output, 'overwrite')
+    assert mock_files() == first
+    assert not (folder / 'stale.fits').exists()
+
+
+@pytest.mark.parametrize('option, value', [
+    ('mode', 'objectve'), ('if_exists', 'overwite')])
+def test_options_of_choices_are_checked(tmp_path, option, value):
+    # A mistyped mode evaluated the model; a mistyped if_exists made a
+    # new directory
+    config = yaml.load(REFERENCE_DIR / 'thin_disk_pixel_spectra.yaml')
+    yaml.dump(config, tmp_path / 'config.yaml')
+    options = eval_options('model', 'config.yaml') | {option: value}
+    result = run_task(tmp_path, 'eval', options)
+    assert result.returncode == 1
+    assert f"error: {option}: must be one of" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not (tmp_path / 'output').exists()

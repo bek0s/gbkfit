@@ -20,6 +20,7 @@ import json
 import math
 import os
 import threading
+import typing
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path, PurePosixPath
@@ -607,8 +608,8 @@ class RunWriter:
             return (lambda f: table.write(
                 f, format='ascii.ecsv', overwrite=True), None, (len(table),))
         # Data on a grid and spectra are tuples, but not plain values
-        if format_ in ('json', 'yaml') and isinstance(value, _PLAIN) \
-                and not carries_unit:
+        if (format_ in ('json', 'yaml') and isinstance(value, _PLAIN)
+                and not carries_unit):
             text = config_text(_strict(numutils.nativify(value)), format_)
             return (lambda f: Path(f).write_text(text, encoding='utf-8'),
                     None, None)
@@ -679,8 +680,8 @@ def open(path: str) -> Run:
         manifest = json.loads(Path(filename).read_text(encoding='utf-8'))
     except (OSError, ValueError) as e:
         raise ValueError(f"{path} is not a run of GBKFIT: {e}") from e
-    if not isinstance(manifest, dict) or manifest.get('format') != FORMAT \
-            or not isinstance(manifest.get('version'), int):
+    if (not isinstance(manifest, dict) or manifest.get('format') != FORMAT
+            or not isinstance(manifest.get('version'), int)):
         raise ValueError(
             f"{filename} is not the manifest of a run of GBKFIT")
     if manifest['version'] > FORMAT_VERSION:
@@ -778,10 +779,16 @@ def make_directory(path: str, if_exists: IfExists) -> str:
 
     Raises
     ------
+    ValueError
+        If if_exists is none of its choices.
     FileExistsError
         If the directory exists and if_exists is 'fail', or the path
         is a file.
     """
+    if if_exists not in typing.get_args(IfExists):
+        raise ValueError(
+            f"if_exists must be 'fail', 'overwrite' or 'unique'; it is "
+            f"{if_exists!r}")
     directory = Path(path).absolute()
     try:
         directory.mkdir(parents=True)

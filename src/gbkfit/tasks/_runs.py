@@ -8,6 +8,7 @@ import contextlib
 import copy
 import logging
 import os
+import sys
 from collections.abc import Generator, Mapping
 from typing import Any
 
@@ -62,15 +63,22 @@ def run_log(run: gbkfit.outputs.RunWriter) -> Generator[None]:
     While the block runs, copy the log of GBKFIT (the logger 'gbkfit',
     at its level) to the log of a run (logs/gbkfit.log, kind 'log';
     appended to, e.g. when a fit resumes), with the time, the process,
-    the thread and the place of each message.
+    the thread and the place of each message; and the error that ends
+    the block, if any, with its traceback, to that log alone (the
+    program that runs the task shows it as it chooses).
     """
-    handler = logging.FileHandler(run.filename(_LOG))
+    handler = logging.FileHandler(run.filename(_LOG), encoding='utf-8')
     handler.setFormatter(logging.Formatter(_LOG_FORMAT, style='{'))
     run.record(_LOG, 'log', 'log')
     logger = logging.getLogger('gbkfit')
     logger.addHandler(handler)
     try:
         yield
+    except Exception:
+        handler.handle(logger.makeRecord(
+            logger.name, logging.ERROR, __file__, 0, "the run failed", None,
+            sys.exc_info(), func='run_log'))
+        raise
     finally:
         logger.removeHandler(handler)
         handler.close()

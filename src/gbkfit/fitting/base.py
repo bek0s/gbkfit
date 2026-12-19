@@ -374,8 +374,10 @@ class Fitter(TypedSerializable, abc.ABC):
             and least squares past their start, take such points as ones
             they cannot evaluate.
         RuntimeError
-            If the fitter finds no point with a finite chi-square (or
-            the fit was stopped before).
+            If the fitter finds no point with a finite chi-square.
+        Stopped
+            If the fit was stopped before any point with a finite
+            chi-square.
         """
         fit_params = self.check(params, objective.likelihoods())
         if not fit_params:
@@ -698,12 +700,12 @@ def _stopped_run(problem: FitProblem) -> FitRun:
 
     Raises
     ------
-    RuntimeError
+    Stopped
         If it had no point with a finite chi-square.
     """
     best = problem.best()
     if best is None:
-        raise RuntimeError(
+        raise Stopped(
             "the fit was stopped before any point with a finite chi-square")
     return FitRun(
         solutions=[best[0]], success=False,

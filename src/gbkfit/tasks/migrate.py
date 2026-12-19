@@ -7,6 +7,7 @@ of a project, in the current format of configurations
 import logging
 import os
 
+from gbkfit.config import ConfigError, format_location
 import gbkfit.migration
 
 
@@ -48,21 +49,23 @@ def migrate(
     ConfigError
         If a file is not a configuration, or its version is not valid.
     ValueError
-        If the folder is not a project of a version that this one reads,
-        or an output or a version is given for a project.
+        If the folder is not a project of a version that this one reads.
+    ConfigError
+        If an output or a version is given for a project.
     """
     if os.path.isdir(path):
         if output is not None or from_version is not None:
-            raise ValueError(
+            raise ConfigError(
                 "a project is migrated in place, from the version of its "
-                "marker; it takes no output and no from_version")
+                "marker; it takes no output and no from_version",
+                ['output' if output is not None else 'from_version'])
         changes = gbkfit.migration.migrate_project(path)
     else:
         changes = {path: gbkfit.migration.migrate_file(
             path, output, from_version)}
     for file, file_changes in changes.items():
         for change in file_changes:
-            where = '.'.join(map(str, change.path))
+            where = format_location(change.path)
             _log.info(f"{file}: {where}: {change.message}" if where
                       else f"{file}: {change.message}")
     if not any(changes.values()):

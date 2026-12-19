@@ -31,20 +31,6 @@ __all__ = [
 ]
 
 
-@contextlib.contextmanager
-def console_progress(logger: logging.Logger) -> Generator[ProgressObserver]:
-    """
-    Show the progress of a fit on the console while the block runs: on a
-    terminal, a line at its bottom (see TerminalProgress), else lines in
-    the log (see LogProgress).
-    """
-    if not CONSOLE.is_terminal:
-        yield LogProgress(logger)
-        return
-    with rich.live.Live(console=CONSOLE, auto_refresh=False) as live:
-        yield TerminalProgress(live)
-
-
 class TerminalProgress:
     """
     The progress on the last line of a terminal, rewritten with each
@@ -78,8 +64,8 @@ class LogProgress:
         now = time.perf_counter()
         last = self._last
         new_stage = last is None or progress.stage != last.stage
-        if progress.final and last is not None \
-                and progress.nevals == last.nevals and not new_stage:
+        if (progress.final and last is not None
+                and progress.nevals == last.nevals and not new_stage):
             return
         if new_stage or progress.final or now - self._time >= self._interval:
             self._last = progress
@@ -137,15 +123,36 @@ class BestValues:
             self._write(progress.best)
 
 
+@contextlib.contextmanager
+def console_progress(logger: logging.Logger) -> Generator[ProgressObserver]:
+    """
+    Show the progress of a fit on the console while the block runs: on a
+    terminal, a line at its bottom (see TerminalProgress), else lines in
+    the log (see LogProgress).
+    """
+    if not CONSOLE.is_terminal:
+        yield LogProgress(logger)
+        return
+    with rich.live.Live(console=CONSOLE, auto_refresh=False) as live:
+        yield TerminalProgress(live)
+
+
 def _summary(progress: FitProgress) -> str:
     """Return the progress in one line of text."""
     minutes, seconds = divmod(int(progress.elapsed), 60)
+    hours, minutes = divmod(minutes, 60)
+    elapsed = (
+        f"{hours}:{minutes:02d}:{seconds:02d}" if hours
+        else f"{minutes}:{seconds:02d}")
     rate = progress.nevals / progress.elapsed if progress.elapsed > 0 else 0
-    done = '' if progress.total is None \
-        else f" {progress.done} of {progress.total} {progress.unit},"
+    # Two digits of slow models (e.g. 0.42/s)
+    rate_text = f"{rate:.0f}" if rate >= 10 else f"{rate:.2g}"
+    done = (
+        '' if progress.total is None
+        else f" {progress.done} of {progress.total} {progress.unit},")
     return (
         f"{progress.stage}:{done} {progress.nevals} evaluations, "
-        f"{minutes}:{seconds:02d} ({rate:.0f}/s), {progress.merit} "
+        f"{elapsed} ({rate_text}/s), {progress.merit} "
         f"{progress.chi2:.7g}, best {progress.best_chi2:.7g}")
 
 

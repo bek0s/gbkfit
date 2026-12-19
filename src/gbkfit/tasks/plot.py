@@ -11,7 +11,7 @@ import logging
 import os
 import re
 from collections.abc import Sequence
-from typing import Literal, NamedTuple
+from typing import Literal, NamedTuple, TypeAlias
 
 import numpy as np
 from astropy.stats import gaussian_sigma_to_fwhm
@@ -28,7 +28,8 @@ except ModuleNotFoundError as e:
         f"'gbkfit[plot]'): {e}") from e
 
 import gbkfit.outputs
-from gbkfit.fitting import FitResult
+from gbkfit.config import ConfigError
+from gbkfit.fitting import FitResult, FitSolution, Posterior
 from gbkfit.outputs import Product, Run
 from . import _runs
 
@@ -41,7 +42,7 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 # An ellipse: its width, height and angle (degrees), in pixels
-_EllipseShape = tuple[float, float, float]
+_EllipseShape: TypeAlias = tuple[float, float, float]
 
 # The label of the residuals in the noise of the data (the product
 # 'wresidual'; see gbkfit.setup.evaluation_outputs)
@@ -58,6 +59,20 @@ class _Figure(NamedTuple):
     figure: Figure
     ids: dict[str, str]
     sources: list[Product]
+
+
+class _Samples(NamedTuple):
+    """
+    Samples of a posterior of a run of a fit: the path and the ids of
+    their figure, the samples, their product, the solution they are of,
+    and their title.
+    """
+    path: str
+    ids: dict[str, str]
+    samples: Posterior
+    product: Product
+    solution: FitSolution
+    title: str
 
 
 def plot(
@@ -116,11 +131,14 @@ def plot(
 
     Raises
     ------
-    ValueError
-        If the directory is not a run, or a posterior element is not in
-        the samples.
+    ConfigError
+        If the directory is not a run (at result_dir), or a posterior
+        element is not in the samples (at posterior_params).
     """
-    source = gbkfit.outputs.open(result_dir)
+    try:
+        source = gbkfit.outputs.open(result_dir)
+    except ValueError as e:
+        raise ConfigError(str(e), ['result_dir']) from e
     if output_dir is None:
         output_dir = os.path.join(source.path, 'plots')
     figures = _fit_figures(source)
@@ -136,9 +154,9 @@ def plot(
         posterior_mode=posterior_mode,
         posterior_params=None if posterior_params is None
         else list(posterior_params))
-    with gbkfit.outputs.create(
-            output_dir, 'plot', if_exists, options) as run, \
-            _runs.run_log(run):
+    with (gbkfit.outputs.create(
+            output_dir, 'plot', if_exists, options) as run,
+          _runs.run_log(run)):
         for figure in figures:
             buffer = io.BytesIO()
             figure.figure.savefig(
@@ -247,7 +265,7 @@ def _fit_figure(
         # through its central row (velocity along the vertical axis)
         figure = Figure(figsize=(13, 8.5), layout='constrained')
         axes = figure.subplots(2, 3, squeeze=False)
-        sums = [np.nansum(a, axis=0) for a in (data, model)]
+        sums = _moment0(data, model)
         _map_panels(
             figure, axes[0], 'moment 0', sums[0], sums[1],
             sums[0] - sums[1], 'data - model', psf, 'equal')
@@ -267,6 +285,21 @@ def _fit_figure(
         'data - model' if residual is None else _WRESIDUAL_LABEL, psf,
         'auto' if 'spectra' in key else 'equal')
     return figure
+
+
+def _moment0(data: np.ndarray, model: np.ndarray) -> list[np.ndarray]:
+    """
+    Return the moments 0 of a cube of data and of its model: the sums of
+    the channels with data, NaN where a pixel has none (e.g. outside the
+    mask of a prepared cube).
+    """
+    valid = np.isfinite(data)
+    empty = ~valid.any(axis=0)
+    sums = []
+    for cube in (data, model):
+        total = np.sum(np.where(valid, cube, 0), axis=0)
+        sums.append(np.where(empty, np.nan, total))
+    return sums
 
 
 def _map_panels(
@@ -292,8 +325,9 @@ def _map_panels(
         half = max(abs(low - median), abs(high - median))
         low, high, cmap = median - half, median + half, 'RdBu_r'
     finite_residual = np.abs(residual[np.isfinite(residual)])
-    limit = np.percentile(finite_residual, 99) \
-        if finite_residual.size else 1.0
+    limit = (
+        np.percentile(finite_residual, 99) if finite_residual.size
+        else 1.0)
     limit = limit if limit > 0 else 1.0
     panels = [
         (data, f'{label}: data', cmap, low, high),
@@ -330,8 +364,8 @@ def _profile_figure(
     figure = Figure(figsize=(8, 6), layout='constrained')
     top, bottom = figure.subplots(
         2, 1, sharex=True, gridspec_kw=dict(height_ratios=[3, 1]))
-    regions, label = (np.arange(len(data)), 'region') if radii is None \
-        else radii
+    regions, label = (
+        (np.arange(len(data)), 'region') if radii is None else radii)
     top.errorbar(regions, data, yerr=error, fmt='o', label='data')
     top.plot(regions, model, '-', label='model')
     top.set_title(key)
@@ -358,33 +392,27 @@ def _posterior_figures(
     or (without any) of the Laplace samples of each solution; none
     without a fit result.
     """
-    if (result := _find(source, 'fit_result')) is None:
+    if not (sample_sets := _sample_sets(source, only_best)):
+        if params:
+            _log.warning(
+                f"{source.path} has no samples of a posterior: the "
+                f"posterior of {list(params)} is not plotted")
         return []
-    fit = FitResult.read(source)
-    names = list(params) if params else list(fit.best().free)
-    sample_sets = []
-    if fit.posterior is not None:
-        sample_sets.append((
-            'fit/posterior', dict(plot='posterior'), fit.posterior,
-            _find(source, 'posterior'), fit.best(), 'posterior'))
-    else:
-        for k, solution in enumerate(fit.solutions[:1] if only_best
-                                     else fit.solutions):
-            if solution.laplace is not None:
-                sample_sets.append((
-                    f'fit/solutions/{k}/laplace',
-                    dict(plot='laplace', solution=str(k)), solution.laplace,
-                    _find(source, 'laplace', solution=str(k)), solution,
-                    f'solution {k}: Laplace approximation'))
+    result = _find(source, 'fit_result')
+    # Of the best solution (the first), if not given
+    names = list(params) if params else list(sample_sets[0].solution.free)
     figures = []
     for path, ids, samples, product, solution, title in sample_sets:
         if missing := [n for n in names if n not in samples.names]:
-            raise ValueError(
+            raise ConfigError(
                 f"these elements are not in the samples of {product.path}: "
-                f"{missing}; it has {list(samples.names)}")
+                f"{missing}; it has {list(samples.names)}",
+                ['posterior_params'])
         columns = samples.samples[:, [samples.names.index(n) for n in names]]
         weights = samples.weights
-        truths = [solution.elements[n] for n in names]
+        # Of the elements and the derived values, as the samples have
+        values = solution.elements | solution.derived
+        truths = [values.get(n) for n in names]
         sources = [result, product]
         if not separate:
             figures.append(_Figure(
@@ -401,11 +429,34 @@ def _posterior_figures(
     return figures
 
 
+def _sample_sets(source: Run, only_best: bool) -> list[_Samples]:
+    """
+    Return the posterior samples of a run of a fit, or (without any) the
+    Laplace samples of each solution; none without a fit result.
+    """
+    if _find(source, 'fit_result') is None:
+        return []
+    fit = FitResult.read(source)
+    if fit.posterior is not None:
+        return [_Samples(
+            'fit/posterior', dict(plot='posterior'), fit.posterior,
+            _find(source, 'posterior'), fit.best(), 'posterior')]
+    solutions = fit.solutions[:1] if only_best else fit.solutions
+    return [
+        _Samples(
+            f'fit/solutions/{k}/laplace',
+            dict(plot='laplace', solution=str(k)), solution.laplace,
+            _find(source, 'laplace', solution=str(k)), solution,
+            f'solution {k}: Laplace approximation')
+        for k, solution in enumerate(solutions)
+        if solution.laplace is not None]
+
+
 def _corner(
         samples: np.ndarray,
         weights: np.ndarray | None,
         names: list[str],
-        truths: list[float],
+        truths: list[float | None],
         title: str
 ) -> Figure:
     """
