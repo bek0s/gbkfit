@@ -32,22 +32,25 @@ export function ObservationScreen({ name }: { name: string }) {
   const info = useProject(root).data;
   const named = (folder: string, value: unknown) => (typeof value === 'string' && (blocks[folder] ?? []).includes(value) ? blockPath(root, info, folder, value) : null);
 
-  // (its PSF, LSF and noise, of the project or given in place, and their
-  // widths as the server draws them)
+  // (its PSF, LSF and noise, of the project or given in place)
   const instrument = options ? objectAt(options, 'instrument') : {};
   const psfPiece = usePiece(named('psfs', instrument.psf)).data as Options | undefined;
   const lsfPiece = usePiece(named('lsfs', instrument.lsf)).data as Options | undefined;
   const noisePiece = usePiece(named('noise', options?.noise)).data as Options | undefined;
   const psfOptions = isObject(instrument.psf) ? instrument.psf : psfPiece;
   const lsfOptions = isObject(instrument.lsf) ? instrument.lsf : lsfPiece;
-  const psfView = usePsfView(root, psfOptions ?? {}, null, psfOptions !== undefined && typeof psfOptions.type === 'string');
-  const spectral = options ? objectAt(options, 'spectral') : {};
-  const lsfView = useLsfView(root, lsfOptions ?? {}, { step: null, rest: textAt(spectral, 'rest'), unit: null, channel: null }, lsfOptions !== undefined && typeof lsfOptions.type === 'string');
   // (its problems as the library finds them, alone, and its sampling;
   // asked again as the pieces it names change)
   const pieces = [psfPiece, lsfPiece, noisePiece];
   const described = useObservationProblems(root, options, pieces);
   const sampling = useObservationSampling(root, options, pieces);
+  // (the widths of its PSF and LSF as the server draws them: the LSF of
+  // its channels, which widths in channels and Hanning smoothing are of)
+  const psfView = usePsfView(root, psfOptions ?? {}, null, psfOptions !== undefined && typeof psfOptions.type === 'string');
+  const spectral = options ? objectAt(options, 'spectral') : {};
+  const channel = sampling.data?.channels?.step ?? null;
+  const lsfAt = { step: null, rest: textAt(spectral, 'rest'), unit: null, channel: channel === null ? null : Math.abs(channel) };
+  const lsfView = useLsfView(root, lsfOptions ?? {}, lsfAt, lsfOptions !== undefined && typeof lsfOptions.type === 'string');
 
   // (a dataset copied: its sampling, or the beam of its data as its PSF;
   // what went wrong, at the row of what was copied, until the next edit)
@@ -129,7 +132,7 @@ export function ObservationScreen({ name }: { name: string }) {
                         shared={{ psf: psfPiece, lsf: lsfPiece }}
                         psf={psf}
                         lsfFwhm={lsfFwhm}
-                        channel={sampling.data?.channels?.step ?? null}
+                        channel={channel}
                         datasets={datasets}
                         onCopyBeam={copyBeam}
                         hidden={hidden}

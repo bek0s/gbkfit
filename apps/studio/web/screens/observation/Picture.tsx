@@ -205,7 +205,16 @@ export function ObservationPicture({
   const step = lastObserved?.arrays[0]?.step[0] ?? null;
   const chips: Chip[] = [];
   chips.push(psf ? { kind: 'note', text: step ? `PSF ${psfPixels(psf, step)} pixels across` : `PSF ${short(psf.major)}″`, title: 'The FWHM of the PSF in pixels' } : { kind: 'note', text: 'no PSF' });
-  if (sampling?.channels) chips.push(lsfFwhm !== null ? { kind: 'note', text: `LSF ${short(lsfFwhm / Math.abs(sampling.channels.step), 2)} channels`, title: 'The FWHM of the LSF in channels' } : { kind: 'note', text: 'no LSF' });
+  // (an LSF of more than one peak, e.g. a Hanning smoothing, has no FWHM)
+  if (sampling?.channels) {
+    chips.push(
+      lsfFwhm !== null
+        ? { kind: 'note', text: `LSF ${short(lsfFwhm / Math.abs(sampling.channels.step), 2)} channels`, title: 'The FWHM of the LSF in channels' }
+        : lsf
+          ? { kind: 'note', text: 'LSF', title: 'The LSF has no one FWHM: it has more than one peak' }
+          : { kind: 'note', text: 'no LSF' },
+    );
+  }
   if (fresh && lastObserved?.placement) chips.push(placementChip(lastObserved.placement, lastObserved.of, channels));
   chips.push(noise ? { kind: 'note', text: `mock noise: ${noise}` } : { kind: 'note', text: 'no mock noise' });
   for (const text of fresh ? (lastObserved?.notes ?? []) : []) chips.push({ kind: 'warn', text: problemText(text) });
