@@ -614,12 +614,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Part Problems
+         * Describe Part
          * @description Describe a part that observations share (a PSF, an LSF or a noise)
          *     of the options of a piece of a project: its problems, each at the
-         *     path of its option.
+         *     path of its option, and the units of the widths of an LSF.
          */
-        post: operations["part_problems_api_v1_observations_parts_describe_post"];
+        post: operations["describe_part_api_v1_observations_parts_describe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2424,6 +2424,19 @@ export interface components {
             ] | null;
         };
         /**
+         * PartInfo
+         * @description A part that observations share as the library describes it (see
+         *     Observations.describe_part): its problems, and of an LSF with no
+         *     error, the units of its widths, which tell what it needs to be drawn
+         *     (e.g. Angstrom, of wavelength: a rest of a line).
+         */
+        PartInfo: {
+            /** Problems */
+            problems: components["schemas"]["Problem"][];
+            /** Widths */
+            widths: components["schemas"]["WidthInfo"][] | null;
+        };
+        /**
          * PartRequest
          * @description A part that observations share to describe: the project of its
          *     piece, its family (a PSF, an LSF or a noise) and its options (its
@@ -2946,6 +2959,17 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WidthInfo
+         * @description A unit of the widths of an LSF, and its kind (see the library's
+         *     WIDTH_KINDS; e.g. Angstrom, of wavelength).
+         */
+        WidthInfo: {
+            /** Unit */
+            unit: string;
+            /** Kind */
+            kind: string | null;
         };
     };
     responses: never;
@@ -3998,7 +4022,7 @@ export interface operations {
             };
         };
     };
-    part_problems_api_v1_observations_parts_describe_post: {
+    describe_part_api_v1_observations_parts_describe_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4017,7 +4041,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Problem"][];
+                    "application/json": components["schemas"]["PartInfo"];
                 };
             };
             /** @description Validation Error */

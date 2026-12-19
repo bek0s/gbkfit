@@ -1043,15 +1043,27 @@ def test_an_observation_is_described_alone_without_data(client):
 
 
 def test_a_part_of_observations_is_described(client):
-    def problems(family, part):
+    def describe(family, part):
         return client.post('/api/v1/observations/parts/describe', json=dict(
             project='study', family=family, part=part)).json()
-    assert problems('psf', dict(type='gauss', sigma=1.5)) == []
-    assert problems('lsf', dict(type='gauss', sigma='15 km/s')) == []
-    assert problems('noise', dict(type='gauss', rms=0.01)) == []
-    [problem] = problems('psf', dict(type='gauss', sigma=-2))
+    assert describe('psf', dict(type='gauss', sigma=1.5)) == dict(
+        problems=[], widths=None)
+    assert describe('noise', dict(type='gauss', rms=0.01))['problems'] == []
+    [problem] = describe('psf', dict(type='gauss', sigma=-2))['problems']
     assert (problem['severity'], problem['path']) == ('error', ['sigma'])
     assert problem['message'].startswith('must be greater than 0')
+    # An LSF with the units of its widths, which tell what it needs to
+    # be drawn (a rest, of Angstrom; the width of the channels, of the
+    # Hanning smoothing's channels); none of one with an error
+    assert describe('lsf', dict(type='gauss', sigma='15 km/s')) == dict(
+        problems=[], widths=[dict(unit='km s-1', kind='velocity')])
+    lsf = dict(type='convolution', lsfs=[
+        dict(type='gauss', fwhm='2 Angstrom'), dict(type='hanning')])
+    assert describe('lsf', lsf)['widths'] == [
+        dict(unit='Angstrom', kind='wavelength'),
+        dict(unit='pix', kind='pixels')]
+    assert describe('lsf', dict(type='gauss', sigma='2 arcsec'))[
+        'widths'] is None
 
 
 def test_the_kinds_of_fitters_say_what_they_are_and_give(client):

@@ -41,7 +41,7 @@ from .models import (
     JobInfo, JobRequest, LensInfo, LensRequest, LensViewInfo,
     LensViewRequest, LSFRequest, LSFViewInfo, MeritsInfo, ObservationRequest,
     ObservationMeritsInfo, ObservedArrayInfo, ObservedInfo, ObservedRequest,
-    PartRequest,
+    PartInfo, PartRequest,
     PSFRequest, PSFViewInfo,
     PieceContent, PieceReference, PieceRename, PieceRequest, PlacementInfo,
     PreferencesInfo,
@@ -552,16 +552,16 @@ def observation_of_dataset(
 
 
 @router.post('/observations/parts/describe')
-def part_problems(server: ServerDep, request: PartRequest) -> list[Problem]:
+def describe_part(server: ServerDep, request: PartRequest) -> PartInfo:
     """
     Describe a part that observations share (a PSF, an LSF or a noise)
     of the options of a piece of a project: its problems, each at the
-    path of its option.
+    path of its option, and the units of the widths of an LSF.
     """
-    return [
-        Problem.model_validate(problem)
-        for problem in server.observations.describe_part(
-            request.project, request.family, request.part)]
+    return PartInfo.model_validate(
+        server.observations.describe_part(
+            request.project, request.family, request.part),
+        from_attributes=True)
 
 
 @router.get('/fitters')

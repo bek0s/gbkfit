@@ -1949,9 +1949,9 @@
     },
     "/api/v1/observations/parts/describe": {
       "post": {
-        "summary": "Part Problems",
-        "description": "Describe a part that observations share (a PSF, an LSF or a noise)\nof the options of a piece of a project: its problems, each at the\npath of its option.",
-        "operationId": "part_problems_api_v1_observations_parts_describe_post",
+        "summary": "Describe Part",
+        "description": "Describe a part that observations share (a PSF, an LSF or a noise)\nof the options of a piece of a project: its problems, each at the\npath of its option, and the units of the widths of an LSF.",
+        "operationId": "describe_part_api_v1_observations_parts_describe_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1968,11 +1968,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Problem"
-                  },
-                  "type": "array",
-                  "title": "Response Part Problems Api V1 Observations Parts Describe Post"
+                  "$ref": "#/components/schemas/PartInfo"
                 }
               }
             }
@@ -5536,6 +5532,38 @@
         "title": "PSFViewInfo",
         "description": "A PSF drawn on pixels (see Responses.psf): its values (rows of y,\nfrom the bottom; they sum to 1), the size of the pixels (x, y;\narcsec), the solid angle of its beam (arcsec^2) and the full width\nat half maximum of the circular Gaussian of that beam (arcsec; none\nfor a point), and its full widths at half maximum along its major\nand minor axes (arcsec) and the position angle of its major axis\n(degrees; none if round), as measured (none for a point)."
       },
+      "PartInfo": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "widths": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WidthInfo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widths"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problems",
+          "widths"
+        ],
+        "title": "PartInfo",
+        "description": "A part that observations share as the library describes it (see\nObservations.describe_part): its problems, and of an LSF with no\nerror, the units of its widths, which tell what it needs to be drawn\n(e.g. Angstrom, of wavelength: a rest of a line)."
+      },
       "PartRequest": {
         "properties": {
           "project": {
@@ -6627,6 +6655,32 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WidthInfo": {
+        "properties": {
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unit",
+          "kind"
+        ],
+        "title": "WidthInfo",
+        "description": "A unit of the widths of an LSF, and its kind (see the library's\nWIDTH_KINDS; e.g. Angstrom, of wavelength)."
       }
     }
   }

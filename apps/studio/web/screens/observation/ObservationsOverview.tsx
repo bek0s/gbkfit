@@ -11,7 +11,7 @@
 // them (of an observation, alone), all of them on hover. A click on the
 // head of a column sorts by it, as the page remembers.
 import { useMemo, type ReactNode } from 'react';
-import { blockPath, useBlockPath, useLsfView, useObservationProblems, usePartProblems, usePiece, useProject, usePsfView, useSchema } from '../../api/queries';
+import { blockPath, useBlockPath, useLsfView, useObservationProblems, usePartDescription, usePiece, useProject, usePsfView, useSchema } from '../../api/queries';
 import { significant, when } from '../../components/format';
 import { LinkIcon } from '../../components/icons';
 import { isObject, titleOf, type Defs, type Options } from '../../components/SchemaForm';
@@ -333,7 +333,8 @@ function PartRow({
   const size = family === 'noise' ? noiseLevel(options) : drawn;
   const reading = options === undefined;
   const dash = <span className="ov-faint">{reading ? '…' : '—'}</span>;
-  const problems = problemsOf(usePartProblems(project, family, options));
+  const described = usePartDescription(project, family, options);
+  const problems = problemsOf({ ...described, data: described.data?.problems });
   const kindTitle = options && typeof options.type === 'string' ? titleOf(defs, family, options.type) : null;
   const time = modified === null ? null : Date.parse(modified);
   const row = useMemo<RowValues>(() => ({ name, kind: kindTitle, size: size.value, modified: time }), [name, kindTitle, size.value, time]);

@@ -771,10 +771,11 @@ export function useObservationProblems(project: string, observation: Record<stri
   });
 }
 
-// The problems of a part that observations share (a PSF, an LSF or a
-// noise) of options of a piece of a project (see the server's
-// /observations/parts/describe)
-export function usePartProblems(project: string, family: 'psf' | 'lsf' | 'noise', part: Record<string, unknown> | undefined) {
+// A part that observations share (a PSF, an LSF or a noise) of options of
+// a piece of a project as the library describes it: its problems, and of
+// an LSF with no error, the units of its widths with their kinds (see the
+// server's /observations/parts/describe)
+export function usePartDescription(project: string, family: 'psf' | 'lsf' | 'noise', part: Record<string, unknown> | undefined) {
   return useQuery({
     queryKey: keys.view('part-describe', project, family, JSON.stringify(part ?? null)),
     enabled: part !== undefined,

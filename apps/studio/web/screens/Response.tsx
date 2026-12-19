@@ -11,7 +11,7 @@
 import { Combobox, Menu, UnstyledButton } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { blockPath, useDescription, useLsfView, useObservationSampling, usePartProblems, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
+import { blockPath, useDescription, useLsfView, useObservationSampling, usePartDescription, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
 import { kept } from '../components/arrays';
 import { ColourBar } from '../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../components/colours';
@@ -72,27 +72,35 @@ type Of = { source: 'dataset' | 'observation'; name: string };
 type Drawn = { source: 'own' } | { source: 'typed'; x: string; y: string } | Of;
 
 // The kinds of units of widths of an LSF that span km/s by the rest of a
-// line (see the library's Channel.span), and of those of velocities and of
-// pixels (of channels), as the schema names them
+// line (see the library's VelocityChannel.span), and of those of
+// velocities and of pixels (of channels), as the library names them (its
+// WIDTH_KINDS)
 const BY_REST = ['wavelength', 'frequency'];
 const VELOCITY = 'velocity';
 const PIXELS = 'pixels';
 
-// How an LSF is drawn (see LsfAt), whether it is drawn yet, and why not,
-// if it cannot be
-type LsfDrawing = { at: LsfAt; drawable: boolean; wanting: string | null };
+// How an LSF is drawn (see LsfAt), whether it is drawn yet, whether its
+// options are being described (its last drawing stays), and why it is
+// not drawn, if it cannot be
+type LsfDrawing = { at: LsfAt; drawable: boolean; pending: boolean; wanting: string | null };
+
+// A unit of the widths of an LSF as the library gives it, with its kind
+// (e.g. Angstrom, of wavelength)
+type LsfWidth = { unit: string; kind: string | null };
 
 // The units of a rest of a line that widths of wavelength or frequency
 // span km/s by: those of their kinds, and that of the widths, which a rest
 // of a number alone is in
 type RestUnits = { kinds: Record<string, string[]>; unit: string };
 
-// What the widths of an LSF are, as its options give them: the unit it is
+// What the widths of an LSF are, as the library gives them: the unit it is
 // drawn in of its own (see ownUnit), and what they need to be in km/s: the
 // rest of a line (of widths of wavelength or frequency; its units), and
 // the width of the channels of the data (of widths in pixels, and of the
-// Hanning smoothing, of channels)
-type LsfUnits = { own: string | null; rest: RestUnits | null; channels: boolean };
+// Hanning smoothing, of channels); and whether they are known, of the
+// options shown (views are asked for only then; those of the options
+// before stand in while these are described)
+type LsfUnits = { own: string | null; rest: RestUnits | null; channels: boolean; known: boolean };
 
 export function ResponseScreen({ family, name }: { family: Family; name: string }) {
   const { project } = useStudio();
@@ -132,37 +140,56 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   const of = drawn.source === 'dataset' || drawn.source === 'observation' ? drawn : null;
   const onData = useGridOf(project ?? '', family, of);
   const step = drawn.source === 'typed' ? typedStep(drawn.x, drawn.y, family) : of === null ? null : onData.step;
+  // The problems of its options, as the library finds them (and a failure
+  // to describe them, one more), all at its options (see Problems); and of
+  // an LSF with no error, the units of its widths with their kinds
+  const described = usePartDescription(project ?? '', family, project === null ? undefined : shown);
+  const problems = useMemo<Problem[]>(
+    () => [
+      ...(described.data?.problems ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
+      ...(described.error ? [{ severity: 'error' as const, path: [], message: problemText(described.error.message) }] : []),
+    ],
+    [described.data, described.error],
+  );
   // How an LSF is drawn: on the data, as the model draws it there, in km/s
   // of the channels of the data at their rest (where its widths are of a
   // unit of wavelength or frequency); or else, of its own, in the unit of
-  // its widths (as the schema knows their kinds), which needs no rest
+  // its widths, which needs no rest. Its widths as the library gives them
+  // (none while they are not known)
   const kinds = useMemo(() => unitKinds(defs), [schema.data]);
-  const given = family === 'lsf' && shown !== undefined ? unitsGiven(shown, Object.values(kinds).flat()) : [];
-  const byRest = given.filter((unit) => BY_REST.some((kind) => sameUnitIn(kinds[kind] ?? [], unit)));
-  const own = ownUnit(given, kinds);
+  const known = !described.isPlaceholderData;
+  const widths = family === 'lsf' ? (described.data?.widths ?? null) : null;
+  const byRest = (widths ?? []).filter((width) => BY_REST.includes(width.kind ?? ''));
+  const own = widths === null ? null : ownUnit(widths);
   const units: LsfUnits = {
     own,
     rest:
       byRest.length > 0
-        ? { kinds: Object.fromEntries(BY_REST.filter((kind) => byRest.some((unit) => sameUnitIn(kinds[kind] ?? [], unit))).map((kind) => [kind, kinds[kind]])), unit: byRest[0] }
+        ? { kinds: Object.fromEntries(BY_REST.filter((kind) => byRest.some((width) => width.kind === kind)).map((kind) => [kind, kinds[kind]])), unit: byRest[0].unit }
         : null,
-    channels: given.some((unit) => sameUnitIn(kinds[PIXELS] ?? [], unit)) || (shown !== undefined && hasType(shown, 'hanning')),
+    channels: (widths ?? []).some((width) => width.kind === PIXELS),
+    known: known && widths !== null,
   };
   const rest = of !== null && byRest.length > 0 ? onData.rest : null;
   // (why it is not drawn: none while it is read)
   const wanting =
-    of === null
+    widths === null
+      ? known && described.isSuccess
+        ? 'Not drawn: its options have problems (see them).'
+        : null
+      : of === null
       ? own === null
-        ? `Its widths are in ${given.filter((unit) => !sameUnitIn(kinds[PIXELS] ?? [], unit)).join(' and ')}, which share no axis: draw it on an observation or a dataset.`
+        ? `Its widths are in ${widths.filter((width) => width.kind !== PIXELS).map((width) => width.unit).join(' and ')}, which share no axis: draw it on an observation or a dataset.`
         : null
       : byRest.length > 0 && rest === null && !onData.pending
-        ? `${of.name} gives no rest of a line, which its widths in ${byRest[0]} need to span km/s: give it one (its spectral rest).`
+        ? `${of.name} gives no rest of a line, which its widths in ${byRest[0].unit} need to span km/s: give it one (its spectral rest).`
         : null;
   const lsf: LsfDrawing = {
     at: { step: widthOf(step), rest, unit: of === null && own !== 'km/s' ? own : null, channel: null },
-    // (once the schema tells the kinds of its widths, and on the data,
-    // where it has their rest)
-    drawable: schema.data !== undefined && (of === null ? own !== null : byRest.length === 0 || rest !== null),
+    // (once its widths are known, and on the data, where it has their
+    // rest)
+    drawable: known && widths !== null && (of === null ? own !== null : byRest.length === 0 || rest !== null),
+    pending: !known,
     wanting,
   };
   // (the size of the pixels or channels it is drawn on, as the server drew
@@ -172,16 +199,6 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   // (of an LSF not drawn, that of what it is drawn on: not of the last one
   // drawn)
   const used: Step = family === 'psf' ? (psfView.data?.step ?? null) : lsf.drawable && lsfView.data ? [lsfView.data.step] : step;
-  // The problems of its options, as the library finds them (and a failure
-  // to describe them, one more), all at its options (see Problems)
-  const described = usePartProblems(project ?? '', family, project === null ? undefined : shown);
-  const problems = useMemo<Problem[]>(
-    () => [
-      ...(described.data ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
-      ...(described.error ? [{ severity: 'error' as const, path: [], message: problemText(described.error.message) }] : []),
-    ],
-    [described.data, described.error],
-  );
   const head = useBlockHead(project ?? '', folder, name);
   if (project === null || path === null) return null;
   return (
@@ -458,46 +475,16 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
   return { step, rest: array?.rest ?? given, pending: false, problem };
 }
 
-// The units of those given (of any case) of the quantities of options (e.g.
-// the widths of an LSF, and of its terms, in Angstrom), as written, each
-// once, in the order they come
-function unitsGiven(value: unknown, units: string[]): string[] {
-  const found: string[] = [];
-  const visit = (item: unknown) => {
-    if (typeof item === 'string') {
-      const [number, unit] = splitQuantity(item);
-      if (number !== '' && sameUnitIn(units, unit) && !sameUnitIn(found, unit)) found.push(unit);
-    } else if (Array.isArray(item)) item.forEach(visit);
-    else if (typeof item === 'object' && item !== null) Object.values(item).forEach(visit);
-  };
-  visit(value);
-  return found;
-}
-
-// Whether options (e.g. of an LSF, and of its terms) are of a type, or
-// have a term of it (e.g. a Hanning smoothing)
-function hasType(value: unknown, type: string): boolean {
-  if (Array.isArray(value)) return value.some((item) => hasType(item, type));
-  if (typeof value !== 'object' || value === null) return false;
-  return (value as Options).type === type || Object.values(value).some((item) => hasType(item, type));
-}
-
-// Whether a unit is one of those given, of any case
-function sameUnitIn(units: string[], unit: string): boolean {
-  return units.some((u) => u.toLowerCase() === unit.toLowerCase());
-}
-
-// The unit an LSF of widths of units given is drawn in of its own (not on
-// data), of the kinds of units of the schema: that of its widths, of one
-// kind (the first given of it; km/s of velocities), channels (pix) of
-// widths in pixels alone, or km/s of none (e.g. a point); none of widths
-// of kinds that share no axis (e.g. Angstrom and km/s)
-function ownUnit(given: string[], kinds: Record<string, string[]>): string | null {
-  const kindOf = (unit: string) => Object.keys(kinds).find((kind) => sameUnitIn(kinds[kind], unit));
-  const axes = [...new Set(given.map(kindOf).filter((kind) => kind !== PIXELS))];
+// The unit an LSF of widths of these units is drawn in of its own (not on
+// data): that of its widths, of one kind (the first of it; km/s of
+// velocities), channels (pix) of widths in pixels alone, or km/s of none
+// (e.g. a point); none of widths of kinds that share no axis (e.g.
+// Angstrom and km/s)
+function ownUnit(widths: LsfWidth[]): string | null {
+  const axes = [...new Set(widths.map((width) => width.kind).filter((kind) => kind !== PIXELS))];
   if (axes.length > 1) return null;
-  if (axes.length === 0) return given.length > 0 ? 'pix' : 'km/s';
-  return axes[0] === VELOCITY ? 'km/s' : given.find((unit) => kindOf(unit) === axes[0]) ?? null;
+  if (axes.length === 0) return widths.length > 0 ? 'pix' : 'km/s';
+  return axes[0] === VELOCITY ? 'km/s' : widths.find((width) => width.kind === axes[0])?.unit ?? null;
 }
 
 type Scale = 'linear' | 'log';
@@ -761,7 +748,7 @@ type LsfPreviewProps = PreviewProps & { lsf: LsfDrawing };
 // what is typed in them keeps its focus as it comes and goes)
 function LsfPreview({ project, options, lsf, scale, tools, problem }: LsfPreviewProps) {
   const view = useLsfView(project, options, lsf.at, lsf.drawable);
-  const data = lsf.drawable ? view.data : undefined;
+  const data = lsf.drawable || lsf.pending ? view.data : undefined;
   const error = lsf.drawable ? view.error : null;
   return (
     <div className="response-body">
@@ -820,7 +807,7 @@ function LsfPlot({ values: drawn, step, fwhm, unit, scale }: { values: number[];
 function LsfProperties({ project, path, options, units }: { project: string; path: string; options: Options; units: LsfUnits }) {
   const asGiven = units.own !== null && (!units.channels || units.own === 'pix');
   const inVelocity = units.own !== 'km/s' || units.channels;
-  const given = useLsfView(project, options, { step: null, rest: null, unit: units.own === 'km/s' ? null : units.own, channel: null }, asGiven).data;
+  const given = useLsfView(project, options, { step: null, rest: null, unit: units.own === 'km/s' ? null : units.own, channel: null }, asGiven && units.known).data;
   const both = asGiven && inVelocity;
   return (
     <DockSection id="lsf-resolution" title="Resolution">
@@ -866,7 +853,7 @@ function InVelocity({ project, path, options, units }: { project: string; path: 
   const rest = units.rest === null ? null : of !== null ? grid.rest : number === '' ? null : `${number} ${unit || units.rest.unit}`;
   const channel = !units.channels ? null : of !== null ? widthOf(grid.step) : Number(settledChannel) > 0 ? Number(settledChannel) : null;
   const ready = (units.rest === null || rest !== null) && (!units.channels || channel !== null);
-  const view = useLsfView(project, options, { step: null, rest, unit: null, channel }, ready);
+  const view = useLsfView(project, options, { step: null, rest, unit: null, channel }, ready && units.known);
   // (what the observation or the dataset does not give, said in place of
   // its widths, as an error is)
   const lacks = of === null || grid.pending ? [] : [...(units.rest !== null && rest === null ? ['no rest of a line'] : []), ...(units.channels && channel === null ? ['no channels'] : [])];

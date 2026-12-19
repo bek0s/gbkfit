@@ -262,6 +262,26 @@ class PartRequest(BaseModel):
     part: dict[str, Any]
 
 
+class WidthInfo(BaseModel):
+    """
+    A unit of the widths of an LSF, and its kind (see the library's
+    WIDTH_KINDS; e.g. Angstrom, of wavelength).
+    """
+    unit: str
+    kind: str | None
+
+
+class PartInfo(BaseModel):
+    """
+    A part that observations share as the library describes it (see
+    Observations.describe_part): its problems, and of an LSF with no
+    error, the units of its widths, which tell what it needs to be drawn
+    (e.g. Angstrom, of wavelength: a rest of a line).
+    """
+    problems: list[Problem]
+    widths: list[WidthInfo] | None
+
+
 class FitterRequest(BaseModel):
     """
     A fitter to describe: the project of its piece and its options (its

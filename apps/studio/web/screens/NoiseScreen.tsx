@@ -7,7 +7,7 @@
 // name it. Its picture says what its type adds, as the library describes
 // it. Its edits are written to its file when saved (also Ctrl+S).
 import { useDebouncedValue } from '@mantine/hooks';
-import { usePartProblems } from '../api/queries';
+import { usePartDescription } from '../api/queries';
 import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../components/Problems';
 import type { Options } from '../components/SchemaForm';
 import { Dock, DockSection } from '../components/ui/dock';
@@ -31,9 +31,9 @@ export function NoiseScreen({ name }: { name: string }) {
   // (its problems, as its options settle; a failure to describe them is
   // one more, at its options)
   const [settled] = useDebouncedValue(options, 300);
-  const described = usePartProblems(root, 'noise', settled);
+  const described = usePartDescription(root, 'noise', settled);
   const problems: Problem[] = [
-    ...(described.data ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
+    ...(described.data?.problems ?? []).map((p) => ({ ...p, message: problemText(p.message) })),
     ...(described.error ? [{ severity: 'error' as const, path: [], message: problemText(described.error.message) }] : []),
   ];
   const type = typeof options?.type === 'string' ? titled(defs, 'noise', options.type) : null;

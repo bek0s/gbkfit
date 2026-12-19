@@ -17,11 +17,12 @@ from typing import Any, Literal
 import numpy as np
 
 import gbkfit.project
+import gbkfit.units
 from gbkfit.config import (
     ConfigError, ConfigProblem, collect_problems, error_message,
     paths_relative_to, strict_mode)
 from gbkfit.grid import sky_positions
-from gbkfit.instrument import lsf_parser, psf_parser
+from gbkfit.instrument import WIDTH_KINDS, lsf_parser, psf_parser
 from gbkfit.observation import ObservationSky, noise_parser, observation_parser
 from gbkfit.setup import describe_observation
 
@@ -35,6 +36,7 @@ __all__ = [
     'DatasetGives',
     'Field',
     'Observations',
+    'PartDescription',
     'Sampling',
     'channels_of',
     'field_of'
@@ -94,6 +96,19 @@ class DatasetGives:
     sampling: dict[str, Any]
     psf: dict[str, Any] | None
     psf_note: str | None
+
+
+@dataclasses.dataclass
+class PartDescription:
+    """
+    A part that observations share (a PSF, an LSF or a noise) as the
+    library describes it: its problems, each at the path of its option,
+    and of an LSF with no error, the units of its widths, each with its
+    kind (see LSF.width_units and WIDTH_KINDS), which tell what it needs
+    to be drawn (e.g. Angstrom, of wavelength: a rest of a line).
+    """
+    problems: list[dict[str, Any]]
+    widths: list[dict[str, str | None]] | None
 
 
 # The parsers of the parts that observations share, by family
@@ -197,17 +212,25 @@ class Observations:
             project: str,
             family: Literal['psf', 'lsf', 'noise'],
             part: Mapping[str, Any]
-    ) -> list[dict[str, Any]]:
+    ) -> PartDescription:
         """
-        Return the problems of a part that observations share (a PSF, an
-        LSF or a noise) of the options of a piece of a project (its
-        files relative to the project), each at the path of its option.
+        Describe a part that observations share (a PSF, an LSF or a
+        noise) of the options of a piece of a project (its files
+        relative to the project; see PartDescription).
         """
         root = self._workspace.path(project)
         with strict_mode(False), collect_problems() as problems, \
                 paths_relative_to(root):
-            _PARTS[family].load(dict(part))
-        return [_problem(problem) for problem in problems]
+            made = _PARTS[family].load(dict(part))
+        widths = None
+        if family == 'lsf' and not any(
+                problem.severity == 'error' for problem in problems):
+            widths = [
+                dict(unit=gbkfit.units.format_unit(unit),
+                     kind=WIDTH_KINDS.kind_of(unit))
+                for unit in sorted(made.width_units(), key=str)]
+        return PartDescription(
+            [_problem(problem) for problem in problems], widths)
 
 
 def field_of(observation: Any) -> Field | None:
