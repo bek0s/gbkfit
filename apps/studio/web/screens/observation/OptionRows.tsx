@@ -65,6 +65,12 @@ function familyOf(node: Schema, defs: Defs): string | null {
   return defs[name] && membersOf(defs[name], defs).some((m) => typeOf(m) !== undefined) ? name : null;
 }
 
+// The named choices of an option beside the items of a family, if any
+// (e.g. 'instrument', the PSF of the instrument, of a correlation)
+function namedOf(node: Schema): { value: unknown; title: string }[] {
+  return written(node).flatMap((n) => choicesOf(n) ?? []);
+}
+
 // The node of an option without its null (that of its one alternative,
 // else a choice of them)
 export function bareNode(node: Schema, defs: Defs): Schema {
@@ -103,13 +109,17 @@ export function shapeOf(node: Schema, defs: Defs, value: unknown): Shape {
   const all = alternatives(node, defs);
   if (all.length === 0) return 'form';
   if (choicesOf(all.length === 1 ? all[0] : { oneOf: all })) return 'choice';
-  // (a typed item, or a list of them, of a family: e.g. weight functions)
+  // (a typed item, or a list of them, of a family: e.g. weight functions;
+  // or one of named choices beside its types: e.g. a correlation by a PSF,
+  // or by that of the instrument)
   const raw = written(node);
-  const families = raw.map((n) => familyOf(n, defs));
+  const parts = raw.filter((n) => !choicesOf(n));
+  const families = parts.map((n) => familyOf(n, defs));
   if (families.length && families.every((f) => f !== null && f === families[0])) {
-    const listed = raw.some((n) => n.type === 'array');
+    const listed = parts.some((n) => n.type === 'array');
+    const named = namedOf(node).some((choice) => choice.value === value);
     if (listed && (value === undefined || value === null || isObject(value) || Array.isArray(value))) return 'typedList';
-    if (!listed && (value === undefined || value === null || isObject(value))) return 'typed';
+    if (!listed && (value === undefined || value === null || isObject(value) || named)) return 'typed';
   }
   // (a group of options, or a list of them: e.g. the exposures of a
   // slitless spectrograph)
@@ -390,7 +400,8 @@ export function OptionRow({
     );
   }
   if (shape === 'typed') {
-    return <TypedRows ctx={ctx} family={familyOf(written(node)[0], defs)!} heading={heading} about={about} line={line} label={label ?? heading} path={path} value={value} optional={!required(node)} onChange={onChange} />;
+    const part = written(node).find((n) => !choicesOf(n))!;
+    return <TypedRows ctx={ctx} family={familyOf(part, defs)!} named={namedOf(node)} heading={heading} about={about} line={line} label={label ?? heading} path={path} value={value} optional={!required(node)} onChange={onChange} />;
   }
   if (shape === 'typedList') {
     const family = familyOf(written(node)[0], defs)!;
@@ -676,6 +687,7 @@ function ChoiceValueRow({
 function TypedRows({
   ctx,
   family,
+  named = [],
   heading,
   about,
   line,
@@ -688,6 +700,8 @@ function TypedRows({
 }: {
   ctx: RowsContext;
   family: string;
+  // (choices beside its types, by their values: e.g. 'instrument')
+  named?: { value: unknown; title: string }[];
   heading: string;
   about?: string;
   line?: ReactNode;
@@ -699,9 +713,10 @@ function TypedRows({
   onRemove?: () => void;
 }) {
   const own = isObject(value) ? value : null;
+  const chosen = named.find((choice) => choice.value === value);
   const types = typesOf(ctx.defs, family);
   const form = own ? formsOf(ctx.defs, family, own).form : undefined;
-  const text = own ? (types.find((t) => t.value === own.type)?.label ?? String(own.type ?? '')) : 'none';
+  const text = own ? (types.find((t) => t.value === own.type)?.label ?? String(own.type ?? '')) : (chosen?.title ?? 'none');
   return (
     <ProblemField path={path} label={label}>
       <Row
@@ -712,11 +727,12 @@ function TypedRows({
         box={
           <ChoiceBox
             label={label}
-            text={<span data-default={own ? undefined : true}>{text}</span>}
+            text={<span data-default={own || chosen ? undefined : true}>{text}</span>}
             title={about}
             width={280}
             entries={[
-              ...(optional ? [{ label: 'None', current: !own, onClick: () => onChange(undefined) }] : []),
+              ...(optional ? [{ label: 'None', current: !own && !chosen, onClick: () => onChange(undefined) }] : []),
+              ...named.map((choice) => ({ label: choice.title, current: choice === chosen, onClick: () => onChange(choice.value) })),
               ...types.map((t) => ({ label: t.label, description: t.description, current: own?.type === t.value, onClick: () => onChange(retyped(ctx.defs, family, own ?? {}, t.value)) })),
             ]}
           />
