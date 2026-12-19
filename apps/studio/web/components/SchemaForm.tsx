@@ -324,10 +324,12 @@ function MemberField({
 // the library)
 const TYPE_ORDER = ['point', 'gauss', 'moffat', 'ggauss', 'lorentz', 'hanning', 'image', 'images', 'profile', 'profiles', 'sum', 'convolution'];
 
-// A form of a member, by its options (e.g. bmaj, bmin, bpa; file)
+// A form of a member, by the titles of the options it requires (e.g.
+// Major FWHM, Minor FWHM), as the rows of an observation name it
 function formLabel(form: Schema): string {
-  const keys = Object.keys(propertiesOf(form)).filter((key) => key !== 'type');
-  return keys.length ? keys.join(', ') : 'nothing';
+  const properties = propertiesOf(form);
+  const required = ((form.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
+  return required.map((key) => (typeof properties[key]?.title === 'string' ? (properties[key].title as string) : key)).join(', ') || 'its defaults';
 }
 
 export function propertiesOf(node: Schema): Record<string, Schema> {
