@@ -66,6 +66,36 @@ def test_a_configuration_with_data_sets_up_its_objective(tmp_path):
             output.kind for output in outputs.values()}
 
 
+def test_data_without_errors_are_warned_of_at_their_dataset(tmp_path):
+    # Each of their values counts with an error of 1 in their unit, which
+    # the chi-square and the uncertainties of a fit then take as their
+    # noise (a reduced chi-square of 7e-5 on data of mJy/beam), unless
+    # the scale of their noise is fitted; a jitter alone adds to the 1
+    data = image(tmp_path / 'image.fits') | dict(unit='Jy/beam')
+    config = dict(
+        version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
+        observations=[imaged()], datasets=[data], params=PARAMS)
+    (problem,) = gbkfit.describe(config).problems
+    assert (problem.severity, problem.path) == ('warning', ['datasets', 0])
+    assert problem.message == (
+        "'brightness' has no errors, so each value counts with an error of "
+        "1 Jy beam-1: give its errors, or fit the scale of its noise "
+        "(fitted_noise of the likelihood)")
+
+    def fitted(**noise):
+        name = 'image_noise_' + next(iter(noise)) + '_brightness'
+        properties = PARAMS['properties'] | {name: 1}
+        return config | dict(
+            likelihoods=dict(
+                type='gauss', fitted_noise=dict(brightness=noise)),
+            params=dict(properties=properties))
+    assert not gbkfit.describe(
+        fitted(scale=True, scale_min=0.01)).problems
+    assert gbkfit.describe(fitted(jitter=True)).problems == (problem,)
+    with_errors = config | dict(datasets=[data | dict(error=0.1)])
+    assert not gbkfit.describe(with_errors).problems
+
+
 def test_the_solves_are_checked_before_any_plan(tmp_path):
     # Describe gives the problems of the solved elements at the
     # parameters, as the objective would raise them; without data there
@@ -73,9 +103,11 @@ def test_the_solves_are_checked_before_any_plan(tmp_path):
     # data, whose fits compare every observation (they were skipped)
     properties = PARAMS['properties'] | dict(
         rpt_a=dict(solve=dict(type='gauss', mean=1, std=1)))
+    # (data with errors: those without have a warning of their own)
+    data = image(tmp_path / 'image.fits') | dict(error=1)
     config = dict(
         version=VERSION, root=str(tmp_path), galaxies=[GALAXY],
-        observations=[imaged()], datasets=[image(tmp_path / 'image.fits')],
+        observations=[imaged()], datasets=[data],
         params=dict(properties=properties))
     (problem,) = gbkfit.describe(config).problems
     assert problem.path == ['params']

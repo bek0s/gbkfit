@@ -39,6 +39,7 @@ from gbkfit.parallel import Workers, workers_parser
 from gbkfit.params import (
     ParamDesc, ParamSpace, ParamSpaceConfig, load_pdescs,
     param_space_parser)
+from gbkfit.units import format_unit
 from gbkfit.utils import iterutils
 from ._setup import _NO_DATA, MockOptions, Setup
 
@@ -509,6 +510,7 @@ def _load_sections(
     sections.group = group
     likelihoods = sections.likelihoods = _load_likelihoods(
         cfg, group, datasets)
+    _warn_unit_noise(likelihoods)
     _log.info("setting up params...")
     params = sections.params = _load_params(
         cfg, group.pdescs() | likelihoods.pdescs(), group.constants(),
@@ -909,6 +911,29 @@ def _load_likelihoods(
             if isinstance(given, Mapping) and not given:
                 given = None
         return Likelihoods(group, datasets, given, mocked='mock' in cfg)
+
+
+def _warn_unit_noise(likelihoods: Likelihoods) -> None:
+    """
+    Warn, at their datasets, of the data items compared whose values
+    count with a noise of 1 in their unit (see
+    Likelihood.unit_noise_items): their chi-square and the
+    uncertainties of a fit are of that noise, not of theirs (e.g. of
+    1 Jy/beam, for a noise of a few mJy/beam). Not of a setup of mock
+    data, whose fits compare its mock data, with errors.
+    """
+    if likelihoods.mocked():
+        return
+    for i in likelihoods.observations():
+        data = likelihoods.datasets()[i]
+        for key in likelihoods.of(i).unit_noise_items(data):
+            unit = data[key].unit()
+            error = '1' if unit is None else f'1 {format_unit(unit)}'
+            with config_path('datasets', i):
+                warn(
+                    f"'{key}' has no errors, so each value counts with an "
+                    f"error of {error}: give its errors, or fit the scale "
+                    f"of its noise (fitted_noise of the likelihood)")
 
 
 def _without_driver(infos: Sequence[Any]) -> list[Any]:

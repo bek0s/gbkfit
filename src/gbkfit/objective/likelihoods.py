@@ -198,6 +198,15 @@ class Likelihood(TypedSerializable, abc.ABC):
         """
         return np.ones(()) if error is None else error
 
+    def unit_noise_items(self, data: Dataset) -> list[str]:
+        """
+        Return the names of the items of the given data whose values
+        count with a noise of 1 in their unit (see noise): here, those
+        without errors. Their chi-square, and the uncertainties of a
+        fit, are then of that noise, not of theirs.
+        """
+        return [key for key, item in data.items() if item.error() is None]
+
     @abc.abstractmethod
     def takes_missing_values(self) -> bool:
         """
@@ -553,6 +562,13 @@ class LikelihoodGauss(Likelihood):
         scale, jitter = self.noise_values(key, params)
         return np.hypot(scale * error, jitter)
 
+    def unit_noise_items(self, data: Dataset) -> list[str]:
+        # Not those whose noise is scaled: the scale is the noise itself
+        # (a jitter alone adds to the 1)
+        return [
+            key for key in super().unit_noise_items(data)
+            if self.noise_params(key)[0] is None]
+
     def noise_values(
             self, key: str, params: ParamValues
     ) -> tuple[float, float]:
@@ -776,6 +792,10 @@ class LikelihoodUser(Likelihood):
                     title='User parameter',
                     desc="a parameter of the function of the likelihood")
                 for name in self._params}
+
+    def unit_noise_items(self, data: Dataset) -> list[str]:
+        # Its function gives the noise of the values
+        return []
 
     def takes_missing_values(self) -> bool:
         return True
