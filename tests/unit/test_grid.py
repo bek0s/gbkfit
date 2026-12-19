@@ -218,6 +218,18 @@ def test_a_medium_without_a_rest_is_that_of_the_rest_of_the_data():
         SpectralAxis(medium='air', rest='1420.405752 MHz')
 
 
+def test_a_medium_or_convention_a_rest_refuses_is_at_its_option():
+    # Both were at the spectral axis as a whole
+    from gbkfit.config import config_path
+    from gbkfit.grid import SpectralAxis
+    for options, option in [
+            (dict(convention='radio', rest='6563 Angstrom'), 'convention'),
+            (dict(medium='air', rest='1420.405752 MHz'), 'medium')]:
+        with pytest.raises(ValueError) as caught, config_path('spectral'):
+            SpectralAxis(**options)
+        assert caught.value.config_path == ['spectral', option]
+
+
 def test_a_rest_wavelength_in_any_unit_has_a_medium():
     # Angstrom were refused a medium, and the convention of one was
     # another than that of the same rest in m

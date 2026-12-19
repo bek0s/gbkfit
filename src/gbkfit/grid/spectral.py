@@ -20,7 +20,7 @@ from pydantic import PositiveInt
 import gbkfit.units
 from gbkfit.config import (
     BasicParser, LabelledEnum, QuantityOrText, Serializable, Unit,
-    UnitKinds, check_options, plain_values)
+    UnitKinds, check_options, config_path, plain_values)
 from gbkfit.constants import C_KMS, C_MS
 
 if typing.TYPE_CHECKING:
@@ -580,12 +580,15 @@ class SpectralAxis(Serializable):
     ):
         check_options(SpectralAxis.__init__, locals())
         self._rest = make_rest(rest)
-        # The medium and the convention are checked against the rest,
-        # and kept as given (not with the defaults of the rest); a
-        # medium without a rest is of the rest of the data
+        # The medium and the convention are checked against the rest
+        # (each at its option), and kept as given (not with the defaults
+        # of the rest); a medium without a rest is of the rest of the
+        # data
         if self._rest is not None:
-            make_medium(medium, self._rest)
-        make_convention(convention, self._rest)
+            with config_path('medium'):
+                make_medium(medium, self._rest)
+        with config_path('convention'):
+            make_convention(convention, self._rest)
         self._size = None if size is None else int(size)
         self._step = None if step is None else float(step)
         self._rpix = None if rpix is None else float(rpix)
