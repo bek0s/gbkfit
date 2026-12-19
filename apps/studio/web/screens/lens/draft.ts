@@ -34,26 +34,31 @@ export function useLensDraft(project: string, name: string) {
   const state = draft ?? saved;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
   useUnsaved(dirty);
+  const lensDirty = draft !== null && JSON.stringify(draft.options) !== JSON.stringify(saved?.options);
+  const paramsDirty = draft !== null && JSON.stringify(draft.properties) !== JSON.stringify(saved?.properties);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<Error | null>(null);
+  const { settle } = edits;
   const save = useCallback(async () => {
-    if (!draft) return;
+    if (!draft || saving) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await updateBlock.mutateAsync({ path: lensPath, content: draft.options });
-      // (the other options of the params block, e.g. its priors, as they
-      // were)
-      const content = { ...(paramsBlock ?? {}), properties: draft.properties };
-      if (paramsBlock) await updateBlock.mutateAsync({ path: paramsPath, content });
-      else await createBlock.mutateAsync({ folder: 'params', name, content });
-      edits.settle();
+      if (lensDirty) await updateBlock.mutateAsync({ path: lensPath, content: draft.options });
+      if (paramsDirty) {
+        // (the other options of the params block, e.g. its priors, as
+        // they were)
+        const content = { ...(paramsBlock ?? {}), properties: draft.properties };
+        if (paramsBlock) await updateBlock.mutateAsync({ path: paramsPath, content });
+        else await createBlock.mutateAsync({ folder: 'params', name, content });
+      }
+      settle(draft);
     } catch (e) {
       setSaveError(e as Error);
     } finally {
       setSaving(false);
     }
-  }, [draft, lensPath, paramsPath, paramsBlock, updateBlock, createBlock, name, edits]);
+  }, [draft, saving, lensDirty, paramsDirty, lensPath, paramsPath, paramsBlock, updateBlock, createBlock, name, settle]);
   return {
     state,
     loaded: saved !== undefined && !paramsPiece.isPending,

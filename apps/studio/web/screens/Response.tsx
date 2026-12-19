@@ -115,7 +115,7 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   const shown = settled ?? options;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
   useUnsaved(dirty);
-  const save = () => draft && path && update.mutate({ path, content: draft }, { onSuccess: edits.settle });
+  const save = () => draft && path && update.mutate({ path, content: draft }, { onSuccess: () => edits.settle(draft) });
   const saving = {
     dirty,
     saving: update.isPending,

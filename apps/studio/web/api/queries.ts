@@ -501,7 +501,11 @@ export function useCreateBlock(project: string) {
   return useMutation({
     mutationFn: ({ folder, name, content }: { folder: string; name: string; content?: Record<string, unknown> }) =>
       data(api.POST('/api/v1/pieces', { body: { project, folder, name, content } })),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.project(project) }),
+    onSuccess: (path, { content }) => {
+      // (as made, until read: e.g. as its screen shows it)
+      if (content) client.setQueryData(keys.piece(path), content);
+      return client.invalidateQueries({ queryKey: keys.project(project) });
+    },
   });
 }
 
@@ -708,7 +712,10 @@ export function useUpdateBlock() {
     mutationFn: async ({ path, content }: { path: string; content: Record<string, unknown> }) => {
       checked(await api.PUT('/api/v1/pieces/{path}', { params: { path: { path } }, body: content }));
     },
-    onSuccess: (_, { path }) => {
+    onSuccess: (_, { path, content }) => {
+      // (as written, until read again: the screen shows no old options
+      // in between)
+      client.setQueryData(keys.piece(path), content);
       client.invalidateQueries({ queryKey: keys.piece(path) });
       // (its type and time, as its project says them)
       client.invalidateQueries({ queryKey: ['project'] });

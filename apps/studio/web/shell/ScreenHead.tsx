@@ -128,11 +128,12 @@ function useSaveKeys(s: Saving, auto: boolean) {
     if (auto) return;
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return;
-      const { dirty, save, undo, redo } = latest.current;
+      const { dirty, saving, save, undo, redo } = latest.current;
       const key = event.key.toLowerCase();
       if (key === 's') {
         event.preventDefault();
-        if (dirty) void save();
+        // (as the button: once, while a save runs)
+        if (dirty && !saving) void save();
         return;
       }
       const typing =

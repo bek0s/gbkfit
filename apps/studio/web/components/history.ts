@@ -22,9 +22,9 @@ export interface Edits<T> {
   // Change it: to a value, to a change of the value shown (as saved, if not
   // edited), or to null, as saved (a revert)
   set: (next: T | null | ((current: T | null) => T | null)) => void;
-  // As a save has made the value edited the block as saved: the history
-  // stays
-  settle: () => void;
+  // As a save has made the value saved the block as saved: shown as
+  // saved, unless edited since; the history stays
+  settle: (saved: T) => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -49,9 +49,9 @@ export function useEdits<T>(saved: T | undefined): Edits<T> {
       return { past: shown === undefined ? past : [...past, shown].slice(-STEPS), present: value, future: [] };
     });
   }, []);
-  const settle = useCallback(() => {
+  const settle = useCallback((saved: T) => {
     last.current = 0;
-    setHistory(({ past, future }) => ({ past, present: null, future }));
+    setHistory(({ past, present, future }) => ({ past, present: present === saved ? null : present, future }));
   }, []);
   const undo = useCallback(() => {
     last.current = 0;

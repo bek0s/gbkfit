@@ -11,9 +11,8 @@
 // others; resampled to a new number of rings; those of parameters gone,
 // removed). The step of history of the edit is updated in place.
 import { useDebouncedValue } from '@mantine/hooks';
-import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { keys, useBlockPath, useCreateBlock, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
+import { useBlockPath, useCreateBlock, useGalaxyParameters, useOptionalPiece, usePiece, useProject, useSchema, useUpdateBlock } from '../../api/queries';
 import { isObject, type Defs } from '../../components/SchemaForm';
 import { getAt, ringRadii, withOpacitiesInStep, type Options, type Path } from './options';
 import { transition, type OwnerMap, type Param, type Properties } from './params';
@@ -45,7 +44,6 @@ export function useGalaxyDraft(project: string, name: string) {
   const paramsBlocks = useProject(project).data?.pieces.params;
   const paramsPiece = useOptionalPiece(paramsPath, paramsBlocks && paramsBlocks.includes(name));
   const schema = useSchema();
-  const client = useQueryClient();
   const updateBlock = useUpdateBlock();
   const createBlock = useCreateBlock(project);
 
@@ -169,13 +167,11 @@ export function useGalaxyDraft(project: string, name: string) {
     try {
       if (galaxyDirty) {
         await updateBlock.mutateAsync({ path: galaxyPath, content: state.options });
-        client.setQueryData(keys.piece(galaxyPath), state.options);
       }
       if (paramsDirty) {
         const content = { ...(paramsBlock ?? {}), properties: state.properties };
         if (paramsBlock) await updateBlock.mutateAsync({ path: paramsPath, content });
         else await createBlock.mutateAsync({ folder: 'params', name, content });
-        client.setQueryData(keys.piece(paramsPath), content);
       }
       // (as saved now, unless edited since; the history stays, to undo
       // past the save)
@@ -185,7 +181,7 @@ export function useGalaxyDraft(project: string, name: string) {
     } finally {
       setSaving(false);
     }
-  }, [state, saving, galaxyDirty, paramsDirty, updateBlock, galaxyPath, paramsPath, paramsBlock, createBlock, name, client]);
+  }, [state, saving, galaxyDirty, paramsDirty, updateBlock, galaxyPath, paramsPath, paramsBlock, createBlock, name]);
 
   const revert = useCallback(() => {
     gesture.current = null;

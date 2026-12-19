@@ -42,7 +42,7 @@ function useSetupDraft(path: string) {
   const save = useCallback(async () => {
     if (!dirty || edited === null) return;
     await update.mutateAsync({ path, content: edited });
-    edits.settle();
+    edits.settle(edited);
   }, [dirty, edited, path, update, edits]);
   return {
     state,

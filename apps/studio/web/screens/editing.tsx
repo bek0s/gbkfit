@@ -38,7 +38,7 @@ export function useEditedBlock(project: string, folder: string, name: string): E
     error: piece.error ?? schema.error,
     dirty,
     set: edits.set,
-    save: () => draft && update.mutate({ path, content: draft }, { onSuccess: edits.settle }),
+    save: () => draft && update.mutate({ path, content: draft }, { onSuccess: () => edits.settle(draft) }),
     revert: () => edits.set(null),
     undo: edits.undo,
     redo: edits.redo,
