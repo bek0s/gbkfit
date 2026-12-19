@@ -387,10 +387,12 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
 
 // The length of an arcsec at the distance of a galaxy (kpc): of its
 // parameter of distance in Mpc (D times pi / 648000 Mpc, in kpc), if it has
-// one with a value
+// one with a value, else as the library gives it (e.g. of a distance from
+// the redshift)
 export function kpcPerArcsecOf(draft: GalaxyDraft): number | null {
   const param = draft.params.find((p) => p.owner.length === 1 && p.owner[0] === 'distance');
-  if (!param || param.unit !== 'Mpc') return null;
+  if (!param) return draft.kpcPerArcsec;
+  if (param.unit !== 'Mpc') return null;
   const setting = settingOf(draft.state?.properties ?? {}, param);
   const mpc = setting.kind === 'fixed' || setting.kind === 'free' ? setting.values[0] : undefined;
   return typeof mpc === 'number' && mpc > 0 ? (mpc * 1000 * Math.PI) / 648000 : null;
@@ -409,8 +411,8 @@ function typeEntries(defs: Defs | undefined, family: string, current: string, on
 }
 
 // The galaxy as a whole: its distance (its kind a menu, at its title; of
-// a parameter, its row, the length of an arcsec there under its title)
-// and its redshift
+// a parameter, its row, else where it comes from in a box; the length of
+// an arcsec there under its title) and its redshift
 function GalaxyBlock({ ctx }: { ctx: Ctx }) {
   const { defs, options, params, set } = ctx;
   const distance = isObject(options.distance) ? options.distance : null;
@@ -420,6 +422,7 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
   // (of the bounds of the library: e.g. blueshifts, above -1)
   const redshift = ((defs?.Galaxy as Schema | undefined)?.properties as Record<string, Schema> | undefined)?.redshift;
   const redshiftValid = (v: number) => withinBounds(v, redshift ? ((redshift.anyOf as Schema[] | undefined) ?? [redshift]).filter((b) => b.type === 'number') : []);
+  const scale = ctx.kpcPerArcsec === null ? undefined : `1″ = ${significant(ctx.kpcPerArcsec * 1000, 3)} pc`;
   const kind = (
     <DropMenu
       label="The distance of the galaxy"
@@ -446,12 +449,19 @@ function GalaxyBlock({ ctx }: { ctx: Ctx }) {
             param={distanceParam}
             rings={null}
             title={kind}
-            note={ctx.kpcPerArcsec === null ? undefined : `1″ = ${significant(ctx.kpcPerArcsec * 1000, 3)} pc`}
+            note={scale}
             open={ctx.row === distanceParam.name}
             onOpen={() => ctx.onRow(distanceParam.name)}
           />
+        ) : distance ? (
+          <Row
+            title={kind}
+            sub={scale}
+            wide
+            box={<span className="sh-num ob-ro fx-ro">{titled(defs, 'distance', distanceType).label.toLowerCase()}</span>}
+          />
         ) : (
-          <Row title={kind} sub={distance ? titled(defs, 'distance', distanceType).label.toLowerCase() : 'none: angles only'} />
+          <Row title={kind} sub="none: angles only" />
         )}
         </ProblemField>
         <ProblemField path={['redshift']} label="Redshift">

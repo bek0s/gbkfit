@@ -502,8 +502,8 @@ export interface paths {
         /**
          * Galaxy Parameters
          * @description Describe a galaxy of the options of a piece of a project, as the
-         *     library does without devices: the parameters it has, and its
-         *     problems.
+         *     library does without devices: the parameters it has, its problems,
+         *     and its scale.
          */
         post: operations["galaxy_parameters_api_v1_parameters_post"];
         delete?: never;
@@ -1898,8 +1898,10 @@ export interface components {
          * @description A galaxy as the library describes it (see Galaxies.describe): its
          *     parameters ({name, title, desc, size, default, unit, range, period,
          *     owner}, in its order), its problems ({severity, path, message};
-         *     paths in the galaxy), and whether it was made as a whole (else its
-         *     parameters are those of its parts made on their own).
+         *     paths in the galaxy), whether it was made as a whole (else its
+         *     parameters are those of its parts made on their own), and the
+         *     length (kpc) of an arcsec at it, if its distance has no parameters
+         *     (e.g. from its redshift; in the default cosmology).
          */
         GalaxyInfo: {
             /** Parameters */
@@ -1910,6 +1912,8 @@ export interface components {
             problems: components["schemas"]["Problem"][];
             /** Whole */
             whole: boolean;
+            /** Kpc Per Arcsec */
+            kpc_per_arcsec: number | null;
         };
         /**
          * GalaxyRenderRequest

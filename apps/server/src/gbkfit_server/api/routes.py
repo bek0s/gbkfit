@@ -486,8 +486,8 @@ def view_lsf(server: ServerDep, request: LSFRequest) -> LSFViewInfo:
 def galaxy_parameters(server: ServerDep, request: GalaxyRequest) -> GalaxyInfo:
     """
     Describe a galaxy of the options of a piece of a project, as the
-    library does without devices: the parameters it has, and its
-    problems.
+    library does without devices: the parameters it has, its problems,
+    and its scale.
     """
     return GalaxyInfo.model_validate(
         server.galaxies.describe(request.project, request.galaxy),

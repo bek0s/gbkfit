@@ -17,6 +17,8 @@ from astropy.io import fits
 from fastapi.testclient import TestClient
 
 from gbkfit.config import FORMAT_VERSION, config_text
+from gbkfit.cosmology import DEFAULT
+from gbkfit.model.distance import KPC_PER_ARCSEC_MPC
 from gbkfit_server.api import create_app, openapi
 from gbkfit_server.services import frames
 from gbkfit_server.services.errors import Invalid
@@ -815,6 +817,19 @@ def test_the_parameters_of_a_galaxy_are_described(client):
     assert owners['vsys'] == ['components', 0]
     assert owners['vpt_vt'] == ['components', 0, 'vptraits', 0]
     assert info['problems'] == []
+    # The length of an arcsec at a distance of no parameters: from the
+    # redshift, in the default cosmology (of a galaxy drawn alone); a
+    # broken galaxy keeps it
+    assert info['kpc_per_arcsec'] is None
+    cosmological = dict(
+        components=[disk], distance=dict(type='cosmological'), redshift=0.01)
+    scale = DEFAULT.angular_diameter_distance(0.01) * KPC_PER_ARCSEC_MPC
+    for galaxy in (cosmological, dict(cosmological, components=[
+            dict(disk, name='gas'),
+            dict(disk, name='stars', rnodes=[1, 2, 4])])):
+        info = client.post('/api/v1/parameters', json=dict(
+            project='study', galaxy=galaxy)).json()
+        assert info['kpc_per_arcsec'] == pytest.approx(scale)
     # A galaxy of a band, seen in an image; one with problems
     band = dict(
         disk, type='continuum_thin_disk', vptraits=None, dptraits=None)

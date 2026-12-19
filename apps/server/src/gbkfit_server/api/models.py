@@ -199,12 +199,15 @@ class GalaxyInfo(BaseModel):
     A galaxy as the library describes it (see Galaxies.describe): its
     parameters ({name, title, desc, size, default, unit, range, period,
     owner}, in its order), its problems ({severity, path, message};
-    paths in the galaxy), and whether it was made as a whole (else its
-    parameters are those of its parts made on their own).
+    paths in the galaxy), whether it was made as a whole (else its
+    parameters are those of its parts made on their own), and the
+    length (kpc) of an arcsec at it, if its distance has no parameters
+    (e.g. from its redshift; in the default cosmology).
     """
     parameters: list[dict[str, Any]]
     problems: list[Problem]
     whole: bool
+    kpc_per_arcsec: float | None
 
 
 class LensRequest(BaseModel):

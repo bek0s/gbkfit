@@ -215,6 +215,9 @@ export function useGalaxyDraft(project: string, name: string) {
     // options shown), and whether it is of them
     params: partial ?? described?.params ?? [],
     problems: fresh ? problems : [],
+    // The length (kpc) of an arcsec at the galaxy, if its distance has
+    // no parameters (e.g. from its redshift), as the library gives it
+    kpcPerArcsec: description.data?.kpc_per_arcsec ?? null,
     // (a description that failed: e.g. the server could not be reached)
     describeError: description.error as Error | null,
   };
