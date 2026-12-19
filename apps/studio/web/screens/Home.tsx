@@ -6,8 +6,10 @@
 // last, and its notes (its README.md).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { components } from '../api/schema';
-import { useJobs, useNotes, useProject, useRenders, useSaveNotes } from '../api/queries';
+import { useBlockPath, useJobs, useNotes, usePiece, useProject, useRenders, useSaveNotes, useSchema } from '../api/queries';
+import { titleOf, type Defs } from '../components/SchemaForm';
 import { Button } from '../components/ui/basics';
+import { isObject } from './galaxy/options';
 import { ScreenHead } from '../shell/ScreenHead';
 import { kindOf } from '../shell/sections';
 import { useStudio } from '../studio';
@@ -73,7 +75,7 @@ function Start() {
     { title: 'Add your data', text: 'A cube or maps from FITS files: the Studio reads the header, finds the spectral axis and the beam, and keeps the originals.', act: 'Add data…', run: () => startAdding('datasets') },
     { title: 'Say how it is seen', text: 'An observation of the data: its PSF and LSF (from the header, or made here), and its noise.', act: 'New observation…', run: () => startAdding('observations') },
     { title: 'Build a galaxy', text: 'Its components (disks, a bulge…), their density, their motions, and the mass that moves them.', act: 'New galaxy…', run: () => startAdding('galaxies') },
-    { title: 'Compare, then fit', text: 'See the galaxy through the observation beside the data, move its parameters, then fit it.', act: 'Comes soon', run: null },
+    { title: 'Fit it', text: 'A fit puts the galaxy and the observation together with a fitter: see the model beside the data, move its parameters, then run it.', act: 'New fit…', run: () => startAdding('setups') },
   ];
   return (
     <div className="home-start">
@@ -81,11 +83,11 @@ function Start() {
       <p>Each step makes one thing and links it to the last; take them in any order. Home turns into the map of the project once there is something to show.</p>
       <div className="home-steps">
         {steps.map((step, i) => (
-          <div key={step.title} className="home-step" data-off={step.run === null || undefined}>
+          <div key={step.title} className="home-step">
             <span className="home-step-n">{i + 1}</span>
             <b>{step.title}</b>
             <span>{step.text}</span>
-            <Button kind={i === 0 ? 'primary' : undefined} disabled={step.run === null} onClick={() => step.run?.()}>
+            <Button kind={i === 0 ? 'primary' : undefined} onClick={step.run}>
               {step.act}
             </Button>
           </div>
@@ -227,7 +229,7 @@ function ProjectMap() {
                       onClick={() => go({ kind: 'block', folder: column.folder, name })}
                     >
                       <b>{name}</b>
-                      <span>{describe(column.folder, name, info.data?.links ?? [])}</span>
+                      <span>{column.folder === 'setups' && project !== null ? <FitterWord project={project} name={name} /> : describe(column.folder, name, info.data?.links ?? [])}</span>
                     </button>
                   );
                 })}
@@ -301,17 +303,23 @@ function mapOrder(pieces: Record<string, string[]>, links: Link[]): Record<strin
   return order;
 }
 
-// A word on a block of the map: the fitter of a fit, how many fits a
-// galaxy or an observation is in
+// A word on a galaxy or an observation of the map: how many fits it is in
+// (not the comparisons of the Studio)
 function describe(folder: string, name: string, links: Link[]): string {
-  const uses = links.filter((link) => link.source.folder === folder && link.source.name === name);
-  // (the fits it is in: not the comparisons of the Studio)
   const fits = links.filter((link) => link.source.folder === 'setups' && link.target.folder === folder && link.target.name === name).length;
-  if (folder === 'setups') {
-    const fitter = uses.find((link) => link.target.folder === 'fitters');
-    return fitter ? `with ${fitter.target.name}` : 'no fitter yet';
-  }
   return `in ${fits} ${fits === 1 ? 'fit' : 'fits'}`;
+}
+
+// A word on a fit of the map: its fitter, a block of the project or its
+// own (written in the fit, which no link says), else none yet
+function FitterWord({ project, name }: { project: string; name: string }) {
+  const piece = usePiece(useBlockPath(project, 'setups', name)).data;
+  const defs = useSchema().data?.$defs as Defs | undefined;
+  if (piece === undefined) return <>…</>;
+  const fitter = isObject(piece) ? piece.fitter : undefined;
+  if (typeof fitter === 'string') return <>with {fitter}</>;
+  if (isObject(fitter) && typeof fitter.type === 'string') return <>with {titleOf(defs, 'fitter', fitter.type)}</>;
+  return <>no fitter yet</>;
 }
 
 // What runs, in brief (the Activity drawer of the bar has it all)

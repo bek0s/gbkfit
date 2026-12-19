@@ -445,7 +445,6 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .home-step b { font: var(--text-subtitle); }
 .home-step span { color: var(--fg2); font: var(--text-body); }
 .home-step > :last-child { margin-top: auto; }
-.home-step[data-off] { opacity: .6; }
 .home-step-n { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent-text) !important; font: var(--text-data) !important; }
 .recent { display: grid; gap: 2px; }
 
