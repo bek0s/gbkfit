@@ -11,7 +11,7 @@
 import { Combobox, Menu, UnstyledButton } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { blockPath, useDescription, useLsfView, usePartProblems, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
+import { blockPath, useDescription, useLsfView, useObservationSampling, usePartProblems, usePiece, useProject, usePsfView, useReferences, useSchema, useUpdateBlock, type LsfAt, type SpectralKindOption, type Velocity } from '../api/queries';
 import { kept } from '../components/arrays';
 import { ColourBar } from '../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../components/colours';
@@ -432,15 +432,16 @@ function SizeField({ value, unit, label, onChange }: { value: string; unit: stri
 type Grid = { step: Step; rest: string | null; pending: boolean; problem: string | null };
 
 // What a response is drawn on of an observation or a dataset (none: of
-// none): of an observation, what its grid and channels give; of a dataset,
-// from the header of the file of its data (of its first map, of moment
-// maps), read as the dataset reads it (its rest as the server writes it,
-// e.g. '6562.8 Angstrom')
+// none): of an observation, its sampling as the library makes it; of a
+// dataset, from the header of the file of its data (of its first map, of
+// moment maps), read as the dataset reads it (its rest as the server
+// writes it, e.g. '6562.8 Angstrom')
 function useGridOf(project: string, family: Family, of: Of | null): Grid {
   const info = useProject(project).data;
   const observation = usePiece(of?.source === 'observation' ? blockPath(project, info, 'observations', of.name) : null);
   const options = observation.data as Options | undefined;
   const spectral = objectAt(options ?? {}, 'spectral');
+  const sampling = useObservationSampling(project, options);
   const name = of?.source === 'dataset' ? of.name : null;
   const datasetPiece = usePiece(name === null ? null : blockPath(project, info, 'datasets', name));
   const dataset = datasetPiece.data as Options | undefined;
@@ -458,23 +459,16 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
   const reading = { rest: given, velocity, kind: textAt(axis, 'kind') as SpectralKindOption | null, spectralUnit: textAt(axis, 'unit'), dataUnit: null };
   const arrays = useDescription(file ? joinPath(project, file) : null, reading);
   const array = (arrays.data ?? []).find((a) => a.name === hdu || a.index === hdu) ?? arrays.data?.[0];
-  const pending = observation.isLoading || datasetPiece.isLoading || arrays.isLoading;
+  const pending = observation.isLoading || sampling.isLoading || datasetPiece.isLoading || arrays.isLoading;
   if (of === null) return { step: null, rest: null, pending: false, problem: null };
   if (pending) return { step: null, rest: null, pending, problem: `Reading ${name ?? of.name}…` };
   if (of.source === 'observation' && options === undefined) return { step: null, rest: null, pending, problem: `Cannot read ${of.name}.` };
-  // (of an observation, what its grid and channels give: of a PSF, a number
-  // of x and y, or its x and y)
+  // (of an observation, the pixels of its field or its channels)
   if (name === null) {
-    const step = family === 'psf' ? options?.step : spectral.step;
-    const own: Step =
-      typeof step === 'number'
-        ? family === 'psf'
-          ? [Math.abs(step), Math.abs(step)]
-          : [Math.abs(step)]
-        : family === 'psf' && Array.isArray(step) && step.length === 2 && step.every((n) => typeof n === 'number')
-          ? (step as number[]).map(Math.abs)
-          : null;
-    return { step: own, rest: textAt(spectral, 'rest'), pending: false, problem: own === null ? `${of.name} gives no ${UNITS[family].of}.` : null };
+    const { field = null, channels = null } = sampling.data ?? {};
+    const own: Step = family === 'psf' ? (field && [Math.abs(field.step[0]), Math.abs(field.step[1])]) : channels && [Math.abs(channels.step)];
+    const problem = own !== null ? null : sampling.error ? `${of.name}: ${problemText(sampling.error.message)}` : `${of.name} gives no ${UNITS[family].of}.`;
+    return { step: own, rest: textAt(spectral, 'rest'), pending: false, problem };
   }
   // (of a PSF, its x and y; of an LSF, the width of its channels)
   const step: Step = array?.step ? (family === 'psf' ? [Math.abs(array.step[0]), Math.abs(array.step[1])] : array.step.length === 3 ? [Math.abs(array.step[2])] : null) : null;
