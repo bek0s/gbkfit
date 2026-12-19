@@ -71,7 +71,7 @@ from . import _quadrature
 from ._cache import cached
 from ._rings import (
     Geometry, HeightGrid, Panels, check_pdfs, from_key, height_grid,
-    height_grid_of, thick_kernel, to_key)
+    height_grid_of, thick_kernel, to_key, vertical_kernel)
 from .base import Axis
 
 
@@ -140,21 +140,6 @@ def sheet_weights(
         np.ascontiguousarray(weights.transpose(0, 2, 1)), means)
 
 
-def _vertical_kernel(
-        a: np.ndarray, d: np.ndarray, R: float, zeta: np.ndarray
-) -> np.ndarray:
-    """
-    Return zeta 4 a E(m) / ((d^2 + zeta^2) sqrt((a + R)^2 + zeta^2)),
-    the vertical pull of the ring at a of a sheet on the point at the
-    height zeta above it (per G and surface density), d = a - R apart
-    (to keep its precision near R).
-    """
-    near2 = d ** 2 + zeta ** 2
-    far2 = (a + R) ** 2 + zeta ** 2
-    return zeta * 4 * a * scipy.special.ellipe(1 - near2 / far2) \
-        / (near2 * np.sqrt(far2))
-
-
 def _radial_kernel(
         a: np.ndarray, d: np.ndarray, R: float, zeta: np.ndarray
 ) -> np.ndarray:
@@ -162,14 +147,14 @@ def _radial_kernel(
     Return 2 a / (R D) [K(m) - E(m) (a^2 - R^2 + zeta^2) / (d^2 +
     zeta^2)], the radial pull of the ring at a of a sheet on the point
     at the height zeta above it (per G and surface density;
-    see _vertical_kernel), 0 on the axis.
+    see _rings.vertical_kernel), 0 on the axis.
     """
     if R == 0:
         return np.zeros(np.broadcast_shapes(np.shape(a), np.shape(zeta)))
     return thick_kernel(R, a, d, zeta) / (2 * R)
 
 
-_KERNELS = dict(R=_radial_kernel, z=_vertical_kernel)
+_KERNELS = dict(R=_radial_kernel, z=vertical_kernel)
 
 
 def _mean_basis(panels: Panels, R: float) -> np.ndarray:
@@ -600,8 +585,7 @@ def disk_force(
         R: np.ndarray,
         z: np.ndarray,
         degree: int = 1,
-        cuts: npt.ArrayLike = (),
-        keep: bool = True
+        cuts: npt.ArrayLike = ()
 ) -> DiskForce:
     """
     Return the radial ('R') or the vertical ('z') force of a disk at the
@@ -610,17 +594,13 @@ def disk_force(
     each panel between the knots (kpc, increasing, from the inner to the
     outer edge of the disk) and 0 outside them; the pdfs of the height
     of a thick one end at the cuts (kpc, above its plane;
-    see _rings.HeightGrid), if any. Its weights are kept in the cache,
-    unless keep is False (of knots that change with the values of
-    parameters, whose entries would push out the others).
+    see _rings.HeightGrid), if any. Its weights are kept in the cache.
     """
     R = np.asarray(R, dtype=float).ravel()
     z = np.asarray(z, dtype=float).ravel()
     near = near_points(z, float(knots[-1]))
     geometry = Geometry.from_knots(knots, R[near], degree)
-    sheets = sheet_weights if keep else sheet_weights.__wrapped__
-    radial = _radial_weights if keep else _radial_weights.__wrapped__
     return DiskForce(
-        sheets(geometry.knots_key, geometry.radii_key, degree, axis),
-        radial(geometry.knots_key, degree), geometry, R, z, near, axis,
-        height_grid(cuts, geometry.scale))
+        sheet_weights(geometry.knots_key, geometry.radii_key, degree, axis),
+        _radial_weights(geometry.knots_key, degree), geometry, R, z, near,
+        axis, height_grid(cuts, geometry.scale))

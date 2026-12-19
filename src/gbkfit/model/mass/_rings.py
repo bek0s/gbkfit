@@ -147,7 +147,8 @@ def thin_kernel(
 
 
 def thick_kernel(
-        R: float, a: np.ndarray, d: np.ndarray, h: np.ndarray) -> np.ndarray:
+        R: npt.ArrayLike, a: np.ndarray, d: np.ndarray, h: np.ndarray
+) -> np.ndarray:
     """
     Return 4 a / D [K - E (a^2 - R^2 + h^2) / (d^2 + h^2)]: the pull of
     the ring at a and h (per G and density), for h > 0 (d = a - R,
@@ -159,6 +160,21 @@ def thick_kernel(
     return 4 * a / np.sqrt(d2) * (
         scipy.special.ellipkm1(p)
         - scipy.special.ellipe(1 - p) * (d * (a + R) + h ** 2) / near2)
+
+
+def vertical_kernel(
+        a: np.ndarray, d: np.ndarray, R: npt.ArrayLike, zeta: np.ndarray
+) -> np.ndarray:
+    """
+    Return zeta 4 a E(m) / ((d^2 + zeta^2) sqrt((a + R)^2 + zeta^2)),
+    the vertical pull of the ring at a of a sheet on the point at the
+    height zeta above it (per G and surface density), d = a - R apart
+    (to keep its precision near R).
+    """
+    near2 = d ** 2 + zeta ** 2
+    far2 = (a + R) ** 2 + zeta ** 2
+    return zeta * 4 * a * scipy.special.ellipe(1 - near2 / far2) \
+        / (near2 * np.sqrt(far2))
 
 
 # A kernel of a ring: its values at the radii a of an array, of

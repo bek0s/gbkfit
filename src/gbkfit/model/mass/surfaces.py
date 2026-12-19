@@ -26,7 +26,7 @@ from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.params.pdescs import ParamScalarDesc, ParamVectorDesc
 from . import (
     _disk_forces, _disk_gravity, _disk_potential, _exponential, _quadrature,
-    _rings)
+    _ring_forces, _rings)
 from .base import (
     Axis, ComponentDensity, FollowsComponent, MassContext, Nodes,
     height_potential)
@@ -430,7 +430,9 @@ class SurfaceGaussRing(DiskSurface):
     r_peak s (pi / 2)^(1/2) (1 + erf(r_peak / (s 2^(1/2))))). Thin only
     (as DysmalPy's GaussianRing): its circular velocity is the pull of
     its rings, by quadrature (see _ring_vcirc2), to about 1e-10 of its
-    largest value; negative inside it, which it pulls outwards.
+    largest value; negative inside it, which it pulls outwards. Its
+    forces off its plane are those of _ring_forces, to about 2e-7 of
+    2 pi G S_0.
     """
 
     @staticmethod
@@ -464,9 +466,7 @@ class SurfaceGaussRing(DiskSurface):
             context: MassContext
     ) -> np.ndarray:
         peak, sigma = params['r_peak'], self._sigma(params)
-        scale = 10 ** params['log_m'] / (
-            2 * np.pi * _gauss_ring_integral(np.inf, peak, sigma))
-        return scale * np.exp(
+        return self._peak_density(params) * np.exp(
             -(np.asarray(R, dtype=float) - peak) ** 2 / (2 * sigma ** 2))
 
     def cylinder_mass(
@@ -509,28 +509,24 @@ class SurfaceGaussRing(DiskSurface):
             params: ParamValues,
             context: MassContext
     ) -> np.ndarray:
-        # Polynomials of degree 8 on panels of half a dispersion, within
-        # _RING_REACH of the peak; their weights change with its
-        # parameters, so they are built each time, not cached (about 1 s
-        # a step at the heights of a layer at 40 radii)
+        # By quadrature with the singular parts of its kernels taken out
+        # (see _ring_forces): about 50 ms at the heights of a layer at
+        # 40 radii
         if not vertical.thin(context):
             raise NotImplementedError(
                 "a Gaussian ring is thin only (vertical: thin)")
-        peak, sigma = params['r_peak'], self._sigma(params)
-        R, z = np.broadcast_arrays(
-            np.asarray(R, dtype=float), np.asarray(z, dtype=float))
-        knots = np.unique(np.clip(
-            peak + sigma * np.arange(-_RING_REACH, _RING_REACH + 0.25, 0.5),
-            0, None))
-        force = _disk_forces.disk_force(axis, knots, R, z, 8, keep=False)
-        return force.thin(
-            self.surface_density(force.radii, params, context)
-        ).reshape(R.shape)
+        return G * self._peak_density(params) * _ring_forces.ring_force(
+            axis, R, z, params['r_peak'], self._sigma(params))
 
     @staticmethod
     def _sigma(params: ParamValues) -> float:
         """Return its dispersion s (kpc)."""
         return params['fwhm'] * gaussian_fwhm_to_sigma
+
+    def _peak_density(self, params: ParamValues) -> float:
+        """Return its peak surface density S_0 (Msun/kpc^2)."""
+        return 10 ** params['log_m'] / (2 * np.pi * _gauss_ring_integral(
+            np.inf, params['r_peak'], self._sigma(params)))
 
 
 def _gauss_ring_integral(

@@ -331,15 +331,15 @@ def ring_radial_force(sigma, R, z, edges):
     """
     The radial force of a thin disk (see ring_vertical_force): the pull
     of its rings, -G sigma(a) 2 a / (R D) [K(m) - E(m) (a^2 - R^2 + z^2)
-    / ((a
-    - R)^2 + z^2)] da, D^2 = (a + R)^2 + z^2, m = 4 a R / D^2.
+    / ((a - R)^2 + z^2)] da, D^2 = (a + R)^2 + z^2, m = 4 a R / D^2 (of
+    1 - m = ((a - R)^2 + z^2) / D^2, which keeps its precision near R).
     """
     def pull(a):
-        far2 = (a + R) ** 2 + z ** 2
-        m = 4 * a * R / far2
+        near2, far2 = (a - R) ** 2 + z ** 2, (a + R) ** 2 + z ** 2
+        p = near2 / far2
         return -G * float(sigma(np.array(a))) * 2 * a / (R * np.sqrt(far2)) \
-            * (scipy.special.ellipk(m) - scipy.special.ellipe(m)
-               * (a ** 2 - R ** 2 + z ** 2) / ((a - R) ** 2 + z ** 2))
+            * (scipy.special.ellipkm1(p) - scipy.special.ellipe(1 - p)
+               * (a ** 2 - R ** 2 + z ** 2) / near2)
     lo, hi = edges[0], edges[-1]
     points = sorted(
         p for p in {*edges, R, R - 10 * abs(z), R + 10 * abs(z)}
@@ -439,6 +439,68 @@ def test_gaussian_rings_are_the_pull_of_their_rings(fwhm):
     mean_a2 = np.trapezoid(weight * a ** 2, a) / np.trapezoid(weight, a)
     assert ring.vcirc2(np.array([1e3]), params, CONTEXT)[0] \
         == pytest.approx(G * 1e10 / 1e3 * (1 + 3 * mean_a2 / 4e6), rel=1e-8)
+
+
+@pytest.mark.parametrize('peak, fwhm', [(5, 2), (10, 0.1), (0.5, 2), (0, 3)])
+def test_forces_of_gaussian_rings_are_the_pull_of_their_rings(peak, fwhm):
+    # Off the plane, against the pull of their rings by adaptive
+    # quadrature: about the ring and close to its plane (where the
+    # kernels peak within |z| of R), near the axis (of rings that reach
+    # it) and far away, to 1e-6 of the jump of the vertical force across
+    # the ring, 2 pi G S_0
+    ring = SurfaceGaussRing()
+    params = dict(log_m=10, r_peak=peak, fwhm=fwhm)
+    sigma = fwhm / (2 * np.sqrt(2 * np.log(2)))
+    radius = np.abs(np.concatenate((
+        peak + sigma * np.array([-1.5, 0.1, 0.3, 20]),
+        sigma * np.array([0.01, 0.5]))))
+    height = sigma * np.array([1e-6, -1e-2, 0.5, -30])
+    R, z = np.meshgrid(radius, height, indexing='ij')
+    edges = np.unique(np.clip(
+        peak + sigma * np.arange(-12, 12.5, 0.5), 0, None))
+
+    def density(a):
+        return ring.surface_density(a, params, CONTEXT)
+    jump = 2 * np.pi * G * density(peak)
+    for axis, pull in (('R', ring_radial_force), ('z', ring_vertical_force)):
+        expected = np.vectorize(
+            lambda r, h: pull(density, r, h, edges))(R, z)
+        np.testing.assert_allclose(
+            ring.force(axis, R, z, VerticalThin(), params, CONTEXT),
+            expected, rtol=1e-6, atol=1e-6 * jump)
+
+
+@pytest.mark.parametrize('peak, fwhm', [(5, 2), (0.5, 2)])
+def test_radial_forces_of_gaussian_rings_in_their_plane(peak, fwhm):
+    # -v^2 / R of their circular velocity, of the principal value of the
+    # pole of their kernel (see _ring_vcirc2), to 1e-6 of 2 pi G S_0
+    ring = SurfaceGaussRing()
+    params = dict(log_m=10, r_peak=peak, fwhm=fwhm)
+    sigma = fwhm / (2 * np.sqrt(2 * np.log(2)))
+    R = np.concatenate((
+        np.geomspace(1e-3, 30, 40), peak + sigma * np.array([-0.3, 0, 0.3])))
+    expected = -ring.vcirc2(R, VerticalThin(), params, CONTEXT) / R
+    jump = 2 * np.pi * G * ring.surface_density(peak, params, CONTEXT)
+    np.testing.assert_allclose(
+        ring.force('R', R, 0.0, VerticalThin(), params, CONTEXT), expected,
+        rtol=0, atol=1e-6 * jump)
+
+
+def test_vertical_forces_of_gaussian_rings_jump_across_them():
+    # Just off their plane, the pull of an infinite sheet of their
+    # surface density there, -2 pi G S(R) sign(z) (near the axis too);
+    # 0 in it
+    ring = SurfaceGaussRing()
+    params = dict(log_m=10, r_peak=5, fwhm=2)
+    R = np.array([0.5, 4, 5, 6, 9])
+    sheet = 2 * np.pi * G * ring.surface_density(R, params, CONTEXT)
+    jump = 2 * np.pi * G * ring.surface_density(5.0, params, CONTEXT)
+    above = ring.force('z', R, 1e-9, VerticalThin(), params, CONTEXT)
+    below = ring.force('z', R, -1e-9, VerticalThin(), params, CONTEXT)
+    np.testing.assert_allclose(above, -sheet, rtol=0, atol=1e-6 * jump)
+    np.testing.assert_array_equal(below, -above)
+    assert np.all(ring.force('z', R, 0.0, VerticalThin(), params, CONTEXT)
+                  == 0)
 
 
 class Layers:
@@ -1625,19 +1687,16 @@ def test_gaussian_rings_hold_their_mass(fwhm):
 
 
 def test_gaussian_rings_are_thin_only_and_not_cached():
-    # A thick ring is refused; the weights of its rings, which change
-    # with its parameters, are not kept (they would push out the others)
+    # A thick ring is refused; its forces, of nodes that change with its
+    # parameters, keep nothing in the cache (they would push out the
+    # weights of the other disks)
     with pytest.raises(ValueError, match="thin only"):
         MassModel([MassDisk('ring', SurfaceGaussRing(), VerticalSech2())])
     disk = MassDisk('ring', SurfaceGaussRing(), VerticalThin())
-
-    def kept():
-        return sum(key[0].endswith('._sheet_weights')
-                   for key in _cache._cache)
-    before = kept()
+    before = list(_cache._cache)
     disk.forces(np.array([3.0, 9]), np.array([0.5, 1]),
                 dict(log_m=9, r_peak=7.3, fwhm=1.7), CONTEXT)
-    assert kept() == before
+    assert list(_cache._cache) == before
 
 
 def test_thin_nodewise_disks_have_the_mass_of_their_cells():
