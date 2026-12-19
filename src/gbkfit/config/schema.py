@@ -318,7 +318,7 @@ class SchemaWriter:
             # a form suggests; its bounds are checked when it is read
             schema = {'type': 'string', 'format': 'quantity'}
             if (kinds := unit_kinds_of(type_)) is not None:
-                schema['unit_kinds'] = {
+                schema['unitKinds'] = {
                     kind: list(units) for kind, units in kinds.kinds}
             return schema
         schema = self.option(inner)

@@ -544,7 +544,7 @@ function PlainField({
 // A quantity of one value, as its text (e.g. '2.5 Angstrom'; the library
 // reads it), the units of its kinds suggested (see QuantityInput)
 function QuantityField({ node, value, onChange }: { node: Schema; value: string | undefined; onChange: (value: unknown) => void }) {
-  const kinds = isObject(node.unit_kinds) ? (node.unit_kinds as Record<string, string[]>) : {};
+  const kinds = isObject(node.unitKinds) ? (node.unitKinds as Record<string, string[]>) : {};
   return <QuantityInput value={value ?? ''} units={kinds} label="the quantity" onChange={(next) => onChange(next === '' ? undefined : next)} />;
 }
 
@@ -555,8 +555,8 @@ export function unitKinds(defs: Defs): Record<string, string[]> {
   const visit = (node: unknown) => {
     if (Array.isArray(node)) node.forEach(visit);
     else if (isObject(node)) {
-      if (node.format === 'quantity' && isObject(node.unit_kinds)) {
-        for (const [kind, units] of Object.entries(node.unit_kinds)) {
+      if (node.format === 'quantity' && isObject(node.unitKinds)) {
+        for (const [kind, units] of Object.entries(node.unitKinds)) {
           if (Array.isArray(units)) units.forEach((unit) => (kinds[kind] ??= new Set()).add(String(unit)));
         }
       }

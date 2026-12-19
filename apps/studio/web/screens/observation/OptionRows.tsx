@@ -300,7 +300,7 @@ export function OptionRow({
     return row(<TextBox value={names.join(', ')} label={heading} placeholder={none} onChange={(typed) => onChange(namesOf(typed))} />, { wideBox: true });
   }
   if (shape === 'quantity') {
-    const kinds = all.find((n) => isObject(n.unit_kinds))?.unit_kinds as Record<string, string[]> | undefined;
+    const kinds = all.find((n) => isObject(n.unitKinds))?.unitKinds as Record<string, string[]> | undefined;
     const [number, valueUnit] = typeof value === 'string' ? splitQuantity(value) : ['', ''];
     const units = Object.values(kinds ?? {}).flat();
     const squash = (u: string) => u.replace(/\s+/g, '');
