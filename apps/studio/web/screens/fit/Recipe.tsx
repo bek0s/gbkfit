@@ -282,21 +282,23 @@ function ItemsBlock({
   const items = itemsOf(setup, section);
   const lenses = useItemOptions(project, setup, 'lenses');
   const kind = section === 'galaxies' ? 'galaxy' : 'lens';
-  const names = items.map((item) => item.name).filter((n): n is string => n !== null);
+  // (the names of the items of the fit: each its own, as the library
+  // wants of its galaxies, lenses and observations)
+  const taken = (['galaxies', 'lenses', 'observations'] as const).flatMap((s) => itemsOf(setup, s).map((item) => item.name)).filter((n): n is string => n !== null);
   const own = ownProperties(setup);
   const parametersOf = (name: string | null) => params.filter((p) => p.item === (name ?? '')).map((p) => p.name);
   const onChange = (next: Item[]) => draft.edit((s) => withItems(s, section, next, valued));
   const add = (piece: string) => {
     if (section === 'galaxies' && items.length === 1 && items[0].name === null) {
       // (the first is named as the second comes: each needs a name)
-      const first = nameFor(items[0].piece ?? 'galaxy', []);
+      const first = nameFor(items[0].piece ?? 'galaxy', taken);
       draft.edit((s) => {
         const named = withItemName(s, 'galaxies', 0, first, parametersOf(null), valued);
-        return withItems(named, 'galaxies', [...itemsOf(named, 'galaxies'), { name: nameFor(piece, [first]), piece, options: null }], valued);
+        return withItems(named, 'galaxies', [...itemsOf(named, 'galaxies'), { name: nameFor(piece, [first, ...taken]), piece, options: null }], valued);
       });
       return;
     }
-    const name = section === 'lenses' || items.length > 0 ? nameFor(piece, names) : null;
+    const name = section === 'lenses' || items.length > 0 ? nameFor(piece, taken) : null;
     onChange([...items, { name, piece, options: null }]);
   };
   // (what a galaxy is, its components; a lens, its pieces)
@@ -340,7 +342,7 @@ function ItemsBlock({
                     selected={false}
                     onFold={() => {}}
                     onSelect={() => item.piece !== null && go({ kind: 'block', folder: section, name: item.piece })}
-                    onRename={item.name !== null ? (name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && draft.edit((s) => withItemName(s, section, i, name, parametersOf(item.name), valued)) : undefined}
+                    onRename={item.name !== null ? (name) => !taken.includes(name) && draft.edit((s) => withItemName(s, section, i, name, parametersOf(item.name), valued)) : undefined}
                     menu={menu}
                     menuTitle={`The ${kind} ${label}`}
                   />
