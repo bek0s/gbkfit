@@ -1,10 +1,11 @@
 """
 Tests of the Schwarzschild kinematics of spheroids (its configuration,
 the gravity and the observations it takes), of the recording of the
-orbits in the bins of their stars with data (objective._orbit_series)
-and of the objective that solves their weights
-(objective._orbit_blocks): the sky of the bins, the light of the
-spheroid in them, the solved weights and the model of the bins there.
+orbits in the bins of their stars with data
+(objective._blocks.orbit_series) and of the objective that solves
+their weights (objective._blocks.orbits): the sky of the bins, the
+light of the spheroid in them, the solved weights and the model of the
+bins there.
 """
 
 import copy
@@ -28,7 +29,7 @@ from gbkfit.objective import (
 from gbkfit.observation import (
     Depth, ObservationGroup, ObservationPixelSpectra,
     ObservationRegionMoments)
-from gbkfit.objective._orbit_series import _bins_light
+from gbkfit.objective._blocks.orbit_series import _bins_light
 from gbkfit.params import ParamSpace, solve_parser
 from test_spheroids import hernquist_mge
 
@@ -259,7 +260,7 @@ def test_the_weights_are_solved_again_when_their_noise_moves(
     # orbits), not that of an image of the galaxy: a step in the noise
     # of the image keeps its solution, one in that of the bins solves
     # again
-    import gbkfit.objective._orbit_blocks as orbit_blocks
+    import gbkfit.objective._blocks.orbits as orbit_blocks
     from gbkfit.dataset import DatasetPixelBrightness
     from gbkfit.observation import ObservationPixelBrightness
     solved = orbit_blocks.solve_together_rows

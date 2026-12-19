@@ -14,8 +14,7 @@ from gbkfit.model import Extras
 from gbkfit.observation import (
     GroupPlan, HostModelData, ModelData, ObservationGroup, models_to_host)
 from gbkfit.params import ParamDesc, ParamValues, Solution, Solve
-from ._block import Block
-from ._blocks import make_blocks
+from ._blocks import Block, make_blocks
 from ._comparisons import Comparison, comparison_of
 from ._solvable import solved_elements
 from .likelihoods import Likelihoods, _observation_named

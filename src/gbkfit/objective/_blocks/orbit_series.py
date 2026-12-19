@@ -21,7 +21,7 @@ from gbkfit.model.components.spheroids import (
 from gbkfit.moments import gauss_hermite_norm, moment_item
 from gbkfit.observation import ModelData, ModelItem
 from gbkfit.params import ModelEvaluationError, ParamValues
-from .likelihoods import _observation_named
+from ..likelihoods import _observation_named
 
 if TYPE_CHECKING:
     from gbkfit.observation import ObservationGroup, ObservationRegionMoments

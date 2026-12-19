@@ -14,10 +14,10 @@ from gbkfit.observation import GroupPlan, ModelData
 from gbkfit.params import (
     ParamValues, ParamView, Solution, Solve, StageCache, solve_together_rows)
 from gbkfit.utils import threadutils
-from ._block import BasisBlock
-from ._comparisons import Comparison
-from ._orbit_series import OrbitRecording, OrbitSeries
-from ._solvable import OrbitElements
+from .._comparisons import Comparison
+from .._solvable import OrbitElements
+from .base import BasisBlock
+from .orbit_series import OrbitRecording, OrbitSeries
 
 
 # The most threads of BLAS in the solves of the weights of orbits

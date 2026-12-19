@@ -8,12 +8,12 @@ scales (ScaleBlock).
 from collections.abc import Mapping
 
 from gbkfit.observation import GroupPlan
-from ._additive_blocks import AdditiveBlock
-from ._block import BasisBlock
-from ._comparisons import Comparison
-from ._orbit_blocks import orbit_block
-from ._scale_blocks import FluxScales, ScaleBlock
-from ._solvable import SolvedElements
+from .._comparisons import Comparison
+from .._solvable import SolvedElements
+from .additive import AdditiveBlock
+from .base import BasisBlock, Block
+from .orbits import orbit_block
+from .scales import FluxScales, ScaleBlock
 
 
 def make_blocks(

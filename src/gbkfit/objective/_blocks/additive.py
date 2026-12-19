@@ -16,8 +16,8 @@ from gbkfit.observation import GroupPlan
 from gbkfit.params import (
     ElementId, ParamValues, Solution, Solve, element_name, solve_together,
     with_elements)
-from ._block import BasisBlock
-from ._comparisons import Comparison
+from .._comparisons import Comparison
+from .base import BasisBlock
 
 
 class _Sums(NamedTuple):

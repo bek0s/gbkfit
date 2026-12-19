@@ -12,8 +12,8 @@ import numpy as np
 from gbkfit.driver import DeviceArray
 from gbkfit.observation import FluxScale, GroupPlan, ModelData
 from gbkfit.params import ParamValues, Solution, Solve, element_names
-from ._block import Block
-from ._comparisons import Comparison
+from .._comparisons import Comparison
+from .base import Block
 
 
 class ScaleBlock(Block):
