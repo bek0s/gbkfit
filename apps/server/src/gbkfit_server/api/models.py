@@ -343,12 +343,14 @@ class SetupInfo(BaseModel):
     owner the option of the setup that makes them, as a path; properties
     those its layers give them, by key; source the file of the layer
     that gives them, relative to the project), its problems ({severity,
-    path, message}; paths in the setup), and the sampling of each of its
-    observations as a fit makes it (the data win), in their order.
+    path, message}; paths in the setup), the sampling of each of its
+    observations as a fit makes it (the data win), in their order, and
+    why it cannot be fitted (no fitter, or no data), if it cannot.
     """
     parameters: list[dict[str, Any]]
     problems: list[Problem]
     observations: list[SamplingInfo] = []
+    fit_refusal: str | None = None
 
 
 class SetupChangeRequest(BaseModel):

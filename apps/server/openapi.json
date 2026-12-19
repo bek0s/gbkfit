@@ -6439,6 +6439,17 @@
             "type": "array",
             "title": "Observations",
             "default": []
+          },
+          "fit_refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Refusal"
           }
         },
         "type": "object",
@@ -6447,7 +6458,7 @@
           "problems"
         ],
         "title": "SetupInfo",
-        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nitem, owner, properties, source}, in the order of the library; item\nthe name of the item they are of, '' for one galaxy without a name;\nowner the option of the setup that makes them, as a path; properties\nthose its layers give them, by key; source the file of the layer\nthat gives them, relative to the project), its problems ({severity,\npath, message}; paths in the setup), and the sampling of each of its\nobservations as a fit makes it (the data win), in their order."
+        "description": "A setup as the library describes it (see Setups.describe): its\nparameters ({name, title, desc, size, default, unit, range, period,\nitem, owner, properties, source}, in the order of the library; item\nthe name of the item they are of, '' for one galaxy without a name;\nowner the option of the setup that makes them, as a path; properties\nthose its layers give them, by key; source the file of the layer\nthat gives them, relative to the project), its problems ({severity,\npath, message}; paths in the setup), the sampling of each of its\nobservations as a fit makes it (the data win), in their order, and\nwhy it cannot be fitted (no fitter, or no data), if it cannot."
       },
       "SetupObservedRequest": {
         "properties": {

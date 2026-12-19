@@ -2857,8 +2857,9 @@ export interface components {
          *     owner the option of the setup that makes them, as a path; properties
          *     those its layers give them, by key; source the file of the layer
          *     that gives them, relative to the project), its problems ({severity,
-         *     path, message}; paths in the setup), and the sampling of each of its
-         *     observations as a fit makes it (the data win), in their order.
+         *     path, message}; paths in the setup), the sampling of each of its
+         *     observations as a fit makes it (the data win), in their order, and
+         *     why it cannot be fitted (no fitter, or no data), if it cannot.
          */
         SetupInfo: {
             /** Parameters */
@@ -2872,6 +2873,8 @@ export interface components {
              * @default []
              */
             observations: components["schemas"]["SamplingInfo"][];
+            /** Fit Refusal */
+            fit_refusal?: string | null;
         };
         /**
          * SetupObservedRequest

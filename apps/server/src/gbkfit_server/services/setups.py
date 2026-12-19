@@ -44,11 +44,13 @@ class SetupDescription:
     severities, paths in the setup and messages); and the sampling of
     each of its observations as a fit makes it (the data win: e.g. the
     grid of its data; see Sampling), in their order, if the library
-    could make them.
+    could make them; and why it cannot be fitted, if it cannot (see
+    Description.fit_refusal).
     """
     parameters: list[dict[str, Any]]
     problems: list[dict[str, Any]]
     observations: list[Sampling] = dataclasses.field(default_factory=list)
+    fit_refusal: str | None = None
 
 
 class Setups:
@@ -106,7 +108,8 @@ class Setups:
         observations = [] if group is None else [
             Sampling(field_of(o), channels_of(o))
             for o in group.observations()]
-        return SetupDescription(parameters, problems, observations)
+        return SetupDescription(
+            parameters, problems, observations, description.fit_refusal())
 
 
     def changed(self, path: str, run: str) -> bool | None:

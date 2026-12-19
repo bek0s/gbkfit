@@ -8,7 +8,7 @@
 // edited as a draft, described by the library as it settles, and saved
 // as a whole (with undo and redo, see SaveControls); Run saves it, and
 // queues a run of it on the server.
-import { useDebouncedValue } from '@mantine/hooks';
+import { upperFirst, useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useBlockPath, usePiece, useSchema, useSetupDescription, useSetupStartChi2, useSubmitJob, useUpdateBlock } from '../../api/queries';
 import { isObject, titleOf, type Defs } from '../../components/SchemaForm';
@@ -84,6 +84,8 @@ export function FitScreen({ name }: { name: string }) {
   const submit = useSubmitJob();
   const defs = useSchema().data?.$defs as Defs | undefined;
   const errors = hasError(problems);
+  // (why the library cannot fit it, e.g. no data; null if it can)
+  const refusal = description.data?.fit_refusal ?? null;
   const run = async () => {
     if (draft.dirty) await draft.save();
     const job = await submit.mutateAsync({ task: 'fit', options: { config: path }, preview: false });
@@ -124,8 +126,8 @@ export function FitScreen({ name }: { name: string }) {
         {submit.error && <span className="error">{submit.error.message}</span>}
         <Button
           kind="primary"
-          disabled={!setup || setup.fitter == null || errors || description.isPending || submit.isPending}
-          title={setup?.fitter == null ? 'The fit needs a fitter' : errors ? 'The recipe has an error (see Before it runs)' : 'Saves the recipe, and runs it on the server (it waits if the server is busy)'}
+          disabled={!setup || errors || refusal !== null || description.isPending || submit.isPending}
+          title={errors ? 'The recipe has an error (see Before it runs)' : refusal !== null ? upperFirst(refusal) : 'Saves the recipe, and runs it on the server (it waits if the server is busy)'}
           onClick={() => void run()}
         >
           Run

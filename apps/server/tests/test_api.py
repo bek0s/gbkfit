@@ -372,6 +372,22 @@ def test_a_setup_gives_each_parameter_the_file_of_its_layer(client, setup):
     assert any('nothing' in p['message'] for p in problems)
 
 
+def test_a_setup_says_why_it_cannot_be_fitted(client, root, setup):
+    # A fit without data was a warning alone, and Run started a job
+    # that failed: no fitter, then no data, then it can be fitted
+    def refusal(content):
+        return client.post('/api/v1/setups/describe', json=dict(
+            path=setup, setup=content)).json()['fit_refusal']
+
+    write_data(root)
+    content = client.get(f'/api/v1/pieces/{setup}').json()
+    assert 'needs a fitter' in refusal(content)
+    content['fitter'] = dict(type='scipy.least_squares')
+    assert 'needs data' in refusal(content)
+    content['datasets'] = ['map']
+    assert refusal(content) is None
+
+
 def test_a_setup_says_whether_its_recipe_changed_since_a_run(client, setup):
     # Not as it ran; then a piece it names changes: it has; a run that
     # is not one cannot say

@@ -14,6 +14,7 @@
 // them on hover; a click on the head of a column sorts by it (e.g. by the
 // data: the fits of the same data together), as the page remembers. Each
 // opens from its row.
+import { upperFirst } from '@mantine/hooks';
 import { useMemo } from 'react';
 import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useReferences, useRun, useSchema, useSetupChanged, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
@@ -143,6 +144,8 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
   );
   useReportRow(name, row, onValues);
   const errors = hasError(problems);
+  // (why the library cannot fit it, e.g. no data; null if it can)
+  const refusal = described.data?.fit_refusal ?? null;
   // (the numbers of the run before, while one runs: marked as its)
   const of = running && resultEntry ? <span className="fx-of" title={`Of run ${resultEntry.title}; ${latest?.title ?? ''} runs`}>{resultEntry.title}</span> : null;
   const number = (value: number | null | undefined, text: (v: number) => string) =>
@@ -210,8 +213,8 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
         ) : (
           <Button
             kind="small"
-            disabled={fitter == null || errors || submit.isPending}
-            title={fitter == null ? 'The fit needs a fitter' : errors ? 'Its errors first' : 'Runs it on the server (it waits if the server is busy)'}
+            disabled={errors || refusal !== null || described.isPending || submit.isPending}
+            title={errors ? 'Its errors first' : refusal !== null ? upperFirst(refusal) : 'Runs it on the server (it waits if the server is busy)'}
             onClick={() => submit.mutate({ task: 'fit', options: { config: path }, preview: false })}
           >
             Run
