@@ -2176,6 +2176,21 @@ def test_a_lens_is_drawn_without_its_hidden_pieces(client):
     assert view(sheared, [])['alpha_x'] != alone['alpha_x']
 
 
+def test_a_lens_is_drawn_without_the_masses_of_galaxies(client):
+    # Which their setups lay out: drawn as if they bent nothing, and
+    # said to be left out
+    def view(pieces):
+        response = client.post('/api/v1/views/lens', json=dict(
+            project='study', lens=LENS | dict(pieces=pieces),
+            properties=LENS_PROPERTIES, size=32, half=3, centre=[0, 0]))
+        assert response.status_code == 200, response.text
+        return response.json()
+    alone = view(LENS['pieces'])
+    with_mass = view([*LENS['pieces'], dict(type='mass', galaxy='ngc')])
+    assert with_mass['alpha_x'] == alone['alpha_x']
+    assert with_mass['left_out'] == ['mass']
+
+
 def test_a_lens_is_drawn_for_one_source(client):
     # That of the lens, each piece scaled to it from its own: an SIE
     # quoted for a farther source makes a smaller ring for the nearer

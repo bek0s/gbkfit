@@ -18,7 +18,8 @@ from gbkfit.config import ConfigError, error_message
 from gbkfit.cosmology import DEFAULT
 from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.lensing import (
-    Deflects, Lens, LensEPL, LensNFW, LensSIE, SkyPoints, quoted_factor)
+    Deflects, Lens, LensEPL, LensNFW, LensSIE, OfGalaxy, SkyPoints,
+    quoted_factor)
 from gbkfit.params import ModelEvaluationError, ParamSpace
 from gbkfit.setup import describe_lens
 
@@ -158,13 +159,19 @@ class Lenses:
         view = 1.0 if source is None \
             else quoted_factor(made.redshift(), source, DEFAULT)
         driver = DriverHost()
+        # The masses of galaxies, which their setups lay out, are left
+        # out: they bend nothing here
+        galaxies = {
+            piece.galaxy(): _NoBending() for piece in made.pieces()
+            if isinstance(piece, OfGalaxy)}
 
         def deflection(
                 x: np.ndarray, y: np.ndarray
         ) -> tuple[np.ndarray, np.ndarray]:
             # At the source of the view: alpha-hat D_ls / D_s
             ax, ay = made.deflection(
-                SkyPoints(x, y, (0.0, 0.0)), values, factors, driver)
+                SkyPoints(x, y, (0.0, 0.0)), values, factors, driver,
+                galaxies)
             return np.asarray(ax) / view, np.asarray(ay) / view
 
         if centre is None:
@@ -200,6 +207,18 @@ class Lenses:
             _rounded(ax), _rounded(ay), critical, caustics,
             [piece.name() for piece in shown
              if not isinstance(piece, Deflects)])
+
+
+class _NoBending:
+    """
+    The bending of the light by a galaxy left out of a view of a lens
+    (whose piece is its mass; see GalaxyBending): none.
+    """
+
+    def deflection(
+            self, points: SkyPoints
+    ) -> tuple[np.ndarray, np.ndarray]:
+        return np.zeros(np.shape(points.x)), np.zeros(np.shape(points.y))
 
 
 def _fitted_centre(
