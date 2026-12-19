@@ -29,14 +29,20 @@ _GRID_Q = np.arange(0.1, 1.01, 0.1)
 # The least axis ratio of an ellipse
 _MIN_Q = 0.05
 
+# The misfit of each term of an ellipse that the map does not cover
+_UNCOVERED = 1e10
+
 
 @dataclasses.dataclass(frozen=True)
 class Kinemetry:
     """
     The kinemetry of a map (see kinemetry): of each ring, the ellipse
     that fits the map best and the harmonic expansion of the map along
-    it, K( psi) = A0 + sum_n A_n sin(n psi) + B_n cos(n psi), psi the
-    eccentric anomaly from the major axis (towards the position angle).
+    it, of psi the eccentric anomaly from the major axis (towards the
+    position angle):
+
+        K(psi) = A0 + sum_n (A_n sin(n psi) + B_n cos(n psi))
+
     NaN in the rings that the map does not cover.
 
     Attributes
@@ -93,8 +99,8 @@ def kinemetry(
     (e.g. a dispersion or flux map) A1, B1, A2 and B2: by least squares,
     from the best of a grid of angles and axis ratios. The map is
     sampled at 100 points along each ellipse, interpolated linearly
-    between its points (see Field); a ring of which less than cover of
-    the points have values is not fitted.
+    between its points with values (see asymmetry_maps); a ring of which
+    less than cover of the points have values is not fitted.
 
     Parameters
     ----------
@@ -102,11 +108,7 @@ def kinemetry(
         The map (NaN where it has no value): of a regular grid, or of
         bins.
     x, y : ArrayLike
-        The coordinates of its points (of the shape of values):
-        their positions on the sky (arcsec, e.g.
-        sky_positions of their grid), in which the angles
-        are those of the models (posa, north through east); the
-        pixels of a rotated grid give angles in its pixel axes.
+        The positions of its points (see asymmetry_maps).
     centre : tuple of float
         The centre (x, y) of the galaxy.
     radii : ArrayLike, optional
@@ -121,7 +123,7 @@ def kinemetry(
         The least fraction of an ellipse with values, in (0, 1].
     maxd : float, optional
         The farthest a point of an ellipse may be from the nearest point
-        of the map (see Field).
+        with a value (see asymmetry_maps).
 
     Returns
     -------
@@ -133,6 +135,11 @@ def kinemetry(
     ValueError
         If the shapes differ, the map has fewer than three values,
         nterms is less than 3, or cover is not in (0, 1].
+
+    References
+    ----------
+    Krajnovic, D., Cappellari, M., de Zeeuw, P. T., & Copin, Y. 2006,
+        MNRAS, 366, 787
     """
     if nterms < 3:
         raise ValueError(f"nterms must be at least 3; it is {nterms}")
@@ -146,8 +153,9 @@ def kinemetry(
     radii = np.asarray(radii, dtype=float)
     psi = np.linspace(0, 2 * np.pi, _SAMPLES, endpoint=False)
     n = np.arange(1, nterms + 1)
-    design = np.column_stack(
-        [np.ones_like(psi), np.sin(np.outer(psi, n)), np.cos(np.outer(psi, n))])
+    design = np.column_stack([
+        np.ones_like(psi), np.sin(np.outer(psi, n)),
+        np.cos(np.outer(psi, n))])
     # The terms that the best ellipse makes least: A1, A3, B3 of an odd
     # map, A1, B1, A2, B2 of an even one; columns of the design
     least = [1, 3, nterms + 3] if odd else [1, nterms + 1, 2, nterms + 2]
@@ -172,7 +180,7 @@ def kinemetry(
     def misfit(params: np.ndarray, radius: float) -> np.ndarray:
         coefficients, _ = expansion(radius, *params)
         if coefficients is None:
-            return np.full(len(least), 1e10)
+            return np.full(len(least), _UNCOVERED)
         return coefficients[least]
 
     rows = []
@@ -180,7 +188,8 @@ def kinemetry(
         starts = [(pa, q) for pa in _GRID_PA for q in _GRID_Q]
         costs = [np.sum(misfit(np.array(s), radius) ** 2) for s in starts]
         best = np.array(starts[int(np.argmin(costs))])
-        if not np.min(costs) < 1e20:
+        # No start covered by the map
+        if np.min(costs) >= _UNCOVERED ** 2:
             rows.append(None)
             continue
         fit = scipy.optimize.least_squares(
@@ -215,10 +224,11 @@ def _default_radii(
     farthest = float(np.max(np.hypot(
         x[good] - centre[0], y[good] - centre[1])))
     radii = [spacing]
-    while (following := max(radii[-1] * 1.1, radii[-1] + spacing)) \
-            <= farthest:
+    while True:
+        following = max(radii[-1] * 1.1, radii[-1] + spacing)
+        if following > farthest:
+            return np.array(radii)
         radii.append(following)
-    return np.array(radii)
 
 
 def _collect(
@@ -228,8 +238,7 @@ def _collect(
 ) -> Kinemetry:
     """Return the kinemetry of the rings (None: not fitted)."""
     pa, q, a0, coverage = (np.full(len(radii), np.nan) for _ in range(4))
-    a, b = np.full((len(radii), nterms), np.nan), np.full(
-        (len(radii), nterms), np.nan)
+    a, b = (np.full((len(radii), nterms), np.nan) for _ in range(2))
     for i, row in enumerate(rows):
         if row is None:
             continue

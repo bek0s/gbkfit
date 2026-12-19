@@ -1,6 +1,6 @@
 """
-Prior predictive checks (as geko's): data that the models give at
-parameters drawn from their priors, against the data, before a fit.
+Prior predictive checks: data that the models give at parameters
+drawn from their priors, against the data, before a fit.
 """
 
 import dataclasses
@@ -82,10 +82,9 @@ def prior_predictive(
 
     Raises
     ------
-    ConfigError
-        If a free element has no prior, and a bound is missing.
     ValueError
-        If no draw can be evaluated (see EvaluationError).
+        If a free element has no prior and a bound is missing, or no
+        draw can be evaluated (see EvaluationError).
     """
     priors = [element.proper_prior()
               for element in params.free_elements().values()]
@@ -107,9 +106,10 @@ def prior_predictive(
         for i, (dataset, index) in enumerate(zip(datasets, observed)):
             for key, item in models[index].items():
                 error = dataset[key].error()
-                noise = 0 if error is None else rng.normal(0, 1, error.shape)
-                predicted[i].setdefault(key, []).append(
-                    item.data + noise * (0 if error is None else error))
+                noise = (
+                    0.0 if error is None
+                    else error * rng.standard_normal(error.shape))
+                predicted[i].setdefault(key, []).append(item.data + noise)
     if not np.isfinite(chi2).any():
         raise ValueError("the parameters cannot be evaluated at any draw")
     bands, coverage = [], []

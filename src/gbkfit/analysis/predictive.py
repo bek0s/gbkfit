@@ -7,14 +7,15 @@ Gelman & Gabry 2017) or by WAIC (Watanabe 2010).
 """
 
 import dataclasses
-from collections.abc import Sequence
+import typing
 
 import numpy as np
 import numpy.typing as npt
 import scipy.special
 
-from gbkfit.objective import Objective
-from gbkfit.params import ParamSpace
+if typing.TYPE_CHECKING:
+    from gbkfit.objective import Objective
+    from gbkfit.params import ParamSpace
 
 
 __all__ = [
@@ -44,7 +45,8 @@ class PredictiveScore:
         The elpd of each point (or block of points).
     pareto_k : np.ndarray or None
         Of PSIS-LOO, the shape of the Pareto tail of the importance
-        ratios of each point: its elpd is reliable below 0.7.
+        ratios of each point: its elpd is reliable below
+        min(1 - 1 / log10(S), 0.7) of S samples (Vehtari et al. 2024).
     """
     elpd: float
     elpd_error: float
@@ -77,6 +79,16 @@ def pointwise_log_likelihoods(
     -------
     np.ndarray
         The log-likelihoods.
+
+    Raises
+    ------
+    ValueError
+        If the fit solves values (e.g. flux scales), whose terms are not
+        of single points: LOO and WAIC do not apply.
+    NotImplementedError
+        If an observation fits its noise.
+    EvaluationError
+        If the parameters or the models cannot be evaluated at a sample.
     """
     return np.array([
         objective.pointwise_log_likelihood(params.evaluate(x))
@@ -98,16 +110,25 @@ def waic(
         The log-likelihood of each point under each sample (samples,
         points; see pointwise_log_likelihoods).
     blocks : ArrayLike, optional
-        The block of each point (integers from 0): the points of a block
-        count as one (e.g. pixels that a PSF correlates).
+        The block of each point (any integers, e.g. labels): the points
+        of a block count as one (e.g. pixels that a PSF correlates).
 
     Returns
     -------
     PredictiveScore
         The score.
+
+    Raises
+    ------
+    ValueError
+        If the blocks are not one for each point.
+
+    References
+    ----------
+    Watanabe, S. 2010, JMLR, 11, 3571
     """
     ll = _blocked(log_likelihoods, blocks)
-    lppd = scipy.special.logsumexp(ll, axis=0) - np.log(len(ll))
+    lppd = _lppd(ll)
     pointwise = lppd - np.var(ll, axis=0, ddof=1)
     return _score(pointwise, lppd, None)
 
@@ -120,12 +141,15 @@ def loo(
     Return the PSIS-LOO estimate of the expected log predictive density
     of a fit (Vehtari, Gelman & Gabry 2017): of each point, its
     likelihood averaged over the samples with the importance ratios that
-    leave it out, 1 / p(y_i | theta), whose largest values (the larger
+    leave it out, 1 / p(y_i | theta), whose largest values (the smaller
     of 20% and 3 sqrt(S) of the S samples) are replaced by the order
     statistics of the generalised Pareto distribution fitted to them
     (Zhang & Stephens 2009, with the weak prior of Vehtari et al.), none
     above the largest ratio. The shape k of each fit tells how reliable
-    the estimate of the point is (below 0.7).
+    the estimate of the point is (see PredictiveScore). The samples are
+    taken as independent: the tail of autocorrelated draws of MCMC is
+    3 sqrt(S / r_eff) of their relative effective size r_eff, so thin
+    them first.
 
     Parameters
     ----------
@@ -139,10 +163,23 @@ def loo(
     -------
     PredictiveScore
         The score.
+
+    Raises
+    ------
+    ValueError
+        If the blocks are not one for each point.
+
+    References
+    ----------
+    Vehtari, A., Gelman, A., & Gabry, J. 2017, Stat. Comput., 27,
+        1413
+    Zhang, J., & Stephens, M. A. 2009, Technometrics, 51, 316
+    Vehtari, A., Simpson, D., Gelman, A., Yao, Y., & Gabry, J. 2024,
+        JMLR, 25, 72
     """
     ll = _blocked(log_likelihoods, blocks)
     nsamples = len(ll)
-    lppd = scipy.special.logsumexp(ll, axis=0) - np.log(nsamples)
+    lppd = _lppd(ll)
     tail = int(np.ceil(min(0.2 * nsamples, 3 * np.sqrt(nsamples))))
     pointwise = np.empty(ll.shape[1])
     pareto_k = np.empty(ll.shape[1])
@@ -174,6 +211,11 @@ def compare(a: PredictiveScore, b: PredictiveScore) -> tuple[float, float]:
     ------
     ValueError
         If the fits are of different numbers of points.
+
+    References
+    ----------
+    Vehtari, A., Gelman, A., & Gabry, J. 2017, Stat. Comput., 27,
+        1413
     """
     if a.pointwise.shape != b.pointwise.shape:
         raise ValueError("the fits must be of the same data points")
@@ -187,15 +229,29 @@ def _blocked(
 ) -> np.ndarray:
     """
     Return the log-likelihoods (samples, points), summed over the points
-    of each block (if any).
+    of each block (if any; in the order of the numbers of the blocks).
     """
     ll = np.atleast_2d(np.asarray(log_likelihoods, dtype=float))
     if blocks is None:
         return ll
     blocks = np.asarray(blocks, dtype=int)
-    summed = np.zeros((len(ll), blocks.max() + 1))
-    np.add.at(summed, (slice(None), blocks), ll)
+    if blocks.shape != ll.shape[1:]:
+        raise ValueError(
+            f"there must be a block for each of the {ll.shape[1]} points; "
+            f"the blocks have shape {blocks.shape}")
+    # Numbered from 0 without gaps: an unused number is not a point
+    numbers, index = np.unique(blocks, return_inverse=True)
+    summed = np.zeros((len(ll), len(numbers)))
+    np.add.at(summed, (slice(None), index), ll)
     return summed
+
+
+def _lppd(ll: np.ndarray) -> np.ndarray:
+    """
+    Return the log of the mean likelihood of each point over the
+    samples of log-likelihoods (samples, points).
+    """
+    return scipy.special.logsumexp(ll, axis=0) - np.log(len(ll))
 
 
 def _score(
@@ -216,7 +272,8 @@ def _error(pointwise: np.ndarray) -> float:
 
 
 def _smoothed_log_weights(
-        log_ratios: np.ndarray, tail: int) -> tuple[np.ndarray, float]:
+        log_ratios: np.ndarray, tail: int
+) -> tuple[np.ndarray, float]:
     """
     Return the Pareto-smoothed log importance weights of log ratios
     (normalised; see loo), and the shape k of the fit of their tail (inf
@@ -233,15 +290,17 @@ def _smoothed_log_weights(
         k, sigma = _fit_generalised_pareto(exceedances)
         if np.isfinite(k):
             p = (np.arange(len(in_tail)) + 0.5) / len(in_tail)
-            quantiles = sigma * np.expm1(-k * np.log1p(-p)) / k \
-                if k != 0 else -sigma * np.log1p(-p)
+            if k != 0:
+                quantiles = sigma * np.expm1(-k * np.log1p(-p)) / k
+            else:
+                quantiles = -sigma * np.log1p(-p)
             log_ratios[in_tail] = np.log(quantiles + np.exp(cutoff))
             # None above the largest ratio
             log_ratios = np.minimum(log_ratios, 0)
     return log_ratios - scipy.special.logsumexp(log_ratios), float(k)
 
 
-def _fit_generalised_pareto(x: Sequence[float]) -> tuple[float, float]:
+def _fit_generalised_pareto(x: np.ndarray) -> tuple[float, float]:
     """
     Return the shape k and the scale sigma of the generalised Pareto
     distribution of the sorted positive values x, by the empirical Bayes

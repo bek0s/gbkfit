@@ -10,13 +10,6 @@ import scipy.interpolate
 import scipy.spatial
 
 
-__all__ = [
-    'Field',
-    'galaxy_axes',
-    'reflections'
-]
-
-
 class Field:
     """
     The values of a map at points (x, y) (arrays of one shape; NaN where
@@ -56,9 +49,7 @@ class Field:
             raise ValueError("the map has fewer than three values")
         points = np.column_stack((x[good], y[good]))
         self._tree = scipy.spatial.cKDTree(points)
-        if maxd is None:
-            maxd = float(np.median(self._tree.query(points, k=2)[0][:, 1]))
-        self._maxd = maxd
+        self._maxd = spacing(x[good], y[good]) if maxd is None else maxd
         self._interpolator = scipy.interpolate.LinearNDInterpolator(
             points, values[good])
 
@@ -75,17 +66,64 @@ class Field:
         return np.where(distance <= self._maxd, values, np.nan)
 
 
+def spacing(x: np.ndarray, y: np.ndarray) -> float:
+    """
+    Return the spacing of the points (x, y) of a map: the median
+    distance between neighbouring points.
+    """
+    points = np.column_stack((x, y))
+    distances, _ = scipy.spatial.cKDTree(points).query(points, k=2)
+    return float(np.median(distances[:, 1]))
+
+
+def errors_like(
+        errors: npt.ArrayLike | None, values: np.ndarray
+) -> np.ndarray:
+    """
+    Return the errors of values (1 without), of their shape.
+
+    Raises
+    ------
+    ValueError
+        If the errors are not of the shape of the values.
+    """
+    if errors is None:
+        return np.ones_like(values)
+    errors = np.asarray(errors, dtype=float)
+    if errors.shape != values.shape:
+        raise ValueError(
+            f"the errors must have the shape of the values, "
+            f"{values.shape}; they have {errors.shape}")
+    return errors
+
+
 def galaxy_axes(pa: float) -> tuple[np.ndarray, np.ndarray]:
     """
     Return the unit vectors (x, y) of the major axis of a galaxy of the
-    position angle pa (degrees, as the position angle posa of the models
-    on the axes of their maps: from +y towards -x), towards pa, and of
-    its minor axis, 90 degrees further.
+    position angle pa (degrees, as that of the models on the axes of
+    their maps: from +y towards -x), towards pa, and of its minor axis,
+    90 degrees further.
     """
     angle = np.radians(pa)
     major = np.array([-np.sin(angle), np.cos(angle)])
     minor = np.array([-np.cos(angle), -np.sin(angle)])
     return major, minor
+
+
+def galaxy_coords(
+        x: np.ndarray,
+        y: np.ndarray,
+        centre: tuple[float, float],
+        pa: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Return the coordinates of points (x, y) along the major and the
+    minor axes of a galaxy of the given centre and position angle
+    (see galaxy_axes).
+    """
+    major, minor = galaxy_axes(pa)
+    dx, dy = x - centre[0], y - centre[1]
+    return dx * major[0] + dy * major[1], dx * minor[0] + dy * minor[1]
 
 
 def reflections(
@@ -101,9 +139,7 @@ def reflections(
     name ('major', 'minor', 'rotation').
     """
     major, minor = galaxy_axes(pa)
-    dx, dy = x - centre[0], y - centre[1]
-    along = dx * major[0] + dy * major[1]
-    across = dx * minor[0] + dy * minor[1]
+    along, across = galaxy_coords(x, y, centre, pa)
 
     def point(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         return (centre[0] + a * major[0] + b * minor[0],

@@ -234,3 +234,101 @@ def test_the_geometry_of_a_model_is_found(driver):
     assert kinematic_pa(v, sky_x, sky_y, (0, 0)).pa == pytest.approx(
         40, abs=0.5)
     assert kinematic_pa(v, x, y, (20, 20)).pa == pytest.approx(15, abs=0.5)
+
+
+# Code review 2026-12 (analysis pass)
+
+
+def gaussian_log_likelihoods(n=40, samples=4000):
+    """
+    The log-likelihoods (samples, n) of data N(0.3, 1) under the
+    posterior of their mean.
+    """
+    rng = np.random.default_rng(8)
+    y = rng.normal(0.3, 1, n)
+    mu = rng.normal(y.mean(), 1 / np.sqrt(n), samples)
+    return -0.5 * (y - mu[:, None]) ** 2 - 0.5 * np.log(2 * np.pi)
+
+
+def test_block_ids_with_gaps_score_as_contiguous_ones():
+    # Blocks 0, 2, 4, ... are the same blocks as 0, 1, 2, ...
+    ll = gaussian_log_likelihoods()
+    contiguous = np.repeat(np.arange(20), 2)
+    for score in (loo, waic):
+        found = score(ll, blocks=2 * contiguous)
+        expected = score(ll, blocks=contiguous)
+        assert len(found.pointwise) == 20
+        assert found.elpd_error == pytest.approx(expected.elpd_error)
+
+
+def test_blocks_must_cover_the_points():
+    ll = gaussian_log_likelihoods()
+    with pytest.raises(ValueError, match="a block for each of the 40"):
+        loo(ll, blocks=np.arange(39))
+
+
+def test_a_pv_diagram_is_a_number_next_to_a_masked_pixel():
+    # The slit (PA 0, along +y through x = 4) passes by a NaN at x = 5:
+    # at its pixel centres, the values of the cube
+    rows = np.arange(9.0)[:, None] * np.ones(9)
+    cube = np.stack([rows, rows + 10])
+    cube[:, 4, 5] = np.nan
+    pv = pv_diagram(cube, [0.0, 1.0], (4, 4), 0.0)
+    np.testing.assert_array_equal(pv.positions, np.arange(-4, 5))
+    np.testing.assert_array_equal(pv.data, cube[:, :, 4])
+
+
+def test_the_envelope_threshold_adds_the_noise_in_quadrature():
+    # A Gaussian line of 10 km/s at 100 km/s, receding: it crosses
+    # sqrt(eta^2 + (nsigma noise)^2) at 100 + 10 sqrt(-2 ln of it)
+    from gbkfit.analysis.pv import PVDiagram
+    velocities = np.arange(0, 200, 0.05)
+    line = np.exp(-0.5 * ((velocities - 100) / 10) ** 2)
+    pv = PVDiagram(
+        positions=np.array([1.0]), velocities=velocities,
+        data=line[:, None])
+    found = trace_rotation(pv, 0, 90, eta=0.2, noise=0.1, nsigma=3)
+    threshold = np.hypot(0.2, 0.3)
+    assert found.velocity[0] == pytest.approx(
+        100 + 10 * np.sqrt(-2 * np.log(threshold)), abs=0.01)
+
+
+def test_slits_that_touch_share_no_point():
+    # Columns of points a apart across the major axis (PA 0: across is
+    # -x), each along it from a - 5 to a + 5: slits of width 2 every 2
+    # hold two columns each, a = o - 1 and o, so <X> is o - 0.5
+    across, offset = np.meshgrid(np.arange(-5, 6.0), np.arange(-5, 6.0))
+    along = across + offset
+    found = pattern_speed(
+        np.ones_like(along), 2 * across, -across, along, (0, 0), 0.0,
+        width=2, offsets=[-4, -2, 0, 2, 4])
+    np.testing.assert_allclose(found.x, found.offsets - 0.5)
+    assert found.omega_sini == pytest.approx(2)
+
+
+def test_kinematic_pa_with_a_step_that_does_not_divide_180():
+    # A disk at PA 0.25: angles 0.7 apart, around the wrap at 180 too
+    x, y = grid()
+    angle = np.radians(0.25)
+    along = -(x - 20) * np.sin(angle) + (y - 20) * np.cos(angle)
+    values = 100 * np.tanh(along / 3)
+    found = kinematic_pa(values, x, y, (20, 20), step=0.7)
+    assert (found.pa + 180) % 360 - 180 == pytest.approx(0.25, abs=0.1)
+
+
+def test_kinematic_pa_skips_pixels_of_no_error():
+    x, y = grid()
+    v, _ = disk_field(x, y)
+    errors = np.ones_like(v)
+    errors[5, 5], errors[30, 12] = np.nan, 0
+    found = kinematic_pa(v, x, y, (20, 20), errors=errors)
+    assert found.pa == pytest.approx(PA, abs=1)
+
+
+@pytest.mark.parametrize('tool, pa', [
+    (kinematic_pa, ()), (asymmetry_maps, (PA,))])
+def test_errors_of_another_shape_are_an_error(tool, pa):
+    x, y = grid()
+    v, _ = disk_field(x, y)
+    with pytest.raises(ValueError, match=r"the shape of the values, \(41, "):
+        tool(v, x, y, (20, 20), *pa, errors=np.ones(5))

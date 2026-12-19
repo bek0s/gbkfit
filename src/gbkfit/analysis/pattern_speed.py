@@ -7,9 +7,8 @@ import dataclasses
 
 import numpy as np
 import numpy.typing as npt
-import scipy.spatial
 
-from ._fields import galaxy_axes
+from ._fields import galaxy_coords, spacing
 
 
 __all__ = [
@@ -72,27 +71,28 @@ def pattern_speed(
     Weinberg (1984): along slits parallel to its major axis, the
     flux-weighted means of the position along the axis, <X>, and of the
     velocity less the systemic, <V>, which a pattern that turns at
-    Omega_p makes <V> = Omega_p sin(i) <X>; Omega_p sin(i) is the slope
-    of the straight line fitted to the slits (with an intercept, which
-    takes errors of the systemic velocity and of the centre). The tracer
-    must obey the continuity equation (e.g. old stars), and the points
-    of the maps be of equal areas (e.g. pixels).
+    Omega_p makes
+
+        <V> = Omega_p sin(i) <X>
+
+    Omega_p sin(i) is the slope of the straight line fitted to the slits
+    (with an intercept, which takes errors of the systemic velocity and
+    of the centre; as Merrifield & Kuijken 1995). The tracer must obey
+    the continuity equation (e.g. old stars), and the points of the maps
+    be of equal areas (e.g. pixels). A point on the edge between two
+    slits is in the one of the greater offset.
 
     Parameters
     ----------
     flux, velocity : ArrayLike
         The flux and the velocity at the points (NaN where none).
     x, y : ArrayLike
-        The coordinates of the points (of the shape of flux):
-        their positions on the sky (arcsec, e.g.
-        sky_positions of their grid), in which the angles
-        are those of the models (posa, north through east); the
-        pixels of a rotated grid give angles in its pixel axes.
+        The positions of the points (see asymmetry_maps).
     centre : tuple of float
         The centre (x, y) of the galaxy.
     pa : float
         The position angle (degrees) of its major axis, as that of the
-        models (posa): from +y towards -x.
+        models: from +y towards -x.
     incl : float, optional
         Its inclination (degrees), for Omega_p.
     systemic : float, optional
@@ -112,29 +112,33 @@ def pattern_speed(
     ------
     ValueError
         If the shapes differ, or fewer than three slits have flux.
+
+    References
+    ----------
+    Tremaine, S., & Weinberg, M. D. 1984, ApJ, 282, L5
+    Merrifield, M. R., & Kuijken, K. 1995, MNRAS, 274, 933
     """
     flux, velocity, x, y = (
         np.asarray(a, dtype=float) for a in (flux, velocity, x, y))
     if not flux.shape == velocity.shape == x.shape == y.shape:
         raise ValueError(
-            "the flux, the velocity and the coordinates must have one shape")
-    good = np.isfinite(flux) & np.isfinite(velocity) \
-        & np.isfinite(x) & np.isfinite(y)
+            f"the flux, the velocity and the coordinates must have one "
+            f"shape; they are {flux.shape}, {velocity.shape}, {x.shape} "
+            f"and {y.shape}")
+    good = (np.isfinite(flux) & np.isfinite(velocity)
+            & np.isfinite(x) & np.isfinite(y))
     flux, velocity = flux[good], velocity[good] - systemic
-    major, minor = galaxy_axes(pa)
-    dx, dy = x[good] - centre[0], y[good] - centre[1]
-    along = dx * major[0] + dy * major[1]
-    across = dx * minor[0] + dy * minor[1]
+    along, across = galaxy_coords(x[good], y[good], centre, pa)
     if width is None:
-        points = np.column_stack((x[good], y[good]))
-        distances, _ = scipy.spatial.cKDTree(points).query(points, k=2)
-        width = float(np.median(distances[:, 1]))
+        width = spacing(x[good], y[good])
     if offsets is None:
         reach = np.max(np.abs(across))
         offsets = np.arange(-reach, reach + width / 2, width)
     rows = []
     for offset in np.asarray(offsets, dtype=float):
-        inside = np.abs(across - offset) <= width / 2
+        # Half-open, so that no point is in two slits
+        distance = across - offset
+        inside = (-width / 2 <= distance) & (distance < width / 2)
         total = flux[inside].sum()
         if inside.any() and total != 0:
             rows.append((

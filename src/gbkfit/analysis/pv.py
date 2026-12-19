@@ -1,11 +1,13 @@
 """
 Position-velocity diagrams of spectral cubes along slits, and the
-rotation of a galaxy traced on them (as GIPSY and NEMO users do): by the
-envelope of the emission (Sofue 1996), its peak, or its mean.
+rotation of a galaxy traced on them: by the envelope of the emission
+(Sofue 1996), its peak, or its mean.
 """
 
 import dataclasses
+import typing
 import warnings
+from typing import Literal, TypeAlias
 
 import numpy as np
 import numpy.typing as npt
@@ -24,7 +26,8 @@ __all__ = [
 
 
 # How the rotation is traced on a position-velocity diagram
-TRACE_METHODS = ('envelope', 'peak', 'mean')
+_TraceMethod: TypeAlias = Literal['envelope', 'peak', 'mean']
+_TRACE_METHODS = typing.get_args(_TraceMethod)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -87,7 +90,8 @@ def pv_diagram(
     its column, y its row; the positions, the width and the step in
     pixels): at each position along the slit, every step, the mean of
     the spectra at width points across it, a pixel apart, each
-    interpolated linearly between the pixels (NaN beyond the cube).
+    interpolated linearly between the pixels with values (NaN beyond
+    the cube, or where no pixel next to the point has a value).
 
     Parameters
     ----------
@@ -135,8 +139,7 @@ def pv_diagram(
         # The mean of a position beyond the cube is NaN
         warnings.simplefilter('ignore', RuntimeWarning)
         for k, channel in enumerate(cube):
-            values = scipy.ndimage.map_coordinates(
-                channel, [py.ravel(), px.ravel()], order=1, cval=np.nan)
+            values = _interpolated(channel, py.ravel(), px.ravel())
             data[k] = np.nanmean(values.reshape(px.shape), axis=1)
     return PVDiagram(positions=positions, velocities=velocities, data=data)
 
@@ -145,7 +148,7 @@ def trace_rotation(
         pv: PVDiagram,
         systemic: float,
         incl: float,
-        method: str = 'envelope',
+        method: _TraceMethod = 'envelope',
         eta: float = 0.2,
         noise: float = 0.0,
         nsigma: float = 3.0,
@@ -156,10 +159,11 @@ def trace_rotation(
     diagram along its major axis (see pv_diagram, at the position angle
     of its receding side), at each position:
 
-    - 'envelope' (Sofue 1996; Sofue & Rubin 2001): the terminal
-      velocity, the farthest from the systemic on the side of the
-      position where the intensity reaches max(eta I_max, nsigma noise),
-      I_max the peak of the spectrum (interpolated linearly between the
+    - 'envelope' (Sofue 1996; Sofue & Rubin 2001, eqs. 3 and 4): the
+      terminal velocity V_t, the farthest from the systemic on the side
+      of the position where the intensity reaches
+      I_t = sqrt((eta I_max)^2 + (nsigma noise)^2), I_max the peak of
+      the spectrum (the crossing interpolated linearly between the
       channels); the rotation (V_t - V_sys) / sin(i) - dispersion, with
       dispersion = sqrt(sigma_ISM^2 + sigma_obs^2) of the gas and of the
       instrument;
@@ -175,8 +179,8 @@ def trace_rotation(
         The systemic velocity.
     incl : float
         The inclination (degrees).
-    method : str, optional
-        'envelope', 'peak' or 'mean'.
+    method : {'envelope', 'peak', 'mean'}, optional
+        How the rotation is traced.
     eta : float, optional
         The fraction of the peak of the envelope, in (0, 1).
     noise, nsigma : float, optional
@@ -194,10 +198,16 @@ def trace_rotation(
     ------
     ValueError
         If the method is not known, or eta is not in (0, 1).
+
+    References
+    ----------
+    Sofue, Y. 1996, ApJ, 458, 120
+    Sofue, Y., & Rubin, V. 2001, ARA&A, 39, 137
     """
-    if method not in TRACE_METHODS:
+    if method not in _TRACE_METHODS:
         raise ValueError(
-            f"method must be one of {list(TRACE_METHODS)}; it is {method!r}")
+            f"method must be one of {list(_TRACE_METHODS)}; it is "
+            f"{method!r}")
     if not 0 < eta < 1:
         raise ValueError(f"eta must be in (0, 1); it is {eta}")
     v = pv.velocities
@@ -213,7 +223,8 @@ def trace_rotation(
             velocity[i] = np.sum(weights * v) / np.sum(weights)
         else:
             velocity[i] = _terminal_velocity(
-                v, spectrum, max(eta * np.nanmax(spectrum), nsigma * noise),
+                v, spectrum,
+                np.hypot(eta * np.nanmax(spectrum), nsigma * noise),
                 receding=position > 0)
     sign = np.sign(pv.positions)
     rotation = sign * (velocity - systemic) / np.sin(np.radians(incl))
@@ -222,6 +233,24 @@ def trace_rotation(
     return TracedRotation(
         positions=pv.positions, velocity=velocity,
         radius=np.abs(pv.positions), rotation=rotation)
+
+
+def _interpolated(
+        image: np.ndarray, rows: np.ndarray, columns: np.ndarray
+) -> np.ndarray:
+    """
+    Return the values of an image at points, interpolated linearly
+    between its pixels with values: the interpolated sum of the values
+    over that of the pixels with values (NaN beyond the image, or where
+    no pixel next to a point has a value).
+    """
+    known = np.isfinite(image)
+    sums, weights = (
+        scipy.ndimage.map_coordinates(
+            values, [rows, columns], order=1, cval=np.nan)
+        for values in (np.where(known, image, 0.0), known.astype(float)))
+    with np.errstate(divide='ignore', invalid='ignore'):
+        return np.where(weights > 0, sums / weights, np.nan)
 
 
 def _terminal_velocity(

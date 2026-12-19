@@ -1,13 +1,13 @@
 """
-The structure function of a map (e.g. of the residuals of a fit, as eddy
-measures them): how much its values differ with the separation of their
-pixels.
+The structure function of a map (e.g. of the residuals of a fit): how
+much its values differ with the separation of their pixels.
 """
 
 import dataclasses
 
 import numpy as np
 import numpy.typing as npt
+import scipy.signal
 
 
 __all__ = [
@@ -41,12 +41,15 @@ def structure_function(
         edges: npt.ArrayLike | None = None
 ) -> StructureFunction:
     """
-    Return the second-order structure function of a regular map, S2(l) =
-    <(v(x) - v(x + l))^2> over all the pairs of its pixels with values
-    whose separation |l| (pixels) falls in each bin: 2 sigma^2 at every
-    separation for white noise of sigma, rising with the separation for
-    correlated values. Exact, by correlations through FFTs: of the mask
-    m, of m v and of m v^2.
+    Return the second-order structure function of a regular map, over
+    all the pairs of its pixels with values whose separation |l|
+    (pixels) falls in each bin:
+
+        S2(l) = <(v(x) - v(x + l))^2>
+
+    2 sigma^2 at every separation for white noise of sigma, rising with
+    the separation for correlated values. Exact, by correlations through
+    FFTs: of the mask m, of m v and of m v^2.
 
     Parameters
     ----------
@@ -72,19 +75,19 @@ def structure_function(
     ny, nx = values.shape
     mask = np.isfinite(values).astype(float)
     v = np.where(mask > 0, values, 0.0)
-    # Padded, so that the correlations do not wrap around
-    shape = (2 * ny, 2 * nx)
 
     def correlation(f: np.ndarray, g: np.ndarray) -> np.ndarray:
-        """sum_x f(x) g(x + l) at each shift l (centred)."""
-        out = np.fft.irfft2(
-            np.conj(np.fft.rfft2(f, shape)) * np.fft.rfft2(g, shape), shape)
-        return np.fft.fftshift(out)
+        """
+        sum_x f(x) g(x + l) at each shift l, from -(n - 1) to n - 1 of
+        each axis of n pixels.
+        """
+        return scipy.signal.correlate(g, f, mode='full', method='fft')
     pairs = correlation(mask, mask)
-    squares = correlation(mask * v ** 2, mask) + correlation(mask, mask * v ** 2)
+    squares = (
+        correlation(mask * v ** 2, mask) + correlation(mask, mask * v ** 2))
     sums = squares - 2 * correlation(v, v)
-    dy, dx = np.indices(shape)
-    separation = np.hypot(dx - nx, dy - ny)
+    dy, dx = np.indices(pairs.shape)
+    separation = np.hypot(dx - (nx - 1), dy - (ny - 1))
     if edges is None:
         edges = np.arange(0.5, np.hypot(nx, ny) + 1)
     edges = np.asarray(edges, dtype=float)
