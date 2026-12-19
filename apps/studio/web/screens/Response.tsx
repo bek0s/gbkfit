@@ -15,7 +15,6 @@ import { blockPath, useDescription, useLsfView, useObservationSampling, usePartP
 import { kept } from '../components/arrays';
 import { ColourBar } from '../components/ColourBar';
 import { UNSTRETCHED, type Stretch } from '../components/colours';
-import { joinPath } from '../components/FilePicker';
 import { useEdits } from '../components/history';
 import { significant } from '../components/format';
 import { CutPlot } from '../components/CutPlot';
@@ -32,6 +31,7 @@ import { UsedBy } from '../shell/UsedBy';
 import { SaveControls, ScreenHead } from '../shell/ScreenHead';
 import { useStudio } from '../studio';
 import { useUnsaved } from './editing';
+import { draftOfDataset, kindOfType } from './dataset/model';
 import { objectAt, textAt } from './observation/model';
 import { SheetLayout } from '../components/ui/sheet';
 
@@ -422,10 +422,10 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
   const name = of?.source === 'dataset' ? of.name : null;
   const datasetPiece = usePiece(name === null ? null : blockPath(project, info, 'datasets', name));
   const dataset = datasetPiece.data as Options | undefined;
-  const item = (dataset?.type === 'pixel_moments' ? (dataset.moment0 ?? dataset.moment1) : dataset) as Options | undefined;
-  const data = item?.data as string | { file?: string; hdu?: string | number } | undefined;
-  const file = typeof data === 'string' ? data : data?.file;
-  const hdu = typeof data === 'object' ? data.hdu : undefined;
+  // (the file of its data, of its first item, as the dataset screen has it;
+  // a path of the workspace)
+  const kind = kindOfType(dataset?.type);
+  const data = kind && dataset ? Object.values(draftOfDataset(kind, dataset, project).items)[0]?.files.data : undefined;
   // (its spectral axis as the dataset reads it: of its rest, the
   // convention of velocities its header leaves ambiguous, the kind of an
   // axis whose type FITS does not define and the unit of one whose header
@@ -434,8 +434,8 @@ function useGridOf(project: string, family: Family, of: Of | null): Grid {
   const given = textAt(axis, 'rest');
   const velocity = typeof axis.convention === 'string' ? (axis.convention as Velocity) : null;
   const reading = { rest: given, velocity, kind: textAt(axis, 'kind') as SpectralKindOption | null, spectralUnit: textAt(axis, 'unit'), dataUnit: null };
-  const arrays = useDescription(file ? joinPath(project, file) : null, reading);
-  const array = (arrays.data ?? []).find((a) => a.name === hdu || a.index === hdu) ?? arrays.data?.[0];
+  const arrays = useDescription(data?.file ?? null, reading);
+  const array = (arrays.data ?? []).find((a) => a.name === data?.array || a.index === data?.array) ?? arrays.data?.[0];
   const pending = observation.isLoading || sampling.isLoading || datasetPiece.isLoading || arrays.isLoading;
   if (of === null) return { step: null, rest: null, pending: false, problem: null };
   if (pending) return { step: null, rest: null, pending, problem: `Reading ${name ?? of.name}…` };
