@@ -690,8 +690,12 @@ export function useSaveNotes(project: string) {
         headers: { 'Content-Type': 'text/plain' },
       }));
     },
-    // (the project says whether it has notes)
-    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['notes', project] }), client.invalidateQueries({ queryKey: keys.project(project) })]),
+    // (as written, until read again; the project says whether it has
+    // notes)
+    onSuccess: (_, text) => {
+      client.setQueryData(['notes', project], text);
+      return Promise.all([client.invalidateQueries({ queryKey: ['notes', project] }), client.invalidateQueries({ queryKey: keys.project(project) })]);
+    },
   });
 }
 

@@ -4,7 +4,7 @@
 // links between them: data and models meet in the fits), what runs, the
 // next steps (what its links say is missing), its runs, the blocks opened
 // last, and its notes (its README.md).
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { components } from '../api/schema';
 import { useBlockPath, useJobs, useNotes, usePiece, useProject, useRenders, useSaveNotes, useSchema } from '../api/queries';
 import { isObject, titleOf, type Defs } from '../components/SchemaForm';
@@ -13,6 +13,7 @@ import { projectName } from '../shell/ProjectMenu';
 import { ScreenHead } from '../shell/ScreenHead';
 import { kindOf } from '../shell/sections';
 import { useStudio } from '../studio';
+import { useUnsaved } from './editing';
 
 type Link = components['schemas']['PieceLink'];
 
@@ -431,10 +432,13 @@ function Notes() {
   // (asked for only of a project that has them)
   const notes = useNotes(useProject(project).data?.notes ? project : null);
   const save = useSaveNotes(project ?? '');
+  // (the text as edited; null: as saved)
   const [text, setText] = useState<string | null>(null);
-  useEffect(() => setText(null), [notes.data]);
   const shown = text ?? notes.data ?? '';
   const changed = text !== null && text !== (notes.data ?? '');
+  useUnsaved(changed);
+  // (as saved now, unless edited since)
+  const saveText = () => save.mutate(shown, { onSuccess: () => setText((now) => (now === shown ? null : now)) });
   return (
     <Panel title="Notes" note="README.md of the project">
       <textarea
@@ -448,7 +452,7 @@ function Notes() {
       {changed && (
         <div className="home-notes-actions">
           <Button onClick={() => setText(null)}>Revert</Button>
-          <Button kind="primary" disabled={save.isPending} onClick={() => save.mutate(shown)}>
+          <Button kind="primary" disabled={save.isPending} onClick={saveText}>
             Save the notes
           </Button>
         </div>
