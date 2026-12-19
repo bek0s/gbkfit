@@ -3,6 +3,7 @@
 // stretched on the map (see Stretch). A click on it opens a menu that
 // resets the stretch, and, of a sequential ramp, chooses the colour map of
 // all the maps (each with its swatch), and inverts it (see useColourMap).
+import { Fragment } from 'react';
 import { COLOUR_MAPS, isStretched, mapGradient, rampGradient, setColourMap, UNSTRETCHED, useColourMap, useScheme, type Stretch } from './colours';
 import { significant } from './format';
 import { DropMenu, type MenuEntry } from './ui/overlays';
@@ -55,7 +56,18 @@ export function ColourBar({
       />
     );
   };
-  const label = <span className="colour-unit">{unit}</span>;
+  // (its factors whole: a narrow bar breaks the unit between them, never
+  // at the minus of one, e.g. of s-1)
+  const label = (
+    <span className="colour-unit">
+      {unit.split(' ').map((factor, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="colour-factor">{factor}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
   if (horizontal) {
     return (
       <div className="colour-bar horizontal">

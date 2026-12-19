@@ -305,6 +305,7 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
 .colour-ramp:hover, .colour-ramp[aria-expanded='true'] { outline: 1px solid var(--line2); outline-offset: 2px; }
 .colour-swatch { display: block; width: 180px; height: 12px; margin-left: 16px; border-radius: 2px; }
 .colour-unit { text-align: center; }
+.colour-factor { white-space: nowrap; }
 /* (as wide as the map, its ends labelled under them, its unit between) */
 .colour-bar.horizontal { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 10px auto; align-items: start; justify-items: stretch; gap: 4px 8px; }
 .colour-bar.horizontal i, .colour-bar.horizontal .colour-ramp { grid-row: 1; grid-column: 1 / -1; width: auto; height: 10px; }
