@@ -87,7 +87,7 @@ class DistanceParameter(Distance):
         return dict(distance=ParamScalarDesc(
             title='Angular diameter distance',
             desc="the angular diameter distance of the galaxy",
-            min=0, unit='Mpc', default=10))
+            min=0, min_exclusive=True, unit='Mpc', default=10))
 
     def kpc_per_arcsec(
             self,

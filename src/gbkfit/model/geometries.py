@@ -91,10 +91,19 @@ def geometry_pdesc(
 
 def systemic_velocity(params: ParamValues) -> float:
     """
-    Return the systemic velocity of a component (km/s) with the given
-    parameters: its parameter vsys (the mean of its values at the nodes,
-    if node-wise), or 0 without one (e.g. a disk without velocity
-    traits).
+    Return the systemic velocity of a component: its parameter vsys
+    (the mean of its values at the nodes, if node-wise), or 0 without
+    one (e.g. a disk without velocity traits).
+
+    Parameters
+    ----------
+    params : ParamValues
+        The values of the parameters of the component, by its own names.
+
+    Returns
+    -------
+    float
+        The systemic velocity (km/s).
     """
     return float(np.mean(params.get('vsys', 0.0)))
 
@@ -109,14 +118,30 @@ def disk_to_sky(
         incl: np.ndarray | float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Return the positions on the sky (x and y, arcsec, as xpos and ypos)
-    and the depths along the line of sight (arcsec, away from the
-    viewer) of points of a disk: at (x, y) in its plane (x along the
-    azimuth 0, y along the azimuth 90 degrees) and the height z above
-    it, of its centre (xpos, ypos), position angle posa and inclination
-    incl (degrees), as the kernels place them
-    (transform_cpos_posa_incl_inverse in gmodels.hpp). The arguments
-    broadcast together.
+    Return where points of a disk are on the sky, as the kernels place
+    them (transform_cpos_posa_incl_inverse in gmodels.hpp). The
+    arguments broadcast together.
+
+    Parameters
+    ----------
+    x, y : numpy.ndarray
+        The positions of the points in the plane of the disk (arcsec): x
+        along the azimuth 0, y along the azimuth 90 degrees.
+    z : numpy.ndarray or float
+        Their heights above the plane (arcsec).
+    xpos, ypos : numpy.ndarray or float
+        The centre of the disk on the sky (arcsec).
+    posa, incl : numpy.ndarray or float
+        Its position angle and inclination (degrees).
+
+    Returns
+    -------
+    x, y : numpy.ndarray
+        The positions of the points on the sky (arcsec, as xpos and
+        ypos).
+    depth : numpy.ndarray
+        Their depths along the line of sight (arcsec, away from the
+        viewer).
     """
     incl = np.radians(incl)
     # The inclination about the major axis (x)...

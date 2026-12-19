@@ -148,7 +148,7 @@ class OrbitMomentsPlan(ObservationPlan):
         # The ids of the extra outputs of the component
         self._ids = dict(
             galaxy=scene.galaxy_label(galaxy),
-            component=spheroid.name() or f'component{component}')
+            component=spheroid.label(component))
         self._grid = moments.orbit_sky_grid()
         self._driver = driver
         self._dtype = dtype

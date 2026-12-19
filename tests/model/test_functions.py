@@ -449,12 +449,14 @@ def test_functions_of_a_galaxy_of_mass_alone():
         galaxy_parser.load(dict())
 
 
-def test_radii_outside_refused():
+@pytest.mark.parametrize('radius', [-1, np.nan, np.inf])
+def test_radii_outside_refused(radius):
+    # By every function, of a component or of the mass, by one rule
     bound = gas_galaxy().plan_functions().bind(PARAMS)
-    with pytest.raises(ValueError, match='rotation_gas: the radii must not'):
-        bound['rotation_gas'](-1)
-    with pytest.raises(ValueError, match='vcirc_halo: the radii must be'):
-        bound['vcirc_halo'](-1)
+    for name in ('rotation_gas', 'density_gas', 'vcirc_halo', 'mass'):
+        with pytest.raises(ValueError, match=(
+                f'{name}: the radii must be finite and at least 0')):
+            bound[name](radius)
 
 
 def test_functions_of_a_group_prefixed():

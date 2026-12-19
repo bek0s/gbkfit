@@ -3,16 +3,14 @@ What a galaxy gives the parts that need it (Capability: its mass, its
 distance, and what its gravity gives of its mass), and what a part needs
 of it (Need): the components and the mass components state them, and the
 galaxy checks them when it is made.
+
+References
+----------
+Spitzer L., 1942, ApJ 95, 329
 """
 
 import enum
 from typing import NamedTuple
-
-
-__all__ = [
-    'Capability',
-    'Need'
-]
 
 
 class Capability(enum.Enum):
@@ -35,7 +33,7 @@ class Capability(enum.Enum):
     # their energy
     POTENTIAL = 'potential'
     # The vertical structure of self-gravitating isothermal sheets of
-    # Newtonian gravity (h ~ sigma^2 / (G Sigma))
+    # Newtonian gravity, h ~ sigma^2 / (G Sigma) (Spitzer 1942)
     SHEETS = 'sheets'
     # The shares of the components in the squared circular velocity
     # (they add up to that of the mass)

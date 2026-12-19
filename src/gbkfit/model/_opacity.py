@@ -26,12 +26,6 @@ if TYPE_CHECKING:
     from .galaxy import Galaxy
 
 
-__all__ = [
-    'check_behind',
-    'opacity_cubes'
-]
-
-
 # The most cubes of opacity that the native kernels read
 # (OPACITY_NUM_MAX in constants.hpp)
 _MAX_OPACITY_CUBES = 4
@@ -287,9 +281,9 @@ def check_behind(galaxies: Sequence[Galaxy], view: View) -> None:
     if not view.spectral:
         band = None if view.band() is None \
             else view.band().wavelength().to_value(astropy.units.um)
+        at_rest = collections.defaultdict(float)
         for kind in dust:
-            kind.ratios(_Light.of([band], _OBSERVED), collections.defaultdict(
-                float))
+            kind.ratios(_Light.of([band], _OBSERVED), at_rest)
         return
     _check_kinds(tuple(dict.fromkeys(dust)))
 

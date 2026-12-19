@@ -128,7 +128,7 @@ def check_line_units_agree(components: Sequence[Component]) -> None:
         if light is None or light.unit() is None:
             continue
         unit = light.unit()
-        label = component.name() or f'component{i}'
+        label = component.label(i)
         for line in light.line_names():
             if line in seen and seen[line][0] != unit:
                 first, other = (

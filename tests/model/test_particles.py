@@ -266,7 +266,8 @@ def test_particles_are_read_in_the_units_of_their_columns(driver, tmp_path):
 
 
 def test_the_flux_of_particles_is_in_that_of_their_light():
-    # Times arcsec^2 (that of a point); a light without a unit takes none
+    # Times arcsec^2 (that of a point); a light without a unit takes
+    # none
     import astropy.units as u
     from gbkfit.model import LineParticles
     columns = particle_table(3)

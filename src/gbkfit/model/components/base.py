@@ -197,6 +197,14 @@ class Component(TypedSerializable, abc.ABC):
         """Return its name, if any."""
         return self._name
 
+    def label(self, index: int) -> str:
+        """
+        Return its label, as the component of the given index of its
+        galaxy (e.g. in the ids of extra outputs): its name, or else its
+        position (e.g. 'component0').
+        """
+        return f'component{index}' if self._name is None else self._name
+
     def mention(self, kind: str = 'component') -> str:
         """
         Return how messages mention it, as the given kind of component:

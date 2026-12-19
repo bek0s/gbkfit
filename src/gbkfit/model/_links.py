@@ -13,21 +13,13 @@ from gbkfit.params import ParamDesc, pdescs_with_units
 from gbkfit.utils import iterutils
 from ._capabilities import Capability, Need
 from ._needs import check_densities, check_needs
-from .components import _units
+from .components import check_line_units_agree, mass_ratio_unit
 from .components.base import Component, ComponentLinks, Followable
 from .distance import Distance
 from .gravity import Gravity, GravityNewton
 from .mass import (
     ComponentDensity, DiskDensity, FollowedDensity, MassComponent, MassModel,
     SpheroidDensity, mass_component_parser)
-
-
-__all__ = [
-    'GalaxyParams',
-    'MassLinks',
-    'followed_densities',
-    'link'
-]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -104,25 +96,21 @@ def link(
     ConfigError
         If there are no components and no mass (at components).
     ValueError
-        If there are several components without
-        names, the names of the parameters conflict, components give one
-        line different units (see _units.check_line_units_agree), or the
-        mass and the components do not go together (see _with_mass).
+        If there are several components without names, the names of
+        the parameters conflict, components give one line different
+        units (see check_line_units_agree), or the mass and the
+        components do not go together (see _with_mass).
     """
     if not components and mass_model is None:
         raise ConfigError(
             "a galaxy needs at least one component, or mass", ['components'])
-    _units.check_line_units_agree(components)
+    check_line_units_agree(components)
     prefixes = _component_prefixes(components)
     # Every component has its own geometric parameters (e.g. disk_posa):
     # the galaxy shares none of them between components. Components that
     # share an orientation tie their parameters in the parameter space
-    # instead (e.g. stars_posa: disk_posa), which does the same with one
-    # mechanism. Shared geometries (2026-10-25 to 2026-11-04) did only
-    # that, by merging names here, at the cost of a geometry option on
-    # every component, named geometries, and rings that moved to the
-    # geometry when it was warped. A better form of them, if one is
-    # found, would again only map names here.
+    # instead (e.g. stars_posa: disk_posa), one mechanism for all ties,
+    # without a geometry option on every component
     params, mappings = iterutils.merge_with_prefixes(
         [cmp.pdescs() for cmp in components], list(prefixes))
     pdescs, links = _with_mass(
@@ -142,16 +130,21 @@ def _with_mass(
     its distance, its mass and its gravity (if any; Newtonian by
     default), with the mass per unit of the density of a component
     (see MassModel.mass_ratios) in the unit that the light of the
-    component gives it (see _units.mass_ratio_unit); and the links of
-    its components and its mass (see MassLinks). The errors of a
-    component or a mass component are of its path in the configuration.
-    Raise ValueError if the gravity is given without mass (its only
-    user), a component needs what the galaxy does not give
-    (see Component.needs: e.g. the mass, or the distance,
-    see _distance_needs), a mass component follows a component whose
-    density it cannot follow (see Followable), the gravity does not take
-    the mass model (see Gravity.check_mass_model) or does not give the
-    shares of a dark fraction, or the names of the parameters repeat.
+    component gives it (see mass_ratio_unit); and the links of its
+    components and its mass (see MassLinks). The errors of a component
+    or a mass component are of its path in the configuration.
+
+    Raises
+    ------
+    ValueError
+        If the gravity is given without mass (its only user), a
+        component needs what the galaxy does not give
+        (see Component.needs: e.g. the mass, or the distance,
+        see _distance_needs), a mass component follows a component
+        whose density it cannot follow (see Followable), the gravity
+        does not take the mass model (see Gravity.check_mass_model) or
+        does not give the shares of a dark fraction, or the names of
+        the parameters repeat.
     """
     if gravity is not None and mass_model is None:
         raise ValueError(
@@ -159,7 +152,8 @@ def _with_mass(
             "mass, or no gravity")
     gravity = GravityNewton() if gravity is None else gravity
     if mass_model is None:
-        _check_needs(components, MassLinks(), mass_model, gravity)
+        _check_needs(
+            components, MassLinks(), mass_model, gravity, distance is not None)
         # A distance without mass gives the length of an arcsec to the
         # derived values, e.g. radii in kpc of a disk of an arctan
         # curve
@@ -189,10 +183,10 @@ def _with_mass(
             mass.followed_layer() for mass in mass_model.components()
         ) - {None},
         mass=True)
-    _check_needs(components, links, mass_model, gravity)
+    _check_needs(components, links, mass_model, gravity, distance is not None)
     lights = {cmp.name(): cmp.light() for cmp in components}
     mass = pdescs_with_units(mass_model.pdescs(), {
-        name: _units.mass_ratio_unit(lights[followed])
+        name: mass_ratio_unit(lights[followed])
         for name, followed in mass_model.mass_ratios().items()})
     own = {} if distance is None else distance.pdescs()
     return _with_params(params, own | mass | gravity.pdescs()), links
@@ -202,7 +196,8 @@ def _check_needs(
         components: Sequence[Component],
         links: MassLinks,
         mass_model: MassModel | None,
-        gravity: Gravity
+        gravity: Gravity,
+        has_distance: bool
 ) -> None:
     """
     Check what the components of a galaxy need from it, of their links
@@ -218,7 +213,7 @@ def _check_needs(
     for index, cmp in enumerate(components):
         with config_path('components', index):
             needs = cmp.needs(links.of(cmp))
-            check_needs(needs, mass_model, gravity)
+            check_needs(needs, mass_model, gravity, has_distance)
             if mass_model is not None:
                 check_densities(needs, mass_model)
 
@@ -229,9 +224,10 @@ def _distance_needs(
 ) -> list[Need]:
     """
     Return what needs the distance of a galaxy of the components and the
-    mass model (see Capability.DISTANCE): the components that take its
-    mass (see Component.uses_mass), whose radii in arcsec meet its kpc,
-    and the mass components that need it (see MassComponent.needs).
+    mass model (see Capability.DISTANCE): the components that need
+    anything of its mass (see Component.needs), whose radii in arcsec
+    meet its kpc, and the mass components that need it
+    (see MassComponent.needs).
     """
     needs = [
         Need(Capability.DISTANCE, (

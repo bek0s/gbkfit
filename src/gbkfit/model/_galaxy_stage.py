@@ -17,10 +17,10 @@ import numpy as np
 
 from gbkfit.cosmology import DEFAULT, Cosmology
 from gbkfit.driver import Driver
+from gbkfit.math.fixed_point import fixed_point
 from gbkfit.params import (
     ModelEvaluationError, ParamValues, ParamView, StageCache)
 from ._capabilities import Capability
-from ._fixed_point import fixed_point
 from .components.stage import Balanced, GalaxyMass, Placed, Thickened
 from .extras import Extras
 from .mass import MassContext
@@ -35,22 +35,14 @@ if TYPE_CHECKING:
     from .mass.sky import SkyMass
 
 
-__all__ = [
-    'GalaxyEpoch',
-    'GalaxyStage',
-    'GalaxyState'
-]
-
-
 _log = logging.getLogger(__name__)
 
 # The angle (degrees) between the plane of a part that the gravity takes
 # as in the plane of the mass and that plane (or without one, the plane
 # of the first), above which a warning says that the gravity takes the
-# components too simply (see GalaxyStage.evaluate). Measured on an
-# exponential disk whose outer rings tilt: that makes their circular
-# velocity about 1% wrong (2026-10-14: 1% at a tilt of about 20
-# degrees).
+# components too simply (see GalaxyStage.evaluate): on an exponential
+# disk whose outer rings tilt by about 20 degrees, it makes their
+# circular velocity about 1% wrong.
 _MAX_TILT = 20.0
 
 # The largest difference (arcsec) between the centres of the components
@@ -70,12 +62,12 @@ _PLANE_TOLERANCE = 1e-9
 # to about 0.6 of it in the model, where the number of passes changes
 # with the parameters: a forward difference of a fitter (steps of
 # 1.5e-8) across one is off by 0.6 tolerance / 1.5e-8, 4e-5 at 1e-12,
-# which costs 1-2 passes more than 1e-10 (measured 2026-11-18)
+# which costs 1-2 passes more than 1e-10
 _BALANCE_TOLERANCE = 1e-12
 
 # The passes after which the layers have not settled: 8-17 settle them
-# in Newtonian gravity, about 60 where they barely do (measured
-# 2026-11-18, the local term of Palatini f(R) gravity near collapse)
+# in Newtonian gravity, about 60 where they barely do (the local term of
+# Palatini f(R) gravity near collapse)
 _BALANCE_PASSES = 100
 
 
@@ -134,8 +126,8 @@ class GalaxyStage:
     The stage of a galaxy: what it computes once per evaluation, for all
     its observations, on the given driver and in float64, in parts:
 
-    1. the scale of the galaxy, from its distance (see GalaxyScale), if
-       it has mass;
+    1. the scale of the galaxy, the length of an arcsec in it, from its
+       distance (see Distance), if it has one;
     2. the light of each component that takes part
        (see Component.plan_stage): the values of the parameters of its
        light, with what it makes of them (e.g. the light of image
@@ -221,6 +213,10 @@ class GalaxyStage:
         fraction, which the cosmology lacks; or with the sky part, if
         the galaxy cannot lay out its mass on the sky (see Galaxy.gives:
         Capability.LENSING).
+    TypeError
+        If a component on which the mass lies (see Galaxy.placed) has a
+        part in the stage that does not say where its parts are
+        (see Placed).
     """
 
     def __init__(
@@ -250,7 +246,7 @@ class GalaxyStage:
         self._stages: dict[int, ComponentStage] = {}
         self._labels: dict[int, str] = {}
         for i, component in enumerate(components):
-            label = component.name() or f'component{i}'
+            label = component.label(i)
             stage = component.plan_stage(
                 driver, sky_origin, links.of(component), label)
             if stage is not None:
@@ -458,12 +454,7 @@ class GalaxyStage:
         """
         if self._mass_cache is None:
             return None
-        lights = {
-            i: self._light(self._parts[i].light.view(params), i)
-            for i in self._followed}
-        scale = None if self._scale_cache is None \
-            else self._scale(self._scale_cache.view(params))
-        built = self._mass(self._mass_cache.view(params), scale, lights)
+        built, _ = self._built(params)
         if self._field_cache is None:
             return built
         return self._field(self._field_cache.view(params), built)
@@ -495,12 +486,7 @@ class GalaxyStage:
             plane, or the mass cannot be laid out on the sky.
         """
         cache = self.sky_cache()
-        lights = {
-            i: self._light(self._parts[i].light.view(params), i)
-            for i in self._followed}
-        scale = None if self._scale_cache is None \
-            else self._scale(self._scale_cache.view(params))
-        built = self._mass(self._mass_cache.view(params), scale, lights)
+        built, lights = self._built(params)
         self._check_frames(params, False)
         return self._sky(cache.view(params), built, lights)
 
@@ -534,6 +520,21 @@ class GalaxyStage:
             parts.groundwork.view(params), index, light, mass)
         return self._state(
             parts.state.view(params), index, light, groundwork, mass, None)
+
+    def _built(
+            self, params: ParamValues
+    ) -> tuple[GalaxyMass, dict[int, ParamValues]]:
+        """
+        Return the mass of the galaxy as it is built (see _mass),
+        computed anew at the values of its parameters, and the light of
+        each component that it follows, by its index (see _light).
+        """
+        lights = {
+            i: self._light(self._parts[i].light.view(params), i)
+            for i in self._followed}
+        scale = self.kpc_per_arcsec(params)
+        built = self._mass(self._mass_cache.view(params), scale, lights)
+        return built, lights
 
     def _scale(self, view: ParamView) -> float:
         """
@@ -677,7 +678,9 @@ class GalaxyStage:
                 layers[i].unknown(potential).ravel()
                 for i, potential in found.items()])
 
-        def changes(x: np.ndarray, mapped: np.ndarray) -> tuple:
+        def changes(
+                x: np.ndarray, mapped: np.ndarray
+        ) -> tuple[float, float, str]:
             # The largest of the layers: its size, radius and name
             new = split(mapped)
             return max(
@@ -892,11 +895,13 @@ class _SkyPlacements:
         self._spheroids[name] = axis
 
     def placement(
-            self, centre: tuple[float, float], plane: MassPlane | None
+            self,
+            centre: tuple[float, float] | None,
+            plane: MassPlane | None
     ) -> SkyPlacement:
         """
         Return the placement of the mass (see SkyPlacement) at its
-        centre (kpc) and in its plane (None if it has none), of the
+        centre (kpc) and in its plane (each None if it has none), of the
         disks and the spheroids added.
         """
         return SkyPlacement(centre, plane, self._disks, self._spheroids)

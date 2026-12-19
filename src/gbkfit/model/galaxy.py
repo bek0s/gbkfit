@@ -7,13 +7,11 @@ from typing import Annotated, Any
 
 from annotated_types import Gt
 
-from gbkfit.config import (
-    BasicParser, Serializable, TypedParser, check_name,
-    check_options)
+from gbkfit.config import BasicParser, Serializable, check_name, check_options
 from gbkfit.cosmology import Cosmology
 from gbkfit.driver import Driver
 from gbkfit.driver.drivers import DriverHost
-from gbkfit.params import ParamDesc
+from gbkfit.params import ParamDesc, ParamValues
 from gbkfit.utils import iterutils
 from ._capabilities import Capability, Need
 from ._functions import (
@@ -22,17 +20,9 @@ from ._galaxy_plan import GalaxyPlan
 from ._galaxy_stage import GalaxyStage
 from ._links import MassLinks, followed_densities, link
 from ._needs import check_given, galaxy_gives
+from .components import component_parser
 from .components.base import Component, FrameParams, Ringed
-from .components.cones import ContinuumCone, DustCone, LineCone
-from .components.disks import (
-    ContinuumThickDisk, ContinuumThinDisk, DustThickDisk, LineThickDisk,
-    LineThinDisk)
-from .components.particles import ContinuumParticles, LineParticles
 from .components.plan import DepthAxis, OpacityCubes, SceneTarget
-from .components.points import ContinuumPoint, LinePoint
-from .components.spheroids import (
-    ContinuumJeansSpheroid, ContinuumOrbitSpheroid, ContinuumSpheroid,
-    DustSpheroid, LineJeansSpheroid, LineSpheroid)
 from .distance import Distance, distance_parser
 from .gravity import Gravity, GravityNewton, gravity_parser
 from .linearity import Additive, Orbits
@@ -41,30 +31,8 @@ from .mass import MassComponent, MassModel, mass_component_parser
 
 __all__ = [
     'Galaxy',
-    'component_parser',
     'galaxy_parser'
 ]
-
-
-component_parser = TypedParser(Component, [
-    LineThinDisk,
-    LineThickDisk,
-    LineCone,
-    LineSpheroid,
-    LineJeansSpheroid,
-    LinePoint,
-    LineParticles,
-    ContinuumThinDisk,
-    ContinuumThickDisk,
-    ContinuumCone,
-    ContinuumSpheroid,
-    ContinuumJeansSpheroid,
-    ContinuumOrbitSpheroid,
-    ContinuumPoint,
-    ContinuumParticles,
-    DustThickDisk,
-    DustCone,
-    DustSpheroid], family='component')
 
 
 class Galaxy(Serializable):
@@ -105,31 +73,31 @@ class Galaxy(Serializable):
         (see GravityNewton).
     redshift : float, optional
         Its one redshift: for what it emits and absorbs in its rest
-        frame (its named lines are at their rest wavelengths times 1 +
-        redshift, see Lines.factors; the dust of an image absorbs at the
-        effective wavelength of its band over 1 + redshift), for its
+        frame (its named lines are at their rest wavelengths times
+        1 + redshift, see Lines.factors; the dust of an image absorbs at
+        the effective wavelength of its band over 1 + redshift), for its
         epoch (in the cosmology of its setup, see plan_stage) and for
         its cosmological distance (see DistanceCosmological); the
         systemic velocity of its components is the velocity offset from
         it (a relativistic radial velocity, the same on every spectral
         axis; see LinePlacement). With physical units, its light is
-        dimmed by it (and by the systemic velocity of each component;
-        see _units.line_factor). 0 by default; required (0 for none)
-        when a component emits in bands with a unit and has no systemic
-        velocity, as nothing else then tells how far its light is
-        dimmed.
+        dimmed by it, and by the systemic velocity of each component.
+        0 by default; required (0 for none) when a component emits in
+        bands with a unit and has no systemic velocity, as nothing else
+        then tells how far its light is dimmed.
     name : str, optional
         Its name; required when there are several galaxies.
 
     Raises
     ------
+    ConfigError
+        If there are no components and no mass.
     ValueError
-        If there are no components and no mass, several components
-        without names, the names or parameters conflict, the mass, the
-        distance and the components do not go together (e.g. 'mass'
-        velocity traits without mass, or a mass disk that follows no
-        disk of the galaxy), or the redshift is not above -1, or missing
-        where it is required.
+        If there are several components without names, the names or
+        parameters conflict, the mass, the distance and the components
+        do not go together (e.g. 'mass' velocity traits without mass, or
+        a mass disk that follows no disk of the galaxy), or the redshift
+        is not above -1, or missing where it is required.
     """
 
     config_titles = dict(
@@ -139,22 +107,6 @@ class Galaxy(Serializable):
         redshift='Redshift',
         name='Name',
         gravity='Gravity')
-
-    def dump(self) -> dict[str, Any]:
-        info = dict(name=self._name) if self._name is not None else {}
-        if self.components():
-            info.update(
-                components=component_parser.dump(list(self.components())))
-        if self._mass_model is not None:
-            info.update(mass=mass_component_parser.dump(
-                list(self._mass_model.components())))
-        if self.distance() is not None:
-            info.update(distance=distance_parser.dump(self.distance()))
-        if self._gravity is not None:
-            info.update(gravity=gravity_parser.dump(self._gravity))
-        if self._redshift is not None:
-            info.update(redshift=self._redshift)
-        return info
 
     def __init__(
             self,
@@ -178,14 +130,30 @@ class Galaxy(Serializable):
         self._field_gravity = GravityNewton() if gravity is None else gravity
         self._params, self._links = link(
             components, distance, mass_model, gravity)
-        # A cosmological distance of a galaxy without a redshift, or
-        # blueshifted, was of 0, or negative, silently
+        # A cosmological distance at a redshift of 0 or below is 0 or
+        # negative
         if distance is not None and distance.needs_redshift() \
                 and not (redshift or 0) > 0:
             raise ValueError(
                 f"a cosmological distance needs the galaxy to have a "
                 f"redshift above 0; it has {redshift}")
         self._name = name
+
+    def dump(self) -> dict[str, Any]:
+        info = dict(name=self._name) if self._name is not None else {}
+        if self.components():
+            info.update(
+                components=component_parser.dump(list(self.components())))
+        if self._mass_model is not None:
+            info.update(mass=mass_component_parser.dump(
+                list(self._mass_model.components())))
+        if self.distance() is not None:
+            info.update(distance=distance_parser.dump(self.distance()))
+        if self._gravity is not None:
+            info.update(gravity=gravity_parser.dump(self._gravity))
+        if self._redshift is not None:
+            info.update(redshift=self._redshift)
+        return info
 
     def name(self) -> str | None:
         """Return its name, if any."""
@@ -220,6 +188,18 @@ class Galaxy(Serializable):
             return names
         return {param: mapping[name] for param, name in names.items()}
 
+    def component_values(
+            self, index: int, params: ParamValues
+    ) -> ParamValues:
+        """
+        Return the values of the parameters of its component of the
+        given index, by the names of the component, from those of the
+        galaxy (see component_param_names).
+        """
+        return {
+            param: params[name]
+            for param, name in self.component_param_names(index).items()}
+
     def component_frame_params(
             self, index: int, mapping: Mapping[str, str] | None = None
     ) -> FrameParams:
@@ -247,7 +227,7 @@ class Galaxy(Serializable):
         parameters, by name, as a path of option names and list indices
         (see Component.param_owners): e.g. ('components', 0, 'vptraits',
         1), ('mass', 1) or ('distance',). For those who show the
-        parameters with the options that make them (e.g. Studio).
+        parameters with the options that make them.
         """
         owners: dict[str, tuple[str | int, ...]] = dict.fromkeys(
             self.pdescs(), ())

@@ -1,8 +1,9 @@
-"""Tests of the search for fixed points (gbkfit.model._fixed_point)."""
+"""Tests of the search for fixed points (gbkfit.math.fixed_point)."""
 
 import numpy as np
+import pytest
 
-from gbkfit.model._fixed_point import fixed_point
+from gbkfit.math.fixed_point import fixed_point
 
 
 def largest(x, mapped):
@@ -43,3 +44,8 @@ def test_a_map_without_a_fixed_point_does_not_settle():
     result = fixed_point(g, np.zeros(1), largest, 1e-12, 50)
     assert not result.settled
     assert result.passes <= 50
+
+
+def test_a_search_takes_at_least_one_pass():
+    with pytest.raises(ValueError, match="at least 1"):
+        fixed_point(np.cos, np.zeros(1), largest, 1e-12, 0)

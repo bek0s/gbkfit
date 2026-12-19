@@ -524,7 +524,9 @@ def _checked_data(
     radii and distance (a table of it, see DatasetProfile, of those
     functions, at those radii and distance), each in the unit of its
     function: converted from another unit of its kind (e.g. m/s), or
-    taken to be in it without a unit.
+    taken to be in it without a unit. The density of a component has the
+    unit of its light, which a name does not tell: its data are taken
+    as they are.
 
     Raises
     ------
@@ -554,12 +556,14 @@ def _checked_data(
         item = dataset[key]
         unit = item.unit()
         expected = GalaxyFunctions.radial_units(key)[0]
-        if unit is not None and not unit.is_equivalent(expected):
+        if expected is None or unit is None or unit == expected:
+            items[key] = item
+            continue
+        if not unit.is_equivalent(expected):
             raise ValueError(
                 f"the data of {key} are in {unit}; give them in a unit of "
                 f"{expected}, the unit of the function")
-        items[key] = item if unit is None or unit == expected \
-            else item.to_unit(expected)
+        items[key] = item.to_unit(expected)
     if all(items[key] is dataset[key] for key in keys):
         return dataset
     return DatasetProfile(

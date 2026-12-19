@@ -304,6 +304,16 @@ def test_profile_data_in_another_unit_are_converted():
     np.testing.assert_allclose(vcirc.error(), [5, 5])
 
 
+def test_profile_data_of_a_density_keep_their_unit():
+    # The density of a component is in the unit of its light, which its
+    # name does not tell
+    radii = [1.0, 3.0] * u.arcsec
+    data = DatasetProfile({'density_gas': Data([1.0, 2.0], unit='K')}, radii)
+    density = ObservationProfile.from_data(data).compared_data(data)
+    assert density['density_gas'].unit() == u.K
+    np.testing.assert_array_equal(density['density_gas'].data(), [1, 2])
+
+
 def test_outputs_of_profiles_are_tables():
     import gbkfit.setup
     observation = ObservationProfile(['vcirc'], [1.0, 3.0] * u.kpc, name='rc')

@@ -11,7 +11,9 @@ from modelutils import observation_group
 from gbkfit.config import ConfigError
 from gbkfit.grid import Coords, Grid
 from gbkfit.model import (
-    ContinuumTracer, Extras, LinesTracer, SceneTarget, View, galaxy_parser)
+    ContinuumTracer, DepthAxis, Extras, LinesTracer, SceneTarget, View,
+    galaxy_parser)
+from gbkfit.model._transfer import _placement
 from gbkfit.observation import DepthGroup
 
 
@@ -704,6 +706,20 @@ def test_a_group_far_apart_is_its_galaxies_in_order(driver, separation):
     assert_same_model(model(group, b_separation=3 * separation), ordered)
 
 
+def test_only_the_stretches_that_no_galaxy_reaches_are_left_out():
+    # Two small galaxies (a, b) 100 arcsec apart, and a large one (c)
+    # just behind b that reaches past a: the stretch between a and b is
+    # not empty, and all keep their separations. Without c, the stretch
+    # is left out, in whole voxels.
+    small = DepthAxis(11, 1.0, -5.0)
+    large = DepthAxis(401, 1.0, -200.0)
+    _, placed = _placement([0.0, 100.0, 101.0], [small, small, large], 500)
+    assert placed[1] - placed[0] == 100
+    assert placed[2] - placed[0] == 101
+    _, placed = _placement([0.0, 100.0], [small, small], 500)
+    assert placed[1] - placed[0] == 11
+
+
 @pytest.mark.parametrize('depth_order, message', [
     (['a'], r"must place the galaxies \['b'\]"),
     (['a', 'c'], r"names unknown galaxies \['c'\]"),
@@ -825,6 +841,19 @@ def test_a_coarse_march_of_line_opacity_warns(
     assert len(logged) == len(warnings)
     for warning, message in zip(warnings, logged):
         assert warning in message
+
+
+def test_beyond_the_most_sub_channels_the_warning_says_to_oversample(
+        caplog):
+    # Channels 100 times as wide as the lines need 134 sub-channels,
+    # more than the march takes: the rest is oversampling of the axis
+    import logging
+    from gbkfit.model._transfer import LineResolution, warn_resolution
+    caplog.set_level(logging.WARNING)
+    warn_resolution(LineResolution(100.0, 0.0, 0.0), 10.0, 1, 1.0)
+    message, = [record.getMessage() for record in caplog.records]
+    assert "to 64, the most, and oversample the spectral axis 3 times" \
+        in message
 
 
 @pytest.mark.parametrize('incl, depth_step, lsf_sigma, warns', [

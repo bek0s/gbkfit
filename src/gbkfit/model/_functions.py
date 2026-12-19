@@ -20,16 +20,11 @@ from gbkfit.driver import Driver
 from gbkfit.grid import doppler
 from gbkfit.params import ParamValues
 from ._galaxy_stage import GalaxyStage, GalaxyState
+from .components import ComponentProfiles
 from .components.stage import ComponentState, GalaxyMass
 
 if TYPE_CHECKING:
-    from .components._profiles import ComponentProfiles
     from .galaxy import Galaxy
-
-
-__all__ = [
-    'GalaxyFunctions'
-]
 
 
 # The step in ln r of the differences of the density slopes
@@ -38,8 +33,9 @@ __all__ = [
 _SLOPE_STEP = 1e-3
 
 # The functions of radii by family (see GalaxyFunctions.family): the
-# units of their values and of their radii, and whether the family has
-# one for each mass component or disk ('vcirc_halo')
+# units of their values (None: that of the density of the component,
+# which the name does not tell) and of their radii, and whether the
+# family has one for each mass component or disk ('vcirc_halo')
 _RADIAL_FAMILIES = dict(
     vcirc=(u.km / u.s, u.kpc, True),
     vnewton=(u.km / u.s, u.kpc, False),
@@ -48,7 +44,7 @@ _RADIAL_FAMILIES = dict(
     rotation=(u.km / u.s, u.arcsec, True),
     speed=(u.km / u.s, u.arcsec, True),
     dispersion=(u.km / u.s, u.arcsec, True),
-    density=(u.dimensionless_unscaled, u.arcsec, True),
+    density=(None, u.arcsec, True),
     orientation=(u.deg, u.arcsec, True))
 
 # The families of functions of the mass of the galaxy
@@ -80,10 +76,13 @@ class GalaxyFunctions:
       gives it (a user component without a function of it does not;
       see MassUser)
     - slope(r): the logarithmic slope d ln rho / d ln r of the
-      spherically averaged density of its mass, rho(r) = (dM / dr) / (4
-      pi r^2), at the radii r > 0 (kpc), from its enclosed mass M
-      (see mass): of a spherical mass (e.g. a halo), that of its
-      density; NaN where it has none (e.g. about a point mass alone)
+      spherically averaged density of its mass,
+
+          rho(r) = (dM / dr) / (4 pi r^2)
+
+      at the radii r > 0 (kpc), from its enclosed mass M (see mass): of
+      a spherical mass (e.g. a halo), that of its density; NaN where it
+      has none (e.g. about a point mass alone)
     - slope_{name}(r): that of its mass component of the name, if it
       gives its enclosed mass
     - kpc_per_arcsec: the length of an arcsec in it (kpc), if it has a
@@ -171,8 +170,7 @@ class GalaxyFunctions:
             for i in self._suffixes}
         # The components of the suffixes have profiles
         self._profiles = {
-            i: typing.cast(
-                'ComponentProfiles', components[i].profiles(driver))
+            i: typing.cast(ComponentProfiles, components[i].profiles(driver))
             for i in self._suffixes}
         self._names = function_names(galaxy)
 
@@ -211,11 +209,13 @@ class GalaxyFunctions:
     @staticmethod
     def radial_units(
             name: str
-    ) -> tuple[u.UnitBase, u.UnitBase] | None:
+    ) -> tuple[u.UnitBase | None, u.UnitBase] | None:
         """
         Return the units of the values and of the radii of the function
         of radii of a name (see family; e.g. km/s and kpc of vcirc), or
-        None if no function of radii has the name.
+        None if no function of radii has the name. The unit of the
+        values of the density of a component is None: that of its
+        density (e.g. of its light), which the name does not tell.
         """
         family = GalaxyFunctions.family(name)
         return None if family is None else _RADIAL_FAMILIES[family][:2]
@@ -223,7 +223,6 @@ class GalaxyFunctions:
     def names(self) -> tuple[str, ...]:
         """Return the names of its functions (see the class)."""
         return self._names
-
 
     def bind(
             self,
@@ -315,7 +314,7 @@ class GalaxyFunctions:
         """
         radii = self._radii(index, R, 'rotation')
         return self._profiles[index].rotation(
-            self._own_params(index, params), state_of(index), radii.ravel()
+            self._galaxy.component_values(index, params), state_of(index), radii.ravel()
         ).reshape(radii.shape)
 
     def _speed(
@@ -332,7 +331,7 @@ class GalaxyFunctions:
         """
         radii = self._radii(index, R, 'speed')
         return self._profiles[index].speed(
-            self._own_params(index, params), state_of(index), radii.ravel(),
+            self._galaxy.component_values(index, params), state_of(index), radii.ravel(),
             direction).reshape(radii.shape)
 
     def _dispersion(
@@ -350,7 +349,7 @@ class GalaxyFunctions:
         """
         radii = self._radii(index, R, 'dispersion')
         return self._profiles[index].dispersion(
-            self._own_params(index, params), state_of(index), radii.ravel(),
+            self._galaxy.component_values(index, params), state_of(index), radii.ravel(),
             direction).reshape(radii.shape)
 
     def _density(
@@ -367,7 +366,7 @@ class GalaxyFunctions:
         """
         radii = self._radii(index, R, 'density')
         return self._profiles[index].density(
-            self._own_params(index, params), radii.ravel()
+            self._galaxy.component_values(index, params), radii.ravel()
         ).reshape(radii.shape)
 
     def _orientation(
@@ -385,25 +384,16 @@ class GalaxyFunctions:
         """
         radii = self._radii(index, R, 'orientation')
         return self._profiles[index].orientation(
-            self._own_params(index, params), radii.ravel(), which
+            self._galaxy.component_values(index, params), radii.ravel(), which
         ).reshape(radii.shape)
-
-    def _own_params(self, index: int, params: ParamValues) -> ParamValues:
-        """
-        Return the values of the parameters of the component of the
-        given index (by its own names).
-        """
-        component = self._galaxy.components()[index]
-        mapping = self._galaxy.component_param_names(index)
-        return {p: params[mapping[p]] for p in component.pdescs()}
 
     def _radii(self, index: int, R: npt.ArrayLike, what: str) -> np.ndarray:
         """
         Return the radii R (arcsec) of a function of a profile of the
         component of the given index, as an array of floats
-        (see checked_radii).
+        (see _checked_radii).
         """
-        return checked_radii(f'{what}{self._suffixes[index]}', R)
+        return _checked_radii(f'{what}{self._suffixes[index]}', R)
 
 
 def function_names(galaxy: Galaxy) -> tuple[str, ...]:
@@ -491,11 +481,7 @@ def _vcirc(
     ValueError
         If a radius is negative or not finite.
     """
-    radii = np.asarray(R, dtype=float)
-    if not np.all(np.isfinite(radii) & (radii >= 0)):
-        raise ValueError(
-            f"{function}: the radii must be finite and at least 0; they are "
-            f"{radii}")
+    radii = _checked_radii(function, R)
     v2 = vcirc2(radii.ravel())
     return (np.sign(v2) * np.sqrt(np.abs(v2))).reshape(radii.shape)
 
@@ -525,11 +511,7 @@ def _enclosed_mass(
     ValueError
         If a radius is negative or not finite.
     """
-    radii = np.asarray(r, dtype=float)
-    if not np.all(np.isfinite(radii) & (radii >= 0)):
-        raise ValueError(
-            f"{function}: the radii must be finite and at least 0; they are "
-            f"{radii}")
+    radii = _checked_radii(function, r)
     return np.reshape(masses(radii.ravel()), radii.shape)
 
 
@@ -553,21 +535,23 @@ def _density_slope(
     """
     Return the logarithmic slope of a spherically averaged density
     (see GalaxyFunctions), of the enclosed masses of the function of the
-    given name (of radii in kpc), at the radii r (kpc): with L(s) = ln
-    M(e^s), rho = M L' / (4 pi r^3), so d ln rho / d ln r = L' + L'' /
-    L' - 3, by central differences of the step _SLOPE_STEP in s; NaN
-    where L' is not positive (no density).
+    given name (of radii in kpc), at the radii r (kpc). With
+
+        L(s) = ln M(e^s),  rho = M L' / (4 pi r^3)
+
+    the slope is
+
+        d ln rho / d ln r = L' + L'' / L' - 3
+
+    by central differences of the step _SLOPE_STEP in s; NaN where L' is
+    not positive (no density).
 
     Raises
     ------
     ValueError
         If a radius is not positive or not finite.
     """
-    radii = np.asarray(r, dtype=float)
-    if not np.all(np.isfinite(radii) & (radii > 0)):
-        raise ValueError(
-            f"{function}: the radii must be finite and positive; they are "
-            f"{radii}")
+    radii = _checked_radii(function, r, positive=True)
     s, h = np.log(radii.ravel()), _SLOPE_STEP
     with np.errstate(divide='ignore', invalid='ignore'):
         lo, mid, hi = (np.log(masses(np.exp(s + d))) for d in (-h, 0, h))
@@ -589,18 +573,23 @@ def _profile_suffixes(galaxy: Galaxy) -> dict[int, str]:
         if cmp.profile_families()}
 
 
-def checked_radii(name: str, R: npt.ArrayLike) -> np.ndarray:
+def _checked_radii(
+        function: str, R: npt.ArrayLike, positive: bool = False
+) -> np.ndarray:
     """
-    Return the radii R (arcsec) of the profile function of the given
-    name, as an array of floats.
+    Return the radii R of the function of the given name, as an array of
+    floats.
 
     Raises
     ------
     ValueError
-        If a radius is negative.
+        If a radius is not finite, or is negative (or 0, if they must be
+        positive).
     """
     radii = np.asarray(R, dtype=float)
-    if np.any(radii < 0):
+    above = radii > 0 if positive else radii >= 0
+    if not np.all(np.isfinite(radii) & above):
         raise ValueError(
-            f"{name}: the radii must not be negative; they are {radii}")
+            f"{function}: the radii must be finite and "
+            f"{'positive' if positive else 'at least 0'}; they are {radii}")
     return radii

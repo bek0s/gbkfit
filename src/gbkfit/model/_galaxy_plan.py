@@ -3,8 +3,7 @@ The evaluation of a galaxy on the grid of an observation (GalaxyPlan).
 """
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
-
+from typing import TYPE_CHECKING, Any
 
 from gbkfit.driver import DeviceArray
 from gbkfit.params import ParamValues
@@ -16,11 +15,6 @@ from .extras import Extras
 
 if TYPE_CHECKING:
     from .galaxy import Galaxy
-
-
-__all__ = [
-    'GalaxyPlan'
-]
 
 
 class GalaxyPlan:
@@ -48,8 +42,9 @@ class GalaxyPlan:
         plans = ComponentPlans(galaxy, target, depth, emitters, cubes)
         self._plans = plans
         self._smoothing = target.smoothing
-        # The cubes of opacity
+        # The cubes of opacity, and the kernels that accumulate them
         self._odata = None
+        self._gmodel: Any = None
         if plans.ncubes:
             self._odata = target.driver.mem_alloc_d(
                 (plans.ncubes,) + plans.native_grid['spat_size'][::-1],
@@ -65,18 +60,31 @@ class GalaxyPlan:
             out_extra: Extras | None
     ) -> LineResolution | None:
         """
-        Add the light of the emitters to the output array, the 'image'
-        or the 'scube' in outputs, with the parameters of the galaxy and
-        what it gives its components, their states
-        (see GalaxyStage.evaluate). The extra outputs of each component
-        have its name, or its position, as the id 'component'
-        (e.g. 'disk' or 'component0'), and their totals over several
-        components none (see ComponentPlans.add_extras): here of the
-        light of several emitters, and with opacity of their dimmed
-        light. With extra outputs, a warning says where zmax shapes a
-        disk (see ComponentPlans.warn_truncation), and it returns how
-        finely it resolves the lines (see LineResolution: their light
-        only); None otherwise.
+        Add the light of the emitters to the output array. The extra
+        outputs of each component have its label as the id 'component'
+        (see Component.label), and their totals over several components
+        none (see ComponentPlans.add_extras): here of the light of
+        several emitters, and with opacity of their dimmed light. With
+        extra outputs, a warning says where zmax shapes a disk
+        (see ComponentPlans.warn_truncation).
+
+        Parameters
+        ----------
+        params : ParamValues
+            The values of the parameters of the galaxy.
+        states : dict of int to ComponentState
+            What the galaxy gives each component, by index
+            (see GalaxyStage.evaluate).
+        outputs : dict of str to DeviceArray or None
+            The output arrays: the 'image' or the 'scube'.
+        out_extra : Extras, optional
+            Where the extra outputs go; None for none.
+
+        Returns
+        -------
+        LineResolution or None
+            With extra outputs, how finely it resolves the lines (their
+            light only, see LineResolution); None otherwise.
         """
         plans = self._plans
         driver = plans.driver

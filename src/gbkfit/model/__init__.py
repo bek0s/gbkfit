@@ -10,9 +10,13 @@ the datasets: observations (see gbkfit.observation) turn it into the
 data of a dataset.
 """
 
+from . import (
+    components, distance, extras, galaxy, geometries, gravity, linearity,
+    mass, scenes)
 from ._capabilities import Capability, Need
 from ._functions import GalaxyFunctions
 from ._galaxy_stage import GalaxyStage, GalaxyState
+from .components import *
 from .distance import *
 from .extras import *
 from .galaxy import *
@@ -22,5 +26,20 @@ from .linearity import *
 from .mass import *
 from .scenes import *
 
-from . import components
-from .components import *
+
+__all__ = [
+    'Capability',
+    'GalaxyFunctions',
+    'GalaxyStage',
+    'GalaxyState',
+    'Need'
+]
+__all__ += components.__all__
+__all__ += distance.__all__
+__all__ += extras.__all__
+__all__ += galaxy.__all__
+__all__ += geometries.__all__
+__all__ += gravity.__all__
+__all__ += linearity.__all__
+__all__ += mass.__all__
+__all__ += scenes.__all__

@@ -4,6 +4,10 @@ How the models of galaxies are linear in their parameters
 which an objective can solve their elements at each evaluation, rather
 than fit them (see params.Solve and objective.solvable). An observation
 adds the form of its flux scale (see observation.FluxScale).
+
+References
+----------
+Rix H.-W. et al., 1997, ApJ 488, 702
 """
 
 import dataclasses

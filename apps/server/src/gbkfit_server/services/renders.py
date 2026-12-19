@@ -1526,9 +1526,8 @@ def _maps(galaxy: Galaxy, extras: Extras) -> dict[str, np.ndarray]:
     weights = None
     total = None
     for i, component in enumerate(galaxy.components()):
-        # The label of the component in the extras: its name, or its
-        # position, e.g. 'component0'
-        name = component.name() or f'component{i}'
+        # The label of the component in the extras
+        name = component.label(i)
         own = {}
         for key, extra in _MAPS.items():
             found = [x for x in extras if x.name == extra

@@ -23,14 +23,7 @@ from .components.stage import ComponentState
 from .extras import Extras
 
 if TYPE_CHECKING:
-    from .components.base import Component
     from .galaxy import Galaxy
-
-
-__all__ = [
-    'ComponentPlans',
-    'galaxy_extra_fields'
-]
 
 
 _log = logging.getLogger(__name__)
@@ -216,10 +209,12 @@ class ComponentPlans:
     ------
     ValueError
         If the light of an emitter has a unit that cannot become that of
-        the data (see Component.plan).
-    ValueError
-        If there is no depth axis and components have opacity (a scene
-        with opacity has one, see Scene.evaluation).
+        the data (see Component.plan), or there is no depth axis and
+        components have opacity (a scene with opacity has one,
+        see Scene.evaluation).
+    TypeError
+        If a component whose opacity dims the light of the others has a
+        plan that evaluates no opacity (see Absorbing).
     """
 
     def __init__(
@@ -257,7 +252,7 @@ class ComponentPlans:
                 self.plans[i] = components[i].plan(
                     target, True, self.ratios[i], redshift)
             except ValueError as e:
-                raise ValueError(f"{_label(components, i)}: {e}") from e
+                raise ValueError(f"{components[i].label(i)}: {e}") from e
         self.plans |= {
             i: components[i].plan(target, False, None, redshift)
             for i in absorbers if i not in self.plans}
@@ -266,7 +261,7 @@ class ComponentPlans:
         for i in absorbers:
             if not isinstance(plan := self.plans[i], Absorbing):
                 raise TypeError(
-                    f"{_label(components, i)}: its opacity dims the light "
+                    f"{components[i].label(i)}: its opacity dims the light "
                     f"of the others, but its plan evaluates no opacity "
                     f"(see Absorbing)")
             self._absorbing[i] = plan
@@ -277,10 +272,8 @@ class ComponentPlans:
         evaluates (by its own names), by index, from those of the
         galaxy.
         """
-        components = self._galaxy.components()
         return {
-            i: {p: params[self._galaxy.component_param_names(i)[p]]
-                for p in components[i].pdescs()}
+            i: self._galaxy.component_values(i, params)
             for i in sorted(self.plans)}
 
     def evaluate_opacity(
@@ -323,7 +316,7 @@ class ComponentPlans:
         components = self._galaxy.components()
         for i, plan in self.plans.items():
             component = components[i]
-            label = _label(components, i)
+            label = components[i].label(i)
             extent = None
             if self._depth is not None and isinstance(component, Bounded):
                 extent = component.extent_cut(params[i])
@@ -394,7 +387,7 @@ class ComponentPlans:
         """
         components = self._galaxy.components()
         for index, extra in extras.items():
-            label = _label(components, index)
+            label = components[index].label(index)
             for key, value in extra.items():
                 title, description, unit = _COMPONENT_EXTRAS[key]
                 out_extra.add(
@@ -456,15 +449,6 @@ class ComponentPlans:
             rpix=tuple(coords.rpix) + tuple(spectral.rpix),
             rval=tuple(coords.rval) + tuple(spectral.rval),
             spectral=spectral.spectral), 2, unit)
-
-
-def _label(components: Sequence[Component], index: int) -> str:
-    """
-    Return the label of a component of the given index: its name, or its
-    position if it has none (e.g. 'component0').
-    """
-    name = components[index].name()
-    return name if name is not None else f'component{index}'
 
 
 def _native_grid(

@@ -29,7 +29,7 @@ from ._opacity import check_behind, opacity_cubes
 from ._transfer import (
     LineResolution, MAX_SUBCHANNELS, TransferMember, TransferPlan,
     check_emitters, warn_resolution)
-from .components._units import DataUnit
+from .components import DataUnit
 from .components.base import Bounded, FrameParams
 from .components.plan import DepthAxis, SceneTarget
 from .components.stage import ComponentState
@@ -177,6 +177,24 @@ class Scene:
             DepthUnit((g,)) for g in range(len(self._galaxies))
             if g not in ordered)
 
+    def galaxies(self) -> tuple[Galaxy, ...]:
+        """Return its galaxies."""
+        return self._galaxies
+
+    def mappings(self) -> tuple[dict[str, str], ...]:
+        """
+        Return the mapping of the parameters of each galaxy to those of
+        its group of galaxies (see the class).
+        """
+        return self._mappings
+
+    def labels(self) -> tuple[str, ...]:
+        """
+        Return the label of each galaxy, its id in the extra outputs
+        (see the class).
+        """
+        return self._labels
+
     def data_unit(self) -> DataUnit | None:
         """
         Return the unit of the data, which the light of the emitters
@@ -244,7 +262,7 @@ class Scene:
           in their order; and the light from behind, by all of it,
           see ScenePlan.transmission);
         - otherwise on a depth axis if one is thick in the light it is
-          seen in (see Component.thick) or has opacity;
+          seen in (see Component.needs_depth) or has opacity;
         - otherwise on the plane of the sky.
         """
         drawn = self._drawn()
@@ -345,13 +363,15 @@ class Scene:
 
     def bounding_radii(self) -> tuple[float, ...]:
         """
-        Return the bounding radius (arcsec) of each galaxy: that of its
-        largest component that is drawn (see _bounding_radius); 0
-        without extent.
+        Return the bounding radius (arcsec) of each galaxy: the radius
+        of the sphere around its centre that holds all the density of
+        the components that it draws (see _drawn) that have one, at any
+        inclination (see Bounded); 0 without.
         """
         return tuple(
-            _bounding_radius(galaxy, emitters)
-            for galaxy, emitters in zip(self._galaxies, self._emitters))
+            max((component.bounding_radius() for component in components
+                 if isinstance(component, Bounded)), default=0.0)
+            for components in self._drawn())
 
     def check_psf(self, psf: PSF | None) -> None:
         """
@@ -367,8 +387,12 @@ class Scene:
         """
         Return the parameters that place the component of the given name
         (see named_components) in a frame (see Component.frame_params),
-        by their names among those of the group of galaxies. Raise
-        ValueError if no component has the name.
+        by their names among those of the group of galaxies.
+
+        Raises
+        ------
+        ValueError
+            If no component has the name.
         """
         g, i = named_components(self._galaxies, [name])[name]
         return self._galaxies[g].component_frame_params(i, self._mappings[g])
@@ -399,19 +423,28 @@ class ScenePlan(abc.ABC):
             out_extra: Extras | None
     ) -> None:
         """
-        Add the light of the galaxies to the data (the image or spectral
-        cube), with the parameters of the observation group (params) and
-        what each galaxy gives its components in the evaluation
-        (see SceneState and GalaxyState). The extra outputs of each
-        galaxy have its label as the id 'galaxy', and those of a group
-        of galaxies its name as the id 'group'.
+        Add the light of the galaxies to the data. The extra outputs of
+        each galaxy have its label as the id 'galaxy', and those of a
+        group of galaxies its name as the id 'group'.
+
+        Parameters
+        ----------
+        params : ParamValues
+            The values of the parameters of the observation group.
+        state : SceneState
+            What each galaxy gives its components in the evaluation
+            (see GalaxyState).
+        data : DeviceArray
+            The image or the spectral cube.
+        out_extra : Extras, optional
+            Where the extra outputs go; None for none.
         """
         scene = self._scene
         values = [
             {name: params[full] for name, full in mapping.items()}
-            for mapping in scene._mappings]
+            for mapping in scene.mappings()]
         extras = None if out_extra is None else [
-            out_extra.scoped(galaxy=label) for label in scene._labels]
+            out_extra.scoped(galaxy=label) for label in scene.labels()]
         self._evaluate(
             params, values, [galaxy.states for galaxy in state.galaxies],
             {self._key: data}, extras, out_extra)
@@ -479,11 +512,11 @@ class AdditiveScenePlan(ScenePlan):
         cubes = [
             opacity_cubes(
                 [galaxy], [emitters], target.view, dtype)[0]
-            for galaxy, emitters in zip(scene._galaxies, scene._emitters)]
+            for galaxy, emitters in zip(scene.galaxies(), scene.emitters())]
         self._plans: tuple[GalaxyPlan, ...] = tuple(
             galaxy.plan(target, emitters, galaxy_cubes, depth)
             for galaxy, emitters, galaxy_cubes in zip(
-                scene._galaxies, scene._emitters, cubes))
+                scene.galaxies(), scene.emitters(), cubes))
         self._dust = [galaxy_cubes.model for galaxy_cubes in cubes]
         self._depth = depth
 
@@ -507,7 +540,7 @@ class AdditiveScenePlan(ScenePlan):
         ValueError
             If it cannot.
         """
-        for galaxy, emitters in zip(scene._galaxies, scene._emitters):
+        for galaxy, emitters in zip(scene.galaxies(), scene.emitters()):
             opacity_cubes(
                 [galaxy], [emitters], scene.view(), np.float64)
 
@@ -544,8 +577,8 @@ class TransferScenePlan(ScenePlan):
     group of galaxies on one axis, each at its position
     (see TransferPlan), from the opacity of the units in front of it.
     One set of cubes of opacity holds the dust of all of them
-    (see opacity_cubes). (The light of galaxies without opacity just
-    adds up, in any order.)
+    (see opacity_cubes). The light of galaxies without opacity just adds
+    up, in any order.
 
     With light from behind the scene (see Scene.behind), each evaluation
     also writes the transmission of its whole column (see transmission):
@@ -559,30 +592,6 @@ class TransferScenePlan(ScenePlan):
     opacity, or the depth axis the velocity of the light, too coarsely
     (see warn_resolution).
     """
-
-    @staticmethod
-    def check(scene: Scene) -> None:
-        """
-        Check, without a driver, that a scene can be evaluated so: the
-        dust of all its galaxies in one set of cubes of opacity
-        (see opacity_cubes), which can dim the light from behind it, if
-        any (as far as its view tells, see check_behind), and the
-        components that emit in each unit
-        (see _transfer.check_emitters).
-
-        Raises
-        ------
-        ValueError
-            If it cannot.
-        """
-        opacity_cubes(
-            scene._galaxies, scene._emitters, scene.view(),
-            np.float64)
-        if scene.behind():
-            check_behind(scene._galaxies, scene.view())
-        for unit in scene._order:
-            check_emitters(
-                sum(len(scene._emitters[g]) for g in unit.galaxies))
 
     def __init__(
             self,
@@ -606,7 +615,7 @@ class TransferScenePlan(ScenePlan):
             behind = _behind_wavelengths(
                 target.view, self._spectral, rows_per_channel)
         cubes = opacity_cubes(
-            scene._galaxies, scene._emitters, target.view,
+            scene.galaxies(), scene.emitters(), target.view,
             dtype, behind)
         # The dust of all the galaxies, which dims the light of those
         # behind it: one model, see opacity_cubes
@@ -614,12 +623,13 @@ class TransferScenePlan(ScenePlan):
         members = [
             TransferMember(galaxy, tuple(emitters), galaxy_cubes, depth)
             for galaxy, emitters, galaxy_cubes, depth in zip(
-                scene._galaxies, scene._emitters, cubes, depths)]
+                scene.galaxies(), scene.emitters(), cubes, depths,
+                strict=True)]
         self._plans: tuple[TransferPlan, ...] = tuple(
             TransferPlan(
                 [members[g] for g in unit.galaxies], target, slab,
                 subchannels)
-            for unit in scene._order)
+            for unit in scene.order())
         self._subchannels = subchannels
         # That of every galaxy
         self._depth_step = members[0].depth.step
@@ -653,6 +663,29 @@ class TransferScenePlan(ScenePlan):
     def transmission(self) -> DeviceArray | None:
         return self._transmission
 
+    @staticmethod
+    def check(scene: Scene) -> None:
+        """
+        Check, without a driver, that a scene can be evaluated so: the
+        dust of all its galaxies in one set of cubes of opacity
+        (see opacity_cubes), which can dim the light from behind it, if
+        any (as far as its view tells, see check_behind), and the
+        components that emit in each unit (see check_emitters).
+
+        Raises
+        ------
+        ValueError
+            If it cannot.
+        """
+        opacity_cubes(
+            scene.galaxies(), scene.emitters(), scene.view(),
+            np.float64)
+        if scene.behind():
+            check_behind(scene.galaxies(), scene.view())
+        for unit in scene.order():
+            check_emitters(
+                sum(len(scene.emitters()[g]) for g in unit.galaxies))
+
     def _evaluate(
             self,
             group_params: ParamValues,
@@ -674,7 +707,7 @@ class TransferScenePlan(ScenePlan):
         # group's.
         dust = line_opacity = False
         resolutions = []
-        for unit, plan in zip(self._scene._order, self._plans):
+        for unit, plan in zip(self._scene.order(), self._plans):
             dust = dust or plan.has_dust()
             line_opacity = line_opacity or plan.has_line_opacity()
             unit_extras = march_extra = None
@@ -717,49 +750,6 @@ class TransferScenePlan(ScenePlan):
             tau=self._tau, out=self._transmission)
 
 
-def _behind_wavelengths(
-        view: View, spectral: Grid, subchannels: int
-) -> tuple[float | None, ...]:
-    """
-    Return the observed wavelengths (um, in vacuum) of the rows of the
-    light from behind a scene of a view on a spectral axis (one channel,
-    of no width, for an image; see Scene.target): the centre of each of
-    the given number of sub-channels of each of its channels, as the
-    march of radiative transfer places them (see the native
-    transfer_march), or None for each without a rest of the axis; or the
-    band of an image, None if not known.
-    """
-    if not view.spectral:
-        return (None if view.band() is None
-                else view.band().wavelength().to_value(astropy.units.um),)
-    step = spectral.coords.step[0]
-    size = spectral.size[0] * subchannels
-    velocities = spectral.zero()[0] - step / 2 \
-        + (np.arange(size) + 0.5) * step / subchannels
-    convention = VelocityConvention.of(spectral.coords.spectral)
-    if convention.rest() is None:
-        return (None,) * size
-    # From the frequencies, in vacuum whatever the medium of the axis
-    wavelengths = C_MS / convention.frequency(velocities)
-    return tuple(float(w) * 1e6 for w in wavelengths)
-
-
-def _bounding_radius(galaxy: Galaxy, emitters: Sequence[int]) -> float:
-    """
-    Return the radius (arcsec) of the sphere around the centre of a
-    galaxy that holds all the density of the components that an
-    observation evaluates (of the given emitters, and the components
-    with dust) that have one, at any inclination (see Bounded); 0
-    without.
-    """
-    radii = [
-        cmp.bounding_radius()
-        for i, cmp in enumerate(galaxy.components())
-        if (i in emitters or i in galaxy.absorbers())
-        and isinstance(cmp, Bounded)]
-    return max(radii, default=0.0)
-
-
 def named_components(
         galaxies: Sequence[Galaxy], names: Sequence[str]
 ) -> dict[str, tuple[int, int]]:
@@ -798,3 +788,30 @@ def named_components(
             f"there are no components named {unknown}; the named components "
             f"are {list(known)}")
     return known
+
+
+def _behind_wavelengths(
+        view: View, spectral: Grid, subchannels: int
+) -> tuple[float | None, ...]:
+    """
+    Return the observed wavelengths (um, in vacuum) of the rows of the
+    light from behind a scene of a view on a spectral axis (one channel,
+    of no width, for an image; see Scene.target): the centre of each of
+    the given number of sub-channels of each of its channels, as the
+    march of radiative transfer places them (see the native
+    transfer_march), or None for each without a rest of the axis; or the
+    band of an image, None if not known.
+    """
+    if not view.spectral:
+        return (None if view.band() is None
+                else view.band().wavelength().to_value(astropy.units.um),)
+    step = spectral.coords.step[0]
+    size = spectral.size[0] * subchannels
+    velocities = spectral.zero()[0] - step / 2 \
+        + (np.arange(size) + 0.5) * step / subchannels
+    convention = VelocityConvention.of(spectral.coords.spectral)
+    if convention.rest() is None:
+        return (None,) * size
+    # From the frequencies, in vacuum whatever the medium of the axis
+    wavelengths = C_MS / convention.frequency(velocities)
+    return tuple(float(w) * 1e6 for w in wavelengths)

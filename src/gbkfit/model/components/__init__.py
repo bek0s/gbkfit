@@ -3,10 +3,14 @@ The components of galaxies: disks, cones, spheroids, points and
 particles, with what they are made of: their traits (see traits),
 their light, of lines or a continuum, or their dust (see roles, lines
 and extinction), what observations trace of them (see tracers), and
-their nodes (see nodes).
+their nodes (see nodes); and the parser of their configurations
+(component_parser).
 """
 
-from ._units import DataUnit, check_data_unit
+from gbkfit.config import TypedParser
+from . import (
+    base, component_traits, extinction, lines, nodes, particles, plan,
+    points, roles, stage, tracers)
 from .base import *
 from .component_traits import *
 from .extinction import *
@@ -20,14 +24,88 @@ from .stage import *
 from .tracers import *
 
 from . import cones, disks, spheroids, traits
+from ._line_opacity import LineOpacity
 from ._nodal import TraitTable
+from ._profiles import ComponentProfiles
+from ._units import (
+    DataUnit, check_data_unit, check_line_units_agree, mass_ratio_unit)
 from .cones import Cone, ContinuumCone, DustCone, LineCone
 from .disks import (
     Clouds, ContinuumThickDisk, ContinuumThinDisk, Disk, DustThickDisk,
     LineThickDisk, LineThinDisk, ThickDisk, ThinDisk)
-from ._line_opacity import LineOpacity
 from .spheroids import (
     AnisotropyFormula, ContinuumJeansSpheroid, ContinuumOrbitSpheroid,
     ContinuumSpheroid, DustSpheroid, JeansSpheroid, LightMGE, LightNodewise,
     LightSersic, LineJeansSpheroid, LineSpheroid, OrbitSpheroid, Spheroid,
     TraitSpheroid)
+
+
+component_parser = TypedParser(Component, [
+    LineThinDisk,
+    LineThickDisk,
+    LineCone,
+    LineSpheroid,
+    LineJeansSpheroid,
+    LinePoint,
+    LineParticles,
+    ContinuumThinDisk,
+    ContinuumThickDisk,
+    ContinuumCone,
+    ContinuumSpheroid,
+    ContinuumJeansSpheroid,
+    ContinuumOrbitSpheroid,
+    ContinuumPoint,
+    ContinuumParticles,
+    DustThickDisk,
+    DustCone,
+    DustSpheroid], family='component')
+
+
+# Not in it: check_line_units_agree and mass_ratio_unit, the units of
+# the components that their galaxy checks
+__all__ = [
+    'AnisotropyFormula',
+    'Clouds',
+    'ComponentProfiles',
+    'Cone',
+    'ContinuumCone',
+    'ContinuumJeansSpheroid',
+    'ContinuumOrbitSpheroid',
+    'ContinuumSpheroid',
+    'ContinuumThickDisk',
+    'ContinuumThinDisk',
+    'DataUnit',
+    'Disk',
+    'DustCone',
+    'DustSpheroid',
+    'DustThickDisk',
+    'JeansSpheroid',
+    'LightMGE',
+    'LightNodewise',
+    'LightSersic',
+    'LineCone',
+    'LineJeansSpheroid',
+    'LineOpacity',
+    'LineSpheroid',
+    'LineThickDisk',
+    'LineThinDisk',
+    'OrbitSpheroid',
+    'Spheroid',
+    'ThickDisk',
+    'ThinDisk',
+    'TraitSpheroid',
+    'TraitTable',
+    'check_data_unit',
+    'component_parser'
+]
+__all__ += base.__all__
+__all__ += component_traits.__all__
+__all__ += extinction.__all__
+__all__ += lines.__all__
+__all__ += nodes.__all__
+__all__ += particles.__all__
+__all__ += plan.__all__
+__all__ += points.__all__
+__all__ += roles.__all__
+__all__ += stage.__all__
+__all__ += tracers.__all__

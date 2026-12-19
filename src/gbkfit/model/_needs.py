@@ -14,16 +14,17 @@ from .mass import MassModel
 def galaxy_gives(
         mass_model: MassModel | None,
         gravity: Gravity,
-        has_distance: bool = True
+        has_distance: bool
 ) -> dict[Capability, str | None]:
     """
     Return what a galaxy of a mass model (None without mass), a gravity
     and a distance or not gives its components: of each capability, None
-    if it gives it, or else why not.
+    if it gives it, or else why not. Its distance needs no mass.
     """
-    if mass_model is None:
-        return {capability: "it has no mass" for capability in Capability}
     distance = None if has_distance else "it has no distance: give it one"
+    if mass_model is None:
+        return {capability: "it has no mass" for capability in Capability} \
+            | {Capability.DISTANCE: distance}
     return {Capability.MASS: None, Capability.DISTANCE: distance} \
         | gravity.gives(mass_model)
 
@@ -32,7 +33,7 @@ def check_needs(
         needs: Iterable[Need],
         mass_model: MassModel | None,
         gravity: Gravity,
-        has_distance: bool = True
+        has_distance: bool
 ) -> None:
     """
     Check that a galaxy of a mass model (None without mass), a gravity

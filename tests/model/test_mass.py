@@ -20,7 +20,7 @@ import scipy.special
 import gbkfit.cosmology
 from gbkfit.config import ConfigError
 from gbkfit.grid import SpectralAxis
-from gbkfit.model import Extras, galaxy_parser
+from gbkfit.model import Capability, Extras, galaxy_parser
 from gbkfit.model.distance import (
     KPC_PER_ARCSEC_MPC, DistanceCosmological, DistanceParameter)
 from gbkfit.model.mass import (
@@ -2064,6 +2064,12 @@ def test_a_distance_is_needed_where_arcsec_meet_kpc():
     disk_galaxy('smooth', dict(type='arctan', direction='tan'), MASS)
 
 
+def test_a_distance_is_above_0():
+    # At 0, an arcsec would be no length at all
+    valid = DistanceParameter().pdescs()['distance'].valid_range()
+    assert not valid.contains(0) and valid.contains(1e-6)
+
+
 def test_mass_trait_mass_and_distance():
     # Mass that no component uses is for profiles or derived values:
     # see ObservationGroup, which warns of it unused
@@ -2079,12 +2085,14 @@ def test_mass_trait_mass_and_distance():
     with pytest.raises(ValueError, match="moves in the mass of its galaxy"):
         disk_galaxy('smooth', dict(type='mass'), MASS)
     # A distance without mass gives the length of an arcsec to the
-    # derived values, e.g. of an arctan disk at z ~ 1.5: audit
-    # 2026-10-31 #49
+    # derived values, e.g. of an arctan disk at z ~ 1.5, and the galaxy
+    # says that it gives it
     galaxy = disk_galaxy(
         'smooth', dict(type='arctan', direction='tan'), distance=DISTANCE)
     functions = galaxy.plan_functions((0.0, 0.0)).bind(dict(distance=10))
     assert functions['kpc_per_arcsec'] == pytest.approx(0.048481, rel=1e-4)
+    assert galaxy.gives()[Capability.DISTANCE] is None
+    assert galaxy.gives()[Capability.MASS] == "it has no mass"
 
 
 def test_tables_of_thick_disks_are_their_integrals():

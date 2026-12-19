@@ -9,6 +9,7 @@ import math
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple
 
+import astropy.units
 import numpy as np
 
 import gbkfit.units
@@ -23,14 +24,6 @@ if TYPE_CHECKING:
     from .components.base import Component
     from .components.plan import ComponentPlan
     from .galaxy import Galaxy
-
-
-__all__ = [
-    'LineResolution',
-    'TransferMember',
-    'TransferPlan',
-    'warn_resolution'
-]
 
 
 _log = logging.getLogger(__name__)
@@ -95,51 +88,6 @@ class LineResolution(NamedTuple):
     light: float
 
 
-def warn_resolution(
-        resolution: LineResolution,
-        channel: float,
-        subchannels: int,
-        depth_step: float
-) -> None:
-    """
-    Log a warning for each way in which an evaluation, of channels of
-    the given width and number of sub-channels and voxels of the given
-    depth (arcsec), resolves the lines too coarsely
-    (see LineResolution), with the setting that resolves it: for the
-    light, unless the depth of line opacity has its warning (which is
-    stricter).
-    """
-    if resolution.spectral > _MAX_SPECTRAL_RATIO:
-        needed = math.ceil(
-            subchannels * resolution.spectral / _MAX_SPECTRAL_RATIO)
-        _log.warning(
-            f"radiative transfer does not resolve line opacity in velocity: "
-            f"the channels of the march (of {channel:g} / {subchannels} "
-            f"sub-channel{'s' if subchannels > 1 else ''}) are up to "
-            f"{resolution.spectral:.3g} times as wide as the dispersion of "
-            f"the lines where they are not thin; raise the option "
-            f"subchannels of the observation (depth: {{subchannels: ...}}) "
-            f"to {min(needed, MAX_SUBCHANNELS)}")
-    if resolution.depth > _MAX_DEPTH_RATIO:
-        _log.warning(
-            f"radiative transfer does not resolve line opacity along the "
-            f"line of sight: the velocity changes by up to "
-            f"{resolution.depth:.3g} dispersions between adjacent voxels "
-            f"where the lines are not thin; lower the step of the depth "
-            f"axis (the option depth: {{step: ...}} of the observation) "
-            f"from {depth_step:g} to "
-            f"{depth_step * _MAX_DEPTH_RATIO / resolution.depth:.3g} arcsec")
-    elif resolution.light > _MAX_DEPTH_RATIO:
-        _log.warning(
-            f"the depth axis does not resolve the velocity of the light "
-            f"along the line of sight: it changes by up to "
-            f"{resolution.light:.3g} widths of the lines (with the smoothing "
-            f"of the instrument) between adjacent voxels where the light is "
-            f"bright; lower the step of the depth axis (the option depth: "
-            f"{{step: ...}} of the observation) from {depth_step:g} to "
-            f"{depth_step * _MAX_DEPTH_RATIO / resolution.light:.3g} arcsec")
-
-
 class TransferMember(NamedTuple):
     """
     A galaxy that a march evaluates (see TransferPlan): the galaxy, the
@@ -152,17 +100,6 @@ class TransferMember(NamedTuple):
     emitters: tuple[int, ...]
     cubes: OpacityCubes
     depth: DepthAxis
-
-
-def check_emitters(count: int) -> None:
-    """
-    Raise ValueError if radiative transfer would take more components
-    that emit than it can (_MAX_EMITTERS).
-    """
-    if count > _MAX_EMITTERS:
-        raise ValueError(
-            f"radiative transfer takes at most {_MAX_EMITTERS} components "
-            f"that emit; there are {count}")
 
 
 class TransferPlan:
@@ -324,34 +261,53 @@ class TransferPlan:
     ) -> LineResolution | None:
         """
         Add the light of the emitters that reaches the viewer to the
-        output array, the 'image' or the 'scube' in outputs, with the
-        parameters of each galaxy (params) and what it gives its
-        components, their states (states, see GalaxyStage.evaluate), at
-        the given positions along the line of sight (arcsec, away from
-        the viewer, from any origin; all at one if None), dimmed by the
-        opacity in front of the galaxies and their own, and add their
-        own to that in front: the optical depth of the dust in front at
-        each spaxel, in each cube of opacity (opacity_front, of shape
-        (ncubes, ny, nx); required with dust of their own, None without
-        dust in front or in them), and that of the lines at each
-        sub-channel of each spaxel (tau, of shape (nchannels *
-        subchannels, ny, nx); required with line opacity, None without
-        line opacity in front or in them).
+        output array, dimmed by the opacity in front of the galaxies and
+        their own, and add their own opacity to that in front.
 
         The extra outputs of the components of each galaxy go to its
         item of out_extra, with the totals of each galaxy over several
         components, 'total_*' (see ComponentPlans.add_extras; along the
         depth axis in the frame of the galaxy, centred on its plane).
-        Those of the march go to march_extra (given with out_extra), of
-        the shape of the output (see _MARCH_EXTRAS): 'total_unabsorbed',
-        the light of the emitters without opacity (neither their own nor
-        that in front), and with line opacity, 'total_line_tau', the
-        optical depth of their lines at each channel (the mean of its
-        sub-channels).
+        Those of the march go to march_extra, of the shape of the output
+        (see _MARCH_EXTRAS): 'total_unabsorbed', the light of the
+        emitters without opacity (neither their own nor that in front),
+        and with line opacity, 'total_line_tau', the optical depth of
+        their lines at each channel (the mean of its sub-channels). With
+        extra outputs, a warning says where zmax shapes a disk
+        (see ComponentPlans.warn_truncation).
 
-        With extras, a warning says where zmax shapes a disk
-        (see ComponentPlans.warn_truncation), and it returns how finely
-        it resolves the lines (see LineResolution); None otherwise.
+        Parameters
+        ----------
+        params : Sequence of ParamValues
+            The values of the parameters of each galaxy.
+        states : Sequence of dict of int to ComponentState
+            What each galaxy gives its components, by index
+            (see GalaxyStage.evaluate).
+        outputs : dict of str to DeviceArray or None
+            The output arrays: the 'image' or the 'scube'.
+        out_extra : Sequence of Extras, optional
+            Where the extra outputs of each galaxy go; None for none.
+        march_extra : Extras, optional
+            Where those of the march go (given with out_extra).
+        opacity_front : DeviceArray, optional
+            The optical depth of the dust in front at each spaxel, in
+            each cube of opacity, of shape (ncubes, ny, nx): required
+            with dust of their own; None without dust in front or in
+            them.
+        tau : DeviceArray, optional
+            That of the lines at each sub-channel of each spaxel, of
+            shape (nchannels * subchannels, ny, nx): required with line
+            opacity; None without line opacity in front or in them.
+        positions : Sequence of float, optional
+            The positions of the galaxies along the line of sight
+            (arcsec, away from the viewer, from any origin); all at one
+            if None.
+
+        Returns
+        -------
+        LineResolution or None
+            With extra outputs, how finely it resolves the lines
+            (see LineResolution); None otherwise.
         """
         driver = self._driver
         grids = self._grids(positions)
@@ -465,7 +421,8 @@ class TransferPlan:
         if tau_front is not None:
             line_tau = driver.mem_copy_d2h(tau) - tau_front
             add('total_line_tau', line_tau.reshape(
-                (-1, subchannels) + line_tau.shape[1:]).mean(axis=1), '')
+                (-1, subchannels) + line_tau.shape[1:]).mean(axis=1),
+                astropy.units.dimensionless_unscaled)
             spectral, depth = resolution.resolution(
                 line_tau.max(axis=0) >= _THIN_TAU)
         return LineResolution(spectral, depth, light)
@@ -573,6 +530,74 @@ class TransferPlan:
         return self._members[m].galaxy.components()[i]
 
 
+def warn_resolution(
+        resolution: LineResolution,
+        channel: float,
+        subchannels: int,
+        depth_step: float
+) -> None:
+    """
+    Log a warning for each way in which an evaluation, of channels of
+    the given width and number of sub-channels and voxels of the given
+    depth (arcsec), resolves the lines too coarsely
+    (see LineResolution), with the setting that resolves it: for the
+    light, unless the depth of line opacity has its warning (which is
+    stricter).
+    """
+    if resolution.spectral > _MAX_SPECTRAL_RATIO:
+        needed = math.ceil(
+            subchannels * resolution.spectral / _MAX_SPECTRAL_RATIO)
+        option = (
+            "the option subchannels of the observation (depth: "
+            "{subchannels: ...})")
+        advice = f"raise {option} to {needed}" \
+            if needed <= MAX_SUBCHANNELS else (
+                f"raise {option} to {MAX_SUBCHANNELS}, the most, and "
+                f"oversample the spectral axis "
+                f"{math.ceil(needed / MAX_SUBCHANNELS)} times as much (the "
+                f"option oversampling of the observation)")
+        _log.warning(
+            f"radiative transfer does not resolve line opacity in velocity: "
+            f"the channels of the march (of {channel:g} / {subchannels} "
+            f"sub-channel{'s' if subchannels > 1 else ''}) are up to "
+            f"{resolution.spectral:.3g} times as wide as the dispersion of "
+            f"the lines where they are not thin; {advice}")
+    if resolution.depth > _MAX_DEPTH_RATIO:
+        _log.warning(
+            f"radiative transfer does not resolve line opacity along the "
+            f"line of sight: the velocity changes by up to "
+            f"{resolution.depth:.3g} dispersions between adjacent voxels "
+            f"where the lines are not thin; lower the step of the depth "
+            f"axis (the option depth: {{step: ...}} of the observation) "
+            f"from {depth_step:g} to "
+            f"{depth_step * _MAX_DEPTH_RATIO / resolution.depth:.3g} arcsec")
+    elif resolution.light > _MAX_DEPTH_RATIO:
+        _log.warning(
+            f"the depth axis does not resolve the velocity of the light "
+            f"along the line of sight: it changes by up to "
+            f"{resolution.light:.3g} widths of the lines (with the smoothing "
+            f"of the instrument) between adjacent voxels where the light is "
+            f"bright; lower the step of the depth axis (the option depth: "
+            f"{{step: ...}} of the observation) from {depth_step:g} to "
+            f"{depth_step * _MAX_DEPTH_RATIO / resolution.light:.3g} arcsec")
+
+
+def check_emitters(count: int) -> None:
+    """
+    Check that radiative transfer can take the given number of
+    components that emit.
+
+    Raises
+    ------
+    ValueError
+        If there are more than it takes (_MAX_EMITTERS).
+    """
+    if count > _MAX_EMITTERS:
+        raise ValueError(
+            f"radiative transfer takes at most {_MAX_EMITTERS} components "
+            f"that emit; there are {count}")
+
+
 def _placement(
         positions: Sequence[float], axes: Sequence[DepthAxis], size: int
 ) -> tuple[float, list[float]]:
@@ -592,11 +617,13 @@ def _placement(
     # frame of its galaxy
     lows = [axis.zero for axis in axes]
     highs = [axis.zero + (axis.size - 1) * step for axis in axes]
-    # Front to back, each galaxy moves forward by the stretches left out
-    # in front of it
+    # In the order of their first voxels, each galaxy moves forward by
+    # the stretches left out in front of it: those that no galaxy before
+    # it reaches (a large galaxy can span the gap between smaller ones
+    # in front of its centre)
     cut = 0.0
     end = -math.inf
-    for g in sorted(range(len(placed)), key=placed.__getitem__):
+    for g in sorted(range(len(placed)), key=lambda g: placed[g] + lows[g]):
         placed[g] -= cut
         gap = placed[g] + lows[g] - (end + step)
         if math.isfinite(gap) and gap >= step:
@@ -629,11 +656,17 @@ class _ResolutionTracker:
         # The last plane of the previous slab of each volume
         self._last = {}
 
-    def add(self, index: int, fields: np.ndarray, scales: np.ndarray) -> None:
+    def add(
+            self,
+            key: tuple[int, int],
+            fields: np.ndarray,
+            scales: np.ndarray
+    ) -> None:
         """
-        Add the voxels of a slab of the volume of the given index: its
-        fields (see FieldsLayout; with line opacity) and the scale of
-        each of its lines (see ComponentPlan.line_values).
+        Add the voxels of a slab of the volume of the given key (the
+        index of its galaxy in the march, and its own): its fields
+        (see FieldsLayout; with line opacity) and the scale of each of
+        its lines (see ComponentPlan.line_values).
         """
         j, v, s = fields[:3]
         on = (j != 0) & (s > 0) & (fields[3:3 + len(scales)] != 0).any(axis=0)
@@ -641,10 +674,10 @@ class _ResolutionTracker:
             # The narrowest line of each voxel, in the spectral units
             sigma = np.abs(scales).min() * s
             spectral = np.where(on, self._channel / sigma, 0)
-            if index in self._last:
+            if key in self._last:
                 v, s, on = (
                     np.concatenate([last[None], now])
-                    for last, now in zip(self._last[index], (v, s, on)))
+                    for last, now in zip(self._last[key], (v, s, on)))
             pair = on[1:] & on[:-1]
             depth = np.where(
                 pair,
@@ -652,7 +685,7 @@ class _ResolutionTracker:
         self._spectral = np.maximum(self._spectral, spectral.max(axis=0))
         self._depth = np.maximum(
             self._depth, depth.max(axis=0, initial=0))
-        self._last[index] = (v[-1], s[-1], on[-1])
+        self._last[key] = (v[-1], s[-1], on[-1])
 
     def resolution(self, where: np.ndarray) -> tuple[float, float]:
         """
