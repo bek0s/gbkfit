@@ -884,3 +884,17 @@ def test_a_galaxy_alone_may_name_a_driver_and_lines_of_its_setups():
     # Without the lines, the line is unknown, and only the line
     problems = setup.describe_galaxy(galaxy).problems
     assert [list(p.path) for p in problems] == [['components', 0, 'lines', 0]]
+
+
+def test_a_lens_alone_is_described_with_its_problems_at_their_paths():
+    # A name of a piece that is not one, at the piece; without problems,
+    # the lens, of the parameters of its pieces
+    lens = dict(name='lens', redshift=0.5, source_redshift=1.5, pieces=[
+        dict(type='sie', name='main lens'), dict(type='shear')])
+    described = setup.describe_lens(lens)
+    assert described.lens is None
+    assert [list(p.path) for p in described.problems] == [['pieces', 0]]
+    lens['pieces'][0]['name'] = 'main'
+    described = setup.describe_lens(lens)
+    assert described.problems == ()
+    assert 'main_theta_e' in described.lens.pdescs()

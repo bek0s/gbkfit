@@ -2098,6 +2098,12 @@ def test_the_parameters_of_a_lens_are_described(client):
         project='study', lens=lens)).json()
     assert [(p['path'], p['severity']) for p in info['problems']] == [
         (['name'], 'error'), (['redshift'], 'error')]
+    # A name the library refuses, at its piece
+    lens = LENS | dict(pieces=[dict(type='sie', name='main lens')])
+    info = client.post('/api/v1/lenses/describe', json=dict(
+        project='study', lens=lens)).json()
+    assert [p['path'] for p in info['problems']] == [['pieces', 0]]
+    assert 'main lens' in info['problems'][0]['message']
 
 
 def test_the_field_of_a_lens_is_fitted_to_it(client):

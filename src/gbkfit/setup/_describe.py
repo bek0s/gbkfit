@@ -1,8 +1,8 @@
 """
 The descriptions of configurations without devices (see describe), and
-of a galaxy or an observation alone (describe_galaxy,
-describe_observation): what they load, as far as they can, and their
-problems.
+of a galaxy, an observation or a lens alone (describe_galaxy,
+describe_observation, describe_lens): what they load, as far as they
+can, and their problems.
 """
 
 import dataclasses
@@ -13,6 +13,7 @@ from typing import Any
 from gbkfit.config import (
     ConfigProblem, Parser, collect_problems, paths_relative_to, strict_mode)
 from gbkfit.fitting import Fitter
+import gbkfit.lensing
 import gbkfit.model
 import gbkfit.observation
 from gbkfit.objective import Likelihoods
@@ -26,9 +27,11 @@ from ._config import (
 __all__ = [
     'Description',
     'GalaxyDescription',
+    'LensDescription',
     'ObservationDescription',
     'describe',
     'describe_galaxy',
+    'describe_lens',
     'describe_observation'
 ]
 
@@ -109,6 +112,24 @@ class ObservationDescription:
     """
     problems: tuple[ConfigProblem, ...]
     observation: gbkfit.observation.Observation | None
+
+
+@dataclasses.dataclass(frozen=True)
+class LensDescription:
+    """
+    The configuration of a lens alone, described without devices or
+    galaxies (see describe_lens).
+
+    Attributes
+    ----------
+    problems : tuple of ConfigProblem
+        Its warnings and its unknown names, then its error, if any, each
+        with its path in the configuration of the lens.
+    lens : Lens or None
+        The lens, if it has no error: its parameters (see Lens.pdescs).
+    """
+    problems: tuple[ConfigProblem, ...]
+    lens: gbkfit.lensing.Lens | None
 
 
 def describe(
@@ -226,6 +247,26 @@ def describe_observation(
             gbkfit.observation.observation_parser, config, root, lines))
 
 
+def describe_lens(config: Mapping[str, Any]) -> LensDescription:
+    """
+    Describe the configuration of a lens alone, without devices or
+    galaxies: load it, with every rule of the lens checked, and collect
+    its problems, past its unknown names (see collect_problems).
+
+    Parameters
+    ----------
+    config : Mapping
+        The configuration of the lens, of the current format.
+
+    Returns
+    -------
+    LensDescription
+        The lens, if it could be loaded, and its problems.
+    """
+    return LensDescription(
+        *_load_alone(gbkfit.lensing.lens_parser, config, None, None))
+
+
 def _load_alone(
         parser: Parser,
         config: Mapping[str, Any],
@@ -233,7 +274,7 @@ def _load_alone(
         lines: gbkfit.model.LineCatalogue | None
 ) -> tuple[tuple[ConfigProblem, ...], Any]:
     """
-    Load the configuration of a galaxy or an observation alone
+    Load the configuration of a galaxy, an observation or a lens alone
     (see describe_galaxy), leniently, of the given lines, without its
     option driver, and return its problems and what it loads, if it
     can be loaded.

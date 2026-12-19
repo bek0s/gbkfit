@@ -14,12 +14,13 @@ from typing import Any
 import contourpy
 import numpy as np
 
-from gbkfit.config import ConfigError, error_message, user_problems
+from gbkfit.config import ConfigError, error_message
 from gbkfit.cosmology import DEFAULT
 from gbkfit.driver.drivers.host import DriverHost
 from gbkfit.lensing import (
     Deflects, Lens, LensEPL, LensNFW, LensSIE, SkyPoints, quoted_factor)
 from gbkfit.params import ModelEvaluationError, ParamSpace
+from gbkfit.setup import describe_lens
 
 from .errors import Invalid
 from .workspace import Workspace
@@ -91,20 +92,17 @@ class Lenses:
     ) -> LensDescription:
         """
         Describe a lens of the options of a piece of a project
-        (see LensDescription).
+        (see LensDescription), as the library does (see describe_lens):
+        each problem at its path; a lens with an error has no
+        parameters.
         """
-        try:
-            made = _made(lens)
-        except (ConfigError, ValueError, TypeError) as e:
-            # Each at its path, as the library finds them (several at
-            # once, e.g. its name and its redshift missing); another
-            # error, at the lens
-            found = user_problems(e)
-            return LensDescription([], [
-                dict(severity=p.severity, path=list(p.path),
-                     message=p.message) for p in found
-            ] if found else [dict(
-                severity='error', path=[], message=error_message(e))])
+        description = describe_lens(lens)
+        problems = [
+            dict(severity=p.severity, path=list(p.path), message=p.message)
+            for p in description.problems]
+        made = description.lens
+        if made is None:
+            return LensDescription([], problems)
         owners = _owners(made)
         return LensDescription([
             dict(name=name, key=owners[name][1], title=desc.title(),
@@ -112,7 +110,7 @@ class Lenses:
                  unit=None if desc.unit() is None else str(desc.unit()),
                  range=str(desc.valid_range()), period=desc.period(),
                  owner=['pieces', owners[name][0]])
-            for name, desc in made.pdescs().items()], [])
+            for name, desc in made.pdescs().items()], problems)
 
     def view(
             self,
