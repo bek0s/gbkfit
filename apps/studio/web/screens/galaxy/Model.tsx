@@ -686,9 +686,11 @@ const SECTIONS: { key: Section; title: string }[] = [
 const RING_OPTIONS = ['tilted', 'loose', 'sides', 'interp', 'rstep'];
 // The extent of a spheroid, at the top of its geometry
 const EXTENT_OPTIONS = ['rmax'];
-// The options of the motion of a spheroid (of its orbits), with the
-// parameters of its motion
-const MOTION_OPTIONS = ['norbits', 'turns', 'seed', 'tolerance'];
+// The options and the parts of the motion of a component (of the orbits
+// of a spheroid, the velocity ellipsoid of a Jeans one; the kinematics of
+// a point), with the parameters of its motion
+const MOTION_OPTIONS = ['alignment', 'norbits', 'turns', 'seed', 'tolerance'];
+const MOTION_PARTS = ['anisotropy', 'kinematics'];
 // The parts of the light of a component (of its role: its lines or
 // bands, its self-absorption, the extinction law of its dust), its
 // setting in the light (the unit of its light), and the parts of its
@@ -698,12 +700,13 @@ const LIGHT_PARTS = ['lines', 'bands', 'self_absorption', 'law'];
 const LIGHT_OPTIONS = ['unit'];
 const PHYSICS_PARTS = ['pressure_support', 'clouds', 'rhtraits', 'equilibrium'];
 // The parameters of a component that place it (see its frame): its
-// centre, systemic velocity, orientation and the wall of a cone
-const FRAME_PARAMS = ['xpos', 'ypos', 'vsys', 'posa', 'incl', 'wall'];
+// centre (and the depth of a point), systemic velocity, orientation and
+// the wall of a cone
+const FRAME_PARAMS = ['xpos', 'ypos', 'depth', 'vsys', 'posa', 'incl', 'wall'];
 // The lines of the frame, each with the option that gives it a value per
 // ring: its centre (and systemic velocity), and its orientation
 const FRAME_LINES = [
-  { title: 'Centre', keys: ['xpos', 'ypos', 'vsys'], option: 'loose' },
+  { title: 'Centre', keys: ['xpos', 'ypos', 'depth', 'vsys'], option: 'loose' },
   { title: 'Orientation', keys: ['posa', 'incl'], option: 'tilted' },
 ];
 
@@ -835,6 +838,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   const ringOptions = pick(RING_OPTIONS);
   const extent = pick(EXTENT_OPTIONS);
   const motionOptions = pick(MOTION_OPTIONS);
+  const motionParts = parts.filter((part) => MOTION_PARTS.includes(part.option));
   const lightOptions = pick(LIGHT_OPTIONS);
   const placed = new Set([...ringOptions, ...extent, ...motionOptions, ...lightOptions, 'rnodes', 'fluid']);
   const others = settings.filter((key) => !placed.has(key));
@@ -873,16 +877,26 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
   if (!nodesPart && settings.includes('rnodes')) {
     groups.geometry.push(<RingsGroup key="nodes" ctx={ctx} component={component} base={base} option="rnodes" title={optionTitle(defs, 'component', component.type, 'rnodes')} keys={ringLines} fold={foldOf('rnodes')} />);
   }
-  if (motion.length > 0 || motionOptions.length > 0) {
+  if (motion.length > 0 || motionOptions.length > 0 || motionParts.length > 0) {
+    // (its parts, e.g. the kinematics of a point, each with its
+    // parameters)
+    const partParams = motionParts.flatMap((part) => ownedBy(params, [...base, part.option]));
     groups.physics.push(
       <Group
         key="motion"
         title="Motion"
-        description="The parameters of its motion (e.g. of the Jeans equations) and how it is made"
+        description="How it moves (e.g. by the Jeans equations): the parameters and the options of its motion"
         fold={foldOf('motion')}
-        summary={[...motion.map((p) => paramText(ctx, p)), ...motionOptions.filter((key) => component[key] !== undefined).map((key) => optionText(component, key))].join(' · ')}
-        free={freeCount(ctx, motion)}
+        summary={[
+          ...motionParts.filter(has).map((part) => itemText(component[part.option])),
+          ...[...partParams, ...motion].map((p) => paramText(ctx, p)),
+          ...motionOptions.filter((key) => component[key] !== undefined).map((key) => optionText(component, key)),
+        ].join(' · ')}
+        free={freeCount(ctx, [...partParams, ...motion])}
       >
+        {motionParts.map((part) => (
+          <SingleLine key={part.option} ctx={ctx} part={part} path={[...base, part.option]} rings={rings} />
+        ))}
         <ParamRows ctx={ctx} owned={motion} rings={rings} />
         {motionOptions.map((key) => (
           <OptionLine key={key} ctx={ctx} owner={component} base={base} option={key} />
@@ -891,7 +905,7 @@ function ComponentBody({ ctx, index, component, parts, rings }: { ctx: Ctx; inde
     );
   }
   for (const part of parts) {
-    if (part === nodesPart) continue;
+    if (part === nodesPart || motionParts.includes(part)) continue;
     const section = sectionOf(part);
     const title = subtitleOf(part, section);
     const path = [...base, part.option];
