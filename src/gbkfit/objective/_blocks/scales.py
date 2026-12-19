@@ -11,7 +11,8 @@ import numpy as np
 
 from gbkfit.driver import DeviceArray
 from gbkfit.observation import FluxScale, GroupPlan, ModelData
-from gbkfit.params import ParamValues, Solution, Solve, element_names
+from gbkfit.params import (
+    ParamValues, Solution, Solve, SolveLikelihood, element_names)
 from .._comparisons import Comparison
 from .base import Block
 
@@ -65,7 +66,7 @@ class ScaleBlock(Block):
         """Return the names of the elements, in their order."""
         return self._elements
 
-    def likelihood(self) -> str:
+    def likelihood(self) -> SolveLikelihood:
         """
         Return what the log-likelihood takes of their values
         (see Solve).

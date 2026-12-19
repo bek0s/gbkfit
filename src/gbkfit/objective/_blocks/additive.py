@@ -14,8 +14,8 @@ import numpy as np
 from gbkfit.driver import DeviceArray
 from gbkfit.observation import GroupPlan
 from gbkfit.params import (
-    ElementId, ParamValues, Solution, Solve, element_name, solve_together,
-    with_elements)
+    ElementId, ParamValues, Solution, Solve, SolveLikelihood, element_name,
+    solve_together, with_elements)
 from .._comparisons import Comparison
 from .base import BasisBlock
 
@@ -98,7 +98,7 @@ class AdditiveBlock(BasisBlock):
         """Return the names of the elements, in their order."""
         return self._elements
 
-    def likelihood(self) -> str:
+    def likelihood(self) -> SolveLikelihood:
         """
         Return what the log-likelihood takes of their values (see Solve;
         one for all, see check_together).

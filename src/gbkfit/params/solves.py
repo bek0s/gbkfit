@@ -31,6 +31,7 @@ __all__ = [
     'Solution',
     'Solve',
     'SolveGauss',
+    'SolveLikelihood',
     'check_together',
     'solve_parser',
     'solve_together',
@@ -41,7 +42,7 @@ __all__ = [
 # What the log-likelihood takes of solved values (see Solve): their
 # integral under their prior, or their best values (the profile)
 LIKELIHOODS = ('integrated', 'profiled')
-_Likelihood: TypeAlias = Annotated[Literal[LIKELIHOODS], Choices(
+SolveLikelihood: TypeAlias = Annotated[Literal[LIKELIHOODS], Choices(
     integrated='Integrated over the prior',
     profiled='Profiled (best values)')]
 
@@ -120,7 +121,7 @@ class Solve(TypedSerializable, abc.ABC):
         return hash((type(self), repr(self.dump())))
 
     @abc.abstractmethod
-    def likelihood(self) -> _Likelihood:
+    def likelihood(self) -> SolveLikelihood:
         """
         Return what the log-likelihood takes of the solved values:
         'integrated' or 'profiled' (see Solve).
@@ -313,7 +314,7 @@ class SolveGauss(Solve):
             mean: FiniteFloat,
             std: FinitePositive | None = None,
             min: FiniteFloat | None = None,
-            likelihood: _Likelihood = 'integrated',
+            likelihood: SolveLikelihood = 'integrated',
             std_aicp: Sequence[float] | None = None
     ):
         check_options(SolveGauss.__init__, locals())
@@ -339,7 +340,7 @@ class SolveGauss(Solve):
         self._minimum = None if min is None else float(min)
         self._likelihood = likelihood
 
-    def likelihood(self) -> _Likelihood:
+    def likelihood(self) -> SolveLikelihood:
         return self._likelihood
 
     def bounds(self) -> tuple[float, float]:

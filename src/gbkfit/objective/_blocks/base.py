@@ -6,7 +6,7 @@ The blocks of the objective: solved elements that it solves together
 import abc
 
 from gbkfit.observation import ModelData
-from gbkfit.params import ParamValues, Solution
+from gbkfit.params import ParamValues, Solution, SolveLikelihood
 
 
 class Block(abc.ABC):
@@ -23,7 +23,7 @@ class Block(abc.ABC):
         """Return the names of the elements, in their order."""
 
     @abc.abstractmethod
-    def likelihood(self) -> str:
+    def likelihood(self) -> SolveLikelihood:
         """
         Return what the log-likelihood takes of their values
         (see Solve.likelihood).

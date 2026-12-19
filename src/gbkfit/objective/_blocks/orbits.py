@@ -12,7 +12,8 @@ import numpy as np
 
 from gbkfit.observation import GroupPlan, ModelData
 from gbkfit.params import (
-    ParamValues, ParamView, Solution, Solve, StageCache, solve_together_rows)
+    ParamValues, ParamView, Solution, Solve, SolveLikelihood, StageCache,
+    solve_together_rows)
 from gbkfit.utils import threadutils
 from .._comparisons import Comparison
 from .._solvable import OrbitElements
@@ -108,7 +109,7 @@ class OrbitBlock(BasisBlock):
         """Return the names of the elements of its weights."""
         return self._elements
 
-    def likelihood(self) -> str:
+    def likelihood(self) -> SolveLikelihood:
         """
         Return what the log-likelihood takes of their values
         (see Solve).
