@@ -167,13 +167,11 @@ export function Dataset({ name }: { name: string }) {
     const canRedo = record !== null && originals.every((original) => !describeOriginals(original).error);
     setEditing(canRedo ? draftOfPreparation(kind, options, record, root) : draft);
   };
-  const problems = [
-    ...datasetProblems,
-    ...failure(piece.error?.message ?? null),
-    ...failure(options && !kind ? `type '${String(options.type)}' has no screen` : null),
-  ];
+  // (one that cannot be read, or shown, says so in place of the screen, as
+  // every screen does)
+  const unread = piece.error?.message ?? (options && !kind ? `type '${String(options.type)}' has no screen` : null);
   return (
-    <ProblemsProvider problems={problems}>
+    <ProblemsProvider problems={datasetProblems}>
     <section className="screen ds-screen">
       <ScreenHead up="data" title={head.title} tags={kind ? [KINDS[kind].title] : []}>
         <ProblemCounter />
@@ -181,6 +179,7 @@ export function Dataset({ name }: { name: string }) {
         {kind && <Button onClick={startEditing}>Edit</Button>}
         {head.menu}
       </ScreenHead>
+      {unread && <p className="error screen-error">{unread}</p>}
       {kind && options && (
         <SheetLayout
           className="ds-body"

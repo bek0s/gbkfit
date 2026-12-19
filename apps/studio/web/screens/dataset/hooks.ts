@@ -4,7 +4,7 @@
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useState } from 'react';
 import { useDatasetCheck, useDescriptions, useJob, useSubmitJob, type Reading } from '../../api/queries';
-import type { Problem } from '../../components/Problems';
+import { problemText, type Problem } from '../../components/Problems';
 import {
   arraysOf,
   datasetOptions,
@@ -68,7 +68,7 @@ export function useDatasetProblems(project: string, resolved: Resolved, checked 
   const check = useDatasetCheck(project, ready ? datasetOptions(resolved, project) : undefined);
   if (!checked) return [];
   const found = ready ? (check.data ?? []) : [];
-  return [...problemsOf(resolved), ...found.map(({ severity, path, message }) => ({ severity, path: pagePath(kind, path), message }))];
+  return [...problemsOf(resolved), ...found.map(({ severity, path, message }) => ({ severity, path: pagePath(kind, path), message: problemText(message) }))];
 }
 
 export interface DraftState {
