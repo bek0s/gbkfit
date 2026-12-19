@@ -15,7 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLensDescription, useLensView, type LensFrame } from '../../api/queries';
 import { isObject, membersOf, propertiesOf, titleOf, typeOf, type Defs, type Options } from '../../components/SchemaForm';
 import { fmt, significant } from '../../components/format';
-import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { hasError, ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { AddMenu, FoldAll, PieceHead } from '../../components/ui/pieces';
 import { NumberInput, Row, useScrub } from '../../components/ui/rows';
 import { SheetLayout } from '../../components/ui/sheet';
@@ -62,6 +62,8 @@ export function LensScreen({ name }: { name: string }) {
   // problems, or those of the options before, while it comes)
   const current = description.data && !description.isPlaceholderData ? description.data : undefined;
   const problems = description.data?.problems ?? [];
+  // (whether the lens cannot be made: of warnings alone, it is)
+  const failing = hasError(problems);
   // (each at its field, see components/Problems; a failure to describe the
   // lens, one more)
   const shownProblems = useMemo<Problem[]>(
@@ -71,10 +73,10 @@ export function LensScreen({ name }: { name: string }) {
     ],
     [description.data, description.error],
   );
-  // (the parameters of each piece: of the last description of no problem,
-  // so that the rows stay while the next comes and while the lens has a
-  // problem; see paramsByPiece)
-  const sound = useLast(current && current.problems.length === 0 ? current : undefined);
+  // (the parameters of each piece: of the last description of no error,
+  // so that the rows stay while the next comes and while the lens has an
+  // error; see paramsByPiece)
+  const sound = useLast(current && !hasError(current.problems) ? current : undefined);
   const byPiece = useMemo(() => paramsByPiece(pieces, sound), [pieces, sound]);
   const params = useMemo(() => [...byPiece.values()].flat(), [byPiece]);
   const [ui, setUi] = useState<PiecesView>({ open: null, hidden: new Set(), selected: null, row: null });
@@ -83,13 +85,13 @@ export function LensScreen({ name }: { name: string }) {
   const [frame, setFrame] = useState<LensFrame | null>(null);
   // (whether no piece is shown, none yet or every one hidden: the picture
   // shows the source as it is, of no call to the server)
-  const bare = pieces.length === 0 || (problems.length === 0 && pieces.every((p) => ui.hidden.has(nameOf(p))));
+  const bare = pieces.length === 0 || (!failing && pieces.every((p) => ui.hidden.has(nameOf(p))));
   // (what the picture is of: the lens as it is described, its hidden
   // pieces left out by the server (the lens still the whole of it), at the
   // values of the properties of its parameters, or their defaults; asked
   // for once they stand a moment, not at each step of a drag)
   const shown = useMemo(() => {
-    if (!current || current.problems.length > 0 || bare) return null;
+    if (!current || hasError(current.problems) || bare) return null;
     const described = current.parameters as unknown as LensParam[];
     const values = Object.fromEntries(described.map((p) => [p.name, properties[p.name] !== undefined ? properties[p.name] : p.default]));
     const hidden = asList(current.of.pieces).flatMap((p, i) => (ui.hidden.has(nameOf(p)) ? [i] : []));
@@ -105,8 +107,8 @@ export function LensScreen({ name }: { name: string }) {
   const reason: PictureNote | null =
     pieces.length === 0
       ? { text: 'No piece yet: the source as it is', bad: false }
-      : problems.length > 0
-        ? { text: 'The lens has a problem (see the head)', bad: true }
+      : failing
+        ? { text: 'The lens has an error (see the head)', bad: true }
         : view.isError && !bare
           ? { text: problemText(view.error.message), bad: true }
           : bare

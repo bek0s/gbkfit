@@ -16,11 +16,10 @@ import { useItemOptions, type SetupParam } from './Recipe';
 import { itemsOf, type Options } from './recipe';
 import { useFitRuns } from './Runs';
 import { SetupMap } from './SetupMap';
-import { problemText, type Problem } from '../../components/Problems';
+import { hasError, problemText, type Problem } from '../../components/Problems';
 
 export function StartView({ path, setup, params, problems, pending, failed }: { path: string; setup: Options | undefined; params: SetupParam[]; problems: Problem[]; pending: boolean; failed: string | null }) {
-  const errors = problems.filter((p) => p.severity === 'error');
-  const ready = setup !== undefined && !pending && failed === null && errors.length === 0 && params.length > 0;
+  const ready = setup !== undefined && !pending && failed === null && !hasError(problems) && params.length > 0;
   // (the project of the setup, and its name: setups/<name>.yaml or .json)
   const [project, file] = path.split('/setups/');
   const defs = (useSchema().data as { $defs?: Defs } | undefined)?.$defs;
@@ -71,7 +70,7 @@ function Checks({ setup, params, problems, pending, failed }: { setup: Options |
   const lines: { sign: 'ok' | 'warn' | 'error' | 'info'; text: string }[] = [];
   if (failed) lines.push({ sign: 'error', text: failed });
   for (const p of problems) lines.push({ sign: p.severity === 'error' ? 'error' : 'warn', text: `${problemText(p.message)}${p.path.length ? ` (${p.path.join(' › ')})` : ''}` });
-  if (setup && !pending && !failed && !problems.some((p) => p.severity === 'error') && params.length > 0) {
+  if (setup && !pending && !failed && !hasError(problems) && params.length > 0) {
     const { free, fixed, tied } = countsOf(params.map(settingOfParam));
     lines.unshift({ sign: 'ok', text: `The library sets the fit up: ${free} free parameters, ${fixed} fixed${tied ? `, ${tied} tied` : ''}.` });
   }

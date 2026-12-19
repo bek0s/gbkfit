@@ -29,6 +29,11 @@ export interface Problem {
 
 type Path = Problem['path'];
 
+// Whether problems have an error: of warnings alone, the piece is made
+export function hasError(problems: readonly Pick<Problem, 'severity'>[]): boolean {
+  return problems.some((problem) => problem.severity === 'error');
+}
+
 // A problem as people read it: without the place the library prefixes
 // (e.g. '[pieces.0] ') nor the names of the errors of Python (e.g.
 // 'ValueError: ')

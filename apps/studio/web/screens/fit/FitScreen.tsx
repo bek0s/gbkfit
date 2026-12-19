@@ -15,7 +15,7 @@ import { isObject, titleOf, type Defs } from '../../components/SchemaForm';
 import { significant } from '../../components/format';
 import { useEdits } from '../../components/history';
 import { Button } from '../../components/ui/basics';
-import { ProblemCounter, ProblemsProvider, problemText, type Problem as FieldProblem } from '../../components/Problems';
+import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem as FieldProblem } from '../../components/Problems';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
 import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
@@ -83,7 +83,7 @@ export function FitScreen({ name }: { name: string }) {
   const [shown, setShown] = useState<string | null>(null);
   const submit = useSubmitJob();
   const defs = useSchema().data?.$defs as Defs | undefined;
-  const errors = problems.some((p) => p.severity === 'error');
+  const errors = hasError(problems);
   const run = async () => {
     if (draft.dirty) await draft.save();
     const job = await submit.mutateAsync({ task: 'fit', options: { config: path }, preview: false });

@@ -8,7 +8,7 @@
 // edited as a whole, and saved or reverted (see editing).
 import { useEffect, useState } from 'react';
 import { blockPath, useDatasetGives, useLsfView, useObservationProblems, useObservationSampling, usePiece, useProject, usePsfView } from '../../api/queries';
-import { ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
+import { hasError, ProblemCounter, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
 import { isObject, propertiesOf, resolve, titleOf, type Defs, type Options } from '../../components/SchemaForm';
 import { SheetLayout } from '../../components/ui/sheet';
 import { useBlockHead } from '../../shell/BlockMenu';
@@ -99,7 +99,7 @@ export function ObservationScreen({ name }: { name: string }) {
   const problems: Problem[] = [...(described.data ?? []).map((p) => ({ ...p, message: problemText(p.message) })), ...(copyProblem ? [copyProblem] : [])];
   // (whether it can be drawn: none of its problems is an error; null
   // while the problems of the options as they are come)
-  const canDraw = described.data && !described.isPlaceholderData ? !described.data.some((p) => p.severity === 'error') : null;
+  const canDraw = described.data && !described.isPlaceholderData ? !hasError(described.data) : null;
   // (a quantity of an observation with channels starts in their unit:
   // e.g. the width of its LSF in km/s)
   const channelUnit = member && hasOption(member, 'spectral') ? unitOfChannels(defs) : null;

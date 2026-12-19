@@ -17,7 +17,7 @@
 import { useMemo } from 'react';
 import { useBlockPath, useFitterKinds, useFitterProblems, useJobProgress, usePiece, useProject, useReferences, useRun, useSchema, useSetupChanged, useSetupDescription, useStopJob, useSubmitJob, type FitReport } from '../../api/queries';
 import { duration, grouped, significant, when } from '../../components/format';
-import { ProblemSign, problemText, type Severity } from '../../components/Problems';
+import { hasError, ProblemSign, problemText, type Severity } from '../../components/Problems';
 import { isObject, titleOf, type Defs } from '../../components/SchemaForm';
 import { Button } from '../../components/ui/basics';
 import { Cut } from '../../components/ui/cut';
@@ -142,7 +142,7 @@ function FitRow({ project, name, defs, version, focus, onValues }: { project: st
     [name, galaxies, data, fitterSort, entries.length, created, result?.chi2, result?.bic],
   );
   useReportRow(name, row, onValues);
-  const errors = problems.some((p) => p.severity === 'error');
+  const errors = hasError(problems);
   // (the numbers of the run before, while one runs: marked as its)
   const of = running && resultEntry ? <span className="fx-of" title={`Of run ${resultEntry.title}; ${latest?.title ?? ''} runs`}>{resultEntry.title}</span> : null;
   const number = (value: number | null | undefined, text: (v: number) => string) =>
