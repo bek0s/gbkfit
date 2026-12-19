@@ -4,30 +4,40 @@
 // from a button (its items move with the arrow keys): as wide as it, from
 // its left, or, of a small button (e.g. of an icon), as wide as its items,
 // from its right, or, of a tall one, at its side. A menu is never taller
-// than the window lets it be (at most MENU_MOST), and scrolls; one of many
-// items (more than SEARCHED) has a field at its top that finds them.
+// than the window lets it be, and then scrolls; one of many items (more
+// than SEARCHED) has a field at its top that finds them, and a list at
+// most MENU_MOST tall.
 import { Combobox, Menu, Modal, useCombobox, type PopoverProps } from '@mantine/core';
 import { cloneElement, Fragment, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
-// The most a menu is tall (px), and the most items a menu (or a list,
-// e.g. of a popover) has without a field to find them
+// The most a menu that finds is tall (px), and the most items a menu (or
+// a list, e.g. of a popover) has without a field to find them
 const MENU_MOST = 420;
 export const SEARCHED = 10;
 
 // (the menu on the side of its button with the more room, as tall as that
-// room lets it be, less a margin; as wide as its items, one a line, but at
-// least as wide as its button, and within the window)
-const fitted: PopoverProps['middlewares'] = {
-  flip: true,
-  shift: true,
-  size: {
-    apply: ({ availableHeight, availableWidth, elements, rects }) => {
-      elements.floating.style.maxHeight = `${Math.max(140, Math.min(MENU_MOST, availableHeight - 12))}px`;
-      elements.floating.style.minWidth = `${Math.round(rects.reference.width)}px`;
-      elements.floating.style.maxWidth = `${Math.max(200, Math.min(MENU_WIDEST, availableWidth - 12))}px`;
+// room lets it be, less a margin, and at most `most` px; as wide as its
+// items, one a line, but at least as wide as its button, and within the
+// window)
+function fittedTo(most: number): PopoverProps['middlewares'] {
+  return {
+    flip: true,
+    shift: true,
+    size: {
+      apply: ({ availableHeight, availableWidth, elements, rects }) => {
+        elements.floating.style.maxHeight = `${Math.max(140, Math.min(most, availableHeight - 12))}px`;
+        elements.floating.style.minWidth = `${Math.round(rects.reference.width)}px`;
+        elements.floating.style.maxWidth = `${Math.max(200, Math.min(MENU_WIDEST, availableWidth - 12))}px`;
+      },
     },
-  },
-};
+  };
+}
+
+// (a menu of a few items and their sections, e.g. New, whole while the
+// window has the room; one that finds, whose list is long, at most
+// MENU_MOST tall)
+const fitted = fittedTo(Infinity);
+const fittedList = fittedTo(MENU_MOST);
 
 // The widest a menu is (px), unless it is given a width
 const MENU_WIDEST = 420;
@@ -219,7 +229,7 @@ function SearchMenu({
       position={position}
       width={width}
       offset={4}
-      middlewares={fitted}
+      middlewares={fittedList}
       classNames={{ dropdown: 'ui-menu ui-search-menu' }}
       onOptionSubmit={(value) => {
         combobox.closeDropdown();
