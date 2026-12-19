@@ -22,6 +22,7 @@ import { LensesOverview } from './screens/lens/LensesOverview';
 import { ObservationsOverview } from './screens/observation/ObservationsOverview';
 import { LensScreen } from './screens/lens/LensScreen';
 import { Pending, PendingBlock } from './screens/Pending';
+import { NoiseScreen } from './screens/NoiseScreen';
 import { ResponseScreen } from './screens/Response';
 import { Welcome } from './screens/Welcome';
 import { ActivityPill } from './shell/Activity';
@@ -129,7 +130,7 @@ function ScreenView({ screen }: { screen: Screen }) {
       if (screen.folder === 'galaxies') return <GalaxyScreen name={screen.name} />;
       if (screen.folder === 'observations') return <ObservationScreen name={screen.name} />;
       if (screen.folder === 'lenses') return <LensScreen name={screen.name} />;
-      if (screen.folder === 'noise') return <PendingBlock up="observations" folder={screen.folder} name={screen.name} />;
+      if (screen.folder === 'noise') return <NoiseScreen name={screen.name} />;
       if (screen.folder === 'comparisons') return <CompareScreen name={screen.name} />;
       if (screen.folder === 'setups') return <FitScreen name={screen.name} />;
       if (screen.folder === 'fitters') return <FitterScreen name={screen.name} />;

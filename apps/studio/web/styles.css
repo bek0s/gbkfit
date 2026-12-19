@@ -604,6 +604,13 @@ body[data-resizing] { cursor: col-resize; user-select: none; }
    space; its controls level with the top of the cards of the form) */
 .response-screen { --map-size: 440px; --figure: calc(var(--map-size) + 94px); }
 .rs-view { min-width: 0; min-height: 0; overflow: auto; display: grid; justify-content: center; align-content: start; padding: 18px; }
+/* (a noise model: its rows, as those of an observation; what its type
+   adds, as the library says) */
+.nz-rows { --unit: 34px; }
+.nz-view { min-width: 0; min-height: 0; overflow: auto; padding: 18px 24px; }
+.nz-about { max-width: 64ch; display: grid; gap: 6px; font: var(--text-body); color: var(--fg2); }
+.nz-about b { font: var(--text-label); font-weight: 600; color: var(--fg); }
+.nz-about p { margin: 0; }
 .response > .response-body { padding: 0; }
 .response-tools { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .response-tools-end { display: flex; align-items: center; gap: 8px; }

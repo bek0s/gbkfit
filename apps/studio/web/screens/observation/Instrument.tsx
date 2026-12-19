@@ -265,7 +265,7 @@ export function Part({
 // header), and its options. A form is told by its required options (see
 // formsOf): those still to give are null, not left out, so that the form
 // stays as it is chosen or emptied
-function OwnRows({ ctx, family, path, value, onChange, subs }: { ctx: RowsContext; family: PartKey; path: (string | number)[]; value: Options; onChange: (value: unknown) => void; subs: Record<string, ReactNode> }) {
+export function OwnRows({ ctx, family, path, value, onChange, subs = {} }: { ctx: RowsContext; family: PartKey; path: (string | number)[]; value: Options; onChange: (value: Options) => void; subs?: Record<string, ReactNode> }) {
   const { defs } = ctx;
   const { form, forms } = formsOf(defs, family, value);
   const properties = form ? propertiesOf(form) : {};
