@@ -203,6 +203,9 @@ export function QuantityInput({
   disabled?: boolean;
 }) {
   const [number, unit] = splitQuantity(value);
+  // (the number as typed, while its box has the focus: one being typed,
+  // e.g. '-' or '1e', stays as it is, and is given once it is a number)
+  const [typing, setTyping] = useState<string | null>(null);
   // (the unit the field held as its list opened)
   const [opened, setOpened] = useState<string | null>(null);
   // (Mantine's own filter, of options of any value, keeps some of those
@@ -215,11 +218,16 @@ export function QuantityInput({
         className="ui-quantity-number"
         disabled={disabled}
         size="xs"
-        value={number}
+        value={typing ?? number}
         placeholder={placeholders[0]}
         aria-label={`${label}: its value`}
         inputMode="decimal"
-        onChange={(event) => onChange(join(event.currentTarget.value, unit))}
+        onChange={(event) => {
+          const text = event.currentTarget.value;
+          setTyping(text);
+          if (text.trim() === '' || Number.isFinite(Number(text))) onChange(join(text, unit));
+        }}
+        onBlur={() => setTyping(null)}
       />
       <Autocomplete
         className="ui-quantity-unit"
