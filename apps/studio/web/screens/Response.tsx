@@ -1,8 +1,7 @@
 // A response of an instrument, a block of the project: a PSF (how it
 // spreads the light of a point on the sky) or an LSF (along the spectrum).
-// Its options are rows of the schema of the library, as an observation
-// edits one of its own (its type, the form of it, an option a row; see
-// OptionRows), and it is drawn as they change, by the server: at
+// Its options are a form of the schema of the library (see SchemaForm),
+// numbers with sliders, and it is drawn as they change, by the server: at
 // its own scale, or on pixels (channels) of a size given or of a dataset of
 // the project (an LSF of widths of wavelength or frequency, at the rest of
 // a line), as a fraction of its peak, linear or logarithmic (its wings),
@@ -23,10 +22,9 @@ import { contourPath, widthAt, type Width } from '../components/contour';
 import { LinkIcon, UnlinkIcon } from '../components/icons';
 import { MapView } from '../components/MapView';
 import { ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../components/Problems';
-import { titleOf, unitKinds, type Defs, type Options } from '../components/SchemaForm';
+import { SchemaForm, titleOf, unitKinds, type Defs, type Options } from '../components/SchemaForm';
 import { SpectrumPlot } from '../components/SpectrumPlot';
 import { Choice, NumberField, QuantityInput, Segments, splitQuantity } from '../components/ui/inputs';
-import { ChoiceBox, Row } from '../components/ui/rows';
 import { Dock, DockSection } from '../components/ui/dock';
 import { useBlockHead } from '../shell/BlockMenu';
 import { UsedBy } from '../shell/UsedBy';
@@ -35,11 +33,13 @@ import { useStudio } from '../studio';
 import { useUnsaved } from './editing';
 import { draftOfDataset, kindOfType } from './dataset/model';
 import { objectAt, textAt } from './observation/model';
-import { OwnRows, type RowsContext } from './observation/OptionRows';
-import { retyped, typesOf } from './galaxy/schema';
 import { SheetLayout } from '../components/ui/sheet';
 
 export type Family = 'psf' | 'lsf';
+
+// The type a new PSF or LSF starts as (e.g. one added to a sum; its
+// options are the library's start of it)
+const FIRST_TYPES: Record<string, string> = { psf: 'gauss', lsf: 'gauss' };
 
 const UNITS: Record<Family, { step: string; what: string; of: string }> = {
   psf: { step: 'arcsec', what: 'The size of the pixels', of: 'pixels' },
@@ -95,7 +95,7 @@ type RestUnits = { kinds: Record<string, string[]>; unit: string };
 type LsfUnits = { own: string | null; rest: RestUnits | null; channels: boolean };
 
 export function ResponseScreen({ family, name }: { family: Family; name: string }) {
-  const { project, go } = useStudio();
+  const { project } = useStudio();
   const folder = `${family}s`;
   const info = useProject(project).data;
   const path = project === null ? null : blockPath(project, info, folder, name);
@@ -184,9 +184,6 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
   );
   const head = useBlockHead(project ?? '', folder, name);
   if (project === null || path === null) return null;
-  // (of the rows of its options: e.g. the files of the project, of an
-  // image)
-  const ctx: RowsContext | null = schema.data ? { defs, project, blocks: info?.pieces ?? {}, openBlock: (folder, block) => go({ kind: 'block', folder, name: block }) } : null;
   return (
     <ProblemsProvider problems={problems}>
     <section className="screen response-screen">
@@ -216,12 +213,9 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
           sheet={
             <Dock label={`The ${family.toUpperCase()}`}>
               <DockSection id={`${family}-options`} title="Options">
-                {ctx ? (
+                {schema.data ? (
                   <ProblemField path={[]} label="Options">
-                    <div className="sh-rows ob-sheet rs-rows">
-                      <TypeRow ctx={ctx} family={family} value={options} onChange={setDraft} />
-                      <OwnRows ctx={ctx} family={family} path={[]} value={options} onChange={setDraft} />
-                    </div>
+                    <SchemaForm defs={defs} def={family} project={project} value={options} onChange={setDraft} firstTypes={FIRST_TYPES} sliders />
                   </ProblemField>
                 ) : (
                   <p className="note">Reading the options of the library…</p>
@@ -239,22 +233,6 @@ export function ResponseScreen({ family, name }: { family: Family; name: string 
       )}
     </section>
     </ProblemsProvider>
-  );
-}
-
-// Its type, a choice of those of its family (the options of the new one
-// the library's start of it, those it shares with the old kept)
-function TypeRow({ ctx, family, value, onChange }: { ctx: RowsContext; family: Family; value: Options; onChange: (value: Options) => void }) {
-  const types = typesOf(ctx.defs, family);
-  const text = types.find((t) => t.value === value.type)?.label ?? String(value.type ?? 'none');
-  return (
-    <ProblemField path={['type']} label="Type">
-      <Row
-        title="Type"
-        wide
-        box={<ChoiceBox label={`The type of the ${family.toUpperCase()}`} text={text} width={300} entries={types.map((t) => ({ label: t.label, description: t.description, current: t.value === value.type, onClick: () => t.value !== value.type && onChange(retyped(ctx.defs, family, value, t.value)) }))} />}
-      />
-    </ProblemField>
   );
 }
 

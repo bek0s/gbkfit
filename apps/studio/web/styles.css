@@ -1195,9 +1195,6 @@ button.sh-num:hover, button.sh-num[aria-expanded="true"] { border-color: var(--m
    the blocks of the sheets of the lens and the galaxy (.sh-*), its units
    as wide as a galaxy's; and its picture, as the lens's (.lp-*) */
 .lp-sheet.ob-sheet { --unit: 34px; border-right: 1px solid var(--line); }
-/* (the options of a PSF or LSF on its own screen, laid out as in an
-   observation) */
-.rs-rows { --unit: 34px; }
 /* (its rows: no pills; a box column of 160 px, in which single numbers
    and short choices keep the 88 px of the other sheets, right-aligned,
    and pairs and long choices take all of it; the units in one column) */
