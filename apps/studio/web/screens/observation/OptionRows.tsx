@@ -4,8 +4,9 @@
 // pair of numbers of the sky (x and y side by side, linked or not), or a
 // few values (a box each, e.g. one for each axis; see AxesInput), a list
 // of numbers (typed, e.g. '2 × 2 × 1'), a quantity (its number in the
-// box, its unit a menu beside it), a text, a choice or a value of its own
-// (e.g. an extent that spans the galaxies, or a number), a group of
+// box, its unit a menu beside it), a text (a name of a block of the
+// project: a choice of them), a choice or a value of its own (e.g. an
+// extent that spans the galaxies, or a number), a group of
 // options (e.g. the depth axis: its rows, indented), a typed item (its
 // type a menu, its options rows under it) or a list of them, or, of any
 // other form (e.g. a file, regions, a table), a form of the schema across
@@ -425,6 +426,24 @@ export function OptionRow({
   }
   if (shape === 'file') {
     return row(<FileBox project={ctx.project} value={value} onChange={onChange} />, { wideBox: true });
+  }
+  // (a name of a block of the project, e.g. the galaxy whose mass a piece
+  // of a lens is: a choice of them; a name of none is kept, as missing)
+  const folder = typeof node.references === 'string' ? node.references : undefined;
+  const named = folder === undefined ? undefined : ctx.blocks[folder];
+  if (shape === 'text' && named) {
+    const given = typeof value === 'string' ? value : undefined;
+    const text = given === undefined ? 'none' : named.includes(given) ? given : `${given} (missing)`;
+    return row(
+      <ChoiceBox
+        label={heading}
+        text={<span data-default={given === undefined || undefined}>{text}</span>}
+        title={about}
+        width={260}
+        entries={named.length ? named.map((name) => ({ label: name, current: name === given, onClick: () => onChange(name) })) : [{ label: `The project has no ${folder}`, onClick: () => {}, disabled: true }]}
+      />,
+      { wideBox: true },
+    );
   }
   if (shape === 'text') {
     return row(<TextBox value={typeof value === 'string' ? value : ''} label={heading} placeholder={typeof fallback === 'string' ? fallback : 'none'} onChange={(text) => onChange(text === '' ? undefined : text)} />, { wideBox: true });

@@ -2,17 +2,18 @@
 // galaxies behind it, at a redshift, made of pieces (e.g. an SIE and a
 // shear, or the mass of a galaxy). Its sheet shows the path of the light
 // (you, the lens, the source its quoted strengths are of) with both
-// redshifts, and its pieces, a line each that unfolds into its parameters
-// (slider rows, see SliderRow), whose values are those of the params block
-// of the same name (by the names of the lens: e.g. sie_theta_e), saved
-// with it, and its own source redshift, if it has one. A piece's eye hides
-// it in the picture only. Its picture shows what the lens makes of a
-// source behind it (see LensPicture), with handles of the piece selected,
-// over a field fitted to the lens as the screen opens (or fitted again,
-// or zoomed), kept as it is edited.
+// redshifts, and its pieces, a line each that unfolds into its options
+// that are not parameters (e.g. the galaxy whose mass it is), a row each,
+// its parameters (slider rows, see SliderRow), whose values are those of
+// the params block of the same name (by the names of the lens: e.g.
+// sie_theta_e), saved with it, and its own source redshift, if it has
+// one. A piece's eye hides it in the picture only. Its picture shows what
+// the lens makes of a source behind it (see LensPicture), with handles of
+// the piece selected, over a field fitted to the lens as the screen opens
+// (or fitted again, or zoomed), kept as it is edited.
 import { useDebouncedValue } from '@mantine/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLensDescription, useLensView, type LensFrame } from '../../api/queries';
+import { useLensDescription, useLensView, useProject, type LensFrame } from '../../api/queries';
 import { asList, isObject, membersOf, propertiesOf, titleOf, typeOf, withKey, type Defs, type Options } from '../../components/SchemaForm';
 import { fmt, significant } from '../../components/format';
 import { hasError, ProblemCounter, ProblemField, ProblemsProvider, problemText, type Problem } from '../../components/Problems';
@@ -26,6 +27,8 @@ import { SaveControls, ScreenHead } from '../../shell/ScreenHead';
 import { useStudio } from '../../studio';
 import { unitText } from '../../components/units';
 import { typesOf } from '../galaxy/schema';
+import { formsOf } from '../observation/model';
+import { OptionRows, type RowsContext } from '../observation/OptionRows';
 import { useLensDraft, type LensDraft } from './draft';
 import { LightPath } from './LightPath';
 import { bareView, LensPicture, zoomed, type PictureNote, type Source } from './Picture';
@@ -230,10 +233,11 @@ function LensBlock({ draft, options, viewSource }: { draft: LensDraft; options: 
 // Its pieces: a line each, which a click selects (its handles in the
 // picture; unfolded, if it was folded) or, if it is selected, selects no
 // longer; its chevron folds or unfolds it, and only that; unfolded, its
-// parameters and its own source redshift; its menu renames it, shows it alone in the
-// picture, duplicates it or removes it, the properties of its parameters
-// with it (moved, copied or dropped, by the names the library gives them);
-// what adds a piece of a type, and unfolds or folds them all
+// options, its parameters and its own source redshift; its menu renames
+// it, shows it alone in the picture, duplicates it or removes it, the
+// properties of its parameters with it (moved, copied or dropped, by the
+// names the library gives them); what adds a piece of a type, and unfolds
+// or folds them all
 function PiecesBlock({
   draft,
   options,
@@ -257,6 +261,11 @@ function PiecesBlock({
 }) {
   const defs = draft.defs;
   const types = typesOf(defs, 'lens_piece');
+  const { project, go } = useStudio();
+  const blocks = useProject(project ?? '.').data?.pieces;
+  // (of the rows of the options of the pieces: e.g. the galaxies of the
+  // project, of the mass of one)
+  const ctx: RowsContext | null = defs && project !== null && blocks ? { defs, project, blocks, openBlock: (folder, block) => go({ kind: 'block', folder, name: block }) } : null;
   const names = pieces.map(nameOf);
   const open = ui.open ?? firstOpen(pieces);
   const freeName = (base: string, more: (k: number) => string) => {
@@ -294,6 +303,8 @@ function PiecesBlock({
     });
     onUi((u) => ({ ...u, open: new Set([...(u.open ?? firstOpen(pieces)), copy]), selected: copy }));
   };
+  // (a piece replaced, by its name)
+  const setPiece = (name: string, next: Options) => draft.edit((s) => ({ ...s, options: { ...s.options, pieces: asList(s.options.pieces).map((p) => (nameOf(p) === name ? next : p)) } }));
   const remove = (gone: string) => {
     const dropped = new Set((byPiece.get(gone) ?? []).map((p) => p.name));
     draft.edit((s) => ({
@@ -338,7 +349,7 @@ function PiecesBlock({
                   kind="piece"
                   name={name}
                   type={titleOf(defs, 'lens_piece', String(piece.type))}
-                  summary={piece.type === 'mass' ? `the mass of ${String(piece.galaxy ?? '?')}` : summary(own, properties)}
+                  summary={piece.type === 'mass' ? (typeof piece.galaxy === 'string' ? `the mass of ${piece.galaxy}` : 'no galaxy chosen') : summary(own, properties)}
                   badge={zs !== null && `z_s ${zText(zs)}`}
                   badgeTitle={zs === null ? undefined : `Its own source redshift (not the lens's)`}
                   open={isOpen}
@@ -383,7 +394,8 @@ function PiecesBlock({
               </ProblemField>
               {isOpen && (
                 <div className="sh-piece-body">
-                  {piece.type === 'mass' && <p className="sh-note">The mass of the galaxy {String(piece.galaxy ?? '?')}: its parameters are the galaxy's, which its setups lay out. Not drawn here.</p>}
+                  {ctx && <PieceOptions ctx={ctx} piece={piece} path={['pieces', i]} onChange={(next) => setPiece(name, next)} />}
+                  {piece.type === 'mass' && <p className="sh-note">Its parameters are those of its galaxy, which its setups lay out. Not drawn here.</p>}
                   {own.map((p) => (
                     <SliderRow key={p.name} param={p} value={properties[p.name] as ParamValue} field={field} open={ui.row === p.name} onOpen={() => onUi((u) => ({ ...u, row: u.row === p.name ? null : p.name }))} onChange={(value) => onProperty(p.name, value)} />
                   ))}
@@ -391,7 +403,7 @@ function PiecesBlock({
                     <SourceOption
                       own={zs}
                       lens={lensSource}
-                      onChange={(v) => draft.edit((s) => ({ ...s, options: { ...s.options, pieces: asList(s.options.pieces).map((p) => (nameOf(p) === name ? withKey(p, 'source_redshift', v) : p)) } }))}
+                      onChange={(v) => setPiece(name, withKey(piece, 'source_redshift', v))}
                     />
                   )}
                 </div>
@@ -403,6 +415,20 @@ function PiecesBlock({
     </section>
   );
 }
+
+// The options of a piece that are not parameters (e.g. the galaxy whose
+// mass it is, the files of deflection maps, the orders of multipoles), a
+// row each as the library's schema has them, before its parameters; its
+// name (its line) and its source redshift (see SourceOption) apart
+function PieceOptions({ ctx, piece, path, onChange }: { ctx: RowsContext; piece: Options; path: (string | number)[]; onChange: (piece: Options) => void }) {
+  const { form } = formsOf(ctx.defs, 'lens_piece', piece);
+  if (!form) return null;
+  const keys = Object.keys(propertiesOf(form)).filter((key) => !APART.has(key));
+  return <OptionRows ctx={ctx} node={form} keys={keys} value={piece} path={path} onChange={onChange} />;
+}
+
+// The options of a piece shown elsewhere than its rows of options
+const APART = new Set(['type', 'name', 'source_redshift']);
 
 // The source redshift of a piece: its own, or that of the lens (shown
 // faint, until one is set); undefined: the lens's again
