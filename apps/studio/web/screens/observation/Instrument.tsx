@@ -61,8 +61,9 @@ export function InstrumentBlock({
   // The parts its kind takes (see instrumentParts)
   takes: string[];
   onChange: (options: Options) => void;
-  // The options of the shared parts it names, as read (by part)
-  shared: Partial<Record<PartKey, Options>>;
+  // The options of the shared parts it names, as read (by part; undefined
+  // while read, null if they cannot be)
+  shared: Partial<Record<PartKey, Options | null>>;
   // The PSF and the FWHM of the LSF (km/s) as the server measures them,
   // and the width of its channels (km/s)
   psf: Ellipse | null;
@@ -172,7 +173,7 @@ export function Part({
   path: (string | number)[];
   value: unknown;
   onChange: (value: unknown) => void;
-  shared: Options | undefined;
+  shared: Options | null | undefined;
   open: boolean;
   onFold: () => void;
   badge: string | null;
@@ -240,7 +241,7 @@ export function Part({
           {named && <SharedRows defs={defs} family={part.key} name={named} options={shared} />}
           {named && (
             <div className="ob-part-acts">
-              {part.folder && (
+              {part.folder && sharedNames.includes(named) && (
                 <Button kind="small" onClick={() => ctx.openBlock(part.folder!, named)}>
                   Open {named}
                 </Button>
@@ -324,8 +325,10 @@ function FormPick({ forms, form, onPick }: { forms: Schema[]; form: Schema; onPi
 }
 
 // The options of a shared part as they are there, a row each, read only
-function SharedRows({ defs, family, name, options }: { defs: RowsContext['defs']; family: PartKey; name: string; options: Options | undefined }) {
-  if (!options) return <p className="sh-note">Reading {name}…</p>;
+function SharedRows({ defs, family, name, options }: { defs: RowsContext['defs']; family: PartKey; name: string; options: Options | null | undefined }) {
+  // (none if it cannot be read: its problem is at the part)
+  if (options === undefined) return <p className="sh-note">Reading {name}…</p>;
+  if (options === null) return null;
   const properties = propertiesOf(formsOf(defs, family, options).form ?? {});
   return (
     <>
@@ -364,7 +367,7 @@ function valueText(value: unknown): string {
 // The badge of a part: its FWHM as the server measures it (of a PSF, of
 // both its axes if it is not round; of an LSF, km/s), or as given (of a
 // primary beam)
-function badgeOf(key: PartKey, value: unknown, shared: Options | undefined, psf: Ellipse | null, lsfFwhm: number | null): string | null {
+function badgeOf(key: PartKey, value: unknown, shared: Options | null | undefined, psf: Ellipse | null, lsfFwhm: number | null): string | null {
   if (value == null) return null;
   if (key === 'psf' && psf) return Math.abs(psf.major - psf.minor) > 1e-3 * psf.major ? `FWHM ${short(psf.major)}″ × ${short(psf.minor)}″` : `FWHM ${short(psf.major)}″`;
   if (key === 'lsf' && lsfFwhm !== null) return `FWHM ${short(lsfFwhm)} km/s`;

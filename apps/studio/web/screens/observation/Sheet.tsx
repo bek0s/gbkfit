@@ -238,7 +238,7 @@ export function SeesBlock({ ctx, options, member, onChange, titleOf }: { ctx: Ro
 
 const NOISE: PartOf = { key: 'noise', title: 'Noise', what: 'noise model', folder: 'noise', none: 'no mock data', noneEntry: 'None: no mock data' };
 
-export function NoiseBlock({ ctx, options, member, shared, onChange }: { ctx: RowsContext; options: Options; member: Schema; shared: Options | undefined; onChange: (options: Options) => void }) {
+export function NoiseBlock({ ctx, options, member, shared, onChange }: { ctx: RowsContext; options: Options; member: Schema; shared: Options | null | undefined; onChange: (options: Options) => void }) {
   // (unfolded at first if it is of its own options)
   const [open, setOpen] = useState(() => isObject(options.noise));
   if (!hasOption(member, 'noise')) return null;

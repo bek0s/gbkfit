@@ -21,6 +21,14 @@ import type { RowsContext } from './OptionRows';
 import { ObservationPicture } from './Picture';
 import { KindBlock, MoreBlock, NoiseBlock, SamplingBlock, SeesBlock } from './Sheet';
 
+
+// A piece of the project that an observation names, as read: its options;
+// undefined while it is read, null if it cannot be (not in the project,
+// or unreadable: its problems say why)
+function readOf(query: { data?: unknown; isLoading: boolean }): Options | null | undefined {
+  return query.isLoading ? undefined : ((query.data as Options | undefined) ?? null);
+}
+
 export function ObservationScreen({ name }: { name: string }) {
   const { project, go } = useStudio();
   const root = project ?? '.';
@@ -34,9 +42,12 @@ export function ObservationScreen({ name }: { name: string }) {
 
   // (its PSF, LSF and noise, of the project or given in place)
   const instrument = options ? objectAt(options, 'instrument') : {};
-  const psfPiece = usePiece(named('psfs', instrument.psf)).data as Options | undefined;
-  const lsfPiece = usePiece(named('lsfs', instrument.lsf)).data as Options | undefined;
-  const noisePiece = usePiece(named('noise', options?.noise)).data as Options | undefined;
+  const psfQuery = usePiece(named('psfs', instrument.psf));
+  const lsfQuery = usePiece(named('lsfs', instrument.lsf));
+  const noiseQuery = usePiece(named('noise', options?.noise));
+  const psfPiece = psfQuery.data as Options | undefined;
+  const lsfPiece = lsfQuery.data as Options | undefined;
+  const noisePiece = noiseQuery.data as Options | undefined;
   const psfOptions = isObject(instrument.psf) ? instrument.psf : psfPiece;
   const lsfOptions = isObject(instrument.lsf) ? instrument.lsf : lsfPiece;
   // (its problems as the library finds them, alone, and its sampling;
@@ -129,7 +140,7 @@ export function ObservationScreen({ name }: { name: string }) {
                         options={options}
                         takes={instrumentParts(member, defs)}
                         onChange={set}
-                        shared={{ psf: psfPiece, lsf: lsfPiece }}
+                        shared={{ psf: readOf(psfQuery), lsf: readOf(lsfQuery) }}
                         psf={psf}
                         lsfFwhm={lsfFwhm}
                         channel={channel}
@@ -140,7 +151,7 @@ export function ObservationScreen({ name }: { name: string }) {
                       />
                     )}
                     <SeesBlock ctx={ctx} options={options} member={member} onChange={set} titleOf={title} />
-                    <NoiseBlock ctx={ctx} options={options} member={member} shared={noisePiece} onChange={set} />
+                    <NoiseBlock ctx={ctx} options={options} member={member} shared={readOf(noiseQuery)} onChange={set} />
                     <MoreBlock ctx={ctx} options={options} member={member} onChange={set} />
                   </>
                 )}
