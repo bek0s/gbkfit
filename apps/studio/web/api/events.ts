@@ -20,11 +20,13 @@ export function useServerEvents(): boolean {
       void loadPreferences();
     };
     source.onerror = () => setConnected(false);
-    // (a job changes state; a run appears in its project)
+    // (a job changes state; a run appears in its project, and among the
+    // runs that fitted its datasets, which comparisons offer)
     const changed = () => {
       void client.invalidateQueries({ queryKey: keys.jobs });
       void client.invalidateQueries({ queryKey: ['project'] });
       void client.invalidateQueries({ queryKey: ['run'] });
+      void client.invalidateQueries({ queryKey: ['fitted'] });
     };
     source.addEventListener('job', changed);
     source.addEventListener('run', changed);
