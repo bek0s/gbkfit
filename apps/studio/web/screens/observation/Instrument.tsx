@@ -282,9 +282,12 @@ export function OwnRows({ ctx, family, path, value, onChange, subs = {} }: { ctx
               forms={forms}
               form={form}
               onPick={(next) => {
-                // (the options of the new form that the old has kept; its
-                // required others to give)
-                const kept = Object.keys(propertiesOf(next)).filter((key) => key in value);
+                // (the options of the new form that the old has kept, but
+                // those that made the old one (e.g. the error map of a
+                // noise, which one of an RMS can take too); its required
+                // others to give)
+                const made = requiredOf(form).filter((key) => !requiredOf(next).includes(key));
+                const kept = Object.keys(propertiesOf(next)).filter((key) => key in value && !made.includes(key));
                 const given = requiredOf(next).filter((key) => !(key in value));
                 onChange({ type: value.type, ...Object.fromEntries(kept.map((key) => [key, value[key]])), ...Object.fromEntries(given.map((key) => [key, null])) });
               }}

@@ -62,12 +62,16 @@ export function kindLine(description: unknown): string {
 }
 
 // The form of a member of a family (e.g. a Gaussian PSF by its dispersion,
-// or by the axes of a beam) that options are of: the first of their type
-// whose required options they have, else the first of their type; and
-// the forms of their type
+// or by the axes of a beam) that options are of: of the forms of their
+// type whose required options they have, the one that requires the most
+// (e.g. a noise of an error map, not that of an RMS, which can take an
+// error too but requires nothing), else the first of their type; and the
+// forms of their type
 export function formsOf(defs: Defs, family: string, options: Options): { form: Schema | undefined; forms: Schema[] } {
   const forms = membersOf(defs[family] ?? {}, defs).filter((m) => typeOf(m) === options.type);
-  const form = forms.find((m) => ((m.required as string[] | undefined) ?? []).every((key) => key === 'type' || key in options)) ?? forms[0];
+  const required = (m: Schema) => ((m.required as string[] | undefined) ?? []).filter((key) => key !== 'type');
+  const given = forms.filter((m) => required(m).every((key) => key in options));
+  const form = given.reduce<Schema | undefined>((most, m) => (most === undefined || required(m).length > required(most).length ? m : most), undefined) ?? forms[0];
   return { form, forms };
 }
 
